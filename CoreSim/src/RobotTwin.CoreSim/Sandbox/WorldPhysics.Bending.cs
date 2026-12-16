@@ -231,7 +231,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>A broken or bent object as it is drawn now (world): its pieces and the metal of its bends; null for a whole one.</summary>
         public List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? PiecesShown(string objectId) =>
-            _broken.TryGetValue(objectId, out var list) ? list.Select(p => (p.Shown, p.Body.Position, p.Body.Orientation)).Concat(SkinsOf(objectId)).ToList() : null;
+            _broken.TryGetValue(objectId, out var list) ? list.Select(p => (p.Now(DrawsBreaksAhead), p.Body.Position, p.Body.Orientation)).Concat(SkinsOf(objectId)).ToList() : null;
 
         /// <summary>[parca-gerilme] A part's pieces, those its bends still hold together side by side, each lot by their numbers.</summary>
         internal List<List<BrokenPiece>> PiecesHeld(string objectId)
@@ -284,13 +284,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A bend that parted: each side keeps its half of the curve.</summary>
         private void KeepCurve(PartBend b)
         {
+            var torn = TornHalves(b);   // [kirik-yuzey] Sandbox/WorldPhysics.Cracks.cs
             foreach (var x in _broken[b.ObjectId])
             {
                 bool near = ReferenceEquals(b.Near, x.Body);
                 if (!near && !ReferenceEquals(b.Far, x.Body)) continue;
                 var point = x.Body.Orientation.InverseRotate(b.Point - x.Body.Position);
                 var kept = near ? BendSkin.Slab(x.Base, point, b.Skin.Along, double.NegativeInfinity, b.Skin.From, 0) : BendSkin.Slab(x.Base, point, b.Skin.Along, b.Skin.To, double.PositiveInfinity, 0);
-                var curve = b.Skin.Curved(near ? b.Skin.NearHalf : b.Skin.FarHalf, b.Angle);
+                var curve = b.Skin.Curved(near ? torn?.Near ?? b.Skin.NearHalf : torn?.Far ?? b.Skin.FarHalf, b.Angle);
                 var back = near ? Quat.Identity : Quat.FromAxisAngle(b.Skin.Axis, -b.Angle);
                 for (int i = 0; i < curve.Vertices.Count; i++) curve.Vertices[i] = back.Rotate(curve.Vertices[i]) + point;
                 kept.Append(curve);

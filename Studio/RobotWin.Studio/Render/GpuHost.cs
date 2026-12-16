@@ -62,6 +62,9 @@ namespace RobotWin.Studio.Render
         /// <summary>The GPU draws the view now.</summary>
         public bool Drawn => _shown;
 
+        /// <summary>[gpu-cizgi] The GPU began to draw the view, or WPF did: what each is given for lines differs.</summary>
+        public event Action? Switched;
+
         /// <summary>The GPU stopped working: WPF draws the view from now on.</summary>
         public bool Failed => _failed;
 
@@ -103,10 +106,12 @@ namespace RobotWin.Studio.Render
 
         private void Show(bool gpu)
         {
+            bool other = _shown != gpu;
             _shown = gpu;
             double view = gpu ? 0 : 1, picture = gpu ? 1 : 0;
             if (_view.Opacity != view) _view.Opacity = view;
             if (_gpu.Opacity != picture) _gpu.Opacity = picture;
+            if (other) Switched?.Invoke();
         }
     }
 }

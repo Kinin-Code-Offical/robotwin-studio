@@ -70,6 +70,29 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.Equal(0, mesh.DroppedCells);
         }
 
+        /// <summary>[kama-ucu] A tail 6 mm thick whose rear half runs out to a sharp edge: the cells follow it as far as it is a wall, and do not chase its edge.</summary>
+        [Theory]
+        [InlineData(5.9)]
+        [InlineData(4)]
+        [InlineData(2.5)]
+        public void ASharpEdgeIsNotChasedToNothing(double mm)
+        {
+            const double back = 0.04, front = 0.04, half = 0.003, wide = 0.15;
+            double length = Math.Sqrt(half * half + back * back);
+            var slope = new Vec3(-half / length, 0, back / length);
+            var planes = new[]
+            {
+                new HullPlane(Vec3.UnitX, front), new HullPlane(Vec3.UnitY, wide), new HullPlane(-Vec3.UnitY, wide), new HullPlane(Vec3.UnitZ, half), new HullPlane(-Vec3.UnitZ, half),
+                new HullPlane(slope, half * slope.Z), new HullPlane(new Vec3(slope.X, 0, -slope.Z), half * slope.Z)
+            };
+            var corners = new[] { -wide, wide }.SelectMany(y => new[] { new Vec3(front, y, half), new Vec3(front, y, -half), new Vec3(0, y, half), new Vec3(0, y, -half), new Vec3(-back, y, 0) }).ToArray();
+            var mesh = TetMesh.FromSolid(new HullSolid(planes, corners), mm * 1e-3, 2);
+            double share = mesh.Volume() / (2 * wide * 2 * half * (front + back / 2));
+            _out.WriteLine($"{mm} mm: {mesh.Elements.Count} elements of {mesh.ElementSize * 1000:0.00} mm, finest {mesh.MinElementSize * 1000:0.00}, {share:P1} of the volume; {mesh.Quality().Summary}");
+            Assert.InRange(share, 0.98, 1.02);
+            Assert.True(mesh.MinElementSize > 0.2e-3);   // (it came to 0.03 mm, and twice the elements)
+        }
+
         [Fact]
         public void APartTheGridHoldsKeepsItsMesh()
         {

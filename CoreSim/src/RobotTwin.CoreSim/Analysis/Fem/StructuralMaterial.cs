@@ -336,6 +336,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             _ => 0,
         };
 
+        /// <summary>[kirik-yuzey] The library's name of a material, a project's own by what it is based on.</summary>
+        internal static string KeyOf(string? name) => Key(UserMaterials.BaseOf(name));
+
         private static string Key(string? name) =>
             (name ?? "PLA").Trim().ToUpperInvariant() switch
             {

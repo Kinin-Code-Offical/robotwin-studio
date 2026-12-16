@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -61,6 +62,10 @@ namespace RobotWin.Studio.Modeling
             public Vec3[]? WN;
             public Vec3[]? WC;
 
+            /// <summary>[gpu-cizgi] Its edges on the GPU: all, the sharp ones, and the chosen ones of an edited mesh with what was chosen then.</summary>
+            public Render.LineSet? AllLines, SharpLines, ChosenLines, Points, ChosenPoints;
+            public int Chosen, FacesThen, VerticesThen;
+
             /// <summary>[agir-parca] The mesh's edges with the two faces beside each (Two -1: an open edge, or one more than two faces share).</summary>
             public (int A, int B, int One, int Two)[]? Edges;
 
@@ -108,6 +113,8 @@ namespace RobotWin.Studio.Modeling
         private readonly ModelVisual3D _grid = new ModelVisual3D();
         private readonly ModelVisual3D _objects = new ModelVisual3D();
         private readonly ModelVisual3D _overlay3d = new ModelVisual3D();
+        private readonly ModelVisual3D _edges3d = new ModelVisual3D();
+        private readonly Render.GpuHost _gpu;
         private readonly ModelOverlay _overlay;
         private readonly Dictionary<string, Entry> _entries = new Dictionary<string, Entry>();
 
@@ -126,13 +133,16 @@ namespace RobotWin.Studio.Modeling
             lightGroup.Children.Add(_fill);
             lightGroup.Children.Add(_rim);
             _lights.Content = lightGroup;
+            foreach (var drawn in new[] { _grid, _edges3d, _overlay3d }) Render.Annotation.SetIsAnnotation(drawn, true);   // [gpu-cizgi] lines shade nothing: the floor's left blurred marks on the part
             _view.Children.Add(_lights);
             _view.Children.Add(_grid);
             _view.Children.Add(_objects);
+            _view.Children.Add(_edges3d);
             _view.Children.Add(_overlay3d);
             Children.Add(_view);
             // [render] our GPU renderer draws the view (an orthographic eye stands 20 orbit distances back).
-            Render.GpuHost.Attach(this, _view, focus: () => Cam.Ortho ? Cam.Distance * 20 : Cam.Distance);
+            _gpu = Render.GpuHost.Attach(this, _view, focus: () => Cam.Ortho ? Cam.Distance * 20 : Cam.Distance);
+            _gpu.Switched += () => Dispatcher.BeginInvoke(new Action(RefreshOverlays));   // [gpu-cizgi]
             _overlay = new ModelOverlay(this);
             Children.Add(_overlay);
             Loads = new LoadOverlay(this) { Visibility = Visibility.Collapsed };
@@ -176,7 +186,7 @@ namespace RobotWin.Studio.Modeling
         private void OnEditorChanged(ModelChange change)
         {
             if ((change & (ModelChange.Geometry | ModelChange.Mode)) != 0) Rebuild();
-            else if (_ed.Mode == EditorMode.Edit && (change & ModelChange.Selection) != 0) RefreshEditMesh();
+            else if (_ed.Mode == EditorMode.Edit && (change & ModelChange.Selection) != 0) RefreshEditMesh(false);
             else RefreshOverlays();
         }
 
@@ -384,14 +394,19 @@ namespace RobotWin.Studio.Modeling
             RefreshOverlays();
         }
 
-        private void BuildEntry(Entry e)
+        private void BuildEntry(Entry e, bool shape = true)
         {
-            e.Tri = e.Mesh.Triangulate(out e.TriFace);
-            e.Bvh = null;
-            e.Edges = null;
-            e.World = _ed.Doc.WorldMatrix(e.Obj);
-            e.Inverse = e.World.Inverse();
-            e.InvalidateWorld();
+            if (shape || e.Edges == null)
+            {
+                e.Tri = e.Mesh.Triangulate(out e.TriFace);
+                e.Bvh = null;
+                e.Edges = null;
+                e.AllLines = e.SharpLines = e.ChosenLines = e.Points = e.ChosenPoints = null;
+                e.World = _ed.Doc.WorldMatrix(e.Obj);
+                e.Inverse = e.World.Inverse();
+                e.InvalidateWorld();
+            }
+
             e.Visual.Content = BuildModel(e);
             e.Visual.Transform = new MatrixTransform3D(ModelGeometry.ToMatrix(e.World));
         }
@@ -488,12 +503,17 @@ namespace RobotWin.Studio.Modeling
         }
 
         /// <summary>Rebuilds the edited object's geometry (vertex moves, extrude preview …).</summary>
-        public void RefreshEditMesh()
+        public void RefreshEditMesh() => RefreshEditMesh(true);
+
+        /// <param name="shape">False: only what is chosen changed (the triangles and edges stay).</param>
+        private void RefreshEditMesh(bool shape)
         {
             var a = _ed.Active;
             if (a == null || !_entries.TryGetValue(a.Id, out var e) || !e.IsEdit) return;
+            shape |= !ReferenceEquals(e.Mesh, _ed.EditMesh) || e.Mesh.Faces.Count != e.FacesThen || e.Mesh.Vertices.Count != e.VerticesThen;
             e.Mesh = _ed.EditMesh!;
-            BuildEntry(e);
+            (e.FacesThen, e.VerticesThen) = (e.Mesh.Faces.Count, e.Mesh.Vertices.Count);
+            BuildEntry(e, shape);
             RefreshOverlays();
         }
 
@@ -505,6 +525,7 @@ namespace RobotWin.Studio.Modeling
             using var timing = Shell.Perf.Measure("overlay lines");
             var rb = new Ribbons(Cam);
             bool editing = _ed.Mode == EditorMode.Edit;
+            bool onGpu = PutEdges();
             bool showAllWire = _ed.Shading != ShadingMode.Solid || _ed.WireOverlay;
             var sel = new HashSet<string>(_ed.Selected);
             foreach (var e in _entries.Values)
@@ -513,6 +534,7 @@ namespace RobotWin.Studio.Modeling
                 e.EnsureWorld();
                 bool selected = sel.Contains(e.Obj.Id);
                 bool active = e.Obj.Id == _ed.ActiveId;
+                if (onGpu) continue;
                 if (showAllWire && _ed.Shading == ShadingMode.Solid)
                 {
                     // CAD-style edge overlay: sharp (feature) edges and open borders only
@@ -529,7 +551,7 @@ namespace RobotWin.Studio.Modeling
                 if (selected && !editing && _ed.Shading == ShadingMode.Solid) Silhouette(rb, e, active ? ActiveColor : SelectColor);
             }
 
-            if (editing) EditOverlay(rb);
+            if (editing) EditOverlay(rb, onGpu);
             ModalOverlay(rb);
             MeasureOverlay(rb);
             _overlay3d.Content = rb.IsEmpty ? null : rb.Build();
@@ -626,11 +648,147 @@ namespace RobotWin.Studio.Modeling
             return Enumerable.Range(0, edges.Length).Where(i => length[i] * 2 >= Math.Max(1, least));
         }
 
-        private void EditOverlay(Ribbons rb)
+        // ================================================================ [gpu-cizgi] the edges on the GPU
+
+        private int _edgesKey;
+
+        /// <summary>
+        /// The parts' outlines and edges, laid out on the GPU: put there again only when a shape, what is chosen or the look changes, not as the view
+        /// turns. False where the GPU does not draw the view: they are laid out here then, as many as a frame bears.
+        /// </summary>
+        private bool PutEdges()
+        {
+            if (!_gpu.Drawn)
+            {
+                if (_edges3d.Content != null) _edges3d.Content = null;
+                _edgesKey = 0;
+                return false;
+            }
+
+            bool editing = _ed.Mode == EditorMode.Edit, solid = _ed.Shading == ShadingMode.Solid;
+            var chosen = new HashSet<string>(_ed.Selected);
+            var key = new HashCode();
+            key.Add(_ed.Shading);
+            key.Add(_ed.WireOverlay);
+            key.Add(_ed.Element);
+            foreach (var e in _entries.Values)
+            {
+                e.EnsureWorld();
+                key.Add(RuntimeHelpers.GetHashCode(e.Edges!));
+                key.Add(e.World);
+                key.Add(chosen.Contains(e.Obj.Id) ? e.Obj.Id == _ed.ActiveId ? 2 : 1 : 0);
+                key.Add(e.IsEdit);
+                if (e.IsEdit) key.Add(ChosenKey());
+            }
+
+            int now = key.ToHashCode();
+            if (now == _edgesKey && _edges3d.Content != null) return true;
+            _edgesKey = now;
+            var all = new Model3DGroup();
+            foreach (var e in _entries.Values)
+            {
+                bool selected = chosen.Contains(e.Obj.Id), active = e.Obj.Id == _ed.ActiveId;
+                var own = new Model3DGroup { Transform = new MatrixTransform3D(ModelGeometry.ToMatrix(e.World)) };
+                if (e.IsEdit)
+                {
+                    own.Children.Add((e.AllLines ??= LinesOf(e, null)).Draw(WireColor, 1.1, Render.LineSet.Which.All));
+                    int what = ChosenKey();
+                    if (e.ChosenLines == null || e.Chosen != what) (e.ChosenLines, e.ChosenPoints, e.Chosen) = (LinesOf(e, ChosenEdges(e)), null, what);
+                    if (e.ChosenLines.Indices.Length > 0) own.Children.Add(e.ChosenLines.Draw(SelectColor, 1.8, Render.LineSet.Which.All));
+                    if (_ed.Element == ElementMode.Vertex)
+                    {
+                        own.Children.Add((e.Points ??= PointsOf(e, null)).Draw(WireColor, 4.5, Render.LineSet.Which.All));
+                        if (_ed.SelVerts.Count > 0) own.Children.Add((e.ChosenPoints ??= PointsOf(e, _ed.SelVerts)).Draw(ActiveColor, 6, Render.LineSet.Which.All));
+                    }
+                }
+                else
+                {
+                    if (!solid) own.Children.Add((e.AllLines ??= LinesOf(e, null)).Draw(selected ? active ? ActiveColor : SelectColor : WireLight, selected ? 1.4 : 1.0, Render.LineSet.Which.All));
+                    else if (_ed.WireOverlay) own.Children.Add((e.SharpLines ??= LinesOf(e, i => e.Edges![i] is var (_, _, one, two) && (two < 0 || e.WN![one].Dot(e.WN[two]) < FeatureCos))).Draw(SharpColor, 1.3, Render.LineSet.Which.All));
+                    if (selected && !editing && solid) own.Children.Add((e.AllLines ??= LinesOf(e, null)).Draw(active ? ActiveColor : SelectColor, 3.0, Render.LineSet.Which.Outline));
+                }
+
+                all.Children.Add(own);
+            }
+
+            all.Freeze();
+            _edges3d.Content = all;
+            return true;
+        }
+
+        private static readonly Color SharpColor = Color.FromRgb(0x14, 0x15, 0x19);
+
+        /// <summary>What is chosen of the edited mesh, as one number.</summary>
+        private int ChosenKey()
+        {
+            int sum = 0;   // (whatever order the sets give them in)
+            foreach (int v in _ed.SelVerts) sum += HashCode.Combine(v, 1);
+            foreach (int f in _ed.SelFaces) sum += HashCode.Combine(f, 2);
+            return HashCode.Combine(sum, _ed.SelVerts.Count, _ed.SelFaces.Count, _ed.Element);
+        }
+
+        private Func<int, bool> ChosenEdges(Entry e)
+        {
+            if (_ed.Element != ElementMode.Face)
+            {
+                var vs = _ed.SelectedVertexSet();
+                return i => vs.Contains(e.Edges![i].A) && vs.Contains(e.Edges[i].B);
+            }
+
+            var edges = new HashSet<long>();
+            foreach (int f in _ed.SelFaces)
+                if (f < e.Mesh.Faces.Count && e.Mesh.Faces[f] is var loop)
+                    for (int k = 0; k < loop.Length; k++) edges.Add(PolyMesh.EdgeKey(loop[k], loop[(k + 1) % loop.Length]));
+            return i => edges.Contains(PolyMesh.EdgeKey(e.Edges![i].A, e.Edges[i].B));
+        }
+
+        /// <summary>A mesh's points, each with how long its shortest edge is; those asked for are shown however near they stand.</summary>
+        private static Render.LineSet PointsOf(Entry e, ICollection<int>? which)
+        {
+            static System.Numerics.Vector3 F(Vec3 v) => new System.Numerics.Vector3((float)v.X, (float)v.Y, (float)v.Z);
+            if (which != null) return Render.LineSet.Dots(which.Where(v => v < e.Mesh.Vertices.Count).Select(v => (F(e.Mesh.Vertices[v]), float.MaxValue)).ToList());
+            var near = new float[e.Mesh.Vertices.Count];
+            Array.Fill(near, 1e9f);
+            foreach (var (a, b, _, _) in e.Edges!)
+            {
+                float length = (float)(e.Mesh.Vertices[a] - e.Mesh.Vertices[b]).Length;
+                (near[a], near[b]) = (Math.Min(near[a], length), Math.Min(near[b], length));
+            }
+
+            return Render.LineSet.Dots(near.Select((d, v) => (F(e.Mesh.Vertices[v]), d)).ToList());
+        }
+
+        /// <summary>A mesh's edges, or those of them asked for, in its own frame.</summary>
+        private static Render.LineSet LinesOf(Entry e, Func<int, bool>? which)
+        {
+            static System.Numerics.Vector3 F(Vec3 v) => new System.Numerics.Vector3((float)v.X, (float)v.Y, (float)v.Z);
+            var normal = new System.Numerics.Vector3[e.Mesh.Faces.Count];
+            Each(normal.Length, f => normal[f] = F(PolyMesh.NewellNormal(e.Mesh.Faces[f], e.Mesh.Vertices).Normalized()));
+            var none = new System.Numerics.Vector3(float.NaN);
+            var list = new List<(System.Numerics.Vector3, System.Numerics.Vector3, System.Numerics.Vector3, System.Numerics.Vector3)>(which == null ? e.Edges!.Length : 64);
+            for (int i = 0; i < e.Edges!.Length; i++)
+            {
+                if (which != null && !which(i)) continue;
+                var (a, b, one, two) = e.Edges[i];
+                list.Add((F(e.Mesh.Vertices[a]), F(e.Mesh.Vertices[b]), normal[one], two < 0 ? none : normal[two]));
+            }
+
+            return Render.LineSet.From(list);
+        }
+
+        private void EditOverlay(Ribbons rb, bool onGpu)
         {
             var a = _ed.Active;
             if (a == null || !_entries.TryGetValue(a.Id, out var e)) return;
             e.EnsureWorld();
+            if (onGpu)
+            {
+                if (_ed.Element == ElementMode.Face)
+                    foreach (int f in _ed.SelFaces)
+                        if (f < e.WC!.Length) rb.Dot(e.WC[f], ActiveColor, 5);
+                return;
+            }
+
             var vs = _ed.SelectedVertexSet();
             bool face = _ed.Element == ElementMode.Face;
             var selFaces = face ? _ed.SelFaces : new HashSet<int>(_ed.SelectedFaceList());

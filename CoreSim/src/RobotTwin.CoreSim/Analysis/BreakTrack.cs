@@ -71,10 +71,10 @@ namespace RobotTwin.CoreSim.Analysis
                 if (physics.PiecesOf(id) is not { } pieces) continue;
                 var stage = Stages.LastOrDefault(s => string.Equals(s.ObjectId, id, StringComparison.OrdinalIgnoreCase));
                 var bends = physics.Bends.Where(b => !b.Parted && string.Equals(b.ObjectId, id, StringComparison.OrdinalIgnoreCase)).ToList();
-                if (stage == null || stage.Meshes.Count != pieces.Count || stage.Bends.Count != bends.Count || pieces.Where((p, i) => !ReferenceEquals(stage.Meshes[i], p.Shown)).Any())
+                if (stage == null || stage.Meshes.Count != pieces.Count || stage.Bends.Count != bends.Count || pieces.Where((p, i) => !ReferenceEquals(stage.Meshes[i], p.Now(physics.DrawsBreaksAhead))).Any())
                 {
                     stage = new Stage { ObjectId = id };
-                    stage.Meshes.AddRange(pieces.Select(p => p.Shown));
+                    stage.Meshes.AddRange(pieces.Select(p => p.Now(physics.DrawsBreaksAhead)));
                     stage.Numbers.AddRange(pieces.Select(p => p.Number));
                     int Of(SceneBody body) => Enumerable.Range(0, pieces.Count).First(i => ReferenceEquals(pieces[i].Body, body));
                     foreach (var b in bends)

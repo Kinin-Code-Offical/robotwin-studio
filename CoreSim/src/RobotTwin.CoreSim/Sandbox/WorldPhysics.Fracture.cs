@@ -43,11 +43,43 @@ namespace RobotTwin.CoreSim.Sandbox
 
             internal MeshModel Base
             {
-                get => _base ?? Mesh;
-                set => _base = value;
+                get
+                {
+                    lock (_drawn)
+                    {
+                        if (_drawing != null)
+                        {
+                            if (_drawing.Value[_place] is { } made) (_base = made).InWhole = Mesh.InWhole;
+                            _drawing = null;
+                        }
+
+                        return _base ?? Mesh;
+                    }
+                }
+                set
+                {
+                    lock (_drawn) (_base, _drawing) = (value, null);
+                }
             }
 
             private MeshModel? _shown, _base;
+            private readonly object _drawn = new object();
+            private Lazy<MeshModel?[]>? _drawing;
+            private int _place;
+
+            /// <summary>[kirik-yuzey] Its broken surface is made when it is first asked for: one of those a break left.</summary>
+            internal void Draw(Lazy<MeshModel?[]> all, int place) => (_drawing, _place) = (all, place);
+
+            /// <summary>[kirik-yuzey] As it can be drawn now: while a view that does not wait (<see cref="WorldPhysics.DrawsBreaksAhead"/>) has its surface made, as the plain cut.</summary>
+            internal MeshModel Now(bool ahead) => _shown ?? (ahead && _drawing is { IsValueCreated: false } ? Mesh : Base);
+
+            /// <summary>Where its middle stood in the whole part, for what it is and, once made, for how it is drawn.</summary>
+            internal void Stood(Vec3 at)
+            {
+                Mesh.InWhole = at;
+                lock (_drawn)
+                    if (_base != null) _base.InWhole = at;
+            }
         }
 
         /// <summary>A break: when, where (world), across what, and what it took.</summary>
@@ -532,6 +564,13 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var half = whole.Clone();
                 MeshCut.Bisect(half, point * mm, normal, null, side, true);
+                if (!half.IsClosed)
+                {
+                    // (a cut through a corner that was there leaves it twice, or on an edge of the next face: the piece stood open there)
+                    half.Weld(1e-4);
+                    half.RemoveDegenerateFaces(1e-10);
+                    half.FixTJunctions(1e-4);
+                }
 
                 // faces that share a corner are one piece
                 var root = Enumerable.Range(0, half.Vertices.Count).ToArray();
@@ -574,7 +613,10 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (_broken.TryGetValue(part.Item.Object.Id, out var many) && many.Count >= MostFragments) return null;
             var it = part.Item;
-            var meshes = CutApart(part.Mesh, at.Centre, at.Normal);
+            var crack = bend ? null : CrackOf(part, at, load);   // [kirik-yuzey] Sandbox/WorldPhysics.Cracks.cs
+            var star = bend ? null : StarOf(body, part, at, load, knock);
+            var meshes = star != null && Wedges(part.Mesh, star) is { } wedges ? wedges : CutApart(part.Mesh, crack?.Point ?? at.Centre, crack?.Normal ?? at.Normal);
+            if (star != null && meshes.Count < star.Cracks.Count) star = null;
             var made = new List<(MeshModel Mesh, MassProperties Mass)>();
             double volume = 0;
             foreach (var m in meshes)
@@ -601,6 +643,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 pieces.Add(b);
                 for (int v = 0; v < made[i].Mesh.Vertices.Count; v++) made[i].Mesh.Vertices[v] -= centre;   // in its own frame
             }
+
+            var drawn = Drawing(part, body, star, crack, Enumerable.Range(0, pieces.Count).Select(i => (made[i].Mesh, pieces[i].ModelOffset)).ToList());
 
             // (the bends that hang on it by its fixed end: their place in it)
             var hanging = _bends.Where(b => !b.Parted && ReferenceEquals(b.Joint.Through, body)).Select(b => (b.Joint, body.Orientation.InverseRotate(b.Point - body.Position))).ToList();
@@ -661,7 +705,9 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int i = 0; i < pieces.Count; i++)
             {
                 var b = i == main ? body : pieces[i];
-                list.Add(new BrokenPiece { Body = b, Mesh = made[i].Mesh, Number = ++_pieces });
+                var piece = new BrokenPiece { Body = b, Mesh = made[i].Mesh, Number = ++_pieces };
+                if (drawn != null) piece.Draw(drawn, i);
+                list.Add(piece);
                 if (i == main) continue;
                 b.Tag = body.Tag;
                 b.CollisionLayer = body.CollisionLayer;
@@ -671,6 +717,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 (it.Broken ??= new List<SceneBody>()).Add(b);
             }
 
+            // (in as many as it may be, none of them parts again: each was still solved to its end at every blow, for a break that could not come)
+            if (list.Count >= MostFragments && !part.Bends)
+                foreach (var x in list) _breakables[x.Body] = null;
+
             foreach (var (joint, at1) in hanging) Hang(joint, PieceAt(at1) is var on && on == main ? body : pieces[on]);   // [canli-hasar]
             if (it.Object.Kind == WorldObjectKind.Board)   // [kirilma-kart] Sandbox/WorldPhysics.Boards.cs
                 CutBoard(it, body, at.Centre, at.Normal, Enumerable.Range(0, pieces.Count).Select(i => (i == main ? body : pieces[i], pieces[i].ModelOffset)).ToList());
@@ -678,7 +728,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Settle(it, body, order.Select(i => i == main ? body : pieces[i]).ToList(), order.Select(i => pieces[i].ModelOffset).ToList());   // [kirilma-sonuclari] Sandbox/WorldPhysics.Pieces.cs
             foreach (var x in list)
             {
-                x.Mesh.InWhole = OwnerOf(it, x.Body).Centre;
+                x.Stood(OwnerOf(it, x.Body).Centre);
                 LookOf(it, x);
                 Scene.Wake(x.Body);
             }

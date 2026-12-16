@@ -40,6 +40,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public Vec3 V { get; internal set; }
         public double Area { get; internal set; }
+
+        /// <summary>[kirik-yuzey] How long its outline is, its hollows' with it (m).</summary>
+        public double Around { get; internal set; }
         public double Iuu { get; internal set; }
         public double Ivv { get; internal set; }
         public double Iuv { get; internal set; }
@@ -76,7 +79,16 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The moment (about U and V, over the stress) of the section flowing about each line through its middle, every 7.5° round from a principal axis.</summary>
-        internal (double U, double V)[] Plastic { get; set; } = Array.Empty<(double, double)>();
+        internal (double U, double V)[] Plastic
+        {
+            get => _plastic ??= Flow?.Invoke() ?? Array.Empty<(double, double)>();
+            set => _plastic = value;
+        }
+
+        private (double U, double V)[]? _plastic;
+
+        /// <summary>Works the line out when it is first asked for: what breaks before it flows never does, and it took half of a plate's sections' time.</summary>
+        internal Func<(double U, double V)[]>? Flow { get; set; }
 
         /// <summary>[canli-hasar] What the section stands against a moment about one direction of it (a unit vector, body frame): a bend, or a twist along its normal.</summary>
         internal (SectionYield Yield, Vec3 Turns) YieldAbout(Vec3 about, bool twist, Analysis.Fem.StructuralMaterial m)
@@ -322,6 +334,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 Normal = axis, U = u, V = v, Area = area, Centre = foot + u * cu + v * cv,
                 Iuu = svv - area * cv * cv, Ivv = suu - area * cu * cu, Iuv = suv - area * cu * cv,
+                Around = cuts.Sum(x => Math.Sqrt((x.Q.U - x.P.U) * (x.Q.U - x.P.U) + (x.Q.V - x.P.V) * (x.Q.V - x.P.V))),
                 Outline = cuts.Select(x => (x.P.U - cu, x.P.V - cv)).Distinct().ToArray()
             };
 
@@ -349,7 +362,7 @@ namespace RobotTwin.CoreSim.Mechanics
             s.Zv = Plastic(p => p.U, p => p.V);
             double principal = 0.5 * Math.Atan2(2 * s.Iuv, s.Iuu - s.Ivv);
             double About(double turn) => Plastic(p => p.V * Math.Cos(turn) - p.U * Math.Sin(turn), p => p.U * Math.Cos(turn) + p.V * Math.Sin(turn));
-            s.Plastic = Enumerable.Range(0, 48).Select(i =>
+            s.Flow = () => Enumerable.Range(0, 48).Select(i =>
             {
                 // the moment along the line is ∫|distance to it|dA, and across it how that changes as the line turns
                 double turn = -principal + i * Math.PI / 24, along = About(turn), across = (About(turn + 1e-4) - About(turn - 1e-4)) / 2e-4;

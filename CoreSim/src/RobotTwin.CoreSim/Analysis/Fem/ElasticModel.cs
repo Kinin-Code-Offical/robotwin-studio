@@ -793,7 +793,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var fixedDof = inertiaRelief && !HasUserSupports ? ThreeTwoOne() : Fixed;
             if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
             {
-                _factor = SkylineCholesky.TryFactor(k, fixedDof, cancel, cores);
+                _factor = DirectFactor.TryFactor(k, Mesh.Nodes, fixedDof, cancel, cores, MostFactor);
                 _factorOf = k;
                 _factorFixed = (bool[])fixedDof.Clone();
                 _seenOf = k;
@@ -882,7 +882,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         // [f-render-hiz-2] the stiffness matrix factored for the held components it was last solved with
-        private SkylineCholesky? _factor;
+        private DirectFactor? _factor;
+
+        /// <summary>[genis-carpan] The entries a wide part's factor may take (0: as many as one part alone may): fewer where many parts' are kept at once.</summary>
+        internal long MostFactor { get; set; }
         private SparseMatrix? _factorOf, _seenOf;
         private bool[]? _factorFixed, _seenFixed;
 
@@ -918,7 +921,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 // gradients would (a slender part: 61 000 unknowns factored and solved in 1.9 s against 4.3 s of CG)
                 if (ReferenceEquals(_seenOf, k) && Same(_seenFixed, fixedDof) || FactorPays(k, fixedDof))
                 {
-                    _factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
+                    _factor = DirectFactor.TryFactor(k, Mesh.Nodes, fixedDof, cancel, most: MostFactor);
                     _factorOf = k;
                     _factorFixed = (bool[])fixedDof.Clone();
                 }
@@ -941,12 +944,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>
         /// [f-render-hiz-2] Whether factoring K costs less than the conjugate gradients it saves: its multiply–adds against
         /// <see cref="CgIterationsWeighed"/> iterations of about two per nonzero each, its envelope within the memory allowed.
-        /// A part a few elements thick factors (its envelope narrow); a block does not (its envelope fills in).
+        /// A part a few elements thick factors (its envelope narrow). [genis-carpan] One as wide as it is long is cut up instead, and that pays wherever
+        /// it has the room: a rubber cone of 104 000 unknowns factored in 1.2 s, and one solution of it took the conjugate gradients 5 to 14 s.
         /// </summary>
-        private static bool FactorPays(SparseMatrix k, bool[] fixedDof)
+        private bool FactorPays(SparseMatrix k, bool[] fixedDof)
         {
-            if (SkylineCholesky.Cost(k, fixedDof) is not { } cost || cost.Entries > SkylineCholesky.MaxEntries) return false;
-            return cost.MultiplyAdds < CgIterationsWeighed * 2.0 * k.NonZeros;
+            if (SkylineCholesky.Cost(k, fixedDof) is not { } cost) return false;
+            if (cost.Entries <= SkylineCholesky.MaxEntries) return cost.MultiplyAdds < CgIterationsWeighed * 2.0 * k.NonZeros;
+            return k.Size >= MultigridFrom;
         }
 
         /// <summary>

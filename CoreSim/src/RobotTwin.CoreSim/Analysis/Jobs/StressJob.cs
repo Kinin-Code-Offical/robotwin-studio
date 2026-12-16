@@ -340,7 +340,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var mesh = made?.Mesh ?? TetMesh.FromSolid(part.Solid, CellOf(part, s), 2);
                 var model = made?.Model.Beside() ?? On(mesh);
                 if (made == null) models.Keep(part, mesh, model.Beside());
-                return new BlowResponse(part.Solid, mesh, model.Beside(), true, On, mat.Yield, s, cancel);
+                return new BlowResponse(part.Solid, mesh, model.Beside(), true, On, mat.Yield, s, cancel, many: true);
             });
         }
 
@@ -357,6 +357,16 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         private static StressResult RunTet(PartGeometry part, StructuralMaterial mat, AnalysisSettings s, StressResult result, IReadOnlyList<LoadSample> loads, List<int> instants,
             CancellationToken cancel, Action<double>? progress, StressModels? models)
         {
+            // how far this part is: its mesh, how it swings under its blows, its moments
+            bool struck = instants.Any(i => loads[i].Struck);
+            double far = 0, meshed = struck ? 0.3 : 0.4, swung = struck ? 0.75 : meshed;
+            var telling = new object();
+            void Tell(double at)
+            {
+                lock (telling)
+                    if (at > far) progress?.Invoke(far = at);
+            }
+
             double h = CellOf(part, s);
             var made = models?.Of(part);
             var mesh = made?.Mesh ?? TetMesh.FromSolid(part.Solid, h, 2);
@@ -385,7 +395,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 return m;
             }
 
+            Tell(0.8 * meshed);
             var model = made?.Model.Beside() ?? On(mesh);
+            Tell(meshed);
             StressFrame[] frames = Array.Empty<StressFrame>();
 
             // [darbe-yuku] each instant's loads; at a blow those of the moment the part is strained most, with how it swings then
@@ -435,8 +447,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             void Blows()
             {
                 if (!asked.Any(a => a.Loads.Struck)) return;
+                model.PrepareDirect(relief, cancel, s.Cores);   // [genis-carpan] factored here, once: the blows' own and every instant after go by it
                 BlowResponse Make() => new BlowResponse(part.Solid, mesh, model.Beside(), relief, On, baseYield, s, cancel);
                 var blow = models?.Once(part, Make) ?? Make();
+                Tell(meshed + 0.3 * (swung - meshed));
+                blow.Progress = at => Tell(meshed + (0.3 + 0.6 * at) * (swung - meshed));
                 // [montaj-kipleri] the blows on what it is joined to, each worked out once for every part, before the cores share the moments
                 var joined = models?.Joined;
                 var light = new bool[asked.Length];
@@ -518,12 +533,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var fixedDof = relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed;
                 var moved = new double[few.Count][];
                 int done = 0, all = few.Count + own.Length;
-                var gate = new object();
-                void Step()
-                {
-                    int n = System.Threading.Interlocked.Increment(ref done);
-                    lock (gate) progress?.Invoke((double)n / all);
-                }
+                void Step() => Tell(swung + (1 - swung) * System.Threading.Interlocked.Increment(ref done) / all);
 
                 void Solve(ElasticModel em, int q)
                 {

@@ -205,6 +205,8 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(false, 20)]
         [InlineData(false, 120)]
         [InlineData(true, 20)]
+        [InlineData(false, 6000)]   // [hizli-donus] several radians a substep: a splinter knocked off
+        [InlineData(false, 20000)]
         public void ABodyNothingTouchesKeepsItsAngularMomentumExactly(bool welded, double spin)
         {
             var s = new PhysicsScene { Gravity = Vec3.Zero, AirDensity = 0 };

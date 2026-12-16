@@ -69,6 +69,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             public SparseMatrix? Matrix;
             public (double[] Frequencies, List<double[]> Shapes)? Smooth;   // [kip-hiz]
+            public (bool[] Fixed, bool Free, ModalResult Modes, double[] Off)? Modes;   // [genis-carpan] the last found, and how near each is
         }
 
         private KeptMass _mass = new KeptMass();   // shared by the models beside it
@@ -131,6 +132,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             int n = DofCount;
             fixedDof ??= new bool[n];
             free = free || !fixedDof.Any(f => f);
+            if (near == null && Found(count, fixedDof, free, settle) is { } found) return found;
             var result = new ModalResult();
             var rigid = free ? RigidMotions(mass) : new List<(double[] V, double[] Mv)>();
             int held = fixedDof.Count(f => f), q = Math.Min(n - held - rigid.Count, count + Math.Max(6, Math.Min(count, 12)));
@@ -222,7 +224,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             // [f-render-hiz-2] K + αM factored once (it is the same every round): each solve is two triangular sweeps, the vectors
             // shared by the cores; too wide to factor, conjugate gradients under a multigrid
-            var factor = Numerics.SkylineCholesky.TryFactor(a, fixedDof, cancel);
+            var factor = Numerics.DirectFactor.TryFactor(a, Mesh.Nodes, fixedDof, cancel, most: MostFactor);
             var last = new double[q];
             var lambda = new double[q];
             var phi = new double[q, q];
@@ -230,6 +232,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             bool done = factor == null && n >= MultigridFrom && ElasticMultigrid.TryBuild(a, Mesh.Nodes, fixedDof, cancel) is { } grid
                         && ModesTogether(k, mass, grid, alpha, ref x, lambda, Math.Min(q, count), fixedDof, rigid, settle, result, cancel, progress);
             if (!done && factor == null) Straighten(x);
+            double[]? left;
+            // [genis-carpan] factored: the modes out of every vector solved for so far, where the part has room for them
+            if (factor != null && n - held - rigid.Count >= KeptFrom * q && ModesKept(factor, k, mass, x, Math.Min(known, q / 2), lambda, Math.Min(q, count), fixedDof, rigid, settle, result, cancel, progress, out var kept, out left))
+                (x, done) = (kept, true);
+            else left = null;
             for (int it = 1; it <= 60 && !done; it++)
             {
                 cancel.ThrowIfCancellationRequested();
@@ -294,7 +301,24 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 result.Shapes.Add(x[j].Select(v => (float)v).ToArray());
             }
 
+            if (left != null)
+                lock (_mass) _mass.Modes = ((bool[])fixedDof.Clone(), free, result, left);
             return result;
+        }
+
+        /// <summary>[genis-carpan] The first of the modes last found for the same supports, where they are near enough: a blow's are the report's too.</summary>
+        private ModalResult? Found(int count, bool[] fixedDof, bool free, double settle)
+        {
+            lock (_mass)
+            {
+                if (_mass.Modes is not { } had || had.Free != free || had.Modes.Frequencies.Count < count || !Same(had.Fixed, fixedDof)) return null;
+                for (int j = 0; j < count; j++)
+                    if (!(had.Off[j] <= settle)) return null;
+                var its = new ModalResult { RigidModes = had.Modes.RigidModes, Iterations = had.Modes.Iterations, Converged = true };
+                its.Frequencies.AddRange(had.Modes.Frequencies.Take(count));
+                its.Shapes.AddRange(had.Modes.Shapes.Take(count));
+                return its;
+            }
         }
 
         /// <summary>

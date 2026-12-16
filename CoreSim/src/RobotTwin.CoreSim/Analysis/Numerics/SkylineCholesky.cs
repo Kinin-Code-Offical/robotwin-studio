@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
     /// in milliseconds. <see cref="TryFactor"/> declines a matrix whose envelope would not fit the memory allowed, or one that
     /// is not positive definite; the caller then keeps its iterative solver.
     /// </summary>
-    public sealed class SkylineCholesky
+    public sealed class SkylineCholesky : DirectFactor
     {
         /// <summary>The largest envelope factored (entries): 40 million doubles, 320 MB.</summary>
         public const long MaxEntries = 40_000_000;
@@ -44,13 +44,13 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         }
 
         /// <summary>[hf-render] The same factor for another thread: what is stored is shared, a solve's own room is not.</summary>
-        public SkylineCholesky Beside() => new SkylineCholesky(_size, _order, _first, _start, _l);
+        public override DirectFactor Beside() => new SkylineCholesky(_size, _order, _first, _start, _l);
 
         /// <summary>The unknowns factored (the free ones).</summary>
-        public int Count => _n;
+        public override int Count => _n;
 
         /// <summary>The envelope's entries stored.</summary>
-        public long Entries => _l.LongLength;
+        public override long Entries => _l.LongLength;
 
         /// <summary>
         /// Factors <paramref name="a"/> over its unknowns not in <paramref name="fixedDof"/>; null when its envelope is over
@@ -231,7 +231,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         }
 
         /// <summary>x = A⁻¹·b over the free unknowns (held ones set to zero).</summary>
-        public void Solve(double[] b, double[] x)
+        public override void Solve(double[] b, double[] x)
         {
             var y = _work;
             for (int i = 0; i < _n; i++) y[i] = b[_order[i]];
@@ -263,7 +263,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// [kip-hiz] x = A⁻¹·b for many right sides: eight (two vector widths) go through the factor together, as long as reading it takes the time one of them
         /// would, and the cores share the groups. The arithmetic of each is the same on any width.
         /// </summary>
-        public void Solve(double[][] b, double[][] x)
+        public override void Solve(double[][] b, double[][] x)
         {
             int wide = 2 * Vector<double>.Count;
             System.Threading.Tasks.Parallel.For(0, (b.Length + wide - 1) / wide, () => new Vector<double>[2 * _n], (g, _, y) =>

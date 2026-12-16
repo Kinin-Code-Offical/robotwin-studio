@@ -75,12 +75,69 @@ SamplerState LinearClamp : register(s4);
 Texture2D    ReliefMap : register(t8);   // rgb: the surface's tilt (tangent space), a: its height; mapped as the picture
 SamplerComparisonState ShadowCmp : register(s1);
 
-struct VSIn  { float3 Pos : POSITION; float3 Nrm : NORMAL; float2 Uv : TEXCOORD0; uint Object : OBJECT; };
+struct VSIn  { float3 Pos : POSITION; float3 Nrm : NORMAL; float2 Uv : TEXCOORD0; uint Object : OBJECT; uint Number : SV_VertexID; };
 struct PSIn  { float4 Pos : SV_POSITION; float3 WorldPos : TEXCOORD0; float3 Nrm : TEXCOORD1; float2 Uv : TEXCOORD2; float2 GlowUv : TEXCOORD4; nointerpolation uint Object : OBJECT; };
+
+// [gpu-cizgi] An edge of a mesh (Render/LineSet.cs): Pos one of its ends, Nrm the way to the other, Uv the two faces' normals packed.
+float3 Unfolded(float packed)
+{
+    float2 p = float2(floor(packed / 1024), fmod(packed, 1024)) / 1023 * 2 - 1;
+    float3 n = float3(p, 1 - abs(p.x) - abs(p.y));
+    if (n.z < 0) n.xy = (1 - abs(n.yx)) * (n.xy >= 0 ? 1 : -1);
+    return normalize(n);
+}
+
+PSIn EdgeVertex(VSIn v, ObjectData ob)
+{
+    PSIn o = (PSIn)0;
+    o.Object = v.Object;
+    o.Pos = float4(0, 0, -1, 1);   // (not drawn)
+    float3 here = mul(float4(v.Pos, 1), ob.World).xyz, there = mul(float4(v.Pos + v.Nrm, 1), ob.World).xyz;
+    bool second = (v.Number & 2) != 0;
+    bool side = ((v.Number ^ (v.Number >> 1)) & 1) != 0;
+    if (dot(v.Nrm, v.Nrm) == 0)
+    {
+        // a point: a square round it, unless its next one would touch it
+        float4 at = mul(float4(here, 1), ViewProj);
+        if (at.w <= 0) return o;
+        float unit = length(mul(float4(1, 0, 0, 0), ob.World).xyz) * length(float3(ViewProj._11, ViewProj._21, ViewProj._31)) * AoSize.x / 2 / at.w;
+        if (v.Uv.x * unit < 2 * ob.Optics.y) return o;
+        at.xy += float2(second ? 1 : -1, side ? 1 : -1) * ob.Optics.y / AoSize.xy * at.w;
+        at.z = min(at.w, at.z * 1.002);
+        o.Pos = at;
+        o.WorldPos = here;
+        o.Nrm = float3(0, 0, 1);
+        return o;
+    }
+
+    if (ob.Optics.w > 0.5 && v.Uv.y < 1.5e6)
+    {
+        float3 look = (here + there) / 2 - CameraPos;
+        float3 one = mul(float4(Unfolded(v.Uv.x), 0), ob.NormalMatrix).xyz, two = mul(float4(Unfolded(v.Uv.y), 0), ob.NormalMatrix).xyz;
+        if (dot(one, look) < 0 == dot(two, look) < 0) return o;
+    }
+
+    float4 a = mul(float4(here, 1), ViewProj), b = mul(float4(there, 1), ViewProj);
+    float near = 1e-4 * max(abs(a.w), abs(b.w));
+    if (a.w <= near && b.w <= near) return o;
+    if (a.w < near) a = lerp(a, b, (near - a.w) / (b.w - a.w));   // the part of it before the eye
+    if (b.w < near) b = lerp(b, a, (near - b.w) / (a.w - b.w));
+    float2 along = (b.xy / b.w - a.xy / a.w) * AoSize.xy / 2;
+    float length2 = dot(along, along);
+    if (length2 < 0.6) return o;   // (under a pixel: a fine mesh seen from afar is not a black one)
+    float2 across = float2(-along.y, along.x) / sqrt(length2) * (second ? -1 : 1) * (side ? 1 : -1);
+    a.xy += across * ob.Optics.y / AoSize.xy * a.w;
+    a.z = min(a.w, a.z * 1.0015);   // over the faces it lies between
+    o.Pos = a;
+    o.WorldPos = here;
+    o.Nrm = float3(0, 0, 1);
+    return o;
+}
 
 PSIn VS(VSIn v)
 {
     ObjectData ob = Objects[v.Object];
+    if (ob.Optics.z > 0.5) return EdgeVertex(v, ob);
     PSIn o;
     float4 wp = mul(float4(v.Pos, 1), ob.World);
     o.WorldPos = wp.xyz;

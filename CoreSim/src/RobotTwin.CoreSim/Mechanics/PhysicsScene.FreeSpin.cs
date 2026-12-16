@@ -118,10 +118,35 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// A free body's spin after a time <paramref name="h"/>, from <paramref name="w0"/> with the inertia
         /// <paramref name="inertia"/> it starts with (world frame): <paramref name="mid"/> is the spin its orientation turns
-        /// by, <paramref name="w1"/> the spin it ends with. False when the spin stays as it is (about a principal axis) or
-        /// turns too far in the step for the rule (over 2.4 rad).
+        /// by, <paramref name="w1"/> the spin it ends with. False when the spin stays as it is (about a principal axis). [hizli-donus] One that
+        /// turns farther in the step than the rule is good for (over 2 rad) takes it in as many turns of a radian: a splinter at 6000 rad/s was left
+        /// to the solver's own spin there, and its angular momentum went wherever that took it.
         /// </summary>
         internal static bool FreeTurn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1)
+        {
+            double far = w0.Length * h;
+            if (!(far > 2)) return Turn(inertia, w0, h, out mid, out w1);
+            mid = w1 = w0;
+            if (!(far < 1000) || !(w0.Cross(inertia * w0).Length * h > 1e-13 * (inertia * w0).Length)) return false;   // NaN too
+            int parts = (int)Math.Ceiling(far);
+            double part = h / parts;
+            var all = Quat.Identity;
+            for (int i = 0; i < parts; i++)
+            {
+                var turned = Mat3.FromColumns(all.Rotate(Vec3.UnitX), all.Rotate(Vec3.UnitY), all.Rotate(Vec3.UnitZ));
+                if (!Turn(turned * inertia * turned.Transpose(), w1, part, out var by, out var next)) (by, next) = (w1, w1);
+                all = (Quat.Identity.Spun(by, part) * all).Normalized();
+                w1 = next;
+            }
+
+            // (the one spin that brings it where it ends)
+            var axis = new Vec3(all.X, all.Y, all.Z);
+            double size = axis.Length;
+            mid = size > 0 ? axis * (2 * Math.Atan2(size, all.W) / (size * h)) : Vec3.Zero;
+            return true;
+        }
+
+        private static bool Turn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1)
         {
             mid = w1 = w0;
             var l0 = inertia * w0;

@@ -99,14 +99,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             // [ag-kenar] a round wall on cells as large as it is thick can leave a hollow no node reaches (a tube a wall and a half of a cell
             // thick came out cut half through at 45°): the cells a fifth finer, until none is deeper than a few tenths of a cell
             double cell = h;
+            int idle = 0;
             for (int t = 0; t < 3 && mesh.Deepest > DeepestHollow * mesh.ElementSize && mesh.Elements.Count < 60000; t++)
             {
                 var finer = Lay(solid, cell *= 0.8, order, maxCells, null, null, null, null);
                 // [koni-ag] deeper than a whole cell and no better on finer ones: not a hollow between the cells but a model whose shells
                 // run through each other; finer ones yet cost and change nothing
                 bool hopeless = mesh.Deepest > mesh.ElementSize && finer.Deepest > 0.95 * mesh.Deepest;
-                if (finer.Deepest < mesh.Deepest) mesh = finer;
-                if (hopeless) break;
+                // [kama-ucu] and worth its cost only where it is smoother for its cells as well: corners that the cells climb in steps stay a third
+                // of a cell deep on any, and a circuit board's mesh went from 3700 elements to 25 000 for nothing
+                double rough = finer.Deepest / finer.ElementSize;
+                if (rough <= DeepestHollow || rough < 0.8 * mesh.Deepest / mesh.ElementSize) (mesh, idle) = (finer, 0);
+                else idle++;
+                if (hopeless || idle == 2) break;
             }
 
             return mesh;

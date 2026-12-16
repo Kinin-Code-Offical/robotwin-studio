@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis;
+using RobotTwin.CoreSim.Analysis.Fem;
+using RobotTwin.CoreSim.Analysis.Geometry;
+using RobotTwin.CoreSim.Analysis.Jobs;
+using RobotTwin.CoreSim.Analysis.Numerics;
+using RobotTwin.CoreSim.Mechanics;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests.Analysis
+{
+    /// <summary>[genis-carpan] The factor of a part as wide as it is long: cut across its middle over and over, each piece a dense matrix of its own.</summary>
+    public class NestedCholeskyTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public NestedCholeskyTests(ITestOutputHelper output) => _out = output;
+
+        private static ElasticModel Ball(double across, double nu = 0.3)
+        {
+            var material = StructuralMaterial.For("ÇELİK").Clone();
+            material.Nu = nu;
+            var model = new ElasticModel(TetMesh.FromSolid(new SphereSolid(Vec3.Zero, 0.01), 0.01 / across, 2), material);
+            model.Assemble();
+            return model;
+        }
+
+        private static double[] Any(int n, int seed)
+        {
+            var rng = new Random(seed);
+            return Enumerable.Range(0, n).Select(_ => rng.NextDouble() - 0.5).ToArray();
+        }
+
+        private static double Off(double[] a, double[] b) => a.Zip(b, (u, v) => Math.Abs(u - v)).Max() / a.Max(Math.Abs);
+
+        /// <summary>Where the band fits as well, both give one answer, rubber's near-incompressible stiffness included; held unknowns stay at zero.</summary>
+        [Theory]
+        [InlineData(0.3)]
+        [InlineData(0.48)]
+        public void ItSolvesWhatTheBandSolves(double nu)
+        {
+            var model = Ball(2.5, nu);
+            var held = model.ThreeTwoOne();
+            var band = SkylineCholesky.TryFactor(model.Stiffness!, held)!;
+            var cut = NestedCholesky.TryFactor(model.Stiffness!, model.Mesh.Nodes, held)!;
+            Assert.Equal(band.Count, cut.Count);
+            var b = Any(model.DofCount, 5);
+            var (x, y) = (new double[b.Length], new double[b.Length]);
+            band.Solve(b, x);
+            cut.Solve(b, y);
+            _out.WriteLine($"{model.DofCount} unknowns: band {band.Entries / 1e6:0.0} M, cut {cut.Entries / 1e6:0.0} M; apart by {Off(x, y):G3}");
+            Assert.InRange(Off(x, y), 0, 1e-8);
+            for (int i = 0; i < held.Length; i++)
+                if (held[i]) Assert.Equal(0, y[i]);
+        }
+
+        /// <summary>A ball the band will not take: K·x is the right side again; on one core or on all, and many together or each alone, the answer is one.</summary>
+        [Fact]
+        public void AWideBallIsFactoredTheSameOnAnyCores()
+        {
+            var model = Ball(8);
+            var held = model.ThreeTwoOne();
+            Assert.Null(SkylineCholesky.TryFactor(model.Stiffness!, held));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var all = DirectFactor.TryFactor(model.Stiffness!, model.Mesh.Nodes, held)!;
+            _out.WriteLine($"{model.DofCount} unknowns, {all.Entries / 1e6:0.0} M entries, {watch.Elapsed.TotalSeconds:0.00} s");
+            Assert.IsType<NestedCholesky>(all);
+            Assert.True(all.Entries < NestedCholesky.MaxEntries);
+            var one = DirectFactor.TryFactor(model.Stiffness!, model.Mesh.Nodes, held, cores: 1)!;
+            var b = Enumerable.Range(0, 11).Select(i => Any(model.DofCount, i)).ToArray();
+            var x = b.Select(v => new double[v.Length]).ToArray();
+            all.Solve(b, x);
+            for (int r = 0; r < b.Length; r++)
+            {
+                var (alone, single) = (new double[b[r].Length], new double[b[r].Length]);
+                all.Solve(b[r], alone);
+                one.Beside().Solve(b[r], single);
+                Assert.Equal(alone, single);
+                Assert.InRange(Off(alone, x[r]), 0, 1e-9);
+                var back = new double[alone.Length];
+                model.Stiffness!.Multiply(alone, back);
+                double off = 0;
+                for (int i = 0; i < back.Length; i++)
+                    if (!held[i]) off = Math.Max(off, Math.Abs(back[i] - b[r][i]));
+                Assert.InRange(off, 0, 1e-8);
+            }
+        }
+
+        /// <summary>What it cannot take it declines: a stiffness that gives way (nothing holds the part), and one past the room it is allowed.</summary>
+        [Fact]
+        public void ItDeclinesWhatItCannotFactor()
+        {
+            var model = Ball(2.5);
+            var k = model.Stiffness!;
+            var held = model.ThreeTwoOne();
+            Assert.Null(NestedCholesky.TryFactor(k, model.Mesh.Nodes, held, most: 1000));
+            for (int i = 0; i < k.Values.Length; i++) k.Values[i] = -k.Values[i];
+            Assert.Null(NestedCholesky.TryFactor(k, model.Mesh.Nodes, held));
+        }
+
+        /// <summary>
+        /// A single part's stress tells how far it is while its mesh is made and its modes are looked for: it stood at nothing for minutes, and the render
+        /// looked as if it had stopped.
+        /// </summary>
+        [Fact]
+        public void AStruckPartTellsHowFarItIsAllTheWay()
+        {
+            var part = new PartGeometry
+            {
+                ObjectId = "C", Name = "C", Solid = new BoxSolid(Vec3.Zero, new Vec3(0.03, 0.03, 0.03)), MaterialName = "KAUÇUK", Shape = "box", Size = new Vec3(0.03, 0.03, 0.03), Mass = 0.2
+            };
+            var blow = new Vec3(0, 0, -400);
+            var load = new LoadSample { Time = 0.1, Mass = part.Mass, BlowAt = 1e-3 };
+            load.Loads.Add((new Vec3(0, 0, 0.03), blow, LoadSample.KindContact));
+            load.Blows.Add(new LoadSample.Blow(blow, 2e-3, 0, 3, part.Mass));
+            var told = new List<double>();
+            var s = new AnalysisSettings { Stress = true, StressInstants = 1, StressTargetCells = 200 };
+            var r = StressJob.Run(part, s, new[] { load }, default, told.Add);
+            _out.WriteLine(string.Join(" ", told.Select(p => p.ToString("0.00"))));
+            Assert.Single(r.Frames);
+            Assert.True(told.Count >= 3);
+            Assert.True(told.Zip(told.Skip(1), (a, b) => b > a).All(x => x), "only on");
+            Assert.Equal(1, told[^1], 6);
+        }
+    }
+}

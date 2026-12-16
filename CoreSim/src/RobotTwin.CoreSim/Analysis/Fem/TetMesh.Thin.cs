@@ -281,7 +281,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         if (-solid.Distance(At((near + far) / 2)) < 0.35 * thick) return;
                         double step = 0.05 * thick;
                         var n = solid.Gradient(At(near + step), step / 2);
-                        if (n.Dot(solid.Gradient(At(far - step), step / 2)) > -0.94) return;
+                        var m = solid.Gradient(At(far - step), step / 2);
+                        if (n.Dot(m) > -0.94) return;
+                        // [kama-ucu] faces that close on each other meet thick / |n + m| further on, the way n + m points: where that is nearer
+                        // than a cell, this is the last of a wedge, thinner the nearer its edge one looks, and the wall before it has the cells
+                        // it needs. Cut for its own sake, every pass found a thinner one: a tail's trailing edge came to 0.03 mm cells, and the
+                        // tail to 70 000 elements for 23 000
+                        var close = n + m;
+                        if (close.Length > 1e-3)
+                        {
+                            double Along(int i) => Math.Abs(i == 0 ? close.X : i == 1 ? close.Y : close.Z) / close.Length;
+                            if (thick / close.Length < Along(u) * du + Along(v) * dv + Along(axis) * widest) return;
+                        }
+
                         double Part(int i) => Math.Abs(i == 0 ? n.X : i == 1 ? n.Y : n.Z);
                         if (Part(axis) < 0.6) return;   // [koni-ag] the faces nearest its two ends are not the ones it goes through (a corner's): no wall, and none to cut to nothing
                         // along the wall its cells climb with it: one that climbs more than the wall is thick meets the next only

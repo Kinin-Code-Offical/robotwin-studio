@@ -69,6 +69,9 @@ namespace RobotWin.Studio.Render
             public int LastUsed;
             public EventHandler? OnChanged;
 
+            /// <summary>[gpu-cizgi] Edges, not a surface: how wide (px) and which of them.</summary>
+            public LineSet? Lines;
+
             /// <summary>[lod] Coarser versions of a heavy mesh, finest first (null: none); they share its vertices.</summary>
             public Lod[]? Lods;
         }
@@ -1247,6 +1250,7 @@ namespace RobotWin.Studio.Render
                 }
 
                 _objectData[i] = Object(it, gm);
+                if (gm.Lines is { } set) _objectData[i].Optics = new Vector4(0, set.WidthPx, 1, set.Draws == LineSet.Which.Outline ? 1 : 0);
                 // [instancing] its pictures, looked up once for the frame (the sort and the draw both need them)
                 _drawAlbedo[i] = it.Material.Albedo is { } a && Texture(a.Image) is { } at ? at.View : null;
                 _drawGlow[i] = it.Material.Glow is { } g && Texture(g.Image) is { } gt ? gt.View : null;
@@ -1842,6 +1846,13 @@ namespace RobotWin.Studio.Render
 
             if (_cacheOnly) return null;   // [per-render] not read by Queue: empty (as the UI thread found it)
 
+            if (mesh.GetValue(LineSet.OfProperty) is LineSet { Indices.Length: > 0 } lines)
+            {
+                gm = _meshes[mesh] = new GpuMesh { Id = ++_nextMeshId, Lines = lines };
+                Upload(gm, lines.Vertices, lines.Indices, lines.Min, lines.Max);
+                return gm;
+            }
+
             var positions = mesh.Positions;
             int n = positions.Count;
             if (n == 0) return null;
@@ -1935,6 +1946,14 @@ namespace RobotWin.Studio.Render
                 _meshes[mesh] = gm;
             }
 
+            Upload(gm, data, indices, min, max);
+            if (mesh.IsFrozen && indices.Length / 3 >= LodMinTriangles && !(bool)mesh.GetValue(Annotation.PassingProperty)) BuildLods(gm, data, indices, min, max);
+            gm.UvBounds = uMin <= uMax ? new System.Windows.Rect(uMin, vMin, Math.Max(1e-9, uMax - uMin), Math.Max(1e-9, vMax - vMin)) : new System.Windows.Rect(0, 0, 1, 1);
+            return gm;
+        }
+
+        private void Upload(GpuMesh gm, float[] data, int[] indices, Vector3 min, Vector3 max)
+        {
             // Into buffers big enough, taken from those other meshes gave back when there are (no new allocation per cable per frame).
             int vertexBytes = data.Length * 4, indexBytes = indices.Length * 4;
             if (gm.Vertices == null || gm.VertexBytes < vertexBytes)
@@ -1955,11 +1974,8 @@ namespace RobotWin.Studio.Render
             gm.Min = min;
             gm.Max = max;
             ReleaseLods(gm);
-            if (mesh.IsFrozen && indices.Length / 3 >= LodMinTriangles && !(bool)mesh.GetValue(Annotation.PassingProperty)) BuildLods(gm, data, indices, min, max);
-            gm.UvBounds = uMin <= uMax ? new System.Windows.Rect(uMin, vMin, Math.Max(1e-9, uMax - uMin), Math.Max(1e-9, vMax - vMin)) : new System.Windows.Rect(0, 0, 1, 1);
             gm.Dirty = false;
             gm.LastUsed = _frame;
-            return gm;
         }
 
         /// <summary>

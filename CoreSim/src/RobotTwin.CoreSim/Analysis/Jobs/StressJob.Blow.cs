@@ -245,6 +245,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
             private const int MostModes = 40;
 
+            /// <summary>Told how far its modes are, while they are looked for.</summary>
+            public Action<double>? Progress { get; set; }
+
             internal const int MostMoments = 600;
 
             private readonly TetMesh _mesh;
@@ -259,18 +262,18 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             private double _asked;           // the frequency they were asked up to
             private double[]? _smooth;       // its frequencies from above
 
-            public BlowResponse(Solid solid, TetMesh mesh, ElasticModel model, bool free, Func<TetMesh, ElasticModel> on, double yield, AnalysisSettings s, CancellationToken cancel)
+            /// <param name="many">Other parts' are kept beside it (parts joined together): its factor then takes no more room than a narrow part's.</param>
+            public BlowResponse(Solid solid, TetMesh mesh, ElasticModel model, bool free, Func<TetMesh, ElasticModel> on, double yield, AnalysisSettings s, CancellationToken cancel, bool many = false)
             {
+                if (many) model.MostFactor = Numerics.SkylineCholesky.MaxEntries;
                 // the modes a blow wakes are the part's long waves: where its mesh is too wide to factor, a coarser one has them as well
-                if (!model.PrepareDirect(free, cancel, s.Cores))
+                for (int cells = 700; !model.PrepareDirect(free, cancel, s.Cores) && cells > 150; cells /= 2)
                 {
                     var size = solid.Bounds.Size;
-                    var coarse = TetMesh.FromSolid(solid, Math.Pow(Math.Max(1e-12, size.X * size.Y * size.Z) / 700, 1.0 / 3), 2);
-                    if (coarse.Elements.Count > 0 && coarse.Nodes.Count < mesh.Nodes.Count)
-                    {
-                        (mesh, model) = (coarse, on(coarse));
-                        model.PrepareDirect(free, cancel, s.Cores);
-                    }
+                    var coarse = TetMesh.FromSolid(solid, Math.Pow(Math.Max(1e-12, size.X * size.Y * size.Z) / cells, 1.0 / 3), 2);
+                    if (coarse.Elements.Count == 0 || coarse.Nodes.Count >= mesh.Nodes.Count) continue;
+                    (mesh, model) = (coarse, on(coarse));
+                    if (many) model.MostFactor = Numerics.SkylineCholesky.MaxEntries;
                 }
 
                 _mesh = mesh;
@@ -349,6 +352,18 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             private ModalResult? _strainedOf;
             private double[][]? _strainedIn;
 
+            private double[][] Strains(ModalResult modes)
+            {
+                var to = new double[modes.Shapes.Count][];
+                System.Threading.Tasks.Parallel.For(0, to.Length, i =>
+                {
+                    var bare = _model.Beside();
+                    bare.ThermalStrain = 0;
+                    to[i] = bare.StressOf(Array.ConvertAll(modes.Shapes[i], v => (double)v)).Stress;
+                });
+                return to;
+            }
+
             /// <summary>The stress each of these modes has, gone by one.</summary>
             public double[][] ModeStress(ModalResult? modes)
             {
@@ -357,9 +372,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 {
                     if (!ReferenceEquals(_strainedOf, modes))
                     {
-                        var bare = _model.Beside();
-                        bare.ThermalStrain = 0;
-                        (_strainedOf, _strainedIn) = (modes, modes.Shapes.Select(x => bare.StressOf(Array.ConvertAll(x, v => (double)v)).Stress).ToArray());
+                        (_strainedOf, _strainedIn) = (modes, Strains(modes));
                     }
 
                     return _strainedIn!;
@@ -404,7 +417,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                             count = (int)Math.Min(MostModes, Math.Max(_modes.Frequencies.Count + 4, more));
                         }
 
-                        var m = _model.NaturalFrequencies(count, _free ? null : _model.Fixed, _free, _cancel, null, Near, _modes);
+                        var m = _model.NaturalFrequencies(count, _free ? null : _model.Fixed, _free, _cancel, Progress, Near, _modes);
                         _asked = m.Frequencies.Count < count ? double.PositiveInfinity : m.Frequencies[m.Frequencies.Count - 1];
                         _modes = m;
                         _strained = null;
@@ -412,9 +425,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
                     if (_strained == null)
                     {
-                        var bare = _model.Beside();
-                        bare.ThermalStrain = 0;
-                        _strained = _modes.Shapes.Select(x => bare.StressOf(Array.ConvertAll(x, v => (double)v)).Stress).ToArray();
+                        _strained = Strains(_modes);
                     }
 
                     return (_modes, _strained);
@@ -512,14 +523,17 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 strained.CopyTo(all, parts);
                 double[] best = Array.Empty<double>();
                 double most = -1, moment = first;
-                foreach (double t in moments)
+                var reached = new (double Stress, double[] Share)[moments.Length];
+                System.Threading.Tasks.Parallel.For(0, moments.Length, k =>
                 {
-                    _cancel.ThrowIfCancellationRequested();
+                    if (_cancel.IsCancellationRequested) return;
                     var share = new double[all.Length];
-                    for (int c = 0; c < parts; c++) course[c].At(t, share, c, parts);
-                    double v = Largest(before, all, share);
-                    if (v > most) (most, moment, best) = (v, t, share);
-                }
+                    for (int c = 0; c < parts; c++) course[c].At(moments[k], share, c, parts);
+                    reached[k] = (Largest(before, all, share), share);
+                });
+                _cancel.ThrowIfCancellationRequested();
+                for (int k = 0; k < moments.Length; k++)
+                    if (reached[k].Stress > most) (most, moment, best) = (reached[k].Stress, moments[k], reached[k].Share);
 
                 // how the part swings then: each mode's own acceleration, −ω² of what it is ahead of the loads
                 SwingLoad? swing = null;

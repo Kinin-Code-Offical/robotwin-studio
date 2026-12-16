@@ -153,7 +153,7 @@ namespace RobotWin.Studio.World
             _ => MeshVisual.MaterialColor(material ?? "PLA")
         };
 
-        private static Color ParseColor(string? hex, Color fallback)
+        internal static Color ParseColor(string? hex, Color fallback)
         {
             if (string.IsNullOrWhiteSpace(hex)) return fallback;
             try

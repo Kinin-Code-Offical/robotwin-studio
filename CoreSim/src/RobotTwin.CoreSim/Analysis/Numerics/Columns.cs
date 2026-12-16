@@ -111,6 +111,33 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             return true;
         }
 
+        /// <summary><paramref name="v"/> (<paramref name="mv"/>: M times each) without what they have of <paramref name="s"/>, orthonormal in M with <paramref name="ms"/> M times each.</summary>
+        public static void Without(double[][] v, double[][] mv, System.Collections.Generic.IReadOnlyList<double[]> s, System.Collections.Generic.IReadOnlyList<double[]> ms)
+        {
+            if (s.Count == 0) return;
+            var c = new double[v.Length][];
+            Parallel.For(0, v.Length, j => c[j] = Dots(ms, v[j], false));
+            Blocks(v[0].Length, (at, count) =>
+            {
+                for (int j = 0; j < v.Length; j++)
+                    for (int t = 0; t < s.Count; t++)
+                    {
+                        Add(v[j].AsSpan(at, count), -c[j][t], s[t].AsSpan(at, count));
+                        Add(mv[j].AsSpan(at, count), -c[j][t], ms[t].AsSpan(at, count));
+                    }
+            });
+        }
+
+        /// <summary>The products of each of <paramref name="a"/> with <paramref name="b"/>.</summary>
+        public static double[] Dots(System.Collections.Generic.IReadOnlyList<double[]> a, double[] b, bool cores = true)
+        {
+            var to = new double[a.Count];
+            if (cores) Parallel.For(0, to.Length, i => to[i] = Dot(a[i], b));
+            else
+                for (int i = 0; i < to.Length; i++) to[i] = Dot(a[i], b);
+            return to;
+        }
+
         /// <summary>New vectors Σ from[c]·phi[c, j], as many as there are old ones.</summary>
         public static double[][] Combine(double[][] from, double[,] phi) => Combine(from, phi, from.Length, 0);
 

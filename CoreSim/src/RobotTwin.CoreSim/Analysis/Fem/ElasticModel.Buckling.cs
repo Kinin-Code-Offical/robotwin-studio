@@ -126,7 +126,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
-            var factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
+            var factor = DirectFactor.TryFactor(k, Mesh.Nodes, fixedDof, cancel, most: MostFactor);
             var y = new double[n];
             var last = new double[q];
             var mu = new double[q];

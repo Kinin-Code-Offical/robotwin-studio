@@ -24,9 +24,9 @@ namespace RobotWin.Studio.Analysis
         private readonly TextBlock _loadingWhat = new TextBlock { FontSize = 13, Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0xD9, 0xDE)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         private readonly WrapPanel _loadingChips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         private readonly TextBlock _loadingPhase = new TextBlock { FontSize = 14, Foreground = Brushes.White, Margin = new Thickness(0, 14, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly ProgressBar _loadingBar = new ProgressBar { Height = 6, Maximum = 1, Width = 460, HorizontalAlignment = HorizontalAlignment.Left };
+        private readonly ProgressBar _loadingBar = new ProgressBar { Height = 6, Maximum = 1, Width = 460, HorizontalAlignment = HorizontalAlignment.Left, Foreground = Brushes.White, Background = Frozen(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)) };
         private readonly TextBlock _loadingLeft = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xD8, 0xD9, 0xDE)), Margin = new Thickness(0, 6, 0, 0) };
-        private readonly ToggleButton _loadingLogButton = new ToggleButton { Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 4, 12, 6) };
+        private readonly Button _loadingLogButton = new Button { Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 4, 12, 6) };
         private readonly Button _loadingCancel = new Button { Padding = new Thickness(12, 4, 12, 6) };
         private readonly TextBox _loadingLog = new TextBox
         {
@@ -70,8 +70,7 @@ namespace RobotWin.Studio.Analysis
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
             _loadingLogButton.Content = Lang.T("Günlük");
             _loadingLogButton.ToolTip = null;
-            _loadingLogButton.Checked += (_, _) => _loadingLogCard.Visibility = Visibility.Visible;
-            _loadingLogButton.Unchecked += (_, _) => _loadingLogCard.Visibility = Visibility.Collapsed;
+            _loadingLogButton.Click += (_, _) => _loadingLogCard.Visibility = _loadingLogCard.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             _loadingCancel.Content = Lang.T("İptal et");
             _loadingCancel.Click += (_, _) => _cancel?.Cancel();
             buttons.Children.Add(_loadingLogButton);
@@ -133,12 +132,12 @@ namespace RobotWin.Studio.Analysis
             {
                 _loggedPhase = phase;
                 _loggedStep = step;
-                Log(phase);
+                Log(Lang.T(phase));
             }
             else if (step > _loggedStep)
             {
                 _loggedStep = step;
-                Log(string.Format(CultureInfo.CurrentCulture, "  %{0}", step * 10));
+                Log("  " + Lang.T(string.Format(CultureInfo.CurrentCulture, "%{0}", step * 10)));
             }
         }
 
@@ -157,7 +156,7 @@ namespace RobotWin.Studio.Analysis
             _loadingTitle.Text = failure;
             _loadingPhase.Text = string.Empty;
             _loadingCancel.IsEnabled = false;
-            _loadingLogButton.IsChecked = true;
+            OpenLoadingLog();
             // a click anywhere but the log lets the view back
             _loading.MouseLeftButtonDown += Dismiss;
             void Dismiss(object? sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -192,7 +191,7 @@ namespace RobotWin.Studio.Analysis
         };
 
         /// <summary>The loading screen's log open from the start (snapshots).</summary>
-        public void OpenLoadingLog() => _loadingLogButton.IsChecked = true;
+        public void OpenLoadingLog() => _loadingLogCard.Visibility = Visibility.Visible;
 
         // ================================================================ the first render's choice
 

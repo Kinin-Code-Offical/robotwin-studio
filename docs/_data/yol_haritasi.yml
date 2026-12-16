@@ -6535,7 +6535,10 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-16
+    kanit: CoreSim/src/RobotTwin.CoreSim/Mechanics/CrackSurface.cs; Modeling/RoughCut.cs; Sandbox/WorldPhysics.Cracks.cs; BrokenSurfaceTests
+    not: 'Gevrek parça en büyük asal çekmeye dik ayrılıyor (burulan çubukta 45°), cam levha vurulan yerden 4-14 çatlakla yıldız gibi dağılıyor, sayı hızın kareköküyle artıyor. Yüzey malzemesine göre: ayna ve pürüz, kıymık, çukurcuk ve dudak, tane, yırtık. Pürüzün boyları kalınlığın payları, ölçülmüş bir kırıkla karşılaştırılmadı. Çarpışma ve kütle çatlağın düzleminden gelir. Yüzey koşudan ayrı yapılır.'
   - id: akicilik-olcum
     baslik: 'Akıcılığın ölçüsü'
     ayrinti: 'Ortalama kare hızının yanında en kötü %1 ve %0,1 kareler, gerçek zaman oranı, kumandadan harekete gecikme, durumun yayınlanma gecikmesi ve çöp toplama duraklamaları --bench raporunda ve CI sınırlarında.'

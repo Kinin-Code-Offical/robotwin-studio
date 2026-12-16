@@ -217,6 +217,20 @@ sürer. Araba 37 → 16 s, mecanum 29 → 11 s; on parçanın en büyük gerilme
 `ElasticModel.ModalTogether.cs`): her turda vektör başına K ve M ile birer çarpım ve bir çok ızgara çevrimi. Bilyenin altı frekansı 43 → 6 s, Lamb'in kapalı
 sonucuna %0,4. Bağlı parçalar üçer üçer hazırlanır. Pencerenin kendi ayarlarıyla (bütün parçalar, doğal frekanslar) arabanın render'ı 83 → 36 s.
 
+**Geniş parçanın çarpanı (`genis-carpan`, 16 Aralık).** Eni boyu kadar olan parçada (bilye, koni, blok) bant bütünüyle dolar ve 40 milyon girdi sınırını aşar;
+her yük ve her kip yinelemeye kalıyordu. Kauçuk (ν 0,48) bir trafik konisinde tek çözüm 5–14 s, gerilmenin bütünü 157 s sürdü. `Numerics/NestedCholesky.cs` parçayı
+ortasından bir düğüm katmanıyla ikiye böler, yarıları yine böler; yarılar birbirini yalnız o katmanlardan bilir, dolan da yalnız katmanlardır (nested dissection).
+Her parça çevresindeki katmanlarla birlikte yoğun bir matristir (multifrontal). Kesit, her eksen boyunca bütün olası kesitler tek geçişte sayılıp en incesi alınarak
+seçilir: iki eleman katı arasından geçen kesit tek düğüm yüzeyidir, elemanların içinden geçen onun iki katı (145 → 109 milyon girdi). Koninin 104 bin bilinmeyeni 0,8 s'de
+çarpanlarına ayrılır. Toplamlar çekirdek sayısından bağımsız aynı sırada alınır: bir çekirdekle de hepsiyle de sonuç bit bit aynı.
+
+- `DirectFactor.TryFactor` bandı sığan parçada eskisi gibi `SkylineCholesky`'yi, sığmayanda bunu seçer; ikisi de olmazsa çok ızgaralı yineleme kalır (150 milyon girdi, 1,2 GB üstü).
+- Çarpanı olan parçanın kipleri `ElasticModel.ModalKept.cs` ile bulunur: her turda yalnız birkaç yöney çözülür, çözülenlerin hepsi tutulur (blok Lanczos). Kırk kip 468 çözüm yerine 144 çözüm ister.
+- Darbe için bulunan kipler rapordaki frekanslara da yeter; aynı matris iki kez ayrılmaz.
+- Sivri kenar duvar sayılmaz (`kama-ucu`, `TetMesh.Thin.cs`): iki yüzü birbirine bir hücreden yakında kavuşan yer kamanın ucudur. Duvar sayılınca her geçişte
+  daha incesi bulunuyor, uçağın kuyruğunda hücre 0,03 mm'ye, ağ 70 bin ögeye iniyordu (şimdi 23 bin); 304 bin bilinmeyenin çarpanı sığmadığı için render orada kalıyordu.
+- Birbirine bağlı parçaların çarpanları aynı anda bellekte durur: orada geniş çarpana da 40 milyon girdi sınırı geçer, sığmayan parçanın kipleri daha kaba ağdan alınır.
+
 ## Altıncı dilim: yorulma ve titreşim
 
 - **Yorulmanın çevrimleri** gerilmenin çizildiği 30 andan sayılıyordu. Saniyede 50 tur dönen mil bir çevrim bile görmüyordu (ömrü yüz kat uzun), sabit 40 MPa'nın üstündeki

@@ -62,7 +62,7 @@ namespace RobotWin.Studio.World
                     {
                         var at = new MatrixTransform3D();
                         var whole = Triangles(mesh, Enumerable.Range(0, mesh.TriangleCount));
-                        Model3D model = boards != null ? boards[look.Pieces.Count] : new GeometryModel3D(whole, front) { BackMaterial = back };
+                        Model3D model = boards != null ? boards[look.Pieces.Count] : Covered(it, mesh, whole) ?? new GeometryModel3D(whole, front) { BackMaterial = back };
                         model.Transform = at;
                         group.Children.Add(model);
                         look.Pieces.Add((mesh, model, whole.Bounds, at));
@@ -78,6 +78,21 @@ namespace RobotWin.Studio.World
                     look.Pieces[i].At.Matrix = m;
                 }
             }
+        }
+
+        /// <summary>[kirik-yuzey] A piece in its part's finish, the pattern going on where it ran over the whole part; null where the finish has none. (Laid on without its places it was one plain colour.)</summary>
+        private static Model3D? Covered(Item it, MeshModel mesh, MeshGeometry3D skin)
+        {
+            if (mesh.InWhole is not { } at || it.Object.Kind is not (WorldObjectKind.Body or WorldObjectKind.Model)) return null;
+            var off = new Vector3D(at.X, at.Y, at.Z);
+            var placed = new MeshGeometry3D { Positions = new Point3DCollection(skin.Positions.Select(p => p + off)), Normals = skin.Normals, TriangleIndices = skin.TriangleIndices };
+            var colour = ObjectModels.ParseColor(it.Object.Color, ObjectModels.MaterialColor(it.Object.Material));
+            var plain = new DiffuseMaterial(new System.Windows.Media.SolidColorBrush(colour));
+            var inner = new Model3DGroup { Children = { new GeometryModel3D(placed, plain) { BackMaterial = plain } } };
+            SurfaceLook.Apply(inner, it.Object, colour, it.Model.Heat);
+            if (inner.Children.Count == 1 && ReferenceEquals(((GeometryModel3D)inner.Children[0]).Material, plain)) return null;
+            inner.Transform = new TranslateTransform3D(-off);
+            return new Model3DGroup { Children = { inner } };
         }
 
         /// <summary>[secim-cizgi] An object's frame in its own axes: its box, or each piece's where it broke.</summary>

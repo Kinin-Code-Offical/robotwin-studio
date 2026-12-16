@@ -167,6 +167,7 @@ namespace RobotWin.Studio.World
                         Physics = WorldPhysics.Build(world, geometry, Circuit);
                         Physics.FollowCircuit(Simulator);   // [devre-defteri]
                     Physics.Fast = _fast;   // [h13]
+                    Physics.DrawsBreaksAhead = true;   // [kirik-yuzey] a broken surface is put on when it is ready: neither the run nor the window waits
                     Mark("fizik");
                     // Parts that start inside each other would be pushed apart violently: say which ones.
                     foreach (var (oa, ob, depth) in Physics.FindInterpenetrations(0.001))
