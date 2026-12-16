@@ -224,7 +224,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (s < 7200) return (s / 60).ToString("0.#", c) + " dk";
             if (s < 172800) return (s / 3600).ToString("0.#", c) + " saat";
             if (s < 3.15e7 * 2) return (s / 86400).ToString("0.#", c) + " gün";
-            return (s / 3.15e7).ToString("0.#", c) + " yıl";
+            return s < 3.15e10 ? (s / 3.15e7).ToString("0.#", c) + " yıl" : "1000 yıldan fazla";   // (a damage of 1e-35 gave a number of 27 digits)
         }
     }
 

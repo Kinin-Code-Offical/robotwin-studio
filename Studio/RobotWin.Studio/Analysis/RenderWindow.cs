@@ -1065,24 +1065,26 @@ namespace RobotWin.Studio.Analysis
             foreach (var th in r.Thermal) _heatPart.Items.Add(new ComboBoxItem { Content = th.Name, Tag = th });
             if (_heatPart.Items.Count > 0) _heatPart.SelectedIndex = 0;
             var log = new StringBuilder();
-            log.AppendLine(r.Settings.ToString());
+            string set = r.Settings.ToString();
+            int last = set.LastIndexOf(", ", StringComparison.Ordinal) + 2;   // the accuracy's name after it, with a comma of its own in its number
+            log.AppendLine(Shell.Lang.T(set.Substring(0, last - 2)) + ", " + Shell.Lang.T(set.Substring(last)));
             var uncertainty = Uncertainty(r);
             if (uncertainty.Count > 0)
             {
-                log.AppendLine("Sayısal belirsizlik:");
-                foreach (var line in uncertainty) log.AppendLine("  " + line);
+                log.AppendLine(Shell.Lang.T("Sayısal belirsizlik:"));
+                foreach (var line in uncertainty) log.AppendLine("  " + Shell.Lang.T(line));
             }
 
-            foreach (var l in r.Log) log.AppendLine(l);
+            foreach (var l in r.Log) log.AppendLine(Shell.Lang.T(l));
             foreach (var st in r.Stress)
             {
-                log.AppendLine($"[{st.Name}] {st.Method}, {st.Material}");
-                foreach (var note in st.Notes) log.AppendLine("  " + note);
+                log.AppendLine($"[{st.Name}] {st.Method}, {Shell.Lang.T(st.Material)}");
+                foreach (var note in st.Notes) log.AppendLine("  " + Shell.Lang.T(note));
             }
 
-            foreach (var a in r.AeroFrames.Where(a => a.Notes.Count > 0)) log.AppendLine($"[akış t={a.Time:0.00} s] " + string.Join(" ", a.Notes));
+            foreach (var a in r.AeroFrames.Where(a => a.Notes.Count > 0)) log.AppendLine(Shell.Lang.T($"[akış t={a.Time:0.00} s]") + " " + string.Join(" ", a.Notes.Select(Shell.Lang.T)));
             log.AppendLine();
-            foreach (var e in r.Events.Take(500)) log.AppendLine($"{e.Time,9:0.0000} s  {e.Source}: {e.Message}");
+            foreach (var e in r.Events.Take(500)) log.AppendLine($"{e.Time,9:0.0000} s  {e.Source}: {Shell.Lang.T(e.Message)}");
             foreach (var s in r.Serial.Take(500)) log.AppendLine($"{s.Time,9:0.0000} s  [{s.Board}] {s.Text.TrimEnd()}");
             _log.Text = log.ToString();
             FillAccuracy(r);
@@ -1251,28 +1253,30 @@ namespace RobotWin.Studio.Analysis
             _accuracy.SelectedItem = _accuracy.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is AccuracyPreset a && a == accuracy);
 
         private static string StepCheckLine(StepCheck sc) => sc.Chosen ? ChosenStepLine(sc) :
-            $"Zaman adımı: ilk {sc.Seconds:0.#} s yarım adımla ({SiValue.Format(sc.HalfStep, "s")}) yeniden: konum en çok {sc.PositionM * 1000:0.###} mm farklı"
-            + (sc.PositionObject != null ? $" ({sc.PositionObject})" : string.Empty)
-            + (sc.WorstChannel != null ? $", en çok değişen büyüklük %{sc.WorstRelative * 100:0.#} ({sc.WorstChannel})" : string.Empty)
-            + (sc.WorstRelative > 0.10 ? " — adıma duyarlı: daha yüksek doğrulukla render alın" : sc.WorstRelative > 0.02 ? " — adıma az duyarlı" : " — adımdan bağımsız sayılır");
+            Shell.Lang.T($"Zaman adımı: ilk {sc.Seconds:0.#} s yarım adımla ({SiValue.Format(sc.HalfStep, "s")}) yeniden: konum en çok {sc.PositionM * 1000:0.###} mm farklı")
+            + (sc.PositionObject != null ? $" ({sc.PositionObject})" : string.Empty) + MostChanged(sc.WorstChannel, sc.WorstRelative) + " — "
+            + Shell.Lang.T(sc.WorstRelative > 0.10 ? "adıma duyarlı: daha yüksek doğrulukla render alın" : sc.WorstRelative > 0.02 ? "adıma az duyarlı" : "adımdan bağımsız sayılır");
+
+        /// <summary>The quantity a check changed most, each part in the language in use: a channel's name in it would cut the sentence elsewhere.</summary>
+        private static string MostChanged(string? channel, double by) =>
+            channel == null ? string.Empty : ", " + Shell.Lang.T($"en çok değişen büyüklük %{by * 100:0.#}") + " (" + Shell.Lang.T(channel) + ")";
 
         /// <summary>[hf-render] The step the render chose, and what is left between it and the coarser one it was held against.</summary>
         private static string ChosenStepLine(StepCheck sc) =>
-            $"Zaman adımı: {SiValue.Format(sc.Step, "s")} seçildi, {SiValue.Format(sc.HalfStep, "s")} ile karşılaştırıldı · konum farkı {sc.PositionM * 1000:0.###} mm"
-            + (sc.LoadObject != null ? $" · en büyük yük farkı %{sc.LoadRelative * 100:0.#} ({sc.LoadObject})" : string.Empty)
-            + (sc.Settled ? string.Empty : " — adımla yakınsamıyor");
+            Shell.Lang.T($"Zaman adımı: {SiValue.Format(sc.Step, "s")} seçildi, {SiValue.Format(sc.HalfStep, "s")} ile karşılaştırıldı · konum farkı {sc.PositionM * 1000:0.###} mm")
+            + (sc.LoadObject != null ? " · " + Shell.Lang.T($"en büyük yük farkı %{sc.LoadRelative * 100:0.#} ({sc.LoadObject})") : string.Empty)
+            + (sc.Settled ? string.Empty : " — " + Shell.Lang.T("adımla yakınsamıyor"));
 
         /// <summary>[order] With the time-step check beside it: the order's effect on the paths as a share of the step's.</summary>
         private static string OrderAgainstStep(OrderCheck oc, StepCheck? sc) =>
             sc == null || !(sc.PositionM > 1e-9) ? string.Empty
-            : $" · konumda sıranın etkisi adımınkinin %{oc.PositionM / sc.PositionM * 100:0} kadarı";
+            : " · " + Shell.Lang.T($"konumda sıranın etkisi adımınkinin %{oc.PositionM / sc.PositionM * 100:0} kadarı");
 
         /// <summary>[order] The order check as one line, beside the time-step check's.</summary>
         private static string OrderCheckLine(OrderCheck oc) =>
-            $"Adım sırası: ilk {oc.Seconds:0.#} s mekanik önce yeniden: konum en çok {oc.PositionM * 1000:0.###} mm farklı"
-            + (oc.PositionObject != null ? $" ({oc.PositionObject})" : string.Empty)
-            + (oc.WorstChannel != null ? $", en çok değişen büyüklük %{oc.WorstRelative * 100:0.#} ({oc.WorstChannel})" : string.Empty)
-            + (oc.WorstRelative > 0.10 ? " — sıraya duyarlı: daha yüksek doğrulukla render alın" : oc.WorstRelative > 0.02 ? " — sıraya az duyarlı" : " — sıradan bağımsız sayılır");
+            Shell.Lang.T($"Adım sırası: ilk {oc.Seconds:0.#} s mekanik önce yeniden: konum en çok {oc.PositionM * 1000:0.###} mm farklı")
+            + (oc.PositionObject != null ? $" ({oc.PositionObject})" : string.Empty) + MostChanged(oc.WorstChannel, oc.WorstRelative) + " — "
+            + Shell.Lang.T(oc.WorstRelative > 0.10 ? "sıraya duyarlı: daha yüksek doğrulukla render alın" : oc.WorstRelative > 0.02 ? "sıraya az duyarlı" : "sıradan bağımsız sayılır");
 
         private void BuildPartList()
         {
@@ -1292,7 +1296,7 @@ namespace RobotWin.Studio.Analysis
                     Margin = new Thickness(0, 0, 0, 4),
                     Padding = new Thickness(8, 4, 8, 4),
                     Content = crit == null
-                        ? new TextBlock { Text = st.Name + " — " + string.Join(" ", st.Notes), TextWrapping = TextWrapping.Wrap }
+                        ? new TextBlock { Text = st.Name + " — " + string.Join(" ", st.Notes.Select(Shell.Lang.T)), TextWrapping = TextWrapping.Wrap }
                         : new TextBlock
                         {
                             Text = broke is { } at ? $"{st.Name} · {st.Material}\nt = {breaking?.Time ?? at:0.000} s'de kırıldı" + (breaking is { Value: > 0 } ? $": kesitte {SiValue.Format(breaking.Value, "Pa")}" : string.Empty) + $"\nkırılmadan önce en çok σ = {SiValue.Format(crit.MaxVonMises, "Pa")}" :

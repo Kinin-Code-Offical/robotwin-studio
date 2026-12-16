@@ -22,8 +22,8 @@ namespace RobotWin.Studio.Analysis
     /// </summary>
     public sealed partial class RenderWindow
     {
-        private readonly TextBlock _sensorText = new TextBlock { Foreground = Brushes.White, FontSize = 11.5, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.NoWrap };
-        private readonly Border _sensorCard = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 44, 8, 8), Padding = new Thickness(8, 6, 8, 6), IsHitTestVisible = false };
+        private readonly TextBlock _sensorText = new TextBlock { Foreground = Brushes.White, FontSize = 11.5, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap };
+        private readonly Border _sensorCard = new Border { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 44, 236, 8), Padding = new Thickness(8, 6, 8, 6), IsHitTestVisible = false };
         private static readonly DiffuseMaterial LidarHit = Frozen3D(Color.FromRgb(0xFF, 0x3B, 0x30));
         private static readonly EmissiveMaterial LidarRay = FrozenGlow(Color.FromArgb(0x55, 0xFF, 0x3B, 0x30));
 
@@ -111,7 +111,7 @@ namespace RobotWin.Studio.Analysis
             {
                 string who = group.Key.StartsWith("Sensörler/", StringComparison.Ordinal) ? group.Key.Substring(10) : group.Key;
                 var parts = group.Where(c => i < c.Count && double.IsFinite(c[i])).Take(8)
-                    .Select(c => Short(c.Label, who) + " " + c[i].ToString(Math.Abs(c[i]) >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (c.Unit.Length > 0 ? " " + c.Unit : string.Empty)).ToList();
+                    .Select(c => Lang.T(Short(c.Label, who)) + " " + c[i].ToString(Math.Abs(c[i]) >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (c.Unit.Length > 0 ? " " + c.Unit : string.Empty)).ToList();
                 if (parts.Count == 0) continue;
                 text.Append(who).Append(": ").AppendLine(string.Join(" · ", parts));
             }

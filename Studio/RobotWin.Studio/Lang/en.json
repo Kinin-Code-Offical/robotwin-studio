@@ -12889,9 +12889,22 @@
   "Sağdan Perspektif": "Right Perspective",
   "Sağdan Ortografik": "Right Orthographic",
   "Soldan Perspektif": "Left Perspective",
-  "Soldan Ortografik": "Left Orthographic"
+  "Soldan Ortografik": "Left Orthographic",
+  "dönüş hızı x": "turning rate x",
+  "dönüş hızı y": "turning rate y",
+  "dönüş hızı z": "turning rate z",
+  "çip sıcaklığı": "chip temperature",
+  "Döndürerek çoğalt": "Spin",
+  "Bağlıları seç": "Select linked",
+  "pil yaşlanması": "battery ageing",
+  "Düşen plaka": "Falling plate",
+  "1000 yıldan fazla": "more than 1000 years"
  },
  "patterns": {
+  "{…} yıl": "{0} years",
+  "[akış t={…} s]": "[air flow t={0} s]",
+  "en çok değişen büyüklük %{…}": "the quantity that changed most by {0}%",
+  "Pervaneler havaya itki diski olarak verildi (kayıttaki itkileri diskin hücrelerine momentum olarak eklenir; dönen kanatları çözülmez): {…}; en hızlı iz {…} m/s.": "The propellers are given to the air as thrust discs (the recorded thrust is added to the disc's cells as momentum; the turning blades are not solved): {0}; fastest wake {1} m/s.",
   "{…} akım çizgisi": "{0} streamlines",
   "Akış ({…}): {…}, hız 0 … {…} (mavi yavaş, kırmızı hızlı)": "Flow ({0}): {1}, speed 0 … {2} (blue slow, red fast)",
   "Sıvının yüzeye bastığı basınç: {…} yama, 0 … {…} (koşunun en yükseği)": "The liquid's pressure on the surface: {0} patches, 0 … {1} (the run's highest)",
