@@ -6207,7 +6207,16 @@ asamalar:
     kim: Fizik oturumu
     durum: bitti
     tarih: 2026-12-16
-    not: '16 Aralık: 560 × 192 hücrede adım 2,69 ms''den 0,37 ms''ye (7,3 kat); tek tek yolla bit bit aynı (CfdValidationTests.TheSectionsVectorPathIsTheScalarOneBitForBit). Tam analizde bu akış kuru dünyaların 30–80 saniyesinin 24–53''ünü tutuyordu.'
+    not: '16 Aralık: 560 × 192 hücrede adım 2,69 ms''den 0,37 ms''ye (7,3 kat); tek tek yolla bit bit aynı (CfdValidationTests.TheSectionsVectorPathIsTheScalarOneBitForBit). Tam analizde bu akış on kuru dünyanın 30–93 saniyesinin 24–53''ünü tutuyordu.'
+  - id: hava-hiz
+    baslik: 'Render''ın havası kartta kalır'
+    ayrinti: 'Render''ın 3B havası ekran kartında işlemciden yavaştı: kuvvetler dilim dilim tek iş parçacığında toplanıyor, bütün hava her adımda geri geliyor, değişmeyen hücreler her adımda karşılaştırılıyordu.'
+    alan: Performans
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: 1 saniyelik hava servo kolda 99 → 13 s, arabada (Referans) 266 → 38 s; işlemcide 59 ve 165 s. Kuvvetler bloklarda paralel toplanır, alanlar okununca gelir, iç kutunun havası kartta dolar, yalnız dokunulan hücreler karşılaştırılır (GpuAirTests, 9 test). Ölçüm ve düzen: tasarim/per-gpu.md.'
   - id: hf-kiyas
     baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
     ayrinti: 'Analitik sonuçlu kıyaslar (itilen blok, yuvarlanan küre, Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme, Fourier) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'

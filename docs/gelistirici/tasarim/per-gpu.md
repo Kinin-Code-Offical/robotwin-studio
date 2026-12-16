@@ -73,10 +73,16 @@ sonradan eklenebilir: çekirdeklerin girdi ve çıktı biçimi aynı tutulur.
 - 7 Aralık: **3B hava akışı GPU'da** (CoreSim/src/RobotTwin.CoreSim/Analysis/Cfd/Lbm3D.Gpu.cs).
   - Hücre başına bir iş parçacığı. CPU adımının her kuralı aynı sırayla: iç içe kutu, dünya kutusunun uzak alanı, kaygan
     taban, Zou–He basınç yüzleri, hız girişi, eğri ve hareketli duvar, düzenlenmiş çarpışma, Smagorinsky, sünger.
-  - Katıya bitişik her akışkan hücre 18 bağının kuvvetini ve bağın parçasını yazar. Kuvvetler dilim dilim ve parça parça,
-    CPU'nun sırasıyla toplanır (atomik yok).
+  - Katıya bitişik her akışkan hücre 18 bağının kuvvetini ve bağın parçasını yazar. Kuvvetler 32 hücrelik
+    bloklarda ve parça parça, hücrelerin sırasıyla toplanır; blokları CPU çift duyarlıkla birleştirir (atomik yok).
   - GPU'ya yalnız değişen gider: hücre alanları 4096'lık bloklar halinde karşılaştırılır. Yoğunluk ve hız CPU'da yalnız
     `Uncover` ve `Shift` ile değişir; bunlar işaretlenir.
+  - Hava kartta kalır (`hava-hiz`, 16 Aralık). `Ux`, `Uy`, `Uz` ve `Rho` karttan ancak okununca gelir; adım başına yalnız kuvvetler
+    döner. İç içe iki kutu aynı aygıttadır (`OnGpuOf`) ve içtekine giren hava orada doldurulur. Hücreleri yerleştiren kod neyi
+    yazdığını söyler (`Touch`), gerisi karşılaştırılmaz. Duman dört adımda bir ilerler (en çok hücrenin üçte biri).
+    - Önce her z dilimini tek iş parçacığı topluyordu: 82 saniyelik adımların 55'i buydu.
+    - Render'ın 1 saniyelik havası, RTX 5070 Laptop: servo kol 99 → 13 s, araba (Referans) 266 → 38 s. CPU'da 59 ve 165 s.
+      Karelerdeki kuvvet CPU'nunkinden en çok binde 2 ayrılır.
   - Derleyici notu: bir döngüde yerel diziye `continue` arkasından yazılan değerler kayboldu (hem kartta hem WARP'ta hepsi
     sıfır). Bağ başına iş tek dönüşlü bir işleve alındı; dizi her turda bir kez yazılıyor.
   - Derlenen çekirdekler işlem boyunca saklanır. İlk açılış 0,8 s, sonrakiler 0,25 s.

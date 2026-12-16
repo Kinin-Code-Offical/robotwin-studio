@@ -287,6 +287,105 @@ namespace RobotWin.Studio.Tests
             }
         }
 
+        /// <summary>A device that counts the bytes read back from it.</summary>
+        private sealed class Counted : IGpuDevice
+        {
+            private readonly IGpuDevice _inner;
+
+            public Counted(IGpuDevice inner) => _inner = inner;
+
+            public long Back { get; set; }
+
+            public string Name => _inner.Name;
+
+            public IGpuBuffer CreateBuffer(int count, int stride) => _inner.CreateBuffer(count, stride);
+
+            public IGpuKernel CreateKernel(string source, string entry) => _inner.CreateKernel(source, entry);
+
+            public void Dispatch(IGpuKernel kernel, int groupsX, int groupsY, int groupsZ, ReadOnlySpan<byte> constants, params IGpuBuffer[] buffers) =>
+                _inner.Dispatch(kernel, groupsX, groupsY, groupsZ, constants, buffers);
+
+            public void Upload<T>(IGpuBuffer buffer, ReadOnlySpan<T> data, int start = 0) where T : unmanaged => _inner.Upload(buffer, data, start);
+
+            public void Download<T>(IGpuBuffer buffer, Span<T> data, int start = 0) where T : unmanaged
+            {
+                Back += data.Length * System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
+                _inner.Download(buffer, data, start);
+            }
+
+            public void Dispose() => _inner.Dispose();
+        }
+
+        /// <summary>
+        /// [hava-hiz] Two nested boxes on one card keep their air there: a moving slab runs through the finer one's side, the box changes speed, a disc
+        /// pushes and cells are left, each step the CPU's, while only the forces come back until somebody reads the air.
+        /// </summary>
+        [Fact]
+        public void NestedBoxesKeepTheirAirOnTheCardUntilItIsRead()
+        {
+            using var card = Device();
+            if (card == null) return;
+            var device = new Counted(card);
+            LbmNest Make()
+            {
+                var coarse = new Lbm3D(36, 24, 24, 0.55, 0) { Sponge = 3, WorldBox = true, FarField = LbmFarField.Open, Smagorinsky = 0.17, AmbientX = 0.03 };
+                coarse.WallVelocity = new float[3 * coarse.Solid.Length];
+                var nest = new LbmNest(coarse, 9, 6, 6, 14, 12, 12);
+                nest.Fine.WallVelocity = new float[3 * nest.Fine.Solid.Length];
+                Lay(coarse, 9, false);
+                Lay(nest.Fine, 6, true);
+                return nest;
+
+                // a slab six coarse cells high through the finer box's lower side, going along x
+                void Lay(Lbm3D box, int top, bool fine)
+                {
+                    for (int i = 0; i < box.Solid.Length; i++)
+                    {
+                        int z = i / (box.Nx * box.Ny), y = i / box.Nx % box.Ny;
+                        if (z >= top || !fine && (y < 3 || y > 20)) continue;
+                        box.Solid[i] = true;
+                        box.WallVelocity![3 * i] = 0.02f;
+                    }
+                }
+            }
+
+            var (cpu, gpu) = (Make(), Make());
+            Assert.True(gpu.Coarse.UseGpu(device), gpu.Coarse.GpuProblem);
+            using (gpu.Fine.OnGpuOf(gpu.Coarse))
+            {
+                Assert.NotEqual("CPU", gpu.Fine.Device);
+                foreach (var nest in new[] { cpu, gpu })
+                {
+                    device.Back = 0;
+                    for (int s = 0; s < 40; s++)
+                    {
+                        if (s % 10 == 5) nest.Boost(0.002, -0.001, 0);
+                        nest.Coarse.AddMomentum(nest.Coarse.Index(16, 12, 14), 1e-3, 0, -1e-3);
+                        nest.Step();
+                    }
+                }
+
+                long step = device.Back / 40;
+                Assert.True(step < 4 * gpu.Fine.Solid.Length, $"a step brought {step} bytes back");
+                Same(cpu.Coarse, gpu.Coarse, "kartta kalan hava: kaba kutu");
+                Same(cpu.Fine, gpu.Fine, "kartta kalan hava: ince kutu");
+                Assert.True(Math.Abs(cpu.BodyFx - gpu.BodyFx) <= 5e-3 * Math.Abs(cpu.BodyFx) + 1e-7, $"{cpu.BodyFx:G5} / {gpu.BodyFx:G5}");
+
+                // a cell left to the air, filled from what the card holds
+                foreach (var nest in new[] { cpu, gpu })
+                {
+                    int i = nest.Fine.Index(14, 12, 5);
+                    nest.Fine.Uncover(i, 0.02, 0, 0);
+                    nest.Fine.Solid[i] = false;
+                    for (int s = 0; s < 5; s++) nest.Step();
+                }
+
+                Same(cpu.Fine, gpu.Fine, "kartta kalan hava: bırakılan hücre");
+            }
+
+            gpu.Coarse.LeaveGpu();
+        }
+
         /// <summary>
         /// The analysis itself on the GPU: a 40 × 30 × 20 mm block falling 0.2 m in the air that follows it (shifted boxes, cells
         /// uncovered, moving walls), its device in the result, its drag as the CPU's.

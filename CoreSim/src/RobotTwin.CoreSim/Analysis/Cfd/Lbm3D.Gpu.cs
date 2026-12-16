@@ -18,8 +18,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         /// <summary>
         /// [per-gpu] Runs the steps on <paramref name="device"/> from now on (docs/gelistirici/tasarim/per-gpu.md): the populations
-        /// move there and stay; the fields (<see cref="Ux"/>, <see cref="Rho"/>, …), the force and the parts' forces come back after
-        /// each <see cref="Step"/>, and what the caller changes between steps (<see cref="Solid"/>, the walls, the nested box's air,
+        /// move there and stay; the force and the parts' forces come back after
+        /// each <see cref="Step"/>, the fields (<see cref="Ux"/>, <see cref="Rho"/>, …) when they are read, and what the caller changes between steps (<see cref="Solid"/>, the walls, the nested box's air,
         /// <see cref="SetCell"/>, <see cref="Uncover"/>, <see cref="AddMomentum"/>, <see cref="Shift"/>) goes there before the next.
         /// The fields themselves change only through those calls: written into directly, they would not reach the GPU.
         /// The same arithmetic as the CPU's in single precision: a result agrees with the CPU's, not bit for bit. False (and the CPU
@@ -36,6 +36,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 gpu = new Lbm3DGpu(this, device);
                 gpu.SetPopulations(_f);
                 _gpu = gpu;
+                Touch();
                 GpuProblem = string.Empty;
                 return true;
             }
@@ -54,13 +55,60 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             try
             {
                 _gpu.GetPopulations(_f);
+                if (_stale) Bring();
             }
             finally
             {
                 _gpu.Dispose();
                 _gpu = null;
+                _stale = false;
             }
         }
+
+        private volatile bool _stale;   // [hava-hiz] the GPU's fields are newer than the arrays here
+        private readonly object _bringing = new object();
+
+        private void Bring()
+        {
+            lock (_bringing)
+            {
+                if (!_stale) return;
+                _gpu!.GetFields(_rho, _ux, _uy, _uz);
+                _stale = false;
+            }
+        }
+
+        internal void FieldsAhead() => _stale = true;
+
+        internal Lbm3DGpu? Gpu => _gpu;
+
+        /// <summary>[hava-hiz] The steps on the GPU <paramref name="other"/>'s run on (they can then hand each other their air there), until the handle is disposed, before the other's.</summary>
+        public IDisposable OnGpuOf(Lbm3D other) => new GpuHold(other._gpu != null && UseGpu(other._gpu.Device) ? this : null, null);
+
+        /// <summary>
+        /// [hava-hiz] Whoever lays the solid cells and their walls out says which cells it wrote (<see cref="Touch(int, int)"/>): the rest are
+        /// not compared with what the GPU holds before each step. Off (the default), all of them are.
+        /// </summary>
+        public bool SaysWhatItTouches { get; set; }
+
+        private bool[]? _touched;
+
+        /// <summary>[hava-hiz] Cells <paramref name="first"/> … <paramref name="last"/> were written (<see cref="Solid"/>, the walls, the mask, the floor, the owners).</summary>
+        public void Touch(int first, int last)
+        {
+            if (_touched is not { } t) return;
+            for (int c = first / Lbm3DGpu.Chunk; c <= last / Lbm3DGpu.Chunk; c++) t[c] = true;
+        }
+
+        /// <summary>[hava-hiz] Every cell may have been written.</summary>
+        public void Touch()
+        {
+            if (_gpu == null || !SaysWhatItTouches) return;
+            _touched ??= new bool[(Solid.Length + Lbm3DGpu.Chunk - 1) / Lbm3DGpu.Chunk];
+            Array.Fill(_touched, true);
+        }
+
+        internal bool[]? Touched => SaysWhatItTouches ? _touched : null;
 
         /// <summary>
         /// [per-gpu] One computation's way onto the GPU: the device the preference (null: the app's setting, Settings → Hesap)
@@ -115,9 +163,6 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
         }
 
-        /// <summary>[hava-ince] Whether a step on the GPU brings the fields back; off for a step whose air nobody reads before the next.</summary>
-        internal bool FieldsBack { get; set; } = true;
-
         internal int[]? WallBaseArray => _wallBase;
 
         internal float[] WallArray => _wall;
@@ -135,20 +180,21 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// [per-gpu] <see cref="Lbm3D"/>'s step as compute kernels: one thread a cell, the scalar path's every rule in its order (the
     /// nested box's air, the world box's far field, the free-slip floor, the pressure faces of Zou and He, the velocity inlet, the
     /// far field, curved and moving walls, the regularised collision with the Smagorinsky eddy viscosity and the sponge). Each
-    /// fluid cell beside a solid keeps the force of its 18 links and the part each belongs to; the forces are then summed slice by
-    /// slice, piece by piece, in the CPU's order: the same input gives the same answer on the same GPU. Only what changed between
+    /// fluid cell beside a solid keeps the force of its 18 links and the part each belongs to; the forces are then summed block by
+    /// block of those cells, piece by piece, in their order: the same input gives the same answer on the same GPU. Only what changed between
     /// steps crosses to the GPU, in blocks of cells.
     /// </summary>
     internal sealed class Lbm3DGpu : IDisposable
     {
-        private const int Chunk = 4096;
+        internal const int Chunk = 4096;
 
         private readonly Lbm3D _lbm;
         private readonly IGpuDevice _device;
         private readonly int _n, _chunks;
-        private readonly IGpuKernel _step, _slices, _pieces, _edit, _shift, _boost;
+        private readonly IGpuKernel _step, _blocks, _pieces, _edit, _shift, _boost;
         private IGpuBuffer _src, _dst;
-        private readonly IGpuBuffer _cells, _macro, _linkOf, _sliceStart;
+        private readonly IGpuBuffer _cells, _macro, _linkOf;
+        private int _linkCells;   // how many cells have links
         private IGpuBuffer _wall, _links, _linkCell, _sums, _ops, _nestAir;
         private int[]? _nestCells, _nestAt;
         private float[] _nestUp = Array.Empty<float>();
@@ -166,6 +212,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public string Name => _device.Name;
 
+        public IGpuDevice Device => _device;
+
         [StructLayout(LayoutKind.Sequential)]
         private struct Cell
         {
@@ -181,7 +229,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private struct Op
         {
             public int Cell;
-            public int Kind;   // 0 the cell at equilibrium at (Rho; U); 1 momentum U added at density Rho; 2 the mean of its neighbours' populations (From: a bit a direction)
+            public int Kind;   // 0 the cell at equilibrium at (Rho; U); 1 momentum U added at its density; 2 the mean of its neighbours' populations (From: a bit a direction)
             public float Rho, Ux, Uy, Uz;
             public int From;
             public float Pad1;
@@ -203,7 +251,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 }
 
                 _step = Keep(device.CreateKernel(Common + StepSource, "Step"));
-                _slices = Keep(device.CreateKernel(Common + ReduceSource, "SliceSums"));
+                _blocks = Keep(device.CreateKernel(Common + ReduceSource, "BlockSums"));
                 _pieces = Keep(device.CreateKernel(Common + ReduceSource, "PieceSums"));
                 _edit = Keep(device.CreateKernel(Common + EditSource, "Edit"));
                 _shift = Keep(device.CreateKernel(Common + ShiftSource, "Shift"));
@@ -213,7 +261,6 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 _cells = Keep(device.CreateBuffer(_n, Marshal.SizeOf<Cell>()));
                 _macro = Keep(device.CreateBuffer(4 * _n, 4));
                 _linkOf = Keep(device.CreateBuffer(_n, 4));
-                _sliceStart = Keep(device.CreateBuffer(lbm.Nz + 1, 4));
                 _wall = Keep(device.CreateBuffer(19, 4));
                 _links = Keep(device.CreateBuffer(18 * 64, 16));
                 _linkCell = Keep(device.CreateBuffer(64, 4));
@@ -254,8 +301,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public void SetEquilibrium(int cell, double rho, double ux, double uy, double uz) =>
             _pending.Add(new Op { Cell = cell, Kind = 0, Rho = (float)rho, Ux = (float)ux, Uy = (float)uy, Uz = (float)uz });
 
-        public void AddMomentum(int cell, double rho, double dux, double duy, double duz) =>
-            _pending.Add(new Op { Cell = cell, Kind = 1, Rho = (float)rho, Ux = (float)dux, Uy = (float)duy, Uz = (float)duz });
+        public void AddMomentum(int cell, double dux, double duy, double duz) =>
+            _pending.Add(new Op { Cell = cell, Kind = 1, Ux = (float)dux, Uy = (float)duy, Uz = (float)duz });
 
         /// <summary>[hava-cerceve] The cell as the mean of its neighbours in the directions of <paramref name="from"/>'s bits (none of them refilled in the same batch).</summary>
         public void Refill(int cell, int from) => _pending.Add(new Op { Cell = cell, Kind = 2, From = from });
@@ -284,12 +331,13 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             (_src, _dst) = (_dst, _src);
         }
 
-        /// <summary><paramref name="count"/> steps: what changed goes up, the steps run, the fields and forces come back.</summary>
+        /// <summary><paramref name="count"/> steps: what changed goes up, the steps run, the forces come back (the fields when they are read).</summary>
         public void Step(int count, CancellationToken cancel)
         {
             SyncCells();
             SyncMacro();
             Flush();
+            _lbm.FieldsAhead();
             var c = Constants();
             for (int s = 0; s < count; s++)
             {
@@ -320,8 +368,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
 
             bool any = false;
+            var touched = _lbm.Touched;
             for (int c = 0; c < _chunks; c++)
             {
+                if (touched != null && !touched[c]) continue;   // [hava-hiz]
                 int at = c * Chunk * per, length = Math.Min(Chunk * per, now.Length - at);
                 if (length <= 0) break;
                 var a = new ReadOnlySpan<T>(now, at, length);
@@ -352,13 +402,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             Mark(l.Owner, ref _ownerSent, 1);
             Mark(l.WallBaseArray == null ? l.WallDistance : null, ref _wdSent, 1);
             Mark(l.WallVelocity, ref _wvSent, 3);
+            if (l.Touched is { } touched) Array.Clear(touched, 0, touched.Length);
             SyncNest();
-            for (int c = 0; c < _chunks; c++)
+            System.Threading.Tasks.Parallel.For(0, _chunks, c =>
             {
-                if (!_dirty[c]) continue;
+                if (!_dirty[c]) return;
                 int end = Math.Min(_n, (c + 1) * Chunk);
                 for (int i = c * Chunk; i < end; i++) _cellData[i] = Build(i);
-            }
+            });
 
             for (int c = 0; c < _chunks;)
             {
@@ -397,7 +448,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         }
 
         /// <summary>[hava-ince] The air entering a nested box: its faces' cells only, in a buffer of their own (the whole box's cells went up for it twice a coarse step).</summary>
-        private void SyncNest()
+        private void SyncNest(bool send = true)
         {
             var l = _lbm;
             if ((l.Nest != null) != (_nestAt != null))
@@ -420,9 +471,19 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 _nestUp = new float[4 * _nestCells.Length];
                 _nestAir.Dispose();
                 _nestAir = _device.CreateBuffer(_nestCells.Length, 16);
+                _nestCell?.Dispose();
+                _nestCell = _device.CreateBuffer(_nestCells.Length, 4);
+                _device.Upload<int>(_nestCell, _nestCells);
             }
 
             if (l.Nest is not { } nest) return;
+            if (_entered)
+            {
+                _entered = false;   // [hava-hiz] the coarse box's air came in here
+                return;
+            }
+
+            if (!send) return;
             for (int k = 0; k < _nestCells!.Length; k++) Array.Copy(nest, 4 * _nestCells[k], _nestUp, 4 * k, 4);
             _device.Upload<System.Numerics.Vector4>(_nestAir, MemoryMarshal.Cast<float, System.Numerics.Vector4>(_nestUp));
         }
@@ -449,7 +510,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         /// <summary>
         /// The fluid cells a link may join to a solid one (every fluid cell within one cell of a solid, across a periodic z),
-        /// in the cells' order, and where each slice's begin: the order the CPU sums their forces in.
+        /// in the cells' order, the one their forces are summed in.
         /// </summary>
         private void Links()
         {
@@ -458,45 +519,46 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             int nx = l.Nx, ny = l.Ny, nz = l.Nz;
             bool perZ = l.PeriodicZ;
             _perZSent = perZ;
-            var near = new bool[_n];
-            for (int j = 0; j < _n; j++)
+            // [hava-hiz] slice by slice, each from the solid cells of its own and the two beside it
+            int slice = nx * ny;
+            var found = new List<int>[nz];
+            System.Threading.Tasks.Parallel.For(0, nz, z =>
             {
-                if (!solid[j]) continue;
-                int x = j % nx, y = j / nx % ny, z = j / (nx * ny);
+                var near = new bool[slice];
                 for (int dz = -1; dz <= 1; dz++)
                 {
-                    int az = z + dz;
-                    if (perZ) az = (az + nz) % nz;
-                    else if (az < 0 || az >= nz) continue;
-                    for (int dy = -1; dy <= 1; dy++)
+                    int from = z + dz;
+                    if (perZ) from = (from + nz) % nz;
+                    else if (from < 0 || from >= nz) continue;
+                    var row = new ReadOnlySpan<bool>(solid, from * slice, slice);
+                    for (int at = 0; at < slice; at++)
                     {
-                        int ay = y + dy;
-                        if (ay < 0 || ay >= ny) continue;
-                        for (int dx = -1; dx <= 1; dx++)
-                        {
-                            int ax = x + dx;
-                            if (ax < 0 || ax >= nx) continue;
-                            int a = (az * ny + ay) * nx + ax;
-                            if (!solid[a]) near[a] = true;
-                        }
+                        int next = row.Slice(at).IndexOf(true);
+                        if (next < 0) break;
+                        at += next;
+                        int x = at % nx, y = at / nx;
+                        for (int ay = Math.Max(0, y - 1); ay <= Math.Min(ny - 1, y + 1); ay++)
+                        for (int ax = Math.Max(0, x - 1); ax <= Math.Min(nx - 1, x + 1); ax++)
+                            near[ay * nx + ax] = true;
                     }
                 }
-            }
+
+                var mine = new List<int>();
+                for (int k = 0, i = z * slice; k < slice; k++, i++)
+                    if (near[k] && !solid[i]) mine.Add(i);
+                    else _linkOfData[i] = -1;
+                found[z] = mine;
+            });
 
             var cells = new List<int>();
-            var starts = new int[nz + 1];
-            for (int i = 0; i < _n; i++)
-            {
-                if (i % (nx * ny) == 0) starts[i / (nx * ny)] = cells.Count;
-                if (near[i])
+            foreach (var mine in found)
+                foreach (int i in mine)
                 {
                     _linkOfData[i] = cells.Count;
                     cells.Add(i);
                 }
-                else _linkOfData[i] = -1;
-            }
 
-            starts[nz] = cells.Count;
+            _linkCells = cells.Count;
             int count = Math.Max(1, cells.Count);
             if (_linkCell.Count < count)
             {
@@ -509,7 +571,6 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
             _device.Upload<int>(_linkOf, _linkOfData);
             if (cells.Count > 0) _device.Upload<int>(_linkCell, cells.ToArray());
-            _device.Upload<int>(_sliceStart, starts);
         }
 
         /// <summary>The fields the CPU changed since they came back (a cell uncovered, the box shifted), block by block.</summary>
@@ -561,45 +622,93 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             _pending.Clear();
         }
 
-        /// <summary>The fields back into the <see cref="Lbm3D"/>, the forces summed and back.</summary>
+        /// <summary>[hava-hiz] The air's fields, into the box's arrays.</summary>
+        public void GetFields(float[] rho, float[] ux, float[] uy, float[] uz)
+        {
+            _device.Download<float>(_macro, rho, 0);
+            _device.Download<float>(_macro, ux, _n);
+            _device.Download<float>(_macro, uy, 2 * _n);
+            _device.Download<float>(_macro, uz, 3 * _n);
+        }
+
+        private IGpuBuffer? _last, _nestCell;
+        private IGpuKernel? _keep, _enter;
+        private bool _entered;
+
+        /// <summary>[hava-hiz] Keeps the fields as they are, for what a nested box takes between this step and the next.</summary>
+        public void KeepLast()
+        {
+            SyncMacro();
+            _keep ??= _device.CreateKernel(Common + EnterSource, "Keep");
+            _last ??= _device.CreateBuffer(4 * _n, 4);
+            Run(_keep, _n, Constants(), _macro, _last);
+        }
+
+        /// <summary>
+        /// [hava-hiz] The air entering this nested box from <paramref name="coarse"/>'s on the same GPU, <paramref name="t"/> of the way from its last
+        /// step to this one: LbmNest.At in a kernel.
+        /// </summary>
+        public void Enter(Lbm3DGpu coarse, int x0, int y0, int z0, double t)
+        {
+            _entered = false;
+            SyncNest(false);
+            _enter ??= _device.CreateKernel(Common + EnterSource, "Enter");
+            var c = Constants();
+            WriteInt(c, 20, y0);
+            WriteInt(c, 24, z0);
+            WriteFloat(c, 32, t);
+            WriteInt(c, 96, coarse._lbm.Nx);
+            WriteInt(c, 100, coarse._lbm.Ny);
+            WriteInt(c, 104, coarse._lbm.Nz);
+            WriteInt(c, 108, x0);
+            WriteInt(c, 36, _nestCells!.Length);
+            Run(_enter, _nestCells.Length, c, coarse._macro, coarse._last!, coarse._cells, _nestCell!, _nestAir);
+            _entered = true;
+        }
+
+        /// <summary>The forces summed and back.</summary>
         private void Fetch(byte[] constants)
         {
             var l = _lbm;
-            if (l.FieldsBack)
-            {
-                _device.Download<float>(_macro, l.Rho, 0);
-                _device.Download<float>(_macro, l.Ux, _n);
-                _device.Download<float>(_macro, l.Uy, 2 * _n);
-                _device.Download<float>(_macro, l.Uz, 3 * _n);
-            }
-
-            int nz = l.Nz, pieces = l.Owner != null ? Math.Max(0, l.Pieces) : 0;
-            int size = 3 * nz + nz * pieces * 6;
+            // [hava-hiz] the links' forces block by block, every block at once (a slice's, one thread each, was two thirds of the air's time)
+            const int per = 32;
+            int pieces = l.Owner != null ? Math.Max(0, l.Pieces) : 0;
+            int blocks = (_linkCells + per - 1) / per;
+            int perPiece = (int)Math.Max(per, (long)_linkCells * pieces / 32768), pieceBlocks = pieces > 0 ? (_linkCells + perPiece - 1) / perPiece : 0;
+            int size = 3 * blocks + pieceBlocks * pieces * 6;
             if (_sums.Count < size)
             {
                 _sums.Dispose();
                 _sums = _device.CreateBuffer(size, 4);
             }
 
-            Run(_slices, nz, constants, _links, _linkCell, _sliceStart, _sums);
-            if (pieces > 0) Run(_pieces, nz * pieces, constants, _links, _linkCell, _sliceStart, _sums);
+            WriteInt(constants, 96, _linkCells);
+            WriteInt(constants, 100, per);
+            Run(_blocks, blocks, constants, _links, _linkCell, _sums);
+            if (pieces > 0)
+            {
+                WriteInt(constants, 100, perPiece);
+                WriteInt(constants, 104, 3 * blocks);
+                Run(_pieces, pieceBlocks * pieces, constants, _links, _linkCell, _sums);
+            }
+
             var sums = new float[size];
             _device.Download<float>(_sums, sums);
             double fx = 0, fy = 0, fz = 0;
-            for (int z = 0; z < nz; z++)
+            for (int b = 0; b < blocks; b++)
             {
-                fx += sums[3 * z];
-                fy += sums[3 * z + 1];
-                fz += sums[3 * z + 2];
+                fx += sums[3 * b];
+                fy += sums[3 * b + 1];
+                fz += sums[3 * b + 2];
             }
 
             double[]? pf = null;
             if (pieces > 0)
             {
                 pf = new double[pieces * 6];
-                for (int z = 0; z < nz; z++)
+                for (int b = 0; b < pieceBlocks; b++)
                     for (int k = 0; k < pieces * 6; k++)
-                        pf[k] += sums[3 * nz + z * pieces * 6 + k];
+                        pf[k] += sums[3 * blocks + b * pieces * 6 + k];
             }
 
             l.SetForces(fx, fy, fz, pf);
@@ -672,8 +781,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public void Dispose()
         {
-            foreach (var d in new IDisposable[] { _step, _slices, _pieces, _edit, _shift, _boost, _src, _dst, _cells, _macro, _linkOf, _sliceStart, _wall, _links, _linkCell, _sums, _ops, _nestAir })
+            foreach (var d in new IDisposable[] { _step, _blocks, _pieces, _edit, _shift, _boost, _src, _dst, _cells, _macro, _linkOf, _wall, _links, _linkCell, _sums, _ops, _nestAir })
                 d.Dispose();
+            foreach (var d in new IDisposable?[] { _last, _nestCell, _keep, _enter }) d?.Dispose();
         }
 
         // Constants: NX NY NZ N | Flags Sponge Pieces RowThreads | Tau0 Cs U0 TauSponge | RhoIn RhoOut RhoY0 RhoY1 |
@@ -1018,40 +1128,39 @@ void Step(uint3 id : SV_DispatchThreadID)
 }
 ";
 
-        // Sums of the links' forces, a thread a slice (SliceSums) or a slice and part (PieceSums), over the cells in their order.
+        // Sums of the links' forces, a thread a block of them (BlockSums) or a block and part (PieceSums), over the cells in their order.
         private const string ReduceSource = @"
 RWStructuredBuffer<float4> Links : register(u0);
 RWStructuredBuffer<int> LinkCell : register(u1);
-RWStructuredBuffer<int> SliceStart : register(u2);
-RWStructuredBuffer<float> Sums : register(u3);
+RWStructuredBuffer<float> Sums : register(u2);
 
 [numthreads(64, 1, 1)]
-void SliceSums(uint3 id : SV_DispatchThreadID)
+void BlockSums(uint3 id : SV_DispatchThreadID)
 {
-    uint z = CellOf(id);
-    if (z >= NZ) return;
+    // Extra0 cells with links, Extra1 of them a block
+    uint t = CellOf(id);
+    int first = (int)t * Extra1, last = min(first + Extra1, Extra0);
+    if (first >= last) return;
     float3 s = 0;
-    int last = SliceStart[z + 1];
-    for (int b = SliceStart[z]; b < last; b++)
+    for (int b = first; b < last; b++)
     {
         [unroll] for (int k = 0; k < 18; k++) s += Links[b * 18 + k].xyz;
     }
 
-    Sums[3 * z] = s.x;
-    Sums[3 * z + 1] = s.y;
-    Sums[3 * z + 2] = s.z;
+    Sums[3 * t] = s.x;
+    Sums[3 * t + 1] = s.y;
+    Sums[3 * t + 2] = s.z;
 }
 
 [numthreads(64, 1, 1)]
 void PieceSums(uint3 id : SV_DispatchThreadID)
 {
     uint t = CellOf(id);
-    if (t >= NZ * Pieces) return;
-    uint z = t / Pieces;
+    int first = (int)(t / Pieces) * Extra1, last = min(first + Extra1, Extra0);
+    if (first >= last) return;
     int pc = (int)(t % Pieces);
     float3 fs = 0, ms = 0;
-    int last = SliceStart[z + 1];
-    for (int b = SliceStart[z]; b < last; b++)
+    for (int b = first; b < last; b++)
     {
         uint i = (uint)LinkCell[b];
         float x = (float)(i % NX), y = (float)((i / NX) % NY), zc = (float)(i / (NX * NY));
@@ -1066,7 +1175,7 @@ void PieceSums(uint3 id : SV_DispatchThreadID)
         }
     }
 
-    uint at = 3 * NZ + t * 6;
+    uint at = (uint)Extra2 + t * 6;
     Sums[at] = fs.x;
     Sums[at + 1] = fs.y;
     Sums[at + 2] = fs.z;
@@ -1138,12 +1247,78 @@ void Edit(uint3 id : SV_DispatchThreadID)
     }
     else
     {
+        float rho = 0;   // its own: no collision changes it
+        [unroll] for (int q1 = 0; q1 < 19; q1++) rho += Src[q1 * N + i];
         [unroll] for (int q2 = 1; q2 < 19; q2++)
         {
             float cu = CX[q2] * op.Ux + CY[q2] * op.Uy + CZ[q2] * op.Uz;
-            if (cu != 0) Src[q2 * N + i] += 3 * WQ[q2] * op.Rho * cu;
+            if (cu != 0) Src[q2 * N + i] += 3 * WQ[q2] * rho * cu;
         }
     }
+}
+";
+
+        // [hava-hiz] Keep: the fields as they are. Enter: LbmNest.At, the coarse box's air just outside each face cell of the nested one
+        // (Extra0..2 the coarse box's size; Extra3, Sponge, Pieces the nested one's first cell in it; Tau0 the time; Cs the face cells' count).
+        private const string EnterSource = @"
+struct Cell { uint SolidMask; int WallBase; int Owner; float Wd; float Wx; float Wy; float Wz; int NestAt; };
+
+RWStructuredBuffer<float> Now : register(u0);
+RWStructuredBuffer<float> Last : register(u1);
+RWStructuredBuffer<Cell> CoarseCells : register(u2);
+RWStructuredBuffer<int> FaceCell : register(u3);
+RWStructuredBuffer<float4> Air : register(u4);
+
+[numthreads(64, 1, 1)]
+void Keep(uint3 id : SV_DispatchThreadID)
+{
+    uint i = CellOf(id);
+    if (i >= N) return;
+    [unroll] for (uint k = 0; k < 4; k++) Last[k * N + i] = Now[k * N + i];
+}
+
+float Beyond(int at, int count) { return at == 0 ? at - 0.5 : at == count - 1 ? at + 0.5 : at; }
+
+[numthreads(64, 1, 1)]
+void Enter(uint3 id : SV_DispatchThreadID)
+{
+    uint k = CellOf(id);
+    if (k >= (uint)asint(Cs)) return;
+    int i = FaceCell[k];
+    int x = i % (int)NX, y = i / (int)NX % (int)NY, z = i / (int)(NX * NY);
+    float3 g = float3(Beyond(x, (int)NX), Beyond(y, (int)NY), Beyond(z, (int)NZ));
+    float3 p = float3(Extra3, Sponge, (int)Pieces) + (g + 0.5) / 2 - 0.5;
+    int3 c = (int3)floor(p), size = int3(Extra0, Extra1, Extra2);
+    float3 f = p - c;
+    uint n = (uint)(Extra0 * Extra1 * Extra2);
+    float4 air = 0;
+    float3 wall = 0;
+    float open = 0, shut = 0;
+    for (int q = 0; q < 8; q++)
+    {
+        int3 o = int3(q & 1, (q >> 1) & 1, (q >> 2) & 1);
+        int3 a = clamp(c + o, int3(0, 0, 0), size - 1);
+        uint j = (uint)((a.z * Extra1 + a.y) * Extra0 + a.x);
+        float3 s = o != 0 ? f : 1 - f;
+        float w = s.x * s.y * s.z;
+        Cell me = CoarseCells[j];
+        bool solid = (me.SolidMask & 1u) != 0;
+        float4 last = float4(Last[j], Last[n + j], Last[2 * n + j], Last[3 * n + j]);
+        float4 now = float4(Now[j], Now[n + j], Now[2 * n + j], Now[3 * n + j]);
+        air += solid ? 0 : w * (last + Tau0 * (now - last));
+        wall += solid ? w * float3(me.Wx, me.Wy, me.Wz) : 0;
+        open += solid ? 0 : w;
+        shut += solid ? w : 0;
+    }
+
+    if (open < 1e-6) air = float4(1, 0, 0, 0);
+    else
+    {
+        air /= open;
+        if (shut > 0) air.yzw = (open - shut) * air.yzw + 2 * wall;
+    }
+
+    Air[k] = air;
 }
 ";
 

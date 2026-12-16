@@ -70,10 +70,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             Solid = new bool[n];
             _f = new float[19 * n];
             _g = new float[19 * n];
-            Ux = new float[n];
-            Uy = new float[n];
-            Uz = new float[n];
-            Rho = new float[n];
+            _ux = new float[n];
+            _uy = new float[n];
+            _uz = new float[n];
+            _rho = new float[n];
             _sliceF = new double[nz * 3];
             int cells = (int)n;
             for (int i = 0; i < cells; i++)
@@ -392,10 +392,27 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// cells in the part and the other in the air.
         /// </summary>
         public const double Aside = 1e-3;
-        public float[] Ux { get; }
-        public float[] Uy { get; }
-        public float[] Uz { get; }
-        public float[] Rho { get; }
+
+        private readonly float[] _ux, _uy, _uz, _rho;
+
+        /// <summary>
+        /// The air's velocity and density in every cell (lattice units). [hava-hiz] With the steps on the GPU they come back when they are read,
+        /// not after every step: read them from here each time rather than keeping the array over a <see cref="Step"/>.
+        /// </summary>
+        public float[] Ux => Back(_ux);
+
+        public float[] Uy => Back(_uy);
+
+        public float[] Uz => Back(_uz);
+
+        public float[] Rho => Back(_rho);
+
+        private float[] Back(float[] field)
+        {
+            if (_stale) Bring();
+            return field;
+        }
+
         public double BodyFx { get; private set; }
         public double BodyFy { get; private set; }
         public double BodyFz { get; private set; }
@@ -488,23 +505,26 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public void Boost(double dux, double duy, double duz)
         {
             if (dux == 0 && duy == 0 && duz == 0) return;
-            _gpu?.Boost(dux, duy, duz);
+            if (_gpu != null)
+            {
+                _gpu.Boost(dux, duy, duz);
+                _stale = true;   // [hava-hiz]
+                return;
+            }
+
             int nx = Nx, ny = Ny, n = nx * ny * Nz;
-            var f = _gpu == null ? _f : null;
+            var f = _f;
             double dd = dux * dux + duy * duy + duz * duz;
             Parallel.For(0, Nz, z =>
             {
                 for (int i = z * nx * ny; i < (z + 1) * nx * ny; i++)
                 {
                     if (Solid[i]) continue;
-                    if (f != null)
+                    double rho = Rho[i], ux = Ux[i], uy = Uy[i], uz = Uz[i], along = 1.5 * (2 * (ux * dux + uy * duy + uz * duz) + dd);
+                    for (int q = 0; q < 19; q++)
                     {
-                        double rho = Rho[i], ux = Ux[i], uy = Uy[i], uz = Uz[i], along = 1.5 * (2 * (ux * dux + uy * duy + uz * duz) + dd);
-                        for (int q = 0; q < 19; q++)
-                        {
-                            double cu = Cx[q] * ux + Cy[q] * uy + Cz[q] * uz, cd = Cx[q] * dux + Cy[q] * duy + Cz[q] * duz;
-                            f[q * n + i] = (float)(f[q * n + i] + W[q] * rho * (3 * cd + 4.5 * cd * (2 * cu + cd) - along));
-                        }
+                        double cu = Cx[q] * ux + Cy[q] * uy + Cz[q] * uz, cd = Cx[q] * dux + Cy[q] * duy + Cz[q] * duz;
+                        f[q * n + i] = (float)(f[q * n + i] + W[q] * rho * (3 * cd + 4.5 * cd * (2 * cu + cd) - along));
                     }
 
                     Ux[i] = (float)(Ux[i] + dux);
@@ -595,6 +615,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 (_f, _g) = (_g, _f);
             }
 
+            Touch();
             Shifted(Solid, sx, sy, sz, false);
             Shifted(Rho, sx, sy, sz, 1f);
             Shifted(Ux, sx, sy, sz, (float)ax);
@@ -611,14 +632,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// </summary>
         public void AddMomentum(int i, double dux, double duy, double duz)
         {
-            int n = Nx * Ny * Nz;
-            double rho = Rho[i];
             if (_gpu != null)
             {
-                _gpu.AddMomentum(i, rho, dux, duy, duz);   // [per-gpu]
+                _gpu.AddMomentum(i, dux, duy, duz);   // [per-gpu]
                 return;
             }
 
+            int n = Nx * Ny * Nz;
+            double rho = Rho[i];
             for (int q = 1; q < 19; q++)
             {
                 double cu = Cx[q] * dux + Cy[q] * duy + Cz[q] * duz;
@@ -646,7 +667,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             if (_gpu != null)
             {
-                // [per-gpu] the steps on the GPU, the fields and forces back after the last
+                // [per-gpu] the steps on the GPU, the forces back after the last and the fields when they are read
                 if (count <= 0) return;
                 _gpu.Step(count, cancel);
                 Steps += count;

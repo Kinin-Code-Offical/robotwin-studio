@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A render's air is solved six to seven times as fast on the graphics card:** an arm's second of air takes 13 s for 99, a car's 38 s for 266. The card added up each part's forces in one long row and sent the whole air back after every step; it adds them up in blocks now and keeps the air until something reads it [hava-hiz]
 - **The flow past a part's section is solved seven times as fast**, to the same last bit: cells with air all round them go four at a time in the processor's vector lanes. In an analysis of every kind asked through the API that flow was most of the wait (a 43 s section flow takes 6 s) [kesit-hiz]
 - **Automatic accuracy cuts flexible bodies and steam finer too:** it went by the step alone, and called a body of ten pieces settled whatever ten pieces gave. The pieces and the cells of the steaming air grow finer with the step until how far and how hard the body bends stays within 5 %; a body whose number of pieces you gave is left as it is. `analysis.run` takes `refine` for any other accuracy [oto-incelik]
 - CI runs the quick checks on a push to main; the whole round (over 450 test-minutes, in parts side by side) runs at night, on pull requests and by hand before a release. [ci-hizli]

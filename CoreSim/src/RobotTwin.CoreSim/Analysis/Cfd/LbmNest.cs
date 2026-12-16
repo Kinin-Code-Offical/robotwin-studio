@@ -73,6 +73,21 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// <summary>One coarse step and two fine ones.</summary>
         public void Step()
         {
+            if (Coarse.Gpu is { } coarse && Fine.Gpu is { } fine && ReferenceEquals(coarse.Device, fine.Device))
+            {
+                // [hava-hiz] both on one GPU: the coarse air goes into the finer box there
+                coarse.KeepLast();
+                Coarse.Step();
+                (BodyFx, BodyFy, BodyFz) = (0, 0, 0);
+                for (int k = 1; k <= 2; k++)
+                {
+                    fine.Enter(coarse, X0, Y0, Z0, k / 2.0);
+                    FineStep();
+                }
+
+                return;
+            }
+
             Array.Copy(Coarse.Rho, _prevRho, _prevRho.Length);
             Array.Copy(Coarse.Ux, _prevUx, _prevUx.Length);
             Array.Copy(Coarse.Uy, _prevUy, _prevUy.Length);
@@ -82,10 +97,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             for (int k = 1; k <= 2; k++)
             {
                 FillFaces(k / 2.0);
-                Fine.FieldsBack = k == 2;
-                Fine.Step();
-                (BodyFx, BodyFy, BodyFz) = (BodyFx + Fine.BodyFx / 8, BodyFy + Fine.BodyFy / 8, BodyFz + Fine.BodyFz / 8);
+                FineStep();
             }
+        }
+
+        private void FineStep()
+        {
+            Fine.Step();
+            (BodyFx, BodyFy, BodyFz) = (BodyFx + Fine.BodyFx / 8, BodyFy + Fine.BodyFy / 8, BodyFz + Fine.BodyFz / 8);
         }
 
         /// <summary>[hava-cerceve] Both boxes' air changes speed by the same (<see cref="Lbm3D.Boost"/>; the lattice's speeds are one in both).</summary>

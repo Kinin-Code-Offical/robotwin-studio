@@ -53,6 +53,8 @@ namespace RobotTwin.CoreSim.Analysis
                 lbm.WallDistance = Dist;
                 lbm.ForceMask = Mask;
                 if (ground) lbm.Floor = _floor = new bool[n];
+                lbm.SaysWhatItTouches = true;   // [hava-hiz]
+                lbm.Touch();
                 _near = near.Select(s => (s.Solid, s.Thickness < 2 * dx)).ToList();
                 _spots = moving.Select(ap => new Spot { Part = ap, Thin = 2 * Math.Min(ap.Part.Size.X, Math.Min(ap.Part.Size.Y, ap.Part.Size.Z)) < 2 * dx }).ToList();
                 Statics();
@@ -97,6 +99,7 @@ namespace RobotTwin.CoreSim.Analysis
                 for (int i = 0; i < _staticSolid.Length; i++)
                     if (_staticSolid[i]) standing.Add(i);
                 _standing = standing.ToArray();
+                Lbm.Touch();
             }
 
             private void Slab(int z)
@@ -130,6 +133,7 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 var placed = ap.Part.Solid.Transformed(ap.Cn, ap.Qn);
                 var box = Box(ap);
+                Touch(box);
                 Over(box, i =>
                 {
                     if (Lbm.Solid[i] && placed.Distance(Read(i)) < 0.5 * Dx) Mask[i] = true;
@@ -196,6 +200,12 @@ namespace RobotTwin.CoreSim.Analysis
                     yield return (z * Ny + y) * Nx + x;
             }
 
+            /// <summary>[hava-hiz] The cells of a box were, or are about to be, written.</summary>
+            private void Touch((int X0, int X1, int Y0, int Y1, int Z0, int Z1) box)
+            {
+                for (int z = box.Z0; z <= box.Z1 && box.X1 >= box.X0 && box.Y1 >= box.Y0; z++) Lbm.Touch((z * Ny + box.Y0) * Nx + box.X0, (z * Ny + box.Y1) * Nx + box.X1);
+            }
+
             private static (int, int, int, int, int, int) At(Spot s) => (s.X0, s.X1, s.Y0, s.Y1, s.Z0, s.Z1);
 
             /// <summary>Whether a part has gone a third of a cell from where it is laid out.</summary>
@@ -247,6 +257,7 @@ namespace RobotTwin.CoreSim.Analysis
                         if (_staticSolid[i]) Stand(i);
                     });
                 var old = _spots.Select(At).ToList();
+                foreach (var box in old) Touch(box);
                 // … then every part where it is now.
                 Parts();
                 // Cells a part has left become air as their neighbours are; cells it entered become solid.
@@ -259,6 +270,7 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     (s.X0, s.X1, s.Y0, s.Y1, s.Z0, s.Z1) = Box(s.Part);
                     (s.LastC, s.LastQ) = (s.Part.Cn - Origin, s.Part.Qn);
+                    Touch(At(s));
                 }
 
                 for (int k = 0; k < _spots.Count; k++)
@@ -325,6 +337,7 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     var s = _spots[k];
                     int kk = k;
+                    Touch(At(s));
                     Over(At(s), i =>
                     {
                         if (Owner[i] == kk) Go(i, s.Part, toLat);
@@ -345,7 +358,11 @@ namespace RobotTwin.CoreSim.Analysis
             private void Standing()
             {
                 foreach (int i in _standing)
-                    if (Owner[i] < 0) Stand(i);
+                    if (Owner[i] < 0)
+                    {
+                        Stand(i);
+                        Lbm.Touch(i, i);
+                    }
             }
 
             /// <summary>

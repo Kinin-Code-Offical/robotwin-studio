@@ -429,7 +429,7 @@ namespace RobotTwin.CoreSim.Analysis
                 fine = new AirGrid(nest.Fine, dx / 2, grid.Origin + new Vec3(x0, y0, z0) * dx, moving, near, ground);
             }
 
-            using var fineOnGpu = nest?.Fine.OnGpu(s.Device, out _);
+            using var fineOnGpu = nest?.Fine.OnGpuOf(lbm);   // [hava-hiz] on the same one: its air comes from the box round it there
             void StepAir()
             {
                 if (nest == null) lbm.Step();
@@ -738,10 +738,12 @@ namespace RobotTwin.CoreSim.Analysis
                 fine?.Advance(dtL);
 
                 // Smoke moves with the air; what leaves the box comes back in with the wind (or anywhere in still air).
+                // [hava-hiz] four steps at once, a third of a cell at most: the air is read (off the GPU) a quarter as often.
+                const int puff = 4;
                 bool wind = amb.Length > 1e-5;
-                for (int k = 0; k < nt; k++)
+                for (int k = 0; k < nt && step % puff == puff - 1; k++)
                 {
-                    var v = AirAtCell(tx[k], ty[k], tz[k]);
+                    var v = puff * AirAtCell(tx[k], ty[k], tz[k]);
                     tx[k] += v.X;
                     ty[k] += v.Y;
                     tz[k] += v.Z;
