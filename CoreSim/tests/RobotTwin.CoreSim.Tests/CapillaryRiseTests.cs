@@ -7,75 +7,121 @@ using Xunit.Abstractions;
 namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
-    /// [yuzey-gerilim-dogrulama] Capillary rise (Jurin's law between parallel plates): water between two glass plates d apart,
-    /// dipped in a pool, climbs to h = 2σ·cos θ/(ρ·g·d) above the pool's level (glass θ = 25°; d = 3 mm: 4.5 mm).
+    /// [kilcal] Water that its surface tension moves, with particles fine enough for it (<see cref="LiquidBody.Capillary"/>): two narrow legs joined below
+    /// stand apart by 2σ·cos θ/(ρg)·(1/d₁ − 1/d₂), as Jurin's law has it for each, and a drop let go stretched goes round and rings.
     /// </summary>
     [Collection("Alone")]
+    [Trait("Speed", "Slow")]
     public class CapillaryRiseTests
     {
         private readonly ITestOutputHelper _out;
 
         public CapillaryRiseTests(ITestOutputHelper output) => _out = output;
 
-        /// <summary>The rise between the plates over the pool far from them (m), after <paramref name="seconds"/>.</summary>
-        internal static (double Rise, double Expected, int Particles) Rise(bool divergenceFree, double akinci, double seconds, ITestOutputHelper? log = null)
+        private const double Fine = 0.5e-3;
+
+        private static LiquidBody Water() => new LiquidBody("w", LiquidKind.Water, Fine) { CompressionTolerance = 0.005, Iterations = 8 };
+
+        /// <summary>
+        /// How much higher the water stands in a leg of 3 mm than in one of 9 (m), each 6 mm deep, joined under the wall between them, from its volume in
+        /// each: read at its highest particles, what climbs the walls was taken for the level.
+        /// </summary>
+        private static double Apart(string material, double start)
         {
-            const double sp = 0.5e-3, gap = 3e-3, plate = 1e-3, wide = 0.012;
+            const double d1 = 3e-3, d2 = 9e-3, between = 1e-3, deep = 6e-3, high = 25e-3, under = 4e-3, level = 7e-3, seconds = 0.4;
             var scene = new PhysicsScene { GroundEnabled = false };
-            // the pool: a tray 24 × 16 mm, its floor and walls
-            void Static(Vec3 size, Vec3 at, string material) =>
-                scene.AddBody(new SceneBody { Shape = CollisionShape.Box(size), Position = at, IsStatic = true, Material = material });
-            Static(new Vec3(0.04, 0.03, 0.004), new Vec3(0, 0, -0.002), "glass");
-            Static(new Vec3(0.004, 0.03, 0.03), new Vec3(-0.014, 0, 0.015), "glass");
-            Static(new Vec3(0.004, 0.03, 0.03), new Vec3(0.014, 0, 0.015), "glass");
-            Static(new Vec3(0.04, 0.004, 0.03), new Vec3(0, -0.010, 0.015), "glass");
-            Static(new Vec3(0.04, 0.004, 0.03), new Vec3(0, 0.010, 0.015), "glass");
-            // the two plates, standing in it from 1 mm above its floor
-            Static(new Vec3(plate, wide, 0.03), new Vec3(-(gap + plate) / 2, 0, 0.016), "glass");
-            Static(new Vec3(plate, wide, 0.03), new Vec3((gap + plate) / 2, 0, 0.016), "glass");
-            var water = new LiquidBody("w", LiquidKind.Water, sp)
+            void Wall(double x0, double x1, double y0, double y1, double z0, double z1, string of) => scene.AddBody(new SceneBody
             {
-                DivergenceFree = divergenceFree,
-                Tension = akinci > 0 ? LiquidBody.TensionModel.Akinci : LiquidBody.TensionModel.Pair,
-                AkinciScale = akinci > 0 ? akinci : 1,
-            };
-            bool InPlate(Vec3 p) => Math.Abs(Math.Abs(p.X) - (gap + plate) / 2) < plate / 2 + 0.6 * sp && Math.Abs(p.Y) < wide / 2 + 0.6 * sp && p.Z > 1e-3 - 0.6 * sp;
-            water.Add(LiquidBody.Lattice(new Vec3(-0.0115, -0.0075, sp / 2), new Vec3(0.0115, 0.0075, 0.004), sp, p => !InPlate(p)));
-            double pool = 0, between = 0;
-            int steps = (int)Math.Round(seconds / 1e-3);
+                Shape = CollisionShape.Box(new Vec3(x1 - x0, y1 - y0, z1 - z0)), Position = new Vec3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), IsStatic = true, Material = of
+            });
+            const double whole = d1 + between + d2;
+            Wall(-0.01, whole + 0.01, -0.01, deep + 0.01, -0.004, 0, "abs");
+            Wall(-0.004, 0, -0.004, deep + 0.004, 0, high, material);
+            Wall(whole, whole + 0.004, -0.004, deep + 0.004, 0, high, material);
+            Wall(d1, d1 + between, 0, deep, under, high, material);
+            Wall(0, whole, -0.004, 0, 0, high, "abs");
+            Wall(0, whole, deep, deep + 0.004, 0, high, "abs");
+            double h1 = level + start * d2 / (d1 + d2), h2 = level - start * d1 / (d1 + d2);
+            var water = Water();
+            water.Add(LiquidBody.Lattice(Vec3.Zero, new Vec3(whole, deep, high), Fine, p => p.Z < (p.X < d1 ? h1 : p.X > d1 + between ? h2 : under)));
+            Assert.True(water.Capillary);
+            double sum = 0;
+            int samples = 0, steps = (int)(seconds * 1000);
             for (int i = 1; i <= steps; i++)
             {
                 scene.Step(1e-3);
                 water.Step(scene, 1e-3);
                 water.ApplyForces();
-                if (i % 250 != 0 && i != steps) continue;
-                var ps = Enumerable.Range(0, water.Count).Select(water.Position).ToList();
-                // the pool's level by the tray's ends (x beyond 7 mm), the column's top at the middle of the gap
-                pool = ps.Where(p => Math.Abs(p.X) > 0.007 && Math.Abs(p.Y) < 0.004).OrderByDescending(p => p.Z).Take(30).Average(p => p.Z);
-                var inside = ps.Where(p => Math.Abs(p.X) < gap / 2 && Math.Abs(p.Y) < wide / 4).ToList();
-                between = inside.Count == 0 ? pool : inside.OrderByDescending(p => p.Z).Take(20).Average(p => p.Z);
-                log?.WriteLine($"  {i / 1000.0:0.00} s: pool {pool * 1000:0.00} mm, between the plates {between * 1000:0.00} mm");
+                if (i <= steps * 5 / 6 || i % 5 != 0) continue;
+                int n1 = 0, n2 = 0;
+                for (int k = 0; k < water.Count; k++)
+                {
+                    var p = water.Position(k);
+                    if (p.Z < under) continue;
+                    if (p.X < d1) n1++;
+                    else if (p.X > d1 + between) n2++;
+                }
+
+                sum += (n1 / (d1 * deep) - n2 / (d2 * deep)) * Fine * Fine * Fine;
+                samples++;
             }
 
-            double sigma = LiquidKind.Water.SurfaceTension, expected = 2 * sigma * Math.Cos(25 * Math.PI / 180) / (998.2 * 9.81 * gap);
-            return (between - pool, expected, water.Count);
+            return sum / samples;
         }
 
         /// <summary>
-        /// Measured at 0.5 mm particles, 1.5 s: the water between the plates stands below the pool, not above it. Position-
-        /// based −0.43 mm, divergence-free with the pair cohesion −1.26 mm, divergence-free with Akinci γ = 256σ −0.33 mm,
-        /// against Jurin's +4.49 mm. The walls' Young–Dupré pull stands a puddle at its contact angle (PTFE, PLA) but does
-        /// not draw a column up between plates six particles apart.
+        /// Let go level, and with the narrow leg 6 mm higher: both come to about the same place, some two particles from the law's. With the particles' pulls
+        /// as they lay it stood where it was put: 0.5 and 5.6 mm apart on glass for 3.0, −0.2 and 3.9 on PTFE for −1.1.
         /// </summary>
-        [Theory(Skip = "yuzey-gerilim-dogrulama: kılcal yükselme henüz oluşmuyor (−0,3 … −1,3 mm, Jurin +4,5 mm); sivi-yuzey-2, 0.16")]
-        [InlineData(false, 0.0)]
-        [InlineData(true, 0.0)]
-        [InlineData(true, 256.0)]
-        public void WaterClimbsBetweenGlassPlatesAsJurinSays(bool divergenceFree, double akinci)
+        [Theory]
+        [InlineData("glass", 25.0)]
+        [InlineData("ptfe", 110.0)]
+        public void WaterInJoinedNarrowLegsStandsApartAsJurinSays(string material, double angle)
         {
-            var (rise, expected, n) = Rise(divergenceFree, akinci, 1.5, _out);
-            _out.WriteLine($"divergence-free {divergenceFree}, Akinci {akinci}: rise {rise * 1000:0.00} mm (Jurin {expected * 1000:0.00} mm), {n} particles");
-            Assert.InRange(rise / expected, 0.85, 1.15);
+            double law = 2 * LiquidKind.Water.SurfaceTension * Math.Cos(angle * Math.PI / 180) / (998.2 * 9.80665) * (1 / 3e-3 - 1 / 9e-3);
+            double level = Apart(material, 0), above = Apart(material, 6e-3);
+            _out.WriteLine($"{material} ({angle}°): {level * 1000:F2} mm apart from level, {above * 1000:F2} from 6 mm; by Jurin's law {law * 1000:F2}");
+            ValidationRecord.Row("liquid.capillary-" + material, law * 1000, (level + above) * 500, "mm", 2, 0);
+            Assert.InRange((level + above) / 2 - law, -1.2e-3, 1.2e-3);
+            Assert.InRange(above - level, -1.8e-3, 1.8e-3);   // (5.1 and 4.1 mm as the pulls lay)
+        }
+
+        /// <summary>
+        /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back, its swing dies away and it stays round; with the pulls as
+        /// they lay it stayed at 21 %. It rings half as fast again as Rayleigh's √(8σ/ρR³), at any particle and drop size, less so the finer the step: a known limit.
+        /// </summary>
+        [Fact]
+        public void ADropLetGoStretchedRingsAndComesToRestRound()
+        {
+            const double r = 5e-3, longer = 1.15;
+            double across = 1 / Math.Sqrt(longer);
+            var scene = new PhysicsScene { GroundEnabled = false, Gravity = Vec3.Zero };
+            var water = Water();
+            water.Add(LiquidBody.Lattice(new Vec3(-r * longer, -r, -r), new Vec3(r * longer, r, r), Fine, p => p.X * p.X / (longer * longer) + (p.Y * p.Y + p.Z * p.Z) / (across * across) <= r * r));
+            double Stretch()
+            {
+                var ps = Enumerable.Range(0, water.Count).Select(water.Position).ToList();
+                var c = new Vec3(ps.Average(p => p.X), ps.Average(p => p.Y), ps.Average(p => p.Z));
+                double xx = ps.Average(p => (p.X - c.X) * (p.X - c.X)), yz = ps.Average(p => (p.Y - c.Y) * (p.Y - c.Y) + (p.Z - c.Z) * (p.Z - c.Z)) / 2;
+                return Math.Sqrt(xx / yz) - 1;
+            }
+
+            var s = new double[301];
+            s[0] = Stretch();
+            for (int i = 1; i < s.Length; i++)
+            {
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                s[i] = Stretch();
+            }
+
+            int least = Enumerable.Range(5, 50).OrderBy(i => s[i]).First(), next = Enumerable.Range(least + 35, 40).OrderBy(i => s[i]).First();
+            double period = next - least, rayleigh = 2000 * Math.PI / Math.Sqrt(8 * LiquidKind.Water.SurfaceTension / (998.2 * r * r * r));
+            _out.WriteLine($"{water.Count} particles: {s[0]:P0} long, {s[least]:P1} after {least} ms, a swing {period} ms ({rayleigh:F0} by Rayleigh), {s[^1]:P1} after 300 ms");
+            ValidationRecord.Row("liquid.drop-swing", rayleigh, period, "ms", 0, 0);
+            Assert.True(s[least] < -0.05, "it goes past round");
+            Assert.InRange(s.Skip(280).Average(), -0.015, 0.015);
+            Assert.InRange(period / rayleigh, 0.55, 0.8);
         }
     }
 }

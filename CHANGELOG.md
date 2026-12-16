@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **In a render with fine particles water climbs in a narrow gap and a drop goes round:** the particles' pulls held the water like a heap of grains, so between plates it stood where it was put (0.5 and 5.6 mm apart for 3.0), and a drop let go stretched stayed so. With particles under 0.55 mm its surface tension moves it now, to within about a millimetre of the theory; coarser ones and the live view are as they were [kilcal]
 - **What a load breaks does not hang on the step.** A load counted as one that stays after three steps, 0.3 ms at a fine one, and a blow's ringing broke parts that hold it; it is 2.5 ms now. Thin glass under a heavy blow fell into 433 pieces in a twentieth of a second, and a render of it never ended: a part falls into 48 at most. [canli-hasar]
 - **A render with heat goes on past a break.** When a part broke (or bent) its heat was kept on the cells of the whole part: the render stopped with an error, and the window stood at the share it had got to for good. It shows any error now. [parca-gerilme]
 - **The air pushes a part alike wherever it stands in its cells:** a part whose faces lay right through the cells' middles had no wall there, and the air ran half a cell into it on every side. A cube of 8 to 12 cells was pushed with 0.81 to 0.83 of its drag; it is within 4 % at any place now [yuzey-hucre]

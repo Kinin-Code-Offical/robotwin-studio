@@ -21,15 +21,19 @@ namespace RobotTwin.CoreSim.Tests
 
         [Theory]
         [Trait("Speed", "Slow")]   // 14 000 particles for 3 s: 16 + 13 min on Windows CI, 58 + 21 on Linux
-        [InlineData("ptfe", 110.0)]
-        [InlineData("pla", 75.0)]
-        public void APuddleStandsAtTwiceTheCapillaryLengthTimesSinHalfTheAngle(string material, double angle)
+        [InlineData("ptfe", 110.0, false)]
+        [InlineData("pla", 75.0, false)]
+        [InlineData("ptfe", 110.0, true)]   // [kilcal] its surface tension solved, as in a render: 4 000 particles at a ninth of the step
+        [InlineData("pla", 75.0, true)]
+        public void APuddleStandsAtTwiceTheCapillaryLengthTimesSinHalfTheAngle(string material, double angle, bool solved)
         {
-            const double s = 0.5e-3, side = 0.012;
+            const double s = 0.5e-3;
+            double side = solved ? 0.008 : 0.012;
             var scene = new PhysicsScene { GroundEnabled = false };
             var floor = new SceneBody { Shape = CollisionShape.Box(new Vec3(0.08, 0.08, 0.004)), Position = new Vec3(0, 0, -0.002), IsStatic = true, Material = material };
             scene.AddBody(floor);
-            var water = new LiquidBody("w", LiquidKind.Water, s);
+            var water = new LiquidBody("w", LiquidKind.Water, s) { CompressionTolerance = solved ? 0.005 : 0 };
+            Assert.Equal(solved, water.Capillary);
             water.Add(LiquidBody.Lattice(new Vec3(-side / 2, -side / 2, s / 2), new Vec3(side / 2, side / 2, side), s, _ => true));
             double Top(out double across)
             {
@@ -40,7 +44,7 @@ namespace RobotTwin.CoreSim.Tests
                 return all.Where(p => Math.Sqrt(p.X * p.X + p.Y * p.Y) < edge / 3).Max(p => p.Z) + s / 2;
             }
 
-            for (int i = 1; i <= 3000; i++)
+            for (int i = 1; i <= (solved ? 2000 : 3000); i++)
             {
                 scene.Step(1e-3);
                 water.Step(scene, 1e-3);
