@@ -812,6 +812,9 @@ Her biri bir şablon ve ölçütleri teorinin değerini ve bir koşunun düşmes
 | <!--v:bench.stack-->10 g çelik pulun üstünde 10 kg blok (1000:1) | blok pulun 5 mm'deki üst yüzünde durur, pul kıpırdamaz | tabanı 5,000 mm, pulun yolu 0,000 mm |
 | <!--v:bench.heated-block-->Havada 10 s boyunca 20 W alan 100 g alüminyum blok | ΔT = P·t/(m·c) = 2,2297 K | 2,2273 K (−%0,11) |
 | <!--v:bench.magnet-poles-->100 mm arayla eş eksenli N42 diskler: zıt ve aynı kutuplar | iki diskin manyetik yük tabakalarından kesin kuvvet (dipolün %0,83 altı): 1 mm'de 0,07725 s çekilerek, 0,07777 s itilerek | çekilen 0,0774 s (+%0,13), itilen 0,0779 s (+%0,13) |
+| <!--v:bench.cooling-ball-->25 °C durgun havada soğuyan 80 °C'lik 25 mm alüminyum bilye | Yovanovich'in bağıntısı (√A üzerinden Nu = 3,545 + 1,023·F·Ra^¼) ve ışınım: 100 s sonra 74,55 °C | 74,59 °C |
+| <!--v:bench.terminal-speed-->45 m'den düşen 40 mm'lik, 2,7 g'lık top | √(2·W/(ρ·C_D·A)) = 8,717 m/s, Clift ve Gauvin'in eğrisinden C_D 0,462 (Re 22 500) | 8,703 m/s (−%0,16) |
+| <!--v:bench.magnet-in-tube-->Dik bakır boruda (Ø26 × 2 mm) düşen 5,89 g'lık N42 mıknatıs | σ·w·2π·a·v·∫B_ρ² dz = m·g: 0,2479 m/s | 0,2481 m/s (+%0,08) |
 
 ## Sizin modeliniz için
 

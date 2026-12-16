@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Small parts cool as fast as they should.** Every part had the surface of the box round it and the still air of an endless cylinder: a ball had 1.91 times its surface and, below a few millimetres, a third to a half of its film. Each part has its own surface now (a tube's inside too), its shape's own share of air at rest, and a ball its own laws, in air and in liquids. Parts under 100 mm³ were warmed and cooled as if they were that large, and a ball or wheel held still weighed its box. [yuzey-alani]
 
+### Added
+
+- Three benchmark worlds: a ball cooling in still air, a ball at its terminal speed, a magnet falling in a copper tube. [hf-kiyas]
+
 ### Changed
 
 - CI runs the quick checks on a push to main; the whole round (over 450 test-minutes, in parts side by side) runs at night, on pull requests and by hand before a release. [ci-hizli]

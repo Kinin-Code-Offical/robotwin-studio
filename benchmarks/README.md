@@ -25,6 +25,9 @@ The exit code is 0 when every run passed. The Python tests run the whole suite (
 | `mass-ratio-stack.json` | A 10 kg block on a 10 g steel shim (1000:1) | rests on the shim at 5 mm, nothing moves | 5.000 mm, the shim's path 0.000 mm |
 | `heated-block.json` | A 100 g aluminium block in the air taking 20 W for 10 s | ΔT = P·t/(m·c) = 2.2297 K | 2.2281 K (−0.07 %) |
 | `magnet-poles.json` | Coaxial N42 discs 100 mm apart, unlike and alike poles | the exact force of two discs (0.83 % under the dipoles'): 1 mm in 0.07725 s pulled, 0.07777 s pushed | 0.0776 s (+0.46 %); 0.0781 s (+0.45 %) |
+| `cooling-ball.json` | A 25 mm aluminium ball at 80 °C in still 25 °C air | Yovanovich's law for any shape with radiation: 74.55 °C after 100 s | 74.59 °C |
+| `terminal-speed.json` | A 40 mm, 2.7 g ball falling from 45 m | √(2·W/(ρ·C_D·A)) = 8.717 m/s, C_D by Clift and Gauvin | 8.703 m/s (−0.16 %) |
+| `magnet-in-tube.json` | A 5.89 g N42 magnet in a Ø26 × 2 mm copper tube | its eddy drag σ·w·2π·a·v·∫B_ρ² dz carries its weight at 0.2479 m/s | 0.2481 m/s (+0.08 %) |
 
 A benchmark file:
 
@@ -53,4 +56,5 @@ serbest düşme (√(2h/g), havanın sürüklemesi), sarkacın periyodu (2π√(
 silindirin hızı (Q/A) ve emniyet basıncı, A4 kâğıdın üç eğimle düşüşü (sınırlar: çırpınma kaotiktir), sürtünmeye karşı itilen
 blok (a = F/m − μ·g), sürtünmesiz ve sürtünmeli 30°'lik rampa, itilerek yuvarlanan bilye (a = F/1,4m), menteşeli makaradan
 geçen dünya ipinde Atwood makinesi, 10 g'lık pulun üstünde 10 kg'lık blok, 20 W'la ısıtılan alüminyum blok (ΔT = P·t/(m·c)) ve zıt ya da aynı kutupları
-karşılıklı N42 diskler (iki diskin kesin kuvveti; ters çevrilen disk çekmeyi itmeye çevirir).
+karşılıklı N42 diskler (iki diskin kesin kuvveti; ters çevrilen disk çekmeyi itmeye çevirir), durgun havada soğuyan alüminyum
+bilye, havada son hızına ulaşan top ve bakır boruda girdap akımlarının tuttuğu mıknatıs.

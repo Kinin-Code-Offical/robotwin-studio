@@ -812,6 +812,9 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.stack-->A 10 kg block on a 10 g steel shim (1000:1) | the block rests on the shim's top at 5 mm, the shim stays still | its base at 5.000 mm, the shim's path 0.000 mm |
 | <!--v:bench.heated-block-->A 100 g aluminium block in the air taking 20 W for 10 s | ΔT = P·t/(m·c) = 2.2297 K | 2.2273 K (−0.11 %) |
 | <!--v:bench.magnet-poles-->Coaxial N42 discs 100 mm apart: unlike and alike poles | the exact force from both discs' sheets of magnetic charge (0.83 % under the dipoles'): 1 mm in 0.07725 s pulled, 0.07777 s pushed | pulled 0.0774 s (+0.13 %), pushed 0.0779 s (+0.13 %) |
+| <!--v:bench.cooling-ball-->A 25 mm aluminium ball at 80 °C cooling in still 25 °C air | Yovanovich's law (Nu = 3.545 + 1.023·F·Ra^¼ over √A) and radiation: 74.55 °C after 100 s | 74.59 °C |
+| <!--v:bench.terminal-speed-->A 40 mm, 2.7 g ball falling from 45 m | √(2·W/(ρ·C_D·A)) = 8.717 m/s, C_D 0.462 at Re 22,500 by Clift and Gauvin's curve | 8.703 m/s (−0.16 %) |
+| <!--v:bench.magnet-in-tube-->A 5.89 g N42 magnet falling in an upright copper tube (Ø26 × 2 mm) | σ·w·2π·a·v·∫B_ρ² dz = m·g: 0.2479 m/s | 0.2481 m/s (+0.08 %) |
 
 ## For your own model
 

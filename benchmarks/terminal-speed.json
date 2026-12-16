@@ -1,0 +1,43 @@
+{
+  "name": "Terminal speed",
+  "about": {
+    "en": "A 40 mm, 2.7 g ball (a table tennis ball's size and mass) let go 45 m up reaches the speed at which the air's drag is its weight less the air it displaces, √(2·W/(ρ·C_D·A)) = 8.72 m/s: C_D 0.462 at Re 22471 by Clift and Gauvin's curve through the measurements (within 6 % of them, 3 % of the speed).",
+    "tr": "45 m yukarıdan bırakılan 40 mm'lik, 2,7 g'lık top (masa tenisi topunun boyu ve kütlesi), havanın sürüklemesinin, yerini aldığı hava düşülmüş ağırlığına eşit olduğu hıza ulaşır: √(2·W/(ρ·C_D·A)) = 8,72 m/s; Re 22471'de C_D 0,462, Clift ve Gauvin'in ölçümlerden geçen eğrisinden (ölçümlere %6, hızda %3 içinde)."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "sphere",
+      "size": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "position": [
+        0,
+        0,
+        45.0
+      ],
+      "mass_g": 2.7,
+      "material": "abs",
+      "name": "Ball"
+    }
+  ],
+  "experiment": {
+    "name": "Terminal speed",
+    "duration": 4.5,
+    "sample_interval": 0.005,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "speed at 4.5 s (m/s)",
+        "source": "Ball.speed",
+        "reduce": "final",
+        "theory": 8.717,
+        "accept": "8.46 .. 8.98"
+      }
+    ]
+  }
+}

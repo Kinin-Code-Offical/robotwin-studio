@@ -1,0 +1,66 @@
+{
+  "name": "Magnet in a copper tube",
+  "about": {
+    "en": "An N42 cylinder (Ø10 × 10 mm, 5.89 g) falls inside an upright copper tube (Ø26 × 2 mm wall, 400 mm long, 5.8·10⁷ S/m). The currents it drives round the wall hold it back by σ·w·2π·a·v·∫B_ρ² dz, the field its own discs of magnetic charge have at the wall: they carry its weight at 0.248 m/s, where a free fall would do 9.8 m/s after a second.",
+    "tr": "N42 bir silindir (Ø10 × 10 mm, 5,89 g) dik duran bakır borunun içinden düşer (Ø26, et kalınlığı 2 mm, boyu 400 mm, 5,8·10⁷ S/m). Çeperde döndürdüğü akımlar onu σ·w·2π·a·v·∫B_ρ² dz ile tutar; alan, mıknatısın kendi manyetik yük tabakalarının çeperdeki alanıdır. Akımlar ağırlığını 0,248 m/s'de taşır; serbest düşüşte bir saniye sonra hız 9,8 m/s olurdu."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.026,
+        0.026,
+        0.4
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "fixed": true,
+      "material": "copper",
+      "name": "Tube",
+      "params": {
+        "tube.wall": 0.002
+      }
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "position": [
+        0,
+        0,
+        0.38
+      ],
+      "material": "steel",
+      "mass_g": 5.89,
+      "name": "Magnet",
+      "params": {
+        "magnet": "N42"
+      }
+    }
+  ],
+  "experiment": {
+    "name": "Magnet in a copper tube",
+    "duration": 1.0,
+    "sample_interval": 0.001,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "speed at 1 s (m/s)",
+        "source": "Magnet.speed",
+        "reduce": "final",
+        "theory": 0.24785,
+        "accept": "0.2429 .. 0.2528"
+      }
+    ]
+  }
+}

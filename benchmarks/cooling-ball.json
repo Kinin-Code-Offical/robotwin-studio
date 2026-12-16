@@ -1,0 +1,46 @@
+{
+  "name": "Cooling ball",
+  "about": {
+    "en": "A 25 mm aluminium ball (22.1 g) at 80 °C held in still 25 °C air cools by natural convection and radiation. Yovanovich's law for a body of any shape, Nu = 3.545 + 1.023·F(Pr)·Ra^¼ over √A, with radiation at ε 0.1 and the heat capacity at its temperature, leaves it at 74.55 °C after 100 s. Of the film at the start (10.1 W/m²K) a fifth is what air carries standing still, which a small part cannot do without.",
+    "tr": "25 °C durgun havada tutulan 80 °C'lik 25 mm alüminyum bilye (22,1 g) doğal taşınım ve ışınımla soğur. Yovanovich'in herhangi bir biçim için bağıntısı, √A üzerinden Nu = 3,545 + 1,023·F(Pr)·Ra^¼, ε 0,1 ışınım ve o anki sıcaklığındaki ısı sığasıyla bilyeyi 100 s sonunda 74,55 °C'de bırakır. Baştaki filmin (10,1 W/m²K) beşte birini havanın hareketsizken taşıdığı verir; küçük parça onsuz olmaz."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "sphere",
+      "size": [
+        0.025,
+        0.025,
+        0.025
+      ],
+      "position": [
+        0,
+        0,
+        0.5
+      ],
+      "fixed": true,
+      "material": "aluminium",
+      "name": "Ball",
+      "params": {
+        "temperature": 80
+      }
+    }
+  ],
+  "experiment": {
+    "name": "Cooling ball",
+    "duration": 100.0,
+    "sample_interval": 0.1,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "temperature after 100 s (°C)",
+        "source": "Ball.temperature",
+        "reduce": "final",
+        "theory": 74.555,
+        "accept": "74.28 .. 74.83"
+      }
+    ]
+  }
+}
