@@ -482,7 +482,7 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 | <!--v:cfd.sphere1e5-->Sphere Re 10⁵, Cd, 20 cells across (+41 % on 14) | 0.47 (Achenbach 1972) | 0.553 | +17.6 % | −5 / +25 % |
 | <!--v:cfd.cylinder1e4-->Long cylinder Re 10⁴, Cd, 14 cells across, periodic in z | 1.15 (Roshko 1961, Norberg 2003) | 0.939 | −18.3 % | −22 / +15 % |
 | <!--v:cfd.plate-->Square flat plate face-on, Re 10⁵, Cd, 14 cells along its side | 1.17 (Hoerner) | 0.940 | −19.7 % | −22 / +15 % |
-| <!--v:cfd.magnus-->Spinning cylinder (Magnus), Re 100, spin ratio ωR/U = 1: C_L / C_D | 2.488 / 1.108 (Kang, Choi and Lee 1999) | 2.560 / 1.153 | +2.9 / +4.1 % | ±10 / ±12 % |
+| <!--v:cfd.magnus-->Spinning cylinder (Magnus), Re 100, spin ratio ωR/U = 1: C_L / C_D | 2.488 / 1.108 (Kang, Choi and Lee 1999) | 2.485 / 1.077 | −0.1 / −2.8 % | ±10 / ±12 % |
 | <!--v:cfd.nest-->Local refinement: sphere Re 100 on a coarse grid (6 cells across) alone / with a fine box nested around it (12 across) | 1.092 (Schiller–Naumann) | 1.429 / 1.112 | +30.9 / +1.8 % | nested ±8 %; 22 % of a uniformly fine grid's cells |
 
 A body that separates at sharp edges (the plate, the cube) is right within a fifth on 14 cells; a smooth one (the sphere) separates too early on a coarse grid and drags too much: +41 % on 14 cells, +18 % on 20. Local refinement gives it those cells only around the body. The cylinder's shedding frequency (Strouhal 0.20) is not resolved on 14 cells: the lift's spectrum peaks anywhere from 0.10 to 0.29; the test holds only the drag. In the Magnus run the absorbing layer at the sides takes up the circulation's sideways flow (without it the run blew up after 3600 steps).
@@ -501,7 +501,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:air3d.wind-->60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0217 N | +8.0 % | ±30 % |
 | <!--v:air3d.fall-->A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 2.826 m/s | −4.6 % | −10 / +20 % |
 | <!--v:air3d.fall-force-->The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0196 N | ≈0 % | ±20 % |
-| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.45 mm | 19.45 mm | +5.4 % | ±40 % |
+| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.73 mm | 18.87 mm | +0.7 % | ±40 % |
 
 
 **Test, source, conditions and validity:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. References: Poiseuille flow, the DFG benchmark of Schäfer and Turek (2D-1, 2D-2), the Schiller–Naumann drag curve, Hoerner's cube data. Conditions: the Reynolds number in the rows, 20 cells across the cylinder (40 in the grid table), an inlet speed that gives the exact flow rate. Validity: low Mach number (incompressible flow); in thin boundary layers the skin friction is under-resolved (the y+ note).
@@ -540,7 +540,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
 | <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
-| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.6 m/s / 67 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / each in the glass |
+| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.3 m/s / 64 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / each in the glass |
 | <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 22.12 mm | −2.0 mm | −8.2 % | ±3 mm |
 | <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.1° / 159° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.06 mm | −0.03 mm | −0.1 % | ±2 % |
@@ -610,7 +610,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:hyd.force-->Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | ≈0 % | −5 / +12 % |
 | <!--v:hyd.end-stop-->The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0.000 mm | — | ≤ 0.5 mm / ≤ stroke |
 | <!--v:hyd.pump-curve-->A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.655 L/min at 0.467 m, 0.995 of its speed; 60.9 mL | 3.655 L/min; 61.0 mL | 0 | 0 %; +0.1 % | ±0.1 %; −15 / +5 % (whole layers) |
-| <!--v:hyd.pump-loop-->The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.05 mJ of 28.67 J | 0 | 0 %; 0.00017 % | exact; ≤ 0.5 % |
+| <!--v:hyd.pump-loop-->The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.00 mJ of 28.67 J | 0 | 0 %; 0.00001 % | exact; ≤ 0.5 % |
 
 **Test, source, conditions and validity:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
 

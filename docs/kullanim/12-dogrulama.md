@@ -482,7 +482,7 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 | <!--v:cfd.sphere1e5-->Küre Re 10⁵, Cd, çapta 20 hücre (14 hücrede +%41) | 0,47 (Achenbach 1972) | 0,553 | +17,6 % | −5 / +25 % |
 | <!--v:cfd.cylinder1e4-->Uzun silindir Re 10⁴, Cd, çapta 14 hücre, z periyodik | 1,15 (Roshko 1961, Norberg 2003) | 0,939 | −18,3 % | −22 / +15 % |
 | <!--v:cfd.plate-->Kare düz plaka, akışa dik, Re 10⁵, Cd, kenarda 14 hücre | 1,17 (Hoerner) | 0,940 | −19,7 % | −22 / +15 % |
-| <!--v:cfd.magnus-->Dönen silindir (Magnus), Re 100, dönme oranı ωR/U = 1: C_L / C_D | 2,488 / 1,108 (Kang, Choi ve Lee 1999) | 2,560 / 1,153 | +2,9 / +4,1 % | ±10 / ±12 % |
+| <!--v:cfd.magnus-->Dönen silindir (Magnus), Re 100, dönme oranı ωR/U = 1: C_L / C_D | 2,488 / 1,108 (Kang, Choi ve Lee 1999) | 2,485 / 1,077 | −0,1 / −2,8 % | ±10 / ±12 % |
 | <!--v:cfd.nest-->Yerel inceltme: küre Re 100, kaba ağ (çapta 6 hücre) tek başına / çevresinde iç içe ince kutuyla (çapta 12) | 1,092 (Schiller–Naumann) | 1,429 / 1,112 | +30,9 / +1,8 % | iç içe ±8 %; hücreler düzgün ince ağın %22'si |
 
 Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir içinde doğrudur; pürüzsüz cisim (küre) kaba ağda erken ayrılır ve fazla sürüklenir: 14 hücrede +%41, 20 hücrede +%18. Yerel inceltme ona bu hücreleri yalnız cismin çevresinde verir. Silindirin girdap kopma frekansı (Strouhal 0,20) 14 hücrede çözülmüyor: kaldırmanın spektrumu 0,10 ile 0,29 arasında tepe veriyor; test yalnız sürüklemeyi tutar. Magnus koşusunda yanal sınırlardaki emici katman dolaşımın yana akışını yutar (onsuz koşu 3600 adımda patlıyordu).
@@ -501,7 +501,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:air3d.wind-->60 mm küp, 3 m/s rüzgârda, havanın itişi (½ρv²·Cd·A, Cd 1,05) | 0,0201 N | 0,0217 N | +8,0 % | ±30 % |
 | <!--v:air3d.fall-->2 g'lık 60 mm küp, durgun havada yüzü aşağı düşer: 1,2 s'de hızı (Cd 1,05'in son hızı) | 2,961 m/s | 2,826 m/s | −4,6 % | −10 / +20 % |
 | <!--v:air3d.fall-force-->Aynı, son hızda havanın kuvveti / ağırlığı | 0,0196 N | 0,0196 N | ≈0 % | ±20 % |
-| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 18,45 mm | 19,45 mm | +5,4 % | ±40 % |
+| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 18,73 mm | 18,87 mm | +0,7 % | ±40 % |
 
 
 **Test, kaynak, koşullar ve geçerlilik:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. Referanslar: Poiseuille akışı, Schäfer ve Turek'in DFG kıyaslaması (2D-1, 2D-2), Schiller–Naumann sürükleme eğrisi, Hoerner'in küp verisi. Koşullar: Reynolds sayısı satırlarda, silindirde çapta 20 hücre (ağ tablosunda 40), girişte debiyi tam veren hız sınırı. Geçerlilik: düşük Mach sayısı (sıkıştırılamaz akış); ince sınır tabakalarda yüzey sürtünmesi eksik çözülür (y+ notu).
@@ -540,7 +540,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.boiling-point-->Kaynama noktası (buhar tabloları): su deniz seviyesinde / 2000 m'de, etil alkol | 100,00 / 93,4 / 78,37 °C | 99,997 / 93,36 / 78,32 °C | −0,003 / −0,04 / −0,05 °C | — | ±0,3 °C |
 | <!--v:liq.latent-->Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
 | <!--v:liq.evaporation-share-->80 °C su bardağı, 20 °C ve %50 oda: havaya verdiği ısının buharlaşmayla giden payı | — | %66 | — | — | %50–90 |
-| <!--v:liq.block-glass-->Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 0,0 mm / 1,6 m/s / 67 mm (10⁻⁷ m dürtülmüş dört koşunun ortancası) | — | — | her biri < 1 mm / her biri < 5 m/s / her biri bardakta |
+| <!--v:liq.block-glass-->Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 0,0 mm / 1,3 m/s / 64 mm (10⁻⁷ m dürtülmüş dört koşunun ortancası) | — | — | her biri < 1 mm / her biri < 5 m/s / her biri bardakta |
 | <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 22,12 mm | −2,0 mm | −8,2 % | ±3 mm |
 | <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,1° / 159° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->Aynı tekne açık suda (göl, parçacıksız): su çekimi, m/(ρ·L·B)'ye göre | 24,09 mm | 24,06 mm | −0,03 mm | −0,1 % | ±2 % |
@@ -610,7 +610,7 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:hyd.force-->Uç konumda kuvvet (emniyet valfi tam debide, 110 bar × A) | 13 823 N | 13 823 N | 0 | ≈0 % | −5 / +12 % |
 | <!--v:hyd.end-stop-->Aynı yükte uç durdurucuda taşma; raporlanan konum (strok 200 mm) | 0 / 200 mm | 0,000 mm / 200,00 mm | 0,000 mm | — | ≤ 0,5 mm / ≤ strok |
 | <!--v:hyd.pump-curve-->Tanktan suyu 0,5 m kaldıran 12 V sıvı pompası (240 L/h, 3 m): verdiği basma yüksekliğine karşı debisi (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); bir saniyede verdiği | 0,467 m'de, devir oranı 0,995: 3,655 L/dk; 60,9 mL | 3,655 L/dk; 61,0 mL | 0 | 0 %; +0,1 % | ±%0,1; −15 / +5 % (bütün katmanlar) |
-| <!--v:hyd.pump-loop-->Aynı pompa suyu iki tank arasında 6 s döndürüyor, 2 s'den sonra kararlı (ikincinin 0,2 m üstüne kaldırıyor, aradaki duvarın dibindeki yarıktan geri akıyor): suyun kütlesi; çektiğinden ısısı ve suya verdiği çıkınca kalan | korunur; 0 | önce ve sonra 3100 parçacık, 0,60072 kg; 28,67 J'de 0,05 mJ | 0 | 0 %; %0,00017 | tam; ≤ %0,5 |
+| <!--v:hyd.pump-loop-->Aynı pompa suyu iki tank arasında 6 s döndürüyor, 2 s'den sonra kararlı (ikincinin 0,2 m üstüne kaldırıyor, aradaki duvarın dibindeki yarıktan geri akıyor): suyun kütlesi; çektiğinden ısısı ve suya verdiği çıkınca kalan | korunur; 0 | önce ve sonra 3100 parçacık, 0,60072 kg; 28,67 J'de 0,00 mJ | 0 | 0 %; %0,00001 | tam; ≤ %0,5 |
 
 **Test, kaynak, koşullar ve geçerlilik:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. Referanslar: sabit deplasmanlı pompanın debisi (deplasman × devir × hacimsel verim), süreklilik (v = Q / A), kuvvet dengesi (F = p A). Ağ yarı durağan çözülür: yağın sıkışmasıyla oluşan milisaniyenin altındaki basınç dalgaları modellenmez.
 
