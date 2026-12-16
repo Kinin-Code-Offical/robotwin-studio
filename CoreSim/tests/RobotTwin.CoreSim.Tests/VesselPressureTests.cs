@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Tests
             var l = p.Liquids.Single();
             int vents = 0;
             bool was = false;
-            double before = 0, first = double.NaN, area = 0, rise = 0;
+            double before = 0, most = 0, first = double.NaN, area = 0, rise = 0;
             for (int i = 1; i <= 2000; i++)
             {
                 p.Advance(1e-3, null);
@@ -78,8 +78,9 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     if (vents == 0) rise = Math.Max(rise, hs.Pressure - 101325 - before);   // a thermal step's rise (50 ms)
                     before = hs.Pressure - 101325;
+                    most = Math.Max(most, before);
                 }
-                else if (!was && ++vents == 1) first = before;
+                else if (!was && ++vents == 1) first = most;   // what threw it up: as it climbs to where it opens, the steam under it spreads and presses less
                 was = hs.Vented;
             }
 

@@ -93,7 +93,9 @@ namespace RobotTwin.CoreSim.Tests
             {
                 p.Advance(1e-3, null);
                 var fresh = Water(had);
-                came += fresh.Turning;
+                // as it leaves the tap, straight down: what a new layer is pushed aside by in its first step, the stream under it is pushed the other
+                // way by. Counted as brought, it opened the book by up to 1.8 % (thirty-two runs a tenth of a micrometre apart; 0.7 % so)
+                for (int k = had; k < water.Count; k++) came -= (water.Position(k) - axis).X * water.Velocity(k).Z * water.Mass;
                 broughtEnergy += fresh.Energy;
                 had = water.Count;
                 var now = Water();
