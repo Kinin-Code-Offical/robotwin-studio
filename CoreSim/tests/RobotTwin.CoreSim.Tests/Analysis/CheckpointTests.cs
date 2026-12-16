@@ -65,6 +65,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 }
 
                 for (int i = 0; i < whole.Channels.Count; i++) Assert.Equal(whole.Channels.Time(i), carried.Channels.Time(i));
+                foreach (var kv in whole.Shake!.Velocity) Assert.Equal(kv.Value, carried.Shake!.Velocity[kv.Key]);   // [titresim-ornek]
                 Assert.Equal(whole.Events.Select(e => (e.Time, e.Kind, e.Message)), carried.Events.Select(e => (e.Time, e.Kind, e.Message)));
                 Assert.Equal(whole.Dense?.Count ?? 0, carried.Dense?.Count ?? 0);
                 if (whole.Dense is { } dense)

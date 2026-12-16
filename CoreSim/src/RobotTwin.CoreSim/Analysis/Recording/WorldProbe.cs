@@ -193,6 +193,21 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             }
 
             WatchLoads();   // [fem-yukler] WorldProbe.Loads.cs
+            TakeShake();
+        }
+
+        private double _shakenAt = double.NaN;
+
+        /// <summary>[titresim-ornek] After each of the physics' steps: the bodies' velocities into the fast track's means.</summary>
+        private void TakeShake()
+        {
+            if (_channelsOnly || !_settings.RecordBodies || _bodies.Count == 0 || !(_runner.Physics?.Scene is { } scene) || scene.Time == _shakenAt || scene.Time <= _result.Shake?.At) return;   // (a run carried on is first run up to there)
+            double step = scene.Time - _shakenAt;
+            _shakenAt = scene.Time;
+            if (double.IsNaN(step) && _result.Shake == null) return;   // the first step tells how long one is (a run carried on knows)
+            var track = _result.Shake ??= ShakeTrack.For(_bodies.Count, _settings.Duration, step);
+            foreach (var b in _bodies) track.Take(b.Body.Id, b.Body.Velocity);
+            track.Next(scene.Time);
         }
 
         private static string UnitOf(string key) => key switch
@@ -318,7 +333,12 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     var q = body.Orientation;
                     var v = body.Velocity;
                     var w = body.AngularVelocity;
-                    var a = b.SliceDt > 0 ? (b.CurV - b.PrevV) / b.SliceDt : Vec3.Zero;
+                    // [titresim-ornek] over the time since the last sample: one step's alone was a blow of three metres a second in half a
+                    // millisecond, or nothing, by the step the sample fell on
+                    // (from what was written then: a run carried on from its file goes on the same)
+                    int last = _channelsOnly ? -1 : _store.Count - 2;
+                    var a = last >= 0 && t - _store.Time(last) > 1e-12 ? (v - new Vec3(b.Vx[last], b.Vy[last], b.Vz[last])) / (t - _store.Time(last))
+                        : b.SliceDt > 0 ? (b.CurV - b.PrevV) / b.SliceDt : Vec3.Zero;
                     _store.Set(b.Px, p.X);
                     _store.Set(b.Py, p.Y);
                     _store.Set(b.Pz, p.Z);

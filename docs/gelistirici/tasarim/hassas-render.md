@@ -181,6 +181,15 @@ bilyenin kuvveti Hertz'in %2'si içinde.
 Kalan: yalnız vurulan parçanın esnemesi sayılır; sert bir parçanın arkasındaki esnek parçanın (arabanın teker bilyesini tutan plaka) verdiği yol sayılmaz, orada kuvvet
 fazladır. Köşeli cisimlerin temas süresi malzeme çiftinin tek bir sertliğinden gelir (çelik 2·10⁶ N/m), köşenin ya da yüzün biçiminden değil. Canlı kırılma salınımı saymaz.
 
+## Altıncı dilim: yorulma ve titreşim
+
+- **Yorulmanın çevrimleri** gerilmenin çizildiği 30 andan sayılıyordu. Saniyede 50 tur dönen mil bir çevrim bile görmüyordu (ömrü yüz kat uzun), sabit 40 MPa'nın üstündeki
+  1 MPa'lık titreşim ±40 sayılıyordu (roket kanatçığında 3000 saat yerine 0,4). Şimdi bütün örnekler girer. Gerilme yükte doğrusal olduğundan bütün kayıt birkaç
+  temel çözümden kurulur; dönen parçada iki örneğin arası, dünyada duran yük parçanın çevresinde döndürülerek doldurulur (tur başına 16 an), yuvarlanan tekerin teması
+  çevresinde 16 yerde aranır. Genlik döngünün iki ucunun gerilme farkının yarısı, ortalama gerilme Goodman'la.
+- **Titreşim spektrumu** ivmeyi her 5 ms'de tek bir fizik adımından okuyordu: 150 Hz, 50 Hz'de görünüyordu. Gövdelerin hızı artık her yarım milisaniyede ortalanarak
+  ayrıca tutulur (`ShakeTrack`), tepe 1 kHz'e kadar kendi yerinde ve boyunda.
+
 ## Render'ın öbür sonuçları aynı gözle
 
 Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı tutulan bir modelin belirlemesi) ısıda ve havada da arandı.
@@ -199,8 +208,7 @@ Her biri ayrı dilim; giriş koşulu yanında.
 
 1. **Havada yerel ince ızgara.** Yuvarlak ve ince parçaların çevresinde.
 2. **Bağlı parçaların ortak kipleri.** Darbede montajın kendi esnekliği: her parçanın serbest kipleri eklemlerde birleştirilir.
-3. **Yorulma.** Çevrimler 30 andan değil bütün kayıttan, işaretli genlikle.
-4. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
+3. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
 
 ## Öğrenilmiş modelin yeri
 

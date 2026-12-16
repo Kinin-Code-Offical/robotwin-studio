@@ -452,7 +452,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
         /// <summary>
         /// The strongest frequencies each moving body's acceleration carries (a Hann-windowed amplitude spectrum of each axis),
-        /// above <paramref name="minHz"/>; a peak within 10 % of a solved part's natural frequency is marked (resonance).
+        /// above <paramref name="minHz"/>; a peak within 10 % of a solved part's natural frequency is marked (resonance). [titresim-ornek] From
+        /// the fast track where the run kept one (up to 1 kHz), each amplitude as it was before the means were taken.
         /// </summary>
         public static List<SpectrumPeak> Spectrum(AnalysisResult r, int perBody = 2, double minHz = 1)
         {
@@ -461,14 +462,17 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             if (s.Count < 16 || s.Duration <= 0) return peaks;
             double fs = (s.Count - 1) / s.Duration;
             var modes = r.Stress.Where(st => st.Modal != null).SelectMany(st => st.Modal!.Frequencies.Select(f => (Part: st.Name, Hz: f))).ToList();
-            foreach (var row in Motion(r))
+            foreach (var row in Motion(r, 0))   // a tremble goes nowhere
             {
                 var found = new List<SpectrumPeak>();
-                foreach (var axis in new[] { "ax", "ay", "az" })
+                for (int n = 0; n < 3; n++)
                 {
-                    var c = s.Find("body/" + row.Id + "/" + axis);
+                    var c = s.Find("body/" + row.Id + "/" + new[] { "ax", "ay", "az" }[n]);
                     if (c == null || c.Count < 16) continue;
-                    var sp = Spectral.AmplitudeSpectrum(c, fs);
+                    var fast = r.Shake?.Acceleration(row.Id, n);
+                    var sp = fast is { Length: >= 16 } ? Spectral.AmplitudeSpectrum(fast, 1 / r.Shake!.Every) : Spectral.AmplitudeSpectrum(c, fs);
+                    if (fast is { Length: >= 16 })
+                        for (int k = 0; k < sp.Amplitude.Length; k++) sp.Amplitude[k] /= Math.Max(0.1, r.Shake!.Seen(sp.Frequency[k]));
                     for (int k = 1; k + 1 < sp.Frequency.Length; k++)
                     {
                         double a = sp.Amplitude[k];
@@ -559,6 +563,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         /// </summary>
         public static float[] FatigueDamage(StressResult st)
         {
+            if (st.Damage.Length > 0) return st.Damage;   // [yorulma-cevrim] over every moment of the run
             if (st.Frames.Count < 2 || st.NodeCount == 0) return Array.Empty<float>();
             var m = StructuralMaterial.For(st.Material);
             var damage = new float[st.NodeCount];
@@ -578,7 +583,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             foreach (var st in r.Stress.Where(x => x.Frames.Count > 1))
             {
                 var m = StructuralMaterial.For(st.Material);
-                var f = Fem.Fatigue.Evaluate(m, st);
+                var f = st.Damage.Length > 0 && st.Fatigue != null ? st.Fatigue : Fem.Fatigue.Evaluate(m, st);
                 rows.Add(new FatigueRow
                 {
                     Part = st.Name, Material = st.Material, Damage = f.Damage, Repetitions = f.Repetitions, LifeSeconds = f.LifeSeconds,

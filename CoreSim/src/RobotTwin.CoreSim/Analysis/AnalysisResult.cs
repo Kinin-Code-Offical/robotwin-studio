@@ -332,7 +332,10 @@ namespace RobotTwin.CoreSim.Analysis
 
         public List<StressFrame> Frames { get; } = new List<StressFrame>();
 
-        /// <summary>[fatigue] The S-N fatigue check over the frames, or null when there were too few.</summary>
+        /// <summary>[yorulma-cevrim] Miner's damage of one pass of the run at each node (empty in a file written before it was kept: then from the frames).</summary>
+        public float[] Damage { get; set; } = Array.Empty<float>();
+
+        /// <summary>[fatigue] The S-N fatigue check over the run, or null when there was too little of it.</summary>
         public Fem.FatigueResult? Fatigue { get; set; }
 
         /// <summary>[modal] The part's lowest natural frequencies and mode shapes, or null when not asked for.</summary>
@@ -1081,6 +1084,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[render-yeni-fizik] The magnetic field through the run (null: the world has no magnets, coils or currents in cables).</summary>
         public FieldTrack? Field { get; set; }
 
+        /// <summary>[titresim-ornek] How the bodies shake, taken fast (null in a file written before it was kept).</summary>
+        public Recording.ShakeTrack? Shake { get; set; }
+
         public List<string> Log { get; } = new List<string>();
 
         /// <summary>Device id → part designator (for thermal source placement).</summary>
@@ -1174,6 +1180,8 @@ namespace RobotTwin.CoreSim.Analysis
                 Text(zip, "device_parts.json", parts.ToJsonString());
                 using (var s = zip.CreateEntry("bodies.bin", CompressionLevel.Optimal).Open()) WriteBodies(s);
                 using (var s = zip.CreateEntry("loads.bin", CompressionLevel.Optimal).Open()) WriteLoads(s);
+                if (Shake != null)
+                    using (var s = zip.CreateEntry("shake.bin", CompressionLevel.Optimal).Open()) WriteShake(s, Shake);
                 for (int i = 0; i < Stress.Count; i++)
                 {
                     using var s = zip.CreateEntry($"stress/{i}.bin", CompressionLevel.Optimal).Open();
@@ -1444,6 +1452,7 @@ namespace RobotTwin.CoreSim.Analysis
                     r.DeviceParts[kv.Key] = (string?)kv.Value ?? string.Empty;
             Binary(zip, "bodies.bin", rd => r.ReadBodies(rd));
             Binary(zip, "loads.bin", rd => r.ReadLoads(rd));
+            Binary(zip, "shake.bin", rd => r.Shake = ReadShake(rd));
             for (int i = 0; zip.GetEntry($"stress/{i}.bin") != null; i++) Binary(zip, $"stress/{i}.bin", rd => r.Stress.Add(ReadStress(rd)));
             for (int i = 0; zip.GetEntry($"thermal/{i}.bin") != null; i++) Binary(zip, $"thermal/{i}.bin", rd => r.Thermal.Add(ReadThermal(rd)));
             Binary(zip, "cfd.bin", rd => r.Aero = ReadCfd(rd));
@@ -1620,6 +1629,36 @@ namespace RobotTwin.CoreSim.Analysis
             }
         }
 
+        private static void WriteShake(Stream s, Recording.ShakeTrack shake)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(shake.Every);
+            w.Write(shake.Steps);
+            w.Write(shake.At);
+            w.Write(shake.Taken);
+            w.Write(shake.Sum.Count);
+            foreach (var kv in shake.Sum.OrderBy(k => k.Key, StringComparer.Ordinal))
+            {
+                w.Write(kv.Key);
+                W(w, kv.Value);
+            }
+
+            w.Write(shake.Velocity.Count);
+            foreach (var kv in shake.Velocity.OrderBy(k => k.Key, StringComparer.Ordinal))
+            {
+                w.Write(kv.Key);
+                W(w, kv.Value.ToArray());
+            }
+        }
+
+        private static Recording.ShakeTrack ReadShake(BinaryReader r)
+        {
+            var shake = Recording.ShakeTrack.Read(r.ReadDouble(), r.ReadInt32(), r.ReadDouble(), r.ReadInt32());
+            for (int n = r.ReadInt32(); n > 0; n--) shake.Sum[r.ReadString()] = V(r);
+            for (int n = r.ReadInt32(); n > 0; n--) shake.Velocity[r.ReadString()] = new List<float>(Fa(r) ?? Array.Empty<float>());
+            return shake;
+        }
+
         private void WriteLoads(Stream s)
         {
             using var w = new BinaryWriter(s, Encoding.UTF8, true);
@@ -1785,6 +1824,7 @@ namespace RobotTwin.CoreSim.Analysis
             w.Write(x.MeshExtrapolated);
             w.Write(x.MeshChosen);
             w.Write(x.MeshSettled);
+            W(w, x.Damage);   // [yorulma-cevrim]
         }
 
         private static StressResult ReadStress(BinaryReader r)
@@ -1843,6 +1883,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                 if (r.BaseStream.Length - r.BaseStream.Position >= 26)
                     (x.MeshChange, x.MeshGci, x.MeshExtrapolated, x.MeshChosen, x.MeshSettled) = (r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadBoolean(), r.ReadBoolean());
+                if (r.BaseStream.Length - r.BaseStream.Position >= 4) x.Damage = Fa(r) ?? Array.Empty<float>();   // [yorulma-cevrim]
             }
 
             return x;

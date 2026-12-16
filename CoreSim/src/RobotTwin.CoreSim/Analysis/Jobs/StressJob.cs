@@ -641,7 +641,10 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 if (s.StressMeshCheck && !result.MeshChosen) MeshConvergence(part, mat, s, result, critCase, relief, result.Frames[ci].MaxVonMises, cancel);
             }
 
-            AddFatigue(mat, result);
+            var hit = new Dictionary<int, Moment>();
+            for (int k = 0; k < asked.Length; k++)
+                if (loads[instants[k]].Struck) hit[instants[k]] = new Moment(asked[k].Loads, asked[k].Swing);
+            Wear(model, relief, relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed, model.PrepareDirect(relief, cancel, s.Cores), MomentsOf(loads, hit, MostBetween), At, result, s, cancel);
             if (s.StressModal) AddModal(model, relief, result, cancel);
             return result;
         }
@@ -665,14 +668,6 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             result.Notes.Add($"Doğal frekanslar ({(free ? "serbest parça, rijit kipler dışında" : "mesnetli")}): {string.Join(", ", modal.Frequencies.Select(Hz))}" +
                              (modal.Converged ? string.Empty : " (yakınsamadı)"));
             result.Notes.Add($"En düşük doğal frekans {Hz(modal.Frequencies[0])}: parçayı bu frekansa yakın sallayan bir motor, pervane ya da dişli onu rezonansa sokar.");
-        }
-
-        /// <summary>[fatigue] The part's S-N fatigue over the run's frames (Analysis/Fem/Fatigue.cs), in the report's notes.</summary>
-        private static void AddFatigue(StructuralMaterial mat, StressResult result)
-        {
-            if (result.Frames.Count < 2) return;
-            result.Fatigue = Fatigue.Evaluate(mat, result);
-            result.Notes.Add(Fatigue.Describe(mat, result.Fatigue));
         }
 
         /// <summary>98th percentile of nodal von Mises: the peak away from point-load singularities.</summary>
@@ -843,7 +838,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             });
             result.Frames.AddRange(beamFrames);
 
-            AddFatigue(mat, result);
+            WearBeam(() => new BeamModel(start, end, elements, section, mat, up), MomentsOf(loads, new Dictionary<int, Moment>(), MostBetweenInABeam), mat, result, s, cancel);
             return result;
         }
     }
