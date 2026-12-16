@@ -59,6 +59,48 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.Contains(r.Assumptions, a => a.Contains("Kayar"));
         }
 
+        /// <summary>[fem-yer-degistirme] A bar whose end is taken 0.05 mm along it: E·δ/L in it, and E·A·δ/L at both its ends, with no load given.</summary>
+        [Fact]
+        public void ABarsEndTakenSomewhereStretchesItByItsStiffness()
+        {
+            var (bar, study) = RollerBar();
+            study.Fixtures.Add(new StudyFixture { Faces = { Face(bar, Vec3.UnitX) }, Y = false, Z = false, MoveX = 0.05 });
+            Assert.True(PartStudyRunner.Check(bar, study).Ready, string.Join("; ", PartStudyRunner.Check(bar, study).Errors));
+            var r = PartStudyRunner.Run(bar, study);
+            double stress = StructuralMaterial.For("ÇELİK").E * 0.05e-3 / 0.1, force = stress * 1e-4;
+            _out.WriteLine($"σ {r.VonMises.Min() / 1e6:F3}–{r.MaxVonMises / 1e6:F3} MPa (E·δ/L {stress / 1e6:F3}); its ends take {r.Holds[0].X:F1} and {r.Holds[3].X:F1} N (E·A·δ/L {force:F1})");
+            ValidationRecord.Row("fem.moved-bar", force, r.Holds[3].X, "N", 1);
+            Assert.InRange(r.VonMises.Min(), 0.999 * stress, 1.001 * stress);
+            Assert.InRange(r.MaxVonMises, 0.999 * stress, 1.001 * stress);
+            Assert.InRange(r.Holds[3].X, 0.999 * force, 1.001 * force);
+            Assert.InRange(r.Holds[0].X, -1.001 * force, -0.999 * force);
+            Assert.InRange(r.MaxDisplacement, 0.05e-3, 0.0502e-3);
+
+            // twice as far, twice the stress; a swinging study has no such face
+            study.Fixtures[3].MoveX = 0.1;
+            Assert.InRange(PartStudyRunner.Run(bar, study.Clone()).MaxVonMises / r.MaxVonMises, 1.999, 2.001);
+            study.Kind = PartStudy.Frequency;
+            Assert.False(PartStudyRunner.Check(bar, study).Ready);
+        }
+
+        /// <summary>[fem-yer-degistirme] A cantilever pushed down 0.2 mm at its end face: the force is what gives a load there that deflection, F = δ/(L³/3EI + L/κGA).</summary>
+        [Fact]
+        public void ACantileversTipPushedDownTakesBeamTheorysForce()
+        {
+            var bar = PrimitiveBuilder.Box(100, 10, 10);
+            var study = new PartStudy { Material = "ÇELİK", ElementSize = 2.5 };
+            study.Fixtures.Add(new StudyFixture { Faces = { Face(bar, -Vec3.UnitX) } });
+            study.Fixtures.Add(new StudyFixture { Faces = { Face(bar, Vec3.UnitX) }, X = false, Y = false, MoveZ = -0.2 });
+            var r = PartStudyRunner.Run(bar, study);
+            var steel = StructuralMaterial.For("ÇELİK");
+            double i = 0.01 * 1e-6 / 12, force = 0.2e-3 / (1e-3 / (3 * steel.E * i) + 0.1 / (5.0 / 6 * steel.ShearModulus * 1e-4));
+            _out.WriteLine($"{-r.Holds[1].Z:F1} N pushes it down 0.2 mm (beam theory {force:F1}); its root takes {r.Holds[0].Z:F1} N");
+            ValidationRecord.Row("fem.moved-tip", force, -r.Holds[1].Z, "N", 1);
+            Assert.InRange(-r.Holds[1].Z / force, 0.98, 1.02);
+            Assert.Equal(-r.Holds[1].Z, r.Holds[0].Z, 3);
+            Assert.Contains(r.Notes, n => n.StartsWith("2. sabitlemenin yer değiştirmesi", StringComparison.Ordinal));
+        }
+
         [Fact]
         public void ABlockOnAnElasticSupportSinksByTheLoadOverItsModulus()
         {

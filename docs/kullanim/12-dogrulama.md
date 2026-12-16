@@ -321,6 +321,8 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:mat.fit-yield-->Aynı eğriden %0,2 ötelemeli akma dayanımı | 276,00 MPa | 275,95 MPa | −0,05 MPa | ≈0 % | ±2 % |
 | <!--v:fem.adaptive-kt-->Delikli plaka (çeyrek, 3 mm hücre) hata tahminiyle inceltilerek, 3 tur: Kt Peterson'a karşı; tahmini hata %4,97 → 0,67 → 0,24 | 3,133 | 1,841 → 3,017 → 3,151 | +0,018 | +0,6 % | ±3 % |
 | <!--v:fem.symmetry-->Desteğin üstünde ortasından bastırılan plaka: simetri düzlemli yarısı bütününe karşı, yükün altındaki çökme | −8,0124 µm | −8,0123 µm | +0,0001 µm | ≈0 % | ±0,5 % |
+| <!--v:fem.moved-bar-->100 × 10 × 10 mm çelik çubuğun ucu 0,05 mm çekilir (yük yok): uçta gereken kuvvet, E·A·δ/L | 10000,0 N | 10000,0 N | 0 N | ≈0 % | ±%0,1 |
+| <!--v:fem.moved-tip-->Aynı çubuk konsol, ucu 0,2 mm aşağı götürülür: gereken kuvvet, δ/(L³/3EI + L/κGA) | 99,2 N | 100,0 N | +0,8 N | +0,76 % | ±%2 |
 | <!--v:fem.support-->10⁹ N/m³ destek üstünde 20 × 20 × 10 mm çelik blok, üstünde 1 MPa: üstünün oturması p/k + p·H/E | −1000,050 µm | −1000,050 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.bolt-->12 × 12 mm kovana yapışık 4 × 4 mm çelik cıvata, 2 kN'a sıkılmış, uçları 1 kN ile ayrılmaya çekiliyor: cıvatanın çekişten payı, P·Ab/(Ab + Am) | 111,1 N | 111,1 N | 0 N | ≈0 % | ±5 % |
 | <!--v:fem.part-reference-->Parça düzenleyicinin statik analizi: konsol uç sehimi (yüz seçimiyle sabitleme ve kuvvet, 2,5 mm eleman; analizin referans çözümü) | 0,2015 mm | 0,2006 mm | −0,0009 mm | −0,5 % | ±5 % |

@@ -223,6 +223,14 @@ namespace RobotWin.Studio.Pages
                     var f = st.Fixtures[k];
                     (f.X, f.Y, f.Z) = (a.Contains('X'), a.Contains('Y'), a.Contains('Z'));
                 })), 110));
+                // [fem-yer-degistirme] how far it takes the faces, for one that was added to
+                if (fx.Moves)
+                {
+                    if (fx.X) row.Children.Add(Row(Lang.T("Yer değiştirme X (mm)"), Number(fx.MoveX, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveX = v), -1e4, 1e4), 110));
+                    if (fx.Y) row.Children.Add(Row(Lang.T("Yer değiştirme Y (mm)"), Number(fx.MoveY, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveY = v), -1e4, 1e4), 110));
+                    if (fx.Z) row.Children.Add(Row(Lang.T("Yer değiştirme Z (mm)"), Number(fx.MoveZ, v => StudyEdit("yer değiştirme", st => st.Fixtures[k].MoveZ = v), -1e4, 1e4), 110));
+                }
+
                 _study.Children.Add(row);
             }
 
@@ -238,7 +246,7 @@ namespace RobotWin.Studio.Pages
                 _study.Children.Add(row);
             }
 
-            void AddHold(bool elastic)
+            void AddHold(bool elastic, bool moves = false)
             {
                 var faces = PickedFaces();
                 if (faces.Count == 0)
@@ -248,12 +256,13 @@ namespace RobotWin.Studio.Pages
                 }
 
                 if (elastic) StudyEdit("esnek mesnet", st => st.Supports.Add(new StudySupport { Faces = faces }));
-                else StudyEdit("sabitleme", st => st.Fixtures.Add(new StudyFixture { Faces = faces }));
+                else StudyEdit(moves ? "yer değiştirme" : "sabitleme", st => st.Fixtures.Add(moves ? new StudyFixture { Faces = faces, X = false, Y = false, MoveZ = -1 } : new StudyFixture { Faces = faces }));
             }
 
             _study.Children.Add(Buttons(
                 Button(Lang.T("+ Seçili yüzleri sabitle"), (_, _) => AddHold(false)),
-                Button(Lang.T("+ Esnek mesnet"), (_, _) => AddHold(true))));
+                Button(Lang.T("+ Esnek mesnet"), (_, _) => AddHold(true)),
+                Button(Lang.T("+ Yer değiştirme"), (_, _) => AddHold(false, true))));
 
             // [yorulma-omur] a random vibration's load is its shaking: no loads, temperatures or gravity
             if (s.Kind != PartStudy.RandomVibration)

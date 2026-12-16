@@ -321,6 +321,8 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:mat.fit-yield-->The 0.2 % offset yield strength from the same curve | 276.00 MPa | 275.95 MPa | −0.05 MPa | ≈0 % | ±2 % |
 | <!--v:fem.adaptive-kt-->Plate with a hole (quarter, 3 mm cells) cut finer by its error estimate, 3 rounds: Kt against Peterson; the estimated error 4.97 → 0.67 → 0.24 % | 3.133 | 1.841 → 3.017 → 3.151 | +0.018 | +0.6 % | ±3 % |
 | <!--v:fem.symmetry-->A plate on a support pressed in its middle: its half with a symmetry plane against the whole, the sag under the load | −8.0124 µm | −8.0123 µm | +0.0001 µm | ≈0 % | ±0.5 % |
+| <!--v:fem.moved-bar-->The end of a 100 × 10 × 10 mm steel bar taken 0.05 mm along it (no load): the force it takes, E·A·δ/L | 10000.0 N | 10000.0 N | 0 N | ≈0 % | ±0.1 % |
+| <!--v:fem.moved-tip-->The same bar a cantilever, its tip taken 0.2 mm down: the force it takes, δ/(L³/3EI + L/κGA) | 99.2 N | 100.0 N | +0.8 N | +0.76 % | ±2 % |
 | <!--v:fem.support-->A 20 × 20 × 10 mm steel block on a 10⁹ N/m³ support, 1 MPa on top: its top's settlement p/k + p·H/E | −1000.050 µm | −1000.050 µm | 0 µm | ≈0 % | ±1 % |
 | <!--v:fem.bolt-->A 4 × 4 mm steel bolt bonded in a 12 × 12 mm sleeve, tightened to 2 kN, its ends pulled apart by 1 kN: the bolt's share of the pull, P·Ab/(Ab + Am) | 111.1 N | 111.1 N | 0 N | ≈0 % | ±5 % |
 | <!--v:fem.part-reference-->The part editor's static analysis: cantilever tip deflection (fixture and force picked on faces, 2.5 mm elements; the analysis's reference solution) | 0.2015 mm | 0.2006 mm | −0.0009 mm | −0.5 % | ±5 % |

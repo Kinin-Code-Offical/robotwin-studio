@@ -29,6 +29,17 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>Holds every way (a fixed geometry).</summary>
         public bool HoldsAll => X && Y && Z;
+
+        /// <summary>[fem-yer-degistirme] How far it takes the faces along the axes it holds (mm): 0 where they were.</summary>
+        public double MoveX { get; set; }
+
+        public double MoveY { get; set; }
+
+        public double MoveZ { get; set; }
+
+        /// <summary>[fem-yer-degistirme] Whether it takes them anywhere.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool Moves => X && MoveX != 0 || Y && MoveY != 0 || Z && MoveZ != 0;
     }
 
     /// <summary>
@@ -184,7 +195,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
             Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(), CrackSetup = CrackSetup?.Clone(),
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
-            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z }).ToList(),
+            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z, MoveX = f.MoveX, MoveY = f.MoveY, MoveZ = f.MoveZ }).ToList(),
             Loads = Loads.Select(l => l.Clone()).ToList(),
             LoadLimits = LoadLimits, LoadCases = LoadCases, GravityCase = GravityCase, Combinations = Combinations.Select(c => c.Clone()).ToList(),
             Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
@@ -224,6 +235,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double[] LifePulsating { get; set; } = Array.Empty<double>();
 
         public double[] LifeReversed { get; set; } = Array.Empty<double>();
+
+        /// <summary>[fem-yer-degistirme] The force (N) each of the study's fixtures puts on the part, in their order: what holds it, and what takes a face somewhere (a small-displacement static study without load cases; else empty).</summary>
+        public List<Vec3> Holds { get; set; } = new List<Vec3>();
 
         /// <summary>
         /// [fem-plastik] A plastic study's answer once the loads are taken off: the displacement it keeps (3 a node, m), the
@@ -618,7 +632,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Supports.Count > 0 && !linear) c.Errors.Add("Esnek mesnet yalnız statik (küçük yer değiştirme), frekans ve geçici analizde.");
             if (study.Temperatures.Count > 0 && !(study.Kind == PartStudy.Static && !study.LargeDisplacement) && study.Kind != PartStudy.Creep) c.Errors.Add("Sıcaklık yalnız statik (küçük yer değiştirme) analizde ve sünmede.");
             bool shaken = study.Kind == PartStudy.RandomVibration;   // [yorulma-omur] the shaking is the load
-            if (!shaken && study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
+            bool moved = study.Fixtures.Any(f => f.Faces.Count > 0 && f.Moves);   // [fem-yer-degistirme]
+            if (study.Fixtures.Any(f => !double.IsFinite(f.MoveX) || !double.IsFinite(f.MoveY) || !double.IsFinite(f.MoveZ))) c.Errors.Add("Bir sabitlemenin yer değiştirmesi sayı değil.");
+            if (moved && (study.Kind != PartStudy.Static || study.LargeDisplacement || study.LoadCases || study.LoadLimits || study.Moments.Count > 1))
+                c.Errors.Add("Yer değiştirme verilen yüzey yalnız statik (küçük yer değiştirme) analizde, yük durumu ve yük sınırı olmadan.");
+            if (!shaken && !moved && study.Loads.Count == 0 && !study.Gravity && study.Temperatures.Count == 0) c.Errors.Add("Yük yok: bir kuvvet, basınç ya da yerçekimi ekleyin.");
             if (shaken) c.Errors.AddRange(StudyRandom.Faults(study.Random));
             if (shaken && !(study.Damping > 0 && study.Damping < 1)) c.Errors.Add("Sönüm oranı 0 ile 1 arasında olmalı.");
             if (study.Kind == PartStudy.Crack)
@@ -736,6 +754,14 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Loads.Any(l => l.Kind == StudyLoad.Bolt)) result.Assumptions.Add("Cıvatanın sıkma kuvveti yük altında değişmez: bağlantı açılmaz ve cıvata dış yükten pay almaz.");
             if (result.Applied.Any(a => a.Unbalanced > 0.05))
                 result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "Simülasyondaki yükler parçanın ivmesiyle %{0:0.#} tutmuyor: kalanı bütün parçaya yayıldı.", 100 * result.Applied.Where(a => a.Unbalanced > 0).Max(a => a.Unbalanced)));
+            if (study.Kind == PartStudy.Static && !large && cases.All.Count == 0 && study.Fixtures.Count > 0)   // [fem-yer-degistirme]
+            {
+                result.Holds = model.Taken(sol.Displacement, model.LoadVector(loadCase, out _, out _), study.Fixtures.Count).ToList();
+                for (int k = 0; k < study.Fixtures.Count; k++)
+                    if (study.Fixtures[k].Moves)
+                        result.Notes.Add(string.Format(CultureInfo.CurrentCulture, "{0}. sabitlemenin yer değiştirmesi {1:0.###} N ister.", k + 1, result.Holds[k].Length));
+            }
+
             result.FixedNodes = fixedNodes;
             result.LoadedNodes = loadedNodes;
             result.Iterations = sol.Solver.Iterations;
@@ -1290,17 +1316,31 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             // [fem-sinir-kosullari] each fixture holds its axes (all three a fixed geometry, fewer a roller)
             model.FixNodes(p => false);
             var held = new HashSet<int>();
-            foreach (var fx in study.Fixtures)
+            model.HeldBy = Enumerable.Repeat(-1, model.DofCount).ToArray();
+            var moves = new double[model.DofCount];
+            for (int k = 0; k < study.Fixtures.Count; k++)
             {
+                var fx = study.Fixtures[k];
                 if (fx.Faces.Count == 0 || !(fx.X || fx.Y || fx.Z)) continue;
                 foreach (int i in surface.NodesOn(fx.Faces))
                 {
                     held.Add(i);
-                    if (fx.X) model.Fixed[3 * i] = true;
-                    if (fx.Y) model.Fixed[3 * i + 1] = true;
-                    if (fx.Z) model.Fixed[3 * i + 2] = true;
+                    // [fem-yer-degistirme] where two fixtures meet on an edge the one that takes it somewhere has it
+                    Hold(3 * i, k, fx.X, fx.MoveX);
+                    Hold(3 * i + 1, k, fx.Y, fx.MoveY);
+                    Hold(3 * i + 2, k, fx.Z, fx.MoveZ);
                 }
             }
+
+            if (study.Fixtures.Any(f => f.Faces.Count > 0 && f.Moves)) model.Moves = moves;
+            void Hold(int dof, int by, bool holds, double mm)
+            {
+                if (!holds) return;
+                model.Fixed[dof] = true;
+                if (model.HeldBy[dof] < 0 || mm != 0) model.HeldBy[dof] = by;
+                if (mm != 0) moves[dof] = mm * 0.001;
+            }
+
 
             if (held.Count == 0 && study.Supports.Count == 0 && !study.Free) throw new InvalidOperationException("Sabit yüzeylerde ağ düğümü bulunamadı: eleman boyunu küçültün.");
             fixedNodes = held.Count;

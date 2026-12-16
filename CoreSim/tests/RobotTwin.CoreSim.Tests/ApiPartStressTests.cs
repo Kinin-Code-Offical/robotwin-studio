@@ -64,6 +64,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal((double)tip["max_stress"]!, Arr(tip["field"]!["values"]!).Max(), 9);
         }
 
+        /// <summary>[fem-yer-degistirme] A tip taken down without a load: the force it takes in the answer, and an axis it does not hold named.</summary>
+        [Fact]
+        public void AFaceIsTakenAsFarAsAsked()
+        {
+            using var s = Bar();
+            string Run(string axes, string move) => "{\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":2.5,\"fixtures\":[{\"faces\":\"+x\",\"axes\":\"" + axes + "\",\"move\":" + move + "}]}";
+            var r = Ok(s, "part.stress", Run("z", "[0,0,-0.2]"));
+            var holds = (JsonArray)r["holds"]!;
+            _out.WriteLine(holds.ToJsonString());
+            Assert.Equal(2, holds.Count);
+            Assert.InRange(-Arr(holds[1]!)[2], 98, 102);   // beam theory 99.2 N
+            Assert.Equal(Arr(holds[0]!)[2], -Arr(holds[1]!)[2], 3);
+            Assert.Contains("fixtures[0].move", Send(s, "part.stress", Run("z", "[0.1,0,0]"))["error"]!.ToJsonString());
+        }
+
         /// <summary>A bar welded to a wall, a weight on its end: its study takes what the run put on it, needs no fixture, and reads beam theory's stress at its middle.</summary>
         [Fact]
         public void APartTakesTheLoadsItCarriedInTheWorld()

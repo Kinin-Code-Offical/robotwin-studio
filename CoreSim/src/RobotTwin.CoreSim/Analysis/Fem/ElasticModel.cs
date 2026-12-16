@@ -179,6 +179,26 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>Fixed displacement components (3 per node).</summary>
         public bool[] Fixed { get; }
 
+        /// <summary>
+        /// [fem-yer-degistirme] How far each fixed component is taken (m, 3 per node; null: none goes anywhere). The linear solves count it: what it stretches is moved
+        /// to the load's side, K·u = f − K·ū over what is free, and ū added to the answer.
+        /// </summary>
+        public double[]? Moves { get; set; }
+
+        /// <summary>[fem-yer-degistirme] Each component's fixture by its number (3 per node; −1: none), for what each takes (<see cref="Taken"/>).</summary>
+        internal int[]? HeldBy { get; set; }
+
+        /// <summary>[fem-yer-degistirme] The force (N) each of <paramref name="count"/> fixtures puts on the part, K·u − f over what it fixes.</summary>
+        internal Vec3[] Taken(double[] u, double[] f, int count)
+        {
+            var ku = new double[u.Length];
+            Stiffness!.Multiply(u, ku);
+            var sum = new double[3 * count];
+            for (int i = 0; i < u.Length; i++)
+                if (Fixed[i] && HeldBy![i] is var by && by >= 0) sum[3 * by + i % 3] += ku[i] - f[i];
+            return Enumerable.Range(0, count).Select(k => new Vec3(sum[3 * k], sum[3 * k + 1], sum[3 * k + 2])).ToArray();
+        }
+
         public double Mass { get; private set; }
         public Vec3 CenterOfMass { get; private set; }
 
@@ -883,6 +903,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
+            var moves = Moves;
+            if (moves != null)
+            {
+                var stretched = new double[DofCount];
+                k.Multiply(moves, stretched);
+                f = f.Select((v, i) => v - stretched[i]).ToArray();
+            }
+
             if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
             {
                 _factor = null;
@@ -907,7 +935,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
             else rep = Iterate(k, f, u, fixedDof, Tolerance, cancel);
             _lastU = u;
-            return u;
+            return moves == null ? u : u.Select((v, i) => v + moves[i]).ToArray();
         }
 
         /// <summary>

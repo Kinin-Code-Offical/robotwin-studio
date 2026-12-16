@@ -6623,8 +6623,9 @@ asamalar:
     alan: FEM
     oncelik: P1
     kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.14''teki fem-ag-iyilestirme''nin devamı (7 Aralık). 0.14''te: ağ kalite haritası; delik, çentik ve iç köşe çevresinde 3 kata dek inceltme. 8 Aralık: gerilmeye bağlı uyarlamalı inceltme hf-render''ın canlı planının parçası olarak 0.15''te yapılır; burada zorlanmış yer değiştirme sınır koşulu kalır.'
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: sabitleme yüzeyi verilen kadar götürür (`StudyFixture.MoveX/Y/Z`, `part.stress` `move`), her sabitlemenin kuvveti sonuçta; çubuk E·A·δ/L''ye tam, konsol kiriş kuramına %1 (StudyBoundaryTests). Gerilmeye göre incelme Otomatik doğrulukla geldi (1b887c49). 0.14''teki fem-ag-iyilestirme''nin devamı (7 Aralık). 0.14''te: ağ kalite haritası; delik, çentik ve iç köşe çevresinde 3 kata dek inceltme. 8 Aralık: gerilmeye bağlı uyarlamalı inceltme hf-render''ın canlı planının parçası olarak 0.15''te yapılır; burada zorlanmış yer değiştirme sınır koşulu kalır.'
   - id: d8-2-2
     baslik: 'ESP32 hız iddiaları: Xtensa çevrim tahmini'
     ayrinti: 'Emüle edilen ESP32''de komut başına Xtensa çevrim tahmini; gerçek kart tablosu ölçüldüğünde eklenir.'

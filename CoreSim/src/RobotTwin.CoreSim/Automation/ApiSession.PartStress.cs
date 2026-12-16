@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartStressMethods()
         {
-            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm, case?} | {kind: bolt, faces, preload N | tightening N·m, head? mm, case?} | {kind: world, object, time? s, from? s, to? s, moments?=12}], gravity?=false, gravity_case?, combinations?: [{name?, factors}], material?, element_size?, large_displacement?=false, limits?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes, unbalanced?}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, time? s, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, limits?{all, loads[{load, kind, factor, size}]}, notes, field?{name, nodes mm, values}}", p =>
+            Add("part.stress", "{object?, fixed?, fixtures?: [{faces, axes?=xyz, move?[x,y,z] mm (how far it takes them, in the small-displacement static study)}], supports?: [{faces, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?, at?[x,y,z] mm, radius? mm, case?} | {kind: bolt, faces, preload N | tightening N·m, head? mm, case?} | {kind: world, object, time? s, from? s, to? s, moments?=12}], gravity?=false, gravity_case?, combinations?: [{name?, factors}], material?, element_size?, large_displacement?=false, limits?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes, unbalanced?}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, time? s, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, limits?{all, loads[{load, kind, factor, size}]}, notes, field?{name, nodes mm, values}}", p =>
             {
                 var (mesh, study) = StressStudy(p);
                 study.LargeDisplacement = J.Bool(p, "large_displacement", false);
@@ -55,10 +55,14 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Get(p, "fixed") is { } held) study.Fixtures.Add(new StudyFixture { Faces = Faces(mesh, held, "fixed") });
             foreach (var (item, name) in Items(p, "fixtures"))
             {
-                ApiException.OnlyFields(item, name, "faces", "axes");
+                ApiException.OnlyFields(item, name, "faces", "axes", "move");
                 string axes = (J.Str(item, "axes") ?? "xyz").Trim().ToLowerInvariant();
                 if (axes.Length == 0 || axes.Any(c => "xyz".IndexOf(c) < 0)) throw ApiException.BadParam(name + ".axes", "the axes held: xyz, x, yz …");
                 study.Fixtures.Add(new StudyFixture { Faces = Faces(mesh, J.Get(item, "faces"), name + ".faces"), X = axes.Contains('x'), Y = axes.Contains('y'), Z = axes.Contains('z') });
+                if (J.Get(item, "move") == null) continue;   // [fem-yer-degistirme]
+                var move = Point(item, "move") ?? throw ApiException.BadParam(name + ".move", "how far it takes the faces: [x, y, z] mm");
+                if (move.X != 0 && !axes.Contains('x') || move.Y != 0 && !axes.Contains('y') || move.Z != 0 && !axes.Contains('z')) throw ApiException.BadParam(name + ".move", "only along the axes it holds (" + axes + ")");
+                (study.Fixtures[^1].MoveX, study.Fixtures[^1].MoveY, study.Fixtures[^1].MoveZ) = (move.X, move.Y, move.Z);
             }
 
             foreach (var (item, name) in Items(p, "supports"))
@@ -253,6 +257,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     ["kind"] = LoadKindName(a.Kind), ["force"] = J.Arr(new[] { a.Force.X, a.Force.Y, a.Force.Z }), ["moment"] = J.Arr(new[] { a.Moment.X, a.Moment.Y, a.Moment.Z }), ["nodes"] = a.Nodes
                 }).ToArray()),
+                ["holds"] = new JsonArray(r.Holds.Select(f => (JsonNode?)J.Arr(new[] { f.X, f.Y, f.Z })).ToArray()),   // [fem-yer-degistirme]
                 ["mesh"] = new JsonObject { ["elements"] = r.Elements, ["nodes"] = r.Nodes.Length, ["element_size"] = r.ElementSize * 1000 },
                 ["notes"] = new JsonArray(r.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
             };
