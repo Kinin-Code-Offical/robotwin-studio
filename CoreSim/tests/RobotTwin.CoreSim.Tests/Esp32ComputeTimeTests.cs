@@ -71,6 +71,22 @@ void setup() {
 void loop() { delay(100); }
 ";
 
+        // the same long wait, then computing that never ends: 1.5 s of it is no hang, going past 2 s is
+        private const string Hanging = @"
+volatile uint32_t sum = 0;
+void work() { uint32_t c = 1; for (int i = 0; i < 4000; i++) c = c * 31u + (uint32_t)i; sum = sum + c; }
+void setup() {
+  Serial.begin(115200);
+  Serial.println(""start"");
+  delay(2500);
+  uint32_t t0 = micros(); work(); uint32_t one = micros() - t0;
+  for (uint32_t i = 0; i < 1500000u / one; i++) work();
+  Serial.println(""1.5 s done"");
+  for (;;) work();
+}
+void loop() { }
+";
+
         private (long Small, long Big) Run()
         {
             string serial = Serial(Sketch, 0.5);
@@ -101,6 +117,21 @@ void loop() { delay(100); }
             Assert.Contains("after delay", serial);
             Assert.Contains("after wait", serial);
             Assert.DoesNotContain("task_wdt", serial);
+        }
+
+        /// <summary>The other side of the limit: a sketch that does hang after a long wait is still caught, 2 s after its last call.</summary>
+        [Fact]
+        public void ASketchThatHangsAfterALongWaitIsStillCaught()
+        {
+            if (!Esp32SketchCompiler.IsToolchainAvailable) return;   // no MSVC here: the fast mode does not build
+            string serial = Serial(Hanging, 7.5);
+            _out.WriteLine(serial);
+            int done = serial.IndexOf("1.5 s done", StringComparison.Ordinal), caught = serial.IndexOf("task_wdt: Task watchdog got triggered", StringComparison.Ordinal);
+            Assert.True(done >= 0, "1.5 s of computing was taken for a hang");
+            Assert.True(caught > done, "the hang was not caught");
+            var at = Regex.Match(serial, @"E \((\d+)\) task_wdt: Task watchdog");
+            Assert.InRange(int.Parse(at.Groups[1].Value), 5900, 6200);   // 2.5 s waited, 1.5 s computed, the 2 s limit
+            Assert.True(serial.IndexOf("Rebooting...", StringComparison.Ordinal) > caught);
         }
 
         [Fact]
