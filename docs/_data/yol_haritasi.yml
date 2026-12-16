@@ -6219,6 +6219,15 @@ asamalar:
     durum: bitti
     tarih: 2026-12-16
     not: '16 Aralık: 1 saniyelik hava servo kolda 99 → 11 s, arabada (Referans) 266 → 24 s; işlemcide 59 ve 165 s. Kuvvetler bloklarda paralel toplanır, kare boyunca kartta birikir, alanlar okununca gelir, iç kutunun havası kartta dolar, yalnız dokunulan hücreler karşılaştırılır (GpuAirTests, 9 test). Ölçüm ve düzen: tasarim/per-gpu.md.'
+  - id: kip-hiz
+    baslik: 'Darbe alan parçanın kipleri hızlı bulunur'
+    ayrinti: 'Darbe alan dünyalarda render''ın gerilme süresinin neredeyse tamamı, parçaların kendi titreşim kiplerini tek çekirdekte aramaktı.'
+    alan: Performans
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: sağ taraflar çarpanın içinden sekizer geçer, dikleştirme ve birleştirme çekirdeklere bölünür, yeni arama bulunan kiplerden sürer. Gerilme arabada 37 → 16 s, mecanum''da 29 → 11 s; en büyük gerilmeler beş basamakta aynı (ModalTests).'
   - id: hf-kiyas
     baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
     ayrinti: 'Analitik sonuçlu kıyaslar (itilen blok, yuvarlanan küre, Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme, Fourier) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'

@@ -68,6 +68,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private sealed class KeptMass
         {
             public SparseMatrix? Matrix;
+            public (double[] Frequencies, List<double[]> Shapes)? Smooth;   // [kip-hiz]
         }
 
         private KeptMass _mass = new KeptMass();   // shared by the models beside it
@@ -121,7 +122,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// became one another and the solver gave up in its first round: thirty modes of a plate, or twelve on a fine mesh, came
         /// out as 0 Hz.
         /// </summary>
-        public ModalResult NaturalFrequencies(int count, bool[]? fixedDof = null, bool free = false, CancellationToken cancel = default, Action<double>? progress = null, double settle = 1e-7)
+        /// <param name="near">[kip-hiz] Modes found before (fewer of them, or the same part's): the search goes on from their shapes.</param>
+        public ModalResult NaturalFrequencies(int count, bool[]? fixedDof = null, bool free = false, CancellationToken cancel = default, Action<double>? progress = null, double settle = 1e-7, ModalResult? near = null)
         {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
@@ -158,26 +160,20 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 return v;
             }
 
-            static double Dot(double[] u, double[] v)
-            {
-                double s = 0;
-                for (int i = 0; i < u.Length; i++) s += u[i] * v[i];
-                return s;
-            }
-
-            static void Less(double[] v, double c, double[] u)
-            {
-                for (int i = 0; i < v.Length; i++) v[i] -= c * u[i];
-            }
+            static double Dot(double[] u, double[] v) => Columns.Dot(u, v);
+            static void Less(double[] v, double c, double[] u) => Columns.Add(v, -c, u);
 
             // M-orthonormal, each against the rigid motions and those before it, twice; one that is them already starts afresh
             var mx = new double[q][];
+            for (int j = 0; j < q; j++) mx[j] = new double[n];
             void Straighten(double[][] v)
             {
+                // [kip-hiz] all of them together, on the cores; one by one only when two are as good as the same
+                for (int j = 0; j < q; j++) mass.Multiply(v[j], mx[j]);
+                if (Columns.Orthonormal(v, mx, rigid)) return;
                 for (int j = 0; j < q; j++)
                     for (int tries = 0; ; tries++)
                     {
-                        mx[j] ??= new double[n];
                         mass.Multiply(v[j], mx[j]);
                         double was = Dot(v[j], mx[j]), now = was;
                         for (int pass = 0; pass < 2; pass++)
@@ -206,11 +202,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             var x = new double[q][];
-            var smooth = free ? SmoothModes(mass, rigid).Shapes : new List<double[]>();   // near already: half the rounds
+            var smooth = free ? Smoothest(mass, rigid).Shapes : new List<double[]>();   // near already: half the rounds
+            int known = near == null ? 0 : near.Shapes.Count(s => s.Length == n);
             for (int j = 0; j < q; j++)
             {
                 // the last third from nowhere: a mode of a symmetry no cubic has (a plate's with two waves each way) is found by these alone
                 x[j] = Fresh();
+                if (j < known)
+                {
+                    for (int i = 0; i < n; i++) x[j][i] = near!.Shapes[j][i];
+                    continue;
+                }
+
                 if (j >= smooth.Count || 3 * j >= 2 * q) continue;
                 for (int i = 0; i < n; i++) x[j][i] = smooth[j][i];
             }
@@ -228,12 +231,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 cancel.ThrowIfCancellationRequested();
                 var z = new double[q][];
                 if (factor != null)
-                    System.Threading.Tasks.Parallel.For(0, q, () => factor.Beside(), (j, _, own) =>
-                    {
-                        z[j] = new double[n];
-                        own.Solve(Held(mx[j]), z[j]);
-                        return own;
-                    }, _ => { });
+                {
+                    for (int j = 0; j < q; j++) z[j] = new double[n];
+                    factor.Solve(mx.Select(Held).ToArray(), z);
+                }
                 else
                     for (int j = 0; j < q; j++)
                     {
@@ -253,33 +254,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
                 // Rayleigh–Ritz in the straightened vectors: Kr = Zᵀ K Z, their mass matrix one
                 Straighten(z);
-                var kr = new double[q * q];
                 var one = new double[q * q];
+                var kz = new double[q][];
                 for (int c = 0; c < q; c++)
                 {
-                    var kz = new double[n];
-                    k.Multiply(z[c], kz);
+                    k.Multiply(z[c], kz[c] = new double[n]);
                     one[c * q + c] = 1;
-                    for (int r = 0; r <= c; r++) kr[r * q + c] = kr[c * q + r] = Dot(z[r], kz);
                 }
 
+                var kr = Columns.Gram(z, kz);
                 if (!GeneralisedEigen(kr, one, q, lambda, phi)) break;
-                for (int j = 0; j < q; j++)
-                {
-                    var v = new double[n];
-                    var mv = new double[n];
-                    for (int c = 0; c < q; c++)
-                    {
-                        Less(v, -phi[c, j], z[c]);
-                        Less(mv, -phi[c, j], mx[c]);
-                    }
-
-                    x[j] = v;
-                    kr[j] = 0;
-                    z[j] = mv;
-                }
-
-                for (int j = 0; j < q; j++) mx[j] = z[j];
+                x = Columns.Combine(z, phi);
+                mx = Columns.Combine(mx, phi);
                 result.Iterations = it;
                 bool settled = it > 2;
                 for (int j = 0; j < Math.Min(q, count); j++)
@@ -311,7 +297,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             if (Stiffness == null) Assemble(cancel);
             var mass = Masses(cancel);
-            return SmoothModes(mass, RigidMotions(mass)).Frequencies;
+            return Smoothest(mass, null).Frequencies;
+        }
+
+        /// <summary>[kip-hiz] <see cref="SmoothModes"/>, made once for an assembled model.</summary>
+        private (double[] Frequencies, List<double[]> Shapes) Smoothest(SparseMatrix mass, List<(double[] V, double[] Mv)>? rigid)
+        {
+            var kept = _mass;
+            lock (kept) return kept.Smooth ??= SmoothModes(mass, rigid ?? RigidMotions(mass));
         }
 
         private (double[] Frequencies, List<double[]> Shapes) SmoothModes(SparseMatrix mass, List<(double[] V, double[] Mv)> rigid)
@@ -340,9 +333,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                             for (int pass = 0; pass < 2; pass++)
                                 foreach (var (r, mr) in rigid.Concat(fields))
                                 {
-                                    double s = 0;
-                                    for (int i = 0; i < n; i++) s += v[i] * mr[i];
-                                    for (int i = 0; i < n; i++) v[i] -= s * r[i];
+                                    Columns.Add(v, -Columns.Dot(v, mr), r);
                                 }
 
                             mass.Multiply(v, mv);
@@ -368,13 +359,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 Stiffness!.Multiply(fields[c].V, kz);
                 one[c * q + c] = 1;
-                for (int r = 0; r <= c; r++)
-                {
-                    double s = 0;
-                    var v = fields[r].V;
-                    for (int i = 0; i < n; i++) s += v[i] * kz[i];
-                    kr[r * q + c] = kr[c * q + r] = s;
-                }
+                for (int r = 0; r <= c; r++) kr[r * q + c] = kr[c * q + r] = Columns.Dot(fields[r].V, kz);
             }
 
             var lambda = new double[q];
@@ -383,12 +368,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int j = 0; j < q; j++)
             {
                 var v = new double[n];
-                for (int c = 0; c < q; c++)
-                {
-                    double f = phi[c, j];
-                    var z = fields[c].V;
-                    for (int i = 0; i < n; i++) v[i] += f * z[i];
-                }
+                for (int c = 0; c < q; c++) Columns.Add(v, phi[c, j], fields[c].V);
 
                 shapes.Add(v);
             }

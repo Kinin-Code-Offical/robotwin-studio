@@ -4,6 +4,7 @@ using RobotTwin.CoreSim.Analysis;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Analysis.Geometry;
 using RobotTwin.CoreSim.Analysis.Jobs;
+using RobotTwin.CoreSim.Analysis.Numerics;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
 using Xunit.Abstractions;
@@ -151,6 +152,67 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(modes.Frequencies[0], 0.97 * f1, 1.02 * f1);
             Assert.InRange(modes.Frequencies.Min(f => Math.Abs(f - along)) / along, 0, 0.01);
             Assert.True(modes.Frequencies.Zip(modes.Frequencies.Skip(1), (a, b) => a <= b * 1.000001).All(x => x), "lowest first");
+        }
+
+        /// <summary>[kip-hiz] A search asked for more modes goes on from those it has: the same ones come out, in no more rounds.</summary>
+        [Fact]
+        public void MoreModesAreFoundFromTheOnesBefore()
+        {
+            var model = Bar(12);
+            var few = model.NaturalFrequencies(8, free: true);
+            var afresh = model.NaturalFrequencies(20, free: true);
+            var on = model.NaturalFrequencies(20, free: true, near: few);
+            _out.WriteLine($"{afresh.Iterations} rounds afresh, {on.Iterations} from eight");
+            Assert.True(on.Converged);
+            Assert.True(on.Iterations <= afresh.Iterations);
+            for (int i = 0; i < 20; i++) Assert.InRange(on.Frequencies[i] / afresh.Frequencies[i], 1 - 1e-5, 1 + 1e-5);
+        }
+
+        /// <summary>[kip-hiz] Right sides that go through the factor together come out as each does alone, whatever is left over in the last group.</summary>
+        [Fact]
+        public void ManyRightSidesSolvedTogetherAreEachSolvedAlone()
+        {
+            var model = Bar(10);
+            model.FixNodes(p => p.X < 1e-6);
+            model.Assemble();
+            var factor = SkylineCholesky.TryFactor(model.Stiffness!, model.Fixed)!;
+            int n = model.DofCount;
+            var rng = new Random(3);
+            var b = Enumerable.Range(0, 11).Select(_ => Enumerable.Range(0, n).Select(_ => rng.NextDouble() - 0.5).ToArray()).ToArray();
+            var x = b.Select(_ => new double[n]).ToArray();
+            factor.Solve(b, x);
+            for (int r = 0; r < b.Length; r++)
+            {
+                var alone = new double[n];
+                factor.Solve(b[r], alone);
+                double size = alone.Max(Math.Abs), off = alone.Zip(x[r], (u, v) => Math.Abs(u - v)).Max();
+                Assert.True(off < 1e-9 * size, $"{r}: {off / size:G3}");
+            }
+        }
+
+        /// <summary>[kip-hiz] Vectors made orthonormal in the mass all at once: their products with it are one and nothing; two that are the same are told.</summary>
+        [Fact]
+        public void VectorsAreMadeOrthonormalInTheMassTogether()
+        {
+            var model = Bar(8);
+            var mass = model.AssembleMass();
+            int n = model.DofCount;
+            var rng = new Random(5);
+            var v = Enumerable.Range(0, 9).Select(_ => Enumerable.Range(0, n).Select(_ => rng.NextDouble() - 0.5).ToArray()).ToArray();
+            for (int i = 0; i < n; i++) v[4][i] = v[3][i] + 1e-3 * v[4][i];   // nearly the one before it
+            double[][] Times() => v.Select(x =>
+            {
+                var y = new double[n];
+                mass.Multiply(x, y);
+                return y;
+            }).ToArray();
+            var none = new System.Collections.Generic.List<(double[], double[])>();
+            Assert.True(Columns.Orthonormal(v, Times(), none));
+            var g = Columns.Gram(v, Times());
+            for (int i = 0; i < 9; i++)
+                for (int j = 0; j < 9; j++) Assert.InRange(g[i * 9 + j], (i == j ? 1 : 0) - 1e-10, (i == j ? 1 : 0) + 1e-10);
+            v[7] = (double[])v[2].Clone();
+            Assert.False(Columns.Orthonormal(v, Times(), none));
         }
     }
 }

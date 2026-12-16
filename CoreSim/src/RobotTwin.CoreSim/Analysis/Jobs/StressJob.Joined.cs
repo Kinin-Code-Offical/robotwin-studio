@@ -361,13 +361,14 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 .Concat(blows.SelectMany(b => b.Solution.Pressed.SelectMany(p => p.Course.Tops().Select(t => b.From + t)))).ToArray();
             double most = -1, moment = first;
             double[] best = Array.Empty<double>();
-            foreach (double t in moments)
+            var seen = new (double Stress, double[] Shares)[moments.Length];
+            System.Threading.Tasks.Parallel.For(0, moments.Length, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel }, k =>
             {
-                cancel.ThrowIfCancellationRequested();
-                var shares = Shares(t);
-                double v = BlowResponse.Largest(before, all, shares);
-                if (v > most) (most, moment, best) = (v, t, shares);
-            }
+                var shares = Shares(moments[k]);
+                seen[k] = (BlowResponse.Largest(before, all, shares), shares);
+            });
+            for (int k = 0; k < seen.Length; k++)
+                if (seen[k].Stress > most) (most, moment, best) = (seen[k].Stress, moments[k], seen[k].Shares);
 
             // that moment as a static problem: the joints' and the faces' pushes then, and how the part swings
             var more = new FemLoadCase { InertiaRelief = true };

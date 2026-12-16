@@ -259,6 +259,81 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             for (int i = 0; i < _n; i++) x[_order[i]] = z[i];
         }
 
+        /// <summary>
+        /// [kip-hiz] x = A⁻¹·b for many right sides: eight (two vector widths) go through the factor together, as long as reading it takes the time one of them
+        /// would, and the cores share the groups. The arithmetic of each is the same on any width.
+        /// </summary>
+        public void Solve(double[][] b, double[][] x)
+        {
+            int wide = 2 * Vector<double>.Count;
+            System.Threading.Tasks.Parallel.For(0, (b.Length + wide - 1) / wide, () => new Vector<double>[2 * _n], (g, _, y) =>
+            {
+                Together(b, x, g * wide, Math.Min(wide, b.Length - g * wide), y);
+                return y;
+            }, _ => { });
+        }
+
+        private void Together(double[][] b, double[][] x, int from, int count, Vector<double>[] y)
+        {
+            int w = Vector<double>.Count;
+            var lanes = System.Runtime.InteropServices.MemoryMarshal.Cast<Vector<double>, double>(y.AsSpan());
+            for (int i = 0; i < _n; i++)
+                for (int r = 0; r < 2 * w; r++) lanes[2 * w * i + r] = r < count ? b[from + r][_order[i]] : 0;
+
+            // L y = b, row by row
+            for (int i = 0; i < _n; i++)
+            {
+                int fi = _first[i], m = i - fi, k = 0;
+                var l = new ReadOnlySpan<double>(_l, (int)_start[i], m + 1);
+                var own = new ReadOnlySpan<Vector<double>>(y, 2 * fi, 2 * m);
+                Vector<double> a0 = Vector<double>.Zero, a1 = a0, b0 = a0, b1 = a0;
+                for (; k + 2 <= m; k += 2)
+                {
+                    var l0 = new Vector<double>(l[k]);
+                    var l1 = new Vector<double>(l[k + 1]);
+                    a0 += l0 * own[2 * k];
+                    a1 += l0 * own[2 * k + 1];
+                    b0 += l1 * own[2 * k + 2];
+                    b1 += l1 * own[2 * k + 3];
+                }
+
+                if (k < m)
+                {
+                    var l0 = new Vector<double>(l[k]);
+                    a0 += l0 * own[2 * k];
+                    a1 += l0 * own[2 * k + 1];
+                }
+
+                var one = new Vector<double>(1 / l[m]);
+                y[2 * i] = (y[2 * i] - (a0 + b0)) * one;
+                y[2 * i + 1] = (y[2 * i + 1] - (a1 + b1)) * one;
+            }
+
+            // Lᵀ x = y, by columns from the last
+            for (int i = _n - 1; i >= 0; i--)
+            {
+                int fi = _first[i], m = i - fi;
+                var l = new ReadOnlySpan<double>(_l, (int)_start[i], m + 1);
+                var one = new Vector<double>(1 / l[m]);
+                var (x0, x1) = (y[2 * i] * one, y[2 * i + 1] * one);
+                (y[2 * i], y[2 * i + 1]) = (x0, x1);
+                var own = new Span<Vector<double>>(y, 2 * fi, 2 * m);
+                for (int k = 0; k < m; k++)
+                {
+                    var lk = new Vector<double>(l[k]);
+                    own[2 * k] -= lk * x0;
+                    own[2 * k + 1] -= lk * x1;
+                }
+            }
+
+            for (int r = 0; r < count; r++)
+            {
+                var to = x[from + r];
+                Array.Clear(to, 0, Math.Min(to.Length, _size));
+                for (int i = 0; i < _n; i++) to[_order[i]] = lanes[2 * w * i + r];
+            }
+        }
+
         /// <summary>Reverse Cuthill–McKee: breadth first from a far node, each level by rising degree, reversed.</summary>
         private static int[] ReverseCuthillMcKee(List<int>[] adj)
         {

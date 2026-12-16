@@ -404,7 +404,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                             count = (int)Math.Min(MostModes, Math.Max(_modes.Frequencies.Count + 4, more));
                         }
 
-                        var m = _model.NaturalFrequencies(count, _free ? null : _model.Fixed, _free, _cancel, null, Near);
+                        var m = _model.NaturalFrequencies(count, _free ? null : _model.Fixed, _free, _cancel, null, Near, _modes);
                         _asked = m.Frequencies.Count < count ? double.PositiveInfinity : m.Frequencies[m.Frequencies.Count - 1];
                         _modes = m;
                         _strained = null;

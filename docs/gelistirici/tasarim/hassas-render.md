@@ -187,6 +187,11 @@ bilyenin kuvveti Hertz'in %2'si içinde.
 
 Kalan: darbe sırasında montajın değdiği öbür yerler (arabanın yerdeki tekerleri) yay sayılmaz. Köşeli cisimlerin temas süresi malzeme çiftinin tek bir sertliğinden gelir (çelik 2·10⁶ N/m), köşenin ya da yüzün biçiminden değil.
 
+**Süresi (`kip-hiz`, 16 Aralık).** Darbe alan dünyalarda gerilmenin neredeyse bütün süresi parçaların kendi kiplerini aramaktı: 18 bin düğümlü
+bir plakada 40 kip 13 s. Yöntem aynı (alt uzay yinelemesi), işleyişi değişti: sağ taraflar çarpanın içinden sekizer sekizer geçer
+(`SkylineCholesky.Solve(b[], x[])`), vektörleri dikleştirme ve birleştirme çekirdeklere bölünür (`Numerics/Columns.cs`), daha çok kip istenince arama bulunanlardan
+sürer. Araba 37 → 16 s, mecanum 29 → 11 s; on parçanın en büyük gerilmesi beş basamakta aynı, birinde son basamak bir fark etti.
+
 ## Altıncı dilim: yorulma ve titreşim
 
 - **Yorulmanın çevrimleri** gerilmenin çizildiği 30 andan sayılıyordu. Saniyede 50 tur dönen mil bir çevrim bile görmüyordu (ömrü yüz kat uzun), sabit 40 MPa'nın üstündeki
