@@ -56,6 +56,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             {
                 _gpu.GetPopulations(_f);
                 if (_stale) Bring();
+                if (SumsForces) (_sumFx, _sumFy, _sumFz) = TakeForces();
             }
             finally
             {
@@ -173,6 +174,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             BodyFy = fy;
             BodyFz = fz;
             if (pieces != null) PieceForce = pieces;
+            if (SumsForces) AddForces();
         }
     }
 
@@ -666,6 +668,46 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             _entered = true;
         }
 
+        private IGpuBuffer? _held, _at, _air;
+        private IGpuKernel? _sample;
+        private bool _holds;
+        private (double X, double Y, double Z) _carried;
+
+        /// <summary>[hava-hiz] The forces the steps left here since the last call (null: none).</summary>
+        public (double X, double Y, double Z)? TakeForces()
+        {
+            if (!_holds) return null;
+            _holds = false;
+            var held = new float[_held!.Count];
+            _device.Download<float>(_held, held);
+            _device.Upload<float>(_held, new float[held.Length]);
+            var (x, y, z) = _carried;
+            _carried = (0, 0, 0);
+            for (int b = 0; b + 2 < held.Length; b += 3) (x, y, z) = (x + held[b], y + held[b + 1], z + held[b + 2]);
+            return (x, y, z);
+        }
+
+        /// <summary>[hava-hiz] The air's speed at <paramref name="count"/> places (4 floats each: x, y, z in cells) into <paramref name="speeds"/> (4 each), as AirGrid.AirAt reads it.</summary>
+        public void Sample(float[] places, int count, float[] speeds)
+        {
+            if (count <= 0) return;
+            _sample ??= _device.CreateKernel(Common + SampleSource, "Sample");
+            if (_at == null || _at.Count < count)
+            {
+                _at?.Dispose();
+                _air?.Dispose();
+                _at = _device.CreateBuffer(count + count / 2, 16);
+                _air = _device.CreateBuffer(count + count / 2, 16);
+            }
+
+            SyncMacro();
+            _device.Upload<System.Numerics.Vector4>(_at, MemoryMarshal.Cast<float, System.Numerics.Vector4>(new ReadOnlySpan<float>(places, 0, 4 * count)));
+            var c = Constants();
+            WriteInt(c, 96, count);
+            Run(_sample, count, c, _macro, _cells, _at, _air!);
+            _device.Download<System.Numerics.Vector4>(_air!, MemoryMarshal.Cast<float, System.Numerics.Vector4>(new Span<float>(speeds, 0, 4 * count)));
+        }
+
         /// <summary>The forces summed and back.</summary>
         private void Fetch(byte[] constants)
         {
@@ -676,6 +718,25 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             int blocks = (_linkCells + per - 1) / per;
             int perPiece = (int)Math.Max(per, (long)_linkCells * pieces / 32768), pieceBlocks = pieces > 0 ? (_linkCells + perPiece - 1) / perPiece : 0;
             int size = 3 * blocks + pieceBlocks * pieces * 6;
+            if (l.SumsForces && pieces == 0)
+            {
+                // added to what the blocks held: nothing waits for the card until the forces are asked for
+                if (_held == null || _held.Count < size)
+                {
+                    if (TakeForces() is { } had) _carried = (_carried.X + had.X, _carried.Y + had.Y, _carried.Z + had.Z);
+                    _held?.Dispose();
+                    _held = _device.CreateBuffer(Math.Max(64, size + size / 4), 4);
+                    _device.Upload<float>(_held, new float[_held.Count]);
+                }
+
+                WriteInt(constants, 96, _linkCells);
+                WriteInt(constants, 100, per);
+                WriteInt(constants, 104, 1);
+                Run(_blocks, blocks, constants, _links, _linkCell, _held);
+                _holds = true;
+                return;
+            }
+
             if (_sums.Count < size)
             {
                 _sums.Dispose();
@@ -684,6 +745,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
             WriteInt(constants, 96, _linkCells);
             WriteInt(constants, 100, per);
+            WriteInt(constants, 104, 0);
             Run(_blocks, blocks, constants, _links, _linkCell, _sums);
             if (pieces > 0)
             {
@@ -783,7 +845,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             foreach (var d in new IDisposable[] { _step, _blocks, _pieces, _edit, _shift, _boost, _src, _dst, _cells, _macro, _linkOf, _wall, _links, _linkCell, _sums, _ops, _nestAir })
                 d.Dispose();
-            foreach (var d in new IDisposable?[] { _last, _nestCell, _keep, _enter }) d?.Dispose();
+            foreach (var d in new IDisposable?[] { _last, _nestCell, _keep, _enter, _held, _at, _air, _sample }) d?.Dispose();
         }
 
         // Constants: NX NY NZ N | Flags Sponge Pieces RowThreads | Tau0 Cs U0 TauSponge | RhoIn RhoOut RhoY0 RhoY1 |
@@ -1137,7 +1199,7 @@ RWStructuredBuffer<float> Sums : register(u2);
 [numthreads(64, 1, 1)]
 void BlockSums(uint3 id : SV_DispatchThreadID)
 {
-    // Extra0 cells with links, Extra1 of them a block
+    // Extra0 cells with links, Extra1 of them a block; Extra2: added to what the block held
     uint t = CellOf(id);
     int first = (int)t * Extra1, last = min(first + Extra1, Extra0);
     if (first >= last) return;
@@ -1147,6 +1209,7 @@ void BlockSums(uint3 id : SV_DispatchThreadID)
         [unroll] for (int k = 0; k < 18; k++) s += Links[b * 18 + k].xyz;
     }
 
+    if (Extra2 != 0) s += float3(Sums[3 * t], Sums[3 * t + 1], Sums[3 * t + 2]);
     Sums[3 * t] = s.x;
     Sums[3 * t + 1] = s.y;
     Sums[3 * t + 2] = s.z;
@@ -1319,6 +1382,37 @@ void Enter(uint3 id : SV_DispatchThreadID)
     }
 
     Air[k] = air;
+}
+";
+
+        // [hava-hiz] Sample: AirGrid.AirAt, the air's speed between the cells' middles (a solid cell's is its wall's).
+        private const string SampleSource = @"
+struct Cell { uint SolidMask; int WallBase; int Owner; float Wd; float Wx; float Wy; float Wz; int NestAt; };
+
+RWStructuredBuffer<float> Macro : register(u0);
+RWStructuredBuffer<Cell> Cells : register(u1);
+RWStructuredBuffer<float4> Places : register(u2);
+RWStructuredBuffer<float4> Speeds : register(u3);
+
+[numthreads(64, 1, 1)]
+void Sample(uint3 id : SV_DispatchThreadID)
+{
+    uint t = CellOf(id);
+    if (t >= (uint)Extra0) return;
+    float3 p = Places[t].xyz;
+    int3 c = clamp((int3)p, int3(0, 0, 0), int3(NX, NY, NZ) - 2);
+    float3 f = p - c, v = 0;
+    for (int q = 0; q < 8; q++)
+    {
+        int3 o = int3(q & 1, (q >> 1) & 1, (q >> 2) & 1);
+        uint m = (uint)(((c.z + o.z) * (int)NY + c.y + o.y) * (int)NX + c.x + o.x);
+        float3 s = o != 0 ? f : 1 - f;
+        Cell me = Cells[m];
+        float3 air = float3(Macro[N + m], Macro[2 * N + m], Macro[3 * N + m]);
+        v += s.x * s.y * s.z * ((me.SolidMask & 1u) != 0 ? float3(me.Wx, me.Wy, me.Wz) : air);
+    }
+
+    Speeds[t] = float4(v, 0);
 }
 ";
 

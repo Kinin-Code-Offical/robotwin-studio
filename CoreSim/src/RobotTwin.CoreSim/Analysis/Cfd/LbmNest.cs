@@ -104,6 +104,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private void FineStep()
         {
             Fine.Step();
+            if (Fine.SumsForces) return;   // [hava-hiz] its own TakeForces has them
             (BodyFx, BodyFy, BodyFz) = (BodyFx + Fine.BodyFx / 8, BodyFy + Fine.BodyFy / 8, BodyFz + Fine.BodyFz / 8);
         }
 

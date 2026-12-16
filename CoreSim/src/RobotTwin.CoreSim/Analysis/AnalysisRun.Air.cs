@@ -430,13 +430,14 @@ namespace RobotTwin.CoreSim.Analysis
             }
 
             using var fineOnGpu = nest?.Fine.OnGpuOf(lbm);   // [hava-hiz] on the same one: its air comes from the box round it there
+            (nest?.Fine ?? lbm).SumsForces = lbm.SumsForces = true;   // [hava-hiz] a frame's forces come back together
             void StepAir()
             {
                 if (nest == null) lbm.Step();
                 else nest.Step();
                 var swept = grid.TakeSwept();
                 // (a finer cell holds an eighth of the air)
-                forceAcc += nest == null ? new Vec3(lbm.BodyFx, lbm.BodyFy, lbm.BodyFz) + swept : new Vec3(nest.BodyFx, nest.BodyFy, nest.BodyFz) + fine!.TakeSwept() / 8;
+                forceAcc += nest == null ? swept : fine!.TakeSwept() / 8;
                 forceCount++;
             }
 
@@ -534,6 +535,28 @@ namespace RobotTwin.CoreSim.Analysis
 
             for (int k = 0; k < nt; k++) SpawnInside(k);
 
+            // [hava-hiz] the air at every puff, each from the box that holds it, in two readings
+            var smokeAt = new Vec3[nt];
+            var (inBox, inFine) = ((At: new double[3 * nt], Of: new int[nt]), (At: new double[3 * nt], Of: new int[nt]));
+            var read = new Vec3[nt];
+            void SmokeSpeeds()
+            {
+                int boxes = 0, fines = 0;
+                for (int k = 0; k < nt; k++)
+                    if (InFine(tx[k], ty[k], tz[k], out double fx, out double fy, out double fz)) Add(inFine, ref fines, k, fx, fy, fz);
+                    else Add(inBox, ref boxes, k, tx[k], ty[k], tz[k]);
+                grid.AirsAt(inBox.At, boxes, read);
+                for (int m = 0; m < boxes; m++) smokeAt[inBox.Of[m]] = read[m];
+                fine?.AirsAt(inFine.At, fines, read);
+                for (int m = 0; m < fines; m++) smokeAt[inFine.Of[m]] = read[m];
+
+                static void Add((double[] At, int[] Of) to, ref int m, int k, double x, double y, double z)
+                {
+                    (to.At[3 * m], to.At[3 * m + 1], to.At[3 * m + 2], to.Of[m]) = (x, y, z, k);
+                    m++;
+                }
+            }
+
             // ---------------------------------------------------------------- run
             double frameDt = Math.Max(1.0 / 30, duration / 300);
             double nextFrame = 0;
@@ -621,6 +644,8 @@ namespace RobotTwin.CoreSim.Analysis
                 double t = step * dtL;
                 if (t >= nextFrame - 1e-12)
                 {
+                    var (pushX, pushY, pushZ) = (nest?.Fine ?? lbm).TakeForces();
+                    forceAcc += new Vec3(pushX, pushY, pushZ) / (nest == null ? 1 : 8);
                     var f = forceCount > 0 ? forceAcc / forceCount * forceScale : Vec3.Zero;
                     // [air-disk] the air runs away before it overflows: its fastest cell nears the lattice's speed of sound
                     // (the overflowed frames were drawn as flow, red streamlines every way)
@@ -741,9 +766,11 @@ namespace RobotTwin.CoreSim.Analysis
                 // [hava-hiz] four steps at once, a third of a cell at most: the air is read (off the GPU) a quarter as often.
                 const int puff = 4;
                 bool wind = amb.Length > 1e-5;
-                for (int k = 0; k < nt && step % puff == puff - 1; k++)
+                bool blows = step % puff == puff - 1;
+                if (blows) SmokeSpeeds();
+                for (int k = 0; k < nt && blows; k++)
                 {
-                    var v = puff * AirAtCell(tx[k], ty[k], tz[k]);
+                    var v = puff * smokeAt[k];
                     tx[k] += v.X;
                     ty[k] += v.Y;
                     tz[k] += v.Z;

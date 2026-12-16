@@ -381,6 +381,22 @@ namespace RobotWin.Studio.Tests
                 }
 
                 Same(cpu.Fine, gpu.Fine, "kartta kalan hava: bırakılan hücre");
+
+                // the forces summed on the card over the steps, and nothing of them back until they are asked for
+                var sums = new List<(double X, double Y, double Z)>();
+                foreach (var nest in new[] { cpu, gpu })
+                {
+                    nest.Fine.SumsForces = nest.Coarse.SumsForces = true;
+                    device.Back = 0;
+                    for (int s = 0; s < 25; s++) nest.Step();
+                    if (nest == gpu) Assert.Equal(0, device.Back);
+                    sums.Add(nest.Fine.TakeForces());
+                    Assert.Equal((0.0, 0.0, 0.0), nest.Fine.TakeForces());
+                }
+
+                double size = Math.Sqrt(sums[0].X * sums[0].X + sums[0].Y * sums[0].Y + sums[0].Z * sums[0].Z);
+                Assert.True(size > 1e-4, $"{size:G3}");
+                Assert.True(Math.Max(Math.Abs(sums[0].X - sums[1].X), Math.Max(Math.Abs(sums[0].Y - sums[1].Y), Math.Abs(sums[0].Z - sums[1].Z))) < 5e-3 * size, $"{sums[0]} / {sums[1]}");
             }
 
             gpu.Coarse.LeaveGpu();

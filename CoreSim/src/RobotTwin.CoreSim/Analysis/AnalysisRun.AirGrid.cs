@@ -159,6 +159,23 @@ namespace RobotTwin.CoreSim.Analysis
                 return new Vec3(vx, vy, vz);
             }
 
+            private float[] _sent = Array.Empty<float>(), _back = Array.Empty<float>();
+
+            /// <summary>[hava-hiz] <see cref="AirAt"/> at <paramref name="count"/> places (3 a place), read on the GPU when the air is there.</summary>
+            public void AirsAt(double[] places, int count, Vec3[] speeds)
+            {
+                if (Lbm.Gpu is not { } gpu)
+                {
+                    for (int k = 0; k < count; k++) speeds[k] = AirAt(places[3 * k], places[3 * k + 1], places[3 * k + 2]);
+                    return;
+                }
+
+                if (_sent.Length < 4 * count) (_sent, _back) = (new float[4 * count], new float[4 * count]);
+                for (int k = 0; k < count; k++) (_sent[4 * k], _sent[4 * k + 1], _sent[4 * k + 2]) = ((float)places[3 * k], (float)places[3 * k + 1], (float)places[3 * k + 2]);
+                gpu.Sample(_sent, count, _back);
+                for (int k = 0; k < count; k++) speeds[k] = new Vec3(_back[4 * k], _back[4 * k + 1], _back[4 * k + 2]);
+            }
+
             private (int X0, int X1, int Y0, int Y1, int Z0, int Z1) Box(AirPart ap)
             {
                 var b = ap.Local;

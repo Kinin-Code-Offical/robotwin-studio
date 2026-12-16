@@ -413,6 +413,25 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             return field;
         }
 
+        /// <summary>
+        /// [hava-hiz] The forces are added up over the steps for <see cref="TakeForces"/>: on the GPU they stay there until then, and
+        /// <see cref="BodyFx"/>… are not kept (with <see cref="Owner"/>'s pieces they come back each step all the same).
+        /// </summary>
+        public bool SumsForces { get; set; }
+
+        private double _sumFx, _sumFy, _sumFz;
+
+        private void AddForces() => (_sumFx, _sumFy, _sumFz) = (_sumFx + BodyFx, _sumFy + BodyFy, _sumFz + BodyFz);
+
+        /// <summary>[hava-hiz] The body's force summed over the steps since the last call (<see cref="SumsForces"/>).</summary>
+        public (double X, double Y, double Z) TakeForces()
+        {
+            var sum = (_sumFx, _sumFy, _sumFz);
+            if (_gpu?.TakeForces() is { } there) sum = (sum._sumFx + there.X, sum._sumFy + there.Y, sum._sumFz + there.Z);
+            (_sumFx, _sumFy, _sumFz) = (0, 0, 0);
+            return sum;
+        }
+
         public double BodyFx { get; private set; }
         public double BodyFy { get; private set; }
         public double BodyFz { get; private set; }
@@ -678,6 +697,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             {
                 if ((s & 7) == 0) cancel.ThrowIfCancellationRequested();
                 StepOnce();
+                if (SumsForces) AddForces();
             }
         }
 

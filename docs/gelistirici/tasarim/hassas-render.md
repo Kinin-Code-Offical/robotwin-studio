@@ -266,4 +266,31 @@ kalkmasının hareketi değiştirip değiştirmediği soruldu, burada gereken %2
 render kurulumuna girmiyor; kapsam, denetim ve `world.couplings` işini görmeyi sürdürüyor. Bu iş için yeniden denenecekse önce
 etiketi değişmeli: "değeri %20 oynayınca sonuç ne kadar oynar".
 
+### Render'ın kendi modeli: kusursuz olsa ne kazandırırdı
+
+Eğitimden önce üst sınır ölçüldü (16 Aralık; uygulamanın ayarları, Otomatik doğruluk, 1 saniyelik kayıt, su bardağı 0,5 saniye, hava 069da3a3'ün hızıyla RTX 5070
+Laptop'ta). "Denetim kalırsa": model Otomatik'in seçeceği adımı baştan bilir ve yalnız o koşulur. "Denetimsiz": model en kaba yeterli
+adımı bilir ve onu doğrulayan ince koşu atılır. Son iki sütun toplam sürenin kaç kat kısalacağıdır.
+
+| Dünya | Toplam | Hareket | Gerilme | Hava | Denetim kalırsa | Denetimsiz |
+| --- | --- | --- | --- | --- | --- | --- |
+| servo-arm | 33,1 s | 7,6 s | 9,4 s | 15,8 s | 1,22 | 1,22 |
+| sarkac | 27,9 s | 0,1 s | 3,7 s | 24,0 s | 1,00 | 1,00 |
+| motor-wheel | 27,1 s | 0,3 s | 1,1 s | 25,6 s | 1,01 | 1,01 |
+| car | 78,0 s | 2,9 s | 33,8 s | 41,2 s | 1,02 | 1,02 |
+| scara-cell | 39,9 s | 0,8 s | 1,3 s | 37,8 s | 1,01 | 1,02 |
+| factory-cell | 0,7 s | 0,6 s | 0,0 s | 0,0 s | 1,42 | 2,34 |
+| mini-drone | 29,4 s | 0,6 s | 0,0 s | 28,6 s | 1,01 | 1,01 |
+| glider | 20,3 s | 0,8 s | 2,1 s | 17,4 s | 1,03 | 1,02 |
+| mecanum | 44,2 s | 1,9 s | 27,8 s | 14,4 s | 1,02 | 1,03 |
+| cloth | 15,3 s | 3,1 s | 0,0 s | 12,2 s | 1,13 | 1,13 |
+| esnek-govdeler | 24,9 s | 11,5 s | 1,5 s | 11,9 s | 1,24 | 1,24 |
+| kagit-dusurme | 37,9 s | 1,7 s | 1,0 s | 35,2 s | 1,01 | 1,04 |
+| su-bardagi | 51,6 s | 47,0 s | 3,0 s | 0,0 s | 1,27 | 3,76 |
+
+**Karar:** adımı seçen model eğitilmiyor. Kural, bir dünya sınıfında en az iki kat kazançtı; denetim kalınca kazanç en çok fabrikanın
+1,42'si, onun toplamı da 0,7 saniye. Su bardağındaki 3,76 kat, sonucun oturduğunu gösteren koşudan vazgeçmenin karşılığıdır; o koşu olmadan yanlış bir
+tahmini yakalayacak bir şey kalmaz. Ağ ve hava için seçilecek bir arama yok: ikisi de sabit bir iş bütçesiyle kurulur. Aynı ölçüm asıl
+kazancı gösterdi: hava ekran kartında dokuz on bir kat (`hava-hiz`), kesit akışı yedi kat (`kesit-hiz`) hızlandı.
+
 Her durumda sayıyı klasik çözücü verir.

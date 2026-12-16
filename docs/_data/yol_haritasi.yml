@@ -6198,7 +6198,9 @@ asamalar:
     alan: Hibrit fizik
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık, ölçüldü ve eğitilmedi: adımı baştan bilen kusursuz bir model, sonucu doğrulayan koşu kalınca on üç dünyanın hiçbirinde iki kata varmıyor (sekizinde %0–3, servo kolda 1,22, su bardağında 1,27). Su bardağında 3,76 kat ancak doğrulama atılırsa gelir. Süre adım aramasında değil havada ve gerilmededir; hava bu ölçümle hızlandı (hava-hiz, kesit-hiz). Tablo: tasarim/hassas-render.md.'
   - id: kesit-hiz
     baslik: 'Kesit akışı vektör şeritlerinde'
     ayrinti: 'Bir parçanın 2B kesitinden geçen hava (`analysis.run`''ın Aerodinamik ve Tam analiz ön ayarları) her hücreyi tek tek hesaplıyordu. Çevresi havayla dolu hücreler dörder dörder gider; sonuç son bitine kadar aynıdır.'
@@ -6216,7 +6218,7 @@ asamalar:
     kim: Fizik oturumu
     durum: bitti
     tarih: 2026-12-16
-    not: '16 Aralık: 1 saniyelik hava servo kolda 99 → 13 s, arabada (Referans) 266 → 38 s; işlemcide 59 ve 165 s. Kuvvetler bloklarda paralel toplanır, alanlar okununca gelir, iç kutunun havası kartta dolar, yalnız dokunulan hücreler karşılaştırılır (GpuAirTests, 9 test). Ölçüm ve düzen: tasarim/per-gpu.md.'
+    not: '16 Aralık: 1 saniyelik hava servo kolda 99 → 11 s, arabada (Referans) 266 → 24 s; işlemcide 59 ve 165 s. Kuvvetler bloklarda paralel toplanır, kare boyunca kartta birikir, alanlar okununca gelir, iç kutunun havası kartta dolar, yalnız dokunulan hücreler karşılaştırılır (GpuAirTests, 9 test). Ölçüm ve düzen: tasarim/per-gpu.md.'
   - id: hf-kiyas
     baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
     ayrinti: 'Analitik sonuçlu kıyaslar (itilen blok, yuvarlanan küre, Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme, Fourier) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'
