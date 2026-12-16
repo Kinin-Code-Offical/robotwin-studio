@@ -431,7 +431,12 @@ namespace RobotTwin.CoreSim.Sandbox
             bool isA = ReferenceEquals(end, link.Rope.A);
             var at = isA ? cable.A : cable.B;
             // The contact is gone: the conductor no longer joins the two nets.
-            if (_circuit != null && _circuit.CableDevices.TryGetValue(cable.Id, out var wire)) wire.Resistance = 1e12;
+            if (_circuit != null && _circuit.CableDevices.TryGetValue(cable.Id, out var wire))
+            {
+                wire.Resistance = 1e12;
+                _circuit.Openings++;
+            }
+
             string message = force > 0
                 ? $"{at.Pin} pinindeki kablo ({cable.Name}) {force:F1} N ile gerilip yuvasından çıktı; devre açıldı"
                 : $"{at.Pin} pinindeki kablo ({cable.Name}) yuvasından çıktı; devre açıldı";
@@ -447,7 +452,12 @@ namespace RobotTwin.CoreSim.Sandbox
             var cable = link.Cable;
             bool isA = ReferenceEquals(end, link.Rope.A);
             var at = isA ? cable.A : cable.B;
-            if (_circuit != null && _circuit.CableDevices.TryGetValue(cable.Id, out var wire)) wire.Resistance = 1e12;
+            if (_circuit != null && _circuit.CableDevices.TryGetValue(cable.Id, out var wire))
+            {
+                wire.Resistance = 1e12;
+                _circuit.Openings++;
+            }
+
             double stretched = link.Rope.PlasticStrain * 100;
             string message = $"{at.Pin} pinindeki kablo ({cable.Name}) {force:F1} N ile gerilip koptu, %{stretched:F0} uzamıştı; devre açıldı";
             string english = Invariant($"the cable ({cable.Name}) on pin {at.Pin} broke under {force:F1} N, stretched {stretched:F0} %; the circuit opened");

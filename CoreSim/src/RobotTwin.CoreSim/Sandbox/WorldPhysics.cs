@@ -172,7 +172,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             world = world.ForRun();   // [active] [empty] a switched-off object is not in the run
             Analysis.Fem.UserMaterials.Use(world.Materials);   // [malzeme-editor] the project's own materials, as they are now
-            var p = new WorldPhysics(circuit);
+            var p = new WorldPhysics(circuit) { _world = world };
             var env = world.Environment;
             p.Scene.Gravity = new Vec3(0, 0, -env.RunGravity);   // [robust] Sandbox/WorldPhysics.Inputs.cs
             if (env.RunGravity != env.Gravity) p.Issue($"Yerçekimi geçersiz ({Shown(env.Gravity)} m/s²); {Shown(env.RunGravity)} m/s² alındı.");

@@ -549,6 +549,7 @@ namespace RobotTwin.CoreSim.Analog
             w.Probe = true;
             try
             {
+                p.Stamp.Moved = device.Moved;
                 device.Stamp(p.Stamp);
             }
             finally

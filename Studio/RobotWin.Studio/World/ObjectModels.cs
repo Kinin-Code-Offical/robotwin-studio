@@ -95,6 +95,9 @@ namespace RobotWin.Studio.World
         public Models3D.ComponentInstance? Instance { get; set; }
 
         /// <summary>Detailed models of the parts on a board, by inner refdes.</summary>
+        /// <summary>[kirilma-kart] A designed board's own group (mm): its laminate first, then a group a part, its solder last.</summary>
+        public Model3DGroup? Board { get; set; }
+
         public List<(string RefDes, Models3D.ComponentInstance Instance)> Parts { get; } = new List<(string, Models3D.ComponentInstance)>();
 
         /// <summary>Rotation of the detailed model's own moving part (used instead of <see cref="Moving"/>).</summary>
@@ -517,6 +520,7 @@ namespace RobotWin.Studio.World
                 var root = new Model3DGroup { Transform = new MatrixTransform3D(MmToM) };
                 root.Children.Add(scene.Root);
                 m.Body.Children.Add(root);
+                m.Board = scene.Root;
                 foreach (var part in scene.Parts) m.Parts.Add((part.RefDes, part.Instance));
                 foreach (var (refDes, pin, pos, _) in Models3D.BoardModels.ConnectorAnchors(board, sch, library))
                 {

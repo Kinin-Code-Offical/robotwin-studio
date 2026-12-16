@@ -293,13 +293,15 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (body.IsStatic || !body.Collides || ItemOfBody(body) is not { } it || it.Flex != null || it.Pieces != null || it.Walls != null || it.Rotor != null || it.StandIn) return null;
             var o = it.Object;
-            if (o.Kind is not (WorldObjectKind.Body or WorldObjectKind.Model) || WorldBuilding.IsProp(o) || _props.Any(p => p.It == it) || IsLiquid(o) || IsWing(o) || o.Shape == DriveParts.Shape || it.Body.Sheet != null) return null;
-            if (!Analysis.Fem.StructuralMaterial.IsKnown(o.Material)) return null;
-            var m = Analysis.Fem.StructuralMaterial.For(o.Material);
+            bool board = o.Kind == WorldObjectKind.Board;
+            if (!board && o.Kind is not (WorldObjectKind.Body or WorldObjectKind.Model) || WorldBuilding.IsProp(o) || _props.Any(p => p.It == it) || IsLiquid(o) || IsWing(o) || o.Shape == DriveParts.Shape || it.Body.Sheet != null) return null;
+            string material = board ? "FR4" : o.Material;
+            if (!Analysis.Fem.StructuralMaterial.IsKnown(material)) return null;
+            var m = Analysis.Fem.StructuralMaterial.For(material);
             if (!(m.Ultimate > 0)) return null;
             MeshModel? mesh = null;
             if (_broken.TryGetValue(o.Id, out var pieces)) mesh = pieces.FirstOrDefault(p => ReferenceEquals(p.Body, body))?.Mesh;
-            mesh ??= SolidMeshOf(it, body);
+            mesh ??= board ? LaminateOf(it) : SolidMeshOf(it, body);   // [kirilma-kart] a board is its laminate, not the box its parts fill
             if (mesh == null || SolidSections.Of(mesh, body.PrincipalAxes, body.Mass) is not { } sections) return null;
             return new Breakable { Item = it, Mesh = mesh, Sections = sections, Material = new PartingStrength(m.Ultimate, m.Elongation, m.E, m.FractureToughness), Solid = m, Mass = body.Mass };
         }
@@ -473,14 +475,17 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             int PieceOf(SceneJoint j, bool parent) => PieceAt(j.Kind == JointKind.Fixed ? HeldAt(j, body) : parent ? j.AnchorP : j.AnchorC);
-            var holds = new int[pieces.Count];
+            int[] holds = new int[pieces.Count], wires = new int[pieces.Count];
             foreach (var j in Scene.Joints)
             {
                 if (ReferenceEquals(j.ParentBody, body)) holds[PieceOf(j, true)]++;
                 if (ReferenceEquals(j.ChildBody, body)) holds[PieceOf(j, false)]++;
             }
 
-            int main = Enumerable.Range(0, pieces.Count).OrderByDescending(i => holds[i]).ThenByDescending(i => pieces[i].Mass).First();
+            foreach (var cable in _cables)   // (a wired piece is held by its wires, less than by a joint)
+                foreach (var end in new[] { cable.Rope.A, cable.Rope.B })
+                    if (ReferenceEquals(end.Body, body)) wires[PieceAt(end.Local)]++;
+            int main = Enumerable.Range(0, pieces.Count).OrderByDescending(i => holds[i]).ThenByDescending(i => wires[i]).ThenByDescending(i => pieces[i].Mass).First();
             var where = body.Position + body.Orientation.Rotate(at.Centre);
             var normal = body.Orientation.Rotate(at.Normal);
             var keep = pieces[main];
@@ -521,9 +526,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 (it.Broken ??= new List<SceneBody>()).Add(b);
             }
 
+            if (it.Object.Kind == WorldObjectKind.Board)   // [kirilma-kart] Sandbox/WorldPhysics.Boards.cs
+                CutBoard(it, body, at.Centre, at.Normal, Enumerable.Range(0, pieces.Count).Select(i => (i == main ? body : pieces[i], pieces[i].ModelOffset)).ToList());
             var order = new[] { main }.Concat(Enumerable.Range(0, pieces.Count).Where(i => i != main)).ToList();
             Settle(it, body, order.Select(i => i == main ? body : pieces[i]).ToList(), order.Select(i => pieces[i].ModelOffset).ToList());   // [kirilma-sonuclari] Sandbox/WorldPhysics.Pieces.cs
-            foreach (var x in list) Scene.Wake(x.Body);
+            foreach (var x in list)
+            {
+                x.Mesh.InWhole = OwnerOf(it, x.Body).Centre;
+                Scene.Wake(x.Body);
+            }
+
             foreach (var l in _breakLoads)
                 if (l.By is { IsStatic: false } other) Scene.Wake(other);
             var broke = new PartBreak

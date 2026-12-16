@@ -95,7 +95,11 @@ namespace RobotTwin.CoreSim.Analog
             ConfigureStamp(_whole, Time, h, false, false, Options.Gmin, 1.0);
             _mna.Clear();
             _stamp.X = _x;
-            foreach (var device in _devices) device.Stamp(_stamp);
+            foreach (var device in _devices)
+            {
+                _stamp.Moved = device.Moved;
+                device.Stamp(_stamp);
+            }
             _mna.AddDiagonal(_nodeCount, _stamp.Gmin);
             var m = new double[_size, _size];
             for (int i = 0; i < _size; i++)

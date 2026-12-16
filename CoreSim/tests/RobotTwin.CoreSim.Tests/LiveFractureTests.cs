@@ -272,7 +272,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.All(p.PiecesOf(strip.Id)!, x => Assert.InRange(x.Body.Position.Z, 0, 0.6));   // none through the ground
         }
 
-        /// <summary>A bar pulled down at its tip until it breaks at its clamp: the pull goes on with the tip, at the point it was put on, and the stub is let go.</summary>
+        /// <summary>A bar pulled down at its tip until it breaks at its clamp: the pull goes on with the tip, at the point it was put on, and the stub is let go.
+        /// [kirik-itis] What pulls has the mass that weighs its force: the point goes down as that falls, not as a bare force would throw a light tip.</summary>
         [Fact]
         public void APullOnTheTipGoesWithTheTip()
         {
@@ -285,12 +286,15 @@ namespace RobotTwin.CoreSim.Tests
             while (p.Breaks.Count == 0 && p.Scene.Time < 3.9) p.Advance(p.Step, null);
             double force = -p.TimedLoadNow("L1")!.Value.Force.Z;
             var tip = p.PiecesOf(bar.Id)!.Select(x => x.Body).OrderByDescending(b => b.Position.X).First();
-            double was = tip.Velocity.Z;
-            for (int i = 0; i < 3; i++) p.Advance(p.Step, null);
+            double Down() => -(tip.Velocity + tip.AngularVelocity.Cross(p.TimedLoadNow("L1")!.Value.Point - tip.Position)).Z;
+            p.Advance(p.Step, null);
+            double was = Down(), since = p.Scene.Time;
+            for (int i = 0; i < 30; i++) p.Advance(p.Step, null);
             var now = p.TimedLoadNow("L1")!.Value;
-            _out.WriteLine($"{force:F1} N on {tip.Mass * 1000:F1} g: {(was - tip.Velocity.Z) / 3e-3:F0} m/s² of {force / tip.Mass:F0}; it is at {now.Point}");
-            Assert.InRange((was - tip.Velocity.Z) / 3e-3 * tip.Mass / force, 0.9, 1.1);
-            Assert.InRange((now.Point - tip.Position).Length, 0.08, 0.11);   // (the tip turns under it: some 10° in three steps)
+            double gained = (Down() - was) / (p.Scene.Time - since);
+            _out.WriteLine($"{force:F1} N on {tip.Mass * 1000:F1} g: its point gains {gained:F2} m/s a second; it is at {now.Point}");
+            Assert.InRange(gained / 9.80665, 0.95, 1.05);
+            Assert.InRange((now.Point - tip.Position).Length, 0.08, 0.11);
             foreach (var stub in p.PiecesOf(bar.Id)!.Select(x => x.Body).Where(b => b != tip)) Assert.InRange(stub.Position.Z, 0.9965, 1.0005);   // back up in its clamp, whose screws gave 3 mm under the pull
         }
 

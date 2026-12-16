@@ -296,6 +296,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.blow-joined-->Ortasından kaynakla birleşik iki yarım çelik çubuk (birlikte 300 × 20 × 6 mm), dörtte birinden 2 m/s ile 10⁶ N/m'lik kenara iniyor: darbenin karşı yüzündeki gerilme, tek parça çubuğunkine göre | 133,5 MPa | 136,0 MPa | +2,5 MPa | +1,88 % | ±7 % |
 | <!--v:fracture.strip-ball-->İki kenara oturan cam şerit (240 × 40 × 4 mm), ortasına 1,65 m/s ile 33 g çelik bilye: canlı kırılmanın gördüğü en büyük gerilme (serbest kipler, bilye ve iki kenar tek yönlü yay) | 56,3 MPa | 52,5 MPa | −3,8 MPa | −6,71 % | −8 / +5 % |
 | <!--v:fracture.landing-block-->Yere inen çelik bloğa tutturulmuş cam çubuk (200 × 6 × 6 mm): kökünden koptuğu iniş hızı (ankastre çubuğun kipleri, bloğun duruşu altında) | 1,68 m/s | 1,73 m/s | +0,05 m/s | +2,74 % | ±6 % |
+| <!--v:fracture.board-->Bir kenarından tutulu devre kartı (80 × 30 × 1,6 mm), öbür kenarına artan kuvvet: kırıldığı yük, FR-4 çubuğun b·h²·σ/6 momentinden | 53,3 N | 53,4 N | 0 N | +0,07 % | ±%5 |
 | <!--v:fem.sharp-corner-->Keskin iç köşe (90°): eleman yarılandıkça tepe gerilmenin değişimi, 1 − 2^−0,4555 (Williams) | 27,1 % | 27,0 % | 0 % | −0,1 % | ±2 puan |
 | <!--v:fem.thermal-bar-->İki ucu tutulmuş çelik çubuk 50 K ısınınca (100 × 10 × 10 mm): boyuna gerilme −E·∫α dT (α EN 1993-1-2'ye göre sıcaklıkla artar) | −121,97 MPa | −121,97 MPa | 0 MPa | ≈0 % | ±0,1 % |
 | <!--v:fem.thermal-plate-->Bir yüzü 20 K sıcak serbest alüminyum plaka (2 mm): gerilmesiz eğrilik α·ΔT/h | 0,2300 1/m | 0,2300 1/m | 0 1/m | ≈0 % | ±1 % |

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RobotTwin.CoreSim.Analog
 {
@@ -44,6 +45,26 @@ namespace RobotTwin.CoreSim.Analog
         /// that reads its motor's shaft), which the solver cannot see.
         /// </summary>
         internal string? Group;
+
+        /// <summary>
+        /// [kirilma-kart] The nodes it was built on that it is no longer on, with the ones it is on now: a board that broke left
+        /// its piece a net of its own (<see cref="AnalogSimulator.Separate"/>). Null for nearly every device.
+        /// </summary>
+        internal Dictionary<int, int>? Moved;
+
+        /// <summary>The device goes from one node to another, wherever it was built.</summary>
+        internal void MoveTo(int from, int to)
+        {
+            Moved ??= new Dictionary<int, int>();
+            foreach (int built in Moved.Where(kv => kv.Value == from).Select(kv => kv.Key).ToList()) Moved[built] = to;
+            if (!Moved.ContainsKey(from)) Moved[from] = to;
+        }
+
+        /// <summary>The node the device is on now where it was built on <paramref name="node"/>.</summary>
+        public int NodeNow(int node) => Now(Moved, node);
+
+        /// <summary>Where the device is now that was built on a node.</summary>
+        internal static int Now(Dictionary<int, int>? moved, int node) => moved != null && moved.TryGetValue(node, out int now) ? now : node;
 
         /// <summary>Number of extra MNA unknowns (branch currents etc.).</summary>
         public virtual int BranchCount => 0;
@@ -207,6 +228,7 @@ namespace RobotTwin.CoreSim.Analog
         internal MnaSystem Mna = null!;
         internal double[] X = Array.Empty<double>();
         internal UnknownWatch? Watch;   // [split] what the devices read is checked too
+        internal Dictionary<int, int>? Moved;   // [kirilma-kart] the stamping device's
 
         public double Time { get; internal set; }
         public double Dt { get; internal set; }
@@ -221,6 +243,7 @@ namespace RobotTwin.CoreSim.Analog
 
         public double V(int node)
         {
+            if (Moved != null) node = AnalogDevice.Now(Moved, node);
             if (node <= 0) return 0.0;
             Watch?.Read(node - 1);
             return X[node - 1];
@@ -235,11 +258,19 @@ namespace RobotTwin.CoreSim.Analog
         }
 
         /// <summary>Conductance g between nodes a and b.</summary>
-        public void AddConductance(int a, int b, double g) => Mna.AddConductance(a - 1, b - 1, g);
+        public void AddConductance(int a, int b, double g)
+        {
+            if (Moved != null) (a, b) = (AnalogDevice.Now(Moved, a), AnalogDevice.Now(Moved, b));
+            Mna.AddConductance(a - 1, b - 1, g);
+        }
+
+        /// <summary>A node's own row (its index among the unknowns); −1 for the reference.</summary>
+        public int Row(int node) => Math.Max(0, AnalogDevice.Now(Moved, node)) - 1;
 
         /// <summary>Independent current i flowing through the device from node <paramref name="from"/> to node <paramref name="to"/>.</summary>
         public void AddCurrent(int from, int to, double i)
         {
+            if (Moved != null) (from, to) = (AnalogDevice.Now(Moved, from), AnalogDevice.Now(Moved, to));
             if (from > 0) Mna.AddRhs(from - 1, -i);
             if (to > 0) Mna.AddRhs(to - 1, i);
         }
@@ -247,6 +278,8 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Current g*(V(cp)-V(cm)) flowing through the device from <paramref name="from"/> to <paramref name="to"/>.</summary>
         public void AddTransconductance(int from, int to, int cp, int cm, double g)
         {
+            if (Moved != null)
+                (from, to, cp, cm) = (AnalogDevice.Now(Moved, from), AnalogDevice.Now(Moved, to), AnalogDevice.Now(Moved, cp), AnalogDevice.Now(Moved, cm));
             int rf = from - 1, rt = to - 1, kp = cp - 1, km = cm - 1;
             if (rf >= 0)
             {
@@ -266,6 +299,7 @@ namespace RobotTwin.CoreSim.Analog
         /// </summary>
         public void AddBranchCurrent(int from, int to, int branch)
         {
+            if (Moved != null) (from, to) = (AnalogDevice.Now(Moved, from), AnalogDevice.Now(Moved, to));
             if (from > 0) Mna.Add(from - 1, branch, 1.0);
             if (to > 0) Mna.Add(to - 1, branch, -1.0);
         }
@@ -273,6 +307,7 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Adds coeff*V(node) to the equation in row <paramref name="row"/>.</summary>
         public void AddRowNode(int row, int node, double coeff)
         {
+            if (Moved != null) node = AnalogDevice.Now(Moved, node);
             if (node > 0) Mna.Add(row, node - 1, coeff);
         }
 
@@ -286,6 +321,7 @@ namespace RobotTwin.CoreSim.Analog
     {
         internal double[] X = Array.Empty<double>();
         internal UnknownWatch? Watch;   // [split]
+        internal Dictionary<int, int>? Moved;   // [kirilma-kart]
         private bool _discontinuity;
 
         public double Time { get; internal set; }
@@ -305,6 +341,7 @@ namespace RobotTwin.CoreSim.Analog
 
         public double V(int node)
         {
+            if (Moved != null) node = AnalogDevice.Now(Moved, node);
             if (node <= 0) return 0.0;
             Watch?.Read(node - 1);
             return X[node - 1];

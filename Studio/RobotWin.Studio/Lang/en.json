@@ -15036,6 +15036,7 @@
   "kılıfta bacağa bağlanmayan pad(ler): {…}{…} (montaj/ısı pedi olabilir).": "pad(s) in the footprint not connected to a pin: {0}{1} (may be mounting/thermal pads).",
   "kırıldı ({…} N darbe)": "broke ({0} N impact)",
   "kırıldı: {…} mm² kesitte {…} MPa": "broke: {1} MPa across {0} mm²",
+  "bakır koptu, açılan ağlar: {…}": "copper broke, nets opened: {0}",
   "kızaklı (paletli gibi) dönüş, {…} tekerlek: dönerken tekerlekler yana kayar": "skid steering (like tracks), {0} wheels: the wheels slide sideways when turning",
   "marj -{…} %": "margin -{0}%",
   "marj {…}": "margin {0}",

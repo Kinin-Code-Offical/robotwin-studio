@@ -429,22 +429,9 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        protected override HashSet<int> Reach(int node)
-        {
-            var set = new HashSet<int> { node };
-            bool grew = true;
-            while (grew)
-            {
-                grew = false;
-                foreach (var cable in Circuit!.CableDevices.Values)
-                {
-                    if (set.Contains(cable.A) && set.Add(cable.B)) grew = true;
-                    if (set.Contains(cable.B) && set.Add(cable.A)) grew = true;
-                }
-            }
+        protected override HashSet<int> Reach(int node) => Circuit!.Joined(node);
 
-            return set;
-        }
+        protected override Func<bool> StillJoined(params (Func<int> A, Func<int> B)[] pairs) => Circuit!.StillJoined(pairs);
 
         protected override string ObjectOfDevice(string deviceId)
         {

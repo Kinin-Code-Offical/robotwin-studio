@@ -52,6 +52,41 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static string Prefix(string objectId) => objectId + "/";
 
+        /// <summary>[kirilma-kart] How many times the run has opened a conductor: a cable out of its socket or broken, a board's copper.</summary>
+        public int Openings { get; internal set; }
+
+        /// <summary>The nodes a wire joins to <paramref name="node"/>, as the cables are now: one that broke or came out joins nothing.</summary>
+        public HashSet<int> Joined(int node)
+        {
+            var set = new HashSet<int> { node };
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                foreach (var cable in CableDevices.Values)
+                {
+                    if (cable.Resistance > 1e9) continue;
+                    int a = cable.NodeNow(cable.A), b = cable.NodeNow(cable.B);
+                    if (set.Contains(a) && set.Add(b)) grew = true;
+                    if (set.Contains(b) && set.Add(a)) grew = true;
+                }
+            }
+
+            return set;
+        }
+
+        /// <summary>Whether two pairs of pins joined at the start still are; looked at again only after something opened.</summary>
+        public Func<bool> StillJoined(params (Func<int> A, Func<int> B)[] pairs)
+        {
+            int seen = Openings;
+            bool joined = true;
+            return () =>
+            {
+                if (seen == Openings) return joined;
+                seen = Openings;
+                return joined = pairs.All(p => Joined(p.A()).Contains(p.B()));
+            };
+        }
+
         /// <summary>World designator of a part ("O3", "U1" -> "O3/U1").</summary>
         public string FullRefDes(string objectId, string innerRefDes) => Prefix(objectId) + innerRefDes;
 

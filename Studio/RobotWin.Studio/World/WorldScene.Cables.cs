@@ -327,8 +327,9 @@ namespace RobotWin.Studio.World
             if (pts == null || pts.Count < 2) return CablePath(pa, pb);
             var list = new List<Point3D>(pts.Count);
             foreach (var p in pts) list.Add(new Point3D(p.X, p.Y, p.Z));
-            if (plugA) list[0] = pa;
-            if (plugB) list[list.Count - 1] = pb;
+            // (a broken part's plug is on the piece its socket is on: where the rope ends)
+            if (plugA && !_brokenLooks.ContainsKey(cable.A.ObjectId)) list[0] = pa;
+            if (plugB && !_brokenLooks.ContainsKey(cable.B.ObjectId)) list[list.Count - 1] = pb;
             endA = list[0];
             endB = list[list.Count - 1];
             return Smooth(list);

@@ -9,12 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A load no longer grinds what it broke to dust.** A force of the timeline went on driving each chip with all its newtons: a board pushed at 800 N was in 22 pieces nine milliseconds after it broke. What pushes follows a piece now no faster than it would fall, and presses one that is held as before. [kirik-itis]
+- A sensor on an I²C bus stops answering when its wire comes out of the socket or breaks; only its supply was looked at. [kirilma-kart]
 - **Small parts cool as fast as they should.** Every part had the surface of the box round it and the still air of an endless cylinder: a ball had 1.91 times its surface and, below a few millimetres, a third to a half of its film. Each part has its own surface now (a tube's inside too), its shape's own share of air at rest, and a ball its own laws, in air and in liquids. Parts under 100 mm³ were warmed and cooled as if they were that large, and a ball or wheel held still weighed its box. [yuzey-alani]
 - **Water does not jam in a narrow vessel:** between walls six to twelve particles apart its particles stood in rows and held like a heap of grains, so two pistons over one water stopped up to 9 mm off the level their weights ask for. Its pressure is the same every way now, and they come to within a particle's spacing of it, closer the smaller the particles [sivi-yonsuz-basinc]
 - **Air shut in under a piston or a lid is a spring, and leaks:** its pressure was read twenty times a second, so a 0.1 kg piston let go over water in a bore was thrown out at 1200 m/s, and one with half a millimetre of room round it at 5 m/s. The air goes with its piston in every step: it swings on it with the period a gas spring has (within 1 %), sinks as fast as the air gets by it (102 ms for 102 by hand), and a pot's lid lifts at its own weight's pressure (680 Pa for 676, from 789) [kapali-gaz]
 
 ### Added
 
+- **A circuit board breaks, and its circuit with it.** With parts that can break on, a board parts as FR-4 of its outline and thickness. Copper and leads over the crack part; each half goes on with what is left on it. `board_nets_opened` names the nets, and `breaks.list` the components on each piece. [kirilma-kart]
 - Three benchmark worlds: a ball cooling in still air, a ball at its terminal speed, a magnet falling in a copper tube. [hf-kiyas]
 
 ### Changed

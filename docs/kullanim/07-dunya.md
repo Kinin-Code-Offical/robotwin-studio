@@ -647,9 +647,11 @@ Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü v
 - **Eklemden geçen darbe:** vurulan parçaya bağlı olanlar da zorlanır: yere düşen bir blok, üstündeki çubuğu kökünden koparabilir.
 - **Bağlı olanlar:** eklem, ip, kablo ve zaman çizelgesindeki yük, tuttuğu yerin kaldığı parçayla gider.
 - **Her parça kendi başına:** kırılınca parça, ısısından payını ve bulunduğu yerin sıcaklığını alır; havaya ve değdiği cisme kendi yüzeyinden ısı verir, rüzgârı kendi yüzünden alır, suda kendi hacmi kadar yüzer. Kırılan mıknatısın parçaları ayrı mıknatıslardır, kırılan çeliği mıknatıs parça parça çeker.
+- **Devre kartı:** kart, FR-4 levhasının kalınlığı ve konturuyla kırılır, montaj delikleri onu zayıflatır. Kırıktan geçen yollar, dolgular ve bacaklar kopar; her parça üstünde kalan devreyle çalışmayı sürdürür, beslemesi öbür yarıda kalan söner. Açılan ağlar **Olaylar**'a yazılır.
+- **Yük kırıktan sonra:** bastıran şeyin de ağırlığı vardır; kuvvet, boşalan parçayı düşüş hızından hızlı izlemez, bir yere dayanan parçayı eskisi gibi bastırır.
 - **Kayıt:** ilk kırılma **Olaylar**'da arızadır; kesit alanı ve gerilmesiyle yazılır. Dünya durunca parça yeniden bütündür.
 
-Kalıcı bükülme, keskin köşedeki gerilme yığılması ve geniş bir levhada vuruş noktasının çevresindeki yerel eğilme hesaba girmez; bunlar için parçanın yapısal analizi vardır. Art arda gelen iki darbenin salınımı toplanmaz. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Kartlar ve elektronik parçalar kırılmaz. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md) verir.
+Kalıcı bükülme, keskin köşedeki gerilme yığılması ve geniş bir levhada vuruş noktasının çevresindeki yerel eğilme hesaba girmez; bunlar için parçanın yapısal analizi vardır. Art arda gelen iki darbenin salınımı toplanmaz. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Elektronik parçalar kırılmaz; kartın üstündekiler levhayı sertleştirmez. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md) verir.
 
 ### Karakter ve yapılandırılabilir eklem
 

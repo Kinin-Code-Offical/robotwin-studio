@@ -43,6 +43,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public SceneBody? Piece;                 // [canli-kirilma] the piece of a broken part its point is on, where on it, and how the part lies to it
             public Vec3 PieceAt;
             public Quat PieceTurn;
+            public double Follows;                   // [kirik-itis] and how fast what pushes there goes by now, along its push
         }
 
         private List<RunningLoad> _timedLoads = new List<RunningLoad>();
@@ -291,8 +292,43 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            if ((r.Piece ?? Nearest(bodies, r.Point)) is { } near) Give(near, r.Point, value, Vec3.Zero, false);
+            if (r.Piece is { IsStatic: false } piece && l.Kind == TimedLoadKind.Force) Follow(r, piece, value);
+            else if ((r.Piece ?? Nearest(bodies, r.Point)) is { } near) Give(near, r.Point, value, Vec3.Zero, false);
         }
+
+        /// <summary>
+        /// [kirik-itis] A force on a piece of what broke under it. What pushes has a mass of its own, the one that weighs the force: it
+        /// goes after a piece that gives way no faster than it would fall, and pushes as hard as it did on one that something holds.
+        /// The bare force drove a 0.4 g chip at 200 N, thousands of metres a second, into everything round it, and left the part dust.
+        /// </summary>
+        private void Follow(RunningLoad r, SceneBody piece, Vec3 value)
+        {
+            double size = value.Length;
+            var along = value / size;
+            double now = (piece.Velocity + piece.AngularVelocity.Cross(piece.Orientation.Rotate(r.PieceAt))).Dot(along);
+            if (r.Holds.Count != 1 || !ReferenceEquals(r.Holds[0].Body, piece))
+            {
+                foreach (var old in r.Holds) Scene.Holds.Remove(old);
+                r.Holds.Clear();
+                r.HoldPart.Clear();
+                var made = new SceneHold(piece, along, false) { Local = r.PieceAt };
+                r.Holds.Add(made);
+                r.HoldPart.Add(0);
+                Scene.Holds.Add(made);
+                r.Follows = now;
+            }
+
+            var h = r.Holds[0];
+            if (h.Enabled && h.Saturated) r.Follows = now;   // the piece held it back
+            h.Direction = along;
+            h.Limit = size;
+            h.SpeedFrom = r.Follows;
+            h.SpeedTo = r.Follows += StandardFall * Step;
+            h.Enabled = now <= h.SpeedTo;   // it only pushes: a piece that runs ahead goes on by itself
+            r.Force = along * (h.Enabled ? h.Force : 0);
+        }
+
+        private const double StandardFall = 9.80665;
 
         private void Give(SceneBody b, Vec3 point, Vec3 force, Vec3 torque, bool spread)
         {

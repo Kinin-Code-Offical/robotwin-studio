@@ -650,9 +650,11 @@ With **Parts can break** on in the **Environment** tab, a rigid part comes apart
 - **Through the joints:** what is attached to the part that was struck is strained as well: a block that lands can break the bar on it off at its root.
 - **What is attached:** a joint, a rope, a cable and a load on the timeline go with the piece they are on.
 - **Each piece on its own:** a piece takes its share of the part's heat, as warm as the place it was; it gives heat to the air and to what it touches by its own surface, takes the wind by its own face and floats by its own volume. The pieces of a broken magnet are magnets, and a magnet pulls each piece of broken steel.
+- **A circuit board** breaks as FR-4 of its outline and thickness does, weaker at its mounting holes. The tracks, pours and leads over the crack part with it. Each piece goes on with the circuit left on it, and what had its supply on the other half goes dark. The nets that opened are in **Events**.
+- **The load after the break:** what pushes has a weight too. The force follows a piece that gives way no faster than a fall, and presses one that something holds as it did.
 - **The record:** the first break is a failure in **Events**, with the section's area and stress. The part is whole again when the world stops.
 
-A bend that stays, the rise of stress at a sharp corner and, on a wide plate, the bending close round the point it is struck at are not counted; a part's structural analysis has them. The swings of two blows in turn are not added up. A piece as short as it is thick does not divide further. Boards and electronic parts do not break. In the API, [`breaks.list`](../../API.md) gives the breaks.
+A bend that stays, the rise of stress at a sharp corner and, on a wide plate, the bending close round the point it is struck at are not counted; a part's structural analysis has them. The swings of two blows in turn are not added up. A piece as short as it is thick does not divide further. Electronic parts do not break, and those on a board do not stiffen it. In the API, [`breaks.list`](../../API.md) gives the breaks.
 
 ### Character and configurable joints
 

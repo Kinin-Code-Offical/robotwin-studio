@@ -1477,7 +1477,9 @@ namespace RobotWin.Studio.World
         {
             // On the board itself, then across cables: the two nets are joined by a wire resistor, so compare nodes instead of names.
             var stmPins = RobotTwin.CoreSim.Design.Stm32Parts.BoardByPins(n => Circuit!.Compiled.PinNode(prog.RefDes, n) > 0);   // [stm32] PB7/PB6, a Nucleo's PB9/PB8
-            int sdaNode = NodeOfAny(prog.RefDes, "SDA", "A4", "IO21", "GP4", stmPins?.Sda ?? "PB7"), sclNode = NodeOfAny(prog.RefDes, "SCL", "A5", "IO22", "GP5", stmPins?.Scl ?? "PB6");   // [rp2040] GP4/GP5, [stm32] PB7/PB6
+            int Sda() => NodeOfAny(prog.RefDes, "SDA", "A4", "IO21", "GP4", stmPins?.Sda ?? "PB7");
+            int Scl() => NodeOfAny(prog.RefDes, "SCL", "A5", "IO22", "GP5", stmPins?.Scl ?? "PB6");
+            int sdaNode = Sda(), sclNode = Scl();   // [rp2040] GP4/GP5, [stm32] PB7/PB6
             if (sdaNode <= 0 || sclNode <= 0) return;
             var sdaReach = Reach(sdaNode);
             var sclReach = Reach(sclNode);
@@ -1499,7 +1501,8 @@ namespace RobotWin.Studio.World
                 };
                 if (device == null) continue;
                 string r = fullRef;
-                bus.Devices.Add(new GatedI2cDevice(device, () => Simulator != null &&
+                var wired = Circuit.StillJoined((Sda, () => Circuit.Compiled.PinNode(r, "SDA")), (Scl, () => Circuit.Compiled.PinNode(r, "SCL")));
+                bus.Devices.Add(new GatedI2cDevice(device, () => Simulator != null && wired() &&
                     Circuit.Compiled.PinVoltage(Simulator, r, "VCC") - Circuit.Compiled.PinVoltage(Simulator, r, "GND") > 2.7));
                 _i2c[r] = device;
                 AddLog(new SimLogEntry(0, r, $"I²C veri yoluna bağlandı ({prog.RefDes}, 0x{device.Address:X2})", AnalogEventKind.StateChange));
@@ -1518,22 +1521,7 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>Nodes reachable from a node through cables only (wires are tiny resistors, not shared nets).</summary>
-        private HashSet<int> Reach(int node)
-        {
-            var set = new HashSet<int> { node };
-            bool grew = true;
-            while (grew)
-            {
-                grew = false;
-                foreach (var cable in Circuit!.CableDevices.Values)
-                {
-                    if (set.Contains(cable.A) && set.Add(cable.B)) grew = true;
-                    if (set.Contains(cable.B) && set.Add(cable.A)) grew = true;
-                }
-            }
-
-            return set;
-        }
+        private HashSet<int> Reach(int node) => Circuit!.Joined(node);
 
         private IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
         {

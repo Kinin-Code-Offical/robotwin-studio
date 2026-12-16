@@ -16,7 +16,8 @@ namespace RobotWin.Studio.World
         private sealed class BrokenLook
         {
             public Model3DGroup Holder = null!;   // the whole part, put away
-            public readonly List<(MeshModel Mesh, GeometryModel3D Model, MatrixTransform3D At)> Pieces = new List<(MeshModel, GeometryModel3D, MatrixTransform3D)>();
+            public readonly List<(MeshModel Mesh, Model3D Model, Rect3D Box, MatrixTransform3D At)> Pieces = new List<(MeshModel, Model3D, Rect3D, MatrixTransform3D)>();
+            public List<Model3D>? Board;   // [kirilma-kart] what stood on the whole board, as it stood
         }
 
         private readonly Dictionary<string, BrokenLook> _brokenLooks = new Dictionary<string, BrokenLook>(StringComparer.OrdinalIgnoreCase);
@@ -53,14 +54,18 @@ namespace RobotWin.Studio.World
                 {
                     // it broke, or broke again
                     foreach (var p in look.Pieces) group.Children.Remove(p.Model);
+                    MendBoard(it, look);
                     look.Pieces.Clear();
+                    var boards = BoardPieces(it, look, pieces.Select(p => p.Mesh).ToList());
                     var (front, back) = MaterialOf(it.Model.Body);
                     foreach (var (mesh, _, _) in pieces)
                     {
                         var at = new MatrixTransform3D();
-                        var model = new GeometryModel3D(Triangles(mesh, Enumerable.Range(0, mesh.TriangleCount)), front) { BackMaterial = back, Transform = at };
+                        var whole = Triangles(mesh, Enumerable.Range(0, mesh.TriangleCount));
+                        Model3D model = boards != null ? boards[look.Pieces.Count] : new GeometryModel3D(whole, front) { BackMaterial = back };
+                        model.Transform = at;
                         group.Children.Add(model);
-                        look.Pieces.Add((mesh, model, at));
+                        look.Pieces.Add((mesh, model, whole.Bounds, at));
                     }
                 }
 
@@ -79,7 +84,121 @@ namespace RobotWin.Studio.World
         private IEnumerable<(Point3D, Point3D)> FrameOf(Item it, Rect3D whole)
         {
             if (!_brokenLooks.TryGetValue(it.Object.Id, out var look) || look.Pieces.Count == 0) return BoxEdges(whole);
-            return look.Pieces.SelectMany(p => BoxEdges(p.Model.Geometry.Bounds).Select(e => (p.At.Matrix.Transform(e.Item1), p.At.Matrix.Transform(e.Item2))));
+            return look.Pieces.SelectMany(p => BoxEdges(p.Box).Select(e => (p.At.Matrix.Transform(e.Item1), p.At.Matrix.Transform(e.Item2))));
+        }
+
+        /// <summary>
+        /// [kirilma-kart] A board's pieces: each its laminate with the copper and print its faces had there, and the parts that stand on
+        /// it. The parts are moved, not copied: a lit LED goes on being the one the circuit lights. Null for anything but a board with
+        /// its parts drawn, or a piece that does not say where it was.
+        /// </summary>
+        private static List<Model3DGroup>? BoardPieces(Item it, BrokenLook look, IReadOnlyList<MeshModel> pieces)
+        {
+            if (it.Model.Board is not { } board || board.Children.Count == 0 || board.Children[0] is not Model3DGroup laminate || laminate.Children.Count < 3 || pieces.Any(p => p.InWhole == null)) return null;
+            if (laminate.Children[0] is not GeometryModel3D side || laminate.Children[1] is not GeometryModel3D top || laminate.Children[2] is not GeometryModel3D under) return null;
+            var size = side.Geometry.Bounds;   // mm, centred
+            const double mm = 1e-3, flat = 1e-6;
+            double hi = pieces.Max(p => p.Vertices.Max(v => v.Z + p.InWhole!.Value.Z)), lo = pieces.Min(p => p.Vertices.Min(v => v.Z + p.InWhole!.Value.Z));
+            var caps = new List<List<(Vec3 A, Vec3 B, Vec3 C)>>();
+            var made = new List<Model3DGroup>();
+            foreach (var mesh in pieces)
+            {
+                var c = mesh.InWhole!.Value;
+                MeshGeometry3D faces = new MeshGeometry3D(), above = new MeshGeometry3D(), below = new MeshGeometry3D();
+                var cap = new List<(Vec3, Vec3, Vec3)>();
+                for (int t = 0; t < mesh.TriangleCount; t++)
+                {
+                    var corners = Enumerable.Range(0, 3).Select(k => mesh.Vertices[mesh.Indices[3 * t + k]]).ToArray();
+                    bool up = corners.All(v => v.Z + c.Z > hi - flat), down = corners.All(v => v.Z + c.Z < lo + flat);
+                    var into = up ? above : down ? below : faces;
+                    foreach (var v in corners)
+                    {
+                        into.TriangleIndices.Add(into.Positions.Count);
+                        into.Positions.Add(new Point3D(v.X, v.Y, v.Z));
+                        if (up || down) into.TextureCoordinates.Add(new System.Windows.Point((v.X + c.X) / mm / size.SizeX + 0.5, 0.5 - (v.Y + c.Y) / mm / size.SizeY));
+                    }
+
+                    if (up) cap.Add((corners[0] + c, corners[1] + c, corners[2] + c));
+                }
+
+                var one = new Model3DGroup();
+                foreach (var (geometry, material) in new[] { (faces, side.Material), (above, top.Material), (below, under.Material) })
+                    if (geometry.Positions.Count > 0) one.Children.Add(new GeometryModel3D(geometry, material) { BackMaterial = side.Material });
+                made.Add(one);
+                caps.Add(cap);
+            }
+
+            // the piece whose face is under a point (mm), or else the nearest one's
+            int Under(double x, double y)
+            {
+                var p = new Vec3(x * mm, y * mm, 0);
+                int best = 0;
+                double least = double.PositiveInfinity;
+                for (int i = 0; i < caps.Count; i++)
+                    foreach (var (a, b, c) in caps[i])
+                    {
+                        double Edge(Vec3 q, Vec3 r) => (r.X - q.X) * (p.Y - q.Y) - (r.Y - q.Y) * (p.X - q.X);
+                        if (Edge(a, b) >= 0 && Edge(b, c) >= 0 && Edge(c, a) >= 0) return i;
+                        double dx = (a.X + b.X + c.X) / 3 - p.X, dy = (a.Y + b.Y + c.Y) / 3 - p.Y;
+                        if (dx * dx + dy * dy < least) (best, least) = (i, dx * dx + dy * dy);
+                    }
+
+                return best;
+            }
+
+            var on = pieces.Select(p =>
+            {
+                var m = Matrix3D.Identity;
+                m.Scale(new Vector3D(mm, mm, mm));
+                m.Translate(new Vector3D(-p.InWhole!.Value.X, -p.InWhole.Value.Y, -p.InWhole.Value.Z));
+                return new Model3DGroup { Transform = new MatrixTransform3D(m) };
+            }).ToList();
+            look.Board = board.Children.ToList();
+            foreach (var child in look.Board.Skip(1))
+            {
+                if (child is GeometryModel3D { Geometry: MeshGeometry3D solder } joints)
+                {
+                    // the solder is one mesh: each piece its own joints
+                    for (int i = 0; i < pieces.Count; i++)
+                    {
+                        var own = new MeshGeometry3D();
+                        for (int t = 0; t + 2 < solder.TriangleIndices.Count; t += 3)
+                        {
+                            var first = solder.Positions[solder.TriangleIndices[t]];
+                            if (Under(first.X, first.Y) != i) continue;
+                            for (int k = 0; k < 3; k++)
+                            {
+                                own.TriangleIndices.Add(own.Positions.Count);
+                                own.Positions.Add(solder.Positions[solder.TriangleIndices[t + k]]);
+                            }
+                        }
+
+                        if (own.Positions.Count > 0) on[i].Children.Add(new GeometryModel3D(own, joints.Material));
+                    }
+
+                    continue;
+                }
+
+                var box = child.Bounds;
+                if (box.IsEmpty) continue;
+                board.Children.Remove(child);
+                on[Under(box.X + box.SizeX / 2, box.Y + box.SizeY / 2)].Children.Add(child);
+            }
+
+            for (int i = 0; i < made.Count; i++) made[i].Children.Add(on[i]);
+            return made;
+        }
+
+        /// <summary>A board's parts back on the whole board.</summary>
+        private static void MendBoard(Item it, BrokenLook look)
+        {
+            if (look.Board is not { } was || it.Model.Board is not { } board) return;
+            look.Board = null;
+            foreach (var p in look.Pieces)
+                if (p.Model is Model3DGroup g)
+                    foreach (var on in g.Children.OfType<Model3DGroup>()) on.Children.Clear();
+            board.Children.Clear();
+            foreach (var child in was) board.Children.Add(child);
         }
 
         /// <summary>The whole part again.</summary>
@@ -87,6 +206,7 @@ namespace RobotWin.Studio.World
         {
             if (!_brokenLooks.Remove(id, out var look) || !_items.TryGetValue(id, out var it) || it.Visual.Content is not Model3DGroup group || !group.Children.Contains(look.Holder)) return;
             foreach (var p in look.Pieces) group.Children.Remove(p.Model);
+            MendBoard(it, look);
             group.Children.Remove(look.Holder);
             foreach (var child in look.Holder.Children.ToList())
             {

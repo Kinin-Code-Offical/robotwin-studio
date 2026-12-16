@@ -283,6 +283,7 @@ namespace RobotTwin.CoreSim.Analog
             foreach (var device in _devices)
             {
                 device.Reset();
+                device.Moved = null;   // [kirilma-kart] a new run's boards are whole
                 // [cold-cell] every part starts at the room's temperature, not 25 °C (a cell in a −10 °C room took over
                 // twenty minutes to cool from 25 °C); a world's heat network sets it from there
                 if (ThermalState.Of(device) is { Driven: false } thermal) thermal.Reset(Options.AmbientTempC);
@@ -562,6 +563,7 @@ namespace RobotTwin.CoreSim.Analog
                 for (int i = 0; i < devices.Length; i++)
                 {
                     _recording.Device = i;
+                    accept.Moved = devices[i].Moved;
                     devices[i].Accept(accept);
                 }
 
@@ -569,7 +571,11 @@ namespace RobotTwin.CoreSim.Analog
                 return;
             }
 
-            foreach (var device in devices) device.Accept(accept);
+            foreach (var device in devices)
+            {
+                accept.Moved = device.Moved;
+                device.Accept(accept);
+            }
         }
 
         /// <summary>Solves the DC operating point and loads it as the present state.</summary>
@@ -899,6 +905,7 @@ namespace RobotTwin.CoreSim.Analog
                 for (int i = 0; i < devices.Length; i++)
                 {
                     _recording.Device = i;
+                    stamp.Moved = devices[i].Moved;
                     devices[i].Stamp(stamp);
                 }
 
@@ -906,7 +913,11 @@ namespace RobotTwin.CoreSim.Analog
                 return;
             }
 
-            foreach (var device in devices) device.Stamp(stamp);
+            foreach (var device in devices)
+            {
+                stamp.Moved = device.Moved;
+                device.Stamp(stamp);
+            }
         }
 
         /// <summary>

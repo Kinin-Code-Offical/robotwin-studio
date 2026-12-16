@@ -1166,6 +1166,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Nodes electrically joined to <paramref name="node"/> by wires (cables in a world).</summary>
         protected virtual HashSet<int> Reach(int node) => new HashSet<int> { node };
 
+        /// <summary>Whether pins joined at the start still are (a world's cables come out and its boards break).</summary>
+        protected virtual Func<bool> StillJoined(params (Func<int> A, Func<int> B)[] pairs) => () => true;
+
         /// <summary>Puts the I²C modules wired to a board's SDA/SCL on its bus (same rules as the app).</summary>
         protected void AttachI2c(I2cBus bus, string boardRef, double gravity)
         {
@@ -1173,7 +1176,9 @@ namespace RobotTwin.CoreSim.Automation
             // an Uno's A4/A5, an ESP32's IO21/IO22, [rp2040] a Pico's GP4/GP5 (Arduino-Pico's Wire)
             // [stm32] the board's PIN_WIRE_SDA/SCL: a Blue Pill's PB7/PB6, a Nucleo's PB9/PB8 (D14/D15)
             var stm = Stm32Parts.BoardByPins(n => c.PinNode(boardRef, n) > 0);
-            int sda = NodeOfAny(boardRef, "SDA", "A4", "IO21", "GP4", stm?.Sda ?? "PB7"), scl = NodeOfAny(boardRef, "SCL", "A5", "IO22", "GP5", stm?.Scl ?? "PB6");
+            int Sda() => NodeOfAny(boardRef, "SDA", "A4", "IO21", "GP4", stm?.Sda ?? "PB7");
+            int Scl() => NodeOfAny(boardRef, "SCL", "A5", "IO22", "GP5", stm?.Scl ?? "PB6");
+            int sda = Sda(), scl = Scl();
             if (sda <= 0 || scl <= 0) return;
             var sdaReach = Reach(sda);
             var sclReach = Reach(scl);
@@ -1196,7 +1201,8 @@ namespace RobotTwin.CoreSim.Automation
                 };
                 if (device == null) continue;
                 string r = fullRef;
-                bus.Devices.Add(new GatedI2cDevice(device, () => Simulator != null &&
+                var wired = StillJoined((Sda, () => c.PinNode(r, "SDA")), (Scl, () => c.PinNode(r, "SCL")));
+                bus.Devices.Add(new GatedI2cDevice(device, () => Simulator != null && wired() &&
                     c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND") > 2.7));
                 I2cDevices[r] = device;
                 AddEvent(new RunnerEvent(0, r, RunnerEventKind.Info, $"I²C veri yoluna bağlandı ({boardRef}, 0x{device.Address:X2})") { Code = EventCodes.I2cAttached, English = $"Attached to the I2C bus ({boardRef}, 0x{device.Address:X2})" });

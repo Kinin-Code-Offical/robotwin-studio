@@ -49,7 +49,10 @@ namespace RobotTwin.CoreSim.Pcb
             _board = board;
         }
 
-        public static BoardConnectivity Build(BoardDocument board, bool useZones = true)
+        public static BoardConnectivity Build(BoardDocument board, bool useZones = true) => Build(board, useZones, null);
+
+        /// <summary>[kirilma-kart] With a broken board's cuts each piece's copper is joined on its own (<see cref="BoardCuts.Net"/> names a net on a piece).</summary>
+        internal static BoardConnectivity Build(BoardDocument board, bool useZones, BoardCuts? cuts)
         {
             var c = new BoardConnectivity(board);
             NetGraph G(string net)
@@ -60,22 +63,27 @@ namespace RobotTwin.CoreSim.Pcb
 
             foreach (var p in board.Pads())
             {
-                if (!string.IsNullOrEmpty(p.Net)) G(p.Net).Pads.Add(p);
+                if (string.IsNullOrEmpty(p.Net)) continue;
+                if (cuts == null) G(p.Net).Pads.Add(p);
+                else if (cuts.PieceOf(p.Component) is var on && cuts.PieceAt(p.X, p.Y) == on) G(BoardCuts.Net(p.Net, on)).Pads.Add(p);   // a pad on the other side is torn off
             }
 
             foreach (var t in board.Tracks)
             {
-                if (!string.IsNullOrEmpty(t.Net)) G(t.Net).Tracks.Add(t);
+                if (string.IsNullOrEmpty(t.Net)) continue;
+                if (cuts == null) G(t.Net).Tracks.Add(t);
+                else
+                    foreach (var (piece, part) in cuts.Split(t)) G(BoardCuts.Net(t.Net, piece)).Tracks.Add(part);
             }
 
             foreach (var v in board.Vias)
             {
-                if (!string.IsNullOrEmpty(v.Net)) G(v.Net).Vias.Add(v);
+                if (!string.IsNullOrEmpty(v.Net)) G(cuts == null ? v.Net : BoardCuts.Net(v.Net, cuts.PieceAt(v.X, v.Y))).Vias.Add(v);
             }
 
             foreach (var h in board.MountingHoles)
             {
-                if (h.Plated && !string.IsNullOrEmpty(h.Net)) G(h.Net).Holes.Add(h);
+                if (h.Plated && !string.IsNullOrEmpty(h.Net)) G(cuts == null ? h.Net : BoardCuts.Net(h.Net, cuts.PieceAt(h.X, h.Y))).Holes.Add(h);
             }
 
             if (useZones)
@@ -83,7 +91,10 @@ namespace RobotTwin.CoreSim.Pcb
                 foreach (var z in board.Zones)
                 {
                     if (string.IsNullOrEmpty(z.Net) || !z.IsFilled) continue;
-                    foreach (var r in z.FilledRegions) G(z.Net).Islands.Add((z, r));
+                    foreach (var r in z.FilledRegions)
+                        if (cuts == null) G(z.Net).Islands.Add((z, r));
+                        else
+                            foreach (var (piece, part) in cuts.Split(r)) G(BoardCuts.Net(z.Net, piece)).Islands.Add((z, part));
                 }
             }
 

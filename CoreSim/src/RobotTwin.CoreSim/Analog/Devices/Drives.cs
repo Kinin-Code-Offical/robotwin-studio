@@ -273,9 +273,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             // KCL: duty·i leaves IN, (1−duty)·i leaves GND, i enters OUT.
-            if (Input > 0) ctx.AddMatrix(Input - 1, k, d);
-            if (Ground > 0) ctx.AddMatrix(Ground - 1, k, 1.0 - d);
-            if (Output > 0) ctx.AddMatrix(Output - 1, k, -1.0);
+            if (ctx.Row(Input) is var input && input >= 0) ctx.AddMatrix(input, k, d);
+            if (ctx.Row(Ground) is var ground && ground >= 0) ctx.AddMatrix(ground, k, 1.0 - d);
+            if (ctx.Row(Output) is var output && output >= 0) ctx.AddMatrix(output, k, -1.0);
 
             // V(out) = d·(V(in) − Vsat) + (1−d)·V(gnd) − (R / share)·i, i the current it sends out of OUT. [bridge] The switch's
             // resistance stood here with the other sign: the output rose with the current it gave (a 10 Ω load on a 12 V

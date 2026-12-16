@@ -210,6 +210,9 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         public string Name { get; set; } = string.Empty;
 
+        /// <summary>[kirilma-kart] A broken part's piece: where its frame's origin was in the whole part's own frame (m); null for any other mesh.</summary>
+        public Vec3? InWhole { get; set; }
+
         /// <summary>Vertex positions (metres, model frame).</summary>
         public List<Vec3> Vertices { get; } = new List<Vec3>();
 
