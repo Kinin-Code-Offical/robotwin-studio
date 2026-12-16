@@ -1233,8 +1233,10 @@ namespace RobotTwin.CoreSim.Analysis
                 }
 
                 if (Breaks != null)
+                {
                     using (var s = zip.CreateEntry("breaks.bin", CompressionLevel.Optimal).Open()) Breaks.Write(s);
                     using (var s = zip.CreateEntry("bends.bin", CompressionLevel.Optimal).Open()) Breaks.WriteBends(s);   // [canli-hasar]
+                }
                 if (Vapour != null)
                 {
                     using (var s = zip.CreateEntry("vapour.bin", CompressionLevel.Optimal).Open()) WriteVapour(s, Vapour);
