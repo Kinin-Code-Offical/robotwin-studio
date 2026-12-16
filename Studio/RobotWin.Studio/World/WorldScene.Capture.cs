@@ -39,6 +39,9 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>The camera's angle across (°).</summary>
+        public double FieldOfView => _camera.FieldOfView;
+
         /// <summary>Where the camera looks from: the point it looks at (m), how far back, its turn and tilt (rad).</summary>
         public (Point3D Target, double Distance, double Yaw, double Pitch) Camera
         {

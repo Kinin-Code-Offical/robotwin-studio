@@ -146,6 +146,11 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var m in moments) _out.WriteLine(m!.ToJsonString());
             Assert.Equal("break", (string)moments[0]!["kind"]!);
             Assert.InRange(J.Vec(moments[0]!.AsObject(), "point", 100)!.Value.Z, 0.18, 0.21);
+
+            // the strip's middle became one piece's as it broke: no way it went
+            var motion = Ok(s, "analysis.report", "{\"kinds\":[\"motion\"]}")["motion"]!.AsArray().Single(x => (string)x!["name"]! == "Strip")!;
+            _out.WriteLine(motion.ToJsonString());
+            Assert.InRange((double)motion["path_m"]!, 0.1, 0.5 * 9.81 * 0.385 * 0.385 * 1.3);
             Assert.All(moments.Skip(1).Where(m => (string)m!["kind"]! == "impact").Zip(moments.Skip(2).Where(m => (string)m!["kind"]! == "impact")), p => Assert.True((double)p.First!["energy_j"]! >= (double)p.Second!["energy_j"]!));
         }
 

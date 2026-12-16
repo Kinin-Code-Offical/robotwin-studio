@@ -623,13 +623,15 @@ namespace RobotWin.Studio.Analysis
             if (_trailCache.Count == 0) return;
             double radius = Math.Max(0.0004, Math.Min(0.0025, AssemblySize(_result.Channels, i) * 0.0025));
             var mesh = new MeshGeometry3D();
-            foreach (var (_, pts, speeds) in _trailCache)
+            foreach (var (id, pts, speeds) in _trailCache)
             {
                 int n = Math.Min(i + 1, pts.Length);
-                if (n < 2) continue;
-                int step = Math.Max(1, n / 600);   // a long path thinned to about six hundred points
+                // a part that broke: the way of the piece it goes on as, from there
+                int from = RenderReports.PartedAt(_result, id).Where(k => k < n).DefaultIfEmpty(0).Max();
+                if (n - from < 2) continue;
+                int step = Math.Max(1, (n - from) / 600);   // a long path thinned to about six hundred points
                 var pl = new List<float>();
-                for (int k = 0; k < n; k += step) pl.AddRange(new[] { (float)pts[k].X, (float)pts[k].Y, (float)pts[k].Z, speeds[k] });
+                for (int k = from; k < n; k += step) pl.AddRange(new[] { (float)pts[k].X, (float)pts[k].Y, (float)pts[k].Z, speeds[k] });
                 pl.AddRange(new[] { (float)pts[n - 1].X, (float)pts[n - 1].Y, (float)pts[n - 1].Z, speeds[n - 1] });
                 StreamTube(mesh, pl.ToArray(), radius, _trailSpeedMax);
             }

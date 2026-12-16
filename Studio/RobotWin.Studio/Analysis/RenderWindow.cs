@@ -1386,6 +1386,7 @@ namespace RobotWin.Studio.Analysis
             _t = t;
             int i = AnalysisRun.SampleAt(store, t);
             _playback.Index = i;
+            _playback.Part = _filmDirector != null && i + 1 < store.Count ? Math.Max(0, Math.Min(1, (t + store.Time(0) - store.Time(i)) / (store.Time(i + 1) - store.Time(i)))) : 0;
             _playback.Dense = _result.Dense;
             _playback.DenseIndex = DenseIndexAt(_result.Dense, t + store.Time(0));   // [r-simulasyon] a moment inside an event's window
             _seeking = true;
@@ -2267,7 +2268,23 @@ namespace RobotWin.Studio.Analysis
 
             public int DenseIndex { get; set; } = -1;
 
-            public (Vec3 Position, Quat Orientation)? PoseOf(string objectId) =>
+            /// <summary>[video-olay] How far from this sample to the next a film's picture is (0 … 1): what moves is drawn on its way.</summary>
+            public double Part { get; set; }
+
+            public (Vec3 Position, Quat Orientation)? PoseOf(string objectId)
+            {
+                if (Part > 0 && Store != null && Index + 1 < Store.Count && AnalysisRun.RecordedPose(Store, objectId, Index) is { } a && AnalysisRun.RecordedPose(Store, objectId, Index + 1) is { } b)
+                {
+                    var (p, q) = (a.Orientation, b.Orientation);
+                    double s = p.W * q.W + p.X * q.X + p.Y * q.Y + p.Z * q.Z < 0 ? -1 : 1;
+                    return (a.Position + (b.Position - a.Position) * Part,
+                        new Quat(p.W + (s * q.W - p.W) * Part, p.X + (s * q.X - p.X) * Part, p.Y + (s * q.Y - p.Y) * Part, p.Z + (s * q.Z - p.Z) * Part).Normalized());
+                }
+
+                return SamplePose(objectId);
+            }
+
+            private (Vec3 Position, Quat Orientation)? SamplePose(string objectId) =>
                 Dense != null && DenseIndex >= 0 && AnalysisRun.RecordedPose(Dense, objectId, DenseIndex) is { } d ? (d.Position, d.Orientation)
                 : Store != null && AnalysisRun.RecordedPose(Store, objectId, Index) is { } p ? (p.Position, p.Orientation) : null;
 
@@ -2280,7 +2297,8 @@ namespace RobotWin.Studio.Analysis
             /// <summary>[canli-kirilma] The shown result's parts that broke.</summary>
             public BreakTrack? Breaks { get; set; }
 
-            public System.Collections.Generic.List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? BrokenAt(string objectId) => Breaks?.At(objectId, Time + 1e-9);
+            public System.Collections.Generic.List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? BrokenAt(string objectId) =>
+                Breaks?.At(objectId, Time + (Part > 0 && Store != null && Index + 1 < Store.Count ? Part * (Store.Time(Index + 1) - Store.Time(Index)) : 1e-9));
 
             public System.Collections.Generic.IReadOnlyList<string> BrokenIds => Breaks?.Stages.Select(s => s.ObjectId).Distinct().ToList() ?? (System.Collections.Generic.IReadOnlyList<string>)System.Array.Empty<string>();
 

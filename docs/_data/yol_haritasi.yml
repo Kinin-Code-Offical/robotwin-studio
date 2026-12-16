@@ -6338,7 +6338,7 @@ asamalar:
     durum: bitti
     tarih: 2026-12-16
     kanit: 'CloseupTests; Automation/ApiSession.Director.cs'
-    not: 'analysis.video closeups ve cameras, analysis.moments: düşen bilyenin filmi vuruşu ortada, gerçek hızın on dokuzda biriyle gösterir; önünde duvar varsa kamera dolanır. Kartlar başsız resimde bakırı ve parçalarıyla çizilir. Kırılan parçaların oynatmadaki yönü düzeltildi.'
+    not: 'analysis.video closeups ve cameras, analysis.moments: düşen bilyenin filmi vuruşu ortada, gerçek hızın on dokuzda biriyle gösterir; önünde duvar varsa kamera dolanır. Render penceresinin Resim ve video menüsünde de var. Kartlar başsız resimde bakırı ve parçalarıyla çizilir. Kırılan parçaların oynatmadaki yönü düzeltildi.'
   - id: model-api-cad
     baslik: 'APIden parametrik CAD: eskiz, dişli, vida ve desen'
     ayrinti: 'Kısıtlı ve ölçülü eskiz, evolvent dişli, vida dişi, dairesel ve doğrusal desen, standart cıvata, somun ve rulman, STEPin okunması ve yazılması başsız APIden; sonradan düzenlenebilir parametrelerle.'

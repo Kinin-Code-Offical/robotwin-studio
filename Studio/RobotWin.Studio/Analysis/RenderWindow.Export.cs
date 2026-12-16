@@ -9,6 +9,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using RobotTwin.CoreSim.Analysis;
+using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotWin.Studio.Analysis
 {
@@ -32,23 +34,27 @@ namespace RobotWin.Studio.Analysis
         private FrameworkElement? _viewForExport;
         private FrameworkElement? _captureTarget;   // [r-isi-2] another view to film (the heat map), else the 3D view
         private bool _exporting;
+        private FilmDirector? _filmDirector;   // [video-olay] the film being made goes in to the breaks and blows
 
         /// <summary>The picture menu on the button beside the files.</summary>
         private void AttachExport(FrameworkElement view)
         {
             _viewForExport = view;
             var menu = new ContextMenu();
-            void Item(string text, Action act)
+            MenuItem Item(string text, Action act)
             {
                 var mi = new MenuItem { Header = text };
                 mi.Click += (_, _) => act();
                 menu.Items.Add(mi);
+                return mi;
             }
 
             Item("Bu kare (PNG)…", SaveFramePng);
             Item("Bütün kareler (PNG dizisi)…", () => _ = ExportFrames(FilmKind.Png));
             Item("Hareketli GIF…", () => _ = ExportFrames(FilmKind.Gif));
             Item("Video (MP4)…", () => _ = ExportFrames(FilmKind.Mp4));
+            var near = Item("Yakın planlı video (MP4)…", () => _ = ExportFrames(FilmKind.Mp4, closeups: true));   // [video-olay]
+            menu.Opened += (_, _) => near.IsEnabled = FilmMoments(1).Count > 0;
             _export.ContextMenu = menu;
             _export.Click += (_, _) =>
             {
@@ -120,7 +126,7 @@ namespace RobotWin.Studio.Analysis
         /// (20 frames a second, at most 300, 960 px wide at most), or an MP4 (30 frames a second, at most 1920 px wide, an
         /// even size as H.264 wants). The replay goes back to where it was.
         /// </summary>
-        private async Task ExportFrames(FilmKind kind)
+        private async Task ExportFrames(FilmKind kind, bool closeups = false)
         {
             bool gif = kind == FilmKind.Gif, mp4 = kind == FilmKind.Mp4;
             if (_result == null || _exporting || _result.Channels.Count == 0) return;
@@ -151,6 +157,21 @@ namespace RobotWin.Studio.Analysis
                 n = 9000;
             }
 
+            // [video-olay] in to the recording's breaks and blows, slower the nearer, from the view as it is now
+            var camera = _scene.Camera;
+            double start = _result.Channels.Time(0);
+            RecordedWorld? stood = null;
+            if (closeups && FilmMoments(speed) is { Count: > 0 } moments)
+            {
+                stood = new RecordedWorld(_world, _result);
+                _filmDirector = new FilmDirector(_result, stood.At, moments, start, start + duration, speed, fps);
+                var along = Forward(camera.Yaw, camera.Pitch);
+                var looked = new Vec3(camera.Target.X, camera.Target.Y, camera.Target.Z);
+                var (across, down) = _scene.ViewPixels;
+                _filmDirector.Frame(looked - along * camera.Distance, looked, Math.Tan(_scene.FieldOfView * Math.PI / 360) * Math.Min(1, down / (double)Math.Max(1, across)));
+                n = Math.Min(9000, _filmDirector.Times.Count);
+            }
+
             double step = speed / fps;   // simulated seconds a frame
             double back = _t;
             bool wasPlaying = _timer.IsEnabled;
@@ -167,7 +188,16 @@ namespace RobotWin.Studio.Analysis
             {
                 for (int k = 0; k < n; k++)
                 {
-                    Seek(Math.Min(duration, k * step));
+                    double now = _filmDirector != null ? _filmDirector.Times[k] - start : Math.Min(duration, k * step);
+                    Seek(now);
+                    if (_filmDirector != null)
+                    {
+                        var (eye, at) = _filmDirector.Look(now + start);
+                        var way = at - eye;
+                        _scene.Camera = (new System.Windows.Media.Media3D.Point3D(at.X, at.Y, at.Z), way.Length, Math.Atan2(way.Y, way.X), -Math.Asin(Math.Max(-1, Math.Min(1, way.Z / way.Length))));
+                        _frameLine.Text += string.Format(CultureInfo.CurrentCulture, " · ×{0:0.###}", _filmDirector.Rate(now + start));
+                    }
+
                     await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);   // the scene drawn at this frame
                     await Task.Delay(15);
                     var shot = CaptureView(gif ? 960 : mp4 ? 1920 : int.MaxValue);
@@ -228,6 +258,9 @@ namespace RobotWin.Studio.Analysis
                     // the file is left as far as it got
                 }
 
+                if (_filmDirector != null) _scene.Camera = camera;
+                _filmDirector = null;
+                stood?.Dispose();
                 _exporting = false;
                 _export.IsEnabled = _result != null;
                 Seek(back);
@@ -268,17 +301,23 @@ namespace RobotWin.Studio.Analysis
             }
         }
 
-        /// <summary>A GIF, an MP4 or a PNG sequence of the recording to a path (by its extension), for snapshots and scripts (--render-export).</summary>
-        public Task ExportForSnapshot(string path) =>
-            ExportFramesTo(path, path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? FilmKind.Gif : path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ? FilmKind.Mp4 : FilmKind.Png);
+        /// <summary>[video-olay] The shown recording's moments worth a close look, three at most.</summary>
+        private List<FilmMoment> FilmMoments(double speed) =>
+            _result is { Channels.Count: > 1 } r ? FilmDirector.MomentsOf(r, _world, double.NegativeInfinity, double.PositiveInfinity, 3, null, FilmDirector.Apart(speed)) : new List<FilmMoment>();
 
-        private async Task ExportFramesTo(string path, FilmKind kind)
+        private static Vec3 Forward(double yaw, double pitch) => new Vec3(Math.Cos(pitch) * Math.Cos(yaw), Math.Cos(pitch) * Math.Sin(yaw), -Math.Sin(pitch));
+
+        /// <summary>A GIF, an MP4 or a PNG sequence of the recording to a path (by its extension), for snapshots and scripts (--render-export; --render-closeups).</summary>
+        public Task ExportForSnapshot(string path, bool closeups = false) =>
+            ExportFramesTo(path, path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) ? FilmKind.Gif : path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ? FilmKind.Mp4 : FilmKind.Png, closeups);
+
+        private async Task ExportFramesTo(string path, FilmKind kind, bool closeups)
         {
             // the same as the menu's, with the path given
             _exportTarget = path;
             try
             {
-                await ExportFrames(kind);
+                await ExportFrames(kind, closeups);
             }
             finally
             {

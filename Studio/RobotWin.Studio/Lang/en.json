@@ -8973,6 +8973,7 @@
   "Ölçek onlu adımlarla: on kat küçük değerler de renk alır (en alt, en üstün on binde biri)": "The scale in steps of ten: values ten times smaller take a colour too (the bottom is a ten-thousandth of the top)",
   "Resim ve video: bu kare (PNG), bütün kareler (PNG dizisi), hareketli GIF ya da MP4 video; görünümde açık olanlarla": "Pictures and video: this frame (PNG), every frame (PNG sequence), an animated GIF or an MP4 video, with what the view shows",
   "Video (MP4)…": "Video (MP4)…",
+  "Yakın planlı video (MP4)…": "Video with close-ups (MP4)…",
   "MP4 video (*.mp4)|*.mp4": "MP4 video (*.mp4)|*.mp4",
   "Media Foundation yok": "No Media Foundation",
   "Kaydedilmeyenler": "Not recorded",

@@ -289,7 +289,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["path"] = path, ["bytes"] = v.Film.Length, ["frames"] = v.Frames, ["width"] = v.Width, ["height"] = v.Height,
                 ["fps"] = J.N(v.Fps), ["from"] = J.N(v.From), ["to"] = J.N(v.To), ["eye"] = v.Eye, ["target"] = v.Target,
-                ["moments"] = _filmed is { Count: > 0 } seen ? new JsonArray(seen.Select(m => (JsonNode?)m.Json()).ToArray()) : null,
+                ["moments"] = _filmed is { Count: > 0 } seen ? new JsonArray(seen.Select(m => (JsonNode?)MomentJson(m)).ToArray()) : null,
             };
         }
 
@@ -340,7 +340,7 @@ namespace RobotTwin.CoreSim.Automation
                 view["eye"] = J.V(centre + new Vec3(-0.62, -0.55, upright ? 0.22 : 0.56).Normalized() * distance);
             }
 
-            director?.Frame(view, fov, w, h);
+            if (director != null) Frame(r, director, view, fov, w, h);
             var pictures = new List<byte[]>(mp4 ? 0 : frames);
             using var ms = new MemoryStream();
             using var film = mp4 ? new Formats.Mp4File(ms, w, h, fps, QualityOf(p)) : null;
@@ -348,7 +348,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 double now = times?[k] ?? Math.Min(to, from + k * speed / fps);
                 view["time"] = J.N(now - start);
-                director?.Look(view, now);
+                if (director != null) Look(director, view, now);
                 var reading = (JsonObject)AnalysisFrame(view);
                 var rgb = Convert.FromBase64String((string)reading["data"]!);
                 var bgra = new byte[w * h * 4];
@@ -390,7 +390,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string stem = cx.Name.Substring(0, cx.Name.Length - 3);
                 if (store.Find(stem + "/py") is not { } cy || store.Find(stem + "/pz") is not { } cz) continue;
-                size = Math.Max(size, RadiusOf(stem.Substring(5)));
+                size = Math.Max(size, FilmDirector.RadiusOf(_analysisWorld, stem.Substring(5)));
                 for (int i = 0; i < store.Count && i < cx.Count && i < cy.Count && i < cz.Count; i++)
                 {
                     double t = store.Time(i);

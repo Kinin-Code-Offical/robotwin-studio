@@ -283,11 +283,19 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 if (px == null || py == null || pz == null || px.Length == 0 || label == null) continue;
                 int count = Math.Min(px.Length, Math.Min(py.Length, pz.Length));
                 double path = 0, zMin = double.MaxValue, zMax = double.MinValue;
+                var parted = PartedAt(r, id);
+                var leap = Vec3.Zero;
                 for (int i = 0; i < count; i++)
                 {
                     if (i > 0)
                     {
                         double dx = px[i] - px[i - 1], dy = py[i] - py[i - 1], dz = pz[i] - pz[i - 1];
+                        if (parted.Contains(i))
+                        {
+                            leap += new Vec3(dx, dy, dz);
+                            continue;
+                        }
+
                         double d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
                         if (double.IsFinite(d)) path += d;
                     }
@@ -301,7 +309,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
                 if (path < minPath) continue;
                 int last = count - 1;
-                double ex = px[last] - px[0], ey = py[last] - py[0], ez = pz[last] - pz[0];
+                double ex = px[last] - px[0] - leap.X, ey = py[last] - py[0] - leap.Y, ez = pz[last] - pz[0] - leap.Z;
                 rows.Add(new MotionRow
                 {
                     Id = id,
@@ -315,6 +323,17 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             }
 
             return rows.OrderByDescending(x => x.PathM).ToList();
+        }
+
+        /// <summary>
+        /// [video-olay] The samples a part was first seen in other pieces at: its middle is another piece's from there, which is no way it went.
+        /// </summary>
+        public static HashSet<int> PartedAt(AnalysisResult r, string bodyId)
+        {
+            var at = new HashSet<int>();
+            foreach (var stage in r.Breaks?.Stages ?? new List<BreakTrack.Stage>())
+                if (stage.Times.Count > 0 && string.Equals(stage.ObjectId, bodyId, StringComparison.OrdinalIgnoreCase)) at.Add(AnalysisRun.SampleAt(r.Channels, stage.Times[0] - r.Channels.Time(0) + 1e-7));
+            return at;
         }
 
         /// <summary>A body's recorded positions (one per sample; a flexible body's middle), for its trail in the replay.</summary>

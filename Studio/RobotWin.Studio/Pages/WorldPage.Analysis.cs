@@ -241,7 +241,7 @@ namespace RobotWin.Studio.Pages
             int hf = Array.IndexOf(args, "--render-heat-film");   // [r-isi-2] --render-heat-film file.gif|file.mp4: the heat map's film
             void Export()
             {
-                if (ei >= 0 && ei + 1 < args.Length) _ = w.ExportForSnapshot(args[ei + 1]);
+                if (ei >= 0 && ei + 1 < args.Length) _ = w.ExportForSnapshot(args[ei + 1], args.Contains("--render-closeups"));
                 if (hf >= 0 && hf + 1 < args.Length) _ = w.HeatFilmForSnapshot(args[hf + 1]);
             }
 
