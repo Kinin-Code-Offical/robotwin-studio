@@ -484,6 +484,7 @@ namespace RobotTwin.CoreSim.Analysis
                     result.Loads.TryGetValue(id, out var loads);
                     string label = "Gerilme: " + part.Name;
                     solved[id] = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p), models);
+                    if (result.Breaks?.BrokeAt(id) is { } broke) solved[id].Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden.");   // [kirilma-render]
                     models.Done(part);
                 }
 
@@ -657,13 +658,14 @@ namespace RobotTwin.CoreSim.Analysis
             return note;
         }
 
-        /// <summary>Geometry, material and pose of an object's physical body.</summary>
+        /// <summary>Geometry, material and pose of an object's physical body; of one that broke, the whole it was ([kirilma-render]): its loads are the whole part's, up to the break.</summary>
         public static PartGeometry? PartOf(WorldDocument world, PhysicsScene? scene, string objectId, WorldPhysics? physics = null)
         {
             var o = world.Find(objectId);
             var body = scene?.FindBody(objectId);
             if (o == null || body == null) return null;
-            var shape = body.EffectiveShape;
+            var whole = physics?.WholeOf(objectId);
+            var shape = whole?.Shape ?? body.EffectiveShape;
             var solid = Solid.FromShape(shape);
             if (solid == null || shape == null) return null;
             string kind = shape.Kind switch { ShapeKind.Box => "box", ShapeKind.Cylinder => "cylinder", ShapeKind.Sphere => "sphere", _ => "hull" };
@@ -689,6 +691,7 @@ namespace RobotTwin.CoreSim.Analysis
                 size = half;
             }
 
+            var pose = physics?.PoseOf(objectId);
             return new PartGeometry
             {
                 ObjectId = o.Id,
@@ -696,13 +699,13 @@ namespace RobotTwin.CoreSim.Analysis
                 Solid = solid,
                 MaterialName = o.Material,
                 IsStatic = body.IsStatic,
-                Position = body.Position,
+                Position = whole is { } at && pose is { } its ? its.Position + its.Orientation.Rotate(at.Centre) : body.Position,
                 Orientation = body.Orientation,
-                Mass = body.Mass,
+                Mass = whole?.Mass ?? body.Mass,
                 Shape = kind,
                 Size = size,
-                BodyOffset = physics?.PoseOf(objectId) is { } op ? op.Orientation.InverseRotate(body.Position - op.Position) : Vec3.Zero,
-                BodyTurn = physics?.PoseOf(objectId) is { } ot ? (ot.Orientation.Conjugate * body.Orientation).Normalized() : Quat.Identity,
+                BodyOffset = whole?.Centre ?? (pose is { } op ? op.Orientation.InverseRotate(body.Position - op.Position) : Vec3.Zero),
+                BodyTurn = pose is { } ot ? (ot.Orientation.Conjugate * body.Orientation).Normalized() : Quat.Identity,
                 ReferenceTemperature = world.Environment.AmbientC
             };
         }

@@ -57,6 +57,15 @@ namespace RobotTwin.CoreSim.Analysis
             }
         }
 
+        /// <summary>When a part first broke (the sample it was seen in pieces at); null while it stayed whole.</summary>
+        public double? BrokeAt(string objectId)
+        {
+            double? first = null;
+            foreach (var s in Stages)
+                if (string.Equals(s.ObjectId, objectId, StringComparison.OrdinalIgnoreCase) && s.Times.Count > 0 && !(first <= s.Times[0])) first = s.Times[0];
+            return first;
+        }
+
         /// <summary>A part's pieces at a moment (world), as the last sample up to it has them; null while it is whole.</summary>
         public List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? At(string objectId, double time)
         {

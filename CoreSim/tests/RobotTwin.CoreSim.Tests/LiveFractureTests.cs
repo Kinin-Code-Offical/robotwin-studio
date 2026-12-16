@@ -379,6 +379,32 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [kirilma-render] A render with stress of a strip that breaks on the way: it is solved as the whole strip it was, for the loads up to
+        /// the break, and says when it broke. It was solved and painted as the one piece its body went on as, from the start.
+        /// </summary>
+        [Fact]
+        public void ARendersStressIsTheWholePartsUpToTheBreak()
+        {
+            var w = Space(9.81);
+            foreach (double x in new[] { -0.12, 0.12 }) w.AddBody("box", 0.02, 0.08, 0.12, new WorldPose { X = x }, "AHŞAP").IsStatic = true;
+            var strip = w.AddBody("box", 0.28, 0.06, 0.006, new WorldPose { Z = 0.12 }, "CAM");
+            w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = 0.004, Z = 0.326 }, "ÇELİK");
+            var r = CoreSim.Analysis.AnalysisRun.Run(w, new CoreSim.Analysis.AnalysisSettings
+            {
+                Preset = CoreSim.Analysis.AnalysisPreset.Custom, Duration = 0.3, OutputRate = 200, Accuracy = CoreSim.Analysis.AccuracyPreset.Standard, Firmware = false,
+                Stress = true, StressObjects = new List<string> { strip.Id }, StressInstants = 4
+            });
+            double at = r.Breaks!.BrokeAt(strip.Id)!.Value;
+            var st = Assert.Single(r.Stress);
+            var x0 = Enumerable.Range(0, st.NodeCount).Select(n => st.Node(n).X).ToList();
+            _out.WriteLine($"broke at {at:F3} s; solved over {(x0.Max() - x0.Min()) * 1000:F1} mm, {st.Frames.Count} moments up to {st.Frames.Max(f => f.Time):F3} s, middle {st.BodyOffset}; {st.Notes[0]}");
+            Assert.InRange(x0.Max() - x0.Min(), 0.279, 0.281);
+            Assert.InRange(st.BodyOffset.X, -1e-6, 1e-6);
+            Assert.All(st.Frames, f => Assert.True(f.Time <= at));
+            Assert.Contains("kırıldı", st.Notes[0]);
+        }
+
         /// <summary>Nothing in the app's own worlds is loaded past what it carries: two seconds of each, nothing breaks.</summary>
         [Fact]
         [Trait("Speed", "Slow")]

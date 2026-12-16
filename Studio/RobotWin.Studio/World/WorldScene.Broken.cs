@@ -75,6 +75,13 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>[secim-cizgi] An object's frame in its own axes: its box, or each piece's where it broke.</summary>
+        private IEnumerable<(Point3D, Point3D)> FrameOf(Item it, Rect3D whole)
+        {
+            if (!_brokenLooks.TryGetValue(it.Object.Id, out var look) || look.Pieces.Count == 0) return BoxEdges(whole);
+            return look.Pieces.SelectMany(p => BoxEdges(p.Model.Geometry.Bounds).Select(e => (p.At.Matrix.Transform(e.Item1), p.At.Matrix.Transform(e.Item2))));
+        }
+
         /// <summary>The whole part again.</summary>
         private void Mend(string id)
         {

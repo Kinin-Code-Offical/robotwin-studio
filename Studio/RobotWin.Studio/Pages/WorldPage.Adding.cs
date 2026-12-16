@@ -72,7 +72,9 @@ namespace RobotWin.Studio.Pages
             {
                 added = World!.AddBody(shape, sx, sy, sz, NewPose());
                 tweak?.Invoke(added);
-                added.Name = Shell.Lang.T(added.Name);   // [lang]
+                string name = Shell.Lang.T(added.Name);   // [lang]
+                added.Name = string.Empty;
+                added.Name = World.UniqueName(name);   // (it was new in Turkish: a second "Kutu" beside a "Box")
             });
             if (added != null) Scene.Select(added.Id);
         }

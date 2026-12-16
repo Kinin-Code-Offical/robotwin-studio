@@ -192,7 +192,7 @@ namespace RobotTwin.CoreSim.Automation
                         : n => LayerColour(contour.Kind, NodeValue(contour.Kind, s, fr, n), contour.Low, contour.High, contour.Palette, contour.Log);
                     return SurfaceOf(s, fr, deform, colourOf);
                 });
-                replay.Replay.Deformed = id => parts.TryGetValue(id, out var m) && m.Mesh != null ? (m.Mesh, TintOf(id), m.Colours) : null;
+                replay.Replay.Deformed = id => parts.TryGetValue(id, out var m) && m.Mesh != null && !(r.Breaks?.BrokeAt(id) <= time + 1e-9) ? (m.Mesh, TintOf(id), m.Colours) : null;   // [kirilma-render] its pieces from the break on
             }
 
             // [render-olay-kalan] a part with a temperature field is coloured point by point from its cells, not in one colour

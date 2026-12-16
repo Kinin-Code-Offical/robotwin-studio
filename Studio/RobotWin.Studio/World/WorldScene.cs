@@ -1109,7 +1109,7 @@ namespace RobotWin.Studio.World
                 {
                     // [secim-cizgi] the box's edges where the part is shown ([explode]), drawn one pixel wide on the 2D layer
                     var m = ExplodedMatrix(sel.Object.Id, sel.Current);
-                    _selectionBoxes.Add((BoxEdges(b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), active ? BoxActive : BoxOther));
+                    _selectionBoxes.Add((FrameOf(sel, b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), active ? BoxActive : BoxOther));
                 }
             }
 
@@ -1121,7 +1121,7 @@ namespace RobotWin.Studio.World
                     var b = ShownBounds(rel);
                     if (b.IsEmpty) continue;
                     var m = ExplodedMatrix(rel.Object.Id, rel.Current);
-                    _selectionBoxes.Add((BoxEdges(b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), BoxRelated));
+                    _selectionBoxes.Add((FrameOf(rel, b).Select(e => (m.Transform(e.Item1), m.Transform(e.Item2))).ToArray(), BoxRelated));
                 }
 
             AppendLightGizmo();   // [isik] World/WorldScene.LightGizmo.cs

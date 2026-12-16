@@ -166,7 +166,7 @@ namespace RobotWin.Studio.Updates
                 var text = new StackPanel();
                 text.Children.Add(new TextBlock { Text = n.Title, Foreground = R<Brush>(isNew ? "B.Text" : "B.TextSecondary"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 270 });
                 string date = n.Date == DateTimeOffset.MinValue ? string.Empty : n.Date.ToLocalTime().ToString("d MMMM yyyy", RobotWin.Studio.Shell.Lang.Culture);
-                text.Children.Add(new TextBlock { Text = date + (n.IsRelease ? " · sürüm notları" : " · duyuru"), Style = R<Style>("Text.Caption") });
+                text.Children.Add(new TextBlock { Text = date + RobotWin.Studio.Shell.Lang.T(n.IsRelease ? " · sürüm notları" : " · duyuru"), Style = R<Style>("Text.Caption") });
                 row.Children.Add(text);
                 var b = new Button
                 {

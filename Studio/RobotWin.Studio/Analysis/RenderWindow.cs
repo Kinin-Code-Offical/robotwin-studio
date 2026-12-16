@@ -1280,9 +1280,12 @@ namespace RobotWin.Studio.Analysis
             _stressPlot.Series.Clear();
             if (_result == null) return;
             int k = 0;
-            foreach (var st in _result.Stress.OrderBy(x => x.Critical?.MinSafetyFactor ?? double.MaxValue))
+            foreach (var st in _result.Stress.OrderBy(x => _result.Breaks?.BrokeAt(x.ObjectId) != null ? 0 : 1).ThenBy(x => x.Critical?.MinSafetyFactor ?? double.MaxValue))
             {
                 var crit = st.Critical;
+                // [kirilma-render] what it was pressed with up to its break says nothing of its safety: what broke it does
+                double? broke = _result.Breaks?.BrokeAt(st.ObjectId);
+                var breaking = broke == null ? null : _result.Events.FirstOrDefault(e => e.Code == RobotTwin.CoreSim.EventCodes.PartBroken && (e.Source == st.ObjectId || e.Source == st.Name));
                 var b = new Button
                 {
                     HorizontalContentAlignment = HorizontalAlignment.Left,
@@ -1292,10 +1295,11 @@ namespace RobotWin.Studio.Analysis
                         ? new TextBlock { Text = st.Name + " — " + string.Join(" ", st.Notes), TextWrapping = TextWrapping.Wrap }
                         : new TextBlock
                         {
-                            Text = $"{st.Name} · {st.Material}\nen kötü an t = {crit.Time:0.000} s: σ = {SiValue.Format(crit.MaxVonMises, "Pa")}, emniyet {crit.MinSafetyFactor:0.#}"
+                            Text = broke is { } at ? $"{st.Name} · {st.Material}\nt = {breaking?.Time ?? at:0.000} s'de kırıldı" + (breaking is { Value: > 0 } ? $": kesitte {SiValue.Format(breaking.Value, "Pa")}" : string.Empty) + $"\nkırılmadan önce en çok σ = {SiValue.Format(crit.MaxVonMises, "Pa")}" :
+                                   $"{st.Name} · {st.Material}\nen kötü an t = {crit.Time:0.000} s: σ = {SiValue.Format(crit.MaxVonMises, "Pa")}, emniyet {crit.MinSafetyFactor:0.#}"
                                    + (crit.MinSafetyFactor < 1 ? "  — AKAR / KIRILIR" : crit.MinSafetyFactor < 2 ? "  — sınırda" : string.Empty)
                                    + (double.IsFinite(st.MeshChange) ? $"\nağ yakınsaması: %{st.MeshChange * 100:0.#} " + (!st.MeshSettled ? "(ağla yakınsamıyor)" : st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)") : string.Empty),
-                            Foreground = crit.MinSafetyFactor < 1 ? Brushes.OrangeRed : crit.MinSafetyFactor < 2 ? Brushes.Orange : Foreground,
+                            Foreground = broke != null || crit.MinSafetyFactor < 1 ? Brushes.OrangeRed : crit.MinSafetyFactor < 2 ? Brushes.Orange : Foreground,
                             TextWrapping = TextWrapping.Wrap
                         },
                     ToolTip = "O ana git"
@@ -1513,6 +1517,7 @@ namespace RobotWin.Studio.Analysis
             foreach (var st in _result.Stress)
             {
                 if (st.Frames.Count == 0 || st.NodeCount == 0) continue;
+                if (_result.Breaks?.BrokeAt(st.ObjectId) <= time + 1e-9) continue;   // [kirilma-render] in pieces, which the scene draws
                 var f = st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First();
                 if (vib)
                 {

@@ -95,6 +95,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Dictionary<SceneBody, Breakable?> _breakables = new Dictionary<SceneBody, Breakable?>();   // null: cannot break
         private readonly Dictionary<string, List<BrokenPiece>> _broken = new Dictionary<string, List<BrokenPiece>>(StringComparer.OrdinalIgnoreCase);
         private readonly List<PartBreak> _breaks = new List<PartBreak>();
+        private readonly Dictionary<string, (CollisionShape Shape, double Mass, Vec3 Centre)> _wholes = new Dictionary<string, (CollisionShape, double, Vec3)>(StringComparer.OrdinalIgnoreCase);
         private readonly List<ContactSample> _breakContacts = new List<ContactSample>();
         private readonly Dictionary<SceneBody, (double Force, double Torque)> _breakLoad = new Dictionary<SceneBody, (double, double)>();
         private readonly List<BodyLoad> _breakLoads = new List<BodyLoad>();
@@ -115,6 +116,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>A broken object's pieces as they are now; null for a whole one.</summary>
         public IReadOnlyList<BrokenPiece>? PiecesOf(string objectId) => _broken.TryGetValue(objectId, out var list) ? list : null;
+
+        /// <summary>[kirilma-render] What a broken object was before its first break: its body's shape, its mass and its middle in the object's frame; null for a whole one.</summary>
+        internal (CollisionShape Shape, double Mass, Vec3 Centre)? WholeOf(string objectId) => _wholes.TryGetValue(objectId, out var was) ? was : ((CollisionShape, double, Vec3)?)null;
 
         /// <summary>A broken object's pieces in the frame it is drawn in: each one's mesh, where its middle is and how it is turned; null for a whole one.</summary>
         public List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? PiecesLocal(string objectId)
@@ -499,6 +503,7 @@ namespace RobotTwin.CoreSim.Sandbox
             LoadsOnPieces(it, body, PieceAt, Enumerable.Range(0, pieces.Count).Select(i => i == main ? body : pieces[i]).ToList(), i => pieces[i].ModelOffset);   // [yuk-cizelgesi]
 
             // the part's own body becomes the piece it goes on as, where that stands: everything that knows it by its body still does
+            if (!_broken.ContainsKey(it.Object.Id) && body.EffectiveShape is { } whole) _wholes[it.Object.Id] = (whole, body.Mass, OwnerOf(it, body).Centre);
             body.Become(keep);
             _breakables.Remove(body);
             if (!_broken.TryGetValue(it.Object.Id, out var list)) _broken[it.Object.Id] = list = new List<BrokenPiece>();
@@ -527,11 +532,11 @@ namespace RobotTwin.CoreSim.Sandbox
             };
             _breaks.Add(broke);
             // the part's first break is its failure; the ones after it are its pieces'
-            string Say(System.Globalization.CultureInfo culture, string form) => string.Format(culture, form, it.Object.Name, at.Area * 1e6, load.Tension / 1e6, list.Count);
+            double area = at.Area * 1e6, tension = load.Tension / 1e6;
             bool again = list.Count > pieces.Count;
             Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, again ? PhysicsEventKind.Information : PhysicsEventKind.BodyBroken, EventCodes.PartBroken,
-                Say(Formats.TextCulture.Turkish, again ? "{0} {3} parça: {1:0.#} mm² kesitte {2:0.#} MPa" : "{0} kırıldı: {1:0.#} mm² kesitte {2:0.#} MPa"),
-                Say(System.Globalization.CultureInfo.InvariantCulture, again ? "{0} in {3} pieces: {2:0.#} MPa across {1:0.#} mm²" : "{0} broke: {2:0.#} MPa across {1:0.#} mm²"), load.Tension, !again));
+                again ? $"{list.Count} parça oldu: {area:0.#} mm² kesitte {tension:0.#} MPa" : $"kırıldı: {area:0.#} mm² kesitte {tension:0.#} MPa",
+                FormattableString.Invariant(again ? (FormattableString)$"in {list.Count} pieces: {tension:0.#} MPa across {area:0.#} mm²" : $"broke: {tension:0.#} MPa across {area:0.#} mm²"), load.Tension, !again));
         }
 
         /// <summary>How far a point (a body's frame) is outside its convex hull; negative inside.</summary>
