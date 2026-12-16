@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.7] - 2026-12-17 (Early access)
+
 ### Fixed
 
 - **The ESP32 quad flies level.** On the template's 220 mm frame the propeller tips passed over the flight board with no clearance and struck it in flight, which tipped the quad by 10 to 17° and took a fifth of its climb; on a 250 mm frame nothing is struck, and it tilts 0.2° with the pack centred and 1.8° with it 20 mm forward. [quad-aciklik]

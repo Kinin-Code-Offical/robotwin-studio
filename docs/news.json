@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-7",
+      "date": "2026-12-17",
+      "title": "0.15.7: kırılan parça malzemesine benziyor",
+      "body": "- **Kırılma:** metal eğilip eğik kalır, cam yıldız gibi çatlar, devre kartı devresiyle kopar; gerilme kırılmadan sonra da sürer.\n- **Parça düzenleyici:** araçlar basıp sürükleyerek çalışır, **Z** ve **Q** imlecin çevresinde menü açar; ağır parçalar akıcı.\n- **Render:** tek bir parçada takılmıyor; sıvı, hava ve darbe çözümleri kat kat hızlı.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.7: what breaks looks like its material",
+        "body": "- **Breaking:** metal bends and stays bent, glass cracks in a star, a circuit board takes its circuit with it; the stress goes on after the break.\n- **Part editor:** tools work by press and drag, **Z** and **Q** open a menu round the pointer; heavy parts turn smoothly.\n- **Renders:** no longer stand still on one part; liquids, air and blows are solved several times faster.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-6",
       "date": "2026-12-16",
       "title": "0.15.6: parçalar kırılıyor",

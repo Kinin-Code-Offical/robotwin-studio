@@ -2,6 +2,37 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.7 — 17 Aralık 2026 (Erken erişim)
+
+**Kırılan parça malzemesine benziyor: metal eğilip eğik kalıyor, cam yıldız gibi çatlıyor, devre kartı devresiyle birlikte kopuyor; render kırılan parçaların gerilmesiyle sürüyor. Parça düzenleyicinin araçları elde bekliyor, basıp sürükleyince çalışıyor. Ağır parçalar saniyeler içinde açılıyor, render tek bir parçada takılıp kalmıyor.**
+
+### Yenilikler
+
+- **Metal eğilir ve eğik kalır:** **Parçalar kırılabilir** açıkken sünek parça kopmadan önce akar, aktığı boy boyunca kıvrılır. Gevrek parça en büyük çekmesine dik açılır; kenarından uzakta vurulan levha, vurulduğu yerin çevresinde yıldız gibi çatlar ([Kırılan parçalar](07-dunya.md#kırılan-parçalar)).
+- **Gerilme kırılmadan sonra da sürer:** her parça kendi şekliyle, kendi yükleri altında çözülür; tekrar oynatmada renkler parçaları ve eğilmeyi izler.
+- **Parçalar yorulur:** gidip gelen yük her kesitte sayılır ve malzemenin ömründen düşülür; ömrü dolan kesit kopar.
+- **Devre kartı devresiyle kırılır:** çatlağın üstündeki bakır yollar ve bacaklar kopar, her yarı üstünde kalanla çalışmayı sürdürür.
+- **Parça düzenleyicide araçlar basıp sürükleyerek çalışır:** çıkarma, içe alma, pah, yuvarlatma, kalınlık ve kabuk, parçaya bastığınız yerden başlar; halka kesimi, imleci bıraktığınız yere kayar. Araç çalışırken görünüm döndürülebilir.
+- **İmlecin çevresinde menü:** **Z** görünümler ve gölgelendirme, **Q** bulunduğunuz kipin araçları. Tuşu basılı tutun, yöne gidin, bırakın.
+- **Dayanım etüdü yüzü milimetreyle taşır:** **+ Yer değiştirme**; sonuç bunun istediği kuvveti söyler.
+- **Nereye bakacağını bilen filmler:** `analysis.video` kırılmaları ve sert darbeleri bulur, yaklaşır ve orada yavaşlar; `analysis.trust` her sonucun neye karşı sınandığını söyler.
+
+### Değişiklikler
+
+- **Render'lar daha kısa sürüyor:** sıvılı render üçte bir, darbe alan parçaların gerilmesi yarıdan az, ekran kartındaki hava dokuzda bir ile on birde bir sürede.
+- **Öykünülen ESP32 yonganın süresinde çalışır:** çekirdek, boru hattının beklemelerini de sayar; yongada ölçülmüş işlevlerden sapması %15'ten %0,4'e indi.
+
+### Düzeltmeler
+
+- **Render tek parçada takılmıyor:** koni, bilye, blok gibi parçalar dakikalarca yinelemeyle çözülüyor, kanadın ya da kuyruğun sivri kenarının ağı yok denecek kadar inceliyordu. Çarpılan kauçuk koni 157 yerine 16 saniye sürüyor; ilerleme parçanın içinde de yürüyor.
+- **Ağır parçalar:** 194 bin üçgenli parça bir buçuk saniyede içe aktarılıyor, düzenleme kipinde de akıcı dönüyor.
+- **Görünüm imleçle kalıyor:** tekerlek imlecin altındakine yaklaşır; döndürme ve kaydırma her karede fareyi izler.
+- **Bardak, kâse ve borular render'da içi boş çözülüyor;** gerilmelerinin küçük bir bölümünü gösteriyorlardı.
+- **Kaydedilen render, parçaları durduğu yerde açıyor.**
+- **Darbenin ısısı, hareketin kaybettiği kadar;** çok hızlı dönen cisim açısal momentumunu koruyor.
+- **Küçük parçalar gerçekteki kadar hızlı soğuyor,** su dar kapta sıkışıp kalmıyor, pistonun altında kalan hava kaçıran bir yay gibi davranıyor.
+- **İngilizce pencerede** uygulamanın açtığı klasörler, kısayollar sayfası, render günlüğü ve 60 kadar ileti İngilizce.
+
 ## 0.15.6 — 16 Aralık 2026 (Erken erişim)
 
 **Parçalar çalışan dünyada kırılıyor, fareyle tutulup çekiliyor; zaman çizelgesindeki yükler işlevle, ölçülmüş kayıtla ve olayla çalışıyor. Render adımını kendisi seçiyor. Darbe, gerilme, yorulma, ısı ve hava kuvveti kuramla yeniden sınandı ve düzeltildi. Cıvata, somun ve rulmanlar gerçek dişleriyle kütüphanede.**

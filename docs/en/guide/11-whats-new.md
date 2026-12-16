@@ -2,6 +2,37 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.7 — 17 December 2026 (Early access)
+
+**What breaks looks like its material: metal bends and stays bent, glass parts in a star, a circuit board takes its circuit with it, and the render goes on with the stress of the pieces. The part editor's tools wait in hand for a press and a drag. Heavy parts come in within seconds, and a render no longer stands still on one part.**
+
+### Added
+
+- **Metal bends and stays bent:** with **Parts can break** on, a ductile part flows before it parts, curved over the length that flowed; a brittle one opens across its largest tension, and a pane struck away from its edges cracks in a star round the place ([Parts that break](07-world.md#parts-that-break)).
+- **The stress goes on after a break:** each piece is solved on its own shape under its own loads, and the colours follow the pieces and the bends in the replay.
+- **Parts wear out:** a load that comes and goes is counted at each section and taken off the material's life; a section that has had its life parts.
+- **A circuit board breaks with its circuit:** copper and leads over the crack part, and each half goes on with what is left on it.
+- **Tools by press, drag and release in the part editor:** extrude, inset, bevel, round, thickness and shell start where the part is pressed; a loop cut slides to where the pointer lets go. The view turns while a tool runs.
+- **A menu round the pointer:** **Z** for the views and the shading, **Q** for the tools of the mode. Hold the key, move and let go.
+- **A strength study moves a face by millimetres:** **+ Displacement**; the result tells the force that takes.
+- **Films that know where to look:** `analysis.video` finds the breaks and the hard blows, goes in to each and slows down; `analysis.trust` says what each result was checked against.
+
+### Changed
+
+- **Renders take less time:** one with a liquid a third, the stress of struck parts under half, the air on the graphics card a ninth to an eleventh.
+- **The emulated ESP32 takes the chip's time:** its core counts the pipeline's waits, 0.4 % off the routines measured on the chip for 15 %.
+
+### Fixed
+
+- **A render no longer stands still on one part:** a cone, a ball or a block was solved by iteration for minutes, and a wing's or a tail's sharp edge was meshed to nothing. A struck rubber cone takes 16 s for 157, and the progress goes on within a part.
+- **Heavy parts:** a part of 194 thousand triangles comes in within a second and a half and turns smoothly, in edit mode too.
+- **The view stays with the pointer:** the wheel goes to what is under it, and turning and panning follow the mouse in every frame.
+- **Glasses, bowls, pipes and tubes are solved hollow in a render;** they showed a fraction of their stress.
+- **A saved render opens with its parts where they stood.**
+- **A blow's heat is what the motion lost,** and what spins very fast keeps its angular momentum.
+- **Small parts cool as fast as they should,** water does not jam in a narrow vessel, and air shut in under a piston is a spring that leaks.
+- **In an English window** the folders the app makes, the shortcuts page, the render's log and some 60 messages are in English.
+
 ## 0.15.6 — 16 December 2026 (Early access)
 
 **Parts break in the running world and are pulled with the mouse; the timeline's loads follow functions, measured records and what happens. A render finds its own step. Blows, stress, fatigue, heat and the air's force were tried against theory again and put right. Bolts, nuts and bearings are in the library with their real threads.**
