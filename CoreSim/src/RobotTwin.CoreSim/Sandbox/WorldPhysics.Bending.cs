@@ -438,7 +438,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 (at, worst) = (s, load);
             }
 
-            if (blown != null) System.IO.File.AppendAllText("C:/Users/teknik/AppData/Local/Temp/claude/ad3324c807e712e2/d62318a5-edd7-44a9-8922-f8da8fb2570c/scratchpad/b.txt", $"{Scene.Time} at {blown.Centre} n {blown.Normal} area {blown.Area * 1e6} at? {at != null} used {worst.Used} M {worst.Moment} loads {string.Join(" ", loads.Select(l => $"{l.Point}:{l.Force}:{l.Torque}"))}\n");
             if (at == null || worst.Used < 0.5 || !(worst.Moment.LengthSquared > 0)) return null;
             double twist = worst.Moment.Dot(at.Normal);
             var across = worst.Moment - at.Normal * twist;
@@ -449,7 +448,6 @@ namespace RobotTwin.CoreSim.Sandbox
             double share = moment / (here.Full * part.Soft) / worst.Used;   // the moment's part of what the section carries
             double cold = moment / share / part.Soft;                     // what it would be to a cold section of which it is all
             bends = share > 0.7;
-            if (blown != null) System.IO.File.AppendAllText("C:/Users/teknik/AppData/Local/Temp/claude/ad3324c807e712e2/d62318a5-edd7-44a9-8922-f8da8fb2570c/scratchpad/b.txt", $"   share {share} cold {cold} first {here.First} full {here.Full}\n");
             if (!bends || cold <= here.First || blown == null && Bending(body, at)) return null;   // (what flows next to a bend is that bend's own)
 
             // a side shorter than the metal is deep there does not turn on it, but for one that something still holds

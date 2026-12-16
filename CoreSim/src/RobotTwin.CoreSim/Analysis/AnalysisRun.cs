@@ -699,12 +699,6 @@ namespace RobotTwin.CoreSim.Analysis
                         ObjectId = o.Id, Name = name, Solid = solid, MaterialName = o.Kind == WorldObjectKind.Board ? "FR4" : o.Material, Mass = piece.Mass, Shape = "mesh", Size = solid.Bounds.Size * 0.5,
                         ReferenceTemperature = world.Environment.AmbientC
                     };
-                    {
-                        var top = (held?.Surface ?? piece.Pieces[0].Mesh).AnalyzeTopology();
-                        var bb = solid.Bounds;
-                        var tm = Fem.TetMesh.FromSolid(solid, Math.Pow(bb.Size.X * bb.Size.Y * bb.Size.Z / Math.Max(50, s.StressTargetCells), 1.0 / 3), 2);
-                        System.IO.File.AppendAllText(@"C:/Users/teknik/AppData/Local/Temp/claude/ad3324c807e712e2/d62318a5-edd7-44a9-8922-f8da8fb2570c/scratchpad/oto2.txt", $"{name} [{string.Join("+", piece.Pieces.Select(p => p.Number))}] closed {top.IsClosed} size {bb.Size.X * 1000:F1} {bb.Size.Y * 1000:F1} {bb.Size.Z * 1000:F1} cells {s.StressTargetCells} elements {tm.Elements.Count} nodes {tm.Nodes.Count} size {tm.ElementSize * 1000:F2} min {tm.MinElementSize * 1000:F2} filled {tm.Filled:F2} dropped {tm.DroppedCells} volume {piece.Mass}; moments {piece.Loads.Count}\n" + string.Join("\n", result.Breaks!.Stages.Where(x => x.ObjectId == o.Id).Select(x => $"  stage {x.Times[0]:F3}-{x.Times[^1]:F3} [{string.Join(",", x.Numbers)}] " + string.Join("; ", x.Bends.Select(b => $"{x.Numbers[b.On]}-{x.Numbers[b.To]} {b.Skin.From * 1000:F1}..{b.Skin.To * 1000:F1}")))) + "\n" + string.Join("\n", (held?.Loads ?? piece.Loads.Select(l => l[0])).OrderByDescending(l => l.Magnitude).Take(3).Select(l => $"  t {l.Time:F4} mag {l.Magnitude:F1} " + string.Join(" ", l.Loads.Take(8).Select(q => $"({q.Point.X * 1000:F1} {q.Point.Y * 1000:F1} {q.Point.Z * 1000:F1}: {q.Force.X:F1} {q.Force.Y:F1} {q.Force.Z:F1} k{q.Kind})")))) + "\n");
-                    }
 
                     var stress = StressJob.Run(part, s, held?.Loads ?? piece.Loads.Select(l => l[0]).ToList(), cancel, p => progress?.Invoke("Gerilme: " + name, p));
                     if (stress.Frames.Count == 0) continue;
