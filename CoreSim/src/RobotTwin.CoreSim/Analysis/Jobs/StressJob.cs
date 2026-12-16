@@ -703,7 +703,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var hit = new Dictionary<int, HardBlow>();
             for (int k = 0; k < asked.Length; k++)
                 if (loads[instants[k]] is { Struck: true } ls) hit[instants[k]] = new HardBlow(ls.After(0, _ => 0), asked[k].Loads, asked[k].More, asked[k].Swing, BlowSize(ls));
-            Wear(model, relief, relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed, model.PrepareDirect(relief, cancel, s.Cores), MomentsOf(loads, hit, MostBetween), At, result, s, cancel);
+            Wear(model, relief, relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed, model.PrepareDirect(relief, cancel, s.Cores), () => MomentsOf(loads, hit, MostBetween), At, result, s, cancel);
             if (s.StressModal) AddModal(model, relief, result, cancel);
             return result;
         }

@@ -328,6 +328,15 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             return p;
         }
 
+        /// <summary>[kayit-ortalama] The integral of a channel whose every sample is the mean since the one before it.</summary>
+        private static double IntegralOfMeans(ChannelStore s, Func<int, double> mean)
+        {
+            double sum = 0;
+            for (int i = 1; i < s.Count; i++)
+                if (mean(i) is var v && double.IsFinite(v)) sum += v * (s.Time(i) - s.Time(i - 1));
+            return sum;
+        }
+
         // ------------------------------------------------------------------ joints
 
         public static List<JointRow> Joints(AnalysisResult r)
@@ -346,7 +355,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     }
 
                 var power = s.Find("joint/" + id + "/power");
-                double work = power == null ? 0 : Integral(s, i => At(power, i), out _);
+                double work = power == null ? 0 : IntegralOfMeans(s, i => At(power, i));
                 // [eklem-birim] a slider's "angle" is its travel in metres: it read as degrees (an outside tester's 0.12 report)
                 bool linear = angle.Unit == "m";
                 rows.Add(new JointRow
@@ -359,8 +368,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     MinMm = lo <= hi && linear ? lo * 1000 : double.NaN,
                     MaxMm = lo <= hi && linear ? hi * 1000 : double.NaN,
                     MaxSpeed = MaxAbs(s.Find("joint/" + id + "/speed")),
-                    PeakForce = MaxAbs(s.Find("joint/" + id + "/f")),
-                    PeakTorque = MaxAbs(s.Find("joint/" + id + "/t")),
+                    PeakForce = MaxAbs(s.Find("joint/" + id + "/f_peak") ?? s.Find("joint/" + id + "/f")),
+                    PeakTorque = MaxAbs(s.Find("joint/" + id + "/t_peak") ?? s.Find("joint/" + id + "/t")),
                     PeakDrive = MaxAbs(s.Find("joint/" + id + "/drive")),
                     PeakPower = MaxAbs(power),
                     WorkJ = work,
@@ -511,17 +520,18 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             foreach (var id in Ids(s, "body/", "/fc").Select(OwnerOf).Distinct().ToList())
             {
                 var fc = Series(s, owners, id, "fc");
+                var hard = Series(s, owners, id, "fc_peak") ?? fc;
                 var label = s.Find("body/" + id + "/fc") ?? (owners.TryGetValue(id, out var ps) ? s.Find("body/" + ps[0] + "/fc") : null);
                 if (fc == null || label == null) continue;
                 double peak = 0, at = 0;
-                for (int i = 0; i < fc.Length; i++)
-                    if (double.IsFinite(fc[i]) && fc[i] > peak)
+                for (int i = 0; hard != null && i < hard.Length; i++)
+                    if (double.IsFinite(hard[i]) && hard[i] > peak)
                     {
-                        peak = fc[i];
+                        peak = hard[i];
                         at = s.Time(i) - s.Time(0);
                     }
 
-                rows.Add(new ContactRow { Id = id, Name = Subject(label), PeakForce = peak, PeakTime = at, ImpulseNs = Integral(s, i => i < fc.Length ? fc[i] : double.NaN, out _) });
+                rows.Add(new ContactRow { Id = id, Name = Subject(label), PeakForce = peak, PeakTime = at, ImpulseNs = IntegralOfMeans(s, i => i < fc.Length ? fc[i] : double.NaN) });
             }
 
             // [temas-darbe] the impacts the solver saw at every step are contacts too: a knock between two samples was in the

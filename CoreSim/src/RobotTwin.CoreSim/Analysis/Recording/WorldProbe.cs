@@ -22,15 +22,21 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             public SceneBody Body = null!;
             public Channel Px = null!, Py = null!, Pz = null!, Qw = null!, Qx = null!, Qy = null!, Qz = null!;
             public Channel Vx = null!, Vy = null!, Vz = null!, V = null!, Wx = null!, Wy = null!, Wz = null!, W = null!;
-            public Channel Ax = null!, Ay = null!, Az = null!, A = null!, Fc = null!, Ke = null!;
+            public Channel Ax = null!, Ay = null!, Az = null!, A = null!, Fc = null!, FcPeak = null!, Ke = null!;
             public Vec3 PrevV, CurV, PrevW, CurW;
+            public Vec3 Pressed;   // [kayit-ortalama] the contacts' impulse since the last sample (N·s)
+            public double Peak;
             public double SliceDt;
         }
 
         private sealed class JointChannels
         {
             public SceneJoint Joint = null!;
-            public Channel Angle = null!, Speed = null!, Fx = null!, Fy = null!, Fz = null!, F = null!, T = null!, Drive = null!, Power = null!;
+            public Channel Angle = null!, Speed = null!, Fx = null!, Fy = null!, Fz = null!, F = null!, T = null!, Drive = null!, Power = null!, FPeak = null!, TPeak = null!;
+
+            // [kayit-ortalama] since the last sample: what it passed (N·s, N·m·s), its drive's and its work, and the hardest of it
+            public Vec3 Passed, Calm, CalmTurn;
+            public double Turned, Driven, Worked, MostForce, MostTurn;
         }
 
         private readonly IProbeSource _runner;
@@ -75,7 +81,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             _store = result.Channels;
             _loadBodies = new HashSet<string>(loadBodies, StringComparer.OrdinalIgnoreCase);
             Discover();
-            if (!_channelsOnly && _loadBodies.Count > 0 && _runner.Physics != null) _runner.Physics.Scene.KeepStepContacts = true;   // [fem-yukler] the parts' loads (WorldProbe.Loads.cs)
+            if (!_channelsOnly && (_loadBodies.Count > 0 || _bodies.Count > 0 || _joints.Count > 0) && _runner.Physics != null) _runner.Physics.Scene.KeepStepContacts = true;   // [fem-yukler] the parts' loads (WorldProbe.Loads.cs)
             _runner.Sliced += OnSlice;
         }
 
@@ -119,7 +125,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                         Vx = C("vx", "hız x", "m/s"), Vy = C("vy", "hız y", "m/s"), Vz = C("vz", "hız z", "m/s"), V = C("v", "hız |v|", "m/s"),
                         Wx = C("wx", "açısal hız x", "rad/s"), Wy = C("wy", "açısal hız y", "rad/s"), Wz = C("wz", "açısal hız z", "rad/s"), W = C("w", "açısal hız |ω|", "rad/s"),
                         Ax = C("ax", "ivme x", "m/s²"), Ay = C("ay", "ivme y", "m/s²"), Az = C("az", "ivme z", "m/s²"), A = C("a", "ivme |a|", "m/s²"),
-                        Fc = C("fc", "net temas kuvveti", "N"), Ke = C("ke", "kinetik enerji", "J"),
+                        Fc = C("fc", "net temas kuvveti", "N"), FcPeak = C("fc_peak", "net temas kuvvetinin tepesi", "N"), Ke = C("ke", "kinetik enerji", "J"),
                         CurV = b.Velocity, PrevV = b.Velocity, CurW = b.AngularVelocity, PrevW = b.AngularVelocity
                     };
                     _bodies.Add(bc);
@@ -140,7 +146,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                             Fx = C("fx", "tepki kuvveti x", "N"), Fy = C("fy", "tepki kuvveti y", "N"), Fz = C("fz", "tepki kuvveti z", "N"),
                             F = C("f", "tepki kuvveti |F|", "N"), T = C("t", "tepki momenti |M|", "N·m"),
                             Drive = C("drive", slider ? "sürücü kuvveti" : "sürücü torku", slider ? "N" : "N·m"),
-                            Power = C("power", "mekanik güç", "W")
+                            Power = C("power", "mekanik güç", "W"),
+                            FPeak = C("f_peak", "tepki kuvvetinin tepesi", "N"), TPeak = C("t_peak", "tepki momentinin tepesi", "N·m")
                         });
                     }
                 }
@@ -192,6 +199,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 b.SliceDt = dt;
             }
 
+            TakeStep();   // [kayit-ortalama] WorldProbe.Means.cs
             WatchLoads();   // [fem-yukler] WorldProbe.Loads.cs
             TakeShake();
         }
@@ -358,7 +366,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     _store.Set(b.Ay, a.Y);
                     _store.Set(b.Az, a.Z);
                     _store.Set(b.A, a.Length);
-                    _store.Set(b.Fc, _contactForce.TryGetValue(body, out var fc) ? fc.Length : 0);
+                    double pressed = _contactForce.TryGetValue(body, out var fc) ? fc.Length : 0;
+                    _store.Set(b.Fc, _since > 0 ? b.Pressed.Length / _since : Stands(b.Fc, pressed));
+                    _store.Set(b.FcPeak, _since > 0 ? b.Peak : Stands(b.FcPeak, pressed));
                     _store.Set(b.Ke, body.KineticEnergy);
                 }
 
@@ -367,15 +377,19 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     var jt = j.Joint;
                     _store.Set(j.Angle, jt.Angle);
                     _store.Set(j.Speed, jt.Speed);
-                    var f = jt.ReactionForce;
+                    bool mean = _since > 0;
+                    var f = mean ? j.Passed / _since : jt.ReactionForce;
+                    if (!mean) f = new Vec3(Stands(j.Fx, f.X), Stands(j.Fy, f.Y), Stands(j.Fz, f.Z));
+                    double drive = jt.DriveTorque + jt.MotorTorque;
                     _store.Set(j.Fx, f.X);
                     _store.Set(j.Fy, f.Y);
                     _store.Set(j.Fz, f.Z);
                     _store.Set(j.F, f.Length);
-                    _store.Set(j.T, jt.ReactionTorque.Length);
-                    double drive = jt.DriveTorque + jt.MotorTorque;
-                    _store.Set(j.Drive, drive);
-                    _store.Set(j.Power, drive * jt.Speed);
+                    _store.Set(j.T, mean ? j.Turned / _since : Stands(j.T, jt.ReactionTorque.Length));
+                    _store.Set(j.Drive, mean ? j.Driven / _since : Stands(j.Drive, drive));
+                    _store.Set(j.Power, mean ? j.Worked / _since : Stands(j.Power, drive * jt.Speed));
+                    _store.Set(j.FPeak, mean ? j.MostForce : Stands(j.FPeak, f.Length));
+                    _store.Set(j.TPeak, mean ? j.MostTurn : Stands(j.TPeak, jt.ReactionTorque.Length));
                 }
 
                 double ke = scene.KineticEnergy(), pe = scene.PotentialEnergy();
@@ -390,6 +404,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 {
                     RecordLoads(scene, t);
                     RecordContacts(t);
+                    Forget();
                 }
             }
 

@@ -320,6 +320,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.frf-->200 × 10 × 10 mm konsol ucundan sallanıyor (ζ = %2): f1/1000'de; tepede; yarım güç bandı | statik sehim; f1'de 0,9707/(2ζ) = 24,27 × statik; 2ζ = 0,040 | 1,0000 ×; 204,07 Hz'de 24,27 × (f1 204,12); 0,0403 | — | 0,00 / 0 / +0,7 % | ±0,1 / ±3 / ±5 % |
 | <!--v:fem.sudden-load-->Aynı konsolun uç yükü bir anda konuyor: sönümsüz tepe; sönümlü (ζ = %5) 25 periyot sonra | 2 × statik; statik | 1,982 ×; 0,9996 × | — | −0,9 %; −0,04 % | 1,95–2,02; ±0,5 % |
 | <!--v:fem.shaft-life-->Yorulma: iki yatak arasında ortasından 560 N yüklenen Ø10 × 200 mm çelik mil saniyede 50 tur dönerken (yükü saniyede 200 kez okunur) 1 s'lik koşunun kaç kez tekrarlanabileceği: her tur ±32·M/(π·d³) = 285 MPa'lık bir döngü | 148 | 148 | −1 | −0,50 % | ±30 % |
+| <!--v:an.contact-impulse-->Render kaydı: 0,5 m'den bırakılıp 1,5 s sonra duran 1 kg kutunun temaslarının toplam itmesi, m·g·t (Hızlı ve Hassas, saniyede 100–2000 örnek: en sapanı) | 14,71 N·s | 14,70 N·s | −0,01 N·s | −0,08 % | ±2 % |
 | <!--v:an.shake-->Titreşim spektrumu: 1 N'luk 430 Hz kuvvetle sallanan 0,2 kg kütle (kayıt saniyede 200 örnek): tepenin frekansı | 430,0 Hz | 430,2 Hz | +0,2 Hz | +0,04 % | ±1 Hz |
 | <!--v:fem.rainflow-->Yorulma: rainflow sayımı, ASTM E1049-85 örnek geçmişi (−2, 1, −3, 5, −1, 3, −4, 4, −2) | aralık 3/4/6/8/9: 0,5/1,5/0,5/1/0,5 döngü | aynı | 0 | 0 | tam eşleşme |
 | <!--v:fem.pressure-->Aynı çalışmada düzgün basınçlı konsol (10 kPa, alüminyum) | 21,74 µm | 21,74 µm | 0 µm | ≈0 % | −10 / +20 % |

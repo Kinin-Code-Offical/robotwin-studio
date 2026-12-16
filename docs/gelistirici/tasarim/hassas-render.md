@@ -193,6 +193,8 @@ Kalan: darbe sırasında montajın değdiği öbür yerler (arabanın yerdeki te
   çevresinde 16 yerde aranır. Genlik döngünün iki ucunun gerilme farkının yarısı, ortalama gerilme Goodman'la.
 - **Titreşim spektrumu** ivmeyi her 5 ms'de tek bir fizik adımından okuyordu: 150 Hz, 50 Hz'de görünüyordu. Gövdelerin hızı artık her yarım milisaniyede ortalanarak
   ayrıca tutulur (`ShakeTrack`), tepe 1 kHz'e kadar kendi yerinde ve boyunda.
+- **Temas ve eklem kuvvetleri** de aynı tek adımdan okunuyordu: düşen 1 kg kutunun temas itmesi 14,7 N·s yerine 3,9–52 N·s çıkıyordu. Artık her adımda toplanır
+  (`WorldProbe.Means.cs`), kanal iki örnek arasının ortalamasıdır, tepe ayrı kanaldadır ve darbede darbenin kendi tepesidir. Ölçülebilir ek süresi yok.
 
 ## Render'ın öbür sonuçları aynı gözle
 

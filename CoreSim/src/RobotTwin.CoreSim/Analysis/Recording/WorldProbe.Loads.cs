@@ -22,6 +22,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private const double SamePlane = 5e-4;
 
         private readonly List<BodyLoad> _touches = new List<BodyLoad>();
+        private double _contactsAt = double.NaN;
 
         /// <summary>
         /// The last step's contacts, each with its force averaged over the step as the joints' and the acceleration are (the
@@ -29,6 +30,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         /// </summary>
         private void TakeContacts(PhysicsScene scene)
         {
+            if (scene.Time == _contactsAt) return;   // this step's, taken already
+            _contactsAt = scene.Time;
             _loadContacts.Clear();
             if (_runner.Physics is { } physics && ReferenceEquals(physics.Scene, scene)) physics.LastStepContacts(_loadContacts);
             else scene.CopyStepContacts(_loadContacts);

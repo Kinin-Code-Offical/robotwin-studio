@@ -345,6 +345,7 @@ namespace RobotTwin.CoreSim.Analysis
                         foreach (var e in source.TakeEvents())
                             if (denseProbe != null && (e.Kind is RobotTwin.CoreSim.Automation.RunnerEventKind.Impact or RobotTwin.CoreSim.Automation.RunnerEventKind.Failure || e.Code == EventCodes.Impact))
                                 OpenWindow(false);
+                        probe.Forget();
                         if (runner.Halted) break;
                         if ((i & 15) == 0) progress?.Invoke("Sürdürme", (double)i / Math.Max(1, resumeAt));
                         continue;

@@ -74,9 +74,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// <summary>How near a moment's loads are put together from the few solved (a share of their size), and the most that are.</summary>
         private const double NearLoads = 3e-3;
 
-        private const int MostSolved = 100, MostSolvedSlowly = 40, SolvedRoughly = 6;
+        private const int MostSolved = 100, MostSolvedSlowly = 40;
 
-        /// <summary>A run that wears a part by less than this, were every moment a full reversal of twice its largest stress, does not wear it: its cycles are put together roughly.</summary>
+        /// <summary>A run that would wear a part by less than this, were every moment a full reversal of twice its largest stress, does not wear it: what its drawn moments say is enough.</summary>
         private const double Idle = 1e-8;
 
         /// <summary>
@@ -217,13 +217,22 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         }
 
         /// <summary>The fatigue of a part solved on its mesh, node by node.</summary>
-        private static void Wear(ElasticModel model, bool relief, bool[] fixedDof, bool direct, (List<Moment> Moments, int Every) run, Func<ElasticModel, LoadSample, double> at, StressResult result,
+        private static void Wear(ElasticModel model, bool relief, bool[] fixedDof, bool direct, Func<(List<Moment> Moments, int Every)> made, Func<ElasticModel, LoadSample, double> at, StressResult result,
             AnalysisSettings s, CancellationToken cancel)
         {
+            if (result.Frames.Count < 2) return;
+            double worst = Fatigue.CyclesToFailure(model.Material, Math.Min(model.Material.Ultimate, 2 * result.Frames.Max(x => x.MaxVonMises)));
+            if (MostBetween / worst < Idle)
+            {
+                result.Fatigue = Fatigue.Evaluate(model.Material, result);
+                result.Notes.Add(Fatigue.Describe(model.Material, result.Fatigue));
+                return;
+            }
+
+            var run = made();
             var moments = run.Moments;
             int count = moments.Count, nodes = model.Mesh.Nodes.Count;
-            bool idle = count / Fatigue.CyclesToFailure(model.Material, Math.Min(model.Material.Ultimate, 2 * result.Frames.Max(x => x.MaxVonMises))) < Idle;
-            int most = idle ? SolvedRoughly : direct ? MostSolved : MostSolvedSlowly;
+            int most = direct ? MostSolved : MostSolvedSlowly;
             if (count < 2) return;
             var samples = Samples(run);
             var few = new List<double[]>();
@@ -306,7 +315,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     worn[n] = Worn(mat, stress, count, samples, run.Every);
                 }
             });
-            Tell(mat, worn, moments, result, idle ? 0 : left);
+            Tell(mat, worn, moments, result, left);
         }
 
         /// <summary>And of a slender one solved as a beam: sixteen fibres round each section, or a box's corners and the middles of its sides.</summary>
