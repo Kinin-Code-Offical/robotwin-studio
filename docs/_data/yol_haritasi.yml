@@ -6470,7 +6470,9 @@ asamalar:
     alan: Fizik
     oncelik: P1
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-16
+    not: 'Uzun ve ince parçaya gelen 0,3 m/s üstü darbe sonuna kadar çözülüyor, vuran cisim çıkan hızla gidiyor (WorldPhysics.SpringBack.cs). Ayrı kiriş hesabına göre 2 m/s girişte ağır bilyede en çok 0,07, şeritten hafif bilyede 0,16 m/s fark; iki ayakta, konsolda ve boşlukta. Geniş levhalar ve hareketli parçalara bağlı olanlar malzeme sekmesinde kaldı.'
   - id: kirik-yuzey
     baslik: 'Kırık yüzeyi ve dağılma'
     ayrinti: 'Parça bugün tek düz kesitten ayrılıyor. Çatlak gerilmenin yönünü izlemeli, yüzeyi malzemesine göre pürüzlü olmalı (gevrek: parlak ve dalgalı, sünek: lifli ve boyun vermiş), enerjisi yeten gevrek parça birkaç çatlakla dağılmalı.'

@@ -207,8 +207,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>After the bodies' step: the parts whose loads may be past their strength looked at, at most one break a part.</summary>
         private void StepFracture()
         {
-            if (!_fracture) return;
-            if (_bends.Count > 0) StepBends();   // [canli-hasar] Sandbox/WorldPhysics.Bending.cs
+            bool springs = AnySlender();   // [esneme-sekme] Sandbox/WorldPhysics.SpringBack.cs
+            if (!_fracture && !springs) return;
+            if (_fracture && _bends.Count > 0) StepBends();   // [canli-hasar] Sandbox/WorldPhysics.Bending.cs
             _breakContacts.Clear();
             if (!LastStepContacts(_breakContacts)) return;
 
@@ -242,6 +243,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!b.IsStatic && b.AngularVelocity.LengthSquared is > 100 and var fast && b.EffectiveShape?.BoundingRadius is { } r && fast * r * r > 900 && !_breakLoad.ContainsKey(b)) _breakLoad[b] = (0, 0);
 
             bool struck = FindStruck();   // [kirilma-salinim]
+            if (!_fracture) _breakLoad.Clear();   // (nothing parts; what strikes a slender part is thrown back all the same)
             List<(SceneBody Body, Breakable Part, SolidSection At, SolidSection.Load Load, double Work, bool Knock, bool Again)>? parting = null;
             List<(SceneBody Body, Breakable Part, BendPlan Plan, bool Again)>? bending = null;
             bool Pressed(SceneBody b) => _breakContacts.Where((c, i) => _meetings[i].Force > 0 && (ReferenceEquals(c.A, b) || ReferenceEquals(c.B, b))).Any();
@@ -323,9 +325,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
+            var thrown = struck && springs && parting == null && bending == null ? ThrownBack(b => _doomed.Exists(d => ReferenceEquals(d.Body, b)) || _bends.Exists(x => ReferenceEquals(x.Near, b) || ReferenceEquals(x.Far, b))) : null;
             KeepCalm(struck);
             var blown = struck && _bends.Count > 0 ? BlownBends() : null;
-            if (parting == null && bending == null && blown == null) return;
+            if (parting == null && bending == null && blown == null)
+            {
+                foreach (var t in thrown ?? new List<Throw>()) Scene.Fling(t.Body, t.Part, t.Moves, t.Turns, t.Held);
+                return;
+            }
+
             var again = (parting?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(bending?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(blown ?? new List<SceneBody>()).ToList();
             if (again.Count > 0)
             {

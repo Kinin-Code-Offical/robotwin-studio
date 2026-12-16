@@ -245,6 +245,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildMagnets(world);   // [cf-manyetik] magnets and coils pull steel (Sandbox/WorldPhysics.Magnets.cs)
             p.BuildInduction();   // [em-induksiyon] coils' induced voltages and couplings, eddy currents in tubes (Sandbox/WorldPhysics.Induction.cs)
             p.BuildConstantForces();   // [cforce] Unity's Constant Force (Sandbox/WorldPhysics.ConstantForce.cs)
+            p.AnySlender();   // [esneme-sekme] the first step's contacts are kept for it as well
             p.Fracture = world.Environment.Fracture;   // [canli-kirilma] Sandbox/WorldPhysics.Fracture.cs
             p.SetTimedLoads(world.Loads);   // [yuk-cizelgesi] Sandbox/WorldPhysics.TimedLoads.cs
             p.BuildTriggers(world, geometry);   // [trigger] Unity's trigger zones

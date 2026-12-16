@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// that go so. A face that is not along the part, or is shorter than a third of it, stays at its corners: its edges are where the part bends
         /// away from it, and an end against another's (a break's two sides) bends nothing.
         /// </summary>
-        private HashSet<int> HoldFlat(StruckPart to, SceneBody body, Dictionary<SceneBody, int> ends)
+        private HashSet<int> HoldFlat(StruckPart to, SceneBody body, Dictionary<SceneBody, int> ends, bool still)
         {
             var gone = new HashSet<int>();
             if (!NoHollow(body)) return gone;
@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (int i in face)
                 {
                     var m = _meetings[i];
-                    bool struck = m.Force > 0;
+                    bool struck = m.Force > 0 && !(still && by is not { IsStatic: false });
                     pushed += _breakContacts[i].ForceOnA * (ReferenceEquals(_breakContacts[i].A, body) ? 1 : -1);
                     pressed += _breakContacts[i].NormalForce;
                     spring += struck ? m.Spring : Scene.PairOf(Materials.IndexOf(body.Material), Materials.IndexOf(by?.Material ?? Scene.GroundMaterialAt(origin.X, origin.Y))).Stiffness;

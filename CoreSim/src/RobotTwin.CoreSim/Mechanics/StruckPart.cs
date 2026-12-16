@@ -294,6 +294,72 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly int Steps;
         }
 
+        /// <summary>
+        /// [esneme-sekme] What a blow leaves behind once it is over: how much faster the part as one rigid body and each of the others go than they went
+        /// before it (the part's frame, its middle), and how long it pressed (s). What stays in the part's own swing is lost to them.
+        /// </summary>
+        internal sealed class After
+        {
+            public Vec3 Moves, Turns;
+            public (Vec3 Moves, Vec3 Turns)[] Others = Array.Empty<(Vec3, Vec3)>();
+            public double Lasts;
+            public int Steps;
+        }
+
+        /// <summary>How long the part's own first swing takes as it is held (s).</summary>
+        public double Swing
+        {
+            get
+            {
+                Slowest(out double own, out _);
+                return own;
+            }
+        }
+
+        /// <summary>The blow to its end in <paramref name="steps"/> steps a touch, whatever it does to the part; null when nothing strikes, or the two are still together when the part has swung.</summary>
+        public After? Bounce(double shortest, int steps)
+        {
+            _steps = steps;
+            _bounce = new After();
+            Run(shortest, true);
+            var after = _bounce;
+            _bounce = null;
+            return after.Lasts > 0 ? after : null;
+        }
+
+        private After? _bounce;
+        private int _steps;
+
+        private void Left(After after, double[] v, double lasts, int steps)
+        {
+            var (moves, turns) = AsRigid(v);
+            (after.Moves, after.Turns, after.Lasts, after.Steps) = (moves, turns, lasts, steps);
+            after.Others = new (Vec3, Vec3)[_others.Count];
+            for (int i = 0; i < _others.Count; i++)
+            {
+                int at = 6 * (_slices + i);
+                after.Others[i] = (new Vec3(v[at], v[at + 1], v[at + 2]), new Vec3(v[at + 3], v[at + 4], v[at + 5]));
+            }
+        }
+
+        /// <summary>The slices' speeds as one rigid body's: their momentum over the mass, their angular momentum over the inertia, about the part's middle.</summary>
+        private (Vec3 Moves, Vec3 Turns) AsRigid(double[] v)
+        {
+            Vec3 momentum = Vec3.Zero, turning = Vec3.Zero;
+            var about = Mat3.Zero;
+            for (int i = 0; i < _slices; i++)
+            {
+                int at = 6 * i;
+                var p = new Vec3(v[at], v[at + 1], v[at + 2]) * _c.SliceMass[i];
+                var c = _c.SliceCentre[i];
+                momentum += p;
+                turning += c.Cross(p) + _c.SliceInertia[i] * new Vec3(v[at + 3], v[at + 4], v[at + 5]);
+                about += _c.SliceInertia[i] + (Mat3.Identity * c.LengthSquared - Mat3.Outer(c, c)) * _c.SliceMass[i];
+            }
+
+            return (momentum / _c.Mass, about.Inverse() * turning);
+        }
+
         private double _h, _by;      // the step, and 1/(βh²)
         private double[] _band = Array.Empty<double>();
         private Mat3[] _turns = Array.Empty<Mat3>();      // the others' inverse inertias
@@ -488,8 +554,8 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var r in _rows)
                 if (r.Struck) (first, last) = (Math.Min(first, r.Start), Math.Max(last, r.Start));
             if (double.IsInfinity(first)) return null;
-            Prepare(shortest / InBlow);
-            double end = last - first + shortest + 0.75 * with, over = double.NaN;
+            Prepare(shortest / (_bounce != null ? _steps : InBlow));
+            double end = last - first + shortest + (_bounce != null ? 2 : 0.75) * with, over = double.NaN;
 
             int rows = _rows.Count, k = _c.Sections.Length;
             double[] x = new double[_n], v = new double[_n], a = new double[_n], to = new double[_n], free = new double[_n], want = new double[rows], push = new double[rows], apart = new double[rows];
@@ -515,9 +581,10 @@ namespace RobotTwin.CoreSim.Mechanics
             Outcome? worst = null;
             double most = 0, peak = 0, t = 0, crossed = double.NaN;
             int steps = 0;
-            while (t < end && steps < Most)
+            while (t < end && steps < (_bounce != null ? 4 * Most : Most))
             {
-                if (steps > 0 && steps % Even == 0) Prepare(_h * 2);
+                // (a blow told to its end comes back through the same contact: they grow once only)
+                if (steps > 0 && steps % Even == 0 && (_bounce == null || steps == Even)) Prepare(_h * 2);
                 steps++;
                 t += _h;
                 for (int i = 0; i < _n; i++) to[i] = x[i] + _h * v[i] + _h * _h * (0.5 - Beta) * a[i];
@@ -623,6 +690,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (pressing) over = double.NaN;
                 else if (double.IsNaN(over)) over = t;
+                if (_bounce != null)
+                {
+                    // [esneme-sekme] what it gives back is all given once the two have been apart for half the part's swing
+                    if (double.IsNaN(over) || t <= over + 0.5 * own) continue;
+                    Left(_bounce, v, over, steps);
+                    break;
+                }
+
                 if (!double.IsNaN(over) && t > over + 0.5 * own) break;
 
                 for (int i = 0; i < k; i++)
@@ -660,20 +735,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void Begin(Row r, double[] x, double[] v)
         {
             r.Begun = true;
-            Vec3 momentum = Vec3.Zero, turning = Vec3.Zero;
-            var about = Mat3.Zero;
-            for (int i = 0; i < _slices; i++)
-            {
-                int at = 6 * i;
-                var p = new Vec3(v[at], v[at + 1], v[at + 2]) * _c.SliceMass[i];
-                var c = _c.SliceCentre[i];
-                momentum += p;
-                turning += c.Cross(p) + _c.SliceInertia[i] * new Vec3(v[at + 3], v[at + 4], v[at + 5]);
-                about += _c.SliceInertia[i] + (Mat3.Identity * c.LengthSquared - Mat3.Outer(c, c)) * _c.SliceMass[i];
-            }
-
-            var moves = momentum / _c.Mass;
-            var turns = about.Inverse() * turning;
+            var (moves, turns) = AsRigid(v);
             var rigid = new double[_n];
             Array.Copy(v, rigid, _n);
             for (int i = 0; i < _slices; i++)

@@ -154,6 +154,40 @@ namespace RobotTwin.CoreSim.Mechanics
             body.ContactHeatWeight += heat;
         }
 
+        /// <summary>A body's energy of motion at these speeds (J).</summary>
+        internal static double Moving(SceneBody b, Vec3 v, Vec3 w)
+        {
+            var turn = (b.Orientation * b.PrincipalAxes).InverseRotate(w);
+            return 0.5 * b.Mass * v.LengthSquared + 0.5 * (b.Inertia.X * turn.X * turn.X + b.Inertia.Y * turn.Y * turn.Y + b.Inertia.Z * turn.Z * turn.Z);
+        }
+
+        /// <summary>
+        /// [esneme-sekme] A blow's end told anew: a body goes on this much faster than the step left it. What that takes or gives is the blow's heat in
+        /// <paramref name="part"/>, the part that sprang; where something that stands still holds that, its push is the ground's.
+        /// </summary>
+        internal void Fling(SceneBody body, SceneBody part, Vec3 moves, Vec3 turns, bool held)
+        {
+            var (p0, l0) = Own(body, body.Mass, body.Inertia);
+            double was = Moving(body, body.Velocity, body.AngularVelocity);
+            body.Velocity += moves;
+            body.AngularVelocity += turns;
+            Wake(body);
+            Wake(part);
+            if (held)
+            {
+                var (p1, l1) = Own(body, body.Mass, body.Inertia);
+                _momLinear[(int)MomentumSource.Ground] += p1 - p0;
+                _momAngular[(int)MomentumSource.Ground] += l1 - l0;
+            }
+
+            if (ContactHeatShare == null) return;
+            double heat = was - Moving(body, body.Velocity, body.AngularVelocity);
+            ContactHeatTotal += heat;
+            part.ContactHeat += heat;
+            part.ContactHeatAt += part.Position * Math.Abs(heat);
+            part.ContactHeatWeight += Math.Abs(heat);
+        }
+
         /// <summary>The mass, middle and inverse inertia a push on a body moves: its own, or those of all it is welded to.</summary>
         private (double Mass, Vec3 Centre, Mat3 Inverse) MovesWith(SceneBody b)
         {
