@@ -869,6 +869,7 @@ items:
   hf-denetim: "Error checks and the fall back to the classical"
   hf-baglanti: "The connection model"
   hf-render: "Precise render: set up by itself, a live plan"
+  hf-render-model: "The precise render's own model"
   hf-kiyas: "An independent benchmark catalogue and causality checks"
   hf-lab: "A random physics laboratory"
   hf-guvenilirlik: "Reliability classes and the expert's diagnosis"
