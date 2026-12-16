@@ -6199,6 +6199,15 @@ asamalar:
     oncelik: P2
     kim: Fizik oturumu
     durum: yapilacak
+  - id: kesit-hiz
+    baslik: 'Kesit akışı vektör şeritlerinde'
+    ayrinti: 'Bir parçanın 2B kesitinden geçen hava (`analysis.run`''ın Aerodinamik ve Tam analiz ön ayarları) her hücreyi tek tek hesaplıyordu. Çevresi havayla dolu hücreler dörder dörder gider; sonuç son bitine kadar aynıdır.'
+    alan: Performans
+    oncelik: P2
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-16
+    not: '16 Aralık: 560 × 192 hücrede adım 2,69 ms''den 0,37 ms''ye (7,3 kat); tek tek yolla bit bit aynı (CfdValidationTests.TheSectionsVectorPathIsTheScalarOneBitForBit). Tam analizde bu akış kuru dünyaların 30–80 saniyesinin 24–53''ünü tutuyordu.'
   - id: hf-kiyas
     baslik: 'Bağımsız kıyas kataloğu ve nedensellik denetimleri'
     ayrinti: 'Analitik sonuçlu kıyaslar (itilen blok, yuvarlanan küre, Atwood, eğik düzlem, mıknatıs kuvveti, karşılıklı endüktans, Poiseuille, sürükleme, Fourier) ve nedensellik denetimleri (dişli ayrılınca aktarım kesilir, mıknatıs ters dönünce kuvvet yön değiştirir).'

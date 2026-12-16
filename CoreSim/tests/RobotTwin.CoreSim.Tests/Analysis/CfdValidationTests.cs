@@ -214,6 +214,43 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         }
 
         /// <summary>DFG channel: H = 4.1 D, length 22 D, cylinder centre 2 D from the inlet and the bottom wall.</summary>
+        /// <summary>
+        /// [kesit-hiz] Four plain cells at a time give what the cells one by one give, to the last bit: past a cylinder of curved walls with the eddy
+        /// viscosity on, with a body force, with a tracked solid, and with sides that let the air out.
+        /// </summary>
+        [Theory]
+        [InlineData(0.17, 0, false)]
+        [InlineData(0, 2e-6, false)]
+        [InlineData(0.17, 2e-6, true)]
+        public void TheSectionsVectorPathIsTheScalarOneBitForBit(double smagorinsky, double force, bool tracked)
+        {
+            bool was = Lbm2D.UseSimd;
+            try
+            {
+                Lbm2D Run(bool simd)
+                {
+                    Lbm2D.UseSimd = simd;
+                    var lbm = Channel(12, 100, out _);
+                    (lbm.Smagorinsky, lbm.ForceX, lbm.ForceY, lbm.Top) = (smagorinsky, force, -force / 3, LbmBoundary.Open);
+                    if (tracked) lbm.Tracked = (bool[])lbm.Solid.Clone();
+                    lbm.Step(300);
+                    return lbm;
+                }
+
+                var (one, four) = (Run(false), Run(true));
+                Assert.Contains(one.Uy, v => Math.Abs(v) > 1e-3);
+                Assert.Equal(one.Rho, four.Rho);
+                Assert.Equal(one.Ux, four.Ux);
+                Assert.Equal(one.Uy, four.Uy);
+                Assert.Equal((one.BodyFx, one.BodyFy), (four.BodyFx, four.BodyFy));
+                Assert.Equal(one.TrackedFx, four.TrackedFx);
+            }
+            finally
+            {
+                Lbm2D.UseSimd = was;
+            }
+        }
+
         private static Lbm2D Channel(int d, double re, out double cdFactor)
         {
             double ub = 0.05, nu = ub * d / re;

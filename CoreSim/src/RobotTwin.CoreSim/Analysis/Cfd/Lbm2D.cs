@@ -38,7 +38,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// fluid–solid link. Lattice units: Δx = Δt = 1, c_s² = 1/3, p = c_s²·ρ. Fluid cells are updated in
     /// parallel row blocks; the result is identical for any number of threads.
     /// </summary>
-    public sealed class Lbm2D
+    public sealed partial class Lbm2D
     {
         public static readonly int[] Cx = { 0, 1, 0, -1, 0, 1, -1, -1, 1 };
         public static readonly int[] Cy = { 0, 0, 1, 0, -1, 1, 1, -1, -1 };
@@ -300,6 +300,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var tracked = _tracked;   // [fsi]
             var wall = _wall;
             var open = _wallOpen;
+#if NET7_0_OR_GREATER
+            bool four = SimdReady && regularized;   // [kesit-hiz]
+            double les = cs > 0 ? 18 * Math.Sqrt(2) * cs * cs : 0;
+#endif
             const int block = 8;
             int blocks = (ny + block - 1) / block;
             Mechanics.WorkTeam.For(blocks, 1, b =>   // [perf] threads that stay awake from one step to the next
@@ -313,6 +317,17 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     for (int x = 0; x < nx; x++)
                     {
                         int i = y * nx + x;
+#if NET7_0_OR_GREATER
+                        // [kesit-hiz] four cells with fluid all round them at once, bit for bit as below (Lbm2D.Simd.cs)
+                        if (four && y > 0 && y < ny - 1 && x > 0 && x + 6 < nx && Plain4(Solid, wallBase, nx, i))
+                        {
+                            Collide4(src, dst, n, nx, i, tau0, les, fxB, fyB, Rho, Ux, Uy);
+                            if (tracked != null)
+                                for (int k = 0; k < 4; k++) TrackedFx![i + k] = TrackedFy![i + k] = 0;
+                            x += 3;
+                            continue;
+                        }
+#endif
                         if (Solid[i])
                         {
                             for (int q = 0; q < 9; q++) dst[q * n + i] = 0;
