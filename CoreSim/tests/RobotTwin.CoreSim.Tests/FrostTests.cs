@@ -54,7 +54,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             // the analogy over its five faces in the air, with the still air's h at its temperature (as the dew's test does)
-            double ts = T0, hc = ConvectionReference.StillAir(Side, ts, Room, Rh);
+            double ts = T0, hc = ConvectionReference.StillAir(Side, ts, Room, Rh, ConvectionReference.CubeAtRest);
             double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(Room, 101325, Rh);
             double alpha = (0.0241 + 7.6e-5 * ts) / (rho * 1006);
             double hm = hc / (rho * 1006 * Math.Pow(alpha / LiquidKind.Water.VapourDiffusivity, 2.0 / 3));

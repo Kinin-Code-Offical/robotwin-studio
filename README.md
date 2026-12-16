@@ -101,7 +101,7 @@ Every solver is checked against problems with a known answer: analytic solutions
 | Flexible bodies | <!--d:flex.ruler-sag-->Steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.652 mm | −0.6 % | ±3 % |
 | Flexible bodies | <!--d:flex.plate-f1-->Cantilever square plate, first frequency (Leissa) | 42.31 Hz | 42.34 Hz | +0.08 % | ±3 % |
 | Flexible bodies | <!--d:flex.bar-held-->Steel bar held at both ends, +50 K: thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.95 MPa | +0.01 % | ±1 % |
-| Flexible bodies | <!--d:flex.bimetal-->Bimetal strip's curl, +49.7 K (Timoshenko) | 6.933 mm | 6.937 mm | +0.05 % | ±3 % |
+| Flexible bodies | <!--d:flex.bimetal-->Bimetal strip's curl, +49.7 K (Timoshenko) | 6.930 mm | 6.933 mm | +0.05 % | ±3 % |
 | FEM | <!--d:fem.cantilever-tip-->Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.81 % | −3 / +2 % |
 | FEM | <!--d:fem.adaptive-kt#2-->Plate with a hole, Kt, the mesh refined by its error estimate | 3.133 | 3.151 | +0.6 % | ±3 % |
 | Heat | <!--d:heat.plate-->Energy balance of a heated plate | 18.797 K | 18.798 K | +0.004 % | ±2 % |
@@ -364,7 +364,7 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Esnek gövde | <!--d:flex.ruler-sag-->Çelik cetvelin kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,652 mm | −0,6 % | ±3 % |
 | Esnek gövde | <!--d:flex.plate-f1-->Konsol kare plakanın ilk frekansı (Leissa) | 42,31 Hz | 42,34 Hz | +0,08 % | ±3 % |
 | Esnek gövde | <!--d:flex.bar-held-->İki ucu tutulu çelik çubuk, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −119,97 MPa | −119,95 MPa | +0,01 % | ±1 % |
-| Esnek gövde | <!--d:flex.bimetal-->Bimetal şeridin kıvrılması, +49,7 K (Timoshenko) | 6,933 mm | 6,937 mm | +0,05 % | ±3 % |
+| Esnek gövde | <!--d:flex.bimetal-->Bimetal şeridin kıvrılması, +49,7 K (Timoshenko) | 6,930 mm | 6,933 mm | +0,05 % | ±3 % |
 | FEM | <!--d:fem.cantilever-tip-->Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,81 % | −3 / +2 % |
 | FEM | <!--d:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,11 % | ±5 % |
 | FEM | <!--d:fem.adaptive-kt#2-->Delikli plakada gerilme yığılması Kt, ağ hata tahminiyle inceltilerek | 3,133 | 3,151 | +0,6 % | ±3 % |

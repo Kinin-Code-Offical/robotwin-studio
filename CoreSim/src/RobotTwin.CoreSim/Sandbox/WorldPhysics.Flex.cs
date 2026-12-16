@@ -50,6 +50,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static double BodyVolume(WorldObject o)
         {
+            if (o.Shape == "sphere") return Math.PI / 6 * o.SizeX * o.SizeX * o.SizeX;
+            if (o.Shape == "wheel") return 0.55 * Math.PI / 4 * o.SizeX * o.SizeX * o.SizeZ;   // a tyre on a spoked rim
             if (o.Shape != "cylinder") return o.SizeX * o.SizeY * o.SizeZ;
             double area = Math.PI * o.SizeX * o.SizeX / 4, wall = Param(o, "tube.wall", 0);
             if (wall <= 0 || wall >= o.SizeX / 2) return area * o.SizeZ;

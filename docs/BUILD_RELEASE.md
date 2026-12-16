@@ -99,7 +99,7 @@ The in-app updater downloads the setup and runs it on the installed copy (`/S /P
 
 ## Release checklist
 
-1. `main` is green in CI (`.github/workflows/ci.yml`: build, `dotnet test`, `--selftest`).
+1. The full round has passed once: locally, or with `gh workflow run CI --ref main`.
 2. Add a `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 3. Optionally build the installer locally and smoke-test it (install, open an example, run a world, change the components, uninstall).
 4. Tag and push:

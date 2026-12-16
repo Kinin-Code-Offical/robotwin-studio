@@ -145,11 +145,15 @@ PNG'leri gözle ya da bir görüntü karşılaştırma aracıyla karşılaştır
 
 ## Sürekli tümleştirme
 
-`.github/workflows/ci.yml`, `main`'e yapılan gönderimlerde ve çekme isteklerinde çalışır (`windows-latest`):
+`.github/workflows/ci.yml` iki biçimde çalışır.
 
-1. `global.json`'ın varlığını ve hiçbir derleme çıktısının izlenmediğini denetler;
-2. `dotnet restore`, `dotnet build -c Release`, `dotnet test -c Release`;
-3. `RobotWinStudio.exe --selftest` çalıştırır ve geçmezse işi başarısız sayar.
+**Hızlı**, `main`'e yapılan her gönderimde: derleme, Studio'nun testleri, altın izler ve karşılaştırma dünyaları, Python istemcisi, belge denetimleri, `RobotWinStudio.exe --selftest`, render denemesi ve Docker görüntüsü.
+
+**Tam**, her gece, çekme isteklerinde ve elle: bunlara ek olarak çekirdeğin bütün testleri (hızlıları dört, yavaşları dört parça hâlinde yan yana), Windows'ta bütün çözüm, doğrulama sayfasının sayıları, ROS 2, MoveIt, Nav2 ve ESP-IDF. Sürümden önce elle başlatılır:
+
+```powershell
+gh workflow run CI --ref main
+```
 
 ## Eski test takımları
 

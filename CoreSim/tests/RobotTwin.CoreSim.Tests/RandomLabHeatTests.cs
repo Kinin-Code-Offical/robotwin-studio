@@ -138,11 +138,12 @@ namespace RobotTwin.CoreSim.Tests
             var p = Build(w);
             double Flow() => p.HeatPaths().Single().FlowW;
             p.Advance(1e-3, null);
-            double first = Flow(), difference = p.TemperatureOf(ball.Id) - p.TemperatureOf(block.Id);
+            double Between() => p.ThermalDetail(ball.Id)!.Value.Min - p.TemperatureOf(block.Id);   // where they meet: the ball's coldest cell, the block's hottest
+            double first = Flow(), difference = Between();
             for (int i = 0; i < 5000; i++) p.Advance(1e-3, null);
-            double then = Flow(), left = p.TemperatureOf(ball.Id) - p.TemperatureOf(block.Id);
+            double then = Flow(), left = Between();
             _out.WriteLine($"{first:F2} W over {difference:F0} K, after 5 s {then:F2} W over {left:F0} K");
-            Assert.InRange(then / first / (left / difference), 0.98, 1.02);
+            Assert.InRange(then / first / (left / difference), 0.999, 1.001);
             Assert.True(then < 0.7 * first);
         }
 

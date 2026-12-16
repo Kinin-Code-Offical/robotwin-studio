@@ -198,7 +198,7 @@ namespace RobotTwin.CoreSim.Automation
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-o.SizeX / 2, -o.SizeZ / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeZ / 2, o.SizeX),
-                        Shape = "cylinder-y", MassKg = Math.Max(1e-4, Math.PI * o.SizeX * o.SizeX / 4 * o.SizeZ * 0.55 * density)
+                        Shape = "cylinder-y", MassKg = Math.Max(1e-4, Sandbox.WorldPhysics.BodyVolume(o) * density)
                     };
                 case "cylinder":
                 {
@@ -213,7 +213,7 @@ namespace RobotTwin.CoreSim.Automation
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-o.SizeX / 2, -o.SizeX / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeX / 2, o.SizeX),
-                        Shape = "sphere", MassKg = Math.Max(1e-4, Math.PI / 6 * o.SizeX * o.SizeX * o.SizeX * density)
+                        Shape = "sphere", MassKg = Math.Max(1e-4, Sandbox.WorldPhysics.BodyVolume(o) * density)
                     };
                 case "wing" when o.Parameters.TryGetValue("symmetric", out var sym) && string.Equals(sym, "false", StringComparison.OrdinalIgnoreCase):
                     // [gas] a single panel (fin) stands on its root: span along its z, thickness across y.

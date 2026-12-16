@@ -127,18 +127,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// between the part and the room, and Churchill and Bernstein's of a flow past it, with the liquid's properties at the film
         /// temperature. A Ø8.5 mm motor 20 K over still water: about 800.
         /// </summary>
-        internal static double WaterConvection(LiquidKind kind, double across, double surfaceC, double waterC, double speed)
+        internal static double WaterConvection(LiquidKind kind, double across, double surfaceC, double waterC, double speed, double rest = 0.36, bool ball = false)
         {
             double hot = Math.Min(surfaceC, kind.BoilingPointAt(101325)), tf = (hot + waterC) / 2, d = Math.Max(1e-4, across);
             double k = kind.SpecificHeat > 3500 ? 0.5706 + 1.756e-3 * tf - 6.46e-6 * tf * tf : 0.16;   // water; an oil or an alcohol about a quarter of it
             double rho = kind.DensityAt(tf), nu = kind.ViscosityAt(tf) / rho, alpha = k / (rho * kind.SpecificHeat), pr = nu / alpha;
             double ra = 9.81 * Math.Abs(kind.DensityAt(hot) - kind.DensityAt(waterC)) / rho * d * d * d / (nu * alpha);
-            double root = 0.6 + 0.387 * Math.Pow(ra, 1.0 / 6) / Math.Pow(1 + Math.Pow(0.559 / pr, 9.0 / 16), 8.0 / 27), natural = root * root;
-            double re = Math.Max(0, speed) * d / nu;
-            double forced = re > 0
-                ? 0.3 + 0.62 * Math.Sqrt(re) * Math.Cbrt(pr) / Math.Pow(1 + Math.Pow(0.4 / pr, 2.0 / 3), 0.25) * Math.Pow(1 + Math.Pow(re / 282000, 5.0 / 8), 0.8)
-                : 0;
-            return Math.Cbrt(natural * natural * natural + forced * forced * forced) * k / d;
+            var (natural, forced) = Moved(ra, Math.Max(0, speed) * d / nu, pr, ball);
+            return (rest + Math.Cbrt(natural * natural * natural + forced * forced * forced)) * k / d;
         }
 
         /// <summary>What a part's temperature answers to: its heat capacity (J/K), its surface (m²), its conductance to the room now (W/K) and what of it still air alone would give (W/m²K, convection only).</summary>

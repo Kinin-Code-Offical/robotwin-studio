@@ -110,7 +110,7 @@ Uygulama içi güncelleyici kurulum programını indirip kurulu kopyanın üzeri
 
 ## Sürüm denetim listesi
 
-1. `main` CI'da yeşil (`.github/workflows/ci.yml`: derleme, `dotnet test`, `--selftest`).
+1. Tam tur bir kez geçti: yerelde ya da `gh workflow run CI --ref main` ile.
 2. [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md)'ye `## [x.y.z] - YYYY-AA-GG` bölümü ekleyin.
 3. İsterseniz kurulum programını yerelde derleyip deneyin (kur, bir örnek aç, bir dünya çalıştır, bileşenleri değiştir, kaldır).
 4. Etiketleyip gönderin:

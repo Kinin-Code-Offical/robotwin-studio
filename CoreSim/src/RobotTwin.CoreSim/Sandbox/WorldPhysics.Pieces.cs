@@ -110,8 +110,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 var size = SizeOf(b);
                 var n = i == 0 ? old : new ThermalNode { Item = items[i], Material = old.Material, State = old.State, Melted = old.Melted };
                 n.Capacity = capacity * b.Mass / mass;
-                n.Area = Math.Max(1e-5, 2 * (size.X * size.Y + size.Y * size.Z + size.Z * size.X));
+                n.Area = Math.Max(1e-8, SkinOf(items[i], b));
                 n.Across = Middle(size);
+                (n.Rest, n.Ball) = (RestOver(size, b.EffectiveShape, n.Area), false);
                 n.Solids.Add(b);
                 n.Field = old.Devices.Count == 0 && b.Pieces == null ? BuildHeatField(b, n.Material, n.Capacity, n.Area) : null;
                 if (n.Field is { } f)

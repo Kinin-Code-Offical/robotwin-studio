@@ -25,6 +25,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Capacity;          // J/K
             public double Area;              // m² exposed
             public double Across;            // m: [convection] the size the air flows round (its middle dimension); 0 for √(A/π)
+            public double Rest;              // [yuzey-alani] its Nusselt number on Across in air that does not move (its shape's alone); 0: not known
+            public bool Ball;
             public double T;                 // °C
             public double Power;             // W heating it right now
             public double LossJ;             // [dr-sigorta-enerji] J its devices lost over the physics steps since the last thermal step
@@ -187,11 +189,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 // flexible bar used to be only its first piece here, and cooled 11 % faster than the same rigid bar)
                 var solids = SolidsOf(it).ToList();
                 var size = ThermalSize(it);
-                static double BoxArea(Vec3 s) => 2 * (s.X * s.Y + s.Y * s.Z + s.Z * s.X);
-                double area = it.Walls != null ? solids.Sum(b => BoxArea(SizeOf(b))) : BoxArea(size);   // a shell's walls: both faces in the air
+                double area = it.Walls != null ? solids.Sum(b => BoxArea(SizeOf(b))) : it.Flex != null ? BoxArea(size) : SkinOf(it, it.Body);   // a shell's walls: both faces in the air
                 double mass = it.Flex != null || it.Walls != null || it.Pieces != null
-                    ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-9, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
-                    : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-7, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
+                    ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-11, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
+                    : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-11, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
                     : it.Body.Mass;
                 // [cf-parca-boyutu] a circuit part on its package's body holds the heat its package does (a resistor's ceramic
                 // under epoxy 850 J/kgK, a cartridge heater's stainless 500), unless a material was chosen for it: the ABS of
@@ -199,7 +200,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 double cp = o.Kind == WorldObjectKind.Component && !double.IsNaN(it.SpecificHeat) && it.SpecificHeat > 0 &&
                            (string.IsNullOrWhiteSpace(o.Material) || string.Equals(o.Material, "ABS", StringComparison.OrdinalIgnoreCase))
                     ? it.SpecificHeat : mat.SpecificHeat;
-                var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(0.05, mass * cp), Area = Math.Max(1e-5, area), Across = Middle(size), T = Param(o, "temperature", _ambient) };
+                var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(1e-5, mass * cp), Area = Math.Max(1e-8, area), Across = Middle(size), T = Param(o, "temperature", _ambient) };
+                var shape = it.Flex != null || it.Walls != null ? null : it.Body.EffectiveShape;
+                (node.Rest, node.Ball) = (RestOver(size, shape, node.Area), shape?.Kind == ShapeKind.Sphere);
                 node.Solids.UnionWith(solids);
                 if (_circuit != null)
                 {
@@ -321,7 +324,7 @@ namespace RobotTwin.CoreSim.Sandbox
             hot.Label = "sıcak yüz";
             var cold = new ThermalNode
             {
-                Item = hot.Item, Material = hot.Material, Capacity = hot.Capacity, Area = hot.Area, Across = hot.Across, T = hot.T,
+                Item = hot.Item, Material = hot.Material, Capacity = hot.Capacity, Area = hot.Area, Across = hot.Across, Rest = hot.Rest, T = hot.T,
                 Label = "soğuk yüz", Inner = true
             };
             _thermalNodes.Add(cold);
@@ -465,6 +468,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// (Nu_n³ + Nu_f³)^⅓; the air's properties at the film temperature, never under 2 W/m²K (a room's air is never quite
         /// still). A 60 mm block 20 K from the air: 5.0 W/m²K still; a 2 W resistor's 5 mm body 120 K over it: 17 W/m²K, 91 at
         /// 4 m/s. It was 10.45 − v + 10·√v whatever the part's size and temperature (a wind-chill formula for a person).
+        /// [yuzey-alani] Those are an endless cylinder's, whose air carries next to nothing at rest: <paramref name="rest"/> is the part's
+        /// own Nusselt number then (on D), in place of their 0.36. A <paramref name="ball"/> has laws of its own: Churchill's of 1983,
+        /// 2 + 0.589·Ra^¼/[1 + (0.469/Pr)^(9/16)]^(4/9), and Whitaker's, (0.4·Re^½ + 0.06·Re^⅔)·Pr^0.4.
         /// </summary>
         /// <summary>[convection] The middle one of a box's three sides.</summary>
         private static double Middle(Vec3 size)
@@ -473,7 +479,7 @@ namespace RobotTwin.CoreSim.Sandbox
             return Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
         }
 
-        internal static double SolidConvection(double across, double surfaceC, double airC, double speed, double pressurePa, double humidity, out double still)
+        internal static double SolidConvection(double across, double surfaceC, double airC, double speed, double pressurePa, double humidity, out double still, double rest = 0.36, bool ball = false)
         {
             double tf = (surfaceC + airC) / 2;
             double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(tf, pressurePa, humidity);
@@ -481,14 +487,18 @@ namespace RobotTwin.CoreSim.Sandbox
             double nu = RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(tf) / rho, alpha = k / (rho * 1006), pr = nu / alpha;
             double d = Math.Max(1e-4, across);
             double ra = 9.81 * Math.Abs(surfaceC - airC) / (tf + 273.15) * d * d * d / (nu * alpha);
+            var (natural, forced) = Moved(ra, Math.Max(0, speed) * d / nu, pr, ball);
+            still = Math.Max(2, (rest + natural) * k / d);
+            return Math.Max(2, (rest + Math.Cbrt(natural * natural * natural + forced * forced * forced)) * k / d);
+        }
+
+        /// <summary>[yuzey-alani] What moving air or liquid adds to a body's Nusselt number at rest: by its own warmth and by the flow past it.</summary>
+        private static (double Natural, double Forced) Moved(double ra, double re, double pr, bool ball)
+        {
+            if (ball)
+                return (0.589 * Math.Pow(ra, 0.25) / Math.Pow(1 + Math.Pow(0.469 / pr, 9.0 / 16), 4.0 / 9), (0.4 * Math.Sqrt(re) + 0.06 * Math.Pow(re, 2.0 / 3)) * Math.Pow(pr, 0.4));
             double root = 0.6 + 0.387 * Math.Pow(ra, 1.0 / 6) / Math.Pow(1 + Math.Pow(0.559 / pr, 9.0 / 16), 8.0 / 27);
-            double natural = root * root;
-            double re = Math.Max(0, speed) * d / nu;
-            double forced = re > 0
-                ? 0.3 + 0.62 * Math.Sqrt(re) * Math.Cbrt(pr) / Math.Pow(1 + Math.Pow(0.4 / pr, 2.0 / 3), 0.25) * Math.Pow(1 + Math.Pow(re / 282000, 5.0 / 8), 0.8)
-                : 0;
-            still = Math.Max(2, natural * k / d);
-            return Math.Max(2, Math.Cbrt(natural * natural * natural + forced * forced * forced) * k / d);
+            return (root * root - 0.36, 0.62 * Math.Sqrt(re) * Math.Cbrt(pr) / Math.Pow(1 + Math.Pow(0.4 / pr, 2.0 / 3), 0.25) * Math.Pow(1 + Math.Pow(re / 282000, 5.0 / 8), 0.8));
         }
 
         /// <summary>
@@ -571,11 +581,69 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var solid = Analysis.Geometry.Solid.FromShape(body.EffectiveShape);
             var size = solid?.Bounds.Size ?? new Vec3(0.02, 0.02, 0.02);
-            return new Vec3(Math.Max(1e-3, size.X), Math.Max(1e-3, size.Y), Math.Max(1e-3, size.Z));
+            return new Vec3(Math.Max(1e-4, size.X), Math.Max(1e-4, size.Y), Math.Max(1e-4, size.Z));
         }
 
         /// <summary>[shared] The part's extent for its heat: a flexible body's whole length, not its first piece.</summary>
         private static Vec3 ThermalSize(Item it) => it.Flex != null ? FlexSize(it.Object) : SizeOf(it.Body);
+
+        private static double BoxArea(Vec3 s) => 2 * (s.X * s.Y + s.Y * s.Z + s.Z * s.X);
+
+        /// <summary>
+        /// [yuzey-alani] A rigid part's surface (m²): its shape's own, a tube's inside with its outside, a model's mesh. It was that of the
+        /// box round it, 1.27 times a cylinder's and 1.91 times a ball's, and they lost heat by it.
+        /// </summary>
+        private static double SkinOf(Item it, SceneBody body)
+        {
+            var o = it.Object;
+            double box = BoxArea(SizeOf(body));
+            if (ReferenceEquals(body, it.Body) && it.Broken == null)
+            {
+                double wall = Param(o, "tube.wall", 0), ro = o.SizeX / 2;
+                if (o.Kind == WorldObjectKind.Body && o.Shape == "cylinder" && wall > 0 && wall < ro)
+                {
+                    double ri = ro - wall, bottom = Math.Max(0, Math.Min(o.SizeZ, Param(o, "tube.bottom", 0)));
+                    return 2 * Math.PI * (ro * o.SizeZ + ri * (o.SizeZ - bottom) + (bottom > 0 ? ro * ro : ro * ro - ri * ri));
+                }
+
+                // (a scan's inner faces count as surface too: never past what two boxes have)
+                if (body.Pieces is { Length: > 0 } && o.Mesh != null && SolidMeshOf(it, body) is { } own) return Math.Min(2 * box, own.SurfaceArea());
+            }
+
+            return body.Pieces is { Length: > 0 } ? box : body.EffectiveShape switch
+            {
+                { Kind: ShapeKind.Sphere } s => 4 * Math.PI * s.Radius * s.Radius,
+                { Kind: ShapeKind.Cylinder } s => 2 * Math.PI * s.Radius * (s.Radius + 2 * s.HalfHeight),
+                { Kind: ShapeKind.ConvexHull } s when MeshOf(s) is { } hull => hull.SurfaceArea(),
+                _ => box
+            };
+        }
+
+        /// <summary>
+        /// [yuzey-alani] A body's Nusselt number on √A where the air stands still: what conduction alone carries off it, 2√π for a ball
+        /// (Nu 2 on its diameter), 3.19 for a thin disc, 3.39 for a cube, more for a long bar (Yovanovich's shape factors, within 2 % of
+        /// those). A small part gives its heat by this as much as by the air it sets moving.
+        /// </summary>
+        internal static double RestOf(Vec3 size, CollisionShape? shape)
+        {
+            if (shape?.Kind == ShapeKind.Sphere) return 2 * Math.Sqrt(Math.PI);
+            if (shape?.Kind == ShapeKind.Cylinder)
+            {
+                double slim = shape.HalfHeight / shape.Radius;
+                return (3.1915 + 2.7726 * Math.Pow(slim, 0.76)) / Math.Sqrt(1 + 2 * slim);
+            }
+
+            double b = Middle(size), a = Math.Max(size.X, Math.Max(size.Y, size.Z)), c = Math.Min(size.X, Math.Min(size.Y, size.Z));
+            double tall = a * c <= b * b ? c / Math.Sqrt(a * b) : a / Math.Sqrt(b * c);   // a plate by its thickness, a bar by its length
+            return (3.192 + 1.868 * Math.Pow(tall, 0.76)) / Math.Sqrt(1 + 1.189 * tall);
+        }
+
+        /// <summary>[yuzey-alani] The same on the size the air flows round, over the whole <paramref name="area"/> (a tube's inside too, which still air leaves no more heat by).</summary>
+        private static double RestOver(Vec3 size, CollisionShape? shape, double area)
+        {
+            double outer = shape?.Kind == ShapeKind.Cylinder ? 2 * Math.PI * shape.Radius * (shape.Radius + 2 * shape.HalfHeight) : BoxArea(size);
+            return RestOf(size, shape) * Math.Sqrt(Math.Min(outer, area)) * Middle(size) / area;
+        }
 
         private static double Footprint(ThermalNode n)
         {
@@ -877,7 +945,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var n in _thermalNodes)
             {
                 double v = AirSpeedAt(n);
-                double hc = SolidConvection(n.Across > 0 ? n.Across : Math.Sqrt(n.Area / Math.PI), n.T, _ambient, v, _pressure, _humidity, out double hStill);   // [convection]
+                double across = n.Across > 0 ? n.Across : Math.Sqrt(n.Area / Math.PI), rest = n.Rest > 0 ? n.Rest : 0.36;
+                double hc = SolidConvection(across, n.T, _ambient, v, _pressure, _humidity, out double hStill, rest, n.Ball);   // [convection]
                 double tk = n.T + 273.15, ta = _ambient + 273.15;
                 double hr = n.Material.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta);
                 double stillAir = hStill + hr;
@@ -888,7 +957,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     sunk = true;
                     v = AirSpeedAt(n, open);
-                    hc = WaterConvection(OpenLiquidAt(n.Item.Body.Position), n.Across > 0 ? n.Across : Math.Sqrt(n.Area / Math.PI), n.T, _ambient, v);
+                    hc = WaterConvection(OpenLiquidAt(n.Item.Body.Position), across, n.T, _ambient, v, rest, n.Ball);
                     hr = 0;
                 }
 

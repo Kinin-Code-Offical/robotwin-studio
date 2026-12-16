@@ -144,11 +144,15 @@ Related: `--overlap-report <file>` builds every world template and lists parts t
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes and pull requests to `main` (`windows-latest`):
+`.github/workflows/ci.yml` runs in two forms.
 
-1. checks that `global.json` exists and no build artifacts are tracked;
-2. `dotnet restore`, `dotnet build -c Release`, `dotnet test -c Release`;
-3. runs `RobotWinStudio.exe --selftest` and fails the job if it does not pass.
+**Quick**, on every push to `main`: the build, Studio's tests, the golden traces and benchmark worlds, the Python client, the checks of the documents, `RobotWinStudio.exe --selftest`, the render test and the Docker image.
+
+**Full**, every night, on pull requests and by hand: besides those, all of the core's tests (the fast ones in four parts and the slow ones in four, side by side), the whole solution on Windows, the validation page's numbers, ROS 2, MoveIt, Nav2 and ESP-IDF. Start it before a release:
+
+```powershell
+gh workflow run CI --ref main
+```
 
 ## Legacy test suites
 

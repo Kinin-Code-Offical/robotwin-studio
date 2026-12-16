@@ -469,7 +469,7 @@ namespace RobotTwin.CoreSim.Tests
             // the analogy over its five faces in the air (not the one on the floor), with the still air's h over the 60 mm block
             // (Churchill and Chu at its temperature)
             const double side = 0.06;
-            double ts = cold.TemperatureOf(block.Id), hc = ConvectionReference.StillAir(side, ts, room, rh);
+            double ts = cold.TemperatureOf(block.Id), hc = ConvectionReference.StillAir(side, ts, room, rh, ConvectionReference.CubeAtRest);
             double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(room, 101325, rh);
             double alpha = (0.0241 + 7.6e-5 * ts) / (rho * 1006);
             double hm = hc / (rho * 1006 * Math.Pow(alpha / LiquidKind.Water.VapourDiffusivity, 2.0 / 3));

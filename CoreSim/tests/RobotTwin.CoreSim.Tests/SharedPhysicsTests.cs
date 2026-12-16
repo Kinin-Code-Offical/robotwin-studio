@@ -190,9 +190,9 @@ namespace RobotTwin.CoreSim.Tests
             {
                 p.Advance(dt, null);
                 double tk = t + 273.15, ta = 293.15;
-                // [convection] still air over a 20 mm cube by Churchill and Chu's correlation at its temperature now
+                // [convection] still air over a 20 mm cube by Churchill and Chu's correlation at its temperature now, over its own share at rest
                 // [malzeme-sicaklik] its c_p at its temperature (EN 1993-1-2)
-                t -= (ConvectionReference.StillAir(0.02, t, 20) + steel.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta)) * area * (t - 20) * dt / (c * steel.SpecificHeatAt(t) / steel.SpecificHeat);
+                t -= (ConvectionReference.StillAir(0.02, t, 20, 0, ConvectionReference.CubeAtRest) + steel.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta)) * area * (t - 20) * dt / (c * steel.SpecificHeatAt(t) / steel.SpecificHeat);
             }
 
             double model = p.TemperatureOf(cube.Id);

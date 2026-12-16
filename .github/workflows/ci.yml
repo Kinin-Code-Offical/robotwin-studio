@@ -1,10 +1,16 @@
 name: CI
 
+# [ci-hizli] A push to main runs the quick jobs only (build, Studio's tests, the golden traces and benchmark worlds, the
+# checks of the documents, the self-test). Everything else, over 450 test-minutes, runs at night and by hand before a
+# release: gh workflow run CI --ref main
 on:
   push:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +21,7 @@ permissions:
 # The group's name moved on ("-2") on 7 December: GitHub left one run queued in the old group with no jobs (816255ce),
 # not cancellable, and every later push to main waited behind it.
 concurrency:
-  group: ci-2-${{ github.ref }}
+  group: ci-2-${{ github.ref }}-${{ github.event_name == 'push' && 'quick' || 'full' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -24,7 +30,46 @@ jobs:
   linux:
     name: Core, Headless & Python (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 120   # [ci] the tests over 150 s each run in linux-slow beside this job (Speed=Slow); 310 test-minutes in one job ran past this limit
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the core's tests and the headless tool
+        run: |
+          dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
+          dotnet build tools/RobotWin.Headless/RobotWin.Headless.csproj -c Release
+
+      - name: Golden traces, benchmark worlds and the event codes
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --filter "Speed!=Slow&(FullyQualifiedName~GoldenTrace|FullyQualifiedName~BenchmarkWorld|FullyQualifiedName~EventCodes)"
+
+      - name: Python client tests (they start the headless tool)
+        run: python3 -m unittest discover -s python/tests -v
+
+  # [ci-hizli] The rest of the core's fast tests in four parts of about equal length (a job has four cores: the 205
+  # test-minutes took 67 min in one). "s-z" is the others' complement, so every test runs in exactly one part.
+  linux-fast:
+    name: Core, fast tests (Linux, ${{ matrix.part }})
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: analysis
+            filter: 'Speed!=Slow&FullyQualifiedName~CoreSim.Tests.Analysis.'
+          - part: a-l
+            filter: 'Speed!=Slow&FullyQualifiedName!~CoreSim.Tests.Analysis.&(FullyQualifiedName~CoreSim.Tests.A|FullyQualifiedName~CoreSim.Tests.B|FullyQualifiedName~CoreSim.Tests.C|FullyQualifiedName~CoreSim.Tests.D|FullyQualifiedName~CoreSim.Tests.E|FullyQualifiedName~CoreSim.Tests.F|FullyQualifiedName~CoreSim.Tests.G|FullyQualifiedName~CoreSim.Tests.H|FullyQualifiedName~CoreSim.Tests.I|FullyQualifiedName~CoreSim.Tests.J|FullyQualifiedName~CoreSim.Tests.K|FullyQualifiedName~CoreSim.Tests.L)'
+          - part: m-r
+            filter: 'Speed!=Slow&(FullyQualifiedName~CoreSim.Tests.M|FullyQualifiedName~CoreSim.Tests.N|FullyQualifiedName~CoreSim.Tests.O|FullyQualifiedName~CoreSim.Tests.P|FullyQualifiedName~CoreSim.Tests.Q|FullyQualifiedName~CoreSim.Tests.R)'
+          - part: s-z
+            filter: 'Speed!=Slow&FullyQualifiedName!~CoreSim.Tests.A&FullyQualifiedName!~CoreSim.Tests.B&FullyQualifiedName!~CoreSim.Tests.C&FullyQualifiedName!~CoreSim.Tests.D&FullyQualifiedName!~CoreSim.Tests.E&FullyQualifiedName!~CoreSim.Tests.F&FullyQualifiedName!~CoreSim.Tests.G&FullyQualifiedName!~CoreSim.Tests.H&FullyQualifiedName!~CoreSim.Tests.I&FullyQualifiedName!~CoreSim.Tests.J&FullyQualifiedName!~CoreSim.Tests.K&FullyQualifiedName!~CoreSim.Tests.L&FullyQualifiedName!~CoreSim.Tests.M&FullyQualifiedName!~CoreSim.Tests.N&FullyQualifiedName!~CoreSim.Tests.O&FullyQualifiedName!~CoreSim.Tests.P&FullyQualifiedName!~CoreSim.Tests.Q&FullyQualifiedName!~CoreSim.Tests.R'
 
     steps:
       - uses: actions/checkout@v6
@@ -40,19 +85,17 @@ jobs:
           dotnet build tools/RobotWin.Headless/RobotWin.Headless.csproj -c Release
 
       - name: Core tests (the slow ones run in linux-slow)
-        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --filter "Speed!=Slow"
-
-      - name: Python client tests (they start the headless tool)
-        run: python3 -m unittest discover -s python/tests -v
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --filter "${{ matrix.filter }}"
 
   # [ci] The core's tests that take over 150 s each on this runner ([Trait("Speed", "Slow")]: a minute of rocking water, the
   # crack study, a hundred repeated runs, the FSI benchmarks …), in a job of their own beside the rest: together they took
   # two thirds of the 310 test-minutes, and one job running everything was cancelled at its two-hour limit.
-  # Two parts since 12-08: the two puddles of SurfaceTensionValidationTests run one after the other (one class), 44 + 14 min
+  # The puddles on their own since 12-08: the two puddles of SurfaceTensionValidationTests run one after the other (one class), 44 + 14 min
   # beside the rest; on a slower runner the pair passed 2 h and the job was cancelled with every test green. The parts'
   # filters are each other's complement, so every slow test runs in exactly one of them.
   linux-slow:
     name: Core, slow tests (Linux, ${{ matrix.part }})
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -61,8 +104,12 @@ jobs:
         include:
           - part: puddles
             filter: 'Speed=Slow&FullyQualifiedName~SurfaceTensionValidationTests'
+          - part: liquids
+            filter: 'Speed=Slow&(FullyQualifiedName~.LiquidTests|FullyQualifiedName~LiquidSpinTests|FullyQualifiedName~PumpLoopTests)'
+          - part: air
+            filter: 'Speed=Slow&(FullyQualifiedName~FsiTests|FullyQualifiedName~DuctFlowTests|FullyQualifiedName~WorldAir3DTests)'
           - part: rest
-            filter: 'Speed=Slow&FullyQualifiedName!~SurfaceTensionValidationTests'
+            filter: 'Speed=Slow&FullyQualifiedName!~SurfaceTensionValidationTests&FullyQualifiedName!~.LiquidTests&FullyQualifiedName!~LiquidSpinTests&FullyQualifiedName!~PumpLoopTests&FullyQualifiedName!~FsiTests&FullyQualifiedName!~DuctFlowTests&FullyQualifiedName!~WorldAir3DTests'
 
     steps:
       - uses: actions/checkout@v6
@@ -84,6 +131,7 @@ jobs:
   # official ROS image; the world's /clock goes into the ROS graph and the node's time follows it (RealRosTests).
   ros2:
     name: Real ROS 2 (rosbridge, use_sim_time)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -118,6 +166,7 @@ jobs:
   # [d18-5] MoveIt itself plans a joint goal for the world's arm (OMPL, KDL) and executes it through RobotWin's FollowJointTrajectory server
   moveit:
     name: MoveIt on the world's arm
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 50
 
@@ -150,6 +199,7 @@ jobs:
   # [d18-5] Nav2 itself drives the world's rover to a NavigateToPose goal (its stock planner, controller and BT navigator on /odom, /tf, /scan)
   nav2:
     name: Nav2 drives the world's rover
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 50
 
@@ -183,6 +233,7 @@ jobs:
   # emulated ESP32 of a circuit (RealIdfTests): its console out of UART0 and its GPIO2 blinking.
   espidf:
     name: ESP-IDF program on the emulated ESP32
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
@@ -301,15 +352,22 @@ jobs:
 
       # [d10-11] An independent STEP kernel for RealStepTests: gmsh's own Open CASCADE build, from PyPI.
       - name: Independent STEP reader (gmsh)
+        if: github.event_name != 'push'
         run: python -m pip install --quiet gmsh==4.13.1
 
+      - name: Studio's tests
+        if: github.event_name == 'push'
+        run: dotnet test Studio/RobotWin.Studio.Tests -c Release --no-build --verbosity normal
+
       - name: Test
+        if: github.event_name != 'push'
         env:
           ROBOTWIN_VALIDATION_DIR: ${{ github.workspace }}/validation-records   # [d21-1b] the validation page's rows, as the tests measured them
           RW_STEP_PYTHON: python   # [d10-11] tools/step/step_reference.py with gmsh
         run: dotnet test RobotWinStudio.sln -c Release --no-build --verbosity normal --filter "Speed!=Slow"   # [ci] the slowest core tests run in linux-slow
 
       - name: The validation page's numbers are the tests' own (docs rows marked <!--v:id-->)
+        if: github.event_name != 'push'
         run: python tools/scripts/validation_tables.py --check validation-records
 
       - name: Self-test (examples, simulation, PCB, DRC)
@@ -321,6 +379,7 @@ jobs:
           if ($p.ExitCode -ne 0) { exit 1 }
 
       - name: Performance check (every world template against tools/perf/baseline.json; a warning, never a failure)
+        if: github.event_name != 'push'
         shell: pwsh
         continue-on-error: true
         timeout-minutes: 30
@@ -331,6 +390,7 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Output "::warning::Performance regression: see the report above"; exit 1 }
 
       - name: Smoothness of two live worlds (how evenly they move, how soon a control shows; a warning, never a failure)
+        if: github.event_name != 'push'
         shell: pwsh
         continue-on-error: true
         timeout-minutes: 10
