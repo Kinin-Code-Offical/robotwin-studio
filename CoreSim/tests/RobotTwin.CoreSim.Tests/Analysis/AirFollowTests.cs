@@ -76,7 +76,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine(moving.Note);
             Assert.StartsWith("Gerçek hava, zamanla: uçanla giden", moving.Note);
             Assert.StartsWith("Gerçek hava, zamanla: dünyaya sabit", fixedBox.Note);
-            Assert.True(moving.Last.Nx * moving.Last.Ny * moving.Last.Nz < 1.05 * fixedBox.Last.Nx * fixedBox.Last.Ny * fixedBox.Last.Nz);   // the room round it is most of both; a farther fall's gain is AFarFall…'s
+            double Room(CfdResult f) => f.Nx * f.Ny * f.Nz * Math.Pow(f.Dx, 3);
+            Assert.True(Room(moving.Last) < 1.05 * Room(fixedBox.Last));   // the room round it is most of both; a farther fall's gain is AFarFall…'s
             double fell = 0.5 * 9.81 * moving.Last.Time * moving.Last.Time;
             Assert.InRange(moving.First.Origin.Z - moving.Last.Origin.Z, fell - 2 * moving.Last.Dx, fell + 2 * moving.Last.Dx);
             Assert.Equal(fixedBox.First.Origin.Z, fixedBox.Last.Origin.Z, 9);
@@ -105,6 +106,108 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"{x * 1000} × {y * 1000} × {z * 1000} mm: {taken * 1000:F1} mN, by its Cd {theory * 1000:F1}; cell {r.AeroFrames[^1].Dx * 1000:F1} mm");
             if (x == y) ValidationRecord.Row("cfd.render-cube", theory * 1000, taken * 1000, "mN", 1, 0);
             Assert.InRange(taken / theory, x == y ? 0.85 : 0.72, 1.25);   // the solver's own plate is a fifth under Hoerner's (cfd.plate)
+        }
+
+        /// <summary>
+        /// [hava-ince] A block going through still air at 2 m/s, its box with it, is pushed as one standing in a 2 m/s wind: the momentum of
+        /// the air in the cells it goes into and leaves is its own, and both of the finer box's steps count (with neither it felt 0.65 of it).
+        /// </summary>
+        [Fact]
+        public void GoingThroughTheAirIsStandingInTheWind()
+        {
+            double Push(bool goes)
+            {
+                var w = new WorldDocument();
+                var o = w.AddBody("box", 0.02, 0.03, 0.04, new WorldPose { Z = 0.5 }, "ÇELİK");
+                w.Environment.Gravity = 0;
+                if (goes) o.Parameters["launch"] = "2";
+                else
+                {
+                    o.IsStatic = true;
+                    w.Environment.WindX = -2;
+                }
+
+                var r = AnalysisRun.Run(w, new AnalysisSettings
+                {
+                    Preset = AnalysisPreset.Custom, Duration = 0.2, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false, Aero = true, Aero3D = true, AeroResolution = 12, AeroFollow = true
+                });
+                return -r.AeroFrames.Skip(r.AeroFrames.Count / 3).Average(f => f.Force.X);
+            }
+
+            double stands = Push(false), goes = Push(true);
+            _out.WriteLine($"standing in the wind {stands * 1000:F2} mN, going through still air {goes * 1000:F2} mN");
+            ValidationRecord.Row("cfd.render-moving", stands * 1000, goes * 1000, "mN", 2, 0);
+            Assert.InRange(goes / stands, 0.88, 1.12);
+        }
+
+        /// <summary>
+        /// [hava-ince] The finer box's air is kept beside the whole box's and read where it lies: finer by the parts, the larger one's away from
+        /// them, no jump where one passes into the other, and the same from a saved recording.
+        /// </summary>
+        [Fact]
+        public void TheFinerAirIsKeptAndReadByTheParts()
+        {
+            var w = new WorldDocument();
+            w.Environment.WindX = 5;
+            w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.5 }, "ÇELİK").IsStatic = true;
+            var r = AnalysisRun.Run(w, new AnalysisSettings
+            {
+                Preset = AnalysisPreset.Custom, Duration = 0.1, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false, Aero = true, Aero3D = true, AeroResolution = 12
+            });
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"rw-hava-{Guid.NewGuid():N}.rwanalysis");
+            try
+            {
+                r.Save(path);
+                var frame = r.AeroFrames[^1];
+                var (field, saved) = (AirField.Of(frame)!, AirField.Of(AnalysisResult.Load(path).AeroFrames[^1])!);
+                var near = frame.Near!;
+                Assert.Equal(frame.Dx / 2, near.Dx, 12);
+                Vec3 side = new Vec3(0, 0.035, 0.5), away = frame.Origin + new Vec3(1, 1, 1) * (2 * frame.Dx);
+                Assert.True(field.ScaleAt(side) < 0.75 * field.Scale);
+                Assert.Equal(field.Scale, field.ScaleAt(away), 12);
+                double edge = near.Origin.X + near.Nx * near.Dx, jump = 0, was = double.NaN;
+                for (int k = -40; k <= 40; k++)
+                {
+                    var at = new Vec3(edge + k * 1e-3, 0.03, 0.5);
+                    if (!field.TrySample(at, out var v, out double p, out _)) continue;
+                    Assert.True(saved.TrySample(at, out var kept, out double q, out _));
+                    Assert.Equal(v.X, kept.X, 6);
+                    Assert.Equal(p, q, 4);
+                    if (!double.IsNaN(was)) jump = Math.Max(jump, Math.Abs(v.X - was));
+                    was = v.X;
+                }
+
+                _out.WriteLine($"cell {frame.Dx * 1000:F1} and {near.Dx * 1000:F1} mm, kept at {field.Scale * 1000:F1} and {field.ScaleAt(side) * 1000:F1} mm; largest step across the finer box's face {jump:F2} m/s a millimetre");
+                Assert.True(jump < 0.5, $"{jump}");
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+
+        /// <summary>
+        /// [hava-ince] Round bodies in the same wind: a 50 mm ball (Cd 0.45) and an upright 20 × 100 mm cylinder (Cd 0.74, five diameters
+        /// long). Cells half as large round the part in half the steps, for the same work: in one box of equal cells the ball took
+        /// 1.7 times its drag and the cylinder 1.9 times.
+        /// </summary>
+        [Theory]
+        [InlineData("sphere", 0.05, 0.05, 0.05, 0.45, 0.0019635)]
+        [InlineData("cylinder", 0.02, 0.02, 0.1, 0.74, 0.002)]
+        public void RoundBodiesTakeTheirDragInTheFinerBox(string shape, double x, double y, double z, double cd, double area)
+        {
+            var w = new WorldDocument();
+            w.Environment.WindX = 5;
+            w.AddBody(shape, x, y, z, new WorldPose { Z = 0.5 }, "ÇELİK").IsStatic = true;
+            var r = AnalysisRun.Run(w, new AnalysisSettings
+            {
+                Preset = AnalysisPreset.Custom, Duration = 0.3, OutputRate = 200, Accuracy = AccuracyPreset.Standard, Firmware = false, Aero = true, Aero3D = true
+            });
+            Assert.NotEmpty(r.AeroFrames);
+            double theory = 0.5 * 1.2 * 25 * cd * area, taken = r.AeroFrames.Skip(r.AeroFrames.Count / 2).Average(f => f.Force.X);
+            _out.WriteLine($"{shape}: {taken * 1000:F1} mN, by its Cd {theory * 1000:F1}; cell {r.AeroFrames[^1].Dx * 1000:F1} mm");
+            Assert.Contains(r.AeroFrames[0].Notes, n => n.Contains("yarı boy hücreli"));
+            Assert.InRange(taken / theory, 0.8, 1.45);   // (the cylinder, five of the finer cells across, the farther off)
         }
 
         /// <summary>

@@ -54,11 +54,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
         }
 
-        /// <summary>The body's force in coarse lattice units (from the fine box: its lattice force / 4).</summary>
-        public double BodyFx => Fine.BodyFx / 4;
+        /// <summary>
+        /// The body's force in coarse lattice units (from the fine box: its lattice force / 4), the mean of the last coarse step's two fine ones
+        /// ([hava-ince] a moving wall goes on before the first of them, whose push is not the second's).
+        /// </summary>
+        public double BodyFx { get; private set; }
 
-        public double BodyFy => Fine.BodyFy / 4;
-        public double BodyFz => Fine.BodyFz / 4;
+        public double BodyFy { get; private set; }
+        public double BodyFz { get; private set; }
 
         /// <summary>The fine cell's index containing coarse position (x, y, z), or −1 outside the fine box.</summary>
         public bool InFine(double x, double y, double z) =>
@@ -72,10 +75,34 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             Array.Copy(Coarse.Uy, _prevUy, _prevUy.Length);
             Array.Copy(Coarse.Uz, _prevUz, _prevUz.Length);
             Coarse.Step();
+            (BodyFx, BodyFy, BodyFz) = (0, 0, 0);
             for (int k = 1; k <= 2; k++)
             {
                 FillFaces(k / 2.0);
+                Fine.FieldsBack = k == 2;
                 Fine.Step();
+                (BodyFx, BodyFy, BodyFz) = (BodyFx + Fine.BodyFx / 8, BodyFy + Fine.BodyFy / 8, BodyFz + Fine.BodyFz / 8);
+            }
+        }
+
+        /// <summary>
+        /// [hava-ince] Both boxes go by whole cells of the coarse one, the air staying where it is (<see cref="Lbm3D.Shift"/>); the fine
+        /// cells that come in take the coarse air there.
+        /// </summary>
+        public void Shift(int sx, int sy, int sz)
+        {
+            Coarse.Shift(sx, sy, sz);
+            (Fine.AmbientX, Fine.AmbientY, Fine.AmbientZ) = (Coarse.AmbientX, Coarse.AmbientY, Coarse.AmbientZ);
+            Fine.Shift(2 * sx, 2 * sy, 2 * sz);
+            int nx = Fine.Nx, ny = Fine.Ny, nz = Fine.Nz;
+            for (int z = 0; z < nz; z++)
+            for (int y = 0; y < ny; y++)
+            for (int x = 0; x < nx; x++)
+            {
+                int ox = x + 2 * sx, oy = y + 2 * sy, oz = z + 2 * sz;
+                if (ox >= 0 && oy >= 0 && oz >= 0 && ox < nx && oy < ny && oz < nz) continue;
+                var (_, ux, uy, uz) = At(x, y, z, 1);
+                Fine.SetCell(x, y, z, ux, uy, uz);
             }
         }
 
@@ -88,11 +115,17 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             var nest = Fine.Nest!;
             int nx = Fine.Nx, ny = Fine.Ny, nz = Fine.Nz;
-            for (int z = 0; z < nz; z++)
-            for (int y = 0; y < ny; y++)
-            for (int x = 0; x < nx; x++)
+            System.Threading.Tasks.Parallel.For(0, nz, z =>
             {
-                if (x > 0 && y > 0 && z > 0 && x < nx - 1 && y < ny - 1 && z < nz - 1) continue;
+                for (int y = 0; y < ny; y++)
+                {
+                    bool face = z == 0 || y == 0 || z == nz - 1 || y == ny - 1;
+                    for (int x = 0; x < nx; x += face ? 1 : nx - 1) Fill(x, y, z);
+                }
+            });
+
+            void Fill(int x, int y, int z)
+            {
                 // the air just outside: half a fine cell beyond the face along each axis the cell touches
                 double gx = x + (x == 0 ? -0.5 : x == nx - 1 ? 0.5 : 0), gy = y + (y == 0 ? -0.5 : y == ny - 1 ? 0.5 : 0), gz = z + (z == 0 ? -0.5 : z == nz - 1 ? 0.5 : 0);
                 var (rho, ux, uy, uz) = At(gx, gy, gz, t);

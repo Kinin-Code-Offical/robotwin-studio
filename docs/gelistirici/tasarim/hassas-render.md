@@ -204,8 +204,13 @@ Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı
   sıcaklıklar dünyanın kendi ağından; yalnız baskı devre kartının yüzey haritası ayrıca çözülür.
 - **Hava.** Kutu parçaların çevresinde yarım boy yer bırakıyordu; hava dolanamıyor, küpün kuvveti 1,9 katına çıkıyordu. Küpte kenar payına göre: 0,5 boy 76,0 mN, 1 boy
   54,9, 1,5 boy 42,3, 2 boy 38,1, 3 boy 38,2 (kuram 39,4). Kutu artık iki boy yanlarda, dört boy arkada. Aynı bütçede hücre 2,8 mm'den 4,3'e büyüyor ama küpte fark kuramın
-  %7'sine, levhada %16'sına, uzun kutuda %9'una iniyor. Küre (+%59) ve ince silindir (+%88) çaplarındaki 12 ve 3 hücreyle hâlâ fazla: çözücünün yerel ince ızgarası (`LbmNest`)
-  render'a bağlanınca düzelir.
+  %7'sine, levhada %16'sına, uzun kutuda %9'una iniyor. Küre (+%59) ve ince silindir (+%88) çaplarındaki 12 ve 3 hücreyle hâlâ fazlaydı.
+- **Parçaların çevresinde ince hava.** Kutunun içinde, parçaların yarım boy çevresini ve bir boy arkasını tutan ikinci bir kutu (`LbmNest`), yarı hücre ve yarı adımla
+  çözülür; iş bütçesi ikisine paylaştırılır ve yalnız bir kazancı varsa kurulur. Kuvvet ondan okunur. Standart doğrulukta küre 22,6'dan 16,2 mN'a (kuram 13,3), silindir
+  43,1'den 27,3'e (22,2) iner; küp 42,4 (39,4), levha 125,9 (112,3), uzun kutu 30,5 (33,8). Küre doğrulukla yakınsar: 18,1, 16,2, 15,5 mN. Süre işlemcide 1,5, ekran
+  kartında 1,7 katıdır. Kayıt ince kutunun alanını da saklar (`CfdResult.Near`); kesit, akım çizgisi ve duman parçanın yanında onu okur.
+- **Giden parça.** Aynı blok rüzgârda dururken ve aynı hızla durgun havada giderken aynı itişi almalı. Almıyordu (tek kutuda 0,8–0,9): parçanın örttüğü hücrelerin havasının
+  momentumu ve bıraktıklarına verdiği kuvvete yazılmıyordu. Artık 3,53 ve 3,52 mN (`AirGrid.TakeSwept`).
 - Her şey sabitken (rüzgârda bir direk) hava hiç çözülmüyordu; duran parçanın kuvveti sıfır yazılıyordu.
 
 ## Sıradaki kararlar

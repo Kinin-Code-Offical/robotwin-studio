@@ -115,6 +115,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
         }
 
+        /// <summary>[hava-ince] Whether a step on the GPU brings the fields back; off for a step whose air nobody reads before the next.</summary>
+        internal bool FieldsBack { get; set; } = true;
+
         internal int[]? WallBaseArray => _wallBase;
 
         internal float[] WallArray => _wall;
@@ -146,7 +149,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private readonly IGpuKernel _step, _slices, _pieces, _edit, _shift;
         private IGpuBuffer _src, _dst;
         private readonly IGpuBuffer _cells, _macro, _linkOf, _sliceStart;
-        private IGpuBuffer _wall, _links, _linkCell, _sums, _ops;
+        private IGpuBuffer _wall, _links, _linkCell, _sums, _ops, _nestAir;
+        private int[]? _nestCells, _nestAt;
+        private float[] _nestUp = Array.Empty<float>();
         private readonly Cell[] _cellData;
         private readonly bool[] _dirty;
         private readonly List<Op> _pending = new List<Op>();
@@ -154,7 +159,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         // what the GPU holds now, to send only the blocks that changed
         private bool[]? _solidSent, _maskSent;
         private int[]? _wallBaseSent, _ownerSent;
-        private float[]? _wdSent, _wvSent, _nestSent, _wallSent;
+        private float[]? _wdSent, _wvSent, _wallSent;
         private readonly bool[] _fieldsDirty;   // blocks of Rho/Ux/Uy/Uz the CPU changed (a cell uncovered, the box shifted)
         private readonly int[] _linkOfData;
         private bool _perZSent;
@@ -168,8 +173,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             public int WallBase;
             public int Owner;
             public float Wd;
-            public float Wx, Wy, Wz, Pad;
-            public float NestRho, NestUx, NestUy, NestUz;
+            public float Wx, Wy, Wz;
+            public int NestAt;   // the cell's place in the nested box's entering air; −1 off its faces
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -212,6 +217,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 _linkCell = Keep(device.CreateBuffer(64, 4));
                 _sums = Keep(device.CreateBuffer(3 * lbm.Nz, 4));
                 _ops = Keep(device.CreateBuffer(64, Marshal.SizeOf<Op>()));
+                _nestAir = Keep(device.CreateBuffer(1, 16));
             }
             catch
             {
@@ -271,7 +277,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             for (int s = 0; s < count; s++)
             {
                 if ((s & 7) == 0) cancel.ThrowIfCancellationRequested();
-                Run(_step, _n, c, _src, _dst, _cells, _wall, _macro, _linkOf, _links);
+                Run(_step, _n, c, _src, _dst, _cells, _wall, _macro, _linkOf, _links, _nestAir);
                 (_src, _dst) = (_dst, _src);
             }
 
@@ -328,7 +334,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             Mark(l.Owner, ref _ownerSent, 1);
             Mark(l.WallBaseArray == null ? l.WallDistance : null, ref _wdSent, 1);
             Mark(l.WallVelocity, ref _wvSent, 3);
-            Mark(l.Nest, ref _nestSent, 4);
+            SyncNest();
             for (int c = 0; c < _chunks; c++)
             {
                 if (!_dirty[c]) continue;
@@ -372,6 +378,37 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (solid || l.PeriodicZ != _perZSent) Links();
         }
 
+        /// <summary>[hava-ince] The air entering a nested box: its faces' cells only, in a buffer of their own (the whole box's cells went up for it twice a coarse step).</summary>
+        private void SyncNest()
+        {
+            var l = _lbm;
+            if ((l.Nest != null) != (_nestAt != null))
+            {
+                _nestAt = null;
+                _nestCells = null;
+                for (int c = 0; c < _chunks; c++) _dirty[c] = true;
+                if (l.Nest == null) return;
+                var faces = new List<int>();
+                _nestAt = new int[_n];
+                for (int i = 0; i < _n; i++)
+                {
+                    int x = i % l.Nx, y = i / l.Nx % l.Ny, z = i / (l.Nx * l.Ny);
+                    bool face = x == 0 || y == 0 || z == 0 || x == l.Nx - 1 || y == l.Ny - 1 || z == l.Nz - 1;
+                    _nestAt[i] = face ? faces.Count : -1;
+                    if (face) faces.Add(i);
+                }
+
+                _nestCells = faces.ToArray();
+                _nestUp = new float[4 * _nestCells.Length];
+                _nestAir.Dispose();
+                _nestAir = _device.CreateBuffer(_nestCells.Length, 16);
+            }
+
+            if (l.Nest is not { } nest) return;
+            for (int k = 0; k < _nestCells!.Length; k++) Array.Copy(nest, 4 * _nestCells[k], _nestUp, 4 * k, 4);
+            _device.Upload<System.Numerics.Vector4>(_nestAir, MemoryMarshal.Cast<float, System.Numerics.Vector4>(_nestUp));
+        }
+
         private Cell Build(int i)
         {
             var cell = new Cell
@@ -379,21 +416,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 SolidMask = (_solidSent![i] ? 1u : 0u) | (_maskSent == null || _maskSent[i] ? 2u : 0u),
                 WallBase = _wallBaseSent != null ? _wallBaseSent[i] : -1,
                 Owner = _ownerSent != null ? _ownerSent[i] : -1,
-                Wd = _wdSent != null ? _wdSent[i] : 0
+                Wd = _wdSent != null ? _wdSent[i] : 0,
+                NestAt = _nestAt != null ? _nestAt[i] : -1
             };
             if (_wvSent != null)
             {
                 cell.Wx = _wvSent[3 * i];
                 cell.Wy = _wvSent[3 * i + 1];
                 cell.Wz = _wvSent[3 * i + 2];
-            }
-
-            if (_nestSent != null)
-            {
-                cell.NestRho = _nestSent[4 * i];
-                cell.NestUx = _nestSent[4 * i + 1];
-                cell.NestUy = _nestSent[4 * i + 2];
-                cell.NestUz = _nestSent[4 * i + 3];
             }
 
             return cell;
@@ -516,10 +546,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private void Fetch(byte[] constants)
         {
             var l = _lbm;
-            _device.Download<float>(_macro, l.Rho, 0);
-            _device.Download<float>(_macro, l.Ux, _n);
-            _device.Download<float>(_macro, l.Uy, 2 * _n);
-            _device.Download<float>(_macro, l.Uz, 3 * _n);
+            if (l.FieldsBack)
+            {
+                _device.Download<float>(_macro, l.Rho, 0);
+                _device.Download<float>(_macro, l.Ux, _n);
+                _device.Download<float>(_macro, l.Uy, 2 * _n);
+                _device.Download<float>(_macro, l.Uz, 3 * _n);
+            }
+
             int nz = l.Nz, pieces = l.Owner != null ? Math.Max(0, l.Pieces) : 0;
             int size = 3 * nz + nz * pieces * 6;
             if (_sums.Count < size)
@@ -618,7 +652,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public void Dispose()
         {
-            foreach (var d in new IDisposable[] { _step, _slices, _pieces, _edit, _shift, _src, _dst, _cells, _macro, _linkOf, _sliceStart, _wall, _links, _linkCell, _sums, _ops })
+            foreach (var d in new IDisposable[] { _step, _slices, _pieces, _edit, _shift, _src, _dst, _cells, _macro, _linkOf, _sliceStart, _wall, _links, _linkCell, _sums, _ops, _nestAir })
                 d.Dispose();
         }
 
@@ -671,7 +705,7 @@ uint CellOf(uint3 id) { return id.y * RowThreads + id.x; }
 #define F_ZZ0 32768u
 #define F_ZZ1 65536u
 
-struct Cell { uint SolidMask; int WallBase; int Owner; float Wd; float Wx; float Wy; float Wz; float Pad; float NestRho; float NestUx; float NestUy; float NestUz; };
+struct Cell { uint SolidMask; int WallBase; int Owner; float Wd; float Wx; float Wy; float Wz; int NestAt; };
 
 int Axis(int axis, int q) { return axis == 0 ? CX[q] : axis == 1 ? CY[q] : CZ[q]; }
 
@@ -734,6 +768,7 @@ RWStructuredBuffer<float> Wall : register(u3);
 RWStructuredBuffer<float> Macro : register(u4);
 RWStructuredBuffer<int> LinkOf : register(u5);
 RWStructuredBuffer<float4> Links : register(u6);
+RWStructuredBuffer<float4> NestAir : register(u7);
 
 // The population arriving at cell i along q: streamed from its neighbour, or what the boundary it comes through gives
 // (zou gathers the pressure faces met: x−, x+, y−, y+, z−, z+). A link into a solid also leaves its force in Links. One
@@ -748,7 +783,11 @@ float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int 
         int sx = x - CX[q], sy = y - CY[q], sz = z - CZ[q];
         if ((Flags & F_PERZ) != 0) { if (sz < 0) sz += nz; else if (sz >= nz) sz -= nz; }
         bool outside = sx < 0 || sx >= nx || sy < 0 || sy >= ny || sz < 0 || sz >= nz;
-        if ((Flags & F_NEST) != 0 && outside) return Eq(q, me.NestRho, me.NestUx, me.NestUy, me.NestUz);
+        if ((Flags & F_NEST) != 0 && outside)
+        {
+            float4 air = NestAir[max(0, me.NestAt)];
+            return Eq(q, air.x, air.y, air.z, air.w);
+        }
         if ((Flags & F_SLIP) != 0 && sz < 0)
         {
             // the free-slip ground, before a world box's far field: a box asked for a slip floor has it as its ground

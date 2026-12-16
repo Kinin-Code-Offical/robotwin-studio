@@ -461,8 +461,9 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 
 | Ölçüm | Teori / kaynak | Simülasyon | Mutlak hata | Bağıl hata | Tolerans |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:cfd.block-fall-->40 × 30 × 20 mm blok 0,2 s düşer, havanın ona kuvveti (½ρv²·Cd·A, Cd 1,05) | 2,91 mN | 2,72 mN | −0,19 mN | −6 % | ±40 % |
-| <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 40,1 mN | +0,7 mN | +2 % | −15 / +25 % |
+| <!--v:cfd.block-fall-->40 × 30 × 20 mm blok 0,2 s düşer, havanın ona kuvveti (½ρv²·Cd·A, Cd 1,05) | 2,91 mN | 2,89 mN | −0,02 mN | −1 % | ±40 % |
+| <!--v:cfd.render-moving-->Render'da durgun havada 2 m/s ile giden 20 × 30 × 40 mm blok: aynı bloğun 2 m/s rüzgârda dururken aldığı kuvvet | 3,53 mN | 3,52 mN | −0,02 mN | ≈0 % | ±12 % |
+| <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 42,0 mN | +2,6 mN | +7 % | −15 / +25 % |
 | <!--v:cfd.still-->Rüzgârsız dünyada yerde duran parça: hava akışı | yok | yok | — | — | hiç akış karesi yok |
 | <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,08 m/s | 6,51 m/s | +0,43 m/s | +7 % | −50 / +60 %, kararlı |
 

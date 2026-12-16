@@ -13,6 +13,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>The flow's finest scale (m): a particle spacing, a grid cell. Streamlines step a fraction of it.</summary>
         double Scale { get; }
 
+        /// <summary>[hava-ince] The scale at a place, where the flow is solved finer in one part of it than in another.</summary>
+        double ScaleAt(Vec3 p) => Scale;
+
         bool TrySample(Vec3 p, out Vec3 velocity, out double pressure, out double fraction);
     }
 
@@ -44,9 +47,10 @@ namespace RobotTwin.CoreSim.Analysis
             if (!Inside(f, seed, out var v0)) return line;
             line.Add((seed, v0.Length));
             var p = seed;
-            double ds = stepOfScale * f.Scale, travelled = 0;
+            double travelled = 0;
             for (int n = 0; n < maxSteps; n++)
             {
+                double ds = stepOfScale * f.ScaleAt(p);
                 // by arc length: each step a fixed distance along the flow, so slow fluid is traced as far as fast
                 Vec3 Dir(Vec3 at, out bool ok)
                 {
@@ -107,7 +111,6 @@ namespace RobotTwin.CoreSim.Analysis
         public static double[] VorticitySection(IFlowField f, Vec3 origin, Vec3 u, Vec3 v, int nu, int nv)
         {
             var curl = new double[nu * nv];
-            double h = Math.Max(1e-6, f.Scale);
             bool At(Vec3 p, out Vec3 w)
             {
                 bool ok = f.TrySample(p, out w, out _, out double fraction);
@@ -118,6 +121,7 @@ namespace RobotTwin.CoreSim.Analysis
                 for (int i = 0; i < nu; i++)
                 {
                     var p = origin + u * ((i + 0.5) / nu) + v * ((j + 0.5) / nv);
+                    double h = Math.Max(1e-6, f.ScaleAt(p));
                     if (!At(p, out _) || !At(p + Vec3.UnitX * h, out var xp) || !At(p - Vec3.UnitX * h, out var xm) || !At(p + Vec3.UnitY * h, out var yp)
                         || !At(p - Vec3.UnitY * h, out var ym) || !At(p + Vec3.UnitZ * h, out var zp) || !At(p - Vec3.UnitZ * h, out var zm))
                     {
@@ -143,6 +147,7 @@ namespace RobotTwin.CoreSim.Analysis
     {
         private readonly CfdResult _c;
         private readonly int _nx, _ny, _nz, _k;
+        private readonly AirField? _near;
 
         private AirField(CfdResult c)
         {
@@ -152,9 +157,24 @@ namespace RobotTwin.CoreSim.Analysis
             _ny = (c.Ny + _k - 1) / _k;
             _nz = (c.Nz + _k - 1) / _k;
             Scale = c.Dx * _k;
+            _near = c.Near != null ? Of(c.Near) : null;
         }
 
         public double Scale { get; }
+
+        public double ScaleAt(Vec3 p) => _near != null && _near.Within(p) >= 1 ? _near.Scale : Scale;
+
+        /// <summary>How much the box has a say at a place: 1 two of its cells inside its faces, falling to 0 at them and outside.</summary>
+        private double Within(Vec3 p)
+        {
+            var d = p - _c.Origin;
+            double least = double.MaxValue;
+            void Side(double at, double length) => least = Math.Min(least, Math.Min(at, length - at));
+            Side(d.Dot(_c.AxisX), _c.Nx * _c.Dx);
+            Side(d.Dot(_c.AxisY), _c.Ny * _c.Dx);
+            Side(d.Dot(_c.AxisZ), _c.Nz * _c.Dx);
+            return Math.Max(0, Math.Min(1, least / (2 * Scale)));
+        }
 
         /// <summary>The frame's field; null when it kept no 3D velocity (recorded before it did, or a 2D flow).</summary>
         public static AirField? Of(CfdResult c) =>
@@ -164,6 +184,25 @@ namespace RobotTwin.CoreSim.Analysis
                 : null;
 
         public bool TrySample(Vec3 p, out Vec3 velocity, out double pressure, out double fraction)
+        {
+            // [hava-ince] the finer box's word where it has one, passing into the larger one's over its outer two cells
+            double say = _near?.Within(p) ?? 0;
+            if (say >= 1) return _near!.TrySample(p, out velocity, out pressure, out fraction);
+            bool own = Sample(p, out velocity, out pressure, out fraction);
+            if (say <= 0 || !_near!.TrySample(p, out var v, out double pr, out double share)) return own;
+            if (!own)
+            {
+                (velocity, pressure, fraction) = (v, pr, share);
+                return true;
+            }
+
+            velocity = velocity * (1 - say) + v * say;
+            pressure = pressure * (1 - say) + pr * say;
+            fraction = fraction * (1 - say) + share * say;
+            return true;
+        }
+
+        private bool Sample(Vec3 p, out Vec3 velocity, out double pressure, out double fraction)
         {
             velocity = Vec3.Zero;
             pressure = double.NaN;

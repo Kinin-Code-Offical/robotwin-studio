@@ -490,6 +490,13 @@ namespace RobotTwin.CoreSim.Analysis
         public bool[]? Solid3D { get; set; }
         public int Field3DCoarse { get; set; } = 1;
 
+        /// <summary>
+        /// [hava-ince] The air close round the parts on the finer cells it was solved on there: its box (<see cref="Nx"/>, <see cref="Dx"/>,
+        /// <see cref="Origin"/>) and 3D field only; null when the whole air was solved on one grid. <see cref="AirField"/> reads both.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public CfdResult? Near { get; set; }
+
         /// <summary>[render] Keeps the frame's 3D field from a solved grid (velocity world m/s, pressure Pa, solid), coarsened.</summary>
         public void KeepField(Func<int, int, int, (Vec3 Velocity, double Pressure, bool Solid)> cell)
         {
@@ -1294,12 +1301,18 @@ namespace RobotTwin.CoreSim.Analysis
                     w.Write(a.WallYPlus);
                     W(w, a.Tracers);
                     // [render] its 3D field, last (older readers stop before it)
-                    w.Write(a.Field3DCoarse);
-                    W(w, a.Velocity3D);
-                    W(w, a.Pressure3D);
-                    w.Write(a.Solid3D?.Length ?? -1);
-                    if (a.Solid3D != null)
-                        foreach (bool b in a.Solid3D) w.Write(b);
+                    WriteField(w, a);
+                    // [hava-ince] and the finer one round the parts, where there is one
+                    w.Write(a.Near != null);
+                    if (a.Near is { } near)
+                    {
+                        w.Write(near.Nx);
+                        w.Write(near.Ny);
+                        w.Write(near.Nz);
+                        w.Write(near.Dx);
+                        W(w, near.Origin);
+                        WriteField(w, near);
+                    }
                 }
             }
 
@@ -1499,20 +1512,38 @@ namespace RobotTwin.CoreSim.Analysis
                     if (rd.BaseStream.Position < rd.BaseStream.Length)
                     {
                         // [render] its 3D field (recordings from before it was kept end here)
-                        a.Field3DCoarse = rd.ReadInt32();
-                        a.Velocity3D = Fa(rd);
-                        a.Pressure3D = Fa(rd);
-                        int ns = rd.ReadInt32();
-                        if (ns >= 0)
+                        ReadField(rd, a);
+                        if (rd.BaseStream.Position < rd.BaseStream.Length && rd.ReadBoolean())
                         {
-                            a.Solid3D = new bool[ns];
-                            for (int k = 0; k < ns; k++) a.Solid3D[k] = rd.ReadBoolean();
+                            a.Near = new CfdResult { Name = a.Name, Is3D = true, Time = a.Time, Nx = rd.ReadInt32(), Ny = rd.ReadInt32(), Nz = rd.ReadInt32(), Dx = rd.ReadDouble(), Origin = V(rd) };
+                            ReadField(rd, a.Near);
                         }
                     }
 
                     r.AeroFrames.Add(a);
                 });
             return r;
+        }
+
+        private static void WriteField(BinaryWriter w, CfdResult a)
+        {
+            w.Write(a.Field3DCoarse);
+            W(w, a.Velocity3D);
+            W(w, a.Pressure3D);
+            w.Write(a.Solid3D?.Length ?? -1);
+            if (a.Solid3D != null)
+                foreach (bool b in a.Solid3D) w.Write(b);
+        }
+
+        private static void ReadField(BinaryReader rd, CfdResult a)
+        {
+            a.Field3DCoarse = rd.ReadInt32();
+            a.Velocity3D = Fa(rd);
+            a.Pressure3D = Fa(rd);
+            int ns = rd.ReadInt32();
+            if (ns < 0) return;
+            a.Solid3D = new bool[ns];
+            for (int k = 0; k < ns; k++) a.Solid3D[k] = rd.ReadBoolean();
         }
 
         private static void Binary(ZipArchive zip, string name, Action<BinaryReader> read)

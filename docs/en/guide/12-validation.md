@@ -461,8 +461,9 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 2.72 mN | −0.19 mN | −6 % | ±40 % |
-| <!--v:cfd.render-cube-->A 50 mm cube fixed in a 5 m/s wind, in a render: ½ρv²·Cd·A, Cd 1.05 (Hoerner) | 39.4 mN | 40.1 mN | +0.7 mN | +2 % | −15 / +25 % |
+| <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 2.89 mN | −0.02 mN | −1 % | ±40 % |
+| <!--v:cfd.render-moving-->A 20 × 30 × 40 mm block going through still air at 2 m/s, in a render: the force on it standing in a 2 m/s wind | 3.53 mN | 3.52 mN | −0.02 mN | ≈0 % | ±12 % |
+| <!--v:cfd.render-cube-->A 50 mm cube fixed in a 5 m/s wind, in a render: ½ρv²·Cd·A, Cd 1.05 (Hoerner) | 39.4 mN | 42.0 mN | +2.6 mN | +7 % | −15 / +25 % |
 | <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
 | <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.51 m/s | +0.43 m/s | +7 % | −50 / +60 %, stable |
 
