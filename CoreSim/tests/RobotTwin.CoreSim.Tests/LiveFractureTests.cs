@@ -120,7 +120,8 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void ASoftKnockDoesNotBreakAndAHardOneDoesAtTheMiddle()
         {
-            // a glass strip on two supports, a steel ball dropped on its middle from a hand's breadth and from a metre
+            // a glass strip on two supports, a steel ball dropped on its middle from 7 cm, from 20 and from a metre: by its modes it parts at
+            // 1.5 m/s or so (StruckPartTests); held still, the blow's peak would break it from 5 mm
             (int Breaks, double At) Drop(double height)
             {
                 var w = Space(9.81);
@@ -138,10 +139,106 @@ namespace RobotTwin.CoreSim.Tests
                 return (p.Breaks.Count, p.Breaks.Count > 0 ? p.Breaks[0].Point.X : double.NaN);
             }
 
-            Assert.Equal(0, Drop(0.002).Breaks);
+            Assert.Equal(0, Drop(0.07).Breaks);
+            Assert.Equal(1, Drop(0.2).Breaks);
             var hard = Drop(1);
             Assert.Equal(1, hard.Breaks);
             Assert.InRange(hard.At, -0.02, 0.02);
+        }
+
+        /// <summary>
+        /// [kirilma-salinim] A glass strip held at one end, struck near the other: the blow is over in a tenth of a millisecond, the strip
+        /// swings for sixteen. It breaks at its root, and the ball is on its way back by then.
+        /// </summary>
+        [Fact]
+        public void AStripStruckAtItsEndBreaksAtItsRootOnceTheBallIsGone()
+        {
+            var w = Space();
+            w.AddBody("box", 0.05, 0.06, 0.05, new WorldPose { X = -0.145, Z = 0.077 }, "ÇELİK").IsStatic = true;
+            var strip = w.AddBody("box", 0.24, 0.04, 0.004, new WorldPose { Z = 0.1 }, "CAM");
+            var ball = w.AddBody("sphere", 0.02, 0.02, 0.02, new WorldPose { X = 0.11, Z = 0.11 }, "ÇELİK");
+            w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = strip.Id, ObjectB = w.Objects[0].Id, AnchorX = -0.12, AnchorZ = 0.102 });
+            w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = ball.Id, Kind = TimedLoadKind.Velocity, Z = -1.8, Start = 0 } };
+            var p = Build(w);
+            var b = p.Scene.Bodies.First(x => x.Tag == ball);
+            double struck = double.NaN;
+            while (p.Breaks.Count == 0 && p.Scene.Time < 0.05)
+            {
+                p.Advance(p.Step, null);
+                if (double.IsNaN(struck) && b.PeakImpactForce > 0) struck = p.Scene.Time;
+            }
+
+            Assert.NotEmpty(p.Breaks);
+            var broke = p.Breaks[0];
+            _out.WriteLine($"struck at {struck * 1000:F0} ms, broke at {broke.Time * 1000:F0} ms, {broke.Point.X * 1000 + 120:F1} mm from the clamp, {broke.Stress / 1e6:F1} MPa; the ball goes at {b.Velocity.Z:F2} m/s");
+            Assert.InRange(broke.Time - struck, 0.5e-3, 6e-3);
+            Assert.InRange(broke.Point.X + 0.12, 0, 0.012);
+            Assert.True(b.Velocity.Z > 0.5);
+            Assert.True(broke.Knock);
+        }
+
+        /// <summary>
+        /// [kirilma-salinim] A glass bar fixed in a steel block: nothing touches the bar, the block lands and stops under it. It breaks at its
+        /// root at the speed the cantilever's modes give under the block's stop (its landing is half a sine of 6.7 ms on this floor).
+        /// </summary>
+        [Fact]
+        public void ABarBreaksOffTheBlockThatLands()
+        {
+            const double L = 0.2, h = 0.006;   // (thin enough for the block not to rock under it)
+            var glass = StructuralMaterial.For("CAM");
+            (bool Broke, double At, double Lasts, double Back) Land(double v)
+            {
+                var w = Space();
+                var block = w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose { X = -0.05, Z = 0.0035 * v }, "ÇELİK");
+                var bar = w.AddBody("box", L, h, h, new WorldPose { X = L / 2, Z = 0.0035 * v + 0.05 }, "CAM");
+                w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = bar.Id, ObjectB = block.Id, AnchorX = 0, AnchorZ = 0.0035 * v + 0.05 + h / 2 });
+                w.Loads = new[] { block, bar }.Select((o, i) => new TimedLoad { Id = "L" + i, Target = o.Id, Kind = TimedLoadKind.Velocity, Z = -v, Start = 0 }).ToList();
+                var p = Build(w);
+                var b = p.Scene.Bodies.First(x => x.Tag == block);
+                double lasts = 0, back = 0;
+                while (p.Breaks.Count == 0 && p.Scene.Time < 0.03)
+                {
+                    p.Advance(p.Step, null);
+                    if (b.PeakImpactForce > 0) (lasts, back) = (b.PeakImpactDuration, b.PeakImpactImpulse / (b.PeakImpactMass * b.PeakImpactSpeed) - 1);
+                }
+
+                return (p.Breaks.Count > 0, p.Breaks.Count > 0 ? p.Breaks[0].Point.X : double.NaN, lasts, back);
+            }
+
+            // the modes of a bar held at one end whose hold goes from v to −e·v: to rest in half of π·√(m/k), and back in e of that
+            double ei = glass.E * h * h * h * h / 12, line = glass.Density * h * h, near = 0.04 * L;
+            var (_, _, lasting, e) = Land(1);
+            double squeeze = lasting / (1 + e), most = 0;
+            double Stop(double t) => t < squeeze ? Math.PI / 2 / squeeze * Math.Sin(Math.PI / 2 * (t / squeeze)) : t < lasting ? Math.PI / 2 / squeeze * Math.Cos(Math.PI / 2 * ((t - squeeze) / (e * squeeze))) : 0;
+            var z = new[] { 1.875104069, 4.694091133, 7.854757438, 10.99554073, 14.13716839 };
+            double[] x = new double[z.Length], xd = new double[z.Length];
+            for (double t = 0; t < lasting + 3e-3; t += 2e-7)
+            {
+                double moment = 0;
+                for (int i = 0; i < z.Length; i++)
+                {
+                    double s = (Math.Cosh(z[i]) + Math.Cos(z[i])) / (Math.Sinh(z[i]) + Math.Sin(z[i])), beta = z[i] / L, w2 = beta * beta * beta * beta * ei / line;
+                    xd[i] += (Stop(t) * 2 * s / beta / L - w2 * x[i]) * 2e-7;
+                    x[i] += xd[i] * 2e-7;
+                    moment += ei * beta * beta * (Math.Cosh(beta * near) + Math.Cos(beta * near) - s * (Math.Sinh(beta * near) + Math.Sin(beta * near))) * x[i];
+                }
+
+                most = Math.Max(most, Math.Abs(moment));
+            }
+
+            double speed = glass.Ultimate * h * h * h / 6 / most, lo = 0.5 * speed, hi = 2 * speed, at = double.NaN;
+            for (int i = 0; i < 8; i++)
+            {
+                double v = Math.Sqrt(lo * hi);
+                var landed = Land(v);
+                if (landed.Broke) (hi, at) = (v, landed.At);
+                else lo = v;
+            }
+
+            _out.WriteLine($"breaks from {hi:F2} m/s, {at * 1000:F1} mm from the block; by the bar's modes {speed:F2} m/s ({lasting * 1e3:F1} ms, gives back {e:F2})");
+            ValidationRecord.Row("fracture.landing-block", speed, hi, "m/s", 2);
+            Assert.InRange(hi / speed, 0.94, 1.06);
+            Assert.InRange(at, 0, 0.1 * L);
         }
 
         /// <summary>

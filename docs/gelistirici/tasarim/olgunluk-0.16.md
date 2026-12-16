@@ -96,5 +96,29 @@ Her adımda bütün parçalar için bu hesap yapılmaz: yüklerin toplamı, en i
 Ölçütler: ankastre kirişin kopma yükü b·h²·σ/(6L) (gevrek) ve b·h²·σ/(4L) (sünek) ile; düşen çubuğun kırılma yeri en büyük
 momentin yerinde; enerjisi yetmeyen çarpma kırmaz; hiçbir dünya şablonu kendi kendine kırılmaz; momentum yuvarlama hatasında korunur.
 
-Bilinen sınırlar: katı gövde kırılmadan önce bükülmez (kalıcı hasar `canli-hasar`'da), kesitler yalnız asal eksenlere diktir (eğik
+**Darbede salınım (`kirilma-salinim`).** Darbenin tepe kuvveti parçaya duran yük gibi veriliyordu. 20 mm çelik bilye 4 mm cam şeridi
+0,3 m/s'de (4,5 mm'den düşünce) kırıyordu; sonlu eleman çözümü o vuruşta camın dayanımının dörtte birini buluyor. Şerit 93 µs'de o
+kadar eğilemez, esnediği için de daha az itilir.
+
+1. *Parça dilimlenir.* Kesitlerin arasındaki dilimler katıdır, kütle ve ataletleri ağdan gelir; her kesit iki dilimi çekme, kesme,
+   burulma ve eğilme yayıyla bağlar (yayın boyu kesitin payına düşen uzunluk). Yavaş bir yükte kesitten geçen, katı cismin
+   dengesinin verdiğiyle aynıdır. Dilim sayısı darbe süresinin eğilme dalgasını onda birine bölecek kadardır.
+2. *Öbürleri.* Parçaya bağlı her montaj kolu ve vuran cisim, kendi kütlesi ve ataletiyle tek katıdır; zemine kaynaklı olan yerinden
+   oynamaz. Eklem kilitlediği yönlerde bağ, temas tek yönlü yaydır. Vuruşun hızı, yayı ve geri verdiği pay motorun kaydındandır
+   (`WorldProbe.MetAt`), dayanakların ön yükü önceki adımdandır.
+3. *Zaman.* Newmark, darbe süresinin yirmide biriyle; band matris bir kez çarpanlarına ayrılır, temas ve eklemler küçük bir sistemle
+   sonradan eklenir. Darbe bitince parça en uzun salınımının yarısı kadar izlenir. Darbeden önceki yükün kesitlerdeki payı üstüne eklenir.
+4. *Kopma.* Dayanımını ilk geçen kesit, geçtiği anda kopar. Temas sürüyorsa vuruş geri alınıp parçalara yeniden gelir; bittiyse
+   vuran sekip gitmiştir, parça zamanı gelince kopar.
+5. *Geçen darbe.* Vurulan parça değil, ona bağlı olan da kırılabilir: aynı denklemde darbe bu kez komşu katıya iner.
+
+Her darbede çözülmez: motorun tepki kuvvetleriyle katı cisim dengesi, 1,8 katıyla bile (yarım sinüs darbede tek bir kipin en çok
+aştığı pay 1,77) dayanımın altındaysa geçilir.
+
+Ölçütler: yavaş yükte kesit yükleri katı dengesiyle aynı; kenara inen serbest çubukta ve tabanı birden duran ankastre çubukta kiriş
+kuramı; cam şeridi kıran hız sonlu eleman çözümününkiyle; örnek dünyaların hiçbiri kendi kendine kırılmaz.
+
+Sınırlar: art arda gelen iki darbenin salınımı toplanmaz, bağlı öbür parçalar esnemez.
+
+Bilinen sınırlar: kalıcı bükülme yoktur (`canli-hasar`'da), kesitler yalnız asal eksenlere diktir (eğik
 kopma yüzeyi yaklaşıktır), keskin köşedeki gerilme yığılması nominal kesitte görünmez.

@@ -544,7 +544,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The band's Cholesky factor in place, a piece's six columns at a time: each column within the six, then all six taken off
         /// each column after them in one go. Element by element in one order, so the same whatever the machine's vectors.
         /// </summary>
-        private static void CholeskyBand(double[] a, int n, int band)
+        internal static void CholeskyBand(double[] a, int n, int band)
         {
             int w = band + 1;
             for (int from = 0; from < n; from += 6)
@@ -601,7 +601,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Adds s·m to the band at (row, column), its lower part only.</summary>
-        private static void AddBlock(double[] a, int w, int row, int col, in Mat3 m, double s)
+        internal static void AddBlock(double[] a, int w, int row, int col, in Mat3 m, double s)
         {
             Put(0, 0, m.M00);
             Put(1, 0, m.M10);
@@ -633,7 +633,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>A·x = x, in place: four running sums on the way back, always the same four.</summary>
-        private static void SolveBand(double[] a, int n, int band, double[] x)
+        internal static void SolveBand(double[] a, int n, int band, double[] x)
         {
             int w = band + 1;
             for (int j = 0; j < n; j++)

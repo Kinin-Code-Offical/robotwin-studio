@@ -154,28 +154,12 @@ namespace RobotTwin.CoreSim.Mechanics
             double density = mass / volume;
             foreach (var axis in new[] { axes.Rotate(Vec3.UnitX), axes.Rotate(Vec3.UnitY), axes.Rotate(Vec3.UnitZ) })
             {
-                double lo = double.MaxValue, hi = double.MinValue;
-                foreach (var v in mesh.Vertices)
-                {
-                    double d = v.Dot(axis);
-                    lo = Math.Min(lo, d);
-                    hi = Math.Max(hi, d);
-                }
-
-                if (!(hi - lo > 1e-6)) continue;
-                // Plane sections stay plane, and the stress is the nominal one, only where the solid goes on past the section at least
-                // half as far as the section is thin (Saint-Venant): a stub shorter than that is crushed, not bent in two. The first and
-                // the last section stand there when a twenty-fifth of the way is nearer the end. It is also where breaking stops: a
-                // splinter as short as it is thick has no section left to part at.
-                static double Least(SolidSection s) => Math.Min(s.Outline.Max(p => Math.Abs(p.U)), s.Outline.Max(p => Math.Abs(p.V)));
-                double first = lo + 0.04 * (hi - lo), last = hi - 0.04 * (hi - lo);
-                if (At(mesh, axis, first, density) is { } near) first = Math.Max(first, lo + Least(near));
-                if (At(mesh, axis, last, density) is { } far) last = Math.Min(last, hi - Least(far));
-                if (!(last > first)) continue;
+                if (Span(mesh, axis, density) is not { } span) continue;
+                var (lo, hi, first, last) = span;
                 for (int k = 0; k < PerAxis; k++)
                 {
                     double at = first + (last - first) * k / (PerAxis - 1);
-                    if (At(mesh, axis, at, density) is { } s && Math.Min(at - lo, hi - at) >= 0.999 * Least(s)) sections.Add(s);
+                    if (At(mesh, axis, at, density) is { } s && Math.Min(at - lo, hi - at) >= 0.999 * Thin(s)) sections.Add(s);
                 }
             }
 
@@ -189,8 +173,34 @@ namespace RobotTwin.CoreSim.Mechanics
             };
         }
 
+        /// <summary>Half a section's thinner side.</summary>
+        internal static double Thin(SolidSection s) => Math.Min(s.Outline.Max(p => Math.Abs(p.U)), s.Outline.Max(p => Math.Abs(p.V)));
+
+        /// <summary>
+        /// Where the solid begins and ends along an axis, and where its first and its last section stand. Plane sections stay plane, and
+        /// the stress is the nominal one, only where the solid goes on past the section at least half as far as the section is thin
+        /// (Saint-Venant): a stub shorter than that is crushed, not bent in two. They stand there when a twenty-fifth of the way is nearer
+        /// the end. It is also where breaking stops: a splinter as short as it is thick has no section left to part at.
+        /// </summary>
+        internal static (double Lo, double Hi, double First, double Last)? Span(MeshModel mesh, Vec3 axis, double density)
+        {
+            double lo = double.MaxValue, hi = double.MinValue;
+            foreach (var v in mesh.Vertices)
+            {
+                double d = v.Dot(axis);
+                lo = Math.Min(lo, d);
+                hi = Math.Max(hi, d);
+            }
+
+            if (!(hi - lo > 1e-6)) return null;
+            double first = lo + 0.04 * (hi - lo), last = hi - 0.04 * (hi - lo);
+            if (At(mesh, axis, first, density) is { } near) first = Math.Max(first, lo + Thin(near));
+            if (At(mesh, axis, last, density) is { } far) last = Math.Min(last, hi - Thin(far));
+            return last > first ? (lo, hi, first, last) : ((double, double, double, double)?)null;
+        }
+
         /// <summary>One section at a distance along an axis: the outline's loops (holes turn the other way and take themselves out), and the solid beyond it.</summary>
-        private static SolidSection? At(MeshModel mesh, Vec3 axis, double at, double density)
+        internal static SolidSection? At(MeshModel mesh, Vec3 axis, double at, double density)
         {
             var u = axis.AnyPerpendicular().Normalized();
             var v = axis.Cross(u);

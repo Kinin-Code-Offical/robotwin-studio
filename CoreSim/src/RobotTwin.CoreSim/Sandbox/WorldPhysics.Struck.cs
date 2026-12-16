@@ -1,0 +1,314 @@
+using System;
+using System.Collections.Generic;
+using RobotTwin.CoreSim.Analysis.Recording;
+using RobotTwin.CoreSim.Mechanics;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [kirilma-salinim] What a blow does to a part, for whether it breaks (WorldPhysics.Fracture.cs): the part as slices that bend
+    /// (Mechanics/StruckPart.cs), all that is joined to it and all that touches it as rigid bodies beside it, the blow on whichever of
+    /// them it falls. A part is struck through its joints as well.
+    /// </summary>
+    public sealed partial class WorldPhysics
+    {
+        /// <summary>The most one swing of a part goes past the same push held still: half a sine as long as 0.8 of the swing.</summary>
+        private const double MostAhead = 1.8;
+
+        /// <summary>The end of a contact that has nothing to do with the part looked at.</summary>
+        private const int None = int.MinValue;
+
+        private readonly List<WorldProbe.Meeting> _meetings = new List<WorldProbe.Meeting>();
+        private readonly Dictionary<SceneBody, List<SceneJoint>> _held = new Dictionary<SceneBody, List<SceneJoint>>();
+        private readonly Dictionary<SceneBody, int> _groups = new Dictionary<SceneBody, int>();
+        private readonly List<(double Share, double Energy)> _struckGroups = new List<(double, double)>();
+
+        // what each touch pressed with and each joint passed when nothing struck it last
+        private readonly Dictionary<(SceneBody, SceneBody?), double> _pressed = new Dictionary<(SceneBody, SceneBody?), double>(), _presses = new Dictionary<(SceneBody, SceneBody?), double>();
+        private readonly Dictionary<SceneJoint, (Vec3 Force, Vec3 Torque)> _passed = new Dictionary<SceneJoint, (Vec3, Vec3)>();
+
+        private static (SceneBody, SceneBody?) Between(in ContactSample c) => (c.A, c.B);
+
+        /// <summary>The step's blows, and the parts each reaches through joints: how many times the step's mean it presses at its hardest, and the energy it brings.</summary>
+        private bool FindStruck()
+        {
+            _meetings.Clear();
+            _groups.Clear();
+            _held.Clear();
+            _struckGroups.Clear();
+            bool any = false;
+            foreach (var c in _breakContacts)
+            {
+                var m = WorldProbe.MetAt(Scene, c);
+                _meetings.Add(m);
+                any |= m.Force > 0;
+            }
+
+            if (!any) return false;
+            foreach (var j in Scene.Joints)
+            {
+                if (!j.Enabled || j.Broken) continue;
+                foreach (var b in new[] { j.ChildBody, j.ParentBody })
+                {
+                    if (b is not { IsStatic: false }) continue;
+                    if (!_held.TryGetValue(b, out var list)) _held[b] = list = new List<SceneJoint>();
+                    list.Add(j);
+                }
+            }
+
+            for (int i = 0; i < _breakContacts.Count; i++)
+            {
+                if (!(_meetings[i].Force > 0)) continue;
+                foreach (var b in new[] { _breakContacts[i].A, _breakContacts[i].B })
+                {
+                    if (b is not { IsStatic: false }) continue;
+                    if (!_groups.TryGetValue(b, out int g))
+                    {
+                        g = _struckGroups.Count;
+                        _struckGroups.Add((0, 0));
+                        foreach (var x in JoinedWith(b, null)) _groups[x] = g;
+                    }
+
+                    var (share, energy) = _struckGroups[g];
+                    var m = _meetings[i];
+                    _struckGroups[g] = (Math.Max(share, m.Share), energy + 0.5 * m.Mass * m.Speed * m.Speed);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>A body and all that is joined to it, one through another, but not through <paramref name="without"/>.</summary>
+        private List<SceneBody> JoinedWith(SceneBody from, SceneBody? without)
+        {
+            var list = new List<SceneBody> { from };
+            var seen = new HashSet<SceneBody> { from };
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (!_held.TryGetValue(list[i], out var joints)) continue;
+                foreach (var j in joints)
+                {
+                    var other = ReferenceEquals(j.ChildBody, list[i]) ? j.ParentBody : j.ChildBody;
+                    if (other is { IsStatic: false } && !ReferenceEquals(other, without) && seen.Add(other)) list.Add(other);
+                }
+            }
+
+            return list;
+        }
+
+        /// <summary>After the step was looked at: what presses and what passes where nothing has just struck, for the next one.</summary>
+        private void KeepCalm(bool struck)
+        {
+            _pressed.Clear();
+            for (int i = 0; i < _breakContacts.Count; i++)
+            {
+                if (struck && _meetings[i].Force > 0) continue;
+                var key = Between(_breakContacts[i]);
+                _pressed[key] = (_pressed.TryGetValue(key, out double f) ? f : 0) + _breakContacts[i].NormalForce;
+            }
+
+            if (_passed.Count > 2 * Scene.Joints.Count + 16) _passed.Clear();
+            foreach (var j in Scene.Joints)
+            {
+                if (!j.Enabled || j.Broken) continue;
+                if (struck && (_groups.ContainsKey(j.ChildBody) || j.ParentBody != null && _groups.ContainsKey(j.ParentBody))) continue;
+                var f = j.ReactionForce;
+                var t = j.ReactionTorque;
+                if (j.Kind == JointKind.Hinge) t += j.MotorPush;
+                if (j.Kind == JointKind.Slider) f += j.MotorPush;
+                _passed[j] = (f, t);
+            }
+        }
+
+        /// <summary>How much of a contact's push was there before the blow.</summary>
+        private double CalmShare(in ContactSample c)
+        {
+            var key = Between(c);
+            return _presses.TryGetValue(key, out double now) && now > 0 && _pressed.TryGetValue(key, out double was) ? Math.Min(1, was / now) : 0;
+        }
+
+        /// <summary>
+        /// Where a blow on this part, or on what it is joined to, parts it, how long after the step began, and whether it still pressed
+        /// then. Null where the part holds.
+        /// </summary>
+        private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Struck(SceneBody body, Breakable part, int group)
+        {
+            var turn = body.Orientation.Conjugate;
+            Vec3 In(Vec3 p) => turn.Rotate(p - body.Position);
+            var gravity = turn.Rotate(Scene.Gravity);
+            double share = _struckGroups[group].Share;
+            List<(Vec3 Point, Vec3 Force, Vec3 Torque)> calm = new List<(Vec3, Vec3, Vec3)>(), hard = new List<(Vec3, Vec3, Vec3)>();
+            foreach (var l in _breakLoads)
+            {
+                Vec3 force = l.Force, torque = l.Torque, f0 = force, t0 = torque;
+                double times = share;
+                if (l.Source == LoadSource.Contact)
+                {
+                    double kept = CalmShare(_breakContacts[l.Contact]);
+                    (f0, t0) = (force * kept, torque * kept);
+                    if (_meetings[l.Contact].Force > 0) times = _meetings[l.Contact].Share;
+                }
+                else if (l.Joint is { } joint)
+                {
+                    double sign = ReferenceEquals(joint.ChildBody, body) ? 1 : -1;
+                    (f0, t0) = _passed.TryGetValue(joint, out var was) ? (was.Force * sign, was.Torque * sign) : (Vec3.Zero, Vec3.Zero);
+                    if (joint.Kind == JointKind.Fixed) t0 += (joint.WorldAnchor - l.Point).Cross(f0);
+                }
+
+                Vec3 p = In(l.Point), least = turn.Rotate(f0), most = turn.Rotate(f0 + (force - f0) * times), shift = Vec3.Zero;
+                if (l.Joint is { Kind: JointKind.Fixed } fixing)
+                {
+                    // the same force and moment, where the two parts are held together
+                    var at = HeldAt(fixing, body);
+                    (p, shift) = (at, p - at);
+                }
+
+                calm.Add((p, least, turn.Rotate(t0) + shift.Cross(least)));
+                hard.Add((p, most, turn.Rotate(t0 + (torque - t0) * times) + shift.Cross(most)));
+            }
+
+            // a rigid part's balance under all of it at its hardest: a swing goes past that by so much and no more
+            if (Balance(body, part, hard, gravity) is not { } stiff || !(stiff.Item2.Used * MostAhead >= 1)) return null;
+
+            var material = part.Solid;
+            var (others, ends) = Beside(body, turn);
+            var places = new List<Vec3>();
+            double shortest = double.PositiveInfinity;
+            void Into(StruckPart to)
+            {
+                shortest = double.PositiveInfinity;
+                places.Clear();
+                foreach (var j in _held.TryGetValue(body, out var own) ? own : new List<SceneJoint>())
+                {
+                    var other = ReferenceEquals(j.ChildBody, body) ? j.ParentBody : j.ChildBody;
+                    int end = other is { IsStatic: false } ? ends.TryGetValue(other, out int e) ? e : StruckPart.Ground : StruckPart.Ground;
+                    var at = j.Kind == JointKind.Fixed ? HeldAt(j, body) : In(j.WorldAnchor);
+                    places.Add(at);
+                    Vec3 x = turn.Rotate(j.WorldAxis).Normalized(), y = x.AnyPerpendicular().Normalized(), z = x.Cross(y);
+                    if (j.Kind != JointKind.Slider) to.Tie(StruckPart.Part, end, at, x);
+                    to.Tie(StruckPart.Part, end, at, y);
+                    to.Tie(StruckPart.Part, end, at, z);
+                    if (j.Kind is JointKind.Ball or JointKind.Configurable) continue;
+                    if (j.Kind != JointKind.Hinge) to.Hold(StruckPart.Part, end, at, x);
+                    to.Hold(StruckPart.Part, end, at, y);
+                    to.Hold(StruckPart.Part, end, at, z);
+                }
+
+                for (int i = 0; i < _breakContacts.Count; i++)
+                {
+                    var c = _breakContacts[i];
+                    if (!(c.NormalForce > 0)) continue;
+                    int a = EndOf(c.A), b = EndOf(c.B);
+                    if (a == b || a == None || b == None) continue;
+                    if (a >= 0 && b >= 0 && !JoinedTo(c.A) && !JoinedTo(c.B!)) continue;   // two that only touch the part, on each other
+                    var m = _meetings[i];
+                    double held = CalmShare(c) * c.NormalForce;
+                    bool struck = m.Force > 0;
+                    double spring = struck ? m.Spring : Scene.PairOf(Materials.IndexOf(c.A.Material), Materials.IndexOf(c.B?.Material ?? Scene.GroundMaterialAt(c.Point.X, c.Point.Y))).Stiffness;
+                    if (!(spring > 0)) continue;
+                    var at = a == StruckPart.Part && c.OnA is { } onA ? onA : b == StruckPart.Part && c.OnB is { } onB ? onB : In(c.Point);
+                    if (a == StruckPart.Part || b == StruckPart.Part) places.Add(at);
+                    Vec3 normal = turn.Rotate(c.Normal), push = turn.Rotate(c.ForceOnA) / c.NormalForce;
+                    to.Touch(a, b, at, normal, push, spring, held, struck ? m.Speed : 0, struck && !double.IsNaN(c.When) ? c.When : 0, struck ? m.Back : 1);
+                    if (struck) shortest = Math.Min(shortest, m.Time);
+                }
+            }
+
+            int EndOf(SceneBody? b) => ReferenceEquals(b, body) ? StruckPart.Part : b == null || b.IsStatic ? StruckPart.Ground : ends.TryGetValue(b, out int e) ? e : None;
+            bool JoinedTo(SceneBody b) => _groups.TryGetValue(b, out int g) && g == group;
+
+            (SolidSection, SolidSection.Load, double, bool)? found = null;
+            foreach (var unit in new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ })
+            {
+                var axis = body.PrincipalAxes.Rotate(unit);
+                if (part.Along(axis, SectionChain.Fewest, null) is not { } rough) continue;
+                var probe = new StruckPart(rough, material.E, material.Nu, part.Material, others);
+                Into(probe);
+                if (double.IsInfinity(shortest)) return null;
+
+                if (part.Along(axis, rough.For(shortest, material.E, material.Density), places) is not { } chain) continue;
+                var whole = new StruckPart(chain, material.E, material.Nu, part.Material, others);
+                Into(whole);
+                int n = chain.Sections.Length;
+                Vec3[] pull = new Vec3[n], bend = new Vec3[n];
+                var (moves, spinning) = Moving(body, calm, gravity);
+                for (int i = 0; i < n; i++) (pull[i], bend[i]) = SolidSections.Through(chain.Sections[i], calm, moves, Vec3.Zero, spinning, gravity);
+                whole.Carries(pull, bend);
+                if (whole.Run(shortest) is { } o && o.Load.Used >= 1 && (found == null || o.When < found.Value.Item3)) found = (o.At, o.Load, o.When, o.Pressed);
+            }
+
+            return found;
+        }
+
+        /// <summary>The section nearest to parting of a rigid body under these loads (its frame), moving as they alone move it.</summary>
+        private static (SolidSection, SolidSection.Load)? Balance(SceneBody body, Breakable part, List<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 gravity)
+        {
+            var (moves, spinning) = Moving(body, loads, gravity);
+            return part.Sections.Worst(loads, moves, body.Orientation.InverseRotate(body.AngularVelocity), spinning, gravity, part.Material);
+        }
+
+        /// <summary>How loads alone move a body: the balance then closes in every section, whatever the air does besides.</summary>
+        private static (Vec3 Moves, Vec3 Spinning) Moving(SceneBody body, List<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, Vec3 gravity)
+        {
+            Vec3 force = Vec3.Zero, torque = Vec3.Zero;
+            foreach (var (p, f, t) in loads)
+            {
+                force += f;
+                torque += p.Cross(f) + t;
+            }
+
+            var spin = body.Orientation.InverseRotate(body.AngularVelocity);
+            var inertia = Mat3.RotatedDiagonal(body.PrincipalAxes, body.Inertia);
+            return (force / body.Mass + gravity, inertia.Inverse() * (torque - spin.Cross(inertia * spin)));
+        }
+
+        /// <summary>
+        /// Everything beside a part that a blow passes between: each thing joined to it with all that holds on to that, and each that
+        /// touches it, as one rigid body (the part's frame). What is fixed to the world does not move and is not among them.
+        /// </summary>
+        private (List<StruckPart.Other> Others, Dictionary<SceneBody, int> Ends) Beside(SceneBody body, Quat turn)
+        {
+            var others = new List<StruckPart.Other>();
+            var ends = new Dictionary<SceneBody, int>();
+            void Add(SceneBody? b)
+            {
+                if (b is not { IsStatic: false } || ReferenceEquals(b, body) || ends.ContainsKey(b)) return;
+                var all = JoinedWith(b, body);
+                double mass = 0;
+                var centre = Vec3.Zero;
+                bool still = false;
+                foreach (var x in all)
+                {
+                    mass += x.Mass;
+                    centre += x.Position * x.Mass;
+                    if (!_held.TryGetValue(x, out var joints)) continue;
+                    foreach (var j in joints) still |= j.Kind == JointKind.Fixed && j.ParentBody is not { IsStatic: false };
+                }
+
+                int end = still ? StruckPart.Ground : others.Count;
+                foreach (var x in all) ends[x] = end;
+                if (still) return;
+                centre /= mass;
+                var inertia = Mat3.Zero;
+                foreach (var x in all)
+                {
+                    var r = turn.Rotate(x.Position - centre);
+                    inertia += Mat3.RotatedDiagonal((turn * x.Orientation * x.PrincipalAxes).Normalized(), x.Inertia) + (Mat3.Identity * r.LengthSquared - Mat3.Outer(r, r)) * x.Mass;
+                }
+
+                others.Add(new StruckPart.Other(mass, turn.Rotate(centre - body.Position), inertia));
+            }
+
+            if (_held.TryGetValue(body, out var own))
+                foreach (var j in own) Add(ReferenceEquals(j.ChildBody, body) ? j.ParentBody : j.ChildBody);
+            var beside = new List<SceneBody>(ends.Keys) { body };
+            foreach (var c in _breakContacts)
+            {
+                if (beside.Contains(c.A)) Add(c.B);
+                else if (c.B != null && beside.Contains(c.B)) Add(c.A);
+            }
+
+            return (others, ends);
+        }
+    }
+}

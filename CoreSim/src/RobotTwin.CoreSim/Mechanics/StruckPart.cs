@@ -1,0 +1,690 @@
+using System;
+using System.Collections.Generic;
+
+namespace RobotTwin.CoreSim.Mechanics
+{
+    /// <summary>
+    /// [kirilma-salinim] A solid along one of its axes as rigid slices, each held to the next by the section between them: its pull,
+    /// shear, twist and bending over the length that section stands for. Under a load that comes slowly what goes through a section is
+    /// the rigid body's balance, whatever the springs are; under a blow it is what has had the time to bend.
+    /// </summary>
+    internal sealed class SectionChain
+    {
+        public Vec3 Axis;
+        public double Length, Mass;
+        public SolidSection[] Sections = Array.Empty<SolidSection>();
+
+        /// <summary>Whether the solid may part there (not a stub's own end), and the length each section stands for (m).</summary>
+        public bool[] Parts = Array.Empty<bool>();
+
+        public double[] Long = Array.Empty<double>();
+
+        /// <summary>The slices: one more than the sections, each its mass, its middle and its inertia about it (body frame).</summary>
+        public double[] SliceMass = Array.Empty<double>();
+
+        public Vec3[] SliceCentre = Array.Empty<Vec3>();
+        public Mat3[] SliceInertia = Array.Empty<Mat3>();
+
+        /// <summary>The length over the least bending stiffness, added up (1/(N·m)·…: ∫dx/I, per Young's modulus), and the bending wave's √(I/A) where it is thinnest.</summary>
+        public double Bends { get; private set; }
+
+        public double Gyration { get; private set; }
+
+        /// <summary>
+        /// How many sections a blow of <paramref name="lasts"/> seconds needs along it: the bending wave of its own length in ten, none nearer
+        /// to the next than the section is thick.
+        /// </summary>
+        public int For(double lasts, double young, double density)
+        {
+            double wave = 2 * Math.PI * Math.Sqrt(Math.Sqrt(young / density) * Gyration * lasts / Math.PI);
+            return (int)Math.Max(Fewest, Math.Min(96, Math.Min(10 * Length / wave, Length / (2 * Gyration))));
+        }
+
+        /// <summary>The sections of a first look at a part, and the fewest a blow is solved with.</summary>
+        public const int Fewest = 24;
+
+        /// <summary>The slice a point of the body is in.</summary>
+        public int SliceAt(Vec3 p)
+        {
+            double at = p.Dot(Axis);
+            int lo = 0, hi = Sections.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (at < Sections[mid].Centre.Dot(Axis)) hi = mid;
+                else lo = mid + 1;
+            }
+
+            return lo;
+        }
+
+        /// <summary>
+        /// A closed mesh (its body's frame) cut into <paramref name="count"/> + 1 slices across an axis; null where it has no such length, or
+        /// none between two of them. Where it is struck and held (<paramref name="at"/>) its bending is the sharpest: the sections nearest
+        /// to those points stand there.
+        /// </summary>
+        public static SectionChain? Of(MeshModel mesh, Vec3 axis, double mass, double density, int count, IReadOnlyList<Vec3>? at = null)
+        {
+            if (SolidSections.Span(mesh, axis, density) is not { } span) return null;
+            var (lo, hi, first, last) = span;
+            var chain = new SectionChain
+            {
+                Axis = axis, Length = hi - lo, Mass = mass,
+                Sections = new SolidSection[count], Parts = new bool[count], Long = new double[count],
+                SliceMass = new double[count + 1], SliceCentre = new Vec3[count + 1], SliceInertia = new Mat3[count + 1]
+            };
+            double step = (last - first) / (count - 1);
+            var where = new double[count];
+            var moved = new bool[count];
+            for (int k = 0; k < count; k++) where[k] = first + step * k;
+            if (at != null)
+                foreach (var p in at)
+                {
+                    double d = p.Dot(axis);
+                    int k = (int)Math.Round((d - first) / step);
+                    if (k <= 0 || k >= count - 1 || moved[k]) continue;
+                    where[k] = d;
+                    moved[k] = true;
+                }
+
+            chain.Gyration = double.PositiveInfinity;
+            for (int k = 0; k < count; k++)
+            {
+                if (SolidSections.At(mesh, axis, where[k], density) is not { } s) return null;
+                chain.Sections[k] = s;
+                chain.Parts[k] = Math.Min(where[k] - lo, hi - where[k]) >= 0.999 * SolidSections.Thin(s);
+                chain.Long[k] = (k == count - 1 ? hi : (where[k] + where[k + 1]) / 2) - (k == 0 ? lo : (where[k - 1] + where[k]) / 2);
+                double least = Least(s);
+                if (!(least > 0)) return null;
+                chain.Bends += chain.Long[k] / least;
+                chain.Gyration = Math.Min(chain.Gyration, Math.Sqrt(least / s.Area));
+            }
+
+            // the slices are what lies beyond one section and not beyond the next; moments about the body's middle
+            var all = MassProperties.FromMesh(mesh, density);
+            double m = all.Mass;
+            var c = all.CenterOfMass;
+            var about = AboutOrigin(all.Inertia, m, c);
+            for (int k = 0; k <= count; k++)
+            {
+                double m1 = k < count ? chain.Sections[k].Mass : 0;
+                var c1 = k < count ? chain.Sections[k].MassCentre : Vec3.Zero;
+                var about1 = k < count ? AboutOrigin(chain.Sections[k].Inertia, m1, c1) : Mat3.Zero;
+                double own = m - m1;
+                if (!(own > 0)) return null;
+                var centre = (c * m - c1 * m1) / own;
+                var inertia = about - about1 - AboutOrigin(Mat3.Zero, own, centre);
+                // (a slice as thin as a sheet has next to none about its own lines: rounding may leave it less than that)
+                double few = own * step * step * 1e-4;
+                chain.SliceMass[k] = own;
+                chain.SliceCentre[k] = centre;
+                chain.SliceInertia[k] = (inertia + inertia.Transpose()) * 0.5 + Mat3.Identity * few;
+                (m, c, about) = (m1, c1, about1);
+            }
+
+            return chain;
+        }
+
+        private static Mat3 AboutOrigin(Mat3 inertia, double m, Vec3 c) => inertia + (Mat3.Identity * c.LengthSquared - Mat3.Outer(c, c)) * m;
+
+        /// <summary>A section's least second moment about any line through its middle.</summary>
+        internal static double Least(SolidSection s)
+        {
+            double mean = (s.Iuu + s.Ivv) / 2, apart = (s.Iuu - s.Ivv) / 2;
+            return mean - Math.Sqrt(apart * apart + s.Iuv * s.Iuv);
+        }
+    }
+
+    /// <summary>
+    /// [kirilma-salinim] A part struck: its slices (<see cref="SectionChain"/>), what is joined to it and what strikes it each as one
+    /// rigid body, joints as ties and contacts as springs that only push. All of them are solved together through the blow and the part's
+    /// own swing after it, counted from how they would have gone on had they not met; the first section past its strength is where it
+    /// parts, and when.
+    /// </summary>
+    internal sealed class StruckPart
+    {
+        /// <summary>Newmark's γ a hair over a half: the swings the steps are too long for die out, one of the blow's own length keeps 0.998 of itself a turn.</summary>
+        private const double Gamma = 0.505, Beta = (Gamma + 0.5) * (Gamma + 0.5) / 4;
+
+        private const int Band = 11, Wide = Band + 1;
+
+        /// <summary>Steps in a blow, the steps after which they grow, and the most of them.</summary>
+        private const int InBlow = 30, Even = 2000, Most = 7000;
+
+        /// <summary>One thing beside the part: rigid, of this mass, middle and inertia (the part's frame).</summary>
+        internal readonly struct Other
+        {
+            public Other(double mass, Vec3 centre, Mat3 inertia)
+            {
+                Mass = mass;
+                Centre = centre;
+                Inertia = inertia;
+            }
+
+            public readonly double Mass;
+            public readonly Vec3 Centre;
+            public readonly Mat3 Inertia;
+        }
+
+        /// <summary>What an end of a tie or a contact is on: the part, one of the others (0…), or what does not move.</summary>
+        internal const int Part = -1, Ground = -2;
+
+        private sealed class Row
+        {
+            public int A, B;   // slices first, the others after them; −1: what does not move
+            public readonly double[] Ja = new double[6], Jb = new double[6], Fa = new double[6], Fb = new double[6];
+            public double Soft;          // m/N (a contact's spring), or a tie's share of its own give
+            public bool Touch;
+            public double Speed, Start, Back, Held;   // a contact's: how fast they close, when, what it gives back, its squeeze before
+            public bool Struck, Begun;
+            public double From, Closes, Deepest;
+            public int Mode;             // 0 open, 1 squeezed further, 2 let go
+            public double[] Moves = Array.Empty<double>();
+        }
+
+        private readonly SectionChain _c;
+        private readonly double _e, _g;
+        private readonly PartingStrength _strength;
+        private readonly List<Other> _others;
+        private readonly List<Row> _rows = new List<Row>();
+        private readonly int _slices, _n;
+        private readonly Mat3[] _pull, _bend;
+        private Vec3[]? _calmForce, _calmMoment;
+
+        public StruckPart(SectionChain chain, double young, double poisson, in PartingStrength strength, List<Other> others)
+        {
+            _c = chain;
+            _e = young;
+            _g = young / (2 * (1 + poisson));
+            _strength = strength;
+            _others = others;
+            _slices = chain.SliceMass.Length;
+            _n = 6 * (_slices + others.Count);
+            int k = chain.Sections.Length;
+            _pull = new Mat3[k];
+            _bend = new Mat3[k];
+            for (int i = 0; i < k; i++)
+            {
+                var s = chain.Sections[i];
+                double l = chain.Long[i], shear = 5.0 / 6 * _g * s.Area / l;
+                _pull[i] = Mat3.Outer(s.Normal, s.Normal) * (_e * s.Area / l - shear) + Mat3.Identity * shear;
+                var cross = Mat3.Outer(s.U, s.V);
+                _bend[i] = Mat3.Outer(s.Normal, s.Normal) * (_g * s.Twist / l) + Mat3.Outer(s.U, s.U) * (_e * s.Iuu / l) + Mat3.Outer(s.V, s.V) * (_e * s.Ivv / l)
+                    - (cross + cross.Transpose()) * (_e * s.Iuv / l);
+            }
+        }
+
+        /// <summary>What went through the sections before the blow, and goes on through it.</summary>
+        public void Carries(Vec3[] force, Vec3[] moment)
+        {
+            _calmForce = force;
+            _calmMoment = moment;
+        }
+
+        private int On(int end, Vec3 point) => end == Part ? _c.SliceAt(point) : end == Ground ? -1 : _slices + end;
+
+        private Vec3 MiddleOf(int on) => on < 0 ? Vec3.Zero : on < _slices ? _c.SliceCentre[on] : _others[on - _slices].Centre;
+
+        private Row Add(int a, int b, Vec3 point, Vec3 way, Vec3 push)
+        {
+            var r = new Row { A = On(a, point), B = On(b, point) };
+            void Put(double[] j, Vec3 w, int on)
+            {
+                var t = (point - MiddleOf(on)).Cross(w);
+                (j[0], j[1], j[2], j[3], j[4], j[5]) = (w.X, w.Y, w.Z, t.X, t.Y, t.Z);
+            }
+
+            Put(r.Ja, way, r.A);
+            Put(r.Jb, way, r.B);
+            Put(r.Fa, push, r.A);
+            Put(r.Fb, push, r.B);
+            _rows.Add(r);
+            return r;
+        }
+
+        /// <summary>Holds a point of one to the other along a direction.</summary>
+        public void Tie(int a, int b, Vec3 point, Vec3 way) => Add(a, b, point, way, way);
+
+        /// <summary>Holds one from turning against the other about a direction.</summary>
+        public void Hold(int a, int b, Vec3 point, Vec3 about)
+        {
+            var r = Add(a, b, point, Vec3.Zero, Vec3.Zero);
+            foreach (var j in new[] { r.Ja, r.Jb, r.Fa, r.Fb }) (j[3], j[4], j[5]) = (about.X, about.Y, about.Z);
+        }
+
+        /// <summary>
+        /// A contact: <paramref name="normal"/> the way it pushes the first, <paramref name="push"/> its whole push over the push along the
+        /// normal (its friction beside it); squeezed by <paramref name="held"/> newtons before, the two closing at <paramref name="speed"/> from
+        /// <paramref name="start"/> on (0: they stood on each other), giving <paramref name="back"/> of that speed back.
+        /// </summary>
+        public void Touch(int a, int b, Vec3 point, Vec3 normal, Vec3 push, double spring, double held, double speed = 0, double start = 0, double back = 1)
+        {
+            var r = Add(a, b, point, normal, push);
+            r.Touch = true;
+            r.Soft = 1 / spring;
+            r.Held = held / spring;
+            r.Deepest = r.Held;
+            r.Speed = speed;
+            r.Start = start;
+            r.Struck = speed > 0;
+            r.Back = Math.Max(0.2, Math.Min(1, back));
+        }
+
+        /// <summary>What a blow did: the section most used and what it carried then, when (s from the blow's start), and whether the blow still pressed.</summary>
+        internal readonly struct Outcome
+        {
+            public Outcome(SolidSection at, SolidSection.Load load, double when, bool pressed, double peak, int steps)
+            {
+                At = at;
+                Load = load;
+                When = when;
+                Pressed = pressed;
+                Peak = peak;
+                Steps = steps;
+            }
+
+            public readonly SolidSection At;
+            public readonly SolidSection.Load Load;
+            public readonly double When;
+            public readonly bool Pressed;
+
+            /// <summary>The hardest the blow pushed (N), and the steps it took.</summary>
+            public readonly double Peak;
+
+            public readonly int Steps;
+        }
+
+        private double _h, _by;      // the step, and 1/(βh²)
+        private double[] _band = Array.Empty<double>();
+        private Mat3[] _turns = Array.Empty<Mat3>();      // the others' inverse inertias
+        private double[,] _between = new double[0, 0];
+        private double[] _lu = Array.Empty<double>();
+        private int[] _active = Array.Empty<int>(), _swap = Array.Empty<int>();
+        private int _count = -1;
+
+        /// <summary>The system of one step length, and how each tie and contact moves them all.</summary>
+        private void Prepare(double h)
+        {
+            (_h, _by) = (h, 1 / (Beta * h * h));
+            int n = 6 * _slices;
+            _band = new double[n * Wide];
+            for (int i = 0; i < _slices; i++)
+            {
+                PhysicsScene.AddBlock(_band, Wide, 6 * i, 6 * i, Mat3.Identity, _c.SliceMass[i] * _by);
+                PhysicsScene.AddBlock(_band, Wide, 6 * i + 3, 6 * i + 3, _c.SliceInertia[i], _by);
+            }
+
+            for (int i = 0; i + 1 < _slices; i++)
+            {
+                Mat3 d = _pull[i], b = _bend[i], r1 = Mat3.Skew(_c.Sections[i].Centre - _c.SliceCentre[i]), r2 = Mat3.Skew(_c.Sections[i].Centre - _c.SliceCentre[i + 1]);
+                Mat3 d1 = d * r1, d2 = d * r2, t2 = r2.Transpose();
+                int one = 6 * i, two = one + 6;
+                PhysicsScene.AddBlock(_band, Wide, one, one, d, 1);
+                PhysicsScene.AddBlock(_band, Wide, one + 3, one, d1.Transpose(), -1);
+                PhysicsScene.AddBlock(_band, Wide, one + 3, one + 3, r1.Transpose() * d1 + b, 1);
+                PhysicsScene.AddBlock(_band, Wide, two, two, d, 1);
+                PhysicsScene.AddBlock(_band, Wide, two + 3, two, d2.Transpose(), -1);
+                PhysicsScene.AddBlock(_band, Wide, two + 3, two + 3, t2 * d2 + b, 1);
+                PhysicsScene.AddBlock(_band, Wide, two, one, d, -1);
+                PhysicsScene.AddBlock(_band, Wide, two, one + 3, d1, 1);
+                PhysicsScene.AddBlock(_band, Wide, two + 3, one, t2 * d, 1);
+                PhysicsScene.AddBlock(_band, Wide, two + 3, one + 3, t2 * d1 + b, -1);
+            }
+
+            PhysicsScene.CholeskyBand(_band, n, Band);
+            if (_turns.Length != _others.Count)
+            {
+                _turns = new Mat3[_others.Count];
+                for (int i = 0; i < _turns.Length; i++) _turns[i] = _others[i].Inertia.Inverse();
+            }
+
+            foreach (var r in _rows)
+            {
+                r.Moves = new double[_n];
+                bool within = false;
+                void Put(int on, double[] f, double sign)
+                {
+                    if (on < 0) return;
+                    if (on < _slices)
+                    {
+                        within = true;
+                        for (int k = 0; k < 6; k++) r.Moves[6 * on + k] += sign * f[k];
+                        return;
+                    }
+
+                    var o = _others[on - _slices];
+                    double s = sign / (_by * o.Mass);
+                    var t = _turns[on - _slices] * new Vec3(f[3], f[4], f[5]) * (sign / _by);
+                    for (int k = 0; k < 3; k++) r.Moves[6 * on + k] += s * f[k];
+                    r.Moves[6 * on + 3] += t.X;
+                    r.Moves[6 * on + 4] += t.Y;
+                    r.Moves[6 * on + 5] += t.Z;
+                }
+
+                Put(r.A, r.Fa, 1);
+                Put(r.B, r.Fb, -1);
+                if (within) PhysicsScene.SolveBand(_band, n, Band, r.Moves);
+            }
+
+            int c = _rows.Count;
+            _between = new double[c, c];
+            for (int i = 0; i < c; i++)
+                for (int j = 0; j < c; j++) _between[i, j] = Apart(_rows[i], _rows[j].Moves);
+            for (int i = 0; i < c; i++)
+                if (!_rows[i].Touch) _rows[i].Soft = 1e-5 * Math.Max(_between[i, i], 1e-300);
+            _count = -1;
+        }
+
+        /// <summary>How far a row's two ends have come apart along it.</summary>
+        private static double Apart(Row r, double[] x)
+        {
+            double s = 0;
+            if (r.A >= 0)
+                for (int k = 0; k < 6; k++) s += r.Ja[k] * x[6 * r.A + k];
+            if (r.B >= 0)
+                for (int k = 0; k < 6; k++) s -= r.Jb[k] * x[6 * r.B + k];
+            return s;
+        }
+
+        private double SoftOf(Row r) => r.Mode == 2 ? r.Soft * r.Back * r.Back : r.Soft;
+
+        /// <summary>The pushes of the rows that act now, for how far apart they would be without them.</summary>
+        private void Push(double[] want, double[] push)
+        {
+            int m = 0;
+            bool same = _count >= 0;
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Touch && _rows[i].Mode == 0) continue;
+                int id = _rows[i].Touch ? 4 * i + _rows[i].Mode : 4 * i;
+                if (m >= _active.Length) Array.Resize(ref _active, 2 * m + 8);
+                same &= m < _count && _active[m] == id;
+                _active[m++] = id;
+            }
+
+            Array.Clear(push, 0, push.Length);
+            if (!same || m != _count)
+            {
+                _count = m;
+                _lu = new double[m * m];
+                _swap = new int[m];
+                for (int i = 0; i < m; i++)
+                {
+                    for (int j = 0; j < m; j++) _lu[i * m + j] = _between[_active[i] / 4, _active[j] / 4];
+                    _lu[i * m + i] += SoftOf(_rows[_active[i] / 4]);
+                }
+
+                for (int k = 0; k < m; k++)
+                {
+                    int p = k;
+                    for (int i = k + 1; i < m; i++)
+                        if (Math.Abs(_lu[i * m + k]) > Math.Abs(_lu[p * m + k])) p = i;
+                    _swap[k] = p;
+                    if (p != k)
+                        for (int j = 0; j < m; j++) (_lu[k * m + j], _lu[p * m + j]) = (_lu[p * m + j], _lu[k * m + j]);
+                    double d = _lu[k * m + k];
+                    if (d == 0) d = _lu[k * m + k] = 1e-300;
+                    for (int i = k + 1; i < m; i++)
+                    {
+                        double f = _lu[i * m + k] /= d;
+                        if (f == 0) continue;
+                        for (int j = k + 1; j < m; j++) _lu[i * m + j] -= f * _lu[k * m + j];
+                    }
+                }
+            }
+
+            var y = new double[m];
+            for (int i = 0; i < m; i++) y[i] = want[_active[i] / 4];
+            for (int k = 0; k < m; k++)
+            {
+                (y[k], y[_swap[k]]) = (y[_swap[k]], y[k]);
+                for (int i = k + 1; i < m; i++) y[i] -= _lu[i * m + k] * y[k];
+            }
+
+            for (int i = m - 1; i >= 0; i--)
+            {
+                for (int j = i + 1; j < m; j++) y[i] -= _lu[i * m + j] * y[j];
+                y[i] /= _lu[i * m + i];
+            }
+
+            for (int i = 0; i < m; i++) push[_active[i] / 4] = y[i];
+        }
+
+        /// <summary>How long (s) the part's slowest swing is, held as it is, with what strikes it going along (<paramref name="with"/>) and by itself.</summary>
+        private void Slowest(out double own, out double with)
+        {
+            // a uniform bar's first swing: free 22.4, on two supports π², held at one end 3.52 of √(E·I/(ρA·L⁴))
+            double soft = _c.Bends * _c.Length * _c.Length / _e, heaviest = 0, next = 0, strikes = 0;
+            bool tied = false, rests = false;
+            foreach (var r in _rows)
+            {
+                if (r.A < 0 || r.A >= _slices) continue;
+                double its = r.B < 0 ? double.PositiveInfinity : r.B < _slices ? 0 : _others[r.B - _slices].Mass;
+                if (!r.Touch)
+                {
+                    if (its < 0.1 * _c.Mass) continue;
+                    tied = true;
+                    if (its > heaviest) (heaviest, next) = (its, heaviest);
+                    else if (its < heaviest && its > next) next = its;
+                }
+                else if (r.Struck) strikes = Math.Max(strikes, double.IsInfinity(its) ? _c.Mass : its);
+                else rests = true;
+            }
+
+            double per = tied ? 3.52 : rests ? 9.87 : 22.4, loaded = _c.Mass + (tied && !double.IsInfinity(next) ? 4 * next : 0);
+            own = 2 * Math.PI / per * Math.Sqrt(loaded * soft);
+            double going = 2 * Math.PI * Math.Sqrt(strikes * soft / (tied ? 3 : 48));
+            with = Math.Sqrt(own * own + going * going);
+        }
+
+        /// <summary>
+        /// The blow and the part's swing after it. <paramref name="shortest"/>: how long the shortest blow lasts on a rigid part (s). Ends at the
+        /// first section past its strength; else gives the section that came nearest.
+        /// </summary>
+        public Outcome? Run(double shortest, bool toTheEnd = false)
+        {
+            Slowest(out double own, out double with);
+            double first = double.PositiveInfinity, last = 0;
+            foreach (var r in _rows)
+                if (r.Struck) (first, last) = (Math.Min(first, r.Start), Math.Max(last, r.Start));
+            if (double.IsInfinity(first)) return null;
+            Prepare(shortest / InBlow);
+            double end = last - first + shortest + 0.75 * with, over = double.NaN;
+
+            int rows = _rows.Count, k = _c.Sections.Length;
+            double[] x = new double[_n], v = new double[_n], a = new double[_n], to = new double[_n], free = new double[_n], want = new double[rows], push = new double[rows], apart = new double[rows];
+            foreach (var r in _rows)
+            {
+                r.Mode = r.Touch && r.Held > 0 ? 1 : 0;
+                r.Begun = !(r.Struck && r.Start > first);
+                r.Closes = r.Speed;
+                r.From = 0;
+                r.Deepest = r.Held;
+            }
+
+            // the sections' stress by each share of their load, for a quick look: the exact one only where that is past the most so far
+            var bound = new (double Pull, double Mu, double Mv, double Across, double Twist)[k];
+            for (int i = 0; i < k; i++)
+            {
+                var s = _c.Sections[i];
+                double umax = 0, vmax = 0, det = s.Iuu * s.Ivv - s.Iuv * s.Iuv;
+                foreach (var (pu, pv) in s.Outline) (umax, vmax) = (Math.Max(umax, Math.Abs(pu)), Math.Max(vmax, Math.Abs(pv)));
+                bound[i] = (1 / s.Area, (s.Ivv * vmax + Math.Abs(s.Iuv) * umax) / det, (s.Iuu * umax + Math.Abs(s.Iuv) * vmax) / det, 1.5 / s.Area * 1.2, s.TwistModulus > 0 ? 1.4 / s.TwistModulus : 0);
+            }
+
+            Outcome? worst = null;
+            double most = 0, peak = 0, t = 0;
+            int steps = 0;
+            while (t < end && steps < Most)
+            {
+                if (steps > 0 && steps % Even == 0) Prepare(_h * 2);
+                steps++;
+                t += _h;
+                for (int i = 0; i < _n; i++) to[i] = x[i] + _h * v[i] + _h * _h * (0.5 - Beta) * a[i];
+                for (int i = 0; i < _slices; i++)
+                {
+                    int at = 6 * i;
+                    double m = _c.SliceMass[i] * _by;
+                    var w = _c.SliceInertia[i] * new Vec3(to[at + 3], to[at + 4], to[at + 5]) * _by;
+                    (free[at], free[at + 1], free[at + 2]) = (m * to[at], m * to[at + 1], m * to[at + 2]);
+                    (free[at + 3], free[at + 4], free[at + 5]) = (w.X, w.Y, w.Z);
+                }
+
+                PhysicsScene.SolveBand(_band, 6 * _slices, Band, free);
+                for (int i = 6 * _slices; i < _n; i++) free[i] = to[i];
+
+                for (int i = 0; i < rows; i++)
+                {
+                    var r = _rows[i];
+                    if (!r.Begun && t >= r.Start - first) Begin(r, x, v);
+                    apart[i] = Apart(r, free);
+                }
+
+                for (int round = 0; ; round++)
+                {
+                    for (int i = 0; i < rows; i++)
+                    {
+                        var r = _rows[i];
+                        want[i] = Closed(r, t - first0(r)) - apart[i] - (r.Mode == 2 ? (1 - r.Back * r.Back) * r.Deepest : 0);
+                    }
+
+                    Push(want, push);
+                    bool changed = false;
+                    for (int i = 0; i < rows; i++)
+                    {
+                        var r = _rows[i];
+                        if (!r.Touch || !r.Begun) continue;
+                        if (r.Mode == 0)
+                        {
+                            double deep = Closed(r, t - first0(r)) - apart[i];
+                            for (int j = 0; j < rows; j++) deep -= _between[i, j] * push[j];
+                            if (deep <= (1 - r.Back * r.Back) * r.Deepest * (1 + 1e-9) + 1e-15) continue;
+                            r.Mode = deep >= r.Deepest ? 1 : 2;
+                            changed = true;
+                        }
+                        else if (push[i] < 0)
+                        {
+                            r.Mode = 0;
+                            changed = true;
+                        }
+                        else if (r.Mode == 1 && push[i] * r.Soft < r.Deepest * (1 - 1e-9))
+                        {
+                            r.Mode = 2;
+                            changed = true;
+                        }
+                        else if (r.Mode == 2 && push[i] * r.Soft > r.Deepest * (1 + 1e-9))
+                        {
+                            r.Mode = 1;
+                            changed = true;
+                        }
+                    }
+
+                    if (!changed || round >= 12) break;
+                }
+
+                bool pressing = false;
+                double struck = 0;
+                for (int i = 0; i < rows; i++)
+                {
+                    var r = _rows[i];
+                    if (r.Touch)
+                    {
+                        if (push[i] < 0) push[i] = 0;
+                        if (r.Mode == 1) r.Deepest = Math.Max(r.Deepest, push[i] * r.Soft);
+                        if (r.Struck)
+                        {
+                            pressing |= r.Mode != 0 || !r.Begun || r.Deepest <= r.Held;
+                            struck += push[i];
+                        }
+                    }
+
+                    double p = push[i];
+                    if (p == 0) continue;
+                    var moves = r.Moves;
+                    for (int j = 0; j < _n; j++) free[j] += p * moves[j];
+                }
+
+                peak = Math.Max(peak, struck);
+                for (int i = 0; i < _n; i++)
+                {
+                    double next = (free[i] - to[i]) * _by;
+                    v[i] += _h * ((1 - Gamma) * a[i] + Gamma * next);
+                    a[i] = next;
+                    x[i] = free[i];
+                }
+
+                if (pressing) over = double.NaN;
+                else if (double.IsNaN(over)) over = t;
+                if (!double.IsNaN(over) && t > over + 0.5 * own) break;
+
+                for (int i = 0; i < k; i++)
+                {
+                    if (!_c.Parts[i]) continue;
+                    var (force, moment) = Through(i, x);
+                    if (_calmForce != null) (force, moment) = (force + _calmForce[i], moment + _calmMoment![i]);
+                    var s = _c.Sections[i];
+                    var b = bound[i];
+                    double along = force.Dot(s.Normal), twist = moment.Dot(s.Normal);
+                    double rough = Math.Abs(along) * b.Pull + Math.Abs(moment.Dot(s.U)) * b.Mu + Math.Abs(moment.Dot(s.V)) * b.Mv + (force - s.Normal * along).Length * b.Across + Math.Abs(twist) * b.Twist;
+                    if (rough <= most * _strength.Ultimate) continue;
+                    var load = s.Of(force, moment, _strength);
+                    if (load.Used <= most) continue;
+                    most = load.Used;
+                    worst = new Outcome(s, load, first + t, pressing, peak, steps);
+                }
+
+                if (most >= 1 && !toTheEnd) break;
+            }
+
+            return worst is { } o ? new Outcome(o.At, o.Load, o.When, o.Pressed, peak, steps) : (Outcome?)null;
+
+            static double Closed(Row r, double since) => r.Touch ? r.Held + r.From + (since > 0 ? r.Closes * since : 0) : 0;
+
+            double first0(Row r) => r.Struck ? r.Start - first : 0;
+        }
+
+        /// <summary>
+        /// A contact that meets once others have: the speed it closes at is the engine's, which has the part's whole motion from the blows
+        /// before it already; what it bends besides is added to it.
+        /// </summary>
+        private void Begin(Row r, double[] x, double[] v)
+        {
+            r.Begun = true;
+            Vec3 momentum = Vec3.Zero, turning = Vec3.Zero;
+            var about = Mat3.Zero;
+            for (int i = 0; i < _slices; i++)
+            {
+                int at = 6 * i;
+                var p = new Vec3(v[at], v[at + 1], v[at + 2]) * _c.SliceMass[i];
+                var c = _c.SliceCentre[i];
+                momentum += p;
+                turning += c.Cross(p) + _c.SliceInertia[i] * new Vec3(v[at + 3], v[at + 4], v[at + 5]);
+                about += _c.SliceInertia[i] + (Mat3.Identity * c.LengthSquared - Mat3.Outer(c, c)) * _c.SliceMass[i];
+            }
+
+            var moves = momentum / _c.Mass;
+            var turns = about.Inverse() * turning;
+            var rigid = new double[_n];
+            Array.Copy(v, rigid, _n);
+            for (int i = 0; i < _slices; i++)
+            {
+                var u = moves + turns.Cross(_c.SliceCentre[i]);
+                int at = 6 * i;
+                (rigid[at], rigid[at + 1], rigid[at + 2], rigid[at + 3], rigid[at + 4], rigid[at + 5]) = (u.X, u.Y, u.Z, turns.X, turns.Y, turns.Z);
+            }
+
+            r.From = Apart(r, x);
+            r.Closes = r.Speed + Apart(r, rigid);
+        }
+
+        /// <summary>What goes through a section: the far side's pull on the near one, and its moment at the section's middle.</summary>
+        private (Vec3 Force, Vec3 Moment) Through(int i, double[] x)
+        {
+            int one = 6 * i, two = one + 6;
+            var at = _c.Sections[i].Centre;
+            Vec3 t1 = new Vec3(x[one + 3], x[one + 4], x[one + 5]), t2 = new Vec3(x[two + 3], x[two + 4], x[two + 5]);
+            var moved = new Vec3(x[two] - x[one], x[two + 1] - x[one + 1], x[two + 2] - x[one + 2]) + t2.Cross(at - _c.SliceCentre[i + 1]) - t1.Cross(at - _c.SliceCentre[i]);
+            return (_pull[i] * moved, _bend[i] * (t2 - t1));
+        }
+    }
+}

@@ -157,10 +157,12 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         }
 
         /// <summary>How two met at a contact: the peak of the push (N), how long it takes (s), that over the step's mean, what it stopped (kg) and how fast (m/s).</summary>
-        private readonly struct Meeting
+        internal readonly struct Meeting
         {
-            public Meeting(double force, double time, double share, double mass, double speed)
+            public Meeting(double force, double time, double share, double mass, double speed, double spring, double back)
             {
+                Spring = spring;
+                Back = back;
                 Force = force;
                 Time = time;
                 Share = share;
@@ -169,6 +171,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             }
 
             public readonly double Force, Time, Share, Mass, Speed;
+
+            /// <summary>[kirilma-salinim] The spring that gives a rigid part that peak (N/m), and the share of its speed it gives back.</summary>
+            public readonly double Spring, Back;
         }
 
         private readonly List<Meeting> _met = new List<Meeting>();
@@ -181,21 +186,23 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         /// slow to bounce stops what comes as a fast one does: a propeller's tip that touched a wall at 0.1 m/s with its robot behind it
         /// was pressed with the whole of that in one step.
         /// </summary>
-        private static Meeting MetAt(PhysicsScene scene, in ContactSample c)
+        internal static Meeting MetAt(PhysicsScene scene, in ContactSample c)
         {
             if (!(c.NormalForce > 0)) return default;
             var hit = Hit(c.A) && ReferenceEquals(c.A.PeakImpactWith, c.B) ? c.A : c.B != null && Hit(c.B) && ReferenceEquals(c.B.PeakImpactWith, c.A) ? c.B : null;
             if (hit != null)
             {
                 double share = hit.PeakImpactForce * scene.StepTime / hit.PeakImpactImpulse, force = c.NormalForce * share;
-                return new Meeting(force, hit.PeakImpactDuration, share, hit.PeakImpactMass * force / hit.PeakImpactForce, hit.PeakImpactSpeed);
+                double carried = hit.PeakImpactMass * hit.PeakImpactSpeed;
+                return new Meeting(force, hit.PeakImpactDuration, share, hit.PeakImpactMass * force / hit.PeakImpactForce, hit.PeakImpactSpeed,
+                    hit.PeakImpactForce * hit.PeakImpactForce / (carried * hit.PeakImpactSpeed), hit.PeakImpactImpulse / carried - 1);
             }
 
             if (!(c.Met > Meets)) return default;
             var pair = scene.PairOf(Materials.IndexOf(c.A.Material), Materials.IndexOf(c.B?.Material ?? scene.GroundMaterialAt(c.Point.X, c.Point.Y)));
             double back = c.Met > scene.RestitutionThreshold ? pair.Restitution : 0, passed = c.NormalForce * scene.StepTime, mass = passed / ((1 + back) * c.Met);
             double peak = c.Met * Math.Sqrt(pair.Stiffness * mass);
-            return new Meeting(peak, Math.PI / 2 * passed / peak, peak / c.NormalForce, mass, c.Met);
+            return new Meeting(peak, Math.PI / 2 * passed / peak, peak / c.NormalForce, mass, c.Met, pair.Stiffness, back);
         }
 
         private readonly Dictionary<SceneBody, JoinedBlow> _joinedNow = new Dictionary<SceneBody, JoinedBlow>();

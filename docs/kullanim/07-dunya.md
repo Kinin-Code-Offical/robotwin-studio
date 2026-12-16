@@ -642,13 +642,14 @@ Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü v
 
 ![Yarım metreden düşen çelik bilye iki desteğin üstündeki cam şeridi kırıp aşağı geçiyor: düşerken, kırdığı an, 0,4 s sonra](../images/world-break.png)
 
-- **Malzeme:** dayanım, uzama ve kırılma tokluğu parçanın malzemesinden okunur. Cam ve PLA gibi gevrek malzeme en büyük çekme gerilmesinde, çelik gibi sünek malzeme bütün kesiti akınca kopar.
-- **Vuruş:** çarpan cisim, kopmanın gerektirdiği enerjiyi getirmiyorsa parça kırılmaz. Kırarsa yalnız o enerjiyi verir ve parçaların arasından yoluna devam eder.
+- **Malzeme:** dayanım, uzama ve kırılma tokluğu parçanın malzemesinden okunur. Cam gibi gevrek malzeme en büyük çekme gerilmesinde, çelik ve PLA gibi sünek malzeme bütün kesiti akınca kopar.
+- **Vuruş:** bir darbe binde birkaç saniyeden kısadır; parça o sürede ne kadar esneyebilirse o kadar zorlanır, darbe bitince de salınır. 20 mm çelik bilye 4 mm cam şeridi 7 cm'den kırmaz, 20 cm'den kırar. Parça, vuran cisim sekip gittikten sonra da kırılabilir. Vuran, kopmanın gerektirdiği enerjiyi getirmiyorsa parça kırılmaz; kırarsa yalnız o enerjiyi verir ve parçaların arasından yoluna devam eder.
+- **Eklemden geçen darbe:** vurulan parçaya bağlı olanlar da zorlanır: yere düşen bir blok, üstündeki çubuğu kökünden koparabilir.
 - **Bağlı olanlar:** eklem, ip, kablo ve zaman çizelgesindeki yük, tuttuğu yerin kaldığı parçayla gider.
 - **Her parça kendi başına:** kırılınca parça, ısısından payını ve bulunduğu yerin sıcaklığını alır; havaya ve değdiği cisme kendi yüzeyinden ısı verir, rüzgârı kendi yüzünden alır, suda kendi hacmi kadar yüzer. Kırılan mıknatısın parçaları ayrı mıknatıslardır, kırılan çeliği mıknatıs parça parça çeker.
 - **Kayıt:** ilk kırılma **Olaylar**'da arızadır; kesit alanı ve gerilmesiyle yazılır. Dünya durunca parça yeniden bütündür.
 
-Parça kırılmadan önce bükülmez ve keskin köşedeki gerilme yığılması hesaba girmez; ikisi için parçanın yapısal analizi vardır. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Kartlar ve elektronik parçalar kırılmaz. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md) verir.
+Kalıcı bükülme, keskin köşedeki gerilme yığılması ve geniş bir levhada vuruş noktasının çevresindeki yerel eğilme hesaba girmez; bunlar için parçanın yapısal analizi vardır. Art arda gelen iki darbenin salınımı toplanmaz. Kalınlığı kadar kısa bir parça daha fazla bölünmez. Kartlar ve elektronik parçalar kırılmaz. Kırılmaları API'de [`breaks.list`](../gelistirici/API.md) verir.
 
 ### Karakter ve yapılandırılabilir eklem
 

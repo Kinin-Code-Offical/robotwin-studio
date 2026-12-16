@@ -183,7 +183,7 @@ bilyenin kuvveti Hertz'in %2'si içinde.
 
 İki yarım çubuk tek çubuk gibi: kuvvet 674'e karşı 675 N, gerilme %2, ilk üç eğilme kipi %4 içinde.
 
-Kalan: darbe sırasında montajın değdiği öbür yerler (arabanın yerdeki tekerleri) yay sayılmaz. Köşeli cisimlerin temas süresi malzeme çiftinin tek bir sertliğinden gelir (çelik 2·10⁶ N/m), köşenin ya da yüzün biçiminden değil. Canlı kırılma salınımı saymaz.
+Kalan: darbe sırasında montajın değdiği öbür yerler (arabanın yerdeki tekerleri) yay sayılmaz. Köşeli cisimlerin temas süresi malzeme çiftinin tek bir sertliğinden gelir (çelik 2·10⁶ N/m), köşenin ya da yüzün biçiminden değil.
 
 ## Altıncı dilim: yorulma ve titreşim
 

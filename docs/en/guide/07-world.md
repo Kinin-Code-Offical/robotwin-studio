@@ -645,13 +645,14 @@ With **Parts can break** on in the **Environment** tab, a rigid part comes apart
 
 ![A steel ball falling half a metre breaks the glass strip on two supports and goes on down through it: falling, as it breaks it, 0.4 s later](../../images/world-break.png)
 
-- **Material:** strength, elongation and fracture toughness come from the part's material. A brittle one such as glass or PLA parts at the largest tensile stress, a ductile one such as steel once its whole section flows.
-- **A blow:** a part does not break when what strikes it does not bring the energy the break takes. When it does, the striker gives just that energy and goes on through the pieces.
+- **Material:** strength, elongation and fracture toughness come from the part's material. A brittle one such as glass parts at the largest tensile stress, a ductile one such as steel or PLA once its whole section flows.
+- **A blow:** a blow lasts less than a few thousandths of a second. The part is strained as far as it can bend in that time, and goes on swinging when the blow is over: a 20 mm steel ball does not break a 4 mm glass strip from 7 cm and does from 20, and a part may break once what struck it has bounced off. A part does not break when what strikes it does not bring the energy the break takes. When it does, the striker gives just that energy and goes on through the pieces.
+- **Through the joints:** what is attached to the part that was struck is strained as well: a block that lands can break the bar on it off at its root.
 - **What is attached:** a joint, a rope, a cable and a load on the timeline go with the piece they are on.
 - **Each piece on its own:** a piece takes its share of the part's heat, as warm as the place it was; it gives heat to the air and to what it touches by its own surface, takes the wind by its own face and floats by its own volume. The pieces of a broken magnet are magnets, and a magnet pulls each piece of broken steel.
 - **The record:** the first break is a failure in **Events**, with the section's area and stress. The part is whole again when the world stops.
 
-A part does not bend before it breaks, and the rise of stress at a sharp corner is not counted; a part's structural analysis has both. A piece as short as it is thick does not divide further. Boards and electronic parts do not break. In the API, [`breaks.list`](../../API.md) gives the breaks.
+A bend that stays, the rise of stress at a sharp corner and, on a wide plate, the bending close round the point it is struck at are not counted; a part's structural analysis has them. The swings of two blows in turn are not added up. A piece as short as it is thick does not divide further. Boards and electronic parts do not break. In the API, [`breaks.list`](../../API.md) gives the breaks.
 
 ### Character and configurable joints
 

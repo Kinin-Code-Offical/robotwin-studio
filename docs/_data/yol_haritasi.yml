@@ -6402,6 +6402,16 @@ asamalar:
     tarih: 2026-12-16
     kanit: 'BrokenPiecesTests; Sandbox/WorldPhysics.Pieces.cs; breaks.list'
     not: 'Baştan iki parça kurulmuş dünyayla karşılaştırıldı: sıcaklık 0,1 °C, mıknatıs çekişi %0,1, rüzgâr itişi %8 içinde. Kopan parça önce ısı, rüzgâr ve mıknatıs görmüyordu.'
+  - id: kirilma-salinim
+    baslik: 'Canlı kırılmada parçanın kendi salınımı'
+    ayrinti: 'Kısa bir darbe parçayı, o sürede esneyebildiği kadar zorlar; parça darbe bitince de salınır ve o anda kırılabilir. Darbe eklemlerden bağlı parçalara geçer.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-16
+    kanit: 'StruckPartTests, LiveFractureTests; Mechanics/StruckPart.cs, Sandbox/WorldPhysics.Struck.cs'
+    not: 'Darbenin tepesi duran yük sayılıyordu: 20 mm çelik bilye 4 mm cam şeridi 5 mm''den kırıyordu; şimdi 14 cm''den kırıyor, kiriş kipleri 9 cm diyor. Dayanaklı, tabanından tutulan ve inen çubukta gerilme kuramla %7 içinde. 49 örnek dünyanın hiçbiri kendi kendine kırılmıyor, hızları değişmedi. Sınır: art arda iki darbenin salınımı toplanmaz, bağlı öbür parçalar esnemez. Tasarım: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: kirilma-kart
     baslik: 'Kırılan kart ve elektronik parça'
     ayrinti: 'Devre kartı FR4 kesitinden kırılır; kesitten geçen yollar ve lehimler açılır, parçalar kendi yarısıyla çalışmayı sürdürür. Elektronik parçanın gövdesi ve bacakları da taşıyamadığı yükte kopar.'
