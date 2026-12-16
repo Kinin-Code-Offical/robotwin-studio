@@ -26,6 +26,9 @@ namespace RobotTwin.CoreSim.Tests
             return t > 0 && t <= 1 ? t : double.NaN;
         }
 
+        /// <summary>The nearer of two surfaces on a link (NaN: it meets neither).</summary>
+        internal static double First(double a, double b) => double.IsNaN(a) ? b : double.IsNaN(b) ? a : Math.Min(a, b);
+
         [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
         public void TheCylinderBenchmarksDragIsSchaeferAndTureks()
@@ -58,7 +61,7 @@ namespace RobotTwin.CoreSim.Tests
         /// [fsi] Turek and Hron's FSI1 (2006): the same cylinder with an elastic bar 0.35 × 0.02 m behind it (ρ_s 1000 kg/m³,
         /// μ_s 0.5 MPa, ν_s 0.4: E 1.4 MPa) in a 2.5 m channel at a mean 0.2 m/s (Re 20). Coupled both ways until it settles,
         /// the tip A at (0.6, 0.2) lifts 0.8209 mm, and the cylinder and bar together feel 14.295 N/m drag and 0.7638 N/m lift.
-        /// The drag and the lift come within 1 and 2 %; the tip lifts about twice as far, not yet understood.
+        /// The whole bend is a sixth of a cell here; on a grid twice as fine (FSI_CELLS 40) the tip lifts 0.817 mm.
         /// </summary>
         [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
@@ -75,19 +78,19 @@ namespace RobotTwin.CoreSim.Tests
             double ox = L(0.2), oy = L(0.2), r = 0.05 / dx;
             double root = L(0.2 + Math.Sqrt(0.05 * 0.05 - 0.01 * 0.01)), tip = L(0.6);
             double e = 2 * 0.5e6 * (1 + 0.4), ei = e * Math.Pow(0.02, 3) / (12 * (1 - 0.4 * 0.4));   // a plate in plane strain, as the 2D benchmark is
-            var flap = new ElasticFlap2D(lbm, root, tip, L(0.19) + 0.5, L(0.21) - 0.5, dx, dt, 1000, ei);
+            var flap = new ElasticFlap2D(lbm, root, tip, L(0.19), L(0.21), dx, dt, 1000, ei);
             flap.Mark();
             for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
                     if ((x - ox) * (x - ox) + (y - oy) * (y - oy) <= r * r) lbm.Solid[lbm.Index(x, y)] = true;
-            double Fraction(int x, int y, int q) { double f = flap.Fraction(x, y, q); return double.IsNaN(f) ? Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r) : f; }
+            double Fraction(int x, int y, int q) => First(flap.Fraction(x, y, q), Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r));
             lbm.SetWallFractions(Fraction);
             lbm.Initialise(0, 0);
             lbm.Step(30000 * cells / 20);
             double change = 1;
-            for (int k = 0; k < 30 && change > 1e-7; k++)
+            for (int k = 0; k < 30 && change > 2e-6; k++)
             {
-                change = flap.Update();
+                change = flap.Update(0.6);
                 flap.Remark();   // a deflection past a cell moves the flap's cells, not only its links' fractions
                 _out.WriteLine($"  coupling {k}: tip {flap.TipDeflection * 1000:0.0000} mm, lift {lbm.BodyFy * 1000 * dx * dx * dx / (dt * dt):0.0000} N/m");
                 lbm.SetWallFractions(Fraction);
@@ -96,21 +99,16 @@ namespace RobotTwin.CoreSim.Tests
 
             double force = 1000 * dx * dx * dx / (dt * dt);   // a lattice momentum a step, one cell deep, per metre of depth: N/m
             double drag = lbm.BodyFx * force, lift = lbm.BodyFy * force, uy = flap.TipDeflection;
-            double bar = 0, est = 0, len = (tip - Math.Ceiling(root) + 1) * dx;
-            for (int k = 0; k < flap.Load.Length; k++)
-            {
-                double xk = (k + 0.5) * dx;
-                bar += flap.Load[k];
-                est += flap.Load[k] * xk * xk * (3 * len - xk) / (6 * ei);
-            }
-
-            _out.WriteLine($"bar lift {bar:0.0000} N/m over {flap.Load.Length} columns ({len:0.000} m); point loads give the tip {est * 1000:0.0000} mm");
             _out.WriteLine($"{nx} × {ny}: tip u_y {uy * 1000:0.0000} mm (0.8209), drag {drag:0.000} N/m (14.295), lift {lift:0.0000} N/m (0.7638); last change {change:E2} m");
             Assert.InRange(drag, 14.295 * 0.97, 14.295 * 1.03);
-            Assert.InRange(lift, 0.7638 * 0.9, 0.7638 * 1.1);
-            // the tip lifts about twice the benchmark's 0.8209 mm (1.5 mm here): the beam bears what the bar's load says, so
-            // the bar takes more of the lift than in Turek and Hron's solution; left open (yol_haritasi fsi)
-            Assert.True(uy > 0);
+            Assert.InRange(lift, 0.7638 * 0.95, 0.7638 * 1.05);
+            if (cells == 20)
+            {
+                ValidationRecord.Row("cfd.fsi1-tip", 0.8209, uy * 1000, "mm", 3);
+                ValidationRecord.Row("cfd.fsi1-lift", 0.7638, lift, "N/m", 3);
+            }
+
+            Assert.InRange(uy, 0.8209e-3 * 0.8, 0.8209e-3 * 1.1);
         }
 
         /// <summary>
@@ -129,12 +127,12 @@ namespace RobotTwin.CoreSim.Tests
             lbm.InletProfile = y => { double eta = (y + 0.5) / ny; return 4 * umax * eta * (1 - eta); };
             double L(double m) => m / dx - 0.5;
             double ox = L(0.2), oy = L(0.2), r = 0.05 / dx;
-            var flap = new ElasticFlap2D(lbm, L(0.2 + Math.Sqrt(0.05 * 0.05 - 0.01 * 0.01)), L(0.6), L(0.19) + 0.5, L(0.21) - 0.5, dx, dt, 1000, 1);
+            var flap = new ElasticFlap2D(lbm, L(0.2 + Math.Sqrt(0.05 * 0.05 - 0.01 * 0.01)), L(0.6), L(0.19), L(0.21), dx, dt, 1000, 1);
             flap.Mark();
             for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
                     if ((x - ox) * (x - ox) + (y - oy) * (y - oy) <= r * r) lbm.Solid[lbm.Index(x, y)] = true;
-            lbm.SetWallFractions((x, y, q) => { double f = flap.Fraction(x, y, q); return double.IsNaN(f) ? Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r) : f; });
+            lbm.SetWallFractions((x, y, q) => First(flap.Fraction(x, y, q), Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r)));
             lbm.Initialise(0, 0);
             double drag = 0, lift = 0, force = 1000 * dx * dx * dx / (dt * dt);
             for (int k = 0; k < 40; k++)
@@ -159,7 +157,7 @@ namespace RobotTwin.CoreSim.Tests
             lbm.InletProfile = y => { double eta = (y + 0.5) / ny; return 4 * umax * eta * (1 - eta); };
             double L(double m) => m / dx - 0.5;
             double ox = L(0.2), oy = L(0.2), r = 0.05 / dx;
-            var flap = new ElasticFlap2D(lbm, L(0.2 + Math.Sqrt(0.05 * 0.05 - 0.01 * 0.01)), L(0.6), L(0.19) + 0.5, L(0.21) - 0.5, dx, dt, 1000, 1);
+            var flap = new ElasticFlap2D(lbm, L(0.2 + Math.Sqrt(0.05 * 0.05 - 0.01 * 0.01)), L(0.6), L(0.19), L(0.21), dx, dt, 1000, 1);
             flap.Mark();
             for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
@@ -172,7 +170,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             if (remark) flap.Remark();
-            lbm.SetWallFractions((x, y, q) => { double f = flap.Fraction(x, y, q); return double.IsNaN(f) ? Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r) : f; });
+            lbm.SetWallFractions((x, y, q) => First(flap.Fraction(x, y, q), Ray(x, y, Lbm2D.Cx[q], Lbm2D.Cy[q], ox, oy, r)));
             lbm.Initialise(0, 0);
             lbm.Step(30000 * cells / 20);
             double drag = 0, lift = 0, force = 1000 * dx * dx * dx / (dt * dt);
@@ -187,19 +185,61 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [fsi] What the flow does with a bar held bent (a cantilever's tip-load shape), coarse (D 20 cells) against fine (40):
-        /// measured 6 December: at a 0.82 mm tip the lift falls from 1.127 to 0.948 (coarse, the bend below a cell carried by
-        /// the links' fractions) and from 1.121 to 0.921 (fine); at 5 mm, its cells remarked, to −1.081 and −1.089. Coarse and
-        /// fine agree; both fall half as far per millimetre as Turek and Hron's FSI1 implies (1.119 → 0.764 at 0.82 mm).
-        /// Minutes long: run by hand.
+        /// [fsi-kose] What the flow does with a bar held bent (a cantilever's tip-load shape), by a sixth of a cell and by a whole one,
+        /// against a finite element solution of the same flow (P2–P1, 5300 triangles, which gives Turek and Hron's CFD1 and FSI1 within
+        /// 1.2 %). The bend that stayed inside a cell moved the lift by half as much: 0.948.
         /// </summary>
-        [Fact(Skip = "diagnostic, minutes long: run by hand")]
-        public void PrescribedShapeDiagnostic()
+        [Trait("Speed", "Slow")]
+        [Theory]
+        [InlineData(0.82e-3, 0.7674)]
+        [InlineData(5e-3, -1.1032)]
+        public void ABentBarMovesTheLiftAsFiniteElementsSay(double tip, double expected)
         {
-            foreach (var (cells, tip, remark) in new[] { (20, 0.0, false), (20, 0.82e-3, false), (20, 5e-3, false), (20, 5e-3, true), (40, 0.0, false), (40, 0.82e-3, true), (40, 5e-3, true) })
+            var (_, lift) = PrescribedShape(20, tip, true);
+            _out.WriteLine($"tip {tip * 1000:0.00} mm: lift {lift:0.0000} N/m ({expected:0.0000})");
+            Assert.InRange(lift, expected - 0.05, expected + 0.05);   // of the 1.12 the straight bar has
+        }
+
+        /// <summary>
+        /// [fsi-kose] A thick plate in a channel, moved towards its middle by parts of a cell: its lift falls in a straight line to nothing
+        /// at half a cell, where the two gaps are alike (finite elements: 4696·(1 − 2s) within 1 %). The flow ran through the corners that
+        /// lay past the middle of the links across them, and the lift was still 2783 at 0.49 of a cell, and −2783 at 0.51.
+        /// </summary>
+        [Fact]
+        public void APlateMovedByPartOfACellMovesTheFlowAsFar()
+        {
+            double Lift(double s)
             {
-                var (d, l) = PrescribedShape(cells, tip, remark);
-                _out.WriteLine($"D {cells} cells, tip {tip * 1000:0.00} mm, remark {remark}: drag {d:0.000}, lift {l:0.0000} N/m");
+                const int nx = 200, ny = 41;
+                const double umax = 0.05, left = 59.5, right = 120.5;
+                double bottom = 17.5 + s, top = 21.5 + s;
+                var lbm = new Lbm2D(nx, ny, 0.6, 0) { Bottom = LbmBoundary.Wall, Top = LbmBoundary.Wall, Right = LbmBoundary.Pressure, Smagorinsky = 0 };
+                lbm.InletProfile = y => { double eta = (y + 0.5) / ny; return 4 * umax * eta * (1 - eta); };
+                for (int y = 0; y < ny; y++)
+                    for (int x = 60; x <= 120; x++) lbm.Solid[lbm.Index(x, y)] = y > bottom && y < top;
+                lbm.SetWallFractions((x, y, q) =>
+                {
+                    int cx = Lbm2D.Cx[q], cy = Lbm2D.Cy[q];
+                    double from = 0, to = 1;
+                    foreach (var (a, b) in new[] { (y - top, y + cy - top), (bottom - y, bottom - y - cy), (left - x, left - x - cx), (x - right, x + cx - right) })
+                    {
+                        if (a > 0 && b > 0) return double.NaN;
+                        if (a > 0) from = Math.Max(from, a / (a - b));
+                        else if (b > 0) to = Math.Min(to, a / (a - b));
+                    }
+
+                    return from > 0 && from < to ? from : double.NaN;
+                });
+                lbm.Initialise(0, 0);
+                lbm.Step(12000);
+                return lbm.BodyFy * 1e6;
+            }
+
+            foreach (double s in new[] { 0, 0.16, 0.33, 0.49 })
+            {
+                double lift = Lift(s), expected = 4696 * (1 - 2 * s);
+                _out.WriteLine($"{s:0.00} of a cell: {lift:0} ({expected:0})");
+                Assert.InRange(Math.Abs(lift - expected) / 4696, 0, 0.16);
             }
         }
     }

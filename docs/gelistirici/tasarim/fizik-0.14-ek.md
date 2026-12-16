@@ -588,7 +588,7 @@ Açık kafes yerine örtük kararlı hal. Havanın kafesteki yayınırlığı ç
 
 ## Ayrıntılı CFD ile yapının çift yönlü bağlanması {#fsi}
 
-Durum: kısmen (6 Aralık). 2B bağlama ve kıyaslar yapıldı. Kanadın uç sehimi kıyasın yaklaşık iki katı; çözülmedi.
+Durum: 2B bitti (16 Aralık), 3B `fsi-2`'de. Kanadın uç sehimi kıyasın iki katıydı; nedeni akış çözücüsünün köşeleriydi, aşağıda.
 
 **Model** (`Analysis/Cfd/ElasticFlap2D.cs`, `Lbm2D.Tracked`):
 
@@ -603,28 +603,29 @@ Durum: kısmen (6 Aralık). 2B bağlama ve kıyaslar yapıldı. Kanadın uç seh
 **Doğrulama** (`FsiTests`):
 
 - Schäfer–Turek 2D-1 (Re 20), D 20 hücre: C_D 5,630 (kıyas 5,57–5,59), C_L 0,0101 (kıyas 0,0104–0,0110).
-- Turek–Hron FSI1 (E 1,4 MPa, ν 0,4):
-  - sürükleme 14,370 N/m (14,295, +%0,5);
-  - kaldırma 0,808 N/m (0,764, +%6);
-  - bağlama sönümlenerek yakınsar: rijit kanadın yükü 1,87 mm verir, döngü 1,48 mm'de durur.
+- Turek–Hron FSI1 (E 1,4 MPa, ν 0,4): silindir çapı 20 hücrede uç 0,708 mm, 40 hücrede 0,817 mm (kıyas 0,8209);
+  kaldırma ikisinde 0,790 N/m (0,7638, +%3,5), sürükleme 14,386 ve 14,328 N/m (14,295).
 
-**Açık sorun.** Uç sehimi 1,48 mm, kıyasta 0,82 mm.
+**İki kat sehim neydi.** İlk sonuç 1,48 mm idi (kıyas 0,82). Bağımsız bir çözüm (aynı kanal, P2–P1 sonlu eleman, 5300 üçgen, aynı kiriş)
+kıyası kendi başına verdi: uç 0,830 mm, kaldırma 0,765, sürükleme 14,287 N/m. Kıyas ve kiriş doğruydu; akış çözücüsü bükülmeye yarı tepki veriyordu.
 
-- Kiriş, kanadın aldığı yükle tutarlı: aynı yükten nokta yük formülü 1,45 mm verir. Demek ki kanat, kaldırmanın kıyastakinden büyük payını alıyor (0,47 N/m).
-- İki kat ince ağda (D 40 hücre) sürükleme 14,311'e iyileşiyor, ama kaldırma %49 artıyor ve yakınsamıyor.
-- Silindir ile kanat arasındaki yük paylaşımı ya da kanadın kök bölgesi incelenmeli.
+- *Neden.* Duvarın yeri yalnız katı hücreye giden bağlantılara soruluyordu. Keskin bir köşeden geçen ama iki ucu da akışkan olan köşegen
+  bağlantı açık kalıyor, akış köşenin içinden sızıyordu. Köşe tam iki hücrenin ortasındayken sızıntı simetriktir ve görünmez; rijit
+  kanadın kıyası bu yüzden tutuyordu. Kanaldaki düz levha yarım hücre kayınca kaldırma sıfıra inecekken %59'u kalıyordu, bir adım sonra
+  işaret değiştiriyordu. Ara değerleme yöntemi (Bouzidi, ikinci derece Bouzidi, TRT) bunu değiştirmiyor.
+- *Düzeltme (`fsi-kose`).* Duvarın yeri akışkan–akışkan bağlantılara da sorulur. Köşeyi kesen bağlantı iki taraftan da duvardır; katının
+  içinde kalan payı yarıma ulaşınca bütünüyle, azken o oranda. Bütünüyle kapatmak, köşeyi yalnız sıyıran bağlantıda fazla kaçıyordu.
+  Duvardan dönüş merkezî doğrusal ara değerlemeyle (Ginzburg, Verhaeghe, d'Humières 2008): duvar nerede olursa olsun tek kural.
+- *Kirişte.* Yük, yoğunluğu 1 olan akışkanın basıncı çıkarılarak toplanır: kapalı bir cismi itmez ama cismin bir parçasını iter. Akışın
+  kanat boyunca sürüklemesi kanadı gerer (uç %5 daha az kalkar), yüzlerin sürtünmesi yarı kalınlıkla moment verir. Sehim, sütunların
+  nokta yüklerinin kapalı çözümüyle bulunur.
 
 **Rijit hal (CFD1).** Aynı geometride kanat rijit tutulur. Sonuç: sürükleme 14,371 N/m (kıyas 14,29, +%0,6), kaldırma 1,127 N/m (kıyas 1,119, +%0,75).
 
-Akış tarafı, 4 hücre kalınlıktaki kanatla da doğru. Fark bağlamada:
-
-- Kıyasta 0,82 mm'lik sehim kaldırmayı 1,12'den 0,76'ya düşürür.
-- Burada aynı düşüş için 1,48 mm gerekir: akış bükülmeye yarı duyarlılıkla tepki veriyor.
-- İncelenecekler: hücreden küçük kaymanın Bouzidi kesirleriyle aktarımı ve sehimin kanat boyunca dağılımı.
+Akış tarafı, 4 hücre kalınlıktaki kanatla da doğru.
 
 **Kalan.**
 
-- Bu farkın çözülmesi.
 - 3B.
 - Dünyadaki esnek gövdelere ve analize bağlanma.
 - Zamanla değişen kıyaslar (FSI2 ve FSI3).
@@ -962,27 +963,20 @@ Kurulum: ENF'nin karbon/epoksi kolları (E₁₁ 150 GPa, 1,98 mm, 20 mm); açı
 
 ### Biçimi verilmiş kanatla ayırıcı sınama (fsi)
 
-Kanada yapı çözülmeden konsolun uç yükü biçimi verildi; kaldırmanın nasıl düştüğü ölçüldü.
+Kanada yapı çözülmeden konsolun uç yükü biçimi verilir, kaldırmanın nasıl düştüğü bağımsız sonlu eleman çözümüyle karşılaştırılır
+(silindir çapı 20 hücre, kaldırma N/m):
 
-| Ağ | Uç sehimi | Yöntem | Kaldırma (N/m) |
+| Uç sehimi | Sonlu eleman | Önceki | Şimdi |
 |---|---|---|---|
-| D 20 hücre | 0 | — | 1,127 |
-| D 20 hücre | 0,82 mm | hücre altı, bağlantı kesirleri | 0,948 |
-| D 20 hücre | 5 mm | yeniden işaretlemeden (kesir doyuyor) | 1,161 |
-| D 20 hücre | 5 mm | yeniden işaretli | −1,081 |
-| D 40 hücre | 0 | — | 1,121 |
-| D 40 hücre | 0,82 mm | yeniden işaretli | 0,921 |
-| D 40 hücre | 5 mm | yeniden işaretli | −1,089 |
+| 0 | 1,117 | 1,127 | 1,127 |
+| 0,82 mm (0,16 hücre) | 0,767 | 0,948 | 0,743 |
+| 1,64 mm | 0,394 | 0,773 | 0,457 |
+| 2,40 mm (0,48 hücre) | 0,054 | 0,608 | 0,218 |
+| 2,60 mm (hücreler değişti) | −0,037 | −0,531 | −0,232 |
+| 5 mm (1 hücre) | −1,103 | −1,080 | −1,099 |
 
-Bulgular:
-
-- Hücreyi aşan sehimde kesir doyuyordu. `ElasticFlap2D.Remark` eklendi: kanat hücreleri bükülen yere yeniden işaretlenir, katıdan akışkana dönen hücreler dengede başlar. Bağlama her adımda yeniden işaretler. 5 mm'de kaba ve ince ağ %1 içinde aynı.
-- Hücre altı aktarım, ince ağın tepkisinin %90'ını veriyor.
-- İki ağ aynı şeyi söylüyor: 0,82 mm'de kaldırma 0,92–0,95'e iner, FSI1'in ima ettiği 0,764'e değil. Bükülmeye duyarlılık kıyasın yarısı. Yani fark bağlamanın sayısal aktarımında değil.
-- Kanadın boyu silindirin yüzeyinden ölçülüyor (x 0,2490 → 0,6 m, 0,351 m). Kirişte E' = E/(1 − ν²).
-- Açık: farkın kaynağı. Kıyastaki biçim ya da kanat çevresinde akışın çözümü olabilir.
-
-Sınama `FsiTests.PrescribedShapeDiagnostic`'te. Dakikalar sürdüğü için elle koşulur.
+Bir hücrelik sehimde önce de doğruydu, çünkü köşe yine iki hücrenin ortasına geliyordu. Hücrelerin el değiştirdiği yarım hücrede kalan
+sıçrama ağla küçülür. Sınama: `FsiTests.ABentBarMovesTheLiftAsFiniteElementsSay` ve `APlateMovedByPartOfACellMovesTheFlowAsFar`.
 
 ## Render simülasyonunun gelişimi {#r-simulasyon}
 

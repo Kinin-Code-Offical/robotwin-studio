@@ -106,8 +106,8 @@ Every solver is checked against problems with a known answer: analytic solutions
 | FEM | <!--d:fem.adaptive-kt#2-->Plate with a hole, Kt, the mesh refined by its error estimate | 3.133 | 3.151 | +0.6 % | ±3 % |
 | Heat | <!--d:heat.plate-->Energy balance of a heated plate | 18.797 K | 18.798 K | +0.004 % | ±2 % |
 | Aerodynamics | <!--d:aero.glauert-cl#1-->Wing C_L (AR 6, 4°), Glauert's lifting-line solution | 0.3170 | 0.3157 | −0.4 % | ±1 % |
-| Flow (CFD) | <!--d:cfd.st1-cd-->Cylinder Cd, Schäfer–Turek 2D-1 (Re 20) | 5.5795 | 5.624 | +0.8 % | ±2 % |
-| Flow (CFD) | <!--d:cfd.st2-st-->Cylinder Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0.300 | 0.2999 | −0.05 % | ±5 % |
+| Flow (CFD) | <!--d:cfd.st1-cd-->Cylinder Cd, Schäfer–Turek 2D-1 (Re 20) | 5.5795 | 5.629 | +0.9 % | ±2 % |
+| Flow (CFD) | <!--d:cfd.st2-st-->Cylinder Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0.300 | 0.2996 | −0.12 % | ±5 % |
 | Flow (CFD) | <!--d:cfd.sphere100-->Sphere Cd (Re 100, Schiller–Naumann) | 1.092 | 1.176 | +7.7 % | −8 / +10 % |
 | Flow (CFD) | <!--d:cfd.cube-->Cube Cd, Re 10⁵ (real Re, LES) | ≈1.05 (Hoerner) | 0.883 | −15.9 % | −22 / +15 % |
 | Liquids | <!--d:liq.wall-force-->Force of 6 cm of still water on a side wall | 1.0576 N | 1.0846 N | +2.6 % | ±5 % |
@@ -371,8 +371,8 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Isı | <!--d:heat.plate-->Isıtılan plakanın enerji dengesi | 18,797 K | 18,798 K | +0,004 % | ±2 % |
 | Aerodinamik | <!--d:aero.glauert-cl#1-->Kanat C_L (AR 6, 4°), Glauert'ün taşıyıcı çizgi çözümü | 0,3170 | 0,3157 | −0,4 % | ±1 % |
 | Akış (CFD) | <!--d:cfd.poiseuille-->Kanal akışı (Poiseuille) u_max | 1,0837·10⁻³ | 1,0770·10⁻³ | −0,6 % | ±1 % |
-| Akış (CFD) | <!--d:cfd.st1-cd-->Silindir Cd, Schäfer–Turek 2D-1 (Re 20) | 5,5795 | 5,624 | +0,8 % | ±2 % |
-| Akış (CFD) | <!--d:cfd.st2-st-->Silindir Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0,300 | 0,2999 | −0,05 % | ±5 % |
+| Akış (CFD) | <!--d:cfd.st1-cd-->Silindir Cd, Schäfer–Turek 2D-1 (Re 20) | 5,5795 | 5,629 | +0,9 % | ±2 % |
+| Akış (CFD) | <!--d:cfd.st2-st-->Silindir Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0,300 | 0,2996 | −0,12 % | ±5 % |
 | Akış (CFD) | <!--d:cfd.sphere100-->Küre Cd (Re 100, Schiller–Naumann) | 1,092 | 1,176 | +7,7 % | −8 / +10 % |
 | Akış (CFD) | <!--d:cfd.cube-->Küp Cd, Re 10⁵ (gerçek Re, LES) | ≈1,05 (Hoerner) | 0,883 | −15,9 % | −22 / +15 % |
 | Sıvı | <!--d:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0846 N | +2,6 % | ±5 % |

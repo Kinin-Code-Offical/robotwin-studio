@@ -429,11 +429,13 @@ The flow solver runs at the real Reynolds number with a regularized collision an
 | Measurement | Reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
 | <!--v:cfd.poiseuille-->Channel flow (Poiseuille) u_max | 1.0837·10⁻³ | 1.0770·10⁻³ | −0.0067·10⁻³ | −0.6 % | ±1 % |
-| <!--v:cfd.st1-cd-->Cylinder, Schäfer–Turek 2D-1 (Re 20) Cd | 5.5795 | 5.624 | +0.0447 | +0.8 % | ±2 % |
-| <!--v:cfd.st1-cl-->Same, lift Cl | 0.0106 | 0.0100 | −0.0006 | −5 % | 0.005–0.016 |
-| <!--v:cfd.st2-st-->Cylinder, Schäfer–Turek 2D-2 (Re 100) Strouhal | 0.300 | 0.2999 | −0.0001 | −0.05 % | ±5 % |
-| <!--v:cfd.st2-cd-->Same, peak Cd | 3.23 | 3.337 | +0.107 | +3.3 % | ±5 % |
-| <!--v:cfd.st2-cl-->Same, peak Cl | 1.00 | 0.966 | −0.034 | −3.4 % | 0.8–1.1 |
+| <!--v:cfd.st1-cd-->Cylinder, Schäfer–Turek 2D-1 (Re 20) Cd | 5.5795 | 5.629 | +0.0493 | +0.9 % | ±2 % |
+| <!--v:cfd.st1-cl-->Same, lift Cl | 0.0106 | 0.0101 | −0.0005 | −5 % | 0.005–0.016 |
+| <!--v:cfd.st2-st-->Cylinder, Schäfer–Turek 2D-2 (Re 100) Strouhal | 0.300 | 0.2996 | −0.0004 | −0.12 % | ±5 % |
+| <!--v:cfd.st2-cd-->Same, peak Cd | 3.23 | 3.343 | +0.113 | +3.5 % | ±5 % |
+| <!--v:cfd.st2-cl-->Same, peak Cl | 1.00 | 0.972 | −0.028 | −2.8 % | 0.8–1.1 |
+| <!--v:cfd.fsi1-tip-->A flexible bar behind a cylinder, Turek–Hron FSI1 (the cylinder 20 cells): how far its tip lifts (0.817 mm on a grid twice as fine) | 0.821 mm | 0.708 mm | −0.113 mm | −13.80 % | −20 / +10 % |
+| <!--v:cfd.fsi1-lift-->The same, the lift of the cylinder and the bar | 0.764 N/m | 0.790 N/m | +0.027 N/m | +3.49 % | ±5 % |
 | <!--v:cfd.sphere100-->Sphere Re 100, Cd (Schiller–Naumann) | 1.092 | 1.176 | +0.084 | +7.7 % | −8 / +10 % |
 | <!--v:cfd.sphere20-->Sphere Re 20, Cd (Schiller–Naumann) | 2.610 | 2.900 | +0.290 | +11.1 % | −8 / +15 % |
 | <!--v:cfd.cube-->Cube face-on, Re 10⁵ (real Re, LES), Cd | ≈1.05 (Hoerner) | 0.883 | — | −15.9 % | −22 / +15 % |

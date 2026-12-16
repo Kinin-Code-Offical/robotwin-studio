@@ -6619,9 +6619,9 @@ asamalar:
     ayrinti: 'Kanat ucu sehiminin kıyasın 2 katı çıkmasının giderilmesi, 3B bölümlenmiş bağlama; CFD''deki kilitlenme ve akış–yapı bağı.'
     alan: Fizik
     oncelik: P2
-    kim: Fizik oturumu
-    durum: yapilacak
-    not: '0.14''teki fsi ile cfd-sinir''in akış–yapı kalanı, bağlamları birleşti (7 Aralık). 0.14''te: 2B bölümlenmiş bağlama.'
+    kim: Ana oturum
+    durum: kismen
+    not: '0.14''teki fsi ile cfd-sinir''in akış–yapı kalanı, bağlamları birleşti (7 Aralık). 0.14''te: 2B bölümlenmiş bağlama. 16 Aralık: kanat ucu sehimi çözüldü (fsi-kose). Akış, iki hücrenin ortasına gelmeyen keskin köşelerin içinden sızıyordu; köşeden geçen bağlantılar artık duvar. FSI1 ucu 1,48 yerine 0,708 mm, iki kat ince ağda 0,817 mm (kıyas 0,821); bağımsız sonlu eleman çözümüyle de karşılaştırıldı. Kalan: 3B bölümlenmiş bağlama, kilitlenme.'
   - id: cfd-sinir-2
     baslik: 'CFD''de uyarlanabilir çözünürlük'
     ayrinti: 'Akış kutusunda iki ızgaralı uyarlanabilir çözünürlük.'

@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// <summary>
     /// [analysis] Two-dimensional lattice-Boltzmann flow solver (D2Q9). Collision: regularized BGK
     /// (stable at the real Reynolds number) with a Smagorinsky sub-grid eddy viscosity. Solid cells use
-    /// interpolated bounce-back (Bouzidi) where the true surface is known (<see cref="SetWallFractions"/>),
+    /// interpolated bounce-back (central linear) where the true surface is known (<see cref="SetWallFractions"/>),
     /// half-way bounce-back elsewhere; the force on the body comes from momentum exchange over every
     /// fluid–solid link. Lattice units: Δx = Δt = 1, c_s² = 1/3, p = c_s²·ρ. Fluid cells are updated in
     /// parallel row blocks; the result is identical for any number of threads.
@@ -49,6 +49,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private readonly double[] _rowFx, _rowFy;
         private int[]? _wallBase;
         private float[] _wall = Array.Empty<float>();
+        private float[]? _wallOpen;   // [fsi-kose] how much of a link past a corner stays open
 
         public Lbm2D(int nx, int ny, double tau, double inletUx, double inletUy = 0)
         {
@@ -139,7 +140,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         /// <summary>
         /// [fsi] Solid cells whose load is kept apart (a flexible part beside a rigid one): each fluid cell then holds in
-        /// <see cref="TrackedFx"/>, <see cref="TrackedFy"/> the momentum its links gave them over the last step (lattice units).
+        /// <see cref="TrackedFx"/>, <see cref="TrackedFy"/> the momentum its links gave them over the last step, over the pressure of
+        /// density 1 (lattice units): that pressure pushes nothing that is closed, but a part of a solid it would.
         /// </summary>
         public bool[]? Tracked
         {
@@ -199,9 +201,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         }
 
         /// <summary>
-        /// Where the true surface lies on each link from a fluid cell into a solid one: <paramref name="fraction"/>(x, y, q)
-        /// gets the fluid cell and the direction q pointing into the solid and returns Δ ∈ (0, 1], the fraction of the link
-        /// to the surface, or NaN when unknown (that link keeps the half-way wall). Call after <see cref="Solid"/> is set.
+        /// Where the true surface lies on each link from a fluid cell: <paramref name="fraction"/>(x, y, q) gets the cell and a
+        /// direction q and returns Δ ∈ (0, 1], the fraction of the link to the surface it meets first, or NaN where it meets none
+        /// (into a solid cell, that link keeps the half-way wall). [fsi-kose] Links between two fluid cells are asked for too: one
+        /// that crosses a solid's corner is a wall from both sides, by as much of it as lies in the solid (half of it: all of it). Left
+        /// open, the flow went through every sharp corner that did not lie half-way between the cells, and a plate moved by half a
+        /// cell moved the flow by a fifth of one. Call after <see cref="Solid"/> is set.
         /// </summary>
         public void SetWallFractions(Func<int, int, int, double> fraction)
         {
@@ -218,19 +223,55 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 for (int q = 1; q < 9; q++)
                 {
                     int sx = x + Cx[q], sy = y + Cy[q];
-                    if (sx < 0 || sy < 0 || sx >= nx || sy >= ny || !Solid[sy * nx + sx]) continue;
+                    if (sx < 0 || sy < 0 || sx >= nx || sy >= ny) continue;
                     double d = fraction(x, y, q);
                     if (double.IsNaN(d)) continue;
-                    if (bases[i] < 0)
-                    {
-                        bases[i] = list.Count;
-                        for (int k = 0; k < 9; k++) list.Add(float.NaN);
-                    }
-
-                    list[bases[i] + q] = (float)Math.Max(1e-3, Math.Min(1, d));
+                    Put(i, q, d);
                     curved++;
                 }
             }
+
+            void Put(int i, int q, double d)
+            {
+                if (bases[i] < 0)
+                {
+                    bases[i] = list.Count;
+                    for (int k = 0; k < 9; k++) list.Add(float.NaN);
+                }
+
+                list[bases[i] + q] = (float)Math.Max(1e-3, Math.Min(1, d));
+            }
+
+            // a wall between two fluid cells is one for both (a corner that rounding lets only one of them see)
+            for (int i = 0; i < n; i++)
+            {
+                if (bases[i] < 0) continue;
+                for (int q = 1; q < 9; q++)
+                {
+                    float d = list[bases[i] + q];
+                    if (float.IsNaN(d)) continue;
+                    int j = i + Cy[q] * nx + Cx[q];
+                    if (Solid[j] || bases[j] >= 0 && !float.IsNaN(list[bases[j] + Opp[q]])) continue;
+                    Put(j, Opp[q], 1 - d);
+                    curved++;
+                }
+            }
+
+            var corner = new float[list.Count];
+            for (int i = 0; i < n; i++)
+            {
+                if (bases[i] < 0) continue;
+                int x = i % nx, y = i / nx;
+                for (int q = 1; q < 9; q++)
+                {
+                    float d = list[bases[i] + q];
+                    int j = i + Cy[q] * nx + Cx[q];
+                    if (float.IsNaN(d) || Cx[q] == 0 || Cy[q] == 0 || Solid[j] || !(Solid[y * nx + x + Cx[q]] || Solid[(y + Cy[q]) * nx + x])) continue;
+                    corner[bases[i] + q] = 1 - Math.Min(1, 2 * Math.Max(0, 1 - d - list[bases[j] + Opp[q]]));
+                }
+            }
+
+            _wallOpen = corner;
 
             _wallBase = bases;
             _wall = list.ToArray();
@@ -258,6 +299,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var wallBase = _wallBase;
             var tracked = _tracked;   // [fsi]
             var wall = _wall;
+            var open = _wallOpen;
             const int block = 8;
             int blocks = (ny + block - 1) / block;
             Mechanics.WorkTeam.For(blocks, 1, b =>   // [perf] threads that stay awake from one step to the next
@@ -347,35 +389,39 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
                             if (special) continue;
                             int j = sy * nx + sx;
-                            if (Solid[j])
+                            int o = Opp[q];   // from this node into the solid
+                            double delta = wb >= 0 ? wall[wb + o] : double.NaN;
+                            if (Solid[j] || !double.IsNaN(delta))
                             {
-                                // o points from this node into the solid; f*_o reflects off the wall and comes back as f_q.
-                                int o = Opp[q];
+                                // f*_o reflects off the wall and comes back as f_q
                                 double fo = src[o * n + i];
                                 double fin = fo;
-                                double delta = wb >= 0 ? wall[wb + o] : double.NaN;
                                 if (!double.IsNaN(delta))
                                 {
-                                    if (delta < 0.5)
+                                    int ax = x + Cx[q], ay = y + Cy[q];
+                                    if (ax >= 0 && ay >= 0 && ax < nx && ay < ny && !Solid[ay * nx + ax] && double.IsNaN(wall[wb + q]))
                                     {
-                                        int ax = x + Cx[q], ay = y + Cy[q];
-                                        if (ax >= 0 && ay >= 0 && ax < nx && ay < ny && !Solid[ay * nx + ax])
-                                            fin = 2 * delta * fo + (1 - 2 * delta) * src[o * n + ay * nx + ax];
+                                        // central linear interpolation (Ginzburg, Verhaeghe and d'Humières 2008): one rule wherever the wall is
+                                        fin = fo + (1 - 2 * delta) / (1 + 2 * delta) * (src[o * n + ay * nx + ax] - src[q * n + i]);
                                     }
-                                    else
-                                    {
-                                        fin = fo / (2 * delta) + (2 * delta - 1) / (2 * delta) * src[q * n + i];
-                                    }
+                                    else if (delta >= 0.5) fin = fo / (2 * delta) + (2 * delta - 1) / (2 * delta) * src[q * n + i];   // (Bouzidi's, which needs no second cell)
                                 }
 
+                                double shut = 1;
                                 fq[q] = fin;
-                                // momentum given to the body over this link: (f*_o + f_q)·c_o
-                                rowFx += Cx[o] * (fo + fin);
-                                rowFy += Cy[o] * (fo + fin);
-                                if (tracked != null && tracked[j])
+                                if (!Solid[j] && open![wb + o] is var past && past > 0)
                                 {
-                                    tfx += Cx[o] * (fo + fin);
-                                    tfy += Cy[o] * (fo + fin);
+                                    shut = 1 - past;   // [fsi-kose] a corner's link: so much of it goes on past the corner
+                                    fq[q] = shut * fin + past * src[q * n + j];
+                                }
+
+                                // momentum given to the body over this link: (f*_o + f_q)·c_o
+                                rowFx += Cx[o] * shut * (fo + fin);
+                                rowFy += Cy[o] * shut * (fo + fin);
+                                if (tracked != null && (Solid[j] ? tracked[j] : tracked[y * nx + sx] || tracked[sy * nx + x]))
+                                {
+                                    tfx += Cx[o] * shut * (fo + fin - 2 * W[q]);
+                                    tfy += Cy[o] * shut * (fo + fin - 2 * W[q]);
                                 }
                             }
                             else
