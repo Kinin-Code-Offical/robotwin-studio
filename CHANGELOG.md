@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The ESP32 quad flies level.** On the template's 220 mm frame the propeller tips passed over the flight board with no clearance and struck it in flight, which tipped the quad by 10 to 17° and took a fifth of its climb; on a 250 mm frame nothing is struck, and it tilts 0.2° with the pack centred and 1.8° with it 20 mm forward. [quad-aciklik]
 - **An ESP32 sketch that waits long and then computes no longer restarts.** In the fast mode the task watchdog counted the time spent waiting inside a call, so after a `delay()`, a network query or a Bluetooth scan of more than 2 s the next computation was taken for a hang and the board rebooted; it now counts from the call's end. [h-esp32-hesap-zamani]
 - **Glasses, bowls, pipes and tubes are solved hollow in a render:** the stress of a part with a wall and a bore was the full cylinder's round it, so a glass of 2.5 mm walls showed 0.0045 MPa for 0.11 and a bowl a hundredth of its own. They are meshed as their walls and floor, on true circles; glass stays clear under the stress colours [boru-gerilme]
 - **A saved render opens with its parts where they stood:** the stress and heat meshes lost their place on their objects in the file, so a bowl sank into the table and a wheel lay on its side. Renders saved before this keep the fault [kayit-yer]

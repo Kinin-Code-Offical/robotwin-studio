@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Tests
 
         public QuadFlightTests(ITestOutputHelper output) => _out = output;
 
-        private (double MaxTilt, double Climb, double Mass, string Serial) Fly(double batteryX, double seconds)
+        private (double MaxTilt, double Climb, double Mass, string Serial, string[] Strikes) Fly(double batteryX, double seconds)
         {
             var w = WorldExamples.Quad(PartLibrary.Default, batteryX);
             string dir = Path.Combine(Path.GetTempPath(), "robotwin-quad-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -48,8 +48,10 @@ namespace RobotTwin.CoreSim.Tests
                 if (r.Physics!.PropReadout(po.Id) is { } pr) _out.WriteLine($"{po.Name}: {pr.Rpm:F0} rpm, itki {pr.Thrust:F2} N, {pr.Power:F1} W");
             Assert.True(r.TryGetBody(plate.Id, out var s1));
             string serial = string.Concat(r.ReadSerial(null, false).Values);
-            foreach (var e in r.DrainEvents().Take(30)) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
-            return (maxTilt, s1.Position.Z - s0.Position.Z, mass, serial);
+            var events = r.DrainEvents();
+            foreach (var e in events.Take(30)) _out.WriteLine($"[{e.Time:0.000}] {e.Source}: {e.Message}");
+            var strikes = events.Where(e => e.Message.Contains("Pervane")).Select(e => e.Message).ToArray();
+            return (maxTilt, s1.Position.Z - s0.Position.Z, mass, serial, strikes);
         }
 
         [Esp32Fact]
@@ -58,26 +60,18 @@ namespace RobotTwin.CoreSim.Tests
             var centred = Fly(0, 5);
             _out.WriteLine(centred.Serial);
             _out.WriteLine($"centred pack: {centred.Mass * 1000:F0} g, climbed {centred.Climb:F2} m, max tilt {centred.MaxTilt:F1}°");
-            // [pil-yaslanma] with the pack forward it is as chaotic: eight runs nudged 0…0.7 mm reach 10.3…14.5° (and
-            // 9.9…15.9° once the cells age as they fly): four are judged, the median under 15°, each under 20°
-            var tilts = new double[4];
-            (double MaxTilt, double Climb, double Mass, string Serial) forward = default;
-            for (int k = 0; k < tilts.Length; k++)
-            {
-                forward = Fly(0.02 + k * 1e-4, 5);
-                tilts[k] = forward.MaxTilt;
-                _out.WriteLine($"pack 20 mm forward (nudged {k * 0.1:F1} mm): climbed {forward.Climb:F2} m, max tilt {forward.MaxTilt:F1}°");
-                Assert.True(forward.Climb > 0.3, "with the pack forward it still flies");
-                Assert.True(forward.MaxTilt < 20, "the PID trims the motors against the shifted centre of mass");
-            }
+            var forward = Fly(0.02, 5);
+            _out.WriteLine($"pack 20 mm forward: climbed {forward.Climb:F2} m, max tilt {forward.MaxTilt:F1}°");
 
-            Array.Sort(tilts);
             Assert.Contains("IMU hazir", centred.Serial);
             Assert.InRange(centred.Mass, 0.25, 0.45);
-            Assert.True(centred.Climb > 0.3, "it takes off on its own thrust");
-            // [isi-etken] chaotic: eight runs with the pack nudged 0…0.7 mm reach 10.0…12.4° (12° sat inside that spread)
-            Assert.True(centred.MaxTilt < 15, "the controller keeps it level");
-            Assert.True((tilts[1] + tilts[2]) / 2 < 15, "the PID trims the motors against the shifted centre of mass (median)");
+            // [quad-aciklik] the spread of 10 … 17° this test once allowed was the propellers striking the flight board
+            Assert.Empty(centred.Strikes);
+            Assert.Empty(forward.Strikes);
+            Assert.True(centred.Climb > 2, "it takes off on its own thrust");
+            Assert.True(forward.Climb > 2, "with the pack forward it still flies");
+            Assert.True(centred.MaxTilt < 1, "the controller keeps it level");
+            Assert.True(forward.MaxTilt < 4, "the PID trims the motors against the shifted centre of mass");
         }
     }
 }

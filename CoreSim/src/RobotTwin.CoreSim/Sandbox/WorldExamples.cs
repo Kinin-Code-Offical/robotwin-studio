@@ -168,7 +168,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
-        /// [esc] 5" X quad flown by real firmware: carbon X frame (220 mm motor to motor), four 2204
+        /// [esc] 5" X quad flown by real firmware: carbon X frame (250 mm motor to motor), four 2204
         /// 2300KV brushless motors on 20 A ESCs with 5045 props (diagonal CCW / CW), 3S 850 mAh LiPo,
         /// an ESP32 running <see cref="QuadSketch"/> and an MPU-6050 that feels the frame's motion.
         /// <paramref name="batteryX"/> moves the pack fore/aft (m): the centre of mass moves with it and the
@@ -177,16 +177,18 @@ namespace RobotTwin.CoreSim.Sandbox
         public static WorldDocument Quad(PartLibrary lib, double batteryX = 0)
         {
             var w = new WorldDocument { Title = "ESP32 dörtlü (quad)" };
-            const double th = 0.004, d = 0.0778;   // arm thickness; motor offset along x and y (110 mm from centre)
-            // One 220 mm arm through the middle; the other diagonal is two half arms butted against its sides (the two
+            // [quad-aciklik] 250 mm: on 220 mm the propeller tips swept over the flight board's corners with no clearance and struck
+            // it as the frame flexed in flight, which braked them and tipped the quad by 10 … 17°
+            const double th = 0.004, d = 0.0884;   // arm thickness; motor offset along x and y (125 mm from centre)
+            // One 250 mm arm through the middle; the other diagonal is two half arms butted against its sides (the two
             // bars cannot pass through each other), all held between the arms and the top plate by the frame screws.
-            var a1 = w.AddBody("box", 0.22, 0.02, th, new WorldPose { Yaw = 45 }, "KARBON");
+            var a1 = w.AddBody("box", 0.25, 0.02, th, new WorldPose { Yaw = 45 }, "KARBON");
             a1.Name = "Kol (ön sol – arka sağ)";
             a1.MassKg = 0.012;
             WorldObject HalfArm(double angle, string name)
             {
-                double r = 0.01 + 0.05, c = Math.Cos(angle * Math.PI / 180), sn = Math.Sin(angle * Math.PI / 180);
-                var half = w.AddBody("box", 0.10, 0.02, th, new WorldPose { X = r * c, Y = r * sn, Yaw = angle }, "KARBON");
+                double r = 0.01 + 0.0575, c = Math.Cos(angle * Math.PI / 180), sn = Math.Sin(angle * Math.PI / 180);
+                var half = w.AddBody("box", 0.115, 0.02, th, new WorldPose { X = r * c, Y = r * sn, Yaw = angle }, "KARBON");
                 half.Name = name;
                 half.MassKg = 0.006;
                 return half;
@@ -203,7 +205,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var bat = w.AddComponent(lib, "bat-3s-lipo", new WorldPose { X = batteryX, Z = deck });
             bat.Name = "LiPo 3S 850 mAh";
             bat.MassKg = 0.075;
-            bat.Parameters["capacity"] = "0.85";   // 88 × 28 mm: clears the 5" prop discs on a 220 mm frame (a 1300 mAh pack reaches into them)
+            bat.Parameters["capacity"] = "0.85";   // 88 × 28 mm: clears the 5" prop discs
             // The pack lies along x in the middle; the flight board (turned lengthwise) and the IMU sit on their header
             // pins in foam tape in the strips beside it.
             var esp = w.AddComponent(lib, "esp32-devkit-v1", new WorldPose { X = -0.01345, Y = 0.0162, Z = OnPins(deck), Yaw = 90 });
