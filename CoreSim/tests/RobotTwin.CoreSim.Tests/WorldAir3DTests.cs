@@ -48,6 +48,47 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(fz / expect, 0.7, 1.3);
         }
 
+        /// <summary>
+        /// [hava-cerceve] A cube going through still air is pushed as one standing in the same wind, on coarse cells and on fine ones: its box goes
+        /// with it and solves the air as it meets it. (With its walls crossing the cells it took 0.82 of the wind's push on 10 cells, half on 16.)
+        /// </summary>
+        [Theory]
+        [InlineData(40)]
+        [InlineData(64)]
+        public void GoingThroughTheAirIsStandingInTheWind(int cells)
+        {
+            double Push(bool goes)
+            {
+                var w = new WorldDocument();
+                w.Environment.Gravity = 0;
+                var o = w.AddBody("box", 0.06, 0.06, 0.06, new WorldPose { Z = 1 }, "ÇELİK");
+                o.MassKg = 2;
+                o.Parameters[WorldPhysics.Air3DKey] = "1";
+                o.Parameters[WorldPhysics.Air3DCellsKey] = cells.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (goes) o.Parameters["launch"] = "3";
+                else
+                {
+                    o.IsStatic = true;
+                    w.Environment.WindX = -3;
+                }
+
+                var p = WorldPhysics.Build(w, Geometry, null);
+                double f = 0;
+                for (int i = 0; i < 160; i++)
+                {
+                    p.Advance(1e-3, null);
+                    if (i >= 80) f -= p.AirForce(o.Id)!.Value.Force.X / 80;
+                }
+
+                return f;
+            }
+
+            double stands = Push(false), goes = Push(true);
+            _out.WriteLine($"{cells} cells: standing in the wind {stands * 1000:F2} mN, going through still air {goes * 1000:F2} mN");
+            if (cells == 64) ValidationRecord.Row("air3d.moving", stands * 1000, goes * 1000, "mN", 1, 0);
+            Assert.InRange(goes / stands, 0.94, 1.06);
+        }
+
         [Fact]
         public void ALightCubeFallsAtTheTerminalSpeedItsDragGives()
         {

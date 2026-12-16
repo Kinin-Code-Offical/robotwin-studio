@@ -206,7 +206,7 @@ namespace RobotTwin.CoreSim.Analysis
 
         /// <summary>
         /// [air-follow] The render's real air follows an assembly that travels far for its size and stays together (a box around
-        /// it, moving with it by whole cells) instead of one fixed box over its whole path.
+        /// it, going with it and solving the air as it meets it) instead of one fixed box over its whole path.
         /// </summary>
         public bool AeroFollow { get; set; } = true;
 

@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 public AirPart Part = null!;
                 public int X0 = 1, X1, Y0, Y1, Z0, Z1;
-                public Vec3 LastC;
+                public Vec3 LastC;   // from the box's corner
                 public Quat LastQ = Quat.Identity;
                 public bool Thin;
             }
@@ -30,8 +30,11 @@ namespace RobotTwin.CoreSim.Analysis
             private readonly List<Spot> _spots;
             private readonly List<(Solid Solid, bool Thin)> _near;
             private readonly bool _ground;
+            private Vec3 _staticsAt, _frame;   // where the box stood as what stands still was laid out, and its speed in the lattice
+            private int[] _standing = Array.Empty<int>();
+            private readonly List<int> _left = new List<int>();
             private readonly float[] _staticDist;
-            private readonly bool[] _staticSolid, _next;
+            private readonly bool[] _staticSolid, _next, _ofPart;
 
             public AirGrid(Lbm3D lbm, double dx, Vec3 origin, IReadOnlyList<AirPart> moving, IEnumerable<(Solid Solid, double Thickness)> near, bool ground)
             {
@@ -44,6 +47,7 @@ namespace RobotTwin.CoreSim.Analysis
                 Owner = new int[n];
                 _staticDist = new float[n];
                 _staticSolid = new bool[n];
+                _ofPart = new bool[n];
                 lbm.WallVelocity = Wall;
                 lbm.WallDistance = Dist;
                 lbm.ForceMask = Mask;
@@ -70,6 +74,9 @@ namespace RobotTwin.CoreSim.Analysis
             public bool[] Mask { get; }
             public int[] Owner { get; }
 
+            /// <summary>[hava-cerceve] The box's own speed over the world (m/s): its air is solved as seen from it, what stands still going the other way.</summary>
+            public Vec3 Frame { get; private set; }
+
             /// <summary>How many times the parts were laid out, and the cells they left to the air.</summary>
             public int Revoxels { get; private set; }
 
@@ -77,7 +84,17 @@ namespace RobotTwin.CoreSim.Analysis
 
             public Vec3 Centre(int i) => Origin + new Vec3((i % Nx + 0.5) * Dx, (i / Nx % Ny + 0.5) * Dx, (i / (Nx * Ny) + 0.5) * Dx);
 
-            private void Statics() => Parallel.For(0, Nz, z =>
+            private void Statics()
+            {
+                _staticsAt = Origin;
+                Parallel.For(0, Nz, Slab);
+                var standing = new List<int>();
+                for (int i = 0; i < _staticSolid.Length; i++)
+                    if (_staticSolid[i]) standing.Add(i);
+                _standing = standing.ToArray();
+            }
+
+            private void Slab(int z)
             {
                 for (int y = 0; y < Ny; y++)
                 for (int x = 0; x < Nx; x++)
@@ -100,7 +117,7 @@ namespace RobotTwin.CoreSim.Analysis
                     _staticDist[i] = (float)best;
                     _staticSolid[i] = best < 0;
                 }
-            });
+            }
 
             /// <summary>The cells of a part that stands still whose force counts ([hava-sabit] with nothing moving, the air's force is the one on those).</summary>
             public void Count(AirPart ap)
@@ -165,12 +182,12 @@ namespace RobotTwin.CoreSim.Analysis
                 });
             }
 
-            private void InOrder((int X0, int X1, int Y0, int Y1, int Z0, int Z1) box, Action<int> body)
+            private IEnumerable<int> Cells((int X0, int X1, int Y0, int Y1, int Z0, int Z1) box)
             {
                 for (int z = box.Z0; z <= box.Z1; z++)
                 for (int y = box.Y0; y <= box.Y1; y++)
                 for (int x = box.X0; x <= box.X1; x++)
-                    body((z * Ny + y) * Nx + x);
+                    yield return (z * Ny + y) * Nx + x;
             }
 
             private static (int, int, int, int, int, int) At(Spot s) => (s.X0, s.X1, s.Y0, s.Y1, s.Z0, s.Z1);
@@ -182,15 +199,37 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     var dq = (s.Part.Qn * s.LastQ.Conjugate).Normalized();
                     double angle = 2 * Math.Acos(Math.Min(1, Math.Abs(dq.W)));
-                    if ((s.Part.Cn - s.LastC).Length + angle * s.Part.Radius > 0.35 * Dx) return true;
+                    if ((s.Part.Cn - Origin - s.LastC).Length + angle * s.Part.Radius > 0.35 * Dx) return true;
                 }
 
-                return false;
+                return StaticsMoved();
+            }
+
+            /// <summary>[hava-cerceve] Whether the box has gone a third of a cell past what stands still (over bare ground, up or down).</summary>
+            private bool StaticsMoved()
+            {
+                if (!_ground && _near.Count == 0) return false;
+                var gone = Origin - _staticsAt;
+                return (_near.Count == 0 ? Math.Abs(gone.Z) : gone.Length) > 0.35 * Dx;
             }
 
             public void Voxelize()
             {
                 Revoxels++;
+                if (StaticsMoved())
+                {
+                    Statics();
+                    Array.Copy(_staticSolid, _next, _next.Length);
+                    Array.Copy(_staticDist, Dist, Dist.Length);
+                    Array.Clear(Mask, 0, Mask.Length);
+                    for (int i = 0; i < Owner.Length; i++) Owner[i] = -1;
+                    foreach (var s in _spots) (s.X0, s.X1) = (1, 0);
+                    Parts();
+                    Settle(Enumerable.Range(0, _next.Length));
+                    Standing();
+                    return;
+                }
+
                 // Back to the fixed geometry where the parts were …
                 foreach (var s in _spots)
                     Over(At(s), i =>
@@ -199,18 +238,23 @@ namespace RobotTwin.CoreSim.Analysis
                         Dist[i] = _staticDist[i];
                         Owner[i] = -1;
                         Mask[i] = false;
-                        if (_staticSolid[i]) Wall[3 * i] = Wall[3 * i + 1] = Wall[3 * i + 2] = 0;   // the ground and fixed parts stand still
+                        if (_staticSolid[i]) Stand(i);
                     });
-                var old = new (int, int, int, int, int, int)[_spots.Count];
-                for (int k = 0; k < _spots.Count; k++)
+                var old = _spots.Select(At).ToList();
+                // … then every part where it is now.
+                Parts();
+                // Cells a part has left become air as their neighbours are; cells it entered become solid.
+                Settle(old.Concat(_spots.Select(At)).SelectMany(Cells));
+            }
+
+            private void Parts()
+            {
+                foreach (var s in _spots)
                 {
-                    var s = _spots[k];
-                    old[k] = At(s);
                     (s.X0, s.X1, s.Y0, s.Y1, s.Z0, s.Z1) = Box(s.Part);
-                    (s.LastC, s.LastQ) = (s.Part.Cn, s.Part.Qn);
+                    (s.LastC, s.LastQ) = (s.Part.Cn - Origin, s.Part.Qn);
                 }
 
-                // … then every part where it is now.
                 for (int k = 0; k < _spots.Count; k++)
                 {
                     var s = _spots[k];
@@ -225,14 +269,6 @@ namespace RobotTwin.CoreSim.Analysis
                         Owner[i] = kk;
                         Mask[i] = true;
                     });
-                }
-
-                // Cells a part has left become air with the wall's velocity; cells it entered become solid.
-                for (int k = 0; k < _spots.Count; k++)
-                {
-                    // In order, not in parallel: a cell that becomes air takes its neighbours' density (deterministic).
-                    InOrder(old[k], Settle);
-                    InOrder(At(_spots[k]), Settle);
                 }
             }
 
@@ -250,19 +286,30 @@ namespace RobotTwin.CoreSim.Analysis
                 return s;
             }
 
-            private void Settle(int i)
+            private void Settle(IEnumerable<int> cells)
             {
-                bool now = _next[i];
-                if (Lbm.Solid[i] == now) return;
-                if (!now)
+                _left.Clear();
+                foreach (int i in cells)
                 {
-                    Lbm.Uncover(i, Wall[3 * i], Wall[3 * i + 1], Wall[3 * i + 2]);
-                    Uncovered++;
-                    _swept -= new Vec3(Wall[3 * i], Wall[3 * i + 1], Wall[3 * i + 2]) * Lbm.Rho[i];
+                    if (Lbm.Solid[i] == _next[i]) continue;
+                    if (!_next[i]) _left.Add(i);
+                    else
+                    {
+                        if (Owner[i] >= 0) _swept += new Vec3(Lbm.Ux[i], Lbm.Uy[i], Lbm.Uz[i]) * Lbm.Rho[i];
+                        _ofPart[i] = Owner[i] >= 0;
+                        Lbm.Solid[i] = true;
+                    }
                 }
-                else if (Owner[i] >= 0) _swept += new Vec3(Lbm.Ux[i], Lbm.Uy[i], Lbm.Uz[i]) * Lbm.Rho[i];
 
-                Lbm.Solid[i] = now;
+                // (a cell in two parts' boxes is there twice: the second time fills it the same)
+                foreach (int i in _left) Lbm.Uncover(i, Wall[3 * i], Wall[3 * i + 1], Wall[3 * i + 2]);
+                foreach (int i in _left)
+                {
+                    if (!Lbm.Solid[i]) continue;
+                    Lbm.Solid[i] = false;
+                    Uncovered++;
+                    if (_ofPart[i]) _swept -= new Vec3(Lbm.Ux[i], Lbm.Uy[i], Lbm.Uz[i]) * Lbm.Rho[i];
+                }
             }
 
             /// <summary>Each moving part's cells go as it goes (<paramref name="toLat"/>: m/s to lattice speed, the same in a box of half the cells and half the steps).</summary>
@@ -281,42 +328,33 @@ namespace RobotTwin.CoreSim.Analysis
 
             private void Go(int i, AirPart part, double toLat)
             {
-                var v = (part.V + part.W.Cross(Centre(i) - part.Cn)) * toLat;
+                var v = (part.V - Frame + part.W.Cross(Centre(i) - part.Cn)) * toLat;
                 Wall[3 * i] = (float)v.X;
                 Wall[3 * i + 1] = (float)v.Y;
                 Wall[3 * i + 2] = (float)v.Z;
             }
 
-            /// <summary>
-            /// [air-follow] The box has gone by whole cells, its air shifted in the lattice: the fixed parts and the ground are laid out where it is
-            /// now, the parts again, and every cell that changed between air and solid settles.
-            /// </summary>
-            public void Follow(int sx, int sy, int sz, double toLat)
-            {
-                Origin += new Vec3(sx, sy, sz) * Dx;
-                int n = Nx * Ny * Nz;
-                Statics();
-                Array.Copy(_staticSolid, _next, n);
-                Array.Copy(_staticDist, Dist, n);
-                Array.Clear(Mask, 0, n);
-                Array.Clear(Wall, 0, Wall.Length);
-                // the cells the parts filled, moved with the air, keep the parts' own speed: one they have left becomes air
-                // moving as its wall did (still air there gave the falling block a kick at every shift, its drag 2.3 times)
-                foreach (var s in _spots)
-                {
-                    var (x0, x1, y0, y1, z0, z1) = Box(s.Part);
-                    Over((Math.Max(0, x0 - 3), Math.Min(Nx - 1, x1 + 3), Math.Max(0, y0 - 3), Math.Min(Ny - 1, y1 + 3), Math.Max(0, z0 - 3), Math.Min(Nz - 1, z1 + 3)), i =>
-                    {
-                        if (Lbm.Solid[i] && !_staticSolid[i]) Go(i, s.Part, toLat);
-                    });
-                }
+            private void Stand(int i) => (Wall[3 * i], Wall[3 * i + 1], Wall[3 * i + 2]) = ((float)-_frame.X, (float)-_frame.Y, (float)-_frame.Z);
 
-                for (int i = 0; i < n; i++) Owner[i] = -1;
-                foreach (var s in _spots) (s.X0, s.X1) = (1, 0);
-                Voxelize();
-                for (int i = 0; i < n; i++) Settle(i);
-                WallVelocities(toLat);
+            private void Standing()
+            {
+                foreach (int i in _standing)
+                    if (Owner[i] < 0) Stand(i);
             }
+
+            /// <summary>
+            /// [hava-cerceve] The box goes at <paramref name="frame"/> (m/s) from here on, its air's speed seen from it already
+            /// (<see cref="Lbm3D.Boost"/>): what stands still goes past it.
+            /// </summary>
+            public void Go(Vec3 frame, double toLat)
+            {
+                Frame = frame;
+                _frame = frame * toLat;
+                Standing();
+            }
+
+            /// <summary>[hava-cerceve] The box goes on for <paramref name="dt"/> seconds.</summary>
+            public void Advance(double dt) => Origin += Frame * dt;
 
             private readonly List<(int Cell, double W)> _weights = new List<(int, double)>();
 

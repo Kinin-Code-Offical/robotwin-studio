@@ -38,6 +38,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             Z0 = z0;
             Fine = new Lbm3D(2 * cx, 2 * cy, 2 * cz, 0.5 + 2 * (coarse.Tau - 0.5), coarse.Ux0)
             {
+                // a world box's force is over the ambient pressure, in the finer one as well: without it a part standing on the ground, no air
+                // under it, was pressed down by the whole of the atmosphere the lattice has
+                WorldBox = coarse.WorldBox,
                 Smagorinsky = coarse.Smagorinsky, Regularized = coarse.Regularized, Nest = new float[4 * 8 * cx * cy * cz]
             };
             int n = coarse.Nx * coarse.Ny * coarse.Nz;
@@ -85,25 +88,11 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
         }
 
-        /// <summary>
-        /// [hava-ince] Both boxes go by whole cells of the coarse one, the air staying where it is (<see cref="Lbm3D.Shift"/>); the fine
-        /// cells that come in take the coarse air there.
-        /// </summary>
-        public void Shift(int sx, int sy, int sz)
+        /// <summary>[hava-cerceve] Both boxes' air changes speed by the same (<see cref="Lbm3D.Boost"/>; the lattice's speeds are one in both).</summary>
+        public void Boost(double dux, double duy, double duz)
         {
-            Coarse.Shift(sx, sy, sz);
-            (Fine.AmbientX, Fine.AmbientY, Fine.AmbientZ) = (Coarse.AmbientX, Coarse.AmbientY, Coarse.AmbientZ);
-            Fine.Shift(2 * sx, 2 * sy, 2 * sz);
-            int nx = Fine.Nx, ny = Fine.Ny, nz = Fine.Nz;
-            for (int z = 0; z < nz; z++)
-            for (int y = 0; y < ny; y++)
-            for (int x = 0; x < nx; x++)
-            {
-                int ox = x + 2 * sx, oy = y + 2 * sy, oz = z + 2 * sz;
-                if (ox >= 0 && oy >= 0 && oz >= 0 && ox < nx && oy < ny && oz < nz) continue;
-                var (_, ux, uy, uz) = At(x, y, z, 1);
-                Fine.SetCell(x, y, z, ux, uy, uz);
-            }
+            Coarse.Boost(dux, duy, duz);
+            Fine.Boost(dux, duy, duz);
         }
 
         public void Step(int steps)

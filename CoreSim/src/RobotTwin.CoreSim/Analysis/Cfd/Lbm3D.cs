@@ -401,34 +401,91 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         }
 
         /// <summary>
-        /// [air] A cell a moving part has just left becomes air again: it starts at equilibrium with the density of the
-        /// air around it and the velocity of the wall that left it. Set <see cref="Solid"/>[i] = false as well.
+        /// [air] A cell a moving part has just left becomes air again: what its neighbours of air hold, the mean of their populations
+        /// ([hava-cerceve] their stress with their speed: at equilibrium with the wall's speed, the thin layers behind a moving part were
+        /// broken up at every cell, and a cube's drag fell by a third on 16 cells); the wall's speed where it has none. The cells left
+        /// together are all still <see cref="Solid"/> while they are filled; they are air once the caller sets them so.
         /// </summary>
         public void Uncover(int i, double ux, double uy, double uz)
         {
             int nx = Nx, ny = Ny, nz = Nz, n = nx * ny * nz;
-            int x = i % nx, y = i / nx % ny, z = i / (nx * ny);
-            double rho = 0;
-            int count = 0;
+            int x = i % nx, y = i / nx % ny, z = i / (nx * ny), count = 0, from = 0;
+            double rho = 0, mx = 0, my = 0, mz = 0;
             for (int q = 1; q < 7; q++)
             {
                 int ax = x + Cx[q], ay = y + Cy[q], az = z + Cz[q];
                 if (ax < 0 || ay < 0 || az < 0 || ax >= nx || ay >= ny || az >= nz) continue;
                 int a = (az * ny + ay) * nx + ax;
                 if (Solid[a]) continue;
-                rho += Rho[a];
+                from |= 1 << q;
                 count++;
+                rho += Rho[a];
+                mx += Rho[a] * (double)Ux[a];
+                my += Rho[a] * (double)Uy[a];
+                mz += Rho[a] * (double)Uz[a];
             }
 
-            rho = count > 0 ? rho / count : 1;
-            if (_gpu != null) _gpu.SetEquilibrium(i, rho, ux, uy, uz);   // [per-gpu]
+            if (count == 0)
+            {
+                rho = 1;
+                if (_gpu != null) _gpu.SetEquilibrium(i, rho, ux, uy, uz);   // [per-gpu]
+                else
+                    for (int q = 0; q < 19; q++) _f[q * n + i] = (float)Equilibrium(q, rho, ux, uy, uz);
+            }
             else
-                for (int q = 0; q < 19; q++) _f[q * n + i] = (float)Equilibrium(q, rho, ux, uy, uz);
+            {
+                (ux, uy, uz) = (mx / rho, my / rho, mz / rho);
+                rho /= count;
+                if (_gpu != null) _gpu.Refill(i, from);
+                else
+                    for (int q = 0; q < 19; q++)
+                    {
+                        double sum = 0;
+                        for (int k = 1; k < 7; k++)
+                            if ((from & (1 << k)) != 0) sum += _f[q * n + i + Cx[k] + nx * (Cy[k] + ny * Cz[k])];
+                        _f[q * n + i] = (float)(sum / count);
+                    }
+            }
+
             Rho[i] = (float)rho;
             Ux[i] = (float)ux;
             Uy[i] = (float)uy;
             Uz[i] = (float)uz;
             _gpu?.FieldChanged(i);
+        }
+
+        /// <summary>
+        /// [hava-cerceve] All the air's velocity changed by the same (lattice units), as it is when the box that looks at it goes faster or
+        /// slower: each cell keeps its density and its stress, f_q += f_eq(ρ, u + Δu) − f_eq(ρ, u). With it a box goes along with what flies
+        /// through the air and solves the air as the flyer meets it, its walls standing still in their cells.
+        /// </summary>
+        public void Boost(double dux, double duy, double duz)
+        {
+            if (dux == 0 && duy == 0 && duz == 0) return;
+            _gpu?.Boost(dux, duy, duz);
+            int nx = Nx, ny = Ny, n = nx * ny * Nz;
+            var f = _gpu == null ? _f : null;
+            double dd = dux * dux + duy * duy + duz * duz;
+            Parallel.For(0, Nz, z =>
+            {
+                for (int i = z * nx * ny; i < (z + 1) * nx * ny; i++)
+                {
+                    if (Solid[i]) continue;
+                    if (f != null)
+                    {
+                        double rho = Rho[i], ux = Ux[i], uy = Uy[i], uz = Uz[i], along = 1.5 * (2 * (ux * dux + uy * duy + uz * duz) + dd);
+                        for (int q = 0; q < 19; q++)
+                        {
+                            double cu = Cx[q] * ux + Cy[q] * uy + Cz[q] * uz, cd = Cx[q] * dux + Cy[q] * duy + Cz[q] * duz;
+                            f[q * n + i] = (float)(f[q * n + i] + W[q] * rho * (3 * cd + 4.5 * cd * (2 * cu + cd) - along));
+                        }
+                    }
+
+                    Ux[i] = (float)(Ux[i] + dux);
+                    Uy[i] = (float)(Uy[i] + duy);
+                    Uz[i] = (float)(Uz[i] + duz);
+                }
+            });
         }
 
         /// <summary>

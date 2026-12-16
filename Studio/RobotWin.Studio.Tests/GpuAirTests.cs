@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RobotTwin.CoreSim.Analysis;
 using RobotTwin.CoreSim.Analysis.Cfd;
 using RobotTwin.CoreSim.Compute;
@@ -140,31 +141,39 @@ namespace RobotWin.Studio.Tests
                 }
 
                 return l;
-            }, 120, "dünya kutusu", (l, s) =>
+            }, 160, "dünya kutusu", (l, s) =>
             {
                 l.AddMomentum(l.Index(22, 12, 10), 0.002, 0, 0.001);
                 l.AddMomentum(l.Index(22, 13, 10), 0.002, 0, 0.001);
                 if (s == 40)
                 {
-                    // the block moves a cell along x: the cell it leaves becomes air moving as its wall did
+                    // the block moves a cell along x: the cells it leaves are filled from the air round them, all together
+                    var left = new List<int>();
                     for (int z = 0; z < nz; z++)
                     for (int y = 0; y < ny; y++)
                     for (int x = 0; x < nx; x++)
                     {
                         int i = l.Index(x, y, z);
                         bool now = Block(x, y, z, 11);
-                        if (l.Solid[i] && !now)
-                        {
-                            l.Solid[i] = false;
-                            l.Uncover(i, 0.02, 0, 0);
-                        }
+                        if (l.Solid[i] && !now) left.Add(i);
                         else if (now) l.Solid[i] = true;
-                        l.ForceMask![i] = l.Solid[i];
-                        l.Owner![i] = l.Solid[i] ? 0 : -1;
-                        l.WallVelocity![3 * i] = l.Solid[i] ? 0.02f : 0;
+                        l.ForceMask![i] = now;
+                        l.Owner![i] = now ? 0 : -1;
+                        l.WallVelocity![3 * i] = now ? 0.02f : 0;
                     }
 
+                    foreach (int i in left) l.Uncover(i, 0.02, 0, 0);
+                    foreach (int i in left) l.Solid[i] = false;
+
                     l.SetCell(25, 4, 12, 0.01, 0.005, 0);
+                }
+
+                if (s == 20)
+                {
+                    // [hava-cerceve] the box goes faster along x: all its air slower by as much
+                    l.Boost(-0.01, 0, 0.002);
+                    l.AmbientX -= 0.01;
+                    l.AmbientZ += 0.002;
                 }
 
                 if (s == 80)

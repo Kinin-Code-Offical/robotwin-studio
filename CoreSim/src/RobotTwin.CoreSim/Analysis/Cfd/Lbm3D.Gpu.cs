@@ -146,7 +146,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private readonly Lbm3D _lbm;
         private readonly IGpuDevice _device;
         private readonly int _n, _chunks;
-        private readonly IGpuKernel _step, _slices, _pieces, _edit, _shift;
+        private readonly IGpuKernel _step, _slices, _pieces, _edit, _shift, _boost;
         private IGpuBuffer _src, _dst;
         private readonly IGpuBuffer _cells, _macro, _linkOf, _sliceStart;
         private IGpuBuffer _wall, _links, _linkCell, _sums, _ops, _nestAir;
@@ -181,9 +181,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private struct Op
         {
             public int Cell;
-            public int Kind;   // 0 the cell at equilibrium at (Rho; U); 1 momentum U added at density Rho
+            public int Kind;   // 0 the cell at equilibrium at (Rho; U); 1 momentum U added at density Rho; 2 the mean of its neighbours' populations (From: a bit a direction)
             public float Rho, Ux, Uy, Uz;
-            public float Pad0, Pad1;
+            public int From;
+            public float Pad1;
         }
 
         public Lbm3DGpu(Lbm3D lbm, IGpuDevice device)
@@ -206,6 +207,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 _pieces = Keep(device.CreateKernel(Common + ReduceSource, "PieceSums"));
                 _edit = Keep(device.CreateKernel(Common + EditSource, "Edit"));
                 _shift = Keep(device.CreateKernel(Common + ShiftSource, "Shift"));
+                _boost = Keep(device.CreateKernel(Common + BoostSource, "Boost"));
                 _src = Keep(device.CreateBuffer(19 * _n, 4));
                 _dst = Keep(device.CreateBuffer(19 * _n, 4));
                 _cells = Keep(device.CreateBuffer(_n, Marshal.SizeOf<Cell>()));
@@ -254,6 +256,21 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public void AddMomentum(int cell, double rho, double dux, double duy, double duz) =>
             _pending.Add(new Op { Cell = cell, Kind = 1, Rho = (float)rho, Ux = (float)dux, Uy = (float)duy, Uz = (float)duz });
+
+        /// <summary>[hava-cerceve] The cell as the mean of its neighbours in the directions of <paramref name="from"/>'s bits (none of them refilled in the same batch).</summary>
+        public void Refill(int cell, int from) => _pending.Add(new Op { Cell = cell, Kind = 2, From = from });
+
+        /// <summary>[hava-cerceve] Lbm3D.Boost's change of the populations and of the fields here (the CPU changes its own the same way).</summary>
+        public void Boost(double dux, double duy, double duz)
+        {
+            SyncMacro();
+            Flush();
+            var c = Constants();
+            WriteFloat(c, 72, dux);
+            WriteFloat(c, 76, duy);
+            WriteFloat(c, 80, duz);
+            Run(_boost, _n, c, _src, _macro);
+        }
 
         /// <summary>Lbm3D.Shift's move of the populations (the CPU moves the box's other fields).</summary>
         public void Shift(int sx, int sy, int sz)
@@ -524,7 +541,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             {
                 var seen = new HashSet<int>();
                 int end = at;
-                while (end < _pending.Count && seen.Add(_pending[end].Cell)) end++;
+                bool refill = _pending[at].Kind == 2;   // [hava-cerceve] refills read their neighbours: none of those is edited in the same batch
+                while (end < _pending.Count && (_pending[end].Kind == 2) == refill && seen.Add(_pending[end].Cell)) end++;
                 int count = end - at;
                 if (_ops.Count < count)
                 {
@@ -652,7 +670,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         public void Dispose()
         {
-            foreach (var d in new IDisposable[] { _step, _slices, _pieces, _edit, _shift, _src, _dst, _cells, _macro, _linkOf, _sliceStart, _wall, _links, _linkCell, _sums, _ops, _nestAir })
+            foreach (var d in new IDisposable[] { _step, _slices, _pieces, _edit, _shift, _boost, _src, _dst, _cells, _macro, _linkOf, _sliceStart, _wall, _links, _linkCell, _sums, _ops, _nestAir })
                 d.Dispose();
         }
 
@@ -1030,8 +1048,32 @@ void PieceSums(uint3 id : SV_DispatchThreadID)
 ";
 
         // Queued edits, one a thread, each on its own cell: Lbm3D.SetCell and Uncover (kind 0), AddMomentum (kind 1).
+        // Lbm3D.Boost: every cell's velocity changed by (Ax, Ay, Az), its density and its stress kept.
+        private const string BoostSource = @"
+RWStructuredBuffer<float> Src : register(u0);
+RWStructuredBuffer<float> Macro : register(u1);
+
+[numthreads(64, 1, 1)]
+void Boost(uint3 id : SV_DispatchThreadID)
+{
+    uint i = CellOf(id);
+    if (i >= N) return;
+    float rho = Macro[i], ux = Macro[N + i], uy = Macro[2 * N + i], uz = Macro[3 * N + i];
+    float along = 1.5 * (2 * (ux * Ax + uy * Ay + uz * Az) + Ax * Ax + Ay * Ay + Az * Az);
+    for (int q = 0; q < 19; q++)
+    {
+        float cu = CX[q] * ux + CY[q] * uy + CZ[q] * uz, cd = CX[q] * Ax + CY[q] * Ay + CZ[q] * Az;
+        Src[q * N + i] = Src[q * N + i] + WQ[q] * rho * (3 * cd + 4.5 * cd * (2 * cu + cd) - along);
+    }
+
+    Macro[N + i] = ux + Ax;
+    Macro[2 * N + i] = uy + Ay;
+    Macro[3 * N + i] = uz + Az;
+}
+";
+
         private const string EditSource = @"
-struct Op { int Cell; int Kind; float Rho; float Ux; float Uy; float Uz; float P0; float P1; };
+struct Op { int Cell; int Kind; float Rho; float Ux; float Uy; float Uz; int From; float P1; };
 
 RWStructuredBuffer<float> Src : register(u0);
 RWStructuredBuffer<Op> Ops : register(u1);
@@ -1043,6 +1085,24 @@ void Edit(uint3 id : SV_DispatchThreadID)
     if (t >= (uint)Extra0) return;
     Op op = Ops[t];
     uint i = (uint)op.Cell;
+    if (op.Kind == 2)
+    {
+        for (int q = 0; q < 19; q++)
+        {
+            float sum = 0, count = 0;
+            for (int k = 1; k < 7; k++)
+            {
+                if ((op.From & (1 << k)) == 0) continue;
+                sum += Src[q * N + (uint)(op.Cell + CX[k] + (int)NX * (CY[k] + (int)NY * CZ[k]))];
+                count += 1;
+            }
+
+            Src[q * N + i] = sum / max(count, 1);
+        }
+
+        return;
+    }
+
     if (op.Kind == 0)
     {
         [unroll] for (int q = 0; q < 19; q++) Src[q * N + i] = Eq(q, op.Rho, op.Ux, op.Uy, op.Uz);

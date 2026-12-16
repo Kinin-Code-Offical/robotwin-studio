@@ -35,7 +35,10 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3 Origin;   // the world point of the lattice's (0, 0, 0) corner
             public SceneBody[] Pieces = Array.Empty<SceneBody>();
             public bool[] Was = Array.Empty<bool>();
+            public int[] Left = Array.Empty<int>();   // whose each cell was before it was laid out again
+            public double[] Swept = Array.Empty<double>();   // [hava-suprulen] 6 per piece, lattice units, about the lattice origin
             public double Pending;
+            public Vec3 Frame, Held;   // [hava-cerceve] the box's own speed (m/s), and where its part stood in it as it was built
             public Vec3[] Force = Array.Empty<Vec3>(), Moment = Array.Empty<Vec3>();   // world, per piece, about the lattice origin (N, N·m)
             public int Steps;
             public Vec3 LastForce;
@@ -69,12 +72,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 var box = new AirBox
                 {
                     Item = it, Lbm = lbm, Dx = dx, Dt = dt, Origin = centre - new Vec3(1, 1, 1) * (side / 2), Pieces = pieces,
-                    Was = new bool[cells * cells * cells], Force = new Vec3[pieces.Length], Moment = new Vec3[pieces.Length]
+                    Was = new bool[cells * cells * cells], Left = new int[cells * cells * cells], Swept = new double[6 * pieces.Length], Force = new Vec3[pieces.Length], Moment = new Vec3[pieces.Length]
                 };
                 // the 3D air replaces the generic drag and the strips
                 foreach (var b in pieces) b.DragArea = Vec3.Zero;
                 _wings.RemoveAll(w => ReferenceEquals(w.Item, it));
                 (_airBoxes ??= new List<AirBox>()).Add(box);
+                foreach (var b in pieces) box.Held += (b.Position - box.Origin) / pieces.Length;
                 LayOut(box);
             }
         }
@@ -128,16 +132,31 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// Lays the part's pieces out in the box as they are now: each cell's signed distance to the nearest piece (the
         /// links' true wall positions), the solid cells with their piece's velocity there. A cell the part has just left is
-        /// air again with its neighbours' density and the velocity the surface had there.
+        /// air again, as its neighbours are. [hava-suprulen] The momentum a
+        /// piece takes from the air of the cells it goes into, less what it gives those it leaves, is as much a push on it as what
+        /// bounces off it (Aidun, Lu and Ding 1998): without it a block going through still air felt 0.85 of what a wind puts on it.
         /// </summary>
         private static void LayOut(AirBox a)
         {
+            // [hava-suprulen] the pieces where they were at this air step: the world's step holds many of them, and a piece standing through
+            // them all to jump a cell at once took 0.73 of its drag on 88 cells, 1.12 on 40
+            var poses = new (Vec3 At, Quat Turn)[a.Pieces.Length];
+            for (int k = 0; k < poses.Length; k++)
+            {
+                var b = a.Pieces[k];
+                double turned = b.AngularVelocity.Length * a.Pending;
+                poses[k] = (b.Position - b.Velocity * a.Pending, turned > 1e-12 ? (Quat.FromAxisAngle(b.AngularVelocity.Normalized(), -turned) * b.Orientation).Normalized() : b.Orientation);
+            }
+
+            Vec3 Speed(int k, Vec3 w) => a.Pieces[k].Velocity - a.Frame + a.Pieces[k].AngularVelocity.Cross(w - poses[k].At);
             var lbm = a.Lbm;
             int n = lbm.Nx;
             var solid = lbm.Solid;
             var wall = lbm.WallVelocity!;
             var owner = lbm.Owner!;
             var dist = lbm.WallDistance ??= new float[solid.Length];
+            Array.Copy(owner, a.Left, owner.Length);
+            Array.Clear(a.Swept, 0, a.Swept.Length);
             Array.Fill(dist, 1e3f);
             Array.Fill(owner, -1);
             var next = a.Was;
@@ -146,7 +165,14 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int k = 0; k < a.Pieces.Length; k++)
             {
                 var b = a.Pieces[k];
-                var (lo, hi) = Bounds(new[] { b });
+                var (at, turn) = poses[k];
+                Vec3 lo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue), hi = -lo;
+                foreach (var corner in WorldPoints(b))
+                {
+                    var c = at + turn.Rotate(b.Orientation.InverseRotate(corner - b.Position));
+                    (lo, hi) = (Vec3.Min(lo, c), Vec3.Max(hi, c));
+                }
+
                 int x0 = Math.Max(0, (int)Math.Floor((lo.X - a.Origin.X) / a.Dx) - 2), x1 = Math.Min(n - 1, (int)Math.Ceiling((hi.X - a.Origin.X) / a.Dx) + 2);
                 int y0 = Math.Max(0, (int)Math.Floor((lo.Y - a.Origin.Y) / a.Dx) - 2), y1 = Math.Min(n - 1, (int)Math.Ceiling((hi.Y - a.Origin.Y) / a.Dx) + 2);
                 int z0 = Math.Max(0, (int)Math.Floor((lo.Z - a.Origin.Z) / a.Dx) - 2), z1 = Math.Min(n - 1, (int)Math.Ceiling((hi.Z - a.Origin.Z) / a.Dx) + 2);
@@ -155,13 +181,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int x = x0; x <= x1; x++)
                 {
                     var w = a.Origin + new Vec3(x + 0.5, y + 0.5, z + 0.5) * a.Dx;
-                    double d = Distance(b.Shape, b.Orientation.InverseRotate(w - b.Position)) / a.Dx;
+                    double d = Distance(b.Shape, turn.InverseRotate(w - at)) / a.Dx;
                     int i = lbm.Index(x, y, z);
                     if (d < dist[i]) dist[i] = (float)d;
                     if (d >= 0) continue;
                     next[i] = true;
                     owner[i] = k;
-                    var v = b.PointVelocity(w) * toLat;
+                    var v = Speed(k, w) * toLat;
                     wall[3 * i] = (float)v.X;
                     wall[3 * i + 1] = (float)v.Y;
                     wall[3 * i + 2] = (float)v.Z;
@@ -170,9 +196,33 @@ namespace RobotTwin.CoreSim.Sandbox
 
             for (int i = 0; i < solid.Length; i++)
             {
-                if (solid[i] == next[i]) continue;
-                if (!next[i]) lbm.Uncover(i, wall[3 * i], wall[3 * i + 1], wall[3 * i + 2]);
-                solid[i] = next[i];
+                if (solid[i] || !next[i]) continue;
+                Sweep(owner[i], i, 1);
+                solid[i] = true;
+            }
+
+            // the cells left are filled together, from the air round them, before any of them is air
+            for (int i = 0; i < solid.Length; i++)
+                if (solid[i] && !next[i])
+                {
+                    var v = a.Left[i] < 0 ? Vec3.Zero : Speed(a.Left[i], a.Origin + new Vec3(i % n + 0.5, i / n % n + 0.5, i / (n * n) + 0.5) * a.Dx) * toLat;
+                    lbm.Uncover(i, v.X, v.Y, v.Z);
+                    Sweep(a.Left[i], i, -1);
+                }
+
+            for (int i = 0; i < solid.Length; i++) solid[i] = next[i];
+
+            void Sweep(int k, int i, int sign)
+            {
+                if (k < 0) return;
+                var m = new Vec3(lbm.Ux[i], lbm.Uy[i], lbm.Uz[i]) * (sign * lbm.Rho[i]);
+                var about = new Vec3(i % n + 0.5, i / n % n + 0.5, i / (n * n) + 0.5).Cross(m);
+                a.Swept[6 * k] += m.X;
+                a.Swept[6 * k + 1] += m.Y;
+                a.Swept[6 * k + 2] += m.Z;
+                a.Swept[6 * k + 3] += about.X;
+                a.Swept[6 * k + 4] += about.Y;
+                a.Swept[6 * k + 5] += about.Z;
             }
         }
 
@@ -196,18 +246,16 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (!lbm.Solid[i]) lbm.SetCell(i % lbm.Nx, i / lbm.Nx % lbm.Ny, i / (lbm.Nx * lbm.Ny), wind.X, wind.Y, wind.Z);
                 }
 
-                lbm.AmbientX = wind.X;
-                lbm.AmbientY = wind.Y;
-                lbm.AmbientZ = wind.Z;
                 a.Pending += Step;
                 while (a.Pending >= a.Dt)
                 {
                     a.Pending -= a.Dt;
-                    Follow(a);
+                    Go(a, wind);
                     LayOut(a);
                     lbm.Step();
+                    a.Origin += a.Frame * a.Dt;
                     var pf = lbm.PieceForce;
-                    for (int k = 0; k < Math.Min(pf.Length, f.Length); k++) f[k] += pf[k];
+                    for (int k = 0; k < Math.Min(pf.Length, f.Length); k++) f[k] += pf[k] + a.Swept[k];
                     steps++;
                 }
 
@@ -239,17 +287,29 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        /// <summary>Moves the box by whole cells when the part has drifted more than two from its middle.</summary>
-        private static void Follow(AirBox a)
+        /// <summary>
+        /// [hava-cerceve] The box goes with its part, at the pieces' mean speed and what is left of their way taken up slowly, its air solved as
+        /// the part meets it (<see cref="Lbm3D.Boost"/>): a part going straight stands in its cells, as in a wind tunnel.
+        /// </summary>
+        private static void Go(AirBox a, Vec3 wind)
         {
-            var (lo, hi) = Bounds(a.Pieces);
-            var c = (lo + hi) * 0.5;
-            double half = a.Lbm.Nx * a.Dx / 2;
-            var off = (c - (a.Origin + new Vec3(half, half, half))) * (1 / a.Dx);
-            int sx = Math.Abs(off.X) > 2 ? (int)Math.Round(off.X) : 0, sy = Math.Abs(off.Y) > 2 ? (int)Math.Round(off.Y) : 0, sz = Math.Abs(off.Z) > 2 ? (int)Math.Round(off.Z) : 0;
-            if (sx == 0 && sy == 0 && sz == 0) return;
-            a.Lbm.Shift(sx, sy, sz);
-            a.Origin += new Vec3(sx, sy, sz) * a.Dx;
+            Vec3 want = Vec3.Zero, middle = Vec3.Zero;
+            foreach (var b in a.Pieces)
+            {
+                want += b.Velocity;
+                middle += b.Position - b.Velocity * a.Pending;
+            }
+
+            double toLat = a.Dt / a.Dx;
+            want = want / a.Pieces.Length + (middle / a.Pieces.Length - a.Origin - a.Held) / (400 * a.Dt);
+            var slower = (a.Frame - want) * toLat;
+            if (slower.Length >= 5e-4)
+            {
+                a.Lbm.Boost(slower.X, slower.Y, slower.Z);
+                a.Frame = want;
+            }
+
+            (a.Lbm.AmbientX, a.Lbm.AmbientY, a.Lbm.AmbientZ) = (wind.X - a.Frame.X * toLat, wind.Y - a.Frame.Y * toLat, wind.Z - a.Frame.Z * toLat);
         }
 
         /// <summary>

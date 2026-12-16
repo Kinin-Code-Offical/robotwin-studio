@@ -44,6 +44,53 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.True(lbm.Rho.All(r => float.IsFinite(r)));
         }
 
+        /// <summary>
+        /// [hava-cerceve] The air seen from a box that goes faster: still air becomes a wind, the same everywhere and for as long as it blows, and a
+        /// wake keeps its eddies and their stress: seen from a faster box and from the first again it goes on as if nobody had looked.
+        /// </summary>
+        [Fact]
+        public void TheAirSeenFromAFasterBoxIsTheSameAir()
+        {
+            const int nx = 40, ny = 24, nz = 24;
+            const double u = 0.05;
+            var still = new Lbm3D(nx, ny, nz, 0.53, 0) { WorldBox = true };
+            still.Step();
+            still.Boost(u, 0, -0.4 * u);
+            (still.AmbientX, still.AmbientZ) = (u, -0.4 * u);
+            still.Step(40);
+            Assert.All(still.Ux, x => Assert.Equal(u, x, 5));
+            Assert.All(still.Uz, z => Assert.Equal(-0.4 * u, z, 5));
+            Assert.All(still.Rho, d => Assert.Equal(1.0, d, 5));
+
+            Lbm3D Wake()
+            {
+                var l = new Lbm3D(nx, ny, nz, 0.53, 0) { WorldBox = true, AmbientX = u, Smagorinsky = 0.1 };
+                for (int z = 0; z < nz; z++)
+                for (int y = 0; y < ny; y++)
+                for (int x = 0; x < nx; x++)
+                {
+                    l.SetCell(x, y, z, u, 0, 0);
+                    l.Solid[l.Index(x, y, z)] = x >= 12 && x < 18 && y >= 9 && y < 15 && z >= 9 && z < 15;
+                }
+
+                l.Step(150);
+                return l;
+            }
+
+            var (left, looked) = (Wake(), Wake());
+            looked.Boost(-u, 0.3 * u, 0);
+            Assert.Equal(left.Ux[left.Index(22, 12, 12)] - u, looked.Ux[left.Index(22, 12, 12)], 6);
+            looked.Boost(u, -0.3 * u, 0);
+            left.Step(30);
+            looked.Step(30);
+            double off = 0;
+            for (int i = 0; i < left.Solid.Length; i++)
+                if (!left.Solid[i]) off = Math.Max(off, Math.Abs(looked.Ux[i] - left.Ux[i]));
+            _out.WriteLine($"30 steps on the wake is the same within {off / u:E1} of the wind; force {left.BodyFx:E5} and {looked.BodyFx:E5}");
+            Assert.InRange(off, 0, 1e-3 * u);
+            Assert.InRange(looked.BodyFx / left.BodyFx, 0.999, 1.001);
+        }
+
         private static (CfdResult Last, CfdResult First, string Note) Fall(double size, int resolution, bool follow)
         {
             var world = new WorldDocument();
@@ -109,35 +156,37 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         }
 
         /// <summary>
-        /// [hava-ince] A block going through still air at 2 m/s, its box with it, is pushed as one standing in a 2 m/s wind: the momentum of
-        /// the air in the cells it goes into and leaves is its own, and both of the finer box's steps count (with neither it felt 0.65 of it).
+        /// [hava-cerceve] A block going through still air, its box with it, is pushed as one standing in the same wind: its air is solved as it meets
+        /// it. (Its walls crossing the cells, the cube took half of the wind's push on 24 cells, and the block as much as it only on 15.)
         /// </summary>
-        [Fact]
-        public void GoingThroughTheAirIsStandingInTheWind()
+        [Theory]
+        [InlineData(0.02, 0.03, 0.04, 2, AccuracyPreset.Fast)]
+        [InlineData(0.06, 0.06, 0.06, 2.65, AccuracyPreset.Standard)]
+        public void GoingThroughTheAirIsStandingInTheWind(double x, double y, double z, double speed, AccuracyPreset accuracy)
         {
             double Push(bool goes)
             {
                 var w = new WorldDocument();
-                var o = w.AddBody("box", 0.02, 0.03, 0.04, new WorldPose { Z = 0.5 }, "ÇELİK");
+                var o = w.AddBody("box", x, y, z, new WorldPose { Z = 0.5 }, "ÇELİK");
                 w.Environment.Gravity = 0;
-                if (goes) o.Parameters["launch"] = "2";
+                if (goes) o.Parameters["launch"] = speed.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 else
                 {
                     o.IsStatic = true;
-                    w.Environment.WindX = -2;
+                    w.Environment.WindX = -speed;
                 }
 
                 var r = AnalysisRun.Run(w, new AnalysisSettings
                 {
-                    Preset = AnalysisPreset.Custom, Duration = 0.2, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false, Aero = true, Aero3D = true, AeroResolution = 12, AeroFollow = true
+                    Preset = AnalysisPreset.Custom, Duration = 0.2, OutputRate = 200, Accuracy = accuracy, Firmware = false, Aero = true, Aero3D = true, AeroResolution = 12, AeroFollow = true
                 });
-                return -r.AeroFrames.Skip(r.AeroFrames.Count / 3).Average(f => f.Force.X);
+                return -r.AeroFrames.Skip(r.AeroFrames.Count / 2).Average(f => f.Force.X);
             }
 
             double stands = Push(false), goes = Push(true);
-            _out.WriteLine($"standing in the wind {stands * 1000:F2} mN, going through still air {goes * 1000:F2} mN");
-            ValidationRecord.Row("cfd.render-moving", stands * 1000, goes * 1000, "mN", 2, 0);
-            Assert.InRange(goes / stands, 0.88, 1.12);
+            _out.WriteLine($"{x * 1000} × {y * 1000} × {z * 1000} mm at {speed} m/s: standing in the wind {stands * 1000:F2} mN, going through still air {goes * 1000:F2} mN");
+            if (x == y) ValidationRecord.Row("cfd.render-moving", stands * 1000, goes * 1000, "mN", 2, 0);
+            Assert.InRange(goes / stands, 0.92, 1.08);
         }
 
         /// <summary>
@@ -184,6 +233,30 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             {
                 System.IO.File.Delete(path);
             }
+        }
+
+        /// <summary>
+        /// [hava-cerceve] What stands on the ground is pushed by the air over the ambient pressure, though it has no air under it: a wheel and a box on
+        /// the floor in a 2 m/s wind feel along it and up no more than a few times ½ρv²·A, not the weight of the atmosphere on what they cover.
+        /// </summary>
+        [Theory]
+        [InlineData("cylinder", 0.066, 0.066, 0.052, 90)]
+        [InlineData("box", 0.1, 0.06, 0.04, 0)]
+        public void WhatStandsOnTheGroundIsNotPressedIntoIt(string shape, double x, double y, double z, double roll)
+        {
+            var w = new WorldDocument();
+            w.Environment.WindX = 2;
+            w.AddBody(shape, x, y, z, new WorldPose { Z = roll > 0 ? x / 2 : 0, Roll = roll }, "ÇELİK").IsStatic = true;
+            var r = AnalysisRun.Run(w, new AnalysisSettings
+            {
+                Preset = AnalysisPreset.Custom, Duration = 0.4, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false, Aero = true, Aero3D = true
+            });
+            Assert.Contains(r.AeroFrames[0].Notes, n => n.Contains("yarı boy hücreli"));
+            var f = r.AeroFrames.Skip(r.AeroFrames.Count / 2).ToList();
+            double push = 0.5 * 1.2 * 4 * (roll > 0 ? x * z : y * z), along = f.Average(a => a.Force.X) / push, up = f.Average(a => a.Force.Z) / (0.5 * 1.2 * 4 * x * (roll > 0 ? z : y));
+            _out.WriteLine($"{shape} on the floor: along the wind {along:F2}, up {up:F2} of ½ρv²·A");
+            Assert.InRange(along, 0.2, 2);   // (the box is as high as the slow air over the floor)
+            Assert.InRange(up, -0.5, 1.5);
         }
 
         /// <summary>

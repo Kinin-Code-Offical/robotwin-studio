@@ -209,8 +209,15 @@ Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı
   çözülür; iş bütçesi ikisine paylaştırılır ve yalnız bir kazancı varsa kurulur. Kuvvet ondan okunur. Standart doğrulukta küre 22,6'dan 16,2 mN'a (kuram 13,3), silindir
   43,1'den 27,3'e (22,2) iner; küp 42,4 (39,4), levha 125,9 (112,3), uzun kutu 30,5 (33,8). Küre doğrulukla yakınsar: 18,1, 16,2, 15,5 mN. Süre işlemcide 1,5, ekran
   kartında 1,7 katıdır. Kayıt ince kutunun alanını da saklar (`CfdResult.Near`); kesit, akım çizgisi ve duman parçanın yanında onu okur.
-- **Giden parça.** Aynı blok rüzgârda dururken ve aynı hızla durgun havada giderken aynı itişi almalı. Almıyordu (tek kutuda 0,8–0,9): parçanın örttüğü hücrelerin havasının
-  momentumu ve bıraktıklarına verdiği kuvvete yazılmıyordu. Artık 3,53 ve 3,52 mN (`AirGrid.TakeSwept`).
+- **Giden parça.** Aynı küp rüzgârda dururken ve aynı hızla durgun havada giderken aynı itişi almalı. Almıyordu, hem de hücre inceldikçe daha az: 60 mm küpte
+  10 hücrede 0,82, 16 hücrede 0,6–0,8, 24 hücrede 0,5 katı. Neden, duvarın hücreden hücreye geçişi: açılan hücre dengede, duvar hızıyla başlıyor, arkadaki ince tabakalar her
+  geçişte dağılıyor, iz zayıflıyordu (Re 100'de fark yok, düzenlenmemiş çarpışmada da yok). Kutu artık parçayla birlikte gider ve havayı onun gördüğü gibi çözer (`Lbm3D.Boost`:
+  hız değişince bütün hava, yoğunluğu ve gerilmesi korunarak, ters yönde o kadar hızlanır); birlikte giden parçalar hücrelerinde durur. Render'da 1,09 ve 1,09, canlı 3B havada
+  1,15 ve 1,20 (88 hücre). Dönen ve birbirine göre kayan parçalarda geçiş sürer: açılan hücre komşularının dağılımıyla dolar, örtülen ve açılan havanın momentumu kuvvete
+  yazılır. Orada ince hücrede eksiklik kalır (22 hücrede 0,83/1,17).
+- **Yere değen parça.** İnce kutunun kuvveti ortam basıncının üstünde ölçülmüyordu: altında hava olmayan bir teker bütün ortam basıncıyla yere bastırılmış görünüyordu
+  (gezginde 24 mN, gerçekte 0,05). Yerde duran alçak bir kutunun sürüklemesi iki kutuda hâlâ tek kutudakinden az (0,28/0,76, havada 1,01/1,17): ince kutu dıştakine bilgi
+  vermez, zemin tabakasında ikisinin debisi uymayınca basıncı kayar. İki yönlü bağ (`LbmNest`) sıradadır.
 - Her şey sabitken (rüzgârda bir direk) hava hiç çözülmüyordu; duran parçanın kuvveti sıfır yazılıyordu.
 
 ## Sıradaki kararlar
