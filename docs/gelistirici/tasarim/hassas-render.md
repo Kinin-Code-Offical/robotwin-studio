@@ -152,6 +152,10 @@ parça (vidalı kapak, duvara ya da tabana bağlı kart) ona en yakın duran yü
 Ağı kendi yüzeylerine oturur (`BoxShellSolid`, `TetMesh.BoxShell.cs`): çizgiler her yüzeyde ve delik kenarındadır, cidar iki hücredir. Eşit hücreli ağ, hücrenin yedide
 birinden ince cidarı görmüyordu; rastgele 200 kutunun üç hücre boyundaki ağlarından üçte birinde hacmin %3'ünden fazlası eksikti, çoğu boştu.
 
+**İnce düz cidarlı modeller (`ince-gorus`, 17 Aralık).** Aynı eksik çizilen ve içe aktarılan kutularda da vardı. `ThinWalls` parçayı hücrenin dört yüzde biri adımla tarar;
+görülmeyen cidarlar parçanın %5'inden fazlasıysa ve eksenlerine düz bakıyorsa ağ o incelikte kurulur. `CellFor` boyu seçer: cidarın altı katı, eleman sayısı on beş bini
+aşarsa daha uzun. Ağ üreticisi istenen boya uyar, boyu çağıran seçer; yoksa ağ doğrulaması aynı ağı kendisiyle karşılaştırırdı.
+
 **İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
 duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
 

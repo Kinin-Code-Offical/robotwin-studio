@@ -359,7 +359,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         private static double CellOf(PartGeometry part, AnalysisSettings s)
         {
             var size = part.Solid.Bounds.Size;
-            return s.StressElementSize > 0 ? s.StressElementSize : Math.Pow(Math.Max(1e-12, size.X * size.Y * size.Z) / Math.Max(50, s.StressTargetCells), 1.0 / 3);
+            return s.StressElementSize > 0 ? s.StressElementSize : TetMesh.CellFor(part.Solid, Math.Pow(Math.Max(1e-12, size.X * size.Y * size.Z) / Math.Max(50, s.StressTargetCells), 1.0 / 3));
         }
 
         // Relative CG residual by accuracy: thin parts are ill-conditioned, and 1e-6 already gives
@@ -805,6 +805,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var medium = SolveAt(result.ElementSize * 1.4);
                 var coarser = medium != null ? SolveAt(result.ElementSize * 1.96) : null;
                 if (medium is not { } m2) return;
+                if (m2.H < result.ElementSize * 1.02)
+                {
+                    // the same mesh again says nothing of it
+                    result.Notes.Add("Ağ yakınsaması: daha iri ağ aynı çıktığı için denetlenemedi.");
+                    return;
+                }
+
                 result.MeshChange = Math.Abs(coarse - m2.Peak) / coarse;
                 string Mpa(double v) => Design.SiValue.Format(v, "Pa");
                 if (coarser is { } m3 && m3.H > m2.H * 1.05 && m2.H > result.ElementSize * 1.05)

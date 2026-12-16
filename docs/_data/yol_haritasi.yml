@@ -6264,6 +6264,15 @@ asamalar:
     durum: bitti
     tarih: 2026-12-17
     not: '17 Aralık: taban ve duvarlar tek katıdır, beş gövdenin yükleri tek parçada toplanır. Kenarına 2 kg konan kutunun duvarları F·l/(E·A)''nın %13 içinde kısalıyor; vidalı kapağın yükü ve momenti dört duvarın kenarından %0,1 içinde geçiyor. Ağın çizgileri kabuğun yüzeylerindedir, cidar her incelikte iki hücredir: 360 ağda hacim tam, olağan kutuda titreşimler yarı boy hücreye %3 içinde (ShellStressTests). Planörün gövdesi 4,42 yerine 0,72 MPa. Kalan: 40 cm''lik 0,8 mm cidarlı kutuda ilk titreşim %5 oynuyor.'
+  - id: ince-gorus
+    baslik: 'İnce düz cidarlı modelin gerilme ağı'
+    ayrinti: 'Ağ üreticisi hücrenin yedi buçukta birinden ince cidarı kıymık sayıp atıyordu: 1 mm cidarlı 120 × 80 × 40 mm baskı kutusunun render''da hiç ağı yoktu.'
+    alan: FEM
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: kismen
+    tarih: 2026-12-17
+    not: '17 Aralık: eksenlerine düz bakan ince cidarlar görülür, cidar iki elemandır, hücre boyu render''da ve dayanım çalışmasında cidara göre seçilir. 0,8–2 mm cidarlı, eğik duran da içinde, kutularda hacim tam; cidar yarıya inince kenarından sıkılan kutu 8,15 kat esniyor (levhada 8) (ThinWallMeshTests). Hazır dünyalardaki 435 parçanın ağı düğüm düğüm aynı. Kalan: yuvarlak ince cidar (1 mm cidarlı içe aktarılmış bardak) hâlâ ağsız ve notla bildirilir; basamaklı hücrelerle 76 bin eleman, 198 s ve 5 GB tutuyor, yüzeyden ötelenen bir ağ gerekir.'
   - id: kabuk-kutle
     baslik: 'Kutu kabuk verilen kütleyi tartar'
     ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'

@@ -1,4 +1,5 @@
 using System;
+using RobotTwin.CoreSim.Analysis.Jobs;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis;
 using RobotTwin.CoreSim.Analysis.Fem;
@@ -91,6 +92,74 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"{mm} mm: {mesh.Elements.Count} elements of {mesh.ElementSize * 1000:0.00} mm, finest {mesh.MinElementSize * 1000:0.00}, {share:P1} of the volume; {mesh.Quality().Summary}");
             Assert.InRange(share, 0.98, 1.02);
             Assert.True(mesh.MinElementSize > 0.2e-3);   // (it came to 0.03 mm, and twice the elements)
+        }
+
+        /// <summary>
+        /// [ince-gorus] A printed box as it comes in, a surface of triangles, open at its top: whole in its mesh whatever its walls and however it lies. On the cells
+        /// its size gives it, walls under a seventh of one were not seen and it had no mesh. Bent as a plate is, half as thick gives eight times as much.
+        /// </summary>
+        [Fact]
+        public void APrintedBoxOfThinWallsIsMeshedWhole()
+        {
+            static MeshSolid Box(double x, double y, double z, double t, Quat turn)
+            {
+                var m = new MeshModel();
+                int V(Vec3 p)
+                {
+                    m.Vertices.Add(turn.Rotate(p));
+                    return m.Vertices.Count - 1;
+                }
+
+                void Face(Vec3 a, Vec3 b, Vec3 c, Vec3 d)
+                {
+                    int i = V(a), j = V(b), k = V(c), l = V(d);
+                    m.Indices.AddRange(new[] { i, j, k, i, k, l });
+                }
+
+                static Vec3[] Ring(double w, double h, double at) => new[] { new Vec3(-w, -h, at), new Vec3(w, -h, at), new Vec3(w, h, at), new Vec3(-w, h, at) };
+                Vec3[] low = Ring(x / 2, y / 2, 0), high = Ring(x / 2, y / 2, z), floor = Ring(x / 2 - t, y / 2 - t, t), rim = Ring(x / 2 - t, y / 2 - t, z);
+                for (int k = 0; k < 4; k++)
+                {
+                    int n = (k + 1) % 4;
+                    Face(low[k], low[n], high[n], high[k]);
+                    Face(floor[n], floor[k], rim[k], rim[n]);
+                    Face(high[k], high[n], rim[n], rim[k]);
+                }
+
+                Face(low[3], low[2], low[1], low[0]);
+                Face(floor[0], floor[1], floor[2], floor[3]);
+                return new MeshSolid(m, Vec3.Zero);
+            }
+
+            var lying = Quat.FromAxisAngle(new Vec3(0.3, 0.5, 0.8).Normalized(), 0.6);
+            var gives = new System.Collections.Generic.List<double>();
+            foreach (var (x, y, z, t, turn) in new[]
+                     {
+                         (0.12, 0.08, 0.04, 0.002, Quat.Identity), (0.12, 0.08, 0.04, 0.001, Quat.Identity), (0.12, 0.08, 0.04, 0.001, lying), (0.224, 0.149, 0.098, 0.0011, Quat.Identity),
+                         (0.3, 0.2, 0.15, 0.0008, Quat.Identity)
+                     })
+            {
+                var solid = Box(x, y, z, t, turn);
+                var b = solid.Bounds.Size;
+                double own = x * y * z - (x - 2 * t) * (y - 2 * t) * (z - t), even = Math.Pow(b.X * b.Y * b.Z / 700, 1.0 / 3), given = TetMesh.CellFor(solid, even);
+                TetMesh mesh = TetMesh.FromSolid(solid, given, 2), coarse = TetMesh.FromSolid(solid, even, 2);
+                _out.WriteLine($"{x * 1e3:F0}x{y * 1e3:F0}x{z * 1e3:F0} of {t * 1e3:F1} mm: {mesh.Elements.Count} elements on {given * 1e3:F1} mm, {mesh.Volume() / own:P2} of it; on even ones of {even * 1e3:F1} {coarse.Elements.Count}, {coarse.Volume() / own:P2}");
+                Assert.InRange(mesh.Volume() / own, 0.999, 1.001);
+                Assert.InRange(coarse.Volume() / own, 0.999, 1.001);
+                Assert.InRange(mesh.Elements.Count, 3000, 25000);
+                if (x > 0.12 || turn.W < 0.999) continue;
+                var pinched = new LoadSample { Time = 0 };
+                foreach (int side in new[] { 1, -1 }) pinched.Loads.Add((new Vec3(side * x / 2, 0, 0.95 * z), new Vec3(-2 * side, 0, 0), LoadSample.KindContact));
+                var part = new PartGeometry { ObjectId = "box", Name = "box", Solid = solid, MaterialName = "PLA", Size = b * 0.5, Shape = "mesh", Mass = own * 1240 };
+                gives.Add(StressJob.Run(part, new AnalysisSettings { StressTargetCells = 700, Accuracy = AccuracyPreset.Standard }, new[] { pinched }, default).Frames[0].MaxDisplacement);
+            }
+
+            _out.WriteLine($"pinched at its rim it gives {gives[0] * 1e6:F0} µm with walls of 2 mm, {gives[1] * 1e6:F0} of 1");
+            Assert.InRange(gives[1] / gives[0], 7, 9);
+
+            // a full block and a round cup are left as they were asked for
+            Assert.Equal(0.008, TetMesh.CellFor(Solid.Box(new Vec3(-0.06, -0.04, 0), new Vec3(0.06, 0.04, 0.04)), 0.008));
+            Assert.Equal(0.008, TetMesh.CellFor(new CylinderSolid(Vec3.Zero, 0.04, 0.06).Minus(new CylinderSolid(new Vec3(0, 0, 0.01), 0.039, 0.06)), 0.008));
         }
 
         [Fact]

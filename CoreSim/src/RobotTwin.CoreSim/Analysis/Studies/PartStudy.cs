@@ -732,8 +732,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Kind == PartStudy.Crack) return Cracked(part, study, mat, check, cancel, progress);
             var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield };
             var solid = SolidOf(part);
-            var size = solid.Bounds.Size;
-            double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(size);
+            double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid);
             progress?.Invoke("ağ");
             var sol = Solve(part, study, solid, mat, h, cancel, out var mesh, out int fixedNodes, out int loadedNodes, out var model, out var loadCase, out var cases);
             result.Nodes = mesh.Nodes.ToArray();
@@ -1267,6 +1266,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return Math.Max(thin / 4, Math.Min(thin / 2, Math.Pow(vol / 3000, 1.0 / 3)));
         }
 
+        /// <summary>[ince-gorus] The same for the part itself: along its walls no longer than suits them, where they are thin.</summary>
+        public static double AutoSize(Solid solid) => TetMesh.CellFor(solid, AutoSize(solid.Bounds.Size));
+
         private static FemSolution Solve(PolyMesh part, PartStudy study, Solid solid, StructuralMaterial mat, double h, CancellationToken cancel,
             out TetMesh mesh, out int fixedNodes, out int loadedNodes, out ElasticModel solved, out FemLoadCase loadCase, out (int Worst, List<(StudyCombination Combination, FemLoadCase Loads, FemSolution Solution)> All) cases)
         {
@@ -1296,7 +1298,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
             var mat = StructuralMaterial.For(study.Material);
             var solid = SolidOf(part);
-            double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid.Bounds.Size);
+            double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid);
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out var loadedNodes);
             var force = model.LoadVector(lc, out _, out _);
             var stat = model.Solve(lc, cancel).Displacement;
@@ -1315,7 +1317,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
             var mat = StructuralMaterial.For(study.Material);
             var solid = SolidOf(part);
-            double h = elementSize > 0 ? elementSize : AutoSize(solid.Bounds.Size);
+            double h = elementSize > 0 ? elementSize : AutoSize(solid);
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out _, mesher);
             return (model, lc, mesh);
         }

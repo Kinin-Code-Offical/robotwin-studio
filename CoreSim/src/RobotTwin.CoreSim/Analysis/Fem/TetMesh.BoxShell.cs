@@ -11,25 +11,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// </summary>
     public sealed partial class TetMesh
     {
-        /// <summary>[kabuk-gerilme] The elements a shell is kept under, its cells longer along its walls where it is large and thin.</summary>
-        private const int MostShellElements = 15000;
-
-        /// <summary>[kabuk-gerilme] How long a cell is along a wall at most, in the wall's thickness.</summary>
-        private const double ShellCell = 6;
-
         private static TetMesh BoxShell(BoxShellSolid shell, double h, int maxCells, IReadOnlyList<RefineRegion>? regions)
         {
-            double size = Math.Min(h, ShellCell * shell.Wall);
+            double size = h;
             double[] xs, ys, zs;
-            bool[] keep;
             while (true)
             {
                 (xs, ys, zs) = (Lines(0), Lines(1), Lines(2));
-                keep = Inside();
-                if ((long)(xs.Length - 1) * (ys.Length - 1) * (zs.Length - 1) <= maxCells && 6 * Count(keep) <= MostShellElements || size > shell.Bounds.Size.Length) break;
+                if ((long)(xs.Length - 1) * (ys.Length - 1) * (zs.Length - 1) <= maxCells || size > shell.Bounds.Size.Length) break;
                 size *= 1.1;
             }
 
+            var keep = Inside();
             if (regions != null && regions.Count > 0 && RefineLines(regions, ref xs, ref ys, ref zs, maxCells)) keep = Inside();
             var mesh = BuildFromCells(xs, ys, zs, keep);
             mesh.ElementSize = size;

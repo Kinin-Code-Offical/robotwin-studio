@@ -107,7 +107,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             var st = Turn(study, frame);
             var m0 = To(frame, mouth);
             var solid = new MeshSolid(turned.ToMeshModel(0.001), Vec3.Zero);
-            double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : PartStudyRunner.AutoSize(solid.Bounds.Size);
+            double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : PartStudyRunner.AutoSize(solid);
             // how far the part reaches from the mouth along the growth, on the crack's plane
             double reach = Reach(solid, m0, h);
             // K_IC: the one given, else the material's (none: NaN)

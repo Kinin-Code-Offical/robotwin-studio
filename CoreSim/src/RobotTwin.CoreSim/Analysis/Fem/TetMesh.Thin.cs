@@ -83,6 +83,87 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
         }
 
+        /// <summary>[ince-gorus] How finely a cell is looked through for walls, in shares of it: one four of them thick, or thinner, is taken for a sliver.</summary>
+        private const double Sight = 30;
+
+        /// <summary>[ince-gorus] The share of a part that walls too thin to be seen have to make up for the part to be one of thin walls.</summary>
+        private const double MadeOfWalls = 0.05;
+
+        /// <summary>[ince-gorus] The share of such walls that have to face the part's axes straight.</summary>
+        private const double MostlyFlat = 0.9;
+
+        /// <summary>[ince-gorus] How long a cell is along a thin wall, in its thickness, and the elements it may take.</summary>
+        private const double CellAlong = 6, ThinElements = 15000;
+
+        /// <summary>
+        /// [ince-gorus] The walls of a part that cells of <paramref name="h"/> do not see: how thick they are, and how large together (one face, m²); null where
+        /// they are no more than details of it. A printed box of 1 mm walls had none of them in its mesh on 8 mm cells, and so no mesh at all. Flat walls that
+        /// face the part's own axes only: round ones the cells climb in steps, and a cup of 1 mm walls took eighty thousand of them, minutes and five gigabytes.
+        /// </summary>
+        private static (double Thick, double Area)? ThinWalls(Solid solid, double h)
+        {
+            if (solid.Aligned() is { } own) solid = own.Solid;   // [ag-cerceve] as it is meshed
+            Vec3 lo = solid.Bounds.Min, size = solid.Bounds.Size;
+            double[] low = { lo.X, lo.Y, lo.Z }, long_ = { size.X, size.Y, size.Z };
+            double all = 0, thin = 0, area = 0, flat = 0;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                int u = (axis + 1) % 3, v = (axis + 2) % 3, nu = Lines(long_[u], h), nv = Lines(long_[v], h);
+                double tiny = h / 400, unseen = 4 * long_[axis] / Lines(long_[axis], h) / Sight, per = long_[u] / nu * (long_[v] / nv), from = low[axis], to = from + long_[axis];
+                for (int a = 0; a < nu; a++)
+                for (int b = 0; b < nv; b++)
+                {
+                    double cu = low[u] + (a + 0.5) * long_[u] / nu, cv = low[v] + (b + 0.5) * long_[v] / nv;
+                    Vec3 At(double t) => axis == 0 ? new Vec3(t, cu, cv) : axis == 1 ? new Vec3(cv, t, cu) : new Vec3(cu, cv, t);
+                    double t0 = from - tiny, d0 = solid.Distance(At(t0)), enter = double.NaN;
+                    while (t0 < to + tiny)
+                    {
+                        double t1 = Math.Min(to + 2 * tiny, t0 + Math.Max(tiny, Math.Abs(d0))), d1 = solid.Distance(At(t1));
+                        if (d0 < 0 != d1 < 0)
+                        {
+                            double at = t0 + (t1 - t0) * d0 / (d0 - d1);
+                            if (d1 < 0) enter = at;
+                            else if (!double.IsNaN(enter))
+                            {
+                                double thick = at - enter, step = 0.05 * thick;
+                                if (axis == 2) all += per * thick;
+                                if (thick <= unseen && thick > 4 * tiny)
+                                {
+                                    var n = solid.Gradient(At(enter + step), step / 2);
+                                    double across = Math.Abs(axis == 0 ? n.X : axis == 1 ? n.Y : n.Z);
+                                    if (across >= 0.6 && n.Dot(solid.Gradient(At(at - step), step / 2)) < -0.94)
+                                    {
+                                        // (a leaning wall is met along each axis it leans to: by the squares, which come to one, it counts once)
+                                        thin += per * thick * across * across;
+                                        area += per * across;
+                                        if (across > 0.9999) flat += per;
+                                    }
+                                }
+
+                                enter = double.NaN;
+                            }
+                        }
+
+                        (t0, d0) = (t1, d1);
+                    }
+                }
+            }
+
+            return thin > MadeOfWalls * all && flat > MostlyFlat * area ? (thin / area, area) : ((double, double)?)null;
+        }
+
+        private static int Lines(double length, double h) => Math.Max(1, (int)Math.Round(length / h));
+
+        /// <summary>
+        /// [ince-gorus] The cells a part is given where it is left to the program: <paramref name="h"/>, or, where its walls are thin beside that, six of their
+        /// thicknesses, longer again where that came to more than some fifteen thousand elements.
+        /// </summary>
+        public static double CellFor(Solid solid, double h)
+        {
+            (double Thick, double Area)? thin = solid is BoxShellSolid shell ? (shell.Wall, shell.Faces()) : solid is TubeSolid ? null : ThinWalls(solid, h);
+            return thin is { } w ? Math.Min(h, Math.Max(CellAlong * w.Thick, Math.Sqrt(6 * CellsPerWall * w.Area / ThinElements))) : h;
+        }
+
         /// <summary>A part of an axis to be cut to cells no longer than <see cref="Size"/>.</summary>
         private readonly struct Wall
         {
@@ -109,7 +190,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>Cuts the grid across the walls it misses; the cells kept on the cut grid (null: nothing was missed).</summary>
-        private static bool[]? CutThinWalls(Solid solid, bool[] keep, ref double[] xs, ref double[] ys, ref double[] zs, int maxCells, out double filled)
+        private static bool[]? CutThinWalls(Solid solid, bool[] keep, ref double[] xs, ref double[] ys, ref double[] zs, int maxCells, double sight, out double filled)
         {
             bool[]? result = null;
             filled = 1;
@@ -117,7 +198,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             double climbs = Climbs;
             for (int pass = 0; pass < 6; pass++)
             {
-                var walls = MissedWalls(solid, keep, xs, ys, zs, climbs, out filled);
+                var walls = MissedWalls(solid, keep, xs, ys, zs, climbs, sight, out filled);
                 if (walls.Count == 0)
                 {
                     // every wall held, yet the cells in pieces: a leaning wall's that touch at their edges alone
@@ -149,7 +230,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 (xs, ys, zs, keep, result) = (found.X, found.Y, found.Z, found.Keep, found.Keep);
             }
 
-            MissedWalls(solid, keep, xs, ys, zs, climbs, out filled);
+            MissedWalls(solid, keep, xs, ys, zs, climbs, sight, out filled);
             return result;
         }
 
@@ -214,7 +295,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// look away from each other (a wall, not the edge of a cylinder or a wedge's tip), crossed within 45° of straight, whose
         /// thickness the kept cells along it are short or over by more than <see cref="WallMissed"/>.
         /// </summary>
-        private static List<Wall> MissedWalls(Solid solid, bool[] keep, double[] xs, double[] ys, double[] zs, double climbs, out double filled)
+        private static List<Wall> MissedWalls(Solid solid, bool[] keep, double[] xs, double[] ys, double[] zs, double climbs, double sight, out double filled)
         {
             var walls = new List<Wall>();
             var axes = new[] { xs, ys, zs };
@@ -226,7 +307,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double[] along = axes[axis], us = axes[u], vs = axes[v];
                 double least = double.MaxValue;
                 for (int i = 1; i < along.Length; i++) least = Math.Min(least, along[i] - along[i - 1]);
-                double from = along[0], to = along[along.Length - 1], tiny = (to - from) / (along.Length - 1) / 30;
+                double from = along[0], to = along[along.Length - 1], tiny = (to - from) / (along.Length - 1) / sight;
                 for (int a = 0; a + 1 < us.Length; a++)
                 for (int b = 0; b + 1 < vs.Length; b++)
                 {
@@ -241,7 +322,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     if (axis == 2)
                         for (int i = 0; i + 1 < along.Length; i++)
                             if (Kept(i)) kept += area * (along[i + 1] - along[i]);
-                    // along the line by the distance to the surface, never less than a thirtieth of a cell
+                    // along the line by the distance to the surface, never less than a thirtieth of a cell (or what <see cref="ThinWalls"/> asks)
                     double t0 = from - tiny, d0 = solid.Distance(At(t0)), enter = double.NaN;
                     while (t0 < to + tiny)
                     {

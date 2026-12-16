@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A part of thin flat walls has a stress mesh.** A printed box of 120 × 80 × 40 mm with 1 mm walls, drawn or imported, had none in a render: the mesher took a wall under a seventh of its cells for a sliver and left it out. Such walls are seen now, two elements go through each, and the cells along them are chosen by the wall in renders and strength studies alike [ince-gorus]
+- A mesh check whose coarser mesh comes out the same says that it could not be made, not that the stress does not depend on the mesh [ince-gorus]
 - **A box shell is solved with its walls in a render:** its stress was its floor's alone, a plate with nothing on it, so the walls, their holes and what leans on them were missing. Floor and walls are one part now; a lid screwed down holds on to the rims of all four walls and its load goes in there, not into the middle of the floor [kabuk-gerilme]
 - **A box shell weighs what it is given.** Its mass was shared out by its outside, with the corners counted twice, so a box of 50 g weighed 47.8; the plastic a cable hole takes away is no longer in an automatic weight either [kabuk-kutle]
 - **The render's air sees hollow parts as they are:** a plane's pod or an electronics box stood in the wind as its floor, a sheet 2 mm thick, and a tube as a full cylinder. A box shell takes the wind with its walls, and the wind goes through a tube [kabuk-hava]

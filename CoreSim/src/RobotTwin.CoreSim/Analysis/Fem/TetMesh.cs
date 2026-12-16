@@ -93,7 +93,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static TetMesh FromSolid(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions,
             IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ)
         {
-            var mesh = Lay(solid, h, order, maxCells, regions, atX, atY, atZ);
+            // [ince-gorus] a part made of walls these cells do not see is looked through finely enough for them
+            double sight = Sight;
+            if (!(solid is BoxShellSolid) && !(solid is TubeSolid) && ThinWalls(solid, h) is { } thin) sight = Math.Max(Sight, 8 * h / thin.Thick);
+            var mesh = Lay(solid, h, order, maxCells, regions, atX, atY, atZ, sight);
             if (regions != null || atX != null || atY != null || atZ != null) return mesh;
 
             // [ag-kenar] a round wall on cells as large as it is thick can leave a hollow no node reaches (a tube a wall and a half of a cell
@@ -102,7 +105,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             int idle = 0;
             for (int t = 0; t < 3 && mesh.Deepest > DeepestHollow * mesh.ElementSize && mesh.Elements.Count < 60000; t++)
             {
-                var finer = Lay(solid, cell *= 0.8, order, maxCells, null, null, null, null);
+                var finer = Lay(solid, cell *= 0.8, order, maxCells, null, null, null, null, sight);
                 // [koni-ag] deeper than a whole cell and no better on finer ones: not a hollow between the cells but a model whose shells
                 // run through each other; finer ones yet cost and change nothing
                 bool hopeless = mesh.Deepest > mesh.ElementSize && finer.Deepest > 0.95 * mesh.Deepest;
@@ -124,12 +127,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         internal double Deepest { get; private set; }
 
         private static TetMesh Lay(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions,
-            IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ)
+            IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ, double sight = Sight)
         {
             if (atX == null && atY == null && atZ == null && solid.Aligned() is { } own)
             {
                 // [ag-cerceve] a part lying askew: meshed in its own axes (TetMesh.Frame.cs) and turned back
-                var straight = Lay(own.Solid, h, order, maxCells, Turned(regions, own.Turn), null, null, null);
+                var straight = Lay(own.Solid, h, order, maxCells, Turned(regions, own.Turn), null, null, null, sight);
                 var back = own.Turn.Transpose();
                 for (int n = 0; n < straight.Nodes.Count; n++) straight.Nodes[n] = back * straight.Nodes[n];
                 return straight;
@@ -184,7 +187,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             // [ince-cidar] the walls these cells would miss, cut finer (TetMesh.Thin.cs); then the floating pieces are told apart
-            if (CutThinWalls(solid, dropped > 0 ? KeepInside(solid, xs, ys, zs) : keep, ref xs, ref ys, ref zs, maxCells, out double filled) is { } thin)
+            if (CutThinWalls(solid, dropped > 0 ? KeepInside(solid, xs, ys, zs) : keep, ref xs, ref ys, ref zs, maxCells, sight, out double filled) is { } thin)
             {
                 nx = xs.Length - 1;
                 ny = ys.Length - 1;

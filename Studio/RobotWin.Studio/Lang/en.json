@@ -2133,6 +2133,7 @@
   "Ağ yakınsaması denetimi": "Mesh convergence check",
   "Ağ yakınsaması denetlenemedi: ": "Mesh convergence couldn't be checked: ",
   "Ağ yakınsaması: ağ büyük olduğu için ayrıca denetlenmedi.": "Mesh convergence: not checked separately because the mesh is large.",
+  "Ağ yakınsaması: daha iri ağ aynı çıktığı için denetlenemedi.": "Mesh convergence: could not be checked, the coarser mesh came out the same.",
   "Ağa bağlanmaya başlar: WiFi.begin(ad, şifre).": "Starts connecting to a network: WiFi.begin(name, password).",
   "Ağa dönüştür": "Convert to mesh",
   "Ağa dönüştürüldü": "Converted to mesh",

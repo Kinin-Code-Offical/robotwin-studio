@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         public void EveryBoxIsMeshedWhole()
         {
             var rnd = new Random(17);
-            int most = 0, least = int.MaxValue;
+            int most = 0, finest = 0, least = int.MaxValue;
             double worst = 0, flat = 0, long_ = 0;
             for (int k = 0; k < 120; k++)
             {
@@ -44,18 +44,22 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 double own = x * y * z - (x - 2 * t) * (y - 2 * t) * (z - t) - holes.Sum(h => h.side * h.side * t);
                 foreach (int cells in new[] { 300, 700, 2000 })
                 {
-                    var mesh = TetMesh.FromSolid(shell, Math.Pow(x * y * z / cells, 1.0 / 3), 2);
+                    double even = Math.Pow(x * y * z / cells, 1.0 / 3);
+                    worst = Math.Max(worst, Math.Abs(TetMesh.FromSolid(shell, even, 2).Volume() / own - 1));
+                    var mesh = TetMesh.FromSolid(shell, TetMesh.CellFor(shell, even), 2);   // as a render and a study take it
                     worst = Math.Max(worst, Math.Abs(mesh.Volume() / own - 1));
-                    most = Math.Max(most, mesh.Elements.Count);
+                    if (cells == 2000) finest = Math.Max(finest, mesh.Elements.Count);
+                    else most = Math.Max(most, mesh.Elements.Count);
                     least = Math.Min(least, mesh.Elements.Count);
                     flat = Math.Max(flat, mesh.Quality().WorstAspect);
                     long_ = Math.Max(long_, mesh.ElementSize / t);
                 }
             }
 
-            _out.WriteLine($"360 meshes of {least} to {most} elements; volume off by {worst:E1} at most; cells up to {long_:F1} walls long, aspect {flat:F1}");
+            _out.WriteLine($"720 meshes, on the cells chosen {least} to {most} elements, {finest} where finer ones are asked for; volume off by {worst:E1} at most; cells up to {long_:F1} walls long, aspect {flat:F1}");
             Assert.True(worst < 1e-9, $"{worst:P2} of a box is not in its mesh");
-            Assert.InRange(most, 1000, 15000);
+            Assert.InRange(most, 1000, 40000);
+            Assert.InRange(finest, most, 60000);
         }
 
         /// <summary>A thin box swings as fast on the cells it is given as on cells half as long: no closed form has a box, so its own finer mesh judges it. (Three minutes each, so not here: 224 × 149 × 98 mm of 1.1 mm walls within 2.8 %, 400 × 400 × 300 of 0.8 mm within 5 %.)</summary>
@@ -73,7 +77,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 return (mesh.ElementSize, f);
             }
 
-            double own = Math.Pow(x * y * z / 700, 1.0 / 3);
+            double own = TetMesh.CellFor(shell, Math.Pow(x * y * z / 700, 1.0 / 3));
             var given = At(own);
             var finer = At(own, given.Cell / 2);
             for (int i = 0; i < 4; i++) Assert.InRange(given.Hz[i] / finer.Hz[i], 0.99, 1.04);

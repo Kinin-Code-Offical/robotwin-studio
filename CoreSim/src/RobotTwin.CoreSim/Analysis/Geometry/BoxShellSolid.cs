@@ -40,6 +40,13 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             other is BoxShellSolid o && (Bounds.Min - o.Bounds.Min).Length < SameWithin && (Bounds.Max - o.Bounds.Max).Length < SameWithin && Math.Abs(Wall - o.Wall) < SameWithin &&
             Holes.Count == o.Holes.Count && Holes.Zip(o.Holes, (a, b) => a.Wall == b.Wall && Math.Abs(a.Side - b.Side) + Math.Abs(a.Along - b.Along) + Math.Abs(a.Height - b.Height) < SameWithin).All(x => x);
 
+        /// <summary>One face of its floor and of its walls together (m²).</summary>
+        internal double Faces()
+        {
+            var s = Bounds.Size;
+            return s.X * s.Y + 2 * (s.X + s.Y - 2 * Wall) * (s.Z - Wall);
+        }
+
         /// <summary>Where its faces lie along an axis (0 x, 1 y, 2 z), from the lowest.</summary>
         internal List<double> Faces(int axis)
         {
