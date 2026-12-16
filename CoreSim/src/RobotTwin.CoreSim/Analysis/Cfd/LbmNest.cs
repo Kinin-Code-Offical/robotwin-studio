@@ -133,15 +133,22 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             double px = X0 + (x + 0.5) / 2 - 0.5, py = Y0 + (y + 0.5) / 2 - 0.5, pz = Z0 + (z + 0.5) / 2 - 0.5;
             int ix = (int)Math.Floor(px), iy = (int)Math.Floor(py), iz = (int)Math.Floor(pz);
             double fx = px - ix, fy = py - iy, fz = pz - iz;
-            double rho = 0, ux = 0, uy = 0, uz = 0, wsum = 0;
+            double rho = 0, ux = 0, uy = 0, uz = 0, wsum = 0, ws = 0, sx = 0, sy = 0, sz = 0;
+            var wall = Coarse.WallVelocity;
             var c = Coarse;
             for (int k = 0; k < 8; k++)
             {
                 int ax = Math.Max(0, Math.Min(c.Nx - 1, ix + (k & 1))), ay = Math.Max(0, Math.Min(c.Ny - 1, iy + ((k >> 1) & 1))), az = Math.Max(0, Math.Min(c.Nz - 1, iz + ((k >> 2) & 1)));
                 int j = c.Index(ax, ay, az);
-                if (c.Solid[j]) continue;   // the coarse body's cells hold no air
                 double w = ((k & 1) != 0 ? fx : 1 - fx) * (((k >> 1) & 1) != 0 ? fy : 1 - fy) * (((k >> 2) & 1) != 0 ? fz : 1 - fz);
                 if (w <= 0) continue;
+                if (c.Solid[j])
+                {
+                    ws += w;
+                    if (wall != null) (sx, sy, sz) = (sx + w * wall[3 * j], sy + w * wall[3 * j + 1], sz + w * wall[3 * j + 2]);
+                    continue;   // the coarse body's cells hold no air
+                }
+
                 rho += w * (_prevRho[j] + t * (c.Rho[j] - _prevRho[j]));
                 ux += w * (_prevUx[j] + t * (c.Ux[j] - _prevUx[j]));
                 uy += w * (_prevUy[j] + t * (c.Uy[j] - _prevUy[j]));
@@ -150,7 +157,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
 
             if (wsum < 1e-12) return (1, 0, 0, 0);
-            return (rho / wsum, ux / wsum, uy / wsum, uz / wsum);
+            (rho, ux, uy, uz) = (rho / wsum, ux / wsum, uy / wsum, uz / wsum);
+            if (ws <= 0) return (rho, ux, uy, uz);
+            // [zemin-yasasi] by a wall, half a cell from the last air: the air's speed comes down to the wall's there, as far beyond it as short of it
+            return (rho, (wsum - ws) * ux + 2 * sx, (wsum - ws) * uy + 2 * sy, (wsum - ws) * uz + 2 * sz);
         }
     }
 }

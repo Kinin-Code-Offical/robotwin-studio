@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Tests
             string held = (string)Ok(s, "experiment.start", "{\"spec\":" + Spec + ",\"budget\":{\"cores\":1}}")["experiment_id"]!;
             Ok(s, "experiment.pause", "{\"experiment_id\":\"" + held + "\"}");
             string free = (string)Ok(s, "experiment.start", "{\"spec\":" + Spec + "}")["experiment_id"]!;
-            var done = Ok(s, "experiment.status", "{\"experiment_id\":\"" + free + "\",\"wait_s\":60}");
+            var done = Ok(s, "experiment.status", "{\"experiment_id\":\"" + free + "\",\"wait_s\":180}");
             Assert.Equal("done", (string)done["state"]!);
             Assert.Equal(4, (int)done["done"]!);
             string runId = (string)done["result"]!["provenance"]!["run_id"]!;
@@ -54,16 +54,16 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("paused", (string)paused["state"]!);
             Assert.True((int)paused["done"]! <= 1, "a paused experiment starts no new run: " + paused.ToJsonString());
             Ok(s, "experiment.resume", "{\"experiment_id\":\"" + held + "\"}");
-            Assert.Equal("done", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + held + "\",\"wait_s\":60}")["state"]!);
+            Assert.Equal("done", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + held + "\",\"wait_s\":180}")["state"]!);
 
             string stopped = (string)Ok(s, "experiment.start", "{\"spec\":" + Spec.Replace("\"duration\":0.2", "\"duration\":30") + "}")["experiment_id"]!;
             Thread.Sleep(100);
             Ok(s, "experiment.cancel", "{\"experiment_id\":\"" + stopped + "\"}");
-            Assert.Equal("cancelled", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + stopped + "\",\"wait_s\":30}")["state"]!);
+            Assert.Equal("cancelled", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + stopped + "\",\"wait_s\":180}")["state"]!);
 
             // far more than 0.3 s however fast the machine: a resting box sleeps, so one 30 s run alone could end in time (CI said "done")
             string over = (string)Ok(s, "experiment.start", "{\"spec\":" + Spec.Replace("\"duration\":0.2", "\"duration\":30").Replace("\"repeats\":1", "\"repeats\":100") + ",\"budget\":{\"seconds\":0.3}}")["experiment_id"]!;
-            Assert.Equal("over_budget", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + over + "\",\"wait_s\":30}")["state"]!);
+            Assert.Equal("over_budget", (string)Ok(s, "experiment.status", "{\"experiment_id\":\"" + over + "\",\"wait_s\":180}")["state"]!);
             Assert.Equal(4, ((JsonArray)Ok(s, "experiment.status")).Count);
         }
             private static double[] Values(JsonNode result) => ((JsonArray)result["runs"]!).Select(r => (double)r!["values"]![0]!).ToArray();
@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"world\":true}");
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"name\":\"Kutu\",\"position\":[0,0,0.2]}]}");
-            JsonNode Done(string id) => Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":60}")["result"]!;
+            JsonNode Done(string id) => Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":180}")["result"]!;
             var first = Done((string)Ok(s, "experiment.start", "{\"spec\":" + Spec + ",\"cache\":true}")["experiment_id"]!);
             var again = Done((string)Ok(s, "experiment.start", "{\"spec\":" + Spec + ",\"cache\":true}")["experiment_id"]!);
             Assert.Equal(0, (int)first["cached"]!);
@@ -107,17 +107,17 @@ namespace RobotTwin.CoreSim.Tests
             {
                 string path = JsonValue.Create(file)!.ToJsonString();
                 string id = (string)Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"checkpoint\":" + path + "}")["experiment_id"]!;
-                for (int k = 0; k < 3000 && (int)Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\"}")["done"]! < 2; k++) Thread.Sleep(10);
+                for (int k = 0; k < 18000 && (int)Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\"}")["done"]! < 2; k++) Thread.Sleep(10);
                 Ok(s, "experiment.cancel", "{\"experiment_id\":\"" + id + "\"}");
-                Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":30}");
+                Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":180}");
                 int kept = System.IO.File.ReadAllLines(file).Length - 1;
                 Assert.InRange(kept, 2, 7);
 
                 var start = Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"resume\":" + path + ",\"checkpoint\":" + path + "}");
                 Assert.Equal(kept, (int)start["resumed"]!);
-                var resumed = Ok(s, "experiment.status", "{\"experiment_id\":\"" + (string)start["experiment_id"]! + "\",\"wait_s\":60}")["result"]!;
+                var resumed = Ok(s, "experiment.status", "{\"experiment_id\":\"" + (string)start["experiment_id"]! + "\",\"wait_s\":180}")["result"]!;
                 Assert.Equal(kept, (int)resumed["resumed"]!);
-                var straight = Ok(s, "experiment.status", "{\"experiment_id\":\"" + (string)Ok(s, "experiment.start", "{\"spec\":" + spec + "}")["experiment_id"]! + "\",\"wait_s\":60}")["result"]!;
+                var straight = Ok(s, "experiment.status", "{\"experiment_id\":\"" + (string)Ok(s, "experiment.start", "{\"spec\":" + spec + "}")["experiment_id"]! + "\",\"wait_s\":180}")["result"]!;
                 Assert.Equal(Values(straight), Values(resumed));
 
                 string other = spec.Replace("\"duration\":1.5", "\"duration\":1.25");

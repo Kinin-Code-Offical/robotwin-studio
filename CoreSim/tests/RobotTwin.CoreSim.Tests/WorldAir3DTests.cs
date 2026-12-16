@@ -52,6 +52,7 @@ namespace RobotTwin.CoreSim.Tests
         /// [hava-cerceve] A cube going through still air is pushed as one standing in the same wind, on coarse cells and on fine ones: its box goes
         /// with it and solves the air as it meets it. (With its walls crossing the cells it took 0.82 of the wind's push on 10 cells, half on 16.)
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Theory]
         [InlineData(40)]
         [InlineData(64)]

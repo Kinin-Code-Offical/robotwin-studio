@@ -141,7 +141,7 @@ namespace RobotWin.Studio.Tests
                 }
 
                 return l;
-            }, 160, "dünya kutusu", (l, s) =>
+            }, 220, "dünya kutusu", (l, s) =>
             {
                 l.AddMomentum(l.Index(22, 12, 10), 0.002, 0, 0.001);
                 l.AddMomentum(l.Index(22, 13, 10), 0.002, 0, 0.001);
@@ -182,6 +182,32 @@ namespace RobotWin.Studio.Tests
                     l.Shift(1, 0, 0);
                 }
             });
+        }
+
+        /// <summary>[zemin-yasasi] A block on a floor that goes under it, the floor's drag the wall law's.</summary>
+        [Fact]
+        public void ABlockOnAMovingFloorMatchesTheCpu()
+        {
+            const int nx = 40, ny = 24, nz = 20;
+            Run(() =>
+            {
+                int n = nx * ny * nz;
+                var l = new Lbm3D(nx, ny, nz, 0.502, 0) { WorldBox = true, AmbientX = -0.05, Smagorinsky = 0.17, Sponge = 3, WallVelocity = new float[3 * n], WallDistance = new float[n], ForceMask = new bool[n], Floor = new bool[n] };
+                for (int i = 0; i < n; i++)
+                {
+                    int x = i % nx, y = i / nx % ny, z = i / (nx * ny);
+                    bool block = x >= 18 && x < 25 && y >= 9 && y < 15 && z < 8, floor = z < 2;
+                    l.SetCell(x, y, z, -0.05, 0, 0);
+                    l.Solid[i] = block || floor;
+                    l.Floor[i] = floor;
+                    l.ForceMask[i] = block && !floor;
+                    if (floor) l.WallVelocity[3 * i] = -0.05f;
+                    double box = Math.Max(Math.Max(18 - x - 0.5, x + 0.5 - 25), Math.Max(Math.Max(9 - y - 0.5, y + 0.5 - 15), z + 0.5 - 8));
+                    l.WallDistance[i] = (float)Math.Min(box, z + 0.5 - 2);
+                }
+
+                return l;
+            }, 60, "zemin");
         }
 
         [Fact]

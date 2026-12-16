@@ -91,6 +91,144 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(looked.BodyFx / left.BodyFx, 0.999, 1.001);
         }
 
+        /// <summary>
+        /// [zemin-yasasi] A floor drags the air over it as a long flat plate does: c_f = 0.0592·Re_x^(−1/5) at its place along it, and the air is slow over
+        /// as few cells as there (0.37·x·Re_x^(−1/5)), whether a wind blows over it or it goes under still air.
+        /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFloorDragsTheAirAsALongPlateDoes(bool wind)
+        {
+            const int nx = 96, ny = 48, nz = 24, n = nx * ny * nz;
+            const double u = 0.08, nu = 2e-4;
+            (double Friction, double Slow, double Board) Run(bool law)
+            {
+                var l = new Lbm3D(nx, ny, nz, 0.5 + 3 * nu, 0)
+                {
+                    WorldBox = true, AmbientX = wind ? u : 0, Smagorinsky = 0.17, Sponge = 6, SpongeBottom = false, WallVelocity = new float[3 * n], Owner = new int[n], Pieces = 1, Floor = law ? new bool[n] : null
+                };
+                for (int i = 0; i < n; i++)
+                {
+                    int x = i % nx, y = i / nx % ny, z = i / (nx * ny);
+                    l.SetCell(x, y, z, l.AmbientX, 0, 0);
+                    l.Owner[i] = z == 0 && x >= 60 && x < 72 && y >= 18 && y < 30 ? 0 : -1;   // a patch in the middle, away from the open sides
+                    if (z > 0) continue;
+                    l.Solid[i] = true;
+                    if (law) l.Floor![i] = true;
+                    if (!wind) l.WallVelocity[3 * i] = (float)-u;
+                }
+
+                l.Step(1800);
+                double drag = 0, slow = 0, board = 0;
+                const int steps = 900;
+                double[] one = new double[10], two = new double[10];
+                for (int s = 0; s < steps; s++)
+                {
+                    l.Step();
+                    drag += Math.Abs(l.PieceForce[0]) / steps;
+                    slow += (l.Ux[l.Index(66, ny / 2, 2)] + (wind ? 0 : u)) / u / steps;
+                    for (int k = 0; k < one.Length; k++)
+                    {
+                        // [dama] what changes sign at every step, in the second cell off the floor
+                        double now = l.Ux[l.Index(60 + k, ny / 2, 2)];
+                        if (s > 1) board += Math.Abs(now - 2 * one[k] + two[k]) / 4 / u / one.Length / steps;
+                        (two[k], one[k]) = (one[k], now);
+                    }
+                }
+
+                return (drag / (12 * 12 * 0.5 * u * u), slow, board);
+            }
+
+            double at = wind ? u * 66 / nu : u * 66 / nu, plate = 0.0592 * Math.Pow(at, -0.2);
+            var (friction, along, _) = Run(true);
+            var held = Run(false);
+            _out.WriteLine($"{(wind ? "a wind over the floor" : "the floor under still air")}, Re_x {at:F0}: c_f {friction:F4}, a plate's {plate:F4}; a cell and a half up the air goes at {along:F2} of it, held still by the cells {held.Slow:F2}; what changes sign there at every step {held.Board * 100:F2} % of it");
+            if (wind) ValidationRecord.Row("cfd.floor", plate, friction, "", 4, 0);
+            Assert.InRange(friction / plate, 0.7, 1.4);
+            if (!wind)
+            {
+                // [dama] a chequerboard 3 to 12 % high by a wall that moves and holds the air, which drove it backwards (1.5 here)
+                Assert.InRange(held.Board, 0, 0.002);
+                Assert.InRange(held.Slow, 0.5, 0.85);
+            }
+
+            Assert.True(along > 0.8 && held.Slow < along - 0.1, "the slow air is a few cells high, not as high as what stands on the floor");
+        }
+
+        /// <summary>
+        /// [dama] A cube going through the lattice's still air, its walls crossing the cells, takes the drag it has standing in the same wind (a chequerboard
+        /// of velocities beside its walls took 0.3 of it away here, and half of it on 24 cells).
+        /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
+        [Fact]
+        public void ACubeCrossingTheCellsTakesTheDragItHasStanding()
+        {
+            const int d = 16, nx = 7 * d, ny = 4 * d, nz = 4 * d, n = nx * ny * nz;
+            const double u = 0.05, nu = u * d / 1e4;
+            double Run(bool goes)
+            {
+                var l = new Lbm3D(nx, ny, nz, 0.5 + 3 * nu, 0)
+                {
+                    WorldBox = true, Smagorinsky = 0.17, Sponge = d / 3, AmbientX = goes ? 0 : -u, WallVelocity = new float[3 * n], WallDistance = new float[n], ForceMask = new bool[n]
+                };
+                Array.Fill(l.WallDistance, 100f);
+                for (int i = 0; i < n; i++) l.SetCell(i % nx, i / nx % ny, i / (nx * ny), l.AmbientX, 0, 0);
+                double at = 5 * d + 0.37, h = d / 2.0, push = 0;
+                int steps = (int)(9 * d / u), counted = 0;
+                var left = new System.Collections.Generic.List<int>();
+                for (int s = 0; s < steps; s++)
+                {
+                    double swept = 0;
+                    if (goes) at += u;
+                    if (at > 5 * d + 2)
+                    {
+                        l.Shift(1, 0, 0);
+                        at -= 1;
+                    }
+
+                    left.Clear();
+                    for (int z = ny / 2 - d; z < ny / 2 + d; z++)
+                    for (int y = ny / 2 - d; y < ny / 2 + d; y++)
+                    for (int x = (int)(at - h) - 4; x <= (int)(at + h) + 4; x++)
+                    {
+                        int i = l.Index(x, y, z);
+                        double qx = Math.Abs(x + 0.5 - at) - h, qy = Math.Abs(y + 0.5 - ny / 2.0) - h, qz = Math.Abs(z + 0.5 - nz / 2.0) - h;
+                        double out2 = Math.Pow(Math.Max(qx, 0), 2) + Math.Pow(Math.Max(qy, 0), 2) + Math.Pow(Math.Max(qz, 0), 2), far = Math.Sqrt(out2) + Math.Min(Math.Max(qx, Math.Max(qy, qz)), 0);
+                        l.WallDistance[i] = (float)far;
+                        if (far < 0) (l.WallVelocity[3 * i], l.ForceMask[i]) = (goes ? (float)u : 0, true);
+                        if (l.Solid[i] == far < 0) continue;
+                        if (far >= 0) left.Add(i);
+                        else
+                        {
+                            swept += l.Rho[i] * l.Ux[i];
+                            l.Solid[i] = true;
+                        }
+                    }
+
+                    foreach (int i in left)
+                    {
+                        l.Uncover(i, u, 0, 0);
+                        swept -= l.Rho[i] * l.Ux[i];
+                    }
+
+                    foreach (int i in left) l.Solid[i] = false;
+                    l.Step();
+                    if (s < steps / 2) continue;
+                    push += l.BodyFx + swept;
+                    counted++;
+                }
+
+                return -push / counted / (0.5 * u * u * d * d);
+            }
+
+            double stands = Run(false), goes = Run(true);
+            _out.WriteLine($"a cube on {d} cells: C_d {stands:F2} standing in the wind, {goes:F2} crossing the cells of still air");
+            ValidationRecord.Row("cfd.crossing", stands, goes, "", 2, 0);
+            Assert.InRange(goes / stands, 0.85, 1.15);
+        }
+
         private static (CfdResult Last, CfdResult First, string Note) Fall(double size, int resolution, bool follow)
         {
             var world = new WorldDocument();
@@ -159,6 +297,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         /// [hava-cerceve] A block going through still air, its box with it, is pushed as one standing in the same wind: its air is solved as it meets
         /// it. (Its walls crossing the cells, the cube took half of the wind's push on 24 cells, and the block as much as it only on 15.)
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Theory]
         [InlineData(0.02, 0.03, 0.04, 2, AccuracyPreset.Fast)]
         [InlineData(0.06, 0.06, 0.06, 2.65, AccuracyPreset.Standard)]
@@ -255,7 +394,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var f = r.AeroFrames.Skip(r.AeroFrames.Count / 2).ToList();
             double push = 0.5 * 1.2 * 4 * (roll > 0 ? x * z : y * z), along = f.Average(a => a.Force.X) / push, up = f.Average(a => a.Force.Z) / (0.5 * 1.2 * 4 * x * (roll > 0 ? z : y));
             _out.WriteLine($"{shape} on the floor: along the wind {along:F2}, up {up:F2} of ½ρv²·A");
-            Assert.InRange(along, 0.2, 2);   // (the box is as high as the slow air over the floor)
+            Assert.InRange(along, 0.7, 1.2);   // (the box in one grid as fine as the finer one all over: 0.85)
             Assert.InRange(up, -0.5, 1.5);
         }
 
@@ -264,6 +403,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         /// long). Cells half as large round the part in half the steps, for the same work: in one box of equal cells the ball took
         /// 1.7 times its drag and the cylinder 1.9 times.
         /// </summary>
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Theory]
         [InlineData("sphere", 0.05, 0.05, 0.05, 0.45, 0.0019635)]
         [InlineData("cylinder", 0.02, 0.02, 0.1, 0.74, 0.002)]

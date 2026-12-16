@@ -210,14 +210,21 @@ Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı
   43,1'den 27,3'e (22,2) iner; küp 42,4 (39,4), levha 125,9 (112,3), uzun kutu 30,5 (33,8). Küre doğrulukla yakınsar: 18,1, 16,2, 15,5 mN. Süre işlemcide 1,5, ekran
   kartında 1,7 katıdır. Kayıt ince kutunun alanını da saklar (`CfdResult.Near`); kesit, akım çizgisi ve duman parçanın yanında onu okur.
 - **Giden parça.** Aynı küp rüzgârda dururken ve aynı hızla durgun havada giderken aynı itişi almalı. Almıyordu, hem de hücre inceldikçe daha az: 60 mm küpte
-  10 hücrede 0,82, 16 hücrede 0,6–0,8, 24 hücrede 0,5 katı. Neden, duvarın hücreden hücreye geçişi: açılan hücre dengede, duvar hızıyla başlıyor, arkadaki ince tabakalar her
-  geçişte dağılıyor, iz zayıflıyordu (Re 100'de fark yok, düzenlenmemiş çarpışmada da yok). Kutu artık parçayla birlikte gider ve havayı onun gördüğü gibi çözer (`Lbm3D.Boost`:
-  hız değişince bütün hava, yoğunluğu ve gerilmesi korunarak, ters yönde o kadar hızlanır); birlikte giden parçalar hücrelerinde durur. Render'da 1,09 ve 1,09, canlı 3B havada
-  1,15 ve 1,20 (88 hücre). Dönen ve birbirine göre kayan parçalarda geçiş sürer: açılan hücre komşularının dağılımıyla dolar, örtülen ve açılan havanın momentumu kuvvete
-  yazılır. Orada ince hücrede eksiklik kalır (22 hücrede 0,83/1,17).
+  10 hücrede 0,82, 24 hücrede 0,5 katı. Kutu artık parçayla birlikte gider ve havayı onun gördüğü gibi çözer (`Lbm3D.Boost`: hız değişince bütün hava, yoğunluğu ve gerilmesi
+  korunarak, ters yönde o kadar hızlanır); birlikte giden parçalar hücrelerinde durur. Render'da 1,09 ve 1,09, canlı 3B havada 1,15 ve 1,20 (88 hücre).
+- **Dama.** Eksiğin asıl nedeni kafesin kendisindeydi: hız ve yoğunluk, hücreden hücreye ve adımdan adıma işaret değiştiren bir dama tahtası tutabilir ve viskozite onu
+  söndürmez. Hücrelerden geçen ya da yanlarından kayan bir duvar yanındaki havayı bununla dolduruyor (hızının altıda biri), duvarın itişi ters yöne gidiyordu: durgun havanın
+  altından giden zemin havayı yarı hızıyla geri sürüyordu. Hareketli duvara bitişik hücre, hızının son adımdaki sıçramasının yüzde beşini geri verir (`Lbm3D.Calm`; 0,05 ile 0,8
+  arası aynı sonucu verir): kip doğduğu yerde söner, hücrelerden geçen küp duranınkini alır (16 hücrede 1,19 ve 1,14). Bütün hücrelerde denendi: silindirin girdapları %13
+  geç kopuyor, Re 10 000'de çözüm taşıyordu. Duran parçaların akışı bit bit eskisi gibidir. Örtülen ve açılan hücrelerin momentumu kuvvete yazılır (`AirGrid.TakeSwept`), açılan hücre komşularının dağılımıyla dolar.
 - **Yere değen parça.** İnce kutunun kuvveti ortam basıncının üstünde ölçülmüyordu: altında hava olmayan bir teker bütün ortam basıncıyla yere bastırılmış görünüyordu
-  (gezginde 24 mN, gerçekte 0,05). Yerde duran alçak bir kutunun sürüklemesi iki kutuda hâlâ tek kutudakinden az (0,28/0,76, havada 1,01/1,17): ince kutu dıştakine bilgi
-  vermez, zemin tabakasında ikisinin debisi uymayınca basıncı kayar. İki yönlü bağ (`LbmNest`) sıradadır.
+  (gezginde 24 mN, gerçekte 0,05).
+- **Zemin.** Yerde duran alçak bir kutu (100 × 60 × 40 mm, 2 m/s) iki ızgarada 0,28, tek ızgarada 0,76 alıyordu. Neden zemindeki yavaş havanın kalınlığıydı: kutunun kenarını
+  söndüren katman zeminin üstünde de çalışıyor, hücrenin girdap viskozitesi de duvarı bilmeden sürtünmeyi on kat büyütüyordu; yavaş hava 3 yerine 8 hücreydi. Hava artık
+  zeminden aynalanarak döner ve duvar yasasının aldığını bırakır (`Lbm3D.Floor`, `WallDrag`; Werner ve Wengle 1991), zeminin üstünde sönüm katmanı yoktur: c_f 0,0089
+  (levha 0,0077). Kutu 0,86–0,99, her yerde ince tek ızgarada 0,85; yerdeki küp 1,15–1,22 (1,20). Yerdeki parçanın ince kutusu yarım değil bir boy uzanır, önünde yuvarlanan
+  hava içinde kalır. Parçaların kendi yüzeyinde aynı yasa denendi: küre 13,6 mN'a (13,3) iner ama küp 31 mN'a (39,4) düşer; keskin kenardan kopan havaya uymaz. Dış kutuya
+  geri yazan iki yönlü bağ da denendi: zemin düzelince gereksiz, havadaki levhayı %12'den %33 fazlaya çıkarıyordu.
 - Her şey sabitken (rüzgârda bir direk) hava hiç çözülmüyordu; duran parçanın kuvveti sıfır yazılıyordu.
 
 ## Sıradaki kararlar

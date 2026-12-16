@@ -35,6 +35,7 @@ namespace RobotTwin.CoreSim.Analysis
             private readonly List<int> _left = new List<int>();
             private readonly float[] _staticDist;
             private readonly bool[] _staticSolid, _next, _ofPart;
+            private readonly bool[]? _floor;   // [zemin-yasasi] the ground's cells
 
             public AirGrid(Lbm3D lbm, double dx, Vec3 origin, IReadOnlyList<AirPart> moving, IEnumerable<(Solid Solid, double Thickness)> near, bool ground)
             {
@@ -51,6 +52,7 @@ namespace RobotTwin.CoreSim.Analysis
                 lbm.WallVelocity = Wall;
                 lbm.WallDistance = Dist;
                 lbm.ForceMask = Mask;
+                if (ground) lbm.Floor = _floor = new bool[n];
                 _near = near.Select(s => (s.Solid, s.Thickness < 2 * dx)).ToList();
                 _spots = moving.Select(ap => new Spot { Part = ap, Thin = 2 * Math.Min(ap.Part.Size.X, Math.Min(ap.Part.Size.Y, ap.Part.Size.Z)) < 2 * dx }).ToList();
                 Statics();
@@ -116,6 +118,7 @@ namespace RobotTwin.CoreSim.Analysis
 
                     _staticDist[i] = (float)best;
                     _staticSolid[i] = best < 0;
+                    if (_floor != null) _floor[i] = w.Z < 0;
                 }
             }
 

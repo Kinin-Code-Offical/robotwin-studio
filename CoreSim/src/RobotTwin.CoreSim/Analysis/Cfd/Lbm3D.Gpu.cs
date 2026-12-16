@@ -157,7 +157,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private readonly List<Op> _pending = new List<Op>();
 
         // what the GPU holds now, to send only the blocks that changed
-        private bool[]? _solidSent, _maskSent;
+        private bool[]? _solidSent, _maskSent, _floorSent;
         private int[]? _wallBaseSent, _ownerSent;
         private float[]? _wdSent, _wvSent, _wallSent;
         private readonly bool[] _fieldsDirty;   // blocks of Rho/Ux/Uy/Uz the CPU changed (a cell uncovered, the box shifted)
@@ -169,7 +169,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         [StructLayout(LayoutKind.Sequential)]
         private struct Cell
         {
-            public uint SolidMask;   // bit 0 solid, bit 1 the force on it counted
+            public uint SolidMask;   // bit 0 solid, bit 1 the force on it counted, bit 2 a floor's
             public int WallBase;
             public int Owner;
             public float Wd;
@@ -340,6 +340,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             var l = _lbm;
             bool solid = Mark(l.Solid, ref _solidSent, 1);
             Mark(l.ForceMask, ref _maskSent, 1);
+            Mark(l.Floor, ref _floorSent, 1);
             var wallBase = l.WallBaseArray;
             if (!ReferenceEquals(wallBase, _wallBaseSent))
             {
@@ -430,7 +431,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             var cell = new Cell
             {
-                SolidMask = (_solidSent![i] ? 1u : 0u) | (_maskSent == null || _maskSent[i] ? 2u : 0u),
+                SolidMask = (_solidSent![i] ? 1u : 0u) | (_maskSent == null || _maskSent[i] ? 2u : 0u) | (_floorSent != null && _floorSent[i] ? 4u : 0u),
                 WallBase = _wallBaseSent != null ? _wallBaseSent[i] : -1,
                 Owner = _ownerSent != null ? _ownerSent[i] : -1,
                 Wd = _wdSent != null ? _wdSent[i] : 0,
@@ -620,6 +621,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (l.WallBaseArray == null && l.WallDistance != null) flags |= 128;
             if (l.WallVelocity != null) flags |= 256;
             if (l.Nest != null) flags |= 512;
+            if (l.Floor != null) flags |= 1024;
             if (!double.IsNaN(l.InletDensity)) flags |= 2048;
             if (!double.IsNaN(l.OutletDensity)) flags |= 4096;
             if (!double.IsNaN(l.YMinDensity)) flags |= 8192;
@@ -716,6 +718,7 @@ uint CellOf(uint3 id) { return id.y * RowThreads + id.x; }
 #define F_WD 128u
 #define F_WV 256u
 #define F_NEST 512u
+#define F_FLOOR 1024u
 #define F_ZIN 2048u
 #define F_ZOUT 4096u
 #define F_ZY0 8192u
@@ -791,6 +794,12 @@ RWStructuredBuffer<float4> NestAir : register(u7);
 // The population arriving at cell i along q: streamed from its neighbour, or what the boundary it comes through gives
 // (zou gathers the pressure faces met: x−, x+, y−, y+, z−, z+). A link into a solid also leaves its force in Links. One
 // value returned and written once by the caller: the compiler's loop lost writes to a local array made behind continue.
+// What the floor under the cell takes from its air (Lbm3D.Floor, WallDrag), set before its links are pulled.
+static float2 Taken;
+
+// Whether one of the cell's links goes into a moving wall.
+static bool ByMoving;
+
 float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int link, float rhoI, float uxI, float uyI, float uzI, inout uint zou)
 {
     int nx = (int)NX, ny = (int)NY, nz = (int)NZ;
@@ -866,11 +875,14 @@ float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int 
     }
 
     float uwx = 0, uwy = 0, uwz = 0;
-    if ((Flags & F_WV) != 0)
+    if ((Flags & F_FLOOR) != 0 && (other.SolidMask & 4u) != 0 && CZ[q] > 0)
+        fin = Src[MZ[q] * N + i] + rhoI * (((Flags & F_WV) != 0 ? 6 * WQ[q] * other.Wz : 0) - 0.5 * (CX[q] * Taken.x + CY[q] * Taken.y));
+    else if ((Flags & F_WV) != 0)
     {
         uwx = other.Wx;
         uwy = other.Wy;
         uwz = other.Wz;
+        if (uwx != 0 || uwy != 0 || uwz != 0) ByMoving = true;
         float cu = CX[q] * uwx + CY[q] * uwy + CZ[q] * uwz;
         if (cu != 0)
         {
@@ -918,6 +930,20 @@ void Step(uint3 id : SV_DispatchThreadID)
 
     float rhoI = Macro[i], uxI = Macro[N + i], uyI = Macro[2 * N + i], uzI = Macro[3 * N + i];
     uint zou = 0;
+    Taken = float2(0, 0);
+    ByMoving = false;
+    if ((Flags & F_FLOOR) != 0 && z > 0)
+    {
+        Cell under = Cells[i - NX * NY];
+        if ((under.SolidMask & 5u) == 5u)
+        {
+            float2 r = float2(uxI, uyI);
+            if ((Flags & F_WV) != 0) r -= float2(under.Wx, under.Wy);
+            float along = length(r), nu = (Tau0 - 0.5) / 3;
+            if (along > 1e-9) Taken = r / along * (0.5 * along > 139 * nu ? pow(along / 8.3, 1.75) * pow(2 * nu, 0.25) : 2 * nu * along);
+        }
+    }
+
     float f[19];
     [loop] for (int q = 0; q < 19; q++) f[q] = Pull(q, i, x, y, z, inner, me, wb, link, rhoI, uxI, uyI, uzI, zou);
 
@@ -969,6 +995,8 @@ void Step(uint3 id : SV_DispatchThreadID)
 
     float keep = 1 - 1 / tau;
     bool reg = (Flags & F_REG) != 0;
+    float3 back = ByMoving ? 0.05 * float3(uxI - ux, uyI - uy, uzI - uz) : float3(0, 0, 0);   // [dama] Lbm3D.Calm: a share of the step's jump given back
+    float backU = ux * back.x + uy * back.y + uz * back.z;
     [unroll] for (int q3 = 0; q3 < 19; q3++)
     {
         float neq;
@@ -979,7 +1007,8 @@ void Step(uint3 id : SV_DispatchThreadID)
             neq = 4.5 * WQ[q3] * qp;
         }
         else neq = f[q3] - fe[q3];
-        Dst[q3 * N + i] = fe[q3] + keep * neq;
+        float cb = CX[q3] * back.x + CY[q3] * back.y + CZ[q3] * back.z, cv = CX[q3] * ux + CY[q3] * uy + CZ[q3] * uz;
+        Dst[q3 * N + i] = fe[q3] + keep * neq + 3 * WQ[q3] * rho * (cb + 3 * cv * cb - backU);
     }
 
     Macro[i] = rho;

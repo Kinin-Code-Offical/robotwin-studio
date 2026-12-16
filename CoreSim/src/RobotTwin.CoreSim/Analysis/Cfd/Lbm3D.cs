@@ -363,6 +363,23 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         private double[] _slicePieces = Array.Empty<double>();
 
+        /// <summary>
+        /// [zemin-yasasi] The solid cells of a floor facing up (null: none). The air goes back up from it as it came down and loses along it what the
+        /// wall law takes (<see cref="WallDrag"/>): held still at the wall, a cell's own eddy viscosity, which knows no wall, dragged the air ten
+        /// times as hard, and the slow air over a floor stood as high as the parts on it. A part's own surface holds the air still: its edges part
+        /// the air from it long before a law for long flat walls could hold.
+        /// </summary>
+        public bool[]? Floor { get; set; }
+
+        /// <summary>
+        /// [dama] What share of its velocity's jump over a step a cell beside a moving wall gives back. A lattice keeps a chequerboard of velocities and
+        /// densities that changes sign at every step, which no viscosity wears down: a wall moving through the cells, or along them, filled the air
+        /// with one a sixth of its speed high, and it carried the wall's push the wrong way (a floor going under still air drove it backwards at
+        /// half its speed, and a cube on 24 cells took half of what the same wind gives it). Worn down where it starts it is gone everywhere, with
+        /// 0.05 as with 0.8; in every cell it would hold back a wake's eddies as well (a cylinder's shed 13 % slower).
+        /// </summary>
+        internal const double Calm = 0.05;
+
         /// <summary>[air] Only links into these solid cells add to <see cref="BodyFx"/> (null = every solid).</summary>
         public bool[]? ForceMask { get; set; }
 
@@ -398,12 +415,13 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
 
             for (int q = 0; q < 19; q++) _f[q * n + i] = (float)Equilibrium(q, 1, ux, uy, uz);
+            (Rho[i], Ux[i], Uy[i], Uz[i]) = (1, (float)ux, (float)uy, (float)uz);
         }
 
         /// <summary>
         /// [air] A cell a moving part has just left becomes air again: what its neighbours of air hold, the mean of their populations
-        /// ([hava-cerceve] their stress with their speed: at equilibrium with the wall's speed, the thin layers behind a moving part were
-        /// broken up at every cell, and a cube's drag fell by a third on 16 cells); the wall's speed where it has none. The cells left
+        /// ([hava-cerceve] their stress with their speed: started again at rest with the wall, the thin layers behind a part lost theirs at every
+        /// cell it left); the wall's speed where it has none. The cells left
         /// together are all still <see cref="Solid"/> while they are filled; they are air once the caller sets them so.
         /// </summary>
         public void Uncover(int i, double ux, double uy, double uz)
@@ -487,6 +505,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 }
             });
         }
+
+        /// <summary>
+        /// [zemin-yasasi] What a long flat wall takes a step from air going at <paramref name="u"/> along it half a cell off, u_τ² at unit density: ν·u/y up
+        /// to y⁺ = 11.8, and past it (u/8.3)^(7/4)·(ν/y)^(1/4), from u⁺ = 8.3·y⁺^(1/7) (Werner and Wengle 1991).
+        /// </summary>
+        public static double WallDrag(double u, double nu) => !(u > 0) ? 0 : 0.5 * u > 139 * nu ? Math.Pow(u / 8.3, 1.75) * Math.Pow(2 * nu, 0.25) : 2 * nu * u;
 
         /// <summary>
         /// [walls] Where the true surface lies on each link from a fluid cell into a solid one: <paramref name="fraction"/>
@@ -690,6 +714,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 var fvL = fvA;
                 bool fvOn = fvAny;
                 var maskL = mask;
+                var floorL = Floor;
+                double nuL = (tau0 - 0.5) / 3;
                 int nxL = nx, nyL = ny, nzL = nz, nL = n, spongeL = sponge;
                 bool boxL = box, openL = open, regL = regularized;
                 double t0L = tau0, csL = cs, u0L = u0, tauSpongeL = tauSponge;
@@ -742,6 +768,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
                         bool inner = yzInner && x > 0 && x < nxL - 1;
                         int wb = wbL != null ? wbL[i] : -1;
+                        bool byMoving = false;
+                        double takenX = 0, takenY = 0;   // [zemin-yasasi] what the floor under it takes from the air here
+                        if (floorL != null && z > 0 && i - nxL * nyL is var under && solidL[under] && floorL[under])
+                        {
+                            double rx = uxL[i] - (wvL != null ? wvL[3 * under] : 0), ry = uyL[i] - (wvL != null ? wvL[3 * under + 1] : 0), along = Math.Sqrt(rx * rx + ry * ry);
+                            if (along > 1e-9) (takenX, takenY) = (rx * WallDrag(along, nuL) / along, ry * WallDrag(along, nuL) / along);
+                        }
+
                         bool zouIn = false, zouOut = false, zouY0 = false, zouY1 = false, zouZ0 = false, zouZ1 = false;
                         for (int q = 0; q < 19; q++)
                         {
@@ -897,13 +931,16 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                             }
 
                             double uwx = 0, uwy = 0, uwz = 0;
-                            if (wvL != null)
+                            bool up = floorL != null && floorL[j] && czL[q] > 0;
+                            if (up) fin = srcL[MirrorZ[q] * nL + i] + rhoL[i] * ((wvL != null ? 6 * wL[q] * wvL[3 * j + 2] : 0) - 0.5 * (cxL[q] * takenX + cyL[q] * takenY));   // (a floor that comes up in the box's frame pushes the air up)
+                            else if (wvL != null)
                             {
                                 // [air] Moving wall (Ladd): + 2 w ρ (c_q·u_w)/c_s²; Bouzidi's far-side rule scales it by 1/2Δ.
                                 uwx = wvL[3 * j];
                                 uwy = wvL[3 * j + 1];
                                 uwz = wvL[3 * j + 2];
                                 double cu = cxL[q] * uwx + cyL[q] * uwy + czL[q] * uwz;
+                                if (uwx != 0 || uwy != 0 || uwz != 0) byMoving = true;
                                 if (cu != 0)
                                 {
                                     double add = 6 * wL[q] * rhoL[i] * cu;
@@ -1027,6 +1064,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         }
 
                         double keep = 1 - 1 / tau;
+                        // [dama] a share of the step's jump given back
+                        double calm = byMoving ? Calm : 0, jx = calm * (uxL[i] - ux), jy = calm * (uyL[i] - uy), jz = calm * (uzL[i] - uz), ju = ux * jx + uy * jy + uz * jz;
                         for (int q = 0; q < 19; q++)
                         {
                             double feq = fe[q];
@@ -1052,7 +1091,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                 source = (1 - 0.5 / tau) * wL[q] * (3 * ((cx - ux) * gfx + (cy - uy) * gfy + (cz - uz) * gfz) + 9 * cu * (cx * gfx + cy * gfy + cz * gfz));
                             }
 
-                            dstL[q * nL + i] = (float)(feq + keep * neq + source);
+                            double cj = cxL[q] * jx + cyL[q] * jy + czL[q] * jz, cv = cxL[q] * ux + cyL[q] * uy + czL[q] * uz;
+                            dstL[q * nL + i] = (float)(feq + keep * neq + source + 3 * wL[q] * rho * (cj + 3 * cv * cj - ju));
                         }
 
                         rhoL[i] = (float)rho;

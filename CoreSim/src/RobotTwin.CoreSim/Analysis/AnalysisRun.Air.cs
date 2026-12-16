@@ -342,7 +342,10 @@ namespace RobotTwin.CoreSim.Analysis
             lo -= new Vec3(margin, margin, margin);
             hi += new Vec3(margin, margin, margin);
             // Room for the wake: downstream of the assembly in the wind, behind it where it flies.
-            var round = new Vec3(0.5 * across, 0.5 * across, 0.5 * across);
+            // [zemin-yasasi] on a floor the air turns down before a part and rolls up there: that goes into the finer box with it
+            bool low = scene.GroundEnabled && partsLo.Z + (follow ? pathLo.Z : 0) < 0.5 * across;
+            double roomRound = (low ? 1.0 : 0.5) * across;
+            var round = new Vec3(roomRound, roomRound, roomRound);
             (partsLo, partsHi) = (partsLo - round, partsHi + round);
             var wake = follow ? (through.Length > 1e-6 ? -through.Normalized() : Vec3.Zero) : meanWind.Length > 0.05 ? meanWind.Normalized() : Vec3.Zero;
             if (wake.LengthSquared > 0)
@@ -728,6 +731,7 @@ namespace RobotTwin.CoreSim.Analysis
                 lbm.AmbientX = amb.X;
                 lbm.AmbientY = amb.Y;
                 lbm.AmbientZ = amb.Z;
+                lbm.SpongeBottom = !ground || grid.Origin.Z > 0;   // [zemin-yasasi] none over the ground: it thickened the air there as a box's edge
                 PushDisks();
                 StepAir();
                 grid.Advance(dtL);
