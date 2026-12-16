@@ -56,19 +56,51 @@ void loop() {
 }
 ";
 
+        // waits longer than the task watchdog's 2 s inside a call, then computes without calling anything
+        private const string Waiting = @"
+volatile uint32_t sum = 0;
+SemaphoreHandle_t never;
+void work() { uint32_t c = 1; for (int i = 0; i < 4000; i++) c = c * 31u + (uint32_t)i; sum = sum + c; }
+void setup() {
+  Serial.begin(115200);
+  never = xSemaphoreCreateBinary();
+  Serial.println(""start"");
+  delay(2500); work(); Serial.println(""after delay"");
+  xSemaphoreTake(never, pdMS_TO_TICKS(2500)); work(); Serial.println(""after wait"");
+}
+void loop() { delay(100); }
+";
+
         private (long Small, long Big) Run()
         {
-            var w = WorldExamples.TrafficLight(PartLibrary.Default);
-            var esp = w.Objects.First(o => o.PartId?.StartsWith("esp32", StringComparison.OrdinalIgnoreCase) == true);
-            esp.Parameters.Remove("firmware");
-            esp.Firmware = new FirmwareSource { FileName = "crc.ino", Target = "esp32:esp32:esp32", Source = Sketch };
-            using var runner = new WorldRunner(w, new RunnerOptions { Esp32Builder = Esp32SketchCache.Builder(_dir) });
-            runner.Step(0.5);
-            string serial = string.Concat(runner.ReadSerial(null, false).Values);
+            string serial = Serial(Sketch, 0.5);
             var m = Regex.Matches(serial, @"small=(\d+) big=(\d+)").Cast<Match>().ToList();
             Assert.NotEmpty(m);
             _out.WriteLine($"{m.Count} rounds; first: small {m[0].Groups[1].Value} µs, big {m[0].Groups[2].Value} µs");
             return (long.Parse(m[0].Groups[1].Value), long.Parse(m[0].Groups[2].Value));
+        }
+
+        private string Serial(string sketch, double seconds)
+        {
+            var w = WorldExamples.TrafficLight(PartLibrary.Default);
+            var esp = w.Objects.First(o => o.PartId?.StartsWith("esp32", StringComparison.OrdinalIgnoreCase) == true);
+            esp.Parameters.Remove("firmware");
+            esp.Firmware = new FirmwareSource { FileName = "crc.ino", Target = "esp32:esp32:esp32", Source = sketch };
+            using var runner = new WorldRunner(w, new RunnerOptions { Esp32Builder = Esp32SketchCache.Builder(_dir) });
+            runner.Step(seconds);
+            return string.Concat(runner.ReadSerial(null, false).Values);
+        }
+
+        /// <summary>The task watchdog counts computing only: the time waited inside a call is not the sketch's.</summary>
+        [Fact]
+        public void ComputingAfterALongWaitIsNotTakenForAHang()
+        {
+            if (!Esp32SketchCompiler.IsToolchainAvailable) return;   // no MSVC here: the fast mode does not build
+            string serial = Serial(Waiting, 6);
+            _out.WriteLine(serial);
+            Assert.Contains("after delay", serial);
+            Assert.Contains("after wait", serial);
+            Assert.DoesNotContain("task_wdt", serial);
         }
 
         [Fact]

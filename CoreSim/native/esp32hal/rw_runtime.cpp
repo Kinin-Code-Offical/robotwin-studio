@@ -197,6 +197,10 @@ void wait_turn(Task* t) {
     if (t->kill) throw TaskExit();
 }
 
+/* A task that waited inside an Arduino call has not been computing: its task watchdog counts from the call's end, not from
+   its start (a network query of 3 s is no hang). */
+inline void fed(Task* t) { t->api_at = g_now; }
+
 /* The calling task gives up the CPU (its wake time is already set). Lock held. */
 void switch_away(Task* t) {
     g_preempt_hint = false;
@@ -537,6 +541,7 @@ void sleep_until(uint64_t at) {
     Lock l;
     t->wake = at > g_now ? at : g_now;
     switch_away(t);
+    fed(t);
 }
 
 void yield_task() {
@@ -546,6 +551,7 @@ void yield_task() {
     Lock l;
     t->wake = g_now;
     switch_away(t);
+    fed(t);
 }
 
 void wait_slice(uint64_t deadline) {
@@ -562,6 +568,7 @@ bool wait_on(const void* obj, uint64_t deadline) {
     t->signaled = false;
     t->wake = deadline;
     switch_away(t);
+    fed(t);
     t->wait_obj = nullptr;
     return t->signaled;
 }
@@ -676,7 +683,9 @@ void suspend_task(void* task) {
     if (!t || t->is_sys) return;
     Lock l;
     t->suspended = true;
-    if (t == t_self) switch_away(t);
+    if (t != t_self) return;
+    switch_away(t);
+    fed(t);
 }
 
 void resume_task(void* task) {
