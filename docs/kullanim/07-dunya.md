@@ -643,6 +643,7 @@ Denetçide her bağlantının altında katlanmış bir **Kırılma** bölümü v
 ![Yarım metreden düşen çelik bilye iki desteğin üstündeki cam şeridi kırıp aşağı geçiyor: düşerken, kırdığı an, 0,4 s sonra](../images/world-break.png)
 
 - **Malzeme:** dayanım, uzama ve kırılma tokluğu parçanın malzemesinden okunur. Cam gibi gevrek malzeme en büyük çekme gerilmesinde, çelik ve PLA gibi sünek malzeme bütün kesiti akınca kopar.
+- **Düz yatan parça** bütün yüzüyle taşınır: yere ya da bir tablaya yatmış cam, ortasına konan ağırlıkta bükülmez, düz düşünce kırılmaz. Aynı cam iki ayağın üstünde kırılır. İçi oyuk ya da üçgen ağ çarpışmalı bir altlıkta köşelerinden tutulmuş sayılır.
 - **Vuruş:** bir darbe binde birkaç saniyeden kısadır; parça o sürede ne kadar esneyebilirse o kadar zorlanır, darbe bitince de salınır. 20 mm çelik bilye 4 mm cam şeridi 7 cm'den kırmaz, 20 cm'den kırar. Parça, vuran cisim sekip gittikten sonra da kırılabilir. Vuran, kopmanın gerektirdiği enerjiyi getirmiyorsa parça kırılmaz; kırarsa yalnız o enerjiyi verir ve parçaların arasından yoluna devam eder.
 - **Eklemden geçen darbe:** vurulan parçaya bağlı olanlar da zorlanır: yere düşen bir blok, üstündeki çubuğu kökünden koparabilir.
 - **Bükülme:** çelik, alüminyum, PLA gibi sünek bir parça önce akar: eğilir (ya da burulur) ve öyle kalır. Duran yük onu sertleşen metal taşıyana dek, vuruş getirdiği enerji bitene dek büker; harcanan enerji ısı olur, vuran da o kadar az seker. Malzemesinin uzayabileceğinden çok bükülen yerinden kopar, ileri geri bükülen çatlar. Cam ve devre kartı bükülmeden kırılır.

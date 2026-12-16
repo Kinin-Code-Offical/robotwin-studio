@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The sections of a first look at a part, and the fewest a blow is solved with.</summary>
         public const int Fewest = 24;
 
-        /// <summary>The slice a point of the body is in.</summary>
+        /// <summary>The slice a point of the body is in: what is at a section itself is all on the one side of it.</summary>
         public int SliceAt(Vec3 p)
         {
             double at = p.Dot(Axis);
@@ -51,7 +51,7 @@ namespace RobotTwin.CoreSim.Mechanics
             while (lo < hi)
             {
                 int mid = (lo + hi) / 2;
-                if (at < Sections[mid].Centre.Dot(Axis)) hi = mid;
+                if (at < Sections[mid].Centre.Dot(Axis) - 1e-7) hi = mid;
                 else lo = mid + 1;
             }
 

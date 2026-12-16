@@ -175,48 +175,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var (others, ends) = Beside(body, turn);
             var places = new List<Vec3>();
             double shortest = double.PositiveInfinity;
-            void Into(StruckPart to)
-            {
-                shortest = double.PositiveInfinity;
-                places.Clear();
-                foreach (var j in _held.TryGetValue(body, out var own) ? own : new List<SceneJoint>())
-                {
-                    var other = ReferenceEquals(j.ChildBody, body) ? j.ParentBody : j.ChildBody;
-                    int end = other is { IsStatic: false } ? ends.TryGetValue(other, out int e) ? e : StruckPart.Ground : StruckPart.Ground;
-                    var at = j.Kind == JointKind.Fixed ? HeldAt(j, body) : In(j.WorldAnchor);
-                    places.Add(at);
-                    Vec3 x = turn.Rotate(j.WorldAxis).Normalized(), y = x.AnyPerpendicular().Normalized(), z = x.Cross(y);
-                    if (j.Kind != JointKind.Slider) to.Tie(StruckPart.Part, end, at, x);
-                    to.Tie(StruckPart.Part, end, at, y);
-                    to.Tie(StruckPart.Part, end, at, z);
-                    if (j.Kind is JointKind.Ball or JointKind.Configurable) continue;
-                    if (j.Kind != JointKind.Hinge) to.Hold(StruckPart.Part, end, at, x);
-                    to.Hold(StruckPart.Part, end, at, y);
-                    to.Hold(StruckPart.Part, end, at, z);
-                }
-
-                for (int i = 0; i < _breakContacts.Count; i++)
-                {
-                    var c = _breakContacts[i];
-                    if (!(c.NormalForce > 0)) continue;
-                    int a = EndOf(c.A), b = EndOf(c.B);
-                    if (a == b || a == None || b == None) continue;
-                    if (a >= 0 && b >= 0 && !JoinedTo(c.A) && !JoinedTo(c.B!)) continue;   // two that only touch the part, on each other
-                    var m = _meetings[i];
-                    double held = CalmShare(c) * c.NormalForce;
-                    bool struck = m.Force > 0;
-                    double spring = struck ? m.Spring : Scene.PairOf(Materials.IndexOf(c.A.Material), Materials.IndexOf(c.B?.Material ?? Scene.GroundMaterialAt(c.Point.X, c.Point.Y))).Stiffness;
-                    if (!(spring > 0)) continue;
-                    var at = a == StruckPart.Part && c.OnA is { } onA ? onA : b == StruckPart.Part && c.OnB is { } onB ? onB : In(c.Point);
-                    if (a == StruckPart.Part || b == StruckPart.Part) places.Add(at);
-                    Vec3 normal = turn.Rotate(c.Normal), push = turn.Rotate(c.ForceOnA) / c.NormalForce;
-                    to.Touch(a, b, at, normal, push, spring, held, struck ? m.Speed : 0, struck && !double.IsNaN(c.When) ? c.When : 0, struck ? m.Back : 1);
-                    if (struck) shortest = Math.Min(shortest, m.Time);
-                }
-            }
-
-            int EndOf(SceneBody? b) => ReferenceEquals(b, body) ? StruckPart.Part : b == null || b.IsStatic ? StruckPart.Ground : ends.TryGetValue(b, out int e) ? e : None;
-            bool JoinedTo(SceneBody b) => _groups.TryGetValue(b, out int g) && g == group;
+            void Into(StruckPart to) => Surround(to, body, ends, group, places, out shortest);
 
             (SolidSection, SolidSection.Load, double, bool)? found = null;
             double longest = Math.Max(part.Span(body.PrincipalAxes.Rotate(Vec3.UnitX)), Math.Max(part.Span(body.PrincipalAxes.Rotate(Vec3.UnitY)), part.Span(body.PrincipalAxes.Rotate(Vec3.UnitZ))));
@@ -241,6 +200,55 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             return found;
+        }
+
+        /// <summary>What holds a part and what touches it, each where it does, on <paramref name="to"/>; where that is, and how long the shortest blow lasts on a rigid part (∞: nothing strikes).</summary>
+        private void Surround(StruckPart to, SceneBody body, Dictionary<SceneBody, int> ends, int group, List<Vec3> places, out double shortest)
+        {
+            var turn = body.Orientation.Conjugate;
+            Vec3 In(Vec3 p) => turn.Rotate(p - body.Position);
+            shortest = double.PositiveInfinity;
+            places.Clear();
+            foreach (var j in _held.TryGetValue(body, out var own) ? own : new List<SceneJoint>())
+            {
+                var other = ReferenceEquals(j.ChildBody, body) ? j.ParentBody : j.ChildBody;
+                int end = other is { IsStatic: false } ? ends.TryGetValue(other, out int e) ? e : StruckPart.Ground : StruckPart.Ground;
+                var at = j.Kind == JointKind.Fixed ? HeldAt(j, body) : In(j.WorldAnchor);
+                places.Add(at);
+                Vec3 x = turn.Rotate(j.WorldAxis).Normalized(), y = x.AnyPerpendicular().Normalized(), z = x.Cross(y);
+                if (j.Kind != JointKind.Slider) to.Tie(StruckPart.Part, end, at, x);
+                to.Tie(StruckPart.Part, end, at, y);
+                to.Tie(StruckPart.Part, end, at, z);
+                if (j.Kind is JointKind.Ball or JointKind.Configurable) continue;
+                if (j.Kind != JointKind.Hinge) to.Hold(StruckPart.Part, end, at, x);
+                to.Hold(StruckPart.Part, end, at, y);
+                to.Hold(StruckPart.Part, end, at, z);
+            }
+
+            var flat = HoldFlat(to, body, ends);   // [duz-yatan] Sandbox/WorldPhysics.Lying.cs
+            for (int i = 0; i < _breakContacts.Count; i++)
+            {
+                var c = _breakContacts[i];
+                if (!(c.NormalForce > 0)) continue;
+                if (flat.Contains(i) && _meetings[i].Force > 0) shortest = Math.Min(shortest, _meetings[i].Time);
+                if (flat.Contains(i)) continue;
+                int a = EndOf(c.A), b = EndOf(c.B);
+                if (a == b || a == None || b == None) continue;
+                if (a >= 0 && b >= 0 && !JoinedTo(c.A) && !JoinedTo(c.B!)) continue;   // two that only touch the part, on each other
+                var m = _meetings[i];
+                double held = CalmShare(c) * c.NormalForce;
+                bool struck = m.Force > 0;
+                double spring = struck ? m.Spring : Scene.PairOf(Materials.IndexOf(c.A.Material), Materials.IndexOf(c.B?.Material ?? Scene.GroundMaterialAt(c.Point.X, c.Point.Y))).Stiffness;
+                if (!(spring > 0)) continue;
+                var at = a == StruckPart.Part && c.OnA is { } onA ? onA : b == StruckPart.Part && c.OnB is { } onB ? onB : In(c.Point);
+                if (a == StruckPart.Part || b == StruckPart.Part) places.Add(at);
+                Vec3 normal = turn.Rotate(c.Normal), push = turn.Rotate(c.ForceOnA) / c.NormalForce;
+                to.Touch(a, b, at, normal, push, spring, held, struck ? m.Speed : 0, struck && !double.IsNaN(c.When) ? c.When : 0, struck ? m.Back : 1);
+                if (struck) shortest = Math.Min(shortest, m.Time);
+            }
+
+            int EndOf(SceneBody? b) => ReferenceEquals(b, body) ? StruckPart.Part : b == null || b.IsStatic ? StruckPart.Ground : ends.TryGetValue(b, out int e) ? e : None;
+            bool JoinedTo(SceneBody b) => _groups.TryGetValue(b, out int g) && g == group;
         }
 
         /// <summary>The section nearest to parting of a rigid body under these loads (its frame), moving as they alone move it.</summary>

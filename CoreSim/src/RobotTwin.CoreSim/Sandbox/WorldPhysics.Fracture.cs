@@ -271,7 +271,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [canli-hasar] a load that comes and goes wears it, however far under its strength (a blow's own swings aside)
                 if (group < 0 && part.Wears && (part.Wear != null || part.Sections.Could(force, torque, part.Floor * warm)))
                 {
-                    BodyLoads.On(Scene, body, _breakContacts, _breakLoads);
+                    LoadsOn(body);
                     if (Wears(body, part, LocalLoads(body)) is { } worn)
                     {
                         (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, worn.At, worn.Load, 0, false, false));
@@ -285,7 +285,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     continue;
                 }
 
-                if (_breakLoads.Count == 0) BodyLoads.On(Scene, body, _breakContacts, _breakLoads);
+                if (_breakLoads.Count == 0) LoadsOn(body);
 
                 // [canli-hasar] a ductile one flows before it parts: it bends and stays so
                 if (part.Bends)
@@ -346,15 +346,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var (body, part, plan, blow) in bending ?? new List<(SceneBody, Breakable, BendPlan, bool)>())
             {
-                _breakLoads.Clear();
-                BodyLoads.On(Scene, body, _breakContacts, _breakLoads);
+                LoadsOn(body);
                 Bend(body, part, plan, blow);
             }
 
             foreach (var (body, part, at, load, work, hit, _) in parting ?? new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>())
             {
-                _breakLoads.Clear();
-                BodyLoads.On(Scene, body, _breakContacts, _breakLoads);
+                LoadsOn(body);
                 Part(body, part, at, load, work, hit);
             }
         }
