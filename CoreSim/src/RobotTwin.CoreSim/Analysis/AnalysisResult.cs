@@ -172,6 +172,12 @@ namespace RobotTwin.CoreSim.Analysis
         /// </summary>
         internal List<Blow> Blows { get; } = new List<Blow>();
 
+        /// <summary>
+        /// [montaj-kipleri] The blows on the parts this one is joined to, itself among them, with when each starts against the hardest one
+        /// (s); empty for a part that stands alone. Not kept in a file.
+        /// </summary>
+        internal List<(Recording.JoinedBlow Blow, double From)> Joined { get; } = new List<(Recording.JoinedBlow, double)>();
+
         /// <summary>[darbe-yuku] How long after the hardest blow's start these loads are (s).</summary>
         public double BlowAt { get; internal set; }
 
@@ -207,6 +213,7 @@ namespace RobotTwin.CoreSim.Analysis
             s.TouchOf.AddRange(TouchOf);
             s.Touches.AddRange(Touches);
             s.Blows.AddRange(Blows);
+            s.Joined.AddRange(Joined);
             return s;
         }
 

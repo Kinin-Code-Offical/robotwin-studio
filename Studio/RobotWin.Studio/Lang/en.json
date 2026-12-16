@@ -15469,6 +15469,7 @@
   "Darbe: {…}, {…}; parça en çok {…} sonra zorlanıyor, kendi salınımıyla (ilk kipi {…}) aynı yük dursaydı zorlanacağının {…} katı.": "Blow: {0}, {1}; the part is strained most {2} later, {4} times what the same load held would, by its own swing (first mode {3}).",
   "Yorulma: yükün yeri sürekli değiştiği için bazı anların yükü %{…} eksik kuruldu.": "Fatigue: the load's place keeps changing, so some moments' loads were put together {0}% short.",
   "Darbe: {…}, {…}; parça en çok {…} sonra zorlanıyor.": "Blow: {0}, {1}; the part is strained most {2} later.",
+  "Darbe: {…}, {…} (esnemese {…}, {…}); parça en çok {…} sonra zorlanıyor.": "Blow: {0}, {1} ({2}, {3} if nothing gave); the part is strained most {4} later.",
   "Darbe: {…}, {…} (parça esnemese {…}, {…}); parça en çok {…} sonra zorlanıyor, ilk kipi {…}.": "Blow: {0}, {1} ({2}, {3} if the part did not give); the part is strained most {4} later, first mode {5}.",
   "Sünme {…} adımda durdu: {…} saate gelindi.": "Creep stopped after {0} steps, at {1} hours.",
   "{…} ile {…} birbirine {…} mm gömülü (bağlı parçalar yalnızca yüzeyde değmeli)": "{0} and {1} are embedded {2} mm into each other (attached parts should only touch at the surface)",

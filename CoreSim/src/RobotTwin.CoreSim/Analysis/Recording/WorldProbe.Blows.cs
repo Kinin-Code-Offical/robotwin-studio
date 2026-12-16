@@ -93,6 +93,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         private void FindBlows(PhysicsScene scene)
         {
             _blows.Clear();
+            _joinedNow.Clear();
             _joined.Clear();
             _joinedMass.Clear();
             if (!(scene.StepTime > 0)) return;
@@ -197,6 +198,57 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             return new Meeting(peak, Math.PI / 2 * passed / peak, peak / c.NormalForce, mass, c.Met);
         }
 
+        private readonly Dictionary<SceneBody, JoinedBlow> _joinedNow = new Dictionary<SceneBody, JoinedBlow>();
+        private readonly Dictionary<SceneBody, List<JoinedBlow>> _joinedLast = new Dictionary<SceneBody, List<JoinedBlow>>();
+
+        /// <summary>A blow on joined parts may still go on this long (s), and the most of them looked at together.</summary>
+        private const double GoesOn = 0.02;
+
+        private const int MostTogether = 3;
+
+        private readonly List<(JoinedBlow, double)> _joinedOf = new List<(JoinedBlow, double)>();
+
+        /// <summary>[montaj-kipleri] The step's blows on the parts joined to <paramref name="root"/>, as they stand: once a step for them all; null where nothing is joined to it.</summary>
+        private JoinedBlow? JoinedAt(PhysicsScene scene, SceneBody root, in Blow hardest, double began)
+        {
+            if (_joinedNow.TryGetValue(root, out var made)) return made.Bodies.Count > 1 ? made : null;
+            _joinedNow[root] = made = new JoinedBlow { Start = began + hardest.From };
+            foreach (var b in scene.Bodies)
+                if (!b.IsStatic && ReferenceEquals(Root(b), root)) made.Bodies.Add(new JoinedBlow.Body(b));
+            if (made.Bodies.Count < 2) return null;
+            foreach (var j in scene.Joints)
+            {
+                if (!j.Enabled || j.Broken || j.ChildBody.IsStatic || !ReferenceEquals(Root(j.ChildBody), root)) continue;
+                var child = j.ChildBody;
+                var at = j.WorldAnchor;
+                if (j.Kind == JointKind.Fixed && j.ParentBody is { } other) at = child.ToWorld(BodyLoads.Meeting(child, other, child.Orientation.InverseRotate(at - child.Position)));
+                made.Ties.Add(new JoinedBlow.Tie(j.ParentBody is { IsStatic: false } parent ? parent.Id : null, child.Id, at, j.Kind, j.WorldAxis));
+            }
+
+            for (int i = 0; i < _loadContacts.Count; i++)
+            {
+                var (c, m) = (_loadContacts[i], _met[i]);
+                if (!(m.Force > 0)) continue;
+                for (int side = 0; side < 2; side++)
+                {
+                    var body = side == 0 ? c.A : c.B;
+                    if (body == null || body.IsStatic || !ReferenceEquals(Root(body), root)) continue;
+                    var by = side == 0 ? c.B : c.A;
+                    if (by is { IsStatic: false } && ReferenceEquals(Root(by), root)) continue;   // two of its own parts knocking
+                    var normal = side == 0 ? c.Normal : -c.Normal;
+                    double from = (double.IsNaN(c.When) ? hardest.From : c.When) - hardest.From;
+                    var hit = made.Hits.Find(h => h.Body == body.Id && ReferenceEquals(h.By, by) && h.Normal.Dot(normal) > 0.99 && Math.Abs(h.From - from) < h.Time / Fine && Math.Abs(h.Time - m.Time) < 0.25 * h.Time);
+                    if (hit == null) made.Hits.Add(hit = new JoinedBlow.Hit { Body = body.Id, By = by, Normal = normal, Time = m.Time, From = from, Speed = m.Speed });
+                    var at = (side == 0 ? c.OnA : c.OnB) is { } on ? body.ToWorld(on) : c.Point;
+                    hit.Places.Add((at, c.ForceOnA * ((side == 0 ? 1 : -1) * m.Share)));
+                    hit.Force += m.Force;
+                    hit.Mass += m.Mass;
+                }
+            }
+
+            return made;
+        }
+
         private static bool Hit(SceneBody b) => !b.IsStatic && b.PeakImpactForce > 0 && b.PeakImpactImpulse > 0 && b.PeakImpactDuration > 0;
 
         /// <summary>How long the contacts between two take to give under a push (s): π·√(m/k), k the pair's at each of the places.</summary>
@@ -266,6 +318,16 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 if (added > Slight * carried)
                 {
                     GoOn(body, blow, began);
+                    _joinedOf.Clear();
+                    if (!body.IsStatic && JoinedAt(scene, Root(body), blow, began) is { } joined)
+                    {
+                        if (!_joinedLast.TryGetValue(body, out var last)) _joinedLast[body] = last = new List<JoinedBlow>();
+                        last.RemoveAll(b => b.Start < joined.Start - GoesOn);
+                        if (!last.Contains(joined)) last.Add(joined);
+                        while (last.Count > MostTogether) last.RemoveAt(0);
+                        foreach (var b in last) _joinedOf.Add((b, b.Start - joined.Start));
+                    }
+
                     return true;
                 }
 

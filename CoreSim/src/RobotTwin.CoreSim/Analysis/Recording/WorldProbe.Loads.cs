@@ -127,6 +127,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             struck = Part(scene, body);
             if (struck)
             {
+                ls.Joined.AddRange(_joinedOf);
                 // [darbe-yuku] at the moment they are largest, and the part's motion the one these loads give it then
                 double most = -1;
                 foreach (var s in _struck)

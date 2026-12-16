@@ -52,12 +52,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             /// The part struck itself: a mass that comes at <paramref name="speed"/> on the contact's spring (the one that gives a rigid part
             /// its half a sine) in series with the part, its modes going with it and the rest of its give at once.
             /// </summary>
-            public Course(double from, double lasts, double[] own, double[] held, double speed, double mass, double force, double give)
+            public Course(double from, double lasts, double[] own, double[] held, double speed, double mass, double force, double give, double spring = 0, double back = double.NaN)
                 : this(from, lasts, own, held)
             {
                 int n = own.Length;
                 var p = new double[n];   // the mode's share of a newton there: q̈ + ω²q = p·F
-                double spring = force * force / (mass * speed * speed), modal = 0, light = 1 / mass, fastest = 0;
+                if (!(spring > 0)) spring = force * force / (mass * speed * speed);
+                double modal = 0, light = 1 / mass, fastest = 0;
                 for (int i = 0; i < n; i++)
                 {
                     p[i] = held[i] * own[i] * own[i] / force;
@@ -68,9 +69,10 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
                 double k = 1 / (1 / spring + Math.Max(0, give - modal));
                 // what does not come back (the rigid push's own: it passed (1 + e)·m·v): the spring lets go stiffer, from where it was squeezed to
-                double back = Math.Max(0.2, Math.Min(1, lasts * 2 / Math.PI * force / (mass * speed) - 1)), squeezed = 0;
+                back = Math.Max(0.2, Math.Min(1, double.IsNaN(back) ? lasts * 2 / Math.PI * force / (mass * speed) - 1 : back));
+                double squeezed = 0;
                 fastest = Math.Max(fastest, Math.Sqrt(k * light) / back);
-                double until = 2 * Math.PI * Math.Sqrt(mass * (1 / spring + Math.Max(give, modal))) + 2 * Math.PI / own[0], h = 2 * Math.PI / fastest / 40;
+                double until = 2 * Math.PI * Math.Sqrt(mass * (1 / spring + Math.Max(give, modal))) + (n > 0 ? 2 * Math.PI / own[0] : 0), h = 2 * Math.PI / fastest / 40;
                 int steps = (int)Math.Min(MostSteps, Math.Ceiling(until / h)), keep = Math.Max(1, steps / MostRows);
                 _rows = new List<double[]>(steps / keep + 1) { new double[n + 1] };
                 _every = keep * h;
@@ -177,6 +179,22 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 for (int i = 0; i < _own.Length; i++) into[modes + i] += a[i + 1] + (b[i + 1] - a[i + 1]) * u - _held[i] * share;
             }
 
+            /// <summary>Its share of the rigid peak and each mode's way <paramref name="since"/> the hardest blow's start; false before it starts.</summary>
+            public bool Raw(double since, out double share, out double[] ways)
+            {
+                share = 0;
+                ways = Array.Empty<double>();
+                double r = (since - _from) / _every;
+                if (_rows == null || !(r > 0)) return false;
+                int k = Math.Min(_rows.Count - 2, (int)r);
+                double u = Math.Min(1, r - k);
+                double[] a = _rows[k], b = _rows[k + 1];
+                share = a[0] + (b[0] - a[0]) * u;
+                ways = new double[_own.Length];
+                for (int i = 0; i < ways.Length; i++) ways[i] = a[i + 1] + (b[i + 1] - a[i + 1]) * u;
+                return true;
+            }
+
             /// <summary>The moments a marched part holds most: the tops of the energy in its modes and its push.</summary>
             public IEnumerable<double> Tops()
             {
@@ -208,10 +226,10 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// each mode is ahead of them or behind (mode acceleration: the modes left out answer at once). The moment its largest
         /// stress is largest is given as loads with the part's swing (<see cref="SwingLoad"/>), a static problem again.
         /// </summary>
-        private sealed class BlowResponse
+        internal sealed class BlowResponse
         {
             /// <summary>A push this many of a mode's swings long finds it standing as under a push held (half a sine of three: within a tenth).</summary>
-            private const double Slow = 3;
+            internal const double Slow = 3;
 
             /// <summary>How much lower a part's first frequency may be than the smooth shapes say (walls and arms bend easier).</summary>
             private const double Softer = 2;
@@ -223,9 +241,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             private const double Enough = 0.8;
 
             /// <summary>A part that keeps this much of a rigid one's push is as good as rigid.</summary>
-            private const double Stiff = 0.9;
+            internal const double Stiff = 0.9;
 
-            private const int MostModes = 40, MostMoments = 600;
+            private const int MostModes = 40;
+
+            internal const int MostMoments = 600;
 
             private readonly TetMesh _mesh;
             private readonly ElasticModel _model;
@@ -262,6 +282,103 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
 
             public ElasticModel Beside() => _model.Beside();
+
+            /// <summary>
+            /// [montaj-kipleri] The part with its modes (null: rigid to the blow, though strained by what its joints pass), and a newton and a
+            /// newton metre along each axis at each of its joints.
+            /// </summary>
+            public Anchored Anchored(Vec3[] places, ModalResult? modes) =>
+                new Anchored(this, modes, modes?.Frequencies.Select(f => 2 * Math.PI * f).ToArray() ?? Array.Empty<double>(), places.Select(p => At(p, modes)).ToArray());
+
+            /// <summary>The modes a push that long may find still swinging (null: it finds the part rigid).</summary>
+            public ModalResult? ModesFor(double lasts) => Modes(lasts).Modes;
+
+            private readonly Dictionary<(long, long, long, int), HeldLoad> _at = new Dictionary<(long, long, long, int), HeldLoad>();
+
+            private HeldLoad At(Vec3 place, ModalResult? modes)
+            {
+                var key = ((long)Math.Round(place.X * 1e6), (long)Math.Round(place.Y * 1e6), (long)Math.Round(place.Z * 1e6), modes?.Frequencies.Count ?? 0);
+                lock (_at)
+                    if (_at.TryGetValue(key, out var made)) return made;
+                var cases = new FemLoadCase[6];
+                for (int c = 0; c < 6; c++)
+                {
+                    var axis = c % 3 == 0 ? Vec3.UnitX : c % 3 == 1 ? Vec3.UnitY : Vec3.UnitZ;
+                    cases[c] = new FemLoadCase { InertiaRelief = _free };
+                    cases[c].Joints.Add(new JointLoad(place, c < 3 ? axis : Vec3.Zero, c < 3 ? Vec3.Zero : axis));
+                }
+
+                var held = Held(cases, modes);
+                lock (_at) _at[key] = held;
+                return held;
+            }
+
+            /// <summary>A newton of a face's push (<paramref name="force"/>: the whole of it as given), held still.</summary>
+            public HeldLoad HeldBy(TouchLoad touch, double force, ModalResult? modes)
+            {
+                var lc = new FemLoadCase { InertiaRelief = _free };
+                lc.Touches.Add(touch.Times(1 / force));
+                return Held(new[] { lc }, modes);
+            }
+
+            private HeldLoad Held(FemLoadCase[] cases, ModalResult? modes)
+            {
+                int n = cases.Length;
+                var held = new HeldLoad { Force = new double[n][], Moved = new double[n][], Taken = new double[n][], Stress = new double[n][] };
+                System.Threading.Tasks.Parallel.For(0, n, c =>
+                {
+                    var em = _model.Beside();
+                    em.ThermalStrain = 0;
+                    var f = held.Force[c] = em.LoadVector(cases[c], out _, out _);
+                    var u = held.Moved[c] = em.Moved(f, _fixed, _cancel, out _);
+                    held.Stress[c] = em.StressOf(u).Stress;
+                    var taken = held.Taken[c] = new double[modes?.Shapes.Count ?? 0];
+                    for (int i = 0; i < taken.Length; i++)
+                    {
+                        var shape = modes!.Shapes[i];
+                        for (int d = 0; d < f.Length; d++) taken[i] += shape[d] * f[d];
+                    }
+                });
+                return held;
+            }
+
+            /// <summary>The stress of these loads on the part held (or falling with them).</summary>
+            public double[] StressOf(ElasticModel em, LoadSample loads) =>
+                em.StressOf(em.Moved(em.LoadVector(CaseOf(loads, _free, joints: true), out _, out _), _fixed, _cancel, out _)).Stress;
+
+            private ModalResult? _strainedOf;
+            private double[][]? _strainedIn;
+
+            /// <summary>The stress each of these modes has, gone by one.</summary>
+            public double[][] ModeStress(ModalResult? modes)
+            {
+                if (modes == null) return Array.Empty<double[]>();
+                lock (_at)
+                {
+                    if (!ReferenceEquals(_strainedOf, modes))
+                    {
+                        var bare = _model.Beside();
+                        bare.ThermalStrain = 0;
+                        (_strainedOf, _strainedIn) = (modes, modes.Shapes.Select(x => bare.StressOf(Array.ConvertAll(x, v => (double)v)).Stress).ToArray());
+                    }
+
+                    return _strainedIn!;
+                }
+            }
+
+            /// <summary>How the part swings where its modes are ahead of the loads by what stands in <paramref name="shares"/> from <paramref name="from"/> on.</summary>
+            public SwingLoad Swing(ModalResult modes, double[] shares, int from)
+            {
+                var a = new double[3 * _mesh.Nodes.Count];
+                for (int i = 0; i < modes.Shapes.Count; i++)
+                {
+                    double w = 2 * Math.PI * modes.Frequencies[i], q = -w * w * shares[from + i];
+                    var shape = modes.Shapes[i];
+                    for (int d = 0; d < a.Length; d++) a[d] += q * shape[d];
+                }
+
+                return new SwingLoad(_mesh, a);
+            }
 
             /// <summary>The part's modes up to the ones a push of <paramref name="lasts"/> finds still, and the stress each has.</summary>
             private (ModalResult? Modes, double[][] Strained) Modes(double lasts)
@@ -442,7 +559,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
 
             /// <summary>The largest von Mises stress of <paramref name="before"/> and <paramref name="share"/> of each of <paramref name="more"/>.</summary>
-            private static double Largest(double[] before, double[][] more, double[] share)
+            internal static double Largest(double[] before, double[][] more, double[] share)
             {
                 double most = 0;
                 const int block = 192;   // six a node: kept in the cache

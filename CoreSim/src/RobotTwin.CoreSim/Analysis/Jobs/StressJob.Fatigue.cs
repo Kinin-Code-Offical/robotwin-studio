@@ -14,19 +14,58 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
     /// </summary>
     public static partial class StressJob
     {
-        /// <summary>A moment of the run: its loads, and how the part swings where something struck it.</summary>
+        /// <summary>A blow whose hardest moment is solved: the loads it found the part with, and what it adds then.</summary>
+        private sealed class HardBlow
+        {
+            public HardBlow(LoadSample calm, LoadSample loads, FemLoadCase? more, SwingLoad? swing, double size)
+            {
+                Calm = calm;
+                Loads = loads;
+                More = more;
+                Swing = swing;
+                Size = size;
+            }
+
+            public readonly LoadSample Calm, Loads;
+            public readonly FemLoadCase? More;
+            public readonly SwingLoad? Swing;
+            public readonly double Size;   // its rigid pushes (N): what another like it is measured by
+        }
+
+        private static double BlowSize(LoadSample ls)
+        {
+            double size = 0;
+            foreach (var b in ls.Blows) size += b.Force.Length;
+            return size;
+        }
+
+        /// <summary>A moment of the run: its loads, and where something struck the part, what that adds as a share of a blow that is solved.</summary>
         private readonly struct Moment
         {
-            public Moment(LoadSample loads, SwingLoad? swing = null, bool between = false)
+            public Moment(LoadSample loads, bool between = false, HardBlow? blow = null, double share = 0)
             {
                 Loads = loads;
-                Swing = swing;
                 Between = between;
+                Blow = blow;
+                Share = share;
             }
 
             public readonly LoadSample Loads;
-            public readonly SwingLoad? Swing;
             public readonly bool Between;   // put in between two samples: a turn seen at more of its places
+            public readonly HardBlow? Blow;
+            public readonly double Share;
+
+            public double[] VectorOn(ElasticModel em, bool relief)
+            {
+                var f = em.LoadVector(CaseOf(Loads, relief, joints: true), out _, out _);
+                if (Blow == null) return f;
+                var lc = CaseOf(Blow.Loads, relief, joints: true);
+                if (Blow.More != null) lc.Include(Blow.More);
+                lc.Swing = Blow.Swing;
+                double[] hard = em.LoadVector(lc, out _, out _), calm = em.LoadVector(CaseOf(Blow.Calm, relief, joints: true), out _, out _);
+                for (int d = 0; d < f.Length; d++) f[d] += Share * (hard[d] - calm[d]);
+                return f;
+            }
         }
 
         /// <summary>Moments a turn of a part that spins, and the most put between the samples (past it every few samples' turns stand for all).</summary>
@@ -37,15 +76,15 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
         private const int MostSolved = 100, MostSolvedSlowly = 40, SolvedRoughly = 6;
 
-        /// <summary>A part whose stress stays under this share of its fatigue strength does not wear out whatever its cycles are: they are put together roughly.</summary>
-        private const double Idle = 0.05;
+        /// <summary>A run that wears a part by less than this, were every moment a full reversal of twice its largest stress, does not wear it: its cycles are put together roughly.</summary>
+        private const double Idle = 1e-8;
 
         /// <summary>
         /// The run's moments: each sample (from the first step on: before it nothing has pushed yet), and between two of a part that spins,
         /// what the world pushes it with turning round it. Its bearing's push at 50 turns a second, read 200 times a second, is four points
         /// of a circle. Where those would be more than <paramref name="most"/>, they are put between every <c>Every</c>-th two only.
         /// </summary>
-        private static (List<Moment> Moments, int Every) MomentsOf(IReadOnlyList<LoadSample> loads, IReadOnlyDictionary<int, Moment> struck, int most)
+        private static (List<Moment> Moments, int Every) MomentsOf(IReadOnlyList<LoadSample> loads, IReadOnlyDictionary<int, HardBlow> struck, int most)
         {
             int first = Math.Min(1, loads.Count - 1);
             int Between(int i)
@@ -77,7 +116,12 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 {
                     var calm = new Moment(Seen(ls.After(0, _ => 0)));
                     moments.Add(calm);
-                    moments.Add(struck.TryGetValue(i, out var hard) ? hard : new Moment(ls));
+                    // one that is not solved, as much of the one nearest to it in size as it is: a part that gives way gives way to both
+                    double size = BlowSize(ls);
+                    if (!struck.TryGetValue(i, out var hard))
+                        foreach (var its in struck.Values)
+                            if (its.Size > 0 && (hard == null || Math.Abs(Math.Log(its.Size / size)) < Math.Abs(Math.Log(hard.Size / size)))) hard = its;
+                    moments.Add(hard != null && size > 0 ? new Moment(calm.Loads, false, hard, size / hard.Size) : new Moment(ls));
                     moments.Add(calm);
                 }
                 else moments.Add(new Moment(Seen(ls)));
@@ -87,7 +131,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var next = loads[i + 1];
                 var from = ls.Struck ? ls.After(0, _ => 0) : ls;
                 var to = next.Struck ? next.After(0, _ => 0) : next;
-                for (int s = 1; s <= between; s++) moments.Add(new Moment(Seen(StressJob.Between(from, to, s / (between + 1.0), next.Time - ls.Time)), null, true));
+                for (int s = 1; s <= between; s++) moments.Add(new Moment(Seen(StressJob.Between(from, to, s / (between + 1.0), next.Time - ls.Time)), true));
             }
 
             return (moments, every);
@@ -178,8 +222,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         {
             var moments = run.Moments;
             int count = moments.Count, nodes = model.Mesh.Nodes.Count;
-            double strength = model.Material.FatigueStrength > 0 ? model.Material.FatigueStrength : model.Material.Ultimate;
-            bool idle = 2 * result.Frames.Max(x => x.MaxVonMises) < Idle * strength;
+            bool idle = count / Fatigue.CyclesToFailure(model.Material, Math.Min(model.Material.Ultimate, 2 * result.Frames.Max(x => x.MaxVonMises))) < Idle;
             int most = idle ? SolvedRoughly : direct ? MostSolved : MostSolvedSlowly;
             if (count < 2) return;
             var samples = Samples(run);
@@ -198,9 +241,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     var em = model.Beside();
                     var moment = moments[start + i];
                     at(em, moment.Loads);
-                    var lc = CaseOf(moment.Loads, relief, joints: true);
-                    lc.Swing = moment.Swing;
-                    f[i] = em.LoadVector(lc, out _, out _);
+                    f[i] = moment.VectorOn(em, relief);
                     warm[start + i] = (3 * mat.Lame + 2 * mat.ShearModulus) * em.ThermalStrain;
                 });
                 for (int i = 0; i < size; i++)

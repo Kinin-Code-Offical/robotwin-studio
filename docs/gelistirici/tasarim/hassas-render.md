@@ -173,13 +173,17 @@ Sıvılı iki hazır dünya Otomatik'te 14 ve 16 dakika sürüyordu. Sıvının 
 
 - **Vurulan parça esner.** Yarım sinüs rijit parçanındır. Parça kendi kipleriyle temas yayının üstünde adımlanır: kütle (J/((1 + e)·v), eklemlerin getirdiğiyle
   birlikte) yaya v ile gelir, parça bükülerek yol verir, kuvvet düşüp uzar. Robotun 0,5 g'lık pervanesi duvara değince 740 N, 68 µs yazılıyordu; 1,6 N, 33 ms.
-- **Yumuşayan darbe bağlı parçalara geçer.** Vurulan parçalar önce çözülür; öbürleri aynı momentumu onun süresiyle alır (aynı robotta motor 173 → 1 MPa).
+- **Bağlı parçalar birlikte esner** (`PartAssembly`, `StressJob.Joined.cs`). Her parçanın serbest kipleri ile eklem yerlerinde kiplerinin dışında verdiği yol bir kez çıkarılır
+  (artık esneklikli serbest arayüz kipleri: MacNeal 1971, Rubin 1975); darbe anındaki duruşla eklemlerde birleştirilip montajın kendi kipleri bulunur. Temas yayı
+  bunlara karşı adımlanır, her parçaya eklemlerinin o anki kuvveti ve kendi salınımı döner. Teker bilyesinin kuvveti 730 → 480 N (taşıyan plaka eğiliyor), robotun
+  motoru 173 → 1 MPa. Rijit yüküyle dayanımının kırkta birine ulaşmayan an olduğu gibi alınır.
 
 Kuramla: serbest çubuğun ortasına darbede karşı yüz kiriş kiplerinin %5'i içinde (ilk periyodun 0,3, 0,8 ve 2,5 katı süreyle), bir kenara inen çubukta %3'ü içinde,
 bilyenin kuvveti Hertz'in %2'si içinde.
 
-Kalan: yalnız vurulan parçanın esnemesi sayılır; sert bir parçanın arkasındaki esnek parçanın (arabanın teker bilyesini tutan plaka) verdiği yol sayılmaz, orada kuvvet
-fazladır. Köşeli cisimlerin temas süresi malzeme çiftinin tek bir sertliğinden gelir (çelik 2·10⁶ N/m), köşenin ya da yüzün biçiminden değil. Canlı kırılma salınımı saymaz.
+İki yarım çubuk tek çubuk gibi: kuvvet 674'e karşı 675 N, gerilme %2, ilk üç eğilme kipi %4 içinde.
+
+Kalan: darbe sırasında montajın değdiği öbür yerler (arabanın yerdeki tekerleri) yay sayılmaz. Köşeli cisimlerin temas süresi malzeme çiftinin tek bir sertliğinden gelir (çelik 2·10⁶ N/m), köşenin ya da yüzün biçiminden değil. Canlı kırılma salınımı saymaz.
 
 ## Altıncı dilim: yorulma ve titreşim
 
@@ -207,8 +211,7 @@ Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı
 Her biri ayrı dilim; giriş koşulu yanında.
 
 1. **Havada yerel ince ızgara.** Yuvarlak ve ince parçaların çevresinde.
-2. **Bağlı parçaların ortak kipleri.** Darbede montajın kendi esnekliği: her parçanın serbest kipleri eklemlerde birleştirilir.
-3. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
+2. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
 
 ## Öğrenilmiş modelin yeri
 

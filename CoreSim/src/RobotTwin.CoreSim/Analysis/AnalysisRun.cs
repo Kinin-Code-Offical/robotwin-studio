@@ -455,6 +455,8 @@ namespace RobotTwin.CoreSim.Analysis
                 }
 
                 var models = new StressModels(parts.Values);   // [hf-render] equal parts share their mesh and their factor
+                if (result.Loads.Values.Any(l => l.Any(x => x.Joined.Count > 0)))
+                    models.Joined = new StressJob.JoinedParts(parts, result.Loads.Values.SelectMany(l => l).SelectMany(l => l.Joined).Select(j => j.Blow), p => StressJob.ResponseOf(p, s, models, cancel), cancel);   // [montaj-kipleri]
                 // [darbe-yuku] the parts that were struck first: how they gave way is what those joined to them feel
                 bool Hit(string id) => result.Loads.TryGetValue(id, out var its) && its.Any(l => l.Blows.Any(b => b.Mass > 0));
                 var solved = new Dictionary<string, StressResult>(StringComparer.Ordinal);

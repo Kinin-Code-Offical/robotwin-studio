@@ -158,7 +158,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// joint's anchor when it lies where the two parts meet, else the middle of that place. A fixed joint holds the same
         /// wherever its anchor is, so one made without an anchor has it anywhere, and its load entered the part there.
         /// </summary>
-        private static Vec3 Meeting(SceneBody body, SceneBody other, Vec3 anchor)
+        internal static Vec3 Meeting(SceneBody body, SceneBody other, Vec3 anchor)
         {
             if (!(body.EffectiveShape is { } own) || !(other.EffectiveShape is { } its)) return anchor;
             var a = own.WorldBounds(Vec3.Zero, Quat.Identity);

@@ -437,7 +437,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>Kr φ = λ Mr φ for small symmetric matrices: Cholesky of Mr, Jacobi on L⁻¹ Kr L⁻ᵀ; λ ascending, φ M-normalised in columns.</summary>
-        private static bool GeneralisedEigen(double[] kr, double[] mr, int q, double[] lambda, double[,] phi)
+        internal static bool GeneralisedEigen(double[] kr, double[] mr, int q, double[] lambda, double[,] phi)
         {
             var l = new double[q * q];
             for (int i = 0; i < q; i++)

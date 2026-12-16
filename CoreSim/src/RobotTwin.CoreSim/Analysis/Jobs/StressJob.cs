@@ -49,6 +49,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// <summary>[darbe-yuku] The blows of the parts solved so far, as their own give made them: what they pass on to the parts joined to them.</summary>
         internal StressJob.BlowBook Blows { get; } = new StressJob.BlowBook();
 
+        /// <summary>[montaj-kipleri] The run's blows on parts joined together (null: none, or parts asked about alone).</summary>
+        internal StressJob.JoinedParts? Joined { get; set; }
+
         private readonly Dictionary<PartGeometry, PartGeometry> _first = new Dictionary<PartGeometry, PartGeometry>();
         private readonly Dictionary<PartGeometry, int> _left = new Dictionary<PartGeometry, int>();
         private readonly Dictionary<PartGeometry, (TetMesh Mesh, ElasticModel Model)> _made = new Dictionary<PartGeometry, (TetMesh, ElasticModel)>();
@@ -72,7 +75,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
         internal void Keep(PartGeometry part, TetMesh mesh, ElasticModel model)
         {
-            if (_first.TryGetValue(part, out var first) && _left[first] > 1) _made[first] = (mesh, model);
+            if (_first.TryGetValue(part, out var first) && (_left[first] > 1 || Joined != null)) _made[first] = (mesh, model);
         }
 
         /// <summary>[darbe-yuku] What <paramref name="make"/> makes for the first of a kind, for every one of them.</summary>
@@ -309,12 +312,43 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
         }
 
+        /// <summary>[montaj-kipleri] A part meshed and factored as its stress will ask for it, for the blows on the parts it is joined to.</summary>
+        internal static BlowResponse? ResponseOf(PartGeometry part, AnalysisSettings s, StressModels models, CancellationToken cancel)
+        {
+            if (part.IsStatic) return null;
+            return models.Once(part, () =>
+            {
+                var mat = StructuralMaterial.For(part.MaterialName);
+                double tol = ToleranceOf(s);
+                ElasticModel On(TetMesh its)
+                {
+                    var m = new ElasticModel(its, mat.Clone()) { Tolerance = tol };
+                    m.Assemble(cancel);
+                    return m;
+                }
+
+                var made = models.Of(part);
+                var mesh = made?.Mesh ?? TetMesh.FromSolid(part.Solid, CellOf(part, s), 2);
+                var model = made?.Model.Beside() ?? On(mesh);
+                if (made == null) models.Keep(part, mesh, model.Beside());
+                return new BlowResponse(part.Solid, mesh, model.Beside(), true, On, mat.Yield, s, cancel);
+            });
+        }
+
+        private static double CellOf(PartGeometry part, AnalysisSettings s)
+        {
+            var size = part.Solid.Bounds.Size;
+            return s.StressElementSize > 0 ? s.StressElementSize : Math.Pow(Math.Max(1e-12, size.X * size.Y * size.Z) / Math.Max(50, s.StressTargetCells), 1.0 / 3);
+        }
+
+        // Relative CG residual by accuracy: thin parts are ill-conditioned, and 1e-6 already gives
+        // stresses within a fraction of a percent of the 1e-8 reference.
+        private static double ToleranceOf(AnalysisSettings s) => s.Accuracy switch { AccuracyPreset.Reference => 1e-8, AccuracyPreset.Fine => 1e-7, _ => 1e-6 };
+
         private static StressResult RunTet(PartGeometry part, StructuralMaterial mat, AnalysisSettings s, StressResult result, IReadOnlyList<LoadSample> loads, List<int> instants,
             CancellationToken cancel, Action<double>? progress, StressModels? models)
         {
-            var size = part.Solid.Bounds.Size;
-            double vol = Math.Max(1e-12, size.X * size.Y * size.Z);
-            double h = s.StressElementSize > 0 ? s.StressElementSize : Math.Pow(vol / Math.Max(50, s.StressTargetCells), 1.0 / 3);
+            double h = CellOf(part, s);
             var made = models?.Of(part);
             var mesh = made?.Mesh ?? TetMesh.FromSolid(part.Solid, h, 2);
             if (mesh.Elements.Count == 0)
@@ -324,9 +358,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
 
             result.Method = "tet";
-            // Relative CG residual by accuracy: thin parts are ill-conditioned, and 1e-6 already gives
-            // stresses within a fraction of a percent of the 1e-8 reference.
-            double tol = s.Accuracy switch { AccuracyPreset.Reference => 1e-8, AccuracyPreset.Fine => 1e-7, _ => 1e-6 };
+            double tol = ToleranceOf(s);
             double baseYield = mat.Yield;
             bool relief = true;
             ElasticModel On(TetMesh its)
@@ -348,11 +380,12 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             StressFrame[] frames = Array.Empty<StressFrame>();
 
             // [darbe-yuku] each instant's loads; at a blow those of the moment the part is strained most, with how it swings then
-            var asked = instants.Select(i => (Loads: loads[i], Swing: (SwingLoad?)null, Told: (BlowTold?)null)).ToArray();
+            var asked = instants.Select(i => (Loads: loads[i], Swing: (SwingLoad?)null, More: (FemLoadCase?)null, Told: (BlowTold?)null)).ToArray();
             Blows();
             FemLoadCase CaseAt(int k)
             {
                 var lc = CaseOf(asked[k].Loads, relief, joints: true);
+                if (asked[k].More is { } more) lc.Include(more);
                 lc.Swing = asked[k].Swing;
                 return lc;
             }
@@ -395,17 +428,43 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 if (!asked.Any(a => a.Loads.Struck)) return;
                 BlowResponse Make() => new BlowResponse(part.Solid, mesh, model.Beside(), relief, On, baseYield, s, cancel);
                 var blow = models?.Once(part, Make) ?? Make();
+                // [montaj-kipleri] the blows on what it is joined to, each worked out once for every part, before the cores share the moments
+                var joined = models?.Joined;
+                var light = new bool[asked.Length];
+                if (joined != null)
+                {
+                    // what a rigid part's loads do not strain to a fortieth of its strength no swing brings to a twentieth: taken as it is
+                    Shared(asked.Length, s, cancel, k =>
+                    {
+                        var ls = asked[k].Loads;
+                        if (!ls.Struck || ls.Joined.Count == 0) return;
+                        var em = blow.Beside();
+                        At(em, ls);
+                        light[k] = 2 * BlowResponse.Largest(blow.StressOf(em, ls), Array.Empty<double[]>(), Array.Empty<double>()) < HardFrom * baseYield;
+                    });
+                    for (int k = 0; k < asked.Length; k++)
+                        if (!light[k])
+                            foreach (var (its, _) in asked[k].Loads.Joined) joined.Solve(its);
+                }
+
                 Shared(asked.Length, s, cancel, k =>
                 {
                     var ls = asked[k].Loads;
-                    if (!ls.Struck) return;
+                    if (!ls.Struck || light[k]) return;
                     var em = blow.Beside();
                     At(em, ls);
-                    asked[k] = blow.Worst(em, ls, models?.Blows);
+                    if (joined != null && ls.Joined.Count > 0 && WorstJoined(blow, em, ls, part.ObjectId, joined, cancel) is { } hard)
+                    {
+                        asked[k] = hard;
+                        return;
+                    }
+
+                    var (worst, swing, told) = blow.Worst(em, ls, models?.Blows);
+                    asked[k] = (worst, swing, null, told);
                 });
 
                 // and its other blows, which the parts joined to it may be asked about
-                if (models == null) return;
+                if (models == null || joined != null) return;
                 var solved = new HashSet<int>(instants);
                 var others = Enumerable.Range(0, loads.Count).Where(i => !solved.Contains(i) && loads[i].Blows.Any(b => b.Mass > 0)).OrderByDescending(i => loads[i].Magnitude).ThenBy(i => i).Take(MostBlows).ToArray();
                 Shared(others.Length, s, cancel, k =>
@@ -641,9 +700,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 if (s.StressMeshCheck && !result.MeshChosen) MeshConvergence(part, mat, s, result, critCase, relief, result.Frames[ci].MaxVonMises, cancel);
             }
 
-            var hit = new Dictionary<int, Moment>();
+            var hit = new Dictionary<int, HardBlow>();
             for (int k = 0; k < asked.Length; k++)
-                if (loads[instants[k]].Struck) hit[instants[k]] = new Moment(asked[k].Loads, asked[k].Swing);
+                if (loads[instants[k]] is { Struck: true } ls) hit[instants[k]] = new HardBlow(ls.After(0, _ => 0), asked[k].Loads, asked[k].More, asked[k].Swing, BlowSize(ls));
             Wear(model, relief, relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed, model.PrepareDirect(relief, cancel, s.Cores), MomentsOf(loads, hit, MostBetween), At, result, s, cancel);
             if (s.StressModal) AddModal(model, relief, result, cancel);
             return result;
@@ -838,7 +897,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             });
             result.Frames.AddRange(beamFrames);
 
-            WearBeam(() => new BeamModel(start, end, elements, section, mat, up), MomentsOf(loads, new Dictionary<int, Moment>(), MostBetweenInABeam), mat, result, s, cancel);
+            WearBeam(() => new BeamModel(start, end, elements, section, mat, up), MomentsOf(loads, new Dictionary<int, HardBlow>(), MostBetweenInABeam), mat, result, s, cancel);
             return result;
         }
     }
