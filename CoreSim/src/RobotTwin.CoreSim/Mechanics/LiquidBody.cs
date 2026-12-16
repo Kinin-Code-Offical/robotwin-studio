@@ -77,6 +77,16 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = -3; k <= 3; k++)
                 sum += W(Math.Sqrt(i * i + j * j + k * k) * spacing);
             LatticeSum = sum;
+            double even = 0;
+            for (int i = -3; i <= 3; i++)
+            for (int j = -3; j <= 3; j++)
+            for (int k = -3; k <= 3; k++)
+            {
+                double r = Math.Sqrt(i * i + j * j + k * k) * spacing;
+                if (r > 0) even -= Wd(r) * r / (3 * sum);
+            }
+
+            _evenAtRest = even;
             Mass = kind.Density / sum;
             // A(z) = ∫∫ W over the plane at height z = 2π ∫_z^h W(r) r dr;  Φ(d) = ∫_d^h A(z) dz (the share of the
             // kernel beyond a flat wall at distance d).
@@ -96,6 +106,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 _phi[t] = t == Table ? 0 : _phi[t + 1] + 0.5 * (_area[t] + _area[t + 1]) * (_h / Table);
                 double z1 = _h * (t + 1) / Table;
                 _visc[t] = t == Table ? 0 : _visc[t + 1] + 2 * Math.PI * 0.5 * (W(z) + W(z1)) * (_h / Table);
+                _across[t] = t == Table ? 0 : _across[t + 1] + 2 * Math.PI * 0.5 * (z * z * W(z) + z1 * z1 * W(z1)) * (_h / Table);
             }
 
             // Wall adhesion profile: G(z) = ∫_z^h sin(π r/h) dr = (h/π)(1 + cos(π z/h)); pull(d) = 2π ∫_d^h z G(z) dz.
@@ -108,6 +119,80 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private readonly double[] _visc = new double[Table + 1];
+
+        // [sivi-yonsuz-basinc] a wall's share of the stress across it, 2π ∫_d^h z² W(z) dz, and a particle's own in the rest lattice
+        private readonly double[] _across = new double[Table + 1];
+        private readonly double _evenAtRest;
+        private double[] _even = Array.Empty<double>();
+
+        /// <summary>[sivi-yonsuz-basinc] How far round a particle its neighbours may lie to one side before its pushes are left as they are (a spray, an edge).</summary>
+        private const double EvenReach = 0.6;
+
+        /// <summary>
+        /// [sivi-yonsuz-basinc] From how full a surrounding (of the rest lattice's) a particle's pushes begin to be evened and where they are in full;
+        /// and how far its neighbours may lie to one side (its density's slope, a spacing) with them in full, none at twice that.
+        /// </summary>
+        private const double FullFrom = 0.8, FullAt = 0.92, LeanAt = 0.1;
+
+        private double WallAcross(double d)
+        {
+            double u = Math.Max(0, Math.Min(_h, d)) / _h * Table;
+            int t = Math.Min(Table - 1, (int)u);
+            return _across[t] + (_across[t + 1] - _across[t]) * (u - t);
+        }
+
+        /// <summary>
+        /// [sivi-yonsuz-basinc] The pressure's pushes made as strong one way as another. A pair pushes along its own line, so what a particle's pushes
+        /// pass is λ·S with S = Σ −W′/r·(m/ρ₀)·r⊗r, the arrangement of its neighbours, and an arrangement that has been sheared passes more one
+        /// way than another: water between narrow walls, its particles in rows, held shear as a heap of grains does and stood still 25 to 60 %
+        /// off its level. With each particle's pressure times the inverse of its S the stress is λ alone. A wall takes its share across it
+        /// (its half of the kernel); along it there is nothing beyond to pass any, so the neighbours along the wall pass it all.
+        /// What is kept is λ·(S⁻¹ − 1), to the second order in S − 1.
+        /// </summary>
+        private void Even(int i, double lam, double lean, double sxx, double syy, double szz, double sxy, double syz, double szx)
+        {
+            int e = 6 * i;
+            if (lam == 0)
+            {
+                Array.Clear(_even, e, 6);
+                return;
+            }
+
+            double wall = Mass / (_s3 * RestDensity), full = sxx + syy + szz;
+            for (int s = 0; s < Slots; s++)
+            {
+                int ws = i * Slots + s;
+                if (_wb[ws] == -1 || _wphi[ws] <= 0) continue;
+                double nx = _wn[3 * ws], ny = _wn[3 * ws + 1], nz = _wn[3 * ws + 2], across = wall * WallAcross(_wd[ws]);
+                full += across + 2 * wall * _wphi[ws];
+                sxx += across * nx * nx;
+                syy += across * ny * ny;
+                szz += across * nz * nz;
+                sxy += across * nx * ny;
+                syz += across * ny * nz;
+                szx += across * nz * nx;
+            }
+
+            // at a free surface nothing lies on one side, and nothing is to be passed there: only a particle with liquid or wall all round is evened
+            // (evened there too, a surface pulled itself in: a puddle on PLA stood 4.5 mm high for 3.3)
+            double share = Math.Max(0, Math.Min(1, (full / (3 * _evenAtRest) - FullFrom) / (FullAt - FullFrom))) * Math.Max(0, Math.Min(1, 2 - lean / LeanAt));
+            if (share == 0)
+            {
+                Array.Clear(_even, e, 6);
+                return;
+            }
+
+            lam *= share;
+            double k = 1 / _evenAtRest;
+            double xx = k * sxx - 1, yy = k * syy - 1, zz = k * szz - 1, xy = k * sxy, yz = k * syz, zx = k * szx;
+            double size = Math.Sqrt(xx * xx + yy * yy + zz * zz + 2 * (xy * xy + yz * yz + zx * zx)), second = size > EvenReach ? 0 : 1, keep = size > EvenReach ? lam * EvenReach / size : lam;
+            _even[e] = keep * (-xx + second * (xx * xx + xy * xy + zx * zx));
+            _even[e + 1] = keep * (-yy + second * (xy * xy + yy * yy + yz * yz));
+            _even[e + 2] = keep * (-zz + second * (zx * zx + yz * yz + zz * zz));
+            _even[e + 3] = keep * (-xy + second * (xx * xy + xy * yy + zx * yz));
+            _even[e + 4] = keep * (-yz + second * (xy * zx + yy * yz + yz * zz));
+            _even[e + 5] = keep * (-zx + second * (xx * zx + xy * yz + zx * zz));
+        }
 
         /// <summary>∫ over the half-space beyond a wall at distance d of −W'(r)/r: the wall's share of the viscous Laplacian.</summary>
         private double WallViscous(double d)
@@ -1048,6 +1133,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double wallScale = m / (_s3 * rho0);
             double w0 = W(0);
             double tol = CompressionTolerance;
+            if (_even.Length < 6 * n) _even = new double[2 * _x.Length];
             int cap = tol > 0 ? Math.Max(iterations, MaxIterations) : iterations;
             LastIterations = cap;
             for (int it = 0; it < cap; it++)
@@ -1060,6 +1146,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         int k = 3 * i;
                         double px = _p[k], py = _p[k + 1], pz = _p[k + 2];
                         double sum = w0, gx = 0, gy = 0, gz = 0, g2 = 0;
+                        double sxx = 0, syy = 0, szz = 0, sxy = 0, syz = 0, szx = 0;   // [sivi-yonsuz-basinc]
                         int cnt = _nbCount[i], b0 = i * MaxNeighbours;
                         for (int a = 0; a < cnt; a++)
                         {
@@ -1074,6 +1161,12 @@ namespace RobotTwin.CoreSim.Mechanics
                             double f = wdr / r * m / rho0;
                             _nbw[b0 + a] = f;   // the correction below is at the same positions
                             double ex = f * dx, ey = f * dy, ez = f * dz;
+                            sxx -= ex * dx;
+                            syy -= ey * dy;
+                            szz -= ez * dz;
+                            sxy -= ex * dy;
+                            syz -= ey * dz;
+                            szx -= ez * dx;
                             gx += ex;
                             gy += ey;
                             gz += ez;
@@ -1094,6 +1187,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         _rho[i] = rho;
                         double c = Math.Max(0, rho / rho0 - 1);
                         _lam[i] = -c / (g2 + gx * gx + gy * gy + gz * gz + eps);
+                        Even(i, _lam[i], Math.Sqrt(gx * gx + gy * gy + gz * gz) * Spacing, sxx, syy, szz, sxy, syz, szx);
                     }
                 });
 
@@ -1143,9 +1237,12 @@ namespace RobotTwin.CoreSim.Mechanics
                                 dz = ez * scale;
                             }
 
-                            ux += f * dx;
-                            uy += f * dy;
-                            uz += f * dz;
+                            int p6 = 6 * i, q6 = 6 * j;
+                            double cxx = _even[p6] + _even[q6], cyy = _even[p6 + 1] + _even[q6 + 1], czz = _even[p6 + 2] + _even[q6 + 2];
+                            double cxy = _even[p6 + 3] + _even[q6 + 3], cyz = _even[p6 + 4] + _even[q6 + 4], czx = _even[p6 + 5] + _even[q6 + 5];
+                            ux += f * dx + w * (cxx * dx + cxy * dy + czx * dz);
+                            uy += f * dy + w * (cxy * dx + cyy * dy + cyz * dz);
+                            uz += f * dz + w * (czx * dx + cyz * dy + czz * dz);
                         }
 
                         for (int s = 0; s < Slots; s++)

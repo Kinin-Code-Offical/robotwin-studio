@@ -197,12 +197,15 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [vapour] The air closed in over a liquid: its container's walls all round it and something over it (a lid, a cap).
         /// Found by rays from its surface: one up to the cover (half a metre at most), eight across at half that height to the
         /// walls; open on any side, or with nothing over it, it has none and evaporates into the room. Its volume is the
-        /// walls' mean circle times the height to the cover.
+        /// walls' area there (64 rays) times the height to the cover.
         /// </summary>
         public sealed class Headspace
         {
             public Vec3 Centre { get; internal set; }
+
+            /// <summary>The radius of a circle of its area.</summary>
             public double Radius { get; internal set; }
+
             public double Bottom { get; internal set; }
             public double Top { get; internal set; }
             public double Volume => Math.PI * Radius * Radius * Math.Max(0, Top - Bottom);
@@ -231,6 +234,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 p.Z >= Bottom && p.Z <= Top && (p.X - Centre.X) * (p.X - Centre.X) + (p.Y - Centre.Y) * (p.Y - Centre.Y) <= Radius * Radius;
         }
 
+        private readonly Dictionary<(long, long), double> _levels = new Dictionary<(long, long), double>();
+
         private readonly Dictionary<LiquidItem, Headspace?> _headspaces = new Dictionary<LiquidItem, Headspace?>();
 
         /// <summary>[vapour] A liquid's headspace now (see <see cref="Headspace"/>), or null when it evaporates into the room.</summary>
@@ -258,96 +263,284 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!Scene.Raycast(start, Vec3.UnitZ, 0.5, out var up, ground: false) || up.Body == null) return null;
             double reach = 3 * Math.Sqrt(Math.Max(l.Surface, l.Body.Spacing * l.Body.Spacing) / Math.PI) + 0.05;
             var middle = start + Vec3.UnitZ * (up.Distance / 2);
-            double sum = 0;
             SceneBody? vessel = null;
             for (int k = 0; k < 8; k++)
             {
                 double a = k * Math.PI / 4;
                 if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null) return null;
-                sum += side.Distance;
                 vessel ??= side.Body;
             }
 
-            return new Headspace { Centre = start, Radius = sum / 8, Bottom = top, Top = start.Z + up.Distance, Cover = up.Body, Vessel = vessel, Pressure = _pressure, AirPressure = _pressure };
+            // its area, ½∮r²dθ: a square bore's by eight rays' mean circle was 14 % over it, and so its gas's push
+            const int round = 64;
+            double squares = 0;
+            for (int k = 0; k < round; k++)
+            {
+                double a = k * 2 * Math.PI / round;
+                if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null) return null;
+                squares += side.Distance * side.Distance / round;
+            }
+
+            // [kapali-gaz] its level is its columns' mean: the highest particle's own hop of half a millimetre was a kilopascal in 50 mm of air
+            _levels.Clear();
+            double inv = 1 / l.Body.Spacing, level = 0;
+            for (int i = 0; i < l.Body.Count; i++)
+            {
+                if (!pool[i]) continue;
+                var q = l.Body.Position(i);
+                var column = ((long)Math.Floor(q.X * inv), (long)Math.Floor(q.Y * inv));
+                if (!_levels.TryGetValue(column, out double z) || q.Z > z) _levels[column] = q.Z;
+            }
+
+            foreach (double z in _levels.Values) level += z / _levels.Count;
+            level += l.Body.Spacing / 2;
+            return new Headspace
+            {
+                Centre = start, Radius = Math.Sqrt(squares), Bottom = Math.Min(level, start.Z + up.Distance), Top = start.Z + up.Distance,
+                Cover = up.Body, Vessel = vessel, Pressure = _pressure, AirPressure = _pressure,
+            };
         }
 
         /// <summary>[e-buhar-basinc] How far its cover may lift off where it came down before the gas goes out round it (m).</summary>
         internal const double LidSeat = 2e-4;
 
-        private readonly Dictionary<LiquidItem, (double Top, double T, double Air, double Volume, bool Vented)> _seals =
-            new Dictionary<LiquidItem, (double, double, double, double, bool)>();
+        /// <summary>[kapali-gaz] The gas shut in over a liquid, carried from step to step with its cover.</summary>
+        private sealed class ShutGasState
+        {
+            public SceneBody? Cover, Vessel;
+
+            /// <summary>The cover's underside and the liquid's level, each in its body's own frame (the world's without a body), and the level last measured.</summary>
+            public Vec3 CoverAt, LevelAt, LevelTo;
+
+            /// <summary>The least height a lid came down to, over the vessel (m); a piston has none.</summary>
+            public double Seat = double.PositiveInfinity;
+
+            /// <summary>It goes down inside the walls, with room round it: never lifted off, its gas goes by it.</summary>
+            public bool Piston;
+
+            public bool Vented;
+
+            /// <summary>The air and the vapour in it, p·V/T (Pa·m³/K); its temperature over the liquid's, the liquid's (K), and its volume last step.</summary>
+            public double Air, Vapour, Warm = 1, Liquid, Volume;
+
+            /// <summary>The way round a piston: Δp = LeakSlow·Q + LeakFast·Q² (viscous along it, its way in and out).</summary>
+            public double LeakSlow = double.PositiveInfinity, LeakFast;
+
+            /// <summary>The area its pressure pushes the cover over: to the middle of the room round it (m²).</summary>
+            public double Push;
+
+            /// <summary>The cover's speed over the vessel and the gas's push in the step before.</summary>
+            public double Speed, Force;
+
+            public bool Began;
+        }
+
+        private readonly Dictionary<LiquidItem, ShutGasState> _shut = new Dictionary<LiquidItem, ShutGasState>();
 
         /// <summary>
-        /// [e-buhar-basinc] A closed headspace's pressure: the air shut in under its cover when it came down (at the room's
-        /// pressure, less the vapour then in it) at its temperature and volume now, p·(T/T₀)·(V₀/V), and the vapour gathered
-        /// in it, ρ_v·(R/M)·T. A cover lifted more than <see cref="LidSeat"/> off where it came down lets it out (vented: the
-        /// room's pressure); come down again, it shuts the air in afresh. Its temperature is the liquid's.
+        /// [e-buhar-basinc] [kapali-gaz] Measured each thermal step: what closes a headspace (a lid on its rim, a piston in its bore with the room
+        /// round it, or nothing: a cover over a gap), its liquid's level and the vapour gathered in it. Its pressure is carried in every
+        /// physics step (<see cref="PressLids"/>). Kept for the 50 ms of a thermal step, a piston on 50 mm of air, which swings with
+        /// a period of 35 ms, was pushed on by what it had compressed half a swing before, and left its bore at 1200 m/s.
         /// </summary>
-        private void Pressurise(LiquidItem l, Headspace hs, double vapour, double molarMass)
+        private void ShutGas(LiquidItem l, Headspace hs, double vapourKg)
         {
-            if (!Seated(hs))
-            {
-                // a cover over a gap (a lid held over the rim, tilted on it): the gas goes out round it
-                _seals.Remove(l);
-                hs.Vented = true;
-                hs.Pressure = hs.AirPressure = _pressure;
-                hs.VapourPressure = 0;
-                return;
-            }
+            _shut.TryGetValue(l, out var gas);
+            if (gas != null && !ReferenceEquals(gas.Cover, hs.Cover)) gas = null;
+            if (gas == null) _shut[l] = gas = new ShutGasState { Cover = hs.Cover, Vented = true };
+            gas.Vapour = vapourKg * 8.314462 / Math.Max(l.Body.Kind.MolarMass, 1e-6);
+            gas.Liquid = l.T + 273.15;
+            gas.Vessel = hs.Vessel;
+            gas.CoverAt = Within(hs.Cover, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top));
+            gas.LevelTo = Within(hs.Vessel, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Bottom));
+            if (gas.Vented) gas.LevelAt = gas.LevelTo;
+            // air thinner than the liquid's particles are apart is not told from their ripple: the liquid itself is under the cover
+            if (hs.Top - hs.Bottom < l.Body.Spacing || !Closed(hs, gas)) Vent(hs, gas);
+            else if (gas.Vented && (gas.Piston || Height(gas) <= gas.Seat + LidSeat)) Shut(hs, gas);
+            if (!gas.Vented) Read(hs, gas);
+        }
 
-            double tk = l.T + 273.15, pv = vapour * 8.314462 / Math.Max(molarMass, 1e-6) * tk;
-            if (!_seals.TryGetValue(l, out var seal) || seal.Vented && hs.Top <= seal.Top + LidSeat)
-                _seals[l] = seal = (seal.Vented ? seal.Top : hs.Top, tk, _pressure - pv, hs.Volume, false);
-            if (hs.Top > seal.Top + LidSeat)
-            {
-                _seals[l] = (seal.Top, seal.T, seal.Air, seal.Volume, true);
-                hs.Vented = true;
-                hs.Pressure = hs.AirPressure = _pressure;
-                hs.VapourPressure = 0;
-                return;
-            }
+        private static Vec3 Within(SceneBody? b, Vec3 p) => b == null ? p : b.Orientation.InverseRotate(p - b.Position);
 
-            hs.AirPressure = seal.Air * (tk / seal.T) * (seal.Volume / Math.Max(hs.Volume, 1e-12));
-            hs.VapourPressure = pv;
-            hs.Pressure = hs.AirPressure + pv;
+        private static Vec3 At(SceneBody? b, Vec3 local) => b == null ? local : b.Position + b.Orientation.Rotate(local);
+
+        /// <summary>How high the cover's underside stands over the vessel (its own point at the liquid's level when measured).</summary>
+        private static double Height(ShutGasState g) => At(g.Cover, g.CoverAt).Z - (g.Vessel?.Position.Z ?? 0);
+
+        private static double Room(Headspace hs, ShutGasState g) => Math.PI * hs.Radius * hs.Radius * Math.Max(1e-4, At(g.Cover, g.CoverAt).Z - At(g.Vessel, g.LevelAt).Z);
+
+        private void Vent(Headspace hs, ShutGasState g)
+        {
+            g.Vented = hs.Vented = true;
+            g.Began = false;
+            g.Force = 0;
+            hs.Pressure = hs.AirPressure = _pressure;
+            hs.VapourPressure = 0;
+        }
+
+        /// <summary>The air shut in is at the room's pressure with the vapour in it, as warm as the liquid.</summary>
+        private void Shut(Headspace hs, ShutGasState g)
+        {
+            g.Vented = hs.Vented = false;
+            if (!g.Piston) g.Seat = Math.Min(g.Seat, Height(g));
+            g.Volume = Room(hs, g);
+            g.Warm = 1;
+            g.Air = _pressure * g.Volume / g.Liquid - g.Vapour;
+            g.Began = false;
+            g.Force = 0;
+        }
+
+        private static void Read(Headspace hs, ShutGasState g)
+        {
+            hs.Top = At(g.Cover, g.CoverAt).Z;
+            hs.Bottom = Math.Min(hs.Top, At(g.Vessel, g.LevelAt).Z);
+            hs.VapourPressure = g.Vapour * g.Liquid * g.Warm / g.Volume;
+            hs.AirPressure = g.Air * g.Liquid * g.Warm / g.Volume;
+            hs.Pressure = hs.AirPressure + hs.VapourPressure;
         }
 
         /// <summary>
-        /// [e-buhar-basinc] Whether a headspace's cover rests on its vessel all round: eight rays across from just under the
-        /// cover (half a millimetre) all meet the vessel's wall. Over a gap they get out under it.
+        /// [e-buhar-basinc] Whether a headspace's cover closes its vessel: thirty-two rays across from just under the cover all meet the vessel's
+        /// wall (over a gap they get out under it). [bosluklu-piston] Where the wall goes on up beside the cover it is a piston, and the
+        /// gas goes by it through the room between them, g wide: slowly along it, Δp = 12μQ∫dz/g³ over its way round, and with
+        /// its way in and out, 1.5·ρu²/2.
         /// </summary>
-        private bool Seated(Headspace hs)
+        private bool Closed(Headspace hs, ShutGasState gas)
         {
-            var from = new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top - 5e-4);
-            double reach = 1.5 * hs.Radius + 0.01;
-            for (int k = 0; k < 8; k++)
+            var from = new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top - LidSeat);
+            const int rays = 32;
+            double reach = 1.5 * hs.Radius + 0.01, flows = 0, open = 0;
+            int beside = 0;
+            var shape = hs.Cover?.EffectiveShape;
+            for (int k = 0; k < rays; k++)
             {
-                double a = k * Math.PI / 4;
-                if (!Scene.Raycast(from, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null || ReferenceEquals(side.Body, hs.Cover)) return false;
+                double a = (k + 0.5) * 2 * Math.PI / rays;
+                var across = new Vec3(Math.Cos(a), Math.Sin(a), 0);
+                if (!Scene.Raycast(from, across, reach, out var side, ground: false) || side.Body == null || ReferenceEquals(side.Body, hs.Cover)) return false;
+                if (hs.Cover is not { } cover || shape is not { HasSolid: true } || side.Body.EffectiveShape is not { HasSolid: true } walls) continue;
+                // how wide the room between them is at a height over the cover's underside; none where the wall has ended (the rim), or the cover has (its top, a neck)
+                bool Between(double z, out double room)
+                {
+                    var at = side.Point + Vec3.UnitZ * (LidSeat + z);
+                    room = 0;
+                    if (!side.Body.SignedDistanceSolid(walls, side.Body.Orientation.InverseRotate(at + across * 2e-4 - side.Body.Position), 1e-3, out double wall, out _) || wall > 0) return false;
+                    if (!cover.SignedDistanceSolid(shape, cover.Orientation.InverseRotate(at - cover.Position), 5e-3, out room, out var off) || room > 4e-3) return false;
+                    if (Math.Abs(cover.Orientation.Rotate(off).Z) > 0.7) return false;   // over its edge
+                    room = Math.Max(1e-6, room);
+                    return true;
+                }
+
+                double along = 0, least = double.PositiveInfinity, done = 0, room = 0;
+                for (double z = 0.5e-3; z < 0.1; z *= 1.25)
+                {
+                    if (!Between(z, out double wide))
+                    {
+                        if (done == 0) break;
+                        double lo = done, hi = z;
+                        for (int it = 0; it < 6; it++)
+                        {
+                            double mid = (lo + hi) / 2;
+                            if (Between(mid, out _)) lo = mid;
+                            else hi = mid;
+                        }
+
+                        along += (lo - done) / (room * room * room);
+                        break;
+                    }
+
+                    along += (z - done) / (wide * wide * wide);
+                    least = Math.Min(least, wide);
+                    (done, room) = (z, wide);
+                }
+
+                if (!(along > 0)) continue;
+                beside++;
+                double wall = side.Distance * 2 * Math.PI / rays / Math.Max(0.2, Math.Abs(side.Normal.Dot(across)));   // the wall's length in this ray's share
+                flows += wall / along;
+                open += wall * least;
             }
 
+            gas.Piston = beside > rays / 2;
+            gas.Push = Math.PI * hs.Radius * hs.Radius - (gas.Piston ? open / 2 : 0);
+            if (gas.Piston)
+            {
+                double mu = 1.81e-5 * Math.Pow(gas.Liquid / 293.15, 0.7), rho = _pressure * 0.02896 / (8.314462 * gas.Liquid);
+                gas.LeakSlow = 12 * mu / flows;
+                gas.LeakFast = 1.5 * rho / (2 * open * open);
+            }
+            else gas.LeakSlow = double.PositiveInfinity;
             return true;
         }
 
         /// <summary>
-        /// [e-buhar-basinc] Each closed headspace's gas presses its cover up by its pressure over the room's across its area
-        /// (pulls it down when lower: a cooled pot's lid sticks), and its vessel down as much.
+        /// [e-buhar-basinc] [kapali-gaz] Each closed headspace's gas over the step: pressed together or let out by its cover it warms or cools as
+        /// p·V^γ holds, gives that warmth to the walls and the liquid at the pace still gas conducts it (α·((2.405/R)² + (π/H)²)), and goes
+        /// by a piston through the room round it. It presses its cover up by its pressure over the room's across its area (pulls it down when
+        /// lower: a cooled pot's lid sticks), and its vessel down as much. A lid lifted more than <see cref="LidSeat"/> lets it out (vented:
+        /// the room's pressure); come down again, it shuts the air in afresh.
         /// </summary>
-        private void PressLids()
+        private void PressLids(double h)
         {
-            foreach (var hs in _headspaces.Values)
+            foreach (var (l, gas) in _shut)
             {
-                if (hs?.Cover is not { } cover || hs.Vented || cover.IsStatic) continue;
-                double dp = hs.Pressure - _pressure;
-                if (dp == 0 || !double.IsFinite(dp)) continue;
-                var f = Vec3.UnitZ * (dp * Math.PI * hs.Radius * hs.Radius);
+                if (!_headspaces.TryGetValue(l, out var hs) || hs?.Cover is not { } cover) continue;
+                if (!gas.Piston && !double.IsInfinity(gas.Seat))
+                {
+                    double off = Height(gas) - gas.Seat;
+                    if (off > LidSeat) Vent(hs, gas);
+                    else if (gas.Vented || off < -2e-5) Shut(hs, gas);   // it has come down, or is still coming: what it pushes out goes round it
+                }
+
+                if (gas.Vented) continue;
+                gas.LevelAt += (gas.LevelTo - gas.LevelAt) * (1 - Math.Exp(-h / 0.2));   // its ripple is no change of volume
+                // its gas halfway through the step, where its cover will be by its speed: taken where the cover stands, a piston's swing on its
+                // air grew by a thirtieth each time
+                var point = At(cover, gas.CoverAt);
+                double speed = cover.PointVelocity(point).Z - (gas.Vessel?.PointVelocity(point).Z ?? 0);
+                double area = Math.PI * hs.Radius * hs.Radius, volume = Math.Max(1e-4 * area, Room(hs, gas) + area * speed * h / 2), held = gas.Air + gas.Vapour, let = 1;
+                const double g = 1.4;
+                gas.Warm *= Math.Pow(gas.Volume / volume, g - 1);
+                gas.Volume = volume;
+                double t = gas.Liquid * gas.Warm, height = volume / area, across = 2.405 / hs.Radius, up = Math.PI / height;
+                double spread = 2.2e-5 * Math.Pow(t / 300, 1.8) * 101325 / Math.Max(1e3, hs.Pressure);
+                gas.Warm = 1 + (gas.Warm - 1) * Math.Exp(-h * spread * (across * across + up * up));
+                double p = held * gas.Liquid * gas.Warm / volume, over = p - _pressure;
+                if (gas.Piston && over != 0 && gas.LeakSlow < 1e15)
+                {
+                    // what goes by in the step with the pressure left after it, Δp − (γp/V)·h·Q = a·Q + b·Q²: the loosest piston's does not overshoot
+                    double slow = gas.LeakSlow + g * p / volume * h, off = Math.Abs(over);
+                    double q = 2 * off / (slow + Math.Sqrt(slow * slow + 4 * gas.LeakFast * off));
+                    double ratio = (p - Math.Sign(over) * g * p / volume * h * q) / p;
+                    double kept = Math.Pow(ratio, 1 / g);
+                    gas.Air -= held * (1 - kept);
+                    gas.Warm *= ratio / kept;
+                    p *= ratio;
+                    over = p - _pressure;
+                    let = 1 + g * p / volume * h * q / Math.Max(1, Math.Abs(over));
+                }
+
+                Read(hs, gas);
+                if (cover.IsStatic || !double.IsFinite(over)) continue;
+                double give = 1 / cover.Mass + (hs.Vessel is { IsStatic: false } v ? 1 / v.Mass : 0);
+                // a light lid on little gas would swing faster than the step: its push counts too what moved it in the last step beside the gas (its
+                // weight, what it rests on) and what the push itself will move it
+                double stiff = g * p * gas.Push * gas.Push / (volume * let), turn = stiff * give * h * h, f = over * gas.Push;
+                if (turn > 1 && gas.Began)
+                {
+                    double ahead = 0.5 * (1 - 1 / turn), rest = speed - gas.Speed - h * give * gas.Force;
+                    f = (f - ahead * stiff * h * rest) / (1 + ahead * turn);
+                }
+
+                (gas.Speed, gas.Force, gas.Began) = (speed, f, true);
+                if (f == 0) continue;
+                var force = Vec3.UnitZ * f;
                 Scene.Wake(cover);   // a lid at rest on its pot feels its steam
-                cover.AddForceAtPoint(f, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top));
-                Act(IdOfBody(cover) ?? InteractionGraph.World, IdOfBody(hs.Vessel) ?? InteractionGraph.World, InteractionKind.Gas, PhysicsOperator.Lids, f.Length);   // [hf-cizge]
+                cover.AddForceAtPoint(force, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Top));
+                Act(IdOfBody(cover) ?? InteractionGraph.World, IdOfBody(hs.Vessel) ?? InteractionGraph.World, InteractionKind.Gas, PhysicsOperator.Lids, Math.Abs(f));   // [hf-cizge]
                 if (hs.Vessel is { IsStatic: false } vessel)
                 {
                     Scene.Wake(vessel);
-                    vessel.AddForceAtPoint(-f, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Bottom));
+                    vessel.AddForceAtPoint(-force, new Vec3(hs.Centre.X, hs.Centre.Y, hs.Bottom));
                 }
             }
         }
@@ -411,7 +604,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _headspaces[l] = hs;
             if (hs == null || !(hs.Volume > 0))
             {
-                _seals.Remove(l);   // [e-buhar-basinc] open to the room
+                _shut.Remove(l);   // [e-buhar-basinc] open to the room
                 return 0;
             }
 
@@ -424,7 +617,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             double vapour = Math.Max(0, kg) / hs.Volume;
-            Pressurise(l, hs, vapour, l.Body.Kind.MolarMass);   // [e-buhar-basinc]
+            ShutGas(l, hs, Math.Max(0, kg));   // [e-buhar-basinc]
             return l.Body.Kind.Vapour == null ? 0 : vapour;
         }
 

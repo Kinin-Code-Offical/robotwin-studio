@@ -63,9 +63,11 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [render] How water at rest presses on its tank's wall cell by cell (what the render colours a wetted surface with):
-        /// the cells together carry the wall's whole force (1.083 N, hydrostatic 1.058), and the pressure grows with depth as
-        /// ρ·g·d does. The particle solver's side pressure is not quite isotropic: 4–13 % over ρ·g·d in the lower half,
-        /// under it near the surface (and its middle presses harder than its corners, where two walls' density maps overlap).
+        /// the cells together carry the wall's whole force (1.09 N, hydrostatic 1.058), and the pressure grows with depth as
+        /// ρ·g·d does: from 4 % under it to 13 % over in the lower two thirds (and its middle presses harder than its corners, where two walls'
+        /// density maps overlap). The lowest cells, 2 to 10 mm over the floor, hold the lowest particles' push too, whose centres
+        /// lie at 2 mm: the water's down to the floor. [sivi-yonsuz-basinc] Before the solver's pressure was the same every way
+        /// the cells over them read 3–11 % too much and these 11 % too little.
         /// </summary>
         [Fact]
         public void TheWallsPressureMapIsHydrostatic()
@@ -105,12 +107,14 @@ namespace RobotTwin.CoreSim.Tests
             force /= samples;
             _out.WriteLine($"the map's cells together {total:F4} N, the wall's force {Math.Abs(force):F4} N, hydrostatic {998.2 * 9.81 * D * D * L / 2:F4} N");
             var bands = new System.Collections.Generic.List<(double P, double Rgd)>();   // [d21-1b]
+            int lowest = sums.Keys.Min();
             foreach (var kv in sums.OrderBy(k => k.Key))
             {
                 double z = H / 2 + (kv.Key + 0.5) * 2 * s, p = kv.Value / samples, rgd = 998.2 * 9.81 * Math.Max(0, D - z);
+                if (kv.Key == lowest) rgd = 998.2 * 9.81 * (z + s) * (D - (z + s) / 2) / (2 * s);   // down to the floor
                 _out.WriteLine($"  z {z * 1000:F0} mm: {p:F0} Pa (ρ·g·d {rgd:F0} Pa)");
                 if (z > 0.003 && z < 0.04) bands.Add((p, rgd));
-                if (z > 0.003 && z < 0.04) Assert.InRange(p, 0.8 * rgd, 1.2 * rgd);
+                if (z > 0.003 && z < 0.04) Assert.InRange(p, 0.85 * rgd, 1.15 * rgd);
                 if (sums.TryGetValue(kv.Key + 1, out double above) && z > 0.003 && z < 0.05) Assert.True(above / samples < p, "deeper presses harder");
             }
 

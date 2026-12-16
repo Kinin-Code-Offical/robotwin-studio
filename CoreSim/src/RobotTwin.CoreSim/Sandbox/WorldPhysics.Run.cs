@@ -83,7 +83,7 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Wings, () => StepWings(Step), () => TakeForces("kanatlar", EnergyAccount.Room));   // [aero] wings, tails, fins (Sandbox/WorldPhysics.Wings.cs)
             On(PhysicsOperator.Air3D, StepAir3D, () => TakeForces("3B hava", EnergyAccount.Room));   // [d3-8] the 3D air around the parts that fly in it
             On(PhysicsOperator.Gas, () => StepGas(Step, _stepSim), () => TakeForces("gaz", EnergyAccount.Fluid));   // [gas] vessels: burn, flow, thrust (Sandbox/WorldPhysics.Gas.cs)
-            On(PhysicsOperator.Lids, PressLids, () => TakeForces("buhar basıncı", EnergyAccount.Vapour));   // [e-buhar-basinc] a closed vessel's gas on its lid
+            On(PhysicsOperator.Lids, () => PressLids(Step), () => TakeForces("buhar basıncı", EnergyAccount.Vapour));   // [e-buhar-basinc] a closed vessel's gas on its lid
             On(PhysicsOperator.Chutes, StepChutes, () => TakeForces("paraşüt", EnergyAccount.Room));   // [launch] recovery parachutes
             On(PhysicsOperator.ConstantForces, StepConstantForces, () => TakeForces("sabit kuvvet", EnergyAccount.Room));   // [cforce] constant pushes and twists
             On(PhysicsOperator.TimedLoads, StepTimedLoads, () => TakeForces(TimedLoadSite, EnergyAccount.Room));   // [yuk-cizelgesi] Sandbox/WorldPhysics.TimedLoads.cs

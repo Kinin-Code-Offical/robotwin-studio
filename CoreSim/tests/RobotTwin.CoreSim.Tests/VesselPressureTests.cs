@@ -56,7 +56,7 @@ namespace RobotTwin.CoreSim.Tests
                 ValidationRecord.Text("{0} Pa; {1} kPa'da {2} °C'de kaynar; basınç yok", "{0} Pa; boils at {2} °C for {1} kPa; no pressure", ValidationRecord.Num(light.B, "0"), ValidationRecord.Num(heavy.A / 1000, "0.0"), ValidationRecord.Num(heavy.C, "0.00")),
                 ValidationRecord.Text("{0} Pa, 2 s'de {1} kalkış; {2} °C; {3} Pa", "{0} Pa, {1} lifts in 2 s; {2} °C; {3} Pa", ValidationRecord.Num(light.A, "0"), ValidationRecord.Num(light.C, "0"), ValidationRecord.Num(heavy.B, "0.00"), ValidationRecord.Num(gap.A, "0")),
                 ValidationRecord.Text("{0} Pa; {1}", "{0} Pa; {1}", ValidationRecord.Num(light.A - light.B, "+0"), ValidationRecord.Num(heavy.B - heavy.C, "+0.00")),
-                ValidationRecord.Text("{0} (basınç 50 ms'lik her ısıl adımda okunur, adımda {1} Pa'ya kadar artar); {2}", "{0} (the pressure is read each 50 ms thermal step, rising up to {1} Pa a step); {2}",
+                ValidationRecord.Text("{0} (buhar 50 ms'lik her ısıl adımda toplanır, adımda {1} Pa'ya kadar); {2}", "{0} (the vapour gathers each 50 ms thermal step, up to {1} Pa a step); {2}",
                     ValidationRecord.Pct((light.A / light.B - 1) * 100, "+0"), ValidationRecord.Num(light.D, "0"), ValidationRecord.Pct((heavy.B / heavy.C - 1) * 100, "+0")));
         }
 

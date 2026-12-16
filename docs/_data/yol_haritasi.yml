@@ -6504,7 +6504,9 @@ asamalar:
     alan: Fizik
     oncelik: P2
     kim: Fizik oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-16
+    not: 'Nedeni çiftlerin yalnız kendi doğrultularında itmesiydi: sıra sıra dizilen parçacıklar bir yöne ötekinden çok basınç geçirip kesme kuvveti tutuyordu. Her parçacığın basıncı komşularının dizilişinin tersiyle tartılır. Sekiz preste su, düzeyine 4 mm''lik parçacıkla yaklaşık bir parçacık aralığı kadar yaklaşır (önce 9 mm''ye kadar uzakta dururdu) ve zamanla yaklaşmayı sürdürür. Aynı preste bir hata daha çıktı: pistonun ya da kapağın altında hapsolan havanın basıncı saniyede yirmi kez okunuyordu ve pistonu deliğinden fırlatıyordu. Hava artık her fizik adımında pistonuyla yürür, sıkışınca ısınır ve çevresindeki boşluktan sızar (NarrowVesselTests). Bedeli: baraj yıkılması cephesi ölçümün %7,4 yerine %9,6 önünde (sınır %12).'
   - id: hizli-mekanizma
     baslik: 'Hızlı dönen kapalı mekanizmalar'
     ayrinti: 'Paralelkenar ve dört çubuk, kolların aynı doğruya geldiği noktadan momentumuyla geçer; hızlı dönen kapalı mekanizma kendi ince alt adımını alır ve koştuğu sürece tutar.'
