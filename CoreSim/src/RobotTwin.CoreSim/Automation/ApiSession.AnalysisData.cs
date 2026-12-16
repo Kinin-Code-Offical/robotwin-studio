@@ -196,6 +196,30 @@ namespace RobotTwin.CoreSim.Automation
                 replay.Replay.Deformed = id => parts.TryGetValue(id, out var m) && m.Mesh != null && !(r.Breaks?.ChangedAt(id) <= time + 1e-9) ? (m.Mesh, TintOf(id), m.Colours) : null;   // [kirilma-render] its pieces from the break on
             }
 
+            // [parca-gerilme] a broken or bent part: each piece coloured by its own stress, round its bends
+            if (contour.Kind != null && contour.Kind is not ("fatigue" or "mode_shape") && r.PieceStress.Count > 0 && replay.Replay != null)
+            {
+                var plain = replay.Replay.Broken;
+                replay.Replay.Broken = id => PieceStress.At(r, id, time + 1e-9) is { } pieces ? pieces.Select(x => (PieceLook(x), Vec3.Zero, Quat.Identity)).ToList() : plain(id);
+
+                MeshModel PieceLook(PieceStress.Part x)
+                {
+                    var look = x.Drawn ?? new MeshModel();
+                    var colours = Enumerable.Repeat((0.5, 0.5, 0.52), look.Vertices.Count).ToArray();
+                    if (x.Stress is { } stress)
+                    {
+                        var fr = Nearest(stress, time);
+                        var (mesh, at) = SurfaceOf(stress, fr, 0, n => LayerColour(contour.Kind, NodeValue(contour.Kind, stress, fr, n), contour.Low, contour.High, contour.Palette, contour.Log), x.Place);
+                        if (mesh != null && at != null) (look, colours) = (mesh, at);
+                    }
+
+                    static byte Byte(double c) => (byte)Math.Round(255 * Math.Max(0, Math.Min(1, c)));
+                    look.VertexColors = colours.Select(c => new MeshColor(Byte(c.Item1), Byte(c.Item2), Byte(c.Item3))).ToList();
+                    look.Look = new Lazy<MeshModel>(() => look);
+                    return look;
+                }
+            }
+
             // [render-olay-kalan] a part with a temperature field is coloured point by point from its cells, not in one colour
             Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null;
             var heatLayer = layers.FirstOrDefault(l => l.Kind is "temperature" or "heat_flux");
@@ -458,6 +482,8 @@ namespace RobotTwin.CoreSim.Automation
         private static (Dictionary<string, double>, double, double, string) StressValues(AnalysisResult r, double time)
         {
             var v = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxVonMises / Math.Max(1, s.Yield));
+            foreach (string id in r.PieceStress.Select(x => x.ObjectId).Distinct().ToList())   // [parca-gerilme] its hardest piece, once it is in pieces
+                if (PieceStress.At(r, id, time + 1e-9) is { } pieces && pieces.Any(x => x.Stress != null)) v[id] = pieces.Where(x => x.Stress != null).Max(x => Nearest(x.Stress!, time).MaxVonMises / Math.Max(1, x.Stress!.Yield));
             return (v, 0, 1, "of yield");
         }
 

@@ -111,31 +111,81 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>One half of it at an angle.</summary>
             public MeshModel Curved(MeshModel half, double angle)
             {
-                int n = Turned.Length - 1;
-                double step = (To - From) / n;
-                var at = new Vec3[n + 1];
-                var turn = new Quat[n + 1];
-                for (int i = 0; i <= n; i++)
-                {
-                    turn[i] = Quat.FromAxisAngle(Axis, angle * Turned[i]);
-                    at[i] = i == 0 ? Along * From : at[i - 1] + Quat.FromAxisAngle(Axis, angle * (Turned[i - 1] + Turned[i]) / 2).Rotate(Along) * step;
-                }
-
-                // it ends where the hinge has the far side: what is left over taken in along it
-                var left = Quat.FromAxisAngle(Axis, angle).Rotate(Along * To) - at[n];
+                var bent = new Shape(this, angle);
                 var m = new MeshModel { InWhole = half.InWhole };
-                foreach (var v in half.Vertices)
-                {
-                    double s = Math.Max(0, Math.Min(n, step > 0 ? (v.Dot(Along) - From) / step : 0)), w = s / n;
-                    int k = Math.Min(n - 1, (int)s);
-                    double t = s - k;
-                    var across = v - Along * v.Dot(Along);
-                    var q = Quat.FromAxisAngle(Axis, angle * (Turned[k] + (Turned[k + 1] - Turned[k]) * t));
-                    m.Vertices.Add(at[k] + (at[k + 1] - at[k]) * t + left * (w * w * (3 - 2 * w)) + q.Rotate(across));
-                }
-
+                foreach (var v in half.Vertices) m.Vertices.Add(bent.Of(v));
                 m.Indices.AddRange(half.Indices);
                 return m;
+            }
+
+            /// <summary>[parca-gerilme] The bend at an angle: where each point of the straight part is then (from the hinge's middle, the near side's frame).</summary>
+            public sealed class Shape
+            {
+                private readonly BendSkin _skin;
+                private readonly Vec3[] _at;
+                private readonly double _angle, _step;
+                private readonly Vec3 _left;
+
+                public Shape(BendSkin skin, double angle)
+                {
+                    (_skin, _angle) = (skin, angle);
+                    int n = skin.Turned.Length - 1;
+                    _step = (skin.To - skin.From) / n;
+                    _at = new Vec3[n + 1];
+                    for (int i = 0; i <= n; i++)
+                        _at[i] = i == 0 ? skin.Along * skin.From : _at[i - 1] + Turn((skin.Turned[i - 1] + skin.Turned[i]) / 2).Rotate(skin.Along) * _step;
+
+                    // it ends where the hinge has the far side: what is left over taken in along it
+                    _left = Turn(1).Rotate(skin.Along * skin.To) - _at[n];
+                }
+
+                private Quat Turn(double share) => Quat.FromAxisAngle(_skin.Axis, _angle * share);
+
+                public Vec3 Of(Vec3 v)
+                {
+                    int n = _skin.Turned.Length - 1;
+                    double along = v.Dot(_skin.Along);
+                    if (along <= _skin.From) return v;
+                    if (along >= _skin.To) return Turn(1).Rotate(v);
+                    double s = Math.Max(0, Math.Min(n, _step > 0 ? (along - _skin.From) / _step : 0));
+                    return Middle(s) + TurnAt(s).Rotate(v - _skin.Along * along);
+                }
+
+                private Vec3 Middle(double s)
+                {
+                    int n = _skin.Turned.Length - 1, k = Math.Min(n - 1, (int)s);
+                    double w = s / n;
+                    return _at[k] + (_at[k + 1] - _at[k]) * (s - k) + _left * (w * w * (3 - 2 * w));
+                }
+
+                private Quat TurnAt(double s)
+                {
+                    int k = Math.Min(_skin.Turned.Length - 2, (int)s);
+                    return Turn(_skin.Turned[k] + (_skin.Turned[k + 1] - _skin.Turned[k]) * (s - k));
+                }
+
+                /// <summary>How far along the straight part a point of the bent one is (m from the hinge).</summary>
+                public double Along(Vec3 v)
+                {
+                    int n = _skin.Turned.Length - 1;
+                    double Ahead(double s) => (v - Middle(s)).Dot(TurnAt(s).Rotate(_skin.Along));
+                    if (!(_step > 0) || Ahead(0) <= 0) return v.Dot(_skin.Along);
+                    if (Ahead(n) >= 0) return Turn(1).InverseRotate(v).Dot(_skin.Along);
+                    double lo = 0, hi = n;
+                    for (int i = 0; i < 40; i++)
+                        if (Ahead((lo + hi) / 2) > 0) lo = (lo + hi) / 2;
+                        else hi = (lo + hi) / 2;
+                    return _skin.From + lo * _step;
+                }
+
+                /// <summary>Where that point is in the straight part (from the hinge).</summary>
+                public Vec3 Back(Vec3 v, double along)
+                {
+                    if (along <= _skin.From) return v;
+                    if (along >= _skin.To) return Turn(1).InverseRotate(v);
+                    double s = (along - _skin.From) / _step;
+                    return _skin.Along * along + TurnAt(s).InverseRotate(v - Middle(s));
+                }
             }
 
             /// <summary>The part of a closed mesh between two places along a way (from a point on it), in slices fine enough to curve.</summary>
@@ -182,6 +232,35 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A broken or bent object as it is drawn now (world): its pieces and the metal of its bends; null for a whole one.</summary>
         public List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? PiecesShown(string objectId) =>
             _broken.TryGetValue(objectId, out var list) ? list.Select(p => (p.Shown, p.Body.Position, p.Body.Orientation)).Concat(SkinsOf(objectId)).ToList() : null;
+
+        /// <summary>[parca-gerilme] A part's pieces, those its bends still hold together side by side, each lot by their numbers.</summary>
+        internal List<List<BrokenPiece>> PiecesHeld(string objectId)
+        {
+            var left = _broken.TryGetValue(objectId, out var list) ? list.OrderBy(p => p.Number).ToList() : new List<BrokenPiece>();
+            var lots = new List<List<BrokenPiece>>();
+            while (left.Count > 0)
+            {
+                var lot = new List<BrokenPiece> { left[0] };
+                left.RemoveAt(0);
+                for (int i = 0; i < lot.Count; i++)
+                    foreach (var b in _bends)
+                    {
+                        if (b.Parted) continue;
+                        var other = ReferenceEquals(b.Near, lot[i].Body) ? b.Far : ReferenceEquals(b.Far, lot[i].Body) ? b.Near : null;
+                        int k = other == null ? -1 : left.FindIndex(p => ReferenceEquals(p.Body, other));
+                        if (k < 0) continue;
+                        lot.Add(left[k]);
+                        left.RemoveAt(k);
+                    }
+
+                lots.Add(lot);
+            }
+
+            return lots;
+        }
+
+        /// <summary>[parca-gerilme] Whether a joint is the metal of a part's own bend.</summary>
+        internal bool IsBend(SceneJoint joint) => _bends.Exists(b => ReferenceEquals(b.Joint, joint));
 
         /// <summary>A part's pieces as they are drawn: without the lengths its bends curve.</summary>
         private void ShowBends(string id)
@@ -244,10 +323,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 // (what it holds at: the give of the joint that holds it is no flow)
+                b.Energy = b.Joint.FlowWork;
                 double angle = double.IsNaN(b.Joint.SetAngle) ? b.Joint.Angle : b.Joint.SetAngle, turned = angle - b.Was;
                 if (turned == 0) continue;
                 b.Was = angle;
-                b.Energy = b.Joint.FlowWork;
                 if (Math.Abs(angle) + b.Owed > b.Most) b.Most = Math.Abs(angle) + b.Owed;
                 b.State.Go(angle + b.Owed);
                 Hold(b);
@@ -308,6 +387,13 @@ namespace RobotTwin.CoreSim.Sandbox
             (b.Joint.YieldTorque, b.Joint.YieldBack) = (b.Holds, b.HoldsBack);
         }
 
+        /// <summary>How long after a blow has opened a bend the same part takes no other blow for another (s): its pieces still shake between what struck it and what holds it.</summary>
+        private const double Settles = 0.02;
+
+        /// <summary>Whether a part has a bend that flows, or has only just got one.</summary>
+        private bool JustBent(string objectId) =>
+            _bends.Exists(b => !b.Parted && string.Equals(b.ObjectId, objectId, StringComparison.OrdinalIgnoreCase) && (b.Joint.Flows != 0 || Scene.Time - b.Time < Settles));
+
         /// <summary>Whether a section's flow is a bend's already there.</summary>
         private bool Bending(SceneBody body, SolidSection s)
         {
@@ -329,10 +415,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// The bend these loads (the body's frame) make: at the section that flows most, about the axis it flows about. Null when no section flows
-        /// enough to be seen, or what goes through it is a pull or a slide more than a moment.
+        /// enough to be seen, or what goes through it is a pull or a slide more than a moment (<paramref name="bends"/> false then). Under a blow it is the
+        /// section the blow makes flow (<paramref name="blown"/>): a rigid part's balance has the moment of the blow's push, not where the part gives way to it.
         /// </summary>
-        private BendPlan? BendOf(SceneBody body, Breakable part, List<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads)
+        private BendPlan? BendOf(SceneBody body, Breakable part, List<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads, SolidSection? blown, out bool bends)
         {
+            bends = false;
             var gravity = body.Orientation.InverseRotate(Scene.Gravity);
             var (moves, spinning) = Moving(body, loads, gravity);
             var spin = body.Orientation.InverseRotate(body.AngularVelocity);
@@ -341,15 +429,17 @@ namespace RobotTwin.CoreSim.Sandbox
             SolidSection? at = null;
             SolidSection.Load worst = default;
             var sections = part.SectionsUnder(loads).ToList();
+            if (blown != null) sections.Add(blown);
             foreach (var s in sections)
             {
                 var (f, m) = Through(s);
                 var load = s.Of(f, m, flow);
-                if (load.Used <= worst.Used || Bending(body, s)) continue;
+                if (blown != null ? !ReferenceEquals(s, blown) || Bending(body, s) : load.Used <= worst.Used) continue;
                 (at, worst) = (s, load);
             }
 
-            if (at == null || worst.Used < 0.5) return null;
+            if (blown != null) System.IO.File.AppendAllText("C:/Users/teknik/AppData/Local/Temp/claude/ad3324c807e712e2/d62318a5-edd7-44a9-8922-f8da8fb2570c/scratchpad/b.txt", $"{Scene.Time} at {blown.Centre} n {blown.Normal} area {blown.Area * 1e6} at? {at != null} used {worst.Used} M {worst.Moment} loads {string.Join(" ", loads.Select(l => $"{l.Point}:{l.Force}:{l.Torque}"))}\n");
+            if (at == null || worst.Used < 0.5 || !(worst.Moment.LengthSquared > 0)) return null;
             double twist = worst.Moment.Dot(at.Normal);
             var across = worst.Moment - at.Normal * twist;
             bool twisted = Math.Abs(twist) * Math.Sqrt(3) / 2 > across.Length;
@@ -358,7 +448,9 @@ namespace RobotTwin.CoreSim.Sandbox
             var (here, turns) = at.YieldAbout(about, twisted, part.Solid);
             double share = moment / (here.Full * part.Soft) / worst.Used;   // the moment's part of what the section carries
             double cold = moment / share / part.Soft;                     // what it would be to a cold section of which it is all
-            if (!(share > 0.7) || cold <= here.First) return null;
+            bends = share > 0.7;
+            if (blown != null) System.IO.File.AppendAllText("C:/Users/teknik/AppData/Local/Temp/claude/ad3324c807e712e2/d62318a5-edd7-44a9-8922-f8da8fb2570c/scratchpad/b.txt", $"   share {share} cold {cold} first {here.First} full {here.Full}\n");
+            if (!bends || cold <= here.First || blown == null && Bending(body, at)) return null;   // (what flows next to a bend is that bend's own)
 
             // a side shorter than the metal is deep there does not turn on it, but for one that something still holds
             double lo = double.PositiveInfinity, hi = double.NegativeInfinity, place = at.Centre.Dot(at.Normal), deep = 2 * part.Solid.Yield / part.Solid.E * here.Rigidity / here.First;

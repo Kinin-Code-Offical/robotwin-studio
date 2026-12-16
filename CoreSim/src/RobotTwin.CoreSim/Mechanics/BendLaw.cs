@@ -185,6 +185,9 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed class BendState
     {
+        /// <summary>The least turn back that is one (rad).</summary>
+        private const double Swing = 2e-4;
+
         private readonly BendLaw _law;
         private int _way = 1;
         private double _turn, _moment, _most;                // where it is, the moment that takes it further the way it last went, and the farthest it has been
@@ -214,6 +217,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double by = turn - _turn;
             if (by == 0) return;
             int way = Math.Sign(by);
+            if (way != _way && Math.Abs(by) < Swing) return;   // what it swung back as it was caught
             if (way != _way) _turned.Add((_turn, _moment));
             (_turn, _way) = (turn, way);
             if (way * turn >= _most)

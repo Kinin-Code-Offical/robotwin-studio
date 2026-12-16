@@ -306,6 +306,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fracture.bend-steel-->Aynısı S235 çeliğinden, 1,65 katına | 6,82° | 7,34° | +0,52° | +7,7 % | ±%15 |
 | <!--v:fracture.section-askew-->10 × 20 mm kesit, zayıf yönünden 18° kaçık momentte akıyor: M₁/M₁₀ + ¾·(M₂/M₂₀)² | 1,000 | 0,998 | −0,002 | −0,2 % | ±%1,5 |
 | <!--v:fracture.bend-cracked-->4 mm çelik tel çatlayana dek ileri geri bükülüyor: çevrimlerinin birim şekil ömrü doğrusundan düşülen payları toplamı (Miner) | 1,00 | 1,00 | 0 | ≈0 % | ±%10 |
+| <!--v:fracture.bent-stress-->Aktığı momentin 1,65 katıyla bükülmüş çelik çubuğun eğik hâlinde çözülen gerilmesi, üstündeki yük sürerken yarı yolda (kalan kolun M/S'si) | 192,4 MPa | 194,4 MPa | +2,0 MPa | +1,0 % | ±%7 |
 | <!--v:fem.sharp-corner-->Keskin iç köşe (90°): eleman yarılandıkça tepe gerilmenin değişimi, 1 − 2^−0,4555 (Williams) | 27,1 % | 27,0 % | 0 % | −0,1 % | ±2 puan |
 | <!--v:fem.thermal-bar-->İki ucu tutulmuş çelik çubuk 50 K ısınınca (100 × 10 × 10 mm): boyuna gerilme −E·∫α dT (α EN 1993-1-2'ye göre sıcaklıkla artar) | −121,97 MPa | −121,97 MPa | 0 MPa | ≈0 % | ±0,1 % |
 | <!--v:fem.thermal-plate-->Bir yüzü 20 K sıcak serbest alüminyum plaka (2 mm): gerilmesiz eğrilik α·ΔT/h | 0,2300 1/m | 0,2300 1/m | 0 1/m | ≈0 % | ±1 % |
@@ -527,8 +528,8 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.slosh-->Kapalı tankın yarısındaki su sütunu bırakılır, 60 s: parçacık / kütle / iç yoğunluk / durulunca yüzey (hacmi ÷ taban 30,0 mm) | korunur | 3000 / 3000; kesin; en çok %0,08; 29,9 mm | — | −0,5 % | 0 / 0 / ±1 % / ±3 % |
 | <!--v:liq.rock-->Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır (8 mm parçacık): parçacık / iç yoğunluk / durunca yüzey (24,0 mm) | korunur | 300 / 300; en çok %0,00; 24,0 mm | — | ≈0 % | 0 / ±1 % / ±3 % |
 | <!--v:liq.wall-map-->Aynı duvarın basınç haritası: hücreleri birlikte / duvarın kuvveti; 6 / 14 / 22 / 30 / 38 mm'de basınç (ρ·g·d 673 / 450 / 372 / 294 / 215 Pa; en alttaki hücreler tabana kadar 10 mm suyu taşır) | duvarınki; ρ·g·d | 1,0974 / 1,0967 N; 661 / 478 / 420 / 294 / 207 Pa | — | 0; −2 / +6 / +13 / 0 / −4 % | tam; ±20 % |
-| <!--v:liq.glass-load-->3 cm sulu bardak: basınç haritasının yukarı itişi / suyun ağırlığı; tabanın ortalama basıncı (ρ·g·H 294 Pa) | 0,944 N; 294 Pa | 0,943 N; 289 Pa | −0,001 N; −5 Pa | −0,1 %; −1,6 % | ±1 %; ±10 % |
-| <!--v:liq.glass-floor-->Aynı bardak: tabanın ortasında (r < 10 mm) ve duvar dibindeki kenarında (r > 25 mm) basınç | 294 Pa; 294 Pa | 293 Pa; 286 Pa | −1 Pa; −8 Pa | −0,3 %; −2,7 % | ±8 %; ±8 % |
+| <!--v:liq.glass-load-->3 cm sulu bardak: basınç haritasının yukarı itişi / suyun ağırlığı; tabanın ortalama basıncı (ρ·g·H 294 Pa) | 0,944 N; 294 Pa | 0,945 N; 292 Pa | +0,001 N; −2 Pa | +0,1 %; −0,5 % | ±1 %; ±10 % |
+| <!--v:liq.glass-floor-->Aynı bardak: tabanın ortasında (r < 10 mm) ve duvar dibindeki kenarında (r > 25 mm) basınç | 294 Pa; 294 Pa | 288 Pa; 287 Pa | −6 Pa; −7 Pa | −2,1 %; −2,4 % | ±8 %; ±8 % |
 | <!--v:liq.density-->Durgun suyun iç yoğunluğu | 998,2 kg/m³ | 999,8 kg/m³ | +1,6 kg/m³ | +0,16 % | ±1 % |
 | <!--v:liq.compression-->En büyük sıkışma | 0 | %1,12 | — | — | %3 |
 | <!--v:liq.free-tank-->Serbest kabın taşıdığı su ağırlığı | 1,6922 N | 1,6922 N | 0 N | ≈0 % | ±3 % |

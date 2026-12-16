@@ -147,10 +147,17 @@ Sınırlar: art arda gelen iki darbenin salınımı toplanmaz, bağlı öbür pa
    değil (`Mechanics/BendLaw.cs`). Parça boyunca moment, akmanın başladığı andaki gibi azaldığından bükülmenin tamamı (∫κ_p dx) yalnız mafsalın
    momentine bağlıdır; kesitin yasası iki doğrulu gerilme eğrisinden gelir. Geri bükülmede yasa iki kat büyütülüp dönüş noktasından başlar
    (Masing), iç içe bükmeler sırayla kapanır. Duran yükün o ana kadar yaptığı eğilme saniyenin ellide birinde alınır, vuruş ise geri alınıp
-   akan mafsala yeniden gelir. Çözücüde mafsal akarken bilinen bir momenttir ve dönen yanı durduracağından çok olamaz, durunca zincirle
+   akan mafsala yeniden gelir. Bir vuruş tek mafsal açar, zincirin ilk akan bulduğu kesitte ve parçanın uzun yönünde: katı dengesi vuruşun tepe
+   itkisini her parçada ayrı ayrı sayıyor, 3,9 kg'lık rulo şeridi altı yerden bükerek getirdiğinin iki katı enerji yutuyordu. Duran yük adımla değil
+   süreyle (2,5 ms) ölçülür. Çözücüde mafsal akarken bilinen bir momenttir ve dönen yanı durduracağından çok olamaz, durunca zincirle
    birlikte çözülen bir kilittir (`Mechanics/PhysicsScene.Yielding.cs`): sürtünme satırı, birkaç gramlık kök parçası yüzünden momentin yarısını
    taşıyabiliyordu. Duran bir şeye tutturulmuş kök, mafsalın yükünü kendi bağlantısına geçirir. Çizimde akan boy, yasanın verdiği eğrilikle kıvrılır.
 4. *Dönüş.* Çevre hızı 30 m/s'yi geçen cisim, ona değen olmasa da bakılır; merkezkaç kesit yükünde zaten vardır.
+
+**Parçaların gerilmesi (`parca-gerilme`).** Render'ın gerilmesi parça bütünken çözülüyor, kırılınca duruyordu. Kayıt artık her parçanın yükünü kendi
+gövdesinde toplar. Kopan parça kendi yüzeyinde çözülür. Bükülmenin hâlâ bir arada tuttuğu parçalar tek katıdır: yüzeyleri akan boyda dilimlenip eğik
+hâline kıvrılır, mafsalın momenti iç kuvvettir, dış yükler o hâle taşınır, kalanı atalet dengesi kapatır (`Analysis/PieceStress.cs`). Çözülen her nokta
+düz parçadaki yerine geri eşlenip saklanır; oynatırken her anın kendi eğikliğine konur.
 
 Ölçütler: çevrim sayısı S–N doğrusuyla (tam değişken ve ortalamalı), sürekli dayanımın altındaki çelik hiç yıpranmaz, dağılma hızı
 ρω²R²/2 ile; kalan eğilme katmanların tek tek toplamıyla, vuruşta enerji defteriyle, ileri geri bükülen tel birim şekil ömrüyle; örnek dünyaların hiçbiri kendi

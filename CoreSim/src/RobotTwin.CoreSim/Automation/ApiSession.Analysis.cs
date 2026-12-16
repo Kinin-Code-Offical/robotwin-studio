@@ -78,12 +78,18 @@ namespace RobotTwin.CoreSim.Automation
 
                 return new JsonObject { ["time"] = J.Arr(at.Select(i => store.Time(i))), ["every"] = every, ["channels"] = channels };
             });
-            Add("analysis.stress", "→ [{object, name, material, yield_pa, frames:[{time, max_von_mises_pa}]}]", p =>
+            Add("analysis.stress", "→ [{object, name, material, yield_pa, broke_at, changed_at, frames:[{time, max_von_mises_pa}], pieces?:[{name, numbers (several: held together by its bends), frames}]}] — the whole part's up to where it broke or bent (changed_at), from then on each piece's, what its bends hold together as one", p =>
                 new JsonArray(AnalysisOrThrow().Stress.Select(s => (JsonNode)new JsonObject
                 {
                     ["object"] = s.ObjectId, ["name"] = s.Name, ["material"] = s.Material, ["yield_pa"] = J.N(s.Yield),
                     ["broke_at"] = AnalysisOrThrow().Breaks?.BrokeAt(s.ObjectId) is { } broke ? J.N(broke) : null, ["changed_at"] = AnalysisOrThrow().Breaks?.ChangedAt(s.ObjectId) is { } changed ? J.N(changed) : null,   // [kirilma-render] the frames are the whole part's, up to then
                     ["frames"] = new JsonArray(s.Frames.Select(f => (JsonNode)new JsonObject { ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises) }).ToArray()),
+                    ["pieces"] = AnalysisOrThrow().PieceStress.Where(x => x.ObjectId == s.ObjectId).ToList() is { Count: > 0 } pieces   // [parca-gerilme]
+                        ? new JsonArray(pieces.Select(x => (JsonNode)new JsonObject
+                        {
+                            ["name"] = x.Stress.Name, ["numbers"] = new JsonArray(x.Numbers.Select(n => (JsonNode?)n).ToArray()),
+                            ["frames"] = new JsonArray(x.Stress.Frames.Select(f => (JsonNode)new JsonObject { ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises) }).ToArray()),
+                        }).ToArray()) : null,
                 }).ToArray()));
             Add("analysis.summary", "{language?: en | tr = en, max_notes=8} → {headline, failures, warnings, findings:[{severity, time, source, code, text, count, cause, value, unit}], text} — koşunun kurallarla yazılmış özeti", p =>
             {

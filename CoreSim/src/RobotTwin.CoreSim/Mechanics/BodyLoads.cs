@@ -58,6 +58,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>[ai-katman] How fast its velocity changed over the last step (m/s², world frame).</summary>
         public Vec3 StepAcceleration { get; internal set; }
+
+        /// <summary>[parca-gerilme] How fast its spin changed over the last step (rad/s², world frame); zero while the steps' contacts are not kept.</summary>
+        internal Vec3 StepSpinChange { get; set; }
     }
 
     /// <summary>

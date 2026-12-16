@@ -1041,6 +1041,11 @@ namespace RobotTwin.CoreSim.Analysis
         public List<BodyInfo> Bodies { get; } = new List<BodyInfo>();
         public Dictionary<string, List<LoadSample>> Loads { get; } = new Dictionary<string, List<LoadSample>>(StringComparer.OrdinalIgnoreCase);
         public List<StressResult> Stress { get; } = new List<StressResult>();
+
+        /// <summary>[parca-gerilme] The stress in the pieces of the parts that broke or bent, from then on.</summary>
+        public List<PieceStress> PieceStress { get; } = new List<PieceStress>();
+
+        internal Dictionary<string, PieceRecord> PieceLoads { get; } = new Dictionary<string, PieceRecord>(StringComparer.Ordinal);
         public List<ThermalResult> Thermal { get; } = new List<ThermalResult>();
         public CfdResult? Aero { get; set; }
 
@@ -1200,6 +1205,21 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using var s = zip.CreateEntry($"stress/{i}.bin", CompressionLevel.Optimal).Open();
                     WriteStress(s, Stress[i]);
+                }
+
+                for (int i = 0; i < PieceStress.Count; i++)   // [parca-gerilme]
+                {
+                    using var s = zip.CreateEntry($"piece_stress/{i}.bin", CompressionLevel.Optimal).Open();
+                    using (var w = new BinaryWriter(s, Encoding.UTF8, true))
+                    {
+                        w.Write(PieceStress[i].ObjectId);
+                        w.Write(PieceStress[i].Numbers.Length);
+                        foreach (int n in PieceStress[i].Numbers) w.Write(n);
+                        w.Write(PieceStress[i].NodeOf.Length);
+                        w.Write(PieceStress[i].NodeOf);
+                    }
+
+                    WriteStress(s, PieceStress[i].Stress);
                 }
 
                 for (int i = 0; i < Thermal.Count; i++)
@@ -1477,6 +1497,7 @@ namespace RobotTwin.CoreSim.Analysis
             Binary(zip, "loads.bin", rd => r.ReadLoads(rd));
             Binary(zip, "shake.bin", rd => r.Shake = ReadShake(rd));
             for (int i = 0; zip.GetEntry($"stress/{i}.bin") != null; i++) Binary(zip, $"stress/{i}.bin", rd => r.Stress.Add(ReadStress(rd)));
+            for (int i = 0; zip.GetEntry($"piece_stress/{i}.bin") != null; i++) Binary(zip, $"piece_stress/{i}.bin", rd => r.PieceStress.Add(new PieceStress { ObjectId = rd.ReadString(), Numbers = Enumerable.Range(0, rd.ReadInt32()).Select(_ => rd.ReadInt32()).ToArray(), NodeOf = rd.ReadBytes(rd.ReadInt32()), Stress = ReadStress(rd) }));
             for (int i = 0; zip.GetEntry($"thermal/{i}.bin") != null; i++) Binary(zip, $"thermal/{i}.bin", rd => r.Thermal.Add(ReadThermal(rd)));
             Binary(zip, "cfd.bin", rd => r.Aero = ReadCfd(rd));
             for (int i = 0; zip.GetEntry($"liquids/{i}.bin") != null; i++) Binary(zip, $"liquids/{i}.bin", rd => r.Liquids.Add(ReadLiquid(rd)));

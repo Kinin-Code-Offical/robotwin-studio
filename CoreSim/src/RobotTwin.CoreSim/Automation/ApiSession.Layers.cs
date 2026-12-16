@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Automation
         /// A solved part's surface at a frame in its object's frame (its corner nodes), bent by its displacement times
         /// <paramref name="scale"/>, and a colour at each vertex when <paramref name="colourOf"/> gives one for its node.
         /// </summary>
-        private static (MeshModel? Mesh, (double R, double G, double B)[]? Colours) SurfaceOf(StressResult s, StressFrame f, double scale, Func<int, (double R, double G, double B)>? colourOf)
+        private static (MeshModel? Mesh, (double R, double G, double B)[]? Colours) SurfaceOf(StressResult s, StressFrame f, double scale, Func<int, (double R, double G, double B)>? colourOf, Func<int, Vec3, Vec3>? place = null)
         {
             if (s.Surface.Length < 3) return (null, null);
             int per = s.Order == 2 && s.Method != "beam" ? 6 : 3;
@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (index.TryGetValue(n, out int k)) return k;
                 var d = scale > 0 && 3 * n + 2 < f.Displacement.Length ? new Vec3(f.Displacement[3 * n], f.Displacement[3 * n + 1], f.Displacement[3 * n + 2]) * scale : Vec3.Zero;
-                m.Vertices.Add(s.BodyOffset + s.BodyTurn.Rotate(s.Node(n) + d));
+                m.Vertices.Add(place != null ? place(n, s.Node(n)) : s.BodyOffset + s.BodyTurn.Rotate(s.Node(n) + d));
                 colours?.Add(colourOf!(n));
                 index[n] = m.Vertices.Count - 1;
                 return m.Vertices.Count - 1;

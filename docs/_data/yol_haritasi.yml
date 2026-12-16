@@ -6445,6 +6445,30 @@ asamalar:
     tarih: 2026-12-16
     kanit: 'LiveFatigueTests, LiveBendingTests; Sandbox/WorldPhysics.Fatigue.cs, WorldPhysics.Bending.cs, Mechanics/BendLaw.cs'
     not: 'Yorulma canlı: ankastre alüminyum çubuk S–N doğrusunun verdiği 1.646 çevrim yerine 1.700''de kopuyor, sürekli dayanımın altındaki çelik hiç yıpranmıyor, world.life harcanan ömrü veriyor. Sıcak parça daha az taşıyor, fazla hızlı dönen dağılıyor. Sünek parça eğilip öyle kalıyor: alüminyum çubukta katman toplamının verdiği 7,28° yerine 7,39°; vuruşun enerjisini bükülme emiyor, ileri geri bükülen tel çatlıyor. Kalan: delaminasyon ve yapıştırıcı ayrılması, yönlü malzemelerin dayanımı.'
+  - id: parca-gerilme
+    baslik: 'Kırılan ve eğilen parçanın gerilmesi'
+    ayrinti: 'Render, parça kırıldıktan ya da eğildikten sonra gerilmeyi yeni şeklinden ve yeni yüklerinden çözer; renk haritası parçaları ve kıvrımı izler.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: bitti
+    tarih: 2026-12-16
+    kanit: 'PieceStressTests; Analysis/PieceStress.cs'
+    not: 'Bükülmüş çelik çubuğun yarı yolundaki gerilme elle hesaplanan 192,4 MPa yerine 194,4 MPa. Vuruşun parçadaki salınımı ve yorulma haritası yalnız bütün parçada.'
+  - id: esneme-sekme
+    baslik: 'Esneyen katı parça vuranı geri fırlatsın'
+    ayrinti: 'Çarpan cisim bugün malzeme çiftinin sekme katsayısıyla sıçrıyor. Vurulan parçanın esnemesi darbe anında zaten çözülüyor (StruckPart): depoladığı ve geri verdiği enerji sekmeyi, kalıcı eğilmeye giden kısmı da kaybı belirlemeli; ince çelik şerit fırlatmalı, kalın blok fırlatmamalı.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
+  - id: kirik-yuzey
+    baslik: 'Kırık yüzeyi ve dağılma'
+    ayrinti: 'Parça bugün tek düz kesitten ayrılıyor. Çatlak gerilmenin yönünü izlemeli, yüzeyi malzemesine göre pürüzlü olmalı (gevrek: parlak ve dalgalı, sünek: lifli ve boyun vermiş), enerjisi yeten gevrek parça birkaç çatlakla dağılmalı.'
+    alan: Fizik
+    oncelik: P1
+    kim: Ana oturum
+    durum: yapilacak
   - id: akicilik-olcum
     baslik: 'Akıcılığın ölçüsü'
     ayrinti: 'Ortalama kare hızının yanında en kötü %1 ve %0,1 kareler, gerçek zaman oranı, kumandadan harekete gecikme, durumun yayınlanma gecikmesi ve çöp toplama duraklamaları --bench raporunda ve CI sınırlarında.'

@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Analysis
         /// </summary>
         private RenderColourScale StressScale(int i, double time, out bool fixedRange)
         {
-            double frame = _result == null ? 0 : _result.Stress.Where(st => st.Frames.Count > 0).Select(st => st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First().MaxVonMises).DefaultIfEmpty(0).Max();
+            double frame = _result == null ? 0 : _result.Stress.Where(st => _result.Breaks?.ChangedAt(st.ObjectId) is not { } changed || changed > time + 1e-9).Concat(_result.PieceStress.Where(x => _result.Breaks?.ChangedAt(x.ObjectId) <= time + 1e-9).Select(x => x.Stress)).Where(st => st.Frames.Count > 0).Select(st => st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First().MaxVonMises).DefaultIfEmpty(0).Max();
             if (_result != null)
                 foreach (var c in _result.Channels.Channels)
                     if (c.Name.StartsWith("flexs/", StringComparison.Ordinal) && i < c.Count && double.IsFinite(c[i])) frame = Math.Max(frame, c[i] * 1e6);

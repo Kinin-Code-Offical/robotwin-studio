@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Which way it flows now; 0 while it holds.</summary>
         public int Flows { get; internal set; }
 
-        /// <summary>Where it holds (rad), or the farthest it has flowed: what it swings back before it is held is no flow. NaN: where it is when it is next looked at.</summary>
+        /// <summary>Where it holds (rad), or the farthest it has flowed. NaN: where it is when it is next looked at.</summary>
         internal double SetAngle = double.NaN;
 
         /// <summary>
@@ -144,7 +144,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>As a substep ends: what was held past its moment flows from here, and what flowed is held where it stopped.</summary>
         private static void Yield(SceneJoint j, double h)
         {
-            j.FlowWork += Math.Max(0, j.FlowTorque * (j.FlowSpeed + j.Speed) / 2 * h);
+            j.FlowWork += j.FlowTorque * (j.FlowSpeed + j.Speed) / 2 * h;
             if (j.Flows == 0)
             {
                 double held = -j.Impulse[RoleAng0] / h;
@@ -154,7 +154,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.Impulse[RoleAng0] = 0;
             }
             else if (j.Speed * j.Flows > 1e-9) j.Waits = false;
-            else if (!j.Waits) j.Flows = 0;
+            else if (!j.Waits) (j.Flows, j.SetAngle) = (0, double.NaN);   // held where it is: drawn back to the farthest it was it would be given work
         }
     }
 }

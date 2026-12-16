@@ -83,7 +83,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double a = Math.Min(1, h / Math.Min(held.Time, HeldHeatWindow));
                 held.Power += a * (n.Power - held.Power);
                 if (n.Field == null) continue;
-                held.Cells ??= new double[n.Field.Count];
+                if (held.Cells?.Length != n.Field.Count) held.Cells = new double[n.Field.Count];   // (a part that broke goes on as a piece, of fewer cells)
                 for (int c = 0; c < held.Cells.Length; c++) held.Cells[c] += a * (n.Field.Local[c] - held.Cells[c]);
             }
         }

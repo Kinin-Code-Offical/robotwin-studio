@@ -22,6 +22,9 @@ namespace RobotTwin.CoreSim.Analysis
             /// <summary>Each piece's mesh, in its own frame (its origin the piece's middle).</summary>
             public List<MeshModel> Meshes { get; } = new List<MeshModel>();
 
+            /// <summary>[parca-gerilme] Each piece's number in the run; empty in a recording made before they were kept.</summary>
+            public List<int> Numbers { get; } = new List<int>();
+
             /// <summary>[canli-hasar] The bends that hold pieces together.</summary>
             public List<Bend> Bends { get; } = new List<Bend>();
 
@@ -40,16 +43,21 @@ namespace RobotTwin.CoreSim.Analysis
             public int On { get; set; }
             public int To { get; set; }
             public Vec3 At { get; set; }
+
+            /// <summary>The same place in the other's frame.</summary>
+            public Vec3 AtTo { get; set; }
+
             internal WorldPhysics.BendSkin Skin { get; set; } = null!;
 
             /// <summary>The metal between the two where they are now.</summary>
-            internal (MeshModel Mesh, Vec3 Position, Quat Orientation) Between((Vec3 X, Quat Q) on, Quat to)
+            internal (MeshModel Mesh, Vec3 Position, Quat Orientation) Between((Vec3 X, Quat Q) on, Quat to) => (Skin.At(Angle(on.Q, to)), on.X + on.Q.Rotate(At), on.Q);
+
+            /// <summary>How far it is bent, by how its two sides stand.</summary>
+            internal double Angle(Quat on, Quat to)
             {
-                var turn = on.Q.Conjugate * to;
+                var turn = on.Conjugate * to;
                 double angle = 2 * Math.Atan2(turn.X * Skin.Axis.X + turn.Y * Skin.Axis.Y + turn.Z * Skin.Axis.Z, turn.W);
-                if (angle > Math.PI) angle -= 2 * Math.PI;
-                if (angle < -Math.PI) angle += 2 * Math.PI;
-                return (Skin.At(angle), on.X + on.Q.Rotate(At), on.Q);
+                return angle > Math.PI ? angle - 2 * Math.PI : angle < -Math.PI ? angle + 2 * Math.PI : angle;
             }
         }
 
@@ -67,9 +75,10 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     stage = new Stage { ObjectId = id };
                     stage.Meshes.AddRange(pieces.Select(p => p.Shown));
+                    stage.Numbers.AddRange(pieces.Select(p => p.Number));
                     int Of(SceneBody body) => Enumerable.Range(0, pieces.Count).First(i => ReferenceEquals(pieces[i].Body, body));
                     foreach (var b in bends)
-                        stage.Bends.Add(new Bend { On = Of(b.Near), To = Of(b.Far), At = b.Near.Orientation.InverseRotate(b.Point - b.Near.Position), Skin = new WorldPhysics.BendSkin(b.Skin.NearHalf, b.Skin.FarHalf, b.Skin.Axis, b.Skin.Along, b.Skin.From, b.Skin.To, b.Skin.Turned) });
+                        stage.Bends.Add(new Bend { On = Of(b.Near), To = Of(b.Far), At = b.Near.Orientation.InverseRotate(b.Point - b.Near.Position), AtTo = b.Far.Orientation.InverseRotate(b.Point - b.Far.Position), Skin = new WorldPhysics.BendSkin(b.Skin.NearHalf, b.Skin.FarHalf, b.Skin.Axis, b.Skin.Along, b.Skin.From, b.Skin.To, b.Skin.Turned) });
                     Stages.Add(stage);
                 }
 
@@ -99,8 +108,98 @@ namespace RobotTwin.CoreSim.Analysis
             return first;
         }
 
-        /// <summary>A part's pieces at a moment (world), between the samples on either side of it; null while it is whole.</summary>
+        /// <summary>A part's pieces at a moment (world), between the samples on either side of it, and the metal of its bends; null while it is whole.</summary>
         public List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? At(string objectId, double time)
+        {
+            if (Standing(objectId, time) is not var (stage, list)) return null;
+            foreach (var b in stage.Bends) list.Add(b.Between((list[b.On].Position, list[b.On].Orientation), list[b.To].Orientation));
+            return list;
+        }
+
+        /// <summary>
+        /// [parca-gerilme] Each piece of a part at a moment: its number, and where a point of it is (its own frame, straight) in the world then, round the
+        /// bends it is in; and the piece as it is drawn, with its side of each bend, as one surface in the world. Null while the part is whole.
+        /// </summary>
+        internal List<PieceNow>? PiecesAt(string objectId, double time)
+        {
+            if (Standing(objectId, time) is not var (stage, list) || stage.Numbers.Count != stage.Meshes.Count) return null;
+            var shapes = stage.Bends.Select(b => (Bend: b, Angle: b.Angle(list[b.On].Orientation, list[b.To].Orientation))).Select(b => (b.Bend, b.Angle, Shape: new WorldPhysics.BendSkin.Shape(b.Bend.Skin, b.Angle))).ToList();
+            var made = new List<PieceNow>();
+            for (int i = 0; i < stage.Meshes.Count; i++)
+            {
+                int me = i;
+                var (_, x, q) = list[i];
+                Vec3 Place(Vec3 v)
+                {
+                    foreach (var (b, angle, shape) in shapes)
+                    {
+                        if (b.On == me && (v - b.At).Dot(b.Skin.Along) > b.Skin.From) v = b.At + shape.Of(v - b.At);
+                        else if (b.To == me && (v - b.AtTo).Dot(b.Skin.Along) < b.Skin.To) v = b.AtTo + Quat.FromAxisAngle(b.Skin.Axis, -angle).Rotate(shape.Of(v - b.AtTo));
+                        else continue;
+                        break;   // (two bends' lengths never meet)
+                    }
+
+                    return x + q.Rotate(v);
+                }
+
+                var drawn = new MeshModel();
+                void Add(MeshModel m, Vec3 from)
+                {
+                    int at = drawn.Vertices.Count;
+                    foreach (var v in m.Vertices) drawn.Vertices.Add(Place(v + from));
+                    foreach (int k in m.Indices) drawn.Indices.Add(at + k);
+                }
+
+                Add(stage.Meshes[i], Vec3.Zero);
+                foreach (var (b, _, _) in shapes)
+                    if (b.On == me) Add(b.Skin.NearHalf, b.At);
+                    else if (b.To == me) Add(b.Skin.FarHalf, b.AtTo);
+
+                // [parca-gerilme] the way back: a point of the bent part (world) in the straight piece, and how far outside the piece's side of its bends that is (m)
+                (Vec3, double) Back(Vec3 world)
+                {
+                    var v = q.InverseRotate(world - x);
+                    double past = 0;
+                    foreach (var (b, angle, shape) in shapes)
+                    {
+                        if (b.On != me && b.To != me) continue;
+                        var at = b.On == me ? b.At : b.AtTo;
+                        var bent = b.On == me ? v - at : Quat.FromAxisAngle(b.Skin.Axis, angle).Rotate(v - at);
+                        double s = shape.Along(bent);
+                        past = Math.Max(past, b.On == me ? s : -s);
+                        if (b.On == me ? s <= b.Skin.From : s >= b.Skin.To) continue;
+                        v = at + shape.Back(bent, s);
+                        break;
+                    }
+
+                    return (v, past);
+                }
+
+                made.Add(new PieceNow
+                {
+                    Number = stage.Numbers[i], Place = Place, Back = Back, Drawn = drawn, X = x, Q = q,
+                    Bends = stage.Bends.Where(b => b.On == me || b.To == me).Select(b => (b.Skin, b.On == me ? b.At : b.AtTo, b.On == me)).ToList(),
+                });
+            }
+
+            return made;
+        }
+
+        /// <summary>[parca-gerilme] A piece at a moment.</summary>
+        internal struct PieceNow
+        {
+            public int Number;
+            public Func<Vec3, Vec3> Place;
+            public Func<Vec3, (Vec3 At, double Past)> Back;
+            public MeshModel Drawn;
+            public Vec3 X;
+            public Quat Q;
+
+            /// <summary>The bends it is in: their metal, their middle in its frame, and whether they stand on it.</summary>
+            public List<(WorldPhysics.BendSkin Skin, Vec3 At, bool On)> Bends;
+        }
+
+        private (Stage Stage, List<(MeshModel Mesh, Vec3 Position, Quat Orientation)> Pieces)? Standing(string objectId, double time)
         {
             Stage? stage = null;
             foreach (var s in Stages)
@@ -126,12 +225,10 @@ namespace RobotTwin.CoreSim.Analysis
                 at = between;
             }
 
-            var list = new List<(MeshModel, Vec3, Quat)>(stage.Meshes.Count);
+            var list = new List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>(stage.Meshes.Count);
             for (int i = 0; i < stage.Meshes.Count; i++)
                 list.Add((stage.Meshes[i], new Vec3(at[i * 7], at[i * 7 + 1], at[i * 7 + 2]), new Quat(at[i * 7 + 6], at[i * 7 + 3], at[i * 7 + 4], at[i * 7 + 5]).Normalized()));
-            foreach (var b in stage.Bends)
-                list.Add(b.Between((list[b.On].Item2, list[b.On].Item3), list[b.To].Item3));
-            return list;
+            return (stage, list);
         }
 
         private static void Write(BinaryWriter w, MeshModel m)
@@ -188,12 +285,15 @@ namespace RobotTwin.CoreSim.Analysis
 
             foreach (var stage in Stages)
             {
+                w.Write(stage.Numbers.Count);
+                foreach (int n in stage.Numbers) w.Write(n);
                 w.Write(stage.Bends.Count);
                 foreach (var b in stage.Bends)
                 {
                     w.Write(b.On);
                     w.Write(b.To);
                     Put(b.At);
+                    Put(b.AtTo);
                     Put(b.Skin.Axis);
                     Put(b.Skin.Along);
                     w.Write(b.Skin.From);
@@ -210,9 +310,11 @@ namespace RobotTwin.CoreSim.Analysis
         {
             Vec3 Take() => new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             foreach (var stage in Stages)
+            {
+                for (int i = r.ReadInt32(); i > 0; i--) stage.Numbers.Add(r.ReadInt32());
                 for (int i = r.ReadInt32(); i > 0; i--)
                 {
-                    var b = new Bend { On = r.ReadInt32(), To = r.ReadInt32(), At = Take() };
+                    var b = new Bend { On = r.ReadInt32(), To = r.ReadInt32(), At = Take(), AtTo = Take() };
                     var axis = Take().Normalized();
                     var along = Take().Normalized();
                     double from = r.ReadDouble(), to = r.ReadDouble();
@@ -221,6 +323,7 @@ namespace RobotTwin.CoreSim.Analysis
                     b.Skin = new WorldPhysics.BendSkin(ReadMesh(r), ReadMesh(r), axis, along, from, to, turned);
                     stage.Bends.Add(b);
                 }
+            }
         }
 
         internal static BreakTrack Read(BinaryReader r)

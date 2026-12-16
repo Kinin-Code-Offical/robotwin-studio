@@ -306,6 +306,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fracture.bend-steel-->The same of S235 steel, to 1.65 times | 6.82° | 7.34° | +0.52° | +7.7 % | ±15 % |
 | <!--v:fracture.section-askew-->A 10 × 20 mm section flowing under a moment 18° off its weak way: M₁/M₁₀ + ¾·(M₂/M₂₀)² | 1.000 | 0.998 | −0.002 | −0.2 % | ±1.5 % |
 | <!--v:fracture.bend-cracked-->A 4 mm steel wire bent to and fro till it cracks: its cycles off the strain-life line, added up (Miner) | 1.00 | 1.00 | 0 | ≈0 % | ±10 % |
+| <!--v:fracture.bent-stress-->The stress of a steel bar bent by 1.65 times the moment it flows at, solved on its bent shape, half way along under the push that is still on it (M/S of the arm left) | 192.4 MPa | 194.4 MPa | +2.0 MPa | +1.0 % | ±7 % |
 | <!--v:fem.sharp-corner-->A sharp inside corner (90°): the largest stress's change each time the elements are halved, 1 − 2^−0.4555 (Williams) | 27.1 % | 27.0 % | 0 % | −0.1 % | ±2 points |
 | <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·∫α dT (α grows with temperature, EN 1993-1-2) | −121.97 MPa | −121.97 MPa | 0 MPa | ≈0 % | ±0.1 % |
 | <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 1/m | ≈0 % | ±1 % |
@@ -527,8 +528,8 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.slosh-->A column of water let go in one half of a closed tank, 60 s: particles / mass / interior density / its surface at rest (its volume over the floor 30.0 mm) | conserved | 3000 / 3000; exact; 0.08 % at most; 29.9 mm | — | −0.5 % | 0 / 0 / ±1 % / ±3 % |
 | <!--v:liq.rock-->A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.00 % at most; 24.0 mm | — | ≈0 % | 0 / ±1 % / ±3 % |
 | <!--v:liq.wall-map-->The same wall's pressure map: its cells together / the wall's force; pressure at 6 / 14 / 22 / 30 / 38 mm (ρ·g·d 673 / 450 / 372 / 294 / 215 Pa; the lowest cells carry 10 mm of water, down to the floor) | the wall's; ρ·g·d | 1.0974 / 1.0967 N; 661 / 478 / 420 / 294 / 207 Pa | — | 0; −2 / +6 / +13 / 0 / −4 % | exact; ±20 % |
-| <!--v:liq.glass-load-->A glass with 3 cm of water: the pressure map's upward push / the water's weight; the floor's mean pressure (ρ·g·H 294 Pa) | 0.944 N; 294 Pa | 0.943 N; 289 Pa | −0.001 N; −5 Pa | −0.1 %; −1.6 % | ±1 %; ±10 % |
-| <!--v:liq.glass-floor-->The same glass: the floor's pressure in its middle (r < 10 mm) and at its rim against the wall (r > 25 mm) | 294 Pa; 294 Pa | 293 Pa; 286 Pa | −1 Pa; −8 Pa | −0.3 %; −2.7 % | ±8 %; ±8 % |
+| <!--v:liq.glass-load-->A glass with 3 cm of water: the pressure map's upward push / the water's weight; the floor's mean pressure (ρ·g·H 294 Pa) | 0.944 N; 294 Pa | 0.945 N; 292 Pa | +0.001 N; −2 Pa | +0.1 %; −0.5 % | ±1 %; ±10 % |
+| <!--v:liq.glass-floor-->The same glass: the floor's pressure in its middle (r < 10 mm) and at its rim against the wall (r > 25 mm) | 294 Pa; 294 Pa | 288 Pa; 287 Pa | −6 Pa; −7 Pa | −2.1 %; −2.4 % | ±8 %; ±8 % |
 | <!--v:liq.density-->Interior density of still water | 998.2 kg/m³ | 999.8 kg/m³ | +1.6 kg/m³ | +0.16 % | ±1 % |
 | <!--v:liq.compression-->Largest compression | 0 | 1.12 % | — | — | 3 % |
 | <!--v:liq.free-tank-->Weight of the water carried by a free container | 1.6922 N | 1.6922 N | 0 N | ≈0 % | ±3 % |

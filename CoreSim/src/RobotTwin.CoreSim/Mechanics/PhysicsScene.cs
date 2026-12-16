@@ -993,6 +993,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 b.StepAcceleration = b.IsStatic ? Vec3.Zero : (b.Velocity - b.StepFromVelocity) / dt;
+                b.StepSpinChange = b.IsStatic || _stepContacts == null ? Vec3.Zero : (b.AngularVelocity - b.StepFrom.Spin) / dt;   // [parca-gerilme]
                 b.StepContactImpulse = Vec3.Zero;
                 PeakContactForce = Math.Max(PeakContactForce, b.PeakContactForce);
             }

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Analysis.Recording
 {
@@ -45,9 +47,26 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             TakeContacts(scene);
             foreach (string id in _loadBodies)
             {
-                if (!(scene.FindBody(id) is { } body) || _runner.Physics!.PiecesOf(id) != null) continue;   // [canli-kirilma] in pieces: no more the part whose stress is asked
-                var now = LoadsOn(scene, body, _runner.Time);
-                if (!_hardest.TryGetValue(id, out var most) || now.Magnitude > most.Magnitude) _hardest[id] = now;
+                if (_runner.Physics!.PiecesOf(id) != null)
+                {
+                    // [parca-gerilme] (in pieces, no more the part whose stress is asked)
+                    foreach (var lot in _runner.Physics.PiecesHeld(id))
+                    {
+                        if (IsStruck(scene, lot)) continue;
+                        var all = LoadsOnHeld(scene, lot, _runner.Time);
+                        if (!_hardestHeld.TryGetValue(KeyOf(id, lot), out var top) || Sum(all) > Sum(top)) _hardestHeld[KeyOf(id, lot)] = all;
+                    }
+
+                    continue;
+                }
+
+                if (!(scene.FindBody(id) is { } body)) continue;
+                Watch(id, LoadsOn(scene, body, _runner.Time));
+            }
+
+            void Watch(string of, LoadSample now)
+            {
+                if (!_hardest.TryGetValue(of, out var most) || now.Magnitude > most.Magnitude) _hardest[of] = now;
             }
         }
 
@@ -58,18 +77,56 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             TakeContacts(scene);
             foreach (string id in _loadBodies)
             {
+                if (_runner.Physics?.PiecesOf(id) != null)
+                {
+                    // [parca-gerilme] each piece's own loads from the moment it is one, and those of what its bends hold together
+                    foreach (var lot in _runner.Physics.PiecesHeld(id))
+                    {
+                        if (IsStruck(scene, lot)) continue;
+                        string key = KeyOf(id, lot);
+                        if (!_result.PieceLoads.TryGetValue(key, out var kept)) _result.PieceLoads[key] = kept = new PieceRecord { ObjectId = id, Pieces = lot.Select(x => (x.Number, x.Mesh)).ToArray(), Mass = lot.Sum(x => x.Body.Mass) };
+                        var all = LoadsOnHeld(scene, lot, t);
+                        if (_hardestHeld.TryGetValue(key, out var top) && kept.Loads.Count > 0 && top[0].Time > kept.Loads[kept.Loads.Count - 1][0].Time + 1e-9 && top[0].Time < t - 1e-9 &&
+                            Sum(top) > HarderThanSamples * Math.Max(Sum(all), Sum(kept.Loads[kept.Loads.Count - 1]))) kept.Loads.Add(top);
+                        _hardestHeld.Remove(key);
+                        kept.Loads.Add(all);
+                    }
+
+                    continue;
+                }
+
                 var body = scene.FindBody(id);
-                if (body == null || _runner.Physics?.PiecesOf(id) != null) continue;
-                var now = LoadsOn(scene, body, t);
+                if (body == null) continue;
                 if (!_result.Loads.TryGetValue(id, out var list)) _result.Loads[id] = list = new List<LoadSample>();
-                if (_hardest.TryGetValue(id, out var most) && list.Count > 0 && most.Time > list[list.Count - 1].Time + 1e-9 && most.Time < t - 1e-9 &&
+                Keep(id, list, LoadsOn(scene, body, t));
+            }
+
+            void Keep(string of, List<LoadSample> list, LoadSample now)
+            {
+                if (_hardest.TryGetValue(of, out var most) && list.Count > 0 && most.Time > list[list.Count - 1].Time + 1e-9 && most.Time < t - 1e-9 &&
                     most.Magnitude > HarderThanSamples * Math.Max(now.Magnitude, list[list.Count - 1].Magnitude)) list.Add(most);
-                _hardest.Remove(id);
+                _hardest.Remove(of);
                 list.Add(now);
             }
         }
 
-        private LoadSample LoadsOn(PhysicsScene scene, SceneBody body, double t)
+        private readonly Dictionary<string, LoadSample[]> _hardestHeld = new Dictionary<string, LoadSample[]>(StringComparer.Ordinal);
+
+        private static string KeyOf(string id, List<WorldPhysics.BrokenPiece> lot) => id + "#" + string.Join("+", lot.Select(x => x.Number));
+
+        /// <summary>Whether something strikes the pieces in this step: what a blow does to them is not worked out (a whole part's is, WorldProbe.Blows.cs), and its push held still would be a thousand times their strength.</summary>
+        private bool IsStruck(PhysicsScene scene, List<WorldPhysics.BrokenPiece> lot)
+        {
+            foreach (var c in _loadContacts)
+                if (lot.Exists(x => ReferenceEquals(x.Body, c.A) || ReferenceEquals(x.Body, c.B)) && MetAt(scene, c).Force > 0) return true;
+            return false;
+        }
+
+        private static double Sum(LoadSample[] all) => all.Sum(x => x.Magnitude);
+
+        private LoadSample[] LoadsOnHeld(PhysicsScene scene, List<WorldPhysics.BrokenPiece> lot, double t) => lot.Select(x => LoadsOn(scene, x.Body, t, true)).ToArray();
+
+        private LoadSample LoadsOn(PhysicsScene scene, SceneBody body, double t, bool piece = false)
         {
             var q = body.Orientation;
             var x = body.Position;
@@ -89,6 +146,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 Acceleration = moved ? Dir((motion!.CurV - motion.PrevV) / motion.SliceDt) : Vec3.Zero,
                 AngularAcceleration = moved ? Dir((motion!.CurW - motion.PrevW) / motion.SliceDt) : Vec3.Zero
             };
+            // [parca-gerilme] a piece has no channel of its own: over its last step, as its loads are
+            if (piece && !body.IsStatic) (ls.Acceleration, ls.AngularAcceleration) = (Dir(body.StepAcceleration), Dir(body.StepSpinChange));
             // A couple as two opposite forces ±T×n/(2a) a lever 2a apart (a = 5 mm) about its place; a blow's is told beside it.
             void Couple(Vec3 at, Vec3 torque, byte kind, int of, LoadSample.Blow blow)
             {
@@ -126,8 +185,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
             _loads.Clear();
             BodyLoads.On(scene, body, _loadContacts, _loads);
+            if (piece) _loads.RemoveAll(l => l.Joint != null && _runner.Physics!.IsBend(l.Joint));   // what a part's own metal passes within it
             int its = _loads.Count;
-            struck = Part(scene, body);
+            struck = !piece && Part(scene, body);
             if (struck)
             {
                 ls.Joined.AddRange(_joinedOf);

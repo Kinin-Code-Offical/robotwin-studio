@@ -486,13 +486,14 @@ namespace RobotTwin.CoreSim.Analysis
                     result.Loads.TryGetValue(id, out var loads);
                     string label = "Gerilme: " + part.Name;
                     solved[id] = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, p), models);
-                    if (result.Breaks?.BrokeAt(id) is { } broke) solved[id].Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden.");   // [kirilma-render]
-                    else if (result.Breaks?.ChangedAt(id) is { } bent) solved[id].Notes.Insert(0, $"t = {bent:0.000} s'de eğildi: gerilme o ana kadarki yüklerden.");   // [canli-hasar]
+                    if (result.Breaks?.BrokeAt(id) is { } broke) solved[id].Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden, sonrası parçalarında.");   // [kirilma-render]
+                    else if (result.Breaks?.ChangedAt(id) is { } bent) solved[id].Notes.Insert(0, $"t = {bent:0.000} s'de eğildi: gerilme o ana kadarki yüklerden, sonrası eğik hâlinde.");   // [canli-hasar]
                     models.Done(part);
                 }
 
                 foreach (var id in stressIds)
                     if (solved.TryGetValue(id, out var stress)) result.Stress.Add(stress);
+                SolvePieces(world, result, s, cancel, progress);   // [parca-gerilme]
 
                 timing.Stress = Seconds(Stopwatch.GetTimestamp() - phase);
                 phase = Stopwatch.GetTimestamp();
@@ -659,6 +660,70 @@ namespace RobotTwin.CoreSim.Analysis
             part.Solid = solid;
             part.Shape = "mesh";
             return note;
+        }
+
+        /// <summary>How many of a part's pieces are solved, the heaviest first, and the least a piece is worth it at (its share of the part).</summary>
+        private const int MostPieces = 12;
+
+        private const double LeastPiece = 0.002;
+
+        /// <summary>At how many moments a piece is solved at most.</summary>
+        private const int MostInstants = 12;
+
+        /// <summary>
+        /// [parca-gerilme] What the parts that broke or bent are from then on: each piece on its own shape under its own loads, and what a part's bends hold
+        /// together as the one bent solid it is. Splinters are left out.
+        /// </summary>
+        private static void SolvePieces(WorldDocument world, AnalysisResult result, AnalysisSettings s, CancellationToken cancel, Action<string, double>? progress)
+        {
+            // one mesh a piece, as fine as a check asks, at its hardest moments: settling the mesh of a thin bent strip took the automatic render minutes a piece
+            s = s.Clone();
+            s.AutoMesh = false;
+            s.StressMeshCheck = s.StressModal = false;
+            s.StressInstants = Math.Min(s.StressInstants, MostInstants);
+            if (s.Accuracy == AccuracyPreset.Auto) s.Accuracy = AccuracyPreset.Standard;
+            foreach (var of in result.PieceLoads.Values.GroupBy(p => p.ObjectId, StringComparer.OrdinalIgnoreCase))
+            {
+                if (world.Find(of.Key) is not { } o) continue;
+                double whole = of.Max(p => p.Mass);
+                int number = 0;
+                foreach (var piece in of.Where(p => p.Loads.Count > 0 && p.Mass >= LeastPiece * whole).OrderByDescending(p => p.Mass).Take(MostPieces).OrderBy(p => p.Pieces[0].Number))
+                {
+                    if (cancel.IsCancellationRequested) return;
+                    string name = o.Name + " #" + ++number;
+                    var held = piece.Pieces.Length > 1 && result.Breaks != null ? PieceStress.Held(result.Breaks, piece) : null;
+                    if (held == null && piece.Pieces.Length > 1) continue;
+                    var solid = new MeshSolid(held?.Surface ?? piece.Pieces[0].Mesh, Vec3.Zero);
+                    var part = new PartGeometry
+                    {
+                        ObjectId = o.Id, Name = name, Solid = solid, MaterialName = o.Kind == WorldObjectKind.Board ? "FR4" : o.Material, Mass = piece.Mass, Shape = "mesh", Size = solid.Bounds.Size * 0.5,
+                        ReferenceTemperature = world.Environment.AmbientC
+                    };
+                    {
+                        var top = (held?.Surface ?? piece.Pieces[0].Mesh).AnalyzeTopology();
+                        var bb = solid.Bounds;
+                        var tm = Fem.TetMesh.FromSolid(solid, Math.Pow(bb.Size.X * bb.Size.Y * bb.Size.Z / Math.Max(50, s.StressTargetCells), 1.0 / 3), 2);
+                        System.IO.File.AppendAllText(@"C:/Users/teknik/AppData/Local/Temp/claude/ad3324c807e712e2/d62318a5-edd7-44a9-8922-f8da8fb2570c/scratchpad/oto2.txt", $"{name} [{string.Join("+", piece.Pieces.Select(p => p.Number))}] closed {top.IsClosed} size {bb.Size.X * 1000:F1} {bb.Size.Y * 1000:F1} {bb.Size.Z * 1000:F1} cells {s.StressTargetCells} elements {tm.Elements.Count} nodes {tm.Nodes.Count} size {tm.ElementSize * 1000:F2} min {tm.MinElementSize * 1000:F2} filled {tm.Filled:F2} dropped {tm.DroppedCells} volume {piece.Mass}; moments {piece.Loads.Count}\n" + string.Join("\n", result.Breaks!.Stages.Where(x => x.ObjectId == o.Id).Select(x => $"  stage {x.Times[0]:F3}-{x.Times[^1]:F3} [{string.Join(",", x.Numbers)}] " + string.Join("; ", x.Bends.Select(b => $"{x.Numbers[b.On]}-{x.Numbers[b.To]} {b.Skin.From * 1000:F1}..{b.Skin.To * 1000:F1}")))) + "\n" + string.Join("\n", (held?.Loads ?? piece.Loads.Select(l => l[0])).OrderByDescending(l => l.Magnitude).Take(3).Select(l => $"  t {l.Time:F4} mag {l.Magnitude:F1} " + string.Join(" ", l.Loads.Take(8).Select(q => $"({q.Point.X * 1000:F1} {q.Point.Y * 1000:F1} {q.Point.Z * 1000:F1}: {q.Force.X:F1} {q.Force.Y:F1} {q.Force.Z:F1} k{q.Kind})")))) + "\n");
+                    }
+
+                    var stress = StressJob.Run(part, s, held?.Loads ?? piece.Loads.Select(l => l[0]).ToList(), cancel, p => progress?.Invoke("Gerilme: " + name, p));
+                    if (stress.Frames.Count == 0) continue;
+                    var solved = new PieceStress { ObjectId = o.Id, Numbers = piece.Pieces.Select(p => p.Number).ToArray(), Stress = stress };
+                    if (held is { } bent)
+                    {
+                        // each node back to where it is in the straight piece: the replay bends it as far as it was at each moment
+                        solved.NodeOf = new byte[stress.NodeCount];
+                        for (int n = 0; n < stress.NodeCount; n++)
+                        {
+                            var (on, at) = bent.Back(stress.Node(n));
+                            solved.NodeOf[n] = (byte)on;
+                            (stress.Nodes[3 * n], stress.Nodes[3 * n + 1], stress.Nodes[3 * n + 2]) = ((float)at.X, (float)at.Y, (float)at.Z);
+                        }
+                    }
+
+                    result.PieceStress.Add(solved);
+                }
+            }
         }
 
         /// <summary>Geometry, material and pose of an object's physical body; of one that broke, the whole it was ([kirilma-render]): its loads are the whole part's, up to the break.</summary>

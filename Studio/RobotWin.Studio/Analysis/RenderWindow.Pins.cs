@@ -192,6 +192,11 @@ namespace RobotWin.Studio.Analysis
                 }
 
                 p.World = here.Position + here.Orientation.Rotate(p.Local);
+                // [parca-gerilme] on a piece of a broken or bent part: where that piece's surface is drawn now
+                if (p.Stress is { } of && _result.PieceStress.Exists(x => ReferenceEquals(x.Stress, of)))
+                    foreach (var (model, st) in _stressModels)
+                        if (ReferenceEquals(st, of) && model.Geometry is MeshGeometry3D m && Math.Max(p.A, Math.Max(p.B, p.C)) < m.Positions.Count)
+                            p.World = V(m.Positions[p.A]) * p.Wa + V(m.Positions[p.B]) * p.Wb + V(m.Positions[p.C]) * p.Wc;
                 string name = _world.Find(p.ObjectId)?.Name ?? p.ObjectId;
                 p.Text.Text = name + ": " + PinValue(p, i, t + t0, store);
             }

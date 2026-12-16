@@ -222,6 +222,39 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ABlowBendsAStripAlikeAtEveryStepAndMakesNoEnergy()
+        {
+            // a 3.9 kg roll falls half a metre onto a strip over two stands: one bend, as far whatever the step, of no more than the roll brought
+            var angles = new List<double>();
+            foreach (double step in new[] { 1e-3, 5e-4, 2.5e-4, 1e-4 })
+            {
+                var w = new WorldDocument();
+                w.Environment.Fracture = true;
+                foreach (double x in new[] { -0.155, 0.155 }) w.AddBody("box", 0.01, 0.08, 0.1, new WorldPose { X = x }, "ÇELİK").IsStatic = true;
+                w.AddBody("box", 0.4, 0.04, 0.003, new WorldPose { Z = 0.1 }, "ALÜMİNYUM");
+                w.AddBody("cylinder", 0.08, 0.08, 0.1, new WorldPose { X = 0.004, Y = 0.05, Z = 0.6, Roll = 90 }, "ÇELİK");
+                var p = Build(w);
+                p.Step = step;
+                double All() => p.Scene.Bodies.Where(b => !b.IsStatic).Sum(b => b.KineticEnergy + b.Mass * 9.81 * b.Position.Z) + p.Bends.Sum(b => b.Energy);
+                p.Advance(step, null);
+                double first = All(), most = first;
+                while (p.Scene.Time < 0.8)
+                {
+                    p.Advance(step, null);
+                    most = Math.Max(most, All());
+                }
+
+                angles.Add(p.Bends.Sum(b => Math.Abs(b.Angle)) * 180 / Math.PI);
+                _out.WriteLine($"{step * 1e6:F0} µs: {p.Bends.Count} bend(s), {angles[^1]:F1}°, {p.Bends.Sum(b => b.Energy):F1} J of {first:F1}; {(most - first) * 1000:F0} mJ more than there was at most, {p.Breaks.Count} break(s)");
+                Assert.Single(p.Bends);
+                Assert.Empty(p.Breaks);
+                Assert.InRange(most / first, 0.99, 1.01);
+            }
+
+            Assert.InRange(angles.Max() / angles.Min(), 1, 1.06);
+        }
+
+        [Fact]
         public void AWirePulledToAndFroCracksAfterItsStrainLife()
         {
             const double l = 0.1, b = 0.004, h = 0.004;

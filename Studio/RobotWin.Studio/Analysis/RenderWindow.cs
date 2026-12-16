@@ -611,7 +611,7 @@ namespace RobotWin.Studio.Analysis
                 _status.Text = "İptal edildi.";
                 EndLoading(null);
             }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException)
+            catch (Exception ex)   // (whatever it is: one of no known kind left the window at the share it had got to, for good)
             {
                 _status.Text = "Render alınamadı: " + ex.Message;
                 EndLoading(Shell.Lang.T("Render alınamadı: ") + ex.Message);
@@ -1048,7 +1048,7 @@ namespace RobotWin.Studio.Analysis
                 + (r.HaltReason.Length > 0 ? " Durdu: " + r.HaltReason : string.Empty)
                 + (r.StepCheck is { } sc ? "\n" + StepCheckLine(sc) : string.Empty)
                 + (r.OrderCheck is { } oc ? "\n" + OrderCheckLine(oc) + OrderAgainstStep(oc, r.StepCheck) : string.Empty);
-            _stressMax = Math.Max(1e-9, r.Stress.SelectMany(x => x.Frames).Select(f => f.MaxVonMises).DefaultIfEmpty(0).Max());
+            _stressMax = Math.Max(1e-9, r.Stress.Concat(r.PieceStress.Select(x => x.Stress)).SelectMany(x => x.Frames).Select(f => f.MaxVonMises).DefaultIfEmpty(0).Max());
             _stressMax = Math.Max(_stressMax, FlexStressPeak(r));   // [render] one scale with the flexible bodies (Analysis/RenderWindow.Colour.cs)
             _forceMax = Math.Max(1e-9, r.Loads.Values.SelectMany(l => l).SelectMany(l => l.Loads).Select(l => l.Force.Length).DefaultIfEmpty(0).Max());
             _timeline.Maximum = Math.Max(1e-6, r.Channels.Duration);
@@ -1515,10 +1515,23 @@ namespace RobotWin.Studio.Analysis
             _fieldShown = (low, high, StressUnit().Factor);
             string worst = string.Empty;
             double worstRatio = -1;
+            // [parca-gerilme] the whole parts where their bodies are; the pieces of what broke or bent each in its own place, round its bends
+            var solved = new List<(StressResult Stress, Func<int, Vec3, Vec3>? Place)>();
             foreach (var st in _result.Stress)
             {
+                if (_result.Breaks?.ChangedAt(st.ObjectId) > time + 1e-9 || _result.Breaks?.ChangedAt(st.ObjectId) == null) solved.Add((st, null));
+                else if (!vib && !fatigue && PieceStress.At(_result, st.ObjectId, time + 1e-9) is { } pieces)
+                {
+                    hidden.Add(st.ObjectId);
+                    foreach (var x in pieces)
+                        if (x.Stress != null) solved.Add((x.Stress, x.Place));
+                        else if (x.Drawn != null) g.Children.Add(Unsolved(x.Drawn));
+                }
+            }
+
+            foreach (var (st, place) in solved)
+            {
                 if (st.Frames.Count == 0 || st.NodeCount == 0) continue;
-                if (_result.Breaks?.ChangedAt(st.ObjectId) <= time + 1e-9) continue;   // [kirilma-render] in pieces, which the scene draws
                 var f = st.Frames.OrderBy(x => Math.Abs(x.Time - time)).First();
                 if (vib)
                 {
@@ -1544,6 +1557,7 @@ namespace RobotWin.Studio.Analysis
                 double size = 0;
                 for (int n = 0; n < st.NodeCount; n++) size = Math.Max(size, st.Node(n).Length);
                 double exaggerate = maxDisp > 0 ? 0.04 * size / maxDisp : 0;
+                if (place != null) exaggerate = 0;   // (its nodes are the straight piece's: what it gives is not theirs)
                 var centre = pos + q.Rotate(st.BodyOffset);
                 var qb = q * st.BodyTurn;   // the body frame the mesh is in (a wheel stands on its edge)
                 var mesh = new MeshGeometry3D();
@@ -1552,7 +1566,7 @@ namespace RobotWin.Studio.Analysis
                     var p = st.Node(n);
                     if (f.Displacement.Length >= 3 * st.NodeCount)
                         p += new Vec3(f.Displacement[3 * n], f.Displacement[3 * n + 1], f.Displacement[3 * n + 2]) * exaggerate;
-                    var w = centre + qb.Rotate(p);
+                    var w = place != null ? place(n, p) : centre + qb.Rotate(p);
                     mesh.Positions.Add(new Point3D(w.X, w.Y, w.Z));
                     mesh.TextureCoordinates.Add(new Point(U(f.VonMises[n]), 0.5));
                 }
@@ -1608,6 +1622,16 @@ namespace RobotWin.Studio.Analysis
             legend.AppendLine("Renk: von Mises gerilmesi (sağdaki ölçek); deformasyon büyütülmüş");
             ShowStressBar(yield, low, high, fixedRange, thr);
             if (worst.Length > 0) legend.AppendLine("En zorlanan: " + worst);
+        }
+
+        /// <summary>[parca-gerilme] A piece whose stress was not solved (a splinter), in the field's neutral grey.</summary>
+        private static GeometryModel3D Unsolved(MeshModel drawn)
+        {
+            var mesh = new MeshGeometry3D();
+            foreach (var v in drawn.Vertices) mesh.Positions.Add(new Point3D(v.X, v.Y, v.Z));
+            foreach (int k in drawn.Indices) mesh.TriangleIndices.Add(k);
+            var grey = new DiffuseMaterial(new SolidColorBrush(Neutral));
+            return new GeometryModel3D(mesh, grey) { BackMaterial = grey };
         }
 
         /// <summary>

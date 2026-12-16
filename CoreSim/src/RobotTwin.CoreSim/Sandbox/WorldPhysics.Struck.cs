@@ -219,9 +219,11 @@ namespace RobotTwin.CoreSim.Sandbox
             bool JoinedTo(SceneBody b) => _groups.TryGetValue(b, out int g) && g == group;
 
             (SolidSection, SolidSection.Load, double, bool)? found = null;
+            double longest = Math.Max(part.Span(body.PrincipalAxes.Rotate(Vec3.UnitX)), Math.Max(part.Span(body.PrincipalAxes.Rotate(Vec3.UnitY)), part.Span(body.PrincipalAxes.Rotate(Vec3.UnitZ))));
             foreach (var unit in new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ })
             {
                 var axis = body.PrincipalAxes.Rotate(unit);
+                if (ultimate < part.Material.Ultimate && part.Span(axis) < 0.6 * longest) continue;   // [canli-hasar] it bends along its length, not across it
                 if (part.Along(axis, SectionChain.Fewest, null) is not { } rough) continue;
                 var probe = new StruckPart(rough, material.E, material.Nu, strength, others);
                 Into(probe);
