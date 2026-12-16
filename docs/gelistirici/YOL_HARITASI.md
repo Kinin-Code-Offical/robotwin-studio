@@ -16,6 +16,8 @@ Büyük sürüme giden liste kapandı: aşağıdaki bölümlerde 230'u aşkın m
 
 **Altıncı sürümü yayımlandı: [0.15.5 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.5), 14 Aralık 2026.** Dünyanın zaman çizelgesi ve zamanlı yükler, ekransız film ve gerçek görüntü, fizik katmanları, akıcılık ölçümü, mekanizma laboratuvarı ve buldukları: yüksek devirde duran çubuk mekanizması, açılan eklemler, motorun iki kat yazılan işi.
 
+**Yedinci sürümü yayımlandı: [0.15.6 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.6), 16 Aralık 2026.** Canlı kırılma, fareyle çekme, işlevli ve olaylı yükler; adımını kendisi bulan render; darbe, gerilme, yorulma, ısı ve hava kuvvetinde kuramla sınanan düzeltmeler; API'den CAD, gerçek dişli bağlantı elemanları, çözülen buhar, bağlantı modelinin üçüncü sürümü.
+
 **Dördüncü sürümü yayımlandı: [0.15.3 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.3), 14 Aralık 2026.** Derinleştirme turu: kaydırılarak konan parçaların teması, açısal momentum, mıknatıslar ve enerji defteri; rastgele laboratuvarın korunum, ayna, defter ve mekanizma aileleri; dayanım analizinde yeni yükler ve yük durumları; her boyutta dünyada çalışan bağlantı modeli.
 
 **Genel fizik ve hibrit motor dizisinin üçüncü sürümü yayımlandı: [0.15.2 (Erken erişim)](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/v0.15.2), 10 Aralık 2026.** Bağlantı modelinin ikinci sürümü (yığınlar, sabit platformlar, rampalar, duvarlar; bağımsız sınavda F1 0,991), çapraz kesişen kutu yüzlerinin teması ve dış testlerin bulduğu enerji ve API hataları.

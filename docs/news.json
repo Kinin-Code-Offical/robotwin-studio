@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-6",
+      "date": "2026-12-16",
+      "title": "0.15.6: parçalar kırılıyor",
+      "body": "- **Çalışan dünya:** parçalar taşıyamadığı yükte kırılır, fareyle tutulup çekilir.\n- **Render:** adımını kendisi bulur, gerilmeli render yarı ile yedide bir sürede biter; darbe, ısı ve hava kuvveti düzeltildi.\n- **Parça kütüphanesi:** gerçek dişli cıvata, somun ve rulman.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.6: parts break",
+        "body": "- **The running world:** parts break under what they cannot carry, and are pulled with the mouse.\n- **Renders:** find their own step, and with stress take a half to a seventh of the time; blows, heat and the air's force are right.\n- **Part library:** bolts, nuts and bearings with real threads.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-5",
       "date": "2026-12-14",
       "title": "0.15.5: dünyaya zaman çizelgesi",

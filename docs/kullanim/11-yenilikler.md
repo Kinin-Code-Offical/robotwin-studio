@@ -2,6 +2,40 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.6 — 16 Aralık 2026 (Erken erişim)
+
+**Parçalar çalışan dünyada kırılıyor, fareyle tutulup çekiliyor; zaman çizelgesindeki yükler işlevle, ölçülmüş kayıtla ve olayla çalışıyor. Render adımını kendisi seçiyor. Darbe, gerilme, yorulma, ısı ve hava kuvveti kuramla yeniden sınandı ve düzeltildi. Cıvata, somun ve rulmanlar gerçek dişleriyle kütüphanede.**
+
+### Yenilikler
+
+- **Parçalar kırılıyor:** **Ortam** sekmesinde **Parçalar kırılabilir** açıkken katı bir parça, taşıyamadığı yükte en zorlanan kesitinden ayrılır. Parçaların her biri kendi kütlesi, ısısı ve hava direnciyle yoluna devam eder; bağlı parçalar da darbeyi alır ([Kırılan parçalar](07-dunya.md#kırılan-parçalar)).
+- **Çalışan dünyada parçayı fareyle çekin:** basıp sürüklediğiniz nokta imleci izler, bırakınca parça savrulur; zaman çizelgesinin çubuğundaki el açıkken her çekiş bir klip olarak kalır ([Çalışan dünyada parçayı çekmek](07-dunya.md#çalışan-dünyada-parçayı-çekmek)).
+- **Zaman çizelgesinin yükleri:** büyüklük ve yön zamanın bir işlevi olabilir ya da CSV kaydından okunur; klip bir temasla, bölgeye girişle, pin gerilimiyle ya da kırılmayla başlayabilir; menteşe ve kızaklara da yük verilir; **Ortam** izindeki klipler rüzgâr estirir, yerçekimini değiştirir.
+- **Render adımını kendisi bulur:** **Doğruluk** artık **Otomatik**. Dünya, yollar ve en ağır yükler oturana dek daha ince adımlarla koşulur; çok çalışan parçanın ağı da zorlandığı yerde inceltilir. Oturmayan sonuç bunu söyler.
+- **Cıvata, somun, rulman:** ISO ölçülerinde, gerçek dişleriyle parça kütüphanesinde. Delik dişiyle açılabilir. Dişlilerde diş dibi, profil kaydırma, boşluk ve helis açısı; iç dişli ve kremayer.
+- **Parçada tekrar:** bir işlem sıra hâlinde, eksen çevresinde ya da aynalı çoğaltılır; kopyalar aslını izler.
+- **STEP dosyaları gerçek yüzeylerle** yazılıyor: düzlem, silindir, koni, küre ve yuvarlatılmış kenar.
+- **Buhar:** ısınan sıvının üstündeki hava çözülür; buhar yükselir, kapağın altından açık kenara akar, odaya karışıp seyrelir. Görünümde ışığı geçiren bir hacimdir.
+- **API'den CAD:** ölçülü eskiz, unsurlar, desenler, formüller ve kütüphane (`model.sketch`, `model.feature`, `model.library`, `model.import`); çarpışma şeklinin modele uyumu (`geometry.collision`).
+
+### Değişiklikler
+
+- **Gerilmeli render yarı ile yedide bir sürede** bitiyor; sıvılı render'lar gereksiz ince adıma gitmiyor.
+- **Esnek levhalar 3–17 kat, kumaşlar 2 kat hızlı.**
+
+### Düzeltmeler
+
+- **Darbe, sürdüğü kadar sayılıyor:** bir çarpmanın kuvveti, düştüğü adımın ortalaması değil kendi tepesidir; parça, bağlı olduklarıyla birlikte esneyerek karşılar. Render, kayıt ve `peak_force_n` aynı sayıyı verir.
+- **Gerilme ağa bağlı değil:** temas kuvveti değdiği yüze yayılır; en ağır an artık atlanmaz. Yorulma ömrü koşunun bütün çevrimlerini sayar.
+- **Render'ın ısısı dünyanınki:** motor, pil ve devre parçaları dünyadaki ısı modeliyle hesaplanır. Suyun altındaki parçayı su soğutur.
+- **Render'ın hava kuvveti iki katı çıkmıyor:** hava kutusu genişledi, parçanın çevresinde iki kat ince; durgun havada giden parça, rüzgârda duran parça kadar itiliyor.
+- **Hafif parçalar ağır yük taşıyor:** mengenedeki, kıskaçtaki ya da mıknatısın altındaki birkaç gramlık parça yüzeye batmıyor. Makaradan geçen zincir açılmıyor.
+- **Delikler açık, temaslar yerinde:** pim deliğe giriyor, parça delikli levhanın üstünde takılmadan kayıyor, hiçbir şey değmeden sekmiyor.
+- **Duran parça kendini zorlamıyor,** uyuyan parça dayanağı çekilince uyanıyor.
+- **Hızlı ve güçlü mekanizmalar eklemlerini koruyor:** dört çubuk ve krank-biyeller ölü noktalarından enerjileriyle geçiyor.
+- **Trafik konili dünyalar render alınabiliyor;** 0.15.3'ten beri bellek dolana dek sürüyordu.
+- **Bileşen araması** görünen dildeki adları buluyor, **render kanalları** İngilizce pencerede İngilizce.
+
 ## 0.15.5 — 14 Aralık 2026 (Erken erişim)
 
 **Dünyanın bir zaman çizelgesi var: kuvvet, tork, darbe, hız ve dönme parçalara zamanında klip olarak veriliyor, sürükleniyor, uzatılıyor, cisimlerin üstüne bırakılıyor. Çubuk mekanizmaları yüksek devirde artık durmuyor, eklemler tam tutuyor, ekransız görüntüler gerçek malzemeleri, filmleri ve parçadaki her kuvveti gösteriyor.**

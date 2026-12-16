@@ -2,6 +2,40 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.6 — 16 December 2026 (Early access)
+
+**Parts break in the running world and are pulled with the mouse; the timeline's loads follow functions, measured records and what happens. A render finds its own step. Blows, stress, fatigue, heat and the air's force were tried against theory again and put right. Bolts, nuts and bearings are in the library with their real threads.**
+
+### Added
+
+- **Parts break:** with **Parts can break** on in the **Environment** tab, a rigid part comes apart at its most loaded section under a load it cannot carry. Each piece goes on with its own mass, heat and drag, and a blow reaches what is joined to the part as well ([Parts that break](07-world.md#parts-that-break)).
+- **Pull a part of the running world with the mouse:** the point you press and drag follows the cursor, and the part flies on when you let go; with the hand on in the timeline's bar each pull stays as a clip ([Pulling a part of the running world](07-world.md#pulling-a-part-of-the-running-world)).
+- **The timeline's loads:** size and direction can be functions of time or come from a CSV record; a clip can wait for a contact, a zone, a pin's voltage or a break; hinges and slides take loads too; clips on the **Environment** lane blow a wind or change gravity.
+- **A render finds its own step:** **Accuracy** is **Automatic** now. The world is run at finer steps until the paths and the hardest loads settle, and the mesh of a part that works hard is made finer where it does. A result that does not settle says so.
+- **Bolts, nuts, bearings:** to their ISO sizes in the part library, with real threads. A hole can be cut with its thread. Gears have their root curve, profile shift, backlash and helix angle; ring gears and racks join them.
+- **A feature again:** in a row, round an axis or mirrored; the copies follow the original.
+- **STEP files with true surfaces:** planes, cylinders, cones, spheres and rounded edges.
+- **Steam:** the air over a hot liquid is solved; the steam climbs, runs from under a lid to its open edge and thins into the room. It is drawn as a volume that lets light through.
+- **CAD through the API:** dimensioned sketches, features, patterns, formulas and the library (`model.sketch`, `model.feature`, `model.library`, `model.import`), and how a part's collision shape fits its model (`geometry.collision`).
+
+### Changed
+
+- **A render with stress takes a half to a seventh of the time;** renders with liquids no longer go on to steps they do not need.
+- **Flexible plates run 3 to 17 times faster, cloths twice as fast.**
+
+### Fixed
+
+- **A blow counts for as long as it lasts:** its force is its own peak, not a mean over the step it fell in, and the part gives way to it together with what it is joined to. A render, a recording and `peak_force_n` give the same number.
+- **Stress does not depend on the mesh:** a contact's force enters over the face that touches, and the hardest moment is no longer passed over. A fatigue life counts every cycle of the run.
+- **A render's heat is the world's own:** motors, batteries and circuit parts are worked out by the world's heat model. Water cools what is under it.
+- **The air's force in a render is no longer twice what it should be:** the box of air is wider, and twice as fine round the parts; a part going through still air is pushed as one standing in the wind.
+- **Light parts carry heavy loads:** a part of a few grams in a clamp, a gripper or under a magnet does not sink into the surface. A chain over a pulley stays closed.
+- **Holes are open and contacts are where they should be:** a pin goes into its hole, a part slides over a plate with holes without catching, and nothing bounces before it touches.
+- **A part at rest does not strain itself,** and a part asleep wakes when what held it goes.
+- **Fast and strong mechanisms keep their joints:** four bars and slider cranks go through their dead points with their energy.
+- **Worlds with a traffic cone can be rendered;** since 0.15.3 they ran until the memory was full.
+- **The component search** finds the names of the language shown, and **a render's channels** are in English in an English window.
+
 ## 0.15.5 — 14 December 2026 (Early access)
 
 **The world has a timeline: forces, torques, impulses, speeds and turning are put on parts at their times as clips, dragged, pulled and dropped onto bodies. Linkages no longer stop dead at speed, joints hold exactly, and pictures without a screen show real materials, films and every force on a part.**
