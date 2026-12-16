@@ -120,6 +120,7 @@ Sayılar [12. Doğrulama](../kullanim/12-dogrulama.md) sayfasının 1. bölümü
 
 ## Sınırlar
 
+- **Sıkıldığı yere yakın bir dayanak hücreye bağlıdır:** parçalar kendi içinde bükülmez. Bir kenarından tutulan ve 10 mm ötede bir kenara yaslanan 200 mm'lik sac, bırakılınca o kenara 10, 20 ve 40 hücreyle 4, 6 ve 7 N basar; tek parça bir kiriş 8,7 N basardı. Ucun sarkması 20 hücreden sonra %3 içinde kalır.
 - **Kubbeler yapraktır:** çift eğrilikli kabuk, eğrisine serilmiş bir kumaş yaprağıdır (tepesi noktasal yükte Reissner'ın %6 içinde); esnek plakanın rijit hücreli kafesi düz ya da silindirik kalır.
 - **Kumaş ve kâğıt:** kat izi ızgaranın izin verdiği kalıcı dönüşü tutar: yaprak parçacıklarında eğilir, bir mafsal $`\kappa_y\,\Delta x`$'e kadar elastik kalır (1 mm hücreli kâğıt katı yaklaşık 60° açılır). Kat çizgileri çizilmez: yaprak nerede bükülürse orada kat izi alır. Yaprağın iki katı üçgenleriyle değil parçacıklarıyla birbirinden uzak durur; hızlı bir katlamada bir parçacık öbür kattan geçebilir. Yaprağın ısı modeli yoktur ve yırtılmaz.
 - **Yay ilk modunkidir:** ısıyla burkulan kirişin biçimi, fazladan boyunun verdiği genlikte ilk burkulma modudur (küçük sehimler); büyük, birden sıçrayan elastika modellenmez.

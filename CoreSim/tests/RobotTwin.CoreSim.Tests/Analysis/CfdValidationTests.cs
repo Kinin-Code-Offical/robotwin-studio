@@ -140,6 +140,47 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(cd / sn, 0.92, 1.15);
         }
 
+        /// <summary>
+        /// [yuzey-hucre] A cube's drag does not go by where it stands in the cells, its faces right through their middles least of all: 8 cells a side at Re 100
+        /// took 1.20 there for 1.49 with its faces between them, 19 % less, as no wall stood where a cell was neither in nor out.
+        /// </summary>
+        [Fact]
+        public void ACubesDragDoesNotGoByWhereItStandsInTheCells()
+        {
+            const int side = 8, nx = 7 * side, ny = 5 * side;
+            const double u = 0.06, nu = u * side / 100;
+            double Drag(double shift)
+            {
+                var lbm = new Lbm3D(nx, ny, ny, 3 * nu + 0.5, u) { Smagorinsky = 0, FarField = LbmFarField.Open, Sponge = 4 };
+                var distance = new float[nx * ny * ny];
+                for (int i = 0; i < distance.Length; i++)
+                {
+                    double At(int cell, double middle) => Math.Abs(cell + 0.5 + Lbm3D.Aside - middle - shift) - side / 2.0;
+                    double px = At(i % nx, 2.5 * side), py = At(i / nx % ny, ny / 2.0), pz = At(i / (nx * ny), ny / 2.0);
+                    double x = Math.Max(px, 0), y = Math.Max(py, 0), z = Math.Max(pz, 0);
+                    distance[i] = (float)(Math.Sqrt(x * x + y * y + z * z) + Math.Min(0, Math.Max(px, Math.Max(py, pz))));
+                    lbm.Solid[i] = distance[i] < 0;
+                }
+
+                lbm.WallDistance = distance;
+                double sum = 0;
+                const int steps = 1800;
+                for (int s = 0; s < steps; s++)
+                {
+                    lbm.Step();
+                    if (s >= steps - 300) sum += lbm.BodyFx / 300;
+                }
+
+                return sum / (0.5 * u * u * side * side);
+            }
+
+            double between = Drag(0), through = Drag(0.5), quarter = Drag(0.25);
+            _out.WriteLine($"Cd {between:F3} with its faces between the cells' middles, {quarter:F3} a quarter of a cell on, {through:F3} with them through the middles");
+            ValidationRecord.Row("cfd.in-cells", between, through, "", 2, 0);
+            Assert.InRange(quarter / between, 0.95, 1.05);
+            Assert.InRange(through / between, 0.95, 1.05);
+        }
+
         [Fact]
         public void CubeAtRe100000RunsAtTheRealReynoldsNumberAndDragsLikeACube()
         {

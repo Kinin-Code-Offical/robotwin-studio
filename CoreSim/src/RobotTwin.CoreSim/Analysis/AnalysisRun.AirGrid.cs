@@ -86,6 +86,9 @@ namespace RobotTwin.CoreSim.Analysis
 
             public Vec3 Centre(int i) => Origin + new Vec3((i % Nx + 0.5) * Dx, (i / Nx % Ny + 0.5) * Dx, (i / (Nx * Ny) + 0.5) * Dx);
 
+            /// <summary>[yuzey-hucre] Where a cell's distance to the parts is read.</summary>
+            public Vec3 Read(int i) => Centre(i) + new Vec3(1, 1, 1) * (Lbm3D.Aside * Dx);
+
             private void Statics()
             {
                 _staticsAt = Origin;
@@ -102,7 +105,7 @@ namespace RobotTwin.CoreSim.Analysis
                 for (int x = 0; x < Nx; x++)
                 {
                     int i = (z * Ny + y) * Nx + x;
-                    var w = Centre(i);
+                    var w = Read(i);
                     double best = _ground ? w.Z / Dx : 1e9;
                     foreach (var (so, thin) in _near)
                     {
@@ -129,7 +132,7 @@ namespace RobotTwin.CoreSim.Analysis
                 var box = Box(ap);
                 Over(box, i =>
                 {
-                    if (Lbm.Solid[i] && placed.Distance(Centre(i)) < 0.5 * Dx) Mask[i] = true;
+                    if (Lbm.Solid[i] && placed.Distance(Read(i)) < 0.5 * Dx) Mask[i] = true;
                 });
             }
 
@@ -265,7 +268,7 @@ namespace RobotTwin.CoreSim.Analysis
                     int kk = k;
                     Over(At(s), i =>
                     {
-                        double dk = solid.Distance(Centre(i)) / Dx;
+                        double dk = solid.Distance(Read(i)) / Dx;
                         if (dk < Dist[i]) Dist[i] = (float)dk;
                         if (!(dk < 0) && !(s.Thin && dk < 0.5)) return;
                         _next[i] = true;

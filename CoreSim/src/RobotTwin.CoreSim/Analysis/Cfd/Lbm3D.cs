@@ -384,6 +384,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public bool[]? ForceMask { get; set; }
 
         public bool[] Solid { get; }
+
+        /// <summary>
+        /// [yuzey-hucre] How far beside a cell's middle (cells, along each axis) its distance to a part's surface is read. A part laid out with the cells has its faces
+        /// right through their middles: no wall stood there, the cells behind took the air for half a cell further on every side, and a cube of 12 cells
+        /// was pushed with 0.85 of what it is at any other place; counted as solid they made it as much too big. So read, one face of two has its
+        /// cells in the part and the other in the air.
+        /// </summary>
+        public const double Aside = 1e-3;
         public float[] Ux { get; }
         public float[] Uy { get; }
         public float[] Uz { get; }

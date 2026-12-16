@@ -181,7 +181,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int x = x0; x <= x1; x++)
                 {
                     var w = a.Origin + new Vec3(x + 0.5, y + 0.5, z + 0.5) * a.Dx;
-                    double d = Distance(b.Shape, turn.InverseRotate(w - at)) / a.Dx;
+                    double d = Distance(b.Shape, turn.InverseRotate(w + new Vec3(1, 1, 1) * (Lbm3D.Aside * a.Dx) - at)) / a.Dx;   // [yuzey-hucre]
                     int i = lbm.Index(x, y, z);
                     if (d < dist[i]) dist[i] = (float)d;
                     if (d >= 0) continue;

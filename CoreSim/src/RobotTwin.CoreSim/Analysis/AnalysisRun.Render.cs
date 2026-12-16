@@ -793,7 +793,8 @@ namespace RobotTwin.CoreSim.Analysis
                 for (int y = 0; y < ny; y++)
                 for (int x = 0; x < nx; x++)
                 {
-                    var l = origin + new Vec3((x + 0.5) * dx, (y + 0.5) * dx, (z + 0.5) * dx);
+                    const double middle = 0.5 + Lbm3D.Aside;   // [yuzey-hucre]
+                    var l = origin + new Vec3((x + middle) * dx, (y + middle) * dx, (z + middle) * dx);
                     var w = dir * l.X + gy * l.Y + gz * l.Z;
                     double best = double.MaxValue;
                     bool inside = false;

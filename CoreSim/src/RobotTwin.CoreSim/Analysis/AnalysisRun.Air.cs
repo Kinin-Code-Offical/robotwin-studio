@@ -799,7 +799,7 @@ namespace RobotTwin.CoreSim.Analysis
                     bodies.Add((part, placed, turn, Vec3.Zero));
                     on.Over(cells, i =>
                     {
-                        if (air.Solid[i] && label[i] < 0 && placed.Distance(on.Centre(i)) < 0) label[i] = kk;
+                        if (air.Solid[i] && label[i] < 0 && placed.Distance(on.Read(i)) < 0) label[i] = kk;
                     });
                 }
 

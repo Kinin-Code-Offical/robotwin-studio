@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The air pushes a part alike wherever it stands in its cells:** a part whose faces lay right through the cells' middles had no wall there, and the air ran half a cell into it on every side. A cube of 8 to 12 cells was pushed with 0.81 to 0.83 of its drag; it is within 4 % at any place now [yuzey-hucre]
 - **A broken part's pieces lie as they lay in a replay and a render.** Their turns were kept in one order and read in another: a piece that had not turned was drawn half a turn round. They also move between two samples now instead of jumping. [video-olay]
 - A film of something small is framed by its size: every film had 15 cm of room round what moved. [video-olay]
 - **A load no longer grinds what it broke to dust.** A force of the timeline went on driving each chip with all its newtons: a board pushed at 800 N was in 22 pieces nine milliseconds after it broke. What pushes follows a piece now no faster than it would fall, and presses one that is held as before. [kirik-itis]

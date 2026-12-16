@@ -120,6 +120,7 @@ The numbers are on the [12. Validation](../guide/12-validation.md) page, section
 
 ## Limits
 
+- **A support close to where a body is held goes by its cells:** a piece does not bend within itself. A 200 mm sheet held at one end and leaning on an edge 10 mm further presses on it with 4, 6 and 7 N with 10, 20 and 40 cells once let go; a beam in one piece would with 8.7 N. Its tip's sag stays within 3 % from 20 cells on.
 - **Domes are sheets:** a doubly curved shell is a cloth sheet laid on its curve (its apex under a point load within 6 % of Reissner's); a flexible plate's lattice of rigid cells stays flat or cylindrical.
 - **Cloth and paper:** a crease keeps the set its grid allows: the sheet bends at its particles, a hinge staying elastic up to $`\kappa_y\,\Delta x`$ (a paper fold over 1 mm cells opens to about 60°). Fold lines are not drawn in: a sheet creases where it is bent. Two layers of a sheet keep apart by its particles, not its triangles, so a fast fold can pass a particle through. A sheet has no heat model and does not tear.
 - **The bow is the first mode's:** a heated beam's post-buckling shape is its first buckling mode at the amplitude its extra length gives (small deflections); a large, snapping elastica is not modelled.
