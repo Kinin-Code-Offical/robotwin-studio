@@ -119,11 +119,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 _mTurn[i] = turn;
                 b.ForceTravel += travel;
                 b.ForceTurn += turn;
+                if (!InWeldGroup(i)) b.Fallen += 0.5 * h * b.Mass * Gravity.Dot(b.Velocity - _state[i].V0);   // [darbe-defteri]
                 int k = i * MeterKinds;
                 _airWork += _meterF[k + MeterAir].Dot(travel) + _meterT[k + MeterAir].Dot(turn);
                 _propWork += _meterF[k + MeterProp].Dot(travel) + _meterT[k + MeterProp].Dot(turn);
                 _wheelWork += _meterF[k + MeterWheel].Dot(travel) + _meterT[k + MeterWheel].Dot(turn);
             }
+
+            foreach (var g in _weldGroups)
+                if (!Asleep(g.Rep)) Bodies[g.Rep].Fallen += 0.5 * h * g.Mass * Gravity.Dot(_state[g.Rep].V - _state[g.Rep].V0);
 
             foreach (var j in Joints)
             {
@@ -273,7 +277,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var pr = ref _points[t];
                 var j = Joints[pr.Joint];
                 if (!j.Enabled || j.Broken || SameWeldGroup(j.ParentSlot, j.ChildSlot)) continue;
-                if (_struck[pr.Joint]) j.HoldSince += j.PointImpulse.Dot(PointSpeed(ref pr, true) + PointSpeed(ref pr, false)) / 2;
+                if (t < _pointHalves.Length && _pointHalves[t].Struck) j.HoldSince += BlowWork(t, ref pr, j.PointImpulse);   // [darbe-defteri]
+                else if (_struck[pr.Joint]) j.HoldSince += j.PointImpulse.Dot(PointSpeed(ref pr, true) + PointSpeed(ref pr, false)) / 2;
             }
         }
     }

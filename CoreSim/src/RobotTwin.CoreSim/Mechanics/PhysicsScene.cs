@@ -888,6 +888,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _pairStep = dt;   // [cift-itis]
             _stepFrom = Time;   // [darbe-yuku]
             _stepContacts?.Clear();
+            _stepHeats.Clear();
             int count = Bodies.Count;
             EnsureBodyArrays(count);
             for (int i = 0; i < count; i++)
@@ -917,6 +918,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.StepForceImpulse = Vec3.Zero;
                 j.StepMotorImpulse = Vec3.Zero;
                 j.StepTorqueImpulse = Vec3.Zero;
+                if (_stepContacts != null) j.KeepBooks();   // [darbe-defteri]
                 int beside = (j.Through ?? j.ParentBody)?.Slot ?? -1;   // [canli-hasar] (a bend's two sides never meet; what its fixed end stands on it may)
                 if (!j.Enabled || j.Broken || j.CollideConnected || beside < 0) continue;
                 _noCollide.Add(PairKey(beside, j.ChildSlot));
@@ -1041,7 +1043,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!j.Enabled || j.Broken) continue;
                 if (j.YieldTorque > 0) StandAgainst(j, h);   // [canli-hasar]
                 if (j.AxisTorque == 0) continue;
-                ApplyJointMotor(j);
+                ApplyJointMotor(j, h);
                 j.StepMotorImpulse += j.WorldAxis * (j.AxisTorque * h);
             }
 
@@ -1214,6 +1216,7 @@ namespace RobotTwin.CoreSim.Mechanics
             BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
             HoldPushes();   // [eklem-birlikte] what one joint holds of the substep's forces, its point and its rows together (Mechanics/PhysicsScene.JointHolds.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
+            BeginHalves(count);   // [darbe-defteri] Mechanics/PhysicsScene.BlowBooks.cs
             FindBlows(h);   // [birlikte-sekme] Mechanics/PhysicsScene.Restitution.cs
             PhaseTimes.Setup += Lap();
             if (_islandCount < 2) IterateIsland(-1);
@@ -1224,6 +1227,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // ---------------------------------------------------------- positions
             CoupleRotors(h);   // [rotor-girdap] each frame and its fast rotors turned as one by the rotors' momentum
             PlanRotorTurns(count, h);   // [rotor-girdap] a fast rotor turns with its frame, then about its hinge
+            EndFirstHalves(count);   // [darbe-defteri] Mechanics/PhysicsScene.BlowBooks.cs
             TurnFreeSpins(count, h);   // [acisal-momentum] a body nothing pushed keeps its angular momentum and its energy
             for (int i = 0; i < count; i++)
             {
@@ -1272,6 +1276,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
             MeetContactArms();   // [acisal-momentum] and each contact between moving bodies at one point
+            BeginSecondHalves(count);   // [darbe-defteri] and what the rest is given from
             NoteContactsAhead();
             RefactorJointChains();   // [d2-1] with the arms turned
             RefactorFlexBlocks();
@@ -1328,20 +1333,23 @@ namespace RobotTwin.CoreSim.Mechanics
             impulseScale = a3;
         }
 
-        private void ApplyJointMotor(SceneJoint j)
+        private void ApplyJointMotor(SceneJoint j, double h)
         {
             var axis = j.WorldAxis;
+            bool child = !j.ChildBody.IsStatic, parent = j.ParentBody is { IsStatic: false };   // [darbe-defteri] one side on what cannot move: the ground gives it
             if (j.Kind == JointKind.Slider)
             {
                 var f = axis * j.MotorTorque;
                 var at = j.WorldAnchor;
                 if (!j.ChildBody.IsStatic) j.ChildBody.AddForceAtPoint(f, at);
                 if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddForceAtPoint(-f, j.ParentBody.ToWorld(j.AnchorP));
+                if (child != parent) Impulse(MomentumSource.Ground, child ? at : j.ParentBody!.ToWorld(j.AnchorP), f * (child ? h : -h), Vec3.Zero);
             }
             else if (j.Kind == JointKind.Hinge)
             {
                 if (!j.ChildBody.IsStatic) j.ChildBody.AddTorque(axis * j.AxisTorque);
                 if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddTorque(axis * -j.AxisTorque);
+                if (child != parent) Impulse(MomentumSource.Ground, Vec3.Zero, Vec3.Zero, axis * (j.AxisTorque * (child ? h : -h)));
             }
         }
 
@@ -2881,25 +2889,27 @@ namespace RobotTwin.CoreSim.Mechanics
         /// force's work over x₁ − x₀; each impulse's part is its own, however the solve shares them out over its passes
         /// (the soft solve, the relaxation, restitution) and substeps. A body at rest makes none (v_b = v₁ = 0), a sliding
         /// one μN·v_slip, an impact ½·m·(1 − e²)·v_n². A soft contact springing back gives some of it back in its later
-        /// substeps (negative here). A hard impact counts from where the solve starts: its approach is all the fall's, which
-        /// the integrator's free flight left short by ½·g·h·v. Counted only at hard impacts and otherwise as −½·P·v_b, a
-        /// stack dropped 25 mm left a quarter of its loss unbooked: its inner contact takes its load over the following
-        /// substeps, still closing.
+        /// substeps (negative here). A body that lands books what its fall's substeps left short as well (<see cref="TakeFallen"/>).
+        /// Counted only at hard impacts, a stack dropped 25 mm left a quarter of its loss unbooked: its inner contact takes its load
+        /// over the following substeps, still closing.
         /// </summary>
-        private void ContactLoss(ref Contact c, Vec3 at)
+        private void ContactLoss(ref Contact c, ref Half first, Vec3 at)
         {
             var dv = RelativeVelocity(c);
             // [cf-enerji-defteri] rolling resistance and spin friction (the contact's couples) heat it too, by the spin they
             // brake; a moving surface (a belt, a kinematic body) pushes with its own motion
             var dw = _state[c.SA].W - (c.B >= 0 ? _state[c.SB].W : Vec3.Zero);
-            // (½·m·g²·h a second aloft: the substep's gravity a hard impact stops makes it up)
-            bool impact = c.Vn0 < -RestitutionThreshold;
-            var slip = (dv + (impact ? c.Dv0 : c.Dvb)) * 0.5;
-            var spin = (dw + (impact ? c.Dw0 : c.Dwb)) * 0.5;
-            double q = -(c.Pn * slip.Dot(c.N) + c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
+            var push = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
+            var turn = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);
+            // [darbe-defteri] in a blow the solve's share where the contact was then, the rest where it has come to (Mechanics/PhysicsScene.BlowBooks.cs)
+            double q = first.Struck
+                ? first.Heat - 0.5 * ((push - first.Push).Dot(Sum(_rest, c.SA, c.RA) - (c.B >= 0 ? Sum(_rest, c.SB, c.RB) : Vec3.Zero) + dv)
+                                      + (turn - first.Couple).Dot(_rest[c.SA].W - (c.B >= 0 ? _rest[c.SB].W : Vec3.Zero) + dw))
+                : -0.5 * (push.Dot(c.Dvb + dv) + turn.Dot(c.Dwb + dw));
+            if (c.Vn0 < -RestitutionThreshold) q += TakeFallen(c.SA) + (c.B >= 0 ? TakeFallen(c.SB) : 0);   // [darbe-defteri] what its flight left short
             if (c.Film > 0) q += FilmHeat(_films[c.Film - 1]);   // [f-sikisma-filmi] its patch's film
-            q -= c.Pr1 * spin.Dot(c.T1) + c.Pr2 * spin.Dot(c.T2) + c.Ps * spin.Dot(c.N) + FrictionCouple(in c).Dot(spin);
             MeterSurface(c);
+            first.Heat = double.IsFinite(q) ? q : 0;
             if (q == 0 || !double.IsFinite(q)) return;
             ContactHeatTotal += q;
             var a = Bodies[c.A];
@@ -2928,7 +2938,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 var point = _state[c.SA].X + c.RA;
                 if (c.Film > 0) FilmLoad(in c, _films[c.Film - 1]);   // [f-sikisma-filmi]
-                if (ContactHeatShare != null) ContactLoss(ref c, point);   // [contact-heat]
+                if (ContactHeatShare != null) ContactLoss(ref c, ref _halves[i], point);   // [contact-heat]
                 var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);   // rolling resistance and spin friction act as torques
                 Bodies[c.A].StepContactImpulse += p;
                 Bodies[c.A].StepContactAngular += (point - Bodies[c.A].Position).Cross(p) + couple;   // [weld]
@@ -3732,7 +3742,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [cf-enerji-defteri] a drive's work and a friction row's heat: its force over the substep × how far the joint
                 // moved in it (the rows' impulses inside a Gauss–Seidel solve push against each other, so theirs summed pass
                 // by pass are not what the joint did)
-                double work = imp == 0 ? 0 : RowWork(ref r, imp, h);
+                double work = i < _rowHalves.Length && _rowHalves[i].Struck ? BlowWork(i, ref r, imp) : imp == 0 ? 0 : RowWork(ref r, imp, h);
                 if (IsDriveSlot(r.Slot)) j.WorkSince += work;
                 else if (r.Slot == RoleFriction) j.FrictionSince -= work;
                 else if (r.Slot == RoleSpring) j.SpringSince += work;

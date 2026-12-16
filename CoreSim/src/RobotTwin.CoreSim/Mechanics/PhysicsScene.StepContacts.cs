@@ -21,6 +21,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private Dictionary<long, StepContact>? _stepContacts;
         private double _stepFrom;
 
+        /// <summary>[darbe-defteri] What each contact booked as heat in the step's substeps (J).</summary>
+        private readonly List<(int A, int B, double Heat)> _stepHeats = new List<(int, int, double)>();
+
         /// <summary>Whether the contacts of every substep are kept for <see cref="CopyStepContacts"/> (off: nothing is kept or spent).</summary>
         public bool KeepStepContacts
         {
@@ -76,6 +79,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
+                if (ContactHeatShare != null && _halves[i].Heat != 0) _stepHeats.Add((c.A, c.B, _halves[i].Heat));   // [darbe-defteri]
                 var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 double w = p.Length;
                 if (w == 0 || c.A < 0 || c.A >= Bodies.Count) continue;

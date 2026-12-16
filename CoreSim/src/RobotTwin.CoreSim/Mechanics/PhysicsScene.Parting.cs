@@ -28,24 +28,28 @@ namespace RobotTwin.CoreSim.Mechanics
             Velocity = piece.Velocity;
             AngularVelocity = piece.AngularVelocity;
             WholeMass = 0;
+            (BookedMass, BookedInertia) = (Mass, Inertia);   // [darbe-defteri] the rest went on with the other pieces, none was lost
         }
     }
 
     public sealed partial class SceneBody
     {
         /// <summary>[canli-kirilma] Where it stood as the step began, how it turned, and the contact heat it had (kept while the step's contacts are).</summary>
-        internal (Vec3 Position, Quat Orientation, Vec3 Spin, double Heat, Vec3 HeatAt, double HeatWeight) StepFrom;
+        internal (Vec3 Position, Quat Orientation, Vec3 Spin, double Heat, Vec3 HeatAt, double HeatWeight, double Fallen) StepFrom;
+
+        /// <summary>[darbe-defteri] What its fall has lost by its substeps and no landing has booked yet (J).</summary>
+        internal double Fallen;
     }
 
     public sealed partial class PhysicsScene
     {
         private void KeepStepStart(SceneBody b) =>
-            b.StepFrom = (b.Position, b.Orientation, b.AngularVelocity, b.ContactHeat, b.ContactHeatAt, b.ContactHeatWeight);
+            b.StepFrom = (b.Position, b.Orientation, b.AngularVelocity, b.ContactHeat, b.ContactHeatAt, b.ContactHeatWeight, b.Fallen);
 
         /// <summary>
         /// [canli-kirilma] The last step taken back for these bodies and for all it reached through them (contacts, joints, ropes): each
         /// stands and moves as it did when the step began. A blow that breaks a part was worked out as if the part held; once it is in
-        /// pieces the same blow comes again, on them. What those bodies lost in that step is out of the contacts' heat again.
+        /// pieces the same blow comes again, on them. What their contacts and joints booked in that step is out of the books again.
         /// </summary>
         internal void TakeBack(IEnumerable<SceneBody> from, IReadOnlyList<ContactSample> contacts)
         {
@@ -70,11 +74,17 @@ namespace RobotTwin.CoreSim.Mechanics
             var open = new Stack<SceneBody>();
             foreach (var b in from)
                 if (!b.IsStatic && reached.Add(b)) open.Push(b);
-            double lost = 0;
+            Vec3 linear = Vec3.Zero, angular = Vec3.Zero, weight = Vec3.Zero, moment = Vec3.Zero;
             while (open.Count > 0)
             {
                 var b = open.Pop();
-                lost -= MotionEnergy(b);
+                if (b.Sheet == null)
+                {
+                    var (p, l) = Own(b, b.Mass, b.Inertia);
+                    (linear, angular, weight) = (linear + p, angular + l, weight + Gravity * (b.Mass * _pairStep));
+                    moment += b.Position.Cross(Gravity * (b.Mass * _pairStep));
+                }
+
                 b.Position = b.StepFrom.Position;
                 b.Orientation = b.StepFrom.Orientation;
                 b.Velocity = b.StepFromVelocity;
@@ -82,19 +92,34 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.ContactHeat = b.StepFrom.Heat;
                 b.ContactHeatAt = b.StepFrom.HeatAt;
                 b.ContactHeatWeight = b.StepFrom.HeatWeight;
-                lost += MotionEnergy(b);
+                b.Fallen = b.StepFrom.Fallen;
+                if (b.Sheet == null)
+                {
+                    var (p, l) = Own(b, b.Mass, b.Inertia);
+                    (linear, angular) = (linear - p, angular - l);
+                }
+
                 Wake(b);
                 if (!beside.TryGetValue(b, out var next)) continue;
                 foreach (var o in next)
                     if (reached.Add(o)) open.Push(o);
             }
 
-            if (ContactHeatShare != null) ContactHeatTotal -= lost;
-        }
+            // [darbe-defteri] what gave them their momentum in it gives it again: the weight its share, the ground the rest
+            _momLinear[(int)MomentumSource.Gravity] -= weight;
+            _momAngular[(int)MomentumSource.Gravity] -= moment;
+            _momLinear[(int)MomentumSource.Ground] -= linear - weight;
+            _momAngular[(int)MomentumSource.Ground] -= angular - moment;
 
-        /// <summary>Its motion and height: ½mv² + ½ωᵀIω − m·g·x.</summary>
-        private double MotionEnergy(SceneBody b) =>
-            0.5 * b.Mass * b.Velocity.LengthSquared + 0.5 * b.AngularVelocity.Dot(InertiaWorld(b) * b.AngularVelocity) - b.Mass * Gravity.Dot(b.Position);
+            // [darbe-defteri] each its own (the whole of the motion's loss was taken off the contacts' heat, a bent part's hinge's with it)
+            bool Reached(SceneBody? b) => b != null && reached.Contains(b);
+            foreach (var (a, b, heat) in _stepHeats)
+                if (a < Bodies.Count && b < Bodies.Count && (Reached(Bodies[a]) || b >= 0 && Reached(Bodies[b]))) ContactHeatTotal -= heat;
+            _stepHeats.Clear();
+
+            foreach (var j in Joints)
+                if (Reached(j.ChildBody) || Reached(j.ParentBody)) j.TakeBackBooks();
+        }
 
         /// <summary>
         /// [canli-kirilma] The energy a break takes out of the blow that made it: <paramref name="body"/> and what struck it slow towards each
@@ -164,6 +189,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
     public sealed partial class SceneJoint
     {
+        private (double Work, double Friction, double Spring, double Limit, double Hold, double Flow) _stepBooks;
+
+        /// <summary>[darbe-defteri] What it has booked as the step begins, for a step that is taken back.</summary>
+        internal void KeepBooks() => _stepBooks = (WorkSince, FrictionSince, SpringSince, LimitSince, HoldSince, FlowWork);
+
+        internal void TakeBackBooks() => (WorkSince, FrictionSince, SpringSince, LimitSince, HoldSince, FlowWork) = _stepBooks;
+
         /// <summary>
         /// [canli-kirilma] The joint on another body in its parent's or its child's place (a piece of a part that broke, turned as the
         /// part was): the anchor stays where it is in the world, <paramref name="shift"/> the new body's middle in the old one's frame.
