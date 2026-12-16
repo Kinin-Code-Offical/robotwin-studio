@@ -15,11 +15,14 @@ Bir dosyada istediğiniz kadar parça olur:
 | --- | --- |
 | Orta tuşla sürükle | Görünümü döndür |
 | Shift + orta tuşla sürükle | Kaydır |
-| Tekerlek | Yakınlaştır / uzaklaştır |
+| Sağ tuşla sürükle | Kaydır |
+| Tekerlek | İmlecin altındaki yere yaklaş / uzaklaş |
 | Numpad 1 / 3 / 7 | Önden / sağdan / üstten görünüm |
 | Numpad 5 | Perspektif / ortografik |
 | Home | Her şeyi sığdır |
 | Numpad . | Seçime odaklan |
+
+Bir araç çalışırken de görünüm döner, kayar ve yaklaşır; araç o ana kadarki değerini korur. Tekerlek aracın kendisininse (halka kesimde kesim sayısı, pahta parça sayısı) **Ctrl** + tekerlek yakınlaştırır.
 
 ## Nesne ekleme
 
@@ -152,10 +155,11 @@ Seçim: **Alt+tık** (sürüklemeden) tıklanan kenarın halkasını seçer, yü
 
 | Tuş | İşlev |
 | --- | --- |
+| Araç şeridi | Çıkar, İçe kaydır, Pah kır, Yuvarla, Kalınlık ver ve Kabuk elde bekler: görünüme basın, sürükleyin, bırakın; ya da değeri yazıp Enter'a basın. Esc ya da sağ tık aracı bırakır. Aşağıdaki tuşlar ise imlecin altında hemen başlar. **Shift** basılıyken sürükleme onda bir hızla gider |
 | E | Ekstrüzyon: yüzleri normal yönünde çıkarır; nokta/kenar modunda seçili kenarlardan yeni yüz çekip taşır |
 | I | İçe öteleme (inset) |
 | K | Bıçak: ekrana çizilen çizgi boyunca keser (seçim varsa yalnız seçili yüzleri). **C** kipi değiştirir: kes / sağ tarafı sil / sol tarafı sil; silinen tarafın açıklığı kapatılır |
-| Ctrl+R | Halka kesim: fareyle bir kenarın üzerine gelin, dörtgen halkası boyunca yeni kenar halkaları eklenir; tekerlek veya +/− kesim sayısını değiştirir |
+| Ctrl+R | Halka kesim: imlecin altındaki kenarın dörtgen halkası boyunca yeni bir kenar halkası. Basın, kenar boyunca sürükleyip bırakın: kesim orada durur. Ortaya yaklaşınca ortaya oturur (Shift basılıyken oturmaz); iki yandaki uzunluk yanında yazar. Yazılan sayı yakın uçtan uzaklıktır (mm), eksi sayı öteki uçtan. Tekerlek veya +/− kesim sayısını değiştirir |
 | O | Orantılı düzenleme aç / kapa: seçili noktalar G, R ya da S ile taşınırken, döndürülürken ya da ölçeklenirken yarıçap içindeki noktalar da gelir. Seçime yakın olanlar çok, uzaktakiler az gelir, yumuşak bir tepe ya da çukur oluşur. Taşırken fare tekerleği yarıçapı değiştirir; etki çemberi pivotun çevresinde kesik çizgiyle görünür. Açıkken mod satırında "orantılı" yazar; seçim ve yarıçap saklanır. |
 | Sağ tık ▸ Döndürerek çoğalt | seçili yüzler (yüz yoksa seçili kenarlar) nesnenin X, Y ya da Z ekseni çevresinde, verilen merkezden geçen eksende **Adım sayısı** kadar adımla **Açı** kadar döndürülerek çoğaltılır. 360° tam tur kendine kapanır (bir profilden kasnak, flanş, vazo); daha azı uçta seçimin bir kopyasıyla kapanır. Eksen üstündeki noktalar tek kalır, böylece eksene değen bir profil dolu bir gövde olur. |
 | Ctrl+B | Pah kır (bevel): seçili kenarların yerine düz pah yüzü; fareyle genişlik ya da mm yazın. Üç pahın buluştuğu köşeye köşe yüzü eklenir. Tekerlek ya da **+** parça sayısını artırır: pah yuvarlanır |
@@ -197,7 +201,7 @@ Basılan bir malzemedeki (PLA, PETG, ABS, Naylon) parçanın denetçisinde **3B 
 
 ## Görünüm modları
 
-- **Katı** (Z), **Tel** kafes (Shift+Z), **X-ray** (Alt+Z), **Kenarlar**.
+- **Katı**, **Tel** kafes (Shift+Z), **X-ray** (Alt+Z), **Kenarlar**; hepsi **Z** menüsünde de var.
 - **Ölç** aracı: iki noktaya tıklayın, mesafeyi gösterir (köşelere yapışır). Tıkladığınız iki yüz arasındaki açıyı da yazar; yüzler paralelse aralarındaki dik aralığı verir (bir duvarın kalınlığı, iki flanş arası). Bir deliğin duvarına tıklayınca deliğin çapını, merkezini ve derinliğini gösterir (delikler parçanın kendi şeklinden bulunur). İlk tık düz bir yüze geldiğinde o yüzün alanını ve çevresini de yazar (aynı düzlemde birbirine bitişen bütün çokgenler tek yüz sayılır; delikli bir yüzün çevresine deliklerinki de girer). Uzunluklar ve alanlar Ayarlar › Birimler'de seçilen birimdedir (mm, cm, inç, mil).
 - **Kesit**: bütün nesneler X, Y ya da Z boyunca bir düzlemle kesilir, kameraya bakan yarı kaldırılır ve kesit yüzü kendi renginde dolu gösterilir; duvarlar, delikler ve kaburgalar görünür. Görünümün üstündeki çubukta eksen seçilir, kaydırıcı düzlemi modelin içinden geçirir, **Ters** öbür yarıyı gösterir. Yalnız görüntüdür: nesneler değişmez; düzenleme modundaki nesne kesilmez. Çubuktaki **Özellikler…** kesitin özelliklerini gösterir: düzlemdeki kesitin alanı, çevresi, ağırlık merkezi, ağırlık merkezinden geçen eksenlere göre atalet momentleri ve çarpımı, asal momentler ve asal eksenin açısı, kutupsal moment, atalet yarıçapları ve kesit modülleri (mm, mm², mm³, mm⁴). Seçili nesnelerin, seçim yoksa görünenlerin kesiti alınır; sonuç panoya kopyalanabilir. Bir kirişin ya da profilin eğilmeye ne kadar dayanacağını görmek için kullanılır.
 - **Analiz**: yüzler bir analize göre boyanır, alttaki çubukta her rengin alanı ve payı yazar. **Draft**: çekme yönüne (X, Y, Z, **Ters**) göre her yüzün draft açısı (90° eksi yüzün çekme yönüyle açısı); en az açı kadar ya da fazlası **pozitif** (yeşil, kalıbın bir yarısından çıkar), eksi o kadar ya da azı **negatif** (kırmızı, öbür yarı), arası **draft gerekli** (sarı: düz duvarlar kalıba sürtünür). En az açı yazılıp Enter'la değişir. **Eğrilik**: her yüzün komşularıyla ne kadar büküldüğü (yarıçap); düz, R > 50 mm, 10…50, 2…10 ve 2 mm'den dar bantlarda; keskin kenarlar bükülme sayılmaz. **Simetri**: gövdelerin ortasından geçen X, Y ya da Z düzleminde aynası olmayan yüzler kırmızı. Yalnız görüntüdür; kesitle birlikte de çalışır.

@@ -144,7 +144,9 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+B | (Düzenleme modunda) pah kır (bevel) |
 | Alt+tık · L · Ctrl+Numpad +/− | (Düzenleme modunda) halka seçimi · bağlı parça · seçimi büyüt / küçült |
 | Shift+N | (Düzenleme modunda) normalleri yeniden hesapla |
-| Z / Shift+Z / Alt+Z | Katı / tel kafes / X-ray |
+| Z (basılı tutun ya da dokunun) | İmlecin çevresinde görünüm menüsü: üstten, önden, sağdan, hepsini ya da seçiliyi sığdır, katı, tel kafes, X-ray. Yönüne götürüp Z'yi bırakın; dokunup bırakınca açık kalır, tıklayın ya da sayıya basın (sayılar numara takımındaki yerindedir: 8 üst, 6 sağ); Esc kapatır |
+| Q (basılı tutun ya da dokunun) | Aynı biçimde araç menüsü. Düzenleme kipinde: çıkar, halka kes, içe kaydır, bıçak, sil, yuvarla, pah kır, nesne modu. Nesne kipinde: ekle, çoğalt, birleşim, kesişim, sil, dilimle, fark, düzenleme modu |
+| Shift+Z / Alt+Z | Tel kafes / X-ray |
 | Numpad 1 / 3 / 7 | Önden / sağdan / üstten |
 | Numpad 5 | Perspektif / ortografik |
 | Home / Numpad . | Hepsini sığdır / seçime odaklan |
@@ -171,7 +173,7 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | Ctrl+D | Çoğalt |
 | Ctrl+tık / Shift+tık | Seçime ekle ya da çıkar / ağaçta aralık seç |
 | Shift+sürükle (boş yerde) | Dikdörtgenle seç (Ctrl+Shift: seçime ekle) |
-| Z (basılı tutun) | Pasta menü imlecin çevresinde: üstten, önden, sağdan bakış, hepsini ya da seçiliyi sığdır, taşı, döndür, ölçekle; imleci yönüne götürüp Z'yi bırakın (ya da tıklayın), ortada bırakmak hiçbir şey yapmaz, Esc kapatır |
+| Z (basılı tutun ya da dokunun) | İmlecin çevresinde görünüm menüsü: üstten, önden, sağdan bakış, hepsini ya da seçiliyi sığdır, taşı, döndür, ölçekle. Yönüne götürüp Z'yi bırakın; ortada bırakmak hiçbir şey yapmaz. Dokunup bırakınca açık kalır, tıklayın ya da sayıya basın (sayılar numara takımındaki yerindedir); Esc kapatır |
 | C | Seçim fırçası: sürükleyince altından geçtiği nesneler seçime girer (Ctrl ile çıkar); [ ] ya da Shift+teker boyutu, Esc bırakır |
 | Ctrl+Shift (parçayı sürüklerken) | Yüzeye oturt |
 | V (parçayı sürüklerken) | Köşeden köşeye yakala |

@@ -458,10 +458,11 @@ namespace RobotTwin.CoreSim.Modeling
         /// evenly spaced edge loops. Faces at the ends of the ring get the new vertices on their edge.
         /// The result lists the new vertices.
         /// </summary>
-        public static EditResult LoopCut(PolyMesh m, int a, int b, int cuts = 1)
+        public static EditResult LoopCut(PolyMesh m, int a, int b, int cuts = 1, double slide = 0)
         {
             var result = new EditResult();
             cuts = Math.Max(1, Math.Min(64, cuts));
+            slide = Math.Max(-0.999, Math.Min(0.999, slide));
             var (edges, ringFaces) = EdgeRing(m, a, b);
             if (ringFaces.Count == 0) return result;
             var onEdge = new Dictionary<long, (int From, int[] Verts)>();
@@ -472,7 +473,7 @@ namespace RobotTwin.CoreSim.Modeling
                 var vs = new int[cuts];
                 for (int k = 0; k < cuts; k++)
                 {
-                    double t = (k + 1.0) / (cuts + 1.0);
+                    double t = (k + 1 + slide) / (cuts + 1.0);
                     vs[k] = m.AddVertex(m.Vertices[s0] + (m.Vertices[s1] - m.Vertices[s0]) * t);
                     result.Vertices.Add(vs[k]);
                 }
@@ -614,7 +615,7 @@ namespace RobotTwin.CoreSim.Modeling
             var directed = new HashSet<long>();
             foreach (var f in m.Faces)
             {
-                for (int k = 0; k < f.Length; k++) directed.Add((long)f[k] << 32 | (uint)f[(k + 1) % f.Length]);
+                for (int k = 0; k < f.Length; k++) directed.Add(PairKeys.Way(f[k], f[(k + 1) % f.Length]));
             }
 
             var dup = new Dictionary<int, int>();
@@ -626,7 +627,7 @@ namespace RobotTwin.CoreSim.Modeling
 
             foreach (var (a, b) in list)
             {
-                bool forward = directed.Contains((long)a << 32 | (uint)b);
+                bool forward = directed.Contains(PairKeys.Way(a, b));
                 if (forward) m.Faces.Add(new[] { b, a, Dup(a), Dup(b) });
                 else m.Faces.Add(new[] { a, b, Dup(b), Dup(a) });
             }

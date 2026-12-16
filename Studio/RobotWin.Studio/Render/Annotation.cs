@@ -16,5 +16,12 @@ namespace RobotWin.Studio.Render
         public static bool GetIsAnnotation(DependencyObject o) => (bool)o.GetValue(IsAnnotationProperty);
 
         public static void SetIsAnnotation(DependencyObject o, bool value) => o.SetValue(IsAnnotationProperty, value);
+
+        /// <summary>
+        /// [agir-parca] A mesh made anew whenever the view moves (an outline, the floor's lines): it has no coarser versions. They took longer to make than
+        /// the lines to draw, and were thrown away with them a frame later.
+        /// </summary>
+        internal static readonly DependencyProperty PassingProperty =
+            DependencyProperty.RegisterAttached("Passing", typeof(bool), typeof(Annotation), new PropertyMetadata(false));
     }
 }

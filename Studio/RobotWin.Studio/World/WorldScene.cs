@@ -152,8 +152,8 @@ namespace RobotWin.Studio.World
                     return;
                 }
 
-                _distance = Math.Max(0.05, Math.Min(60, _distance * Math.Pow(0.9986, e.Delta)));
-                UpdateCamera();
+                _zoomAt = e.GetPosition(this);
+                (_wheelZoom ??= new Theme.FrameZoom(ZoomBy)).Add(Math.Pow(0.9986, e.Delta));   // [yaklasma] World/WorldScene.CameraDrag.cs
             };
             IsVisibleChanged += (_, _) =>
             {
@@ -2258,7 +2258,7 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            _cameraDragDue = true;   // [kamera-akis] the next frame moves the camera to where the pointer is then (World/WorldScene.CameraDrag.cs)
+            // [kamera-akis] the next frame moves the camera to where the pointer is then (World/WorldScene.CameraDrag.cs)
         }
 
         /// <summary>[h-pan] Pans the camera by a drag of so many screen pixels (the bench's pan; the mouse's does the same).</summary>

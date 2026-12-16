@@ -424,7 +424,7 @@ namespace RobotWin.Studio.World
 
         private void SaveSpec()
         {
-            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Deney (*.json)|*.json", FileName = (_name.Text.Trim().Length > 0 ? _name.Text.Trim() : "deney") + ".json" };
+            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Deney (*.json)|*.json", FileName = (_name.Text.Trim().Length > 0 ? _name.Text.Trim() : RobotWin.Studio.Shell.Lang.T("deney")) + ".json" };
             if (dlg.ShowDialog(this) != true) return;
             try
             {

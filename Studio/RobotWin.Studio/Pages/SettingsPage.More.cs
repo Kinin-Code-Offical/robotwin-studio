@@ -296,7 +296,7 @@ namespace RobotWin.Studio.Pages
 
         private void ExportSettings()
         {
-            var dlg = new Microsoft.Win32.SaveFileDialog { Title = RobotWin.Studio.Shell.Lang.T("Ayarları dışa aktar"), FileName = "robotwin-ayarlar.json", Filter = RobotWin.Studio.Shell.Lang.Filter("Ayar dosyası (*.json)|*.json") };
+            var dlg = new Microsoft.Win32.SaveFileDialog { Title = RobotWin.Studio.Shell.Lang.T("Ayarları dışa aktar"), FileName = "robotwin-" + RobotWin.Studio.Shell.Lang.T("ayarlar") + ".json", Filter = RobotWin.Studio.Shell.Lang.Filter("Ayar dosyası (*.json)|*.json") };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             try
             {

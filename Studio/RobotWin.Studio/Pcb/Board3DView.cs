@@ -117,10 +117,6 @@ namespace RobotWin.Studio.Pcb
                 _drag = null;
                 ReleaseMouseCapture();
             };
-            MouseMove += (_, _) =>
-            {
-                if (_drag != null) _frameDrag.Moved();
-            };
             _frameDrag = new Theme.FrameDrag(this, d =>
             {
                 if (_pan)
@@ -142,8 +138,8 @@ namespace RobotWin.Studio.Pcb
             });
             MouseWheel += (_, e) =>
             {
-                _distance = Math.Max(10, Math.Min(_boardSpan * 6, _distance * Math.Pow(0.999, e.Delta)));
-                UpdateCamera();
+                _zoomAt = e.GetPosition(this);
+                (_wheelZoom ??= new Theme.FrameZoom(ZoomBy)).Add(Math.Pow(0.999, e.Delta));   // [yaklasma]
             };
             IsVisibleChanged += (_, _) =>
             {
@@ -282,6 +278,27 @@ namespace RobotWin.Studio.Pcb
         }
 
         // ================================================================ camera
+
+        private Theme.FrameZoom? _wheelZoom;
+        private Point _zoomAt;
+
+        /// <summary>[yaklasma] Nears or leaves the place of the board under the pointer, which stays there.</summary>
+        private void ZoomBy(double k)
+        {
+            double to = Math.Max(10, Math.Min(_boardSpan * 6, _distance * k));
+            k = to / _distance;
+            var look = _camera.LookDirection;
+            look.Normalize();
+            var right = Vector3D.CrossProduct(look, _camera.UpDirection);
+            right.Normalize();
+            double f = Math.Max(1, ActualWidth) / 2 / Math.Tan(_camera.FieldOfView * Math.PI / 360);
+            var ray = look * f + right * (_zoomAt.X - ActualWidth / 2) - Vector3D.CrossProduct(right, look) * (_zoomAt.Y - ActualHeight / 2);
+            double down = Math.Abs(ray.Z) > 1e-9 ? -_camera.Position.Z / ray.Z : -1;
+            var place = down > 0 && (ray * down).Length < 3 * _distance ? _camera.Position + ray * down : _target;
+            _target = place + (_target - place) * k;
+            _distance = to;
+            UpdateCamera();
+        }
 
         private void UpdateCamera()
         {

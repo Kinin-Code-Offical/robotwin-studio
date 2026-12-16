@@ -229,6 +229,26 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(8, m.Faces.Count);
         }
 
+        [Theory]
+        [InlineData(1, -0.5, 0.25)]
+        [InlineData(1, 0.9, 0.95)]
+        [InlineData(3, 0.4, 0.35)]
+        public void ALoopCutSlidesAlongItsEdges(int cuts, double slide, double first)
+        {
+            // [tut-surukle] every edge of the ring is cut at the same share of it, counted from the same side
+            var m = PrimitiveBuilder.Box(40, 40, 40);
+            double before = m.Volume();
+            var f = m.Faces[0];
+            Vec3 a = m.Vertices[f[0]], way = m.Vertices[f[1]] - a;
+            var r = MeshCut.LoopCut(m, f[0], f[1], cuts, slide);
+            Assert.Equal(4 * cuts, r.Vertices.Count);
+            Assert.True(m.IsClosed);
+            Assert.Equal(before, m.Volume(), 6);
+            var shares = r.Vertices.Select(v => Math.Round((m.Vertices[v] - a).Dot(way) / way.Dot(way), 9)).Distinct().OrderBy(x => x).ToList();
+            Assert.Equal(cuts, shares.Count);
+            Assert.Equal(first, shares[0], 9);
+        }
+
         [Fact]
         public void LoopSelectionFollowsTheLoopCut()
         {

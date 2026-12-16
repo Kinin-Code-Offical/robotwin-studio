@@ -144,7 +144,9 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | Ctrl+B | (Edit mode) bevel |
 | Alt+click · L · Ctrl+Numpad +/− | (Edit mode) loop select · linked piece · grow / shrink the selection |
 | Shift+N | (Edit mode) recalculate normals |
-| Z / Shift+Z / Alt+Z | Solid / wireframe / X-ray |
+| Z (held or tapped) | View menu round the pointer: top, front, right, frame all or the selection, solid, wireframe, X-ray. Move towards one and let Z go; after a tap it stays open for a click or a number (as the keypad lies: 8 is the top, 6 the right); Esc closes it |
+| Q (held or tapped) | Tool menu round the pointer, the same way. Edit mode: extrude, loop cut, inset, knife, delete, round, chamfer, object mode. Object mode: add, duplicate, union, intersection, delete, slice, difference, edit mode |
+| Shift+Z / Alt+Z | Wireframe / X-ray |
 | Numpad 1 / 3 / 7 | Front / right / top |
 | Numpad 5 | Perspective / orthographic |
 | Home / Numpad . | Fit all / focus on the selection |
@@ -172,7 +174,7 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | Ctrl+D | Duplicate |
 | Ctrl+click / Shift+click | Add to or take out of the selection / select a range in the tree |
 | Shift+drag (on empty space) | Rectangle select (Ctrl+Shift: add to the selection) |
-| Z (held) | Pie menu round the pointer: top, front, right view, frame all or the selection, move, rotate, scale; move the pointer towards one and let Z go (or click), letting go in the middle does nothing, Esc closes it |
+| Z (held or tapped) | View menu round the pointer: top, front, right view, frame all or the selection, move, rotate, scale. Move towards one and let Z go; letting go in the middle does nothing. After a tap it stays open for a click or a number (as the keypad lies); Esc closes it |
 | C | Selection brush: dragged, the objects it passes over join the selection (with Ctrl they leave it); [ ] or Shift+wheel sizes it, Esc puts it away |
 | Ctrl+Shift (while dragging a part) | Snap onto the surface |
 | V (while dragging a part) | Snap corner to corner |

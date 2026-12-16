@@ -171,7 +171,7 @@ namespace RobotWin.Studio
                 {
                     var t = now - ago;
                     string stamp = t.ToString(before ? "yyyyMMdd-HHmmss" : "yyyyMMdd-HHmm", CultureInfo.InvariantCulture);
-                    File.Copy(file, Path.Combine(dir, Backups.KeyOf(file, name, string.Empty) + "-" + (before ? "önceki-" : string.Empty) + stamp + RobotWinFormats.ProjectExtension), true);
+                    File.Copy(file, Path.Combine(dir, Backups.KeyOf(file, name, string.Empty) + "-" + (before ? Lang.T("önceki") + "-" : string.Empty) + stamp + RobotWinFormats.ProjectExtension), true);
                 }
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)

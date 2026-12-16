@@ -131,7 +131,8 @@ namespace RobotWin.Studio
             var list = new List<(string, string, string)>();
             void Add(string group, string title, string keys)
             {
-                title = title.Replace("_", string.Empty).TrimEnd('…', '.').Trim();
+                // (in the interface's language as the menu has it, its access key and its dots off after that: "Ç_ıkış" is Exit, "Çıkış" a part's output)
+                title = Lang.T(title).Replace("_", string.Empty).TrimEnd('…', '.').Trim();
                 keys = keys.Trim();
                 if (keys.Length == 0 || !KeyGesture.IsMatch(keys)) return;
                 if (seen.Add(keys + "\u0001" + title)) list.Add((group, title, keys));

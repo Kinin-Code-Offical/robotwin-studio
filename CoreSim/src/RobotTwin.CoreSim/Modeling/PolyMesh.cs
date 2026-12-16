@@ -91,9 +91,9 @@ namespace RobotTwin.CoreSim.Modeling
 
         // ------------------------------------------------------------------ topology
 
-        public static long EdgeKey(int a, int b) => a < b ? (long)a << 32 | (uint)b : (long)b << 32 | (uint)a;
+        public static long EdgeKey(int a, int b) => PairKeys.Edge(a, b);
 
-        public static (int A, int B) EdgeOf(long key) => ((int)(key >> 32), (int)(key & 0xFFFFFFFF));
+        public static (int A, int B) EdgeOf(long key) => PairKeys.Of(key);
 
         /// <summary>Unique undirected edges (A &lt; B).</summary>
         public List<(int A, int B)> Edges()
@@ -452,7 +452,8 @@ namespace RobotTwin.CoreSim.Modeling
             var order = Enumerable.Range(0, Vertices.Count).OrderBy(i => Vertices[i].X).ToArray();
             var xs = order.Select(i => Vertices[i].X).ToArray();
             int inserted = 0;
-            var cache = new Dictionary<long, int[]>();
+            // an edge two faces share has no junction on it: a point beside it there is another sheet's, and putting it in opened a closed surface
+            var cache = EdgeFaces().Where(kv => kv.Value.Count == 2).ToDictionary(kv => kv.Key, _ => Array.Empty<int>());
             for (int fi = 0; fi < Faces.Count; fi++)
             {
                 var f = Faces[fi];
@@ -696,7 +697,7 @@ namespace RobotTwin.CoreSim.Modeling
             return loops;
         }
 
-        private static long Directed(int a, int b) => (long)a << 32 | (uint)b;
+        private static long Directed(int a, int b) => PairKeys.Way(a, b);
 
         /// <summary>Triangulates a planar region with holes and merges the triangles into convex polygons (Hertel–Mehlhorn).</summary>
         private List<int[]>? TriangulateRegion(List<List<int>> loops, int outerIdx, Vec3 normal)

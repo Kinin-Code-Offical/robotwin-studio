@@ -18,11 +18,24 @@ namespace RobotWin.Studio.Shell
     /// </summary>
     internal static class ProjectActions
     {
-        /// <summary>Where new projects go unless the user picks another place: Documents\RobotWin Projeleri.</summary>
-        public static string DefaultRoot => Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin Projeleri");
+        /// <summary>The projects folder's name in each language of the interface.</summary>
+        private static readonly string[] RootNames = { "RobotWin Projeleri", "RobotWin Projects" };
 
-        /// <summary>The folder above the projects: the one chosen in the settings, else <see cref="DefaultRoot"/>.</summary>
-        public static string Root => AppSettings.Current.ProjectsFolder is { Length: > 0 } f ? f : DefaultRoot;
+        /// <summary>Where new projects go unless the user picks another place: Documents\RobotWin Projects, in the interface's language.</summary>
+        public static string DefaultRoot => Path.Combine(UserDirs.Documents, Lang.T(RootNames[0]));
+
+        /// <summary>
+        /// The folder above the projects: the one chosen in the settings, else <see cref="DefaultRoot"/>. [klasor-dili] The default one of another
+        /// language is no choice: a new project wrote it into the settings, and it stayed Turkish in an English interface.
+        /// </summary>
+        public static string Root => AppSettings.Current.ProjectsFolder is { Length: > 0 } f && !IsDefault(f) ? f : DefaultRoot;
+
+        /// <summary>Every folder that holds projects: <see cref="Root"/>, and the default ones made while the interface spoke another language.</summary>
+        public static IEnumerable<string> Roots =>
+            new[] { Root }.Concat(RootNames.Select(n => Path.Combine(UserDirs.Documents, n)).Where(Directory.Exists)).Distinct(StringComparer.OrdinalIgnoreCase);
+
+        private static bool IsDefault(string folder) =>
+            RootNames.Any(n => string.Equals(folder.Trim().TrimEnd('\\', '/'), Path.Combine(UserDirs.Documents, n), StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The kinds a project's explorer can make: its key, its name, its icon, its file's extension.</summary>
         public static readonly (string Kind, string Name, string Icon, string Extension)[] Makeable =

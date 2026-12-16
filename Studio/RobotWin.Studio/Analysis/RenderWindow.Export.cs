@@ -118,7 +118,7 @@ namespace RobotWin.Studio.Analysis
         private string ExportName(string what)
         {
             string title = string.Concat((_world.Title.Length > 0 ? _world.Title : "render").Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
-            return $"{title}-{what}-{_t.ToString("0.000", CultureInfo.InvariantCulture).Replace('.', '_')}s";
+            return $"{title}-{Shell.Lang.T(what)}-{_t.ToString("0.000", CultureInfo.InvariantCulture).Replace('.', '_')}s";
         }
 
         /// <summary>

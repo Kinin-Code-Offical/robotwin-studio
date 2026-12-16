@@ -102,6 +102,7 @@ namespace RobotWin.Studio.Shell
             W("olc", "Ölç", "M");
             W("firca", "Seçim fırçası", "C");
             W("secimi-cevir", "Seçimi ters çevir", "Ctrl+I");
+            W("gorunum-menusu", "Görünüm menüsü (basılı tutun ya da dokunun)", "Z");   // [men-pasta]
             W("katmanlar", "Sahne katmanları menüsü", "`");
             W("gorunume-hizala", "Seçiliyi görünüme hizala", "Ctrl+Shift+F");
             W("calistir", "Çalıştır / duraklat", "F5");
@@ -138,7 +139,8 @@ namespace RobotWin.Studio.Shell
             M("birlestir", "Birleştir", "Ctrl+J");
             M("sil", "Sil", "X");
             M("gizle", "Gizle", "H");
-            M("golgeleme", "Gölgeleme menüsü", "Z");
+            M("golgeleme", "Görünüm menüsü (basılı tutun ya da dokunun)", "Z");   // [parca-pasta]
+            M("arac-menusu", "Araç menüsü (basılı tutun ya da dokunun)", "Q");
             M("sec-araci", "Seçim aracı", "W");
             M("adlandir", "Yeniden adlandır", "F2");
             M("yan-panel", "Yan panel", "N");

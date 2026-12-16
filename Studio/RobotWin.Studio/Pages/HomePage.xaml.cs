@@ -252,7 +252,7 @@ namespace RobotWin.Studio.Pages
             try
             {
                 string? parent = Path.GetDirectoryName(Path.GetFullPath(dir));
-                return parent != null && string.Equals(parent.TrimEnd('\\', '/'), Path.GetFullPath(ProjectActions.Root).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
+                return parent != null && ProjectActions.Roots.Any(r => string.Equals(parent.TrimEnd('\\', '/'), Path.GetFullPath(r).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
             }
             catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException)
             {

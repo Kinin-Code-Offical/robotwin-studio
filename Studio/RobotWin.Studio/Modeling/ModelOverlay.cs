@@ -94,6 +94,17 @@ namespace RobotWin.Studio.Modeling
                 dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x18, 0x6E, 0x9B, 0xFF)), pen, box);
             }
 
+            // ---- [tut-surukle] the lengths a loop cut divides its edge into
+            foreach (var (at, length) in _vp.LoopLengths())
+            {
+                var spot = Cam.Project(at);
+                if (!spot.Visible) continue;
+                var ft = Text(length, 12, TextBrush, true);
+                var r = new Rect(spot.Screen.X + 10, spot.Screen.Y - ft.Height / 2 - 4, ft.Width + 14, ft.Height + 8);
+                dc.DrawRoundedRectangle(PanelBrush, PanelPen, r, 5, 5);
+                dc.DrawText(ft, new Point(r.X + 7, r.Y + 4));
+            }
+
             // ---- measurement label
             if (_vp.MeasureSegment is { } seg && (seg.B - seg.A).Length > 1e-9)
             {

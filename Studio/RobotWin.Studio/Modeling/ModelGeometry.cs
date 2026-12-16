@@ -73,6 +73,24 @@ namespace RobotWin.Studio.Modeling
             return z / Focal;
         }
 
+        /// <summary>
+        /// [yaklasma] Everything grown by 1/<paramref name="k"/> about a place, which stays where it is on the screen. The orbit's middle comes to that
+        /// place's depth first: the eye nears the place and never reaches it, and turns round what it looks at.
+        /// </summary>
+        public void ZoomAbout(Vec3 place, double k, double nearest, double farthest)
+        {
+            if (!Ortho && (place - Position).Dot(Forward) is > 0 and var deep)
+            {
+                Target = Position + Forward * deep;
+                Distance = deep;
+            }
+
+            double to = Math.Max(Math.Min(nearest, Distance), Math.Min(Math.Max(farthest, Distance), Distance * k));
+            k = to / Distance;
+            Target = place + (Target - place) * k;
+            Distance = to;
+        }
+
         /// <summary>Direction from the point towards the eye.</summary>
         public Vec3 ToEye(Vec3 p) => Ortho ? -Forward : (Position - p).Normalized();
 
@@ -93,29 +111,39 @@ namespace RobotWin.Studio.Modeling
     public sealed class Ribbons
     {
         private readonly ViewCamera _cam;
-        private readonly Dictionary<Color, (Point3DCollection P, Int32Collection I)> _batches = new Dictionary<Color, (Point3DCollection, Int32Collection)>();
+
+        // (the eye as it stands while the lines are made: the camera works its ways out from its angles each time it is asked)
+        private readonly Vec3 _eye, _ahead, _right, _up;
+        private readonly double _focal, _flat;
+        private readonly Dictionary<Color, (List<Point3D> P, List<int> I)> _batches = new Dictionary<Color, (List<Point3D>, List<int>)>();
 
         public Ribbons(ViewCamera cam, double bias = 0.0015)
         {
             _cam = cam;
             Bias = bias;
+            (_eye, _ahead, _right, _up) = (cam.Position, cam.Forward, cam.Right, cam.Up);
+            (_focal, _flat) = (cam.Focal, cam.OrthoScale);
         }
 
         /// <summary>Fraction of the view depth by which geometry is pulled towards the eye (draws over coplanar faces).</summary>
         public double Bias { get; set; }
 
-        private (Point3DCollection P, Int32Collection I) Batch(Color c)
+        private (List<Point3D> P, List<int> I) Batch(Color c)
         {
-            if (!_batches.TryGetValue(c, out var b)) _batches[c] = b = (new Point3DCollection(), new Int32Collection());
+            if (!_batches.TryGetValue(c, out var b)) _batches[c] = b = (new List<Point3D>(), new List<int>());
             return b;
         }
 
         private Vec3 Pull(Vec3 p)
         {
             if (Bias <= 0) return p;
-            double depth = _cam.Ortho ? _cam.Distance : Math.Max(0, (p - _cam.Position).Dot(_cam.Forward));
-            return p + _cam.ToEye(p) * (depth * Bias);
+            double depth = _cam.Ortho ? _cam.Distance : Math.Max(0, (p - _eye).Dot(_ahead));
+            return p + ToEye(p) * (depth * Bias);
         }
+
+        private Vec3 ToEye(Vec3 p) => _cam.Ortho ? -_ahead : (_eye - p).Normalized();
+
+        private double PixelSize(Vec3 p) => _cam.Ortho ? _flat : Math.Max(_cam.Distance * 1e-3, (p - _eye).Dot(_ahead)) / _focal;
 
         public void Line(Vec3 a, Vec3 b, Color color, double widthPx)
         {
@@ -124,9 +152,9 @@ namespace RobotWin.Studio.Modeling
             var d = pb - pa;
             if (d.Length < 1e-12) return;
             var mid = (pa + pb) * 0.5;
-            var side = d.Cross(_cam.ToEye(mid)).Normalized();
-            if (side.Length < 0.5) side = _cam.Up;
-            double ha = _cam.PixelSize(pa) * widthPx / 2, hb = _cam.PixelSize(pb) * widthPx / 2;
+            var side = d.Cross(ToEye(mid)).Normalized();
+            if (side.Length < 0.5) side = _up;
+            double ha = PixelSize(pa) * widthPx / 2, hb = PixelSize(pb) * widthPx / 2;
             var (p, i) = Batch(color);
             int n = p.Count;
             p.Add(P(pa - side * ha));
@@ -144,9 +172,9 @@ namespace RobotWin.Studio.Modeling
         public void Dot(Vec3 c, Color color, double sizePx)
         {
             var pc = Pull(c);
-            double h = _cam.PixelSize(pc) * sizePx / 2;
-            var r = _cam.Right * h;
-            var u = _cam.Up * h;
+            double h = PixelSize(pc) * sizePx / 2;
+            var r = _right * h;
+            var u = _up * h;
             var (p, i) = Batch(color);
             int n = p.Count;
             p.Add(P(pc - r - u));
@@ -170,7 +198,8 @@ namespace RobotWin.Studio.Modeling
             var g = new Model3DGroup();
             foreach (var kv in _batches)
             {
-                var mesh = new MeshGeometry3D { Positions = kv.Value.P, TriangleIndices = kv.Value.I };
+                var mesh = new MeshGeometry3D { Positions = new Point3DCollection(kv.Value.P), TriangleIndices = new Int32Collection(kv.Value.I) };
+                mesh.SetValue(Render.Annotation.PassingProperty, true);
                 mesh.Freeze();
                 var mat = ModelGeometry.Unlit(kv.Key);
                 g.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
@@ -249,7 +278,7 @@ namespace RobotWin.Studio.Modeling
             Vector3D Normal(int v, int f)
             {
                 if (!smooth) return new Vector3D(fn[f].X, fn[f].Y, fn[f].Z);
-                long key = (long)v << 32 | (uint)f;
+                long key = RobotTwin.CoreSim.Mechanics.PairKeys.Way(v, f);
                 if (cornerCache!.TryGetValue(key, out var c)) return c;
                 var sum = Vec3.Zero;
                 foreach (int g in vf![v])

@@ -52,6 +52,31 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ClosedBodiesThatTouchStayClosed()
+        {
+            // [agir-parca] two whole boxes, the corners of one on the edges of the other: no junction to mend, every edge has its two faces. The corners were
+            // put into the other's edges on one side only, and a closed part came in with an open edge
+            var m = new MeshModel();
+            void Box(double x0, double x1, double y0, double y1, double z0, double z1)
+            {
+                var b = PrimitiveBuilder.Box(x1 - x0, y1 - y0, z1 - z0).Triangulate();
+                var off = new Vec3(x0, y0, z0) - b.Bounds.Min;
+                int n = m.Vertices.Count;
+                foreach (var v in b.Vertices) m.Vertices.Add((v + off) * 0.001);
+                foreach (int i in b.Indices) m.Indices.Add(n + i);
+            }
+
+            Box(0, 30, 0, 10, 0, 10);
+            Box(10, 20, 10, 20, 10, 20);   // its two lower front corners stand on the first one's upper back edge
+            Assert.True(m.AnalyzeTopology().IsClosed);
+            var p = ModelOps.FromImported(m, out var report);
+            Assert.Equal(0, report.TJunctions);
+            Assert.True(report.Closed, report.Summary());
+            Assert.True(p.IsClosed);
+            Assert.Equal(30 * 10 * 10 + 10 * 10 * 10, p.Volume(), 6);
+        }
+
+        [Fact]
         public void ABrokenCubeIsMendedIntoAClosedSolid()
         {
             var raw = BrokenCube();

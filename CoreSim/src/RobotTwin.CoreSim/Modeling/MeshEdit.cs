@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Modeling
         public static List<int> FacesOfVertices(PolyMesh m, ISet<int> verts)
         {
             var r = new List<int>();
+            if (verts.Count < 3) return r;
             for (int f = 0; f < m.Faces.Count; f++)
             {
                 if (m.Faces[f].All(verts.Contains)) r.Add(f);
@@ -119,7 +120,7 @@ namespace RobotTwin.CoreSim.Modeling
             return result;
         }
 
-        private static long Dir(int a, int b) => (long)a << 32 | (uint)b;
+        private static long Dir(int a, int b) => PairKeys.Way(a, b);
 
         // ------------------------------------------------------------------ inset
 

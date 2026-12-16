@@ -146,8 +146,12 @@ namespace RobotWin.Studio.Modeling
 
         // ================================================================ document
 
+        /// <summary>How many documents have been opened in it (a job that began on one checks it is still there).</summary>
+        public int Loads { get; private set; }
+
         public void Load(ModelDocument doc, string? path)
         {
+            Loads++;
             if (Mode == EditorMode.Edit) ExitEditInternal(false);
             doc.EnsureUid(path);   // [assembly]
             Doc = doc;

@@ -70,6 +70,21 @@ namespace RobotWin.Studio.Modeling
             public bool Individual;
             public string Header = string.Empty;
 
+            // [tut-surukle] the pointer as the operator takes it (slower than the real one while Shift is down), the real one, the button held, and the
+            // pointer not heeded until the next press (a typed value)
+            public Point At, Raw;
+            public bool Held, Waiting;
+            public (ModalKind Kind, int Segments)? InHand;
+
+            // [tut-surukle] what it has done so far (before snapping), and what it had when the view was last turned
+            public double Value, KeptValue;
+            public Vec3 Moved, Kept;
+            public Vec3? KnifeAt, ViewAxis;
+
+            /// <summary>[tut-surukle] Loop cut: how far the cuts stand from their even places (-1..1), and whether the edge's far end is the nearer one.</summary>
+            public double Slide;
+            public bool FromB;
+
             // knife: two screen points; 0 cut, 1 delete the right-hand side, 2 delete the left-hand side
             public Point? KnifeA;
             public Point KnifeB;
@@ -107,15 +122,18 @@ namespace RobotWin.Studio.Modeling
         {
             Focus();
             var p = e.GetPosition(this);
+            if (_busy != null && e.ChangedButton == MouseButton.Left && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (_modal != null)
             {
-                if (e.ChangedButton == MouseButton.Left && _modal.Kind == ModalKind.Knife && _modal.KnifeA == null)
-                {
-                    _modal.KnifeA = p;
-                    UpdateModal(p);
-                }
-                else if (e.ChangedButton == MouseButton.Left) ConfirmModal();
-                else if (e.ChangedButton == MouseButton.Right) CancelModal();
+                // [tut-surukle] the view turns and pans while an operator runs; a right click that drags nothing ends it
+                if (e.ChangedButton == MouseButton.Middle || (e.ChangedButton == MouseButton.Left && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))) BeginNav(p);
+                else if (e.ChangedButton == MouseButton.Left) PressModal(p);
+                else if (e.ChangedButton == MouseButton.Right) _rightPress = p;
                 e.Handled = true;
                 return;
             }
@@ -166,10 +184,7 @@ namespace RobotWin.Studio.Modeling
             {
                 // Alt+click without dragging selects a loop in edit mode; dragging still orbits
                 _altClick = e.ChangedButton == MouseButton.Left && _ed.Mode == EditorMode.Edit ? p : null;
-                var mods = Keyboard.Modifiers;
-                _nav = mods.HasFlag(ModifierKeys.Shift) ? Nav.Pan : mods.HasFlag(ModifierKeys.Control) ? Nav.Zoom : Nav.Orbit;
-                NavDrag.Begin(p);
-                CaptureMouse();
+                BeginNav(p);
                 e.Handled = true;
                 return;
             }
@@ -182,6 +197,13 @@ namespace RobotWin.Studio.Modeling
             }
 
             if (e.ChangedButton != MouseButton.Left) return;
+            if (InHand && StartInHand(p))
+            {
+                _modal!.Held = true;
+                e.Handled = true;
+                return;
+            }
+
             if (_ed.Tool == ModelTool.Measure)
             {
                 MeasureClick(p);
@@ -209,6 +231,14 @@ namespace RobotWin.Studio.Modeling
             e.Handled = true;
         }
 
+        private void BeginNav(Point p)
+        {
+            var mods = Keyboard.Modifiers;
+            _nav = mods.HasFlag(ModifierKeys.Shift) ? Nav.Pan : mods.HasFlag(ModifierKeys.Control) ? Nav.Zoom : Nav.Orbit;
+            NavDrag.Begin(p);
+            CaptureMouse();
+        }
+
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
             var p = e.GetPosition(this);
@@ -227,13 +257,12 @@ namespace RobotWin.Studio.Modeling
 
             if (_nav != Nav.None)
             {
-                NavDrag.Moved();   // [kamera-akis] applied in the next frame, where the pointer is then
-                return;
+                return;   // [kamera-akis] the next frame takes it, where the pointer is then
             }
 
             if (_modal != null)
             {
-                UpdateModal(p);
+                MoveModal(p);
                 return;
             }
 
@@ -288,8 +317,8 @@ namespace RobotWin.Studio.Modeling
                     Cam.Target = Cam.Target - Cam.Right * (d.X * px) + Cam.Up * (d.Y * px);
                     break;
                 case Nav.Zoom:
-                    Cam.Distance = ClampDistance(Cam.Distance * Math.Exp(d.Y * 0.01));
-                    break;
+                    ZoomBy(Math.Exp(d.Y * 0.01), new Point(Cam.Width / 2, Cam.Height / 2));
+                    return;
             }
 
             UpdateCamera();
@@ -302,6 +331,12 @@ namespace RobotWin.Studio.Modeling
             {
                 NavDrag.End(p);   // [kamera-akis] where it was let go
                 _nav = Nav.None;
+                if (_modal != null)
+                {
+                    RebaseModal(p);
+                    return;   // (the operator goes on, and keeps the mouse)
+                }
+
                 ReleaseMouseCapture();
                 if (_altClick is { } ac && e.ChangedButton == MouseButton.Left && (p - ac).Length < 4) SelectLoopAt(p, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 _altClick = null;
@@ -310,14 +345,21 @@ namespace RobotWin.Studio.Modeling
 
             if (_modal != null)
             {
-                if (_modal.FromGizmo && e.ChangedButton == MouseButton.Left) ConfirmModal();
+                if (e.ChangedButton == MouseButton.Left) ReleaseModal(p);
+                else if (e.ChangedButton == MouseButton.Right && _rightPress != null)
+                {
+                    _rightPress = null;
+                    CancelModal();
+                }
+
                 return;
             }
 
             if (e.ChangedButton == MouseButton.Right && _rightPress is { } rp)
             {
                 _rightPress = null;
-                if ((p - rp).Length < 6) ContextMenuRequested?.Invoke(p);
+                if (_armed != null) Disarm();
+                else if ((p - rp).Length < 6) ContextMenuRequested?.Invoke(p);
                 return;
             }
 
@@ -354,30 +396,123 @@ namespace RobotWin.Studio.Modeling
 
         private static double ClampDistance(double d) => Math.Max(0.5, Math.Min(50000, d));
 
+        private Theme.FrameZoom? _wheelZoom;
+        private Point _zoomAt;
+        private (Point At, long Ticks, Vec3 Place)? _zoomPlace;
+
+        /// <summary>
+        /// [yaklasma] Nears or leaves what is under a screen point, which stays there. It went to the middle of the orbit, a place nobody sees: where
+        /// that had come to lie behind a part, the eye went in through the part's front and out at its back, and everything was gone.
+        /// </summary>
+        private void ZoomBy(double k, Point screen)
+        {
+            long now = Environment.TickCount64;
+            if (_zoomPlace is not { } last || (last.At - screen).Length > 2 || now - last.Ticks > 300) last = (screen, now, ZoomPlace(screen));
+            _zoomPlace = (last.At, now, last.Place);
+            Cam.ZoomAbout(last.Place, k, 0.5, 50000);
+            UpdateCamera();
+            if (_modal != null && _nav == Nav.None) RebaseModal(screen);
+        }
+
+        /// <summary>
+        /// [yaklasma] The snapshot's check: forty notches of the wheel on a part with the orbit's middle far behind it, and back. How far the place under
+        /// the pointer strayed (px), how near the eye came to it, and whether it ever went behind the eye; and what one camera move costs (ms).
+        /// </summary>
+        internal string NavigationCheck(bool low)
+        {
+            var log = new System.Text.StringBuilder();
+            var p = new Point(Cam.Width / 2 + 20, Cam.Height / 2 + 10);
+            Cam.Target += Cam.Forward * 150;
+            Cam.Distance += 150;
+            UpdateCamera();
+            var (hit, _, place, _) = RayPick(p);
+            double before = (place - Cam.Position).Length, strayed = 0, least = double.PositiveInfinity;
+            bool behind = hit == null;
+            foreach (double k in Enumerable.Repeat(0.85, 40).Concat(Enumerable.Repeat(1 / 0.85, 40)))
+            {
+                ZoomBy(k, p);
+                var (s, _, seen) = Cam.Project(place);
+                behind |= !seen;
+                if (seen) strayed = Math.Max(strayed, (s - p).Length);
+                least = Math.Min(least, (place - Cam.Position).Length);
+            }
+
+            log.AppendLine(FormattableString.Invariant($"zoom: the place strayed {strayed:0.000} px, nearest {least:0.000} mm, {(behind ? "LOST" : "never lost")}; from {before:0.0} mm back to {(place - Cam.Position).Length:0.0}"));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 300; i++)
+            {
+                Cam.Target += Cam.Right * 0.05;
+                UpdateCamera();
+            }
+
+            log.AppendLine(FormattableString.Invariant($"a camera move: {clock.Elapsed.TotalMilliseconds / 300:0.00} ms"));
+            clock.Restart();
+            for (int i = 0; i < 300; i++) BuildGrid();
+            log.AppendLine(FormattableString.Invariant($"of it the floor: {clock.Elapsed.TotalMilliseconds / 300:0.00} ms"));
+            if (low)
+            {
+                Cam.Pitch = 0.12;
+                Cam.Distance *= 0.6;
+                UpdateCamera();
+            }
+
+            return log.ToString();
+        }
+
+        /// <summary>[agir-parca] The snapshot's check: the view turned a little every frame for a second and a half, and how far apart the frames came.</summary>
+        internal void TurnCheck(Action<string> done)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Shell.Perf.BeginRecording();
+            void Frame(object? sender, EventArgs e)
+            {
+                Cam.Yaw += 0.01;
+                using (Shell.Perf.Measure("view")) UpdateCamera();
+                if (clock.ElapsedMilliseconds < 2000) return;
+                System.Windows.Media.CompositionTarget.Rendering -= Frame;
+                done(Shell.Perf.EndRecording() + "\n");
+            }
+
+            System.Windows.Media.CompositionTarget.Rendering += Frame;
+        }
+
+        /// <summary>The place under a screen point: a surface, else as deep as what there is to see, else the floor.</summary>
+        private Vec3 ZoomPlace(Point screen)
+        {
+            var (hit, _, point, _) = RayPick(screen);
+            if (hit != null) return point;
+            var (origin, way) = Cam.Ray(screen);
+            double ahead = way.Dot(Cam.Forward);
+            var all = VisibleBounds();
+            if (!all.IsEmpty && (all.Center - Cam.Position).Dot(Cam.Forward) is > 0 and var deep) return origin + way * ((Cam.Ortho ? (all.Center - origin).Dot(Cam.Forward) : deep) / ahead);
+            if (Cam.OnPlane(screen, Vec3.Zero, Vec3.UnitZ) is { } floor && (floor - Cam.Position).Length < 20 * Cam.Distance) return floor;
+            return origin + way * ((Cam.Ortho ? (Cam.Target - origin).Dot(Cam.Forward) : Cam.Distance) / ahead);
+        }
+
         private void OnWheel(object sender, MouseWheelEventArgs e)
         {
-            if (_modal is { Kind: ModalKind.Move or ModalKind.Rotate or ModalKind.Scale } pm && Proportional && _ed.Mode == EditorMode.Edit)
+            bool zoom = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);   // [tut-surukle] where the wheel is the operator's, Ctrl gives it back to the view
+            if (!zoom && _modal is { Kind: ModalKind.Move or ModalKind.Rotate or ModalKind.Scale } pm && Proportional && _ed.Mode == EditorMode.Edit)
             {
                 // [proportional] Blender: the wheel grows or shrinks the circle of influence while moving
                 ProportionalRadius = Math.Max(0.01, Math.Min(1e5, ProportionalRadius * Math.Pow(1.15, Math.Sign(e.Delta))));
                 RefreshSoft(pm);
-                UpdateModal(e.GetPosition(this));
+                UpdateModal(pm.At);
                 e.Handled = true;
                 return;
             }
 
-            if (_modal is { Kind: ModalKind.LoopCut or ModalKind.Bevel } lc)   // [fillet] the wheel sets a bevel's segments too
+            if (!zoom && _modal is { Kind: ModalKind.LoopCut or ModalKind.Bevel } lc)   // [fillet] the wheel sets a bevel's segments too
             {
                 lc.Typed = string.Empty;
                 lc.Cuts = Math.Max(1, Math.Min(64, lc.Cuts + Math.Sign(e.Delta)));
-                UpdateModal(e.GetPosition(this));
+                UpdateModal(lc.At);
                 e.Handled = true;
                 return;
             }
 
-            if (_modal != null) return;
-            Cam.Distance = ClampDistance(Cam.Distance * Math.Pow(0.85, e.Delta / 120.0));
-            UpdateCamera();
+            _zoomAt = e.GetPosition(this);
+            (_wheelZoom ??= new Theme.FrameZoom(k => ZoomBy(k, _zoomAt))).Add(Math.Pow(0.85, e.Delta / 120.0));
             e.Handled = true;
         }
 
@@ -386,6 +521,7 @@ namespace RobotWin.Studio.Modeling
         /// <summary>Keys while a modal operator or the measure tool is active. Returns true when consumed.</summary>
         public bool HandleModalKey(KeyEventArgs e)
         {
+            if (_busy != null) return true;   // [agir-parca]
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (_modal == null)
             {
@@ -395,7 +531,17 @@ namespace RobotWin.Studio.Modeling
                     return true;
                 }
 
-                return false;
+                if (!InHand) return false;
+                if (key == Key.Escape)
+                {
+                    Disarm();
+                    return true;
+                }
+
+                // [tut-surukle] a number with an operator in hand is its value: no drag at all
+                bool number = (key >= Key.D0 && key <= Key.D9) || (key >= Key.NumPad0 && key <= Key.NumPad9) || key is Key.OemMinus or Key.Subtract or Key.OemPeriod or Key.Decimal or Key.OemComma;
+                if (!number || Keyboard.Modifiers != ModifierKeys.None || Pivot() is not { } middle || !StartInHand(Cam.ProjectPoint(middle))) return false;
+                _modal!.Waiting = true;
             }
 
             bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
@@ -410,7 +556,7 @@ namespace RobotWin.Studio.Modeling
                     return true;
                 case Key.C when _modal.Kind == ModalKind.Knife && _ed.Mode == EditorMode.Edit:
                     _modal.KnifeMode = (_modal.KnifeMode + 1) % 3;
-                    UpdateModal(Mouse.GetPosition(this));
+                    UpdateModal(_modal.At);
                     return true;
                 case Key.OemPlus when _modal.Kind is ModalKind.LoopCut or ModalKind.Bevel:
                 case Key.Add when _modal.Kind is ModalKind.LoopCut or ModalKind.Bevel:
@@ -418,7 +564,7 @@ namespace RobotWin.Studio.Modeling
                 case Key.Subtract when _modal.Kind is ModalKind.LoopCut or ModalKind.Bevel:
                     _modal.Typed = string.Empty;
                     _modal.Cuts = Math.Max(1, Math.Min(64, _modal.Cuts + (key == Key.OemPlus || key == Key.Add ? 1 : -1)));
-                    UpdateModal(Mouse.GetPosition(this));
+                    UpdateModal(_modal.At);
                     return true;
                 case Key.X:
                 case Key.Y:
@@ -438,28 +584,28 @@ namespace RobotWin.Studio.Modeling
                     }
 
                     _modal.PlaneStart = null;
-                    UpdateModal(Mouse.GetPosition(this));
+                    UpdateModal(_modal.At);
                     return true;
                 }
 
                 case Key.I when _modal.Kind == ModalKind.Inset:
                     _modal.Individual = !_modal.Individual;
-                    UpdateModal(Mouse.GetPosition(this));
+                    UpdateModal(_modal.At);
                     return true;
                 case Key.Back:
                     if (_modal.Typed.Length > 0) _modal.Typed = _modal.Typed.Substring(0, _modal.Typed.Length - 1);
-                    UpdateModal(Mouse.GetPosition(this));
+                    UpdateModal(_modal.At);
                     return true;
                 case Key.OemMinus:
                 case Key.Subtract:
                     _modal.Typed = _modal.Typed.StartsWith("-", StringComparison.Ordinal) ? _modal.Typed.Substring(1) : "-" + _modal.Typed;
-                    UpdateModal(Mouse.GetPosition(this));
+                    UpdateModal(_modal.At);
                     return true;
                 case Key.OemPeriod:
                 case Key.Decimal:
                 case Key.OemComma:
                     if (!_modal.Typed.Contains('.')) _modal.Typed += ".";
-                    UpdateModal(Mouse.GetPosition(this));
+                    UpdateModal(_modal.At);
                     return true;
             }
 
@@ -467,7 +613,7 @@ namespace RobotWin.Studio.Modeling
             if (digit >= 0)
             {
                 _modal.Typed += digit.ToString(CultureInfo.InvariantCulture);
-                UpdateModal(Mouse.GetPosition(this));
+                UpdateModal(_modal.At);
                 return true;
             }
 
@@ -481,8 +627,9 @@ namespace RobotWin.Studio.Modeling
         public bool StartModal(ModalKind kind, Point? at = null, bool fromGizmo = false, int axis = -1, bool plane = false)
         {
             if (_modal != null) return false;
-            var p = at ?? Mouse.GetPosition(this);
-            var m = new Modal { Kind = kind, Start = p, FromGizmo = fromGizmo, Axis = axis, Plane = plane };
+            var p = at ?? (IsMouseOver ? Mouse.GetPosition(this) : new Point(ActualWidth / 2, ActualHeight / 2));
+            Disarm();
+            var m = new Modal { Kind = kind, Start = p, At = p, Raw = p, FromGizmo = fromGizmo, Axis = axis, Plane = plane };
             if (_ed.Mode == EditorMode.Edit)
             {
                 var ent = EditEntry;
@@ -627,7 +774,12 @@ namespace RobotWin.Studio.Modeling
         }
 
         /// <summary>Feeds a mouse position to the running modal operator (scripted demos).</summary>
-        public void SimulateModal(Point p) => UpdateModal(p);
+        public void SimulateModal(Point p)
+        {
+            if (_modal == null) return;
+            _modal.At = _modal.Raw = p;
+            UpdateModal(p);
+        }
 
         /// <summary>A left click while a modal operator runs (scripted demos): the knife's first point, otherwise confirm.</summary>
         public void SimulateClick(Point p)
@@ -659,14 +811,16 @@ namespace RobotWin.Studio.Modeling
         /// <summary>Movement of the mouse projected onto a world direction through the pivot (world units).</summary>
         private double AlongDirection(Point p, Point start, Vec3 pivot, Vec3 dir)
         {
-            double unit = Cam.PixelSize(pivot) * 100;
+            double px = Cam.PixelSize(pivot), unit = px * 10;
             var s0 = Cam.ProjectPoint(pivot);
             var s1 = Cam.ProjectPoint(pivot + dir * unit);
             var sv = (s1 - s0) / unit; // pixels per world unit
-            double len2 = sv.X * sv.X + sv.Y * sv.Y;
-            if (len2 < 1e-6) return 0;
+            double len = sv.Length;
             var md = p - start;
-            return (md.X * sv.X + md.Y * sv.Y) / len2;
+            if (len < 0.02 / px) return -md.Y * px;   // [tut-surukle] it points at the eye: up is out
+
+            // [tut-surukle] seen nearly from its end a pixel of it is a long way: no more than three times the pointer's own
+            return (md.X * sv.X + md.Y * sv.Y) / (len * Math.Max(len, 0.33 / px));
         }
 
         private void UpdateModal(Point p)
@@ -687,7 +841,8 @@ namespace RobotWin.Studio.Modeling
                     if (m.Axis >= 0 && !m.Plane)
                     {
                         var a = AxisVec(m.Axis);
-                        double amount = typed ?? AlongDirection(p, m.Start, m.Pivot, a);
+                        double amount = typed ?? m.Kept.Dot(a) + AlongDirection(p, m.Start, m.Pivot, a);
+                        m.Moved = a * amount;
                         if (snap && typed == null) amount = Math.Round(amount / grid) * grid;
                         d = a * amount;
                         m.Header = $"Taşı ({AxisName(m.Axis)} ekseni): {typedText}{amount:0.###} mm" + hint;
@@ -697,7 +852,8 @@ namespace RobotWin.Studio.Modeling
                         var n = AxisVec(m.Axis);
                         var hit = Cam.OnPlane(p, m.Pivot, n);
                         m.PlaneStart ??= Cam.OnPlane(m.Start, m.Pivot, n);
-                        d = hit != null && m.PlaneStart != null ? hit.Value - m.PlaneStart.Value : Vec3.Zero;
+                        d = hit != null && m.PlaneStart != null ? m.Kept + hit.Value - m.PlaneStart.Value : m.Kept;
+                        m.Moved = d;
                         if (snap) d = new Vec3(Math.Round(d.X / grid) * grid, Math.Round(d.Y / grid) * grid, Math.Round(d.Z / grid) * grid);
                         d -= n * d.Dot(n);
                         m.Header = $"Taşı ({AxisName(m.Axis)} hariç): ΔX {d.X:0.###}  ΔY {d.Y:0.###}  ΔZ {d.Z:0.###} mm" + hint;
@@ -711,7 +867,8 @@ namespace RobotWin.Studio.Modeling
                     {
                         double px = Cam.PixelSize(m.Pivot);
                         var md = p - m.Start;
-                        d = Cam.Right * (md.X * px) - Cam.Up * (md.Y * px);
+                        d = m.Kept + Cam.Right * (md.X * px) - Cam.Up * (md.Y * px);
+                        m.Moved = d;
                         if (snap) d = new Vec3(Math.Round(d.X / grid) * grid, Math.Round(d.Y / grid) * grid, Math.Round(d.Z / grid) * grid);
                         m.Header = $"Taşı: ΔX {d.X:0.###}  ΔY {d.Y:0.###}  ΔZ {d.Z:0.###} mm" + hint;
                     }
@@ -722,7 +879,7 @@ namespace RobotWin.Studio.Modeling
 
                 case ModalKind.Rotate:
                 {
-                    var axis = m.Axis >= 0 ? AxisVec(m.Axis) : Cam.Forward;
+                    var axis = m.Axis >= 0 ? AxisVec(m.Axis) : m.ViewAxis ??= Cam.Forward;
                     var ps = Cam.ProjectPoint(m.Pivot);
                     double sa = Math.Atan2(p.Y - ps.Y, p.X - ps.X);
                     double diff = sa - m.LastScreenAngle;
@@ -732,6 +889,7 @@ namespace RobotWin.Studio.Modeling
                     m.Angle += diff * 180 / Math.PI;
                     double sign = axis.Dot(Cam.Forward) >= 0 ? 1 : -1;
                     double deg = typed ?? m.Angle * sign;
+                    m.Value = deg;
                     // [grid] the rotate step of Grid and Snap, shared with Montaj and Dünya (15° unless set)
                     double turnStep = RobotWin.Studio.Shell.AppSettings.Current.WorldRotateStep > 0 ? RobotWin.Studio.Shell.AppSettings.Current.WorldRotateStep : 15;
                     if (snap && typed == null) deg = Math.Round(deg / turnStep) * turnStep;
@@ -744,8 +902,9 @@ namespace RobotWin.Studio.Modeling
                 case ModalKind.Scale:
                 {
                     var ps = Cam.ProjectPoint(m.Pivot);
-                    double d0 = Math.Max(8, (m.Start - ps).Length);
-                    double f = typed ?? (p - ps).Length / d0;
+                    // [tut-surukle] a press near the middle is no lever: a pixel there doubled it
+                    double d0 = (m.Start - ps).Length, f = typed ?? 1 + ((p - ps).Length - d0) / Math.Max(60, d0);
+                    m.Value = f;
                     if (snap && typed == null) f = Math.Round(f * 10) / 10;
                     var s = m.Axis < 0 ? new Vec3(f, f, f) :
                         m.Plane ? new Vec3(m.Axis == 0 ? 1 : f, m.Axis == 1 ? 1 : f, m.Axis == 2 ? 1 : f) :
@@ -758,7 +917,7 @@ namespace RobotWin.Studio.Modeling
 
                 case ModalKind.Extrude:
                 {
-                    double amount = typed ?? AlongDirection(p, m.Start, m.Pivot, m.Dir);
+                    double amount = m.Value = typed ?? m.KeptValue + AlongDirection(p, m.Start, m.Pivot, m.Dir);
                     if (snap && typed == null) amount = Math.Round(amount / grid) * grid;
                     var mesh = m.Base!.Clone();
                     var r = MeshEdit.ExtrudeFaces(mesh, m.Faces, amount * m.LocalPerWorld, m.LocalDir);
@@ -772,6 +931,7 @@ namespace RobotWin.Studio.Modeling
                 case ModalKind.Knife:
                 {
                     m.KnifeB = p;
+                    m.KnifeAt = m.KnifeA is { } ka ? Cam.OnPlane(ka, m.Pivot, Cam.Forward) : null;
                     bool edit = _ed.Mode == EditorMode.Edit;
                     string what = !edit ? "Dilimle: nesne iki kapalı parçaya ayrılır"
                         : m.KnifeMode == 0 ? (m.Faces.Count > 0 ? "Bıçak: seçili yüzleri keser" : "Bıçak: tüm ağı keser")
@@ -784,14 +944,13 @@ namespace RobotWin.Studio.Modeling
 
                 case ModalKind.LoopCut:
                 {
-                    if (typed is { } tc) m.Cuts = Math.Max(1, Math.Min(64, (int)Math.Round(tc)));
-                    m.Ring = NearestEdge(p);
+                    PlaceLoop(m, p, typed, snap, grid);
                     m.Preview.Clear();
                     _ed.SetEditMesh(m.Base!.Clone());
                     if (m.Ring is { } edge)
                     {
                         var probe = m.Base!.Clone();
-                        var r = MeshCut.LoopCut(probe, edge.A, edge.B, m.Cuts);
+                        var r = MeshCut.LoopCut(probe, edge.A, edge.B, m.Cuts, m.Slide);
                         var fresh = new HashSet<int>(r.Vertices);
                         var seen = new HashSet<long>();
                         foreach (var f in probe.Faces)
@@ -805,7 +964,7 @@ namespace RobotWin.Studio.Modeling
                         }
                     }
 
-                    m.Header = $"Halka kesim: {typedText}{m.Cuts} kesim{(m.Ring == null ? " · bir kenarın üzerine gelin" : string.Empty)}   ·   tekerlek veya +/− kesim sayısı · tık onay · Esc iptal";
+                    m.Header = $"Halka kesim: {typedText}{m.Cuts} kesim";
                     RefreshEditMesh();
                     RefreshOverlays();
                     return;
@@ -813,8 +972,7 @@ namespace RobotWin.Studio.Modeling
 
                 case ModalKind.Bevel:
                 {
-                    double px = Cam.PixelSize(m.Pivot);
-                    double width = typed ?? Math.Max(0, (p.X - m.Start.X) * px);
+                    double width = m.Value = typed ?? Wide(m, p);
                     if (snap && typed == null) width = Math.Round(width / (grid / 2)) * (grid / 2);
                     var mesh = m.Base!.Clone();
                     m.Width = width * m.LocalPerWorld;   // [d10-6] kept for a bevel that goes into the history
@@ -830,8 +988,7 @@ namespace RobotWin.Studio.Modeling
 
                 case ModalKind.Solidify:
                 {
-                    double px = Cam.PixelSize(m.Pivot);
-                    double thick = typed ?? Math.Max(0, (p.X - m.Start.X) * px);
+                    double thick = m.Value = typed ?? Wide(m, p);
                     if (snap && typed == null) thick = Math.Round(thick / (grid / 2)) * (grid / 2);
                     var mesh = m.Base!.Clone();
                     if (m.Faces.Count > 0) MeshCut.Shell(mesh, m.Faces, thick * m.LocalPerWorld);   // [shell] SolidWorks' Shell: the selected faces opened
@@ -848,8 +1005,7 @@ namespace RobotWin.Studio.Modeling
 
                 default:
                 {
-                    double px = Cam.PixelSize(m.Pivot);
-                    double thick = typed ?? Math.Max(0, (p.X - m.Start.X) * px);
+                    double thick = m.Value = typed ?? Wide(m, p);
                     if (snap && typed == null) thick = Math.Round(thick / (grid / 2)) * (grid / 2);
                     var mesh = m.Base!.Clone();
                     var r = MeshEdit.InsetFaces(mesh, m.Faces, Math.Max(0, thick) * m.LocalPerWorld, m.Individual);
@@ -927,7 +1083,7 @@ namespace RobotWin.Studio.Modeling
             if (m.Kind == ModalKind.LoopCut)
             {
                 var mesh = m.Base!.Clone();
-                var r = MeshCut.LoopCut(mesh, m.Ring!.Value.A, m.Ring.Value.B, m.Cuts);
+                var r = MeshCut.LoopCut(mesh, m.Ring!.Value.A, m.Ring.Value.B, m.Cuts, m.Slide);
                 _ed.SetEditMesh(mesh);
                 _ed.SelFaces.Clear();
                 _ed.SelVerts.Clear();
@@ -970,13 +1126,15 @@ namespace RobotWin.Studio.Modeling
             _ed.CommitChange(what, ModelChange.Geometry);
         }
 
-        public void CancelModal()
+        public void CancelModal() => CancelModal(false);
+
+        private void CancelModal(bool quiet)
         {
             if (_modal == null) return;
             _modal = null;
             ReleaseMouseCapture();
             _ed.CancelChange();
-            _ed.Status("İptal edildi");
+            if (!quiet) _ed.Status("İptal edildi");
             RefreshOverlays();
         }
 
@@ -1076,6 +1234,7 @@ namespace RobotWin.Studio.Modeling
         /// <summary>Draws the constraint axis line through the pivot while a modal transform runs.</summary>
         private void ModalOverlay(Ribbons rb)
         {
+            InHandOverlay(rb);
             var m = _modal;
             if (m == null) return;
             if (m.Kind == ModalKind.Knife)
@@ -1093,6 +1252,7 @@ namespace RobotWin.Studio.Modeling
             {
                 var cut = System.Windows.Media.Color.FromRgb(0xF2, 0xC2, 0x4B);
                 foreach (var (a, b) in m.Preview) rb.Line(a, b, cut, 2);
+                if (m.Ring is { } on) rb.Dot((m.EW.Apply(m.Base!.Vertices[on.A]) + m.EW.Apply(m.Base.Vertices[on.B])) * 0.5, cut, 6);
                 return;
             }
 

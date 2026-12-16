@@ -238,7 +238,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>One project: its folder (or a lone document), the document it opens, when it last changed, its size.</summary>
         private sealed record ProjectRow(string Name, string Open, string? Folder, DateTime Changed, long Bytes);
 
-        /// <summary>The projects folder's projects and every document opened lately that lies elsewhere.</summary>
+        /// <summary>The projects folders' projects and every document opened lately that lies elsewhere.</summary>
         private static List<ProjectRow> AllProjects()
         {
             var rows = new List<ProjectRow>();
@@ -246,8 +246,8 @@ namespace RobotWin.Studio.Pages
             var recent = RecentFiles.Load();
             try
             {
-                if (Directory.Exists(ProjectActions.Root))
-                    foreach (var dir in Directory.EnumerateDirectories(ProjectActions.Root))
+                foreach (var root in ProjectActions.Roots.Where(Directory.Exists))
+                    foreach (var dir in Directory.EnumerateDirectories(root))
                     {
                         var docs = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Where(f => ProjectMap.KindOf(f) != null).ToList();
                         if (docs.Count == 0) continue;

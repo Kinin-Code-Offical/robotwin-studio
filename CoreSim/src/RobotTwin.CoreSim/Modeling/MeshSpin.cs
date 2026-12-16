@@ -138,6 +138,6 @@ namespace RobotTwin.CoreSim.Modeling
             return result;
         }
 
-        private static long Key(int a, int b) => (long)a << 32 | (uint)b;
+        private static long Key(int a, int b) => PairKeys.Way(a, b);
     }
 }

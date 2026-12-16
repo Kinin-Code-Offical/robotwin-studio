@@ -165,7 +165,7 @@ namespace RobotWin.Studio.Pages
 
         private string PictureName(string ext)
         {
-            string title = string.Concat((World?.Title is { Length: > 0 } t ? t : "dunya").Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
+            string title = string.Concat((World?.Title is { Length: > 0 } t ? t : RobotWin.Studio.Shell.Lang.T("dünya")).Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
             return title + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ext;
         }
 

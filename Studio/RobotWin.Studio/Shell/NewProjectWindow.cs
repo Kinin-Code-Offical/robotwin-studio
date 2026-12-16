@@ -14,7 +14,7 @@ using RobotTwin.CoreSim.Sandbox;
 namespace RobotWin.Studio.Shell
 {
     /// <summary>
-    /// [proje] Yeni proje: a name, a place (Documents\RobotWin Projeleri unless another is picked) and what it starts from:
+    /// [proje] Yeni proje: a name, a place (Documents\RobotWin Projects unless another is picked) and what it starts from:
     /// an empty project, a circuit or robot example, or a world template. The project is a folder of that name; the
     /// template's documents are saved into it and the main one opens. Further documents are added in the project explorer.
     /// </summary>

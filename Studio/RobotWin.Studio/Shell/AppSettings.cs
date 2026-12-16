@@ -136,7 +136,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>[proje] The project open last (its folder), shown in the explorer at the next start; empty: none.</summary>
         public string LastProject { get; set; } = string.Empty;
 
-        /// <summary>[proje] Where new projects go (the folder above them); empty: Documents\RobotWin Projeleri.</summary>
+        /// <summary>[proje] Where new projects go (the folder above them); empty: Documents\RobotWin Projects.</summary>
         public string ProjectsFolder { get; set; } = string.Empty;
 
         /// <summary>[guide] The first-robot guide was offered on a first start (it is offered once).</summary>

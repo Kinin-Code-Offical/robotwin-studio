@@ -227,7 +227,7 @@ namespace RobotWin.Studio.Pages
             var dlg = new SaveFileDialog
             {
                 Filter = Shell.Lang.Filter("CSV (*.csv)|*.csv"), DefaultExt = ".csv",
-                FileName = string.Concat((_doc.Title ?? "devre").Split(Path.GetInvalidFileNameChars())) + suffix + ".csv",
+                FileName = string.Concat((_doc.Title ?? RobotWin.Studio.Shell.Lang.T("devre")).Split(Path.GetInvalidFileNameChars())) + suffix + ".csv",
             };
             if (dlg.ShowDialog(this) != true) return;
             try

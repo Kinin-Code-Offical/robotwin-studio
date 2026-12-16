@@ -191,10 +191,10 @@ namespace RobotWin.Studio.Pages
             PreviewKeyDown += OnKeys;
             PreviewKeyUp += (_, e) =>
             {
-                // [men-pasta] the view pie does its lit item when Z is let go
-                if (e.Key == Key.Z && _pie?.IsOpen == true)
+                // [men-pasta] the view pie does its lit item when its key is let go
+                if (_pie?.IsOpen == true && e.Key == _pieKey)
                 {
-                    _pie.Close(true);
+                    _pie.LetGo();
                     e.Handled = true;
                 }
             };
@@ -332,6 +332,7 @@ namespace RobotWin.Studio.Pages
 
         private Shell.PieMenu? _pie;
         private bool _pieHooked;
+        private Key _pieKey = Key.Z;
 
         /// <summary>
         /// [men-pasta] The World's pie, held on Z: the views (top, front, right), framing all or the selection, and the move,
@@ -342,18 +343,18 @@ namespace RobotWin.Studio.Pages
             // the views on the four directions (top up, right to the right, front down, framing all to the left), the handles
             // and framing the selection on the diagonals
             _pie ??= new Shell.PieMenu(Scene)
-                .Add("Üstten", () => Scene.TopView())
+                .Add("Üstten", () => Scene.TopView(), "I.Cube")
                 .Add("Seçiliyi sığdır", () =>
                 {
                     if (Scene.Selected != null) Scene.FrameSelected();
                     else Scene.FrameAll();
-                })
-                .Add("Sağdan", () => Scene.ViewFrom(Math.PI, 0.05))
-                .Add("Döndür", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Rotate))
-                .Add("Önden", () => Scene.ViewFrom(Math.PI / 2, 0.05))
-                .Add("Ölçekle", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Scale))
-                .Add("Hepsini sığdır", () => Scene.FrameAll())
-                .Add("Taşı", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Move));
+                }, "I.FitSelection", "F")
+                .Add("Sağdan", () => Scene.ViewFrom(Math.PI, 0.05), "I.Cube")
+                .Add("Döndür", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Rotate), "I.Rotate", "E")
+                .Add("Önden", () => Scene.ViewFrom(Math.PI / 2, 0.05), "I.Cube")
+                .Add("Ölçekle", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Scale), "I.Scale", "R")
+                .Add("Hepsini sığdır", () => Scene.FrameAll(), "I.ZoomFit")
+                .Add("Taşı", () => PickGizmo(RobotWin.Studio.World.GizmoMode.Move), "I.Move", "W");
             if (force is null && !Scene.IsMouseOver) return;   // round the pointer, over the view
             if (!_pieHooked)
             {

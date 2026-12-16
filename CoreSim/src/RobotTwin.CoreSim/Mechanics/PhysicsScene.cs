@@ -1007,7 +1007,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PhaseTimes.Steps++;
         }
 
-        private static long PairKey(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+        private static long PairKey(int a, int b) => PairKeys.Edge(a, b);
 
         private void EnsureBodyArrays(int count)
         {

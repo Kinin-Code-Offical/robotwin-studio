@@ -11,12 +11,52 @@ namespace RobotWin.Studio.World
     {
         // ================================================================ [kamera-akis] the camera follows the pointer once a frame
 
+        private Theme.FrameZoom? _wheelZoom;
+        private Point _zoomAt;
+        private (Point At, long Ticks, Point3D Place)? _zoomPlace;
+
         /// <summary>
-        /// [kamera-akis] Panning and orbiting move the camera once a frame, to where the pointer is when the frame is drawn.
-        /// They moved it on every mouse event: a busy frame left the events to pile up, the next frame took two frames' worth,
-        /// and the view stood still and jumped while the frame rate stayed high.
+        /// [yaklasma] Nears or leaves what is under the pointer, which stays there (a followed part: the view's middle, as the part stays in it). The middle
+        /// of the orbit comes to its depth first: it had been the place that was neared, and with it behind a part the eye went through the part.
         /// </summary>
-        private bool _cameraDragDue;
+        private void ZoomBy(double k)
+        {
+            if (Follow && Session != null && Session.State != Simulation.SimState.Stopped)
+            {
+                _distance = Math.Max(0.05, Math.Min(60, _distance * k));
+                UpdateCamera();
+                return;
+            }
+
+            long now = Environment.TickCount64;
+            if (_zoomPlace is not { } last || (last.At - _zoomAt).Length > 2 || now - last.Ticks > 300) last = (_zoomAt, now, ZoomPlace(_zoomAt));
+            _zoomPlace = (last.At, now, last.Place);
+            var place = last.Place;
+            var look = _camera.LookDirection;
+            look.Normalize();
+            double deep = Vector3D.DotProduct(place - _camera.Position, look);
+            if (deep > 0)
+            {
+                _target = _camera.Position + look * deep;
+                _distance = deep;
+            }
+
+            double to = Math.Max(Math.Min(0.05, _distance), Math.Min(Math.Max(60, _distance), _distance * k));
+            _target = place + (_target - place) * (to / _distance);
+            _distance = to;
+            UpdateCamera();
+        }
+
+        /// <summary>The place under a screen point: an object's surface, else the floor within reach, else as deep as the orbit's middle.</summary>
+        private Point3D ZoomPlace(Point screen)
+        {
+            if (RayHit(screen) is { } hit) return hit.Point;
+            if (FloorAt(screen) is { } floor && (floor - _camera.Position).Length < 6 * _distance) return floor;
+            var (origin, way) = Ray(screen);
+            var look = _camera.LookDirection;
+            look.Normalize();
+            return origin + way * (_distance / Math.Max(1e-6, Vector3D.DotProduct(way, look)));
+        }
 
         /// <summary>[kamera-akis] The bench's pointer (a time-based sweep), read where the mouse's position would be.</summary>
         internal Func<Point>? BenchCursor { get; set; }
@@ -26,13 +66,16 @@ namespace RobotWin.Studio.World
 
         private string? _followId;
 
-        /// <summary>[kamera-akis] Moves the camera by what the pointer moved since the last frame (called at the start of each frame).</summary>
+        /// <summary>
+        /// [kamera-akis] Moves the camera by what the pointer moved since the last frame (called at the start of each frame), to where it is now. They
+        /// moved it on every mouse event: a busy frame left the events to pile up, the next frame took two frames' worth, and the view stood still and
+        /// jumped while the frame rate stayed high.
+        /// </summary>
         private void CameraDragFrame()
         {
             if (_orbit is not { } from) return;
-            if (BenchCursor == null && !_cameraDragDue) return;
-            _cameraDragDue = false;
-            var p = BenchCursor?.Invoke() ?? Mouse.GetPosition(this);
+            if (BenchCursor == null && !Theme.LivePointer.Held) return;
+            var p = BenchCursor?.Invoke() ?? Theme.LivePointer.On(this);
             var d = p - from;
             if (Math.Abs(d.X) < 1e-9 && Math.Abs(d.Y) < 1e-9) return;
             _orbit = p;

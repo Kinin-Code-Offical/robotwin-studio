@@ -512,7 +512,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return ((long)a << 42) | ((long)b << 21) | (uint)c;
         }
 
-        private static long EdgeKey(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+        private static long EdgeKey(int a, int b) => PairKeys.Edge(a, b);
 
         private static readonly int[][] Faces = { new[] { 1, 2, 3 }, new[] { 0, 3, 2 }, new[] { 0, 1, 3 }, new[] { 0, 2, 1 } };
 

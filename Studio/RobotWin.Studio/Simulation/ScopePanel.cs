@@ -346,7 +346,7 @@ namespace RobotWin.Studio.Simulation
                 return;
             }
 
-            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "osiloskop.csv" };
+            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = RobotWin.Studio.Shell.Lang.T("Osiloskop").ToLowerInvariant() + ".csv" };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             System.IO.File.WriteAllText(dlg.FileName, RobotTwin.CoreSim.Instruments.ScopeExport.ToCsv(frame), new System.Text.UTF8Encoding(true));
             Workspace.Current.Status = "Osiloskop verisi kaydedildi: " + System.IO.Path.GetFileName(dlg.FileName);
@@ -361,7 +361,7 @@ namespace RobotWin.Studio.Simulation
                 return;
             }
 
-            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "PNG (*.png)|*.png", FileName = "osiloskop.png" };
+            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "PNG (*.png)|*.png", FileName = RobotWin.Studio.Shell.Lang.T("Osiloskop").ToLowerInvariant() + ".png" };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             SaveScreen(_view, dlg.FileName);
             Workspace.Current.Status = "Osiloskop görüntüsü kaydedildi: " + System.IO.Path.GetFileName(dlg.FileName);

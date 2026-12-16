@@ -43,6 +43,16 @@ namespace RobotWin.Studio.Shell
         /// <summary>Documents (or the profile's Documents).</summary>
         public static string Documents => Profile != null ? Under(Profile, "Documents") : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
+        /// <summary>
+        /// [klasor-dili] A folder the app makes under another, named in the interface's language (<paramref name="names"/>: its name in every language it
+        /// has had). One made while the interface spoke another language is used on: nothing is moved, and nothing is looked for in two places.
+        /// </summary>
+        public static string Named(string parent, params string[] names)
+        {
+            string now = Path.Combine(parent, Lang.T(names[0]));
+            return Directory.Exists(now) ? now : names.Select(n => Path.Combine(parent, n)).FirstOrDefault(Directory.Exists) ?? now;
+        }
+
         /// <summary>Whether a test profile is in use.</summary>
         public static bool Sandboxed => Profile != null;
     }

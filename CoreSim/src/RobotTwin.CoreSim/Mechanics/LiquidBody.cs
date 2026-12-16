@@ -698,7 +698,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < Count; i++)
             {
                 long ix = (long)Math.Floor(_x[3 * i] * inv), iy = (long)Math.Floor(_x[3 * i + 1] * inv);
-                columns.Add((ix << 32) ^ (iy & 0xFFFFFFFFL));
+                columns.Add(PairKeys.Way((int)ix, (int)iy));
             }
 
             return columns.Count * Spacing * Spacing;

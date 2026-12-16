@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     int a = el[Edges[k, 0]], b = el[Edges[k, 1]];
                     double l = Len(a, b);
                     // ties broken by the nodes' numbers, so neighbours agree on which is longest
-                    if (l > best * (1 + 1e-12) || Math.Abs(l - best) <= best * 1e-12 && EdgeKey(a, b) > EdgeKey(ba, bb))
+                    if (l > best * (1 + 1e-12) || Math.Abs(l - best) <= best * 1e-12 && (Math.Min(a, b), Math.Max(a, b)).CompareTo((Math.Min(ba, bb), Math.Max(ba, bb))) > 0)
                     {
                         best = l;
                         ba = a;

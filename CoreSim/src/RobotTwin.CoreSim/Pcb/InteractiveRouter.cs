@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Pcb
 {
@@ -68,7 +69,7 @@ namespace RobotTwin.CoreSim.Pcb
                 {
                     for (long j = (long)Math.Floor(o.MinY / Bucket); j <= (long)Math.Floor(o.MaxY / Bucket); j++)
                     {
-                        long key = (i << 32) ^ (j & 0xffffffffL);
+                        long key = PairKeys.Way((int)i, (int)j);
                         if (!lo.Buckets.TryGetValue(key, out var list)) lo.Buckets[key] = list = new List<Obstacle>();
                         list.Add(o);
                     }
@@ -141,7 +142,7 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 for (long j = (long)Math.Floor(minY / Bucket); j <= (long)Math.Floor(maxY / Bucket); j++)
                 {
-                    if (!lo.Buckets.TryGetValue((i << 32) ^ (j & 0xffffffffL), out var list)) continue;
+                    if (!lo.Buckets.TryGetValue(PairKeys.Way((int)i, (int)j), out var list)) continue;
                     foreach (var o in list)
                     {
                         if (o.MaxX < minX || o.MinX > maxX || o.MaxY < minY || o.MinY > maxY) continue;

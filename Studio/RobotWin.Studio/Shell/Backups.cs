@@ -21,10 +21,10 @@ namespace RobotWin.Studio.Shell
     {
         private static AppSettings S => AppSettings.Current;
 
-        /// <summary>Where the copies go: the folder set in Ayarlar, else Belgeler\RobotWin\Yedekler.</summary>
-        public static string Folder => string.IsNullOrWhiteSpace(S.BackupFolder) ? Path.Combine(S.ProjectFolder, "Yedekler") : S.BackupFolder;
+        /// <summary>Where the copies go: the folder set in Ayarlar, else Documents\RobotWin\Backups in the interface's language.</summary>
+        public static string Folder => string.IsNullOrWhiteSpace(S.BackupFolder) ? UserDirs.Named(S.ProjectFolder, "Yedekler", "Backups") : S.BackupFolder;
 
-        private static readonly Regex Stamped = new Regex(@"^(?<name>.*?)-(?<kind>önceki-)?(?<stamp>\d{8}-\d{4,6})$", RegexOptions.Compiled);
+        private static readonly Regex Stamped = new Regex(@"^(?<name>.*?)-(?<kind>önceki-|previous-)?(?<stamp>\d{8}-\d{4,6})$", RegexOptions.Compiled);
 
         public static string SafeName(string title) => BackupKeys.SafeName(title);
 
@@ -50,7 +50,7 @@ namespace RobotWin.Studio.Shell
                 if (!File.Exists(path)) return;
                 Directory.CreateDirectory(Folder);
                 string ext = Path.GetExtension(path);
-                string target = Path.Combine(Folder, KeyOf(path, string.Empty, string.Empty) + "-önceki-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ext);
+                string target = Path.Combine(Folder, KeyOf(path, string.Empty, string.Empty) + "-" + Lang.T("önceki") + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ext);
                 File.Copy(path, target, true);
                 Prune();
             }

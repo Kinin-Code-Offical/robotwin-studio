@@ -40,6 +40,7 @@ namespace RobotWin.Studio.Pages
             _ed.Changed += OnEditorChanged;
             _ed.StatusChanged += s => StatusText.Text = s;
             PreviewKeyDown += OnKeys;
+            PreviewKeyUp += OnKeysUp;   // [parca-pasta]
             BuildLibrary();
             HookLibraryDrop();   // [model-kutuphane] a tile dropped on the view is added there
             OnEditorChanged(ModelChange.All);
@@ -200,6 +201,13 @@ namespace RobotWin.Studio.Pages
         private void OnKeys(object sender, KeyEventArgs e)
         {
             if (Keyboard.FocusedElement is TextBox) return;
+            if (_pie?.IsOpen == true)
+            {
+                if (!e.IsRepeat) _pie.Press(e.Key == Key.System ? e.SystemKey : e.Key);
+                e.Handled = true;
+                return;
+            }
+
             if (_vp.HandleModalKey(e))
             {
                 e.Handled = true;
@@ -238,7 +246,10 @@ namespace RobotWin.Studio.Pages
                     SetShading(_ed.Shading == ShadingMode.Wireframe ? ShadingMode.Solid : ShadingMode.Wireframe);
                     break;
                 case Key.Z:
-                    ShowShadingMenu();
+                    if (!e.IsRepeat) OpenPie(ViewPie(), e.Key == Key.System ? e.SystemKey : e.Key);   // [parca-pasta] held, or tapped
+                    break;
+                case Key.Q when mods == ModifierKeys.None:
+                    if (!e.IsRepeat) OpenPie(ToolPie(), e.Key == Key.System ? e.SystemKey : e.Key);
                     break;
                 case Key.O when edit && !ctrl && !shift && !alt:   // [proportional] Blender's O
                     _vp.ToggleProportional();
@@ -306,7 +317,7 @@ namespace RobotWin.Studio.Pages
                     _vp.StartModal(ModalKind.Inset);
                     break;
                 case Key.D when shift && !edit:
-                    if (_ed.DuplicateSelected()) _vp.StartModalAfterDuplicate();
+                    DuplicateAndMove();
                     break;
                 case Key.J when ctrl:
                     _ed.Join();
@@ -470,6 +481,7 @@ namespace RobotWin.Studio.Pages
         private void SetTool(ModelTool tool)
         {
             _ed.Tool = tool;
+            _vp.Disarm();
             ToolSelect.IsChecked = tool == ModelTool.Select;
             ToolMove.IsChecked = tool == ModelTool.Move;
             ToolRotate.IsChecked = tool == ModelTool.Rotate;
@@ -534,31 +546,14 @@ namespace RobotWin.Studio.Pages
             if (added.Count > 0) _ed.Status($"{added[0].Name} eklendi ({sw.ElapsedMilliseconds} ms)");
         }
 
-        private void ShowShadingMenu()
-        {
-            var menu = new ContextMenu();
-            menu.Items.Add(MenuTitle("Görünüm"));
-            menu.Items.Add(Item("Katı", "Z", () => SetShading(ShadingMode.Solid)));
-            menu.Items.Add(Item("Tel kafes", "Shift+Z", () => SetShading(ShadingMode.Wireframe)));
-            menu.Items.Add(Item("X-ray (saydam)", "Alt+Z", () => SetShading(ShadingMode.XRay)));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Item(_ed.WireOverlay ? "Kenar katmanını gizle" : "Kenar katmanını göster", null, () =>
-            {
-                _ed.WireOverlay = !_ed.WireOverlay;
-                _ed.Notify(ModelChange.View);
-            }));
-            menu.Items.Add(Item(_vp.Cam.Ortho ? "Perspektif" : "Ortografik", "Numpad 5", _vp.ToggleOrtho));
-            Open(menu);
-        }
-
         private void ShowContextMenu()
         {
             var menu = new ContextMenu();
             if (_ed.Mode == EditorMode.Edit)
             {
                 menu.Items.Add(MenuTitle("Ağ düzenleme"));
-                menu.Items.Add(Item("Çıkar (extrude)", "E", () => _vp.StartModal(ModalKind.Extrude)));
-                menu.Items.Add(Item("İçe kaydır (inset)", "I", () => _vp.StartModal(ModalKind.Inset)));
+                menu.Items.Add(Item("Çıkar (extrude)", "E", () => _vp.Arm(ModalKind.Extrude)));
+                menu.Items.Add(Item("İçe kaydır (inset)", "I", () => _vp.Arm(ModalKind.Inset)));
                 menu.Items.Add(Item("Alt böl", null, _ed.Subdivide));
                 foreach (var (axisName, axis) in SpinAxes)   // [spin]
                     menu.Items.Add(Item($"Döndürerek çoğalt · {axisName} ekseni…", null, () => SpinDialog(axisName, axis)));
@@ -710,7 +705,7 @@ namespace RobotWin.Studio.Pages
         {
             if (!string.Equals(Path.GetExtension(path), ModelDocument.Extension, StringComparison.OrdinalIgnoreCase))
             {
-                ImportMesh(path);
+                _ = ImportMeshes(new[] { path });
                 return;
             }
 
@@ -808,33 +803,77 @@ namespace RobotWin.Studio.Pages
         {
             var dlg = new OpenFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("3B modeller ve CAD (*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs)|*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs|Tüm dosyalar|*.*"), Multiselect = true };
             if (dlg.ShowDialog(Owner) != true) return;
-            foreach (var f in dlg.FileNames) ImportMesh(f);
+            _ = ImportMeshes(dlg.FileNames);
         }
+
+        /// <summary>
+        /// [agir-parca] Files brought in one after another while the window goes on: reading and mending one is off its thread, only the finished part comes
+        /// on it. The unit is asked once for the lot. A bumper of 194 thousand triangles held the window for minutes before.
+        /// </summary>
+        private async System.Threading.Tasks.Task ImportMeshes(string[] files)
+        {
+            if (_vp.Busy != null) return;
+            int document = _ed.Loads;
+            MeshUnits? unit = null;
+            try
+            {
+                for (int i = 0; i < files.Length; i++)
+                {
+                    string name = Path.GetFileName(files[i]);
+                    _vp.Busy = files.Length == 1 ? $"İçe aktarılıyor: {name}" : $"İçe aktarılıyor ({i + 1}/{files.Length}): {name}";
+                    try
+                    {
+                        var (mesh, chosen) = await RobotWin.Studio.Shell.MeshImportUnits.LoadAsync(Owner, files[i], unit);
+                        if (mesh == null) return;
+                        unit = chosen ?? unit;
+                        if (mesh.TriangleCount == 0) throw new InvalidDataException("Dosyada üçgen yok.");
+                        var (poly, repair) = await System.Threading.Tasks.Task.Run(() => (ModelOps.FromImported(mesh, out var r), r));
+                        if (_ed.Loads != document) return;   // another document has been opened meanwhile
+                        Place(files[i], mesh, poly, repair);
+                    }
+                    catch (Exception ex) when (Unreadable(ex))
+                    {
+                        Dialog.Show(Owner!, "Model okunamadı", name + ": " + ex.Message, "Tamam");
+                    }
+                }
+            }
+            finally
+            {
+                _vp.Busy = null;
+            }
+        }
+
+        private static bool Unreadable(Exception ex) => ex is IOException || ex is InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is UnauthorizedAccessException;
 
         private void ImportMesh(string path)
         {
             try
             {
-                // [occt] STEP / IGES through the Open CASCADE bridge (millimetres in the file, metres here).
-                bool cad = RobotTwin.CoreSim.Libraries.PartModelFiles.IsCad(path);
                 // [d10-2] STL, OBJ and PLY carry no unit: asked, with the size it gives and a warning when it is unusual
                 var mesh = RobotWin.Studio.Shell.MeshImportUnits.Load(Owner, path);
                 if (mesh == null) return;
                 if (mesh.TriangleCount == 0) throw new InvalidDataException("Dosyada üçgen yok.");
-                var poly = ModelOps.FromImported(mesh, out var repair);   // [d10-7] mended on the way, and said so
-                _ed.AddMeshObject(poly, Path.GetFileNameWithoutExtension(path));
-                var b = poly.Bounds;
-                string mended = repair.Summary(RobotWin.Studio.Shell.Lang.T);
-                _ed.Status((cad
-                    ? $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm (CAD, Open CASCADE ile ağa çevrildi)"
-                    : $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm")
-                    + (mended.Length > 0 ? " · " + mended : string.Empty));
-                _vp.FrameSelected();
+                Place(path, mesh, ModelOps.FromImported(mesh, out var repair), repair);   // [d10-7] mended on the way, and said so
             }
-            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is UnauthorizedAccessException)
+            catch (Exception ex) when (Unreadable(ex))
             {
                 Dialog.Show(Owner!, "Model okunamadı", ex.Message, "Tamam");
             }
+        }
+
+        /// <summary>An imported mesh becomes an object of the document, and the status line says what came.</summary>
+        private void Place(string path, MeshModel mesh, PolyMesh poly, MeshRepairReport repair)
+        {
+            // [occt] STEP / IGES through the Open CASCADE bridge (millimetres in the file, metres here).
+            bool cad = RobotTwin.CoreSim.Libraries.PartModelFiles.IsCad(path);
+            _ed.AddMeshObject(poly, Path.GetFileNameWithoutExtension(path));
+            var b = poly.Bounds;
+            string mended = repair.Summary(RobotWin.Studio.Shell.Lang.T);
+            _ed.Status((cad
+                ? $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm (CAD, Open CASCADE ile ağa çevrildi)"
+                : $"{Path.GetFileName(path)}: {mesh.TriangleCount:N0} üçgen → {poly.Faces.Count:N0} yüz, {b.Size.X:0.#} × {b.Size.Y:0.#} × {b.Size.Z:0.#} mm")
+                + (mended.Length > 0 ? " · " + mended : string.Empty));
+            _vp.FrameSelected();
         }
 
         private List<ModelObject> ExportSet()

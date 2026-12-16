@@ -124,7 +124,7 @@ namespace RobotWin.Studio.Pages
             }
 
             if (_ed.SelectedFaceList().Count == 0) _ed.Status("Kabuk: açık yüz yok · kapalı kabuk");
-            _vp.StartModal(ModalKind.Solidify);
+            _vp.Arm(ModalKind.Solidify);
         }
     }
 }

@@ -21,7 +21,7 @@ namespace RobotWin.Studio.Pages
 
         private static readonly ToolChoice[][] EditGroups =
         {
-            new[] { new ToolChoice("extrude", "Çıkar", "M.Extrude", "E"), new ToolChoice("solidify", "Kalınlık ver", "M.Solidify"), new ToolChoice("shell", "Kabuk", "M.Shell") },
+            new[] { new ToolChoice("extrude", "Çıkar (extrude)", "M.Extrude", "E"), new ToolChoice("solidify", "Kalınlık ver", "M.Solidify"), new ToolChoice("shell", "Kabuk", "M.Shell") },
             new[] { new ToolChoice("inset", "İçe kaydır", "M.Inset", "I") },
             new[] { new ToolChoice("bevel", "Pah kır", "M.Bevel", "Ctrl+B"), new ToolChoice("fillet", "Yuvarla", "M.Fillet") },
             new[] { new ToolChoice("loopcut", "Halka kes", "M.LoopCut", "Ctrl+R") },
@@ -97,17 +97,15 @@ namespace RobotWin.Studio.Pages
 
         private void RunEditOperation(string tag, FrameworkElement source)
         {
+            _vp.Disarm();
             switch (tag)
             {
-                case "extrude": _vp.StartModal(ModalKind.Extrude); break;
-                case "solidify": _vp.StartModal(ModalKind.Solidify); break;
+                case "extrude": _vp.Arm(ModalKind.Extrude); break;   // [tut-surukle] in hand: it starts where the part is pressed
+                case "solidify": _vp.Arm(ModalKind.Solidify); break;
                 case "shell": StartShell(); break;
-                case "inset": _vp.StartModal(ModalKind.Inset); break;
-                case "bevel": _vp.StartModal(ModalKind.Bevel); break;
-                case "fillet":
-                    _vp.NextBevelSegments = 8;
-                    _vp.StartModal(ModalKind.Bevel);
-                    break;
+                case "inset": _vp.Arm(ModalKind.Inset); break;
+                case "bevel": _vp.Arm(ModalKind.Bevel); break;
+                case "fillet": _vp.Arm(ModalKind.Bevel, 8); break;
                 case "loopcut": _vp.StartModal(ModalKind.LoopCut); break;
                 case "knife": _vp.StartModal(ModalKind.Knife); break;
                 case "spin":

@@ -60,27 +60,33 @@ namespace RobotWin.Studio.Modeling
             public Vec3[]? WV;
             public Vec3[]? WN;
             public Vec3[]? WC;
-            public List<(int A, int B)>? Edges;
-            public Dictionary<long, List<int>>? EdgeFaces;
+
+            /// <summary>[agir-parca] The mesh's edges with the two faces beside each (Two -1: an open edge, or one more than two faces share).</summary>
+            public (int A, int B, int One, int Two)[]? Edges;
 
             public MeshBvh Bvh_() => Bvh ??= new MeshBvh(Tri);
 
             public void EnsureWorld()
             {
                 if (WV != null) return;
-                WV = Mesh.Vertices.Select(World.Apply).ToArray();
-                WN = new Vec3[Mesh.Faces.Count];
-                WC = new Vec3[Mesh.Faces.Count];
-                for (int f = 0; f < Mesh.Faces.Count; f++)
+                Vec3[] wv = Mesh.Vertices.Select(World.Apply).ToArray(), wn = new Vec3[Mesh.Faces.Count], wc = new Vec3[Mesh.Faces.Count];
+                Each(wn.Length, f =>
                 {
-                    WN[f] = PolyMesh.NewellNormal(Mesh.Faces[f], WV).Normalized();
+                    wn[f] = PolyMesh.NewellNormal(Mesh.Faces[f], wv).Normalized();
                     var c = Vec3.Zero;
-                    foreach (int v in Mesh.Faces[f]) c += WV[v];
-                    WC[f] = c / Math.Max(1, Mesh.Faces[f].Length);
+                    foreach (int v in Mesh.Faces[f]) c += wv[v];
+                    wc[f] = c / Math.Max(1, Mesh.Faces[f].Length);
+                });
+                (WV, WN, WC) = (wv, wn, wc);
+                if (Edges != null) return;
+                var edges = new List<(int, int, int, int)>(Mesh.Faces.Count * 2);
+                foreach (var kv in Mesh.EdgeFaces())
+                {
+                    var (a, b) = PolyMesh.EdgeOf(kv.Key);
+                    edges.Add((a, b, kv.Value[0], kv.Value.Count == 2 ? kv.Value[1] : -1));
                 }
 
-                Edges ??= Mesh.Edges();
-                EdgeFaces ??= Mesh.EdgeFaces();
+                Edges = edges.ToArray();
             }
 
             public void InvalidateWorld()
@@ -383,7 +389,6 @@ namespace RobotWin.Studio.Modeling
             e.Tri = e.Mesh.Triangulate(out e.TriFace);
             e.Bvh = null;
             e.Edges = null;
-            e.EdgeFaces = null;
             e.World = _ed.Doc.WorldMatrix(e.Obj);
             e.Inverse = e.World.Inverse();
             e.InvalidateWorld();
@@ -496,7 +501,8 @@ namespace RobotWin.Studio.Modeling
 
         public void RefreshOverlays()
         {
-            BuildGrid();
+            using (Shell.Perf.Measure("floor")) BuildGrid();
+            using var timing = Shell.Perf.Measure("overlay lines");
             var rb = new Ribbons(Cam);
             bool editing = _ed.Mode == EditorMode.Edit;
             bool showAllWire = _ed.Shading != ShadingMode.Solid || _ed.WireOverlay;
@@ -511,18 +517,13 @@ namespace RobotWin.Studio.Modeling
                 {
                     // CAD-style edge overlay: sharp (feature) edges and open borders only
                     var wc = Color.FromRgb(0x14, 0x15, 0x19);
-                    foreach (var kv in e.EdgeFaces!)
-                    {
-                        bool feature = kv.Value.Count != 2 || e.WN![kv.Value[0]].Dot(e.WN[kv.Value[1]]) < FeatureCos;
-                        if (!feature) continue;
-                        var (a, b) = PolyMesh.EdgeOf(kv.Key);
-                        rb.Line(e.WV![a], e.WV[b], wc, 1.3);
-                    }
+                    foreach (var (a, b, one, two) in e.Edges!)
+                        if (two < 0 || e.WN![one].Dot(e.WN[two]) < FeatureCos) rb.Line(e.WV![a], e.WV[b], wc, 1.3);
                 }
                 else if (showAllWire)
                 {
                     var wc = selected ? (active ? ActiveColor : SelectColor) : WireLight;
-                    foreach (var (a, b) in e.Edges!) rb.Line(e.WV![a], e.WV[b], wc, selected ? 1.4 : 1.0);
+                    foreach (int i in Worth(e, Lines.All)) rb.Line(e.WV![e.Edges![i].A], e.WV[e.Edges[i].B], wc, selected ? 1.4 : 1.0);
                 }
 
                 if (selected && !editing && _ed.Shading == ShadingMode.Solid) Silhouette(rb, e, active ? ActiveColor : SelectColor);
@@ -539,22 +540,90 @@ namespace RobotWin.Studio.Modeling
 
         private void Silhouette(Ribbons rb, Entry e, Color color)
         {
-            var eye = Cam.Position;
-            bool Front(int f) => Cam.Ortho ? e.WN![f].Dot(Cam.Forward) < 0 : e.WN![f].Dot(e.WC![f] - eye) < 0;
-            foreach (var kv in e.EdgeFaces!)
-            {
-                bool draw;
-                if (kv.Value.Count != 2) draw = true;
-                else
-                {
-                    bool f0 = Front(kv.Value[0]), f1 = Front(kv.Value[1]);
-                    draw = f0 != f1;
-                }
+            foreach (int i in Worth(e, Lines.Outline)) rb.Line(e.WV![e.Edges![i].A], e.WV[e.Edges[i].B], color, 3.0);
+        }
 
-                if (!draw) continue;
-                var (a, b) = PolyMesh.EdgeOf(kv.Key);
-                rb.Line(e.WV![a], e.WV[b], color, 3.0);
+        // ================================================================ [agir-parca] parts of hundreds of thousands of faces
+
+        /// <summary>A loop on every core where there is much of it.</summary>
+        private static void Each(int count, Action<int> body)
+        {
+            if (count < 20_000)
+            {
+                for (int i = 0; i < count; i++) body(i);
+                return;
             }
+
+            System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, count), range =>
+            {
+                for (int i = range.Item1; i < range.Item2; i++) body(i);
+            });
+        }
+
+        /// <summary>Which faces look at the eye.</summary>
+        private bool[] Fronts(Entry e)
+        {
+            Vec3 eye = Cam.Position, ahead = Cam.Forward;
+            bool flat = Cam.Ortho;
+            Vec3[] wn = e.WN!, wc = e.WC!;
+            var front = new bool[wn.Length];
+            Each(front.Length, f => front[f] = flat ? wn[f].Dot(ahead) < 0 : wn[f].Dot(wc[f] - eye) < 0);
+            return front;
+        }
+
+        /// <summary>Past this many lines the shortest are left out of a frame.</summary>
+        private const int ManyLines = 12_000;
+
+        private enum Lines
+        {
+            All,
+
+            /// <summary>Those the part does not hide with its own body.</summary>
+            Facing,
+
+            /// <summary>Those between a face that looks at the eye and one that does not, and open ones.</summary>
+            Outline
+        }
+
+        /// <summary>
+        /// The edges worth drawing now. All that are asked for, up to a number; past it those in the picture and long enough on the screen to be told
+        /// apart: a bumper of 291 thousand edges seen whole had most of them shorter than a pixel, and a frame of them took half a second.
+        /// </summary>
+        private IEnumerable<int> Worth(Entry e, Lines which)
+        {
+            var edges = e.Edges!;
+            bool few = edges.Length <= ManyLines;
+            if (few && which != Lines.Outline) return Enumerable.Range(0, edges.Length);
+            var front = which == Lines.All ? null : Fronts(e);
+            bool Asked(int i)
+            {
+                var (_, _, one, two) = edges[i];
+                return which == Lines.All || (which == Lines.Outline ? two < 0 || front![one] != front[two] : front![one] || (two >= 0 && front[two]));
+            }
+
+            if (few) return Enumerable.Range(0, edges.Length).Where(Asked);
+            var at = new (double X, double Y, bool Seen)[e.WV!.Length];
+            Vec3 eye = Cam.Position, ahead = Cam.Forward, right = Cam.Right, up = Cam.Up;
+            double w = Cam.Width, h = Cam.Height, near = Cam.Distance * 1e-4, focal = Cam.Focal, flat = Cam.OrthoScale;
+            bool ortho = Cam.Ortho;
+            Each(at.Length, v =>
+            {
+                var d = e.WV[v] - eye;
+                double z = d.Dot(ahead), k = ortho ? 1 / flat : focal / Math.Max(z, near);
+                at[v] = (w / 2 + k * d.Dot(right), h / 2 - k * d.Dot(up), ortho || z > near);
+            });
+            var length = new float[edges.Length];
+            Each(edges.Length, i =>
+            {
+                var (pa, pb) = (at[edges[i].A], at[edges[i].B]);
+                bool away = !pa.Seen && !pb.Seen || Math.Max(pa.X, pb.X) < 0 || Math.Min(pa.X, pb.X) > w || Math.Max(pa.Y, pb.Y) < 0 || Math.Min(pa.Y, pb.Y) > h;
+                length[i] = away || !Asked(i) ? 0 : (float)Math.Max(Math.Abs(pa.X - pb.X), Math.Abs(pa.Y - pb.Y));
+            });
+            var tall = new int[64];   // (how many there are of each length, to find the one that leaves few enough)
+            foreach (float l in length) tall[Math.Min(63, (int)(l * 2))]++;
+            int least = 63, sum = tall[63];
+            while (least > 1 && sum + tall[least - 1] <= ManyLines) sum += tall[--least];
+            return Enumerable.Range(0, edges.Length).Where(i => length[i] * 2 >= Math.Max(1, least));
         }
 
         private void EditOverlay(Ribbons rb)
@@ -572,15 +641,24 @@ namespace RobotWin.Studio.Modeling
                 for (int k = 0; k < loop.Length; k++) faceEdges.Add(PolyMesh.EdgeKey(loop[k], loop[(k + 1) % loop.Length]));
             }
 
-            foreach (var (va, vb) in e.Edges!)
+            bool heavy = e.Edges!.Length > ManyLines;
+            var ends = heavy && _ed.Element == ElementMode.Vertex ? new HashSet<int>(vs.Count <= ManyLines ? vs : Enumerable.Empty<int>()) : null;
+            foreach (int i in Worth(e, _ed.Shading == ShadingMode.Solid ? Lines.Facing : Lines.All))
             {
+                var (va, vb, _, _) = e.Edges[i];
+                if (ends != null && (e.WV![va] - e.WV[vb]).Length > 10 * Cam.PixelSize(e.WV[va]))   // (no dots nearer to one another than they are wide)
+                {
+                    ends.Add(va);
+                    ends.Add(vb);
+                }
+
                 bool s = face ? faceEdges.Contains(PolyMesh.EdgeKey(va, vb)) : vs.Contains(va) && vs.Contains(vb);
                 rb.Line(e.WV![va], e.WV[vb], s ? SelectColor : WireColor, s ? 1.8 : 1.1);
             }
 
             if (_ed.Element == ElementMode.Vertex)
             {
-                for (int v = 0; v < e.WV!.Length; v++) rb.Dot(e.WV[v], vs.Contains(v) ? ActiveColor : WireColor, vs.Contains(v) ? 6 : 4.5);
+                foreach (int v in ends ?? Enumerable.Range(0, e.WV!.Length)) rb.Dot(e.WV[v], vs.Contains(v) ? ActiveColor : WireColor, vs.Contains(v) ? 6 : 4.5);
             }
             else if (face)
             {
@@ -604,29 +682,52 @@ namespace RobotWin.Studio.Modeling
             bool topish = Math.Abs(Cam.Forward.Z) > 0.25 || !Cam.Ortho;
             if (topish)
             {
-                double extent = major * 12;
-                double cx = Math.Round(Cam.Target.X / major) * major, cy = Math.Round(Cam.Target.Y / major) * major;
-                int n = (int)Math.Round(extent / minor);
-                for (int i = -n; i <= n; i++)
+                // [izgara-ufuk] to the horizon: each ring in lines ten times as far apart, gone where they would
+                // stand closer together than a few pixels. It was one square, and ended at its sides
+                var middle = Cam.OnPlane(new Point(Cam.Width / 2, Cam.Height / 2), Vec3.Zero, Vec3.UnitZ) is { } seen && (seen - Cam.Target).Length < 4 * Cam.Distance ? seen : Cam.Target;
+                double far = major * 160;
+                Vec3 eye = Cam.Position, ahead = Cam.Forward;
+                double focal = Cam.Focal, flat = Cam.OrthoScale;
+                double At(double v, double step) => Math.Round(v / step) * step;
+                foreach (var (step, reach, colour, parts) in new[] { (minor, major * 4, GridMinor, 4), (major, major * 18, GridMajor, 8), (major * 10, far, GridMajor, 16) })
                 {
-                    double x = cx + i * minor;
-                    bool isMajor = Math.Abs(Math.IEEERemainder(x, major)) < minor * 0.01;
-                    if (Math.Abs(x) < minor * 0.01) continue;
-                    if (!isMajor && Math.Abs(i) > n / 3) continue;
-                    rb.Line(new Vec3(x, cy - (isMajor ? extent : extent / 3), 0), new Vec3(x, cy + (isMajor ? extent : extent / 3), 0), isMajor ? GridMajor : GridMinor, 1);
+                    double cx = At(middle.X, step), cy = At(middle.Y, step);
+                    int n = (int)Math.Round(reach / step);
+                    for (int way = 0; way < 2; way++)
+                        for (int i = -n; i <= n; i++)
+                        {
+                            double v = (way == 0 ? cx : cy) + i * step;
+                            if (Math.Abs(v) < step * 0.01 || step < major * 5 && Math.Abs(Math.IEEERemainder(v, step * 10)) < step * 0.01) continue;   // an axis', or the next ring's
+                            Ring(way, v, way == 0 ? cy : cx, step, reach, parts, colour, 1);
+                        }
                 }
 
-                for (int i = -n; i <= n; i++)
-                {
-                    double y = cy + i * minor;
-                    bool isMajor = Math.Abs(Math.IEEERemainder(y, major)) < minor * 0.01;
-                    if (Math.Abs(y) < minor * 0.01) continue;
-                    if (!isMajor && Math.Abs(i) > n / 3) continue;
-                    rb.Line(new Vec3(cx - (isMajor ? extent : extent / 3), y, 0), new Vec3(cx + (isMajor ? extent : extent / 3), y, 0), isMajor ? GridMajor : GridMinor, 1);
-                }
+                if (Math.Abs(middle.Y) < far) Ring(1, 0, middle.X, major * 10, far, 24, GridAxisX, 1.6);
+                if (Math.Abs(middle.X) < far) Ring(0, 0, middle.Y, major * 10, far, 24, GridAxisY, 1.6);
 
-                if (Math.Abs(cy) < extent) rb.Line(new Vec3(cx - extent, 0, 0), new Vec3(cx + extent, 0, 0), GridAxisX, 1.6);
-                if (Math.Abs(cx) < extent) rb.Line(new Vec3(0, cy - extent, 0), new Vec3(0, cy + extent, 0), GridAxisY, 1.6);
+                // a line of the floor in pieces (along y at x = v, or along x at y = v), each as bright as its neighbour is far off on the screen
+                void Ring(int way, double v, double from, double step, double reach, int parts, Color colour, double width)
+                {
+                    Vec3 Place(double along) => way == 0 ? new Vec3(v, along, 0) : new Vec3(along, v, 0);
+                    for (int p = 0; p < parts; p++)
+                    {
+                        Vec3 a = Place(from - reach + 2 * reach * p / parts), b = Place(from - reach + 2 * reach * (p + 1) / parts);
+                        Vec3 mid = (a + b) * 0.5, to = mid - eye;
+                        double deep = Math.Max(Cam.Distance * 0.05, to.Dot(ahead)), apart = Cam.Ortho ? step / flat * Math.Abs(ahead.Z) : step * focal / deep * Math.Min(1, Math.Abs(eye.Z) / to.Length);
+                        int shade = (int)Math.Round(6 * Math.Min(Math.Min(1, (apart - 2) / 10), 2.2 - 2.2 * (mid - middle).Length / reach));
+                        if (shade <= 0) continue;
+                        if (!Cam.Ortho)
+                        {
+                            // (only what is before the eye)
+                            double near = Cam.Distance * 0.01, da = (a - eye).Dot(ahead) - near, db = (b - eye).Dot(ahead) - near;
+                            if (da <= 0 && db <= 0) continue;
+                            if (da < 0) a += (b - a) * (da / (da - db));
+                            else if (db < 0) b += (a - b) * (db / (db - da));
+                        }
+
+                        rb.Line(a, b, shade >= 6 ? colour : Dim(colour, shade / 6.0), width);
+                    }
+                }
             }
             else
             {
@@ -657,6 +758,13 @@ namespace RobotWin.Studio.Modeling
         }
 
         public double GridStep => _gridStep;
+
+        /// <summary>A colour so much of the way from the background's.</summary>
+        private static Color Dim(Color c, double share)
+        {
+            byte Of(byte back, byte full) => (byte)Math.Round(back + (full - back) * share);
+            return Color.FromRgb(Of(BackColor.R, c.R), Of(BackColor.G, c.G), Of(BackColor.B, c.B));
+        }
 
         // ================================================================ picking
 
@@ -811,7 +919,7 @@ namespace RobotWin.Studio.Modeling
             // edges
             (int A, int B) bestE = (-1, -1);
             double bestDist = 10;
-            foreach (var (a, b) in e.Edges!)
+            foreach (var (a, b, _, _) in e.Edges!)
             {
                 var (sa, _, oka) = Cam.Project(e.WV![a]);
                 var (sb, _, okb) = Cam.Project(e.WV[b]);
@@ -922,9 +1030,9 @@ namespace RobotWin.Studio.Modeling
 
         internal Rect? BoxRect => _boxStart is { } s && _boxNow is { } n ? new Rect(s, n) : (Rect?)null;
 
-        internal string? ModalHeader => _modal?.Header;
+        internal string? ModalHeader => _modal?.Header ?? InHandHeader;
         // [gizmo] as in Montaj and Dünya (and Unity): the handle stays while it is dragged
-        internal bool GizmoVisible => (_modal == null || _modal.FromGizmo) && (_ed.Tool == ModelTool.Move || _ed.Tool == ModelTool.Rotate || _ed.Tool == ModelTool.Scale) && Pivot() != null;
+        internal bool GizmoVisible => !InHand && (_modal == null || _modal.FromGizmo) && (_ed.Tool == ModelTool.Move || _ed.Tool == ModelTool.Rotate || _ed.Tool == ModelTool.Scale) && Pivot() != null;
 
         /// <summary>[gizmo] While a ring is dragged: its axis, the turn so far (°), where the drag began and the fixed pivot.</summary>
         internal (int Axis, double Degrees, Point Start, Vec3 Pivot)? RingDrag =>

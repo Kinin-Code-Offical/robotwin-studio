@@ -481,7 +481,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int f = 0; f < m.Faces.Count; f++)
             {
                 var loop = m.Faces[f];
-                for (int k = 0; k < loop.Length; k++) faceOf[(long)loop[k] << 32 | (uint)loop[(k + 1) % loop.Length]] = f;
+                for (int k = 0; k < loop.Length; k++) faceOf[PairKeys.Way(loop[k], loop[(k + 1) % loop.Length])] = f;
             }
 
             var normals = new Vec3[m.Faces.Count];
@@ -496,8 +496,8 @@ namespace RobotTwin.CoreSim.Mechanics
             double tol = 1e-7 * size;
             foreach (var kv in faceOf)
             {
-                int a = (int)(kv.Key >> 32), b = (int)(kv.Key & 0xFFFFFFFF);
-                if (a > b || !faceOf.TryGetValue((long)b << 32 | (uint)a, out int g)) continue;
+                var (a, b) = PairKeys.Of(kv.Key);
+                if (a > b || !faceOf.TryGetValue(PairKeys.Way(b, a), out int g)) continue;
                 int f = kv.Value;
                 // reflex: each face's centre lies outside the other's plane
                 if ((centres[g] - m.Vertices[a]).Dot(normals[f]) > tol && (centres[f] - m.Vertices[a]).Dot(normals[g]) > tol)
@@ -556,7 +556,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int a = f[k], b = f[(k + 1) % f.Length];
                     if (a == b) continue;
-                    long key = (long)a << 32 | (uint)b;
+                    long key = PairKeys.Way(a, b);
                     directed[key] = directed.TryGetValue(key, out int c) ? c + 1 : 1;
                 }
             }
@@ -564,8 +564,8 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var kv in directed)
             {
                 if (kv.Value != 1) return false;
-                int a = (int)(kv.Key >> 32), b = (int)(kv.Key & 0xFFFFFFFF);
-                if (!directed.TryGetValue((long)b << 32 | (uint)a, out int back) || back != 1) return false;
+                var (a, b) = PairKeys.Of(kv.Key);
+                if (!directed.TryGetValue(PairKeys.Way(b, a), out int back) || back != 1) return false;
             }
 
             return true;

@@ -39,7 +39,7 @@ namespace RobotWin.Studio.Pages
         private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
 
         /// <summary>Where new code folders go: Belgeler\RobotWin\Kod.</summary>
-        public static string WorkspaceRoot => Path.Combine(AppSettings.Current.ProjectFolder, "Kod");
+        public static string WorkspaceRoot => UserDirs.Named(AppSettings.Current.ProjectFolder, "Kod", "Code");
 
         public CodePage()
         {
@@ -630,7 +630,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            string? name = Dialog.Prompt(OwnerWindow!, "Yeni dosya", "Dosya adı (.ino, .h, .cpp, .c, src/motor.cpp)", "yeni.h");
+            string? name = Dialog.Prompt(OwnerWindow!, "Yeni dosya", "Dosya adı (.ino, .h, .cpp, .c, src/motor.cpp)", Lang.T("yeni") + ".h");
             if (name == null) return;
             string path = CodeFolder.Normalize((dir.Length > 0 ? dir + "/" : string.Empty) + name);
             if (folder.Files.Contains(path))

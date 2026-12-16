@@ -557,7 +557,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var remap = WeldMap(0, out int unique);
             var topo = new MeshTopology { UniquePositions = unique };
             // value: low 16 bits = uses in a<b direction, high 16 bits = uses in b<a direction
-            var edges = new Dictionary<long, int>(Indices.Count, MixedLongComparer.Instance);
+            var edges = new Dictionary<long, int>(Indices.Count);
             for (int t = 0; t < TriangleCount; t++)
             {
                 int a = remap[Indices[3 * t]], b = remap[Indices[3 * t + 1]], c = remap[Indices[3 * t + 2]];
@@ -587,7 +587,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private static void AddEdge(Dictionary<long, int> edges, int a, int b)
         {
-            long key = a < b ? (long)a << 32 | (uint)b : (long)b << 32 | (uint)a;
+            long key = PairKeys.Edge(a, b);
             int inc = a < b ? 1 : 1 << 16;
             edges.TryGetValue(key, out int v);
             if ((v & 0xFFFF) < 0x7FFF && (v >> 16) < 0x7FFF) v += inc;
@@ -685,30 +685,6 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         public override string ToString() => $"{Name}: {Vertices.Count} vertices, {TriangleCount} triangles";
-    }
-
-    /// <summary>
-    /// long comparer with a full 64-bit mix: the default long hash (lo ^ hi) collides
-    /// massively for packed (a, b) index pairs with a ≈ b, making dictionaries quadratic.
-    /// </summary>
-    internal sealed class MixedLongComparer : IEqualityComparer<long>
-    {
-        public static readonly MixedLongComparer Instance = new MixedLongComparer();
-        public bool Equals(long x, long y) => x == y;
-
-        public int GetHashCode(long v)
-        {
-            unchecked
-            {
-                ulong h = (ulong)v;
-                h ^= h >> 33;
-                h *= 0xFF51AFD7ED558CCDUL;
-                h ^= h >> 33;
-                h *= 0xC4CEB9FE1A85EC53UL;
-                h ^= h >> 33;
-                return (int)h;
-            }
-        }
     }
 
     /// <summary>Exact-position hash key (−0 and +0 compare equal).</summary>

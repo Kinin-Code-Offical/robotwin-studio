@@ -149,6 +149,13 @@ namespace RobotWin.Studio.Pages
                 if (!Scene.Focus()) box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
             }
 
+            if (_pie?.IsOpen == true)   // [men-pasta] a number, Esc, or nothing
+            {
+                if (!e.IsRepeat) _pie.Press(e.Key == Key.System ? e.SystemKey : e.Key);
+                e.Handled = true;
+                return;
+            }
+
             if (LoadKeys(e))   // [yuk-cizelgesi] the timeline's own keys while it has the keyboard
             {
                 e.Handled = true;
@@ -260,6 +267,7 @@ namespace RobotWin.Studio.Pages
                     AlignWithView();
                     break;
                 case Key.Z when mods == ModifierKeys.None && !e.IsRepeat:   // [men-pasta] held: the view and tool pie round the pointer
+                    _pieKey = e.Key;
                     OpenViewPie();
                     break;
                 case Key.Z when ctrl:
@@ -293,12 +301,6 @@ namespace RobotWin.Studio.Pages
                 case Key.Escape when Scene.LeaveSurfacePick():   // [yuk-formul]
                     break;
                 case Key.Escape:
-                    if (_pie?.IsOpen == true)
-                    {
-                        _pie.Close(false);   // [men-pasta] Esc closes the pie, nothing else
-                        break;
-                    }
-
                     if (Scene.EndPull()) break;   // [elle-cekme] lets go of the part, nothing else
                     Scene.CancelTool();
                     SetTool(WorldTool.Select);

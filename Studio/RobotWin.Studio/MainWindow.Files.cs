@@ -355,7 +355,7 @@ namespace RobotWin.Studio
         }
 
         /// <summary>
-        /// Where Save As opens: beside the file when it has one, else the app's projects folder (Documents\RobotWin Projeleri,
+        /// Where Save As opens: beside the file when it has one, else the app's projects folder (Documents\RobotWin Projects,
         /// made if it is missing; under ROBOTWIN_PROFILE when one is set).
         /// </summary>
         private static string? SaveFolder(RobotWin.Studio.Shell.OpenDocument doc)

@@ -1955,7 +1955,7 @@ namespace RobotWin.Studio.Render
             gm.Min = min;
             gm.Max = max;
             ReleaseLods(gm);
-            if (mesh.IsFrozen && indices.Length / 3 >= LodMinTriangles) BuildLods(gm, data, indices, min, max);
+            if (mesh.IsFrozen && indices.Length / 3 >= LodMinTriangles && !(bool)mesh.GetValue(Annotation.PassingProperty)) BuildLods(gm, data, indices, min, max);
             gm.UvBounds = uMin <= uMax ? new System.Windows.Rect(uMin, vMin, Math.Max(1e-9, uMax - uMin), Math.Max(1e-9, vMax - vMin)) : new System.Windows.Rect(0, 0, 1, 1);
             gm.Dirty = false;
             gm.LastUsed = _frame;

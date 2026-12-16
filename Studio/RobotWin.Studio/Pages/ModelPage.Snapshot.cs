@@ -73,6 +73,63 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (demo is "view-part" or "view-part-edit" && Environment.GetEnvironmentVariable("ROBOTWIN_VIEW_PART") is { Length: > 0 } partFile)
+            {
+                // [agir-parca] a part file brought in, then turned for a second and a half: how long the import and a frame take
+                _ed.Load(ModelEditor.NewDocument(), null);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                ImportMesh(partFile);
+                string log = FormattableString.Invariant($"import: {clock.ElapsedMilliseconds} ms, {_ed.Doc.Objects.Sum(o => o.LocalMesh().Faces.Count)} faces\n");
+                if (demo == "view-part-edit")
+                {
+                    clock.Restart();
+                    _ed.ToggleEditMode();
+                    log += FormattableString.Invariant($"edit mode: {clock.ElapsedMilliseconds} ms\n");
+                }
+
+                Dispatcher.BeginInvoke(new Action(() => _vp.TurnCheck(report =>
+                {
+                    if (E2eLogPath != null) System.IO.File.WriteAllText(E2eLogPath, log + report);
+                })), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
+            if (demo is "pie-view" or "pie-tools" or "pie-corner")
+            {
+                // [parca-pasta] a pie of the part page held open, one of its items lit (pie-corner: opened in the view's corner, whole all the same)
+                _ed.Load(ModelEditor.NewDocument(), null);
+                var part = new ModelObject { Name = Shell.Lang.T("Kutu") };
+                part.SetMesh(PrimitiveBuilder.Box(60, 40, 30));
+                _ed.Doc.Add(part);
+                _ed.Select(part.Id);
+                _vp.Rebuild();
+                _vp.FrameAll();
+                if (demo != "pie-view") _ed.ToggleEditMode();
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    OpenPie(demo == "pie-view" ? ViewPie() : ToolPie(), System.Windows.Input.Key.Z, demo == "pie-corner" ? new Point(_vp.ActualWidth - 12, _vp.ActualHeight - 12) : new Point(_vp.ActualWidth * 0.5, _vp.ActualHeight * 0.42));
+                    _pie!.LightToward(new Vector(60, 0));
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                return;
+            }
+
+            if (demo == "view-nav" || demo == "view-floor")
+            {
+                // [yaklasma] [izgara-ufuk] the wheel's zoom on a box with the orbit's middle behind it, and the floor seen from low over it
+                _ed.Load(ModelEditor.NewDocument(), null);
+                var box = new ModelObject { Name = Shell.Lang.T("Kutu") };
+                box.SetMesh(PrimitiveBuilder.Box(60, 40, 30));
+                _ed.Doc.Add(box);
+                _vp.Rebuild();
+                _vp.FrameAll();
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    string log = _vp.NavigationCheck(demo == "view-floor");
+                    if (E2eLogPath != null) System.IO.File.WriteAllText(E2eLogPath, log);
+                }), System.Windows.Threading.DispatcherPriority.Loaded);
+                return;
+            }
+
             if (demo == "empty")
             {
                 _vp.FrameAll();
@@ -1077,7 +1134,7 @@ namespace RobotWin.Studio.Pages
                 Check("undo boolean", _ed.Doc.Objects.Count == 2);
                 _ed.Redo();
                 var b2 = _ed.Doc.Objects.Single();
-                Check("redo boolean", _ed.Doc.Objects.Count == 1 && b2.Primitive == null);
+                Check("redo boolean", _ed.Doc.Objects.Count == 1 && b2.LocalMesh().Faces.Count > 6);
 
                 // modal move along X by mouse
                 _ed.Select(b2.Id);
@@ -1208,6 +1265,48 @@ namespace RobotWin.Studio.Pages
                 _ed.SelectLinked();
                 Check("select linked", _ed.SelVerts.Count == _ed.EditMesh!.Vertices.Count);
                 _ed.Undo();
+
+                // [tut-surukle] the same edge pressed, dragged and let go a quarter along it: the loop stands there, its lengths written; typed, where the number says
+                Vec3 ea = cm.Vertices[tf[0]], eb = cm.Vertices[tf[1]];
+                double edge = (eb - ea).Length;
+                double Along(int v) => (_ed.EditMesh!.Vertices[v] - ea).Dot((eb - ea).Normalized());
+                _vp.StartModal(ModalKind.LoopCut, edgeMid);
+                _vp.SimulateDrag(edgeMid, Screen(ea + (eb - ea) * 0.25));
+                Check("loop cut dragged", _ed.SelVerts.Count == 4 && _ed.SelVerts.All(v => Math.Abs(Along(v) - edge * 0.25) < edge * 0.01), string.Join(" ", _ed.SelVerts.Select(v => Along(v).ToString("0.###", CultureInfo.InvariantCulture))) + " of " + edge.ToString("0.###", CultureInfo.InvariantCulture));
+                _ed.Undo();
+                _vp.StartModal(ModalKind.LoopCut, Screen(ea + (eb - ea) * 0.3));
+                _vp.SimulateTyped("3.5");
+                _vp.ConfirmModal();
+                Check("loop cut typed", _ed.SelVerts.Count == 4 && _ed.SelVerts.All(v => Math.Abs(Along(v) - 3.5) < 1e-9));
+                _ed.Undo();
+
+                // [tut-surukle] a tool in hand does nothing until the part is pressed; a click that drags nothing leaves it in hand
+                _ed.SetElementMode(ElementMode.Face);
+                _ed.SelectElements(Array.Empty<int>(), new[] { topFace }, false);
+                var topAt = Screen(cm.FaceCenter(topFace));
+                _vp.Arm(ModalKind.Extrude);
+                _vp.SimulateDrag(topAt, topAt);
+                Check("in hand", !_vp.IsModal && Math.Abs(_ed.EditMesh!.Volume() - blockVolume) < 1e-9 && _vp.ModalHeader != null, _vp.ModalHeader ?? "-");
+                _vp.SimulateDrag(topAt, new Point(topAt.X, topAt.Y - 40));
+                Check("pressed and dragged", !_vp.IsModal && _vp.ModalHeader == null && _ed.EditMesh!.IsClosed && _ed.EditMesh.Volume() > blockVolume * 1.01, "vol " + blockVolume.ToString("0") + " -> " + _ed.EditMesh!.Volume().ToString("0"));
+                _ed.Undo();
+
+                // [tut-surukle] the view turned under a running operator: it keeps what it had, and goes on from there
+                foreach (var kind in new[] { ModalKind.Extrude, ModalKind.Inset, ModalKind.Move, ModalKind.Scale, ModalKind.Rotate })
+                {
+                    _ed.SelectElements(Array.Empty<int>(), new[] { topFace }, false);
+                    _vp.StartModal(kind, new Point(topAt.X + 70, topAt.Y));
+                    _vp.SimulateModal(new Point(topAt.X + 78, topAt.Y - 9));
+                    var was = _ed.EditMesh!.Vertices.ToArray();
+                    _vp.SimulateTurn(0.7, 0.15, new Point(topAt.X - 30, topAt.Y + 44));
+                    double jumped = _ed.EditMesh!.Vertices.Zip(was, (a, b) => (a - b).Length).Max();
+                    _vp.CancelModal();
+                    _vp.SimulateTurn(-0.7, -0.15, topAt);
+                    Check("view turned during " + kind, was.Length >= 8 && jumped < 1e-6, "moved " + jumped.ToString("0.0e0", CultureInfo.InvariantCulture) + " mm");
+                }
+
+                _ed.SetElementMode(ElementMode.Vertex);
+                _ed.DeselectAll();
                 Check("undo loop cut", _ed.EditMesh!.Faces.Count == faces1);
 
                 int faces0 = _ed.EditMesh!.Faces.Count;

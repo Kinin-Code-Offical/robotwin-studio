@@ -531,7 +531,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin kütüphanesi (*.rwlib)|*.rwlib"), FileName = "Kütüphanem", DefaultExt = RobotWinFormats.LibraryExtension };
+            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin kütüphanesi (*.rwlib)|*.rwlib"), FileName = RobotWin.Studio.Shell.Lang.T("Kütüphanem"), DefaultExt = RobotWinFormats.LibraryExtension };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             try
             {

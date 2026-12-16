@@ -35,12 +35,34 @@ namespace RobotWin.Studio.Shell
             if (CarriesUnit(path)) return PartModelFiles.IsCad(path) ? PartModelFiles.LoadMesh(path) : MeshModel.Load(path);
             if (MeshModel.UnitNamedBy(path) is { } named) return MeshModel.Load(path, new MeshLoadOptions { Units = named });   // [ag-birim] the file says it
             var raw = MeshModel.Load(path, new MeshLoadOptions { Units = MeshUnits.Meter });   // the file's numbers as they are
+            var unit = Pick(owner, path, raw);
+            if (unit == null) return null;
+            return MeshModel.Load(path, new MeshLoadOptions { Units = unit.Value });
+        }
+
+        /// <summary>[agir-parca] As <see cref="Load"/>, read off the window's thread; <paramref name="known"/>: the unit already given for the files before.</summary>
+        public static async System.Threading.Tasks.Task<(MeshModel? Mesh, MeshUnits? Unit)> LoadAsync(Window? owner, string path, MeshUnits? known = null)
+        {
+            if (CarriesUnit(path)) return (await System.Threading.Tasks.Task.Run(() => PartModelFiles.IsCad(path) ? PartModelFiles.LoadMesh(path) : MeshModel.Load(path)), null);
+            var (raw, unit) = await System.Threading.Tasks.Task.Run(() =>
+                MeshModel.UnitNamedBy(path) is { } named ? (null, named) : known is { } given ? ((MeshModel?)null, given) : (MeshModel.Load(path, new MeshLoadOptions { Units = MeshUnits.Meter }), MeshUnits.Meter));
+            MeshUnits? asked = null;
+            if (raw != null)
+            {
+                asked = Pick(owner, path, raw);
+                if (asked == null) return (null, null);
+                unit = asked.Value;
+            }
+
+            return (await System.Threading.Tasks.Task.Run(() => MeshModel.Load(path, new MeshLoadOptions { Units = unit })), asked);
+        }
+
+        private static MeshUnits? Pick(Window? owner, string path, MeshModel raw)
+        {
             var size = raw.Bounds.Size;
             double largest = Math.Max(size.X, Math.Max(size.Y, size.Z));
             var formatDefault = path.EndsWith(".stl", StringComparison.OrdinalIgnoreCase) ? MeshUnits.Millimeter : MeshUnits.Meter;
-            var unit = Ask(owner, Path.GetFileName(path), size.X, size.Y, size.Z, MeshUnitGuess.Suggest(largest, formatDefault));
-            if (unit == null) return null;
-            return MeshModel.Load(path, new MeshLoadOptions { Units = unit.Value });
+            return Ask(owner, Path.GetFileName(path), size.X, size.Y, size.Z, MeshUnitGuess.Suggest(largest, formatDefault));
         }
 
         private static string Mm(double metres) =>

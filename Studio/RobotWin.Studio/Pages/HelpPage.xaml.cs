@@ -353,7 +353,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>Searchable text of the generated sections.</summary>
         private string GeneratedText(HelpTopic t) => t.Kind switch
         {
-            HelpTopicKind.Shortcuts => MarkdownParser.Parse(ShortcutsMarkdown()).PlainText(),
+            HelpTopicKind.Shortcuts => MarkdownParser.Parse(ShortcutsMarkdown(_shortcuts())).PlainText(),
             HelpTopicKind.News => string.Join("\n", UpdateManager.Current.News.Select(n => n.Title + "\n" + MarkdownParser.Parse(n.Body).PlainText())),
             HelpTopicKind.About => MarkdownParser.Parse(AboutMarkdown()).PlainText(),
             _ => string.Empty
@@ -376,7 +376,7 @@ namespace RobotWin.Studio.Pages
                     ShowMarkdown(_library.GetDocument(topic.FilePath), Path.GetDirectoryName(topic.FilePath), highlight, anchor);
                     break;
                 case HelpTopicKind.Shortcuts:
-                    ShowMarkdown(MarkdownParser.Parse(ShortcutsMarkdown()), null, highlight, anchor);
+                    ShowMarkdown(MarkdownParser.Parse(ShortcutsMarkdown(_shortcuts())), null, highlight, anchor);
                     break;
                 case HelpTopicKind.News:
                     ShowNews(anchor, highlight);
@@ -497,36 +497,38 @@ namespace RobotWin.Studio.Pages
 
         // ================================================================ generated: shortcuts and about
 
-        private string ShortcutsMarkdown()
+        /// <summary>[klasor-dili] The list of shortcuts in the interface's language: a document's text is not translated where it is shown, as a label's is.</summary>
+        internal static string ShortcutsMarkdown(IEnumerable<(string Group, string Title, string Keys)> shortcuts)
         {
-            var sb = new StringBuilder("# Klavye kısayolları\n\nBu liste uygulamanın menülerinden ve komut paletinden (Ctrl+K) üretilir; her zaman çalışan sürümle aynıdır.\n");
-            foreach (var group in _shortcuts().GroupBy(s => s.Group))
+            var sb = new StringBuilder(Shell.Lang.T("# Klavye kısayolları\n\nBu liste uygulamanın menülerinden ve komut paletinden (Ctrl+K) üretilir; her zaman çalışan sürümle aynıdır.\n"));
+            foreach (var group in shortcuts.GroupBy(s => s.Group))
             {
-                sb.Append("\n## ").Append(group.Key).Append("\n\n| Kısayol | Komut |\n| --- | --- |\n");
+                sb.Append("\n## ").Append(Shell.Lang.T(group.Key)).Append("\n\n| ").Append(Shell.Lang.T("Kısayol")).Append(" | ").Append(Shell.Lang.T("Komut")).Append(" |\n| --- | --- |\n");
                 foreach (var (_, title, keys) in group) sb.Append("| `").Append(keys.Replace("|", "\\|")).Append("` | ").Append(title.Replace("|", "\\|")).Append(" |\n");
             }
 
             return sb.ToString();
         }
 
-        private static string AboutMarkdown()
+        internal static string AboutMarkdown()
         {
             var um = UpdateManager.Current;
             var info = um.Install;
             string data = Path.Combine(RobotWin.Studio.Shell.UserDirs.Roaming, "RobotWinStudio");
-            return "## Bu kopya\n\n| | |\n| --- | --- |\n" +
-                   $"| Sürüm | **{um.CurrentVersion}** |\n" +
-                   $"| Kurulum | {info.ModeText} · {info.ContentText} |\n" +
-                   $"| Uygulama klasörü | `{info.AppDirectory}` |\n" +
-                   $"| Ayarlar ve günlükler | `{data}` |\n" +
+            string T(string text) => Shell.Lang.T(text);
+            return T("## Bu kopya\n\n| | |\n| --- | --- |\n") +
+                   $"| {T("Sürüm")} | **{um.CurrentVersion}** |\n" +
+                   $"| {T("Kurulum")} | {T(info.ModeText)} · {string.Join(" · ", info.ContentText.Split(new[] { " · " }, StringSplitOptions.None).Select(T))} |\n" +
+                   $"| {T("Uygulama klasörü")} | `{info.AppDirectory}` |\n" +
+                   $"| {T("Ayarlar ve günlükler")} | `{data}` |\n" +
                    $"| .NET | {Environment.Version} · {(Environment.Is64BitProcess ? "64" : "32")} bit |\n" +
                    $"| Windows | {Environment.OSVersion.Version} |\n\n" +
-                   "## Bağlantılar\n\n" +
-                   $"- [GitHub sayfası]({UpdateService.RepoUrl})\n" +
-                   $"- [Tüm sürümler ve indirmeler]({UpdateService.ReleasesPage})\n" +
-                   $"- [Sorun bildir]({UpdateService.RepoUrl}/issues/new)\n" +
-                   $"- [Lisans (MIT)]({UpdateService.RepoUrl}/blob/main/LICENSE)\n" +
-                   $"- [Üçüncü taraf bileşenler]({UpdateService.RepoUrl}/blob/main/THIRD_PARTY_NOTICES.md)\n";
+                   $"## {T("İnternette")}\n\n" +
+                   $"- [{T("GitHub sayfası")}]({UpdateService.RepoUrl})\n" +
+                   $"- [{T("Tüm sürümler ve indirmeler")}]({UpdateService.ReleasesPage})\n" +
+                   $"- [{T("Sorun bildir")}]({UpdateService.RepoUrl}/issues/new)\n" +
+                   $"- [{T("Lisans (MIT)")}]({UpdateService.RepoUrl}/blob/main/LICENSE)\n" +
+                   $"- [{T("Üçüncü taraf bileşenler")}]({UpdateService.RepoUrl}/blob/main/THIRD_PARTY_NOTICES.md)\n";
         }
 
         private void ShowAbout(string? highlight)

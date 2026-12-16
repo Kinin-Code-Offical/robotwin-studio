@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Pages
         {
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
-                FileName = "RobotWinStudio-kurulum-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".zip",
+                FileName = "RobotWinStudio-" + RobotWin.Studio.Shell.Lang.T("kurulum") + "-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".zip",
                 Filter = "ZIP (*.zip)|*.zip",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
             };
