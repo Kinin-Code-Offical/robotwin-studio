@@ -156,6 +156,17 @@ birinden ince cidarı görmüyordu; rastgele 200 kutunun üç hücre boyundaki a
 görülmeyen cidarlar parçanın %5'inden fazlasıysa ve eksenlerine düz bakıyorsa ağ o incelikte kurulur. `CellFor` boyu seçer: cidarın altı katı, eleman sayısı on beş bini
 aşarsa daha uzun. Ağ üreticisi istenen boya uyar, boyu çağıran seçer; yoksa ağ doğrulaması aynı ağı kendisiyle karşılaştırırdı.
 
+**Dönel parçalar (`donel-ag`, 17 Aralık).** Basamaklı hücreler yuvarlak bir yüzü ancak çok sayıda küçük hücreyle izler: planörün 2 mm itme çubuğu 1,35 mm hücrede
+kareye dönüyor, 1 mm cidarlı bardak hiç ağ almıyordu. Bir eksen çevresinde dönel parçanın kesiti (`Section`, bir hücre kalınlığında katı) her parçanınki gibi
+hücrelere bölünür, kaçan cidarlar `CutThinWalls` ile enine kesilir, iki yanı boş tek hücrelik cidar ikiye bölünür. Kesitin her dikey çizgisi eksen çevresinde bir halka
+olur; halkadaki düğüm sayısı dışta aralığı hücre boyu tutar, içe doğru sıklaştıkça yarıya iner, ortası yelpazedir. Kesitin tutulan her hücresi iki halkası arasındaki
+prizmalara, her prizma köşe sırasına göre üç dörtyüzlüye döner (`TetMesh.Revolved.cs`). Eksen `TurnedAbout` ile bulunur: silindirin kendi ekseni; başka bir parçada
+sınır kutusunun ortasından geçen üç eksen denenir, uzaklık kesitin 24 × 24 noktasında on iki açıda yarıçapın %3'ü içinde aynı kalmalıdır. Örnek açılar arasına düşen
+bir delik bunu geçebildiği için üçgenle gelen parçada her yüzün eksenden dışarı ya da eksen boyunca baktığı da denetlenir. Bu yola altı hücreden ince silindir ve
+hücrenin bir buçuk katından ince yuvarlak cidarlı dönel parça girer; geri kalan parçaların ağı değişmez.
+Eşik hücre boyuna bağlı olduğundan, çapı altı ile on iki hücre arasında kalan çubukta ağ doğrulamasının ince ağı ızgaralı, iri ağları halkalı çıkar;
+doğrulama o zaman ızgaranın hatasını gösterir, olduğundan küçük göstermez.
+
 **İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
 duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
 

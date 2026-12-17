@@ -101,6 +101,26 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         private static double Of(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
 
+        /// <summary>
+        /// [donel-ag] Whether its faces are those of a part turned about the axis through <paramref name="on"/> along <paramref name="axis"/>: each looks
+        /// out from the axis or along it, none round it by more than <paramref name="askew"/> (the sine), but for slivers (a hundred-thousandth of it).
+        /// </summary>
+        internal bool FacesTurned(Vec3 on, Vec3 axis, double askew)
+        {
+            double total = 0, aside = 0;
+            for (int t = 0; t < _normals.Length; t++)
+            {
+                var (a, b, c) = _mesh.Triangle(t);
+                var p = (a + b + c) / 3 - _offset - on;
+                var radial = p - axis * p.Dot(axis);
+                total += _areas[t];
+                if (radial.Length < 1e-9) continue;
+                if (Math.Abs(_normals[t].Dot(axis.Cross(radial).Normalized())) > askew) aside += _areas[t];
+            }
+
+            return aside <= 1e-5 * total;
+        }
+
         /// <summary>[ag-cerceve] The share of what lies askew that must come square before the grid is turned to the part (a round wall's few facets do not).</summary>
         private const double WorthTurning = 0.3;
 

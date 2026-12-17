@@ -160,6 +160,8 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             _hh = halfHeight;
         }
 
+        public double Radius => _r;
+
         public override Aabb Bounds => new Aabb(_c - new Vec3(_r, _r, _hh), _c + new Vec3(_r, _r, _hh));
         public override bool SameAs(Solid other) => other is CylinderSolid o && SamePoint(_c, o._c) && Math.Abs(_r - o._r) < SameWithin && Math.Abs(_hh - o._hh) < SameWithin;
 

@@ -95,8 +95,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             // [ince-gorus] a part made of walls these cells do not see is looked through finely enough for them
             double sight = Sight;
-            if (!(solid is BoxShellSolid) && !(solid is TubeSolid) && ThinWalls(solid, h) is { } thin) sight = Math.Max(Sight, 8 * h / thin.Thick);
-            var mesh = Lay(solid, h, order, maxCells, regions, atX, atY, atZ, sight);
+            bool turned = false;
+            if (!(solid is BoxShellSolid) && !(solid is TubeSolid))
+            {
+                if (ThinWalls(solid, h) is { } thin) sight = Math.Max(Sight, 8 * h / thin.Thick);
+                else if (RoundWalls(solid, h) is { } round) (sight, turned) = (Math.Max(Sight, 8 * h / round.Thick), true);   // [donel-ag] turned on rings
+            }
+
+            var mesh = Lay(solid, h, order, maxCells, regions, atX, atY, atZ, sight, turned);
             if (regions != null || atX != null || atY != null || atZ != null) return mesh;
 
             // [ag-kenar] a round wall on cells as large as it is thick can leave a hollow no node reaches (a tube a wall and a half of a cell
@@ -105,7 +111,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             int idle = 0;
             for (int t = 0; t < 3 && mesh.Deepest > DeepestHollow * mesh.ElementSize && mesh.Elements.Count < 60000; t++)
             {
-                var finer = Lay(solid, cell *= 0.8, order, maxCells, null, null, null, null, sight);
+                var finer = Lay(solid, cell *= 0.8, order, maxCells, null, null, null, null, sight, turned);
                 // [koni-ag] deeper than a whole cell and no better on finer ones: not a hollow between the cells but a model whose shells
                 // run through each other; finer ones yet cost and change nothing
                 bool hopeless = mesh.Deepest > mesh.ElementSize && finer.Deepest > 0.95 * mesh.Deepest;
@@ -127,12 +133,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         internal double Deepest { get; private set; }
 
         private static TetMesh Lay(Solid solid, double h, int order, int maxCells, IReadOnlyList<RefineRegion>? regions,
-            IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ, double sight = Sight)
+            IReadOnlyList<double>? atX, IReadOnlyList<double>? atY, IReadOnlyList<double>? atZ, double sight = Sight, bool turned = false)
         {
             if (atX == null && atY == null && atZ == null && solid.Aligned() is { } own)
             {
                 // [ag-cerceve] a part lying askew: meshed in its own axes (TetMesh.Frame.cs) and turned back
-                var straight = Lay(own.Solid, h, order, maxCells, Turned(regions, own.Turn), null, null, null, sight);
+                var straight = Lay(own.Solid, h, order, maxCells, Turned(regions, own.Turn), null, null, null, sight, turned);
                 var back = own.Turn.Transpose();
                 for (int n = 0; n < straight.Nodes.Count; n++) straight.Nodes[n] = back * straight.Nodes[n];
                 return straight;
@@ -153,6 +159,23 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 if (order == 2) box.MakeQuadratic(solid);
                 box.FindSurface();
                 return box;
+            }
+
+            // [donel-ag] a rod a few cells across, or a part of round walls thinner than its cells, turned about an axis: turned on rings (TetMesh.Revolved.cs)
+            if (atX == null && atY == null && atZ == null && (turned || solid is CylinderSolid rod && 2 * rod.Radius < RodCells * h))
+            {
+                if (TurnedAbout(solid) is { } turn && Revolved(turn, h, sight, maxCells) is { } spun)
+                {
+                    if (regions != null && regions.Count > 0) spun.Bisect(solid, regions, 2 * maxCells);
+                    if (order == 2) spun.MakeQuadratic(solid);
+                    spun.FindSurface();
+                    foreach (var s in spun.Surface) spun.Deepest = Math.Max(spun.Deepest, Math.Abs(solid.Distance((spun.Nodes[s[0]] + spun.Nodes[s[1]] + spun.Nodes[s[2]]) / 3)));
+                    return spun;
+                }
+
+                // not turned after all: the grid looks through it as it did, not as finely as its round walls asked (it climbed them on
+                // eighty thousand elements, in minutes and gigabytes)
+                sight = Sight;
             }
 
             var b = solid.Bounds;

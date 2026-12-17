@@ -102,6 +102,30 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         private static (double Thick, double Area)? ThinWalls(Solid solid, double h)
         {
+            var (thin, area, flat, all) = WallsOf(solid, h, 4, Sight);
+            return thin > MadeOfWalls * all && flat > MostlyFlat * area ? (thin / area, area) : ((double, double)?)null;
+        }
+
+        /// <summary>[donel-ag] Walls thinner than this many cells that are round: the cells climb them in steps.</summary>
+        private const double RoundWallCells = 1.5;
+
+        /// <summary>
+        /// [donel-ag] The same for round walls thinner than <see cref="RoundWallCells"/> cells, of a part turned about an axis (a cup's, a tube's
+        /// brought in as triangles): such a part is turned on rings (TetMesh.Revolved.cs). Null for any other.
+        /// </summary>
+        private static (double Thick, double Area)? RoundWalls(Solid solid, double h)
+        {
+            if (solid is TubeSolid || solid is BoxShellSolid || solid is CylinderSolid) return null;
+            var (thin, area, flat, all) = WallsOf(solid, h, RoundWallCells, 1);
+            return thin > MadeOfWalls * all && flat <= MostlyFlat * area && TurnedAbout(solid) != null ? (thin / area, area) : ((double, double)?)null;
+        }
+
+        /// <summary>
+        /// The walls of a part thinner than <paramref name="cells"/> / <paramref name="over"/> of its cells, crossed by lines through their middles: their
+        /// material and their area (both by the squares of how straight the lines cross them), the area that faces an axis straight, and all its material.
+        /// </summary>
+        private static (double Thin, double Area, double Flat, double All) WallsOf(Solid solid, double h, double cells, double over)
+        {
             if (solid.Aligned() is { } own) solid = own.Solid;   // [ag-cerceve] as it is meshed
             Vec3 lo = solid.Bounds.Min, size = solid.Bounds.Size;
             double[] low = { lo.X, lo.Y, lo.Z }, long_ = { size.X, size.Y, size.Z };
@@ -109,7 +133,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int axis = 0; axis < 3; axis++)
             {
                 int u = (axis + 1) % 3, v = (axis + 2) % 3, nu = Lines(long_[u], h), nv = Lines(long_[v], h);
-                double tiny = h / 400, unseen = 4 * long_[axis] / Lines(long_[axis], h) / Sight, per = long_[u] / nu * (long_[v] / nv), from = low[axis], to = from + long_[axis];
+                double tiny = h / 400, unseen = cells * long_[axis] / Lines(long_[axis], h) / over, per = long_[u] / nu * (long_[v] / nv), from = low[axis], to = from + long_[axis];
                 for (int a = 0; a < nu; a++)
                 for (int b = 0; b < nv; b++)
                 {
@@ -149,18 +173,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
-            return thin > MadeOfWalls * all && flat > MostlyFlat * area ? (thin / area, area) : ((double, double)?)null;
+            return (thin, area, flat, all);
         }
 
         private static int Lines(double length, double h) => Math.Max(1, (int)Math.Round(length / h));
 
         /// <summary>
         /// [ince-gorus] The cells a part is given where it is left to the program: <paramref name="h"/>, or, where its walls are thin beside that, six of their
-        /// thicknesses, longer again where that came to more than some fifteen thousand elements.
+        /// thicknesses, longer again where that came to more than some fifteen thousand elements. [donel-ag] Round ones too, of a part turned on rings.
         /// </summary>
         public static double CellFor(Solid solid, double h)
         {
-            (double Thick, double Area)? thin = solid is BoxShellSolid shell ? (shell.Wall, shell.Faces()) : solid is TubeSolid ? null : ThinWalls(solid, h);
+            (double Thick, double Area)? thin = solid is BoxShellSolid shell ? (shell.Wall, shell.Faces()) : solid is TubeSolid ? null : ThinWalls(solid, h) ?? RoundWalls(solid, h);
             return thin is { } w ? Math.Min(h, Math.Max(CellAlong * w.Thick, Math.Sqrt(6 * CellsPerWall * w.Area / ThinElements))) : h;
         }
 
