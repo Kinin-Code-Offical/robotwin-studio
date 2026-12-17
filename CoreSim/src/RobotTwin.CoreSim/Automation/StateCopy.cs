@@ -67,6 +67,10 @@ namespace RobotTwin.CoreSim.Automation
         private readonly Queue<(object From, object To, string Where)> _work = new Queue<(object, object, string)>();
         private readonly List<object> _hashed = new List<object>();
 
+        // the single instances found in each type's static fields, looked for afresh for every copy (a material named since
+        // the last one is one of them too)
+        private readonly Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> _singles = new Dictionary<Type, Dictionary<object, (FieldInfo, int)>>();
+
         /// <summary>Bytes of plain values copied (numbers, flags, characters).</summary>
         public long Bytes { get; private set; }
 
@@ -94,7 +98,7 @@ namespace RobotTwin.CoreSim.Automation
             if (_map.TryGetValue(o, out var done)) return done;
             var t = o.GetType();
             var plan = PlanOf(t);
-            if (plan.Kind == Kind.Object && !t.IsValueType && IsSingleton(o, t)) return o;
+            if (plan.Kind == Kind.Object && !t.IsValueType && Locate(o, t, _singles) != null) return o;
             switch (plan.Kind)
             {
                 case Kind.Share:
@@ -280,60 +284,61 @@ namespace RobotTwin.CoreSim.Automation
 
         private static Plan PlanOf(Type t) => Plans.GetOrAdd(t, MakePlan);
 
-        private static readonly ConcurrentDictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> Singletons =
-            new ConcurrentDictionary<Type, Dictionary<object, (FieldInfo, int)>>();
 
         /// <summary>
         /// One of the instances a type keeps in its own static fields (an operator of <c>PhysicsOperator.All</c>, a named
         /// material, a comparer's single instance): the program compares them by identity, so they stay themselves.
         /// </summary>
-        internal static bool IsSingleton(object o, Type t) => Locate(o, t) != null;
+        internal static bool IsSingleton(object o, Type t, Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> found) => Locate(o, t, found) != null;
 
         /// <summary>Where a single instance is kept: the static field, and its place in the field's list (−1: the field itself, −2: its lazy value).</summary>
-        internal static (FieldInfo Field, int Index)? Locate(object o, Type t)
+        /// <param name="cache">the types looked at so far in this copy or write: a type's statics are read once a pass, not once ever</param>
+        internal static (FieldInfo Field, int Index)? Locate(object o, Type t, Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> cache)
         {
-            var map = Singletons.GetOrAdd(t, x =>
-            {
-                var found = new Dictionary<object, (FieldInfo, int)>(Same.Instance);
-                for (var c = x; c != null && c != typeof(object); c = c.BaseType)
-                    foreach (var f in c.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            if (!cache.TryGetValue(t, out var map)) cache[t] = map = Scan(t);
+            return map.Count > 0 && map.TryGetValue(o, out var at) ? at : ((FieldInfo, int)?)null;
+        }
+
+        private static Dictionary<object, (FieldInfo Field, int Index)> Scan(Type x)
+        {
+            var found = new Dictionary<object, (FieldInfo, int)>(Same.Instance);
+            for (var c = x; c != null && c != typeof(object); c = c.BaseType)
+                foreach (var f in c.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (f.IsLiteral || c.ContainsGenericParameters) continue;
+                    object? v;
+                    try
                     {
-                        if (f.IsLiteral || c.ContainsGenericParameters) continue;
-                        object? v;
-                        try
-                        {
-                            v = f.GetValue(null);
-                        }
-                        catch (Exception)
-                        {
-                            continue;
-                        }
-
-                        if (v == null) continue;
-                        if (LazyValue(v) is { } made && x.IsInstanceOfType(made))
-                        {
-                            if (!found.ContainsKey(made)) found[made] = (f, -2);   // made on first use (the learned model)
-                            continue;
-                        }
-
-                        if (x.IsInstanceOfType(v))
-                        {
-                            if (!found.ContainsKey(v)) found[v] = (f, -1);
-                            continue;
-                        }
-
-                        if (Many(v, f) is not { } many) continue;
-                        int i = 0;
-                        foreach (var item in many)
-                        {
-                            if (item != null && x.IsInstanceOfType(item) && !found.ContainsKey(item)) found[item] = (f, i);
-                            i++;
-                        }
+                        v = f.GetValue(null);
+                    }
+                    catch (Exception)
+                    {
+                        continue;
                     }
 
-                return found;
-            });
-            return map.Count > 0 && map.TryGetValue(o, out var at) ? at : ((FieldInfo, int)?)null;
+                    if (v == null) continue;
+                    if (LazyValue(v) is { } made && x.IsInstanceOfType(made))
+                    {
+                        if (!found.ContainsKey(made)) found[made] = (f, -2);   // made on first use (the learned model)
+                        continue;
+                    }
+
+                    if (x.IsInstanceOfType(v))
+                    {
+                        if (!found.ContainsKey(v)) found[v] = (f, -1);
+                        continue;
+                    }
+
+                    if (Many(v, f) is not { } many) continue;
+                    int i = 0;
+                    foreach (var item in many)
+                    {
+                        if (item != null && x.IsInstanceOfType(item) && !found.ContainsKey(item)) found[item] = (f, i);
+                        i++;
+                    }
+                }
+
+            return found;
         }
 
         /// <summary>A <see cref="Lazy{T}"/>'s value once it has been made (null before, or for anything else).</summary>
@@ -433,6 +438,7 @@ namespace RobotTwin.CoreSim.Automation
             "LiquidBody._phase", "WorldPhysics.CableSeconds", "WorldPhysics._opSeconds", "WorldPhysics._opBytes", "WorldPhysics._opStamp", "WorldPhysics._opAllocated",
             "RunnerBase.Ticks", "WorldPhysics._lapBytes", "WorldPhysics._lapStamp", "MachinePlc.ScanMicros",
             "PhysicsScene.NarrowSideBySide", "PhysicsScene.IslandsSideBySide",
+            "PhysicsScene._narrowOps", "PhysicsScene._narrowOpCount",   // the side-by-side narrow phase's work list, gathered again before each use
         };
 
         /// <summary>

@@ -63,6 +63,7 @@ namespace RobotTwin.CoreSim.Automation
             private readonly List<object> _objects = new List<object>();
             private readonly Dictionary<Type, int> _types = new Dictionary<Type, int>();
             private readonly List<Type> _typeList = new List<Type>();
+            private readonly Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> _singles = new Dictionary<Type, Dictionary<object, (FieldInfo, int)>>();
             private bool _sealed;
 
             public Writer(Func<object, string?> name) => _name = name;
@@ -192,7 +193,7 @@ namespace RobotTwin.CoreSim.Automation
                     return;
                 }
 
-                if (!t.IsValueType && StateCopy.Locate(o, t) is { } at)
+                if (!t.IsValueType && StateCopy.Locate(o, t, _singles) is { } at)
                 {
                     h.Write((byte)Kind.Single);
                     h.Write(TypeName(at.Field.DeclaringType!));
@@ -244,7 +245,7 @@ namespace RobotTwin.CoreSim.Automation
                     return;
                 }
 
-                if (!t.IsValueType && StateCopy.Locate(o, t) != null || IsJsonRoot(o)) return;
+                if (!t.IsValueType && StateCopy.Locate(o, t, _singles) != null || IsJsonRoot(o)) return;
                 if (o is Array a)
                 {
                     Items(a, t.GetElementType()!, w);
