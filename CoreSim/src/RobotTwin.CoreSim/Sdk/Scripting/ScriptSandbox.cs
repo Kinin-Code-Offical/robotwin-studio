@@ -60,6 +60,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 start.Environment["TEMP"] = low;
             }
 
+            SandboxSecurity.Prepare(start, MemoryLimitMb);
             _process = Process.Start(start) ?? throw new InvalidOperationException("the script host did not start");
             _job = SandboxSecurity.Confine(_process, MemoryLimitMb);
             _answers = new LineReader(_process.StandardOutput, "Script sandbox " + _process.Id);
@@ -139,7 +140,9 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                         _dead = true;
                         _process.WaitForExit(2000);
                         string code = _process.HasExited ? "0x" + _process.ExitCode.ToString("X8", CultureInfo.InvariantCulture) : "?";
-                        throw new ScriptSandboxException($"the scripts' process ended (exit code {code})");
+                        throw new ScriptSandboxException(SandboxSecurity.MemoryExceeded(_job)
+                            ? $"the scripts' process held more than {JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture)} MB and was stopped"
+                            : $"the scripts' process ended (exit code {code})");
                     }
 
                     var msg = JsonNode.Parse(line)!.AsObject();

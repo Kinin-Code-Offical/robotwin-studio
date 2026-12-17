@@ -11,21 +11,24 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddFmuExportMethods()
         {
-            Add("world.export_fmu", "{path (.fmu), inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN), outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time), fmi_version=2|3, step_s=0.01, firmware=false, name?, runtime? (robotwin_fmu.dll)} → {path, bytes, identifier, inputs[], outputs[]} — the loaded world as an FMI 2.0 or 3.0 co-simulation FMU: each communication step sets the inputs and runs the world; the names are checked by running the world once (errors: runtime_missing, invalid_param)", ExportWorldFmu);
+            Add("world.export_fmu", "{path (.fmu), inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN), outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time), fmi_version=2|3, step_s=0.01, firmware=false, name?, runtime? (robotwin_fmu.dll, .so on Linux)} → {path, bytes, identifier, inputs[], outputs[]} — the loaded world as an FMI 2.0 or 3.0 co-simulation FMU: each communication step sets the inputs and runs the world; the names are checked by running the world once (errors: runtime_missing, invalid_param)", ExportWorldFmu);
         }
 
         /// <summary>The FMU runtime: given, beside the engine (FmuRuntime\), or where the build publishes it.</summary>
         private string FmuRuntime(string? given)
         {
+            // [esp32-linux] this system's build: robotwin_fmu.dll on Windows, robotwin_fmu.so on Linux
+            bool windows = Path.DirectorySeparatorChar == '\\';
+            string file = windows ? "robotwin_fmu.dll" : "robotwin_fmu.so";
             var candidates = new[]
             {
                 given, Environment.GetEnvironmentVariable("ROBOTWIN_FMU_RUNTIME"),
-                Path.Combine(AppContext.BaseDirectory, "FmuRuntime", "robotwin_fmu.dll"),
-                Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.FmuRuntime", "Release", "net10.0", "win-x64", "publish", "robotwin_fmu.dll")
+                Path.Combine(AppContext.BaseDirectory, "FmuRuntime", file),
+                Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.FmuRuntime", "Release", "net10.0", windows ? "win-x64" : "linux-x64", "publish", file)
             };
             foreach (var c in candidates)
                 if (!string.IsNullOrEmpty(c) && File.Exists(c)) return Path.GetFullPath(c);
-            throw new ApiException(ApiException.NotFound, "the FMU runtime (robotwin_fmu.dll) is not here: tools/scripts/build_fmu_runtime.ps1 builds it", "runtime_missing", "runtime");
+            throw new ApiException(ApiException.NotFound, $"the FMU runtime ({file}) is not here: tools/scripts/build_fmu_runtime.{(windows ? "ps1" : "sh")} builds it", "runtime_missing", "runtime");
         }
 
         private JsonNode ExportWorldFmu(JsonObject? p)

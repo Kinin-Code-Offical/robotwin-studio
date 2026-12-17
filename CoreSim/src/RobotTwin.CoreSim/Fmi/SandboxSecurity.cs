@@ -13,7 +13,8 @@ namespace RobotTwin.CoreSim.Fmi
     /// <item>its own token lowered to low integrity at its start: it can read what the user can but write only where low
     /// processes may (%LOCALAPPDATA%\Temp\Low), not the user's files, settings or other processes.</item>
     /// </list>
-    /// Elsewhere both are no-ops (the separate process still keeps a crash or a hang away from the simulation).
+    /// On Linux the memory is held by <see cref="LinuxMemoryHold"/> and the rest are no-ops (the separate process still keeps
+    /// a crash or a hang away from the simulation).
     /// </summary>
     public static class SandboxSecurity
     {
@@ -84,9 +85,19 @@ namespace RobotTwin.CoreSim.Fmi
             }
         }
 
+        /// <summary>[esp32-linux] What the memory limit needs before the process starts (nothing on Windows).</summary>
+        public static void Prepare(ProcessStartInfo start, double memoryMb)
+        {
+            if (LinuxMemoryHold.Supported) LinuxMemoryHold.Prepare(start, memoryMb);
+        }
+
+        /// <summary>[esp32-linux] The process was stopped because it went over its memory limit (Linux; on Windows its allocations fail instead).</summary>
+        public static bool MemoryExceeded(IntPtr job) => !Supported && LinuxMemoryHold.Of(job)?.Exceeded == true;
+
         /// <summary>Puts a process in a new job: at most <paramref name="memoryMb"/> committed, killed with the job; the job's handle (close it to kill the process).</summary>
         public static IntPtr Confine(Process process, double memoryMb)
         {
+            if (LinuxMemoryHold.Supported) return LinuxMemoryHold.Start(process, memoryMb);
             if (!Supported) return IntPtr.Zero;
             var job = CreateJobObjectW(IntPtr.Zero, null);
             if (job == IntPtr.Zero) return IntPtr.Zero;
@@ -117,7 +128,8 @@ namespace RobotTwin.CoreSim.Fmi
         /// <summary>The memory limit (MB) a job holds its processes to; 0 for none.</summary>
         public static double MemoryLimitMb(IntPtr job)
         {
-            if (!Supported || job == IntPtr.Zero) return 0;
+            if (!Supported) return LinuxMemoryHold.Of(job)?.LimitMb ?? 0;
+            if (job == IntPtr.Zero) return 0;
             int size = Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>();
             var p = Marshal.AllocHGlobal(size);
             try
@@ -134,7 +146,9 @@ namespace RobotTwin.CoreSim.Fmi
 
         public static void Release(IntPtr job)
         {
-            if (Supported && job != IntPtr.Zero) CloseHandle(job);
+            if (job == IntPtr.Zero) return;
+            if (Supported) CloseHandle(job);
+            else LinuxMemoryHold.Release(job);
         }
 
         /// <summary>Lowers this process's own token to low integrity (a process may lower, never raise, its own); false where it cannot.</summary>

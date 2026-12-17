@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **ESP32, Pico and STM32 sketches run on Linux.** The headless package builds them with g++ (the `g++-multilib` package, x64 Linux) into a 32-bit program of their own, sandboxed as on Windows (no files, network or new processes; 1 GB of memory); `long`, pointers and `size_t` have the chip's 4 bytes there. A recorded run gives the same serial text and pin times on Windows and Linux. Without the compiler the board runs without firmware and the event says what to install. [esp32-linux]
+- **FMUs on Linux.** A world or circuit exported as an FMU on Linux carries its Linux binary (`binaries/linux64`, `binaries/x86_64-linux`), and FMUs with a Linux binary run in the headless package; the exported world runs bit for bit as the engine runs it, and FMPy runs it too. [esp32-linux]
+- Scripts in a process of their own keep their memory limit on Linux: past it they get an `OutOfMemoryException` or their process is stopped, and the world goes on. [esp32-linux]
+
+### Changed
+
+- **Pico PIO registers:** one register is no longer assigned to another directly (`pio0->txf[0] = pio0->rxf[1]`); read it first (`pio0->txf[0] = (uint32_t)pio0->rxf[1]`). GCC, which builds the sketch on Linux, allows no such assignment in the SDK's register layout. [esp32-linux]
+
 ### Fixed
 
 - **A part of thin flat walls has a stress mesh.** A printed box of 120 × 80 × 40 mm with 1 mm walls, drawn or imported, had none in a render: the mesher took a wall under a seventh of its cells for a sliver and left it out. Such walls are seen now, two elements go through each, and the cells along them are chosen by the wall in renders and strength studies alike [ince-gorus]

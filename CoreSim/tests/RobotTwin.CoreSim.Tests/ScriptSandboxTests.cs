@@ -77,6 +77,29 @@ namespace SandboxProbes
             if (ctx.Time > 0.0095) while (true) { }
         }
     }
+
+    [Behavior(""Glutton"")]
+    public sealed class Glutton : WorldBehavior
+    {
+        private readonly System.Collections.Generic.List<byte[]> _kept = new System.Collections.Generic.List<byte[]>();
+
+        [Parameter(""native"")] public double Native { get; set; }
+
+        public override void OnStep(IBehaviorContext ctx, double dt)
+        {
+            const int size = 16 << 20;
+            if (Native == 0)
+            {
+                var b = new byte[size];
+                for (int i = 0; i < size; i += 4096) b[i] = 1;
+                _kept.Add(b);
+                return;
+            }
+
+            var p = System.Runtime.InteropServices.Marshal.AllocHGlobal(size);
+            for (int i = 0; i < size; i += 4096) System.Runtime.InteropServices.Marshal.WriteByte(p, i, 1);
+        }
+    }
 }";
 
         private static readonly Lazy<Assembly> Probes = new Lazy<Assembly>(() =>
@@ -145,6 +168,40 @@ namespace SandboxProbes
             int pid = box.ProcessId;
             p1.Sdk.Stop();
             Assert.Throws<ArgumentException>(() => System.Diagnostics.Process.GetProcessById(pid));   // gone with the run
+        }
+
+        [ScriptSandboxFact]
+        public void AScriptApartCannotTakeTheComputersMemory()
+        {
+            SandboxedFmuInstance.HostPath = FmuSandboxTests.Host;
+            double limit = ScriptSandbox.MemoryLimitMb;
+            ScriptSandbox.MemoryLimitMb = 300;
+            try
+            {
+                foreach (string native in new[] { "0", "1" })
+                {
+                    // 16 MB more at every step, the runtime's own memory or native: 1.6 GB if nothing held it
+                    var path = Fly(true, out var p, "Glutton", 100, new Dictionary<string, string> { ["Native"] = native });
+                    var events = p.Sdk!.DrainEvents();
+                    _out.WriteLine($"native {native}: " + string.Join("\n", events.Select(e => e.ToString()).Distinct().Take(4)));
+                    Assert.Contains(events, e => e.Level == SdkEventLevel.Error);
+                    Assert.True(path[^1].Z < path[0].Z);   // the world goes on: the body falls
+                    p.Sdk.Stop();
+                }
+            }
+            finally
+            {
+                ScriptSandbox.MemoryLimitMb = limit;
+            }
+        }
+
+        /// <summary>[esp32-linux] What Linux says of a process's memory: its own pages, not the files it maps.</summary>
+        [Fact]
+        public void AProcessesOwnMemoryIsReadFromItsPages()
+        {
+            Assert.Equal((25000L - 9000) * 4096, LinuxMemoryHold.OwnBytes("68000000 25000 9000 20 0 60000 0\n", 4096));
+            Assert.Equal(0, LinuxMemoryHold.OwnBytes("100 10 12 0 0 0 0\n", 4096));
+            Assert.Equal(-1, LinuxMemoryHold.OwnBytes("", 4096));
         }
 
         [ScriptSandboxFact]

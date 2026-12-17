@@ -31,8 +31,8 @@
 #define strncat_P strncat
 #define strcmp_P strcmp
 #define strncmp_P strncmp
-#define strcasecmp_P _stricmp
-#define strncasecmp_P _strnicmp
+#define strcasecmp_P strcasecmp
+#define strncasecmp_P strncasecmp
 #define strlen_P strlen
 #define strnlen_P strnlen
 #define strstr_P strstr
@@ -40,10 +40,14 @@
 #define snprintf_P snprintf
 #define vsnprintf_P vsnprintf
 #define printf_P printf
+#if !defined(_MSC_VER)
+#include <strings.h>
+#else
 #ifndef strcasecmp
 #define strcasecmp _stricmp
 #endif
 #ifndef strncasecmp
 #define strncasecmp _strnicmp
+#endif
 #endif
 #endif

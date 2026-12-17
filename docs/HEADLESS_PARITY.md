@@ -21,13 +21,13 @@ roadmap. When a gap closes, its row moves to "Closed".
 
 | Area | Windows | Linux | Item |
 |---|---|---|---|
-| ESP32, Pico and STM32 fast mode | The sketch is built with MSVC and loaded. | No compiler path: the board runs without firmware, and the events say why. | `esp32-linux` |
 | Chaotic results | — | With the same seed, small numerical differences can grow in a chaotic world. They are reproduced on Windows with golden traces and small nudges (`1e-9 K`, `1e-7 m`). | `per-surec` |
 
 ## Closed
 
 | Area | Closed |
 |---|---|
+| ESP32, Pico and STM32 fast mode on Linux | 17 December: the sketch is built with g++ (`g++-multilib`) into a 32-bit static program of its own and runs in its sandbox, as on Windows; the golden record gives the same serial text and pin times on both (`Esp32GoldenTests`). Exported world FMUs carry a Linux binary, imported FMUs load there, and scripts in their own process keep a 1 GB memory limit. |
 | Assembly joint | 6 December: when a `join`'s axis and point are not given they are found from the parts by the app's joint tool's rule (`JointFrames`, in the core; `ApiJoinKindTests`: the pendulum's hinge comes out as the template's). |
 | Training | 6 December: `TrainingLog(videos=…)` films the chosen episodes with `render.record` and links them in the report. |
 | Hinge and slider joints | 6 December: `world.edit` `join` `kind`, `axis`, `anchor` (`ApiJoinKindTests`: a rebuilt pendulum hinge gives the template's period within 0.2%). |

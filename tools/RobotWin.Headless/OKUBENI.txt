@@ -14,8 +14,9 @@ Linux'ta:
 Windows'ta aynı komutlar RobotWin.Headless.exe ile çalışır.
 
 Sınırlar:
-- ESP32 kodu MSVC ile bir Windows DLL'ine derlenir: Linux'ta ESP32 kartları
-  yazılımsız çalışır (devre ve fizik yine çalışır).
+- ESP32, Pico ve STM32 kodu Linux'ta g++ ile derlenir: g++-multilib gerekir
+  (Debian, Ubuntu: sudo apt install g++-multilib). Yoksa kart yazılımsız çalışır
+  ve olaylar nedenini söyler. Yalnız x64 Linux.
 - Arduino (ATmega328P) emülasyonu her yerde çalışır; hazır .hex dosyaları
   doğrudan, HEX'siz çizimler arduino-cli ile derlenerek (kurulu RobotWin
   Studio'nun derleyicisi ve AVR çekirdeği, --arduino-cli ya da PATH'teki).
@@ -31,6 +32,6 @@ Ayrıntılar: https://kinin-code-offical.github.io/robotwin-studio/
 
 ----------------------------------------------------------------------
 English: the same simulation core without a window, for batch runs, the
-automation API and CI. ESP32 sketches compile to Windows DLLs with MSVC, so on
-Linux ESP32 boards run without firmware; the ATmega328P emulator runs anywhere
+automation API and CI. On Linux ESP32, Pico and STM32 sketches build with g++
+(install g++-multilib; x64 only); the ATmega328P emulator runs anywhere
 (.hex files directly, sketches through arduino-cli). Run "./RobotWin.Headless" without arguments for the usage.

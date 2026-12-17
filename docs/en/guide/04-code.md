@@ -19,7 +19,7 @@ The code you write loads and runs on **any board** in the project or in the open
   arduino-cli core install arduino:avr
   ```
 
-- Compiling ESP32 code needs the Visual Studio C++ tools (MSVC).
+- Compiling ESP32 code needs the Visual Studio C++ tools (MSVC); in the headless package on Linux, `g++-multilib`.
 
 Details: [1. Getting started](01-getting-started.md#to-compile-your-own-code-optional).
 
@@ -244,7 +244,7 @@ Through the API, `debug.breakpoints`, `debug.state`, `debug.continue` and `debug
 
 ## How does the ESP32 work?
 
-ESP32 code (a sketch) is compiled natively on your PC with MSVC and runs in step with the circuit. The first build takes a while because the ESP32 hardware layer is built too; later builds come quickly from the cache.
+ESP32 code (a sketch) is compiled natively on your PC with MSVC (with g++ on Linux) and runs in step with the circuit. The first build takes a while because the ESP32 hardware layer is built too; later builds come quickly from the cache.
 
 Supported:
 

@@ -16,26 +16,26 @@ using Xunit.Abstractions;
 
 namespace RobotTwin.CoreSim.Tests
 {
-    /// <summary>A [Fact] that is skipped (with the reason shown) when MSVC is not installed.</summary>
+    /// <summary>A [Fact] that is skipped (with the reason shown) when the sketch compiler (MSVC, g++ on Linux) is not installed.</summary>
     public sealed class Esp32FactAttribute : FactAttribute
     {
         public Esp32FactAttribute()
         {
             if (!Esp32SketchCompiler.IsToolchainAvailable)
             {
-                Skip = "MSVC Build Tools (vcvars64.bat) not found: ESP32 sketch tests need Visual Studio 'Desktop development with C++'.";
+                Skip = "ESP32 sketch tests need the fast mode's compiler: " + Esp32SketchCompiler.MissingToolchain.English;
             }
         }
     }
 
-    /// <summary>A [Theory] skipped the same way when MSVC is not installed.</summary>
+    /// <summary>A [Theory] skipped the same way.</summary>
     public sealed class Esp32TheoryAttribute : TheoryAttribute
     {
         public Esp32TheoryAttribute()
         {
             if (!Esp32SketchCompiler.IsToolchainAvailable)
             {
-                Skip = "MSVC Build Tools (vcvars64.bat) not found: ESP32 sketch tests need Visual Studio 'Desktop development with C++'.";
+                Skip = "ESP32 sketch tests need the fast mode's compiler: " + Esp32SketchCompiler.MissingToolchain.English;
             }
         }
     }

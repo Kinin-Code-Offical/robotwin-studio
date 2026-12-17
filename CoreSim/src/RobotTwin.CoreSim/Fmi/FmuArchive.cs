@@ -35,16 +35,17 @@ namespace RobotTwin.CoreSim.Fmi
         public string? BinaryPath => BinaryFor(RuntimeInformation.ProcessArchitecture);
 
         /// <summary>
-        /// [kurulum-arm64] The FMU's 64-bit Windows binary for a processor: FMI 3.0's aarch64-windows or x86_64-windows, FMI
-        /// 2.0's win64, each taken only when its machine code is that processor's (its PE header says): an x64 binary cannot
-        /// be loaded by an ARM64 process, which runs it in the x64 FMU host instead (Fmi/Fmu3Instance.cs, FmuInstance).
+        /// [kurulum-arm64] The FMU's 64-bit binary for a processor on this system: FMI 3.0's aarch64-windows or x86_64-windows,
+        /// FMI 2.0's win64 ([esp32-linux] on Linux aarch64-linux, x86_64-linux, linux64), each taken only when its machine code
+        /// is that processor's (its PE or ELF header says): an x64 binary cannot be loaded by an ARM64 process, which on
+        /// Windows runs it in the x64 FMU host instead (Fmi/Fmu3Instance.cs, FmuInstance).
         /// </summary>
         public string? BinaryFor(Architecture processor)
         {
             if (Description.BinaryId.Length == 0) return null;
-            foreach (string platform in Description.IsFmi3 ? new[] { "aarch64-windows", "x86_64-windows" } : new[] { "win64" })
+            foreach (string platform in FmuLibrary.Platforms(Description.IsFmi3))
             {
-                string path = Path.Combine(Folder, "binaries", platform, Description.BinaryId + ".dll");
+                string path = Path.Combine(Folder, "binaries", platform, Description.BinaryId + FmuLibrary.Extension);
                 if (File.Exists(path) && MachineOf(path) == processor) return path;
             }
 
@@ -53,7 +54,8 @@ namespace RobotTwin.CoreSim.Fmi
 
         /// <summary>
         /// [kurulum-arm64] The processor a Windows DLL is built for, from its PE header (x64, ARM64, x86; ARM64EC counts as
-        /// x64, which loads it), or null when it is none of them or not a DLL.
+        /// x64, which loads it), [esp32-linux] or a 64-bit Linux library from its ELF header (x64, ARM64); null when it is none
+        /// of them.
         /// </summary>
         public static Architecture? MachineOf(string dll)
         {
@@ -61,7 +63,21 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 using var file = File.OpenRead(dll);
                 using var r = new BinaryReader(file);
-                if (file.Length < 0x40 || r.ReadUInt16() != 0x5A4D) return null;   // MZ
+                if (file.Length < 0x40) return null;
+                if (r.ReadUInt32() == 0x464C457F)   // \x7FELF
+                {
+                    if (r.ReadByte() != 2) return null;   // 64-bit
+                    file.Position = 0x12;
+                    return r.ReadUInt16() switch
+                    {
+                        0x3E => Architecture.X64,
+                        0xB7 => Architecture.Arm64,
+                        _ => (Architecture?)null,
+                    };
+                }
+
+                file.Position = 0;
+                if (r.ReadUInt16() != 0x5A4D) return null;   // MZ
                 file.Position = 0x3C;
                 int pe = r.ReadInt32();
                 if (pe <= 0 || pe + 6 > file.Length) return null;

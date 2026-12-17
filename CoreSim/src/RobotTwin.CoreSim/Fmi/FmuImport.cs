@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Fmi
             if (d.BinaryId.Length == 0)
                 throw new NotSupportedException($"{d.ModelName}: FMU'nun ne ortak benzetim ne model değişimi arabirimi var.");
             if (fmu.BinaryPath == null && fmu.BinaryFor(System.Runtime.InteropServices.Architecture.X64) == null)   // [kurulum-arm64] x64 runs in the x64 host on ARM64
-                throw new NotSupportedException($"{d.ModelName}: FMU'da 64 bit Windows ikilisi yok (binaries/{(d.IsFmi3 ? "x86_64-windows" : "win64")}/{d.BinaryId}.dll).");
+                throw new NotSupportedException($"{d.ModelName}: FMU'da {FmuLibrary.X64Platform(d.IsFmi3)} ikilisi yok (binaries/{FmuLibrary.X64Platform(d.IsFmi3)}/{d.BinaryId}{FmuLibrary.Extension}).");
             if (!d.Inputs.Concat(d.Outputs).Any(Numeric))
                 throw new NotSupportedException($"{d.ModelName}: FMU'nun sayısal girişi ya da çıkışı yok; devreye bağlanacak bir şey yok.");
 

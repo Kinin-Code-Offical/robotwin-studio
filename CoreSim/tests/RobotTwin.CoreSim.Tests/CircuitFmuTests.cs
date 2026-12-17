@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Tests
     {
         public FmuRuntimeFactAttribute()
         {
-            if (!File.Exists(CircuitFmuTests.RuntimeDll)) Skip = "FMU çalışma zamanı derlenmemiş (tools/scripts/build_fmu_runtime.ps1).";
+            if (!File.Exists(CircuitFmuTests.RuntimeDll)) Skip = "FMU çalışma zamanı derlenmemiş (tools/scripts/build_fmu_runtime.ps1, .sh).";
         }
     }
 
@@ -24,7 +24,8 @@ namespace RobotTwin.CoreSim.Tests
 
         public CircuitFmuTests(ITestOutputHelper output) => _out = output;
 
-        internal static string RuntimeDll => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.FmuRuntime", "Release", "net10.0", "win-x64", "publish", "robotwin_fmu.dll"));
+        internal static string RuntimeDll => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.FmuRuntime", "Release", "net10.0",
+            OperatingSystem.IsWindows() ? "win-x64" : "linux-x64", "publish", OperatingSystem.IsWindows() ? "robotwin_fmu.dll" : "robotwin_fmu.so"));
 
         /// <summary>VIN (an input label) → 1 kΩ → VOUT (an output label) → 1 µF → GND: a 1 ms low-pass.</summary>
         private static Schematic LowPass()

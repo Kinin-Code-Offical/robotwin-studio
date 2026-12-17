@@ -12,6 +12,25 @@
 #else
 #define RW_NOINLINE __attribute__((noinline))
 #endif
+#include "rw_crt.h"
+
+/* a function the C library declares too (random): its exception specification */
+#ifndef RW_NOTHROW
+#ifdef __THROW
+#define RW_NOTHROW __THROW
+#else
+#define RW_NOTHROW
+#endif
+#endif
+
+/* [esp32-linux] a plain counter per thread: GCC's C++ thread_local would go through a wrapper call at every sketch line */
+#ifndef RW_THREAD_LOCAL
+#if defined(_MSC_VER)
+#define RW_THREAD_LOCAL thread_local
+#else
+#define RW_THREAD_LOCAL __thread
+#endif
+#endif
 
 namespace rw {
 

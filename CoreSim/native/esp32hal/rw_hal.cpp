@@ -1536,7 +1536,7 @@ long random(long howsmall, long howbig) {
     return random(howbig - howsmall) + howsmall;
 }
 
-long random(void) { return (long)(random32() & 0x7FFFFFFFu); }
+long random(void) RW_NOTHROW { return (long)(random32() & 0x7FFFFFFFu); }
 
 void randomSeed(unsigned long seed) {
     if (seed != 0) seed_random(seed);

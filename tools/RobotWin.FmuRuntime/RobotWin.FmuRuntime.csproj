@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- [fmu-export] The binary of a circuit exported as an FMU: RobotWin's solver compiled with NativeAOT into one DLL with
-       the FMI 2.0 co-simulation functions. Published once (tools/scripts/build_fmu_runtime.ps1); the Studio copies it into
+       the FMI 2.0 and 3.0 functions (robotwin_fmu.dll; on Linux robotwin_fmu.so). Published once (tools/scripts/build_fmu_runtime.ps1, .sh on Linux); the Studio copies it into
        every exported FMU under the model's identifier. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -14,7 +14,8 @@
     <!-- the runtime with the December 2026 security fixes, whatever SDK restores it; and no packs of frameworks it has no use for -->
     <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <InvariantGlobalization>true</InvariantGlobalization>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <OptimizationPreference>Speed</OptimizationPreference>

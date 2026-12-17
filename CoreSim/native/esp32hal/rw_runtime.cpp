@@ -5,9 +5,9 @@
  * Execution model
  * ---------------
  * Every sketch task (loopTask running setup()/loop(), FreeRTOS tasks and the
- * system task that runs interrupt handlers and timer callbacks) is a Win32
- * thread, but only one of them - or the host - runs at any moment: control is
- * handed over like a baton under one critical section. Simulated time g_now is
+ * system task that runs interrupt handlers and timer callbacks) is an operating
+ * system thread (rw_os.h), but only one of them - or the host - runs at any moment:
+ * control is handed over like a baton under one lock. Simulated time g_now is
  * shared (one CPU). The host calls rw_run_until(t); tasks then run until all of
  * them are blocked past t (delay, waits) or their charged execution time passes
  * t, at which point the host gets the baton back and steps the circuit.
@@ -16,11 +16,7 @@
  * baton for longer than rw_config.watchdog_ms of wall-clock time,
  * rw_run_until() reports RW_STATUS_WATCHDOG and rw_stop() removes the thread.
  */
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#include <process.h>
-#include <malloc.h>
+#include "rw_os.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -34,12 +30,16 @@ void rw_core1_main();   // [rp2040] rw_rp2040.cpp
 bool rw_has_core1();
 #endif
 
+#ifdef _WIN32
 #define RW_EXPORT extern "C" __declspec(dllexport)
+#else
+#define RW_EXPORT extern "C"   // [esp32-linux] linked with the sketch host into one program
+#endif
 
 void setup(void);
 void loop(void);
 
-extern thread_local uint32_t rw_pending_cycles;   // [h-esp32-hesap-zamani] defined below, outside rw
+extern RW_THREAD_LOCAL uint32_t rw_pending_cycles;   // [h-esp32-hesap-zamani] defined below, outside rw
 
 namespace rw {
 
@@ -55,8 +55,8 @@ struct AbortSketch {};
 struct TaskExit {};
 
 struct Task {
-    HANDLE thread = nullptr;
-    CONDITION_VARIABLE cv;
+    os::Thread thread;
+    os::Cond cv;
     bool go = false;
     bool finished = false;
     bool kill = false;
@@ -72,27 +72,26 @@ struct Task {
     void (*fn)(void*) = nullptr;
     void* arg = nullptr;
     char name[32] = {0};
-    volatile LONG in_api = 0;
+    os::Counter in_api = 0;
     uint32_t notify[2] = {0, 0};  // FreeRTOS task notification: value, pending
     uint64_t pending_cycles = 0;  // [h-esp32-hesap-zamani] the sketch's own computing, not charged yet (cycles)
     uint64_t api_at = 0;          // [h-esp32-hesap-zamani] simulated time of its last Arduino call (its task watchdog's feed)
 };
 
-INIT_ONCE g_init_once = INIT_ONCE_STATIC_INIT;
-CRITICAL_SECTION g_cs;
-CONDITION_VARIABLE g_host_cv;
+os::Once g_init_once = RW_ONCE_INIT;
+os::Mutex g_cs;
+os::Cond g_host_cv;
 
-BOOL CALLBACK init_sched(PINIT_ONCE, PVOID, PVOID*) {
-    InitializeCriticalSection(&g_cs);
-    InitializeConditionVariable(&g_host_cv);
-    return TRUE;
+void init_sched() {
+    g_cs.init();
+    g_host_cv.init();
 }
 
-void sched_init() { InitOnceExecuteOnce(&g_init_once, init_sched, nullptr, nullptr); }
+void sched_init() { g_init_once.run(init_sched); }
 
 struct Lock {
-    Lock() { sched_init(); EnterCriticalSection(&g_cs); }
-    ~Lock() { LeaveCriticalSection(&g_cs); }
+    Lock() { sched_init(); g_cs.lock(); }
+    ~Lock() { g_cs.unlock(); }
     Lock(const Lock&) = delete;
     Lock& operator=(const Lock&) = delete;
 };
@@ -114,7 +113,7 @@ uint64_t g_limit = 0;
 uint64_t g_seq = 0;
 uint64_t g_preempt_at = UINT64_MAX;
 bool g_preempt_hint = false;
-volatile LONGLONG g_last_api_tick = 0;
+os::Counter64 g_last_api_tick = 0;
 int g_status = RW_STATUS_OK;
 char g_status_msg[2048];
 thread_local Task* t_self = nullptr;
@@ -128,7 +127,7 @@ int g_next_event_id = 1;
 bool g_irq_enabled = true;
 uint64_t g_sys_due = UINT64_MAX;
 
-inline void touch_watchdog() { InterlockedExchange64(&g_last_api_tick, (LONGLONG)GetTickCount64()); }
+inline void touch_watchdog() { os::set(&g_last_api_tick, (long long)os::tick_ms()); }
 
 void update_sys_due() {
     uint64_t due = UINT64_MAX;
@@ -176,7 +175,7 @@ void hand_to(Task* next) {
     if (!next) {
         g_running = nullptr;
         g_host_turn = true;
-        WakeConditionVariable(&g_host_cv);
+        g_host_cv.wake();
         return;
     }
 
@@ -186,11 +185,11 @@ void hand_to(Task* next) {
     compute_preempt_at(next);
     g_running = next;
     next->go = true;
-    WakeConditionVariable(&next->cv);
+    next->cv.wake();
 }
 
 void wait_turn(Task* t) {
-    while (!t->go && !g_stopping) SleepConditionVariableCS(&t->cv, &g_cs, INFINITE);
+    while (!t->go && !g_stopping) t->cv.wait(g_cs);
     t->go = false;
     if (g_stopping) throw AbortSketch();
     touch_watchdog();
@@ -237,37 +236,10 @@ void report_crash(const Task* t, const char* what) {
            (double)(g_now - config.time_origin_ns) * 1e-9);
 }
 
-int seh_filter(Task* t, EXCEPTION_POINTERS* ep) {
-    DWORD code = ep->ExceptionRecord->ExceptionCode;
-    if (code == 0xE06D7363) return EXCEPTION_CONTINUE_SEARCH;  // C++ exception: handled by catch blocks
+void on_fault(Task* t, const os::FaultInfo& f) {
     char what[512];
-    switch (code) {
-    case EXCEPTION_ACCESS_VIOLATION: {
-        ULONG_PTR kind = ep->ExceptionRecord->NumberParameters > 1 ? ep->ExceptionRecord->ExceptionInformation[0] : 0;
-        ULONG_PTR addr = ep->ExceptionRecord->NumberParameters > 1 ? ep->ExceptionRecord->ExceptionInformation[1] : 0;
-        snprintf(what, sizeof what,
-                 "Guru Meditation Error: Core  1 panic'ed (%s). Exception was unhandled.\r\nEXCVADDR: 0x%08llx",
-                 kind == 1 ? "StoreProhibited" : kind == 8 ? "InstrFetchProhibited" : "LoadProhibited",
-                 (unsigned long long)addr);
-        break;
-    }
-    case EXCEPTION_INT_DIVIDE_BY_ZERO:
-        snprintf(what, sizeof what, "Guru Meditation Error: Core  1 panic'ed (IntegerDivideByZero). Exception was unhandled.");
-        break;
-    case EXCEPTION_STACK_OVERFLOW:
-        snprintf(what, sizeof what, "***ERROR*** A stack overflow in task %s has been detected.", t ? t->name : "?");
-        break;
-    case EXCEPTION_ILLEGAL_INSTRUCTION:
-    case EXCEPTION_PRIV_INSTRUCTION:
-        snprintf(what, sizeof what, "Guru Meditation Error: Core  1 panic'ed (IllegalInstruction). Exception was unhandled.");
-        break;
-    default:
-        snprintf(what, sizeof what, "Guru Meditation Error: Core  1 panic'ed (Unhandled exception 0x%08lX).", (unsigned long)code);
-        break;
-    }
-
+    os::describe(f, t ? t->name : "?", what, sizeof what);
     report_crash(t, what);
-    return EXCEPTION_EXECUTE_HANDLER;
 }
 
 void run_task_cpp(Task* t) {
@@ -288,79 +260,28 @@ void run_task_cpp(Task* t) {
     }
 }
 
-void run_task_seh(Task* t) {
-    __try {
-        run_task_cpp(t);
-    } __except (seh_filter(t, GetExceptionInformation())) {
-        if (GetExceptionCode() == EXCEPTION_STACK_OVERFLOW) _resetstkoflw();
-    }
-}
-
-unsigned __stdcall task_entry(void* p) {
+RW_THREAD_ENTRY task_entry(void* p) {
     Task* t = static_cast<Task*>(p);
     t_self = t;
-    run_task_seh(t);
+    if (!os::guarded(run_task_cpp, t, &t->in_api, on_fault)) RW_THREAD_RETURN;   // ended from outside: rw_stop() waits for it
     Lock l;
     t->finished = true;
     if (g_running == t && !g_stopping) {
         if (g_crashed) {
             g_running = nullptr;
             g_host_turn = true;
-            WakeConditionVariable(&g_host_cv);
+            g_host_cv.wake();
         } else {
             hand_to(pick_next());
         }
     }
 
-    return 0;
-}
-
-void hijacked_exit() { _endthreadex(0xDEAD); }
-
-/* Removes a thread that does not stop cooperatively (it is spinning in sketch code). */
-void force_exit(Task* t) {
-    for (int attempt = 0; attempt < 100; attempt++) {
-        if (WaitForSingleObject(t->thread, 0) == WAIT_OBJECT_0) return;
-        if (SuspendThread(t->thread) == (DWORD)-1) break;
-        if (t->in_api == 0) {
-            CONTEXT ctx;
-            memset(&ctx, 0, sizeof ctx);
-            ctx.ContextFlags = CONTEXT_CONTROL;
-            if (GetThreadContext(t->thread, &ctx)) {
-                // Redirect it to _endthreadex so the CRT and the CLR see a normal thread exit.
-#if defined(_M_ARM64)
-                // [kurulum-arm64] ARM64: the stack stays 16-byte aligned (a call pushes no return address; it is in LR)
-                ctx.Sp = (ctx.Sp - 1024) & ~(DWORD64)15;
-                ctx.Pc = (DWORD64)(void*)&hijacked_exit;
-                ctx.Lr = 0;
-#else
-                DWORD64 sp = ((ctx.Rsp - 1024) & ~(DWORD64)15) - 8;
-                ctx.Rsp = sp;
-                ctx.Rip = (DWORD64)(void*)&hijacked_exit;
-#endif
-                if (SetThreadContext(t->thread, &ctx)) {
-                    ResumeThread(t->thread);
-                    if (WaitForSingleObject(t->thread, 2000) == WAIT_OBJECT_0) return;
-                    SuspendThread(t->thread);
-                }
-            }
-
-            TerminateThread(t->thread, 0xDEAD);
-            WaitForSingleObject(t->thread, 2000);
-            return;
-        }
-
-        ResumeThread(t->thread);
-        WaitForSingleObject(t->thread, 20);
-    }
-
-    TerminateThread(t->thread, 0xDEAD);
-    WaitForSingleObject(t->thread, 2000);
+    RW_THREAD_RETURN;
 }
 
 Task* new_task(void (*fn)(void*), const char* name, int prio, bool is_sys) {
     Task* t = new Task();
-    InitializeConditionVariable(&t->cv);
+    t->cv.init();
     t->fn = fn;
     t->prio = prio;
     t->is_sys = is_sys;
@@ -368,12 +289,7 @@ Task* new_task(void (*fn)(void*), const char* name, int prio, bool is_sys) {
     t->api_at = g_now;
     strncpy_s(t->name, sizeof t->name, name ? name : "task", _TRUNCATE);
     g_tasks.push_back(t);
-    uintptr_t h = _beginthreadex(nullptr, 1u << 20, task_entry, t, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
-    t->thread = reinterpret_cast<HANDLE>(h);
-    if (!t->thread) {
-        t->finished = true;
-    }
-
+    if (!t->thread.start(task_entry, t)) t->finished = true;
     return t;
 }
 
@@ -435,28 +351,32 @@ void sys_task_main(void*) {
 std::vector<int> g_log_once_keys;
 
 /* ----------------------------------------------------------------- private heap */
-HANDLE g_heap = nullptr;
+os::Heap g_heap;
+bool g_heap_open = false;
 bool g_heap_dead = false;
-volatile LONG64 g_heap_bytes = 0;
+os::Counter64 g_heap_bytes = 0;
 
 void destroy_heap() {
     g_heap_dead = true;
-    if (g_heap) HeapDestroy(g_heap);
-    g_heap = nullptr;
+    g_heap_open = false;
+    g_heap.destroy();
 }
 
-HANDLE heap() {
-    if (!g_heap && !g_heap_dead) {
-        HANDLE h = HeapCreate(0, 0, 0);
-        if (InterlockedCompareExchangePointer(&g_heap, h, nullptr) != nullptr) {
-            HeapDestroy(h);
-        } else {
-            atexit(destroy_heap);
-        }
+bool heap() {
+    if (!g_heap_open && !g_heap_dead) {
+        if (g_heap.open()) atexit(destroy_heap);
+        g_heap_open = true;
     }
 
-    return g_heap;
+    return g_heap_open;
 }
+
+/* [esp32-linux] A hung task is not ended while it holds the heap's lock. */
+struct HeapScope {
+    Task* t;
+    HeapScope() : t(t_self) { if (t) os::increment(&t->in_api); }
+    ~HeapScope() { if (t) os::decrement(&t->in_api); }
+};
 
 uint64_t g_rng = 0x9E3779B97F4A7C15ull;
 
@@ -592,13 +512,13 @@ void* current_task() { return t_self ? t_self : g_loop; }
 
 ApiScope::ApiScope() {
     Task* t = t_self;
-    if (t) InterlockedIncrement(&t->in_api);
+    if (t) os::increment(&t->in_api);
     touch_watchdog();
 }
 
 ApiScope::~ApiScope() {
     Task* t = t_self;
-    if (t) InterlockedDecrement(&t->in_api);
+    if (t) os::decrement(&t->in_api);
     touch_watchdog();
 }
 
@@ -752,27 +672,28 @@ uint32_t random32() {
 void seed_random(uint64_t seed) { g_rng = seed ? seed : 0x9E3779B97F4A7C15ull; }
 
 void* heap_alloc(size_t n) {
-    HANDLE h = heap();
-    if (!h) return (malloc)(n ? n : 1);
-    void* p = HeapAlloc(h, 0, n ? n : 1);
-    if (p) InterlockedAdd64(&g_heap_bytes, (LONG64)HeapSize(h, 0, p));
+    if (!heap()) return (malloc)(n ? n : 1);
+    HeapScope scope;
+    void* p = g_heap.alloc(n ? n : 1);
+    if (p) os::add(&g_heap_bytes, (long long)g_heap.size(p));
     return p;
 }
 
 void* heap_realloc(void* p, size_t n) {
     if (!p) return heap_alloc(n);
-    HANDLE h = heap();
-    if (!h) return nullptr;
-    LONG64 before = (LONG64)HeapSize(h, 0, p);
-    void* q = HeapReAlloc(h, 0, p, n ? n : 1);
-    if (q) InterlockedAdd64(&g_heap_bytes, (LONG64)HeapSize(h, 0, q) - before);
+    if (!heap()) return nullptr;
+    HeapScope scope;
+    long long before = (long long)g_heap.size(p);
+    void* q = g_heap.resize(p, n ? n : 1);
+    if (q) os::add(&g_heap_bytes, (long long)g_heap.size(q) - before);
     return q;
 }
 
 void heap_free(void* p) {
-    if (!p || g_heap_dead || !g_heap) return;
-    InterlockedAdd64(&g_heap_bytes, -(LONG64)HeapSize(g_heap, 0, p));
-    HeapFree(g_heap, 0, p);
+    if (!p || g_heap_dead || !g_heap_open) return;
+    HeapScope scope;
+    os::add(&g_heap_bytes, -(long long)g_heap.size(p));
+    g_heap.release(p);
 }
 
 size_t heap_in_use() { return (size_t)(g_heap_bytes > 0 ? g_heap_bytes : 0); }
@@ -950,9 +871,9 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
     touch_watchdog();
     hand_to(next);
     while (!g_host_turn) {
-        SleepConditionVariableCS(&g_host_cv, &g_cs, 50);
+        g_host_cv.wait_ms(g_cs, 50);
         if (g_host_turn) break;
-        ULONGLONG idle = GetTickCount64() - (ULONGLONG)g_last_api_tick;
+        uint64_t idle = os::tick_ms() - (uint64_t)g_last_api_tick;
         if (idle > config.watchdog_ms) {
             g_hung = true;
             Task* t = g_running;
@@ -1006,19 +927,19 @@ RW_EXPORT void rw_stop(void) {
         Lock l;
         g_stopping = true;
         g_stopping_flag = true;
-        for (Task* t : g_tasks) WakeConditionVariable(&t->cv);
+        for (Task* t : g_tasks) t->cv.wake();
     }
 
     for (Task* t : g_tasks) {
-        if (t == hung || !t->thread) continue;
-        if (WaitForSingleObject(t->thread, 3000) != WAIT_OBJECT_0) force_exit(t);
+        if (t == hung || !t->thread.valid()) continue;
+        if (!t->thread.join(3000)) t->thread.kill(&t->in_api);
     }
 
-    if (hung && hung->thread) force_exit(hung);
+    if (hung && hung->thread.valid()) hung->thread.kill(&hung->in_api);
 
     Lock l;
     for (Task* t : g_tasks) {
-        if (t->thread) CloseHandle(t->thread);
+        t->thread.close();
         delete t;
     }
 
@@ -1066,7 +987,7 @@ static int g_break_where = 0;
    task and charged with its next Arduino call, or once it reaches 10 µs of the chip's time on its own (a loop that calls
    nothing still moves the clock, lets the other tasks and the interrupts run, and can be preempted). */
 static const uint64_t kChargeEveryCycles = 2400;
-thread_local uint32_t rw_pending_cycles = 0;   // where the sketch's lines add their cycles (Arduino.h's RW_COST)
+RW_THREAD_LOCAL uint32_t rw_pending_cycles = 0;   // where the sketch's lines add their cycles (Arduino.h's RW_COST)
 
 void rw_line(int where);   // C++: see Arduino.h (a stop leaves by an exception)
 
@@ -1089,7 +1010,7 @@ void rw_cost(uint32_t cycles) {
     t->wake = g_now;
     g_running = nullptr;
     g_host_turn = true;
-    WakeConditionVariable(&g_host_cv);
+    g_host_cv.wake();
     t->in_api++;
     wait_turn(t);
     t->in_api--;
@@ -1112,7 +1033,7 @@ void rw_line(int where) {
     t->wake = g_now;          // ready again the moment the chip is resumed
     g_running = nullptr;
     g_host_turn = true;
-    WakeConditionVariable(&g_host_cv);
+    g_host_cv.wake();
     t->in_api++;
     wait_turn(t);
     t->in_api--;

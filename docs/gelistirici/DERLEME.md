@@ -102,7 +102,7 @@ Pencere Windows'un uygulamalar için açık ya da koyu ayarını (başlık çubu
 | `RobotWinStudio-<sürüm>-<bileşen>.files` | `packs` girdisinde: bileşenin dosyaları, her biri `sha256<TAB>boyut<TAB>yol`; sonraki sürümün fark paketi buna göre yapılır |
 | `RobotWinStudio-<sürüm>-win-x64-portable.zip` | Kurulumsuz tam uygulama klasörü: açın ve çalıştırın |
 | `RobotWin-Headless-<sürüm>-win-x64.zip` | Ekransız simülatör ve otomasyon sunucusu, Windows |
-| `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` | Ekransız simülatör ve otomasyon sunucusu, Linux (ESP32 kartları orada yazılımsız çalışır: çizimler Windows DLL'ine derlenir) |
+| `RobotWin-Headless-<sürüm>-linux-x64.tar.gz` | Ekransız simülatör ve otomasyon sunucusu, Linux (ESP32, Pico ve STM32 çizimleri g++ ile derlenir; `g++-multilib` gerekir) |
 | `SHA256SUMS.txt` | Her dosyanın SHA-256 özeti |
 | `SHA256SUMS.txt.sig` | Özet listesinin imzası (güncelleyici bununla doğrular) |
 

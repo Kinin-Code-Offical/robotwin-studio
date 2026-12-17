@@ -97,6 +97,7 @@ namespace RobotTwin.CoreSim.Fmi
                 start.Environment["TEMP"] = low;
             }
 
+            SandboxSecurity.Prepare(start, MemoryLimitMb);
             _process = Process.Start(start) ?? throw new InvalidOperationException("the FMU host did not start");
             _job = SandboxSecurity.Confine(_process, MemoryLimitMb);   // its memory held, and killed with this process
             _answers = new LineReader(_process.StandardOutput, "FMU sandbox " + _process.Id);   // read off the thread pool
@@ -137,7 +138,9 @@ namespace RobotTwin.CoreSim.Fmi
                 _dead = true;
                 _process.WaitForExit(2000);
                 string code = _process.HasExited ? "0x" + _process.ExitCode.ToString("X8", CultureInfo.InvariantCulture) : "?";
-                string message = $"the FMU's process ended during {request["op"]} (exit code {code})";
+                string message = SandboxSecurity.MemoryExceeded(_job)
+                    ? $"the FMU's process held more than {JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture)} MB and was stopped during {request["op"]}"
+                    : $"the FMU's process ended during {request["op"]} (exit code {code})";
                 lock (Messages) Messages.Add("[ölümcül] " + message);
                 throw new FmuSandboxCrashedException(message);
             }

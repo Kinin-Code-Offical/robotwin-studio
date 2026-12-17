@@ -147,7 +147,7 @@ namespace RobotTwin.CoreSim.Fmi
         /// <summary>
         /// Packs the FMU: the description, the schematic and its ports in resources, and <paramref name="runtimeDll"/> (the
         /// NativeAOT runtime, which answers FMI 2.0 and 3.0 alike) as the binary under the model's identifier, where the version
-        /// asked looks for it (binaries/win64 for 2.0, binaries/x86_64-windows for 3.0).
+        /// asked looks for it (<see cref="AddRuntime"/>).
         /// </summary>
         public static byte[] Export(Schematic schematic, string modelName, string runtimeDll, double step = 1e-4, int fmiVersion = 2)
         {
@@ -169,10 +169,30 @@ namespace RobotTwin.CoreSim.Fmi
                 Text("modelDescription.xml", fmiVersion == 3 ? ModelDescription3(iface, id, described) : ModelDescription(iface, id, described));
                 Text("resources/circuit.json", schematic.ToJson());
                 Text("resources/interface.json", JsonSerializer.Serialize(iface, new JsonSerializerOptions { WriteIndented = true }));
-                zip.CreateEntryFromFile(runtimeDll, fmiVersion == 3 ? $"binaries/x86_64-windows/{id}.dll" : $"binaries/win64/{id}.dll");
+                AddRuntime(zip, runtimeDll, id, fmiVersion);
             }
 
             return ms.ToArray();
+        }
+
+        /// <summary>
+        /// [esp32-linux] The runtime as the FMU's binary where FMI looks for it: a .dll under binaries/win64 (2.0) or
+        /// binaries/x86_64-windows (3.0), a .so under binaries/linux64 or binaries/x86_64-linux; the other system's build,
+        /// when it lies beside the one given (robotwin_fmu.dll and robotwin_fmu.so), goes in too, so the FMU runs on both.
+        /// </summary>
+        internal static void AddRuntime(ZipArchive zip, string runtime, string id, int fmiVersion)
+        {
+            string stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(runtime)) ?? ".", Path.GetFileNameWithoutExtension(runtime));
+            bool any = false;
+            foreach (var (ext, fmi2, fmi3) in new[] { (".dll", "win64", "x86_64-windows"), (".so", "linux64", "x86_64-linux") })
+            {
+                string path = string.Equals(Path.GetExtension(runtime), ext, StringComparison.OrdinalIgnoreCase) ? runtime : stem + ext;
+                if (!File.Exists(path)) continue;
+                zip.CreateEntryFromFile(path, $"binaries/{(fmiVersion == 3 ? fmi3 : fmi2)}/{id}{ext}");
+                any = true;
+            }
+
+            if (!any) throw new FileNotFoundException("the FMU runtime is not a .dll or a .so", runtime);
         }
     }
 

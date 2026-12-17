@@ -19,7 +19,7 @@ Yazdığınız kodu projedeki ya da açık dünyadaki **herhangi bir karta** (Ar
   arduino-cli core install arduino:avr
   ```
 
-- ESP32 kodu derlemek için Visual Studio C++ araçları (MSVC) kurulu olmalıdır.
+- ESP32 kodu derlemek için Visual Studio C++ araçları (MSVC) kurulu olmalıdır; Linux'taki başsız pakette `g++-multilib`.
 
 Ayrıntılar: [1. Başlarken](01-baslarken.md#kendi-kodunuzu-derlemek-için-isteğe-bağlı).
 
@@ -244,7 +244,7 @@ API'de `debug.breakpoints`, `debug.state`, `debug.continue` ve `debug.step` ayn�
 
 ## ESP32 nasıl çalışır?
 
-ESP32 kodu (çizim) bilgisayarınızda MSVC ile yerel olarak derlenir ve devreyle eş zamanlı çalışır. İlk derleme biraz uzun sürer, çünkü ESP32 donanım katmanı da kurulur; sonraki derlemeler önbellekten hızlı gelir.
+ESP32 kodu (çizim) bilgisayarınızda MSVC ile (Linux'ta g++ ile) yerel olarak derlenir ve devreyle eş zamanlı çalışır. İlk derleme biraz uzun sürer, çünkü ESP32 donanım katmanı da kurulur; sonraki derlemeler önbellekten hızlı gelir.
 
 Desteklenenler:
 

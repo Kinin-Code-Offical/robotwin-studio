@@ -18,10 +18,16 @@ void noop_serial_event() {}
 }  // namespace
 
 /* serialEvent()/serialEvent1()/serialEvent2() are optional in the sketch (weak in the core). */
+void rw_default_serial_event() { noop_serial_event(); }
+#if defined(_MSC_VER)
 #pragma comment(linker, "/alternatename:?serialEvent@@YAXXZ=?rw_default_serial_event@@YAXXZ")
 #pragma comment(linker, "/alternatename:?serialEvent1@@YAXXZ=?rw_default_serial_event@@YAXXZ")
 #pragma comment(linker, "/alternatename:?serialEvent2@@YAXXZ=?rw_default_serial_event@@YAXXZ")
-void rw_default_serial_event() { noop_serial_event(); }
+#else
+void serialEvent() __attribute__((weak, alias("_Z23rw_default_serial_eventv")));
+void serialEvent1() __attribute__((weak, alias("_Z23rw_default_serial_eventv")));
+void serialEvent2() __attribute__((weak, alias("_Z23rw_default_serial_eventv")));
+#endif
 
 /* every port's object, for the bytes the host brings ([stm32] the sketch declares USART2/3's) */
 static HardwareSerial* g_port[3];

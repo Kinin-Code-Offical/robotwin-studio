@@ -34,7 +34,7 @@ The xUnit project is `CoreSim/tests/RobotTwin.CoreSim.Tests`. It needs no UI and
 
 The Studio's own tests are in `Studio/RobotWin.Studio.Tests` (WPF-free parts linked in). `SolverCostsTests` checks the performance overlay's solver table (costs per simulated second, shares, the run's speed) and that every solver name has its English. `LangTests` checks the language packs: exact texts, patterns, joined texts, column-aligned readouts, sketch lines, two-language search, and that every Turkish label in the Studio's XAML has its English (`EveryXamlLabelHasItsEnglish`), so a label added without one fails the build's tests.
 
-ESP32 tests compile real sketches with MSVC. On a machine without the Visual Studio C++ tools (`vcvars64.bat` not found) they are reported as **skipped**, not failed.
+ESP32 tests compile real sketches with MSVC, on Linux with g++. On a machine without the Visual Studio C++ tools (`vcvars64.bat` not found), or on Linux without `g++-multilib`, they are reported as **skipped**, not failed. `Esp32GoldenTests` compares a run with the record made on Windows (`Fixtures/esp32-golden.json`; `RW_ESP32_GOLDEN=record` writes it again).
 
 ## Test templates
 

@@ -35,7 +35,7 @@ xUnit projesi `CoreSim/tests/RobotTwin.CoreSim.Tests`'tir. Arayüz ve dış ara�
 
 Studio'nun kendi testleri `Studio/RobotWin.Studio.Tests` içindedir (WPF'siz parçalar bağlanır). `SolverCostsTests` performans göstergesinin çözücü tablosunu (simülasyon saniyesi başına maliyet, paylar, çalışma hızı) ve her çözücü adının İngilizcesinin olmasını denetler. `LangTests` dil paketlerini denetler: tam metinler, kalıplar, birleşik metinler, sütun hizalı ölçümler, eskiz satırları, iki dilli arama ve Studio'nun XAML'ındaki her Türkçe etiketin İngilizcesinin olması (`EveryXamlLabelHasItsEnglish`). Böylece İngilizcesi olmadan eklenen bir etiket testlerde yakalanır.
 
-ESP32 testleri gerçek çizimleri MSVC ile derler. Visual Studio C++ araçları olmayan bir makinede (`vcvars64.bat` bulunamazsa) başarısız değil **atlandı** olarak raporlanır.
+ESP32 testleri gerçek çizimleri MSVC ile, Linux'ta g++ ile derler. Visual Studio C++ araçları olmayan bir makinede (`vcvars64.bat` bulunamazsa) ya da `g++-multilib` olmayan bir Linux'ta başarısız değil **atlandı** olarak raporlanır. `Esp32GoldenTests` bir koşuyu Windows'ta yapılmış kayıtla karşılaştırır (`Fixtures/esp32-golden.json`; `RW_ESP32_GOLDEN=record` yeniden yazar).
 
 ## Test şablonları
 

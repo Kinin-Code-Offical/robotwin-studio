@@ -402,7 +402,7 @@ Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapma
 
    Kurulumun indirdiği bileşenler (`RobotWinStudio-<sürüm>-app.rwpack`, `-dotnet.rwpack`, `-arduino.rwpack`, `-occt.rwpack`: uygulama, kendi .NET 10'u, Arduino derleyicisi, STEP / IGES desteği) [kurulum paketleri](https://github.com/Kinin-Code-Offical/robotwin-studio/releases/tag/packs) girdisindedir; kurulum dosyasının yanına konunca kurulum internetsiz yapılır.
 
-   Grafik arayüz Windows içindir; Linux'ta simülasyon çekirdeği ekransız çalışır (ESP32 kodu orada derlenemez).
+   Grafik arayüz Windows içindir; Linux'ta simülasyon çekirdeği ekransız çalışır (ESP32 kodu orada g++ ile derlenir, `g++-multilib` gerekir).
 2. Çalıştırın. Sihirbazın ilk sayfasında **dili** (sihirbazın ve uygulamanın dili) ve **kurulum türünü** seçin:
    - **Tam** (önerilen): uygulama, kendi .NET 10'u, Arduino derleyicisi ve STEP / IGES desteği; her şey kurulur kurulmaz internetsiz çalışır.
    - **Hafif**: yalnız uygulama; bilgisayardaki .NET 10 Masaüstü Çalışma Zamanı'nı kullanır (yoksa kendi kopyasını ekler). Derleyici ve STEP / IGES sonradan eklenebilir.

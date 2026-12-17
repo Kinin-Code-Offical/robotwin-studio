@@ -187,7 +187,7 @@ namespace RobotTwin.CoreSim.Tests
             string json;
             using (var zip = System.IO.Compression.ZipFile.OpenRead((string)res["path"]!))
             {
-                Assert.NotNull(zip.GetEntry("binaries/x86_64-windows/" + (string)res["identifier"]! + ".dll"));
+                Assert.NotNull(zip.GetEntry((OperatingSystem.IsWindows() ? "binaries/x86_64-windows/" : "binaries/x86_64-linux/") + (string)res["identifier"]! + (OperatingSystem.IsWindows() ? ".dll" : ".so")));
                 using var reader = new StreamReader(zip.GetEntry("resources/world.json")!.Open());
                 json = reader.ReadToEnd();
             }

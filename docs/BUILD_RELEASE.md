@@ -92,7 +92,7 @@ Offline installation: put the version's `.rwpack` files (from the `packs` releas
 | `RobotWinStudio-<version>-<component>.files` | In the `packs` release: the component's files, each `sha256<TAB>size<TAB>path`; the next release's delta packs are made against it |
 | `RobotWinStudio-<version>-win-x64-portable.zip` | The full app as a folder: unzip and run |
 | `RobotWin-Headless-<version>-win-x64.zip` | Headless simulator and automation server, Windows |
-| `RobotWin-Headless-<version>-linux-x64.tar.gz` | Headless simulator and automation server, Linux (ESP32 boards run without firmware there: sketches compile to Windows DLLs) |
+| `RobotWin-Headless-<version>-linux-x64.tar.gz` | Headless simulator and automation server, Linux (ESP32, Pico and STM32 sketches build with g++; `g++-multilib` needed) |
 | `SHA256SUMS.txt` | SHA-256 of every file |
 
 The in-app updater downloads the setup and runs it on the installed copy (`/S /PASSIVE`, the same folder, kind and choices); the setup then downloads the components that copy has. For a release with components it shows the setup plus those components as the update's size, a component with a delta pack from the installed version at that pack's size. Releases up to 1.6 had two installers (the full one, plain or `-tam.exe`, and `-lite.exe`); the updater still recognises them.

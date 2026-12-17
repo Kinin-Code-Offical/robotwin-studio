@@ -681,14 +681,17 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (_refused) return null;
             bool weakerAllowed = Options.WeakerIsolation ?? WeakerIsolationAllowed;
-            string? host = Options.Isolate ? Esp32SketchHost.Find(DllPath) : null;
+            bool own = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux);
+            // [esp32-linux] there the build is a program: it always runs in its own process
+            string? host = own ? DllPath : Options.Isolate ? Esp32SketchHost.Find(DllPath) : null;
+            bool sandbox = Options.Sandbox && Options.Isolate;
             string? weaker = Options.Isolate && host == null ? "çizimin süreç sunucusu (.host) derlemenin yanında yok" : null;
             if (host != null)
             {
                 try
                 {
-                    var process = new Esp32SketchProcess(DllPath, host, _callbacks, Options.Sandbox);
-                    if (Options.Sandbox && process.Isolation != Esp32Isolation.Sandbox && !weakerAllowed)
+                    var process = new Esp32SketchProcess(DllPath, host, _callbacks, sandbox);
+                    if (sandbox && process.Isolation != Esp32Isolation.Sandbox && !weakerAllowed)
                     {
                         process.Dispose();
                         return Refuse("korumalı alan kurulamadı" + (process.SandboxNote != null ? ": " + process.SandboxNote : string.Empty));
@@ -707,6 +710,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
                 catch (Esp32IsolationException ex)
                 {
+                    if (own) throw new InvalidOperationException("çizim süreci başlatılamadı: " + ex.Message);
                     weaker = "çizim kendi sürecinde başlatılamadı (" + ex.Message + ")";
                 }
             }

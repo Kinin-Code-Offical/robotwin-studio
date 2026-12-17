@@ -5,8 +5,13 @@
 
 void rw_no_setup1() {}
 void rw_no_loop1() {}
+#if defined(_MSC_VER)
 #pragma comment(linker, "/alternatename:?setup1@@YAXXZ=?rw_no_setup1@@YAXXZ")
 #pragma comment(linker, "/alternatename:?loop1@@YAXXZ=?rw_no_loop1@@YAXXZ")
+#else
+void setup1() __attribute__((weak, alias("_Z12rw_no_setup1v")));
+void loop1() __attribute__((weak, alias("_Z11rw_no_loop1v")));
+#endif
 
 bool rw_has_core1() { return &loop1 != &rw_no_loop1 || &setup1 != &rw_no_setup1; }
 

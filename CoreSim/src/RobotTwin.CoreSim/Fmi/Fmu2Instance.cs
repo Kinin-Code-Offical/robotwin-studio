@@ -78,29 +78,27 @@ namespace RobotTwin.CoreSim.Fmi
 
         public Fmu2Instance(FmuArchive fmu, string instanceName)
         {
-            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows) || IntPtr.Size != 8)
-                throw new PlatformNotSupportedException("FMU'nun win64 ikilisi yalnız 64 bit Windows'ta çalışır.");
+            if (!FmuLibrary.Supported) throw new PlatformNotSupportedException("FMU ikilileri yalnız 64 bit Windows'ta ve 64 bit Linux'ta çalışır.");
             Description = fmu.Description;
-            string dll = fmu.BinaryPath ?? throw new InvalidOperationException($"{fmu.Description.ModelName}: FMU'da win64 ikilisi yok (binaries/win64/{fmu.Description.BinaryId}.dll).");
+            string dll = fmu.BinaryPath ?? throw new InvalidOperationException($"{fmu.Description.ModelName}: FMU'da {FmuLibrary.X64Platform(false)} ikilisi yok (binaries/{FmuLibrary.X64Platform(false)}/{fmu.Description.BinaryId}{FmuLibrary.Extension}).");
             lock (Gate)
             {
                 _modulePath = dll;
                 if (Loaded.Contains(dll))
                 {
-                    _modulePath = Path.Combine(Path.GetDirectoryName(dll)!, Path.GetFileNameWithoutExtension(dll) + ".i" + System.Guid.NewGuid().ToString("N").Substring(0, 8) + ".dll");
+                    _modulePath = Path.Combine(Path.GetDirectoryName(dll)!, Path.GetFileNameWithoutExtension(dll) + ".i" + System.Guid.NewGuid().ToString("N").Substring(0, 8) + Path.GetExtension(dll));
                     File.Copy(dll, _modulePath, true);
                     _copy = true;
                 }
 
-                _module = LoadLibraryW(_modulePath);
-                if (_module == IntPtr.Zero) throw new InvalidOperationException($"FMU ikilisi yüklenemedi: '{_modulePath}' (Win32 hata kodu {Marshal.GetLastWin32Error()}).");
+                _module = FmuLibrary.Load(_modulePath);
                 Loaded.Add(_modulePath);
             }
 
             ModelExchange = fmu.Description.UsesModelExchange;
             T Bind<T>(string name) where T : Delegate
             {
-                IntPtr p = GetProcAddress(_module, name);
+                IntPtr p = FmuLibrary.Symbol(_module, name);
                 if (p == IntPtr.Zero) throw new InvalidOperationException($"FMU ikilisinde {name} yok (FMI 2.0 {(ModelExchange ? "model değişimi" : "ortak benzetim")} arabirimi eksik).");
                 return Marshal.GetDelegateForFunctionPointer<T>(p);
             }
@@ -117,7 +115,7 @@ namespace RobotTwin.CoreSim.Fmi
             _getInteger = Bind<IntAccess>("fmi2GetInteger");
             _setBoolean = Bind<IntAccess>("fmi2SetBoolean");
             _getBoolean = Bind<IntAccess>("fmi2GetBoolean");
-            if (ModelExchange) BindModelExchange(name => GetProcAddress(_module, name));   // [fmi-me]
+            if (ModelExchange) BindModelExchange(name => FmuLibrary.Symbol(_module, name));   // [fmi-me]
             else _doStep = Bind<DoStep>("fmi2DoStep");
 
             // The callbacks live as long as the instance: an FMU may keep the pointer to them.
@@ -265,7 +263,7 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 if (_module != IntPtr.Zero)
                 {
-                    FreeLibrary(_module);
+                    FmuLibrary.Free(_module);
                     Loaded.Remove(_modulePath);
                     _module = IntPtr.Zero;
                 }
@@ -292,13 +290,5 @@ namespace RobotTwin.CoreSim.Fmi
             GC.KeepAlive(_free);
         }
 
-        [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern IntPtr LoadLibraryW(string path);
-
-        [DllImport("kernel32", CharSet = CharSet.Ansi, SetLastError = true, ExactSpelling = true)]
-        private static extern IntPtr GetProcAddress(IntPtr module, string name);
-
-        [DllImport("kernel32", SetLastError = true)]
-        private static extern bool FreeLibrary(IntPtr module);
     }
 }

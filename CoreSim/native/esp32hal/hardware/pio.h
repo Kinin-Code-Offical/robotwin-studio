@@ -22,7 +22,9 @@ struct rw_pio_reg {
     uint32_t raw;
     operator uint32_t() const;
     rw_pio_reg& operator=(uint32_t v);
-    rw_pio_reg& operator=(const rw_pio_reg& o) { return *this = (uint32_t)o; }
+    /* [esp32-linux] one register to another is read and written explicitly (a = (uint32_t)b): GCC allows no copy assignment
+       of its own in the anonymous struct below, and a plain copy would skip the model's read and write */
+    rw_pio_reg& operator=(const rw_pio_reg& o) = delete;
     rw_pio_reg& operator|=(uint32_t v) { return *this = (uint32_t)*this | v; }
     rw_pio_reg& operator&=(uint32_t v) { return *this = (uint32_t)*this & v; }
     rw_pio_reg& operator^=(uint32_t v) { return *this = (uint32_t)*this ^ v; }

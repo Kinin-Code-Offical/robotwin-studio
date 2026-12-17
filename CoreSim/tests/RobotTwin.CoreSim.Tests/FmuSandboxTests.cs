@@ -81,7 +81,8 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"x64 host {SandboxedFmuInstance.FindHost(System.Runtime.InteropServices.Architecture.X64)}: y = {apart.Get(y):R}");
         }
 
-        internal static string Host => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.Headless", "Release", "net10.0", "RobotWin.Headless.exe"));
+        internal static string Host => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "RobotWin.Headless", "Release", "net10.0",
+            OperatingSystem.IsWindows() ? "RobotWin.Headless.exe" : "RobotWin.Headless"));
 
         [SandboxFact]
         public void AProfileWithoutALowFolderGetsOneLabelledLow()

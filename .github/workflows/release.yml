@@ -226,6 +226,11 @@ jobs:
           name="RobotWin-Headless-$version-linux-x64"
           mkdir -p out
           dotnet publish tools/RobotWin.Headless/RobotWin.Headless.csproj -c Release -r linux-x64 --self-contained true -p:Version=$version -o "out/$name"
+          # [esp32-linux] the binary exported FMUs carry on Linux (NativeAOT: clang and zlib)
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang zlib1g-dev
+          bash tools/scripts/build_fmu_runtime.sh
+          mkdir -p "out/$name/FmuRuntime"
+          cp builds/RobotWin.FmuRuntime/Release/net10.0/linux-x64/publish/robotwin_fmu.so "out/$name/FmuRuntime/"
           cp tools/RobotWin.Headless/OKUBENI.txt "out/$name/"
           # It really runs on Linux: a 1 s batch run of the car example, JSON on stdout.
           "out/$name/RobotWin.Headless" --run 1 --example car > run.json

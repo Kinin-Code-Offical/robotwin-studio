@@ -106,7 +106,7 @@
 #endif
 
 /* GCC / Xtensa attributes that have no meaning here. */
-#ifndef __attribute__
+#if defined(_MSC_VER) && !defined(__clang__) && !defined(__attribute__)
 #define __attribute__(x)
 #endif
 
@@ -261,7 +261,15 @@ void rw_line(int where);
    exception when the board stops or reboots, and MSVC (/EHsc) takes an extern "C" function for one that never throws:
    unwinding through it crashed the reboot after a task watchdog (in a sketch process, a host that waited 60 s for it). */
 void rw_cost(uint32_t cycles);
-extern thread_local uint32_t rw_pending_cycles;
+/* [esp32-linux] a plain counter per thread: GCC's C++ thread_local would go through a wrapper call at every sketch line */
+#ifndef RW_THREAD_LOCAL
+#if defined(_MSC_VER)
+#define RW_THREAD_LOCAL thread_local
+#else
+#define RW_THREAD_LOCAL __thread
+#endif
+#endif
+extern RW_THREAD_LOCAL uint32_t rw_pending_cycles;
 #define RW_COST(cycles) do { if ((rw_pending_cycles += (cycles)) >= 2400u) rw_cost(0); } while (0)
 #define RW_LINE_C(where, cycles) do { RW_COST(cycles); rw_line(where); } while (0)
 #define RW_LINE(where) rw_line(where)
@@ -398,7 +406,15 @@ unsigned long pulseInLong(uint8_t pin, uint8_t state, unsigned long timeout = 10
 
 long random(long howbig);
 long random(long howsmall, long howbig);
-long random(void);
+/* [esp32-linux] glibc declares random() too, as not throwing: every declaration says the same */
+#ifndef RW_NOTHROW
+#ifdef __THROW
+#define RW_NOTHROW __THROW
+#else
+#define RW_NOTHROW
+#endif
+#endif
+long random(void) RW_NOTHROW;
 void randomSeed(unsigned long seed);
 long map(long x, long in_min, long in_max, long out_min, long out_max);
 

@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 {
     /// <summary>
     /// [esp32-headless] The fast mode's build for a host without the app: an ESP32's (or a Pico's) sketch compiled with
-    /// MSVC against the simulation's Arduino HAL into a DLL, kept by the sketch's text, the HAL, the ABI and the libraries
+    /// MSVC (g++ on Linux) against the simulation's Arduino HAL into a DLL (a program), kept by the sketch's text, the HAL, the ABI and the libraries
     /// it uses, and a sketch that failed remembered with its first error so it is not compiled again for nothing. Only the
     /// app built them before: the headless tool, so Python and MCP, ran every ESP32 board without its code even where the
     /// compiler is installed.
@@ -89,9 +89,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
             if (!Esp32SketchCompiler.IsToolchainAvailable)
             {
-                _lastError = Environment.OSVersion.Platform == PlatformID.Win32NT
-                    ? "MSVC was not found: install Visual Studio Build Tools with \"Desktop development with C++\""
-                    : "the fast mode builds with MSVC and runs on Windows x64 only";
+                _lastError = Esp32SketchCompiler.MissingToolchain.English;
                 return null;
             }
 

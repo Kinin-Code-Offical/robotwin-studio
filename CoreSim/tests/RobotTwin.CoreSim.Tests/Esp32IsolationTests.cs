@@ -192,6 +192,7 @@ void loop() { delay(100); }
         [Esp32Fact]
         public void ASketchThatCannotHaveItsSandboxRunsOnlyWhenAllowedAndSaysWhere()
         {
+            if (!OperatingSystem.IsWindows()) return;   // [esp32-linux] a Linux build is its own program: it has no .host to lose
             var build = _fx.Build("probe");
             string dir = Path.Combine(Path.GetTempPath(), "rw-nohost-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(dir);

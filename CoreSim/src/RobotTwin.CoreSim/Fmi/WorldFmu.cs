@@ -355,7 +355,8 @@ namespace RobotTwin.CoreSim.Fmi
 
         /// <summary>
         /// The FMU: description, the world and its interface in resources, the runtime (it answers FMI 2.0 and 3.0 alike) as
-        /// binaries/win64/&lt;id&gt;.dll for 2.0, binaries/x86_64-windows/&lt;id&gt;.dll for 3.0.
+        /// binaries/win64/&lt;id&gt;.dll for 2.0, binaries/x86_64-windows/&lt;id&gt;.dll for 3.0; [esp32-linux] its Linux build
+        /// (.so) under binaries/linux64 and binaries/x86_64-linux.
         /// </summary>
         public static byte[] Export(string worldJson, WorldFmuInterface iface, string runtimeDll, string title, int fmiVersion = 2)
         {
@@ -373,7 +374,7 @@ namespace RobotTwin.CoreSim.Fmi
                 Text("modelDescription.xml", fmiVersion == 3 ? ModelDescription3(iface, id, "RobotWin dünyası: " + title) : ModelDescription(iface, id, "RobotWin dünyası: " + title));
                 Text("resources/world.json", worldJson);
                 Text("resources/interface.json", JsonSerializer.Serialize(iface, new JsonSerializerOptions { WriteIndented = true }));
-                zip.CreateEntryFromFile(runtimeDll, fmiVersion == 3 ? $"binaries/x86_64-windows/{id}.dll" : $"binaries/win64/{id}.dll");
+                CircuitFmuExporter.AddRuntime(zip, runtimeDll, id, fmiVersion);
             }
 
             return ms.ToArray();

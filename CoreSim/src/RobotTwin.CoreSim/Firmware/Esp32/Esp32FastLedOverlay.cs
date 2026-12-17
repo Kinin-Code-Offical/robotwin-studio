@@ -114,8 +114,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 // Arduino build does (it maps GCC's attributes and built-ins for MSVC); C only needs the attributes.
 #ifdef __cplusplus
 #include <Arduino.h>
-#elif !defined(__attribute__)
+#elif defined(_MSC_VER) && !defined(__attribute__)
 #define __attribute__(x)
+#endif
+#if !defined(_MSC_VER) && !defined(__nop)
+#define __nop() __asm__ __volatile__(""nop"")
 #endif
 ";
 

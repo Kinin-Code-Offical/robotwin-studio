@@ -13,12 +13,31 @@
  * The app sends one command at a time (init, start, run until, stop, pin change, serial input …) and answers the
  * host's requests until the command is done.
  *
- * Usage: rw_sketch_host.exe <sketch.dll> <section handle> <app event handle> <host event handle>
+ * Windows: rw_sketch_host.exe <sketch.dll> <section handle> <app event handle> <host event handle>
  * (handles inherited from the app, as decimal numbers).
+ * [esp32-linux] Linux: linked with one sketch into a program of its own, started with the shared file's path; the events are
+ * two words at the section's start, waited on with futex, and the program puts itself in the sandbox (seccomp).
  */
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <stdint.h>
+#else
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/futex.h>
+#include <linux/seccomp.h>
+#include <pthread.h>
+#include <sched.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <time.h>
+#include <unistd.h>
+#endif
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include "rw_host_api.h"
@@ -30,6 +49,8 @@ const uint32_t LayoutVersion = 2;   // 2: 64 pins (a Nucleo-64's 52 digital pins
 const int Gpios = 64;
 
 // Offsets in the shared section: keep in sync with Esp32SketchProcess.cs.
+const size_t OffAppEvent = 8;        // u32      [esp32-linux] 1: a packet is waiting in OffUp
+const size_t OffHostEvent = 12;      // u32      [esp32-linux] 1: a packet is waiting in OffDown
 const size_t OffDown = 64;           // Packet: app -> host
 const size_t OffUp = 128;            // Packet: host -> app
 const size_t OffLevel = 192;         // u8[64]   digitalRead
@@ -69,9 +90,6 @@ enum UpKind { UpDone = 100, UpDrain, UpI2cStart, UpI2cWrite, UpI2cRead, UpRadio,
 enum RecordKind { RecLog = 1, RecPinMode, RecDigitalWrite, RecPwm, RecDac, RecSerialBegin, RecSerialWrite, RecSystemEvent, RecI2cStop };
 
 uint8_t* g_mem;
-HANDLE g_app;    // set by the host: a packet is waiting in OffUp
-HANDLE g_host;   // set by the app: a packet is waiting in OffDown
-CRITICAL_SECTION g_cs;
 
 typedef int (*AbiFn)(void);
 typedef int (*InitFn)(const rw_host_api*, const rw_config*);
@@ -107,13 +125,16 @@ Packet* Up() { return reinterpret_cast<Packet*>(g_mem + OffUp); }
 uint32_t& QueueUsed() { return *reinterpret_cast<uint32_t*>(g_mem + OffQueueUsed); }
 uint64_t Now() { return g_now ? g_now() : 0; }
 
-void Post(Packet p)
-{
-    p.u0 = Now();
-    *Up() = p;
-    MemoryBarrier();
-    SetEvent(g_app);
-}
+#ifdef _WIN32
+HANDLE g_app;    // set by the host: a packet is waiting in OffUp
+HANDLE g_host;   // set by the app: a packet is waiting in OffDown
+CRITICAL_SECTION g_cs;
+
+void Enter() { EnterCriticalSection(&g_cs); }
+void Leave() { LeaveCriticalSection(&g_cs); }
+void Fence() { MemoryBarrier(); }
+void SignalApp() { SetEvent(g_app); }
+[[noreturn]] void Quit(int code) { ExitProcess(static_cast<UINT>(code)); }
 
 // [perf] The app's next command (or its answer) usually comes within microseconds: poll the event for up to 50 us before
 // sleeping on it, since a sleep and a wake-up cost a thread switch each, thousands of times a simulated second.
@@ -147,12 +168,79 @@ bool WaitHost()
     return WaitForSingleObject(g_host, INFINITE) == WAIT_OBJECT_0;
 }
 
+#else
+pthread_mutex_t g_cs = PTHREAD_MUTEX_INITIALIZER;
+pid_t g_parent;
+bool g_spin;
+
+void Enter() { pthread_mutex_lock(&g_cs); }
+void Leave() { pthread_mutex_unlock(&g_cs); }
+void Fence() { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
+[[noreturn]] void Quit(int code) { _exit(code); }
+
+uint32_t* Word(size_t at) { return reinterpret_cast<uint32_t*>(g_mem + at); }
+
+void SignalApp()
+{
+    __atomic_store_n(Word(OffAppEvent), 1u, __ATOMIC_SEQ_CST);
+    syscall(SYS_futex, Word(OffAppEvent), FUTEX_WAKE, 1, nullptr, nullptr, 0);
+}
+
+bool TakeHostEvent()
+{
+    uint32_t one = 1;
+    return __atomic_compare_exchange_n(Word(OffHostEvent), &one, 0u, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+}
+
+uint64_t ClockNs()
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return static_cast<uint64_t>(t.tv_sec) * 1000000000ull + static_cast<uint64_t>(t.tv_nsec);
+}
+
+// As on Windows: polls for up to 50 us, then sleeps. Once a second it looks whether the app is still there.
+bool WaitHost()
+{
+    if (g_spin)
+    {
+        uint64_t until = ClockNs() + 50000;
+        do
+        {
+            for (int i = 0; i < 32; i++)
+            {
+                if (TakeHostEvent()) return true;
+                __builtin_ia32_pause();
+            }
+        }
+        while (ClockNs() < until);
+    }
+
+    for (;;)
+    {
+        if (TakeHostEvent()) return true;
+        struct { long sec, nsec; } second = { 1, 0 };   // the kernel's 32-bit timespec, whatever time_t is here
+        syscall(SYS_futex, Word(OffHostEvent), FUTEX_WAIT, 0, &second, nullptr, 0);
+        if (getppid() != g_parent) return false;
+    }
+}
+
+#endif
+
+void Post(Packet p)
+{
+    p.u0 = Now();
+    *Up() = p;
+    Fence();
+    SignalApp();
+}
+
 // One request to the app: it first takes the queue, then answers this packet.
 void Exchange(Packet& p)
 {
     Post(p);
-    if (!WaitHost()) ExitProcess(3);
-    MemoryBarrier();
+    if (!WaitHost()) Quit(3);
+    Fence();
     p = *Down();
 }
 
@@ -160,7 +248,7 @@ void Queue(int32_t op, int32_t i0, int32_t i1, int64_t l0, double d0, double d1,
 {
     if (len < 0 || !data) len = 0;
     size_t need = sizeof(Record) + ((static_cast<size_t>(len) + 7) & ~static_cast<size_t>(7));
-    EnterCriticalSection(&g_cs);
+    Enter();
     if (QueueUsed() + need > QueueSize)
     {
         Packet p = {};
@@ -179,14 +267,14 @@ void Queue(int32_t op, int32_t i0, int32_t i1, int64_t l0, double d0, double d1,
     r->d1 = d1;
     if (len > 0) memcpy(r + 1, data, static_cast<size_t>(len));
     QueueUsed() += static_cast<uint32_t>(need);
-    LeaveCriticalSection(&g_cs);
+    Leave();
 }
 
 int Request(Packet& p)
 {
-    EnterCriticalSection(&g_cs);
+    Enter();
     Exchange(p);
-    LeaveCriticalSection(&g_cs);
+    Leave();
     return static_cast<int>(p.l0);
 }
 
@@ -256,7 +344,7 @@ int CbRadioRequest(void*, int op, const void* in, int inLength, void* out, int o
     if (outCapacity < 0 || !out) outCapacity = 0;
     if (inLength > static_cast<int>(DataSize)) inLength = static_cast<int>(DataSize);
     if (outCapacity > static_cast<int>(DataSize)) outCapacity = static_cast<int>(DataSize);
-    EnterCriticalSection(&g_cs);
+    Enter();
     if (inLength > 0) memcpy(g_mem + OffUpData, in, static_cast<size_t>(inLength));
     // The answer is written over what the caller's buffer held, as it is in the app's own process.
     if (outCapacity > 0) memcpy(g_mem + OffDownData, out, static_cast<size_t>(outCapacity));
@@ -267,12 +355,13 @@ int CbRadioRequest(void*, int op, const void* in, int inLength, void* out, int o
     p.cap = outCapacity;
     Exchange(p);
     if (outCapacity > 0) memcpy(out, g_mem + OffDownData, static_cast<size_t>(outCapacity));
-    LeaveCriticalSection(&g_cs);
+    Leave();
     return static_cast<int>(p.l0);
 }
 
 rw_host_api g_api;
 
+#ifdef _WIN32
 template <typename T>
 bool Bind(HMODULE dll, const char* name, T& fn)
 {
@@ -282,9 +371,8 @@ bool Bind(HMODULE dll, const char* name, T& fn)
 
 HANDLE HandleArg(const wchar_t* s) { return reinterpret_cast<HANDLE>(static_cast<uintptr_t>(_wcstoui64(s, nullptr, 10))); }
 
-}   // namespace
-
-int wmain(int argc, wchar_t** argv)
+// Maps the section and loads the sketch; 0, or the exit code.
+int Open(int argc, wchar_t** argv, Packet& ready)
 {
     if (argc < 5) return 2;
     // A crash is the app's to report (the sketch's own handler writes the Guru Meditation text): no Windows dialog.
@@ -296,8 +384,6 @@ int wmain(int argc, wchar_t** argv)
     if (!g_mem || *reinterpret_cast<uint32_t*>(g_mem) != Magic || reinterpret_cast<uint32_t*>(g_mem)[1] != LayoutVersion) return 3;
     InitializeCriticalSection(&g_cs);
 
-    Packet ready = {};
-    ready.op = UpReady;
     HMODULE dll = LoadLibraryW(argv[1]);
     if (!dll)
     {
@@ -321,6 +407,150 @@ int wmain(int argc, wchar_t** argv)
         Post(ready);
         return 5;
     }
+
+    return 0;
+}
+#else
+// The sketch may only compute, start threads, read the clock and use its own memory and the shared section: no files, no
+// network, no processes. Anything else answers EPERM (clone3 ENOSYS: the C library then uses clone).
+bool Sandbox()
+{
+#if defined(__i386__)
+    static const int allowed[] = {
+        SYS_futex, SYS_clock_gettime, SYS_gettimeofday, SYS_time, SYS_mmap2, SYS_munmap, SYS_mprotect, SYS_mremap, SYS_madvise,
+        SYS_brk, SYS_clone, SYS_set_robust_list, SYS_set_thread_area, SYS_get_thread_area, SYS_exit, SYS_exit_group,
+        SYS_rt_sigaction, SYS_rt_sigprocmask, SYS_rt_sigreturn, SYS_sigreturn, SYS_sigaltstack, SYS_getpid, SYS_gettid,
+        SYS_getppid, SYS_sched_yield, SYS_sched_getaffinity, SYS_nanosleep, SYS_restart_syscall, SYS_clock_nanosleep, SYS_getrandom,
+#ifdef SYS_clock_gettime64
+        SYS_clock_gettime64,
+#endif
+#ifdef SYS_futex_time64
+        SYS_futex_time64,
+#endif
+#ifdef SYS_clock_nanosleep_time64
+        SYS_clock_nanosleep_time64,
+#endif
+#ifdef SYS_rseq
+        SYS_rseq,
+#endif
+#ifdef SYS_membarrier
+        SYS_membarrier,
+#endif
+    };
+    const int count = static_cast<int>(sizeof allowed / sizeof allowed[0]);
+    static struct sock_filter code[sizeof allowed / sizeof allowed[0] * 2 + 16];
+    int n = 0;
+    code[n++] = BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch));
+    code[n++] = BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AUDIT_ARCH_I386, 1, 0);
+    code[n++] = BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM);
+    code[n++] = BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
+    for (int i = 0; i < count; i++)
+    {
+        code[n++] = BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, static_cast<uint32_t>(allowed[i]), 0, 1);
+        code[n++] = BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+    }
+
+    // a signal to this program's own threads only
+    code[n++] = BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_tgkill, 0, 4);
+    code[n++] = BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args));
+    code[n++] = BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, static_cast<uint32_t>(getpid()), 0, 1);
+    code[n++] = BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
+    code[n++] = BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM);
+    const uint32_t clone3 = 435;
+    code[n++] = BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, clone3, 0, 1);
+    code[n++] = BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS);
+    code[n++] = BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM);
+    struct sock_fprog program;
+    program.len = static_cast<unsigned short>(n);
+    program.filter = code;
+    return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0 && prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program, 0, 0) == 0;
+#else
+    return false;
+#endif
+}
+
+extern "C"
+{
+    int rw_abi_version(void);
+    int rw_init(const rw_host_api*, const rw_config*);
+    int rw_start(uint64_t);
+    int rw_run_until(uint64_t);
+    void rw_stop(void);
+    void rw_pin_changed(int, int, uint64_t);
+    int rw_serial_rx(int, const uint8_t*, int);
+    uint64_t rw_now_ns(void);
+    int rw_status_message(char*, int);
+    void rw_memory(uint64_t*, uint64_t*);
+    void rw_set_breakpoints(const int*, int);
+    void rw_break_next(void);
+    int rw_break_where(void);
+    void rw_resume(void);
+}
+
+int g_refused = 2;
+bool g_sandboxed;
+
+// Maps the shared file and shuts the program in, before anything of the sketch runs: its global objects are made after the
+// pre-initialisers and before main().
+void Shut(int argc, char** argv, char**)
+{
+    if (argc < 2) return;
+    g_refused = 3;
+    g_parent = getppid();
+    int fd = open(argv[1], O_RDWR | O_CLOEXEC);
+    if (fd < 0) return;
+    void* at = mmap(nullptr, SectionSize, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (at == MAP_FAILED) return;
+    g_mem = static_cast<uint8_t*>(at);
+    if (*Word(0) != Magic || *Word(4) != LayoutVersion) return;
+
+    struct rlimit memory = { 1ul << 30, 1ul << 30 }, none = { 0, 0 };   // a real ESP32 has 520 KB; this is only a guard
+    setrlimit(RLIMIT_AS, &memory);
+    setrlimit(RLIMIT_CORE, &none);
+    g_spin = sysconf(_SC_NPROCESSORS_ONLN) > 1;
+    for (int other = 0; other < 256; other++) close(other);   // nothing of the app's stays open in the sketch
+    g_sandboxed = !(argc > 2 && strcmp(argv[2], "open") == 0) && Sandbox();
+    g_refused = 0;
+}
+
+__attribute__((section(".preinit_array"), used)) void (*g_shut)(int, char**, char**) = Shut;
+
+// Binds the sketch linked with this program; 0, or the exit code.
+int Open(int, char**, Packet& ready)
+{
+    if (g_refused != 0) return g_refused;
+    ready.i0 = g_sandboxed ? 1 : 0;
+    g_abi = rw_abi_version;
+    g_init = rw_init;
+    g_start = rw_start;
+    g_run_until = rw_run_until;
+    g_stop = rw_stop;
+    g_pin_changed = rw_pin_changed;
+    g_serial_rx = rw_serial_rx;
+    g_now = rw_now_ns;
+    g_status = rw_status_message;
+    g_memory = rw_memory;
+    g_set_breaks = rw_set_breakpoints;
+    g_break_next = rw_break_next;
+    g_break_where = rw_break_where;
+    g_resume = rw_resume;
+    return 0;
+}
+#endif
+
+}   // namespace
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv)
+#else
+int main(int argc, char** argv)
+#endif
+{
+    Packet ready = {};
+    ready.op = UpReady;
+    int refused = Open(argc, argv, ready);
+    if (refused != 0) return refused;
 
     g_api.abi_version = RW_ABI_VERSION;
     g_api.struct_size = sizeof(rw_host_api);
@@ -350,7 +580,7 @@ int wmain(int argc, wchar_t** argv)
     for (;;)
     {
         if (!WaitHost()) return 6;
-        MemoryBarrier();
+        Fence();
         Packet c = *Down();
         Packet r = {};
         r.op = UpDone;
@@ -418,7 +648,7 @@ int wmain(int argc, wchar_t** argv)
 
                 break;
             case CmdExit:
-                ExitProcess(0);
+                Quit(0);
             default:
                 r.l0 = -1;
                 break;

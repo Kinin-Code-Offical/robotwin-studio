@@ -72,11 +72,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
     }
 
     /// <summary>
-    /// Builds an Arduino-ESP32 sketch into a Windows x64 DLL with MSVC against the RoboTwin
-    /// HAL shim (native/esp32hal). The shim is compiled once into a static library cached
+    /// Builds an Arduino-ESP32 sketch against the RoboTwin HAL shim (native/esp32hal): into a Windows DLL with MSVC, or on
+    /// Linux into a program of its own with g++ (Esp32SketchCompiler.Gcc.cs). The shim is compiled once into a static library cached
     /// under <see cref="CacheDirectory"/> (keyed by a hash of its sources and the compiler).
     /// </summary>
-    public sealed class Esp32SketchCompiler
+    public sealed partial class Esp32SketchCompiler
     {
         private const string ResourcePrefix = "esp32hal/";
         /// <summary>[isolation] The sketch host: a plain console program on the static runtime, nothing else to load.</summary>
@@ -112,9 +112,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public bool IsStm32 => string.Equals(Target, "stm32", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The flags the HAL itself is built with (its chip's).</summary>
-        private string ShimFlags => IsRp2040 ? CommonFlags + " /DROBOTWIN_RP2040=1"
-            : IsNucleoF401 ? CommonFlags + " /DROBOTWIN_STM32=1 /DROBOTWIN_NUCLEO_F401RE=1"   // [stm32] each board's HAL its own build
-            : IsStm32 ? CommonFlags + " /DROBOTWIN_STM32=1" : CommonFlags;
+        private string ShimFlags => Esp32Gcc.Host ? GccShimFlags : CommonFlags + ShimDefines;
+
+        private string ShimDefines => IsRp2040 ? " /DROBOTWIN_RP2040=1"
+            : IsNucleoF401 ? " /DROBOTWIN_STM32=1 /DROBOTWIN_NUCLEO_F401RE=1"   // [stm32] each board's HAL its own build
+            : IsStm32 ? " /DROBOTWIN_STM32=1" : string.Empty;
+
+        // [esp32-linux] a definition, an include folder and a header every unit starts with, as each compiler takes them
+        private static readonly string D = Esp32Gcc.Host ? " -D" : " /D", I = Esp32Gcc.Host ? " -I" : " /I", FI = Esp32Gcc.Host ? " -include " : " /FI";
 
         // [kurulum-arm64] /volatile:ms (here and in HostFlags): volatile reads and writes ordered as on x64, where it is the
         // default (ARM64's is /volatile:iso): a sketch's variables shared with its interrupts, volatile as on the chip, are
@@ -173,11 +178,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return ArduinoLibraryResolver.Stamp(ArduinoLibraryResolver.Resolve(files.Select(f => f.Content), libraryRoots, Provided));
         }
 
-        /// <summary>True when MSVC (vcvars64.bat) can be found on this machine.</summary>
-        public static bool IsToolchainAvailable => Esp32Toolchain.FindVcVars(null) != null;
+        /// <summary>True when this machine can build a sketch: MSVC (vcvars64.bat), on Linux g++ or clang++ with its 32-bit libraries.</summary>
+        public static bool IsToolchainAvailable => Esp32Gcc.Host ? Esp32Gcc.Compiler != null : Esp32Toolchain.FindVcVars(null) != null;
 
-        /// <summary>True when MSVC is found (at <paramref name="vcvarsPath"/> if given, otherwise automatically).</summary>
-        public static bool ToolchainAvailable(string? vcvarsPath) => Esp32Toolchain.FindVcVars(vcvarsPath) != null;
+        /// <summary>As <see cref="IsToolchainAvailable"/>, with MSVC at <paramref name="vcvarsPath"/> if given.</summary>
+        public static bool ToolchainAvailable(string? vcvarsPath) => Esp32Gcc.Host ? IsToolchainAvailable : Esp32Toolchain.FindVcVars(vcvarsPath) != null;
+
+        /// <summary>[esp32-linux] What to install so this machine can build a sketch, in Turkish and English (used when it cannot).</summary>
+        public static (string Turkish, string English) MissingToolchain => Esp32Gcc.Host && Esp32Gcc.Missing is { } missing ? missing
+            : ("MSVC yok: Visual Studio Build Tools, C++ ile masaüstü geliştirme iş yükü", "no MSVC: Visual Studio Build Tools, the Desktop development with C++ workload");
 
         /// <summary>
         /// Compiles a sketch. <paramref name="sketchSourceOrPath"/> is either the path of an
@@ -293,8 +302,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
                 // ---- toolchain
                 var setup = Stopwatch.StartNew();
-                string? vcvars = Esp32Toolchain.FindVcVars(VcVarsPath);
-                if (vcvars == null)
+                string? vcvars = Esp32Gcc.Host ? null : Esp32Toolchain.FindVcVars(VcVarsPath);
+                if (Esp32Gcc.Host && Esp32Gcc.Missing is { } missing)
+                {
+                    result.Diagnostics.Add(new CompilerDiagnostic { Severity = CompilerSeverity.Error, Code = "RW0001", Message = missing.Turkish });
+                    return result;
+                }
+
+                if (vcvars == null && !Esp32Gcc.Host)
                 {
                     result.Diagnostics.Add(new CompilerDiagnostic
                     {
@@ -305,9 +320,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     return result;
                 }
 
-                var env = Esp32Toolchain.GetEnvironment(vcvars, log);
+                IReadOnlyDictionary<string, string> env = vcvars != null ? Esp32Toolchain.GetEnvironment(vcvars, log)
+                    : new Dictionary<string, string> { ["VCToolsVersion"] = Esp32Gcc.Version, ["VCINSTALLDIR"] = Esp32Gcc.Compiler! };
                 result.ToolchainSetupTime = setup.Elapsed;
-                log.AppendLine("MSVC: " + vcvars);
+                log.AppendLine(vcvars != null ? "MSVC: " + vcvars : "g++: " + Esp32Gcc.Compiler + " (" + Esp32Gcc.Version + ")");
 
                 // ---- shim library (cached)
                 var shim = EnsureShim(env, log, result);
@@ -333,7 +349,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 File.WriteAllText(cppPath, pre.Code, new UTF8Encoding(false));
 
                 string dllName = SafeName(sketchName) + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" +
-                                 Guid.NewGuid().ToString("N").Substring(0, 6) + ".dll";
+                                 Guid.NewGuid().ToString("N").Substring(0, 6) + (Esp32Gcc.Host ? ".elf" : ".dll");
                 string dllPath = Path.Combine(outputDir, dllName);
 
                 // ---- [libs] installed Arduino libraries the sketch includes
@@ -350,22 +366,23 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (vla != null) vla.Overlay(result.Libraries, Path.Combine(buildDir, "vla"), log);
                 string? fastLed = Esp32FastLedOverlay.Apply(result.Libraries, Path.Combine(buildDir, "fastled"), log, vla);   // [esp32fast]
                 var libIncludes = new StringBuilder();
-                foreach (var dir in result.Libraries.SelectMany(l => l.IncludeDirs)) libIncludes.Append(" /I\"").Append(dir).Append('"');
+                foreach (var dir in result.Libraries.SelectMany(l => l.IncludeDirs)) libIncludes.Append(I).Append('"').Append(dir).Append('"');
                 // [pico-w] a Pico W's sketch (its marker on the first line) sees Arduino-Pico's Pico W names
                 var defines = new StringBuilder(IsNucleoF401 ? NucleoF401Defines : IsStm32 ? Stm32Defines : !IsRp2040 ? BoardDefines
                     : _picoW ? Rp2040Defines.Replace("/DARDUINO_RASPBERRY_PI_PICO=1", "/DARDUINO_RASPBERRY_PI_PICO_W=1 /DPICO_CYW43_SUPPORTED=1")
                     : Rp2040Defines);
-                if (vla != null && vla.Any) defines.Append(" /FI\"rw_vla.h\"");   // the rewritten declarations' type
-                foreach (var d in Defines) defines.Append(" /D\"").Append(d).Append('"');
+                if (Esp32Gcc.Host) defines.Replace(" /D", " -D");   // the names above only: no path is in them yet
+                if (vla != null && vla.Any) defines.Append(FI).Append("\"rw_vla.h\"");   // the rewritten declarations' type
+                foreach (var d in Defines) defines.Append(D).Append('"').Append(d).Append('"');
                 // [esp32fast] FastLED on its PC platform, every unit starting with its prelude
-                if (fastLed != null) defines.Append(" /D\"").Append(Esp32FastLedOverlay.Define).Append("\" /FI\"").Append(fastLed).Append('"');
+                if (fastLed != null) defines.Append(D).Append('"').Append(Esp32FastLedOverlay.Define).Append('"').Append(FI).Append('"').Append(fastLed).Append('"');
 
                 var objects = new List<string>();
                 for (int i = 0; i < result.Libraries.Count; i++)
                 {
                     var lib = result.Libraries[i];
                     if (lib.Sources.Count == 0) continue;   // header-only (ArduinoJson …)
-                    var built = CompileObjects(env, lib.Sources, " /I\"" + shimInclude + "\"" + libIncludes + defines, Path.Combine(buildDir, "lib" + i.ToString(CultureInfo.InvariantCulture)), log, result, files);
+                    var built = CompileObjects(env, lib.Sources, I + "\"" + shimInclude + "\"" + libIncludes + defines, Path.Combine(buildDir, "lib" + i.ToString(CultureInfo.InvariantCulture)), log, result, files);
                     if (built == null)
                     {
                         result.Diagnostics.Add(new CompilerDiagnostic
@@ -383,7 +400,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 // The sketch's own .c / .cpp files: compiled apart so src/a/motor.cpp and src/b/motor.cpp do not overwrite each other's object.
                 if (extraSources.Count > 0)
                 {
-                    string sketchIncludes = " /I\"" + shimInclude + "\"" + (sketchDir != null ? " /I\"" + sketchDir + "\"" : string.Empty) + libIncludes + defines;
+                    string sketchIncludes = I + "\"" + shimInclude + "\"" + (sketchDir != null ? I + "\"" + sketchDir + "\"" : string.Empty) + libIncludes + defines;
                     var built = CompileObjects(env, extraSources, sketchIncludes, Path.Combine(buildDir, "src"), log, result, files);
                     if (built == null)
                     {
@@ -393,6 +410,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     }
 
                     objects.AddRange(built);
+                }
+
+                if (Esp32Gcc.Host)
+                {
+                    string includes = I + "\"" + shimInclude + "\"" + (sketchDir != null ? I + "\"" + sketchDir + "\"" : string.Empty) + libIncludes + defines;
+                    int code = GccLink(cppPath, includes, objects, shim.Value.Library, dllPath, buildDir, log, result, files);
+                    Finish(result, code, dllPath, code == 0 ? dllPath : null);   // the sketch's program is its own host
+                    return result;
                 }
 
                 var args = new StringBuilder();
@@ -415,25 +440,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 log.AppendLine(string.Format(CultureInfo.InvariantCulture, "derleme + bağlama: {0:F2} s (çıkış kodu {1})", compile.Elapsed.TotalSeconds, exit));
 
                 ParseDiagnostics(output, cppPath, files, result.Diagnostics);
-                result.Success = exit == 0 && File.Exists(dllPath);
-                if (result.Success)
-                {
-                    result.DllPath = dllPath;
-                    if (shim.Value.Host != null)
-                    {
-                        result.HostPath = shim.Value.Host;
-                        File.WriteAllText(dllPath + Esp32SketchHost.SidecarExtension, shim.Value.Host, new UTF8Encoding(false));
-                    }
-                }
-                else if (!result.Errors.Any())
-                {
-                    result.Diagnostics.Add(new CompilerDiagnostic
-                    {
-                        Severity = CompilerSeverity.Error,
-                        Code = "RW0002",
-                        Message = "Derleme başarısız (çıkış kodu " + exit.ToString(CultureInfo.InvariantCulture) + "). Ayrıntı derleme günlüğünde."
-                    });
-                }
+                Finish(result, exit, dllPath, shim.Value.Host);
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException ||
                                        ex is System.ComponentModel.Win32Exception)
@@ -456,6 +463,29 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
 
             return result;
+        }
+
+        private static void Finish(Esp32BuildResult result, int exit, string dllPath, string? host)
+        {
+            result.Success = exit == 0 && File.Exists(dllPath);
+            if (result.Success)
+            {
+                result.DllPath = dllPath;
+                if (host != null)
+                {
+                    result.HostPath = host;
+                    File.WriteAllText(dllPath + Esp32SketchHost.SidecarExtension, host, new UTF8Encoding(false));
+                }
+            }
+            else if (!result.Errors.Any())
+            {
+                result.Diagnostics.Add(new CompilerDiagnostic
+                {
+                    Severity = CompilerSeverity.Error,
+                    Code = "RW0002",
+                    Message = "Derleme başarısız (çıkış kodu " + exit.ToString(CultureInfo.InvariantCulture) + "). Ayrıntı derleme günlüğünde."
+                });
+            }
         }
 
         private static bool LooksLikePath(string s) =>
@@ -496,6 +526,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private static List<string>? CompileObjects(IReadOnlyDictionary<string, string> env, IReadOnlyList<string> sources, string includeArgs, string objRoot,
             StringBuilder log, Esp32BuildResult result, IReadOnlyList<SketchSourceFile> files)
         {
+            if (Esp32Gcc.Host) return GccObjects(sources, includeArgs, objRoot, log, result, files);
             var buckets = new List<List<string>>();
             foreach (var source in sources)
             {
@@ -548,7 +579,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             string hash = HashShim(sources, env, ShimFlags);
             string dir = Path.Combine(CacheDirectory, hash);
             string include = Path.Combine(dir, "include");
-            string lib = Path.Combine(dir, "rw_esp32hal.lib");
+            string libName = Esp32Gcc.Host ? "librw_esp32hal.a" : "rw_esp32hal.lib";
+            string lib = Path.Combine(dir, libName);
             string host = Path.Combine(dir, Esp32SketchHost.FileName);
             log.AppendLine("ESP32 katmanı: " + origin + " -> " + dir);
             if (File.Exists(lib))
@@ -584,40 +616,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                             File.WriteAllBytes(target, kv.Value);
                         }
 
-                        string cppList = string.Join(" ", sources.Keys.Where(k => k.EndsWith(".cpp", StringComparison.OrdinalIgnoreCase) && k.IndexOf('/') < 0)
-                            .Select(k => "\"" + Path.Combine(tempInclude, k) + "\""));
-                        string args = ShimFlags + " /c /MP /I\"" + tempInclude + "\" /Fo\"" + objDir + "\\\\\" " + cppList;
-                        int exit = Esp32Toolchain.Run(env, "cl.exe", args, temp, out string output);
-                        log.AppendLine("ESP32 katmanı derlemesi: çıkış kodu " + exit.ToString(CultureInfo.InvariantCulture));
-                        if (exit != 0)
-                        {
-                            log.Append(output);
-                            ParseDiagnostics(output, null, Array.Empty<SketchSourceFile>(), result.Diagnostics);
-                            result.Diagnostics.Add(new CompilerDiagnostic { Severity = CompilerSeverity.Error, Code = "RW0005", Message = "ESP32 HAL katmanı derlenemedi." });
-                            return null;
-                        }
-
-                        string objs = string.Join(" ", Directory.GetFiles(objDir, "*.obj").Select(o => "\"" + o + "\""));
-                        exit = Esp32Toolchain.Run(env, "lib.exe", "/nologo /OUT:\"" + Path.Combine(temp, "rw_esp32hal.lib") + "\" " + objs, temp, out output);
-                        if (exit != 0)
-                        {
-                            log.Append(output);
-                            result.Diagnostics.Add(new CompilerDiagnostic { Severity = CompilerSeverity.Error, Code = "RW0005", Message = "ESP32 HAL katmanı arşivlenemedi." });
-                            return null;
-                        }
-
-                        // [isolation] the sketch host, built with the layer it runs; without it sketches run in the app's process
-                        string hostSource = Path.Combine(tempInclude, "host", "rw_sketch_host.cpp");
-                        if (File.Exists(hostSource))
-                        {
-                            string hostObj = Path.Combine(temp, "hostobj");
-                            Directory.CreateDirectory(hostObj);
-                            exit = Esp32Toolchain.Run(env, "cl.exe", HostFlags + " /I\"" + tempInclude + "\" /Fo\"" + hostObj + "\\\\\" \"" + hostSource +
-                                "\" /Fe\"" + Path.Combine(temp, Esp32SketchHost.FileName) + "\" /link /NOLOGO /INCREMENTAL:NO", temp, out output);
-                            log.AppendLine("çizim süreci (yalıtım) derlemesi: çıkış kodu " + exit.ToString(CultureInfo.InvariantCulture));
-                            if (exit != 0) log.Append(output);
-                            try { Directory.Delete(hostObj, true); } catch (IOException) { }
-                        }
+                        var names = sources.Keys.Where(k => k.EndsWith(".cpp", StringComparison.OrdinalIgnoreCase) && k.IndexOf('/') < 0);
+                        if (!(Esp32Gcc.Host ? GccShim(names, tempInclude, temp, libName, log, result) : MsvcShim(env, names, tempInclude, temp, objDir, log, result))) return null;
 
                         try { Directory.Delete(objDir, true); } catch (IOException) { }
                         Directory.CreateDirectory(CacheDirectory);
@@ -641,6 +641,46 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             result.ShimBuildTime = sw.Elapsed;
             log.AppendLine(string.Format(CultureInfo.InvariantCulture, "ESP32 katmanı {0:F2} s'de derlendi", sw.Elapsed.TotalSeconds));
             return File.Exists(lib) ? (include, lib, File.Exists(host) ? host : null) : ((string, string, string?)?)null;
+        }
+
+        private bool MsvcShim(IReadOnlyDictionary<string, string> env, IEnumerable<string> names, string tempInclude, string temp, string objDir,
+            StringBuilder log, Esp32BuildResult result)
+        {
+            string cppList = string.Join(" ", names.Select(k => "\"" + Path.Combine(tempInclude, k) + "\""));
+            string args = ShimFlags + " /c /MP /I\"" + tempInclude + "\" /Fo\"" + objDir + "\\\\\" " + cppList;
+            int exit = Esp32Toolchain.Run(env, "cl.exe", args, temp, out string output);
+            log.AppendLine("ESP32 katmanı derlemesi: çıkış kodu " + exit.ToString(CultureInfo.InvariantCulture));
+            if (exit != 0)
+            {
+                log.Append(output);
+                ParseDiagnostics(output, null, Array.Empty<SketchSourceFile>(), result.Diagnostics);
+                result.Diagnostics.Add(new CompilerDiagnostic { Severity = CompilerSeverity.Error, Code = "RW0005", Message = "ESP32 HAL katmanı derlenemedi." });
+                return false;
+            }
+
+            string objs = string.Join(" ", Directory.GetFiles(objDir, "*.obj").Select(o => "\"" + o + "\""));
+            exit = Esp32Toolchain.Run(env, "lib.exe", "/nologo /OUT:\"" + Path.Combine(temp, "rw_esp32hal.lib") + "\" " + objs, temp, out output);
+            if (exit != 0)
+            {
+                log.Append(output);
+                result.Diagnostics.Add(new CompilerDiagnostic { Severity = CompilerSeverity.Error, Code = "RW0005", Message = "ESP32 HAL katmanı arşivlenemedi." });
+                return false;
+            }
+
+            // [isolation] the sketch host, built with the layer it runs; without it sketches run in the app's process
+            string hostSource = Path.Combine(tempInclude, "host", "rw_sketch_host.cpp");
+            if (File.Exists(hostSource))
+            {
+                string hostObj = Path.Combine(temp, "hostobj");
+                Directory.CreateDirectory(hostObj);
+                exit = Esp32Toolchain.Run(env, "cl.exe", HostFlags + " /I\"" + tempInclude + "\" /Fo\"" + hostObj + "\\\\\" \"" + hostSource +
+                    "\" /Fe\"" + Path.Combine(temp, Esp32SketchHost.FileName) + "\" /link /NOLOGO /INCREMENTAL:NO", temp, out output);
+                log.AppendLine("çizim süreci (yalıtım) derlemesi: çıkış kodu " + exit.ToString(CultureInfo.InvariantCulture));
+                if (exit != 0) log.Append(output);
+                try { Directory.Delete(hostObj, true); } catch (IOException) { }
+            }
+
+            return true;
         }
 
         /// <summary>Shim files keyed by relative path ("Arduino.h", "freertos/task.h").</summary>

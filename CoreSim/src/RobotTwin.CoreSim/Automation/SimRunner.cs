@@ -1028,8 +1028,8 @@ namespace RobotTwin.CoreSim.Automation
             }
             else if (!Esp32SketchCompiler.IsToolchainAvailable)
             {
-                tr = chip + " çizimi bu bilgisayarda derlenemiyor (MSVC yok: Visual Studio Build Tools, C++ ile masaüstü geliştirme iş yükü) — kart boşta.";
-                en = "The " + chip + " sketch cannot build on this computer (no MSVC: Visual Studio Build Tools, the Desktop development with C++ workload); the board idles.";
+                tr = chip + " çizimi bu bilgisayarda derlenemiyor (" + Esp32SketchCompiler.MissingToolchain.Turkish + ") — kart boşta.";
+                en = "The " + chip + " sketch cannot build on this computer (" + Esp32SketchCompiler.MissingToolchain.English + "); the board idles.";
             }
             else if (Esp32SketchCache.LastError is { } why)
             {

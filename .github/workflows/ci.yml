@@ -40,10 +40,19 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # [esp32-linux] g++ with its 32-bit libraries builds ESP32, Pico and STM32 sketches; clang and zlib let NativeAOT
+      # build the FMU runtime as a .so
+      - name: Compilers for sketches and the FMU runtime
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq g++-multilib clang zlib1g-dev
+
       - name: Build the core's tests and the headless tool
         run: |
           dotnet build CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release
           dotnet build tools/RobotWin.Headless/RobotWin.Headless.csproj -c Release
+          bash tools/scripts/build_fmu_runtime.sh
+
+      - name: ESP32, Pico and STM32 sketches, FMUs and scripts apart (Linux)
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --blame-hang-timeout 5m --filter "Speed!=Slow&(FullyQualifiedName~Esp32|FullyQualifiedName~Hc05|FullyQualifiedName~Pio|FullyQualifiedName~Stm32|FullyQualifiedName~Rp2040|FullyQualifiedName~Fmu|FullyQualifiedName~ScriptSandbox)"
 
       - name: Golden traces, benchmark worlds and the event codes
         run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --filter "Speed!=Slow&(FullyQualifiedName~GoldenTrace|FullyQualifiedName~BenchmarkWorld|FullyQualifiedName~EventCodes)"

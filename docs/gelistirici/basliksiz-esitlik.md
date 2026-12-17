@@ -20,7 +20,6 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Windows | Linux | Madde |
 |---|---|---|---|
-| ESP32, Pico ve STM32 hızlı modu | Çizim MSVC ile derlenip yüklenir. | Derleyici yolu yok: kart yazılımsız çalışır, olaylar nedenini söyler. | `esp32-linux` |
 | Kaotik sonuçlar | — | Aynı tohumla küçük sayısal farklar kaotik bir dünyada büyüyebilir. Altın izler ve küçük dürtülerle (`1e-9 K`, `1e-7 m`) Windows'ta yeniden üretilir. | `per-surec` |
 
 ## Kapananlar
