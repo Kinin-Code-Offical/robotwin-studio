@@ -141,7 +141,6 @@ namespace RobotTwin.CoreSim.Mechanics
         private void LimitTurns(double dt)
         {
             int count = Bodies.Count;
-            _linkageJoints.Clear();
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
@@ -151,7 +150,80 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.TurnKept = TurnKeep;
             }
 
-            if (Joints.Count < 3) return;
+            if (Joints.Count < 3)
+            {
+                _linkageJoints.Clear();
+                _linkageKnown = false;
+                return;
+            }
+
+            // [baglanti-onbellek] the same joints between the same bodies as in the last step: the same linkages
+            long key = count;
+            for (int k = 0; k < Joints.Count; k++)
+            {
+                var j = Joints[k];
+                long at = 0;
+                if (j.Enabled && !j.Broken && LinkageEnds(j, out int p, out int c)) at = ((p + 2L) * 2000003L + c + 2L) * 2 + (j.Weld ? 1 : 0);
+                key = unchecked(key * 1000003 + at);
+            }
+
+            if (!_linkageKnown || key != _linkageKey)
+            {
+                FindLinkages(count);
+                _linkageKey = key;
+                _linkageKnown = true;
+            }
+
+            if (!_linkageAny) return;
+            foreach (int r in _linkageClosed) _linkageSpin[r] = -1;
+            for (int q = 0; q < _linkageJoints.Count; q++)
+            {
+                var (p, c) = _linkageJoints[q];
+                int r = _linkageRoots[q];
+                double turn = ((c >= 0 ? Bodies[c].AngularVelocity : Vec3.Zero) - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero)).Length;
+                if (_linkageSpin[r] < 0 || turn > _linkageSpin[r]) _linkageSpin[r] = Math.Max(turn, 1e-9);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (Bodies[i].IsStatic) continue;
+                double turn = _linkageSpin[_linkageRootOf[i]];
+                if (!(turn * MaxSubstep > LinkageTurn)) continue;
+                double limit = MaxSubstep;
+                while (limit * turn > LinkageTurn && limit > 2 * MinSubstep) limit /= 2;
+                if (limit > Bodies[i].TurnLimit) continue;
+                Bodies[i].TurnLimit = limit;
+                Bodies[i].TurnKept = TurnKeep;
+            }
+        }
+
+        private long _linkageKey;
+        private bool _linkageKnown, _linkageAny;
+        private int[] _linkageRootOf = Array.Empty<int>();   // by body: its linkage's root
+        private readonly List<int> _linkageRoots = new List<int>();   // by joint of _linkageJoints: its linkage's root
+        private readonly List<int> _linkageClosed = new List<int>();   // the closed linkages' roots
+
+        /// <summary>[baglanti-onbellek] How often the closed linkages were looked for (for tests and the profiler).</summary>
+        internal int LinkageSearches { get; private set; }
+
+        private int LinkageRoot(int x)
+        {
+            while (_linkage[x] != x) x = _linkage[x] = _linkage[_linkage[x]];
+            return x;
+        }
+
+        /// <summary>
+        /// [baglanti-onbellek] The closed linkages: which bodies joints join into one, and which of those sets a joint closes into a loop.
+        /// Looked for every step, with the welds' sets joined one behind the other, it took a body of 364 welded parts a quarter of its
+        /// step; looked for again only when a joint or what it joins has changed.
+        /// </summary>
+        private void FindLinkages(int count)
+        {
+            LinkageSearches++;
+            _linkageJoints.Clear();
+            _linkageRoots.Clear();
+            _linkageClosed.Clear();
+            _linkageAny = false;
             if (_linkage.Length < count)
             {
                 _linkage = new int[count * 2];
@@ -159,16 +231,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 _linkageSpin = new double[count * 2];
             }
 
+            if (_linkageRootOf.Length < count) _linkageRootOf = new int[count * 2];
             for (int i = 0; i < count; i++)
             {
                 _linkage[i] = i;
                 _linkageSpin[i] = 0;
-            }
-
-            int Root(int x)
-            {
-                while (_linkage[x] != x) x = _linkage[x] = _linkage[_linkage[x]];
-                return x;
             }
 
             // a loop by what joins bodies, the world one with whatever cannot move; a linkage by its moving bodies alone
@@ -182,7 +249,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!j.Weld || !j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
                 int a = ClosingRoot(p), b = ClosingRoot(c);
                 if (a != b) _closingRoot[a] = b;
-                if (p >= 0 && c >= 0 && Root(p) is var ra && Root(c) is var rb && ra != rb) _linkage[ra] = rb;
+                if (p >= 0 && c >= 0 && LinkageRoot(p) is var ra && LinkageRoot(c) is var rb && ra != rb) _linkage[ra] = rb;
             }
 
             int still = ClosingRoot(-1);
@@ -192,38 +259,33 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var j = Joints[k];
                 if (j.Weld || !j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
-                if (p >= 0 && c >= 0 && Root(p) is var ra && Root(c) is var rb && ra != rb) _linkage[ra] = rb;
+                if (p >= 0 && c >= 0 && LinkageRoot(p) is var ra && LinkageRoot(c) is var rb && ra != rb) _linkage[ra] = rb;
                 if (!ClosesSlots(p >= 0 ? _linkagePart[p] : -1, c >= 0 ? _linkagePart[c] : -1, k)) continue;
                 any = true;
                 _linkageSpin[c >= 0 ? c : p] = -1;   // its linkage is closed
             }
 
             if (!any) return;
+            _linkageAny = true;
             for (int i = 0; i < count; i++)
-                if (_linkageSpin[i] < 0 && Root(i) is var r && r != i) _linkageSpin[r] = -1;
+                if (_linkageSpin[i] < 0 && LinkageRoot(i) is var r && r != i) _linkageSpin[r] = -1;
             for (int i = 0; i < count; i++)
                 if (_linkage[i] != i) _linkageSpin[i] = 0;
             for (int k = 0; k < Joints.Count; k++)
             {
                 var j = Joints[k];
                 if (!j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
-                int r = Root(c >= 0 ? c : p);
+                int r = LinkageRoot(c >= 0 ? c : p);
                 if (_linkageSpin[r] == 0) continue;   // open: no loop in it
                 _linkageJoints.Add((p, c));
-                double turn = ((c >= 0 ? Bodies[c].AngularVelocity : Vec3.Zero) - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero)).Length;
-                if (_linkageSpin[r] < 0 || turn > _linkageSpin[r]) _linkageSpin[r] = Math.Max(turn, 1e-9);
+                _linkageRoots.Add(r);
             }
 
             for (int i = 0; i < count; i++)
             {
-                if (Bodies[i].IsStatic) continue;
-                double turn = _linkageSpin[_linkage[i] = Root(i)];
-                if (!(turn * MaxSubstep > LinkageTurn)) continue;
-                double limit = MaxSubstep;
-                while (limit * turn > LinkageTurn && limit > 2 * MinSubstep) limit /= 2;
-                if (limit > Bodies[i].TurnLimit) continue;
-                Bodies[i].TurnLimit = limit;
-                Bodies[i].TurnKept = TurnKeep;
+                int r = _linkage[i] = LinkageRoot(i);
+                _linkageRootOf[i] = r;
+                if (r == i && _linkageSpin[i] < 0) _linkageClosed.Add(i);
             }
         }
 

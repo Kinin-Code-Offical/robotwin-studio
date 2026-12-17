@@ -727,7 +727,7 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Action<PhysicsEvent>? Reported { get; set; }
 
         /// <summary>Extra body pairs that never collide (parts of one assembly modelled with approximate shapes).</summary>
-        public List<(SceneBody A, SceneBody B)> NoCollide { get; } = new List<(SceneBody A, SceneBody B)>();
+        public BodyPairList NoCollide { get; } = new BodyPairList();
 
         /// <summary>The pairs that never meet, those of one body's pieces (<see cref="SceneBody.PieceOf"/>) with them.</summary>
         internal IEnumerable<(SceneBody A, SceneBody B)> KeptApart()
@@ -891,9 +891,12 @@ namespace RobotTwin.CoreSim.Mechanics
             _stepHeats.Clear();
             int count = Bodies.Count;
             EnsureBodyArrays(count);
+            long apart = count;   // [carpismaz-onbellek] who stands where, and which joints keep their two parts apart
+            bool moved = false;
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
+                moved |= b.Slot != i;   // (a body new to the scene or to its place; no key by who it is: a run restored from a checkpoint is the same run)
                 b.Slot = i;
                 BookMassChange(b);   // [enerji-momentum] what it gained or lost since the last step, at its velocity
                 b.ExternalForce = b.Force;
@@ -909,7 +912,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_stepContacts != null) KeepStepStart(b);   // [canli-kirilma] Mechanics/PhysicsScene.Parting.cs
             }
 
-            _noCollide.Clear();
             foreach (var j in Joints)
             {
                 j.ChildSlot = j.ChildBody.Slot;
@@ -919,18 +921,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.StepMotorImpulse = Vec3.Zero;
                 j.StepTorqueImpulse = Vec3.Zero;
                 if (_stepContacts != null) j.KeepBooks();   // [darbe-defteri]
-                int beside = (j.Through ?? j.ParentBody)?.Slot ?? -1;   // [canli-hasar] (a bend's two sides never meet; what its fixed end stands on it may)
-                if (!j.Enabled || j.Broken || j.CollideConnected || beside < 0) continue;
-                _noCollide.Add(PairKey(beside, j.ChildSlot));
+                apart = unchecked(apart * 1000003 + (KeepsApart(j, out int beside) ? PairKey(beside, j.ChildSlot) + 1 : 0));
             }
 
             foreach (var t in Tethers) t.StepImpulse = 0;   // [d20-8]
             BeginHolds();   // [yuk-cizelgesi] Mechanics/PhysicsScene.Holds.cs
-
-            foreach (var (a, b) in NoCollide)
-            {
-                if (a.Slot >= 0 && b.Slot >= 0 && a.Slot != b.Slot) _noCollide.Add(PairKey(a.Slot, b.Slot));
-            }
+            if (moved || apart != _apartKey || NoCollide.Version != _apartVersion || !_apartKeyed) KeyApart(apart);
 
             PeakContactForce = 0;
             BeginSleep(dt); // [phys]
@@ -1010,6 +1006,38 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private static long PairKey(int a, int b) => PairKeys.Edge(a, b);
+
+        private long _apartKey;
+        private int _apartVersion;
+        private bool _apartKeyed;
+
+        /// <summary>[carpismaz-onbellek] How often the pairs kept apart were keyed (for tests and the profiler).</summary>
+        internal int ApartKeyings { get; private set; }
+
+        /// <summary>Whether a joint keeps its two parts from meeting, and the part beside its child.</summary>
+        private static bool KeepsApart(SceneJoint j, out int beside)
+        {
+            beside = (j.Through ?? j.ParentBody)?.Slot ?? -1;   // [canli-hasar] (a bend's two sides never meet; what its fixed end stands on it may)
+            return j.Enabled && !j.Broken && !j.CollideConnected && beside >= 0;
+        }
+
+        /// <summary>
+        /// [carpismaz-onbellek] The pairs that never meet, by the bodies' places: the joints' two parts and the scene's list. They were keyed
+        /// anew every step; a car body of 364 parts fixed to one frame has 63 923 such pairs, and keying them took more of its step than its
+        /// contacts and joints together. Keyed again only when a body, a joint that keeps two parts apart or the list has changed.
+        /// </summary>
+        private void KeyApart(long key)
+        {
+            _noCollide.Clear();
+            foreach (var j in Joints)
+                if (KeepsApart(j, out int beside)) _noCollide.Add(PairKey(beside, j.ChildSlot));
+            foreach (var (a, b) in NoCollide)
+                if (a.Slot >= 0 && b.Slot >= 0 && a.Slot != b.Slot) _noCollide.Add(PairKey(a.Slot, b.Slot));
+            _apartKey = key;
+            _apartVersion = NoCollide.Version;
+            _apartKeyed = true;
+            ApartKeyings++;
+        }
 
         private void EnsureBodyArrays(int count)
         {
@@ -1493,10 +1521,15 @@ namespace RobotTwin.CoreSim.Mechanics
             var los = _lo;
             var his = _hi;
             var next = _nextMoving;
+            // [kaynak-tarama] the parts welded into one body with it are passed by before their boxes are looked at: a car body of 364
+            // parts has 66 000 such pairs, every one of them overlapping
+            var groups = _groupOf;
+            var groupA = a < groups.Length ? groups[a] : null;
             for (int jj = stillA ? next[ii + 1] : ii + 1; jj < m; jj = stillA ? next[jj + 1] : jj + 1)
             {
                 int b = order[jj];
                 if (minX[b] > maxX) break;   // (a still body passes the moving ones only; those past its reach end it too)
+                if (groupA != null && b < groups.Length && ReferenceEquals(groups[b], groupA)) continue;
                 ref var lb = ref los[b];
                 ref var hb = ref his[b];
                 // one branch, taken for nearly every candidate (most miss): the four tests at once, not one by one
@@ -1511,8 +1544,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var bb = Bodies[b];
             if (!LayersMeet(ba, bb)) return;   // [layers]
             if (ba.PieceOf != 0 && ba.PieceOf == bb.PieceOf) return;
-            if (_noCollide.Count > 0 && _noCollide.Contains(PairKey(a, b))) return;
             if (SameWeldGroup(a, b)) return;   // [weld] parts of one rigid body do not collide with each other
+            if (_noCollide.Count > 0 && _noCollide.Contains(PairKey(a, b))) return;
             bool swap = ba.IsStatic || (Asleep(a) && !bb.IsStatic); // [phys]
             if (into != null) into.AddOp(a, b, swap ? (byte)2 : (byte)1);
             else if (swap) CollidePair(b, a, h);
