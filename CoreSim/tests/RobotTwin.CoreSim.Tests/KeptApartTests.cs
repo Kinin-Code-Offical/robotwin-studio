@@ -84,5 +84,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(level < 1e-3, $"{level:E2}");   // a parallelogram: its bar stays level
             Assert.Equal(2, scene.LinkageSearches);
         }
+
+        /// <summary>
+        /// [ccd-obek] A body of thin parts fixed together, moving fast: each thin part is set against what is not fixed to it alone (it
+        /// rode with the rest and looked at every one of them at every step), and still takes the finer substeps that stop it at a thin wall.
+        /// </summary>
+        [Fact]
+        public void AFastBodyOfThinPartsLooksOnlyAtWhatItDoesNotRideWith()
+        {
+            var scene = new PhysicsScene { AirDensity = 0, GroundEnabled = false, Gravity = Vec3.Zero };
+            var sled = SceneBody.Box("sled", new Vec3(0.2, 0.1, 0.02), 1.0, new Vec3(0, 0, 0.5));
+            scene.AddBody(sled);
+            const int fins = 40;
+            for (int i = 0; i < fins; i++)
+            {
+                // 2 mm fins standing across the sled: thin along the way it goes
+                var fin = SceneBody.Box($"fin{i}", new Vec3(0.002, 0.08, 0.03), 0.01, new Vec3(-0.095 + 0.19 * i / (fins - 1), 0, 0.525));
+                scene.AddBody(fin);
+                scene.AddJoint(JointKind.Fixed, sled, fin, fin.Position - new Vec3(0, 0, 0.015), Vec3.UnitZ, $"weld{i}").Weld = true;
+            }
+
+            var wall = SceneBody.StaticBox("wall", new Vec3(0.001, 0.3, 0.3), new Vec3(0.5, 0, 0.5), Quat.Identity);
+            scene.AddBody(wall);
+            foreach (var b in scene.Bodies)
+                if (!b.IsStatic) b.Velocity = new Vec3(3, 0, 0);
+            for (int i = 0; i < 50; i++) scene.Step(1e-3);   // on its way: 150 mm gone, the wall 250 mm ahead of its nose
+            long looks = scene.ClosingLooks, coarse = scene.PhaseTimes.Substeps;
+            double furthest = 0;
+            for (int i = 0; i < 250; i++)
+            {
+                scene.Step(1e-3);
+                furthest = Math.Max(furthest, sled.Position.X + 0.1);
+            }
+
+            _out.WriteLine($"{fins} fins: {looks} looks in 50 steps ({(double)looks / 50:F0} a step; every part at every other would be {fins * (fins + 1)}), " +
+                           $"{coarse} substeps in them and {scene.PhaseTimes.Substeps - coarse} in the next 250; its nose got to {furthest * 1000:F2} mm (the wall's face at 499.5)");
+            Assert.True(looks <= 50L * (fins + 1) * 2, $"{looks} looks");   // each part at the wall, at most
+            Assert.True(scene.PhaseTimes.Substeps - coarse > 2 * 250, "nearing the wall it takes finer substeps");
+            Assert.True(furthest < 0.5005, $"it stops at the wall: {furthest * 1000:F2} mm");
+        }
     }
 }

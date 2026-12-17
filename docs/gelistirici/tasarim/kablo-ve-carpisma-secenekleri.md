@@ -105,6 +105,13 @@ geçişin neredeyse hiçbir şeyi değiştirmediği alt adımlarda bile sonraki 
 (darbe defterlerinin yarım geçiş hesabı, kırılma eşiği); kazanç yalnız duran dünyada olduğu için sırası sürüşteki iki kalemden
 sonradır.
 
+18 Aralık, `[ccd-obek]`: kablo dünyasında sürerken hiçbir aşamaya yazılmayan işin yarısı tek yerdeydi. Hızlı ince gövdelere daha
+ince alt adım veren denetim, her ince parçayı öbür 363 gövdenin hepsiyle (hız farkı, uzaklık) karşılaştırıp en sonda aynı kaynaklı
+öbekte olduklarını buluyordu: araba hareket ederken adım başına 0,3 ms. Aynı öbektekiler artık en başta eleniyor; hangi alt
+adımların alındığı değişmedi (51 örnek dünyada konumlar bit bit aynı, `KeptApartTests`). Kablo dünyası: tam gaz 0,72× → 0,85×,
+yarım gaz 0,49× → 0,60× / 0,58×, gaz sıfır 0,85×. Sürerken kalanlar, evre başına: devre 0,5–0,8 s (yarım gazda en büyük kalem),
+kuvvet döngüsü 0,08–0,13 s, uyku defteri 0,06–0,10 s (gövde başına sözlük aramaları).
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

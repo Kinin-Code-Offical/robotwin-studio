@@ -226,24 +226,35 @@ namespace RobotTwin.CoreSim.Mechanics
                 double toward = Terrain != null ? travel : Math.Max(0, -b.Velocity.Z) * dt;
                 k = (int)Math.Ceiling(toward / allowed);
             }
-            for (int j = 0; j < Bodies.Count; j++)
+            // [ccd-obek] what is welded to it is left out first: a part of a body of 364 parts fixed together looked at the other 363
+            // at every step the body moved, their speeds and distances, to find at the end that it rides with each (the car's thin
+            // parts took a third of its step so)
+            var group = i < _groupOf.Length ? _groupOf[i] : null;
+            var groups = _groupOf;
+            int count = Bodies.Count, grouped = Math.Min(count, groups.Length);
+            var velocity = b.Velocity;
+            var position = b.Position;
+            for (int j = 0; j < count; j++)
             {
-                if (j == i) continue;
+                if (j == i || (group != null && j < grouped && ReferenceEquals(groups[j], group))) continue;
+                ClosingLooks++;
                 var o = Bodies[j];
                 if (!o.Collides || o.EffectiveShape is not { } os) continue;
-                double closing = (b.Velocity - o.Velocity).Length * dt;
+                double closing = (velocity - o.Velocity).Length * dt;
                 int kj = (int)Math.Ceiling(closing / allowed);
                 if (kj <= k) continue;
                 double far = s.BoundingRadius + os.BoundingRadius + closing;
-                if ((o.Position - b.Position).LengthSquared > far * far) continue;
+                if ((o.Position - position).LengthSquared > far * far) continue;
                 if (!LayersMeet(b, o) || (b.PieceOf != 0 && b.PieceOf == o.PieceOf)) continue;
                 if (_noCollide.Count > 0 && _noCollide.Contains(PairKey(i, j))) continue;
-                if (SameWeldGroup(i, j)) continue;
                 k = kj;
             }
 
             return k;
         }
+
+        /// <summary>[ccd-obek] How many other bodies the fast bodies were set against so far (for tests and the profiler).</summary>
+        internal long ClosingLooks { get; private set; }
 
         private static double Thickness(CollisionShape s)
         {
