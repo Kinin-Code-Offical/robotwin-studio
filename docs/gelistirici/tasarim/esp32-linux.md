@@ -18,6 +18,7 @@ aynı anda yalnız biri koşar.
 |---|---|---|
 | Sözcük boyu | 32 bit (`-m32`) | 64 bit Linux'ta `long` 64 bittir; ESP32'de ve Windows'ta 32. `unsigned long` taşması, `sizeof(long)`, `%ld` ve `int` / `long` aşırı yüklemeleri yalnız 32 bitte yongadaki gibi çalışır. İşaretçi ve `size_t` de yongadaki boyda olur. |
 | Kayan nokta | `-msse2 -mfpmath=sse -ffp-contract=off` | x87'nin 80 bitlik ara değerleri sonucu değiştirir; SSE2, Windows derlemesiyle aynı yuvarlar. |
+| `char` | İşaretsiz (`-funsigned-char`, Windows'ta `/J`) | Xtensa, RISC-V ve ARM GCC'sinde `char` işaretsizdir; x86'da işaretli olunca 200 baytı -56 okunur ve `c > 127` öbür dala gider. |
 | Yükleme | Statik program | Çalışma anında 32 bit kitaplık aranmaz. `operator new` gibi simgeler başka bir kitaplığınkine bağlanamaz. |
 | Aynı çizimin iki kartı | İki süreç | Her sürecin kendi belleği vardır; dosyanın kopyası gerekmez. |
 | Aynı süreçte koşma | Yok | 32 bit program 64 bit sürece yüklenmez. Linux'ta çizim hep kendi sürecindedir. |

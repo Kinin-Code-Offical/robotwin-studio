@@ -128,6 +128,28 @@ void loop() {
             return Path.Combine(dir!.FullName, "CoreSim", "tests", "RobotTwin.CoreSim.Tests", "Fixtures", "esp32-golden.json");
         }
 
+        /// <summary>
+        /// A char is unsigned on the chips (Xtensa's, RISC-V's and ARM's GCC: DEFAULT_SIGNED_CHAR 0) and was signed in the fast
+        /// mode on x86: a byte of 200 read into a char was -56, so a test such as c &gt; 127 took the other branch than on the board.
+        /// </summary>
+        [Esp32Fact]
+        public void ACharIsUnsignedAsOnTheChip()
+        {
+            const string sketch = @"
+#include <limits.h>
+void setup() {
+  Serial.begin(115200);
+  volatile char c = (char)200;
+  int v = c;
+  Serial.printf(""char %d %d %d %d\n"", v, (int)CHAR_MIN, (int)CHAR_MAX, c > 127 ? 1 : 0);
+}
+void loop() { delay(100); }
+";
+            var serial = Run(sketch, 1.0)["serial"]!.AsArray().Select(n => (string)n!).ToList();
+            _out.WriteLine(string.Join(" | ", serial));
+            Assert.Contains("char 200 0 255 1", serial);
+        }
+
         [Esp32Fact]
         public void TheSameSketchesRunTheSameOnWindowsAndLinux()
         {

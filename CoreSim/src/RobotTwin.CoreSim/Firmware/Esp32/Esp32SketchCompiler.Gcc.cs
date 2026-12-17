@@ -149,13 +149,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         /// <summary>
         /// SSE2 arithmetic (the x87's 80-bit intermediates would round differently from the Windows build), 8-byte alignment of
-        /// double and 64-bit integers in a struct (the chip's and Windows'), signed overflow and type punning as MSVC takes them.
+        /// double and 64-bit integers in a struct (the chip's and Windows'), signed overflow and type punning as MSVC takes them,
+        /// char unsigned as the chips' compilers have it (MSVC's /J).
         /// </summary>
-        private static string GccFlags(bool c) =>
-            "-m32 -march=pentium4 -mtune=generic -mfpmath=sse -malign-double -O2 " + (c ? "-std=gnu11" : "-std=gnu++17") +
+        private const string GccBaseFlags = "-m32 -march=pentium4 -mtune=generic -mfpmath=sse -malign-double -O2 -funsigned-char" +
             " -fno-pie -pthread -ffp-contract=off -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks" +
-            (Esp32Gcc.Clang ? string.Empty : " -fno-isolate-erroneous-paths-dereference") +
             " -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 -Wno-psabi";
+
+        private static string GccFlags(bool c) => GccBaseFlags + (c ? " -std=gnu11" : " -std=gnu++17") +
+            (Esp32Gcc.Clang ? string.Empty : " -fno-isolate-erroneous-paths-dereference");
 
         private string GccShimFlags => GccFlags(false) + ShimDefines.Replace(" /D", " -D");
 

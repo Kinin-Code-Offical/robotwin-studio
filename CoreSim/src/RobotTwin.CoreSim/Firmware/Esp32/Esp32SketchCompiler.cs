@@ -123,8 +123,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         // [kurulum-arm64] /volatile:ms (here and in HostFlags): volatile reads and writes ordered as on x64, where it is the
         // default (ARM64's is /volatile:iso): a sketch's variables shared with its interrupts, volatile as on the chip, are
-        // seen across the emulator's threads
-        private const string CommonFlags = "/nologo /O2 /EHsc /std:c++17 /Zc:__cplusplus /utf-8 /MT /W3 /volatile:ms /wd4996 /wd4244 /wd4267 /wd4305 /wd4018 /wd4838 /wd4309 /wd4068 /diagnostics:column";
+        // seen across the emulator's threads. /J: char is unsigned, as Xtensa's, RISC-V's and ARM's GCC have it (a char of
+        // 200 is 200 on the chip, -56 on x86 by default)
+        private const string CommonFlags = "/nologo /O2 /EHsc /std:c++17 /Zc:__cplusplus /utf-8 /MT /W3 /volatile:ms /J /wd4996 /wd4244 /wd4267 /wd4305 /wd4018 /wd4838 /wd4309 /wd4068 /diagnostics:column";
 
         private static readonly object ShimGate = new object();
 
@@ -769,7 +770,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 stream?.CopyTo(ms);
             }
 
-            byte[] cost = Encoding.UTF8.GetBytes("sketch-cost " + SketchCost.Stamp);   // [h-esp32-hesap-zamani] its calibration builds afresh
+            byte[] cost = Encoding.UTF8.GetBytes("sketch-cost\0" + SketchCost.Stamp);   // [h-esp32-hesap-zamani] its calibration builds afresh
+            ms.Write(cost, 0, cost.Length);
+            cost = Encoding.UTF8.GetBytes("flags\0" + CommonFlags + "\0" + GccBaseFlags);   // a changed compiler flag builds afresh too
             ms.Write(cost, 0, cost.Length);
             byte[] hash = sha.ComputeHash(ms.ToArray());
             return BitConverter.ToString(hash, 0, 4).Replace("-", string.Empty).ToLowerInvariant();
