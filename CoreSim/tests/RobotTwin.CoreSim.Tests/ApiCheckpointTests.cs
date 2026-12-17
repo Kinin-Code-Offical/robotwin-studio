@@ -79,6 +79,127 @@ namespace RobotTwin.CoreSim.Tests
             Assert.All(apart, kv => Assert.All((JsonArray)kv.Value!["fields"]!, f => Assert.Contains((string)f!, RacedBooks)));
         }
 
+        /// <summary>A .rwstate file read in another session: the same state (its digest) and the same run on from it.</summary>
+        [Theory]
+        [MemberData(nameof(Worlds))]
+        public void AFileBringsTheRunBackInAnotherSession(string example)
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-checkpoint-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string path = System.IO.Path.Combine(dir, example + ".rwstate");
+                string posesA;
+                JsonNode at;
+                using (var s = ApiSnapshotTests.WithFirmware())
+                {
+                    Ok(s, "world.load", "{\"example\":\"" + example + "\",\"seed\":5}");
+                    Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
+                    at = Ok(s, "sim.checkpoint", "{\"name\":\"at\",\"path\":" + System.Text.Json.JsonSerializer.Serialize(path) + "}");
+                    Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
+                    posesA = Poses(s);
+                }
+
+                Assert.True(System.IO.File.Exists(path));
+                _out.WriteLine($"{example}: file {(long)at["file_bytes"]! / 1e6:0.00} MB, state written {!(bool)at["file_replayed"]!} {(string?)at["file_reason"]}, {(double)at["took_s"]! * 1000:0} ms");
+                using var t = ApiSnapshotTests.WithFirmware();
+                Ok(t, "world.load", "{\"example\":\"empty\"}");   // another world loaded: the file brings its own
+                var back = Ok(t, "sim.checkpoint_restore", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(path) + "}");
+                _out.WriteLine($"  restored in {(double)back["took_s"]! * 1000:0} ms, replayed {(bool)back["replayed"]!}");
+                Assert.Equal("at", (string)back["id"]!);
+                Assert.Equal((bool)at["file_replayed"]!, (bool)back["replayed"]!);
+                if (!(bool)back["replayed"]!) Assert.Equal((string)at["hash"]!, (string)back["hash"]!);
+                Ok(t, "sim.step", "{\"dt\":0.01,\"steps\":10}");
+                Assert.Equal(posesA, Poses(t));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>A damaged file is turned away with the world as it was; one of another build only by its calls, when asked.</summary>
+        [Fact]
+        public void ADamagedOrForeignFileIsTurnedAway()
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-checkpoint-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(dir);
+            try
+            {
+                string path = System.IO.Path.Combine(dir, "car.rwstate");
+                using var s = ApiSnapshotTests.WithFirmware();
+                Ok(s, "world.load", "{\"example\":\"car\",\"seed\":5}");
+                Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
+                Ok(s, "sim.checkpoint", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(path) + "}");
+                Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
+                string there = Poses(s);
+                string q(string f) => System.Text.Json.JsonSerializer.Serialize(f);
+
+                string broken = System.IO.Path.Combine(dir, "broken.rwstate");
+                var bytes = System.IO.File.ReadAllBytes(path);
+                System.IO.File.WriteAllBytes(broken, bytes.Take(bytes.Length / 2).ToArray());
+                var bad = Request(s, "sim.checkpoint_restore", "{\"path\":" + q(broken) + "}");
+                Assert.Equal("bad_checkpoint", (string)bad["error"]!["data"]!["reason"]!);
+                Assert.Equal(there, Poses(s));   // nothing changed
+
+                string foreign = System.IO.Path.Combine(dir, "foreign.rwstate");
+                System.IO.File.Copy(path, foreign);
+                using (var zip = System.IO.Compression.ZipFile.Open(foreign, System.IO.Compression.ZipArchiveMode.Update))
+                {
+                    var e = zip.GetEntry("manifest.json")!;
+                    JsonObject m;
+                    using (var r = new System.IO.StreamReader(e.Open())) m = JsonNode.Parse(r.ReadToEnd())!.AsObject();
+                    m["build"]!["core"] = Guid.NewGuid().ToString();
+                    e.Delete();
+                    using var w = new System.IO.StreamWriter(zip.CreateEntry("manifest.json").Open());
+                    w.Write(m.ToJsonString());
+                }
+
+                var old = Request(s, "sim.checkpoint_restore", "{\"path\":" + q(foreign) + "}");
+                Assert.Equal("checkpoint_version", (string)old["error"]!["data"]!["reason"]!);
+                Assert.Equal(there, Poses(s));
+                var replayed = Ok(s, "sim.checkpoint_restore", "{\"path\":" + q(foreign) + ",\"replay\":true}");
+                Assert.True((bool)replayed["replayed"]!);
+                Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
+                Assert.Equal(there, Poses(s));   // its calls made again: the same run (this build)
+            }
+            finally
+            {
+                System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// Experiments that branch from one moment: every run starts from its own copy of the checkpoint, its factors given as
+        /// commands then, and each gives what restoring the checkpoint and giving the same command by hand gives.
+        /// </summary>
+        [Fact]
+        public void ExperimentsBranchFromACheckpoint()
+        {
+            using var s = ApiSnapshotTests.WithFirmware();
+            Ok(s, "world.load", "{\"example\":\"car\",\"seed\":5}");
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":30}");
+            Ok(s, "sim.checkpoint", "{\"name\":\"k\"}");
+            var ex = Ok(s, "experiment.run", "{\"spec\":{\"name\":\"branch\",\"duration\":0.4,\"sample_interval\":0.01,\"repeats\":3,\"from_checkpoint\":\"k\"," +
+                "\"factors\":[{\"target\":\"actuator.O2.voltage\",\"values\":[0,6]}],\"metrics\":[{\"name\":\"x\",\"source\":\"Plaka.x\",\"reduce\":\"final\"}]}}");
+            Assert.Equal("k", (string)ex["from_checkpoint"]!["id"]!);
+            var runs = (JsonArray)ex["runs"]!;
+            Assert.Equal(2, runs.Count);   // one run a level: a repeat would be the same run
+            double x0 = (double)runs[0]!["values"]!["x"]!, x6 = (double)runs[1]!["values"]!["x"]!;
+            Assert.NotEqual(x0, x6);
+            foreach (var (volts, x) in new[] { (0, x0), (6, x6) })
+            {
+                Ok(s, "sim.checkpoint_restore", "{\"id\":\"k\"}");
+                Ok(s, "actuator.set", "{\"name\":\"O2\",\"mode\":\"voltage\",\"value\":" + volts + "}");
+                Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":40}");
+                double byHand = (double)Ok(s, "object.get_pose", "{\"id\":\"O1\"}")["position"]![0]!;
+                _out.WriteLine($"{volts} V: experiment {x:R}, by hand {byHand:R}");
+                Assert.Equal(byHand, x, 9);
+            }
+
+            var bad = Request(s, "experiment.run", "{\"spec\":{\"duration\":0.1,\"from_checkpoint\":\"k\",\"factors\":[{\"target\":\"environment.Gravity\",\"values\":[9]}],\"metrics\":[{\"source\":\"Plaka.x\"}]}}");
+            Assert.Contains("actuator.", (string)bad["error"]!["message"]!);   // a world built otherwise is not a branch
+        }
+
         [Fact]
         public void TwoMomentsDifferWhereTheRunMoved()
         {

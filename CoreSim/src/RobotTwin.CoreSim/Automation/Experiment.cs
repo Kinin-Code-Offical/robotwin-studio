@@ -62,6 +62,14 @@ namespace RobotTwin.CoreSim.Automation
         public bool Parallel { get; set; } = true;
 
         /// <summary>
+        /// [gercek-checkpoint] A checkpoint (sim.checkpoint) every run starts from, each on its own copy of that state:
+        /// experiments that branch from the same moment. <see cref="Duration"/> counts from it; the factors are then commands
+        /// given at that moment ("actuator.&lt;name&gt;.voltage|duty|speed|torque|angle"), and every repeat would be the same
+        /// run (the random generators are part of the state), so there is one.
+        /// </summary>
+        public string? FromCheckpoint { get; set; }
+
+        /// <summary>
         /// [gpu-toplu-deney] Runs as a batch: on every core (not one kept free for the rest of the computer), and the result says
         /// how fast (runs a second, the speed-up over one core). A GPU path for the rigid bodies' step has a design of its own.
         /// </summary>
@@ -664,8 +672,20 @@ namespace RobotTwin.CoreSim.Automation
         public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress = null, CancellationToken cancel = default) =>
             Run(spec, world, progress, cancel, null);
 
-        public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress, CancellationToken cancel, ExperimentControl? control)
+        /// <summary>[gercek-checkpoint] Where a branching experiment's runs start: a fresh copy of a run's state for each.</summary>
+        public sealed class Branch
         {
+            public Branch(Func<WorldRunner> start) => Start = start;
+
+            public Func<WorldRunner> Start { get; }
+        }
+
+        public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress, CancellationToken cancel, ExperimentControl? control) =>
+            Run(spec, world, progress, cancel, control, null);
+
+        public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress, CancellationToken cancel, ExperimentControl? control, Branch? branch)
+        {
+            if (branch == null && spec.FromCheckpoint != null) throw new ExperimentSpecException(new[] { "from_checkpoint: the session's checkpoint is not here (experiment.run with a loaded world)." });
             // [experiment] the whole definition checked before the first run: a metric no world has used to fail every run,
             // its reason only in runs.csv (H10 of the 0.8.0 review)
             var problems = Validate(spec, world);
@@ -694,7 +714,7 @@ namespace RobotTwin.CoreSim.Automation
 
             result.Combinations.AddRange(combos);
             string json = world.ToJson();
-            int repeats = Math.Max(1, spec.Repeats), total = combos.Count * repeats, done = 0;
+            int repeats = branch != null ? 1 : Math.Max(1, spec.Repeats), total = combos.Count * repeats, done = 0;
             var runs = new ExperimentResult.Run[total];
             // [kaynak-yonetimi] what makes a run the same, for the cache: the definition without its name and provenance
             string specKey = control?.Cache != null ? SpecKey(spec) : "";
@@ -732,9 +752,15 @@ namespace RobotTwin.CoreSim.Automation
                     try
                     {
                         var w = world.Rehydrate(json);   // [terrain] with its ground
-                        for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, combos[c][f]);
+                        if (branch == null)
+                            for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, combos[c][f]);
                         var graphs = new List<MeasureResult?>();
-                        run.Values = Measure(w, spec, run.Seed, cancel, graphs);
+                        var levels = combos[c];
+                        run.Values = branch == null ? Measure(w, spec, run.Seed, cancel, graphs)
+                            : Measure(w, spec, run.Seed, cancel, graphs, branch.Start, r =>
+                            {
+                                for (int f = 0; f < spec.Factors.Count; f++) ApplyLive(r, spec.Factors[f].Target, levels[f]);
+                            });
                         foreach (var g in graphs)
                             if (g != null) run.Traces.AddRange(g.Traces.Select(x => (x.Name, x.Series)));
                     }
@@ -878,6 +904,16 @@ namespace RobotTwin.CoreSim.Automation
                     continue;
                 }
 
+                if (spec.FromCheckpoint != null)
+                {
+                    // [gercek-checkpoint] a run under way takes commands, not a world built otherwise
+                    if (LiveTarget(f.Target) == null)
+                        problems.Add($"Etken '{f.Target}': checkpoint'ten dallanan deneyde etkenler o anda verilen komutlardır: actuator.<ad>.voltage|duty|speed|torque|angle.");
+                    else if (levels.Any(l => !double.TryParse(l, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+                        problems.Add($"Etken '{f.Target}': değerler sayı olmalı.");
+                    continue;
+                }
+
                 foreach (var level in levels)
                 {
                     try
@@ -925,7 +961,8 @@ namespace RobotTwin.CoreSim.Automation
                 try
                 {
                     var w = world.Rehydrate(json);
-                    for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, spec.Factors[f].Levels()[0]);
+                    if (spec.FromCheckpoint == null)   // [gercek-checkpoint] a branch's factors are commands, not the world's settings
+                        for (int f = 0; f < spec.Factors.Count; f++) Apply(w, spec.Factors[f].Target, spec.Factors[f].Levels()[0]);
                     using var runner = new WorldRunner(w, new RunnerOptions { Seed = spec.Seed, Firmware = false });
                     foreach (var m in spec.Metrics.SelectMany(m => m.Graph != null
                                  ? m.Graph.Sources().Select(src => new ExperimentMetric { Name = m.Name, Source = src })
@@ -957,6 +994,24 @@ namespace RobotTwin.CoreSim.Automation
         private static double Num(string v) => double.Parse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
 
         /// <summary>Sets one factor's level on a world copy.</summary>
+        /// <summary>[gercek-checkpoint] "actuator.&lt;name&gt;.&lt;mode&gt;": the actuator and the mode a branching run's factor commands.</summary>
+        internal static (string Name, string Mode)? LiveTarget(string target)
+        {
+            const string prefix = "actuator.";
+            if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+            int dot = target.LastIndexOf('.');
+            if (dot <= prefix.Length) return null;
+            string mode = target.Substring(dot + 1).ToLowerInvariant();
+            return mode is "voltage" or "duty" or "speed" or "torque" or "angle" ? (target.Substring(prefix.Length, dot - prefix.Length), mode) : null;
+        }
+
+        /// <summary>[gercek-checkpoint] A branching run's factor given as the command it is, at the checkpoint's moment.</summary>
+        internal static void ApplyLive(WorldRunner runner, string target, string value)
+        {
+            var (name, mode) = LiveTarget(target) ?? throw new ArgumentException($"'{target}' bir komut değil: actuator.<ad>.voltage|duty|speed|torque|angle yazın.");
+            runner.SetActuator(name, new System.Text.Json.Nodes.JsonObject { ["mode"] = mode, ["value"] = Num(value) });
+        }
+
         public static void Apply(WorldDocument w, string target, string value)
         {
             int dot = target.LastIndexOf('.');
@@ -1067,7 +1122,10 @@ namespace RobotTwin.CoreSim.Automation
             return results[0]!;
         }
 
-        internal static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel, List<MeasureResult?>? graphs = null)
+        /// <param name="start">[gercek-checkpoint] the run's start other than its world built afresh (a copy of a checkpoint's state)</param>
+        /// <param name="live">commands given to the run before its first step</param>
+        internal static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel, List<MeasureResult?>? graphs = null,
+            Func<WorldRunner>? start = null, Action<WorldRunner>? live = null)
         {
             var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
             if (spec.Tolerances)
@@ -1077,7 +1135,9 @@ namespace RobotTwin.CoreSim.Automation
                 options.ToleranceRun = seed - spec.Seed;
             }
 
-            using var runner = new WorldRunner(w, options);
+            using var runner = start?.Invoke() ?? new WorldRunner(w, options);
+            live?.Invoke(runner);
+            double end = runner.Time + spec.Duration;   // [gercek-checkpoint] from the branch's moment (0 for a run of its own)
             var probes = spec.Metrics.Select(m => m.Graph != null ? new Probe() : ProbeOf(runner, w, m)).ToList();
             // [olcum-grafigi] each graph channel's source recorded whole (its times and values), once however many graphs read it
             var recorded = new Dictionary<string, (Probe Probe, List<double> T, List<double> V)>(StringComparer.Ordinal);
@@ -1135,10 +1195,10 @@ namespace RobotTwin.CoreSim.Automation
             var stop = spec.StopWhen is { } when
                 ? ApiSession.BuildCondition(when, "stop_when", () => runner, k => runner.ResolveObject(k).Id, new Dictionary<string, Func<double>>(), () => mark, _ => { })
                 : null;
-            while (runner.Time < spec.Duration - 1e-9)
+            while (runner.Time < end - 1e-9)
             {
                 cancel.ThrowIfCancellationRequested();
-                runner.Step(Math.Min(dt, spec.Duration - runner.Time));
+                runner.Step(Math.Min(dt, end - runner.Time));
                 Sample();
                 if (stop != null && stop()) break;   // [kosul-durdur] the run's own end
                 mark = runner.EventCount;

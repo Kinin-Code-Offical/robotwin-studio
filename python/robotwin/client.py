@@ -157,14 +157,16 @@ class RobotWinClient:
         simulation is deterministic), so it takes as long as getting there did. {id, time, calls, took_s}."""
         return self.call("sim.restore", id=snapshot)
 
-    def checkpoint(self, name: Optional[str] = None) -> dict:
+    def checkpoint(self, name: Optional[str] = None, path: Optional[str] = None) -> dict:
         """Keeps the run's state itself: ``checkpoint_restore`` brings it back in the time a copy takes. {id, time, hash,
-        parts, replayed} (replayed: the run holds something outside the program and is kept by its calls)."""
-        return self.call("sim.checkpoint", name=name)
+        parts, replayed} (replayed: the run holds something outside the program and is kept by its calls). ``path``
+        also writes a .rwstate file, which brings the run back in another session of the same build."""
+        return self.call("sim.checkpoint", name=name, path=path)
 
-    def checkpoint_restore(self, checkpoint: str) -> dict:
-        """The run back at ``checkpoint(...)``; it goes on to the bit as it did from there. {id, time, hash, took_s}."""
-        return self.call("sim.checkpoint_restore", id=checkpoint)
+    def checkpoint_restore(self, checkpoint: Optional[str] = None, path: Optional[str] = None, replay: bool = False) -> dict:
+        """The run back at ``checkpoint(...)`` (by its id, or from its .rwstate file); it goes on to the bit as it did from
+        there. ``replay`` makes the calls of another build's file again. {id, time, hash, took_s, replayed}."""
+        return self.call("sim.checkpoint_restore", id=checkpoint, path=path, replay=replay or None)
 
     def checkpoint_diff(self, a: str, b: str = "now", tolerance: float = 0) -> dict:
         """Two checkpoints (or one and ``"now"``) value by value: {equal, parts: {part: {equal, max_abs, first}}}."""

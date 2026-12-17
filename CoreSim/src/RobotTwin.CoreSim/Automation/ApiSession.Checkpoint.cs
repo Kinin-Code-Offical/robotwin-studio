@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace RobotTwin.CoreSim.Automation
@@ -98,9 +99,171 @@ namespace RobotTwin.CoreSim.Automation
             return o;
         }
 
+        /// <summary>A checkpoint written to a file.</summary>
+        public const string StateExtension = ".rwstate";
+
+        /// <summary>Puts a run's state (a copy no one else holds) in place of the session's run.</summary>
+        private void Apply(RunState s, byte[]? loadedFile)
+        {
+            _loadedFile = loadedFile;
+            var old = Runner;
+            Runner = s.Runner;
+            if (old != null && !ReferenceEquals(old, Runner)) old.Dispose();
+            var part = s.Session;
+            _journal.Clear();
+            _journal.AddRange(part.Journal);
+            _undo.Clear();
+            _undo.AddRange(part.Undo);
+            _redo.Clear();
+            _redo.AddRange(part.Redo);
+            _pendingActions.Clear();
+            _pendingActions.AddRange(part.Pending);
+            _actionLatency = part.Latency;
+            _noiseBase = part.NoiseBase;
+            _physicalBase = ((WorldRunner Runner, Dictionary<string, (double Built, double? Own)> Masses, double Friction)?)part.PhysicalBase;
+            _profileMark = ((double Sim, double Wall, Dictionary<string, double> Seconds, long Substeps, long Newton, Dictionary<string, double> Phases, long SceneSubsteps, Dictionary<string, long> Bytes)?)part.ProfileMark;
+            _task = part.Task;
+            _loadParams = part.LoadParams;
+            _published = R.EventCount;   // what was raised before the checkpoint was heard then
+        }
+
+        /// <summary>What a state file names rather than holds: this session's own.</summary>
+        private string? NameOf(object o) => ReferenceEquals(o, this) ? "session" : ReferenceEquals(o, _host) ? "host" : o is Design.PartLibrary ? "library" : null;
+
+        private object Named(string name) => name switch
+        {
+            "session" => this,
+            "host" => _host,
+            "library" => _host.Library,
+            _ => throw new System.IO.InvalidDataException("a name a state file does not use: " + name),
+        };
+
+        /// <summary>The build a state file's bytes belong to: this program's and the runtime's own modules.</summary>
+        private static JsonObject Build() => new JsonObject
+        {
+            ["core"] = typeof(ApiSession).Assembly.ManifestModule.ModuleVersionId.ToString(),
+            ["corelib"] = typeof(object).Assembly.ManifestModule.ModuleVersionId.ToString(),
+            ["version"] = typeof(ApiSession).Assembly.GetName().Version?.ToString(),
+            ["runtime"] = Environment.Version.ToString(),
+        };
+
+        /// <summary>
+        /// [gercek-checkpoint] A .rwstate file: a zip of manifest.json, the state (state.bin, when the run's state could be
+        /// written), the world as loaded (world.bin) and the calls since (calls.json), so a file of another build, or of a run
+        /// that holds something outside the program, can still be made again by its calls.
+        /// </summary>
+        private (long Bytes, bool Written, string? Why) WriteFile(RunCheckpoint c, string path)
+        {
+            byte[]? state = null;
+            string? why = c.ReplayReason;
+            if (c.State != null)
+                try
+                {
+                    state = StateFile.Write(c.State, NameOf);
+                }
+                catch (StateFile.Unwritable ex)
+                {
+                    why = ex.Message;
+                }
+
+            var load = c.State?.Session.LoadParams ?? c.Replay?.Load;
+            var calls = c.State?.Session.Journal ?? c.Replay?.Calls ?? new List<(string, JsonObject?)>();
+            var manifest = new JsonObject
+            {
+                ["format"] = 1, ["id"] = c.Id, ["time"] = J.N(c.Time), ["taken"] = c.Taken.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                ["hash"] = c.Hash, ["parts"] = PartsJson(c), ["build"] = Build(), ["state"] = state != null, ["world"] = c.LoadedFile != null,
+            };
+            if (why != null) manifest["replay_reason"] = why;
+            var recorded = new JsonObject
+            {
+                ["load"] = load?.DeepClone(),
+                ["calls"] = new JsonArray(calls.Select(x => (JsonNode)new JsonObject { ["method"] = x.Method, ["params"] = x.Params?.DeepClone() }).ToArray()),
+            };
+            string? dir = System.IO.Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) System.IO.Directory.CreateDirectory(dir);
+            string temp = path + ".tmp";
+            using (var zip = new System.IO.Compression.ZipArchive(System.IO.File.Create(temp), System.IO.Compression.ZipArchiveMode.Create))
+            {
+                void Put(string name, byte[] bytes, System.IO.Compression.CompressionLevel level)
+                {
+                    using var s = zip.CreateEntry(name, level).Open();
+                    s.Write(bytes, 0, bytes.Length);
+                }
+
+                Put("manifest.json", System.Text.Encoding.UTF8.GetBytes(manifest.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })), System.IO.Compression.CompressionLevel.Optimal);
+                Put("calls.json", System.Text.Encoding.UTF8.GetBytes(recorded.ToJsonString()), System.IO.Compression.CompressionLevel.Optimal);
+                if (c.LoadedFile != null) Put("world.bin", c.LoadedFile, System.IO.Compression.CompressionLevel.Optimal);
+                if (state != null) Put("state.bin", state, System.IO.Compression.CompressionLevel.Fastest);
+            }
+
+            if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            System.IO.File.Move(temp, path);
+            return (new System.IO.FileInfo(path).Length, state != null, state != null ? null : why);
+        }
+
+        /// <summary>A .rwstate file read whole before anything changes: its state put in place, or its calls made again.</summary>
+        private (string Id, bool Replayed) RestoreFile(string path, bool replay)
+        {
+            if (!System.IO.File.Exists(path)) throw ApiException.Missing("checkpoint", path);
+            JsonObject manifest;
+            byte[]? state = null, world = null;
+            JsonObject recorded;
+            try
+            {
+                using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+                byte[]? Get(string name)
+                {
+                    var e = zip.GetEntry(name);
+                    if (e == null) return null;
+                    using var s = e.Open();
+                    using var ms = new System.IO.MemoryStream();
+                    s.CopyTo(ms);
+                    return ms.ToArray();
+                }
+
+                manifest = JsonNode.Parse(Get("manifest.json") ?? throw new System.IO.InvalidDataException("no manifest.json"))!.AsObject();
+                recorded = JsonNode.Parse(Get("calls.json") ?? throw new System.IO.InvalidDataException("no calls.json"))!.AsObject();
+                state = Get("state.bin");
+                world = Get("world.bin");
+            }
+            catch (Exception ex) when (ex is System.IO.InvalidDataException || ex is System.Text.Json.JsonException || ex is InvalidOperationException || ex is System.IO.IOException)
+            {
+                throw new ApiException(ApiException.InvalidParams, "Not a checkpoint file: " + ex.Message, "bad_checkpoint", null);
+            }
+
+            string id = (string?)manifest["id"] ?? System.IO.Path.GetFileNameWithoutExtension(path);
+            bool sameBuild = JsonNode.DeepEquals(manifest["build"], Build());
+            if (!sameBuild && !replay)
+                throw new ApiException(ApiException.InvalidParams, "The checkpoint was written by another build (" + manifest["build"]?.ToJsonString() + "): its state is not this build's; replay: true makes its calls again", "checkpoint_version", null);
+            if (state != null && sameBuild)
+            {
+                RunState s;
+                try
+                {
+                    s = (RunState)StateFile.Read(state, Named);
+                }
+                catch (Exception ex) when (ex is System.IO.InvalidDataException || ex is System.IO.EndOfStreamException || ex is InvalidCastException || ex is ArgumentException || ex is TypeLoadException || ex is TargetInvocationException)
+                {
+                    throw new ApiException(ApiException.InvalidParams, "The checkpoint's state cannot be read: " + ex.Message, "bad_checkpoint", null);
+                }
+
+                Apply(s, world);
+                return (id, false);
+            }
+
+            var snap = new Snapshot
+            {
+                Id = id, Load = recorded["load"] as JsonObject ?? throw new ApiException(ApiException.InvalidParams, "The checkpoint holds no world", "bad_checkpoint", null),
+                File = world, Taken = DateTime.UtcNow,
+                Calls = ((recorded["calls"] as JsonArray) ?? new JsonArray()).Select(x => ((string)x!["method"]!, x["params"] as JsonObject)).ToList(),
+            };
+            RestoreSnapshot(snap);
+            return (id, true);
+        }
+
         private void AddCheckpointMethods()
         {
-            Add("sim.checkpoint", "{name?} → {id, time, hash, parts, objects, bytes, took_s, replayed} — the run's state itself, to come back to with sim.checkpoint_restore", p =>
+            Add("sim.checkpoint", "{name?, path?} → {id, time, hash, parts, objects, bytes, took_s, replayed, path?, file_bytes?} — the run's state itself, to come back to with sim.checkpoint_restore (path: also a .rwstate file)", p =>
             {
                 var r = R;
                 if (_loadParams == null) throw new ApiException(ApiException.NotLoaded, "Nothing is loaded: call world.load first");
@@ -134,46 +297,41 @@ namespace RobotTwin.CoreSim.Automation
                     ["took_s"] = J.N(watch.Elapsed.TotalSeconds), ["replayed"] = c.State == null,
                 };
                 if (c.ReplayReason != null) answer["replay_reason"] = c.ReplayReason;
+                if (J.Str(p, "path") is { } file)
+                {
+                    string path = SafePath(file.EndsWith(StateExtension, StringComparison.OrdinalIgnoreCase) ? file : file + StateExtension, StateExtension);
+                    var (bytes, written, why) = WriteFile(c, path);
+                    answer["path"] = path;
+                    answer["file_bytes"] = bytes;
+                    answer["file_replayed"] = !written;
+                    if (why != null) answer["file_reason"] = why;
+                }
+
+                answer["took_s"] = J.N(watch.Elapsed.TotalSeconds);
                 return answer;
             });
-            Add("sim.checkpoint_restore", "{id} → {id, time, hash, took_s, replayed} — the run back at its checkpoint, its state itself (or its calls made again)", p =>
+            Add("sim.checkpoint_restore", "{id | path, replay?=false} → {id, time, hash, took_s, replayed} — the run back at its checkpoint, its state itself (or its calls made again); a .rwstate file of another build only with replay", p =>
             {
-                string id = J.ReqStr(p, "id");
-                if (!_checkpoints.TryGetValue(id, out var c)) throw ApiException.Missing("checkpoint", id, _checkpoints.Keys);
                 var watch = Stopwatch.StartNew();
-                if (c.State == null)
+                string id;
+                bool replayed;
+                if (J.Str(p, "path") is { } file)
                 {
-                    RestoreSnapshot(c.Replay!);
+                    (id, replayed) = RestoreFile(SafePath(file, StateExtension), J.Bool(p, "replay", false));
                 }
                 else
                 {
-                    _loadedFile = c.LoadedFile;
-                    var s = StateCopy.Copy(c.State, SharedWithRun(), out _);
-                    var old = Runner;
-                    Runner = s.Runner;
-                    if (old != null && !ReferenceEquals(old, Runner)) old.Dispose();
-                    var part = s.Session;
-                    _journal.Clear();
-                    _journal.AddRange(part.Journal);
-                    _undo.Clear();
-                    _undo.AddRange(part.Undo);
-                    _redo.Clear();
-                    _redo.AddRange(part.Redo);
-                    _pendingActions.Clear();
-                    _pendingActions.AddRange(part.Pending);
-                    _actionLatency = part.Latency;
-                    _noiseBase = part.NoiseBase;
-                    _physicalBase = ((WorldRunner Runner, Dictionary<string, (double Built, double? Own)> Masses, double Friction)?)part.PhysicalBase;
-                    _profileMark = ((double Sim, double Wall, Dictionary<string, double> Seconds, long Substeps, long Newton, Dictionary<string, double> Phases, long SceneSubsteps, Dictionary<string, long> Bytes)?)part.ProfileMark;
-                    _task = part.Task;
-                    _loadParams = part.LoadParams;
-                    _published = R.EventCount;   // what was raised before the checkpoint was heard then
+                    id = J.Str(p, "id") ?? throw ApiException.BadParam("id", "a checkpoint's id, or path: a .rwstate file");
+                    if (!_checkpoints.TryGetValue(id, out var c)) throw ApiException.Missing("checkpoint", id, _checkpoints.Keys);
+                    replayed = c.State == null;
+                    if (c.State == null) RestoreSnapshot(c.Replay!);
+                    else Apply(StateCopy.Copy(c.State, SharedWithRun(), out _), c.LoadedFile);
                 }
 
                 double took = watch.Elapsed.TotalSeconds;
                 return new JsonObject
                 {
-                    ["id"] = id, ["time"] = J.N(R.Time), ["hash"] = Digest(Live()).Hash, ["took_s"] = J.N(took), ["replayed"] = c.State == null,
+                    ["id"] = id, ["time"] = J.N(R.Time), ["hash"] = Digest(Live()).Hash, ["took_s"] = J.N(took), ["replayed"] = replayed,
                 };
             });
             Add("sim.checkpoint_diff", "{a, b, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value", p =>

@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddExperimentMethods()
         {
-            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, sampling?: grid|random|latin, samples?, parallel?, batch?, factors:[{target, values[] | from, to, steps, distribution?: uniform|log|normal}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], campaign[]?, runs[]}", RunExperiment);
+            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, sampling?: grid|random|latin, samples?, parallel?, batch?, from_checkpoint? (every run from that checkpoint, factors actuator.NAME.MODE), factors:[{target, values[] | from, to, steps, distribution?: uniform|log|normal}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], campaign[]?, runs[]}", RunExperiment);
             Add("project.diff", "{a, b} (.rwproj | .rwworld) → {same, changes:[{kind, subject, detail}]} — iki sürüm arasında ne değişti", p =>
             {
                 string a = SafePath(J.ReqStr(p, "a"), ".rwproj", ".rwpkg", WorldDocument.Extension), b = SafePath(J.ReqStr(p, "b"), ".rwproj", ".rwpkg", WorldDocument.Extension);
@@ -203,14 +203,34 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>An experiment run from its spec: the world from its file or the session's, the provenance recorded with it.</summary>
         private JsonNode RunExperimentSpec(ExperimentSpec spec, string? specDir, string? outFolder, string method)
         {
-            var world = ExperimentWorld(spec.WorldFile, specDir, method, out string? worldPath);
-            if (worldPath != null) spec.WorldFile = worldPath;
+            ExperimentRunner.Branch? branch = null;
+            WorldDocument world;
+            JsonObject? from = null;
+            if (spec.FromCheckpoint is { } cid)
+            {
+                // [gercek-checkpoint] every run from its own copy of the checkpoint's state
+                if (!_checkpoints.TryGetValue(cid, out var c)) throw ApiException.Missing("checkpoint", cid, _checkpoints.Keys);
+                if (c.State?.Runner is not WorldRunner kept)
+                    throw new ApiException(ApiException.Unsupported, "Checkpoint '" + cid + "' " + (c.State == null ? "keeps its calls, not its state (" + c.ReplayReason + ")" : "is not a world's run") + ": runs cannot start from it", "checkpoint_replayed", "spec.from_checkpoint");
+                var shared = SharedWithRun();
+                branch = new ExperimentRunner.Branch(() => StateCopy.Copy(kept, shared, out _));
+                world = kept.World;
+                spec.WorldFile = null;
+                spec.Repeats = 1;   // every repeat would be the same run: the random generators are part of the state
+                from = new JsonObject { ["id"] = cid, ["time"] = J.N(c.Time), ["hash"] = c.Hash };
+            }
+            else
+            {
+                world = ExperimentWorld(spec.WorldFile, specDir, method, out string? worldPath);
+                if (worldPath != null) spec.WorldFile = worldPath;
+            }
+
             spec.Provenance = null;
             var provenance = Provenance.Make("experiment", world, spec.Seed, JsonNode.Parse(spec.ToJson()));   // [bilimsel-iz] the spec as run
             ExperimentResult result;
             try
             {
-                result = Cancellable(token => ExperimentRunner.Run(spec, world, new StatusProgress(this), token));   // sim.cancel stops it between steps
+                result = Cancellable(token => ExperimentRunner.Run(spec, world, new StatusProgress(this), token, null, branch));   // sim.cancel stops it between steps
             }
             catch (ExperimentSpecException ex)
             {
@@ -232,6 +252,7 @@ namespace RobotTwin.CoreSim.Automation
             var files = outFolder != null ? result.Save(outFolder, world.Title) : null;
             var json = ExperimentJson(result, world.Title, files);
             json["provenance"] = provenance.DeepClone();
+            if (from != null) json["from_checkpoint"] = from;
             return json;
         }
 

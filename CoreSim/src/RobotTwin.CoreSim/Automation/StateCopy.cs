@@ -216,9 +216,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>A hash set or dictionary whose copied keys no longer find themselves is filled again, in its order.</summary>
-        private void Rehash()
+        private void Rehash() => Rehash(_hashed);
+
+        /// <summary>Hash sets and dictionaries whose keys no longer find themselves (their hash codes changed) filled again, in their order.</summary>
+        internal static void Rehash(IEnumerable<object> hashed)
         {
-            foreach (var c in _hashed)
+            foreach (var c in hashed)
             {
                 if (c is IDictionary d)
                 {
@@ -246,7 +249,7 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        private static bool IsHashed(Type t)
+        internal static bool IsHashed(Type t)
         {
             if (t == typeof(Hashtable)) return true;
             if (!t.IsGenericType) return false;
@@ -277,21 +280,25 @@ namespace RobotTwin.CoreSim.Automation
 
         private static Plan PlanOf(Type t) => Plans.GetOrAdd(t, MakePlan);
 
-        private static readonly ConcurrentDictionary<Type, HashSet<object>> Singletons = new ConcurrentDictionary<Type, HashSet<object>>();
+        private static readonly ConcurrentDictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> Singletons =
+            new ConcurrentDictionary<Type, Dictionary<object, (FieldInfo, int)>>();
 
         /// <summary>
         /// One of the instances a type keeps in its own static fields (an operator of <c>PhysicsOperator.All</c>, a named
-        /// material): the program compares them by identity, so they stay themselves.
+        /// material, a comparer's single instance): the program compares them by identity, so they stay themselves.
         /// </summary>
-        private static bool IsSingleton(object o, Type t)
+        internal static bool IsSingleton(object o, Type t) => Locate(o, t) != null;
+
+        /// <summary>Where a single instance is kept: the static field, and its place in the field's list (−1: the field itself, −2: its lazy value).</summary>
+        internal static (FieldInfo Field, int Index)? Locate(object o, Type t)
         {
-            var set = Singletons.GetOrAdd(t, x =>
+            var map = Singletons.GetOrAdd(t, x =>
             {
-                var found = new HashSet<object>(Same.Instance);
+                var found = new Dictionary<object, (FieldInfo, int)>(Same.Instance);
                 for (var c = x; c != null && c != typeof(object); c = c.BaseType)
                     foreach (var f in c.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                     {
-                        if (f.IsLiteral) continue;
+                        if (f.IsLiteral || c.ContainsGenericParameters) continue;
                         object? v;
                         try
                         {
@@ -303,17 +310,43 @@ namespace RobotTwin.CoreSim.Automation
                         }
 
                         if (v == null) continue;
-                        IEnumerable? many = v is IDictionary map ? map.Values : v is Array || v is IEnumerable && !(v is string) && f.FieldType.IsGenericType ? (IEnumerable)v : null;
-                        if (x.IsInstanceOfType(v)) found.Add(v);
-                        else if (many != null)
-                            foreach (var item in many)
-                                if (item != null && x.IsInstanceOfType(item)) found.Add(item);
+                        if (LazyValue(v) is { } made && x.IsInstanceOfType(made))
+                        {
+                            if (!found.ContainsKey(made)) found[made] = (f, -2);   // made on first use (the learned model)
+                            continue;
+                        }
+
+                        if (x.IsInstanceOfType(v))
+                        {
+                            if (!found.ContainsKey(v)) found[v] = (f, -1);
+                            continue;
+                        }
+
+                        if (Many(v, f) is not { } many) continue;
+                        int i = 0;
+                        foreach (var item in many)
+                        {
+                            if (item != null && x.IsInstanceOfType(item) && !found.ContainsKey(item)) found[item] = (f, i);
+                            i++;
+                        }
                     }
 
                 return found;
             });
-            return set.Count > 0 && set.Contains(o);
+            return map.Count > 0 && map.TryGetValue(o, out var at) ? at : ((FieldInfo, int)?)null;
         }
+
+        /// <summary>A <see cref="Lazy{T}"/>'s value once it has been made (null before, or for anything else).</summary>
+        internal static object? LazyValue(object v)
+        {
+            var t = v.GetType();
+            if (!t.IsGenericType || t.GetGenericTypeDefinition() != typeof(Lazy<>)) return null;
+            return (bool)t.GetProperty("IsValueCreated")!.GetValue(v)! ? t.GetProperty("Value")!.GetValue(v) : null;
+        }
+
+        /// <summary>A static field's list of instances: a dictionary's values, an array, a generic list.</summary>
+        internal static IEnumerable? Many(object v, FieldInfo f) =>
+            v is IDictionary map ? map.Values : v is Array || v is IEnumerable && !(v is string) && f.FieldType.IsGenericType ? (IEnumerable)v : null;
 
         private static Plan MakePlan(Type t)
         {
@@ -344,7 +377,7 @@ namespace RobotTwin.CoreSim.Automation
         private static bool IsPointer(Type t) => t == typeof(IntPtr) || t == typeof(UIntPtr);
 
         /// <summary>A value type that holds a reference (or a pointer) somewhere in its fields.</summary>
-        private static bool Holds(Type t) => HoldsRefs.GetOrAdd(t, x =>
+        internal static bool Holds(Type t) => HoldsRefs.GetOrAdd(t, x =>
             !x.IsValueType || IsPointer(x) || (!x.IsPrimitive && !x.IsEnum && FieldsOf(x).Any(f => Holds(f.FieldType))));
 
         /// <summary>Every instance field, base class first.</summary>
@@ -474,6 +507,7 @@ namespace RobotTwin.CoreSim.Automation
             if (o is string s) return Sha(Encoding.UTF8.GetBytes(s), 2);
             if (t.IsPrimitive || t.IsEnum) return Sha(Prim(o), 3);
             if (o is MemberInfo m) return Sha(Encoding.UTF8.GetBytes((m.DeclaringType?.FullName ?? string.Empty) + "::" + m.Name), 4);
+            if (o is System.Text.Json.Nodes.JsonNode json) return Sha(Encoding.UTF8.GetBytes(json.ToJsonString()), 6);   // its text, not how it is held
             if (StateCopy.WallClock(t) || StateCopy.Refused(t) || o is Assembly || o is Module) return Sha(Encoding.UTF8.GetBytes(t.FullName ?? t.Name), 5);
             bool boxed = t.IsValueType;
             if (!boxed)
@@ -583,6 +617,7 @@ namespace RobotTwin.CoreSim.Automation
                 var t = x.GetType();
                 sha.AppendData(Encoding.UTF8.GetBytes(t.FullName ?? t.Name));
                 if (x is string s) sha.AppendData(Encoding.UTF8.GetBytes(s));
+                else if (x is System.Text.Json.Nodes.JsonNode json) sha.AppendData(Encoding.UTF8.GetBytes(json.ToJsonString()));
                 else if (t.IsPrimitive || t.IsEnum) sha.AppendData(Prim(x));
                 else if (d <= 0 || x is Delegate || x is MemberInfo || StateCopy.Refused(t) || StateCopy.WallClock(t)) return;
                 else if (x is Array a)
@@ -739,6 +774,13 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (a is MemberInfo || StateCopy.WallClock(t) || StateCopy.Refused(t) || a is Assembly || a is Module) return;
+            if (a is System.Text.Json.Nodes.JsonNode ja)
+            {
+                string sa = ja.ToJsonString(), sb = ((System.Text.Json.Nodes.JsonNode)b).ToJsonString();
+                if (sa != sb) Differ(at, sa, sb, double.PositiveInfinity);
+                return;
+            }
+
             if (!t.IsValueType && !_seen.Add((a, b))) return;
             if (a is Delegate da)
             {
