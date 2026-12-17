@@ -85,9 +85,11 @@ namespace RobotTwin.CoreSim.Mechanics
         private void BuildIslands()
         {
             // [dr-ip-makara] a wrapped tether's rows span its ends and every part it wraps: one island
+            FoldGround();   // [defter-ada] what was booked since the last islands, by their numbers (Mechanics/PhysicsScene.Momentum.cs)
             if (_contactCount + _rowCount + _pointCount + _couplingCount < IslandsFrom || WorkTeam.Shared.Workers == 0 || _ropeCount > 0)
             {
                 _islandCount = 1;   // all at once (ForIslands runs island −1)
+                BookByIsland(false);
                 OrderRowsByPass(false);
                 return;
             }
@@ -132,6 +134,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (_islandCount == 0) _islandCount = 1;
+            BookByIsland(true);   // [defter-ada]
             Group(contactIsland, _contactCount, ref _islContactStart, ref _islContactIndex);
             Group(rowIsland, _rowCount, ref _islRowStart, ref _islRowIndex);
             OrderRowsByPass(true);

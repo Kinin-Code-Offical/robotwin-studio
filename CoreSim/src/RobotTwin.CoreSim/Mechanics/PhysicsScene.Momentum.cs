@@ -53,16 +53,81 @@ namespace RobotTwin.CoreSim.Mechanics
         private const int MomentumKinds = 8;
         private readonly Vec3[] _momLinear = new Vec3[MomentumKinds], _momAngular = new Vec3[MomentumKinds];
 
+        /// <summary>
+        /// [defter-ada] What the ground gave in this substep, by island (0: no island), folded into its book in the islands' order when
+        /// the substep ends. Added straight to the book from inside the islands' passes, it was written by several cores at once when
+        /// the islands were solved side by side, without a lock: two runs that reached the same poses to the bit held it apart (a robot
+        /// cell's −0.383 and −0.366 N·s), and side by side it was summed in another order than in turn.
+        /// </summary>
+        private Vec3[] _groundLinear = new Vec3[1], _groundAngular = new Vec3[1];
+
+        /// <summary>By body: its island's place in <see cref="_groundLinear"/> (0 none), and how many places are in use.</summary>
+        private int[] _groundOf = Array.Empty<int>();
+
+        private int _groundCount = 1;
+        private bool _groundByIsland;
+
         /// <summary>The linear impulse a source has given the bodies since the start (N·s).</summary>
-        public Vec3 MomentumFrom(MomentumSource s) => _momLinear[(int)s];
+        public Vec3 MomentumFrom(MomentumSource s)
+        {
+            var p = _momLinear[(int)s];
+            if (s == MomentumSource.Ground)
+                for (int k = 0; k < _groundCount; k++) p += _groundLinear[k];   // (a substep under way)
+            return p;
+        }
 
         /// <summary>The angular impulse about the world's origin a source has given the bodies since the start (N·m·s).</summary>
-        public Vec3 AngularMomentumFrom(MomentumSource s) => _momAngular[(int)s];
+        public Vec3 AngularMomentumFrom(MomentumSource s)
+        {
+            var l = _momAngular[(int)s];
+            if (s == MomentumSource.Ground)
+                for (int k = 0; k < _groundCount; k++) l += _groundAngular[k];
+            return l;
+        }
+
+        /// <summary>[defter-ada] The islands' shares of what the ground gave, into its book in their order.</summary>
+        private void FoldGround()
+        {
+            for (int k = 0; k < _groundCount; k++)
+            {
+                _momLinear[(int)MomentumSource.Ground] += _groundLinear[k];
+                _momAngular[(int)MomentumSource.Ground] += _groundAngular[k];
+                _groundLinear[k] = Vec3.Zero;
+                _groundAngular[k] = Vec3.Zero;
+            }
+        }
+
+        /// <summary>[defter-ada] Each body's island for the ground's book, once the substep's islands are known (none: all in one).</summary>
+        private void BookByIsland(bool islands)
+        {
+            _groundByIsland = islands;
+            if (!islands)
+            {
+                _groundCount = 1;
+                return;
+            }
+
+            int slots = Bodies.Count;
+            if (_groundOf.Length < slots) _groundOf = new int[2 * slots];
+            if (_groundLinear.Length < _islandCount + 1)
+            {
+                Array.Resize(ref _groundLinear, 2 * (_islandCount + 1));
+                Array.Resize(ref _groundAngular, 2 * (_islandCount + 1));
+            }
+
+            for (int i = 0; i < slots; i++) _groundOf[i] = _islandOfRoot[IslandRoot(i)] + 1;   // (in no island: −1 + 1)
+            _groundCount = _islandCount + 1;
+        }
+
+        /// <summary>The place in the ground's book of the body at a slot.</summary>
+        private int GroundPlace(int slot) => _groundByIsland && slot >= 0 && slot < _groundOf.Length ? _groundOf[slot] : 0;
 
         public void ResetMomentum()
         {
             Array.Clear(_momLinear, 0, MomentumKinds);
             Array.Clear(_momAngular, 0, MomentumKinds);
+            Array.Clear(_groundLinear, 0, _groundLinear.Length);
+            Array.Clear(_groundAngular, 0, _groundAngular.Length);
             foreach (var b in Bodies)
             {
                 b.BookedMass = b.Mass;
@@ -133,8 +198,9 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             ref var s = ref _state[slot];
             if (s.InvMass == 0) return;
-            _momLinear[(int)MomentumSource.Ground] += linear;
-            _momAngular[(int)MomentumSource.Ground] += s.X.Cross(linear) + angular;
+            int k = GroundPlace(slot);   // [defter-ada] its island's share: the islands may be solved side by side
+            _groundLinear[k] += linear;
+            _groundAngular[k] += s.X.Cross(linear) + angular;
         }
     }
 }

@@ -153,15 +153,30 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double Velocity(int body, Vec3 l, Vec3 a) => l.Dot(_state[body].V) + a.Dot(_state[body].W);
 
+        /// <summary>A push on a body of a row that is no coupling's (a wrapped tether's: its scene is solved all at once).</summary>
         private void Push(int body, Vec3 l, Vec3 a, double impulse)
+        {
+            ref var s = ref _state[body];
+            s.V += l * (impulse * s.InvMass);
+            s.W += s.InvI * (a * impulse);
+            if (s.InvMass == 0)
+            {
+                _groundLinear[0] -= l * impulse;
+                _groundAngular[0] -= s.X.Cross(l * impulse) + a * impulse;
+            }
+        }
+
+        private void Push(int body, Vec3 l, Vec3 a, double impulse, ref CouplingRow r)
         {
             ref var s = ref _state[body];
             s.V += l * (impulse * s.InvMass);
             s.W += s.InvI * (a * impulse);
             if (s.InvMass == 0)   // [enerji-momentum] a coupling's member that cannot move: the ground takes its share
             {
-                _momLinear[(int)MomentumSource.Ground] -= l * impulse;
-                _momAngular[(int)MomentumSource.Ground] -= s.X.Cross(l * impulse) + a * impulse;
+                int k = 0;   // [defter-ada] in the book of the island its moving members are in
+                for (int m = 0; m < r.Count && k == 0; m++) k = GroundPlace(Body(ref r, m));
+                _groundLinear[k] -= l * impulse;
+                _groundAngular[k] -= s.X.Cross(l * impulse) + a * impulse;
             }
         }
 
@@ -221,10 +236,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void Apply(ref CouplingRow r, double impulse)
         {
-            if (r.Count > 0) Push(r.B0, r.L0, r.A0, impulse);
-            if (r.Count > 1) Push(r.B1, r.L1, r.A1, impulse);
-            if (r.Count > 2) Push(r.B2, r.L2, r.A2, impulse);
-            if (r.Count > 3) Push(r.B3, r.L3, r.A3, impulse);
+            if (r.Count > 0) Push(r.B0, r.L0, r.A0, impulse, ref r);
+            if (r.Count > 1) Push(r.B1, r.L1, r.A1, impulse, ref r);
+            if (r.Count > 2) Push(r.B2, r.L2, r.A2, impulse, ref r);
+            if (r.Count > 3) Push(r.B3, r.L3, r.A3, impulse, ref r);
         }
 
         private void SolveCouplings(bool useBias, double biasRate, double massScale, double impulseScale, int k = -1)

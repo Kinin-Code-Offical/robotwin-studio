@@ -1338,6 +1338,7 @@ namespace RobotTwin.CoreSim.Mechanics
             FinishJoints(h);
             FinishCouplings(h);
             CalmBlows();   // [birlikte-sekme]
+            FoldGround();   // [defter-ada] the islands' shares of the ground's momentum, in their order (Mechanics/PhysicsScene.Momentum.cs)
             PhaseTimes.Finish += Lap();
             AccumulateSoilLoad();   // [e-toprak] Mechanics/PhysicsScene.Terrain.cs
             if (StepMode == StepMode.Adaptive) AdaptiveSample(h);   // [adaptif-adim]

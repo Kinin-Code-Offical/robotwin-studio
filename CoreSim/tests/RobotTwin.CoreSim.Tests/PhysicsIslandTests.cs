@@ -95,6 +95,41 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [defter-ada] What the ground gave the bodies is booked by island and added up in the islands' order: the same to the bit
+        /// whichever cores solved them and whether side by side or in turn. Added straight to the book from the islands' passes, several
+        /// cores wrote it at once, and two runs to the same poses held it apart.
+        /// </summary>
+        [Fact]
+        public void TheGroundsMomentumBookIsTheSameSideBySideAndInTurn()
+        {
+            (Vec3 Linear, Vec3 Angular, bool Used) Books(bool sideBySide)
+            {
+                var scene = Yard(out _);
+                scene.ForceIslandsSideBySide = sideBySide;
+                scene.ForceNarrowSideBySide = sideBySide;
+                bool used = false;
+                for (int i = 0; i < 400; i++)
+                {
+                    scene.Step(2e-3);
+                    used |= scene.IslandsSideBySide;
+                }
+
+                return (scene.MomentumFrom(MomentumSource.Ground), scene.AngularMomentumFrom(MomentumSource.Ground), used);
+            }
+
+            var inTurn = Books(false);
+            Assert.False(inTurn.Used);
+            Assert.True(inTurn.Linear.Length > 1, $"{inTurn.Linear.Length} N·s");   // the floor has held the yard up for 0.8 s
+            for (int run = 0; run < 4; run++)
+            {
+                var apart = Books(true);
+                Assert.True(apart.Used || WorkTeam.Shared.Workers == 0);
+                Assert.Equal(inTurn.Linear, apart.Linear);
+                Assert.Equal(inTurn.Angular, apart.Angular);
+            }
+        }
+
         [Fact]
         public void BoxesThatTouchAreOneIsland()
         {
