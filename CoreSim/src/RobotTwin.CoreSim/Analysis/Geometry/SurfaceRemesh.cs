@@ -5,9 +5,10 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Analysis.Geometry
 {
     /// <summary>
-    /// [tabaka-ag] A surface of triangles made again of triangles of about one size, on the surface it was: long edges split, short ones
-    /// collapsed, edges flipped towards six at a corner, corners moved to the middle of their neighbours along the surface and back onto it
-    /// (Botsch and Kobbelt's way). Its edges and its sharp folds are lines its corners stay on: an open rim keeps its curve, a box its edges.
+    /// [tabaka-ag] A surface of triangles made again of triangles of about one size, shorter across a fillet than along it, on the surface it
+    /// was: long edges split, short ones collapsed, edges flipped towards six at a corner, corners moved to the middle of their neighbours
+    /// along the surface and back onto it (Botsch and Kobbelt's way). Its edges and its sharp folds are lines its corners stay on: an open rim
+    /// keeps its curve, a box its edges.
     /// A model brought in has the triangles its program left, long slivers along a fillet and two for a face; a mesh grown from them has their shapes.
     /// </summary>
     internal sealed class SurfaceRemesh
@@ -22,9 +23,9 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         private readonly HashSet<long> _lines = new HashSet<long>();
         private readonly List<(Vec3 A, Vec3 B)> _lineSegments = new List<(Vec3, Vec3)>();
         private readonly MeshBvh _surface;
-        private readonly double _length, _shortest;
+        private readonly double _length, _shortest, _turn;
 
-        /// <summary>[tabaka-ag] How far the surface may turn along one edge: on a round face the edges are shorter, as many as keep each to this.</summary>
+        /// <summary>[tabaka-ag] How far the surface may turn along one edge unless asked otherwise: on a round face the edges are shorter, as many as keep each to this.</summary>
         public const double MostTurn = 12 * Math.PI / 180;
 
         // the length each corner of the surface as it was asks for (by how fast it turns there), on a grid of cells of the longest length
@@ -32,12 +33,14 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         /// <summary>
         /// The surface given by <paramref name="points"/> and <paramref name="triangles"/> (welded, all one way round), to triangles of edges about
-        /// <paramref name="length"/>, shorter where it turns (<see cref="MostTurn"/> an edge), never under <paramref name="shortest"/>.
+        /// <paramref name="length"/>, shorter where it turns (<paramref name="turn"/> an edge, <see cref="MostTurn"/> if not given), never
+        /// under <paramref name="shortest"/>.
         /// </summary>
-        public SurfaceRemesh(IReadOnlyList<Vec3> points, IReadOnlyList<int[]> triangles, double length, double shortest)
+        public SurfaceRemesh(IReadOnlyList<Vec3> points, IReadOnlyList<int[]> triangles, double length, double shortest, double turn = MostTurn)
         {
             _length = length;
             _shortest = shortest;
+            _turn = turn;
             var model = new MeshModel();
             model.Vertices.AddRange(points);
             foreach (var t in triangles) model.AddTriangle(t[0], t[1], t[2]);
@@ -80,8 +83,9 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 (along[b] ??= new List<int>()).Add(a);
             }
 
-            // how fast the surface turns at each corner: over each edge, the angle between its two faces over the way between their middles;
-            // a face of no size has no way it looks (a rounded box's corners have some), and a sharp fold is a line, not a turn
+            // how fast the surface turns at each corner: over each edge, the angle between its two faces over the way between their middles
+            // across it (a fillet's long slivers have their middles far apart along it); a face of no size has no way it looks (a rounded box's
+            // corners have some), and a sharp fold is a line, not a turn
             var radius = new double[_p.Count];
             for (int v = 0; v < radius.Length; v++) radius[v] = double.MaxValue;
             foreach (var kv in faces)
@@ -92,19 +96,19 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 if (!(fa > 1e-6 * length * length) || !(ga > 1e-6 * length * length)) continue;
                 double angle = Math.Acos(Math.Max(-1, Math.Min(1, Normal(f).Dot(Normal(g)))));
                 if (angle < 1e-4) continue;
-                double r = (Middle(f) - Middle(g)).Length / angle;
                 int a = (int)(kv.Key >> 32), b = (int)(kv.Key & 0xffffffff);
+                var edge = _p[b] - _p[a];
+                double span = edge.Length;
+                if (!(span > 0)) continue;
+                edge /= span;
+                var apart = Middle(f) - Middle(g);
+                double r = (apart - edge * apart.Dot(edge)).Length / angle;
                 radius[a] = Math.Min(radius[a], r);
                 radius[b] = Math.Min(radius[b], r);
             }
 
             for (int v = 0; v < _p.Count; v++)
-            {
-                double wanted = radius[v] < double.MaxValue ? Math.Max(shortest, Math.Min(length, MostTurn * radius[v])) : length;
-                var cell = Cell(_p[v]);
-                if (!_sizes.TryGetValue(cell, out var l)) _sizes[cell] = l = new List<(Vec3, double)>();
-                l.Add((_p[v], wanted));
-            }
+                AddSize(_p[v], radius[v] < double.MaxValue ? Math.Max(shortest, Math.Min(length, _turn * radius[v])) : length);
 
             for (int v = 0; v < _p.Count; v++)
             {
@@ -124,6 +128,14 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         private (int, int, int) Cell(Vec3 p) => ((int)Math.Floor(p.X / _length), (int)Math.Floor(p.Y / _length), (int)Math.Floor(p.Z / _length));
 
+        private void AddSize(Vec3 at, double wanted)
+        {
+            if (!(wanted < _length)) return;   // the length asked everywhere already
+            var cell = Cell(at);
+            if (!_sizes.TryGetValue(cell, out var l)) _sizes[cell] = l = new List<(Vec3, double)>();
+            l.Add((at, wanted));
+        }
+
         /// <summary>The length wanted at <paramref name="p"/>: the least any corner near it asks for, growing by half the way from it.</summary>
         private double SizeAt(Vec3 p)
         {
@@ -140,8 +152,36 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             return best;
         }
 
-        /// <summary>The length wanted along an edge: at its ends and its middle (an edge from flat to flat across a round face asks the round face's).</summary>
-        private double SizeOf(int a, int b) => Math.Min(SizeAt((_p[a] + _p[b]) * 0.5), Math.Min(SizeAt(_p[a]), SizeAt(_p[b])));
+        /// <summary>
+        /// The length wanted along an edge: at its ends and its middle (an edge from flat to flat across a round face asks the round face's).
+        /// One along a fold has a face either side, and either may be the one found under it: how far the surface turns there says nothing.
+        /// </summary>
+        private double SizeOf(int a, int b) => LengthFor(_p[a], _p[b], _lines.Contains(Key(a, b)) && Shared(a, b).Count == 2);
+
+        /// <summary>
+        /// The length wanted for an edge from <paramref name="p"/> to <paramref name="q"/>: the length asked near its ends and middle, and no
+        /// longer than turns the surface as far as allowed along it. A fillet's edges along it may be long, across it short: a long fillet
+        /// is not made of small triangles all over, and an edge across one is never let span it.
+        /// </summary>
+        private double LengthFor(Vec3 p, Vec3 q, bool fold = false)
+        {
+            var mid = (p + q) * 0.5;
+            double wanted = Math.Min(SizeAt(mid), Math.Min(SizeAt(p), SizeAt(q)));
+            if (fold) return Math.Max(wanted, _shortest);
+            double turn = Turn(p, q), span = (q - p).Length;
+            if (turn > 1e-9) wanted = Math.Min(wanted, span * _turn / turn);
+            return Math.Max(wanted, _shortest);
+        }
+
+        /// <summary>How far the surface turns from near <paramref name="p"/> to near <paramref name="q"/>, by its faces' normals there and halfway.</summary>
+        private double Turn(Vec3 p, Vec3 q)
+        {
+            var d = q - p;
+            if (!_surface.ClosestPoint(p + d * 0.1, 4 * _length, out _, out var np, out _)
+                || !_surface.ClosestPoint(p + d * 0.5, 4 * _length, out _, out var nm, out _)
+                || !_surface.ClosestPoint(p + d * 0.9, 4 * _length, out _, out var nq, out _)) return 0;
+            return Math.Acos(Math.Max(-1, Math.Min(1, np.Dot(nm)))) + Math.Acos(Math.Max(-1, Math.Min(1, nm.Dot(nq))));
+        }
 
         /// <summary>The live triangles, and the points they use renumbered from zero.</summary>
         public (List<Vec3> Points, List<int[]> Triangles) Result()
@@ -241,16 +281,28 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             foreach (int t in _vt[v])
             {
                 var x = _t[t]!;
-                var now = (_p[x[1]] - _p[x[0]]).Cross(_p[x[2]] - _p[x[0]]);
-                var o = new Vec3[3];
-                for (int k = 0; k < 3; k++) o[k] = x[k] == v ? old : _p[x[k]];
-                var was = (o[1] - o[0]).Cross(o[2] - o[0]);
-                if (now.Dot(was) <= 0.25 * was.Length * now.Length)
+                if (!Sound(_p[x[0]], _p[x[1]], _p[x[2]]))
                 {
                     _p[v] = old;
                     return;
                 }
             }
+        }
+
+        /// <summary>The most a triangle may look away from the surface under it (cosine of the angle between their normals).</summary>
+        private const double MostAskew = 0.5;
+
+        /// <summary>
+        /// Whether a triangle with these corners looks the way the surface under its middle does: each step is judged against the surface,
+        /// not against the triangle before it (small turns, each allowed, add up to a triangle turned inside out).
+        /// </summary>
+        private bool Sound(Vec3 a, Vec3 b, Vec3 c)
+        {
+            var n = (b - a).Cross(c - a);
+            double l = n.Length;
+            if (!(l > 1e-12 * _length * _length)) return false;
+            if (!_surface.ClosestPoint((a + b + c) / 3, 4 * _length, out _, out var under, out _)) return true;
+            return n.Dot(under) > MostAskew * l;
         }
 
         private static long Key(int a, int b) => a < b ? (long)a << 32 | (uint)b : (long)b << 32 | (uint)a;
@@ -353,6 +405,21 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         /// <summary>Splits the edge <paramref name="a"/>–<paramref name="b"/> of the triangles <paramref name="at"/> at <paramref name="m"/>.</summary>
         private void SplitAt(int a, int b, List<int> at, Vec3 mid)
         {
+            // a middle put onto a round face may lie past a triangle's third corner and turn its half inside out; the chord's own middle
+            // never does, and the relaxing puts it on the surface later where that is sound
+            foreach (int t in at)
+            {
+                var x = _t[t]!;
+                int i = Array.IndexOf(x, a), j = Array.IndexOf(x, b);
+                (int u, int v) = (i + 1) % 3 == j ? (a, b) : (b, a);
+                int w = Third(t, a, b);
+                if (!Sound(_p[u], mid, _p[w]) || !Sound(mid, _p[v], _p[w]))
+                {
+                    mid = (_p[a] + _p[b]) * 0.5;
+                    break;
+                }
+            }
+
             bool line = _lines.Remove(Key(a, b));
             int m = AddPoint(mid, line ? 1 : 0);
             if (line)
@@ -404,17 +471,18 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             var common = Neighbours(gone);
             common.IntersectWith(Neighbours(kept));
             if (common.Count != shared.Count) return false;   // the two would be joined twice over: no longer a surface
-            foreach (int t in _vt[gone])
+            // the triangles of both: where the two meet halfway, the kept one moves too
+            var moving = new List<int>(_vt[gone]);
+            if (!to.Equals(_p[kept])) moving.AddRange(_vt[kept]);
+            foreach (int t in moving)
             {
                 if (shared.Contains(t)) continue;
                 var x = _t[t]!;
-                var before = Normal(t);
                 var q = new Vec3[3];
                 for (int k = 0; k < 3; k++) q[k] = x[k] == gone ? to : x[k] == kept ? to : _p[x[k]];
-                var n = (q[1] - q[0]).Cross(q[2] - q[0]);
-                if (n.Length < 1e-12 * _length * _length || n.Normalized().Dot(before) < 0.5) return false;
+                if (!Sound(q[0], q[1], q[2])) return false;
                 foreach (int u in x)
-                    if (u != gone && (_p[u] - to).Length > longest) return false;
+                    if (u != gone && u != kept && (_p[u] - to).Length > Math.Min(longest, 4.0 / 3 * LengthFor(_p[u], to))) return false;
             }
 
             foreach (int t in shared)
@@ -477,9 +545,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                     var n1 = Normal(t1);
                     var n2 = Normal(t2);
                     if (n1.Dot(n2) < Math.Cos(20 * Math.PI / 180)) continue;   // a fold: flipping would change the shape
-                    var m1 = (_p[a] - _p[c]).Cross(_p[d] - _p[c]);
-                    var m2 = (_p[b] - _p[d]).Cross(_p[c] - _p[d]);
-                    if (m1.Length < 1e-12 || m2.Length < 1e-12 || m1.Normalized().Dot(n1) < 0.5 || m2.Normalized().Dot(n1) < 0.5) continue;
+                    if (!Sound(_p[c], _p[a], _p[d]) || !Sound(_p[d], _p[b], _p[c])) continue;
                     _t[t1] = new[] { c, a, d };
                     _t[t2] = new[] { d, b, c };
                     _vt[a].Remove(t2);
@@ -533,15 +599,11 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 if (moved[v].Equals(_p[v])) continue;
                 var old = _p[v];
                 _p[v] = moved[v];
-                // a move that would fold one of its triangles back is not made
+                // a move that would turn one of its triangles away from the surface is not made
                 foreach (int t in _vt[v])
                 {
                     var x = _t[t]!;
-                    var before = (_p[x[1]] - _p[x[0]]).Cross(_p[x[2]] - _p[x[0]]);
-                    var o = new Vec3[3];
-                    for (int k = 0; k < 3; k++) o[k] = x[k] == v ? old : _p[x[k]];
-                    var was = (o[1] - o[0]).Cross(o[2] - o[0]);
-                    if (before.Dot(was) <= 0.25 * was.Length * before.Length)
+                    if (!Sound(_p[x[0]], _p[x[1]], _p[x[2]]))
                     {
                         _p[v] = old;
                         break;

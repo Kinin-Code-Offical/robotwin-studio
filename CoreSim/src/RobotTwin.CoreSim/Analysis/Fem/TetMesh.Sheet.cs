@@ -241,16 +241,37 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         /// <summary>
         /// [tabaka-ag] The sheet meshed: its larger side made again of triangles about <paramref name="h"/> long, shorter where it turns, each of its
-        /// corners joined through the wall to the other side, two layers of prisms between, three elements each cut by their corners' order. Null
-        /// where a corner finds no other side across, a prism would be turned inside out or flat, or the mesh holds more or less than the part by 8 %.
+        /// corners joined through the wall to the other side, two layers of prisms between, three elements each cut by their corners' order. Made
+        /// again with longer edges across a fillet (<see cref="SheetTurns"/>) where a corner finds no other side across, a prism would be turned
+        /// inside out or flat, the mesh holds more or less than the part by 8 %, or an element is a sliver (<see cref="SheetWorst"/>); null where
+        /// that too fails.
         /// </summary>
-
         private static TetMesh? Sheet(WallSides sides, double h)
+        {
+            foreach (double turn in SheetTurns)
+            {
+                var mesh = Sheet(sides, h, turn);
+                if (mesh != null && mesh.Quality().WorstAspect <= SheetWorst) return mesh;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// [tabaka-ag] How far the surface may turn along an edge of the side made again: 12° first (a fillet's first frequency within half a per
+        /// cent of the converged), and where that turns a prism inside out (a fillet hardly rounder than twice the wall) 25°, its edges across longer.
+        /// </summary>
+        private static readonly double[] SheetTurns = { SurfaceRemesh.MostTurn, 25 * Math.PI / 180 };
+
+        /// <summary>[tabaka-ag] A sheet's mesh whose worst element's aspect passes this (a sliver some sixty times longer than high) is not kept: the part goes to the grid.</summary>
+        private const double SheetWorst = 50;
+
+        private static TetMesh? Sheet(WallSides sides, double h, double turn)
         {
             var mine = new List<int[]>();
             for (int t = 0; t < sides.Triangles.Count; t++)
                 if (sides.Side[t] == 1) mine.Add(sides.Triangles[t]);
-            var remesh = new SurfaceRemesh(sides.Points, mine, h, Math.Min(h, sides.Thickest));
+            var remesh = new SurfaceRemesh(sides.Points, mine, h, Math.Min(h, sides.Thickest), turn);
             remesh.Run();
             var (points, triangles) = remesh.Result();
             if (triangles.Count == 0) return null;
@@ -351,12 +372,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     var cut = new[] { new[] { a0, b0, c0, c1 }, new[] { a0, b0, b1, c1 }, new[] { a0, a1, b1, c1 } };
                     // a sound prism's three turn as a straight one's do (+, −, + the way round its foot looks up it), and none is flat
                     var up = mesh.Nodes[a1] - mesh.Nodes[a0] + mesh.Nodes[b1] - mesh.Nodes[b0] + mesh.Nodes[c1] - mesh.Nodes[c0];
-                    double turn = Math.Sign((mesh.Nodes[b0] - mesh.Nodes[a0]).Cross(mesh.Nodes[c0] - mesh.Nodes[a0]).Dot(up)), sum = 0;
+                    double facing = Math.Sign((mesh.Nodes[b0] - mesh.Nodes[a0]).Cross(mesh.Nodes[c0] - mesh.Nodes[a0]).Dot(up)), sum = 0;
                     for (int i = 0; i < 3; i++)
                     {
                         var e = cut[i];
                         double v = TetVolume(mesh.Nodes[e[0]], mesh.Nodes[e[1]], mesh.Nodes[e[2]], mesh.Nodes[e[3]]);
-                        if (v * turn * (i == 1 ? -1 : 1) <= 0) return null;
+                        if (v * facing * (i == 1 ? -1 : 1) <= 0) return null;
                         sum += Math.Abs(v);
                     }
 

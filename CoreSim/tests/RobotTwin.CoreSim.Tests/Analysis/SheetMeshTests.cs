@@ -12,8 +12,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 {
     /// <summary>
     /// [tabaka-ag] A part brought in as triangles that is one sheet made thick is meshed through its walls: a tube of rounded corners twists as
-    /// Bredt says a closed thin wall does, a printed box with rounded edges has a few thousand elements where the grid had tens of thousands and
-    /// rings as that grid did, and a box with a post inside is not taken for a sheet.
+    /// Bredt says a closed thin wall does, a printed box with rounded edges has half the grid's elements and rings as its mesh does as the cells
+    /// halve, boxes of long fillets are meshed so too, the surface made again never turns from the part's, and a box with a post inside is not
+    /// taken for a sheet.
     /// </summary>
     public class SheetMeshTests
     {
@@ -123,25 +124,28 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double rate = (Turn(0.75 * length) - Turn(0.45 * length)) / (0.3 * length);
             double mid = side - wall, rm = r - wall / 2, area = mid * mid - (4 - Math.PI) * rm * rm, round = 4 * (mid - 2 * rm) + 2 * Math.PI * rm;
             double g = Pla.E / (2 * (1 + Pla.Nu)), bredt = torque / (g * 4 * area * area * wall / round);
-            _out.WriteLine($"{mesh.Elements.Count} elements, worst aspect {q.WorstAspect:0}: {rate:0.0000} rad/m, Bredt {bredt:0.0000} rad/m");
+            _out.WriteLine($"{mesh.Elements.Count} elements, worst aspect {q.WorstAspect:0}: {rate:0.00000} rad/m, Bredt {bredt:0.00000} rad/m, {rate / bredt:0.000} of it");
             Assert.True(mesh.Elements.Count < 40000);
             Assert.True(q.WorstAspect < 30);
             Assert.InRange(rate / bredt, 0.97, 1.03);
         }
 
-        /// <summary>A printed box (100 × 60 × 30 mm, every edge rounded to 6 mm, open at the top, 1.5 mm walls).</summary>
-        private static MeshSolid Box(bool post)
+        /// <summary>A printed box (mm), every edge rounded to <paramref name="r"/> in <paramref name="facets"/> facets, open at the top, its walls <paramref name="wall"/> thick.</summary>
+        private static MeshSolid Box(double x, double y, double z, double r, int facets, double wall, bool post = false)
         {
-            var box = PrimitiveBuilder.RoundedBox(100, 60, 30, 6, 8, false).Translate(new Vec3(0, 0, 15));
+            var box = PrimitiveBuilder.RoundedBox(x, y, z, r, facets, false).Translate(new Vec3(0, 0, z / 2));
             MeshEdit.DeleteFaces(box, Enumerable.Range(0, box.Faces.Count).Where(f => box.FaceNormal(f).Z > 0.999).ToArray());
-            MeshCut.Solidify(box, 1.5);
+            MeshCut.Solidify(box, wall);
             if (post) box = Csg.Union(box, PrimitiveBuilder.Cylinder(4, 20, 24).Translate(new Vec3(30, 0, 11)));
             return new MeshSolid(box.ToMeshModel(0.001), Vec3.Zero);
         }
 
+        private static MeshSolid Box(bool post) => Box(100, 60, 30, 6, 8, 1.5, post);
+
         /// <summary>
-        /// The box had 44 thousand elements on the grid, some of them flat as paper, and its solve took a minute and a half and 4.5 gigabytes:
-        /// through its walls it has a few thousand of good shape, and rings first within 2 % of that grid's 296.4 Hz on the same cells.
+        /// The box (100 × 60 × 30 mm, every edge rounded to 6 mm, 1.5 mm walls) had 44 thousand elements on the grid, some of them flat as paper,
+        /// and its solve took a minute and a half and 4.5 gigabytes, and rang first at 296.4 Hz, 2.6 % above what its mesh gives as the cells
+        /// halve (289.0 Hz): through its walls it has some twenty thousand of good shape and rings within 1 % of that.
         /// </summary>
         [Fact]
         public void APrintedBoxOfRoundedEdgesIsMeshedThroughItsWalls()
@@ -154,9 +158,66 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             model.Assemble(default);
             var f = model.NaturalFrequencies(8, null, true).Frequencies.Where(x => x > 1).ToArray();
             _out.WriteLine($"{mesh.Elements.Count} elements, worst aspect {q.WorstAspect:0}, first {f[0]:0.0} Hz");
-            Assert.True(mesh.Elements.Count < 15000);
+            Assert.True(mesh.Elements.Count < 25000);
             Assert.True(q.WorstAspect < 30);
-            Assert.InRange(f[0] / 296.4, 0.98, 1.02);
+            Assert.InRange(f[0] / 289.0, 0.99, 1.01);
+        }
+
+        /// <summary>
+        /// Boxes whose fillets run long, brought in as slivers from top to bottom: a fillet's middle asked no shorter edges than its ends, edges
+        /// of a cell spanned it and the prisms on them turned inside out, and the boxes went to the grid (32 and 66 thousand elements, some 160
+        /// and 420 times longer than high). Through their walls each has some twenty thousand of good shape, as much as the part.
+        /// </summary>
+        [Theory]
+        [InlineData(134, 143, 59, 6.6, 2.6)]
+        [InlineData(128, 44, 44, 12.7, 1.1)]
+        public void BoxesOfLongFilletsAreMeshedThroughTheirWalls(double x, double y, double z, double r, double wall)
+        {
+            var box = Box(x, y, z, r, 10, wall);
+            Assert.True(TetMesh.IsSheet(box));
+            var mesh = TetMesh.FromSolid(box, Cell(box), 2);
+            var q = mesh.Quality();
+            double volume = 0;
+            for (int t = 0; t < box.Model.TriangleCount; t++)
+            {
+                var (a, b, c) = box.Model.Triangle(t);
+                volume += a.Dot(b.Cross(c)) / 6;
+            }
+
+            double held = mesh.Volume() / volume;
+            _out.WriteLine($"{mesh.Elements.Count} elements, worst aspect {q.WorstAspect:0}, volume {held:0.0000} of the part's");
+            Assert.True(mesh.Elements.Count < 30000);
+            Assert.True(q.WorstAspect < 30);
+            Assert.InRange(held, 0.99, 1.01);
+        }
+
+        /// <summary>
+        /// A rounded box's surface made again: every triangle looks the way the surface under it does. Where two points meet halfway the one kept
+        /// moves too, and its triangles are asked as well as the other's; each step is judged against the surface under it, not the triangle
+        /// before it (small turns, each allowed, add up). Without that, fillets given short edges across them came out with thousands turned
+        /// inside out, and the prisms on them with them.
+        /// </summary>
+        [Fact]
+        public void ASurfaceMadeAgainLooksTheWayItWas()
+        {
+            var box = PrimitiveBuilder.RoundedBox(76, 77, 35, 8.6, 9, false).Translate(new Vec3(0, 0, 17.5));
+            MeshEdit.DeleteFaces(box, Enumerable.Range(0, box.Faces.Count).Where(f => box.FaceNormal(f).Z > 0.999).ToArray());
+            var model = box.ToMeshModel(0.001);
+            var triangles = Enumerable.Range(0, model.TriangleCount).Select(t => new[] { model.Indices[3 * t], model.Indices[3 * t + 1], model.Indices[3 * t + 2] }).ToList();
+            var remesh = new SurfaceRemesh(model.Vertices, triangles, 0.00667, 0.0024);
+            remesh.Run();
+            var (points, made) = remesh.Result();
+            var under = new MeshBvh(model);
+            int away = 0;
+            foreach (var t in made)
+            {
+                var n = (points[t[1]] - points[t[0]]).Cross(points[t[2]] - points[t[0]]);
+                Assert.True(under.ClosestPoint((points[t[0]] + points[t[1]] + points[t[2]]) / 3, 0.01, out _, out var normal, out _));
+                if (!(n.Normalized().Dot(normal) > 0.5)) away++;
+            }
+
+            _out.WriteLine($"{made.Count} triangles, {away} looking away from the surface");
+            Assert.Equal(0, away);
         }
 
         /// <summary>A post standing inside the box makes it more than one sheet made thick: it is meshed on the grid as before.</summary>

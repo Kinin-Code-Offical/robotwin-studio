@@ -172,11 +172,21 @@ boyunda basamaklarla izler; bu çizgiler bütün parçayı boydan boya geçer. 1
 tuttu. Üçgenle gelen bir parçanın her yüzünden içeri bir ışın atılır; parçanın en küçük ölçüsünün dörtte birinde karşısına bakan yüze çarpan, ve kalınlığı
 yüzlerin yarısının kalınlığının iki katını geçmeyen yüz cidardır. Cidar yüzleri 60°'den keskin katları aşmadan parçalara ayrılır; birbirine bakan iki parça
 cidarın %95'ini tutuyorsa ve geri kalan her yüz grubu iki yana da değiyorsa (ağız şeridi değer, bir kule yalnız bir yana) parça tek tabakadır (`SidesOf`).
-Büyük yan `SurfaceRemesh` ile yeniden ağlanır: istenen boy her özgün kenarda iki yüzün açısından bulunan eğrilik yarıçapının 12°'lik payıdır, cidardan
-kısa, hücreden uzun olmaz ve uzaklıkla yarı oranında büyür. Bölme ve birleştirme yeni noktaları yüzeye izdüşürür, kıymıklar sonda ayrıca temizlenir. Her
-düğümün karşı yana yolu açı ağırlıklı normali boyunca karşı yanın uzaklığı kadardır (ağız kenarında karşı yanın en yakın noktası), komşularınkiyle
-yumuşatılır; iki katman prizmanın her biri köşe sırasıyla üç elemana bölünür, biri ters ya da yassı çıkarsa ya da ağın hacmi %8'den çok saparsa ağ
-ızgaraya bırakılır. Kavis yarıçapı cidarın iki katından küçükse iç kavis bir noktaya toplanır; o parçalar ızgarada kalır.
+Büyük yan `SurfaceRemesh` ile yeniden ağlanır. Bir kenarın boyu iki şeyle sınırlıdır: yakındaki özgün kenarlarda iki yüzün açısından bulunan eğrilik
+yarıçapının 12°'lik payı (uzaklıkla yarı oranında büyür) ve kenarın kendi boyunca yüzeyin dönüşü, yani uçlarına yakın iki noktada ve ortasında altındaki
+yüzlerin normalleri arasındaki açı, 12°'yi geçmez. Bir kavis boyunca kenarlar uzun, karşısına kısa olur. İçe aktarılan uzun bir kavis tepeden tabana ince
+şeritlerdir, köşe noktaları yalnız uçlarındadır; boy isteği yalnız köşe noktalarında tutulduğundan kavisin ortası hiç inceltilmiyor, hücre boyunda kenarlar
+kavisi bir adımda geçiyor, üstlerindeki prizmalar ters dönüyordu (60 rastgele kutudan dokuzu ızgaraya düşüyor, on üçünde en-boy 35–420 kalıyordu). Kenar
+cidardan kısa, hücreden uzun olmaz; iki yüz arasındaki keskin bir kat boyunca giden kenarda dönüş ölçülmez (altındaki yüz iki yandan biri olabilir).
+Bölme, birleştirme, çevirme ve yumuşatma her adımı üçgenin altındaki yüzeye göre denetler, önceki hâline göre değil; ayrı ayrı izin verilen küçük
+dönmeler birikince üçgen ters dönüyordu. İki nokta ortada birleşince kalan da yer değiştirir, onun üçgenleri de sorulur (sorulmuyordu). Bölünen kenarın
+yeni noktası yüzeye izdüşer, bir üçgeni çevirecekse kirişin ortasında kalır; kıymıklar sonda ayrıca temizlenir. Her düğümün karşı yana yolu açı
+ağırlıklı normali boyunca karşı yanın uzaklığı kadardır (ağız kenarında karşı yanın en yakın noktası), komşularınkiyle yumuşatılır; iki katman prizmanın
+her biri köşe sırasıyla üç elemana bölünür. Biri ters ya da yassı çıkarsa, ağın hacmi %8'den çok saparsa ya da en kötü elemanın en-boyu 50'yi geçerse yan
+25° ile bir kez daha ağlanır (kavis karşısında kenarlar uzar), o da olmazsa ağ ızgaraya bırakılır. Kutunun ilk titreşimi hücreler yarıya inerken 289,0
+Hz'e yakınsar; 12° ile 19,8 bin elemanla %0,4 içinde (20°: %0,7, 25°: %1,4, ızgara 44 bin elemanla %2,6 yüksek), 10 mm yuvarlatılmışınki %0,4 (25°:
+%3,8). Rastgele 60 baskı kutusunun 56'sında en-boy 30'un altında kalır, kutu başına ağlama 3 saniye sürer. Kavis yarıçapı cidarın bir buçuk katına
+yaklaşırsa iç kavis neredeyse bir noktaya toplanır; o parçalar ızgarada kalır.
 
 **İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
 duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
