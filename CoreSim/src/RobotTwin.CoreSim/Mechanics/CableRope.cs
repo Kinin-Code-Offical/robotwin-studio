@@ -858,6 +858,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// frame. While that holds within 15 % of g it is carried rigidly with the body instead of being stepped; a
         /// change beyond it (a pull-up, a landing, a crash) lets it move again until it settles anew. In steady flight
         /// the wiring of an aircraft costs nothing, as a still cable on a still bench already does.
+        /// <para>[bagli-tasima] A wire held along its way with cable ties (<see cref="HeldAlong"/>) does not hang by its own
+        /// weight: its ties hold it to the body, so once it has settled it rides with the body whatever the body does. The
+        /// harness of a car pulling away at 0.4 g was let go and stepped as forty loose wires at every start, turn and stop.
+        /// It is carried as soon as nothing but its body is at it (no wait for it to lie still), and let move only when
+        /// something else reaches it (a door swung onto it), within a millimetre.</para>
         /// </summary>
         private bool Carried(PhysicsScene scene, double dt)
         {
@@ -873,7 +878,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _frameSeen = true;
             _gLocal = frame.Orientation.InverseRotate(scene.Gravity - acc);
             if (!_carry) return false;
-            if ((_gLocal - _gRest).Length > 0.15 * Math.Max(1, _gRest.Length) || !OnlyFrameNear(scene))
+            if ((!HeldAlong && (_gLocal - _gRest).Length > 0.15 * Math.Max(1, _gRest.Length)) || !OnlyFrameNear(scene))
             {
                 _carry = false;
                 _relStill = 0;
@@ -907,7 +912,9 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             _relStill = vmax < 1e-4 ? _relStill + dt : 0;   // under 1 cm/s
-            if (_relStill < 0.2 || !OnlyFrameNear(_scene!)) return;
+            // ([bagli-tasima] a tied wire is not waited for: its ties hold it where it was laid. Pressed between two parts of the
+            // body it lies in, one never came to rest and was stepped for good, a tenth of a millisecond a step each)
+            if ((!HeldAlong && _relStill < 0.2) || !OnlyFrameNear(_scene!)) return;
             _carry = true;
             _gRest = _gLocal;
             _carryX = frame.Position;
@@ -920,10 +927,22 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private bool OnlyFrameNear(PhysicsScene scene)
         {
-            double clear = Radius + 0.005;
-            foreach (var b in _near)
+            // ([bagli-tasima] a tied wire stays where it is until something reaches it: a loose one may swing 5 mm into a part beside
+            // it, so a front wheel turning 4 mm from the headlight's leads kept them stepped all the way)
+            double clear = Radius + (HeldAlong ? 0.001 : 0.005);
+            // [yakin-yabanci] the bodies near it that are not its own frame's, picked once for each gathering: a carried wire asked
+            // its frame's set about every one of the hundred parts around it at every step, to pass over nearly all of them
+            if (_foreignOf != _gathered || !ReferenceEquals(_foreignFrame, InternalTo))
             {
-                if (InternalTo!.Contains(b) || (Ignore != null && Ignore.Contains(b))) continue;
+                _foreign.Clear();
+                foreach (var b in _near)
+                    if (!InternalTo!.Contains(b) && !(Ignore != null && Ignore.Contains(b))) _foreign.Add(b);
+                _foreignOf = _gathered;
+                _foreignFrame = InternalTo;
+            }
+
+            foreach (var b in _foreign)
+            {
                 // [kablo-tasima] a part held still on the frame this step (a shut door, the bonnet) moves with it: the wires lying
                 // against it inside a car were stepped all the time, a third of the run, for doors that did not move
                 if (A.Body != null && scene.RidesWith(A.Body, b)) continue;
@@ -936,7 +955,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            if (!scene.GroundEnabled) return true;
+            // ([bagli-tasima] a wire tied along its way does not drop onto the floor under the body: in a 1:20 car, whose floor runs
+            // 6 mm over the ground, every wire laid on it was within the centimetre asked here and never carried)
+            if (!scene.GroundEnabled || HeldAlong) return true;
             foreach (var x in _x)
                 if (x.Z < scene.GroundHeight(x.X, x.Y) + Radius + 0.01) return false;
             return true;
@@ -1227,8 +1248,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         // ================================================================ collision
 
+        private readonly List<SceneBody> _foreign = new List<SceneBody>();
+        private long _gathered, _foreignOf = -1;
+        private HashSet<SceneBody>? _foreignFrame;
+
         private void Gather(PhysicsScene scene, double dt)
         {
+            _gathered++;
             _near.Clear();
             var lo = _x[0];
             var hi = _x[0];
@@ -1311,6 +1337,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// fight between the wire's length and the frame it is laid through does not pull its plugs out.
         /// </summary>
         public HashSet<SceneBody>? InternalTo { get; set; }
+
+        /// <summary>[bagli-tasima] Held along its way with cable ties: inside one rigid body it rides with it whatever the body's acceleration.</summary>
+        public bool HeldAlong { get; set; }
 
         private double _coupleDt;
 

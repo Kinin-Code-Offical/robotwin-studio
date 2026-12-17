@@ -112,6 +112,15 @@ adımların alındığı değişmedi (51 örnek dünyada konumlar bit bit aynı,
 yarım gaz 0,49× → 0,60× / 0,58×, gaz sıfır 0,85×. Sürerken kalanlar, evre başına: devre 0,5–0,8 s (yarım gazda en büyük kalem),
 kuvvet döngüsü 0,08–0,13 s, uyku defteri 0,06–0,10 s (gövde başına sözlük aramaları).
 
+18 Aralık, kelepçeli kablolar (`[bagli-tasima]`): kablo dünyasının 40 kablosunun hepsi kelepçeli (`Tied`). Halat olarak
+bırakıldıklarında tam gazda 1,5 s'lik koşunun 0,94 s'si kablolardı: taşıma kuralı gövdenin ivmesi 0,15 g'yi aşınca kelepçeli teli
+de gevşek tel gibi serbest bırakıyordu (kalkışta 40 telin hiçbiri taşınmıyordu), iki parça arasında sıkışan üç tel hiç durulmadığı
+için boştayken bile adım başına 0,13 ms alıyordu, ön farlara giden teller de 5 mm yakınlarındaki ön tekerler yüzünden adımlanıyordu.
+Kelepçeli tel artık çevresinde gövdesinden başka bir şey olmadığı anda, beklemeden ve her ivmede taşınıyor; yalnız başka bir gövde
+1 mm yakınına geldiğinde serbest kalıyor (`TiedCableTests`). Gövdelerin konumları değişmedi (51 örnek dünyada bit bit aynı). Kablo
+dünyası, kablolar halat: boşta 0,90× → 1,1×, tam gaz 0,55× → 0,73×, yarım gaz 0,47× → 0,52×, gaz sıfır 0,63× → 0,76×. Sürerken 40
+telin 37'si taşınıyor; kalan üçüne ön aks parçaları gerçekten değiyor.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

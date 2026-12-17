@@ -208,6 +208,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (_discs.Count > 0) rope.KeepOut = KeepOutPush;
                 var rigid = WeldedSet(ia.Body);   // [weld] both plugs on one rigid body: its forces on that body are internal
                 if (rigid.Contains(ib.Body)) rope.InternalTo = rigid;
+                rope.HeldAlong = cable.Tied;   // [bagli-tasima] its ties hold it to the body it lies in
                 // [d20-8] a soldered end does not come out of a socket: pulled hard enough, the wire breaks there
                 rope.A.Soldered = cable.SolderedA;
                 rope.B.Soldered = cable.SolderedB;
