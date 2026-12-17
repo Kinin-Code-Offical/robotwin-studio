@@ -77,7 +77,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < count; i++)
             {
                 Bodies[i].Slot = i;
-                any |= !Bodies[i].IsStatic && IsAsleep(Bodies[i]);
+                if (_anyAsleep) any |= !Bodies[i].IsStatic && IsAsleep(Bodies[i]);   // [uyku-kisa]
             }
 
             // the ground, the layers and the pairs left out are everyone's

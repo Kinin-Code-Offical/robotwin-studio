@@ -346,6 +346,17 @@ namespace RobotTwin.CoreSim.Mechanics
         private static bool ActiveJoint(SceneJoint j) =>
             j.MotorTorque != 0 || j.Drive != JointDrive.None || j.Flows != 0;
 
+        /// <summary>
+        /// [uyku-kisa] Whether any body may be asleep: set where one is put to sleep, cleared when a step's look finds none. While
+        /// none is, the step's start does not ask each body whether it sleeps (four look-ups a body in the bodies' table: a moving
+        /// car of 364 parts spent a twentieth of its step asking).
+        /// </summary>
+        private bool _anyAsleep;
+
+        // [uyku-kisa] the islands a driven joint, a wheel or a propeller has already kept awake in this step's start
+        private int[] _wokenIsland = Array.Empty<int>();
+        private int _wokenTick;
+
         private void BeginSleep(double dt)
         {
             int count = Bodies.Count;
@@ -374,7 +385,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _sleepGravity = Gravity;
 
             // Wake bodies that were disturbed from outside since they fell asleep.
-            for (int i = 0; i < count; i++)
+            for (int i = 0; _anyAsleep && i < count; i++)
             {
                 var b = Bodies[i];
                 if (b.IsStatic || !_sleep.TryGetValue(b, out var s) || !s.Asleep) continue;
@@ -389,19 +400,26 @@ namespace RobotTwin.CoreSim.Mechanics
             WakeUnheld();   // [uyku-uyan] Mechanics/PhysicsScene.SleepHolds.cs
 
             // Islands that contain anything actively driven stay awake.
+            if (_wokenIsland.Length < count) _wokenIsland = new int[Math.Max(count, 2 * _wokenIsland.Length)];
+            if (++_wokenTick == int.MaxValue)
+            {
+                Array.Clear(_wokenIsland, 0, _wokenIsland.Length);
+                _wokenTick = 1;
+            }
+
             foreach (var j in Joints)
             {
                 if (!j.Enabled || j.Broken || !ActiveJoint(j)) continue;
-                WakeBody(j.ChildBody);
-                if (j.ParentBody != null) WakeBody(j.ParentBody);
+                KeepAwake(j.ChildBody);
+                if (j.ParentBody != null) KeepAwake(j.ParentBody);
             }
 
             foreach (var wh in Wheels)
                 if (wh.Body is SceneBody sb)
-                    WakeBody(sb);
+                    KeepAwake(sb);
             foreach (var pr in Propellers)
                 if (pr.Body is SceneBody sb)
-                    WakeBody(sb);
+                    KeepAwake(sb);
 
             // A moving awake body that reaches a sleeping one wakes its island. [bigscene] The sleepers sorted along x: each
             // mover looks only at those within its reach along x (every pair before: a thousand-body scene spent two thirds
@@ -409,7 +427,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // pass, so the order the pairs are met in does not change which islands wake.
             _sleepers.Clear();
             double maxR = 0;
-            for (int k = 0; k < count; k++)
+            for (int k = 0; _anyAsleep && k < count; k++)
             {
                 var b = Bodies[k];
                 if (b.IsStatic || b.EffectiveShape is not { } sb || !IsAsleep(b)) continue;
@@ -449,16 +467,48 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            for (int i = 0; i < count; i++)
+            bool any = false;
+            for (int i = 0; _anyAsleep && i < count; i++)   // (all false already: cleared above)
             {
                 var b = Bodies[i];
                 _asleep[i] = !b.IsStatic && IsAsleep(b);
                 if (_asleep[i])
                 {
+                    any = true;
                     b.Velocity = Vec3.Zero;
                     b.AngularVelocity = Vec3.Zero;
                 }
             }
+
+            _anyAsleep = any;
+        }
+
+        /// <summary>
+        /// [uyku-kisa] A driven body keeps its island awake: once for an island in a step's start (each of a car's ten driven joints,
+        /// its wheels too, went over every body of the scene to rouse the same island again).
+        /// </summary>
+        private void KeepAwake(SceneBody b)
+        {
+            int slot = b.Slot;
+            if (slot < 0 || slot >= Bodies.Count || !ReferenceEquals(Bodies[slot], b))
+            {
+                Wake(b);
+                return;
+            }
+
+            int id = slot < _island.Length ? _island[slot] : -1;
+            if (id >= 0 && id < _wokenIsland.Length)
+            {
+                if (_wokenIsland[id] == _wokenTick)
+                {
+                    Wake(b);   // the island has been roused; the body itself and what sleeps in its pile, as before
+                    return;
+                }
+
+                _wokenIsland[id] = _wokenTick;
+            }
+
+            WakeIsland(slot);
         }
 
         private readonly List<(double X, int K)> _sleepers = new List<(double X, int K)>();
@@ -613,6 +663,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (s.Asleep || !islandReady[_island[i]]) continue;
                 (asleep ??= new List<int>()).Add(i);
                 s.Asleep = true;
+                _anyAsleep = true;   // [uyku-kisa]
                 s.Position = b.Position;
                 s.Orientation = b.Orientation;
                 s.Force = _extF[i];

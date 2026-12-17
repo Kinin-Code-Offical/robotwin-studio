@@ -231,6 +231,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        private const double Prandtl = 0.71;
+
+        /// <summary>
+        /// [tel-sabit] Churchill–Chu's divisor, (1 + (0.559/Pr)^(9/16))^(8/27): the air's alone, the same at every call. It was
+        /// raised to its two powers again for every wire at every accepted step of the circuit (25 cables, 40 000 steps a second
+        /// under a motor's PWM).
+        /// </summary>
+        private static readonly double ChurchillChuDivisor = Math.Pow(1 + Math.Pow(0.559 / Prandtl, 9.0 / 16), 8.0 / 27);
+
         /// <summary>
         /// Heat it gives the air at a temperature (W): free convection off its outer surface (Churchill–Chu for a horizontal
         /// cylinder, the air's properties at the film temperature) and radiation.
@@ -248,9 +257,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double film = Math.Max(200, 0.5 * (t + ta));
             double k = 0.0241 * Math.Pow(film / 273.15, 0.81);          // air's conductivity
             double nu = 1.33e-5 * Math.Pow(film / 273.15, 1.75);        // its kinematic viscosity
-            const double pr = 0.71;
+            const double pr = Prandtl;
             double ra = 9.81 / film * Math.Abs(dt) * d * d * d / (nu * nu) * pr;
-            double nuss = 0.6 + 0.387 * Math.Pow(ra, 1.0 / 6) / Math.Pow(1 + Math.Pow(0.559 / pr, 9.0 / 16), 8.0 / 27);
+            double nuss = 0.6 + 0.387 * Math.Pow(ra, 1.0 / 6) / ChurchillChuDivisor;
             nuss *= nuss;
             return rad + nuss * k / d * area * dt;
         }

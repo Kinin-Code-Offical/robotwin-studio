@@ -121,6 +121,14 @@ Kelepçeli tel artık çevresinde gövdesinden başka bir şey olmadığı anda,
 dünyası, kablolar halat: boşta 0,90× → 1,1×, tam gaz 0,55× → 0,73×, yarım gaz 0,47× → 0,52×, gaz sıfır 0,63× → 0,76×. Sürerken 40
 telin 37'si taşınıyor; kalan üçüne ön aks parçaları gerçekten değiyor.
 
+18 Aralık, devre (9. madde): ölçüldü. Yarım gazda devre saniyede 43 bin alt adım atıyor (boşta 11,5 bin), alt adım başına 11 µs:
+Newton'un damgalama ve çözme işi bunun 4,4 µs'si, kalanı parça başına sanal çağrılar (kabul 2,6 µs, enerji defteri 1,6 µs, adım
+başı 0,8 µs, hata kestirimi 0,6 µs). Alt adım sayısını PWM kenarları değil, kenarlar arasında motor akımının üstel eğrisini
+%0,5 hatayla izleyen adım denetimi belirliyor (kenar başına ~17 adım); 1 kHz PWM, zaman sabiti 0,3 ms dolayındaki motorda gerçek
+bir dalgalanma yarattığı için ortalamaya çevirmek bu modda doğru olmaz. Ortalama PWM hızlı kipte var (`AveragePwm`): aynı
+hızlar (15,1 km/h; dönüşte 11,9 ve 11,0 km/h), kapılı dünya boşta 5,2×, tam gazda 3,7×, yarım gazda 2,8×. Bu turda yalnız kesin
+olan alındı: kablonun ısı kaybındaki sabit üsler bir kez hesaplanıyor (`[tel-sabit]`).
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.
