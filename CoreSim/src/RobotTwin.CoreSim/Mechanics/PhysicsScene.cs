@@ -228,7 +228,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public static SceneBody FromMesh(string id, MeshModel mesh, double? densityKgPerM3 = null, double? massKg = null, string material = Materials.Default,
             Vec3 modelOrigin = default, int maxHullVertices = 32, bool concave = false,
-            double tolerance = ConvexDecomposition.DefaultTolerance, int maxPieces = ConvexDecomposition.DefaultMaxPieces)
+            double tolerance = ConvexDecomposition.DefaultTolerance, int maxPieces = ConvexDecomposition.DefaultMaxPieces, bool box = false)
         {
             string mat = Materials.Canonical(material);
             var mp = massKg is double m && m > 0
@@ -238,6 +238,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // [gpu-toplu-deney] the hulls follow from the mesh alone (its centre of mass is the same for any uniform density or
             // mass): built once and shared by every body of the same mesh, run after run of an experiment (immutable shapes)
             long key = ConvexDecomposition.KeyOf(mesh);
+            if (box) (maxHullVertices, concave) = (-8, false);   // [carpisma-sekli] its bounding box, kept under a key of its own
             (CollisionShape Hull, CollisionShape[]? Pieces) shapes;
             lock (HullCacheLock)
             {
@@ -247,8 +248,22 @@ namespace RobotTwin.CoreSim.Mechanics
             if (shapes.Hull == null)
             {
                 var pts = new List<Vec3>(mesh.Vertices.Count);
-                foreach (var v in mesh.Vertices) pts.Add(v - com);
-                shapes.Hull = CollisionShape.ConvexHull(pts, maxHullVertices);
+                if (box)
+                {
+                    // the box of its own axes round all its corners: eight points, as a hull about its centre of mass
+                    Vec3 lo = new Vec3(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity), hi = lo * -1.0;
+                    foreach (var v in mesh.Vertices)
+                    {
+                        lo = new Vec3(Math.Min(lo.X, v.X), Math.Min(lo.Y, v.Y), Math.Min(lo.Z, v.Z));
+                        hi = new Vec3(Math.Max(hi.X, v.X), Math.Max(hi.Y, v.Y), Math.Max(hi.Z, v.Z));
+                    }
+
+                    for (int c = 0; c < 8; c++) pts.Add(new Vec3((c & 1) == 0 ? lo.X : hi.X, (c & 2) == 0 ? lo.Y : hi.Y, (c & 4) == 0 ? lo.Z : hi.Z) - com);
+                }
+                else
+                    foreach (var v in mesh.Vertices) pts.Add(v - com);
+
+                shapes.Hull = CollisionShape.ConvexHull(pts, Math.Max(8, maxHullVertices));
                 if (concave)
                 {
                     // a hollow part (tray, cup, tube, bracket) collides as the union of convex pieces, not as its filled hull

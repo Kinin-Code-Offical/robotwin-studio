@@ -289,6 +289,24 @@ namespace RobotWin.Studio.Pages
                 });
                 Inspector.Children.Add(quiet);
             }
+            if (o.Mesh != null)
+            {
+                // [carpisma-sekli] how a part with a model of its own collides, when it is told
+                var shape = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
+                string told = WorldPhysics.CollisionShapeOf(o);
+                foreach (var (tag, shown) in new[] { ("", "Çarpışma: kendiliğinden"), ("none", "Çarpışma: yok"), ("hull", "Çarpışma: dış zarf"), ("box", "Çarpışma: kutu"), ("pieces", "Çarpışma: parçalı") })
+                    shape.Items.Add(new ComboBoxItem { Content = shown, Tag = tag, IsSelected = tag == told });
+                shape.SelectionChanged += (_, _) =>
+                {
+                    if (shape.SelectedItem is not ComboBoxItem it || (string)it.Tag == WorldPhysics.CollisionShapeOf(o)) return;
+                    Edit("Çarpışma şekli değişti", () =>
+                    {
+                        if (((string)it.Tag).Length == 0) o.Parameters.Remove(WorldPhysics.CollisionShapeKey);
+                        else o.Parameters[WorldPhysics.CollisionShapeKey] = (string)it.Tag;
+                    });
+                };
+                Inspector.Children.Add(shape);
+            }
             if (o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model)
             {
                 var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };

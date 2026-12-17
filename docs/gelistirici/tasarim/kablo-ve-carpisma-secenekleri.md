@@ -54,6 +54,12 @@ API: parametre olarak (`world.edit` `set` `params`).
 Test: aynı ağ beş değerle kurulur; `none` yere düşen bir kutuyu geçirir, `box` sınır kutusunda, `hull` zarfında, `pieces`
 oyuğunda tutar.
 
+## Durum
+
+17 Aralık: ikisi de yazıldı (`CablePhysicsStatusTests`, `CollisionShapeTests`, `ApiParameterCheckTests`). 364 parçalı, 40 kablolu
+dünyada yarım saniye: kablolar halatken bütün çekirdeklerde 10,6 s işlemci süresi ve 2,05 s; yalnız elektrikken 3,0 s ve 1,8 s.
+Kalan yük katı cisim adımındadır (1,3 s): kaynaklı parçaların her biri hâlâ ayrı gövdedir.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

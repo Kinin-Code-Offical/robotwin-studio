@@ -293,6 +293,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var g = geometry(o);
                 shapes[o] = g;
                 if (g.Shape != "mesh" || g.Mesh == null) continue;
+                if (CollisionShapeOf(o) is "none" or "hull" or "box") continue;   // [carpisma-sekli] no pieces asked for: none cut
                 work.Add((g.Mesh, Math.Max(1e-4, Math.Min(1, Param(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100)),
                     (int)Math.Max(1, Math.Min(256, Param(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces)))));
             }
@@ -349,9 +350,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 case "mesh" when g.Mesh != null:
                     // hollow models hold things; [dr-evolvent] "collision.tolerance" (the hull volume a piece may add, % of the
                     // solid) and "collision.pieces" (most pieces) set how finely: an extruded outline is cut exactly anyway
-                    body = SceneBody.FromMesh(o.Id, g.Mesh, null, mass, material, concave: true,
+                    // [carpisma-sekli] told otherwise ("collision.shape"), its hull alone or its bounding box: nothing is cut
+                    string told = CollisionShapeOf(o);
+                    body = SceneBody.FromMesh(o.Id, g.Mesh, null, mass, material, concave: told is "" or "pieces",
                         tolerance: Math.Max(1e-4, Math.Min(1, Param(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100)),
-                        maxPieces: (int)Math.Max(1, Math.Min(256, Param(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces))));
+                        maxPieces: (int)Math.Max(1, Math.Min(256, Param(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces))), box: told == "box");
                     it.Centre = body.ModelOffset;
                     break;
                 case "hull" when HullBody(o.Id, g.Hull, mass, material) is { } hull:
@@ -363,6 +366,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     break;
             }
 
+            if (CollisionShapeOf(o) == "none") body.Collides = false;   // [carpisma-sekli] it meets nothing: carried by what holds it
             if (g.Shape is "cylinder-z" or "cylinder-x" or "cylinder-y" && Param(o, "tube.wall", 0) > 0) _bores[o.Id] = MakeTube(body, Param(o, "tube.wall", 0), Param(o, "tube.bottom", 0));   // [tube]
             else if (g.Shape == "cylinder-z" && string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase)) _bores[o.Id] = MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore
 

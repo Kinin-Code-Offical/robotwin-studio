@@ -194,6 +194,11 @@ namespace RobotWin.Studio.Pages
             tied.Style = (Style)Application.Current.FindResource("Switch");
             tied.Click += (_, _) => Edit(tied.IsChecked == true ? "Kablo kelepçelendi" : "Kablo kelepçesi söküldü", () => c.Tied = tied.IsChecked == true);
             Inspector.Children.Add(tied);
+            // [yalniz-elektrik] carries its current alone: no rope, drawn along its way with the parts at its ends
+            var electrical = new CheckBox { Content = "Yalnız elektrik", IsChecked = c.ElectricalOnly, Margin = new Thickness(0, 0, 0, 8), ToolTip = null };
+            electrical.Style = (Style)Application.Current.FindResource("Switch");
+            electrical.Click += (_, _) => Edit(electrical.IsChecked == true ? "Kablo yalnız elektrik taşıyor" : "Kabloya fizik verildi", () => c.ElectricalOnly = electrical.IsChecked == true);
+            Inspector.Children.Add(electrical);
 
             Inspector.Children.Add(Caption("Ölçüm"));
             _diagValues = new Grid();

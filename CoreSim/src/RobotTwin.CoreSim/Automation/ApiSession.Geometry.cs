@@ -102,7 +102,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["a"] = kv.Key.Item1, ["b"] = kv.Key.Item2, ["depth_m"] = J.N(kv.Value.Depth), ["point"] = J.V(kv.Value.At),
                 }).ToArray());
             });
-            Add("geometry.collision", "{object?} → [{object, name, shape: pieces|hull|box|cylinder|sphere|own, pieces, model_volume_m3?, shape_volume_m3?, ratio?, beyond_m?, beyond_at?, left_out_m?, holes?[{diameter_m, depth_m, clear_m, point, axis, blocked}]}] — what the physics collides for a part beside its model: both volumes, how far the shape stands out of the model and where, how far the model stands out of the shape, and what is left of each round hole (clear_m: the thickest pin that still goes in). own: the part's shape is its model", p =>
+            Add("geometry.collision", "{object?} → [{object, name, shape: pieces|hull|box|cylinder|sphere|own|none, pieces, model_volume_m3?, shape_volume_m3?, ratio?, beyond_m?, beyond_at?, left_out_m?, holes?[{diameter_m, depth_m, clear_m, point, axis, blocked}]}] — what the physics collides for a part beside its model: both volumes, how far the shape stands out of the model and where, how far the model stands out of the shape, and what is left of each round hole (clear_m: the thickest pin that still goes in). own: the part's shape is its model", p =>
             {
                 var w = WorldOnly("geometry.collision");
                 string? only = J.Str(p, "object") is { } key ? ObjectId(key) : null;
@@ -114,7 +114,7 @@ namespace RobotTwin.CoreSim.Automation
                     rows.Add(row);
                     if (w.Physics?.AuditShape(o, w.Geometry) is not { } f)
                     {
-                        row["shape"] = "own";
+                        row["shape"] = WorldPhysics.CollisionShapeOf(o) == "none" ? "none" : "own";   // [carpisma-sekli] told to meet nothing
                         continue;
                     }
 

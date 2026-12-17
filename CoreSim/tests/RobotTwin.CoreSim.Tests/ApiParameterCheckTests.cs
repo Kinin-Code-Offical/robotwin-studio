@@ -48,6 +48,22 @@ namespace RobotTwin.CoreSim.Tests
             return data;
         }
 
+        /// <summary>
+        /// [carpisma-sekli] [montaj-ici] The two collision choices are parameters the API knows: "collision.assembly" was taken for a
+        /// slip of "collision.pieces" and refused, so the switch could not be set from outside the app.
+        /// </summary>
+        [Fact]
+        public void TheCollisionChoicesAreTakenAndAWrongWordIsRefusedWithTheRightOnes()
+        {
+            using var s = Loaded();
+            var added = Ok(s, "world.edit", Edit("{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"params\":{\"collision.assembly\":\"off\",\"collision.shape\":\"none\"}}"));
+            Assert.True(added["warnings"] == null, added["warnings"]?.ToJsonString());
+            var d = Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"params\":{\"collision.shape\":\"hul\"}}", "unknown_collision_shape");
+            Assert.Equal("hull", (string)d["suggestions"]![0]!);
+            Assert.Equal("params.collision.shape", (string)d["param"]!);
+            Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"params\":{\"collision.assembly\":\"on\"}}", "unknown_assembly_collision");
+        }
+
         [Fact]
         public void AMisspelledLiquidOrWaterIsRefusedWithTheLikelyOne()
         {

@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             "model", "name", "part", "position", "size", "electrical.conductivity",
             "address", "aim", "aim.axis", "air3d", "airfoil", "autostart", "backlash", "bore", "burst", "capacity", "cforce", "cforce.local",
-            "close.at", "closed", "cloth", "cloth.bend", "cloth.cells", "cloth.pin", "cloth.seam", "cloth.seam_efficiency", "cloth.shear", "cloth.strength", "cloth.stretch", "collision.pieces", "collision.tolerance",
+            "close.at", "closed", "cloth", "cloth.bend", "cloth.cells", "cloth.pin", "cloth.seam", "cloth.seam_efficiency", "cloth.shear", "cloth.strength", "cloth.stretch", "collision.assembly", "collision.pieces", "collision.shape", "collision.tolerance",
             "color", "control", "control.arm", "control.chord", "control.deflection", "control.gain", "control.horn",
             "control.linkage", "control.offset", "control.rod", "control.servo", "control.torque", "ctorque", "ctorque.local",
             "dihedral", "downwash", "fault_at", "fault_value", "feed_period", "firmware", "flex", "flex.damping", "flex.layer",

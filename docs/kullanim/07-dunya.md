@@ -209,6 +209,8 @@ Denetçide nesnenin adının altında **Etiket** ve **Katman** vardır. Etiket p
 
 Eklemlerle birbirine bağlı parçalar, en çok iki eklem uzaktaysa birbirine çarpmaz; daha uzaktakiler gerçekteki gibi çarpışır. Bir montajın parçalarının hiçbirinin birbirine çarpmaması isteniyorsa, montajdaki herhangi bir parçanın **Fizik** bölümünde **Montaj kendine çarpmasın** açılır. Montajın zemin, duvar ve öteki nesnelerle çarpışması sürer.
 
+Kendi 3D modeli olan bir parçanın neye değeceği **Fizik** bölümündeki çarpışma seçimiyle belirlenir. **Kendiliğinden**: kapalı model dışbükey parçalara bölünür (oyuğu oyuk kalır), açık model dış zarfını alır. **Yok**: parça hiçbir şeye, zemine de çarpmaz; kütlesi sayılır, eklemleri ve kaynakları tutar (bir gövdenin içindeki parçalar için). **Dış zarf**: modelin dış zarfı, tek dışbükey şekil. **Kutu**: modelin sınır kutusu. **Parçalı**: kapalı model dışbükey parçalara bölünür. Parçanın kütlesi ve eylemsizliği hangisi seçilirse seçilsin modelinindir. Bölme yalnız **Kendiliğinden** ve **Parçalı**da yapılır; sonucu diskte saklanır.
+
 ### Tetik bölgesi
 
 Bir gövdeye **Bileşen ekle → Tetik bölgesi** verince parça, hiçbir şeyin çarpmadığı, içinden geçilen bir bölgeye döner (zemin ve diğer parçalar ona değmez). Bir parçanın sınır küresi bölgenin kutusuna değdiği anda **girdi**, değmez olunca **çıktı** olayları yazılır; çalışırken kartında içindeki parçalar listelenir. Bir parçaya sabitlenen bölge onunla gider: bir tutucunun erişimi, bandın ucundaki algılama alanı. Kartın kutusuyla kapatılınca yeniden katı bir parçadır.
@@ -594,6 +596,7 @@ Aynı portu paylaşan modüller birim kimlikleriyle ayrılır (ağ geçidi arkas
 - Kablonun direnci gerçek bakır direncidir. Akım sınırı aşılırsa kablo ısınır ve yanar; **Kablolar ve ölçümler** sekmesinde **YANDI** yazar.
 - Kablo kendi kesitinde PVC içinde bakırdır: akımla ısınır, havaya taşınım ve ışınımla soğur. Yalıtımı 105 °C'de yumuşar, 200 °C'de dumanlanır (kablodan duman yükselir), 300 °C'de yanar. Kızgın bakır sıcaklığının renginde parlar. 1085 °C'de eriyip kopar; akım yetiyorsa kopan uçlar arasında ark yanar, cızırtısı duyulur, aralık açılınca söner. Şablon: **Kızaran tel ve ark**.
 - Akkor lambanın flamanı ve sigortanın teli aynı tel modelidir: lamba soğukken anma akımının yaklaşık on üç katını çeker, birkaç on milisaniyede ısınır, aşırı gerilimde flamanı erir. **Çıplak tel** parçası (nikrom, tungsten, bakır, çelik, alüminyum; çapı ve boyu yazılır) aynı modelle ısınır ve kızarır: köpük kesme teli, ampulsüz flaman.
+- **Yalnız elektrik** açık bir kablo akımını taşır, başka bir şey yapmaz: sarkmaz, parçalara dayanmaz, uçlarını çekmez, fişi çıkmaz. Serildiği yol iki ucundaki parçalarla birlikte taşınarak çizilir. Bir gövdenin içinde kalan kablo demetleri böyle benzetimin süresinden pay almaz.
 - Kartlar, bir kablo bağlanana kadar elektriksel olarak birbirinden ayrıdır. İki kart arasında sinyal taşıyorsanız GND'yi de bağlayın.
 - Kabloyu kaldırmak için denetçide **Kabloyu sök**'e basın.
 

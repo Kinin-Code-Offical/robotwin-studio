@@ -31,6 +31,51 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [yalniz-elektrik] A cable told to carry its current alone has no rope, by choice and without a warning: it is still a wire of
+        /// the circuit, and the way it was laid rides with the parts at its two ends, its ends at its plugs.
+        /// </summary>
+        [Fact]
+        public void ACableToldToCarryItsCurrentAloneHasNoRopeAndRidesWithItsParts()
+        {
+            var world = WorldExamples.CarDetailed(PartLibrary.Default);
+            Assert.NotEmpty(world.Cables);
+            foreach (var c in world.Cables) c.ElectricalOnly = true;
+            var geometry = new ApproximateGeometry(world, PartLibrary.Default);
+            using var r = new WorldRunner(world, new RunnerOptions { Firmware = false, CableRopes = true }, geometry);
+            var s = r.Status();
+            Assert.Equal("off", (string)s["cable_physics"]!);
+            Assert.Null(s["cables_without_physics"]);
+            Assert.DoesNotContain(r.DrainEvents(), e => e.Source == "cables");
+            Assert.Empty(r.Physics!.Ropes);
+            Assert.Equal(world.Cables.Count, r.Physics.CarriedCables);
+
+            RobotTwin.CoreSim.Mechanics.SceneBody Body(string id) => r.Physics.Scene.Bodies.First(b => b.Id == id);
+            var before = world.Cables.ToDictionary(c => c.Id, c =>
+            {
+                var pts = r.Physics.CablePoints(c.Id)!;
+                var a = Body(c.A.ObjectId);
+                var b = Body(c.B.ObjectId);
+                return (Count: pts.Count, A: a.Orientation.InverseRotate(pts[0] - a.Position), B: b.Orientation.InverseRotate(pts[pts.Count - 1] - b.Position));
+            });
+            var chassis = Body(world.Cables[0].A.ObjectId);
+            var start = chassis.Position;
+            r.Step(0.5);   // the car drops onto its wheels and settles
+            Assert.True((chassis.Position - start).Length > 1e-5, "the car has not moved");
+            foreach (var c in world.Cables)
+            {
+                Assert.True((bool)r.CableState(c)["electrical_only"]!);
+                Assert.True(r.Circuit!.CableDevices.ContainsKey(c.Id), c.Name + " is no wire of the circuit");
+                var pts = r.Physics.CablePoints(c.Id)!;
+                var (count, inA, inB) = before[c.Id];
+                Assert.Equal(count, pts.Count);
+                var a = Body(c.A.ObjectId);
+                var b = Body(c.B.ObjectId);
+                Assert.True((a.Orientation.InverseRotate(pts[0] - a.Position) - inA).Length < 1e-9, c.Name + ": end A left its plug");
+                Assert.True((b.Orientation.InverseRotate(pts[pts.Count - 1] - b.Position) - inB).Length < 1e-9, c.Name + ": end B left its plug");
+            }
+        }
+
+        /// <summary>
         /// [api-fis] Asked to (cable_ropes), a headless run without the app's baked geometry plugs every cable in where its
         /// parts' pins are (a board's headers from its PCB, a part's where the app's model generators put them: the app's own
         /// places, both) and runs it as a rope.

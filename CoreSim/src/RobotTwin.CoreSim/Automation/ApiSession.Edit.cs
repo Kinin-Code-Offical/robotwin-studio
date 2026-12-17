@@ -324,6 +324,8 @@ namespace RobotTwin.CoreSim.Automation
                     double awg = J.Num(op, "awg", 10, 40) ?? 24;
                     var c = doc.Connect(a, b, awg, J.Str(op, "color"));
                     if (J.Num(op, "length", 0.005, 100) is { } length) c.Length = length;
+                    c.Tied = J.Bool(op, "tied", false);
+                    c.ElectricalOnly = J.Bool(op, "electrical_only", false);   // [yalniz-elektrik]
                     return c.Id;
                 }
 
@@ -679,7 +681,7 @@ namespace RobotTwin.CoreSim.Automation
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },
             ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
             ["remove"] = new[] { "op", "id" },
-            ["connect"] = new[] { "op", "a", "b", "awg", "color", "length" },
+            ["connect"] = new[] { "op", "a", "b", "awg", "color", "length", "tied", "electrical_only" },
             ["disconnect"] = new[] { "op", "cable" },
             ["add_rope"] = new[] { "op", "name", "a", "b", "wraps", "length", "diameter", "modulus" },   // [dr-ip-makara]
             ["remove_rope"] = new[] { "op", "rope" },
@@ -719,6 +721,13 @@ namespace RobotTwin.CoreSim.Automation
             if (string.Equals(key, WorldPhysics.WaterKey, StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
                 && !BodyParameters.WaterNames.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
                 throw ApiException.UnknownName("water", value, BodyParameters.WaterNames, param, "unknown_liquid");
+            // [carpisma-sekli] [montaj-ici] the two collision choices take a word each
+            if (string.Equals(key, WorldPhysics.CollisionShapeKey, StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
+                && !WorldPhysics.CollisionShapes.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
+                throw ApiException.UnknownName("collision shape", value, WorldPhysics.CollisionShapes, param, "unknown_collision_shape");
+            if (string.Equals(key, WorldPhysics.AssemblyCollisionKey, StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
+                && !string.Equals(value.Trim(), "off", StringComparison.OrdinalIgnoreCase))
+                throw ApiException.UnknownName("assembly collision", value, new[] { "off" }, param, "unknown_assembly_collision");
             if (BodyParameters.Ranges.TryGetValue(key, out var range) && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d)
                 && (d < range.Min || d > range.Max))
                 throw new ApiException(ApiException.InvalidParams, "'" + param + "': must be within " + range.Min.ToString("R", CultureInfo.InvariantCulture) + " … "

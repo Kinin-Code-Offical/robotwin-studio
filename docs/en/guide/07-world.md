@@ -209,6 +209,8 @@ The inspector shows a **Tag** and a **Layer** under the object's name. A tag is 
 
 Parts joined by joints do not collide with each other when they are at most two joints apart; parts farther apart collide as they would in reality. To keep all parts of an assembly from colliding with one another, turn on **No collisions within the assembly** in the **Physics** section of any of its parts. The assembly still collides with the floor, walls and other objects.
 
+What a part with a 3D model of its own touches is set by the collision choice in its **Physics** section. **Automatic**: a closed model is cut into convex pieces (its hollow stays hollow), an open one is its hull. **None**: the part meets nothing, the floor neither; its mass counts and its joints and welds hold (for parts inside a body). **Hull**: the model's hull, one convex shape. **Box**: the model's bounding box. **Pieces**: a closed model cut into convex pieces. Its mass and inertia are its model's whichever is chosen. Only **Automatic** and **Pieces** cut the model; the result is kept on disk.
+
 ### Trigger zone
 
 Give a body **Add component → Trigger zone** and the part becomes a zone nothing bumps into and things pass through (the floor and other parts do not touch it). The moment a part's bounding sphere reaches the zone's box an **entered** event is logged, and **left** when it no longer does; while running, its card lists the parts inside. A zone fixed on a part rides with it: a gripper's reach, the sensing area at a conveyor's end. Switched off with its card's box, it is a solid part again.
@@ -595,6 +597,7 @@ With **Bus** set to `rtu` (or with the **Modbus RTU Remote I/O** ready-made part
 - A cable's resistance is real copper resistance. If its current limit is exceeded the cable heats and burns; the **Cables and measurements** tab says **BURNT**.
 - A cable is copper of its gauge in PVC: it heats with its current and cools to the air by convection and radiation. Its insulation softens at 105 °C, smokes at 200 °C (smoke rises off the cable) and burns at 300 °C. Hot copper glows in its temperature's colour. At 1085 °C it melts through; if the current is enough, an arc burns across the parted ends, crackling, and goes out as the gap opens. Template: **A glowing wire and an arc**.
 - An incandescent lamp's filament and a fuse's element are the same wire model: a lamp draws about thirteen times its rated current cold, warms in a few tens of milliseconds and melts its filament when overdriven. The **Bare wire** part (nichrome, tungsten, copper, steel, aluminium; its diameter and length typed) heats and glows by the same model: a foam cutting wire, a filament without its bulb.
+- A cable with **Electrical only** on carries its current and does nothing else: it does not sag, rest on parts, pull its ends or come unplugged. It is drawn along the way it was laid, carried with the parts at its two ends. Harnesses inside a body then take none of the run's time.
 - Boards are electrically separate until a cable connects them. If you carry a signal between two boards, connect GND too.
 - To remove a cable press **Disconnect cable** in the inspector.
 

@@ -30,6 +30,54 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly List<CableLink> _cables = new List<CableLink>();
 
+        /// <summary>
+        /// [yalniz-elektrik] A cable that only carries its current (<see cref="WorldCable.ElectricalOnly"/>): the way it was laid, each
+        /// point in the frames of the parts at its two ends and how far along the way it is. Drawn where the two frames put it,
+        /// mixed by that share: carried whole when both ends are on one rigid set, drawn out evenly when a door at one end opens.
+        /// </summary>
+        private sealed class CarriedCable
+        {
+            public SceneBody A = null!, B = null!;
+            public Vec3[] InA = Array.Empty<Vec3>(), InB = Array.Empty<Vec3>(), Now = Array.Empty<Vec3>();
+            public double[] Along = Array.Empty<double>();
+            public double Length;
+        }
+
+        private readonly Dictionary<string, CarriedCable> _carried = new Dictionary<string, CarriedCable>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[yalniz-elektrik] How many cables only carry their current (no rope).</summary>
+        public int CarriedCables => _carried.Count;
+
+        private void Carry(WorldCable cable, RopeEnd endA, RopeEnd endB, IReadOnlyList<Vec3> way)
+        {
+            int n = way.Count;
+            var c = new CarriedCable { A = endA.Body, B = endB.Body, InA = new Vec3[n], InB = new Vec3[n], Now = new Vec3[n], Along = new double[n] };
+            for (int i = 1; i < n; i++) c.Length += (way[i] - way[i - 1]).Length;
+            double run = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (i > 0) run += (way[i] - way[i - 1]).Length;
+                c.Along[i] = c.Length > 0 ? run / c.Length : i / (double)Math.Max(1, n - 1);
+                c.InA[i] = c.A.Orientation.InverseRotate(way[i] - c.A.Position);
+                c.InB[i] = c.B.Orientation.InverseRotate(way[i] - c.B.Position);
+            }
+
+            _carried[cable.Id] = c;
+        }
+
+        private IReadOnlyList<Vec3>? CarriedPoints(string cableId)
+        {
+            if (!_carried.TryGetValue(cableId, out var c)) return null;
+            for (int i = 0; i < c.Now.Length; i++)
+            {
+                var a = c.A.Position + c.A.Orientation.Rotate(c.InA[i]);
+                var b = c.B.Position + c.B.Orientation.Rotate(c.InB[i]);
+                c.Now[i] = a + (b - a) * c.Along[i];
+            }
+
+            return c.Now;
+        }
+
         /// <summary>Ropes of the world's cables (after <see cref="AttachCables"/>).</summary>
         public IEnumerable<CableRope> Ropes => _cables.Select(c => c.Rope);
 
@@ -95,6 +143,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var old in _cables) old.Rope.DetachTether(Scene);   // [d20-8] the old wires' tethers go with them
             _cables.Clear();
+            _carried.Clear();
             _ropeById = null;   // [perf] the ropes are new
             var settle = new List<(CableRope Rope, int Steps)>();
             ShortCables.Clear();
@@ -140,6 +189,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 double span = (endA.World - endB.World).Length;
                 var route = found[w];
                 double run = route != null ? CableRouter.Length(route) + 2 * RouteLead : span;
+                if (cable.ElectricalOnly)
+                {
+                    // [yalniz-elektrik] no rope: the shape it had in the editor, else its way round the parts, else straight
+                    _routes[cable.Id] = route;
+                    var way = seed?.Invoke(cable.Id) is { Count: >= 2 } laid ? laid : route is { Count: >= 2 } ? route : new List<Vec3> { endA.World, endB.World };
+                    Carry(cable, endA, endB, way);
+                    continue;
+                }
+
                 if (route == null) BlockedCables.Add(cable.Id);
                 _routes[cable.Id] = route;
                 double length = cable.Length > 0 ? cable.Length : cable.Tied ? CableRope.TiedLength(Math.Max(span, run)) : CableRope.DefaultLength(Math.Max(span, run));
@@ -468,7 +526,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool CableBroken(string cableId) => RopeOf(cableId)?.Broken ?? false;
 
         /// <summary>Points of a cable's rope from end A to end B (world), or null when it has none.</summary>
-        public IReadOnlyList<Vec3>? CablePoints(string cableId) => RopeOf(cableId)?.Points;
+        public IReadOnlyList<Vec3>? CablePoints(string cableId) => RopeOf(cableId)?.Points ?? CarriedPoints(cableId);
 
         /// <summary>The rope of a cable, or null.</summary>
         public CableRope? RopeOf(string cableId)

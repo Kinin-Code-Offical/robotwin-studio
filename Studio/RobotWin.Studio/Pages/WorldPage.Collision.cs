@@ -55,7 +55,7 @@ namespace RobotWin.Studio.Pages
         {
             if (o.Mesh == null) return null;
             string Cut(string key) => o.Parameters.TryGetValue(key, out var v) ? v : string.Empty;
-            var key = (o.Mesh, Cut("collision.tolerance") + "/" + Cut("collision.pieces"));
+            var key = (o.Mesh, Cut("collision.tolerance") + "/" + Cut("collision.pieces") + "/" + Cut(WorldPhysics.CollisionShapeKey));
             if (_audits.TryGetValue(key, out var known)) return known;
             var alone = new WorldDocument();
             alone.Objects.Add(o);

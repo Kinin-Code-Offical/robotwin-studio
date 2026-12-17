@@ -239,6 +239,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public bool Tied { get; set; }
 
+        /// <summary>
+        /// [yalniz-elektrik] It carries its current and nothing else: no rope is made for it, so it neither sags, rests on parts, pulls
+        /// its ends nor comes out of them, and it is drawn along the way it was laid, carried with the parts at its two ends. A harness
+        /// inside a body takes none of the run's time.
+        /// </summary>
+        public bool ElectricalOnly { get; set; }
+
         /// <summary>American wire gauge (24 = typical jumper wire, 18 = motor lead, 12 = battery lead).</summary>
         public double Awg { get; set; } = 24;
 

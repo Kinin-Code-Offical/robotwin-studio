@@ -1363,6 +1363,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["awg"] = J.N(c.Awg),
                 ["length_m"] = J.N(rope?.Length ?? c.Length),
             };
+            if (c.ElectricalOnly) o["electrical_only"] = true;   // [yalniz-elektrik]
             if (Circuit != null && Simulator != null && Circuit.CableDevices.TryGetValue(c.Id, out var r))
             {
                 // [tel-isinma] the current the circuit solved (an arc's too), the copper's temperature and its insulation
@@ -1458,8 +1459,9 @@ namespace RobotTwin.CoreSim.Automation
         {
             GeometrySource = Geometry is BakedGeometry b ? (b.WorldKey != null && b.WorldKey != BakedGeometry.KeyOf(World) ? "stale" : "baked")
                 : Geometry is ApproximateGeometry ? "approximate" : "app";
-            int total = World.Cables.Count, placed = World.Cables.Count(c => Geometry.PinsOf(c) != null);
-            CablesWithoutPhysics = total - placed;
+            // [yalniz-elektrik] a cable told to carry its current alone has no rope by choice: counted as off, and no warning for it
+            int total = World.Cables.Count, placed = World.Cables.Count(c => !c.ElectricalOnly && Geometry.PinsOf(c) != null);
+            CablesWithoutPhysics = World.Cables.Count(c => !c.ElectricalOnly && Geometry.PinsOf(c) == null);
             CablePhysics = total == 0 ? "none" : placed == total ? "on" : placed == 0 ? "off" : "partial";
             if (CablesWithoutPhysics > 0)
                 AddEvent(new RunnerEvent(0, "cables", RunnerEventKind.Warning,
@@ -1579,7 +1581,9 @@ namespace RobotTwin.CoreSim.Automation
             var cables = new JsonArray();
             foreach (var c in World.Cables)
             {
-                cables.Add(new JsonObject { ["id"] = c.Id, ["name"] = c.Name, ["a"] = c.A.ToString(), ["b"] = c.B.ToString(), ["awg"] = J.N(c.Awg) });
+                var listed = new JsonObject { ["id"] = c.Id, ["name"] = c.Name, ["a"] = c.A.ToString(), ["b"] = c.B.ToString(), ["awg"] = J.N(c.Awg) };
+                if (c.ElectricalOnly) listed["electrical_only"] = true;   // [yalniz-elektrik]
+                cables.Add(listed);
             }
 
             var env = World.Environment;

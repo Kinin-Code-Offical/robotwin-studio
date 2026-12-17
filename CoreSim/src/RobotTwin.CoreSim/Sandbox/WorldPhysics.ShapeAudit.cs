@@ -83,7 +83,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 holes.Add(new ShapeHole(h.Diameter, h.Depth, 2 * Math.Max(0, clear), body.ToWorld(h.Center), body.Orientation.Rotate(h.Axis)));
             }
 
-            string kind = shapes.Length > 1 ? "pieces" : whole.Kind switch { ShapeKind.Box => "box", ShapeKind.Sphere => "sphere", ShapeKind.Cylinder => "cylinder", _ => "hull" };
+            string kind = shapes.Length > 1 ? "pieces" : CollisionShapeOf(o) == "box" ? "box" : whole.Kind switch { ShapeKind.Box => "box", ShapeKind.Sphere => "sphere", ShapeKind.Cylinder => "cylinder", _ => "hull" };
             return new ShapeAudit(o.Id, kind, shapes.Length, model, VolumeOf(shapes, Outside), beyond, body.ToWorld(at), left, holes);
         }
 

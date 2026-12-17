@@ -69,6 +69,25 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[montaj-ici] The part's key that keeps its whole assembly from colliding with itself ("off").</summary>
         public const string AssemblyCollisionKey = "collision.assembly";
 
+        /// <summary>
+        /// [carpisma-sekli] How a part collides, when it is told ("collision.shape"): <c>none</c> (it meets nothing, the floor
+        /// neither; its mass counts and its joints hold), <c>hull</c> (its model's hull, one convex shape), <c>box</c> (its model's
+        /// bounding box) or <c>pieces</c> (a closed model cut into convex pieces). Not told, a closed model is cut into pieces and an
+        /// open one is its hull. Its mass and inertia are its model's whichever it is.
+        /// </summary>
+        public const string CollisionShapeKey = "collision.shape";
+
+        /// <summary>The shapes a part may be told to collide as.</summary>
+        public static IReadOnlyList<string> CollisionShapes { get; } = new[] { "none", "hull", "box", "pieces" };
+
+        /// <summary>What a part is told to collide as: one of <see cref="CollisionShapes"/>, or empty (as its model is).</summary>
+        public static string CollisionShapeOf(WorldObject o)
+        {
+            if (!o.Parameters.TryGetValue(CollisionShapeKey, out var told) || told == null) return string.Empty;
+            string t = told.Trim().ToLowerInvariant();
+            return CollisionShapes.Contains(t) ? t : string.Empty;
+        }
+
         /// <summary>Whether <paramref name="o"/>'s assembly is told not to collide with itself.</summary>
         public static bool AssemblyQuiet(WorldObject o) => o.Parameters.TryGetValue(AssemblyCollisionKey, out var v) && v == "off";
 
