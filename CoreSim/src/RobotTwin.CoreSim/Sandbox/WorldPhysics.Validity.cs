@@ -57,6 +57,9 @@ namespace RobotTwin.CoreSim.Sandbox
             double now = Scene.Time;
             if (now - _validityAt < ValidityEvery - 1e-12) return;
             _validityAt = now;
+            _outsideNow = 0;   // [gecerlilik-hizli] counted from the ranges themselves, however the run came to them (a state read back)
+            foreach (bool past in _outside.Values)
+                if (past) _outsideNow++;
             var inv = CultureInfo.InvariantCulture;
             var tr = RobotTwin.CoreSim.Formats.TextCulture.Turkish;
 
@@ -66,7 +69,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 var b = it.Body;
                 if (b == null || b.IsStatic || Scene.AirDensity <= 0) continue;
                 double mach = (b.Velocity - Scene.WindAt(b.Position)).Length / SoundSpeed;
-                Range("mach:" + it.Object.Id, mach, IncompressibleMach, true,
+                if (!Within(mach, IncompressibleMach))
+                    Range("mach:" + it.Object.Id, mach, IncompressibleMach, true,
                     $"{it.Object.Name} {mach.ToString("0.00", tr)} Mach hızda: hava sıkıştırılamaz alınıyor (Mach 0,3'e kadar); sürükleme ve kaldırma burada güvenilmez",
                     $"{it.Object.Name} at Mach {mach.ToString("0.00", inv)}: the air is taken as incompressible (to Mach 0.3); its drag and lift are not to be trusted there",
                     $"{it.Object.Name} yeniden Mach 0,3'ün altında", $"{it.Object.Name} back under Mach 0.3");
@@ -79,7 +83,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 double hot = n.Field?.Hottest ?? n.T;
                 // the material's tables (malzeme-sicaklik): past them their end values are used
                 bool past = n.Material.OutsideTables(hot);
-                Range("table:" + id, past ? 1 : 0, 0.5, true,
+                if (!Within(past ? 1 : 0, 0.5))
+                    Range("table:" + id, past ? 1 : 0, 0.5, true,
                     $"{name} {hot.ToString("0", tr)} °C: malzemesinin ({n.Material.Name}) sıcaklık tablolarının dışında; son değerleri kullanılıyor",
                     $"{name} at {hot.ToString("0", inv)} °C: past its material's ({n.Material.Name}) temperature tables; their end values are used",
                     $"{name} malzemesinin tablolarına döndü", $"{name} back within its material's tables");
@@ -92,7 +97,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     double volume = n.Capacity / (n.Material.Density * n.Material.SpecificHeat);
                     double h = n.GAmbient / n.Area;
                     double biot = h * (volume / n.Area) / n.Material.Conductivity;
-                    Range("biot:" + id, biot, LumpedBiot, true,
+                    if (!Within(biot, LumpedBiot))
+                        Range("biot:" + id, biot, LumpedBiot, true,
                         $"{name} tek sıcaklıkta tutuluyor ama Biot sayısı {biot.ToString("0.00", tr)} (0,1'den büyük): içi yüzeyinden farklı ısınır",
                         $"{name} is held at one temperature but its Biot number is {biot.ToString("0.00", inv)} (over 0.1): its inside warms differently from its surface",
                         $"{name} Biot sayısı yeniden 0,1'in altında", $"{name}'s Biot number back under 0.1");
@@ -104,7 +110,8 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var top = _modes[_modes.Count - 1];
                 double steps = 1 / Math.Max(1e-12, top.Frequency * Step);
-                Range("step", StepsPerPeriod / steps, 1, true,
+                if (!Within(StepsPerPeriod / steps, 1))
+                    Range("step", StepsPerPeriod / steps, 1, true,
                     $"Mekanizmanın en hızlı kipi ({top.Frequency.ToString("0", tr)} Hz) {steps.ToString("0.0", tr)} adımda bir döner (10'dan az): adım onu izleyemez",
                     $"The mechanism's fastest mode ({top.Frequency.ToString("0", inv)} Hz) turns in {steps.ToString("0.0", inv)} steps (under 10): the step cannot follow it",
                     "Mekanizmanın en hızlı kipi yeniden 10 adımdan uzun", "The mechanism's fastest mode back over 10 steps");
@@ -114,7 +121,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var l in _liquids)
             {
                 double comp = l.Body.MaxCompression;
-                Range("liquid:" + l.Object.Id, comp, LiquidCompression, true,
+                if (!Within(comp, LiquidCompression))
+                    Range("liquid:" + l.Object.Id, comp, LiquidCompression, true,
                     $"{l.Object.Name} %{(comp * 100).ToString("0.0", tr)} sıkışıyor: sıvı %3'e kadar sıkıştırılamaz alınıyor; basınçlar ve debiler burada güvenilmez",
                     $"{l.Object.Name} compressed {(comp * 100).ToString("0.0", inv)} %: the liquid is held incompressible to 3 %; its pressures and flows are not to be trusted there",
                     $"{l.Object.Name} yeniden %3'ün altında sıkışıyor", $"{l.Object.Name} back under 3 % compression");
@@ -126,7 +134,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 double chord = (w.Surface.RootChord + w.Surface.TipChord) / 2, speed = w.Last.Airspeed;
                 if (!(speed > 2)) continue;
                 double re = Scene.AirDensity * speed * chord / RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(_ambient);
-                Range("reynolds:" + w.Item.Object.Id, MinWingReynolds / Math.Max(1, re), 1, true,
+                if (!Within(MinWingReynolds / Math.Max(1, re), 1))
+                    Range("reynolds:" + w.Item.Object.Id, MinWingReynolds / Math.Max(1, re), 1, true,
                     $"{w.Item.Object.Name} Reynolds sayısı {re.ToString("0", tr)}: kesit verileri 20 000'den büyük için; kaldırma ve sürükleme burada güvenilmez",
                     $"{w.Item.Object.Name} at Reynolds {re.ToString("0", inv)}: its section data are for over 20 000; its lift and drag are not to be trusted there",
                     $"{w.Item.Object.Name} Reynolds sayısı yeniden aralıkta", $"{w.Item.Object.Name}'s Reynolds number back in range");
@@ -138,7 +147,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (FlexStateOf(it.Object.Id) is not { } f || !(f.EquivalentStress > 0)) continue;
                 var mat = MaterialOf(it.Object).Structure();
                 double strain = f.EquivalentStress / Math.Max(1, mat.E);
-                Range("strain:" + it.Object.Id, strain, SmallStrain, true,
+                if (!Within(strain, SmallStrain))
+                    Range("strain:" + it.Object.Id, strain, SmallStrain, true,
                     $"{it.Object.Name} %{(strain * 100).ToString("0.0", tr)} şekil değiştiriyor: esnek gövde küçük şekil değiştirme (%5'e kadar) varsayar",
                     $"{it.Object.Name} strained {(strain * 100).ToString("0.0", inv)} %: the flexible body assumes small strains (to 5 %)",
                     $"{it.Object.Name} yeniden %5'in altında", $"{it.Object.Name} back under 5 % strain");
@@ -147,7 +157,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (it.FlexInfo?.Plate is { } plate && plate.Wall > 0 && it.Flex != null && PlateHeldAcross(it, plate))
                 {
                     double sag = PlateSag(it, plate) / plate.Wall;
-                    Range("plate:" + it.Object.Id, sag, PlateDeflection, true,
+                    if (!Within(sag, PlateDeflection))
+                        Range("plate:" + it.Object.Id, sag, PlateDeflection, true,
                         $"{it.Object.Name} kalınlığının {sag.ToString("0.0", tr)} katı sehim yapıyor: plaka orta yüzeyi uzamadan eğilir (sehim kalınlığına kadar); daha ötesinde zar gerilmesi onu sertleştirir",
                         $"{it.Object.Name} deflects {sag.ToString("0.0", inv)} times its thickness: the plate bends without stretching its middle surface (to its thickness); beyond, membrane stress stiffens it",
                         $"{it.Object.Name} sehimi yeniden kalınlığının altında", $"{it.Object.Name}'s deflection back under its thickness");
@@ -159,7 +170,8 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (double.IsNaN(u.Across)) continue;
                 string name = u.It.Object.Name;
-                Range("across:" + u.ObjectId, ParticlesAcross / Math.Max(1e-9, u.Across), 1, true,
+                if (!Within(ParticlesAcross / Math.Max(1e-9, u.Across), 1))
+                    Range("across:" + u.ObjectId, ParticlesAcross / Math.Max(1e-9, u.Across), 1, true,
                     $"{name} hortumunun çapı {u.Across.ToString("0.0", tr)} parçacık: 4'ten az parçacıkla akış sıvının değil parçacıkların akışıdır; debi ve basınç burada güvenilmez",
                     $"{name}'s hose is {u.Across.ToString("0.0", inv)} particles across: under 4 the flow is the particles', not the liquid's; its flow and pressure are not to be trusted there",
                     $"{name} hortumu yeniden 4 parçacıktan geniş", $"{name}'s hose back over 4 particles across");
@@ -168,7 +180,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var s in _liquidSources)
             {
                 var o = s.Liquid.Object;
-                Range("across:" + o.Id, ParticlesAcross / Math.Max(1, s.Across), 1, true,
+                if (!Within(ParticlesAcross / Math.Max(1, s.Across), 1))
+                    Range("across:" + o.Id, ParticlesAcross / Math.Max(1, s.Across), 1, true,
                     $"{o.Name} ağzı {s.Across} parçacık genişliğinde: 4'ten az parçacıkla akış sıvının değil parçacıkların akışıdır",
                     $"{o.Name}'s opening is {s.Across} particles across: under 4 the flow is the particles', not the liquid's",
                     $"{o.Name} ağzı yeniden 4 parçacıktan geniş", $"{o.Name}'s opening back over 4 particles across");
@@ -182,7 +195,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!(floor > 0)) continue;
                 var c = w.Link.Cable;
                 string name = string.IsNullOrEmpty(c.Name) ? c.Id : c.Name;
-                Range("self:" + c.Id, self / floor, 1, true,
+                if (!Within(self / floor, 1))
+                    Range("self:" + c.Id, self / floor, 1, true,
                     $"{name} kendi üstüne sarılmış: kendi alanı hesaba katılmıyor (en çok {(self * 1e6).ToString("0.0", tr)} µN)",
                     $"{name} is folded on itself: its own field is not taken (at most {(self * 1e6).ToString("0.0", inv)} µN)",
                     $"{name} yeniden kendi üstünde değil", $"{name} no longer folded on itself");
@@ -205,6 +219,16 @@ namespace RobotTwin.CoreSim.Sandbox
             return most;
         }
 
+        // [gecerlilik-hizli] how many ranges the run is past now
+        private int _outsideNow;
+
+        /// <summary>
+        /// [gecerlilik-hizli] Whether a check has nothing to say: no range is past now and this value is not past its limit either
+        /// (or is no number). Asked before a check's key and its four texts are made: they were made for every part at every
+        /// check, a hundred times a second (33 MB for half a second of a 364-part car), to be thrown away.
+        /// </summary>
+        private bool Within(double value, double limit) => _outsideNow == 0 && !(value > limit);
+
         /// <summary>One check on one subject: past <paramref name="limit"/> once, back under <see cref="ComeBack"/>·limit once.</summary>
         private void Range(string key, double value, double limit, bool above, string tr, string en, string trBack, string enBack)
         {
@@ -213,6 +237,7 @@ namespace RobotTwin.CoreSim.Sandbox
             bool now = was ? (above ? value > limit * ComeBack : value < limit / ComeBack) : (above ? value > limit : value < limit);
             if (now == was) return;
             _outside[key] = now;
+            _outsideNow += now ? 1 : -1;
             if (now)
             {
                 _modelLimits.Add(en);

@@ -42,8 +42,21 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         private static readonly int Count = Enum.GetValues(typeof(EnergyAccount)).Length;
         private readonly double[,] _flow = new double[Count, Count];
-        private readonly Dictionary<string, (EnergyAccount From, EnergyAccount To, double Joules)> _sites =
-            new Dictionary<string, (EnergyAccount, EnergyAccount, double)>(StringComparer.Ordinal);
+        // [defter-anahtar] a site's bookings by its name and its two accounts. The key was a text put together at every booking
+        // (the name and the accounts' names): a car of 364 joints made 13 KB of them a step.
+        private readonly Dictionary<(string Site, EnergyAccount From, EnergyAccount To), double> _sites =
+            new Dictionary<(string, EnergyAccount, EnergyAccount), double>(SiteKeys.Instance);
+
+        private sealed class SiteKeys : IEqualityComparer<(string Site, EnergyAccount From, EnergyAccount To)>
+        {
+            public static readonly SiteKeys Instance = new SiteKeys();
+
+            public bool Equals((string Site, EnergyAccount From, EnergyAccount To) a, (string Site, EnergyAccount From, EnergyAccount To) b) =>
+                a.From == b.From && a.To == b.To && string.Equals(a.Site, b.Site, StringComparison.Ordinal);
+
+            public int GetHashCode((string Site, EnergyAccount From, EnergyAccount To) k) =>
+                unchecked((StringComparer.Ordinal.GetHashCode(k.Site) * 31 + (int)k.From) * 31 + (int)k.To);
+        }
         private double[] _start = new double[Count];
         private bool _started;
 
@@ -64,8 +77,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             _flow[(int)from, (int)to] += joules;
-            string key = site + "|" + from + "|" + to;
-            _sites[key] = _sites.TryGetValue(key, out var s) ? (from, to, s.Joules + joules) : (from, to, joules);
+            var key = (site, from, to);
+            _sites[key] = _sites.TryGetValue(key, out double s) ? s + joules : joules;
         }
 
         /// <summary>What has moved from one account to another so far (J).</summary>
@@ -93,7 +106,13 @@ namespace RobotTwin.CoreSim.Sandbox
             get
             {
                 var list = new List<(string, EnergyAccount, EnergyAccount, double)>();
-                foreach (var kv in _sites) list.Add((kv.Key.Substring(0, kv.Key.IndexOf('|')), kv.Value.From, kv.Value.To, kv.Value.Joules));
+                foreach (var kv in _sites)
+                {
+                    string site = kv.Key.Site;
+                    int bar = site.IndexOf('|');   // (a name is given to its first bar, as when the key was one text)
+                    list.Add((bar >= 0 ? site.Substring(0, bar) : site, kv.Key.From, kv.Key.To, kv.Value));
+                }
+
                 list.Sort((a, b) => b.Item4.CompareTo(a.Item4));
                 return list;
             }

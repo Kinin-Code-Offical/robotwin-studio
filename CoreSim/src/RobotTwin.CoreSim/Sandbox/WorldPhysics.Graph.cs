@@ -132,9 +132,52 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>An operator says where it applied in this step (the step's start clears them).</summary>
         private void Act(string a, string b, InteractionKind kind, PhysicsOperator op, double measure) => _acts.Add(new Interaction(a, b, kind, op, measure));
 
-        /// <summary>The live edges after the last step (their ends, kind and operator), and the ones being gathered for this step.</summary>
-        private HashSet<(string, string, InteractionKind, PhysicsOperator)> _live = new HashSet<(string, string, InteractionKind, PhysicsOperator)>(),
-            _gathering = new HashSet<(string, string, InteractionKind, PhysicsOperator)>();
+        /// <summary>
+        /// The live edges after the last step (their ends, kind and operator), and the ones being gathered for this step.
+        /// [cizge-sayi] An end is its number (<see cref="EndNumber"/>): the edges were kept by their ends' texts, hashed three times
+        /// over at every step for every joint, cable and contact (a car of 364 joints: a tenth of its step). The operator is
+        /// itself (a layer beside the step may give one that is not in the catalogue).
+        /// </summary>
+        private HashSet<(int, int, InteractionKind, PhysicsOperator)> _live = new HashSet<(int, int, InteractionKind, PhysicsOperator)>(),
+            _gathering = new HashSet<(int, int, InteractionKind, PhysicsOperator)>();
+
+        // [cizge-sayi] the ends' numbers, in the order they were first met: by the text's own instance (an object's id comes as the
+        // same instance at every step), and by what it says for one that comes as another instance
+        private readonly Dictionary<string, int> _endNumber = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _endSeen = new Dictionary<string, int>(SameText.Instance);
+        private readonly List<string> _endText = new List<string>();
+
+        /// <summary>Two texts are the same when they are one instance.</summary>
+        private sealed class SameText : IEqualityComparer<string>
+        {
+            public static readonly SameText Instance = new SameText();
+
+            public bool Equals(string? a, string? b) => ReferenceEquals(a, b);
+
+            public int GetHashCode(string s) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s);
+        }
+
+        private int EndNumber(string id)
+        {
+            if (_endSeen.TryGetValue(id, out int n)) return n;
+            if (!_endNumber.TryGetValue(id, out n))
+            {
+                n = _endText.Count;
+                _endText.Add(id);
+                _endNumber[id] = n;
+            }
+
+            if (_endSeen.Count > 4 * _endText.Count + 64) _endSeen.Clear();   // (ids made anew at every step: their instances are not kept)
+            _endSeen[id] = n;
+            return n;
+        }
+
+        private InteractionChange Change(double time, bool made, (int A, int B, InteractionKind Kind, PhysicsOperator Operator) k)
+        {
+            string a = _endText[k.A], b = _endText[k.B];
+            if (string.CompareOrdinal(a, b) > 0) (a, b) = (b, a);
+            return new InteractionChange(time, made, a, b, k.Kind, k.Operator);
+        }
 
         private readonly List<InteractionChange> _changes = new List<InteractionChange>();
 
@@ -166,8 +209,8 @@ namespace RobotTwin.CoreSim.Sandbox
             void Live(string? a, string? b, InteractionKind kind, PhysicsOperator op)
             {
                 if (a == null || b == null || string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return;
-                if (string.CompareOrdinal(a, b) > 0) (a, b) = (b, a);
-                now.Add((a, b, kind, op));
+                int na = EndNumber(a), nb = EndNumber(b);
+                now.Add(na < nb ? (na, nb, kind, op) : (nb, na, kind, op));
             }
 
             _contactScratch.Clear();
@@ -194,9 +237,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 double t = Scene.Time;
                 int was = _changes.Count;
                 foreach (var k in now)
-                    if (!_live.Contains(k)) _changes.Add(new InteractionChange(t, true, k.Item1, k.Item2, k.Item3, k.Item4));
+                    if (!_live.Contains(k)) _changes.Add(Change(t, true, k));
                 foreach (var k in _live)
-                    if (!now.Contains(k)) _changes.Add(new InteractionChange(t, false, k.Item1, k.Item2, k.Item3, k.Item4));
+                    if (!now.Contains(k)) _changes.Add(Change(t, false, k));
                 InteractionChangeCount += _changes.Count - was;
                 if (_changes.Count > MaxInteractionChanges) _changes.RemoveRange(0, _changes.Count - MaxInteractionChanges);
             }

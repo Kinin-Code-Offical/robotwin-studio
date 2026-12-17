@@ -215,8 +215,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public double FreeStrain(double fromC, double toC) => Alpha * (AlphaCurve?.Integral(fromC, toC) ?? toC - fromC);
 
         /// <summary>[malzeme-sicaklik] Whether a temperature is hotter than one of its tables reach (the end value is used there; they start at the room's).</summary>
-        public bool OutsideTables(double tempC) =>
-            new[] { ECurve, YieldCurve, UltimateCurve, ConductivityCurve, SpecificHeatCurve, AlphaCurve }.Any(c => c != null && tempC > c.High + 1e-9);
+        public bool OutsideTables(double tempC) =>   // (asked of every part a hundred times a second: no list made for it)
+            Past(ECurve, tempC) || Past(YieldCurve, tempC) || Past(UltimateCurve, tempC) || Past(ConductivityCurve, tempC) || Past(SpecificHeatCurve, tempC) || Past(AlphaCurve, tempC);
+
+        private static bool Past(PropertyCurve? curve, double tempC) => curve != null && tempC > curve.High + 1e-9;
 
         /// <summary>Plain-language state of the material at a temperature.</summary>
         public string StateAt(double tempC)
