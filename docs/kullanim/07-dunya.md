@@ -207,6 +207,8 @@ Herhangi bir gövdeye denetçide **Bileşen ekle → Kurtarma paraşütü** ile 
 
 Denetçide nesnenin adının altında **Etiket** ve **Katman** vardır. Etiket parçanın ne olduğunu betiklere ve aramalara söyleyen bir sözcüktür (engel, hedef); listeden seçilir ya da **Etiket ekle…** ile yazılır. Katman çarpışmalar için bir gruptur: **Katman ekle…** yeni bir katmana ad verir (31'e kadar), **Çarpışma matrisi…** katman çarpışma matrisini açar. Matriste işareti kaldırılan iki katmanın parçaları birbirinin içinden geçer; zemin, arazi ve kablolar her zaman çarpışır. Değişiklik seçili bütün nesnelere uygulanır ve çalıştırmada etkilidir.
 
+Eklemlerle birbirine bağlı parçalar, en çok iki eklem uzaktaysa birbirine çarpmaz; daha uzaktakiler gerçekteki gibi çarpışır. Bir montajın parçalarının hiçbirinin birbirine çarpmaması isteniyorsa, montajdaki herhangi bir parçanın **Fizik** bölümünde **Montaj kendine çarpmasın** açılır. Montajın zemin, duvar ve öteki nesnelerle çarpışması sürer.
+
 ### Tetik bölgesi
 
 Bir gövdeye **Bileşen ekle → Tetik bölgesi** verince parça, hiçbir şeyin çarpmadığı, içinden geçilen bir bölgeye döner (zemin ve diğer parçalar ona değmez). Bir parçanın sınır küresi bölgenin kutusuna değdiği anda **girdi**, değmez olunca **çıktı** olayları yazılır; çalışırken kartında içindeki parçalar listelenir. Bir parçaya sabitlenen bölge onunla gider: bir tutucunun erişimi, bandın ucundaki algılama alanı. Kartın kutusuyla kapatılınca yeniden katı bir parçadır.

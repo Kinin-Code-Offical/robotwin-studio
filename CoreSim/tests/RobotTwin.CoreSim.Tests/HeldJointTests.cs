@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
@@ -83,6 +84,32 @@ namespace RobotTwin.CoreSim.Tests
             var solved = Path(false);
             _out.WriteLine($"held {held.X:F6} {held.Y:F6}, solved {solved.X:F6} {solved.Y:F6}");
             Assert.True((held - solved).Length < 1e-4, $"{(held - solved).Length * 1000:F3} mm apart");
+        }
+
+        /// <summary>
+        /// [kablo-tasima] A wire lying 3 mm from a shut door inside a moving cart is carried with the cart while the door is held:
+        /// the door moves with the cart as one body. Solved on its hinge every substep, the door counts as another part beside the
+        /// wire, and the wire is stepped.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AWireBesideAHeldDoorIsCarriedWithItsCart(bool hold)
+        {
+            var (scene, cart, _, _) = Cart();
+            scene.HoldJoints = hold;
+            var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.15, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.15, 0.06, 0.03) }, 0.125, 26)
+            {
+                InternalTo = new HashSet<SceneBody> { cart },
+            };
+            cart.Velocity = new Vec3(0.2, 0, 0);
+            for (int i = 0; i < 800; i++)
+            {
+                rope.Step(scene, 1e-3, true);
+                scene.Step(1e-3);
+            }
+
+            Assert.Equal(hold, rope.CarriedNow);
         }
     }
 }

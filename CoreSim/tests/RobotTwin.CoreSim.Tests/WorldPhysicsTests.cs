@@ -249,5 +249,45 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("horn", off.English);
             Assert.InRange(leaning.Amount, 0.0099, 0.0101);
         }
+
+        /// <summary>
+        /// [montaj-ici] An assembly told not to collide with itself (one part's switch is enough): none of its parts collide with
+        /// one another, three hinges apart and a panel glued to the chassis included, while a part not joined to it still does;
+        /// without the switch the two-joint rule stands.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AnAssemblyToldNotToCollideWithItselfPassesThroughItsOwnParts(bool quiet)
+        {
+            var w = new WorldDocument();
+            var chassis = w.AddBody("box", 0.2, 0.1, 0.02, new WorldPose { Z = 0.05 }, "PLA");
+            var panel = w.AddBody("box", 0.2, 0.004, 0.05, new WorldPose { Y = 0.06, Z = 0.07 }, "PLA");
+            var knuckle = w.AddBody("box", 0.006, 0.006, 0.006, new WorldPose { X = 0.08, Y = 0.07, Z = 0.03 }, "PLA");
+            var wheel = w.AddBody("wheel", 0.03, 0.03, 0.013, new WorldPose { X = 0.08, Y = 0.085, Z = 0.015 }, "PLA");
+            var arm = w.AddBody("box", 0.01, 0.01, 0.04, new WorldPose { X = -0.08, Z = 0.1 }, "PLA");
+            var tip = w.AddBody("box", 0.01, 0.01, 0.04, new WorldPose { X = -0.08, Z = 0.15 }, "PLA");
+            var end = w.AddBody("box", 0.01, 0.01, 0.04, new WorldPose { X = -0.08, Z = 0.2 }, "PLA");
+            var stranger = w.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { X = 0.3 }, "PLA");
+            void Join(WorldJointKind kind, WorldObject a, WorldObject b) =>
+                w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = kind, ObjectA = a.Id, ObjectB = b.Id, AnchorX = a.Pose.X, AnchorY = a.Pose.Y, AnchorZ = a.Pose.Z, AxisZ = 1 });
+            Join(WorldJointKind.Fixed, panel, chassis);
+            Join(WorldJointKind.Hinge, knuckle, chassis);
+            Join(WorldJointKind.Hinge, wheel, knuckle);
+            Join(WorldJointKind.Hinge, arm, chassis);
+            Join(WorldJointKind.Hinge, tip, arm);
+            Join(WorldJointKind.Hinge, end, tip);
+            if (quiet) tip.Parameters[WorldPhysics.AssemblyCollisionKey] = "off";   // any one of its parts
+            Assert.Equal(7, WorldPhysics.AssemblyOf(w, wheel).Count);
+            var p = WorldPhysics.Build(w, Geometry, null);
+            SceneBody Body(WorldObject o) => p.Scene.Bodies.First(b => ReferenceEquals(b.Tag, o));
+            bool Apart(WorldObject a, WorldObject b) => p.Scene.NoCollide.Contains((Body(a), Body(b))) || p.Scene.NoCollide.Contains((Body(b), Body(a)));
+            Assert.Equal(quiet, Apart(wheel, panel));   // three joints apart
+            Assert.Equal(quiet, Apart(end, chassis));
+            Assert.Equal(quiet, Apart(end, wheel));
+            Assert.True(Apart(knuckle, chassis));   // one joint: never collide
+            Assert.False(Apart(stranger, chassis));
+            Assert.False(Apart(stranger, wheel));
+        }
     }
 }

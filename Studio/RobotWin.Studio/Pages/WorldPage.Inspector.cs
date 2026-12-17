@@ -274,6 +274,21 @@ namespace RobotWin.Studio.Pages
             var st = new CheckBox { Content = "Yerinde sabit", IsChecked = o.IsStatic, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
             st.Click += (_, _) => Edit("Sabitlik değişti", () => o.IsStatic = st.IsChecked == true);
             Inspector.Children.Add(st);
+            // [montaj-ici] the parts joined to it do not collide with one another, however many joints apart
+            var team = WorldPhysics.AssemblyOf(world, o);
+            if (team.Count > 1)
+            {
+                var quiet = new CheckBox { Content = "Montaj kendine çarpmasın", IsChecked = team.Any(WorldPhysics.AssemblyQuiet), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6) };
+                quiet.Click += (_, _) => Edit(quiet.IsChecked == true ? "Montaj kendine çarpmıyor" : "Montaj kendine çarpıyor", () =>
+                {
+                    foreach (var m in team)
+                    {
+                        if (quiet.IsChecked == true) m.Parameters[WorldPhysics.AssemblyCollisionKey] = "off";
+                        else m.Parameters.Remove(WorldPhysics.AssemblyCollisionKey);
+                    }
+                });
+                Inspector.Children.Add(quiet);
+            }
             if (o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model)
             {
                 var mat = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };

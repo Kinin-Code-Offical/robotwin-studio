@@ -218,15 +218,25 @@ namespace RobotTwin.CoreSim.Mechanics
         public CollisionShape[]? Pieces { get; set; }
 
         /// <summary>Ray against the body's solid (its pieces when it has them), in the body frame.</summary>
-        internal bool RaycastSolid(CollisionShape shape, Vec3 localOrigin, Vec3 localDir, double maxDistance, out double t, out Vec3 normal)
+        internal bool RaycastSolid(CollisionShape shape, Vec3 localOrigin, Vec3 localDir, double maxDistance, out double t, out Vec3 normal, int[]? only = null)
         {
             var pieces = Pieces;
             if (pieces == null) return shape.RaycastLocal(localOrigin, localDir, maxDistance, out t, out normal);
             t = maxDistance;
             normal = default;
             bool hit = false;
-            foreach (var p in pieces)
+            double dd = localDir.LengthSquared;
+            int count = only?.Length ?? pieces.Length;   // [kablo-aday] only the pieces a caller knows it can reach, in their order
+            for (int n = 0; n < count; n++)
             {
+                var p = pieces[only != null ? only[n] : n];
+                if (dd > 0 && p.Kind is ShapeKind.ConvexHull or ShapeKind.Points or ShapeKind.Mesh)
+                {
+                    // [kablo-aday] a ray passing outside the piece's sphere misses it, as its own test would say
+                    double along = Math.Max(0, Math.Min(t, (p.LocalCentre - localOrigin).Dot(localDir) / dd));
+                    if ((localOrigin + localDir * along - p.LocalCentre).LengthSquared > p.LocalRadius * p.LocalRadius) continue;
+                }
+
                 if (p.RaycastLocal(localOrigin, localDir, t, out double tp, out var np) && tp < t)
                 {
                     t = tp;
@@ -239,19 +249,28 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Signed distance to the body's solid (the union of its pieces when it has them), in the body frame.</summary>
-        internal bool SignedDistanceSolid(CollisionShape shape, Vec3 local, double maxDistance, out double distance, out Vec3 normal)
+        internal bool SignedDistanceSolid(CollisionShape shape, Vec3 local, double maxDistance, out double distance, out Vec3 normal, int[]? only = null)
         {
             var pieces = Pieces;
             if (pieces == null) return shape.SignedDistance(local, maxDistance, out distance, out normal);
             distance = double.MaxValue;
             normal = default;
             bool any = false;
-            foreach (var p in pieces)
+            int count = only?.Length ?? pieces.Length;   // [kablo-aday] only the pieces a caller knows it can reach, in their order
+            for (int n = 0; n < count; n++)
             {
+                var p = pieces[only != null ? only[n] : n];
                 // [perf] A piece farther than the nearest one so far cannot be the nearest: it is asked only that far (it
                 // leaves its faces at once, or is passed over by its bounding sphere). A mesh piece is asked as far as
                 // before, since it answers a point inside it only within its search reach.
                 double reach = p.Kind == ShapeKind.Mesh || !any ? maxDistance : Math.Min(maxDistance, distance);
+                if (p.Kind is ShapeKind.ConvexHull or ShapeKind.Points or ShapeKind.Mesh)
+                {
+                    // [kablo-aday] farther from its sphere than asked: its own test says no at once, without the call
+                    double outer = p.LocalRadius + reach;
+                    if (outer < 1e150 && (local - p.LocalCentre).LengthSquared > outer * outer) continue;
+                }
+
                 if (p.SignedDistance(local, reach, out double dp, out var np) && dp < distance)
                 {
                     distance = dp;

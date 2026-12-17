@@ -166,5 +166,42 @@ namespace RobotTwin.CoreSim.Tests
             var cache = (System.Collections.IDictionary)typeof(ConvexDecomposition).GetField("Cache", flags)!.GetValue(null)!;
             lock (typeof(ConvexDecomposition).GetField("CacheLock", flags)!.GetValue(null)!) cache.Clear();
         }
+
+        /// <summary>
+        /// [kablo-aday] A wire asks a pieced part only about the pieces it can reach, listed in the part's frame and listed again
+        /// when it has moved half its margin: it lies and slides over a tube moving under it exactly as when every piece is asked.
+        /// </summary>
+        [Fact]
+        public void AWireOverAPiecedPartLiesAlikeAskingOnlyThePiecesInReach()
+        {
+            Vec3[] Run(bool listed)
+            {
+                CableRope.KeepCandidates = listed;
+                try
+                {
+                    var s = new PhysicsScene();
+                    var tube = SceneBody.FromMesh("tube", Tube(), null, 0.05, "pla", default, 32, concave: true);
+                    s.AddBody(tube);
+                    tube.Velocity = new Vec3(0.03, 0.01, 0);
+                    var rope = new CableRope("w", new RopeEnd { Local = new Vec3(-0.06, 0, 0.07), Exit = -Vec3.UnitZ }, new RopeEnd { Local = new Vec3(0.06, 0.01, 0.07), Exit = -Vec3.UnitZ }, 0.2, 24);   // plugs facing down: it hangs over the tube
+                    for (int i = 0; i < 1500; i++)
+                    {
+                        rope.Step(s, 1e-3, true);
+                        s.Step(1e-3);
+                    }
+
+                    return rope.Points.ToArray();
+                }
+                finally
+                {
+                    CableRope.KeepCandidates = true;
+                }
+            }
+
+            var listed = Run(true);
+            var asked = Run(false);
+            Assert.Equal(asked, listed);   // bit for bit
+            Assert.True(listed.Min(p => p.Z) < 0.06, $"it lies on the tube ({listed.Min(p => p.Z) * 1000:F1} mm)");
+        }
     }
 }

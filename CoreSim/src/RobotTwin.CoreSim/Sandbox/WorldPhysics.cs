@@ -220,6 +220,7 @@ namespace RobotTwin.CoreSim.Sandbox
             p.BuildPumps(world);   // [cf-aktuator] liquid pumps and their hoses (Sandbox/WorldPhysics.Pumps.cs)
             p.BuildLiquidSources(world);   // [fir-sivi] a tap, a hose, a leak (Sandbox/WorldPhysics.Sources.cs)
             p.FilterAssemblyCollisions(); // only parts within two joints of each other skip collisions (WorldPhysics.Overlap.cs)
+            p.QuietAssemblies(world);   // [montaj-ici] and none of an assembly told not to collide with itself
             p.ApplyLayers(world);   // [layers] Unity's layer collision matrix (Sandbox/WorldLayers.cs)
             p.ScrewLids();   // [shell] lids seated on their shell's rim are screwed down (Sandbox/WorldPhysics.Shells.cs)
             p.Sdk = RobotTwin.CoreSim.Sdk.WorldSdkRuntime.Attach(world, p, circuit);   // [sdk] environment, force fields, behaviours

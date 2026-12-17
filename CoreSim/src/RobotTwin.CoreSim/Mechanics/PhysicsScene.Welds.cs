@@ -53,6 +53,12 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool InWeldGroup(int body) => body >= 0 && _groupOf[body] != null;
 
         /// <summary>
+        /// [kablo-tasima] Whether two bodies move as one rigid body this step: the same body, welded together, or held still on a
+        /// joint between them (a shut door on its car).
+        /// </summary>
+        internal bool RidesWith(SceneBody a, SceneBody b) => ReferenceEquals(a, b) || (a.Slot >= 0 && b.Slot >= 0 && SameWeldGroup(a.Slot, b.Slot));
+
+        /// <summary>
         /// Both bodies are parts of the same welded group (they cannot move relative to each other). Asked before a step has grouped
         /// them (a fast body's substeps), one added since the last step is in none.
         /// </summary>

@@ -207,6 +207,8 @@ Give any body a parachute with **Add component → Recovery parachute** in its i
 
 The inspector shows a **Tag** and a **Layer** under the object's name. A tag is a word that tells scripts and searches what the part is (obstacle, target); pick one from the list or type one with **Add tag…**. A layer is a group for collisions: **Add layer…** names a new layer (up to 31), **Collision matrix…** opens the layer collision matrix. Two layers whose box is unticked there pass through each other; the floor, the terrain and cables always collide. A change applies to every selected object and takes effect in the run.
 
+Parts joined by joints do not collide with each other when they are at most two joints apart; parts farther apart collide as they would in reality. To keep all parts of an assembly from colliding with one another, turn on **No collisions within the assembly** in the **Physics** section of any of its parts. The assembly still collides with the floor, walls and other objects.
+
 ### Trigger zone
 
 Give a body **Add component → Trigger zone** and the part becomes a zone nothing bumps into and things pass through (the floor and other parts do not touch it). The moment a part's bounding sphere reaches the zone's box an **entered** event is logged, and **left** when it no longer does; while running, its card lists the parts inside. A zone fixed on a part rides with it: a gripper's reach, the sensing area at a conveyor's end. Switched off with its card's box, it is a solid part again.

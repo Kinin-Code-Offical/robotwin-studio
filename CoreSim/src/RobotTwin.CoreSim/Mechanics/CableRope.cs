@@ -844,6 +844,9 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private bool _carry, _frameSeen;
+
+        /// <summary>[kablo-tasima] Whether the wire is carried with the rigid body it lies in, not stepped.</summary>
+        internal bool CarriedNow => _carry;
         private double _relStill;
         private Vec3 _frameV, _gLocal, _gRest, _carryX;
         private Quat _carryQ = Quat.Identity;
@@ -921,6 +924,9 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in _near)
             {
                 if (InternalTo!.Contains(b) || (Ignore != null && Ignore.Contains(b))) continue;
+                // [kablo-tasima] a part held still on the frame this step (a shut door, the bonnet) moves with it: the wires lying
+                // against it inside a car were stepped all the time, a third of the run, for doors that did not move
+                if (A.Body != null && scene.RidesWith(A.Body, b)) continue;
                 var shape = b.EffectiveShape!;
                 double reach = shape.BoundingRadius + clear;
                 foreach (var x in _x)
@@ -1390,12 +1396,32 @@ namespace RobotTwin.CoreSim.Mechanics
                     var lb = b.Orientation.InverseRotate(_x[j] - b.Position);
                     if (b.Pieces is { Length: > 0 } pieces)
                     {
-                        foreach (var piece in pieces)
+                        // [kablo-aday] only the pieces within its reach (a wire on a car's chassis of 37 pieces asked each of them,
+                        // ninety million times a simulated second, and nineteen in twenty were too far)
+                        var reachable = PiecesNear(ref _segCand, s, b, pieces, (la + lb) * 0.5, 0.5 * (lb - la).Length + r);
+                        for (int q = 0; q < reachable.Length; q++)
+                        {
+                            int at = reachable[q];
+                            var piece = pieces[at];
+                            if (piece.Kind is ShapeKind.ConvexHull or ShapeKind.Points)
+                            {
+                                double reach = 0.5 * (lb - la).Length + r + piece.LocalRadius;
+                                if ((((la + lb) * 0.5) - piece.LocalCentre).LengthSquared > reach * reach) continue;
+                            }
+
                             if (SegmentContact(b, piece, i, j, pi, pj, h, la, lb))
                             {
                                 la = b.Orientation.InverseRotate(_x[i] - b.Position);
                                 lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                                // pushed farther than its list allows: the pieces after this one, from where it is now
+                                var again = PiecesNear(ref _segCand, s, b, pieces, (la + lb) * 0.5, 0.5 * (lb - la).Length + r);
+                                if (!ReferenceEquals(again, reachable))
+                                {
+                                    reachable = After(again, at);
+                                    q = -1;
+                                }
                             }
+                        }
                     }
                     else
                     {
@@ -1635,18 +1661,19 @@ namespace RobotTwin.CoreSim.Mechanics
             if ((ls - mid + d * f).LengthSquared > reach * reach) return;
 
             // A bit of wire that already started inside is pushed out by its nearest face instead.
+            int[]? only = b.Pieces is { Length: > 0 } pieces ? PiecesNear(ref _sweepCand, i, b, pieces, ls, len) : null;   // [kablo-aday]
             if (b.Pieces == null && !shape.HasFloorFace)
             {
                 // [perf] Asked up to the move's length: a start farther than that from the solid cannot reach it (the
                 // distance a convex shape reports outside it never exceeds the true one), and the ray is not cast.
                 if (!b.SignedDistanceSolid(shape, ls, len + 1e-9, out double far, out _) || far < 0) return;
             }
-            else if (b.SignedDistanceSolid(shape, ls, 0, out double ds, out _) && ds < 0)
+            else if (b.SignedDistanceSolid(shape, ls, 0, out double ds, out _, only) && ds < 0)
             {
                 return;
             }
             var dir = d / len;
-            if (!b.RaycastSolid(shape, ls, dir, len, out double t, out var nl)) return;
+            if (!b.RaycastSolid(shape, ls, dir, len, out double t, out var nl, only)) return;
             var hit = ls + dir * t;
             var stopped = le + nl * ((hit - le).Dot(nl) + Radius);   // on the face it reached, its radius off it
             var before = x;
@@ -1657,13 +1684,92 @@ namespace RobotTwin.CoreSim.Mechanics
                 Push(b, (before - x) * (1.0 / _w[i] / (h * h) * (h / _coupleDt)), x);
         }
 
+        /// <summary>
+        /// [kablo-aday] The pieces of one body a bit of wire may reach, as their indices in order, kept in the body's frame: made
+        /// again once the bit has moved, or its reach grown, by more than half <see cref="CandMargin"/>. A piece left out lay farther
+        /// than its sphere and the reach and the margin then, so it cannot be reached now: what the wire meets is the same.
+        /// </summary>
+        private sealed class Candidates
+        {
+            public SceneBody Body = null!;
+            public CollisionShape[] Of = null!;
+            public Vec3 At;
+            public double Reach;
+            public int[] Pieces = Array.Empty<int>();
+        }
+
+        /// <summary>[kablo-aday] How much farther than its reach a bit of wire lists a body's pieces (m).</summary>
+        private const double CandMargin = 0.003;
+
+        private List<Candidates>?[] _segCand = Array.Empty<List<Candidates>?>(), _pushCand = Array.Empty<List<Candidates>?>(), _sweepCand = Array.Empty<List<Candidates>?>();
+
+        /// <summary>[kablo-aday] Off: every piece is asked, as before (for the tests that hold the two alike).</summary>
+        internal static bool KeepCandidates = true;
+
+        private static int[] PiecesNear(ref List<Candidates>?[] table, int slot, SceneBody b, CollisionShape[] pieces, Vec3 local, double reach)
+        {
+            if (!KeepCandidates)
+            {
+                var all = new int[pieces.Length];
+                for (int n = 0; n < all.Length; n++) all[n] = n;
+                return all;
+            }
+
+            if (table.Length <= slot) Array.Resize(ref table, Math.Max(slot + 1, 2 * table.Length));
+            var list = table[slot] ??= new List<Candidates>(4);
+            Candidates? c = null;
+            foreach (var e in list)
+                if (ReferenceEquals(e.Body, b))
+                {
+                    c = e;
+                    break;
+                }
+
+            if (c != null && ReferenceEquals(c.Of, pieces) && (local - c.At).Length + Math.Max(0, reach - c.Reach) <= 0.5 * CandMargin) return c.Pieces;
+            if (c == null) list.Add(c = new Candidates { Body = b });
+            var found = new List<int>(pieces.Length);
+            for (int n = 0; n < pieces.Length; n++)
+            {
+                var p = pieces[n];
+                if (p.Kind is ShapeKind.ConvexHull or ShapeKind.Points)
+                {
+                    double outer = p.LocalRadius + reach + CandMargin;
+                    if ((local - p.LocalCentre).LengthSquared > outer * outer) continue;
+                    // farther than the reach and the margin by its own measure (a face's plane or its nearest point, both of which
+                    // change no faster than the bit moves): it says no to the bit anywhere within half the margin. A piece with a face
+                    // on the floor answers by which side of it the bit is, and stays listed.
+                    if (!p.HasFloorFace && !p.SignedDistance(local, reach + CandMargin, out _, out _)) continue;
+                }
+
+                found.Add(n);
+            }
+
+            c.Of = pieces;
+            c.At = local;
+            c.Reach = reach;
+            c.Pieces = found.ToArray();
+            return c.Pieces;
+        }
+
+        /// <summary>The indices of <paramref name="list"/> after <paramref name="index"/>.</summary>
+        private static int[] After(int[] list, int index)
+        {
+            int from = 0;
+            while (from < list.Length && list[from] <= index) from++;
+            if (from == 0) return list;
+            var rest = new int[list.Length - from];
+            Array.Copy(list, from, rest, 0, rest.Length);
+            return rest;
+        }
+
         private void PushOut(SceneBody b, ref Vec3 x, int i, double h, double scale)
         {
             var shape = b.EffectiveShape!;
             double r = Radius;
             if ((x - b.Position).LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) return;
             var local = b.Orientation.InverseRotate(x - b.Position);
-            if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl) || d >= r) return;
+            var only = b.Pieces is { Length: > 0 } pieces ? PiecesNear(ref _pushCand, i, b, pieces, local, r) : null;   // [kablo-aday]
+            if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl, only) || d >= r) return;
             var n = b.Orientation.Rotate(nl);
             double pen = (r - d) * scale;
             var before = x;

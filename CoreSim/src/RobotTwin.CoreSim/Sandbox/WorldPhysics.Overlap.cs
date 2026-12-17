@@ -66,6 +66,69 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        /// <summary>[montaj-ici] The part's key that keeps its whole assembly from colliding with itself ("off").</summary>
+        public const string AssemblyCollisionKey = "collision.assembly";
+
+        /// <summary>Whether <paramref name="o"/>'s assembly is told not to collide with itself.</summary>
+        public static bool AssemblyQuiet(WorldObject o) => o.Parameters.TryGetValue(AssemblyCollisionKey, out var v) && v == "off";
+
+        /// <summary>
+        /// [montaj-ici] The parts joined to <paramref name="o"/> through any joints, either way round, itself included: its assembly.
+        /// </summary>
+        public static List<WorldObject> AssemblyOf(WorldDocument world, WorldObject o)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { o.Id };
+            var result = new List<WorldObject> { o };
+            var queue = new Queue<string>();
+            queue.Enqueue(o.Id);
+            while (queue.Count > 0)
+            {
+                string id = queue.Dequeue();
+                foreach (var j in world.Joints)
+                {
+                    string? other = string.Equals(j.ObjectA, id, StringComparison.OrdinalIgnoreCase) ? j.ObjectB
+                        : string.Equals(j.ObjectB, id, StringComparison.OrdinalIgnoreCase) ? j.ObjectA : null;
+                    if (other == null || !seen.Add(other) || world.Find(other) is not { } next) continue;
+                    result.Add(next);
+                    queue.Enqueue(other);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// [montaj-ici] An assembly told not to collide with itself (any of its parts set so, the inspector's switch): none of its
+        /// parts collide with each other, however many joints apart, as the layers and their matrix could do only with a layer of
+        /// its own; with the floor, the walls and everything else they collide as before. A car whose body panels stand a little
+        /// into its wheels runs, which the two-joint rule would have stopped.
+        /// </summary>
+        private void QuietAssemblies(WorldDocument world)
+        {
+            var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<(SceneBody, SceneBody)>(Scene.NoCollide);
+            foreach (var o in world.Objects)
+            {
+                if (!AssemblyQuiet(o) || done.Contains(o.Id)) continue;
+                var bodies = new List<SceneBody>();
+                foreach (var m in AssemblyOf(world, o))
+                {
+                    done.Add(m.Id);
+                    if (!_items.TryGetValue(m.Id, out var it)) continue;
+                    foreach (var b in SolidsOf(it))
+                        if (!bodies.Contains(b)) bodies.Add(b);
+                    if (it.Rotor != null && !bodies.Contains(it.Rotor)) bodies.Add(it.Rotor);   // a motor's shaft, a servo's horn
+                }
+
+                for (int x = 0; x < bodies.Count; x++)
+                    for (int y = x + 1; y < bodies.Count; y++)
+                    {
+                        var key = bodies[x].GetHashCode() <= bodies[y].GetHashCode() ? (bodies[x], bodies[y]) : (bodies[y], bodies[x]);
+                        if (!seen.Contains(key) && !seen.Contains((key.Item2, key.Item1)) && seen.Add(key)) Scene.NoCollide.Add(key);
+                    }
+            }
+        }
+
         /// <summary>
         /// Pairs of objects whose collision shapes overlap by more than <paramref name="tolerance"/> (m)
         /// although they are meant to collide — e.g. a wheel placed inside the chassis. Uses oriented
