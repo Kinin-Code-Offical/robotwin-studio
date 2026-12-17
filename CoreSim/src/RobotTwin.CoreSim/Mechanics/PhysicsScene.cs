@@ -1216,6 +1216,7 @@ namespace RobotTwin.CoreSim.Mechanics
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             BuildFlexBlocks(h);   // [esnek-birlikte] a flexible body's springs and points together (Mechanics/PhysicsScene.FlexBlocks.cs)
             BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
+            CoupleThroughChains();   // [tasiyici] what a gear or a belt leans on, held by its joints (Mechanics/PhysicsScene.CoupledChains.cs)
             HoldPushes();   // [eklem-birlikte] what one joint holds of the substep's forces, its point and its rows together (Mechanics/PhysicsScene.JointHolds.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
             BeginHalves(count);   // [darbe-defteri] Mechanics/PhysicsScene.BlowBooks.cs
@@ -1281,6 +1282,7 @@ namespace RobotTwin.CoreSim.Mechanics
             BeginSecondHalves(count);   // [darbe-defteri] and what the rest is given from
             NoteContactsAhead();
             RefactorJointChains();   // [d2-1] with the arms turned
+            CoupleThroughChains();   // [tasiyici]
             RefactorFlexBlocks();
             if (_islandCount < 2) RelaxIsland(-1);
             else ForIslands(_relax ??= RelaxIsland);

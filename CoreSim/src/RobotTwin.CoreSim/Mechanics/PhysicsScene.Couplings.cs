@@ -11,6 +11,11 @@ namespace RobotTwin.CoreSim.Mechanics
     /// (<see cref="Efficiency"/>) is friction at the mesh, proportional to the load it carries: driving through it costs
     /// 1/η of the ideal torque, and the load turning it back gets only (2 − 1/η) of it through, nothing at η ≤ 0.5, which is
     /// why a fine lead screw holds its load with the motor off.
+    /// <para>
+    /// [sert-bag] A rigid coupling (no play, no stretch) is held as it is, its error mended at the soft step's rate without the soft
+    /// step's give: that give is a spring of the row's effective mass × ω², and a coupling's mass is often a light part's. A belt from a
+    /// servo horn to a 2.5 g steering knuckle let the knuckle stand 5° from the horn under 1 mN·m and flutter with the tyre's pull.
+    /// </para>
     /// </summary>
     public sealed partial class SceneCoupling
     {
@@ -81,6 +86,8 @@ namespace RobotTwin.CoreSim.Mechanics
             public int B0, B1, B2, B3;
             public Vec3 L0, L1, L2, L3, A0, A1, A2, A3;
             public double Mass, Err;
+            public double Own;   // [tasiyici] its own J·M⁻¹·Jᵀ, before what the joints on its carriers give back
+            public int Carriers;   // [tasiyici] by body (bit 0 … 3): only what a joint's parent takes of it (Mechanics/PhysicsScene.CoupledChains.cs)
             public double Half;   // half the play; 0 = none
             public double Gamma, BiasCoef;   // a soft (stretching) coupling; Gamma 0 = rigid
             public double Warm;   // [mafsal-surucu] the impulse it starts the substep with
@@ -112,23 +119,25 @@ namespace RobotTwin.CoreSim.Mechanics
             if (j.Kind == JointKind.Slider)
             {
                 var anchor = j.ChildBody.Position + j.ChildBody.Orientation.Rotate(j.AnchorC);
-                Add(ref row, c, axis * scale, (anchor - _state[c].X).Cross(axis) * scale);
-                if (p >= 0) Add(ref row, p, axis * -scale, (anchor - _state[p].X).Cross(axis) * -scale);
+                Add(ref row, c, axis * scale, (anchor - _state[c].X).Cross(axis) * scale, false);
+                if (p >= 0) Add(ref row, p, axis * -scale, (anchor - _state[p].X).Cross(axis) * -scale, true);
             }
             else
             {
-                Add(ref row, c, Vec3.Zero, axis * scale);
-                if (p >= 0) Add(ref row, p, Vec3.Zero, axis * -scale);
+                Add(ref row, c, Vec3.Zero, axis * scale, false);
+                if (p >= 0) Add(ref row, p, Vec3.Zero, axis * -scale, true);
             }
         }
 
         /// <summary>Adds a body's terms to the row, merging a body both joints share (a gearbox's housing).</summary>
-        private static void Add(ref CouplingRow r, int body, Vec3 l, Vec3 a)
+        private static void Add(ref CouplingRow r, int body, Vec3 l, Vec3 a, bool carrier)
         {
-            if (r.Count > 0 && r.B0 == body) { r.L0 += l; r.A0 += a; return; }
-            if (r.Count > 1 && r.B1 == body) { r.L1 += l; r.A1 += a; return; }
-            if (r.Count > 2 && r.B2 == body) { r.L2 += l; r.A2 += a; return; }
-            if (r.Count > 3 && r.B3 == body) { r.L3 += l; r.A3 += a; return; }
+            // (a body one joint carries and the other turns is turned)
+            if (r.Count > 0 && r.B0 == body) { r.L0 += l; r.A0 += a; if (!carrier) r.Carriers &= ~1; return; }
+            if (r.Count > 1 && r.B1 == body) { r.L1 += l; r.A1 += a; if (!carrier) r.Carriers &= ~2; return; }
+            if (r.Count > 2 && r.B2 == body) { r.L2 += l; r.A2 += a; if (!carrier) r.Carriers &= ~4; return; }
+            if (r.Count > 3 && r.B3 == body) { r.L3 += l; r.A3 += a; if (!carrier) r.Carriers &= ~8; return; }
+            if (carrier) r.Carriers |= 1 << Math.Min(3, r.Count);
             switch (r.Count)
             {
                 case 0: r.B0 = body; r.L0 = l; r.A0 = a; break;
@@ -163,6 +172,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             _couplingCount = 0;
             _couplingStep = h;
+            _throughRows = 0;   // [tasiyici] the joint chains are not known yet (Mechanics/PhysicsScene.CoupledChains.cs)
+            _throughAny = false;
             if (Couplings.Count == 0) return;
             if (_couplingRows.Length < Couplings.Count) Array.Resize(ref _couplingRows, Couplings.Count * 2);
             foreach (var c in Couplings)
@@ -187,6 +198,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (row.Count > 3) k += Term(row.B3, row.L3, row.A3);
                 if (k <= 1e-15) continue;   // both sides held: nothing to solve
                 row.Mass = 1 / k;
+                row.Own = k;
                 row.Err = c.Ratio * c.A.Angle - c.B.Angle - c.Offset;
                 row.Half = Math.Max(0, c.Backlash) / 2;
                 if (c.Stiffness > 0)
@@ -229,6 +241,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 ref var r = ref _couplingRows[row];
+                if (!(r.Mass > 0)) continue;   // [tasiyici] the joints hold all it would turn
                 double cdot = 0;
                 if (r.Count > 0) cdot += Velocity(r.B0, r.L0, r.A0);
                 if (r.Count > 1) cdot += Velocity(r.B1, r.L1, r.A1);
@@ -271,7 +284,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 c.StepImpulse += lambda;
                 Apply(ref r, lambda);
+                if (_throughAny && lambda != 0) HandOn(row, lambda);
             }
+
+            if (_throughAny) HandOnDone();
         }
 
         private void FinishCouplings(double h)

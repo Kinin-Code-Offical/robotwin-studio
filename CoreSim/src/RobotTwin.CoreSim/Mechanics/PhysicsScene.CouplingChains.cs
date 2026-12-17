@@ -21,6 +21,8 @@ namespace RobotTwin.CoreSim.Mechanics
             public int Leader;   // the lowest row: its turn in a pass solves the whole chain
             public double[] Factor = Array.Empty<double>();   // lower band, row i's [i − Band … i] at i·(Band + 1)
             public double[] R = Array.Empty<double>(), X = Array.Empty<double>();
+            /// <summary>[tasiyici] Its system as between free bodies in this substep (Mechanics/PhysicsScene.CoupledChains.cs).</summary>
+            public bool Plain;
         }
 
         /// <summary>Rigid couplings joined through a moving body are solved together from this many (1 = never).</summary>
@@ -250,7 +252,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int j = Math.Max(0, i - b); j <= i; j++)
                 {
                     ref var rj = ref _couplingRows[ch.Rows[j]];
-                    double kij = Coupled(ref ri, ref rj), sum = kij;
+                    double kij = Coupled(ref ri, ref rj) - (ch.Plain ? 0 : Through(ch.Rows[i], ch.Rows[j])), sum = kij;   // [tasiyici] less what the joints give back
                     for (int k = Math.Max(0, i - b); k < j; k++)
                         if (k >= j - b) sum -= f[i * w + (i - k)] * f[j * w + (j - k)];
                     if (i == j)
@@ -309,6 +311,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 c.Impulse += lambda;
                 c.StepImpulse += lambda;
                 Apply(ref r, lambda);
+                if (_throughAny && lambda != 0) HandOn(ch.Rows[p], lambda);   // [tasiyici] held by the joints at the pass's end
             }
         }
     }

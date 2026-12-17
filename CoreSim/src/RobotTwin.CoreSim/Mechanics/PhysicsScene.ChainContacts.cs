@@ -15,6 +15,12 @@ namespace RobotTwin.CoreSim.Mechanics
     /// handed on through the joints at once, so what they held stays held; and the joints hold what the contacts push rigidly, as they
     /// hold the substep's forces and their drives.
     /// </para>
+    /// <para>
+    /// [bagli-zincir] A set of joints a gear or a belt couples is not held by its joints alone: the band holds no coupling, and its
+    /// contacts solved through the joints turned the part the coupling held. A car whose two steering knuckles a belt ties to a servo horn
+    /// stood on three wheels and pressed them with 16 to 100 N, its weight 3.7 N, through every turn. Such a set's contacts are under a
+    /// heavy load only as a single part's are, by what they have carried for a while.
+    /// </para>
     /// </summary>
     public sealed partial class SceneBody
     {
@@ -64,14 +70,23 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (_groupMass.Length < count) _groupMass = new double[2 * count];
+            if (_groupCoupled.Length < count) _groupCoupled = new bool[2 * count];
             Array.Clear(_groupMass, 0, count);
+            Array.Clear(_groupCoupled, 0, count);
             if (!any) return;
             for (int i = 0; i < count; i++)
                 if (Moves(i) && SolverIndex(i) == i) _groupMass[GroupOf(i)] += 1 / _state[i].InvMass;
+            for (int i = 0; i < _couplingCount; i++)   // [bagli-zincir] a stretching belt pulls as a spring does: a force the joints hold
+            {
+                ref var r = ref _couplingRows[i];
+                if (r.Gamma > 0) continue;
+                for (int m = 0; m < r.Count; m++)
+                    if (Body(ref r, m) is int b && b >= 0 && Moves(b)) _groupCoupled[GroupOf(b)] = true;
+            }
         }
 
         /// <summary>Whether what moves with a body, joined to it, weighs <see cref="HeavyLoad"/> times as much as it.</summary>
-        private bool HangsHeavy(int body) => body >= 0 && Hung(body) && _groupMass[GroupOf(body)] * _state[body].InvMass >= HeavyLoad;
+        private bool HangsHeavy(int body) => body >= 0 && Hung(body) && !_groupCoupled[GroupOf(body)] && _groupMass[GroupOf(body)] * _state[body].InvMass >= HeavyLoad;
 
         /// <summary>
         /// The faces of two bodies that push from opposite sides (a shaft in its bush, a nut on its screw): what presses them is how they were
@@ -257,6 +272,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private double[] _groupMass = Array.Empty<double>();   // by a set of joints' lowest body: what moves in it (kg)
+        private bool[] _groupCoupled = Array.Empty<bool>();   // [bagli-zincir] by a set of joints' lowest body: a coupling turns some of it
 
         /// <summary>
         /// How long (s) a contact under what hangs from joints is solved with them after it last bore a heavy load (a load that swings lets
@@ -525,25 +541,32 @@ namespace RobotTwin.CoreSim.Mechanics
                     PushOn(k, in _contacts[st.Contacts[q]], d * change, r < st.N ? Vec3.Zero : _contacts[st.Contacts[q]].In);
                 }
 
-                for (int i = 0; i < n; i++) ch.R[i] = ch.Dropped[i] ? 0 : DrivenRate(ch.Units[i]);
-                Substitute(ch, ch.R, ch.X);
-                for (int i = 0; i < n; i++)
-                {
-                    if (ch.Dropped[i] || ch.X[i] == 0) continue;
-                    int u = ch.Units[i];
-                    if (u >= 0)
-                    {
-                        ref var r = ref _rows[u];
-                        r.Acc -= ch.X[i];
-                        ApplyRow(ref r, -ch.X[i]);
-                        continue;
-                    }
+                HoldDriven(ch);
+            }
+        }
 
-                    ref var pr = ref _points[(-u - 1) / 3];
-                    var imp = Axis((-u - 1) % 3) * -ch.X[i];
-                    Joints[pr.Joint].PointImpulse += imp;
-                    ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
+        /// <summary>Holds what its bodies were given (<c>_drivenV</c>, <c>_drivenW</c>) with a chain's joints: their rows move as they did before.</summary>
+        private void HoldDriven(JointChain ch)
+        {
+            int n = ch.Count;
+            for (int i = 0; i < n; i++) ch.R[i] = ch.Dropped[i] ? 0 : DrivenRate(ch.Units[i]);
+            Substitute(ch, ch.R, ch.X);
+            for (int i = 0; i < n; i++)
+            {
+                if (ch.Dropped[i] || ch.X[i] == 0) continue;
+                int u = ch.Units[i];
+                if (u >= 0)
+                {
+                    ref var r = ref _rows[u];
+                    r.Acc -= ch.X[i];
+                    ApplyRow(ref r, -ch.X[i]);
+                    continue;
                 }
+
+                ref var pr = ref _points[(-u - 1) / 3];
+                var imp = Axis((-u - 1) % 3) * -ch.X[i];
+                Joints[pr.Joint].PointImpulse += imp;
+                ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
             }
         }
 

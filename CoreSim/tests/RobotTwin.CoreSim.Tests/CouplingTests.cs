@@ -156,6 +156,8 @@ namespace RobotTwin.CoreSim.Tests
         /// [mafsal-surucu] A car's front wheel driven by a shaft through a gear, turning in a 2.5 g steering knuckle: the drive's
         /// reaction leans on the knuckle, and the knuckle's hinge holds it. Left to the soft step's give, the knuckle turned 8° about
         /// the axle at 15 km/h and 20° the other way under the brake (the torque against its own inertia over a substep squared).
+        /// [tasiyici] The gear's row takes the knuckle through the joints that hold it: counted as a free body there and its push held by
+        /// them all the same, the gear reached the wheel with a fiftieth of each push, and the braked wheel ran on at 310 rad/s.
         /// </summary>
         [Fact]
         public void AGearDrivenWheelDoesNotTurnTheLightKnuckleItTurnsIn()
@@ -190,6 +192,43 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"wheel {axle.Speed:F1} rad/s, the knuckle turned at most {most * 180 / Math.PI:F3}°");
             Assert.True(most < 0.5 * Math.PI / 180, $"{most * 180 / Math.PI:F2}°");
+            Assert.InRange(axle.Speed, -0.5, 0.5);   // braked
+        }
+
+        /// <summary>
+        /// [sert-bag] A belt from a servo's 0.4 g horn to a 2.5 g steering knuckle that a tyre pulls back with 1 mN·m: the knuckle stands
+        /// where the horn does. Held with the soft step's give, a spring of the light parts' inertia × ω², it lagged the horn by degrees.
+        /// </summary>
+        [Fact]
+        public void ABeltHoldsTheLightKnuckleWhereItsHornIs()
+        {
+            var scene = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            var chassis = SceneBody.StaticBox("chassis", new Vec3(0.2, 0.1, 0.02), new Vec3(0, 0, 0), Quat.Identity);
+            var horn = SceneBody.Box("horn", new Vec3(0.004, 0.016, 0.0016), 0.0004, new Vec3(0, 0, 0.03));
+            var knuckle = SceneBody.Box("knuckle", new Vec3(0.005, 0.006, 0.006), 0.0025, new Vec3(0.06, 0.035, 0.03));
+            foreach (var b in new[] { chassis, horn, knuckle }) scene.AddBody(b);
+            var servo = scene.AddJoint(JointKind.Hinge, chassis, horn, new Vec3(0, 0, 0.03), Vec3.UnitZ, "servo");
+            servo.Drive = JointDrive.Position;
+            servo.Stiffness = 2;
+            servo.Damping = 0.005;
+            servo.MaxTorque = 0.18;
+            var steer = scene.AddJoint(JointKind.Hinge, chassis, knuckle, new Vec3(0.06, 0.035, 0.03), Vec3.UnitZ, "steer");
+            scene.AddCoupling(servo, steer, 1);
+            steer.MotorTorque = -0.001;   // the tyre's pull back toward straight
+            double lag = 0;
+            foreach (double target in new[] { 0.45, -0.4 })
+            {
+                servo.TargetAngle = target;
+                for (int i = 0; i < 500; i++)
+                {
+                    scene.Step(1e-3);
+                    if (i >= 200) lag = Math.Max(lag, Math.Abs(steer.Angle - servo.Angle));
+                }
+            }
+
+            _out.WriteLine($"horn {servo.Angle * 180 / Math.PI:F2}°, knuckle {steer.Angle * 180 / Math.PI:F2}°, at most {lag * 180 / Math.PI:F4}° apart once still");
+            Assert.InRange(servo.Angle, -0.41, -0.39);
+            Assert.True(lag < 0.01 * Math.PI / 180, $"{lag * 180 / Math.PI:F3}°");
         }
     }
 }

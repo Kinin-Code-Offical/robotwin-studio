@@ -230,7 +230,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int it = 0; it < Iterations; it++)
             {
                 SolveJoints(true, p.JBias, p.JMass, p.JImp, p.H, k);
-                SolveCouplings(true, p.JBias, p.JMass, p.JImp, k);
+                SolveCouplings(true, p.JBias, 1, 0, k);   // [sert-bag] a rigid coupling without the soft step's give (Mechanics/PhysicsScene.Couplings.cs)
                 if (k < 0 && _ropeCount > 0) SolveRopes();
                 SolveContacts(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
             }
