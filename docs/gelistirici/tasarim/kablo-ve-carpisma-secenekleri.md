@@ -78,6 +78,33 @@ hiçbir hızı değiştirmiyor. Sıradaki adım: geçişleri yakınsayınca biti
 değiştirmediyse dur, en çok 16). Bu fiziği yuvarlama düzeyinde etkiler; tam test turu ve doğrulama sayfalarının yeniden yazılması
 gerekir.
 
+18 Aralık, ölçümün kendisi: o güne dek ölçülen yarım saniye, yüklemeden hemen sonraki yerleşme anıydı (kapılar kapanır, araba
+tekerleklerine oturur). Yerleştikten sonra kapılı dünya yarım saniyeyi 0,13 s'de (gerçek zamanın 3,8 katı), 364 parçalı kablo
+dünyası 0,27 s'de (1,8 katı) koşuyor. Asıl ölçüt sürüş olduğundan sürüş evreleri ölçüldü: kullanıcının dünya dosyalarının
+kopyaları, başsız koşu, yazılım ve devre açık (benzetim süresi / duvar süresi):
+
+| Evre | Kapılı dünya (53 gövde) | Kablo dünyası (364 gövde, kablolar yalnız elektrik) |
+|---|---|---|
+| Yüklemeden sonraki ilk 2 s | 0,85× | 0,57× |
+| Boşta | 3,0× | 1,2× |
+| Tam gaz (15 km/h) | 1,97× | 0,73× |
+| Yarım gaz, sağa / sola | 1,09× / 1,06× | 0,49× / 0,50× |
+| Gaz sıfır | 1,88× | 0,85× |
+
+Kapılı dünyada yarım gazda sürenin yarısı devre benzetimidir (kısmi gazda PWM); kablo dünyasında sürerken katı cisim adımının
+yarısı yine hiçbir aşamaya yazılmayan parça başı işlerdir (hareket eden öbekte sürükleme, kuvvet ve durum döngüleri).
+
+18 Aralık, geçişleri yakınsayınca bitirmek: denendi, ana dala alınmadı. Bir adanın geçişleri, bir geçiş kısıtlarının taşıdığı
+itmeleri (temasın itişi ve sürtünmeleri, eklem satırı, nokta, bağ) 10⁻¹⁰'undan çok değiştirmediğinde bitirildi; en az iki
+düzeltmeli, bir gevşetme geçişi. Duran dünyada geçişlerin %65–80'i yapılmıyor (kapılı dünyanın ilk yarım saniyesi 0,77 s'den
+0,61 s'ye, boşta 3,0×'ten 3,6×'e); sürerken hiçbiri bırakılmıyor, sürüş evreleri aynı kalıyor. Tam turda yedi test düştü ve
+bunlar yuvarlama farkı değil: darbe defterleri (düşen cismin kaybettiği hareketin ısıya yazılması) sınırının dokuz katı açıldı,
+bir pres dünyasının enerji defteri %2,4 açık verdi, bir kartın kırılması iki yerine üç parça verdi. Yani bugünkü sonuçlar, bir
+geçişin neredeyse hiçbir şeyi değiştirmediği alt adımlarda bile sonraki geçişlere dayanıyor (geçişten geçişe büyüyen kipler; ilk
+ölçüt, gövde hızlarına bakmak, ayrıca birbirini götüren satırları kaçırıyordu). Önce bu bağımlılığın nerede olduğu bulunmalı
+(darbe defterlerinin yarım geçiş hesabı, kırılma eşiği); kazanç yalnız duran dünyada olduğu için sırası sürüşteki iki kalemden
+sonradır.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.
