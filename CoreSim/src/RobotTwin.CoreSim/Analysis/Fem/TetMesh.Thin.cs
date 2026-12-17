@@ -111,7 +111,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         /// <summary>
         /// [donel-ag] The same for round walls thinner than <see cref="RoundWallCells"/> cells, of a part turned about an axis (a cup's, a tube's
-        /// brought in as triangles): such a part is turned on rings (TetMesh.Revolved.cs). Null for any other.
+        /// brought in as triangles): such a part is turned on rings (TetMesh.Revolved.cs), [kabuk-boy] or meshed through its walls where it is
+        /// one sheet made thick (a bowl, an open pipe: TetMesh.Sheet.cs). Null for any other.
         /// </summary>
         private static (double Thick, double Area)? RoundWalls(Solid solid, double h)
         {

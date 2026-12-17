@@ -6291,6 +6291,15 @@ asamalar:
     durum: bitti
     tarih: 2026-12-17
     not: '17 Aralık: üçgenle gelen tek kalınlaştırılmış tabaka (iki yanı birbirine bakar, aralarındaki her yüz iki yana da değer; iç tabanda bir kule ya da kaburga varsa tabaka sayılmaz) dış yanından ağlanır. O yan eşit boylu üçgenlere yeniden bölünür (`SurfaceRemesh`: böl, birleştir, çevir, yüzeyde yumuşat; açık kenar ve keskin katlar çizgi olarak kalır, kavisli yerde bir kenar en çok 12° döner ve cidardan kısa olmaz), her düğümden karşı yana iki katman prizma çıkar (`TetMesh.Sheet.cs`). 100 × 60 × 30 mm, 1,5 mm cidarlı, kenarları 6 mm yuvarlatılmış kutu 44 bin yerine 9,5 bin eleman, en-boy 215 yerine 8; ilk titreşimi eski ağınkinin %0,6 içinde. Köşeleri yuvarlatılmış kare boru Bredt''in kapalı ince cidarına %2 içinde burulur (SheetMeshTests). Rastgele 60 kutunun 38''inde iyi ağ çıkar, öbürlerinde ağ eskisi gibi ızgaradadır; hazır dünyalarda değişen parça yok. Ardından aynı gün: içe aktarılan uzun kavisler tepeden tabana ince şeritlerdir, boy isteği yalnız uçlarındaki köşe noktalarında tutulduğundan kavisin ortası inceltilmiyor, hücre boyunda kenarlar kavisi bir adımda geçiyordu. Kenarın boyu artık kendi boyunca yüzeyin dönüşüyle de sınırlı (kavis boyunca uzun, karşısına kısa); her adım üçgenin altındaki yüzeye göre denetlenir, ortada birleşen iki noktadan kalanın üçgenleri de sorulur; prizma ters dönerse ya da en-boy 50''yi geçerse 25° ile bir kez daha denenir. Kutu 19,8 bin eleman, ilk titreşimi hücreler yarıya inerken bulunan 289,0 Hz''in %0,4 içinde (ızgara %2,6 yüksekti); rastgele 60 kutunun 56''sında en-boy 30''un altında, hazır dünyalarda değişen parça yok. Kalan: kavis yarıçapı cidarın bir buçuk katına yakın parçalar ızgarada kalır; kutu başına ağlama 1 saniyeden 3 saniyeye çıktı.'
+  - id: kabuk-boy
+    baslik: 'Dönel tek tabaka cidarından ağlanır, eğri cidar kabuk boyuyla'
+    ayrinti: '60 mm yarıçaplı, 1,5 mm cidarlı yarım küre kâse halkalarda 59 bin eleman alıyor, titreşim çözümü 5 dakika ve 8 GB sürüyordu.'
+    alan: FEM
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-17
+    not: '17 Aralık: eksen çevresinde dönen bir parça tek kalınlaştırılmış tabakaysa (kâse, kubbe, açık boru) halkalar yerine cidarından ağlanır (`TetMesh.FromSolid`, `RoundWalls` dalı); tabaka değilse (tabanlı bardak, çubuk) halkalarda kalır. Eğri cidarda üçgen, cidarın eğilme uzunluğu √(R t)''nin yarısını geçmez (`SurfaceRemesh.ShellShare`): 9 mm üçgenle kâse %8 yüksek çınlıyordu. Kâse 16 bin eleman, ilk titreşimi dörtte bir hücrede bulunan 141,4 Hz''e %0,6 (halkalar da %0,6 ama 59 bin eleman ve 318 s); 3 mm kâse %0,2; 5 mm cidarlı boru %0,3 (halkalar %0,5). Hazır dünyalarda değişen parça: containers borusu (3744 yerine 4596 eleman). Büyük yarıçaplı ince kutularda eleman biraz artar (R12,7/1,1 mm: 21 yerine 25 bin).'
   - id: kabuk-kutle
     baslik: 'Kutu kabuk verilen kütleyi tartar'
     ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'

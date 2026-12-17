@@ -98,11 +98,22 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             bool turned = false;
             if (!(solid is BoxShellSolid) && !(solid is TubeSolid))
             {
+                bool free = regions == null && atX == null && atY == null && atZ == null;
+                TetMesh? sheet = null;
                 if (ThinWalls(solid, h) is { } thin) sight = Math.Max(Sight, 8 * h / thin.Thick);
-                else if (RoundWalls(solid, h) is { } round) (sight, turned) = (Math.Max(Sight, 8 * h / round.Thick), true);   // [donel-ag] turned on rings
-                else if (regions == null && atX == null && atY == null && atZ == null && SheetWalls(solid, h) != null && Sheet(SidesOf((MeshSolid)solid)!, h) is { } sheet)
+                else if (RoundWalls(solid, h) is { } round)
                 {
-                    // [tabaka-ag] one sheet made thick: through its walls (TetMesh.Sheet.cs)
+                    // [kabuk-boy] a turned part that is one sheet made thick (a bowl, a dome, an open pipe): through its walls, as any sheet
+                    // (TetMesh.Sheet.cs); on rings the cells climbed a bowl's curved section, and a 1.5 mm hemisphere took 59 thousand elements
+                    // and five minutes where its walls take 16 thousand and seconds. One that is not a single sheet is turned on rings
+                    if (free && solid is MeshSolid turnedSheet && SidesOf(turnedSheet) is { } sides) sheet = Sheet(sides, h);
+                    if (sheet == null) (sight, turned) = (Math.Max(Sight, 8 * h / round.Thick), true);   // [donel-ag] turned on rings
+                }
+                else if (free && SheetWalls(solid, h) != null) sheet = Sheet(SidesOf((MeshSolid)solid)!, h);   // [tabaka-ag] one sheet made thick
+
+                if (sheet != null)
+                {
+                    // through its walls (TetMesh.Sheet.cs)
                     if (order == 2) sheet.MakeQuadratic(solid);
                     sheet.FindSurface();
                     return sheet;

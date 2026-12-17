@@ -13,8 +13,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
     /// <summary>
     /// [tabaka-ag] A part brought in as triangles that is one sheet made thick is meshed through its walls: a tube of rounded corners twists as
     /// Bredt says a closed thin wall does, a printed box with rounded edges has half the grid's elements and rings as its mesh does as the cells
-    /// halve, boxes of long fillets are meshed so too, the surface made again never turns from the part's, and a box with a post inside is not
-    /// taken for a sheet.
+    /// halve, boxes of long fillets are meshed so too, the surface made again never turns from the part's, a bowl turned about its axis is
+    /// meshed through its walls in a fraction of what its rings took, and a box with a post inside is not taken for a sheet.
     /// </summary>
     public class SheetMeshTests
     {
@@ -218,6 +218,29 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 
             _out.WriteLine($"{made.Count} triangles, {away} looking away from the surface");
             Assert.Equal(0, away);
+        }
+
+        /// <summary>
+        /// [kabuk-boy] A bowl, a hemisphere of 60 mm radius with 1.5 mm walls, turned about its axis: on rings its curved section was climbed in
+        /// tens of thousands of cells (59 thousand elements, five minutes and 8 gigabytes for its vibration). Through its walls, as one sheet, its
+        /// triangles no longer than half the length a curved wall bends over (√(R t)), it rings within 1 % of the 141.4 Hz its mesh gives on a
+        /// quarter of the cells.
+        /// </summary>
+        [Fact]
+        public void ABowlIsMeshedThroughItsWalls()
+        {
+            var shell = Csg.Difference(PrimitiveBuilder.Sphere(60, 48, 24), PrimitiveBuilder.Sphere(58.5, 48, 24));
+            var bowl = new MeshSolid(Csg.Intersection(shell, PrimitiveBuilder.Box(130, 130, 65).Translate(new Vec3(0, 0, -32.5))).ToMeshModel(0.001), Vec3.Zero);
+            Assert.True(TetMesh.IsSheet(bowl));
+            var mesh = TetMesh.FromSolid(bowl, Cell(bowl), 2);
+            var q = mesh.Quality();
+            var model = new ElasticModel(mesh, Pla.Clone());
+            model.Assemble(default);
+            var f = model.NaturalFrequencies(8, null, true).Frequencies.Where(x => x > 1).ToArray();
+            _out.WriteLine($"{mesh.Elements.Count} elements, worst aspect {q.WorstAspect:0}, first {f[0]:0.0} Hz");
+            Assert.True(mesh.Elements.Count < 25000);
+            Assert.True(q.WorstAspect < 30);
+            Assert.InRange(f[0] / 141.4, 0.99, 1.01);
         }
 
         /// <summary>A post standing inside the box makes it more than one sheet made thick: it is meshed on the grid as before.</summary>

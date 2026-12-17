@@ -271,7 +271,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var mine = new List<int[]>();
             for (int t = 0; t < sides.Triangles.Count; t++)
                 if (sides.Side[t] == 1) mine.Add(sides.Triangles[t]);
-            var remesh = new SurfaceRemesh(sides.Points, mine, h, Math.Min(h, sides.Thickest), turn);
+            var remesh = new SurfaceRemesh(sides.Points, mine, h, Math.Min(h, sides.Thickest), turn, sides.Thickest);
             remesh.Run();
             var (points, triangles) = remesh.Result();
             if (triangles.Count == 0) return null;

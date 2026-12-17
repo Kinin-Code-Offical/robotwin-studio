@@ -188,6 +188,23 @@ Hz'e yakınsar; 12° ile 19,8 bin elemanla %0,4 içinde (20°: %0,7, 25°: %1,4,
 %3,8). Rastgele 60 baskı kutusunun 56'sında en-boy 30'un altında kalır, kutu başına ağlama 3 saniye sürer. Kavis yarıçapı cidarın bir buçuk katına
 yaklaşırsa iç kavis neredeyse bir noktaya toplanır; o parçalar ızgarada kalır.
 
+**Kabuk boyu (`kabuk-boy`, 17 Aralık).** Eksen çevresinde dönen ince cidarlı bir parça halkalarda ağlanıyordu (`donel-ag`); kesiti eğri olunca
+ızgara o eğri şeridi basamaklarla izler: 60 mm yarıçaplı, 1,5 mm cidarlı yarım küre kâse 59 bin eleman, titreşim çözümü 318 s ve 7,9 GB. Böyle bir
+parça tek kalınlaştırılmış tabakaysa artık cidarından ağlanır; tabakanın yeniden ağlanmasında eğri yerdeki kenar, cidarın eğilme uzunluğu √(R t)'nin
+yarısını geçmez (`SurfaceRemesh.ShellShare`; silindirin ucundaki yük bu uzunlukta söner, kubbenin ilk kipleri bunun birkaç katıdır). Yalnız 12°'lik
+dönüş kuralıyla kâse 9 mm üçgen aldı ve %8 yüksek çınladı; hücre küçüldükçe 152,7 → 147,6 → 142,0 → 141,6 → 141,4 Hz. Kabuk boyuyla 16 bin eleman,
+142,2 Hz (%0,6), 8,5 s ve 1,4 GB. Tabanlı bardaklar ve koniler tek tabaka değildir (yan ile taban arasındaki keskin kat yüzleri böler), halkalarda
+kalır. 5 mm cidarlı boru iki yolda da aynı değere yakınsar (≈3443 Hz): tabaka %0,3, halkalar %0,5 yüksek.
+
+**Gerçek bir baskı parçası (`ince-yerel`, `kose-ag`, 17 Aralık; denendi, gönderilmedi).** İçe aktarılmış bir baskı klipsi (1,8 cm³)
+ızgarada 99 bin eleman alıyor, titreşimi 170 s ve 10,8 GB sürüyor. Neden ince cidar değil, iç köşe inceltmesi (`Grade`): her iç köşenin çevresinde
+hücre üçe, hiç kavis görmeyen eksen her yerde ikiye bölünüyor, bölmeler bütün çizgi boyunca: 1.309 hücre 27.489 oluyor (tutucuda 20, pimde 13 kat).
+Klipsin iç köşeleri keskin (60–100° katlı 16 cm kenar; 5–30° arası katlı, dilimlenmiş yuvarlatma yok). İki şey denendi. Yerel en uzun kenar bölmesi
+(cidar ve köşe kutularında, sonra merkezi dışarıdaki tetler oyulur): tutucu 72→52 bin, ama düz 2 mm cidarlı kutu 39→224 bin (eksene düz cidarda
+çizgiler cidar yüzüne oturur ve uzun hücre verir, eş yönlü küçük küpler pahalı), klips 99→250 bin. Keskin iç kenar yanında `Grade`'i atlamak: klips
+99→78 bin, ama köşeler yüzeye oturmayınca derin çukur kalır ve dış döngü bütün parçayı 0,8 kat ince hücreyle yeniden ağlar (pim 10→21 bin). Izgaranın
+sezgileri birbirine bağlı; içe aktarılan parçalar için kendi yüzeyinden içeri dolan bir ağlayıcı gerekir.
+
 **İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
 duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
 
