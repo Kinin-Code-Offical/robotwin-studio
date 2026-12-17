@@ -388,9 +388,23 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Body = body,
                 Local = body.Orientation.InverseRotate(world - body.Position),
-                // Plugs leave their pins along the object's up axis (pin headers, terminal blocks).
-                Exit = body.Orientation.InverseRotate(pose.Orientation.Rotate(Vec3.UnitZ))
+                // Plugs leave their pins along the object's up axis (pin headers, terminal blocks); [isik-arkasi] a lamp's leads
+                // leave behind its light
+                Exit = body.Orientation.InverseRotate(pose.Orientation.Rotate(ShinesUp(it) ? -Vec3.UnitZ : Vec3.UnitZ))
             };
+        }
+
+        /// <summary>
+        /// [isik-arkasi] Whether the part is a lamp that shines along its up axis: an LED (a single one, an RGB one, a power LED) or a
+        /// bulb, by its catalogue entry; not a strip, which lies flat, nor a board that carries an LED. Its dome is its up axis and
+        /// its legs are behind it: a wire that left "up" came out through the lens, and with the lamp set in a hole of a body, out of
+        /// the body in front of its own light. Told from the part alone, so the editor's laid cables and the run's leave the same way.
+        /// </summary>
+        private static bool ShinesUp(Item it)
+        {
+            if (it.Object.Kind != WorldObjectKind.Component || string.IsNullOrEmpty(it.Object.PartId)) return false;
+            var def = Design.PartLibrary.Default.Find(it.Object.PartId!);
+            return def != null && def.Id != "led-strip" && Sensing.WorldLights.IsLight(def);
         }
 
         /// <summary>

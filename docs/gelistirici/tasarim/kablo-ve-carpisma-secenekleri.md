@@ -129,6 +129,13 @@ bir dalgalanma yarattığı için ortalamaya çevirmek bu modda doğru olmaz. Or
 hızlar (15,1 km/h; dönüşte 11,9 ve 11,0 km/h), kapılı dünya boşta 5,2×, tam gazda 3,7×, yarım gazda 2,8×. Bu turda yalnız kesin
 olan alındı: kablonun ısı kaybındaki sabit üsler bir kez hesaplanıyor (`[tel-sabit]`).
 
+18 Aralık, 16. ve 19. maddeler: LED'in (ve ampulün) teli artık ışığının arkasından, bacaklarından çıkıyor (`[isik-arkasi]`,
+`CableExitTests`: dik duran LED'de 9,9 mm aşağı, yan yatırılmış LED'de ışığın tersine 9,9 mm; direnç eskisi gibi yukarı). Kural
+parçanın katalog kaydından okunur, bu yüzden düzenleyicide döşenen kablo ile koşudaki aynı yönden çıkar. Yere pinleriyle basan bir
+LED'de aşağısı ve yanlar kapalıdır; tel son çare olarak yine yukarı çıkar. 19. maddenin asıl düzeltmesi önceden yapılmıştı
+(`PairKeys`); aynı anahtar düzeni iki yerde daha kalmıştı (yüzey yeniden örme, sac ağı) ve anahtarları okunduğu için özetleri
+yayılarak düzeltildi (`[cift-ozet]`).
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

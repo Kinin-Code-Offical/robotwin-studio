@@ -16,6 +16,20 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The key of a pair whose order does not count; <see cref="Of"/> gives the smaller first.</summary>
         public static long Edge(int a, int b) => a < b ? Way(a, b) : Way(b, a);
 
+        /// <summary>
+        /// [cift-ozet] For tables keyed by a pair packed plainly, (long)a &lt;&lt; 32 | b, where the key is read back or sorted and so
+        /// must stay as it is: the same spreading for its hash. A long's own hash is its two halves xor-ed, a ^ b, and a mesh's
+        /// edges join corners numbered close together: they pile into a few buckets, and the table works by the square of its size.
+        /// </summary>
+        public static readonly System.Collections.Generic.IEqualityComparer<long> Packed = new PackedKeys();
+
+        private sealed class PackedKeys : System.Collections.Generic.IEqualityComparer<long>
+        {
+            public bool Equals(long a, long b) => a == b;
+
+            public int GetHashCode(long key) => unchecked((int)(((ulong)key * Spread) >> 32));
+        }
+
         /// <summary>The pair a key was made of.</summary>
         public static (int A, int B) Of(long key)
         {

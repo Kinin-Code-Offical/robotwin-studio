@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         private readonly List<int> _kind = new List<int>();   // 0 free, 1 on a line, 2 a corner that stays
         private readonly List<int[]?> _t = new List<int[]?>();
         private readonly List<List<int>> _vt = new List<List<int>>();
-        private readonly HashSet<long> _lines = new HashSet<long>();
+        private readonly HashSet<long> _lines = new HashSet<long>(Mechanics.PairKeys.Packed);   // [cift-ozet]
         private readonly List<(Vec3 A, Vec3 B)> _lineSegments = new List<(Vec3, Vec3)>();
         private readonly MeshBvh _surface;
         private readonly double _length, _shortest, _turn;
@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             foreach (var t in triangles) AddTriangle(t[0], t[1], t[2]);
 
             // lines: the open edges and the sharp folds; corners: where three or more lines meet, or one ends, or turns sharply
-            var faces = new Dictionary<long, List<int>>();
+            var faces = new Dictionary<long, List<int>>(Mechanics.PairKeys.Packed);
             for (int i = 0; i < _t.Count; i++)
                 for (int k = 0; k < 3; k++)
                 {

@@ -135,7 +135,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             // the wall faces in pieces that touch along edges
             var piece = new int[n];
             for (int t = 0; t < n; t++) piece[t] = -1;
-            var edges = new Dictionary<long, List<int>>();
+            var edges = new Dictionary<long, List<int>>(Mechanics.PairKeys.Packed);   // [cift-ozet]
             for (int t = 0; t < n; t++)
                 for (int k = 0; k < 3; k++)
                 {
@@ -303,7 +303,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             // along that face); one inside along its normal as far as the other side is near, the ways smoothed with the neighbours' (where they
             // part, the prisms between twist inside out) and put back on the other side
             var rim = new bool[points.Count];
-            var edgeCount = new Dictionary<long, int>();
+            var edgeCount = new Dictionary<long, int>(Mechanics.PairKeys.Packed);   // [cift-ozet]
             foreach (var t in triangles)
                 for (int k = 0; k < 3; k++)
                 {
