@@ -60,6 +60,13 @@ oyuğunda tutar.
 dünyada yarım saniye: kablolar halatken bütün çekirdeklerde 10,6 s işlemci süresi ve 2,05 s; yalnız elektrikken 3,0 s ve 1,8 s.
 Kalan yük katı cisim adımındadır (1,3 s): kaynaklı parçaların her biri hâlâ ayrı gövdedir.
 
+17 Aralık, kaynak öbeği: adımın içi ölçüldü. Katı cisim adımının yarısı hiçbir aşamaya yazılmayan işti; bunun dörtte üçü dört
+yerdeydi: öbeği her adım parçalarından yeniden kurmak (0,11 s), kaynak yükleri (0,11 s, parça sayısının karesiyle), öbek
+eylemsizliğini her alt adımda parçalardan toplamak (0,10 s) ve kuvvet döngüsü (0,09 s, üçte biri hava sürüklenmesi). İlk üçü
+`[kaynak-obek]` ile 0,32 s'den 0,11 s'ye indi (`WeldGroupTests`); aynı dünyada yarım saniye 1,52 s'den 1,45 s'ye geldi (makine
+başka işlerle yüklüyken). Sırada kalanlar, ölçülen payıyla: çözücü 0,45 s (kurulum 0,11, çözüm 0,23, gevşeme 0,10), kuvvet
+döngüsü 0,09 s, uyku 0,08 s, ısı çözümü 0,08 s, adım başı kayıp toplama ve etkileşim çizgesi 0,10 s.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

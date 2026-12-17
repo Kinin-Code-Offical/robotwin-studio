@@ -546,7 +546,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.start-mass-->Dünya başlarken bardaktaki suyun kütlesi (ρV, odanın 25 °C'sinde ρ 997,05 kg/m³) | 192,45 g | 192,45 g | 0 g | ≈0 % | ±0,01 % |
 | <!--v:liquid.section-total-->Musluk bir ölçüm kesitinden bardağa 30 mL döker: kesitten geçen kütle, musluğun verdiğine karşı | 29,90 g | 29,90 g | 0 g | ≈0 % | ±%2 |
 | <!--v:liquid.glass-holds-->Aynısı: bardağın tuttuğu kütle | 29,90 g | 29,90 g | 0 g | ≈0 % | −%3 … 0 |
-| <!--v:liq.start-rest-->Bardaktaki su, başlangıçtan 0,2 s sonra: ortalama hız / sıkışma | 0 / 0 | 14,0 mm/s / %1,07 | — | — | < 30 mm/s / < %2 |
+| <!--v:liq.start-rest-->Bardaktaki su, başlangıçtan 0,2 s sonra: ortalama hız / sıkışma | 0 / 0 | 14,1 mm/s / %1,08 | — | — | < 30 mm/s / < %2 |
 | <!--v:liquid.source-2-->6 mL'lik kaynak (60 °C su, musluğun yüzü 20 × 20 mm), 2 mm parçacık: verdiği hacim | 6,000 mL | 6,000 mL | 0 mL | +0,01 % | ±½ parçacık |
 | <!--v:liquid.source-3-->Aynısı 3 mm parçacıkla | 6,000 mL | 5,990 mL | −0,010 mL | −0,17 % | ±½ parçacık |
 | <!--v:liquid.source-4-->Aynısı 4 mm parçacıkla | 6,000 mL | 5,977 mL | −0,023 mL | −0,39 % | ±½ parçacık |
@@ -568,8 +568,8 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.latent-->Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
 | <!--v:liq.evaporation-share-->80 °C su bardağı, 20 °C ve %50 oda: havaya verdiği ısının buharlaşmayla giden payı | — | %66 | — | — | %50–90 |
 | <!--v:liq.block-glass-->Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 0,0 mm / 1,5 m/s / 68 mm (10⁻⁷ m dürtülmüş dört koşunun ortancası) | — | — | her biri < 1 mm / her biri < 5 m/s / her biri bardakta |
-| <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 22,97 mm | −1,1 mm | −4,7 % | ±3 mm |
-| <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,2° / 142° | — | — | < 4° / > 45° |
+| <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 22,94 mm | −1,1 mm | −4,8 % | ±3 mm |
+| <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,3° / 138° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->Aynı tekne açık suda (göl, parçacıksız): su çekimi, m/(ρ·L·B)'ye göre | 24,09 mm | 24,09 mm | 0 mm | ≈0 % | ±2 % |
 | <!--v:water.barge-gm-->Aynı mavna dik dururken: uzun ekseni etrafındaki metasantr yüksekliği (KB + B²/(12T) − KG) | 125,00 mm | 125,00 mm | 0 mm | ≈0 % | ±%1 |
 | <!--v:pipe.turbulent-->10 m yük altında 100 m, 50 mm çelik borudan (ε 0,045 mm) su: debisi (Swamee–Jain'in açık biçimi, Colebrook'unkinin %2'si içinde) | 4,174 L/s | 4,174 L/s | 0 L/s | ≈0 % | ±%2 |
@@ -579,12 +579,12 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:water.buoy-heave-->Suyun yarı yoğunluğunda 100 mm küre, 3 m boyunda 40 mm Airy dalgalarında: dalga frekansındaki dalıp çıkması, A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp))'ye göre | 44,52 mm | 44,61 mm | +0,09 mm | +0,2 % | ±10 % |
 | <!--v:liq.orifice-->Tank tabanındaki 16 mm'lik yarıktan boşalma (Torricelli): 4 / 5,3 parçacık genişliğinde boşalma katsayısı Cd ve inceldikçe | 0,61 (keskin kenarlı) | 0,547 / 0,562 → 0,609 | — | %0 | 0,58 … 0,66 |
 | <!--v:liq.gap-->Parçacıktan dar aralık (4 mm parçacığın altında 3 mm), 0,5 s | tutar | 0 / 4200 dışarıda | — | — | ≤ %1 |
-| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,316 m/s | ×814; 0,055 / 0,103 / 0,212 m/s; 1368 / 25952 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
+| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,316 m/s | ×814; 0,053 / 0,104 / 0,206 m/s; 1368 / 25952 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
 | <!--v:vap.mist-->95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 8,9 g/m³ | −1,2 g/m³ | −12 % | ±15 % |
 | <!--v:vap.plume-->Isıtılan diskten yükselen hava kolonu (kaldırma akısı 2·10⁻³ m⁴/s³), diskten 0,8 m yukarıda: yarı genişliği ve hızı, 0,34 m'den sonra Morton, Taylor ve Turner'ın denklemleri ölçülen hava alımıyla (α 0,11; 0,10–0,12) izlenince | 127 mm; 0,301 m/s | 122 mm; 0,310 m/s (α 0,101) | — | −%4,4; +%3,0 | ±%10 |
 | <!--v:vap.thermal-->Bırakılan 40 mm yarıçaplı sıcak hava topu: yükseldikçe genişlemesi dr/dz (Scorer ve sonrası); yüksekliğinin karesinin zamanla düzgünlüğü (R²) | 0,2–0,35; 1 | 0,26; 1,000 | — | — | 0,18–0,36; > 0,99 |
 | <!--v:vap.conserved-->Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,023 g | 0,023 g (henüz parsel olmayan 3 mm altı pay bekler) | — | ≈0 % | ±2 % |
-| <!--v:vap.lid-latent-->900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 15,35 K | 16,57 K | — | — | ≥ %80'i |
+| <!--v:vap.lid-latent-->900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 15,34 K | 16,56 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
 | Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
 | <!--v:vap.dew-latent-->5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması (6,9 mg çiy) | eşit | 18,99 / 18,93 J | −0,07 J | −0,3 % | ±10 % |
@@ -600,7 +600,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:film.disc-->Sıkışma filmi: 40 mm'lik çelik disk suyun içinde 0,3 mm'den tabana düz oturuyor, 0,5 / 0,1 ms'de 1 s: aralığı Stefan yasasına göre, 1/h² − 1/h₀² = 4Wt / (3πμR⁴); eğilmesi; filmin ısısı düşüşün enerjisine göre | 1 s'de 27,79 µm; 0; eşit | 27,77 / 27,79 µm, 20 ms'den sonra en çok %0,55 / %0,37; 0,00 µrad; 131,712 / 131,712 µJ | −0,03 µm | ≤ %0,55 | ±%1; 1 µrad; ±%2 |
 | <!--v:film.honey-->Aynı film, balın (μ 10 Pa·s) içinde 0,5 mm'den oturan 10 mm'lik çelik bilyenin çevresinde: aralığı h₀·e^(−Wt / 6πμR²)'ye göre, 0,3 s | 38,38 µm | 38,17 µm, en çok %0,6 | −0,22 µm | −%0,6 | ±%1 |
 | <!--v:vap.lid-total-->60 °C su, 10 °C kapak, 6 s: suyun her adımdaki toplamı (bardak, buhar, sis, film, damlayan, odaya karışan, kuruyan, bekleyen) | sabit | 0,0000 µg sapma | 0 | 0 | 10⁻⁶ mg |
-| <!--v:vap.sloped-lid-->25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kenardan uzakta duran en ağır damla (temas çizgisinin tuttuğundan ağırı kenara akar, Furmidge); kapakta yoğuşanın kenara akan ya da oradan damlayan payı | ≤ 27 mg | 19 mg; %83 | — | — | +%5; ≥ %35 |
+| <!--v:vap.sloped-lid-->25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kenardan uzakta duran en ağır damla (temas çizgisinin tuttuğundan ağırı kenara akar, Furmidge); kapakta yoğuşanın kenara akan ya da oradan damlayan payı | ≤ 27 mg | 0 mg; %100 | — | — | +%5; ≥ %35 |
 | Kaynayan su ve soğuk kapak, 600 °C'lik ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,405–0,406 / 1,667–1,670 g | — | ±0,1 % | ±15 % |
 | <!--v:vap.buoyancy-->Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,008 / +0,080 m/s | — | — | < 0 / > 0,02 |
 

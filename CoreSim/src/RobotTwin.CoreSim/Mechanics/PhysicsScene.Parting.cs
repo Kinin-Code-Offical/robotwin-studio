@@ -192,9 +192,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private (double Mass, Vec3 Centre, Mat3 Inverse) MovesWith(SceneBody b)
         {
             if (WeldedWith(b) is not { } g) return (b.Mass, b.Position, b.InverseInertiaWorld());
-            g.X = Vec3.Zero;
-            foreach (int k in g.Members) g.X += Bodies[k].Position * (Bodies[k].Mass / g.Mass);
-            return (g.Mass, g.X, GroupInertia(g).Inverse());
+            var centre = Vec3.Zero;   // (the parts as they are now: a group keeps its own until its step gathers it)
+            foreach (int k in g.Members) centre += Bodies[k].Position * (Bodies[k].Mass / g.Mass);
+            return (g.Mass, centre, PartsInertia(g, centre).Inverse());
         }
 
         private WeldGroup? WeldedWith(SceneBody b) =>

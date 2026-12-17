@@ -154,6 +154,10 @@ M = \sum m_i, \qquad \mathbf{x}_G = \frac{\sum m_i \mathbf{x}_i}{M}, \qquad I_G 
 - **Temas ve eklemler:** Her parça kendi şekliyle çarpışır. Temas ve başka gövdelere giden eklemler gruba, kütle merkezinden ölçülen kollarla uygulanır.
 - **İç yükler:** Grup içindeki kaynakların taşıdığı kuvvet ve tork ters dinamikle bulunur. Kaynağın bir yanındaki parçaların adım boyunca momentum değişiminden dış itmeler (uygulanan, temas, diğer eklemler) çıkarılır. Kayıtlar, gerilme ölçümleri ve render'daki FEM yükleri bu değerleri kullanır.
 
+**Grup adımdan adıma kalır.** Kaynaklar aynı parçalar arasındaki aynı kaynaklar olduğu sürece grup tutulur. Grubun parçalarını son yerleştirmesinden beri hiçbirine dokunulmadıysa (konum, hız, kütle ve eylemsizlik son bitine kadar karşılaştırılır) grup kendi konumundan ve hızından devam eder, hiçbir şey toplanmaz. Eylemsizliği kendi eksenlerinde tutulur ve her alt adımda bir kez dünyaya çevrilir, $I_G = R\,I_{\text{grup}}\,R^\top$; yukarıdaki parça toplamı yeniden yapılmaz. İki adım arasında bir parçası taşınan, itilen ya da değişen grup yeniden parçalarından toplanır, yani ilk madde geçerliliğini korur. İç yüklerin üzerinden toplandığı kaynak ağacı grup kurulurken bulunur (en ağır parçadan başlayarak enine; bir döngüyü kapatan kaynak ağacın dışında kalır ve yük taşımaz).
+
+Birbirine sabitlenmiş 364 parçalı bir gövdede bu üç iş (grubu toplamak, eylemsizliği, kaynak yükleri) benzetilen her yarım saniyenin 0,32 saniyesini alıyordu ve yüklerin payı parça sayısının karesiyle büyüyordu; şimdi 0,11 saniye alıyor. Duran 201 parçalı bir grupta her kaynak ötesindeki ağırlığı %0,03 içinde taşır.
+
 Doğrulama: bir bloğun üstüne kaynaklı 0,5 kg'lık parçada kaynak 4,905 N taşır (0,5 × 9,81). 0,2 kg'lık, ağırlık merkezi 0,1 m dışarıda olan bir konsolda kaynağın momenti 0,196 N·m çıkar (beklenen 0,1962). Hafif ucu 2 N ile itilen bir zincirde parçalar birbirine göre 10⁻⁶ dereceden fazla dönmez. Vida ve yapıştırıcı gibi kırılabilir bağlantılar ayrı eklem olarak kalır, çünkü kopmaları eklemin kendi kuvvetiyle sınanır.
 
 ### Kablolar: etki ve tepki

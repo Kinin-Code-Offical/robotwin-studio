@@ -20,9 +20,27 @@ namespace RobotTwin.CoreSim.Mechanics
     /// (applied, contact, other joints) is what the weld carried. Recordings, strain readings and the FEM
     /// loads of the render see the same reaction forces and torques as before.</para>
     /// Breakable fastenings stay ordinary joints: their break test needs the joint's own constraint force.
+    /// <para>[kaynak-obek] A group lasts from step to step. It was made anew every step from its parts (lists, a dictionary, each
+    /// part's inertia turned to the world three times), its inertia summed over its parts again every substep, and its welds'
+    /// tree searched by going over every weld for every part: a car body of 364 parts spent on these a third of the scene's
+    /// step, and the loads' share grew with the square of the parts. Now, while the welds are the same ones between the same
+    /// places (<see cref="SameWelds"/>), a group is kept; while no part of it has been touched since the group last placed it
+    /// (<see cref="Untouched"/>: its pose, velocity, mass and inertia to the bit), it goes on from its own pose and velocity
+    /// with nothing gathered. Its inertia is held in its own axes (<see cref="WeldGroup.Local"/>, each part's in
+    /// <see cref="WeldGroup.Own"/>) and turned to the world once a substep; the welds' tree is found when the group is made.
+    /// A part that anything moved, pushed or changed between two steps has the group gathered from its parts as before, so
+    /// nothing done to a part is lost.</para>
     /// </summary>
     public sealed partial class PhysicsScene
     {
+        /// <summary>What a group last gave a part, and the part's mass and inertia as the group was gathered.</summary>
+        private struct WeldMark
+        {
+            public Vec3 X, V, W, Inertia;
+            public Quat Q, Axes;
+            public double Mass;
+        }
+
         private sealed class WeldGroup
         {
             public int Rep;
@@ -36,9 +54,31 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly List<Quat> Rel = new List<Quat>();
             public readonly List<Vec3> P0 = new List<Vec3>();
             public readonly List<Vec3> L0 = new List<Vec3>();
+
+            /// <summary>[kaynak-obek] The inertia about the centre of mass in the group's own axes (<see cref="Q"/>), and each part's own there.</summary>
+            public Mat3 Local;
+            public Mat3[] Own = Array.Empty<Mat3>();
+            public WeldMark[] Marks = Array.Empty<WeldMark>();
+
+            /// <summary>[kaynak-obek] The welds' spanning tree from <see cref="Root"/>: the parts in the order found, each one's parent and the weld to it.</summary>
+            public int Root = -1, Reached;
+            public int[] Order = Array.Empty<int>(), Parent = Array.Empty<int>();
+            public SceneJoint?[] Edge = Array.Empty<SceneJoint?>();
+            public Vec3[] Force = Array.Empty<Vec3>(), Torque = Array.Empty<Vec3>();
         }
 
         private readonly List<WeldGroup> _weldGroups = new List<WeldGroup>();
+
+        // [kaynak-obek] the welds the groups were made from, in the joints' order, and the two places each joined
+        private readonly List<SceneJoint> _weldJoints = new List<SceneJoint>();
+        private readonly List<long> _weldEnds = new List<long>();
+        private int _weldBodies = -1;
+        private int[] _weldLocal = new int[16];
+
+        /// <summary>[kaynak-obek] How often the groups were made anew, and how often one was gathered from its parts (for tests and the profiler).</summary>
+        internal int WeldGroupings { get; private set; }
+
+        internal int WeldGatherings { get; private set; }
 
         /// <summary>Solve welded parts as one rigid body (default). Off: every weld is a soft fixed joint, as before.</summary>
         public bool WeldsEnabled { get; set; } = true;
@@ -92,9 +132,58 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private static Mat3 InertiaWorld(RigidBody b) => Mat3.RotatedDiagonal(b.Orientation * b.PrincipalAxes, b.Inertia);
 
+        private static long WeldEnds(SceneJoint j) => ((long)j.ParentSlot << 32) | (uint)j.ChildSlot;
+
+        /// <summary>[kaynak-obek] Whether the welds are the ones the groups were made from: the same joints, in their order, between the same places.</summary>
+        private bool SameWelds(int count)
+        {
+            if (count != _weldBodies) return false;
+            int k = 0;
+            foreach (var j in Joints)
+            {
+                if (!IsActiveWeld(j)) continue;
+                if (k >= _weldJoints.Count || !ReferenceEquals(_weldJoints[k], j) || _weldEnds[k] != WeldEnds(j)) return false;
+                k++;
+            }
+
+            return k == _weldJoints.Count;
+        }
+
+        /// <summary>[kaynak-obek] Whether every part is as the group last left it: where, how fast, how heavy.</summary>
+        private bool Untouched(WeldGroup g)
+        {
+            var marks = g.Marks;
+            int m = g.Members.Count;
+            if (marks.Length < m || g.Offset.Count != m) return false;
+            for (int n = 0; n < m; n++)
+            {
+                var b = Bodies[g.Members[n]];
+                ref var k = ref marks[n];
+                Vec3 x = b.Position, v = b.Velocity, w = b.AngularVelocity, i = b.Inertia;
+                Quat q = b.Orientation, a = b.PrincipalAxes;
+                if (b.Mass != k.Mass || x.X != k.X.X || x.Y != k.X.Y || x.Z != k.X.Z || v.X != k.V.X || v.Y != k.V.Y || v.Z != k.V.Z
+                    || w.X != k.W.X || w.Y != k.W.Y || w.Z != k.W.Z || q.W != k.Q.W || q.X != k.Q.X || q.Y != k.Q.Y || q.Z != k.Q.Z
+                    || i.X != k.Inertia.X || i.Y != k.Inertia.Y || i.Z != k.Inertia.Z || a.W != k.Axes.W || a.X != k.Axes.X || a.Y != k.Axes.Y || a.Z != k.Axes.Z)
+                    return false;
+            }
+
+            return true;
+        }
+
         /// <summary>Gathers the welded groups for this step (after the slots and sleep states are known).</summary>
         private void BuildWelds(int count)
         {
+            if (WeldsEnabled && SameWelds(count))
+            {
+                // [kaynak-obek] the same welds as at the last step: the groups stay, each from its own state or from its parts
+                foreach (var g in _weldGroups) Gather(g, false);
+                return;
+            }
+
+            _weldJoints.Clear();
+            _weldEnds.Clear();
+            _weldBodies = WeldsEnabled ? count : -1;
+            WeldGroupings++;
             if (_solverOf.Length < count)
             {
                 int cap = Math.Max(count, _solverOf.Length * 2);
@@ -121,6 +210,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 int a = WeldFind(j.ParentSlot), b = WeldFind(j.ChildSlot);
                 if (a != b) _weldUf[a] = b;
                 _welded[j.ParentSlot] = _welded[j.ChildSlot] = true;
+                _weldJoints.Add(j);
+                _weldEnds.Add(WeldEnds(j));
                 any = true;
             }
 
@@ -134,107 +225,234 @@ namespace RobotTwin.CoreSim.Mechanics
                 g.Members.Add(i);
             }
 
-            foreach (var j in Joints)
-                if (IsActiveWeld(j) && byRoot.TryGetValue(WeldFind(j.ChildSlot), out var g))
+            foreach (var j in _weldJoints)
+                if (byRoot.TryGetValue(WeldFind(j.ChildSlot), out var g))
                     g.Welds.Add(j);
 
             foreach (var g in byRoot.Values)
             {
                 if (g.Members.Count < 2) continue;
-                // A group sleeps or wakes as a whole.
-                bool awake = false;
-                foreach (int k in g.Members) awake |= !Asleep(k);
-                if (awake)
-                    foreach (int k in g.Members)
-                        if (k < _asleep.Length) _asleep[k] = false;
-
-                int rep = g.Members[0];
-                double mass = 0;
-                var x = Vec3.Zero;
-                foreach (int k in g.Members)
-                {
-                    var b = Bodies[k];
-                    if (b.Mass > Bodies[rep].Mass) rep = k;
-                    mass += b.Mass;
-                    x += b.Position * b.Mass;
-                }
-
-                g.Rep = rep;
-                g.Mass = mass;
-                g.X = x / mass;
-                g.Q = Bodies[rep].Orientation;
-                var momentum = Vec3.Zero;
-                var angular = Vec3.Zero;
-                foreach (int k in g.Members)
-                {
-                    var b = Bodies[k];
-                    var d = b.Position - g.X;
-                    g.Offset.Add(g.Q.InverseRotate(d));
-                    g.Rel.Add(g.Q.Conjugate * b.Orientation);
-                    var p = b.Velocity * b.Mass;
-                    var l = InertiaWorld(b) * b.AngularVelocity;
-                    momentum += p;
-                    angular += l + d.Cross(p);
-                    _solverOf[k] = rep;
-                    _groupOf[k] = g;
-                }
-
-                g.V = momentum / mass;
-                g.InvIWorld = GroupInertia(g).Inverse();
-                g.W = g.InvIWorld * angular;
                 _weldGroups.Add(g);
-                // [tutulan-eklem] a joint held from this step on stops what was left of its parts' motion against each other: that
-                // impulse is its own, so the balance starts from their momenta before they move together
-                bool held = false;
-                foreach (var j in g.Welds) held |= j.Held;
-                if (held)
-                    foreach (int k in g.Members)
-                    {
-                        var b = Bodies[k];
-                        g.P0.Add(b.Velocity * b.Mass);
-                        g.L0.Add(InertiaWorld(b) * b.AngularVelocity);
-                    }
-
-                SyncGroupMembers(g, true);
-                // The parts' momenta once they move together: the start of the weld-load balance.
-                if (!held)
-                    foreach (int k in g.Members)
-                    {
-                        var b = Bodies[k];
-                        g.P0.Add(b.Velocity * b.Mass);
-                        g.L0.Add(InertiaWorld(b) * b.AngularVelocity);
-                    }
+                Gather(g, true);
             }
         }
 
-        /// <summary>Inertia tensor of the group about its centre of mass, world axes.</summary>
-        private Mat3 GroupInertia(WeldGroup g)
+        /// <summary>
+        /// A group's numbers for this step. From its parts: total mass, centre of mass, velocity from their momenta, and where each
+        /// part sits in it. [kaynak-obek] A group kept from the last step whose parts nothing has touched goes on from its own.
+        /// </summary>
+        private void Gather(WeldGroup g, bool made)
+        {
+            // A group sleeps or wakes as a whole.
+            bool awake = false;
+            foreach (int k in g.Members) awake |= !Asleep(k);
+            if (awake)
+                foreach (int k in g.Members)
+                    if (k < _asleep.Length) _asleep[k] = false;
+
+            int m = g.Members.Count;
+            if (!made && Untouched(g))
+            {
+                // the momenta the weld-load balance starts from; the parts are where the group put them, and as fast
+                g.InvIWorld = GroupInertia(g).Inverse();
+                g.P0.Clear();
+                g.L0.Clear();
+                StartBalance(g);
+                return;
+            }
+
+            WeldGatherings++;
+            g.Offset.Clear();
+            g.Rel.Clear();
+            g.P0.Clear();
+            g.L0.Clear();
+            if (g.Own.Length < m)
+            {
+                g.Own = new Mat3[m];
+                g.Marks = new WeldMark[m];
+            }
+
+            int rep = g.Members[0];
+            double mass = 0;
+            var x = Vec3.Zero;
+            foreach (int k in g.Members)
+            {
+                var b = Bodies[k];
+                if (b.Mass > Bodies[rep].Mass) rep = k;
+                mass += b.Mass;
+                x += b.Position * b.Mass;
+            }
+
+            g.Rep = rep;
+            g.Mass = mass;
+            g.X = x / mass;
+            g.Q = Bodies[rep].Orientation;
+            var momentum = Vec3.Zero;
+            var angular = Vec3.Zero;
+            var local = Mat3.Zero;
+            for (int n = 0; n < m; n++)
+            {
+                int k = g.Members[n];
+                var b = Bodies[k];
+                var d = b.Position - g.X;
+                var at = g.Q.InverseRotate(d);
+                var rel = g.Q.Conjugate * b.Orientation;
+                g.Offset.Add(at);
+                g.Rel.Add(rel);
+                // its own inertia in the group's axes, and its share of the group's: m·(|d|²·E − d·dᵀ) from where it sits
+                g.Own[n] = Mat3.RotatedDiagonal(rel * b.PrincipalAxes, b.Inertia);
+                local = local + g.Own[n] + (Mat3.Identity * at.Dot(at) - Mat3.Outer(at, at)) * b.Mass;
+                ref var mark = ref g.Marks[n];
+                mark.Mass = b.Mass;
+                mark.Inertia = b.Inertia;
+                mark.Axes = b.PrincipalAxes;
+                var p = b.Velocity * b.Mass;
+                var l = InertiaWorld(b) * b.AngularVelocity;
+                momentum += p;
+                angular += l + d.Cross(p);
+                _solverOf[k] = rep;
+                _groupOf[k] = g;
+            }
+
+            g.Local = local;
+            g.V = momentum / mass;
+            g.InvIWorld = GroupInertia(g).Inverse();
+            g.W = g.InvIWorld * angular;
+            if (g.Root != rep || g.Order.Length != m) FindWeldTree(g);
+            // [tutulan-eklem] a joint held from this step on stops what was left of its parts' motion against each other: that
+            // impulse is its own, so the balance starts from their momenta before they move together
+            bool held = false;
+            foreach (var j in g.Welds) held |= j.Held;
+            if (held)
+                foreach (int k in g.Members)
+                {
+                    var b = Bodies[k];
+                    g.P0.Add(b.Velocity * b.Mass);
+                    g.L0.Add(InertiaWorld(b) * b.AngularVelocity);
+                }
+
+            SyncGroupMembers(g, true);
+            // The parts' momenta once they move together: the start of the weld-load balance.
+            if (!held) StartBalance(g);
+        }
+
+        /// <summary>The parts' momenta as they move with the group: each one's angular momentum from its inertia in the group's axes.</summary>
+        private void StartBalance(WeldGroup g)
+        {
+            var turn = Mat3.FromQuat(g.Q);
+            var back = turn.Transpose();
+            for (int n = 0; n < g.Members.Count; n++)
+            {
+                var b = Bodies[g.Members[n]];
+                g.P0.Add(b.Velocity * b.Mass);
+                g.L0.Add(turn * (g.Own[n] * (back * b.AngularVelocity)));
+            }
+        }
+
+        /// <summary>
+        /// Inertia tensor of the group about its centre of mass, world axes: its own axes' tensor turned by its pose (valid from the
+        /// step's gathering on, while the parts are where the group puts them).
+        /// </summary>
+        private Mat3 GroupInertia(WeldGroup g) => g.Local.Rotated(g.Q);
+
+        /// <summary>The same summed over the parts where they are now, about <paramref name="centre"/> (for a push between two steps).</summary>
+        private Mat3 PartsInertia(WeldGroup g, Vec3 centre)
         {
             var I = Mat3.Zero;
             foreach (int k in g.Members)
             {
                 var b = Bodies[k];
-                var d = b.Position - g.X;
+                var d = b.Position - centre;
                 I = I + InertiaWorld(b) + (Mat3.Identity * d.Dot(d) - Mat3.Outer(d, d)) * b.Mass;
             }
 
             return I;
         }
 
-        /// <summary>Puts every part where the group's pose puts it (and, with <paramref name="poses"/> false, only sets velocities).</summary>
+        /// <summary>
+        /// [kaynak-obek] The welds' spanning tree from the representative, breadth first, each part's welds in the welds' order (the
+        /// tree a search over every weld for every part gave): a weld closing a loop is left out of it.
+        /// </summary>
+        private void FindWeldTree(WeldGroup g)
+        {
+            int m = g.Members.Count, welds = g.Welds.Count;
+            if (g.Order.Length != m)
+            {
+                g.Order = new int[m];
+                g.Parent = new int[m];
+                g.Edge = new SceneJoint?[m];
+                g.Force = new Vec3[m];
+                g.Torque = new Vec3[m];
+            }
+
+            if (_weldLocal.Length < Bodies.Count) _weldLocal = new int[Math.Max(Bodies.Count, 2 * _weldLocal.Length)];
+            for (int n = 0; n < m; n++) _weldLocal[g.Members[n]] = n;
+            // each part's welds, in the welds' order
+            var first = new int[m + 1];
+            foreach (var j in g.Welds)
+            {
+                first[_weldLocal[j.ParentSlot] + 1]++;
+                first[_weldLocal[j.ChildSlot] + 1]++;
+            }
+
+            for (int n = 0; n < m; n++) first[n + 1] += first[n];
+            var next = new int[m];
+            var touching = new int[2 * welds];
+            for (int e = 0; e < welds; e++)
+            {
+                int a = _weldLocal[g.Welds[e].ParentSlot], b = _weldLocal[g.Welds[e].ChildSlot];
+                touching[first[a] + next[a]++] = e;
+                touching[first[b] + next[b]++] = e;
+            }
+
+            var seen = new bool[m];
+            int root = _weldLocal[g.Rep], reached = 0;
+            Array.Clear(g.Edge, 0, m);
+            seen[root] = true;
+            g.Parent[root] = -1;
+            g.Order[reached++] = root;
+            for (int q = 0; q < reached; q++)
+            {
+                int u = g.Order[q], bu = g.Members[u];
+                for (int e = first[u]; e < first[u + 1]; e++)
+                {
+                    var j = g.Welds[touching[e]];
+                    int v = _weldLocal[j.ParentSlot == bu ? j.ChildSlot : j.ParentSlot];
+                    if (seen[v]) continue;
+                    seen[v] = true;
+                    g.Parent[v] = u;
+                    g.Edge[v] = j;
+                    g.Order[reached++] = v;
+                }
+            }
+
+            g.Root = g.Rep;
+            g.Reached = reached;
+        }
+
+        /// <summary>
+        /// Puts every part where the group's pose puts it (and, with <paramref name="poses"/> false, only sets velocities), and
+        /// keeps what it gave each ([kaynak-obek] a part found otherwise at the next step has been touched).
+        /// </summary>
         private void SyncGroupMembers(WeldGroup g, bool poses)
         {
+            var marks = g.Marks;
             for (int n = 0; n < g.Members.Count; n++)
             {
                 var b = Bodies[g.Members[n]];
+                ref var mark = ref marks[n];
                 if (poses)
                 {
                     b.Position = g.X + g.Q.Rotate(g.Offset[n]);
                     b.Orientation = (g.Q * g.Rel[n]).Normalized();
+                    mark.X = b.Position;
+                    mark.Q = b.Orientation;
                 }
 
                 b.Velocity = g.V + g.W.Cross(b.Position - g.X);
                 b.AngularVelocity = g.W;
+                mark.V = b.Velocity;
+                mark.W = b.AngularVelocity;
             }
         }
 
@@ -365,47 +583,26 @@ namespace RobotTwin.CoreSim.Mechanics
                 // A sleeping group keeps its last loads (its contacts are not solved while it sleeps).
                 if (g.Welds.Count == 0 || Asleep(g.Rep)) continue;
                 int m = g.Members.Count;
-                var index = new Dictionary<int, int>(m);
-                for (int n = 0; n < m; n++) index[g.Members[n]] = n;
-                var fint = new Vec3[m];
-                var tint0 = new Vec3[m];   // about the world origin
+                // Spanning tree from the representative; a weld closing a loop shares no load (statically indeterminate).
+                if (g.Root != g.Rep || g.Order.Length != m) FindWeldTree(g);   // [kaynak-obek] found as the group was made
+                Vec3[] subF = g.Force, subT = g.Torque;   // each part's, then with all beyond it; the torques about the world origin
+                var turn = Mat3.FromQuat(g.Q);
+                var back = turn.Transpose();
                 for (int n = 0; n < m; n++)
                 {
                     var b = Bodies[g.Members[n]];
                     var dp = b.Velocity * b.Mass - g.P0[n];
-                    var dl = InertiaWorld(b) * b.AngularVelocity - g.L0[n];
+                    var dl = turn * (g.Own[n] * (back * b.AngularVelocity)) - g.L0[n];
                     var f = (dp - b.StepApplied - b.StepContactImpulse - b.StepJointImpulse) / dt;
                     var t = (dl - b.StepAppliedAngular - b.StepContactAngular - b.StepJointAngular) / dt;
-                    fint[n] = f;
-                    tint0[n] = t + b.Position.Cross(f);
+                    subF[n] = f;
+                    subT[n] = t + b.Position.Cross(f);
                 }
 
-                // Spanning tree from the representative; a weld closing a loop shares no load (statically indeterminate).
-                var parentEdge = new SceneJoint?[m];
-                var parentOf = new int[m];
-                var order = new List<int>(m);
-                var seen = new bool[m];
-                int root = index[g.Rep];
-                seen[root] = true;
-                parentOf[root] = -1;
-                order.Add(root);
-                for (int q = 0; q < order.Count; q++)
-                {
-                    int u = order[q], bu = g.Members[u];
-                    foreach (var j in g.Welds)
-                    {
-                        int other = j.ParentSlot == bu ? j.ChildSlot : j.ChildSlot == bu ? j.ParentSlot : -1;
-                        if (other < 0 || !index.TryGetValue(other, out int v) || seen[v]) continue;
-                        seen[v] = true;
-                        parentOf[v] = u;
-                        parentEdge[v] = j;
-                        order.Add(v);
-                    }
-                }
-
-                var subF = (Vec3[])fint.Clone();
-                var subT = (Vec3[])tint0.Clone();
-                for (int q = order.Count - 1; q > 0; q--)
+                int[] order = g.Order, parentOf = g.Parent;
+                var parentEdge = g.Edge;
+                int reached = g.Reached;
+                for (int q = reached - 1; q > 0; q--)
                 {
                     int v = order[q], u = parentOf[v];
                     subF[u] += subF[v];
@@ -419,7 +616,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.Carried = false;
                 }
 
-                for (int q = 1; q < order.Count; q++)
+                for (int q = 1; q < reached; q++)
                 {
                     int v = order[q];
                     var j = parentEdge[v]!;
