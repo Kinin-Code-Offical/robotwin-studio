@@ -84,10 +84,10 @@ namespace RobotTwin.CoreSim.Automation
             return parts;
         }
 
-        private static (string Hash, List<(string, string)> Parts) Digest(RunState s)
+        private (string Hash, List<(string, string)> Parts) Digest(RunState s)
         {
             var parts = PartsOf(s);
-            var hashes = StateDigest.Of(parts.Select(p => p.Value).ToList());
+            var hashes = StateDigest.Of(parts.Select(p => p.Value).ToList(), NameOf);   // the session's own by name, as the file holds them
             var named = parts.Select((p, i) => (p.Part, StateDigest.Hex(hashes[i]))).ToList();
             return (StateDigest.Hex(StateDigest.Combine(hashes)), named);
         }

@@ -238,5 +238,36 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "sim.restore", "{\"id\":\"after\"}");
             Assert.Equal(there, Poses(s));
         }
+
+        private sealed class Registry
+        {
+            public static readonly Registry Shared = new Registry();
+            public readonly List<string> Types = new List<string>();
+        }
+
+        private sealed class Run
+        {
+            public Registry Uses = Registry.Shared;
+            public double Own = 1;
+        }
+
+        /// <summary>
+        /// What a run uses but does not hold (a type's single instance, like the process's behaviour registry that scripts and
+        /// plugins fill as they load) is counted by where it is kept, not by what it holds now: another session that registers
+        /// a type leaves the run's digest as it was. Read whole, a checkpoint's hash and its restore's parted now and then.
+        /// </summary>
+        [Fact]
+        public void ADigestCountsWhatTheRunHoldsOnly()
+        {
+            var run = new Run();
+            string Of(object o) => StateDigest.Hex(StateDigest.Of(new object?[] { o })[0]);
+            string before = Of(run);
+            Registry.Shared.Types.Add("script:Fan");
+            Assert.Equal(before, Of(run));
+            Assert.True(StateDiff.Of(run, new Run(), "run", 0).Equal);
+            run.Own = 2;   // the run's own still counts
+            Assert.NotEqual(before, Of(run));
+            Assert.False(StateDiff.Of(run, new Run(), "run", 0).Equal);
+        }
     }
 }

@@ -341,6 +341,20 @@ namespace RobotTwin.CoreSim.Automation
             return found;
         }
 
+        /// <summary>
+        /// What the run uses but does not hold (a type's single instance, the session's part library): where it is kept, not
+        /// what it holds now. Others change it as they go (scripts and plugins fill the process's behaviour registry) while the
+        /// run stands still, and a checkpoint keeps it as itself; null for the run's own.
+        /// </summary>
+        internal static string? KeptName(object o, Type t, Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> singles)
+        {
+            if (t.IsValueType) return null;
+            if (t == typeof(Design.PartLibrary)) return "library";
+            return Locate(o, t, singles) is { } at
+                ? at.Field.DeclaringType!.FullName + "." + at.Field.Name + "#" + at.Index.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : null;
+        }
+
         /// <summary>A <see cref="Lazy{T}"/>'s value once it has been made (null before, or for anything else).</summary>
         internal static object? LazyValue(object v)
         {
@@ -505,10 +519,13 @@ namespace RobotTwin.CoreSim.Automation
     {
         private readonly Dictionary<object, byte[]> _memo = new Dictionary<object, byte[]>(StateCopy.Same.Instance);
         private readonly HashSet<object> _open = new HashSet<object>(StateCopy.Same.Instance);
+        private readonly Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> _singles = new Dictionary<Type, Dictionary<object, (FieldInfo, int)>>();
+        private Func<object, string?>? _name;
         private static readonly byte[] Null = { 0 }, Cycle = { 1 };
 
         /// <summary>The digest of each value, the roots in their order; deep graphs on a thread with room for them.</summary>
-        public static List<byte[]> Of(IReadOnlyList<object?> roots)
+        /// <param name="name">what the state names rather than holds (the session, its host): counted by that name</param>
+        public static List<byte[]> Of(IReadOnlyList<object?> roots, Func<object, string?>? name = null)
         {
             List<byte[]>? result = null;
             Exception? failed = null;
@@ -516,7 +533,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 try
                 {
-                    var d = new StateDigest();
+                    var d = new StateDigest { _name = name };
                     result = roots.Select(r => d.Hash(r)).ToList();
                 }
                 catch (Exception ex)
@@ -548,6 +565,7 @@ namespace RobotTwin.CoreSim.Automation
             if (o is MemberInfo m) return Sha(Encoding.UTF8.GetBytes((m.DeclaringType?.FullName ?? string.Empty) + "::" + m.Name), 4);
             if (o is System.Text.Json.Nodes.JsonNode json) return Sha(Encoding.UTF8.GetBytes(json.ToJsonString()), 6);   // its text, not how it is held
             if (StateCopy.WallClock(t) || StateCopy.Refused(t) || o is Assembly || o is Module) return Sha(Encoding.UTF8.GetBytes(t.FullName ?? t.Name), 5);
+            if (!t.IsValueType && (_name?.Invoke(o) ?? StateCopy.KeptName(o, t, _singles)) is { } kept) return Sha(Encoding.UTF8.GetBytes(kept), 7);
             bool boxed = t.IsValueType;
             if (!boxed)
             {
@@ -596,7 +614,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // a hash set's (or a concurrent dictionary's) order follows its keys' hash codes: its items in an order of
                 // their own (what they hold near the surface), so the walk meets everything else in the same order too
-                var items = Canonical(Entries(o));
+                var items = Canonical(Entries(o), _singles);
                 sha.AppendData(BitConverter.GetBytes(items.Count));
                 foreach (var x in items) sha.AppendData(Hash(x));
                 return;
@@ -659,11 +677,11 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>An unordered collection's items in an order of their own: by what they hold near the surface.</summary>
-        internal static List<object?> Canonical(IEnumerable<object?> items) =>
-            items.Select((x, i) => (x, Key: Hex(Shallow(x, 3)), i)).OrderBy(e => e.Key, StringComparer.Ordinal).ThenBy(e => e.i).Select(e => e.x).ToList();
+        internal static List<object?> Canonical(IEnumerable<object?> items, Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> singles) =>
+            items.Select((x, i) => (x, Key: Hex(Shallow(x, 3, singles)), i)).OrderBy(e => e.Key, StringComparer.Ordinal).ThenBy(e => e.i).Select(e => e.x).ToList();
 
         /// <summary>A digest of an object's plain values a few references deep (a reference further down: its type).</summary>
-        private static byte[] Shallow(object? o, int depth)
+        private static byte[] Shallow(object? o, int depth, Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> singles)
         {
             using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             void Add(object? x, int d)
@@ -679,6 +697,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (x is string s) sha.AppendData(Encoding.UTF8.GetBytes(s));
                 else if (x is System.Text.Json.Nodes.JsonNode json) sha.AppendData(Encoding.UTF8.GetBytes(json.ToJsonString()));
                 else if (t.IsPrimitive || t.IsEnum) sha.AppendData(Prim(x));
+                else if (StateCopy.KeptName(x, t, singles) is { } kept) sha.AppendData(Encoding.UTF8.GetBytes(kept));
                 else if (d <= 0 || x is Delegate || x is MemberInfo || StateCopy.Refused(t) || StateCopy.WallClock(t)) return;
                 else if (x is Array a)
                 {
@@ -756,6 +775,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The fields (type.field) where the differences are.</summary>
         public readonly HashSet<string> Fields = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<(object, object)> _seen = new HashSet<(object, object)>(new PairSame());
+        private readonly Dictionary<Type, Dictionary<object, (FieldInfo Field, int Index)>> _singles = new Dictionary<Type, Dictionary<object, (FieldInfo, int)>>();
 
         private sealed class PairSame : IEqualityComparer<(object, object)>
         {
@@ -834,6 +854,14 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (a is MemberInfo || StateCopy.WallClock(t) || StateCopy.Refused(t) || a is Assembly || a is Module) return;
+            if (ReferenceEquals(a, b)) return;   // one object both sides hold: kept, not the run's
+            string? keptA = StateCopy.KeptName(a, t, _singles), keptB = StateCopy.KeptName(b, t, _singles);
+            if (keptA != null || keptB != null)
+            {
+                if (keptA != keptB) Differ(at, keptA ?? Text(a), keptB ?? Text(b), double.PositiveInfinity);
+                return;
+            }
+
             if (a is System.Text.Json.Nodes.JsonNode ja)
             {
                 string sa = ja.ToJsonString(), sb = ((System.Text.Json.Nodes.JsonNode)b).ToJsonString();
@@ -874,8 +902,8 @@ namespace RobotTwin.CoreSim.Automation
             if (StateDigest.Collection(t))
             {
                 bool unordered = StateDigest.Unordered(t);
-                var xa = unordered ? StateDigest.Canonical(StateDigest.Entries(a)) : StateDigest.Entries(a).ToList();
-                var xb = unordered ? StateDigest.Canonical(StateDigest.Entries(b)) : StateDigest.Entries(b).ToList();
+                var xa = unordered ? StateDigest.Canonical(StateDigest.Entries(a), _singles) : StateDigest.Entries(a).ToList();
+                var xb = unordered ? StateDigest.Canonical(StateDigest.Entries(b), _singles) : StateDigest.Entries(b).ToList();
                 if (xa.Count != xb.Count)
                     Differ(new Path { Up = at, Step = ".Count" }, xa.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), xb.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), double.PositiveInfinity);
                 for (int i = 0; i < Math.Min(xa.Count, xb.Count); i++)
