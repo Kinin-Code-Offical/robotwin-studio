@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Tests
                     var d = (JsonArray)r["diagnostics"]!;
                     if (!Esp32SketchCompiler.IsToolchainAvailable)
                     {
-                        Assert.Contains("MSVC", (string)d[0]!["message"]!);   // no compiler here: the sentence says so
+                        Assert.Contains(Esp32SketchCompiler.MissingToolchain.English, (string)d[0]!["message"]!);   // no compiler here: the sentence says what is missing (MSVC, g++, its 32-bit libraries)
                         return;
                     }
 
