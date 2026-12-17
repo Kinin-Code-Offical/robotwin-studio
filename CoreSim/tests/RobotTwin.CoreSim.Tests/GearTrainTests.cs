@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Tests
                     ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("≈0; ≈0"));
             Assert.InRange(ratio / product, 0.9999, 1.0001);
             Assert.True(swing < 1e-3, "the train runs steady");
-            Assert.True(slip < 5e-3, "the teeth do not slip");
+            Assert.True(slip < 1e-5, "the teeth do not slip: a rigid mesh holds its ratio in angle too");
             Assert.InRange(torque / expected, 0.99, 1.01);
             Assert.Equal(count > 2 ? 1 : 0, scene.CouplingChains);   // a single mesh is solved on its own
         }

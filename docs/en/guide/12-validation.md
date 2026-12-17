@@ -97,7 +97,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:scale.pendulum-->1 / 10 / 100 g, a 30 cm rod pendulum (5°): period; how far its hinge opens | 897.69 / 283.88 / 89.769 ms; 0 | 897.67 / 283.89 / 89.769 ms; 0.0 / 0.0 / 0.0 µm | — | at most 0 % | ±1 %; 6 µm |
 | <!--v:scale.ruler-->1 / 10 g, a 300 × 25 × 2 mm steel ruler bending under its own weight: root stress; tip sag | 10.40 / 103.96 MPa; 1.170 / 11.696 mm | 10.37 / 103.64 MPa; 1.164 / 11.627 mm | — | −0.3 %; −0.6 % | ±3 % |
 | <!--v:mech.repeat-->The same scene 100 times, 0.16 s (towers toppling in islands, six cables stepped side by side, water poured into a glass): the whole state | all alike | all 100 alike, bit for bit | 0 | — | no difference |
-| <!--v:mech.gear-train-->A 100-gear train (20 and 40 teeth in turn, each mesh 98 % efficient), 2 s: last gear's speed / product of the ratios; motor torque / (load·0.5 / 0.98⁹⁹); the last gear's angle parting from the ratio | 1; 1; 0 | 1.0000; 1.0000; 0.21 % of its turn | — | ≈0; ≈0 | ±10⁻⁴; ±1 %; 0.5 % (12 % solved mesh by mesh) |
+| <!--v:mech.gear-train-->A 100-gear train (20 and 40 teeth in turn, each mesh 98 % efficient), 2 s: last gear's speed / product of the ratios; motor torque / (load·0.5 / 0.98⁹⁹); the last gear's angle parting from the ratio | 1; 1; 0 | 1.0000; 1.0000; 0.00 % of its turn | — | ≈0; ≈0 | ±10⁻⁴; ±1 %; 0.5 % (12 % solved mesh by mesh) |
 | <!--v:mech.rotor-swing-->An unbalanced rotor (0.5 kg disc, 10 g at 50 mm off its axis) in a 2 kg frame on a sprung, damped slider (10 Hz, 5 %): the frame's swing at ω/ωn = 0.5 / 1 / 2 | 0.0663 / 1.9920 / 0.2650 mm | 0.0662 / 1.9905 / 0.2645 mm | — | −0.05 / −0.08 / −0.19 % | ±1 % |
 | <!--v:mech.rotor-work-->The same rotor, the last second of the steady swing: the motor's work / what the damper takes | 1 | 0.9990 / 0.9992 / 0.9992 | — | — | ±1 % |
 | <!--v:mech.rotor-offset-->A disc spinning free on a frictionless hinge, its centre of mass 1 mm off the axis, 1 s at 500 / 2000 rad/s (0.5 ms substep): energy | conserved | 0.0000 / −0.0003 % | — | — | ±0.1 % |
@@ -213,7 +213,7 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.002 / 0.000 mm | — |
 | <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.810° | — |
 | <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.00 / 0.00 / 0.000 mm | — |
-| <!--v:rest.gears-minute-->Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 18.9 / 7.9 mrad | — |
+| <!--v:rest.gears-minute-->Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 0.0 / 0.0 mrad | — |
 
 Every other block of the stack is 2 mm off centre, so no interface is symmetric. Whether a contact sticks or slides is decided from the motion at the start of the step: the velocity the step's own forces add (gravity along a slope, a push) is what static friction is there to cancel. The limits of taller stacks and coarser steps are in the validity range of the [Mechanics](../physics/02-mechanics.md) chapter.
 
@@ -372,7 +372,7 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:heat.resistor-->A 10 Ω 2 W resistor (its own 15 × 5 mm, 2 g body) on 4×AA, still air, 600 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W); its world body 147.9 °C | 148.2 °C | 148.0 °C | −0.3 K | −0.2 % (of the rise) | −5 / +3 % |
 | <!--v:heat.resistor-block-->The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's (its 15 × 5 mm face takes the block's heat slowly) | 29.63 °C | 29.63 °C | 0 K | — | ±0.5 K |
 | <!--v:heat.resistor-draught-->The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (55.9 K / 125.1 K); its body sheds a third of 1/R_th from its surface in still air (Churchill and Chu, 14 W/m²K with radiation over 350 mm²), its leads the rest, and at 4 m/s that surface's h is 94 W/m²K (Churchill and Bernstein) | 0.46 | 0.50 | +0.04 | — | 0.35–0.8 |
-| <!--v:heat.resistor-prop-->A 10 Ω 2 W resistor (its own AXIAL-800 body) in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.78…11.6 m/s; 1 | 9.76 m/s; 38.65 / 38.70 K | — | −0.1 % | v_i…2·v_i; ±3 % (still air 73.40 K) |
+| <!--v:heat.resistor-prop-->A 10 Ω 2 W resistor (its own AXIAL-800 body) in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.78…11.6 m/s; 1 | 9.76 m/s; 38.64 / 38.70 K | — | −0.1 % | v_i…2·v_i; ±3 % (still air 73.40 K) |
 | <!--v:heat.cell-resistance-->An 18650 (Li-ion, 50 mΩ at 25 °C) into 2 Ω: its resistance at 0 °C / at −10 °C / at 45 °C over 25 °C's (DC resistance of lithium-ion cells: about ×2, ×3–4 and ×0.6–0.8) | ~2; 3–4; 0.6–0.8 | 2.21; 3.26; 0.62 | — | — | 1.8–2.6; 3.0–4.0; 0.55–0.8 |
 | <!--v:heat.cell-warms-->A 3 Ah lithium-ion cell under 7 A in a −10 °C room, 5 min: its own warming / its resistance after over before | warms; falls | +15.2 K; 0.57 | — | — | > 5 K; < 0.8 |
 | <!--v:heat.cell-cutoff-->The same cell with 15 % of its charge left into 10 Ω: at 25 °C / at −10 °C (it delivers 82 % of its charge there, the last 18 % held back) / warmed back to 25 °C | delivers; cuts; delivers | 3.587 V; 0.000 V; 3.587 V | — | — | > 3.4 V; < 0.1 V; > 3.4 V |
@@ -546,7 +546,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.start-mass-->Mass of the water in the glass when the world starts (ρV, at the room's 25 °C: ρ 997.05 kg/m³) | 192.45 g | 192.45 g | 0 g | ≈0 % | ±0.01 % |
 | <!--v:liquid.section-total-->A tap pours 30 mL into a glass through a measuring section: the mass that crossed it against what the tap gave | 29.90 g | 29.90 g | 0 g | ≈0 % | ±2 % |
 | <!--v:liquid.glass-holds-->The same: the mass the glass holds | 29.90 g | 29.90 g | 0 g | ≈0 % | −3 % … 0 |
-| <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 13.8 mm/s / 1.03 % | — | — | < 30 mm/s / < 2 % |
+| <!--v:liq.start-rest-->Water in the glass 0.2 s after the start: rms speed / compression | 0 / 0 | 14.0 mm/s / 1.07 % | — | — | < 30 mm/s / < 2 % |
 | <!--v:liquid.source-2-->A 6 mL source (60 °C water, a tap's face 20 × 20 mm) at 2 mm particles: volume given | 6.000 mL | 6.000 mL | 0 mL | +0.01 % | ±½ particle |
 | <!--v:liquid.source-3-->The same at 3 mm particles | 6.000 mL | 5.990 mL | −0.010 mL | −0.17 % | ±½ particle |
 | <!--v:liquid.source-4-->The same at 4 mm particles | 6.000 mL | 5.977 mL | −0.023 mL | −0.39 % | ±½ particle |
@@ -826,7 +826,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.free-fall-->A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31929 s (+0.003 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
 | <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1088 s (−0.03 %) |
 | <!--v:bench.hydraulic-->A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
-| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.73, 1.79, 2.61 s; 19°, 28°, 59° |
+| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.74, 1.79, 2.52 s; 19°, 28°, 59° |
 | <!--v:bench.pushed-block-->A 1 kg steel block pushed with 5 N, μ = 0.3 | a = F/m − μ·g: 0.2 m in 0.44097 s | 0.4407 s (−0.05 %) |
 | <!--v:bench.incline-->A block on two 30° ramps: frictionless and μ = 0.2 | a = g·(sin θ − μ·cos θ): 0.4 m in 0.40386 and 0.49954 s | 0.4036 s (−0.05 %); 0.4993 s (−0.04 %) |
 | <!--v:bench.rolling-sphere-->A 1 kg Ø50 mm steel ball pushed with 5 N | a = F/(1.4·m): 0.3 m in 0.40988 s (rolling resistance up to +0.2 %) | 0.4100 s (+0.04 %) |

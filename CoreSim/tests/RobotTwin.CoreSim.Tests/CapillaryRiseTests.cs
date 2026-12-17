@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Tests
             double law = 2 * LiquidKind.Water.SurfaceTension * Math.Cos(angle * Math.PI / 180) / (998.2 * 9.80665) * (1 / 3e-3 - 1 / 9e-3);
             double level = Apart(material, 0), above = Apart(material, 6e-3);
             _out.WriteLine($"{material} ({angle}°): {level * 1000:F2} mm apart from level, {above * 1000:F2} from 6 mm; by Jurin's law {law * 1000:F2}");
-            ValidationRecord.Row("liquid.capillary-" + material, law * 1000, (level + above) * 500, "mm", 2, 0);
+            ValidationRecord.Row(material == "glass" ? "liquid.capillary-glass" : "liquid.capillary-ptfe", law * 1000, (level + above) * 500, "mm", 2, 0);
             Assert.InRange((level + above) / 2 - law, -1.2e-3, 1.2e-3);
             Assert.InRange(above - level, -1.8e-3, 1.8e-3);   // (5.1 and 4.1 mm as the pulls lay)
         }

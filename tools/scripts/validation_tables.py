@@ -74,7 +74,8 @@ _sources = []
 
 
 def slow_test(rid):
-    """Whether the test that records rid is one of the slow ones: its id quoted in a test whose attributes carry SLOW."""
+    """Whether the test that records rid is one of the slow ones: its id quoted in a test whose attributes, or whose
+    class's, carry SLOW."""
     if not _sources:
         for folder in TESTS:
             for base, dirs, names in os.walk(os.path.join(ROOT, folder)):
@@ -91,6 +92,9 @@ def slow_test(rid):
                 start = max(text.rfind('\n\n', 0, fact), text.rfind('}', 0, fact))
                 if SLOW in text[start:text.find('{', fact)]:
                     return True
+            owner = text.rfind(' class ', 0, at)
+            if owner >= 0 and SLOW in text[max(text.rfind('\n\n', 0, owner), text.rfind('}', 0, owner), 0):owner]:
+                return True
             at = text.find(quoted, at + 1)
     return False
 

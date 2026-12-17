@@ -157,8 +157,8 @@ namespace RobotTwin.CoreSim.Tests
             ValidationRecord.Cells("rest.gears-minute", ValidationRecord.Cell.Of("0"),   // [d21-1b]
                 ValidationRecord.Text("{0} / {1} mrad", "{0} / {1} mrad", ValidationRecord.Num(early * 1e3, "0.0"), ValidationRecord.Num(late * 1e3, "0.0")), ValidationRecord.Cell.Of("—"));
             Assert.True(turned > 100, "it turned");
-            Assert.True(late <= early, "the slip does not pile up: the start's jolt is the most it is off");
-            Assert.True(late < 0.01, "within ten milliradians (the meshes' give under the load) over the last ten seconds");
+            Assert.True(late <= early + 1e-9, "the slip does not pile up: the start's jolt is the most it is off");
+            Assert.True(late < 1e-5, "within ten microradians over the last ten seconds: a rigid mesh gives nothing under the load");
         }
     }
 }
