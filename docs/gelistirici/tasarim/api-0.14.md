@@ -239,7 +239,7 @@ Yol haritasında: `termal-kamera` (P2).
 
 ### Gerçek fiziksel checkpoint {#gercek-checkpoint}
 
-Tasarımı 0.13'te (`api-0.13.md#gercek-checkpoint`). Uygulama sırası: katı gövdeler, eklemler, rastgele üreteçler, bekleyen komutlar
+Tasarımı 0.13'te (`api-0.13.md#gercek-checkpoint`). 17 Aralık: bellekte yapıldı, alt sistem başına kod yerine bütün durumun kopyasıyla (oradaki "Uygulamada değişen"). İlk tasarımdaki uygulama sırası: katı gövdeler, eklemler, rastgele üreteçler, bekleyen komutlar
 (ilk aşama, bit bit devam testiyle); sonra devre, mikrodenetleyici belleği, ısı, sıvı, kablo, kumaş, plastik.
 Her alt sistem `ICheckpointable {Save(BinaryWriter), Load(BinaryReader)}`.
 

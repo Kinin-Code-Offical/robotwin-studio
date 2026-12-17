@@ -55,7 +55,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Bir geçmenin sınırları, bir ölçü zincirinin boşluğu (en kötü durum, RSS, Monte Carlo, ısıl genleşme), bir vidanın ön yükü, bir temasın ısı iletkenliği | `assembly.fit`, `assembly.tolerance`, `assembly.bolt`, `assembly.contact` | `assembly_fit`, `assembly_tolerance`, `assembly_bolt`, `assembly_contact` |
 | Tek çağrıda etki edip gözlemek | `actions` ve `observe` ile `sim.step` | `sim_step` |
 | Sensör okumak (kamera resim olarak), eyleyici sürmek | `sensor.read`, `actuator.set`, `pin.write` | `sensor_read`, `sim_actuator` |
-| Aynı noktadan başka bir yol denemek | `sim.snapshot`, `sim.restore` (bit bit) | `checkpoint_save`, `checkpoint_restore` |
+| Aynı noktadan başka bir yol denemek | `sim.checkpoint`, `sim.checkpoint_restore` (bit bit, milisaniyelerde), `sim.checkpoint_diff` | `checkpoint_save`, `checkpoint_restore`, `checkpoint_diff` |
 | Gerçek robot için eğitmek: kütleler ve sürtünme her bölümde yeniden çekilir | `world.reset {randomize: {mass, friction}}` | `sim_reset` |
 | Olayları yoklamadan duymak | `events.subscribe` (adımlar sürerken itilir), `events.poll` | `sim_events` |
 | Bir koşuyu kaydedip her kanalını okumak | `analysis.run`, `analysis.channels`, `analysis.channel` | `analysis_run`, `analysis_channels`, `analysis_plot` |

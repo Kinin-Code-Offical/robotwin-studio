@@ -74,6 +74,8 @@ namespace RobotTwin.CoreSim.Automation
             // [snapshot] an edit builds the world again from its start: the load a snapshot keeps holds it (made again, it doubled)
             "world.edit", "world.links", "project.map", "load.list", "breaks.list", "region.set",   // [mesh-bolge] region.set builds it again as world.edit does
             "sim.status", "sim.cancel", "sim.snapshot", "sim.restore", "sim.snapshots", "sim.forget", "events.codes",
+            // [gercek-checkpoint] a checkpoint holds the journal as it was; a restore puts that one back
+            "sim.checkpoint", "sim.checkpoint_restore", "sim.checkpoint_diff", "sim.checkpoints", "sim.checkpoint_forget",
             "events.subscribe", "events.unsubscribe", "render.frame", "experiment.run", "experiment.optimize", "project.diff",
             // [d12-6] the circuit draft is not the run: building it again on a restore would build it twice
             "circuit.new", "circuit.open", "circuit.edit", "circuit.netlist", "circuit.save", "circuit.run",
@@ -102,34 +104,7 @@ namespace RobotTwin.CoreSim.Automation
                 string id = J.ReqStr(p, "id");
                 if (!_snapshots.TryGetValue(id, out var snap)) throw ApiException.Missing("snapshot", id);
                 var watch = Stopwatch.StartNew();
-                _replaying = true;
-                try
-                {
-                    Load((JsonObject)snap.Load.DeepClone(), snap.File);
-                    Fresh();   // [api-0.13] nothing of the run after the snapshot: no command on its way, no latency
-                    _undo.Clear();   // [api-atomik] the replayed calls build the snapshot's own undo history again
-                    _redo.Clear();
-                    _journal.Clear();
-                    foreach (var (method, prm) in snap.Calls)
-                    {
-                        try
-                        {
-                            Call(method, (JsonObject?)prm?.DeepClone());
-                        }
-                        catch (ApiException)
-                        {
-                            // it failed the same way the first time, having changed what it changed then (data.time)
-                        }
-
-                        _journal.Add((method, (JsonObject?)prm?.DeepClone()));
-                    }
-                }
-                finally
-                {
-                    _replaying = false;
-                }
-
-                _published = R.EventCount;   // what the calls made again raised was heard the first time
+                RestoreSnapshot(snap);
                 return new JsonObject { ["id"] = id, ["time"] = J.N(R.Time), ["calls"] = snap.Calls.Count, ["took_s"] = J.N(watch.Elapsed.TotalSeconds) };
             });
             Add("sim.snapshots", "→ [{id, time, calls}]", p => new JsonArray(_snapshots.Values.OrderBy(s => s.Taken)
@@ -153,6 +128,39 @@ namespace RobotTwin.CoreSim.Automation
                 return new JsonObject { ["subscribed"] = true, ["codes"] = J.Strs(codes), ["kinds"] = J.Strs(kinds) };
             });
             Add("events.unsubscribe", "→ bool", p => _caller != null && Unsubscribe(_caller));
+        }
+
+        /// <summary>The run as it was at a snapshot: its world loaded again and its calls made again.</summary>
+        private void RestoreSnapshot(Snapshot snap)
+        {
+            _replaying = true;
+            try
+            {
+                Load((JsonObject)snap.Load.DeepClone(), snap.File);
+                Fresh();   // [api-0.13] nothing of the run after the snapshot: no command on its way, no latency
+                _undo.Clear();   // [api-atomik] the replayed calls build the snapshot's own undo history again
+                _redo.Clear();
+                _journal.Clear();
+                foreach (var (method, prm) in snap.Calls)
+                {
+                    try
+                    {
+                        Call(method, (JsonObject?)prm?.DeepClone());
+                    }
+                    catch (ApiException)
+                    {
+                        // it failed the same way the first time, having changed what it changed then (data.time)
+                    }
+
+                    _journal.Add((method, (JsonObject?)prm?.DeepClone()));
+                }
+            }
+            finally
+            {
+                _replaying = false;
+            }
+
+            _published = R.EventCount;   // what the calls made again raised was heard the first time
         }
 
         /// <summary>[api-anlik] A connection that went away hears nothing more.</summary>

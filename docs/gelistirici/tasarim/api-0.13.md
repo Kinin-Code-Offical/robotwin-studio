@@ -87,7 +87,9 @@ Durum: yapıldı.
 
 Yol haritasında: `gercek-checkpoint` (0.13, P1). Anlık görüntü komutları baştan oynatmak yerine durumun kendisini tutar: gövdeler ve hızlar, eklemler, kondansatör gerilimleri ve bobin akımları, mikrodenetleyici belleği, sıcaklık alanları, sıvı parçacıkları, plastik şekil değiştirme, kablolar, rastgele sayı üreteçleri, bekleyen komutlar. Durum özeti (hash) ve iki durumun sayısal karşılaştırması; aynı andan dallanan deneyler. Bitti: geri yüklenen durumdan devam, baştan oynatmayla bit bit aynı.
 
-Durum: tasarım, onayınızı bekliyor.
+Durum: bellekte yapıldı (17 Aralık); `.rwstate` dosyası ve `experiment.run`'ın `from_checkpoint`'i kalan.
+
+**Uygulamada değişen.** Alt sistem başına `IStateful` yerine koşucunun eriştiği her nesne bütünüyle kopyalanır (`StateCopy`): böylece bir alt sistem yeni bir alan edindiğinde checkpoint geride kalmaz. Dizgiler, türler, alanı olmayan nesneler ve bir türün kendi statik alanlarında tuttuğu tekiller paylaşılır; kapanışlar kopyalanan hedefleriyle yeniden kurulur; kimliğe göre anahtarlanmış sözlükler sıralarıyla yeniden doldurulur. Yerel tutamaç, iş parçacığı ya da süren bir `Task` tutan koşu günlükten oynatılır (`replayed`). Özet, her değerin SHA-256'sı; duvar saati ölçümleri (adım süreleri, ayrılan bayt, yan yana çözme kararının ölçüleri) ve adım içi geçici tamponlar dışarıda. `parts`, koşucunun üyeleri ve `session`'dır.
 
 **Bugün.** `sim.snapshot` ve `sim.restore` dünyayı baştan yükleyip o ana kadarki çağrıları yeniden oynatır (günlük). Uzun bir koşuda restore koşunun kendisi kadar sürer.
 

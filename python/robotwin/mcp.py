@@ -326,15 +326,15 @@ TOOLS: List[Tool] = [
          lambda sim, a: (sim.call("circuit.save", path=a["save"]) if a.get("save") else None,
                          sim.call("circuit.run", **_pick(a, "seed", "firmware", "ambient")))[1]),
     Tool("save_state", "Save the run",
-         "Keeps the run as it is now under a name (or a new id): restore_state brings it back to the bit, the boards' "
-         "firmware, the physics and everything else, to try another way from the same point.",
+         "Keeps the run's state as it is now under a name (or a new id): restore_state brings it back to the bit, the "
+         "boards' firmware, the physics and everything else, to try another way from the same point. Answers its digest.",
          _schema({"name": {"type": "string"}}),
-         lambda sim, a: sim.call("sim.snapshot", **_pick(a, "name"))),
+         lambda sim, a: sim.call("sim.checkpoint", **_pick(a, "name"))),
     Tool("restore_state", "Go back to a saved run",
-         "Brings the run back to a save_state: the world loaded again and every call since made again (the simulation is "
-         "deterministic), so it takes as long as getting there did.",
+         "Brings the run back to a save_state in the time a copy takes, however long the run went (a run that holds "
+         "something outside the program, an ESP32's native fast mode, makes its calls again: replayed).",
          _schema({"id": {"type": "string"}}, ["id"]),
-         lambda sim, a: sim.call("sim.restore", **_pick(a, "id"))),
+         lambda sim, a: sim.call("sim.checkpoint_restore", **_pick(a, "id"))),
     Tool("run_experiment", "Run a designed experiment",
          "Runs the loaded world for every combination of the factors, each with its seeded repeats, from its start, and "
          "judges each run by the metrics' criteria. spec: {name, duration (s), sample_interval (s), repeats, seed, "
@@ -450,7 +450,7 @@ _DOMAIN_NAMES = {
     "run_circuit": "circuit_run", "build_firmware": "firmware_build", "run_experiment": "experiment_run",
     "optimize_design": "optimization_run", "call": "api_call",
 }
-_CALLS = {'load_world': ['world.load'], 'list_parts': ['parts.list'], 'edit_world': ['world.edit'], 'describe_world': ['world.describe'], 'step': ['sim.step'], 'status': ['sim.status'], 'reset': ['world.reset'], 'get_pose': ['object.get_pose'], 'read_sensors': ['sensor.read'], 'render_view': ['render.frame'], 'run_analysis': ['analysis.run'], 'list_channels': ['analysis.channels'], 'plot_channels': ['analysis.channel'], 'render_replay': ['analysis.frame'], 'solver_profile': ['sim.profile'], 'compare_versions': ['project.diff'], 'build_circuit': ['circuit.new', 'circuit.edit', 'circuit.netlist'], 'run_circuit': ['circuit.save', 'circuit.run'], 'save_state': ['sim.snapshot'], 'restore_state': ['sim.restore'], 'run_experiment': ['experiment.run'], 'build_firmware': ['firmware.build'], 'optimize_design': ['experiment.optimize'], 'replay_video': ['analysis.video'], 'export_report': ['analysis.export'], 'compare_recording': ['analysis.compare'], 'run_summary': ['analysis.summary'], 'analysis_report': ['analysis.report'], 'set_actuator': ['actuator.set'], 'events': ['events.poll'], 'call': ['*']}
+_CALLS = {'load_world': ['world.load'], 'list_parts': ['parts.list'], 'edit_world': ['world.edit'], 'describe_world': ['world.describe'], 'step': ['sim.step'], 'status': ['sim.status'], 'reset': ['world.reset'], 'get_pose': ['object.get_pose'], 'read_sensors': ['sensor.read'], 'render_view': ['render.frame'], 'run_analysis': ['analysis.run'], 'list_channels': ['analysis.channels'], 'plot_channels': ['analysis.channel'], 'render_replay': ['analysis.frame'], 'solver_profile': ['sim.profile'], 'compare_versions': ['project.diff'], 'build_circuit': ['circuit.new', 'circuit.edit', 'circuit.netlist'], 'run_circuit': ['circuit.save', 'circuit.run'], 'save_state': ['sim.checkpoint'], 'restore_state': ['sim.checkpoint_restore'], 'run_experiment': ['experiment.run'], 'build_firmware': ['firmware.build'], 'optimize_design': ['experiment.optimize'], 'replay_video': ['analysis.video'], 'export_report': ['analysis.export'], 'compare_recording': ['analysis.compare'], 'run_summary': ['analysis.summary'], 'analysis_report': ['analysis.report'], 'set_actuator': ['actuator.set'], 'events': ['events.poll'], 'call': ['*']}
 for _t in TOOLS:
     _t.calls = list(_CALLS[_t.name])
     if _DOMAIN_NAMES[_t.name] != _t.name:
@@ -503,7 +503,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("geometry_mass", "geometry.mass", "Mass, centre of mass and inertia", True),
     ("geometry_raycast", "geometry.raycast", "Cast a ray into the world", True),
     ("sim_run_until", "sim.run_until", "Run until a condition or an event", False),
-    ("checkpoint_list", "sim.snapshots", "List the saved runs", True),
+    ("checkpoint_list", "sim.checkpoints", "List the saved runs", True),
+    ("checkpoint_diff", "sim.checkpoint_diff", "Two saved runs (or one and now) value by value", True),
     ("sensor_record", "sensors.record", "Record sensors on one clock with the ground truth", False),
     ("analysis_query", "analysis.query", "Ask a recorded channel", True),
     ("analysis_findings", "analysis.findings", "What happened in a recorded run", True),

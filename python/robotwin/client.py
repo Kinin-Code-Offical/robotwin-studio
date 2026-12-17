@@ -157,6 +157,19 @@ class RobotWinClient:
         simulation is deterministic), so it takes as long as getting there did. {id, time, calls, took_s}."""
         return self.call("sim.restore", id=snapshot)
 
+    def checkpoint(self, name: Optional[str] = None) -> dict:
+        """Keeps the run's state itself: ``checkpoint_restore`` brings it back in the time a copy takes. {id, time, hash,
+        parts, replayed} (replayed: the run holds something outside the program and is kept by its calls)."""
+        return self.call("sim.checkpoint", name=name)
+
+    def checkpoint_restore(self, checkpoint: str) -> dict:
+        """The run back at ``checkpoint(...)``; it goes on to the bit as it did from there. {id, time, hash, took_s}."""
+        return self.call("sim.checkpoint_restore", id=checkpoint)
+
+    def checkpoint_diff(self, a: str, b: str = "now", tolerance: float = 0) -> dict:
+        """Two checkpoints (or one and ``"now"``) value by value: {equal, parts: {part: {equal, max_abs, first}}}."""
+        return self.call("sim.checkpoint_diff", a=a, b=b, tolerance=tolerance)
+
     def subscribe(self, codes: Optional[Sequence[str]] = None, kinds: Optional[Sequence[str]] = None,
                   callback: Optional[Callable[[dict], None]] = None) -> dict:
         """Events pushed while steps run, without polling: ``callback({"time", "events"})`` as each batch arrives, or kept

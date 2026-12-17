@@ -55,7 +55,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | A fit's limits, a dimension chain's gap (worst case, RSS, Monte Carlo, thermal growth), a screw's preload, a contact's heat conductance | `assembly.fit`, `assembly.tolerance`, `assembly.bolt`, `assembly.contact` | `assembly_fit`, `assembly_tolerance`, `assembly_bolt`, `assembly_contact` |
 | Act and observe in one call | `sim.step` with `actions` and `observe` | `sim_step` |
 | Read sensors (a camera as a picture) and drive actuators | `sensor.read`, `actuator.set`, `pin.write` | `sensor_read`, `sim_actuator` |
-| Try another way from the same point | `sim.snapshot`, `sim.restore` (to the bit) | `checkpoint_save`, `checkpoint_restore` |
+| Try another way from the same point | `sim.checkpoint`, `sim.checkpoint_restore` (to the bit, in milliseconds), `sim.checkpoint_diff` | `checkpoint_save`, `checkpoint_restore`, `checkpoint_diff` |
 | Train for the real robot: masses and friction drawn anew every episode | `world.reset {randomize: {mass, friction}}` | `sim_reset` |
 | Hear events without polling | `events.subscribe` (pushed while steps run), `events.poll` | `sim_events` |
 | Record a run and read every channel | `analysis.run`, `analysis.channels`, `analysis.channel` | `analysis_run`, `analysis_channels`, `analysis_plot` |

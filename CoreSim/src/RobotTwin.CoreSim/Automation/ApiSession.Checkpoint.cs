@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json.Nodes;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// [gercek-checkpoint] Checkpoints that hold the run's state itself, not the calls that led to it: the runner and every
+    /// object it reaches copied whole (<see cref="StateCopy"/>), with the session's part of the run (commands on their way,
+    /// their latency, the noise basis, the undo history, the calls made so far). A restore takes as long as a copy, however
+    /// long the run went; the run goes on from it to the bit as it went on from the checkpoint. A run that holds something
+    /// outside the process (an ESP32's native fast mode, an FMU) is kept as a snapshot is, by its calls, and the answer says
+    /// so (replayed). Each checkpoint has a digest (SHA-256 of the state, part by part) and two can be compared value by value.
+    /// </summary>
+    public sealed partial class ApiSession
+    {
+        /// <summary>At most this many checkpoints are kept (the oldest goes): each holds a whole run.</summary>
+        public const int MaxCheckpoints = 16;
+
+        private readonly Dictionary<string, RunCheckpoint> _checkpoints = new Dictionary<string, RunCheckpoint>(StringComparer.Ordinal);
+        private int _checkpointCount;
+
+        /// <summary>The run's state: the runner and the session's part of the run.</summary>
+        private sealed class RunState
+        {
+            public SimRunner? Runner;
+            public SessionPart Session = new SessionPart();
+        }
+
+        private sealed class SessionPart
+        {
+            public List<(string Method, JsonObject? Params)> Journal = new List<(string, JsonObject?)>();
+            public List<EditState> Undo = new List<EditState>(), Redo = new List<EditState>();
+            public List<(double Due, JsonObject Action)> Pending = new List<(double, JsonObject)>();
+            public double Latency;
+            public Dictionary<SensorSpec, Dictionary<string, double>>? NoiseBase;
+            public object? PhysicalBase;
+            public object? ProfileMark;
+            public TaskTracker? Task;
+            public JsonObject? LoadParams;
+        }
+
+        private sealed class RunCheckpoint
+        {
+            public string Id = string.Empty;
+            public double Time;
+            public DateTime Taken;
+            public RunState? State;        // the copy (never run: a restore copies it again)
+            public Snapshot? Replay;       // a run that could not be copied: its calls
+            public string? ReplayReason;
+            public byte[]? LoadedFile;
+            public string Hash = string.Empty;
+            public List<(string Part, string Hash)> Parts = new List<(string, string)>();
+            public int Objects;
+            public long Bytes;
+        }
+
+        private RunState Live() => new RunState
+        {
+            Runner = Runner,
+            Session = new SessionPart
+            {
+                Journal = _journal, Undo = _undo, Redo = _redo, Pending = _pendingActions, Latency = _actionLatency, NoiseBase = _noiseBase,
+                PhysicalBase = _physicalBase, ProfileMark = _profileMark, Task = _task, LoadParams = _loadParams,
+            },
+        };
+
+        /// <summary>The run's state now, its parts by name (for tests that compare two sessions).</summary>
+        internal List<(string Part, object? Value)> StateParts() => PartsOf(Live());
+
+        private object[] SharedWithRun() => _loadedFile != null ? new object[] { this, _host, _loadedFile } : new object[] { this, _host };
+
+        /// <summary>The state's parts (the runner's members and the session's part) and their digests.</summary>
+        private static List<(string Part, object? Value)> PartsOf(RunState s)
+        {
+            var parts = new List<(string, object?)>();
+            if (s.Runner != null)
+                foreach (var f in StateCopy.FieldsOf(s.Runner.GetType()).Where(f => !StateCopy.Measure(f)))
+                    parts.Add((StateDiff.Name(f), f.GetValue(s.Runner)));
+            parts.Add(("session", s.Session));
+            return parts;
+        }
+
+        private static (string Hash, List<(string, string)> Parts) Digest(RunState s)
+        {
+            var parts = PartsOf(s);
+            var hashes = StateDigest.Of(parts.Select(p => p.Value).ToList());
+            var named = parts.Select((p, i) => (p.Part, StateDigest.Hex(hashes[i]))).ToList();
+            return (StateDigest.Hex(StateDigest.Combine(hashes)), named);
+        }
+
+        private static JsonObject PartsJson(RunCheckpoint c)
+        {
+            var o = new JsonObject();
+            foreach (var (part, hash) in c.Parts) o[part] = hash;
+            return o;
+        }
+
+        private void AddCheckpointMethods()
+        {
+            Add("sim.checkpoint", "{name?} → {id, time, hash, parts, objects, bytes, took_s, replayed} — the run's state itself, to come back to with sim.checkpoint_restore", p =>
+            {
+                var r = R;
+                if (_loadParams == null) throw new ApiException(ApiException.NotLoaded, "Nothing is loaded: call world.load first");
+                string id = J.Str(p, "name") is { Length: > 0 } name ? name : "c" + (++_checkpointCount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var watch = Stopwatch.StartNew();
+                var c = new RunCheckpoint { Id = id, Time = r.Time, Taken = DateTime.UtcNow, LoadedFile = _loadedFile };
+                try
+                {
+                    c.State = StateCopy.Copy(Live(), SharedWithRun(), out var copier);
+                    c.Objects = copier.Objects;
+                    c.Bytes = copier.Bytes;
+                }
+                catch (StateCopy.NotCopyable ex)
+                {
+                    c.State = null;
+                    c.ReplayReason = ex.Message;
+                    c.Replay = new Snapshot
+                    {
+                        Id = id, Time = r.Time, Load = (JsonObject)_loadParams.DeepClone(), File = _loadedFile, Taken = c.Taken,
+                        Calls = _journal.Select(x => (x.Method, (JsonObject?)x.Params?.DeepClone())).ToList(),
+                    };
+                }
+
+                (c.Hash, c.Parts) = Digest(c.State ?? Live());
+                if (_checkpoints.Count >= MaxCheckpoints && !_checkpoints.ContainsKey(id))
+                    _checkpoints.Remove(_checkpoints.Values.OrderBy(x => x.Taken).First().Id);
+                _checkpoints[id] = c;
+                var answer = new JsonObject
+                {
+                    ["id"] = id, ["time"] = J.N(c.Time), ["hash"] = c.Hash, ["parts"] = PartsJson(c), ["objects"] = c.Objects, ["bytes"] = c.Bytes,
+                    ["took_s"] = J.N(watch.Elapsed.TotalSeconds), ["replayed"] = c.State == null,
+                };
+                if (c.ReplayReason != null) answer["replay_reason"] = c.ReplayReason;
+                return answer;
+            });
+            Add("sim.checkpoint_restore", "{id} → {id, time, hash, took_s, replayed} — the run back at its checkpoint, its state itself (or its calls made again)", p =>
+            {
+                string id = J.ReqStr(p, "id");
+                if (!_checkpoints.TryGetValue(id, out var c)) throw ApiException.Missing("checkpoint", id, _checkpoints.Keys);
+                var watch = Stopwatch.StartNew();
+                if (c.State == null)
+                {
+                    RestoreSnapshot(c.Replay!);
+                }
+                else
+                {
+                    _loadedFile = c.LoadedFile;
+                    var s = StateCopy.Copy(c.State, SharedWithRun(), out _);
+                    var old = Runner;
+                    Runner = s.Runner;
+                    if (old != null && !ReferenceEquals(old, Runner)) old.Dispose();
+                    var part = s.Session;
+                    _journal.Clear();
+                    _journal.AddRange(part.Journal);
+                    _undo.Clear();
+                    _undo.AddRange(part.Undo);
+                    _redo.Clear();
+                    _redo.AddRange(part.Redo);
+                    _pendingActions.Clear();
+                    _pendingActions.AddRange(part.Pending);
+                    _actionLatency = part.Latency;
+                    _noiseBase = part.NoiseBase;
+                    _physicalBase = ((WorldRunner Runner, Dictionary<string, (double Built, double? Own)> Masses, double Friction)?)part.PhysicalBase;
+                    _profileMark = ((double Sim, double Wall, Dictionary<string, double> Seconds, long Substeps, long Newton, Dictionary<string, double> Phases, long SceneSubsteps, Dictionary<string, long> Bytes)?)part.ProfileMark;
+                    _task = part.Task;
+                    _loadParams = part.LoadParams;
+                    _published = R.EventCount;   // what was raised before the checkpoint was heard then
+                }
+
+                double took = watch.Elapsed.TotalSeconds;
+                return new JsonObject
+                {
+                    ["id"] = id, ["time"] = J.N(R.Time), ["hash"] = Digest(Live()).Hash, ["took_s"] = J.N(took), ["replayed"] = c.State == null,
+                };
+            });
+            Add("sim.checkpoint_diff", "{a, b, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value", p =>
+            {
+                double tol = J.Num(p, "tolerance", 0, double.MaxValue) ?? 0;
+                RunState Find(string key)
+                {
+                    string id = J.ReqStr(p, key);
+                    if (id == "now") return Live();
+                    if (!_checkpoints.TryGetValue(id, out var c)) throw ApiException.Missing("checkpoint", id, _checkpoints.Keys);
+                    if (c.State == null)
+                        throw new ApiException(ApiException.Unsupported, "Checkpoint '" + id + "' keeps its calls, not its state (" + c.ReplayReason + "): restore it and compare with \"now\"", "checkpoint_replayed", null);
+                    return c.State;
+                }
+
+                var a = PartsOf(Find("a"));
+                var b = PartsOf(Find("b"));
+                var parts = new JsonObject();
+                bool equal = a.Count == b.Count;
+                foreach (var (part, va) in a)
+                {
+                    var match = b.FirstOrDefault(x => x.Part == part);
+                    var d = StateDiff.Of(va, match.Value, part, tol);
+                    var o = new JsonObject { ["equal"] = d.Equal, ["max_abs"] = J.N(d.MaxAbs), ["differences"] = d.Differences };
+                    if (d.Fields.Count > 0) o["fields"] = J.Strs(d.Fields.OrderBy(x => x, StringComparer.Ordinal).Take(50));
+                    if (d.FirstKey != null) o["first"] = new JsonObject { ["key"] = d.FirstKey, ["a"] = d.FirstA, ["b"] = d.FirstB };
+                    parts[part] = o;
+                    equal &= d.Equal;
+                }
+
+                return new JsonObject { ["equal"] = equal, ["parts"] = parts };
+            });
+            Add("sim.checkpoints", "→ [{id, time, hash, replayed}]", p => new JsonArray(_checkpoints.Values.OrderBy(c => c.Taken)
+                .Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["time"] = J.N(c.Time), ["hash"] = c.Hash, ["replayed"] = c.State == null }).ToArray()));
+            Add("sim.checkpoint_forget", "{id?} → bool — drops one checkpoint, or every one", p =>
+            {
+                if (J.Str(p, "id") is { } id) return _checkpoints.Remove(id);
+                _checkpoints.Clear();
+                return true;
+            });
+        }
+    }
+}

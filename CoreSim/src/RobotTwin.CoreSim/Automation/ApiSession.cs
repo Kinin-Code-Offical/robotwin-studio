@@ -487,6 +487,7 @@ namespace RobotTwin.CoreSim.Automation
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
+            AddCheckpointMethods();   // [gercek-checkpoint] sim.checkpoint, sim.checkpoint_restore, sim.checkpoint_diff (Automation/ApiSession.Checkpoint.cs)
             AddProfileMethods();   // [d6-8] sim.profile (Automation/ApiSession.Profile.cs)
             AddOperatorMethods();   // [hf-operator] sim.operators (Automation/ApiSession.Operators.cs)
             AddTaskMethods();   // [ai-gorev-kalan] task.open, task.status, task.close (Automation/ApiSession.Task.cs)
