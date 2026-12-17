@@ -449,6 +449,39 @@ namespace RobotTwin.CoreSim.Automation
 
         private static Type Element(Type t) => t.IsArray ? Element(t.GetElementType()!) : t;
 
+        private static readonly ConcurrentDictionary<Type, Dictionary<FieldInfo, FieldInfo>> CountFields = new ConcurrentDictionary<Type, Dictionary<FieldInfo, FieldInfo>>();
+
+        /// <summary>
+        /// How many of an array field's items are in use, when the object keeps that beside it (<c>_contacts</c> and
+        /// <c>_contactCount</c>, <c>_ops</c> and <c>_opCount</c>): the rest is spare room holding what an earlier step left, not
+        /// the run's state. Null: the whole array.
+        /// </summary>
+        internal static int? InUse(FieldInfo f, object owner)
+        {
+            if (!f.FieldType.IsArray || f.FieldType.GetArrayRank() != 1) return null;
+            var map = CountFields.GetOrAdd(owner.GetType(), t =>
+            {
+                var all = FieldsOf(t);
+                var counts = all.Where(x => x.FieldType == typeof(int)).ToDictionary(x => StateDiff.Name(x).TrimStart('_').ToLowerInvariant(), x => x);
+                var found = new Dictionary<FieldInfo, FieldInfo>();
+                foreach (var a in all.Where(x => x.FieldType.IsArray && x.FieldType.GetArrayRank() == 1))
+                {
+                    string n = StateDiff.Name(a).TrimStart('_').ToLowerInvariant();
+                    foreach (var one in new[] { n, n.EndsWith("es", StringComparison.Ordinal) ? n.Substring(0, n.Length - 2) : n, n.EndsWith("s", StringComparison.Ordinal) ? n.Substring(0, n.Length - 1) : n })
+                        if (counts.TryGetValue(one + "count", out var c))
+                        {
+                            found[a] = c;
+                            break;
+                        }
+                }
+
+                return found;
+            });
+            if (!map.TryGetValue(f, out var count)) return null;
+            int n = (int)count.GetValue(owner)!;
+            return f.GetValue(owner) is Array arr && n >= 0 && n <= arr.Length ? n : (int?)null;
+        }
+
         internal static bool Measure(FieldInfo f) =>
             WallClock(f.FieldType) || Scratch.Contains(Element(f.FieldType).Name) || Measures.Contains((f.DeclaringType?.Name ?? string.Empty) + "." + StateDiff.Name(f));
 
@@ -586,9 +619,30 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (StateCopy.Measure(f)) continue;
                 var v = f.GetValue(o);
+                if (v is Array used && StateCopy.InUse(f, o) is { } n)
+                {
+                    sha.AppendData(Prefix(used, n));   // the items in use, not the room behind them
+                    continue;
+                }
+
                 if (f.FieldType == typeof(IntPtr) || f.FieldType == typeof(UIntPtr)) continue;   // where something sits, not what
                 sha.AppendData(v != null && (f.FieldType.IsPrimitive || f.FieldType.IsEnum) ? Prim(v) : Hash(v));
             }
+        }
+
+        /// <summary>The digest of an array's first <paramref name="n"/> items.</summary>
+        private byte[] Prefix(Array a, int n)
+        {
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            sha.AppendData(Encoding.UTF8.GetBytes(a.GetType().FullName ?? "array"));
+            sha.AppendData(BitConverter.GetBytes(n));
+            for (int i = 0; i < n; i++)
+            {
+                var item = a.GetValue(i);
+                sha.AppendData(item != null && (item.GetType().IsPrimitive || item.GetType().IsEnum) ? Prim(item) : Hash(item));
+            }
+
+            return sha.GetHashAndReset();
         }
 
         /// <summary>A collection of the base library: digested by its items (its spare capacity and free slots are not state).</summary>
@@ -844,6 +898,14 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var f in StateCopy.FieldsOf(t))
             {
                 if (StateCopy.Measure(f) || f.FieldType == typeof(IntPtr) || f.FieldType == typeof(UIntPtr)) continue;
+                if (StateCopy.InUse(f, a) is { } na && StateCopy.InUse(f, b) is { } nb && f.GetValue(a) is Array ua && f.GetValue(b) is Array ub)
+                {
+                    // the items in use (their counts compare as fields of their own)
+                    var at2 = new Path { Up = at, Step = "." + Name(f), Owner = f.DeclaringType?.Name, InStruct = f.DeclaringType?.IsValueType == true };
+                    for (int i = 0; i < Math.Min(na, nb); i++) Walk(ua.GetValue(i), ub.GetValue(i), new Path { Up = at2, Step = "[" + i + "]" });
+                    continue;
+                }
+
                 Walk(f.GetValue(a), f.GetValue(b), new Path { Up = at, Step = "." + Name(f), Owner = f.DeclaringType?.Name, InStruct = f.DeclaringType?.IsValueType == true });
             }
         }
