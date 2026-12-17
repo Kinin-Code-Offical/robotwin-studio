@@ -189,6 +189,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             p.ConfigureTerrain(world); // [terrain] sculpted ground, painted layers
+            var shapes = SplitHollowAhead(world, geometry);   // [kapali-ag]
             foreach (var o in world.Objects)
             {
                 if (IsLiquid(o)) continue;   // [liquid] particles, built once every solid stands (Sandbox/WorldPhysics.Liquids.cs)
@@ -200,7 +201,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     continue;
                 }
 
-                if (!p.TryAddProp(o)) p.AddObject(o, geometry(o)); // [terrain] static props collide piecewise
+                if (!p.TryAddProp(o)) p.AddObject(o, shapes.TryGetValue(o, out var made) ? made : geometry(o)); // [terrain] static props collide piecewise
             }
             p.BuildMachines(world);   // [arm] robot arms, tools, conveyors, light curtains
             p.BuildCloths();   // [kumas-zar] before the joints: one may hold a cloth
@@ -275,6 +276,30 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[hf-ortak-nesne] An object's one material, every table's reading of it in one place (Sandbox/ObjectMaterial.cs).</summary>
         private static ObjectMaterial MaterialOf(WorldObject o) => new ObjectMaterial(o.Material);
+
+        /// <summary>
+        /// [kapali-ag] The convex pieces of the world's closed models, found side by side before any body is made (each body
+        /// then takes its own from the cache): one after the other, a car's eleven closed body panels took 24 s to open. The
+        /// geometry of each model, asked for once.
+        /// </summary>
+        private static Dictionary<WorldObject, WorldBodyGeometry> SplitHollowAhead(WorldDocument world, Func<WorldObject, WorldBodyGeometry> geometry)
+        {
+            var shapes = new Dictionary<WorldObject, WorldBodyGeometry>();
+            var work = new List<(MeshModel Mesh, double Tolerance, int Pieces)>();
+            foreach (var o in world.Objects)
+            {
+                if (o.Mesh == null || IsLiquid(o) || IsTrigger(o) || IsOpenWater(o) || IsCloth(o) || IsShell(o) || IsFlexible(o) || HasFlexRegions(o)) continue;
+                var g = geometry(o);
+                shapes[o] = g;
+                if (g.Shape != "mesh" || g.Mesh == null) continue;
+                work.Add((g.Mesh, Math.Max(1e-4, Math.Min(1, Param(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100)),
+                    (int)Math.Max(1, Math.Min(256, Param(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces)))));
+            }
+
+            if (work.Count > 1)
+                System.Threading.Tasks.Parallel.ForEach(work, w => ConvexDecomposition.Decompose(w.Mesh, w.Tolerance, w.Pieces));
+            return shapes;
+        }
 
         private void AddObject(WorldObject o, WorldBodyGeometry g)
         {

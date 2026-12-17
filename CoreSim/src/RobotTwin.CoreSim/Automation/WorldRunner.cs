@@ -1468,6 +1468,9 @@ namespace RobotTwin.CoreSim.Automation
             // [d19-9] the values the physics had to replace (a NaN or absurd size, mass, place, joint), said once at the start
             foreach (var issue in Physics?.InputIssues ?? (IReadOnlyList<string>)Array.Empty<string>())
                 AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue) { Code = EventCodes.InputReplaced });
+            // [kilit] hinges holding the same two parts on axes off each other's line: the mechanism cannot move
+            foreach (var locked in Physics?.LockedJoints() ?? (IReadOnlyList<ConsistencyIssue>)Array.Empty<ConsistencyIssue>())
+                AddEvent(new RunnerEvent(0, "joints", RunnerEventKind.Warning, locked.English ?? locked.Message, locked.Amount) { Code = EventCodes.JointsLocked });
             if (GeometrySource == "stale")
                 AddEvent(new RunnerEvent(0, "geometry", RunnerEventKind.Warning,
                     "The baked geometry was made from another state of this world (objects or cables changed since): bake it again") { Code = EventCodes.GeometryStale });

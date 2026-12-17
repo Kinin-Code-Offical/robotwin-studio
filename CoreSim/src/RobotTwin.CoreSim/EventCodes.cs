@@ -147,6 +147,7 @@ namespace RobotTwin.CoreSim
         public const string ModelLimitBack = "model_limit_back";   // [gecerlilik-uyari]
         public const string InvalidState = "invalid_state";   // [dr-gecersiz-durum]
         public const string GeometryStale = "geometry_stale";
+        public const string JointsLocked = "joints_locked";   // [kilit]
         public const string FirmwareRunning = "firmware_running";
         public const string FirmwareLoadFailed = "firmware_load_failed";
         public const string FirmwareMissing = "firmware_missing";
@@ -352,6 +353,7 @@ namespace RobotTwin.CoreSim
             [ModelLimitBack] = "The run came back within a model's range.",
             [InvalidState] = "A step left a body's position, turn or speed not a finite number (NaN or infinite): every body was put back where the last good step left it and the run stopped; the event names the body, the deepest contact and the most open joint of that moment.",
             [GeometryStale] = "The baked geometry was made from another state of the world.",
+            [JointsLocked] = "Two hinges or sliders hold the same two rigid sets of parts on axes that are not one line: the mechanism cannot move.",
             [FirmwareRunning] = "A board's program started.",
             [FirmwareLoadFailed] = "A board's program could not be loaded.",
             [FirmwareMissing] = "A board has no program (or its file was not found); it idles.",

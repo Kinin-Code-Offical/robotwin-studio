@@ -220,7 +220,12 @@ namespace RobotTwin.CoreSim.Mechanics
             int k = 0;
             double travel = b.Velocity.Length * dt, reach = s.BoundingRadius + travel;
             if (GroundEnabled && (Terrain != null || b.Position.Z - reach <= GroundHeight(b.Position.X, b.Position.Y)))
-                k = (int)Math.Ceiling(travel / allowed);
+            {
+                // [ccd-zemin] a flat ground is closed on only by the speed toward it: a 3 mm shaft in a car running at 4 m/s along
+                // it, its length's sphere touching the ground, stepped the whole scene six times finer for a fall it was not taking
+                double toward = Terrain != null ? travel : Math.Max(0, -b.Velocity.Z) * dt;
+                k = (int)Math.Ceiling(toward / allowed);
+            }
             for (int j = 0; j < Bodies.Count; j++)
             {
                 if (j == i) continue;

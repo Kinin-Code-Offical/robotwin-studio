@@ -382,7 +382,9 @@ namespace RobotTwin.CoreSim.Automation
                 return new WorldBodyGeometry
                 {
                     Min = new Vec3(-0.0114 * k, -0.0061 * k, 0), Max = new Vec3(0.0114 * k, 0.0061 * k, 0.0227 * k), MassKg = big ? 0.055 : 0.009,
-                    PortName = "horn", PortPivot = new Vec3(-0.0054 * k, 0, 0.031 * k), PortAxis = Vec3.UnitZ
+                    // [kilit] an SG90's horn where the app's model has it (5.3 mm off the middle, 32.58 mm up): 0.1 mm beside it, a
+                    // hinge drawn for an arm on the app's horn locked headless where it turned in the app
+                    PortName = "horn", PortPivot = big ? new Vec3(-0.0054 * k, 0, 0.031 * k) : new Vec3(-0.0053, 0, 0.03258), PortAxis = Vec3.UnitZ
                 };
             }
 

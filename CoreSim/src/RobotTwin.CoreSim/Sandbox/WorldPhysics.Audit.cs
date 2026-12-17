@@ -6,7 +6,7 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>One physical inconsistency of a world: Kind is "gömülü" (joined parts in each other), "kablo" (a wire through a solid) or "yol yok" (no way for a wire); Amount in m.</summary>
-    public sealed record ConsistencyIssue(string Kind, string A, string B, double Amount, string Message);
+    public sealed record ConsistencyIssue(string Kind, string A, string B, double Amount, string Message, string? English = null);
 
     /// <summary>
     /// [audit] What the collision filter hides. Parts joined to each other do not collide (they touch at their mounting
@@ -59,6 +59,80 @@ namespace RobotTwin.CoreSim.Sandbox
                 var key = string.CompareOrdinal(oa.Id, ob.Id) < 0 ? (oa.Id, ob.Id) : (ob.Id, oa.Id);
                 if (!seen.Add(key)) continue;
                 result.Add(new ConsistencyIssue("gömülü", oa.Id, ob.Id, depth, $"{NameOf(oa)} ile {NameOf(ob)} birbirine {depth * 1000:0.0} mm gömülü (bağlı parçalar yalnızca yüzeyde değmeli)"));
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// [kilit] Hinges (and sliders) holding the same two rigid sets of parts on axes that are not one line: a hinge turns
+        /// about its own axis only, so two of them off each other's line by any amount lock the mechanism, as rigid parts would.
+        /// A servo whose horn sat 0.1 mm beside the hinge drawn for its arm held a car's steering straight while the servo pushed.
+        /// Amount: how far apart the axes are (m), or how far a slider's leans from the other's (rad).
+        /// </summary>
+        public IReadOnlyList<ConsistencyIssue> LockedJoints(double apart = 1e-5, double lean = 5e-4)
+        {
+            // the rigid sets: bodies joined by fixed joints, as one
+            var index = new Dictionary<SceneBody, int>();
+            foreach (var b in Scene.Bodies) index[b] = index.Count;
+            var parent = Enumerable.Range(0, index.Count).ToArray();
+            int Find(int x)
+            {
+                while (parent[x] != x) x = parent[x] = parent[parent[x]];
+                return x;
+            }
+
+            foreach (var j in Scene.Joints)
+                if (j.Kind == JointKind.Fixed && j.Enabled && !j.Broken && j.B != null && index.TryGetValue(j.A, out int a) && index.TryGetValue(j.B, out int b))
+                    parent[Find(a)] = Find(b);
+
+            var byPair = new Dictionary<(int, int), List<SceneJoint>>();
+            foreach (var j in Scene.Joints)
+            {
+                if (j.Kind is not (JointKind.Hinge or JointKind.Slider) || !j.Enabled || j.Broken || j.B == null) continue;
+                if (!index.TryGetValue(j.A, out int a) || !index.TryGetValue(j.B, out int b)) continue;
+                int ra = Find(a), rb = Find(b);
+                if (ra == rb) continue;
+                var key = ra < rb ? (ra, rb) : (rb, ra);
+                if (!byPair.TryGetValue(key, out var list)) byPair[key] = list = new List<SceneJoint>();
+                list.Add(j);
+            }
+
+            // a joint by its name: the world's own, or a part's port by the part's name ("Direksiyon servosu:horn")
+            string Named(SceneJoint j)
+            {
+                var wj = _world.Joints.FirstOrDefault(x => x.Id == j.Id);
+                if (wj != null) return string.IsNullOrEmpty(wj.Name) ? wj.Id : wj.Name;
+                int colon = j.Id.IndexOf(':');
+                return colon > 0 && _world.Find(j.Id.Substring(0, colon)) is { } o ? NameOf(o) + j.Id.Substring(colon) : j.Id;
+            }
+
+            var result = new List<ConsistencyIssue>();
+            foreach (var list in byPair.Values)
+            {
+                for (int x = 0; x < list.Count; x++)
+                    for (int y = x + 1; y < list.Count; y++)
+                    {
+                        var (p, q) = (list[x], list[y]);
+                        var ap = p.WorldAxis.Normalized();
+                        var aq = q.WorldAxis.Normalized();
+                        double turn = ap.Cross(aq).Length;
+                        bool sliders = p.Kind == JointKind.Slider && q.Kind == JointKind.Slider;
+                        double off = sliders ? 0 : (q.WorldAnchor - p.WorldAnchor).Cross(ap).Length;
+                        if (p.Kind != q.Kind)
+                        {
+                            result.Add(new ConsistencyIssue("kilit", p.Id, q.Id, 0, $"{Named(p)} ile {Named(q)} aynı iki parçayı biri menteşe, biri kızak olarak tutuyor: mekanizma kilitlenir",
+                                $"{Named(p)} and {Named(q)} hold the same two parts, one as a hinge and one as a slider: the mechanism locks"));
+                            continue;
+                        }
+
+                        if (turn > lean)
+                            result.Add(new ConsistencyIssue("kilit", p.Id, q.Id, turn, $"{Named(p)} ile {Named(q)} aynı iki parçayı eksenleri {Math.Asin(Math.Min(1, turn)) * 180 / Math.PI:0.00}° açık tutuyor: mekanizma kilitlenir",
+                                FormattableString.Invariant($"{Named(p)} and {Named(q)} hold the same two parts on axes {Math.Asin(Math.Min(1, turn)) * 180 / Math.PI:0.00}° apart: the mechanism locks")));
+                        else if (off > apart)
+                            result.Add(new ConsistencyIssue("kilit", p.Id, q.Id, off, $"{Named(p)} ile {Named(q)} aynı iki parçayı eksenleri {off * 1000:0.00} mm kaçık tutuyor: mekanizma kilitlenir",
+                                FormattableString.Invariant($"{Named(p)} and {Named(q)} hold the same two parts on axes {off * 1000:0.00} mm apart: the mechanism locks")));
+                    }
             }
 
             return result;

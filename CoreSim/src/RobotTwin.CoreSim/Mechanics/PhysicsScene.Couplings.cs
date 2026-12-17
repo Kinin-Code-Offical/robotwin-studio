@@ -83,6 +83,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Mass, Err;
             public double Half;   // half the play; 0 = none
             public double Gamma, BiasCoef;   // a soft (stretching) coupling; Gamma 0 = rigid
+            public double Warm;   // [mafsal-surucu] the impulse it starts the substep with
         }
 
         private CouplingRow[] _couplingRows = new CouplingRow[4];
@@ -197,8 +198,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (row.Half <= 0) c.ImpulseHi = 0;
-                _couplingRows[_couplingCount++] = row;
                 double warm = c.Impulse - c.ImpulseHi;
+                row.Warm = warm;
+                _couplingRows[_couplingCount++] = row;
                 if (warm != 0) Apply(ref _couplingRows[_couplingCount - 1], warm);
             }
 

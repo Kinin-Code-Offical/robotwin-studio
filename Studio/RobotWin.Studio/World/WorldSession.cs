@@ -184,6 +184,9 @@ namespace RobotWin.Studio.World
                     // [audit] Joined parts do not collide with each other, so one sunk into the other would go unnoticed.
                     foreach (var issue in Physics.JoinedOverlaps())
                         AddLog(new SimLogEntry(0, "fizik", issue.Message + "; gerçekte böyle monte edilemez, konumunu düzeltin.", AnalogEventKind.Warning));
+                    // [kilit] hinges holding the same two parts off one line: the mechanism cannot move
+                    foreach (var issue in Physics.LockedJoints())
+                        AddLog(new SimLogEntry(0, "fizik", issue.Message, AnalogEventKind.Warning));
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
                 {

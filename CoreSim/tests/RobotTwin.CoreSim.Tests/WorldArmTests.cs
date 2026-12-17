@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Tests
             var w = new WorldDocument();
             var servo = w.AddComponent(Lib, "servo-sg90", new WorldPose { Z = 0.1, Roll = 90 });
             servo.IsStatic = true;
-            var pivot = servo.Pose.ToWorld(new Vec3(-0.0054, 0, 0.031));
+            var pivot = servo.Pose.ToWorld(new ApproximateGeometry(w, Lib).GeometryOf(servo).PortPivot);   // the horn where its model has it
             var link = w.AddBody("box", 0.10, 0.012, 0.004, new WorldPose { X = pivot.X + 0.05, Y = pivot.Y - 0.006, Z = pivot.Z - 0.002 });
             link.MassKg = 0.02;
             w.Joints.Add(new WorldJoint { Id = "J1", ObjectA = link.Id, ObjectB = servo.Id, PortB = "horn" });

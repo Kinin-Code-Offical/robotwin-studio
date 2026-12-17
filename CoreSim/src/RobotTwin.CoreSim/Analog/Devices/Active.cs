@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
@@ -1073,6 +1074,55 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public bool DrivingAverage => _averaged && _pwmFrequency > 0.0 && _pwmDuty > 0.0 && _pwmDuty < 1.0;
 
         /// <summary>
+        /// [h13-darbe] The high time of each pulse it sends by its average (s), or NaN: in the fast mode a servo's or an ESC's
+        /// pulses reach it as their mean voltage, with no edges to time, and a car's steering servo stood still while its sketch
+        /// steered. What reads pulses takes their width from the pin that drives them.
+        /// </summary>
+        public double AveragedPulse => DrivingAverage ? _pwmDuty / _pwmFrequency : double.NaN;
+
+        /// <summary>
+        /// [h13-darbe] The pin of <paramref name="circuit"/> that drives <paramref name="node"/>, or null: on the node itself or
+        /// nearest through wires, traces and series resistors (up to 1 kΩ each, six of them), not through the ground.
+        /// </summary>
+        public static DigitalPin? Driving(AnalogCircuit? circuit, int node)
+        {
+            if (circuit == null || node < 0) return null;
+            var pins = new Dictionary<int, DigitalPin>();
+            var links = new Dictionary<int, List<int>>();
+            void Link(int a, int b)
+            {
+                if (!links.TryGetValue(a, out var l)) links[a] = l = new List<int>();
+                l.Add(b);
+            }
+
+            foreach (var d in circuit.Devices)
+            {
+                if (d is DigitalPin p && p.Pin >= 0 && !pins.ContainsKey(p.Pin)) pins[p.Pin] = p;
+                else if (d is Resistor r && r.A >= 0 && r.B >= 0 && r.Resistance <= 1000)
+                {
+                    Link(r.A, r.B);
+                    Link(r.B, r.A);
+                }
+            }
+
+            var seen = new HashSet<int> { node };
+            var ring = new List<int> { node };
+            for (int depth = 0; depth <= 6 && ring.Count > 0; depth++)
+            {
+                foreach (int n in ring)
+                    if (pins.TryGetValue(n, out var found)) return found;
+                var next = new List<int>();
+                foreach (int n in ring)
+                    if (links.TryGetValue(n, out var l))
+                        foreach (int m in l)
+                            if (seen.Add(m)) next.Add(m);
+                ring = next;
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Hardware PWM like Arduino analogWrite: the pin drives high for
         /// duty × period, then low, starting at <paramref name="startTime"/>.
         /// </summary>
@@ -1322,6 +1372,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double TargetAngleDeg { get; private set; } = double.NaN;
         public double AngleDeg { get; private set; } = 90.0;
         public double PulseWidth { get; private set; }
+
+        private AnalogCircuit? _circuit;
+        private int _seenDevices = -1;
+        private DigitalPin? _pin;
+        private double _lastSig;
+
+        public override void Setup(AnalogCircuit circuit) => _circuit = circuit;
+
+        /// <summary>[h13-darbe] The pin that sends the pulses, found again when the circuit's parts change.</summary>
+        private DigitalPin? SignalPin()
+        {
+            if (_circuit != null && _seenDevices != _circuit.Devices.Count)
+            {
+                _seenDevices = _circuit.Devices.Count;
+                _pin = DigitalPin.Driving(_circuit, Signal);
+            }
+
+            return _pin;
+        }
         public double SupplyCurrent { get; private set; }
 
         public override void Reset()
@@ -1343,11 +1412,29 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double vs = ctx.V(Supply, Ground);
             double sig = ctx.V(Signal, Ground);
+            if (SignalPin() is { } pin && pin.AveragedPulse is var averaged && averaged > 300e-6 && averaged < 3000e-6)
+            {
+                // [h13-darbe] the fast mode: the pulse's width from the pin that sends it
+                PulseWidth = averaged;
+                TargetAngleDeg = AnalogMath.Clamp((averaged - MinPulse) / (MaxPulse - MinPulse), 0.0, 1.0) * MaxAngleDeg;
+            }
+
             bool high = _high ? sig > 1.0 : sig > 2.0;
-            if (high && !_high) _riseTime = ctx.Time;
+            // [h13-darbe] when inside the step the signal crossed: at its start for a step a switch began (a pin's edge), else
+            // along it; taken at its end, a 2.0 ms pulse read 1.94 ms (6° short) wherever the steps after its two edges differed
+            double crossed = ctx.Time;
+            if (high != _high && !ctx.IsDc && ctx.Dt > 0)
+            {
+                double threshold = high ? 2.0 : 1.0;
+                if (ctx.AfterBreak) crossed = ctx.Time - ctx.Dt;
+                else if (Math.Abs(sig - _lastSig) > 1e-12) crossed = ctx.Time - ctx.Dt * Math.Max(0, Math.Min(1, (sig - threshold) / (sig - _lastSig)));
+            }
+
+            _lastSig = sig;
+            if (high && !_high) _riseTime = crossed;
             if (!high && _high && _riseTime >= 0.0)
             {
-                double width = ctx.Time - _riseTime;
+                double width = crossed - _riseTime;
                 if (width > 300e-6 && width < 3000e-6)
                 {
                     PulseWidth = width;

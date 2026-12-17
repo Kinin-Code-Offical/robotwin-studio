@@ -120,5 +120,51 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(scene.Raycast(new Vec3(0, 0, 0.1), new Vec3(0, 0, -1), 1, out var hit));
             Assert.InRange(hit.Point.Z, 0.0024, 0.0026);
         }
+
+        /// <summary>
+        /// [kapali-ag] The pieces kept on disk come back bit for bit as found, and a file cut short is cut again: a car's closed body
+        /// panels took 40 s to open each time, 4 s from the files.
+        /// </summary>
+        [Fact]
+        public void PiecesKeptOnDiskComeBackAsTheyWereFound()
+        {
+            var keep = ConvexDecomposition.DiskCacheRoot;
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-parca-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                ConvexDecomposition.DiskCacheRoot = dir;
+                var tube = PrimitiveBuilder.Tube(20.001, 15, 50, 40).Translate(new Vec3(0, 0, 25)).ToMeshModel();   // its own key
+                var found = ConvexDecomposition.Decompose(tube);
+                var files = System.IO.Directory.GetFiles(dir, "*.bin");
+                Assert.Single(files);
+                ConvexDecomposition.DiskCacheRoot = null;
+                var again = ConvexDecomposition.Decompose(tube);   // from memory
+                ConvexDecomposition.DiskCacheRoot = dir;
+                var moved = PrimitiveBuilder.Tube(20.001, 15, 50, 40).Translate(new Vec3(0, 0, 25)).ToMeshModel();
+                foreach (var list in new[] { again })
+                    Assert.Equal(found.Select(x => x.Count), list.Select(x => x.Count));
+                ClearMemory();
+                var read = ConvexDecomposition.Decompose(moved);
+                Assert.Equal(found.Count, read.Count);
+                for (int i = 0; i < found.Count; i++) Assert.Equal(found[i], read[i]);
+                System.IO.File.WriteAllBytes(files[0], new byte[] { 1, 0, 0, 0, 3 });   // cut short
+                ClearMemory();
+                var cut = ConvexDecomposition.Decompose(moved);
+                Assert.Equal(found.Count, cut.Count);
+                Assert.True(found.Count > 1, $"{found.Count} pieces");
+            }
+            finally
+            {
+                ConvexDecomposition.DiskCacheRoot = keep;
+                if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        private static void ClearMemory()
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            var cache = (System.Collections.IDictionary)typeof(ConvexDecomposition).GetField("Cache", flags)!.GetValue(null)!;
+            lock (typeof(ConvexDecomposition).GetField("CacheLock", flags)!.GetValue(null)!) cache.Clear();
+        }
     }
 }

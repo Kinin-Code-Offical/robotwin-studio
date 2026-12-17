@@ -158,6 +158,31 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(servo.AngleDeg, expected - 1.0, expected + 1.0);
         }
 
+        /// <summary>
+        /// [h13-darbe] In the fast mode a pin's PWM reaches the circuit as its mean voltage, with no edges: a servo on the far end
+        /// of a cable reads its pulse's width from the pin that sends it (a car's steering servo stood still while its sketch
+        /// steered); in the accurate mode it times the edges as before.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AServoAtTheEndOfACableReadsItsPulseInBothModes(bool fast)
+        {
+            var c = new AnalogCircuit();
+            int vcc = c.Node("vcc"), io = c.Node("io"), sig = c.Node("sig");
+            c.Add(new VoltageSource("V1", vcc, 0, 5.0));
+            var pin = c.Add(new DigitalPin("IO13", io, vcc, 0) { Mode = PinMode.OutputLow });
+            c.Add(new Resistor("W1", io, sig, 0.05));   // the cable
+            var servo = c.Add(new Servo("S1", vcc, 0, sig));
+            var sim = new AnalogSimulator(c);
+            sim.Options.AveragePwm = fast;
+            sim.Initialize();
+            pin.SetPwm(50, 2.0e-3 * 50, 0);   // 2 ms of every 20
+            for (int i = 0; i < 30; i++) sim.Step(0.01);
+            double expected = (2.0e-3 - 544e-6) / (2400e-6 - 544e-6) * 180.0;
+            Assert.InRange(servo.TargetAngleDeg, expected - 1.0, expected + 1.0);
+        }
+
         [Fact]
         public void NandGateTruthTable()
         {

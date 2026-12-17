@@ -136,5 +136,75 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(Math.Abs(balance) < 1e-9, $"{balance} W made or lost between the parts");
             Assert.True(own[2] > 25.1, "the cool part facing them warms by it");
         }
+
+        /// <summary>
+        /// [isi-gorus] What the views hang on is where the parts stand against one another: a hot plate, a cool one and a roller
+        /// carried off together and turned, and the roller turned on its own axis, keep the views cast once; the cool plate moved
+        /// aside alone casts them again. A hot part cooling to the room and warming again keeps them too: a motor half a kelvin
+        /// above the room cast them anew each half second.
+        /// </summary>
+        [Fact]
+        public void PartsCarriedOffTogetherOrTurningOnTheirAxesKeepTheirViews()
+        {
+            const double s = 0.1, t = 0.003, gap = 0.01;
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+            var cold = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 + t + gap }, "PLA");
+            var roller = w.AddBody("box", 0.03, 0.03, 0.08, new WorldPose { X = 0.08, Z = 0.48 }, "PLA");
+            foreach (var o in new[] { hot, cold, roller })
+            {
+                o.IsStatic = true;
+                o.MassKg = 0.04;
+            }
+
+            WorldBodyGeometry Shape(WorldObject o) => ReferenceEquals(o, roller)
+                ? new WorldBodyGeometry { Min = new Vec3(-0.015, -0.015, 0), Max = new Vec3(0.015, 0.015, 0.08), MassKg = 0.04, Shape = "cylinder-z" }
+                : Geometry(o);
+            var p = WorldPhysics.Build(w, Shape, null);
+            SceneBody Body(WorldObject o) => System.Linq.Enumerable.First(p.Scene.Bodies, b => ReferenceEquals(b.Tag, o));
+            void Run(int steps)
+            {
+                for (int i = 0; i < steps; i++)
+                {
+                    p.SetTemperature(hot.Id, 100);
+                    p.Advance(0.05, null);
+                }
+            }
+
+            Run(40);
+            int first = p.ViewCasts;
+            var turn = Quat.FromAxisAngle(Vec3.UnitZ, 0.6) * Quat.FromAxisAngle(Vec3.UnitX, 0.2);
+            var shift = new Vec3(0.4, -0.3, 0.1);
+            foreach (var o in new[] { hot, cold, roller })
+            {
+                var b = Body(o);
+                b.Position = turn.Rotate(b.Position) + shift;
+                b.Orientation = turn * b.Orientation;
+            }
+
+            Run(20);
+            var r = Body(roller);
+            r.Orientation = r.Orientation * Quat.FromAxisAngle(Vec3.UnitZ, 1.3);   // about its own axis
+            Run(20);
+            int carried = p.ViewCasts;
+            for (int i = 0; i < 40; i++)
+            {
+                p.SetTemperature(hot.Id, 20);
+                p.SetTemperature(cold.Id, 20);
+                p.SetTemperature(roller.Id, 20);
+                p.Advance(0.05, null);
+            }
+
+            Run(20);
+            int cooled = p.ViewCasts;
+            Body(cold).Position += new Vec3(0.3, 0, 0);
+            Run(20);
+            _out.WriteLine($"cast {first}; carried off and turned {carried}; cooled and warmed {cooled}; one moved aside {p.ViewCasts}");
+            Assert.Equal(1, first);
+            Assert.Equal(1, carried);
+            Assert.Equal(1, cooled);
+            Assert.Equal(2, p.ViewCasts);
+        }
     }
 }

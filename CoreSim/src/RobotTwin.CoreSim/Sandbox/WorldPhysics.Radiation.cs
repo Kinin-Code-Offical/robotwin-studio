@@ -46,6 +46,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[fizik-uyku] How far a body may move (m) or turn (rad) before the views are cast again.</summary>
         private const double ViewStill = 1e-4, ViewTurn = 1e-3;
 
+        /// <summary>[isi-gorus] How much of their distance two parts may move against each other (and how far turn, rad) before the views are cast again.</summary>
+        private const double ViewShare = 0.01;
+
         // [fizik-uyku] the bodies' poses and the parts the views were last cast from (null: none stand)
         private readonly Dictionary<SceneBody, (Vec3 P, Quat Q)> _viewPoses = new Dictionary<SceneBody, (Vec3, Quat)>();
         private List<ThermalNode>? _viewNodes;
@@ -69,18 +72,86 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_viewNodes == null || _viewNodes.Count != nodes.Count) return false;
             for (int i = 0; i < nodes.Count; i++)
                 if (!ReferenceEquals(_viewNodes[i], nodes[i])) return false;
-            int count = 0;
-            foreach (var b in Scene.Bodies)
+            var bodies = Scene.Bodies;
+            if (bodies.Count != _viewPoses.Count) return false;
+            foreach (var b in bodies)
+                if (!_viewPoses.ContainsKey(b)) return false;
+
+            // [isi-gorus] What the views hang on is where the parts stand against one another, not in the room (the ground is the
+            // room's): a car driving off with its parts in one piece and its wheels turning on their axles cast them every half
+            // second, a third of its run. Each pair as it stands to itself, a round part's turn about its own axis left out.
+            for (int i = 0; i < bodies.Count; i++)
             {
-                if (!_viewPoses.TryGetValue(b, out var was)) return false;
-                count++;
-                if ((b.Position - was.P).Length > ViewStill) return false;
-                var q = b.Orientation;
-                double dot = Math.Abs(q.W * was.Q.W + q.X * was.Q.X + q.Y * was.Q.Y + q.Z * was.Q.Z);
-                if (2 * Math.Acos(Math.Min(1, dot)) > ViewTurn) return false;
+                var a = bodies[i];
+                if (a.EffectiveShape == null) continue;
+                var (pa, qa) = _viewPoses[a];
+                for (int j = i + 1; j < bodies.Count; j++)
+                {
+                    var b = bodies[j];
+                    if (b.EffectiveShape == null) continue;
+                    var (pb, qb) = _viewPoses[b];
+                    if (!PairStands(a, pa, qa, b, pb, qb)) return false;
+                }
             }
 
-            return count == _viewPoses.Count;
+            return true;
+        }
+
+        /// <summary>[isi-gorus] How a part's shape turns into itself: 0 not, 1 about its own z axis (a cylinder), 2 about any (a ball).</summary>
+        private static int RoundOf(SceneBody b) => b.EffectiveShape!.Kind switch
+        {
+            ShapeKind.Sphere => 2,
+            ShapeKind.Cylinder => 1,
+            _ => 0
+        };
+
+        /// <summary>
+        /// [isi-gorus] Whether two parts stand to each other as they did when the views were cast (<paramref name="pa"/>, <paramref name="qa"/>
+        /// and <paramref name="pb"/>, <paramref name="qb"/> then; their poses now): nearer than ten times their sizes, the one's place and
+        /// turn as the other sees it, within <see cref="ViewStill"/> and <see cref="ViewTurn"/>. Farther, then and now, they hardly see each other.
+        /// </summary>
+        private static bool PairStands(SceneBody a, Vec3 pa, Quat qa, SceneBody b, Vec3 pb, Quat qb)
+        {
+            double reach = 10 * (a.EffectiveShape!.BoundingRadius + b.EffectiveShape!.BoundingRadius);
+            Vec3 was = pb - pa, now = b.Position - a.Position;
+            if (was.LengthSquared > reach * reach && now.LengthSquared > reach * reach) return true;
+            int ra = RoundOf(a), rb = RoundOf(b);
+            if (ra > rb)
+            {
+                // seen from the less round one
+                (a, b, pa, pb, qa, qb, ra, rb) = (b, a, pb, pa, qb, qa, rb, ra);
+                was = -was;
+                now = -now;
+            }
+
+            // a hundredth of how far apart they are (of the smaller's size when nearer), well inside what the rays tell apart: a
+            // knuckle giving a tenth of a degree under the drive cast them again; at rest, as close as before
+            double size = Math.Min(a.EffectiveShape!.BoundingRadius, b.EffectiveShape!.BoundingRadius);
+            double still = Math.Max(ViewStill, ViewShare * Math.Max(was.Length, size)), turn = Math.Max(ViewTurn, ViewShare);
+            bool Near(double x, double y) => Math.Abs(x - y) <= still;
+            bool Same(Vec3 x, Vec3 y) => Math.Acos(Math.Max(-1, Math.Min(1, x.Dot(y)))) <= turn;
+            Vec3 axisAWas = qa.Rotate(Vec3.UnitZ), axisANow = a.Orientation.Rotate(Vec3.UnitZ);
+            Vec3 axisBWas = qb.Rotate(Vec3.UnitZ), axisBNow = b.Orientation.Rotate(Vec3.UnitZ);
+            if (ra == 0)
+            {
+                // the first keeps a frame: the other's place in it, and its turn (or its axis, or nothing) as it sees it
+                if ((qa.InverseRotate(was) - a.Orientation.InverseRotate(now)).Length > still) return false;
+                if (rb == 2) return true;
+                if (rb == 1) return Same(qa.InverseRotate(axisBWas), a.Orientation.InverseRotate(axisBNow));
+                var turnWas = qa.Conjugate * qb;
+                var turnNow = a.Orientation.Conjugate * b.Orientation;
+                double dot = Math.Abs(turnWas.W * turnNow.W + turnWas.X * turnNow.X + turnWas.Y * turnNow.Y + turnWas.Z * turnNow.Z);
+                return 2 * Math.Acos(Math.Min(1, dot)) <= turn;
+            }
+
+            // both round: what stays when either turns about its own axis
+            if (!Near(was.Length, now.Length)) return false;
+            if (ra == 2) return true;   // two balls: how far apart
+            if (!Near(axisAWas.Dot(was), axisANow.Dot(now))) return false;
+            if (rb == 2) return true;   // a ball beside a cylinder: and how far along its axis
+            return Near(axisBWas.Dot(was), axisBNow.Dot(now))
+                   && Math.Abs(Math.Acos(Math.Max(-1, Math.Min(1, axisAWas.Dot(axisBWas)))) - Math.Acos(Math.Max(-1, Math.Min(1, axisANow.Dot(axisBNow))))) <= turn
+                   && Near(axisAWas.Cross(axisBWas).Dot(was), axisANow.Cross(axisBNow).Dot(now));
         }
 
         /// <summary>
@@ -138,8 +209,10 @@ namespace RobotTwin.CoreSim.Sandbox
                         foreach (var b in Scene.Bodies) _viewPoses[b] = (b.Position, b.Orientation);
                     }
                 }
-                else
+                else if (_viewNodes != null && !ViewsStand(nodes))
                 {
+                    // [isi-gorus] even, and the parts have moved since: nothing flows, and the old views would be wrong. Views that still
+                    // stand are kept: a motor half a kelvin above the room, cooling and warming across it, cast them anew each half second.
                     _viewNodes = null;
                     _viewAF.Clear();
                     _viewVersion++;

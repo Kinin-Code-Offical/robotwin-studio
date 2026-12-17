@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
@@ -215,6 +216,38 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"moved ({d.X * 1000:F0}, {d.Y * 1000:F0}, {d.Z * 1000:F0}) mm, up.z {up.Z:F3}; motors {string.Join(", ", motors.Select(m => $"{m.OutputRpm:F0} rpm {m.Current * 1000:F0} mA"))}");
             Assert.True(new Vec3(d.X, d.Y, 0).Length > 0.25, "the car must drive (≥ 25 cm in 2 s)");
             Assert.True(up.Z > 0.9, "and stay upright");
+        }
+
+        /// <summary>
+        /// [kilit] Two hinges holding the same two parts must share one axis line: a servo's horn 0.1 mm beside the hinge drawn for
+        /// its arm locked a car's steering, with no word of why. Said for 0.1 mm and for axes leaning apart; not for one line.
+        /// </summary>
+        [Fact]
+        public void HingesHoldingTheSamePartsOffOneLineAreToldAsLocked()
+        {
+            IReadOnlyList<ConsistencyIssue> Locked(double offX, double lean)
+            {
+                var w = new WorldDocument();
+                var frame = w.AddBody("box", 0.1, 0.1, 0.01, new WorldPose { Z = 0.05 }, "PLA");
+                frame.IsStatic = true;
+                var servo = w.AddBody("box", 0.02, 0.01, 0.02, new WorldPose { Z = 0.07 }, "PLA");
+                var arm = w.AddBody("box", 0.03, 0.004, 0.002, new WorldPose { Z = 0.1 }, "PLA");
+                var horn = w.AddBody("box", 0.008, 0.008, 0.002, new WorldPose { Z = 0.095 }, "PLA");
+                w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = servo.Id, ObjectB = frame.Id });
+                w.Joints.Add(new WorldJoint { Id = "J2", Kind = WorldJointKind.Fixed, ObjectA = arm.Id, ObjectB = horn.Id });
+                w.Joints.Add(new WorldJoint { Id = "J3", Name = "horn", Kind = WorldJointKind.Hinge, ObjectA = horn.Id, ObjectB = servo.Id, AnchorZ = 0.095, AxisZ = 1 });
+                w.Joints.Add(new WorldJoint { Id = "J4", Name = "arm", Kind = WorldJointKind.Hinge, ObjectA = arm.Id, ObjectB = frame.Id, AnchorX = offX, AnchorZ = 0.1, AxisX = Math.Sin(lean), AxisZ = Math.Cos(lean) });
+                return WorldPhysics.Build(w, Geometry, null).LockedJoints();
+            }
+
+            Assert.Empty(Locked(0, 0));
+            var off = Assert.Single(Locked(1e-4, 0));
+            var leaning = Assert.Single(Locked(0, 0.01));
+            _out.WriteLine(off.Message + " / " + leaning.English);
+            Assert.Equal(1e-4, off.Amount, 9);
+            Assert.Contains("0.10 mm", off.English);
+            Assert.Contains("horn", off.English);
+            Assert.InRange(leaning.Amount, 0.0099, 0.0101);
         }
     }
 }

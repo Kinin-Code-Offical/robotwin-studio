@@ -39,7 +39,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Cache.TryGetValue(key, out var cached)) return cached.Select(p => new List<Vec3>(p)).ToList();
             }
 
-            var result = Compute(mesh, tolerance, maxPieces);
+            string? path = DiskPath(mesh, tolerance, maxPieces);   // [kapali-ag] Mechanics/ConvexDecomposition.Disk.cs
+            var result = ReadDisk(path);
+            if (result == null)
+            {
+                result = Compute(mesh, tolerance, maxPieces);
+                if (result.Count > 1) WriteDisk(path, result);   // what was cut (a solid left whole is told so at once)
+            }
+
             lock (CacheLock)
             {
                 if (Cache.Count > 256) Cache.Clear();
@@ -330,23 +337,17 @@ namespace RobotTwin.CoreSim.Mechanics
             structural = null;
             double bestScore = limit;
             double structuralScore = double.MaxValue;
-            foreach (var (point, normal, isStructural) in planes)
+            // [kapali-ag] each plane's cut on its own, side by side; chosen in the planes' order as before (the same pieces on any
+            // number of cores)
+            var list = planes.ToList();
+            var cuts = new List<Piece>?[list.Count];
+            if (list.Count > 1) System.Threading.Tasks.Parallel.For(0, list.Count, i => cuts[i] = Cut(piece, total, list[i].Point, list[i].Normal));
+            else if (list.Count == 1) cuts[0] = Cut(piece, total, list[0].Point, list[0].Normal);
+            for (int i = 0; i < list.Count; i++)
             {
-                PolyMesh a, b;
-                try
-                {
-                    (a, b) = MeshCut.Slice(piece.Mesh, point, normal);
-                }
-                catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IndexOutOfRangeException)
-                {
-                    continue;
-                }
-
-                if (a.IsEmpty || b.IsEmpty || !Watertight(a) || !Watertight(b)) continue;
-                double va = a.Volume(), vb = b.Volume();
-                if (va <= 1e-6 * total || vb <= 1e-6 * total || Math.Abs(va + vb - piece.Volume) > 1e-6 * total + 1e-9 * piece.Volume) continue;
-                var parts = Parts(a).Concat(Parts(b)).Where(x => x.Volume > 1e-7 * total).ToList();
-                if (parts.Count < 2) continue;
+                var parts = cuts[i];
+                if (parts == null) continue;
+                bool isStructural = list[i].Structural;
                 double score = parts.Sum(x => x.HullVolume);
                 if (isStructural && score < structuralScore)
                 {
@@ -361,6 +362,26 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (structural != null && best != null && structuralScore <= bestScore + 0.01 * piece.HullVolume) return structural;
             return best;
+        }
+
+        /// <summary>[kapali-ag] The parts a plane cuts a piece into (each a solid of its own), or null where it does not cut it cleanly in two.</summary>
+        private static List<Piece>? Cut(Piece piece, double total, Vec3 point, Vec3 normal)
+        {
+            PolyMesh a, b;
+            try
+            {
+                (a, b) = MeshCut.Slice(piece.Mesh, point, normal);
+            }
+            catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IndexOutOfRangeException)
+            {
+                return null;
+            }
+
+            if (a.IsEmpty || b.IsEmpty || !Watertight(a) || !Watertight(b)) return null;
+            double va = a.Volume(), vb = b.Volume();
+            if (va <= 1e-6 * total || vb <= 1e-6 * total || Math.Abs(va + vb - piece.Volume) > 1e-6 * total + 1e-9 * piece.Volume) return null;
+            var parts = Parts(a).Concat(Parts(b)).Where(x => x.Volume > 1e-7 * total).ToList();
+            return parts.Count < 2 ? null : parts;
         }
 
         /// <summary>The separate solids of a mesh (vertex-connected face groups), each with its volume and hull.</summary>

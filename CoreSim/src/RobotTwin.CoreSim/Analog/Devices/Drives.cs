@@ -188,35 +188,60 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private bool _pulseHigh;
         private double _pulseRise = -1, _lastPulse = -1, _lowSince = -1;
 
+        private DigitalPin? _pulsePin;
+        private int _pulseDevices = -1;
+
         private void DecodePulse(AcceptContext ctx)
         {
+            if (_circuit != null && _pulseDevices != _circuit.Devices.Count)
+            {
+                _pulseDevices = _circuit.Devices.Count;
+                _pulsePin = DigitalPin.Driving(_circuit, PulseNode);
+            }
+
+            if (_pulsePin?.AveragedPulse is double averaged && averaged > 0.7e-3 && averaged < 2.3e-3)
+            {
+                PulseAt(ctx, averaged);   // [h13-darbe] the fast mode: its width from the pin that sends it, as if a pulse a step
+                FollowThrottle(ctx);
+                return;
+            }
+
             double v = ctx.V(PulseNode, Ground);
             bool high = _pulseHigh ? v > 0.8 : v > 1.6;   // 3.3 V and 5 V logic both read
             if (high && !_pulseHigh) _pulseRise = ctx.Time;
             if (!high && _pulseHigh && _pulseRise >= 0)
             {
                 double w = ctx.Time - _pulseRise;
-                if (w > 0.7e-3 && w < 2.3e-3)
-                {
-                    LastPulseWidth = w;
-                    _lastPulse = ctx.Time;
-                    double thr = AnalogMath.Clamp((w - PulseMin) / (PulseMax - PulseMin), 0.0, 1.0);
-                    if (!Armed)
-                    {
-                        // Arming: a run of stop-throttle pulses (no motor start on power-up at half stick).
-                        if (thr <= 0.0)
-                        {
-                            if (_lowSince < 0) _lowSince = ctx.Time;
-                            if (ctx.Time - _lowSince >= ArmTime) Armed = true;
-                        }
-                        else _lowSince = -1;
-                    }
-
-                    Throttle = Armed ? thr : 0.0;
-                }
+                if (w > 0.7e-3 && w < 2.3e-3) PulseAt(ctx, w);
             }
 
             _pulseHigh = high;
+            FollowThrottle(ctx);
+        }
+
+        /// <summary>A pulse of <paramref name="w"/> seconds ended now: the throttle it asks for, once armed.</summary>
+        private void PulseAt(AcceptContext ctx, double w)
+        {
+            LastPulseWidth = w;
+            _lastPulse = ctx.Time;
+            double thr = AnalogMath.Clamp((w - PulseMin) / (PulseMax - PulseMin), 0.0, 1.0);
+            if (!Armed)
+            {
+                // Arming: a run of stop-throttle pulses (no motor start on power-up at half stick).
+                if (thr <= 0.0)
+                {
+                    if (_lowSince < 0) _lowSince = ctx.Time;
+                    if (ctx.Time - _lowSince >= ArmTime) Armed = true;
+                }
+                else _lowSince = -1;
+            }
+
+            Throttle = Armed ? thr : 0.0;
+        }
+
+        /// <summary>The duty follows the throttle at the ESC's slew, held under its current limit; nothing heard for a while: stop.</summary>
+        private void FollowThrottle(AcceptContext ctx)
+        {
             if (_lastPulse >= 0 && ctx.Time - _lastPulse >= SignalTimeout - 1e-12) Throttle = 0.0;   // signal lost: failsafe stop
             double step = ThrottleSlew * ctx.Dt;
             double next = _duty + AnalogMath.Clamp(Throttle - _duty, -step, step);

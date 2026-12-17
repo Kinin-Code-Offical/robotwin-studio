@@ -935,6 +935,7 @@ namespace RobotTwin.CoreSim.Mechanics
             PeakContactForce = 0;
             BeginSleep(dt); // [phys]
             foreach (var b in Bodies) ClearWeldAccumulators(b);
+            ChooseHeld(dt);   // [tutulan-eklem] joints at rest ride with their body (Mechanics/PhysicsScene.HeldJoints.cs)
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
             PhaseTimes.Other += Lap();
             FindThrown();   // [agir-yuk] Mechanics/PhysicsScene.HeavyLoads.cs
@@ -978,6 +979,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             EndHolds(dt);   // [yuk-cizelgesi]
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
+            ReleaseHeld();   // [tutulan-eklem] and the held joints whose load passed what holds them
 
             EndPairPushes();   // [cift-itis]
             EndThrown();   // [agir-yuk]
@@ -3839,6 +3841,10 @@ namespace RobotTwin.CoreSim.Mechanics
             if (d.LengthSquared < 0.5) return false;
             double best = maxDistance;
             bool found = false;
+            // [isi-gorus] the ground first, so a ray that meets it soon looks no farther among the bodies (one met at the same
+            // distance still wins, as when the ground came last)
+            double groundAt = !(ground && GroundEnabled) ? -1 : Terrain != null ? Terrain.Raycast(origin, d, best) : (d.Z < -1e-12 && origin.Z >= 0 ? -origin.Z / d.Z : origin.Z < 0 ? 0 : -1);
+            double reach = groundAt >= 0 && groundAt < best ? groundAt : best;
             for (int i = 0; i < bodies.Count; i++)
             {
                 var b = bodies[i];
@@ -3848,19 +3854,20 @@ namespace RobotTwin.CoreSim.Mechanics
                 var oc = b.Position - origin;
                 double tc = oc.Dot(d);
                 double r = shape.BoundingRadius;
-                if (tc < -r || tc - r > best) continue;
+                if (tc < -r || tc - r > reach) continue;
                 if ((oc - d * tc).LengthSquared > r * r) continue;
                 var lo = b.Orientation.InverseRotate(origin - b.Position);
                 var ld = b.Orientation.InverseRotate(d);
-                if (!b.RaycastSolid(shape, lo, ld, best, out double t, out var nl) || t >= best) continue;
+                if (!b.RaycastSolid(shape, lo, ld, reach, out double t, out var nl) || t >= best || t > reach) continue;
                 best = t;
+                reach = Math.Min(reach, t);
                 found = true;
                 hit = new SceneRayHit { Distance = t, Point = origin + d * t, Normal = b.Orientation.Rotate(nl), Body = b, Material = b.Material };
             }
 
             if (ground && GroundEnabled)
             {
-                double t = Terrain != null ? Terrain.Raycast(origin, d, best) : (d.Z < -1e-12 && origin.Z >= 0 ? -origin.Z / d.Z : origin.Z < 0 ? 0 : -1);
+                double t = groundAt;
                 if (t >= 0 && t < best)
                 {
                     best = t;

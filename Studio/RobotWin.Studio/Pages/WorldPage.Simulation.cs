@@ -35,6 +35,7 @@ namespace RobotWin.Studio.Pages
             var physics = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(world, Scene.GeometryOf, null);
             var lines = physics.FindInterpenetrations(0.001).Select(o => $"{world.Find(o.A)?.Name ?? o.A} ↔ {world.Find(o.B)?.Name ?? o.B}: {o.Depth * 1000:F1} mm").ToList();
             lines.AddRange(physics.JoinedOverlaps().Select(i => "bağlı: " + i.Message));   // [audit]
+            lines.AddRange(physics.LockedJoints().Select(i => "kilit: " + i.Message));   // [kilit]
             // [shell] fit problems, and where each part of a shelled world really is (pose, collision box)
             lines.AddRange(physics.ShellFit(world).Select(i => "sığma: " + i.Message));
             if (world.Objects.Any(RobotTwin.CoreSim.Sandbox.WorldPhysics.IsShell))

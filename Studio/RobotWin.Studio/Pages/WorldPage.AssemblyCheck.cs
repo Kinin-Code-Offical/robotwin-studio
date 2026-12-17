@@ -47,6 +47,7 @@ namespace RobotWin.Studio.Pages
 
         private WorldDocument? _inputsWorld;
         private List<string> _inputIssues = new List<string>();
+        private List<ConsistencyIssue> _lockedJoints = new List<ConsistencyIssue>();   // [kilit]
 
         /// <summary>
         /// [d19-9] What the last run of the world on the page had to replace: a size, mass or place that is not a number or is
@@ -55,8 +56,16 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         public AreaReport? RunInputProblems()
         {
-            if (World is not { } world || !ReferenceEquals(_inputsWorld, world) || _inputIssues.Count == 0) return null;
+            if (World is not { } world || !ReferenceEquals(_inputsWorld, world) || _inputIssues.Count + _lockedJoints.Count == 0) return null;
             var r = new AreaReport();
+            // [kilit] hinges holding the same two parts off one line: the mechanism cannot move
+            foreach (var locked in _lockedJoints)
+                r.Problems.Add(new Problem(ProblemsHub.RunInputs, ProblemLevel.Warning, "Kilitli eklem",
+                    Shell.Lang.Current == "tr" ? locked.Message : locked.English ?? Shell.Lang.T(locked.Message), () =>
+                {
+                    var j = world.Joints.FirstOrDefault(x => x.Id == locked.B || x.Id == locked.A);
+                    if (j != null && world.Find(j.ObjectA) != null) Scene.Select(j.ObjectA);
+                }));
             foreach (var issue in _inputIssues)
             {
                 int colon = issue.IndexOf(':');
@@ -124,6 +133,7 @@ namespace RobotWin.Studio.Pages
         {
             _inputsWorld = World;
             _inputIssues = _session.Physics?.InputIssues.ToList() ?? new List<string>();
+            _lockedJoints = _session.Physics?.LockedJoints().ToList() ?? new List<ConsistencyIssue>();
             ProblemsHub.Notify();
         }
 

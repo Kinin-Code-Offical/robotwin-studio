@@ -115,6 +115,39 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var v in points) r = Math.Max(r, (v - c).Length);
             LocalCentre = c;
             _localRadius = r;
+            _localLow = lo;
+            _localHigh = hi;
+            _localBox = true;
+        }
+
+        // [isi-gorus] the box holding the whole solid (body frame), where it is known: a ray through a thin wall's sphere that passes
+        // beside the wall itself misses it without a test against each of its faces
+        private Vec3 _localLow, _localHigh;
+        private bool _localBox;
+
+        /// <summary>Whether a ray (body frame) within <paramref name="maxDistance"/> can meet the box holding the solid (true where none is known).</summary>
+        private bool RayMeetsBox(Vec3 o, Vec3 d, double maxDistance)
+        {
+            if (!_localBox) return true;
+            double enter = 0, leave = maxDistance, pad = 1e-9 * (1 + LocalRadius);
+            for (int axis = 0; axis < 3; axis++)
+            {
+                double oa = axis == 0 ? o.X : axis == 1 ? o.Y : o.Z, da = axis == 0 ? d.X : axis == 1 ? d.Y : d.Z;
+                double lo = (axis == 0 ? _localLow.X : axis == 1 ? _localLow.Y : _localLow.Z) - pad, hi = (axis == 0 ? _localHigh.X : axis == 1 ? _localHigh.Y : _localHigh.Z) + pad;
+                if (Math.Abs(da) < 1e-300)
+                {
+                    if (oa < lo || oa > hi) return false;
+                    continue;
+                }
+
+                double t1 = (lo - oa) / da, t2 = (hi - oa) / da;
+                if (t1 > t2) (t1, t2) = (t2, t1);
+                if (t1 > enter) enter = t1;
+                if (t2 < leave) leave = t2;
+                if (enter > leave) return false;
+            }
+
+            return true;
         }
 
         /// <summary>Solid volume (m³), 0 for point clouds.</summary>
@@ -222,7 +255,10 @@ namespace RobotTwin.CoreSim.Mechanics
                             Volume = Volume,
                             BoundingRadius = BoundingRadius + d.Length,
                             LocalCentre = LocalCentre + d,
-                            _localRadius = LocalRadius
+                            _localRadius = LocalRadius,
+                            _localLow = _localLow + d,
+                            _localHigh = _localHigh + d,
+                            _localBox = _localBox
                         };
                         for (int i = 0; i < Verts.Length; i++) s.Verts[i] = Verts[i] + d;
                         for (int i = 0; i < Planes.Length; i++) s.Planes[i] = new HullPlane(Planes[i].Normal, Planes[i].Offset + Planes[i].Normal.Dot(d));
@@ -720,6 +756,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double along = Math.Max(0, Math.Min(maxDistance, (LocalCentre - o).Dot(d) / dd));
                     double radius = LocalRadius;
                     if ((o + d * along - LocalCentre).LengthSquared > radius * radius) return false;
+                    if (!RayMeetsBox(o, d, maxDistance)) return false;
                 }
             }
 

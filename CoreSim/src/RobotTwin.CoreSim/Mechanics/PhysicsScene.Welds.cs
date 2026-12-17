@@ -61,6 +61,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool IsActiveWeld(SceneJoint j)
         {
+            if (j.Held && j.Enabled && !j.Broken)   // [tutulan-eklem] a joint held still rides as a weld (Mechanics/PhysicsScene.HeldJoints.cs)
+            {
+                int hp = j.ParentSlot, hc = j.ChildSlot;
+                return hp >= 0 && hc >= 0 && hp != hc && !Bodies[hp].IsStatic && !Bodies[hc].IsStatic;
+            }
+
             if (!j.Weld || !j.Enabled || j.Broken || j.Kind != JointKind.Fixed) return false;
             if (!double.IsPositiveInfinity(j.BreakForce) || !double.IsPositiveInfinity(j.BreakTorque)) return false;
             int p = j.ParentSlot, c = j.ChildSlot;
@@ -171,14 +177,27 @@ namespace RobotTwin.CoreSim.Mechanics
                 g.InvIWorld = GroupInertia(g).Inverse();
                 g.W = g.InvIWorld * angular;
                 _weldGroups.Add(g);
+                // [tutulan-eklem] a joint held from this step on stops what was left of its parts' motion against each other: that
+                // impulse is its own, so the balance starts from their momenta before they move together
+                bool held = false;
+                foreach (var j in g.Welds) held |= j.Held;
+                if (held)
+                    foreach (int k in g.Members)
+                    {
+                        var b = Bodies[k];
+                        g.P0.Add(b.Velocity * b.Mass);
+                        g.L0.Add(InertiaWorld(b) * b.AngularVelocity);
+                    }
+
                 SyncGroupMembers(g, true);
                 // The parts' momenta once they move together: the start of the weld-load balance.
-                foreach (int k in g.Members)
-                {
-                    var b = Bodies[k];
-                    g.P0.Add(b.Velocity * b.Mass);
-                    g.L0.Add(InertiaWorld(b) * b.AngularVelocity);
-                }
+                if (!held)
+                    foreach (int k in g.Members)
+                    {
+                        var b = Bodies[k];
+                        g.P0.Add(b.Velocity * b.Mass);
+                        g.L0.Add(InertiaWorld(b) * b.AngularVelocity);
+                    }
             }
         }
 
@@ -391,6 +410,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     j.ReactionForce = Vec3.Zero;
                     j.ReactionTorque = Vec3.Zero;
+                    j.Carried = false;
                 }
 
                 for (int q = 1; q < order.Count; q++)
@@ -406,6 +426,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.ForceFilter = force.Length;
                     j.TorqueFilter = torque.Length;
                     j.DriveTorque = 0;
+                    j.Carried = true;
                 }
             }
         }

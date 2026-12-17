@@ -37,6 +37,9 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>[mafsal-surucu] The rows beside its own that turn or push its bodies: its joints' drives, springs, frictions and limits.</summary>
             public readonly List<int> Drives = new List<int>();
 
+            /// <summary>[mafsal-surucu] The couplings (gears, belts) that turn or push its bodies.</summary>
+            public readonly List<int> Couplings = new List<int>();
+
             /// <summary>[dr-zincir-temas] The heavy stacks of contacts on its bodies (Mechanics/PhysicsScene.ChainContacts.cs).</summary>
             public readonly List<int> Stacks = new List<int>();
 
@@ -133,7 +136,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (before) (ch.Settled, ch.Turned) = (false, 0);
             bool aim = before || ch.Stacks.Count == 0 || Nearing(ch, h);   // [dr-zincir-temas] Mechanics/PhysicsScene.ChainContacts.cs
             ch.Arcs = false;
-            bool driven = ch.Drives.Count > 0 || ch.Stacks.Count > 0;
+            bool driven = ch.Drives.Count > 0 || ch.Couplings.Count > 0 || ch.Stacks.Count > 0;
             if (driven) DriveChain(ch, before);
             for (int i = 0; i < n; i++)
             {
@@ -175,6 +178,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var ch = _jointChains[k];
                 ch.Drives.Clear();
+                ch.Couplings.Clear();
                 for (int i = 0; i < ch.Count; i++)
                 {
                     UnitBodies(ch.Units[i], out int p, out int c);
@@ -190,6 +194,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 int a = r.P >= 0 ? _chainOfBody[r.P] : -1, b = r.C >= 0 ? _chainOfBody[r.C] : -1;
                 if (a >= 0) _jointChains[a].Drives.Add(i);
                 if (b >= 0 && b != a) _jointChains[b].Drives.Add(i);
+            }
+
+            for (int i = 0; i < _couplingCount; i++)
+            {
+                ref var r = ref _couplingRows[i];
+                for (int k = 0; k < r.Count; k++)
+                {
+                    int body = Body(ref r, k), a = body >= 0 && Moves(body) ? _chainOfBody[body] : -1;
+                    if (a >= 0 && !_jointChains[a].Couplings.Contains(i)) _jointChains[a].Couplings.Add(i);
+                }
             }
         }
 
@@ -224,6 +238,25 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     _drivenV[r.C] += r.LC * (imp * _state[r.C].InvMass);
                     _drivenW[r.C] += r.IAC * imp;
+                }
+            }
+
+            // [mafsal-surucu] and its couplings': a wheel's gear drive leans on the knuckle the wheel turns in, its reaction to the
+            // drive. Left to the soft step's give, a 2.5 g steering knuckle turned 8° about the axle at 15 km/h and 20° the other
+            // way under the brake, its 0.01 N·m against its own inertia over a substep squared.
+            foreach (int k in ch.Couplings)
+            {
+                ref var r = ref _couplingRows[k];
+                var c = r.Coupling;
+                double imp = before || r.Half > 0 ? r.Warm : c.Impulse - c.ImpulseHi;
+                if (imp == 0) continue;
+                for (int m = 0; m < r.Count; m++)
+                {
+                    int body = Body(ref r, m);
+                    if (body < 0 || !Moves(body)) continue;
+                    ref var s = ref _state[body];
+                    _drivenV[body] += Lin(ref r, m) * (imp * s.InvMass);
+                    _drivenW[body] += s.InvI * (Ang(ref r, m) * imp);
                 }
             }
 

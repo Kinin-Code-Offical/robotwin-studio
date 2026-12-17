@@ -151,5 +151,45 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(driven.Speed, -5.01, -4.99);
             Assert.InRange(drive.DriveTorque, 0.1 / 0.8 - 0.006, 0.1 / 0.8 + 0.006);   // 1/η of the ideal torque
         }
+
+        /// <summary>
+        /// [mafsal-surucu] A car's front wheel driven by a shaft through a gear, turning in a 2.5 g steering knuckle: the drive's
+        /// reaction leans on the knuckle, and the knuckle's hinge holds it. Left to the soft step's give, the knuckle turned 8° about
+        /// the axle at 15 km/h and 20° the other way under the brake (the torque against its own inertia over a substep squared).
+        /// </summary>
+        [Fact]
+        public void AGearDrivenWheelDoesNotTurnTheLightKnuckleItTurnsIn()
+        {
+            var scene = new PhysicsScene { AirDensity = 0 };
+            var chassis = SceneBody.StaticBox("chassis", new Vec3(0.2, 0.1, 0.03), new Vec3(0, 0, 0.2), Quat.Identity);
+            var knuckle = SceneBody.Box("knuckle", new Vec3(0.005, 0.006, 0.006), 0.0025, new Vec3(0, 0.03, 0.5));
+            var wheel = SceneBody.Cylinder("wheel", 0.015, 0.013, 0.006, new Vec3(0, 0.045, 0.5));
+            wheel.Orientation = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);   // its axle along y
+            var shaft = SceneBody.Cylinder("shaft", 0.0015, 0.1, 0.004, new Vec3(-0.08, 0, 0.5));
+            shaft.Orientation = Quat.FromAxisAngle(Vec3.UnitY, Math.PI / 2);   // along x
+            foreach (var b in new[] { chassis, knuckle, wheel, shaft }) scene.AddBody(b);
+            var steer = scene.AddJoint(JointKind.Hinge, chassis, knuckle, new Vec3(0, 0.03, 0.5), Vec3.UnitZ, "steer");
+            steer.Lower = steer.Upper = 0;
+            var axle = scene.AddJoint(JointKind.Hinge, knuckle, wheel, new Vec3(0, 0.045, 0.5), Vec3.UnitY, "axle");
+            var drive = scene.AddJoint(JointKind.Hinge, chassis, shaft, new Vec3(-0.08, 0, 0.5), Vec3.UnitX, "drive");
+            drive.Drive = JointDrive.Velocity;
+            drive.MaxTorque = 0.1;
+            scene.AddCoupling(drive, axle, 1);
+            double most = 0;
+            foreach (var (speed, load) in new[] { (60.0, -0.01), (0.0, -0.01) })   // driven against its load, then braked
+            {
+                drive.TargetSpeed = speed;
+                axle.MotorTorque = load;
+                for (int i = 0; i < 300; i++)
+                {
+                    scene.Step(1e-3);
+                    var turn = knuckle.Orientation;   // the chassis stands square
+                    most = Math.Max(most, 2 * Math.Acos(Math.Min(1, Math.Abs(turn.W))));
+                }
+            }
+
+            _out.WriteLine($"wheel {axle.Speed:F1} rad/s, the knuckle turned at most {most * 180 / Math.PI:F3}°");
+            Assert.True(most < 0.5 * Math.PI / 180, $"{most * 180 / Math.PI:F2}°");
+        }
     }
 }

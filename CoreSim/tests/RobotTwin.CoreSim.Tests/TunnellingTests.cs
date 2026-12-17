@@ -117,5 +117,41 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"ball at x = {ball.Position.X * 1000:F1} mm, vx {ball.Velocity.X:F1} m/s");
             Assert.True(ball.Position.X < 0, "it bounces off the mesh wall instead of passing through");
         }
+
+        /// <summary>
+        /// [ccd-zemin] A 3 mm shaft 14 cm long sliding along the ground at 4 m/s cannot tunnel into it: the scene keeps its own substeps
+        /// (it took six times as many, for a fall the shaft was not taking). One falling onto the ground at that speed still gets them,
+        /// and stops on it.
+        /// </summary>
+        [Fact]
+        public void AThinShaftRunningAlongTheGroundKeepsTheSubstepsAndOneFallingOntoItGetsThem()
+        {
+            int Substeps(Vec3 velocity, out double lowest)
+            {
+                var s = new PhysicsScene { AirDensity = 0 };
+                var shaft = Free(SceneBody.Cylinder("shaft", 0.0015, 0.14, 0.004, new Vec3(0, 0, 0.0015 + (velocity.Z < 0 ? 0.004 : 0)), "steel"));
+                shaft.Orientation = Quat.FromAxisAngle(Vec3.UnitY, Math.PI / 2);   // lying along x
+                shaft.Velocity = velocity;
+                s.AddBody(shaft);
+                long before = s.PhaseTimes.Substeps;
+                s.Step(1e-3);
+                int taken = (int)(s.PhaseTimes.Substeps - before);
+                lowest = shaft.Position.Z;
+                for (int i = 0; i < 20; i++)
+                {
+                    s.Step(1e-3);
+                    lowest = Math.Min(lowest, shaft.Position.Z);
+                }
+
+                return taken;
+            }
+
+            int along = Substeps(new Vec3(4, 0, 0), out _);
+            int falling = Substeps(new Vec3(0, 0, -4), out double lowest);
+            _out.WriteLine($"along the ground: {along} substeps a step; falling onto it: {falling}, lowest centre {lowest * 1000:F2} mm");
+            Assert.True(along <= 2, $"{along} substeps");
+            Assert.True(falling >= 6, $"{falling} substeps");
+            Assert.True(lowest > 0.0008, "it stops on the ground, not under it");
+        }
     }
 }
