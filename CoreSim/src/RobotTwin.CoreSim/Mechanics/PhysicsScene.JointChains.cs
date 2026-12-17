@@ -59,6 +59,87 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] Lean = Array.Empty<double>(), Mend = Array.Empty<double>(), Off = Array.Empty<double>();
             public bool Leans;
             public double Spin;   // how fast its joints turn (rad/s)
+
+            /// <summary>[zincir-birim] Each unit's Jacobian as the chain was last factored (<see cref="NoteUnits"/>).</summary>
+            public UnitJac[] Jac = Array.Empty<UnitJac>();
+        }
+
+        /// <summary>
+        /// [zincir-birim] A unit's Jacobian with its two bodies' answers, taken once when its chain is factored. K's entry between two
+        /// units took both Jacobians from the rows and points again (a point's by two cross products) and a body's inverse inertia on
+        /// the angular part again, for each of the n·(band + 1) entries, twice a factoring and two factorings a substep: a car's one
+        /// chain of 20 units spent a quarter of the scene's step on it. The same numbers by the same sums, each made once.
+        /// </summary>
+        private struct UnitJac
+        {
+            public int P, C;
+            public bool MovesP, MovesC;
+            public double InvMassP, InvMassC;
+            public Vec3 LP, AP, LC, AC;
+            public Vec3 IAP, IAC;   // the body's inverse inertia on the angular part
+        }
+
+        private void NoteUnits(JointChain ch)
+        {
+            int n = ch.Count;
+            if (ch.Jac.Length < n) ch.Jac = new UnitJac[Math.Max(n, ch.Units.Length)];
+            for (int i = 0; i < n; i++)
+            {
+                ref var q = ref ch.Jac[i];
+                UnitJacobian(ch.Units[i], out q.P, out q.C, out q.LP, out q.AP, out q.LC, out q.AC);
+                q.MovesP = Moves(q.P);
+                q.MovesC = Moves(q.C);
+                q.InvMassP = q.MovesP ? _state[q.P].InvMass : 0;
+                q.InvMassC = q.MovesC ? _state[q.C].InvMass : 0;
+                q.IAP = q.MovesP ? _state[q.P].InvI * q.AP : Vec3.Zero;
+                q.IAC = q.MovesC ? _state[q.C].InvI * q.AC : Vec3.Zero;
+            }
+        }
+
+        /// <summary>
+        /// [zincir-birim] The largest difference between the chains' tables and the rows and points themselves, over every entry of
+        /// every chain's K, plain and shaped (for tests: none, to the bit, while the rows stand as they were factored).
+        /// </summary>
+        internal double UnitTablesOff(out int entries)
+        {
+            double off = 0;
+            entries = 0;
+            for (int k = 0; k < _jointChainCount; k++)
+            {
+                var ch = _jointChains[k];
+                for (int i = 0; i < ch.Count; i++)
+                    for (int j = Math.Max(0, i - ch.Band); j <= i; j++)
+                    {
+                        off = Math.Max(off, Math.Abs(Coupled(ch, i, j, false) - JointCoupled(ch.Units[i], ch.Units[j])));
+                        off = Math.Max(off, Math.Abs(Coupled(ch, i, j, true) - JointCoupled(ch.Units[i], ch.Units[j], true)));
+                        entries++;
+                    }
+            }
+
+            return off;
+        }
+
+        /// <summary>[zincir-birim] K's entry between two of a chain's units, from its table (<see cref="JointCoupled"/>'s sums in its order).</summary>
+        private static double Coupled(JointChain ch, int i, int j, bool shape)
+        {
+            ref var u = ref ch.Jac[i];
+            ref var w = ref ch.Jac[j];
+            double k = 0;
+            if (u.MovesP)
+            {
+                double scale = shape ? 1 / u.InvMassP : 1;
+                if (u.P == w.P) k += (u.LP.Dot(w.LP) * u.InvMassP + u.AP.Dot(w.IAP)) * scale;
+                if (u.P == w.C) k += (u.LP.Dot(w.LC) * u.InvMassP + u.AP.Dot(w.IAC)) * scale;
+            }
+
+            if (u.MovesC)
+            {
+                double scale = shape ? 1 / u.InvMassC : 1;
+                if (u.C == w.P) k += (u.LC.Dot(w.LP) * u.InvMassC + u.AC.Dot(w.IAP)) * scale;
+                if (u.C == w.C) k += (u.LC.Dot(w.LC) * u.InvMassC + u.AC.Dot(w.IAC)) * scale;
+            }
+
+            return k;
         }
 
         /// <summary>Joints joined through a moving body are solved together from this many (a large number turns it off).</summary>
@@ -138,19 +219,46 @@ namespace RobotTwin.CoreSim.Mechanics
             ch.Arcs = false;
             bool driven = ch.Drives.Count > 0 || ch.Couplings.Count > 0 || ch.Stacks.Count > 0;
             if (driven) DriveChain(ch, before);
+            if (aim)
+            {
+                // [zincir-birim] a point's drift once for its three axes (two arcs' sines and cosines: it was found again for each)
+                if (_driftAt.Length < _pointCount)
+                {
+                    _driftAt = new long[2 * _pointCount];
+                    _drift = new Vec3[2 * _pointCount];
+                }
+
+                _driftTick++;
+            }
+
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
-                if (aim) ch.Aim[i] = u < 0 && !ch.Dropped[i] ? Component(PointDrift(ref _points[(-u - 1) / 3], h), (-u - 1) % 3) / h : 0;
+                if (aim)
+                {
+                    if (u < 0 && !ch.Dropped[i])
+                    {
+                        int t = (-u - 1) / 3;
+                        if (_driftAt[t] != _driftTick)
+                        {
+                            _drift[t] = PointDrift(ref _points[t], h);
+                            _driftAt[t] = _driftTick;
+                        }
+
+                        ch.Aim[i] = Component(_drift[t], (-u - 1) % 3) / h;
+                    }
+                    else ch.Aim[i] = 0;
+                }
+
                 if (before) ch.Turned = Math.Max(ch.Turned, Math.Abs(ch.Aim[i]));
                 // [lab-mekanizma] and what holds the substep's forces, as known as the arcs
                 double pushed = ch.Dropped[i] ? 0 : u >= 0 ? _rows[u].Pushed : Component(_points[(-u - 1) / 3].Pushed, (-u - 1) % 3);
                 ch.Arc[i] = ch.Aim[i] + pushed;
                 if (driven && !ch.Dropped[i])
                 {
-                    UnitJacobian(u, out int p, out int c, out var lp, out var ap, out var lc, out var ac);
-                    if (c >= 0) ch.Arc[i] += lc.Dot(_drivenV[c]) + ac.Dot(_drivenW[c]);
-                    if (p >= 0) ch.Arc[i] += lp.Dot(_drivenV[p]) + ap.Dot(_drivenW[p]);
+                    ref var q = ref ch.Jac[i];   // [zincir-birim]
+                    if (q.C >= 0) ch.Arc[i] += q.LC.Dot(_drivenV[q.C]) + q.AC.Dot(_drivenW[q.C]);
+                    if (q.P >= 0) ch.Arc[i] += q.LP.Dot(_drivenV[q.P]) + q.AP.Dot(_drivenW[q.P]);
                 }
 
                 ch.Arcs |= ch.Arc[i] != 0;
@@ -158,6 +266,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (ch.Arcs) Substitute(ch, ch.Arc, ch.XArc);   // the impulses that alone bend the points onto their arcs and hold the forces
         }
+
+        private Vec3[] _drift = Array.Empty<Vec3>();
+        private long[] _driftAt = Array.Empty<long>();
+        private long _driftTick;
 
         private int[] _chainOfBody = Array.Empty<int>();
         private Vec3[] _drivenV = Array.Empty<Vec3>(), _drivenW = Array.Empty<Vec3>();
@@ -649,6 +761,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (n == 0) return false;
             var dropped = ch.Dropped;
             for (int i = 0; i < n; i++) dropped[i] = false;
+            NoteUnits(ch);   // [zincir-birim]
             Cholesky(ch, true, 1e-6);   // (and what is near a change point, within the substep's window)
             return Cholesky(ch, false, 1e-13) > 0;
         }
@@ -668,7 +781,6 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
-                int ui = ch.Units[i];
                 for (int j = Math.Max(0, i - b); j <= i; j++)
                 {
                     if (j < i && dropped[j])
@@ -677,7 +789,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         continue;
                     }
 
-                    double kij = JointCoupled(ui, ch.Units[j], shape), sum = kij;
+                    double kij = Coupled(ch, i, j, shape), sum = kij;
                     for (int k = Math.Max(0, i - b); k < j; k++)
                         if (k >= j - b) sum -= f[i * w + (i - k)] * f[j * w + (j - k)];
                     if (i == j)
@@ -715,13 +827,13 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
-                UnitJacobian(u, out int p, out int c, out var lp, out var ap, out var lc, out var ac);
-                ref var sc = ref _state[c];
-                double cdot = lc.Dot(sc.V) + ac.Dot(sc.W);
-                if (p >= 0)
+                ref var q = ref ch.Jac[i];   // [zincir-birim]
+                ref var sc = ref _state[q.C];
+                double cdot = q.LC.Dot(sc.V) + q.AC.Dot(sc.W);
+                if (q.P >= 0)
                 {
-                    ref var sp = ref _state[p];
-                    cdot += lp.Dot(sp.V) + ap.Dot(sp.W);
+                    ref var sp = ref _state[q.P];
+                    cdot += q.LP.Dot(sp.V) + q.AP.Dot(sp.W);
                 }
 
                 double err = u >= 0 ? _rows[u].Err : Component(_points[(-u - 1) / 3].Err, (-u - 1) % 3);

@@ -129,5 +129,30 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(lag < 0.1 * Math.PI / 180, $"{lag * 180 / Math.PI:F2}°");
             Assert.True(car.Chassis.Velocity.Length > 1.2, $"{car.Chassis.Velocity.Length:F2} m/s");
         }
+
+        /// <summary>
+        /// [zincir-birim] A chain's table of its units' Jacobians gives every entry of its system as the rows and points themselves do,
+        /// to the bit, straight and turning, with its inertias as they are and with each body counted as of unit mass.
+        /// </summary>
+        [Fact]
+        public void AChainsTableOfItsUnitsGivesTheRowsOwnNumbers()
+        {
+            var car = Build();
+            car.Shaft.TargetSpeed = 220;
+            int most = 0, chains = 0;
+            for (int i = 0; i < 900; i++)
+            {
+                if (i == 300) car.Horn.TargetAngle = 0.45;
+                if (i == 600) car.Horn.TargetAngle = -0.3;
+                car.Scene.Step(1e-3);
+                double off = car.Scene.UnitTablesOff(out int entries);
+                Assert.True(off == 0, $"step {i}: an entry is off by {off:E2}");
+                most = Math.Max(most, entries);
+                chains = Math.Max(chains, car.Scene.JointChains);
+            }
+
+            _out.WriteLine($"{chains} chain(s), up to {most} entries of K compared at every step: all the same");
+            Assert.True(chains > 0 && most > 100, "the car's joints are solved as a chain");
+        }
     }
 }

@@ -67,6 +67,17 @@ eylemsizliğini her alt adımda parçalardan toplamak (0,10 s) ve kuvvet döngü
 başka işlerle yüklüyken). Sırada kalanlar, ölçülen payıyla: çözücü 0,45 s (kurulum 0,11, çözüm 0,23, gevşeme 0,10), kuvvet
 döngüsü 0,09 s, uyku 0,08 s, ısı çözümü 0,08 s, adım başı kayıp toplama ve etkileşim çizgesi 0,10 s.
 
+18 Aralık, kapılı dünya (53 gövde, 53 eklem; duran arabada 36 kaynak, 11 tutulan eklem, 4 bağ, 16 temas, 20 birimlik tek eklem
+zinciri): yarım saniye 0,85 s sürüyordu, katı cisim adımı 0,68 s, bunun 0,52 s'si çözücü. Çözücünün içi ölçüldü: zinciri kurmak
+0,10 s, gevşemede yeniden çarpanlarına ayırmak 0,07 s, eklem geçişleri 0,21 s, temas geçişleri 0,13 s. İlk ikisinin nedeni sistem
+matrisinin her girdisi için iki birimin satırlarının yeniden açılmasıydı; `[zincir-birim]` ile aynı sayılar bir kez alınıyor (51 örnek
+dünyada 2000 adım sonunda konumlar bit bit aynı) ve yarım saniye 0,77 s'ye indi. Geçişlerin nedeni ayrı: dünya sahneleri alt adım
+başına 16 yanlı ve 4 gevşeme geçişi yapıyor (`WorldPhysics.Build`: "kaynaklı montajlar zincirdir, daha çok geçiş onları katı tutar").
+Kaynaklar artık tek gövde ve eklem zincirleri doğrudan çözülüyor; duran ya da düzgün giden bir arabada ilk geçişlerden sonrakiler
+hiçbir hızı değiştirmiyor. Sıradaki adım: geçişleri yakınsayınca bitirmek (bir geçiş hiçbir gövdenin hızını toleranstan çok
+değiştirmediyse dur, en çok 16). Bu fiziği yuvarlama düzeyinde etkiler; tam test turu ve doğrulama sayfalarının yeniden yazılması
+gerekir.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.
