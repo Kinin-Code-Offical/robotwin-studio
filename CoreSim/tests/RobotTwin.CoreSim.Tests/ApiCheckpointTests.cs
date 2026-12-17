@@ -18,12 +18,6 @@ namespace RobotTwin.CoreSim.Tests
 
         public ApiCheckpointTests(ITestOutputHelper output) => _out = output;
 
-        /// <summary>
-        /// Books the engine adds up from several cores at once when it solves islands side by side (the ground's momentum):
-        /// two runs to the same poses may hold them apart. Everything else must match to the bit.
-        /// </summary>
-        private static readonly HashSet<string> RacedBooks = new HashSet<string>(StringComparer.Ordinal) { "PhysicsScene._momLinear", "PhysicsScene._momAngular" };
-
         private static JsonObject Request(ApiSession s, string method, string paramsJson)
         {
             string line = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + paramsJson + "}";
@@ -67,16 +61,14 @@ namespace RobotTwin.CoreSim.Tests
             if (replayed) return;   // its calls made again: the poses above are the test (a part's id is drawn anew)
 
             Assert.Equal((string)at["hash"]!, (string)back["hash"]!);   // the state itself came back
+            // every value to the bit, the books too (the ground's momentum, booked by island since 3d84b5ef, whichever way the
+            // islands are solved)
             var diff = Ok(s, "sim.checkpoint_diff", "{\"a\":\"a\",\"b\":\"b\"}");
-            if ((bool)diff["equal"]!)
-            {
-                Assert.Equal((string)a["hash"]!, (string)b["hash"]!);
-                return;
-            }
-
-            var apart = diff["parts"]!.AsObject().Where(kv => !(bool)kv.Value!["equal"]!).ToList();
-            foreach (var kv in apart) _out.WriteLine("  " + kv.Key + ": " + kv.Value!.ToJsonString().Replace("→", "->"));
-            Assert.All(apart, kv => Assert.All((JsonArray)kv.Value!["fields"]!, f => Assert.Contains((string)f!, RacedBooks)));
+            if (!(bool)diff["equal"]!)
+                foreach (var kv in diff["parts"]!.AsObject().Where(kv => !(bool)kv.Value!["equal"]!))
+                    _out.WriteLine("  " + kv.Key + ": " + kv.Value!.ToJsonString().Replace("\u2192", "->"));
+            Assert.True((bool)diff["equal"]!, example + " went on otherwise after the restore");
+            Assert.Equal((string)a["hash"]!, (string)b["hash"]!);
         }
 
         /// <summary>A .rwstate file read in another session: the same state (its digest) and the same run on from it.</summary>
