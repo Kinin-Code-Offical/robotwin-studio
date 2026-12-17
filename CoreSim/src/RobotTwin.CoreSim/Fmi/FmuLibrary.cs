@@ -45,12 +45,20 @@ namespace RobotTwin.CoreSim.Fmi
         /// <summary>A function of the binary, or zero when it has none by that name.</summary>
         public static IntPtr Symbol(IntPtr module, string name) => Windows ? GetProcAddress(module, name) : dlsym(module, name);
 
+        /// <summary>
+        /// Unloads a binary, except on Linux one built with .NET's NativeAOT (ours, robotwin_fmu.so): that runtime cannot be
+        /// unloaded, and its signal handlers and threads would be left pointing into unmapped code, so the host process
+        /// crashed at a random later signal (CI, 17 December). It stays mapped; its file can still be deleted.
+        /// </summary>
         public static void Free(IntPtr module)
         {
             if (module == IntPtr.Zero) return;
             if (Windows) FreeLibrary(module);
-            else dlclose(module);
+            else if (!IsNativeAot(module)) dlclose(module);
         }
+
+        /// <summary>The binary carries a NativeAOT runtime: it exports the runtime's debug header.</summary>
+        public static bool IsNativeAot(IntPtr module) => module != IntPtr.Zero && Symbol(module, "DotNetRuntimeDebugHeader") != IntPtr.Zero;
 
         private const int RtldNow = 2, RtldLocal = 0;
 

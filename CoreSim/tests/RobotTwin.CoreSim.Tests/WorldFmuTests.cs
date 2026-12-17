@@ -212,5 +212,48 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0.4, inst.Get(time), 9);
             _out.WriteLine($"FMI 3.0: z {inst.Get(zv):F4} m, {inst.Get(rv):F1} rpm at {inst.Get(time):F2} s");
         }
+
+        /// <summary>
+        /// Our FMU's binary carries its own .NET runtime, which cannot be unloaded: on Linux dlclose left its signal handlers
+        /// pointing into unmapped code and the host crashed at a later garbage collection (CI, 17 December). Opened and let go
+        /// twice, the host's threads then collect garbage and the process goes on.
+        /// </summary>
+        [FmuRuntimeFact]
+        public void AWorldFmuLetGoLeavesItsHostWhole()
+        {
+            using var s = new ApiSession(new ApiHostOptions { Workspace = _dir });
+            string motor = Bench(s);
+            var res = Ok(s, "world.export_fmu", "{\"path\":\"letgo.fmu\",\"inputs\":[\"" + motor + ".voltage\"],\"outputs\":[\"Kutu.z\"],\"step_s\":0.01,\"runtime\":\""
+                + CircuitFmuTests.RuntimeDll.Replace("\\", "/") + "\"}");
+            var fmu = FmuArchive.Open(File.ReadAllBytes((string)res["path"]!));
+            for (int round = 0; round < 2; round++)
+            {
+                using var inst = FmuInstance.Open(fmu, "letgo" + round);
+                inst.Initialise(0);
+                inst.Step(0.01);
+            }
+
+            long kept = 0;
+            var until = DateTime.UtcNow.AddSeconds(2);
+            var workers = Enumerable.Range(0, 4).Select(_ => new System.Threading.Thread(() =>
+            {
+                while (DateTime.UtcNow < until)
+                {
+                    var junk = new byte[64 * 1024];
+                    System.Threading.Interlocked.Add(ref kept, junk.Length);
+                }
+            })).ToArray();
+            foreach (var w in workers) w.Start();
+            int collections = 0;
+            while (DateTime.UtcNow < until)
+            {
+                GC.Collect(2, GCCollectionMode.Forced, true);
+                collections++;
+            }
+
+            foreach (var w in workers) w.Join();
+            _out.WriteLine($"{collections} collections, {kept / (1 << 20)} MB allocated after the FMU was let go");
+            Assert.True(collections > 10);
+        }
     }
 }
