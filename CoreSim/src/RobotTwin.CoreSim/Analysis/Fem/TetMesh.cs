@@ -100,6 +100,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 if (ThinWalls(solid, h) is { } thin) sight = Math.Max(Sight, 8 * h / thin.Thick);
                 else if (RoundWalls(solid, h) is { } round) (sight, turned) = (Math.Max(Sight, 8 * h / round.Thick), true);   // [donel-ag] turned on rings
+                else if (regions == null && atX == null && atY == null && atZ == null && SheetWalls(solid, h) != null && Sheet(SidesOf((MeshSolid)solid)!, h) is { } sheet)
+                {
+                    // [tabaka-ag] one sheet made thick: through its walls (TetMesh.Sheet.cs)
+                    if (order == 2) sheet.MakeQuadratic(solid);
+                    sheet.FindSurface();
+                    return sheet;
+                }
             }
 
             var mesh = Lay(solid, h, order, maxCells, regions, atX, atY, atZ, sight, turned);

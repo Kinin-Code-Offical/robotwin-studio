@@ -41,6 +41,11 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         public override Aabb Bounds => _bounds;
 
+        /// <summary>[tabaka-ag] Its triangles as they came, and how far its frame lies from theirs (a point p of it is p + <see cref="Offset"/> in them).</summary>
+        internal MeshModel Model => _mesh;
+
+        internal Vec3 Offset => _offset;
+
         public override bool SameAs(Solid other)
         {
             if (ReferenceEquals(this, other)) return true;

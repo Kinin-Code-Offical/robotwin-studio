@@ -6272,7 +6272,7 @@ asamalar:
     kim: Fizik oturumu
     durum: kismen
     tarih: 2026-12-17
-    not: '17 Aralık: eksenlerine düz bakan ince cidarlar görülür, cidar iki elemandır, hücre boyu render''da ve dayanım çalışmasında cidara göre seçilir. 0,8–2 mm cidarlı, eğik duran da içinde, kutularda hacim tam; cidar yarıya inince kenarından sıkılan kutu 8,15 kat esniyor (levhada 8) (ThinWallMeshTests). Hazır dünyalardaki 435 parçanın ağı düğüm düğüm aynı. Kalan: yuvarlak ince cidar (1 mm cidarlı içe aktarılmış bardak) hâlâ ağsız ve notla bildirilir; basamaklı hücrelerle 76 bin eleman, 198 s ve 5 GB tutuyor, yüzeyden ötelenen bir ağ gerekir. Dönel parçalarınki 17 Aralık''ta kapandı (`donel-ag`); bir eksen çevresinde dönmeyen yuvarlak ince cidar kalıyor: köşeleri 6–10 mm yuvarlatılmış, 1,5 mm cidarlı 100 × 60 × 30 mm kutu ağ alıyor ama 46–66 bin eleman ve en-boy 215 (keskin köşeliyse 6,6 bin, en-boy 7).'
+    not: '17 Aralık: eksenlerine düz bakan ince cidarlar görülür, cidar iki elemandır, hücre boyu render''da ve dayanım çalışmasında cidara göre seçilir. 0,8–2 mm cidarlı, eğik duran da içinde, kutularda hacim tam; cidar yarıya inince kenarından sıkılan kutu 8,15 kat esniyor (levhada 8) (ThinWallMeshTests). Hazır dünyalardaki 435 parçanın ağı düğüm düğüm aynı. Kalan: yuvarlak ince cidar (1 mm cidarlı içe aktarılmış bardak) hâlâ ağsız ve notla bildirilir; basamaklı hücrelerle 76 bin eleman, 198 s ve 5 GB tutuyor, yüzeyden ötelenen bir ağ gerekir. Dönel parçalarınki 17 Aralık''ta kapandı (`donel-ag`); bir eksen çevresinde dönmeyen yuvarlak ince cidar kalıyor: köşeleri 6–10 mm yuvarlatılmış, 1,5 mm cidarlı 100 × 60 × 30 mm kutu ağ alıyor ama 46–66 bin eleman ve en-boy 215 (keskin köşeliyse 6,6 bin, en-boy 7). Tek kalınlaştırılmış tabaka olanı 17 Aralık''ta kapandı (`tabaka-ag`).'
   - id: donel-ag
     baslik: 'Dönel parçanın ağı halkalar üstünde'
     ayrinti: 'Birkaç hücre çaplı çubuk ağda kareye dönüyordu (planörün 2 mm itme çubuğu %19 küçük, ilk eğilmesi %11 düşük, iki yönü %2 ayrık); 1 mm cidarlı içe aktarılmış bardağın hiç ağı yoktu.'
@@ -6282,6 +6282,15 @@ asamalar:
     durum: bitti
     tarih: 2026-12-17
     not: '17 Aralık: bir eksen çevresinde dönel parçanın kesiti hücrelere bölünür (kaçan cidar her parçada olduğu gibi enine kesilir, tek hücrelik cidar ikiye), sonra eksen çevresinde halkalara çevrilir; yüzleri gerçek dairedir. Altı hücreden ince silindir ve hücrenin bir buçuk katından ince yuvarlak cidarlı dönel parça bu yola girer; uzaklığı on iki açıda karşılaştırılır, üçgenle gelende her yüzün eksenden dışarı ya da eksen boyunca baktığı da denetlenir (cidarında pencere olan bardak dönel sayılmaz). Ø2 × 430 mm çubuğun ilk eğilmesi kurama −%10,6 yerine %0,1 içinde, Ø3–12 mm çubuklar %0,3 içinde, iki yön eşit; 1 m uzunluğunda, 2 mm cidarlı boru 58 bin eleman ve 5 dakika yerine 16 bin elemanla kurama %0,3; 1 ve 0,6 mm cidarlı bardaklar ağ alıyor, 2,5 mm''lik 38 bin yerine 5,9 bin eleman, en-boy 107 yerine 8 (TurnedMeshTests). Hazır dünyalarda değişen yedi parça: planörün itme çubuğu ve kuyruk borusu, PS5 uçağının iki tel bacağı, z ekseninin vidalı mili, şeker motoru ve kaplar dünyasının borusu (32 bin yerine 3,7 bin eleman). Kalan: eğri ince kesit basamaklanır; 1,5 mm cidarlı kasede 59 bin eleman ve 4 dakikalık titreşim çözümü (eskiden 45 bin eleman, en-boy 56), kesiti izleyen bir ağ gerekir.'
+  - id: tabaka-ag
+    baslik: 'Kalınlaştırılmış tabaka cidarından ağlanır'
+    ayrinti: 'Kenarları yuvarlatılmış ince cidarlı baskı kutusu ızgarada 44–63 bin eleman, en-boy 215 ve 1,5–2 dakikalık, 4,5–7 GB''lık bir çözüm alıyordu.'
+    alan: FEM
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-17
+    not: '17 Aralık: üçgenle gelen tek kalınlaştırılmış tabaka (iki yanı birbirine bakar, aralarındaki her yüz iki yana da değer; iç tabanda bir kule ya da kaburga varsa tabaka sayılmaz) dış yanından ağlanır. O yan eşit boylu üçgenlere yeniden bölünür (`SurfaceRemesh`: böl, birleştir, çevir, yüzeyde yumuşat; açık kenar ve keskin katlar çizgi olarak kalır, kavisli yerde bir kenar en çok 12° döner ve cidardan kısa olmaz), her düğümden karşı yana iki katman prizma çıkar (`TetMesh.Sheet.cs`). 100 × 60 × 30 mm, 1,5 mm cidarlı, kenarları 6 mm yuvarlatılmış kutu 44 bin yerine 9,5 bin eleman, en-boy 215 yerine 8; ilk titreşimi eski ağınkinin %0,6 içinde. Köşeleri yuvarlatılmış kare boru Bredt''in kapalı ince cidarına %2 içinde burulur (SheetMeshTests). Rastgele 60 kutunun 38''inde iyi ağ çıkar, öbürlerinde ağ eskisi gibi ızgaradadır; hazır dünyalarda değişen parça yok. Kalan: cidarın iki katından sıkı kavis ızgarada kalır; ilk titreşim yakınsamış değerden %3–4 yüksek (ızgarada da öyle), daha ince hücre ister.'
   - id: kabuk-kutle
     baslik: 'Kutu kabuk verilen kütleyi tartar'
     ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'

@@ -121,6 +121,20 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>
+        /// [tabaka-ag] Walls thinner than <see cref="RoundWallCells"/> cells of a part brought in as triangles that is one sheet made thick, not
+        /// turned about an axis and not of the thin flat walls the grid is cut to (a box with rounded edges, a cover): such a part is meshed through
+        /// its walls (TetMesh.Sheet.cs). Null for any other.
+        /// </summary>
+        private static (double Thick, double Area)? SheetWalls(Solid solid, double h)
+        {
+            if (!(solid is MeshSolid mesh)) return null;
+            // (flat or not: lines across a rounded edge meet it slanting and are not counted, so a box of rounded edges reads as all flat walls,
+            // which the grid sees and climbs at its edges all the same)
+            var (thin, area, _, all) = WallsOf(solid, h, RoundWallCells, 1);
+            return thin > MadeOfWalls * all && ThinWalls(solid, h) == null && TurnedAbout(solid) == null && SidesOf(mesh) != null ? (thin / area, area) : ((double, double)?)null;
+        }
+
+        /// <summary>
         /// The walls of a part thinner than <paramref name="cells"/> / <paramref name="over"/> of its cells, crossed by lines through their middles: their
         /// material and their area (both by the squares of how straight the lines cross them), the area that faces an axis straight, and all its material.
         /// </summary>
@@ -184,7 +198,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public static double CellFor(Solid solid, double h)
         {
-            (double Thick, double Area)? thin = solid is BoxShellSolid shell ? (shell.Wall, shell.Faces()) : solid is TubeSolid ? null : ThinWalls(solid, h) ?? RoundWalls(solid, h);
+            (double Thick, double Area)? thin = solid is BoxShellSolid shell ? (shell.Wall, shell.Faces()) : solid is TubeSolid ? null : ThinWalls(solid, h) ?? RoundWalls(solid, h) ?? SheetWalls(solid, h);
             return thin is { } w ? Math.Min(h, Math.Max(CellAlong * w.Thick, Math.Sqrt(6 * CellsPerWall * w.Area / ThinElements))) : h;
         }
 

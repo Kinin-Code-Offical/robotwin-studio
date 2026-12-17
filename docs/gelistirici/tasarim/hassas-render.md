@@ -167,6 +167,17 @@ hücrenin bir buçuk katından ince yuvarlak cidarlı dönel parça girer; geri 
 Eşik hücre boyuna bağlı olduğundan, çapı altı ile on iki hücre arasında kalan çubukta ağ doğrulamasının ince ağı ızgaralı, iri ağları halkalı çıkar;
 doğrulama o zaman ızgaranın hatasını gösterir, olduğundan küçük göstermez.
 
+**Kalınlaştırılmış tabakalar (`tabaka-ag`, 17 Aralık).** Kenarları yuvarlatılmış ince cidarlı bir kutuda ızgara her kavisi üç eksende cidarın üçte biri
+boyunda basamaklarla izler; bu çizgiler bütün parçayı boydan boya geçer. 100 × 60 × 30 mm, 1,5 mm cidarlı, 6 mm yuvarlatılmış kutu 44 bin eleman ve 4,5 GB
+tuttu. Üçgenle gelen bir parçanın her yüzünden içeri bir ışın atılır; parçanın en küçük ölçüsünün dörtte birinde karşısına bakan yüze çarpan, ve kalınlığı
+yüzlerin yarısının kalınlığının iki katını geçmeyen yüz cidardır. Cidar yüzleri 60°'den keskin katları aşmadan parçalara ayrılır; birbirine bakan iki parça
+cidarın %95'ini tutuyorsa ve geri kalan her yüz grubu iki yana da değiyorsa (ağız şeridi değer, bir kule yalnız bir yana) parça tek tabakadır (`SidesOf`).
+Büyük yan `SurfaceRemesh` ile yeniden ağlanır: istenen boy her özgün kenarda iki yüzün açısından bulunan eğrilik yarıçapının 12°'lik payıdır, cidardan
+kısa, hücreden uzun olmaz ve uzaklıkla yarı oranında büyür. Bölme ve birleştirme yeni noktaları yüzeye izdüşürür, kıymıklar sonda ayrıca temizlenir. Her
+düğümün karşı yana yolu açı ağırlıklı normali boyunca karşı yanın uzaklığı kadardır (ağız kenarında karşı yanın en yakın noktası), komşularınkiyle
+yumuşatılır; iki katman prizmanın her biri köşe sırasıyla üç elemana bölünür, biri ters ya da yassı çıkarsa ya da ağın hacmi %8'den çok saparsa ağ
+ızgaraya bırakılır. Kavis yarıçapı cidarın iki katından küçükse iç kavis bir noktaya toplanır; o parçalar ızgarada kalır.
+
 **İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
 duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
 
