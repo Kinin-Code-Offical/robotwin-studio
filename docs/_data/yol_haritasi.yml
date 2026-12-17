@@ -6821,8 +6821,10 @@ asamalar:
     alan: Fizik
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
-    not: '0.14''teki kirilma-mekanigi''nin devamı (7 Aralık). 0.14''te: part.crack ve parça panelinde Çatlak türü.'
+    durum: bitti
+    tarih: 2026-12-17
+    kanit: CoreSim/src/RobotTwin.CoreSim/Analysis/Fem/SurfaceCrack.cs, CoreSim/src/RobotTwin.CoreSim/Analysis/Studies/PartCrack.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/PartCrackTests.cs, Studio/RobotWin.Studio/Pages/ModelPage.Crack.cs
+    not: '0.14''teki kirilma-mekanigi''nin devamı (7 Aralık). 0.14''te: part.crack ve parça panelinde Çatlak türü. 17 Aralık (Test ve API oturumu): yarı eliptik yüzey çatlağı. Ağın ızgarası çatlak düzleminden geçer ve bütün cephenin çevresinde incelir; düzlemin, cephenin içinde ve yarım hücreden yakın köşe düğümleri elipse taşınır (orta düğümler kenarlarının ortasına), ağ elipsin içinde açılır. J cephenin her 10°''sinde eğri cephe alan integraliyle (yerel büyüme yönü elipsin normali, cephe boyunca şapka ağırlık), K_I = √(E''J). 40 × 10 mm kesitli çekilen plakada 3 mm derin, 12 mm uzun çatlakta K_I Newman–Raju''ya her 10°''de %4 içinde (en derin yerde −%1,5), iki yan simetrik; çözüm 17 s. API: crack.surface_length_mm, yanıtta front [{phi_deg, k}]; parça panelinde Tür (kenar, yüzey) ve Yüzey boyu, sonuçta K_I cephe boyunca grafiği. Çevrimlerde a/c sabit, K cephenin en büyük yerinde (PartCrackTests). Bitti.'
   - id: kompozit-2
     baslik: 'Kompozitte kabuk elemanı ve kohezif ara yüz'
     ayrinti: 'Laminat için kabuk elemanı ve FEM''de kohezif ara yüz (katman ayrılması parçanın ağında).'

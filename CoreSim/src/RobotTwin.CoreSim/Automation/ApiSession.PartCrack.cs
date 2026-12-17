@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartCrackMethods()
         {
-            Add("part.crack", "{object?, fixed | fixtures, load & force[x,y,z] N | loads: [as part.stress] (not acceleration, spin, world), material?, element_size?, crack: {point[x,y,z] mm (where it opens on the surface), normal[x,y,z], front[x,y,z], length_mm}, k_ic? MPa√m, cycles?: {delta_force N | swing (0–1 of the loads), paris_c? m/cycle, paris_m?, threshold? MPa√m}} → {k_i, k_ii, k_iii, k_eq, k_ic, safety MPa√m, j J/m², front_mm, element_mm, curve[{length_mm, k}], growth?[{cycles, length_mm}], cycles_to_failure?, critical_length_mm?, notes}", p =>
+            Add("part.crack", "{object?, fixed | fixtures, load & force[x,y,z] N | loads: [as part.stress] (not acceleration, spin, world), material?, element_size?, crack: {point[x,y,z] mm (where it opens on the surface; a surface crack's middle), normal[x,y,z], front[x,y,z], length_mm (depth), surface_length_mm? (a semi-elliptical surface crack's length on the surface)}, k_ic? MPa√m, cycles?: {delta_force N | swing (0–1 of the loads), paris_c? m/cycle, paris_m?, threshold? MPa√m}} → {k_i, k_ii, k_iii, k_eq, k_ic, safety MPa√m, j J/m², front_mm, element_mm, curve[{length_mm, k}], growth?[{cycles, length_mm}], cycles_to_failure?, critical_length_mm?, notes}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)
@@ -34,7 +34,8 @@ namespace RobotTwin.CoreSim.Automation
                     Point = Point(c, "point") ?? throw ApiException.BadParam("crack.point", "where the crack opens on the surface: [x, y, z] mm"),
                     Normal = Point(c, "normal") ?? throw ApiException.BadParam("crack.normal", "the crack plane's normal [x, y, z]"),
                     Front = Point(c, "front") ?? throw ApiException.BadParam("crack.front", "the front's direction [x, y, z]"),
-                    LengthMm = J.Num(c, "length_mm", 1e-3, 1e5) ?? throw ApiException.BadParam("crack.length_mm", "the crack's length (mm)")
+                    LengthMm = J.Num(c, "length_mm", 1e-3, 1e5) ?? throw ApiException.BadParam("crack.length_mm", "the crack's length (mm)"),
+                    SurfaceLengthMm = J.Num(c, "surface_length_mm", 1e-3, 1e5) ?? 0,
                 };
                 if (crack.Normal.Length < 1e-9 || crack.Front.Length < 1e-9) throw ApiException.BadParam("crack", "a normal and a front that are not zero");
                 if (Math.Abs(crack.Normal.Normalized().Dot(crack.Front.Normalized())) > 0.999) throw ApiException.BadParam("crack.front", "a front across the normal, not along it");
@@ -45,7 +46,8 @@ namespace RobotTwin.CoreSim.Automation
                 var setup = new StudyCrack
                 {
                     Point = new[] { crack.Point.X, crack.Point.Y, crack.Point.Z }, Normal = new[] { crack.Normal.X, crack.Normal.Y, crack.Normal.Z },
-                    Front = new[] { crack.Front.X, crack.Front.Y, crack.Front.Z }, LengthMm = crack.LengthMm, ToughnessMpa = J.Num(p, "k_ic", 1e-3, 1e4),
+                    Front = new[] { crack.Front.X, crack.Front.Y, crack.Front.Z }, LengthMm = crack.LengthMm,
+                    SurfaceLengthMm = crack.SurfaceLengthMm > 0 ? crack.SurfaceLengthMm : (double?)null, ToughnessMpa = J.Num(p, "k_ic", 1e-3, 1e4),
                 };
                 if (J.Get(p, "cycles") is { } cyc)
                 {
@@ -85,7 +87,8 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     ["k_i"] = M(r.KI), ["k_ii"] = M(r.KII), ["k_iii"] = M(r.KIII), ["k_eq"] = M(r.KEquivalent),
                     ["k_ic"] = M(r.Toughness), ["safety"] = double.IsFinite(r.CrackSafety) ? J.N(r.CrackSafety) : null, ["j"] = J.N(r.J),
-                    ["front_mm"] = J.N(r.CrackFrontMm), ["element_mm"] = J.N(r.ElementSize * 1000), ["material"] = mat.Name,
+                    ["front_mm"] = J.N(r.CrackFrontMm),
+                    ["front"] = r.CrackFrontPhi.Length > 0 ? new JsonArray(r.CrackFrontPhi.Select((x, k) => (JsonNode)new JsonObject { ["phi_deg"] = J.N(x), ["k"] = J.N(r.CrackFrontK[k] / 1e6) }).ToArray()) : null, ["element_mm"] = J.N(r.ElementSize * 1000), ["material"] = mat.Name,
                     ["curve"] = new JsonArray(r.CrackCurveMm.Select((x, k) => (JsonNode)new JsonObject { ["length_mm"] = J.N(x), ["k"] = J.N(r.CrackCurveK[k] / 1e6) }).ToArray()),
                     ["notes"] = new JsonArray(r.Notes.Skip(1).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
                 };

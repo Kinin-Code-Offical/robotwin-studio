@@ -58,6 +58,64 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [kirilma-mekanigi-2] A semi-elliptical surface crack (a 3 mm, 2c 12 mm) in a pulled plate 10 mm thick and 40 wide:
+        /// K_I along its curved front is Newman and Raju's, deepest point and flanks.
+        /// </summary>
+        [Fact]
+        public void ASurfaceCrackHasNewmanAndRajusKAlongItsFront()
+        {
+            const double width = 40, thick = 10, hgt = 60, force = 40000;   // σ = 100 MPa
+            const double a = 3, c = 6;
+            double sigma = force / (width * thick) * 1e6;
+            var (part, study) = Strip(width, thick, hgt, force, element: 2.5);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var r = PartCrack.Run(part, study, new CrackSpec { Point = new Vec3(width / 2, 0, hgt / 2), Normal = Vec3.UnitZ, Front = Vec3.UnitX, LengthMm = a, SurfaceLengthMm = 2 * c });
+            _out.WriteLine($"{r.Elements} elements, element at the front {r.ElementSizeMm:F2} mm, front {r.FrontLengthMm:F2} mm, {watch.Elapsed.TotalSeconds:F1} s");
+            foreach (var (phi, k) in r.FrontK)
+            {
+                double nr = SurfaceCrack.NewmanRaju(sigma, a / 1000, c / 1000, thick / 1000, width / 2000, phi * Math.PI / 180);
+                _out.WriteLine($"  φ {phi,3:0}°: K_I {k / 1e6:F3} MPa√m, Newman–Raju {nr / 1e6:F3} ({k / nr - 1:P1})");
+            }
+
+            double Rel(double deg)
+            {
+                var k = r.FrontK.Single(x => Math.Abs(x.PhiDeg - deg) < 1e-9).K;
+                return k / SurfaceCrack.NewmanRaju(sigma, a / 1000, c / 1000, thick / 1000, width / 2000, deg * Math.PI / 180);
+            }
+
+            Assert.InRange(Rel(90), 0.95, 1.06);
+            foreach (double deg in new[] { 30.0, 60, 120, 150 }) Assert.InRange(Rel(deg), 0.92, 1.08);
+            Assert.InRange(Rel(30) / Rel(150), 0.97, 1.03);   // the two flanks alike
+            Assert.Equal(r.FrontK.Max(x => x.K), r.KI, 9);
+        }
+
+        /// <summary>[kirilma-mekanigi-2] part.crack with a surface length: K_I round the front, its largest the answer's K.</summary>
+        [Fact]
+        public void PartCrackTakesASurfaceCrack()
+        {
+            using var s = new ApiSession();
+            JsonObject Send(string method, string args) => JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();
+            Send("model.new", "{}");
+            Send("model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":40,\"y\":10,\"z\":60}}]}");
+            var r = Send("part.crack", "{\"fixed\":\"-z\",\"load\":\"+z\",\"force\":[0,0,40000],\"material\":\"ALÜMİNYUM\",\"element_size\":2.5," +
+                "\"crack\":{\"point\":[0,-5,30],\"normal\":[0,0,1],\"front\":[1,0,0],\"length_mm\":3,\"surface_length_mm\":12}}");
+            Assert.True(r["error"] == null, r["error"]?.ToJsonString());
+            var res = r["result"]!;
+            var front = (JsonArray)res["front"]!;
+            Assert.Equal(17, front.Count);
+            double deepest = (double)front.Single(x => (double)x!["phi_deg"]! == 90)!["k"]!;
+            double nr = SurfaceCrack.NewmanRaju(100e6, 0.003, 0.006, 0.010, 0.020, Math.PI / 2) / 1e6;
+            _out.WriteLine($"part.crack surface crack: K_I at 90° {deepest:F3} MPa√m (Newman–Raju {nr:F3}), k_i {(double)res["k_i"]!:F3}, front {(double)res["front_mm"]!:F2} mm");
+            Assert.InRange(deepest / nr, 0.95, 1.06);
+            Assert.Equal(front.Max(x => (double)x!["k"]!), (double)res["k_i"]!, 9);
+            Assert.Null(res["k_ii"]);
+
+            var bad = Send("part.crack", "{\"fixed\":\"-z\",\"load\":\"+z\",\"force\":[0,0,40000],\"material\":\"ALÜMİNYUM\"," +
+                "\"crack\":{\"point\":[0,-5,30],\"normal\":[0,0,1],\"front\":[1,0,0],\"length_mm\":3,\"surface_length_mm\":80}}");
+            Assert.NotNull(bad["error"]);   // longer than the plate is wide
+        }
+
         [Fact]
         public void PartCrackGivesThePartDraftsK()
         {

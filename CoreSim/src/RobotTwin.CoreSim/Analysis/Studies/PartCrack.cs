@@ -16,6 +16,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public Vec3 Normal { get; set; } = Vec3.UnitZ;
         public Vec3 Front { get; set; } = Vec3.UnitX;
         public double LengthMm { get; set; }
+
+        /// <summary>
+        /// [kirilma-mekanigi-2] The crack's length along the surface (mm, 2c): a semi-elliptical surface crack centred on
+        /// <see cref="Point"/>, <see cref="LengthMm"/> deep (a); 0: an edge crack across the part with a straight front.
+        /// </summary>
+        public double SurfaceLengthMm { get; set; }
     }
 
     /// <summary>[kirilma-mekanigi] A load cycle for the crack's growth: the force's swing (N, the study's force its top) and Paris's law.</summary>
@@ -43,6 +49,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double KEquivalent { get; set; }
 
         public double FrontLengthMm { get; set; }
+
+        /// <summary>[kirilma-mekanigi-2] A surface crack's K_I along its front: at each parametric angle φ (°, 0 and 180 at the surface, 90 the deepest).</summary>
+        public List<(double PhiDeg, double K)> FrontK { get; } = new List<(double, double)>();
+
         public double ElementSizeMm { get; set; }
         public double Toughness { get; set; } = double.NaN;
         public double Safety => double.IsNaN(Toughness) || KEquivalent <= 0 ? double.NaN : Toughness / KEquivalent;
@@ -116,7 +126,19 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
             double a0 = crack.LengthMm * 0.001;
             if (a0 >= 0.95 * reach) throw new ArgumentException($"Çatlak ({crack.LengthMm:0.##} mm) parçanın oradaki kalınlığına ({reach * 1000:0.##} mm) ulaşıyor.");
-            var first = Solve(turned, st, solid, m0, a0, h, cancel, out double front, out double nu, out var mesh, out var sol);
+            // [kirilma-mekanigi-2] a surface crack: a half-ellipse, its length along the surface in the part
+            bool surface = crack.SurfaceLengthMm > 0;
+            double c0 = crack.SurfaceLengthMm * 0.0005;
+            if (surface)
+            {
+                var inside = m0 + new Vec3(0, Math.Min(h, a0) * 0.25, 0);
+                if (solid.Distance(inside + new Vec3(c0, 0, 0)) >= 0 || solid.Distance(inside - new Vec3(c0, 0, 0)) >= 0)
+                    throw new ArgumentException($"Çatlağın yüzeydeki boyu ({crack.SurfaceLengthMm:0.##} mm) parçadan taşıyor.");
+            }
+
+            var first = surface
+                ? SolveSurface(turned, st, solid, m0, a0, c0, h, cancel, out double front, out double nu, out var mesh, out var sol, result.FrontK)
+                : Solve(turned, st, solid, m0, a0, h, cancel, out front, out nu, out mesh, out sol);
             // the field back in the part's frame: p = Ex·x + Ey·y + Ez·z
             Vec3 Back(Vec3 p) => frame.Ex * p.X + frame.Ey * p.Y + frame.Ez * p.Z;
             result.Nodes = mesh.Nodes.Select(Back).ToArray();
@@ -135,7 +157,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.KII = first.KII;
             result.KIII = first.KIII;
             result.J = first.J;
-            result.KEquivalent = Equivalent(first.KI, first.KII, first.KIII, nu);
+            result.KEquivalent = surface ? first.KI : Equivalent(first.KI, first.KII, first.KIII, nu);
+            if (surface)
+            {
+                var top = result.FrontK.OrderByDescending(x => x.K).First();
+                result.Notes.Add($"Yüzey çatlağı: K_I cephe boyunca, en büyüğü φ = {top.PhiDeg:0}°'de (90° en derin yeri); K_II ve K_III çözülmedi.");
+            }
             result.FrontLengthMm = front * 1000;
             double force = study.Loads.Sum(l => l.Magnitude);
             if (force <= 0) force = 1;
@@ -148,6 +175,14 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             for (int k = 1; k <= count; k++)
             {
                 double a = a0 + (end - a0) * k / count;
+                if (surface)
+                {
+                    // the surface crack keeps its shape (a/c) as it grows
+                    var deeper = SolveSurface(turned, st, solid, m0, a, c0 * a / a0, h, cancel, out _, out _, out _, out _, new List<(double, double)>());
+                    result.Curve.Add((a * 1000, deeper.KI / force));
+                    continue;
+                }
+
                 var s = Solve(turned, st, solid, m0, a, h, cancel, out _, out _, out _, out _);
                 result.Curve.Add((a * 1000, Equivalent(s.KI, s.KII, s.KIII, nu) / force));
             }
@@ -267,6 +302,57 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             return last;
+        }
+
+        /// <summary>
+        /// [kirilma-mekanigi-2] A semi-elliptical surface crack a deep and 2c along the surface: the grid runs through the
+        /// crack's plane and is fine round the whole front; the plane's nodes just inside the front are moved onto it, the
+        /// mesh is cut open inside it, and J is taken along the front at every 10° of φ by the curved-front domain integral
+        /// (<see cref="SurfaceCrack.J"/>), K_I = √(E'·J). Returns the largest K_I (and its J); K_II and K_III are not solved.
+        /// </summary>
+        private static (double KI, double KII, double KIII, double J) SolveSurface(PolyMesh turned, PartStudy study, Solid solid, Vec3 mouth, double a, double c, double h, CancellationToken cancel,
+            out double frontLength, out double nu, out TetMesh mesh, out FemSolution sol, List<(double PhiDeg, double K)> profile)
+        {
+            double zc = mouth.Z;
+            double bend = Math.Min(a * a / c, c * c / a);   // the front's tightest radius (where it meets the surface for a < c)
+            double hf = Math.Min(h / 3, Math.Min(Math.Min(a, c) / 7, bend / 3));
+            var crack = new SurfaceCrack(mouth.X, mouth.Y, zc, a, c);
+            var b = solid.Bounds;
+            var regions = new List<RefineRegion>
+            {
+                new RefineRegion(new Vec3(mouth.X - c - 4 * hf, mouth.Y - hf, zc - 4 * hf), new Vec3(mouth.X + c + 4 * hf, mouth.Y + a + 4 * hf, zc + 4 * hf), hf)
+            };
+            double tol = 1e-9 * (b.Max - b.Min).Length + 1e-12;
+            TetMesh Mesher(Solid s, double hh)
+            {
+                var tm = TetMesh.FromSolid(s, hh, 2, 400000, regions, null, null, new[] { zc });
+                crack.FitFront(tm, hf, tol);
+                tm.SplitAlong(p => crack.Open(p, hf, tol), p => p.Z < zc);
+                return tm;
+            }
+
+            var (model, lc, tm) = PartStudyRunner.PrepareWith(turned, study, Mesher, h, cancel);
+            mesh = tm;
+            sol = model.Solve(lc, cancel);
+            nu = model.Material.Nu;
+            frontLength = crack.Length;
+            double inner = hf, outer = Math.Min(3.5 * hf, 0.45 * Math.Min(a, bend * 2)), window = 2.5 * hf;
+            if (outer <= inner) outer = 1.5 * inner;
+            double best = double.NegativeInfinity, bestJ = double.NaN;
+            for (int deg = 10; deg <= 170; deg += 10)
+            {
+                cancel.ThrowIfCancellationRequested();
+                double j = crack.J(model, sol.Displacement, deg * Math.PI / 180, inner, outer, window);
+                double k = CrackIntegral.StressIntensity(Math.Max(0, j), model.Material.E, nu, true);
+                profile.Add((deg, k));
+                if (k > best)
+                {
+                    best = k;
+                    bestJ = j;
+                }
+            }
+
+            return (best, double.NaN, double.NaN, bestJ);
         }
 
         private static (double KI, double KII, double KIII, double J) Solve(PolyMesh turned, PartStudy study, Solid solid, Vec3 mouth, double a, double h, CancellationToken cancel,

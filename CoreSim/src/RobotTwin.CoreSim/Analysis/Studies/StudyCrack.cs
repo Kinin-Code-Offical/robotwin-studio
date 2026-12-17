@@ -7,7 +7,8 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Analysis.Studies
 {
     /// <summary>
-    /// [kirilma-mekanigi] A crack study's crack (<see cref="PartStudy.Crack"/>): an edge crack with a straight front, opening
+    /// [kirilma-mekanigi] A crack study's crack (<see cref="PartStudy.Crack"/>): an edge crack with a straight front (or, with
+    /// <see cref="SurfaceLengthMm"/>, a semi-elliptical surface crack centred there), opening
     /// on the part's surface at <see cref="Point"/> (mm, the part's frame), in the plane across <see cref="Normal"/>, its
     /// front along <see cref="Front"/>, <see cref="LengthMm"/> deep. The study's loads open it; with
     /// <see cref="DeltaForce"/> the loads repeat and the crack grows by Paris's law. Solved by <see cref="PartCrack.Run"/>.
@@ -19,6 +20,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double[] Normal { get; set; } = { 0, 0, 1 };
         public double[] Front { get; set; } = { 1, 0, 0 };
         public double LengthMm { get; set; } = 1;
+
+        /// <summary>[kirilma-mekanigi-2] A surface crack's length along the surface (mm, 2c); null: an edge crack across the part.</summary>
+        public double? SurfaceLengthMm { get; set; }
 
         /// <summary>K_IC (MPa√m); null: the material's.</summary>
         public double? ToughnessMpa { get; set; }
@@ -37,7 +41,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         private static Vec3 V(double[]? a) => a != null && a.Length == 3 ? new Vec3(a[0], a[1], a[2]) : Vec3.Zero;
 
         /// <summary>The crack in the solver's form.</summary>
-        public CrackSpec Spec() => new CrackSpec { Point = V(Point), Normal = V(Normal), Front = V(Front), LengthMm = LengthMm };
+        public CrackSpec Spec() => new CrackSpec { Point = V(Point), Normal = V(Normal), Front = V(Front), LengthMm = LengthMm, SurfaceLengthMm = SurfaceLengthMm ?? 0 };
 
         /// <summary>The material's toughness unless one is given (Pa√m; NaN when neither).</summary>
         public double Toughness(StructuralMaterial m) => ToughnessMpa is { } k ? k * 1e6 : m.FractureToughness;
@@ -62,6 +66,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (!(n.Length > 1e-9) || !(f.Length > 1e-9)) list.Add("Çatlağın düzlemi ya da cephesi tanımlı değil.");
             else if (Math.Abs(n.Normalized().Dot(f.Normalized())) > 0.999) list.Add("Çatlağın cephesi düzlemin normaliyle aynı yönde olamaz.");
             if (!(c.LengthMm > 0) || !double.IsFinite(c.LengthMm)) list.Add("Çatlağın boyu sıfırdan büyük olmalı.");
+            if (c.SurfaceLengthMm is { } sl && (!(sl > 0) || !double.IsFinite(sl))) list.Add("Çatlağın yüzeydeki boyu sıfırdan büyük olmalı.");
+            else if (c.SurfaceLengthMm is { } sl2 && c.LengthMm > sl2 / 2 * (1 + 1e-9)) list.Add("Yüzey çatlağının derinliği yüzeydeki boyunun yarısını geçemez.");
             if (c.ToughnessMpa is { } k && !(k > 0)) list.Add("Kırılma tokluğu sıfırdan büyük olmalı.");
             if (c.DeltaForce is { } df)
             {
@@ -75,7 +81,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public StudyCrack Clone() => new StudyCrack
         {
-            Point = (double[])Point.Clone(), Normal = (double[])Normal.Clone(), Front = (double[])Front.Clone(), LengthMm = LengthMm,
+            Point = (double[])Point.Clone(), Normal = (double[])Normal.Clone(), Front = (double[])Front.Clone(), LengthMm = LengthMm, SurfaceLengthMm = SurfaceLengthMm,
             ToughnessMpa = ToughnessMpa, DeltaForce = DeltaForce, ParisC = ParisC, ParisM = ParisM, ThresholdMpa = ThresholdMpa,
         };
     }

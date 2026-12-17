@@ -48,7 +48,12 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Row(Lang.T("Yer (mm)"), at, 168));
             _study.Children.Add(Row(Lang.T("Düzlemin normali"), AxisCombo(c.Normal, a => Crack("çatlağın düzlemi", cr => cr.Normal = AxisVector(a))), 110));
             _study.Children.Add(Row(Lang.T("Cephe"), AxisCombo(c.Front, a => Crack("çatlağın cephesi", cr => cr.Front = AxisVector(a))), 110));
+            _study.Children.Add(Row(Lang.T("Tür"), Combo(new[] { "edge", "surface" }, c.SurfaceLengthMm is > 0 ? "surface" : "edge",
+                k => Crack("çatlağın türü", cr => cr.SurfaceLengthMm = k == "surface" ? Math.Round(4 * cr.LengthMm, 2) : null),
+                k => k == "surface" ? Lang.T("Yüzey çatlağı") : Lang.T("Kenar çatlağı")), 110));
             _study.Children.Add(Row(Lang.T("Derinlik (mm)"), Number(c.LengthMm, v => Crack("çatlağın derinliği", cr => cr.LengthMm = v), 0, 1e5), 110));
+            if (c.SurfaceLengthMm is { } along && along > 0)   // [kirilma-mekanigi-2] a half-ellipse: its length on the surface
+                _study.Children.Add(Row(Lang.T("Yüzey boyu (mm)"), Number(along, v => Crack("çatlağın yüzeydeki boyu", cr => cr.SurfaceLengthMm = v), 0, 1e5), 110));
             _study.Children.Add(Buttons(Button(Lang.T("+ Seçili yüzden"), (_, _) => CrackFromFace(o))));
 
             // the toughness: the material's shown until another is typed
@@ -201,6 +206,13 @@ namespace RobotWin.Studio.Pages
                 ("K_IC / K_eş", double.IsNaN(r.CrackSafety) ? "–" : r.CrackSafety.ToString("0.##", CultureInfo.CurrentCulture)),
                 ("Cephe", r.CrackFrontMm.ToString("0.##", CultureInfo.CurrentCulture) + " mm")));
             if (r.CrackSafety < 1) _study.Children.Add(Colored(Lang.T("K_eş, K_IC'yi aşıyor: çatlak bu yükte ilerler."), "B.Danger"));
+            if (r.CrackFrontPhi.Length > 1 && r.CrackFrontK.Length == r.CrackFrontPhi.Length)
+            {
+                // [kirilma-mekanigi-2] a surface crack's K_I round its front, φ from one end on the surface to the other
+                var round = new LinePlot { Height = 170, Margin = new Thickness(0, 6, 0, 4), Title = Lang.T("K_I, cephe boyunca"), XLabel = "φ (°)" };
+                round.Series.Add(new PlotSeries { Name = "K_I", Unit = "Pa√m", Color = LinePlot.Palette[0], X = r.CrackFrontPhi, Y = r.CrackFrontK });
+                _study.Children.Add(round);
+            }
 
             if (r.CrackCurveMm.Length > 1 && r.CrackCurveK.Length == r.CrackCurveMm.Length)
             {

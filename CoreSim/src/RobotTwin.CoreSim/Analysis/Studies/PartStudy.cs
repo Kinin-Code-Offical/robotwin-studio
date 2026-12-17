@@ -371,6 +371,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double CrackSafety { get; set; } = double.NaN;
         public double CrackFrontMm { get; set; }
 
+        /// <summary>[kirilma-mekanigi-2] A surface crack's K_I (Pa√m) along its front at each parametric angle (°; 90 the deepest).</summary>
+        public double[] CrackFrontPhi { get; set; } = Array.Empty<double>();
+
+        public double[] CrackFrontK { get; set; } = Array.Empty<double>();
+
         /// <summary>[kirilma-mekanigi] K_eq (Pa√m, at the loads) against the crack's length (mm): its first length, then deeper.</summary>
         public double[] CrackCurveMm { get; set; } = Array.Empty<double>();
 
@@ -865,7 +870,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 Kind = PartStudy.Crack, Material = mat.Name, Yield = mat.Yield, Nodes = r.Nodes, Surface = r.Surface, Elements = r.Elements,
                 ElementSize = r.ElementSizeMm * 0.001, VonMises = r.VonMises, Displacement = r.Displacement,
                 KI = r.KI, KII = r.KII, KIII = r.KIII, KEquivalent = r.KEquivalent, J = r.J, Toughness = r.Toughness, CrackSafety = r.Safety,
-                CrackFrontMm = r.FrontLengthMm, CrackCurveMm = r.Curve.Select(x => x.LengthMm).ToArray(), CrackCurveK = r.Curve.Select(x => x.KPerNewton * force).ToArray(),
+                CrackFrontMm = r.FrontLengthMm, CrackFrontPhi = r.FrontK.Select(x => x.PhiDeg).ToArray(), CrackFrontK = r.FrontK.Select(x => x.K).ToArray(), CrackCurveMm = r.Curve.Select(x => x.LengthMm).ToArray(), CrackCurveK = r.Curve.Select(x => x.KPerNewton * force).ToArray(),
                 GrowthCycles = r.Growth.Select(x => x.Cycles).ToArray(), GrowthMm = r.Growth.Select(x => x.LengthMm).ToArray(),
                 CyclesToFailure = r.CyclesToFailure, CriticalLengthMm = r.CriticalLengthMm,
             };
@@ -879,8 +884,12 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.Notes.AddRange(r.Notes);
             foreach (string w in check.Warnings) result.Notes.Add(w);
             result.Assumptions.Add("Doğrusal elastik kırılma mekaniği: çatlağın ucundaki plastik bölge küçük; K etkileşim integraliyle, cephe boyunca ortalama.");
-            result.Assumptions.Add("Düz cepheli kenar çatlağı; yüzleri birbirine değmez ve sürtünmez.");
-            if (spec.DeltaForce != null) result.Assumptions.Add("Çatlak Paris yasasıyla, düzlemi içinde ve cephesi düz kalarak büyür; yükler sıfırdan tepeye tekrar eder.");
+            result.Assumptions.Add(spec.SurfaceLengthMm is > 0
+                ? "Yarı eliptik yüzey çatlağı; K_I cephe boyunca J'den, düzlem şekil değiştirmeyle; yüzleri birbirine değmez ve sürtünmez."
+                : "Düz cepheli kenar çatlağı; yüzleri birbirine değmez ve sürtünmez.");
+            if (spec.DeltaForce != null) result.Assumptions.Add(spec.SurfaceLengthMm is > 0
+                ? "Çatlak Paris yasasıyla, düzlemi içinde ve derinliğinin yüzeydeki boyuna oranı aynı kalarak büyür; K cephenin en büyük yerinde; yükler sıfırdan tepeye tekrar eder."
+                : "Çatlak Paris yasasıyla, düzlemi içinde ve cephesi düz kalarak büyür; yükler sıfırdan tepeye tekrar eder.");
             return result;
         }
 
