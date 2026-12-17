@@ -1206,6 +1206,40 @@ namespace RobotWin.Studio
                 if (stale.Count > 0) failures++;
             }
 
+            // [servo-kablo] a servo's own lead set on an object: the app's model and the core's rule put its plug at the same
+            // place (the table above holds the parts only as they come)
+            {
+                var library = PartLibrary.Default;
+                var world = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+                double worst = 0;
+                int looked = 0;
+                foreach (var presetId in new[] { "servo-sg90", "servo-mg90s", "servo-mg996r" })
+                {
+                    foreach (var lead in new[] { "0", "20", "120" })
+                    {
+                        var o = world.AddComponent(library, presetId, new RobotTwin.CoreSim.Sandbox.WorldPose());
+                        o.Parameters[RobotTwin.CoreSim.Sandbox.ServoLeads.Key] = lead;
+                        var model = World.ObjectModels.Build(o, world, library);
+                        var box = model.CollisionBounds.IsEmpty ? model.Bounds : model.CollisionBounds;
+                        var body = new RobotTwin.CoreSim.Sandbox.WorldBodyGeometry
+                        {
+                            Min = new RobotTwin.CoreSim.Mechanics.Vec3(box.X, box.Y, box.Z),
+                            Max = new RobotTwin.CoreSim.Mechanics.Vec3(box.X + box.SizeX, box.Y + box.SizeY, box.Z + box.SizeZ)
+                        };
+                        foreach (var pin in model.Pins)
+                        {
+                            if (RobotTwin.CoreSim.Sandbox.PinTable.PlaceOn(o, pin.Pin, body, library) is not { } core) continue;
+                            worst = Math.Max(worst, (core - new RobotTwin.CoreSim.Mechanics.Vec3(pin.Local.X, pin.Local.Y, pin.Local.Z)).Length);
+                            looked++;
+                        }
+                    }
+                }
+
+                bool same = looked == 27 && worst < 2e-5;
+                log.AppendLine($"servo-lead      pins={looked} apart={worst * 1e6:0} um {(same ? "OK" : "FAIL")}");
+                if (!same) failures++;
+            }
+
             // [ai-proje-uretim] A project an AI agent builds through the API opens whole and editable here: built by the API in
             // this process (a circuit, a part model, a world with a sensor), project.validate clean, then each document read by
             // the app's own loaders and used as the app uses it (the circuit compiled and run, the model read, the world's 3D

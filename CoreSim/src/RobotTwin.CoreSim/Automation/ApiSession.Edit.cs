@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -451,6 +451,53 @@ namespace RobotTwin.CoreSim.Automation
                     return joint.Id;
                 }
 
+                case "couple":
+                {
+                    // [api-bag] a gear pair, a belt, a lead screw or a cam between two joints, as the app's "Dişli, kayış, vidalı
+                    // mil, kam" makes them: joint_a drives. Sizes as the app's card has them (teeth, pulley diameters in mm, a
+                    // screw's lead and diameter in mm, a cam's lift in mm and lobes); what is not given is the app's default.
+                    WorldJoint Joint(string field)
+                    {
+                        string key = J.ReqStr(op, field);
+                        return doc.Joints.FirstOrDefault(j => j.Id == key) ?? doc.Joints.FirstOrDefault(j => string.Equals(j.Name, key, StringComparison.OrdinalIgnoreCase))
+                            ?? throw ApiException.Missing(field, key, doc.Joints.Where(j => j.Axial).Select(j => j.Id));
+                    }
+
+                    var ja = Joint("joint_a");
+                    var jb = Joint("joint_b");
+                    if (ReferenceEquals(ja, jb)) throw ApiException.BadParam("joint_b", "a joint cannot be coupled to itself");
+                    string how = (J.Str(op, "kind") ?? WorldCoupling.Gear).ToLowerInvariant();
+                    if (how != WorldCoupling.Gear && how != WorldCoupling.Belt && how != WorldCoupling.Screw && how != WorldCoupling.Cam)
+                        throw ApiException.BadParam("kind", "gear | belt | screw | cam");
+                    if (!WorldCoupling.Fits(how, ja.Kind, jb.Kind))
+                        throw ApiException.BadParam("kind", $"a {how} does not fit a {ja.Kind.ToString().ToLowerInvariant()} driving a {jb.Kind.ToString().ToLowerInvariant()} (gear, belt: two hinges, or a hinge and a slider; screw, cam: a hinge driving a slider)");
+                    doc.Couplings ??= new List<WorldCoupling>();
+                    if (doc.Couplings.Any(c => (c.JointA == ja.Id && c.JointB == jb.Id) || (c.JointA == jb.Id && c.JointB == ja.Id)))
+                        throw ApiException.BadParam("joint_b", "the two joints are coupled already (uncouple first)");
+                    bool linear = WorldCoupling.Linear(ja.Kind, jb.Kind);
+                    int n = 1;
+                    while (doc.Couplings.Any(c => c.Id == "couple" + n)) n++;
+                    var coupling = new WorldCoupling
+                    {
+                        Id = "couple" + n, Kind = how, JointA = ja.Id, JointB = jb.Id,
+                        SizeA = J.Num(op, "size_a", 1e-3, 1e5) ?? (how == WorldCoupling.Screw ? 8 : how == WorldCoupling.Cam ? 10 : linear ? (how == WorldCoupling.Gear ? 20 : 12.73) : 20),
+                        SizeB = J.Num(op, "size_b", 1e-3, 1e5) ?? (how == WorldCoupling.Screw ? 8 : how == WorldCoupling.Cam ? 1 : 40),
+                        Reverse = J.Bool(op, "reverse", false),
+                        Efficiency = J.Num(op, "efficiency", 0, 1) ?? 0,
+                        Backlash = J.Num(op, "backlash", 0, 1e3) ?? 0,
+                    };
+                    doc.Couplings.Add(coupling);
+                    return coupling.Id;
+                }
+
+                case "uncouple":
+                {
+                    string key = J.ReqStr(op, "coupling");
+                    var coupling = doc.Couplings?.FirstOrDefault(c => c.Id == key) ?? throw ApiException.Missing("coupling", key, (doc.Couplings ?? new List<WorldCoupling>()).Select(c => c.Id));
+                    doc.Couplings!.Remove(coupling);
+                    return coupling.Id;
+                }
+
                 case "add_robot":
                 {
                     // [l1-l2] a project's Montaj as a robot linked to it
@@ -687,6 +734,8 @@ namespace RobotTwin.CoreSim.Automation
             ["remove_rope"] = new[] { "op", "rope" },
             ["join"] = new[] { "op", "a", "b", "fastening", "name", "kind", "axis", "anchor" },
             ["unjoin"] = new[] { "op", "joint" },
+            ["couple"] = new[] { "op", "kind", "joint_a", "joint_b", "size_a", "size_b", "reverse", "efficiency", "backlash" },   // [api-bag]
+            ["uncouple"] = new[] { "op", "coupling" },
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
             ["refresh_robot"] = new[] { "op", "robot" },
             ["remove_robot"] = new[] { "op", "robot" },

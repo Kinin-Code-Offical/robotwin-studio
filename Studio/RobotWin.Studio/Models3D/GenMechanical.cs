@@ -50,6 +50,21 @@ namespace RobotWin.Studio.Models3D
             return d != null ? r.Def!.ResolvePad(d, r.P) : fallback;
         }
 
+        /// <summary>
+        /// [servo-kablo] A servo's ribbon from where it leaves the case (1 mm inside the wall at <paramref name="wall"/>, or
+        /// from <paramref name="from"/>) to its plug <paramref name="length"/> mm past the wall: down to the plug's height
+        /// over its first 20 mm when it is long enough, straight when shorter, none at all when the plug sits on the case.
+        /// </summary>
+        private static void Lead(PartBuilder b, double wall, double cz, double length, uint[] colours, double? from = null)
+        {
+            if (length < 1) return;
+            double x0 = from ?? wall - 1.0, end = wall + length;
+            var corners = length > 24
+                ? new[] { P(x0, 0, cz), P(wall + 8.0, 0, cz), P(wall + 20.0, 0, 1.0), P(end, 0, 1.3) }
+                : new[] { P(x0, 0, cz), P(end, 0, 1.3) };
+            Ribbon(b, MeshBuilder.Smooth(corners, 6.0, 8), colours, 0.55, 1.15);
+        }
+
         // ================================================================== servos
 
         internal static void Servo(PartBuilder b, ModelRequest r)
@@ -114,12 +129,11 @@ namespace RobotWin.Studio.Models3D
             horn[Mat.Steel].CylinderZ(sx, 0, hz + hubH, hz + hubH + 0.4, 1.2, 12, false, true);
 
             // Cable: brown / red / orange ribbon to a Dupont plug.
-            double cz = 4.5;
-            var path = MeshBuilder.Smooth(new[] { P(L / 2 - 1.0, 0, cz), P(L / 2 + 8.0, 0, cz), P(L / 2 + 20.0, 0, 1.0), P(L / 2 + 60.0, 0, 1.3) }, 6.0, 8);
+            double cz = 4.5, lead = RobotTwin.CoreSim.Sandbox.ServoLeads.Of(r.P);   // [servo-kablo] as long as the part says
             var order = new[] { "GND", "V+", "SIG" };
             var colours = new[] { 0x6B4428u, 0xC8282Cu, 0xF08A1Eu };
-            Ribbon(b, path, colours, 0.55, 1.15);
-            var sockets = DupontHousing(b, L / 2 + 60.0, 0, 1.3, 3);
+            Lead(b, L / 2, cz, lead, colours);
+            var sockets = DupontHousing(b, L / 2 + lead, 0, 1.3, 3);
             for (int i = 0; i < 3; i++) b.Anchor(PadOfPin(r, order[i], (i + 1).ToString(CultureInfo.InvariantCulture)), sockets[i], V(1, 0, 0));
         }
 
@@ -173,10 +187,10 @@ namespace RobotWin.Studio.Models3D
             using (b.At(Mx.Rz(180)))
             {
                 const double ex = 13.0, cz = 1.0;
-                var path = MeshBuilder.Smooth(new[] { P(ex, 0, cz), P(ex + 8.0, 0, cz), P(ex + 20.0, 0, 1.0), P(ex + 55.0, 0, 1.3) }, 6.0, 8);
+                double lead = RobotTwin.CoreSim.Sandbox.ServoLeads.Of(r.P);   // [servo-kablo] as long as the part says
                 var order = new[] { "GND", "V+", "SIG" };
-                Ribbon(b, path, new[] { 0x6B4428u, 0xC8282Cu, 0xF08A1Eu }, 0.55, 1.15);
-                var sockets = DupontHousing(b, ex + 55.0, 0, 1.3, 3);
+                Lead(b, ex, cz, lead, new[] { 0x6B4428u, 0xC8282Cu, 0xF08A1Eu }, ex);
+                var sockets = DupontHousing(b, ex + lead, 0, 1.3, 3);
                 for (int i = 0; i < 3; i++) b.Anchor(PadOfPin(r, order[i], (i + 1).ToString(CultureInfo.InvariantCulture)), sockets[i], V(1, 0, 0));
             }
 

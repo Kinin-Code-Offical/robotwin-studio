@@ -1578,6 +1578,23 @@ namespace RobotTwin.CoreSim.Automation
                 });
             }
 
+            // [api-bag] what couples the joints, with each coupling's ratio as the engine takes it: joint_b's speed over joint_a's,
+            // each positive right-handed about (or along) its own joint's axis
+            var couplings = new JsonArray();
+            foreach (var c in World.Couplings ?? new List<WorldCoupling>())
+            {
+                var ja = World.Joints.FirstOrDefault(j => j.Id == c.JointA);
+                var jb = World.Joints.FirstOrDefault(j => j.Id == c.JointB);
+                couplings.Add(new JsonObject
+                {
+                    ["id"] = c.Id, ["kind"] = c.Kind, ["joint_a"] = c.JointA, ["joint_b"] = c.JointB, ["size_a"] = J.N(c.SizeA), ["size_b"] = J.N(c.SizeB),
+                    ["reverse"] = c.Reverse,
+                    ["ratio"] = ja != null && jb != null && c.Ratio(ja.Kind, jb.Kind) is double ratio ? J.N(ratio) : null,
+                    ["efficiency"] = ja != null && jb != null ? J.N(c.EfficiencyFor(ja.Kind, jb.Kind)) : null,
+                    ["backlash"] = J.N(c.Backlash)
+                });
+            }
+
             var cables = new JsonArray();
             foreach (var c in World.Cables)
             {
@@ -1610,6 +1627,7 @@ namespace RobotTwin.CoreSim.Automation
                 },
                 ["objects"] = objects,
                 ["joints"] = joints,
+                ["couplings"] = couplings,
                 ["cables"] = cables,
                 ["mechanism"] = Mechanism == null ? null : new JsonObject { ["joints"] = Mechanism.Joints, ["couplings"] = Mechanism.Couplings, ["problems"] = Mechanism.Problems.Count },   // [drive]
                 ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)b.ToJson()).ToArray()),

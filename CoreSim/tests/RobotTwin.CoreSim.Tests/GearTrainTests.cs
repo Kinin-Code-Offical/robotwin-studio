@@ -96,5 +96,40 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(torque / expected, 0.99, 1.01);
             Assert.Equal(count > 2 ? 1 : 0, scene.CouplingChains);   // a single mesh is solved on its own
         }
+
+        /// <summary>
+        /// [bag-yonu] The rule a coupling's direction follows, on shafts that cross (a propeller shaft along x driving a
+        /// wheel about y, as a bevel pair does): each joint's positive turn is right-handed about its own axis, a gear pair
+        /// turns the driven joint the negative way of its axis while the driving one turns the positive way of its own,
+        /// and "the other way round" turns it the positive way. The app draws these two turns as arrows round the shafts.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AGearBetweenCrossedShaftsTurnsEachAboutItsOwnAxis(bool reverse)
+        {
+            var scene = new PhysicsScene { GroundEnabled = false };
+            var a = new Vec3(0, 0, 0.5);
+            var b = new Vec3(0.05, 0, 0.5);
+            var shaftBody = scene.AddBody(SceneBody.Cylinder("shaft", 0.002, 0.03, 0.004, a, "steel"));
+            var wheelBody = scene.AddBody(SceneBody.Cylinder("wheel", 0.016, 0.006, 0.006, b, "rubber"));
+            var shaft = scene.AddJoint(JointKind.Hinge, shaftBody, null, a, Vec3.UnitX, "shaft");
+            var wheel = scene.AddJoint(JointKind.Hinge, wheelBody, null, b, Vec3.UnitY, "wheel");
+            var mesh = new RobotTwin.CoreSim.Sandbox.WorldCoupling { Kind = RobotTwin.CoreSim.Sandbox.WorldCoupling.Gear, SizeA = 20, SizeB = 20, Reverse = reverse };
+            double ratio = mesh.Ratio(RobotTwin.CoreSim.Sandbox.WorldJointKind.Hinge, RobotTwin.CoreSim.Sandbox.WorldJointKind.Hinge)!.Value;
+            scene.AddCoupling(shaft, wheel, ratio, "mesh");
+            shaft.Drive = JointDrive.Velocity;
+            shaft.TargetSpeed = 10;
+            shaft.MaxTorque = 1;
+            for (int i = 0; i < 500; i++) scene.Step(1e-3);
+
+            double aboutX = shaftBody.AngularVelocity.Dot(Vec3.UnitX), aboutY = wheelBody.AngularVelocity.Dot(Vec3.UnitY);
+            _out.WriteLine($"reverse {reverse}: ratio {ratio:+0;-0}; the shaft turns {aboutX:F3} rad/s about +x, the wheel {aboutY:F3} rad/s about +y");
+            Assert.Equal(reverse ? 1 : -1, ratio);
+            Assert.InRange(aboutX, 9.99, 10.01);                 // the driving joint's positive turn: right-handed about its own axis
+            Assert.InRange(aboutY * ratio, 9.99, 10.01);         // the driven one's: the ratio's sign about ITS own axis
+            Assert.InRange(shaft.Speed, 9.99, 10.01);
+            Assert.InRange(wheel.Speed * ratio, 9.99, 10.01);
+        }
     }
 }

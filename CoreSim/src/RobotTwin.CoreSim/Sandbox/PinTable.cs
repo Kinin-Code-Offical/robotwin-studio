@@ -56,10 +56,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// A pin's place on the body the core has for the part (metres): the app's place, at the same spot of the body each way
         /// (the same place when the bodies agree; a lead's tip under the body stays under it). Null when the app has no such pin.
         /// </summary>
-        public static Vec3? PlaceOn(WorldObject o, string pin, WorldBodyGeometry body)
+        public static Vec3? PlaceOn(WorldObject o, string pin, WorldBodyGeometry body, Design.PartLibrary? library = null)
         {
             var e = Find(o);
             if (e == null || !e.Pins.TryGetValue(pin, out var p)) return null;
+            // [servo-kablo] a servo whose own lead is set and whose line here is its part's as it comes: the plug stands that
+            // much further out along the lead (nearer for a shorter one), where the app's model draws it
+            if (library != null && !All.ContainsKey(KeyOf(o)) && ServoLeads.Shift(o, library) is var longer && longer != 0)
+                p = new Vec3(p.X + Math.Sign(p.X) * longer, p.Y, p.Z);
             static double Map(double v, double a0, double a1, double b0, double b1)
             {
                 double size = a1 - a0;

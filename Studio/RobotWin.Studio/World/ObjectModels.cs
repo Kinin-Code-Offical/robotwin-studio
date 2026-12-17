@@ -435,6 +435,7 @@ namespace RobotWin.Studio.World
                     var full = m.Bounds;
                     bool small = c.SizeX * c.SizeY < 0.3 * full.SizeX * full.SizeY;
                     if (p.TryGetValue("model", out var cm) && cm.Contains("Coreless", StringComparison.OrdinalIgnoreCase)) small = false;   // [objs] its footprint is two 30 mm wires, not body
+                    if (def.Id == RobotTwin.CoreSim.Sandbox.ServoLeads.PartId) small = false;   // [servo-kablo] nor is a servo's lead, however long it is set
 
                     double z0 = Math.Min(c.Z, full.Z);
                     m.CollisionBounds = small

@@ -297,6 +297,22 @@ namespace RobotWin.Studio.World
                 else _techJoints.Add((anchor, null, null));
             }
 
+            // [bag-yonu] a gear's, a belt's or a chain's two shafts: which way the driving one turns as positive and which way that
+            // turns the other (an arrowed arc round each), so "the other way" is seen on the shafts themselves, crossed ones too
+            if (World.Couplings is { Count: > 0 } couplings)
+            {
+                double arc = Math.Max(0.006, Math.Min(0.04, size * 0.22));
+                foreach (var c in couplings)
+                {
+                    var ja = World.Joints.FirstOrDefault(x => string.Equals(x.Id, c.JointA, StringComparison.OrdinalIgnoreCase));
+                    var jb = World.Joints.FirstOrDefault(x => string.Equals(x.Id, c.JointB, StringComparison.OrdinalIgnoreCase));
+                    if (ja == null || jb == null || !(OfSelection(ja) || OfSelection(jb))) continue;
+                    if (c.Ratio(ja.Kind, jb.Kind) is not double ratio || ratio == 0) continue;
+                    TurnOf(ja, 1, arc);
+                    TurnOf(jb, Math.Sign(ratio), arc);
+                }
+            }
+
             // the centre of mass where the physics has it
             var (com, mass, speed) = BodyOf(it, bounds);
             _techCom = com;
@@ -430,6 +446,19 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>Three quarters of a circle round an axis, turning the way the right hand's fingers do for a positive sign.</summary>
+        private bool OfSelection(WorldJoint j) =>
+            string.Equals(j.ObjectA, Selected, StringComparison.OrdinalIgnoreCase) || string.Equals(j.ObjectB, Selected, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>[bag-yonu] A hinge's turn about its own axis, right-handed for +1, as an arrowed arc round its anchor.</summary>
+        private void TurnOf(WorldJoint j, int sign, double radius)
+        {
+            if (j.Kind != WorldJointKind.Hinge) return;
+            var (anchor, axis) = JointNow(j);
+            if (axis.Length < 1e-9) return;
+            axis.Normalize();
+            _techTurns.Add(TurnArc(anchor, axis, radius, sign));
+        }
+
         private static Point3D[] TurnArc(Point3D centre, Vector3D axis, double radius, int sign)
         {
             var u = Vector3D.CrossProduct(axis, Math.Abs(axis.Z) < 0.9 ? new Vector3D(0, 0, 1) : new Vector3D(1, 0, 0));

@@ -9,8 +9,9 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>
     /// [kapali-ag] The convex pieces of a closed model, kept on disk between runs: a car's eleven closed body panels took 40 s
     /// to cut into pieces each time its world opened, and the same pieces come back from the file in milliseconds. A file is
-    /// named by the mesh's every coordinate and index, the cut's settings and this build of the engine (a new build cuts
-    /// afresh, so a change to the cutting never meets pieces an older one found), and holds the pieces' points bit for bit.
+    /// named by the mesh's every coordinate and index, the cut's settings and the cutting's version
+    /// (<see cref="CutVersion"/>), and holds the pieces' points bit for bit. [kesim-surumu] It was named by the build: every
+    /// update of the app cut every model afresh, 40 s for that car's panels each time, though the cutting had not changed.
     /// </summary>
     public static partial class ConvexDecomposition
     {
@@ -20,7 +21,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Most files kept; past it the oldest half goes.</summary>
         private const int DiskFiles = 4000;
 
-        private static readonly string BuildStamp = typeof(ConvexDecomposition).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+        /// <summary>
+        /// [kesim-surumu] The cutting's version, part of every kept file's name: raise it with any change that can alter the
+        /// pieces a mesh is cut into, so pieces an older cutting found are never met. ConcaveCollisionTests pins the pieces
+        /// of three shapes to this number; a change of the cutting that forgets it fails there.
+        /// </summary>
+        internal const int CutVersion = 1;
+
+        private static readonly string FilePrefix = "k" + CutVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-";
 
         private static string? DefaultDiskRoot()
         {
@@ -60,7 +68,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (int i in mesh.Indices) Put(i);
             using var sha = SHA256.Create();
             string hash = string.Concat(sha.ComputeHash(bytes).Take(16).Select(b => b.ToString("x2")));
-            return Path.Combine(root, BuildStamp.Substring(0, 12) + "-" + hash + ".bin");
+            return Path.Combine(root, FilePrefix + hash + ".bin");
         }
 
         /// <summary>The pieces kept for the mesh, or null (none kept, or a file that does not read whole).</summary>

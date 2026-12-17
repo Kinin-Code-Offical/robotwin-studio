@@ -977,13 +977,14 @@ namespace RobotTwin.CoreSim.Design
                 }),
                 P("model", "Model", "SG90"), P("speed", "Hız", "0.1", "s/60°"), P("istall", "Kilitlenme akımı", "0.65", "A"),
                 P("imove", "Hareket akımı", "0.25", "A"), P("range", "Açı aralığı", "180", "°"),
+                P(Sandbox.ServoLeads.Key, "Kablo boyu", "55", "mm"),   // [servo-kablo] its own lead, case to plug
                 P("variant", "Üretim", "datasheet", "", "datasheet", "klon"), P("pinmap", "Pin eşleme", "GND:1,V+:2,SIG:3"))
                 .Pin("SIG", "3", -4, -2).Pin("V+", "2", -4, 0).Pin("GND", "1", -4, 2).Size(3, 3);
 
             Preset(lib, "servo-sg90", "SG90 Mikro Servo", "servo", Electromechanical, "9 g, 1.8 kg·cm");
             Preset(lib, "servo-mg90s", "MG90S Metal Dişli Servo", "servo", Electromechanical, "13 g, 2.2 kg·cm", "model=MG90S;istall=0.7;imove=0.3");
-            Preset(lib, "servo-mg996r", "MG996R Servo", "servo", Electromechanical, "55 g, 11 kg·cm", "model=MG996R;speed=0.17;istall=2.5;imove=0.5");
-            Preset(lib, "servo-ds3218", "DS3218 Servo", "servo", Electromechanical, "20 kg·cm dijital servo", "model=DS3218;speed=0.16;istall=2.8;imove=0.6;range=270");
+            Preset(lib, "servo-mg996r", "MG996R Servo", "servo", Electromechanical, "55 g, 11 kg·cm", "model=MG996R;speed=0.17;istall=2.5;imove=0.5;lead=60");
+            Preset(lib, "servo-ds3218", "DS3218 Servo", "servo", Electromechanical, "20 kg·cm dijital servo", "model=DS3218;speed=0.16;istall=2.8;imove=0.6;range=270;lead=60");
 
             Def(lib, "buzzer", "Aktif Buzzer", Electromechanical, "BZ", SymbolKind.Buzzer, "BUZZER-12", "voltage",
                 c => c.Add(new Buzzer(c.RefDes, c.Pin("+"), c.Pin("-"), c.Num("voltage", 5), c.Num("current", 0.03))),

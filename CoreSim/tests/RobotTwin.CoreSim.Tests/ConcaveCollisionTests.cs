@@ -160,6 +160,49 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [kesim-surumu] The kept pieces are named by the cutting's version, not by the build, so they stay good across
+        /// updates. That holds only while the same version cuts the same pieces: three shapes' pieces are pinned here. If
+        /// a change to the cutting moves these numbers, raise ConvexDecomposition.CutVersion with it and pin the new ones.
+        /// </summary>
+        [Fact]
+        public void TheCuttingsVersionStandsForThePiecesItCuts()
+        {
+            var keep = ConvexDecomposition.DiskCacheRoot;
+            try
+            {
+                ConvexDecomposition.DiskCacheRoot = null;   // cut here, not read
+                var shapes = new (string Name, MeshModel Mesh)[]
+                {
+                    ("tray", Tray()),
+                    ("tube", PrimitiveBuilder.Tube(20.002, 15, 50, 32).Translate(new Vec3(0, 0, 25)).ToMeshModel()),
+                    ("frame", PrimitiveBuilder.Tube(30.003, 26, 8, 12).ToMeshModel()),
+                };
+                var seen = new List<string>();
+                foreach (var (name, mesh) in shapes)
+                {
+                    ClearMemory();
+                    var first = ConvexDecomposition.Decompose(mesh);
+                    ClearMemory();
+                    var second = ConvexDecomposition.Decompose(mesh);
+                    Assert.Equal(first.Count, second.Count);
+                    for (int i = 0; i < first.Count; i++) Assert.Equal(first[i], second[i]);   // the same pieces each time, bit for bit
+                    double hulls = first.Sum(p => ConvexDecomposition.HullVolume(p)) * 1e9;   // mm³
+                    seen.Add($"{name}: {first.Count} pieces, {first.Sum(p => p.Count)} points, hulls {hulls.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)} mm3");
+                }
+
+                string all = string.Join("; ", seen);
+                Assert.Equal(1, ConvexDecomposition.CutVersion);
+                Assert.True(all == PinnedCut, "the cutting gives other pieces now (raise ConvexDecomposition.CutVersion and pin these): " + all);
+            }
+            finally
+            {
+                ConvexDecomposition.DiskCacheRoot = keep;
+            }
+        }
+
+        private const string PinnedCut = "tray: 5 pieces, 70 points, hulls 19062.500 mm3; tube: 32 pieces, 256 points, hulls 27325.131 mm3; frame: 12 pieces, 96 points, hulls 5380.320 mm3";
+
         private static void ClearMemory()
         {
             var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
