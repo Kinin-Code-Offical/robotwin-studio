@@ -4,7 +4,7 @@
 Her biri bir dosya alanı, bir denetçi satırı ve bir API alanıdır; var olan fizik yolları değişmez.
 
 Yeri: `Sandbox/WorldDocument.cs` (kablo alanı), `Sandbox/WorldPhysics.Cables.cs` (halatlar), `Sandbox/WorldPhysics.cs` (parçanın
-çarpışma şekli), `Studio/Pages/WorldPage.Cables.cs` ve `WorldPage.Inspector.cs` (denetçi), `world.edit` (API).
+çarpışma şekli), `Studio/RobotWin.Studio/Pages/WorldPage.Cables.cs` ve `Studio/RobotWin.Studio/Pages/WorldPage.Inspector.cs` (denetçi), `world.edit` (API).
 
 ## Ölçüm
 
