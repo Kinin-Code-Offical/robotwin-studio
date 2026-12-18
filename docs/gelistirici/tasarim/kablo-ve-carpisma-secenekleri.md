@@ -187,6 +187,99 @@ dönüşlerde %15–16, gaz bırakılıp durulan evrede %30 daha uzun (bütün e
 açık maddedir: bağlı (dişli, kayış) eklemler dururken tutulmuyor (`PhysicsScene.HeldJoints`: "geared or belted … is never held"),
 kayışlı aracın eklem zinciri bu yüzden daha uzun kalıyor.
 
+## Takım halinde tutulan eklemler (18 Aralık)
+
+Ölçüm önce: aracın sürüş evreleri çeyrek saniyelik dilimlerle, her dilimde tutulan ve serbest eklemler, sürücülerin hedefi ve torku.
+Dört ayrı neden çıktı:
+
+1. **Bağlı eklem hiç tutulmuyordu.** Dişli, kayış ya da vidayla bağlı eklem duruyor olsa da her alt adımda çözülüyordu: duran
+   araçta dört teker, kardan ve (kayışlı direksiyonda) iki aks.
+2. **Servo kolu ilk direksiyon hareketinden sonra bir daha tutulmuyordu.** Servo orantılı bandının içinde, hedefine 1,5° kala
+   duruyor: 68,2 mN·m ile itiyor, kendi dişli sürtünmesi 68,2 mN·m tutuyor. Kural "hız isteyen sürücü tutulmaz" diyordu; sürücü
+   bir sönümleyici olduğu için dururken yalnızca o hızın torkuyla iter. Servo kolu serbestken (iki paralel menteşeli halka
+   çözülürken) gövde maliyeti çeyrek saniyede 0,050 s'den 0,083 s'ye çıkıyordu.
+3. **Duran motor dişlileri üzerinden geri döndürülemiyordu.** Motorun mili tutulunca, miline sabitlenen parça için çizilen menteşe
+   de motorun katı gövdesinin içinde kalıyor, o menteşeye dişliyle bağlı tekerler gövdeye kilitleniyordu. Tekerlere gelen hiçbir
+   çekiş motora ulaşmıyor, sürücü 0 yük okuyordu (testte: 8 mN·m altında teker 0,0000 rad döndü; çözülen takım 4,36 rad).
+4. **Yerin tepkisi yük sayılıyordu.** Tekerler tutulunca yerin dört tekere itişi kendi içinde dengeli bir düzene oturuyor: aks
+   çevresinde 0,3 mN·m'ye varan, kalıcı, teker yatağının tuttuğu 0,08 mN·m'nin üstünde. Teker dönebildiği an bu yük yok; yük
+   diye alınınca takım 50 ms'de bir tutulup bir adım sonra bırakılıyordu.
+
+Kural (`Mechanics/PhysicsScene.HeldJoints.cs`, `[tutulan-takim]`):
+
+- **Takım.** Birbirinden bağımsız hareket edemeyen eklemler tek takımdır: bir bağın iki ucu ve aynı iki katı parça arasında aynı
+  doğru çevresinde dönen (aynı yönde kayan) eklemler. Takımın hepsi 50 ms durunca birlikte tutulur, birlikte bırakılır. Bağları
+  kendi üstüne kapanan ya da yere bağlı bir ekleme bağlanan takım tutulmaz (eskisi gibi çözülür).
+- **Duruş denetimi.** Uçlardan içeri: her eklemin yükü, sürücüsünün itişi ve kendi tutucuları (sürtünme, hız istemeyen katı
+  sürücü, dayama) düşülünce kalan, takımın ilk eklemine giden bağa kalır. Bağın geçirebildiği çekiş aralığı: katı bağ her
+  çekiş; boşluklu bağ yalnız dokunan yanağın ittiği yönde (yanağa 10 µrad kala dokunuyor sayılır); gerilen kayış gerilmesinin
+  verdiği tek değer; verimi η olan bağ çekişinin (1/η − 1) katını kendisi tutar. Aralık boş kalırsa takım o adım bırakılır.
+  Tutulurken sürücülerin torku ve bağların yükü, her bağ en az çekişi taşıyacak biçimde yazılır (motorun yük geri beslemesi
+  bundan gelir).
+- **Sönümleyici sürücü.** Hıza doğru sönümleyici olan sürücü dururken `sönüm × hedef hız` ile iter (en çok torkuna dek).
+  Durmuş sayılan hızın (1 mrad/s) altındaki sürünme durmadır: itiş payı `sönüm × 1 mrad/s` kadar aşabilir.
+- **Yer.** Bir parçası hareket edemeyen bir şeye basan takım eklem eklem tartılmaz. Çözücü onu durdurmuştur; yer dışında bir
+  şey değişene dek durur: bir eklemin yerin payı çıkarılmış yükü (tutucuların binde biri), gövdesinden yer dışındaki her şeyin
+  istediği kuvvet ve tork, tutucuların toplamı, bir sürücünün itişi (eklemin kendi tutucuları almıyorsa). Gövdeden istenen
+  kuvvetteki değişimi yer, üstünde duran eklemlere geçirir; her biri bunun, kendi tutucusunun yerdeki koluna bölümü kadarını
+  kendisi tutar (teker yatağının sürtünmesi bölü teker yarıçapı), birlikte yuvarlandıkları için toplamı sayılır; torkta bu,
+  eklemin gövde merkezine uzaklığıyla çarpılır. Ölçülen araçta 20 mN ve 1,4 mN·m: kablo halatlarının gövdeyi adımdan adıma
+  0,4 mN·m oynatması takımı bırakmaz (yalnızca on binde birlik payla bırakıyordu; 364 gövdeli dünyada boşta 1,14×'ten 0,82×'e
+  düşmüştü, şimdi 1,21–1,24×). Değişince bırakılır, hareket edip etmeyeceğine çözücü karar verir. Gövdesine başka takımlar
+  katılıp ayrıldıysa yükler yeniden alınır.
+- **Bekleyiş.** Yükleriyle bırakılıp da 50 ms boyunca hareket etmeyen takım iki katı bekleyişten sonra yeniden alınır
+  (50 ms … 3,2 s).
+
+Ölçülen (başsız, yazılım ve devre açık; ölçüm kurucusuyla kurulan araç, 53 gövde; gövdelerin çözümüne giden süre, çeyrek saniye
+başına):
+
+| Durum | Önce, taklit / kayış | Sonra, taklit / kayış |
+|---|---|---|
+| Boşta, sürüşten önce | 0,028 / 0,039 s | 0,013 / 0,013 s |
+| Tam gaz, düz | 0,050 / 0,065 s | 0,047 / 0,048 s |
+| Yarım gaz, dönerken | 0,083 / 0,100 s | 0,063 / 0,101 s |
+| Durduktan sonra | 0,042–0,048 / 0,099 s | 0,058 s (4 s, sonra 0,012) / 0,012 s |
+| İkinci kalkış, tam gaz | — | 0,047 / 0,028 s |
+
+Boşta bütün evre 3,2× / 2,9× gerçek zamandan 3,9× / 3,9×'e çıktı. Kayışla direksiyon, beş evrenin toplamında taklit eklemli
+sürümden %15 uzun (ikinci turda %2); dönüş evrelerinde %20–25 uzun (kayış tekerin kuvvetini servoya geri taşıdığı için servo
+dönüş boyunca çalışıyor), durunca ondan hızlı.
+
+Ölçülen aracın dosyalarının kopyalarında (benzetilen süre / geçen süre; yükleme 3,4 s ve 6,3 s; ikinci turun dönüşlerinde ısıl
+görüş atışları var):
+
+| Evre | Kapılı dünya, ilk tur | ikinci tur | Kablolu dünya (364 gövde, halat kablolar) |
+|---|---|---|---|
+| Boşta | 3,71× | 3,81× | 1,21–1,24× |
+| Tam gaz (15,1 km/sa) | 2,00× | 2,38× | 0,65× |
+| Yarım gaz, sağa ve sola | 1,09× / 1,12× | 0,88× / 1,00× | 0,53× / 0,52× |
+| Gaz 0 | 2,06× | 1,95× | 0,71× |
+
+Bilinen sınırlar:
+
+- Taklit eklemli direksiyonda araç durduktan sonra akslar yaklaşık 4 s tutulmuyor: taklit sürücüsü lastiğin sürtünmesine karşı
+  3,7–4,7 mN·m ile itip hedef hızı 0,01 rad/s dolayında kalıyor. O sürede teker takımı alınıp bırakılıyor (gövde maliyeti
+  0,058 s; önce 0,045 s). Sonra hepsi tutuluyor.
+- Yere basan takımda eklemlerin tek tek yükü okunmuyor: motorun okuduğu yük, takım son çözüldüğündeki yüktür.
+- Ölçüm betiğinde ilk kalkışın ilk çeyrek saniyesi 3 kat pahalı görünür: ilk kez çalışan çözücü yollarının derlenip ısınması
+  (kademeli derleme kapatılınca yok). Uygulamada bir kez olur.
+
+### Isıl görüşlerin atılması (`[gorus-paralel]`)
+
+Aynı ölçümün ikinci turunda çıktı: motor ısınıp parçalar arasında yarım kelvin fark oluşunca (yaklaşık 11 s sürüşten sonra)
+parçaların birbirini ne kadar gördüğünü veren ışınlar, direksiyon ya da tekerler gövdeye göre her kıpırdadığında yarım saniyede bir
+yeniden atılıyor. 53 parçalı araçta 366 bin ışın tek iş parçacığında atış başına 0,47 s tutuyordu (ilk atış 0,7–1,0 s):
+dönerken saniyede iki atış, benzetimin geri kalanı kadar. Her parçanın ışınları artık bir iş parçacığının kendi işi; gördükleri
+parça sırasıyla birleştirildiği için toplamlar tek iş parçacığındakiyle bit bit aynı. Atış başına 0,09–0,13 s (ilk atış
+0,3–0,4 s); dönüş evreleri ikinci turda 0,6×'ten 0,88–1,00×'e çıktı.
+
+Kalan: 364 parçalı dünyada atış hâlâ 0,5–1,7 s (2,5 milyon ışın, her ışın bütün gövdelere tek tek bakıyor); ikinci turda evreler
+0,25–0,58×. İki yol ölçülmeden seçilmedi: ışınları yalnız odadan farklı sıcaklıktaki parçalardan atmak (soğuk parçaların payı
+karşılıklılıktan gelir) ve atış aralığını görüşlerin gerçekten ne kadar değiştiğine göre uzatmak.
+
+Testler: `HeldTrainTests` (8): dişli çift, dişlileri üzerinden geri döndürülen motor, kendi sürtünmesine karşı iten servo,
+boşluktaki teker, yükünü tutan ve tutmayan vida, yerde duran araba, bekleyiş. 51 örnek dünya 2000 adım sonunda bit bit aynı.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

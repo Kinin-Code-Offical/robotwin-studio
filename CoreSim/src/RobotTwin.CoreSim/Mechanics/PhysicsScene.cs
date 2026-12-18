@@ -3000,6 +3000,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     Bodies[c.B].StepContactImpulse -= p;
                     Bodies[c.B].StepContactAngular -= (point - Bodies[c.B].Position).Cross(p) + couple;
                 }
+
+                GroundLoad(c.A, c.B, p, point, couple);   // [tutulan-takim]
                 if (c.Vn0 < -RestitutionThreshold && c.Pn > 0)
                 {
                     // [darbe-yuku] as Hertz's a peak, whatever the substep is: the contact takes up what comes at it as a spring, to v·√(k·m),

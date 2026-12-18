@@ -368,11 +368,58 @@ namespace RobotTwin.CoreSim.Sandbox
             var seen = new Dictionary<(ThermalNode, ThermalNode), (Dictionary<(int, int), double> Cells, int Sides)>();
             var order = new Dictionary<ThermalNode, int>();
             for (int i = 0; i < nodes.Count; i++) order[nodes[i]] = i;
-            foreach (var n in nodes)
+            // [gorus-paralel] Each part's rays are its own (they read the scene, which stands while they are cast): the parts are
+            // shared among the threads, and what each saw is put together afterwards in the parts' order, so the sums are the
+            // ones a single thread made. A car of 53 parts cast its 366 thousand rays in 0.5 to 0.9 s on one thread, twice a
+            // second while its steering moved.
+            var cast = new (Dictionary<ThermalNode, Dictionary<(int, int), double>>? Hits, Dictionary<ThermalNode, double>? FaceSees, double Total)[nodes.Count];
+            Mechanics.WorkTeam.Each(nodes.Count, at => cast[at] = RaysFrom(nodes[at]));
+            for (int at = 0; at < nodes.Count; at++)
+            {
+                var n = nodes[at];
+                var (hits, faceSees, total) = cast[at];
+                if (hits == null || faceSees == null || !(total > 0)) continue;
+                double taken = 0;
+                foreach (var (other, byCell) in hits)
+                {
+                    if (!order.TryGetValue(other, out int oi)) continue;
+                    bool first = order[n] <= oi;
+                    var key = first ? (n, other) : (other, n);
+                    if (!seen.TryGetValue(key, out var entry)) entry = (new Dictionary<(int, int), double>(), 0);
+                    var vis = visible.TryGetValue(key, out var vv) ? vv : (0.0, 0.0);
+                    visible[key] = first ? (faceSees[other], vis.Item2) : (vis.Item1, faceSees[other]);
+                    foreach (var ((mineCell, otherCell), s) in byCell)
+                    {
+                        double f = s / total;   // F from this part (that cell of it) to the other (that cell of it)
+                        taken += f;
+                        var cells = first ? (mineCell, otherCell) : (otherCell, mineCell);
+                        entry.Cells[cells] = (entry.Cells.TryGetValue(cells, out double was) ? was : 0) + n.Area * f;
+                    }
+
+                    seen[key] = (entry.Cells, entry.Sides + 1);
+                }
+
+                n.Shaded = n.Area * Math.Min(1, taken);
+            }
+
+            // reciprocity: the pair's A·F is the mean of what each side saw (one side's alone if the other saw none)
+            foreach (var (key, (cells, sides)) in seen)
+            {
+                if (sides > 1)
+                    foreach (var c in new List<(int, int)>(cells.Keys)) cells[c] /= sides;
+                _viewAF[key] = cells;
+                var v = visible.TryGetValue(key, out var vis) ? vis : (0.0, 0.0);
+                _radiation.Add(new RadiationPair { A = key.Item1, B = key.Item2, VisibleA = v.Item1, VisibleB = v.Item2 });
+            }
+        }
+
+        /// <summary>[gorus-paralel] One part's rays: what each landed on, cell by cell, the area of its faces that see each other part, and the rays' whole weight.</summary>
+        private (Dictionary<ThermalNode, Dictionary<(int, int), double>>? Hits, Dictionary<ThermalNode, double>? FaceSees, double Total) RaysFrom(ThermalNode n)
+        {
             {
                 var body = n.Item.Body;
                 var shape = body.EffectiveShape;
-                if (shape == null) continue;
+                if (shape == null) return (null, null, 0);
                 var box = shape.Kind == ShapeKind.Box ? shape.HalfExtents : HalfOf(shape.WorldBounds(Vec3.Zero, Quat.Identity));
                 var q = body.Orientation;
                 var mine = n.Solids;
@@ -420,38 +467,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
 
-                if (!(total > 0)) continue;
-                double taken = 0;
-                foreach (var (other, byCell) in hits)
-                {
-                    if (!order.TryGetValue(other, out int oi)) continue;
-                    bool first = order[n] <= oi;
-                    var key = first ? (n, other) : (other, n);
-                    if (!seen.TryGetValue(key, out var entry)) entry = (new Dictionary<(int, int), double>(), 0);
-                    var vis = visible.TryGetValue(key, out var vv) ? vv : (0.0, 0.0);
-                    visible[key] = first ? (faceSees[other], vis.Item2) : (vis.Item1, faceSees[other]);
-                    foreach (var ((mineCell, otherCell), s) in byCell)
-                    {
-                        double f = s / total;   // F from this part (that cell of it) to the other (that cell of it)
-                        taken += f;
-                        var cells = first ? (mineCell, otherCell) : (otherCell, mineCell);
-                        entry.Cells[cells] = (entry.Cells.TryGetValue(cells, out double was) ? was : 0) + n.Area * f;
-                    }
-
-                    seen[key] = (entry.Cells, entry.Sides + 1);
-                }
-
-                n.Shaded = n.Area * Math.Min(1, taken);
-            }
-
-            // reciprocity: the pair's A·F is the mean of what each side saw (one side's alone if the other saw none)
-            foreach (var (key, (cells, sides)) in seen)
-            {
-                if (sides > 1)
-                    foreach (var c in new List<(int, int)>(cells.Keys)) cells[c] /= sides;
-                _viewAF[key] = cells;
-                var v = visible.TryGetValue(key, out var vis) ? vis : (0.0, 0.0);
-                _radiation.Add(new RadiationPair { A = key.Item1, B = key.Item2, VisibleA = v.Item1, VisibleB = v.Item2 });
+                return (hits, faceSees, total);
             }
         }
 

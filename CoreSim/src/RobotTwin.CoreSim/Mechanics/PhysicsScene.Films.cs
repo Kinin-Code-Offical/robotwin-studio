@@ -225,6 +225,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var at = _state[f.SA].X + f.RA;
             Bodies[c.A].StepContactImpulse += p;
             Bodies[c.A].StepContactAngular += (at - Bodies[c.A].Position).Cross(p) + couple;
+            GroundLoad(c.A, c.B, p, at, couple);   // [tutulan-takim]
             if (c.B < 0) return;
             Bodies[c.B].StepContactImpulse -= p;
             Bodies[c.B].StepContactAngular -= (at - Bodies[c.B].Position).Cross(p) + couple;

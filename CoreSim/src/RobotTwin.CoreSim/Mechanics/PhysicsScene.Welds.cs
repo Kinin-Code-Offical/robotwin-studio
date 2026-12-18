@@ -65,6 +65,14 @@ namespace RobotTwin.CoreSim.Mechanics
             public int[] Order = Array.Empty<int>(), Parent = Array.Empty<int>();
             public SceneJoint?[] Edge = Array.Empty<SceneJoint?>();
             public Vec3[] Force = Array.Empty<Vec3>(), Torque = Array.Empty<Vec3>();
+
+            /// <summary>[tutulan-takim] By part, with all beyond it: what parts that cannot move gave it (while a joint of the group is held).</summary>
+            public Vec3[] GroundForce = Array.Empty<Vec3>(), GroundTorque = Array.Empty<Vec3>(), GroundAt = Array.Empty<Vec3>();
+            public double[] GroundWeight = Array.Empty<double>();
+
+            /// <summary>[tutulan-takim] What all but the ground asked of the group this step (its momentum's change less the ground's push), about its centre, and its size.</summary>
+            public Vec3 OtherForce, OtherTorque;
+            public double Reach;
         }
 
         private readonly List<WeldGroup> _weldGroups = new List<WeldGroup>();
@@ -113,6 +121,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 return hp >= 0 && hc >= 0 && hp != hc && !Bodies[hp].IsStatic && !Bodies[hc].IsStatic;
             }
 
+            return IsFixedWeld(j);
+        }
+
+        /// <summary>A rigid bond between two parts that move: glue, solder, a part cut from one piece (never a joint held for now).</summary>
+        private bool IsFixedWeld(SceneJoint j)
+        {
             if (!j.Weld || !j.Enabled || j.Broken || j.Kind != JointKind.Fixed) return false;
             if (!double.IsPositiveInfinity(j.BreakForce) || !double.IsPositiveInfinity(j.BreakTorque)) return false;
             int p = j.ParentSlot, c = j.ChildSlot;
@@ -383,6 +397,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 g.Edge = new SceneJoint?[m];
                 g.Force = new Vec3[m];
                 g.Torque = new Vec3[m];
+                g.GroundForce = new Vec3[m];
+                g.GroundTorque = new Vec3[m];
+                g.GroundAt = new Vec3[m];
+                g.GroundWeight = new double[m];
             }
 
             if (_weldLocal.Length < Bodies.Count) _weldLocal = new int[Math.Max(Bodies.Count, 2 * _weldLocal.Length)];
@@ -588,6 +606,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 Vec3[] subF = g.Force, subT = g.Torque;   // each part's, then with all beyond it; the torques about the world origin
                 var turn = Mat3.FromQuat(g.Q);
                 var back = turn.Transpose();
+                // [tutulan-takim] with a joint held in it, what the ground gave is kept apart (Mechanics/PhysicsScene.HeldJoints.cs)
+                bool held = false;
+                foreach (var j in g.Welds) held |= j.Held;
+                Vec3[] subG = g.GroundForce, subH = g.GroundTorque;
+                Vec3 otherF = Vec3.Zero, otherT = Vec3.Zero;
                 for (int n = 0; n < m; n++)
                 {
                     var b = Bodies[g.Members[n]];
@@ -597,6 +620,15 @@ namespace RobotTwin.CoreSim.Mechanics
                     var t = (dl - b.StepAppliedAngular - b.StepContactAngular - b.StepJointAngular) / dt;
                     subF[n] = f;
                     subT[n] = t + b.Position.Cross(f);
+                    if (!held) continue;
+                    var gf = b.StepGroundImpulse / dt;
+                    subG[n] = gf;
+                    subH[n] = b.StepGroundAngular / dt + b.Position.Cross(gf);
+                    g.GroundAt[n] = b.StepGroundAt;
+                    g.GroundWeight[n] = b.StepGroundWeight;
+                    var of = dp / dt - gf;
+                    otherF += of;
+                    otherT += (dl - b.StepGroundAngular) / dt + (b.Position - g.X).Cross(of);
                 }
 
                 int[] order = g.Order, parentOf = g.Parent;
@@ -607,6 +639,18 @@ namespace RobotTwin.CoreSim.Mechanics
                     int v = order[q], u = parentOf[v];
                     subF[u] += subF[v];
                     subT[u] += subT[v];
+                    if (!held) continue;
+                    subG[u] += subG[v];
+                    subH[u] += subH[v];
+                    g.GroundAt[u] += g.GroundAt[v];
+                    g.GroundWeight[u] += g.GroundWeight[v];
+                }
+
+                if (held)
+                {
+                    g.OtherForce = otherF;
+                    g.OtherTorque = otherT;
+                    g.Reach = Math.Sqrt(Math.Max(0, g.Local.M00 + g.Local.M11 + g.Local.M22) / (2 * Math.Max(1e-12, g.Mass)));
                 }
 
                 foreach (var j in g.Welds)
@@ -614,6 +658,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.ReactionForce = Vec3.Zero;
                     j.ReactionTorque = Vec3.Zero;
                     j.Carried = false;
+                    j.Grounded = false;
                 }
 
                 for (int q = 1; q < reached; q++)
@@ -630,6 +675,18 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.TorqueFilter = torque.Length;
                     j.DriveTorque = 0;
                     j.Carried = true;
+                    if (!held || !j.Held) continue;
+                    var groundF = subG[v];
+                    var groundT = subH[v] - anchor.Cross(groundF);
+                    if (groundF.LengthSquared == 0 && groundT.LengthSquared == 0) continue;
+                    var along = j.WorldAxis.Normalized();
+                    j.Grounded = true;
+                    j.GroundLoad = sign * (j.Kind == JointKind.Slider ? groundF.Dot(along) : groundT.Dot(along));
+                    // where the ground meets what hangs beyond it: how far from its axis (a wheel's radius), and from the group's centre
+                    var met = g.GroundWeight[v] > 0 ? g.GroundAt[v] / g.GroundWeight[v] : anchor;
+                    var from = met - anchor;
+                    j.GroundArm = j.Kind == JointKind.Slider ? 0 : (from - along * from.Dot(along)).Length;
+                    j.GroundLever = (met - g.X).Length;
                 }
             }
         }
@@ -641,6 +698,22 @@ namespace RobotTwin.CoreSim.Mechanics
             b.StepContactAngular = Vec3.Zero;
             b.StepJointImpulse = Vec3.Zero;
             b.StepJointAngular = Vec3.Zero;
+            b.StepGroundImpulse = Vec3.Zero;
+            b.StepGroundAngular = Vec3.Zero;
+            b.StepGroundAt = Vec3.Zero;
+            b.StepGroundWeight = 0;
+        }
+
+        /// <summary>[tutulan-takim] A contact's impulse on a part from one that cannot move, kept apart: what the ground gives is no load of the part's own.</summary>
+        private void GroundLoad(int a, int b, Vec3 p, Vec3 at, Vec3 couple)
+        {
+            int on = b < 0 || Bodies[b].IsStatic ? a : Bodies[a].IsStatic ? b : -1;
+            if (on < 0) return;
+            double sign = on == a ? 1 : -1, size = p.Length;
+            Bodies[on].StepGroundImpulse += p * sign;
+            Bodies[on].StepGroundAngular += ((at - Bodies[on].Position).Cross(p) + couple) * sign;
+            Bodies[on].StepGroundAt += at * size;
+            Bodies[on].StepGroundWeight += size;
         }
     }
 }

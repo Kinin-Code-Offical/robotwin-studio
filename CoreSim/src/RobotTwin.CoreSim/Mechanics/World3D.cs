@@ -365,6 +365,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>[weld] Impulses on this part over the step (applied forces, contact torque, other joints), for the loads of the welds it sits in.</summary>
         internal Vec3 StepApplied, StepAppliedAngular, StepContactAngular, StepJointImpulse, StepJointAngular;
+
+        /// <summary>[tutulan-takim] Of its contacts' impulses this step, what came from parts that cannot move (the ground, a fixed part): about its own place.</summary>
+        internal Vec3 StepGroundImpulse, StepGroundAngular;
+
+        /// <summary>[tutulan-takim] Where those pushes met it: their places weighted by their sizes, and the sizes' sum.</summary>
+        internal Vec3 StepGroundAt;
+        internal double StepGroundWeight;
         internal int Slot = -1;
         internal Aabb CachedBounds;
         internal Vec3 CachedBoundsPos;
