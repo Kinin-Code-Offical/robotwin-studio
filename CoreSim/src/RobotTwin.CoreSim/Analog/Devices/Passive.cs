@@ -423,12 +423,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _lastCurrent;
         private bool _parting;            // opened carrying a current: its gap is watched for breakdown as it opens
         private double _vPrev, _gc;       // the gap's capacitance's last voltage and conductance this step
+        private bool _ran;                // [acik-kontak] a step of the run has been taken: contacts open before the first have always been open
 
         public Switch(string id, int a, int b, bool closed = false) : base(id)
         {
             A = a;
             B = b;
             _closed = closed;
+            _travelled = closed ? 0 : double.PositiveInfinity;   // [acik-kontak] built open: its whole travel apart (Travel, set after this)
         }
 
         public int A { get; }
@@ -480,7 +482,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 }
                 else
                 {
-                    _travelled = 0;
+                    _travelled = _ran ? 0 : double.PositiveInfinity;   // [acik-kontak] set open before the run began: as if built so
                     _parting = Math.Abs(_lastCurrent) >= 1e-3;
                     // parting with enough current: the last bridge of molten metal becomes an arc
                     if (ContactMaterial != null && !IsFailed)
@@ -504,7 +506,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Wear => _arc == null ? 0 : Math.Min(1, _arc.Melted / Math.Max(1e-15, 2 * ContactVolume));
 
         /// <summary>The voltage across its contacts that breaks the gap down now (V).</summary>
-        public double BreakdownVoltage => ArcColumn.Breakdown(Math.Max(1e-9, _travelled + (_arc?.Gap ?? 0)), Pressure);
+        public double BreakdownVoltage => ArcColumn.Breakdown(Math.Max(1e-9, Math.Min(Travel, _travelled) + (_arc?.Gap ?? 0)), Pressure);
 
         private double Made => OnResistance / Math.Max(0.05, 1 - Wear);   // worn contacts touch on less metal
 
@@ -529,10 +531,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Accept(AcceptContext ctx)
         {
             Voltage = ctx.V(A, B);
+            if (!ctx.IsDc) _ran = true;
             if (!_closed && _arc is { Burning: true } && !ctx.IsDc)
             {
                 Current = _arc.CurrentAt(Voltage, OnResistance + 0.02);
-                _arc.Gap = _travelled;
+                _arc.Gap = Math.Min(Travel, _travelled);
                 if (!_arc.Step(Current, ctx.Dt, ctx.AmbientTempC, ContactArea, false))
                 {
                     Current = 0;

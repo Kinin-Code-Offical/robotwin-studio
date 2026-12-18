@@ -108,6 +108,7 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[cf-parca-boyutu] Its body's specific heat as its package gives it (J/kg·K), NaN for its material's.</summary>
             public double SpecificHeat = double.NaN;
             public SceneJoint? RotorJoint;
+            public double MotorStood;   // [rotor-satir] where the motor's model stood (rad/s at the shaft) when the bodies' step was set going
             public string? PortName;
             public Servo? Servo;
             public ServoMotor? ServoMotor;
@@ -882,12 +883,22 @@ namespace RobotTwin.CoreSim.Sandbox
             return (pos + q.Rotate(it.SonarOrigin), it.SonarHit, it.SonarRange);
         }
 
+        private bool _motorsBegun;   // [rotor-satir] the motors' models have been set where their shafts are
+
         private void DriveActuators(AnalogSimulator? sim)
         {
+            // [rotor-satir] A run begins with each motor's model where its shaft is: the circuit's operating point has a motor on
+            // a supply running free, the mechanism has it at rest. (A run taken up later finds the two together already.)
+            bool begin = !_motorsBegun && sim != null && sim.Time <= Step * 1.5;
+            _motorsBegun = true;
             foreach (var it in _items.Values)
             {
                 if (it.RotorJoint == null) continue;
-                if (DriveOverride != null && DriveOverride(it.Object.Id, it.RotorJoint)) continue;   // [api] automation drives this port directly
+                if (DriveOverride != null && DriveOverride(it.Object.Id, it.RotorJoint))   // [api] automation drives this port directly
+                {
+                    it.RotorJoint.DriveInertia = 0;
+                    continue;
+                }
                 if (it.Servo != null && it.ServoMotor != null)
                 {
                     var m = it.ServoMotor;
@@ -900,11 +911,26 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (it.Motor != null)
                 {
-                    // The shaft turns at the electrically computed output speed; the drive reports what it costs.
+                    // [rotor-satir] The rotor takes part in the bodies' solve. The circuit has run the motor on under the load
+                    // the shaft took before: what its rotor would have gained without that load is what it is left alone to gain
+                    // from the shaft's speed, and the joint carries its inertia (Mechanics/PhysicsScene.cs, DriveInertia). Where
+                    // the shaft ends and what it takes go back to the model (FeedBack), whether that comes before the circuit's
+                    // next step or beside it. With no circuit run the shaft holds the model's speed.
+                    double gear = Math.Max(1e-9, it.Motor.GearRatio), rotor = it.Motor.OutputInertia;
+                    if (begin)
+                    {
+                        it.Motor.Shaft(it.RotorJoint.Speed - it.Motor.AngularVelocity / gear, 0);
+                        it.Motor.TakeFreeGain();
+                        it.RotorJoint.DriveRun = it.RotorJoint.Speed;
+                    }
+
                     it.RotorJoint.Drive = JointDrive.Velocity;
-                    it.RotorJoint.TargetSpeed = it.Motor.AngularVelocity / Math.Max(1e-9, it.Motor.GearRatio);
                     it.RotorJoint.Damping = 0;
-                    it.RotorJoint.MaxTorque = Math.Abs(it.Motor.MotorConstant * it.Motor.GearRatio) * Math.Max(3.0, 1.5 * Math.Abs(it.Motor.Current) + 1.0) + 1e-3;   // [esc] what the winding current can deliver (a brushless motor draws tens of amps)
+                    it.RotorJoint.DriveInertia = sim != null && rotor > 0 ? rotor : 0;
+                    it.MotorStood = it.Motor.AngularVelocity / gear;
+                    it.RotorJoint.TargetSpeed = it.RotorJoint.DriveInertia > 0 ? it.RotorJoint.DriveRun + it.Motor.TakeFreeGain() : it.MotorStood;
+                    it.RotorJoint.MaxTorque = it.RotorJoint.DriveInertia > 0 ? double.PositiveInfinity
+                        : Math.Abs(it.Motor.MotorConstant * it.Motor.GearRatio) * Math.Max(3.0, 1.5 * Math.Abs(it.Motor.Current) + 1.0) + 1e-3;   // [esc] what the winding current can deliver (a brushless motor draws tens of amps)
                 }
                 else if (it.Stepper != null)
                 {
@@ -935,8 +961,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (it.Motor != null)
                 {
-                    // Torque the shaft needed = load on the gearbox output.
-                    it.Motor.LoadTorque = it.RotorJoint.DriveTorque;
+                    // Torque the shaft took = load on the gearbox output; [rotor-satir] and the speed rotor and shaft ended at.
+                    if (it.RotorJoint.DriveInertia > 0) it.Motor.Shaft(it.RotorJoint.DriveRun - it.MotorStood, it.RotorJoint.DriveTorque);
+                    else it.Motor.LoadTorque = it.RotorJoint.DriveTorque;
                 }
                 else if (it.Stepper != null)
                 {

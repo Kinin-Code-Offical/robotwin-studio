@@ -117,16 +117,18 @@ flowchart LR
     CHG --> CELL["Cell(s)"]
     CELL --> REG["Regulated output<br/>(1.5 V AA only)"]
     REG --> OUT["Battery +"]
-    CELL --> FET["Protection FET<br/>+ body diode"]
+    CELL --> FET["Discharge and charge FETs<br/>+ body diodes"]
     FET --> NEG["Battery −"]
     BMS["Protection IC (DW01)"] -. "cuts / reconnects" .-> FET
 ```
 
-| Protection | Threshold | Reconnects |
-| --- | --- | --- |
-| Over-discharge | cell < 2.4 V | only when a charger is connected (its current flows through the body diode) |
-| Over-charge | cell > 4.28 V | cell < 4.1 V |
-| Over-current | > 3 A (single cell) / > 6 A (2S pack), 10 ms | retries after 1 s |
+| Protection | Threshold | Cuts | Reconnects |
+| --- | --- | --- | --- |
+| Over-discharge | cell < 2.4 V for 40 ms | the discharge FET (a charger's current still passes through its body diode) | only when a charger is connected |
+| Over-charge | cell > 4.28 V for 80 ms | the charge FET (a load's current still passes through its body diode) | cell < 4.1 V, or a load drawing with the cell under 4.28 V |
+| Over-current | > 3 A (single cell) / > 6 A (2S pack) for 10 ms | the discharge FET | retries after 1 s |
+
+The delays are the chip's own (DW01A, typical): a spike of microseconds at a switching edge is neither a full nor an empty cell and cuts nothing.
 
 The charger is a 4.2 V-per-cell regulator limited to $`I_\text{charge}`$: constant current until the cell reaches 4.2 V, then constant voltage with a tapering current.
 

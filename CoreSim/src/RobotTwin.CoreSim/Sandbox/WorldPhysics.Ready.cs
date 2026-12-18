@@ -181,30 +181,6 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var rw in _rollers) RollerTraction(rw);
         }
 
-        /// <summary>
-        /// A coreless motor and its propeller: the motor model gets the hub's inertia as load inertia, so
-        /// what it is told as load torque is the drive torque minus the part that only accelerated the
-        /// hub — the aerodynamic drag (plus anything the blades hit). Feeding back the raw drive torque
-        /// would count the inertia twice and make the light, fast shaft chatter.
-        /// </summary>
-        private void FeedBackReady()
-        {
-            foreach (var pm in _props)
-            {
-                var parent = pm.Motor;
-                if (parent?.Motor == null || parent.RotorJoint == null || parent.Rotor == null) continue;
-                var j = parent.RotorJoint;
-                var m = parent.Motor;
-                double inertia = parent.Rotor.Inertia.Z + pm.It.Body.Inertia.Z;
-                m.LoadInertia = inertia;
-                double alpha = (j.Speed - pm.LastSpeed) / Step;
-                pm.LastSpeed = j.Speed;
-                double load = j.DriveTorque - inertia * alpha;
-                pm.Load += (load - pm.Load) * 0.35;
-                m.LoadTorque = pm.Load;
-            }
-        }
-
         private void RollerTraction(RollerWheel rw)
         {
             var b = rw.It.Body;

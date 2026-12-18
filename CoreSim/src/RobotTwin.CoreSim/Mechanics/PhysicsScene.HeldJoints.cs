@@ -213,17 +213,21 @@ namespace RobotTwin.CoreSim.Mechanics
             if (j.MotorTorque != 0 || j.SpringStiffness != 0 || j.YieldTorque > 0) return false;
             if (j.Drive == JointDrive.Position) return false;
             // a drive that holds its speed whatever it takes, asked to turn; one that is a damper toward a speed only pushes (PushOf)
-            return !(j.Drive == JointDrive.Velocity && j.Damping == 0 && Math.Abs(j.TargetSpeed) > (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill));
+            return !(j.RigidDrive && Math.Abs(j.TargetSpeed) > (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill));
         }
 
-        /// <summary>[tutulan-takim] What its drive gives the child at rest (N·m or N): a damper toward a speed pushes with that speed's torque, up to its most.</summary>
+        /// <summary>
+        /// [tutulan-takim] What its drive gives the child at rest (N·m or N): a damper toward a speed pushes with that speed's
+        /// torque, an inertia behind the drive [rotor-satir] with what turns it, each up to the drive's most.
+        /// </summary>
         private static double PushOf(SceneJoint j) =>
-            j.Drive == JointDrive.Velocity && j.Damping != 0 ? Math.Max(-j.MaxTorque, Math.Min(j.MaxTorque, j.Damping * j.TargetSpeed)) : 0;
+            j.Drive != JointDrive.Velocity || j.RigidDrive ? 0
+            : Math.Max(-j.MaxTorque, Math.Min(j.MaxTorque, j.DriveInertia > 0 ? j.DriveInertia * j.DriveGain : j.Damping * j.TargetSpeed));
 
         /// <summary>The most the joint's holders give the child turning it each way about the axis (or along it): N·m or N.</summary>
         private static void HoldsUpTo(SceneJoint j, out double up, out double down)
         {
-            double both = j.Friction + j.BearingFriction + j.FitFriction + (j.Drive == JointDrive.Velocity && j.Damping == 0 ? j.MaxTorque : 0);
+            double both = j.Friction + j.BearingFriction + j.FitFriction + (j.RigidDrive ? j.MaxTorque : 0);
             up = down = both;
             double near = j.Kind == JointKind.Slider ? 0.1 * HoldNear : HoldNear;
             if (j.Lower is double lo && j.Angle <= lo + near) up = double.PositiveInfinity;   // its stop pushes it back up
@@ -288,7 +292,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     // nothing has changed since it was solved: its drives give what they gave then
                     var j = _hJoint[_hOrder[q]];
                     j.Speed = 0;
-                    j.DriveTorque = j.Drive != JointDrive.Velocity ? 0 : j.Damping != 0 ? PushOf(j) : j.HeldDrive;
+                    j.DriveTorque = j.Drive != JointDrive.Velocity ? 0 : !j.RigidDrive ? PushOf(j) : j.HeldDrive;
                 }
             }
         }
@@ -307,7 +311,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 HoldsUpTo(j, out double up, out double down);
                 double need = j.HeldLoad + (j.Grounded ? j.GroundLoad : 0) - push;
                 double slack = HoldSlack * (Math.Abs(push) + (double.IsInfinity(up) ? 0 : up) + (double.IsInfinity(down) ? 0 : down))
-                    + Math.Abs(j.Damping) * (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill);
+                    + j.DriveSoft * (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill);
                 if (need > up + slack || -need > down + slack) return false;
                 j.HeldPush = push;
             }
@@ -427,7 +431,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double push = PushOf(j), need = j.HeldLoad - push;
                 // within a millionth of what holds it; and a damper's push is its speed's: creeping under the speed that counts as still, it stands
                 double slack = HoldSlack * (Math.Abs(push) + (double.IsInfinity(up) ? 0 : up) + (double.IsInfinity(down) ? 0 : down));
-                if (push != 0) slack += Math.Abs(j.Damping) * (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill);
+                if (push != 0) slack += j.DriveSoft * (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill);
                 // what the link toward the first joint must give it
                 double lo = need - _hSumHi[v] - up - slack, hi = need - _hSumLo[v] + down + slack;
                 _hNeed[v] = need;
@@ -562,7 +566,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             j.Speed = 0;
             if (j.Drive != JointDrive.Velocity) j.DriveTorque = 0;
-            else if (j.Damping != 0) j.DriveTorque = PushOf(j);
+            else if (!j.RigidDrive) j.DriveTorque = PushOf(j);
             else
             {
                 HoldsUpTo(j, out double up, out double down);

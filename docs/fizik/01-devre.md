@@ -117,16 +117,18 @@ flowchart LR
     CHG --> CELL["Hücre(ler)"]
     CELL --> REG["Sabit çıkış<br/>(yalnız 1,5 V AA)"]
     REG --> OUT["Pil +"]
-    CELL --> FET["Koruma FET'i<br/>+ gövde diyodu"]
+    CELL --> FET["Deşarj ve şarj FET'leri<br/>+ gövde diyotları"]
     FET --> NEG["Pil −"]
     BMS["Koruma çipi (DW01)"] -. "keser / bağlar" .-> FET
 ```
 
-| Koruma | Eşik | Geri bağlama |
-| --- | --- | --- |
-| Aşırı deşarj | hücre < 2,4 V | yalnız şarj cihazı takılınca (akım gövde diyodundan geçer) |
-| Aşırı şarj | hücre > 4,28 V | hücre < 4,1 V |
-| Aşırı akım | > 3 A (tek hücre) / > 6 A (2S paket), 10 ms | 1 s sonra yeniden dener |
+| Koruma | Eşik | Kestiği | Geri bağlama |
+| --- | --- | --- | --- |
+| Aşırı deşarj | hücre 40 ms boyunca < 2,4 V | deşarj FET'i (şarj cihazının akımı gövde diyodundan geçmeye devam eder) | yalnız şarj cihazı takılınca |
+| Aşırı şarj | hücre 80 ms boyunca > 4,28 V | şarj FET'i (yükün akımı gövde diyodundan geçmeye devam eder) | hücre < 4,1 V, ya da hücre 4,28 V'un altındayken yük akım çekince |
+| Aşırı akım | 10 ms boyunca > 3 A (tek hücre) / > 6 A (2S paket) | deşarj FET'i | 1 s sonra yeniden dener |
+
+Gecikmeler yonganın kendi gecikmeleridir (DW01A, tipik): bir anahtarlama kenarındaki mikrosaniyelik sıçrama ne dolu ne boş hücredir, hiçbir şeyi kesmez.
 
 Şarj, akımı $`I_\text{şarj}`$ ile sınırlı bir 4,2 V/hücre regülatörüdür: hücre 4,2 V'a ulaşana kadar sabit akım, sonra sabit gerilimde azalan akım.
 

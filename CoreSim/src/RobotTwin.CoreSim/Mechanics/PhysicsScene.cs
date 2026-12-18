@@ -439,6 +439,28 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double MaxTorque { get; set; } = double.PositiveInfinity;
 
+        /// <summary>
+        /// [rotor-satir] An inertia that turns with the joint, behind its velocity drive (kg·m²; kg along a slider): a motor's
+        /// rotor as its gears show it at the shaft. It has no place among the bodies and carries no spin round with them; it
+        /// only makes the joint slower to speed up and to stop. Left alone it would be at <see cref="TargetSpeed"/> when the
+        /// step ends; what the joint moves takes its share of that, the two end the step at one speed, and
+        /// <see cref="DriveTorque"/> is what passed from it to the joint.
+        /// </summary>
+        public double DriveInertia { get; set; }
+
+        /// <summary>
+        /// [rotor-satir] Where that inertia runs now (rad/s, m/s): the joint's own speed once the solve has brought the two
+        /// together. Where the solver's passes have not (a heavy rotor behind a light wheel that something stops) it keeps
+        /// what it has not yet given and gives it in the steps that follow: none of its momentum is lost.
+        /// </summary>
+        public double DriveRun { get; set; }
+
+        internal double DriveGain;   // [rotor-satir] that inertia's own gain of speed over this step (rad/s², m/s²)
+        internal double DriveSoft;   // a soft drive's push per speed (N·m·s/rad, N·s/m): a damper's gain, an inertia's over the step
+
+        /// <summary>A velocity drive that holds its speed whatever it takes, up to its most: neither a damper toward a speed nor an inertia.</summary>
+        internal bool RigidDrive => Drive == JointDrive.Velocity && Damping == 0 && DriveInertia <= 0;
+
         /// <summary>Coulomb friction torque (force) in the joint.</summary>
         public double Friction { get; set; }
 
@@ -932,6 +954,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.ChildSlot = j.ChildBody.Slot;
                 j.ParentSlot = j.ParentBody?.Slot ?? -1;
                 j.StepDriveImpulse = 0;
+                // [rotor-satir] the inertia behind a drive is at the joint's speed as the step begins; what turns it would take it to the target
+                j.DriveGain = j.DriveInertia > 0 && j.Drive == JointDrive.Velocity ? (j.TargetSpeed - j.DriveRun) / dt : 0;
+                j.DriveSoft = j.Drive != JointDrive.Velocity ? 0 : j.DriveInertia > 0 ? j.DriveInertia / dt : Math.Abs(j.Damping);
                 j.StepForceImpulse = Vec3.Zero;
                 j.StepMotorImpulse = Vec3.Zero;
                 j.StepTorqueImpulse = Vec3.Zero;
@@ -3368,6 +3393,18 @@ namespace RobotTwin.CoreSim.Mechanics
                         Target = j.TargetSpeed, Lo = -maxImp, Hi = maxImp, Type = RowType.Spring, Gamma = 1 / (h * den), BiasCoef = kp / den, Angular = angular
                     });
                 }
+                else if (j.Drive == JointDrive.Velocity && j.DriveInertia > 0)
+                {
+                    // [rotor-satir] the inertia behind the drive gains its own share of the substep, and the row leaves the joint
+                    // where the inertia then is (speed + impulse / inertia = where the inertia was going); after the solve it has
+                    // given that impulse up (Substeps)
+                    j.DriveRun += j.DriveGain * h;
+                    AddRow(new Row
+                    {
+                        P = p, C = c, Joint = ji, Slot = RoleDrive, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Err = 0, Target = j.DriveRun,
+                        Lo = -maxImp, Hi = maxImp, Type = RowType.Spring, Gamma = 1 / j.DriveInertia, BiasCoef = 0, Angular = angular
+                    });
+                }
                 else if (j.Drive == JointDrive.Velocity && j.Damping > 0)
                 {
                     AddRow(new Row
@@ -3822,6 +3859,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.RotorForce = Vec3.Zero;
                 j.RotorTorque = Vec3.Zero;
                 j.StepDriveImpulse += j.SubDrive;
+                if (j.DriveInertia > 0 && j.Drive == JointDrive.Velocity) j.DriveRun -= j.SubDrive / j.DriveInertia;   // [rotor-satir]
                 j.StepForceImpulse += force;
                 j.StepTorqueImpulse += torque;
                 if (!SameWeldGroup(j.ParentSlot, j.ChildSlot)) NoteJointImpulse(j, force, torque);   // [weld]

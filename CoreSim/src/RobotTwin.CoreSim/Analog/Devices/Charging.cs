@@ -38,6 +38,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double OverCurrentDelay { get; set; } = 0.01;
 
+        /// <summary>
+        /// [bms-gecikme] How long the cell must stay past a voltage threshold before the chip cuts (s; DW01A typical: 80 ms
+        /// over-charged, 40 ms over-discharged): a spike of microseconds at a switching edge is not a full or an empty cell.
+        /// </summary>
+        public double OverChargeDelay { get; set; } = 0.08;
+
+        public double OverDischargeDelay { get; set; } = 0.04;
+
+        /// <summary>
+        /// [bms-iki-fet] The charge transistor, in series with <see cref="Fet"/> (the discharge one), each with its body diode
+        /// the other way: an over-charged cell is cut from the charger only and still feeds a load through this one's
+        /// diode, which is how it comes back. Null: one transistor cuts both ways.
+        /// </summary>
+        public Switch? ChargeFet { get; set; }
+
         /// <summary>Why the pack is cut off ("" while it conducts).</summary>
         public string Tripped { get; private set; } = string.Empty;
 
@@ -49,6 +64,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>[quiet] When the last step was taken: the over-current delay ends that long after it.</summary>
         private double _acceptedAt = double.NaN;
+        private double _lowTime, _highTime;   // [bms-gecikme] how long the cell has been past each voltage threshold
 
         /// <summary>
         /// [quiet] The over-current delay's end and the retry after a cut: steps end there, so the chip cuts and reconnects
@@ -57,7 +73,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override double NextBreakpoint(double time)
         {
             double t = double.PositiveInfinity;
-            if (Tripped.Length == 0) { if (_overTime > 0 && !double.IsNaN(_acceptedAt)) t = _acceptedAt + OverCurrentDelay - _overTime; }
+            if (Tripped.Length == 0)
+            {
+                if (!double.IsNaN(_acceptedAt))
+                {
+                    if (_overTime > 0) t = Math.Min(t, _acceptedAt + OverCurrentDelay - _overTime);
+                    if (_lowTime > 0) t = Math.Min(t, _acceptedAt + OverDischargeDelay - _lowTime);
+                    if (_highTime > 0) t = Math.Min(t, _acceptedAt + OverChargeDelay - _highTime);
+                }
+            }
             else if (!double.IsNaN(_retryAt)) t = _retryAt;
             return t > time ? t : double.PositiveInfinity;
         }
@@ -65,10 +89,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _overTime = 0;
+            _lowTime = 0;
+            _highTime = 0;
             _acceptedAt = double.NaN;
             _retryAt = double.NaN;
             Tripped = string.Empty;
             Fet.Closed = true;
+            if (ChargeFet != null) ChargeFet.Closed = true;
         }
 
         public override void Accept(AcceptContext ctx)
@@ -81,14 +108,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (Tripped.Length == 0)
             {
                 string reason = string.Empty, code = string.Empty, english = string.Empty;
-                if (CellVoltage < OverDischargeV)
+                bool full = false;
+                _lowTime = CellVoltage < OverDischargeV ? _lowTime + ctx.Dt : 0;     // [bms-gecikme]
+                _highTime = CellVoltage > OverChargeV ? _highTime + ctx.Dt : 0;
+                if (_lowTime >= OverDischargeDelay - 1e-12)
                 {
                     reason = $"aşırı deşarj koruması: hücre {CellVoltage:F2} V";
                     code = EventCodes.BmsOverDischarge;
                     english = Invariant($"over-discharge protection: cell {CellVoltage:F2} V");
                 }
-                else if (CellVoltage > OverChargeV)
+                else if (_highTime >= OverChargeDelay - 1e-12)
                 {
+                    full = true;
                     reason = $"aşırı şarj koruması: hücre {CellVoltage:F2} V";
                     code = EventCodes.BmsOverCharge;
                     english = Invariant($"over-charge protection: cell {CellVoltage:F2} V");
@@ -108,7 +139,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (reason.Length > 0)
                 {
                     Tripped = reason;
-                    Fet.Closed = false;
+                    _lowTime = 0;
+                    _highTime = 0;
+                    (full && ChargeFet != null ? ChargeFet : Fet).Closed = false;   // [bms-iki-fet] a full cell is cut from the charger only
                     ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, code, "koruma devresi kesti: " + reason,
                         "the protection cut the cell off: " + english));
                     ctx.RequestDiscontinuity();
@@ -121,14 +154,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // flows through the FET's body diode, pulling the cell − above the pack −); an overcharge clears
             // once the cell settles; an over-current cut retries after a second.
             bool charger = ctx.V(Fet.A, Fet.B) > 0.3;
+            // [bms-iki-fet] a load drawing through the charge transistor's diode, the cell back under the threshold: connected again
+            bool load = ChargeFet != null && ctx.V(ChargeFet.B, ChargeFet.A) > 0.3;
             bool release = Tripped.StartsWith("aşırı deşarj", StringComparison.Ordinal) ? charger
-                : Tripped.StartsWith("aşırı şarj", StringComparison.Ordinal) ? CellVoltage < 4.1
+                : Tripped.StartsWith("aşırı şarj", StringComparison.Ordinal) ? CellVoltage < 4.1 || (load && CellVoltage < OverChargeV)
                 : !double.IsNaN(_retryAt) && ctx.Time >= _retryAt - 1e-12;
             if (!release) return;
             Tripped = string.Empty;
             _overTime = 0;
             _retryAt = double.NaN;
             Fet.Closed = true;
+            if (ChargeFet != null) ChargeFet.Closed = true;
             ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.BmsReconnected, "koruma devresi yeniden bağladı",
                 "the protection reconnected the cell"));
             ctx.RequestDiscontinuity();

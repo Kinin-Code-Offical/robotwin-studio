@@ -105,6 +105,8 @@ Katı bir bağ (boşluğu ve esnemesi olmayan) yumuşak adımın esnemesi olmada
 
 **Hareket edemeyene sabitlenen.** Birbirine kalıcı olarak sabitlenmiş parçalar tek katı cisimdir; içlerinden biri hareket edemeyen bir parçaya sabitliyse bütün öbek onunla durur: hızı yoktur, her itişi sabit parça gibi karşılar, kaynakları üstlerine asılanı taşır (sabit parçaya olan kaynak hepsini). Kırılabilen bağlantı eklem olarak kalır, çünkü kırılması kendi kuvvetiyle ölçülür; elle hareket ettirilen bir parçaya sabitlenen de öyle. Tek katı cismin iki parçası arasındaki, ya da her biri sabit bir şeyin üstünde duran iki parça arasındaki sürücü hiçbir şeyi döndürmez ama iter: hız tutan sürücü en çok torkuyla, sönümleyici ya da yay o hızın ya da o yerin torkuyla. Tekeri bir dayamaya sabitlenmiş motor bu yüzden yükünü görür ve kilitli rotor akımını çeker.
 
+**Motorun rotoru.** DC motorun devre modeli rotorunu, milin bir önceki adımda aldığı yükle bir adım yürütür; gövdeler adımı rotor da içindeyken çözer: rotor, milin ekleminde onunla dönen bir atalettir (oranı $`N`$, verimi $`\eta`$ olan dişlinin çıkışında $`J_r N^2 \eta`$). Gövdeler arasında yeri yoktur, onlarla taşınan bir dönüşü de yoktur. Kendi hâline kalsa adımı, devrenin o yük olmadan götürdüğü hızda bitirirdi; milin çevirdiği şey payını alır, ikisi adımı tek hızda bitirir, bu hız ve aradan geçen tork devre modeline geri yazılır. Motor ve yük, hangisi ağır olursa olsun tek atalet gibi hızlanır ve durur: miline rotorunun on iki katı atalet bağlı dişlisiz bir 130 motor tek-atalet modelini son hızının % 0,05'i içinde, dişli bir motor % 0,2'si içinde izler. Koşu, her motorun modeli milinin olduğu yerdeyken başlar.
+
 ### Eklem zincirleri
 
 Gövdeleri üzerinden birbirine bağlı eklemlerin (bir robot kolu, bir halka zinciri, hafif halkalardan asılı bir yük) katı satırları da her geçişte tek bir sistem olarak çözülür: bağlantı noktalarını bir arada tutan satırlar ve bir menteşenin ya da sabit eklemin yasakladığı dönmeler. Sınırlar, sürücüler, yaylar ve sürtünme kendi satırları olarak kalır. Satırlar zincir boyunca sıralanır (Cuthill–McKee), $`K = J M^{-1} J^T`$ bantlıdır; alt adım başına ve gevşetmeden önce kollar döndükten sonra bir kez çarpanlarına ayrılır, her geçişte doğrusal zamanda çözülür. Esnek gövdenin malzemesi olan eklemler (sert noktalar) önceki gibi tek tek çözülür. Zincirdeki bir menteşenin sınırı, sürücüsü ve yayı düz satırlardır: noktasını zincir her geçişte tutar.
@@ -265,6 +267,7 @@ Tek ark modeli erimiş telin kopan uçlarına, sigortanın teline ve açılan ko
 
 - **Erimiş köprü:** en küçük ark akımı kadar akım taşırken ayrılırlarsa hemen ark çekerler.
 - **Endüktif sıçrama:** daha küçük bir akım kesilince bobinin sıçraması aralığın 10 pF'ını hava delinene kadar doldurur. Delinme Paschen yasasıyla (A = 11,25 /(Pa·m), B = 273,75 V/(Pa·m), γ = 0,01) ya da mikro aralıkta 75 V/µm alan emisyonuyla, hangisi küçükse. Kıvılcım atlar (`gap_breakdown`).
+- **Baştan açık:** koşu başlamadan açık olan kontaklar tam yolları kadar ayrıktır (0,4 mm, birkaç kilovolt); yalnız koşu içinde ayrılan kontaklar sıfırdan açılır.
 - **Süren ark:** devrenin yanık tuttuğu ark (0,4 mm'de 48 V DC) kontakları düşümlerinin erittiği hacim kadar aşındırır, sonunda kontak etmezler (`contacts_worn`). Serbest geçiş diyotu sıçramayı, dolayısıyla kıvılcımı önler.
 
 ## Çarpışma şekilleri

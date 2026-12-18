@@ -158,7 +158,6 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.FeedBack, () =>
             {
                 FeedBack();
-                FeedBackReady();   // [objs] propeller load without the hub's inertia
             }, () => Lap(ref Times.Drives, ref Times.DrivesBytes));
             When(PhysicsOperator.ScriptsAfter, () =>
             {

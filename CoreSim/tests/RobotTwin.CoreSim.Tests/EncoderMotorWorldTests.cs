@@ -48,34 +48,36 @@ namespace RobotTwin.CoreSim.Tests
             return (w, plate, ml);
         }
 
-        private (double Travel, double Load) Drive(double plateWidth, double seconds)
+        private (double Travel, double Load, double Gives) Drive(double plateWidth, double seconds)
         {
             var (w, plate, left) = Rover(plateWidth);
             using var runner = new WorldRunner(WorldDocument.FromJson(w.ToJson()), new RunnerOptions { Firmware = false });
             var body = runner.Physics!.Scene.Bodies.Single(b => b.Id == plate.Id);
             var start = body.Position;
             var motor = runner.Circuit!.DevicesOf(left.Id, "M1").OfType<RobotTwin.CoreSim.Analog.Devices.DcMotor>().Single();
-            double load = 0;   // over the second half: a wheel binding and slipping on an edge loads its motor in jerks
+            double load = 0, gives = 0;   // over the second half: what its shaft takes and what its winding's current gives there
             int half = 0;
             while (runner.Time < seconds - 1e-9)
             {
                 runner.Step(0.01);
                 if (runner.Time < seconds / 2) continue;
                 load += Math.Abs(motor.LoadTorque);
+                gives += Math.Abs(motor.OutputTorque);
                 half++;
             }
 
             load /= half;
+            gives /= half;
             double travel = (body.Position - start).Length;
-            _out.WriteLine($"şasi {plateWidth * 1000:0} mm geniş: {seconds} s'de {travel * 1000:0} mm; sol motor {motor.AngularVelocity / motor.GearRatio * 60 / (2 * Math.PI):0} dev/dk, yük {load * 1000:0} mN·m");
-            return (travel, load);
+            _out.WriteLine($"şasi {plateWidth * 1000:0} mm geniş: {seconds} s'de {travel * 1000:0} mm; sol motor {motor.AngularVelocity / motor.GearRatio * 60 / (2 * Math.PI):0} dev/dk, yük {load * 1000:0} mN·m, sargının verdiği {gives * 1000:0} mN·m");
+            return (travel, load, gives);
         }
 
         [Fact]
         public void EncoderMotorsDriveTheirWheelsHeadless()
         {
             // 6 V on a 12 V, 100 rpm motor: about 50 rpm at the wheel, 0.17 m/s on 65 mm wheels.
-            var (travel, load) = Drive(0.15, 1.0);
+            var (travel, load, _) = Drive(0.15, 1.0);
             Assert.InRange(travel, 0.10, 0.25);
             Assert.InRange(Math.Abs(load), 0, 0.05);
         }
@@ -84,9 +86,11 @@ namespace RobotTwin.CoreSim.Tests
         public void AWheelRubbingTheChassisEdgeBindsTheDrive()
         {
             // A 160 mm plate reaches 0.5 mm past the wheels' inner faces: the wheels rub its edge and the motors stall.
-            var (travel, load) = Drive(0.16, 1.0);
+            // [rotor-satir] A stalled motor's shaft carries what its winding gives (less its own friction), no more.
+            var (travel, load, gives) = Drive(0.16, 1.0);
             Assert.InRange(travel, 0, 0.05);
-            Assert.True(Math.Abs(load) > 0.3);
+            Assert.True(gives > 0.03, "the stalled winding pushes");
+            Assert.InRange(load, 0.7 * gives, 1.02 * gives);
         }
     }
 }

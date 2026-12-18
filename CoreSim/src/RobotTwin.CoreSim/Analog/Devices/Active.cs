@@ -697,6 +697,43 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double TotalInertia => Inertia + LoadInertia / (GearRatio * GearRatio);
 
         /// <summary>
+        /// [rotor-satir] The rotor (and any <see cref="LoadInertia"/>) as the output shaft feels it (kg·m²): through the gear
+        /// ratio squared and the gear's efficiency, as the model itself takes its load.
+        /// </summary>
+        public double OutputInertia => TotalInertia * GearRatio * GearRatio * Math.Max(GearEfficiency, 0.05);
+
+        private double _freeGain;   // [rotor-satir] see TakeFreeGain
+        private double _loadUsed;   // the load torque the step under way was begun with (N·m at the output)
+
+        /// <summary>
+        /// [rotor-satir] How much speed the output shaft would have gained since this was last asked had it carried no load
+        /// (rad/s): what the model's rotor gained, and what the load it was given took from it. The mechanism lets the rotor
+        /// go that far on its own and takes its share (the joint's DriveInertia); asking sets it back to nothing.
+        /// </summary>
+        public double TakeFreeGain()
+        {
+            double gain = _freeGain;
+            _freeGain = 0;
+            return gain;
+        }
+
+        /// <summary>
+        /// [rotor-satir] The mechanism has solved a step with the rotor's inertia in it: its shaft ended
+        /// <paramref name="ahead"/> (rad/s at the output) from where the model stood then, and took
+        /// <paramref name="loadTorque"/> (N·m) from the motor on the way. The model moves by as much and goes on under that
+        /// load (it may have run on meanwhile, the bodies stepping beside the circuit: what it gained since stays).
+        /// </summary>
+        public void Shaft(double ahead, double loadTorque)
+        {
+            LoadTorque = loadTorque;
+            if (Jammed) return;
+            double w = _wPrev + ahead * GearRatio, k = double.IsNaN(_k) ? HotConstant : _k;
+            double load = LoadTorque / (GearRatio * Math.Max(GearEfficiency, 0.05));
+            _wPrev = w;
+            _wDotPrev = TotalInertia > 0.0 ? (k * _iPrev - ViscousFriction * w - CoulombFriction * Math.Tanh(w / 0.5) - load) / TotalInertia : 0.0;
+        }
+
+        /// <summary>
         /// [bridge] The H-bridge outputs that feed this motor, straight or through a cable or a shunt. While a bridge coasts
         /// part of each PWM period (fast decay), the motor's current flows only while it conducts and falls to zero in the
         /// pauses (as at analogWrite's hundreds of hertz on a small motor): averaged, the whole loop, the winding as much as
@@ -785,6 +822,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void BeginStep(StepInfo step)
         {
             _k = HotConstant;   // [motor-thermal] the magnets as warm as the housing is now
+            _loadUsed = LoadTorque;
             double load = LoadTorque / (GearRatio * Math.Max(GearEfficiency, 0.05));
             _friction = CoulombFriction * Math.Tanh(_wPrev / 0.5) + load;
 
@@ -857,6 +895,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 : 0.0;
 
             if (!ctx.IsDc) OutputAngle += 0.5 * (w + _wPrev) * ctx.Dt / GearRatio;
+            // [rotor-satir] what the shaft would have gained unloaded: the rotor's own gain and what the load took from it
+            if (!ctx.IsDc && !Jammed && OutputInertia > 0) _freeGain += (w - _wPrev) / GearRatio + _loadUsed * ctx.Dt / OutputInertia;
             _iPrev = i;
             _vPrev = ctx.IsDc ? 0.0 : vL;
             _wPrev = w;

@@ -61,6 +61,35 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ASwitchOpenBeforeTheRunHasItsWholeGap(bool builtOpen)
+        {
+            // [acik-kontak] 9 V across a switch that was never closed, an empty capacitor behind it: nothing crosses
+            var c = new AnalogCircuit();
+            int vcc = c.Node("vcc"), mid = c.Node("mid");
+            c.Add(new VoltageSource("V1", vcc, AnalogCircuit.Ground, new DcWaveform(9)));
+            var s = c.Add(new Switch("S1", vcc, mid, !builtOpen));
+            if (!builtOpen) s.Closed = false;   // set open before the run began: as if built so
+            var cap = c.Add(new Capacitor("C1", mid, AnalogCircuit.Ground, 100e-6));
+            c.Add(new Resistor("RL", mid, AnalogCircuit.Ground, 1000));
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 1e-4 });
+            sim.Initialize(InitialState.Zero);
+            sim.Step(0.02);
+            _out.WriteLine($"open from the start: breakdown at {s.BreakdownVoltage:F0} V, capacitor {cap.Voltage * 1000:F3} mV, arc energy {s.ArcEnergy:E2} J, " +
+                $"events {string.Join(", ", sim.Events.Select(e => e.Code))}");
+            Assert.DoesNotContain(sim.Events, e => e.Code == EventCodes.GapBreakdown);
+            Assert.True(Math.Abs(cap.Voltage) < 1e-3, $"nothing reaches the capacitor ({cap.Voltage:F3} V)");
+            Assert.True(s.BreakdownVoltage > 300, "its contacts stand their whole travel apart");
+            // closed and opened in the run, the gap opens from nothing as before
+            s.Closed = true;
+            sim.Step(0.02);
+            s.Closed = false;
+            sim.Step(1e-6);
+            Assert.True(s.BreakdownVoltage < 300, "contacts that have just parted are close");
+        }
+
+        [Theory]
         [InlineData(false)]
         [InlineData(true)]
         public void CuttingACoilsCurrentSparksAcrossTheContactsUnlessADiodeTakesIt(bool flyback)

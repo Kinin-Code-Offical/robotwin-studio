@@ -762,12 +762,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 int p = j.ParentSlot, c = j.ChildSlot;
                 if (!SameWeldGroup(p, c) && !(Stands(p) && Stands(c))) continue;   // one rigid body, or each on what cannot move
                 double push;
-                if (j.Drive == JointDrive.Velocity && j.Damping == 0)
+                if (j.RigidDrive)
                 {
                     double still = j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill;
                     push = double.IsInfinity(j.MaxTorque) ? 0 : j.MaxTorque * Math.Max(-1, Math.Min(1, j.TargetSpeed / still));
                 }
-                else if (j.Drive == JointDrive.Velocity) push = j.Damping * j.TargetSpeed;
+                else if (j.Drive == JointDrive.Velocity) push = j.DriveInertia > 0 ? j.DriveInertia * j.DriveGain : j.Damping * j.TargetSpeed;   // [rotor-satir]
                 else push = j.Stiffness * (j.TargetAngle - j.Angle);
 
                 j.Speed = 0;

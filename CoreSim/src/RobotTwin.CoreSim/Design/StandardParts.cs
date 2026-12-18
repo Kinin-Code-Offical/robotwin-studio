@@ -133,10 +133,15 @@ namespace RobotTwin.CoreSim.Design
                 b.Ageing.Start(ageDays, ageCycles, c.Num("age_temp", 25), c.Num("age_soc", 0.5), c.Num("age_depth", 1));
             if (protect)
             {
-                var fet = c.Add(new Switch(c.Sub("FET"), cellMinus, minus, true) { OnResistance = 0.025 * cells });
-                c.Add(new Diode(c.Sub("DBODY"), cellMinus, minus));
+                // [bms-iki-fet] two transistors back to back in the − lead, each with its body diode: the discharge one (its diode
+                // lets a charger wake an empty cell) and the charge one (its diode lets a full cell still feed a load)
+                int between = c.Internal("fet");
+                var fet = c.Add(new Switch(c.Sub("FET"), cellMinus, between, true) { OnResistance = 0.0125 * cells, ContactMaterial = null });   // transistors: no contacts to arc
+                c.Add(new Diode(c.Sub("DBODY"), cellMinus, between));
+                var chargeFet = c.Add(new Switch(c.Sub("CFET"), between, minus, true) { OnResistance = 0.0125 * cells, ContactMaterial = null });
+                c.Add(new Diode(c.Sub("DCHG"), minus, between));
                 // A single cell's DW01 trips near 3 A; a multi-cell pack's BMS carries a few amps more.
-                c.Add(new LithiumProtection(c.Sub("BMS"), cellPlus, cellMinus, fet, cells) { OverCurrentA = cells == 1 || regulated > 0 ? 3.0 : 6.0 });
+                c.Add(new LithiumProtection(c.Sub("BMS"), cellPlus, cellMinus, fet, cells) { ChargeFet = chargeFet, OverCurrentA = cells == 1 || regulated > 0 ? 3.0 : 6.0 });
             }
 
             if (regulated > 0)

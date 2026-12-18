@@ -66,6 +66,59 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AFullCellIsCutFromTheChargerOnlyAfterTheChipsDelayAndStillFeedsItsLoad()
+        {
+            // [bms-gecikme] [bms-iki-fet] a full 18650 pack on a 20 Ω load; a 5.5 V supply behind 0.2 Ω pushed onto it through a switch
+            var s = new Schematic { Title = "usbc" };
+            var bat = s.AddPart(Lib, "bat-18650-usbc", new GridPoint(0, 0));
+            bat.Parameters["soc"] = "1";
+            bat.Parameters["usb"] = "false";
+            VehicleTemplates.Tie(s, Lib, bat, "+", "VB");
+            VehicleTemplates.Tie(s, Lib, bat, "-", "GND");
+            var r = s.AddPart(Lib, "res-100", new GridPoint(20, 0));
+            r.Parameters["resistance"] = "20";
+            r.Parameters["power"] = "50";
+            VehicleTemplates.Tie(s, Lib, r, "A", "VB");
+            VehicleTemplates.Tie(s, Lib, r, "B", "GND");
+            var compiled = CircuitCompiler.Compile(s, Lib);
+            var c = compiled.Circuit;
+            int src = c.Node("src"), feed = c.Node("feed");
+            c.Add(new VoltageSource("VX", src, c.Node("GND"), new DcWaveform(5.5)));
+            var push = c.Add(new Switch("SX", src, feed, false) { ContactMaterial = null });
+            c.Add(new Resistor("RX", feed, c.Node("VB"), 0.2));
+            var sim = new AnalogSimulator(c) { MaxSubstepsPerCall = 20_000 };
+            sim.Initialize();
+            var bms = c.Find<LithiumProtection>(bat.RefDes + ".BMS")!;
+            double Out() => sim.NodeVoltage("VB") - sim.NodeVoltage("GND");
+
+            sim.Step(0.01);
+            push.Closed = true;
+            sim.Step(0.005);   // 5 ms past the over-charge voltage: far under the chip's 80 ms
+            double spike = bms.CellVoltage;
+            push.Closed = false;
+            sim.Step(0.05);
+            _out.WriteLine($"5 ms push: cell {spike:F2} V, then {Out():F2} V at the pins, cut: '{bms.Tripped}'");
+            Assert.True(spike > bms.OverChargeV, $"the push takes the cell past the threshold ({spike:F2} V)");
+            Assert.True(bms.Tripped.Length == 0, "a spike shorter than the chip's delay is not a full cell");
+
+            push.Closed = true;
+            sim.Step(0.2);   // held: the chip cuts the charger off
+            double held = Out();
+            _out.WriteLine($"200 ms push: cut: '{bms.Tripped}', cell {bms.CellVoltage:F2} V, pins {held:F2} V");
+            Assert.StartsWith("aşırı şarj", bms.Tripped);
+            Assert.True(compiled.Device<Battery>(bat.RefDes)!.Current > -0.01, "no charge reaches the cell any more");
+
+            push.Closed = false;
+            sim.Step(0.001);
+            double through = Out();   // the load draws through the charge transistor's diode for a moment
+            sim.Step(0.05);
+            _out.WriteLine($"supply off: {through:F2} V at the pins a millisecond later, {Out():F2} V after 50 ms, cut: '{bms.Tripped}'");
+            Assert.True(through > 3.0, $"the full cell still feeds its load ({through:F2} V)");
+            Assert.True(bms.Tripped.Length == 0, "with the load drawing and the cell under the threshold the chip connects again");
+            Assert.True(Out() > 4.0, "the pack is back at its cell's voltage");
+        }
+
+        [Fact]
         public void TheProtectionBoardCutsAFlatPackAndUsbCRevivesIt()
         {
             var flat = Circuit("bat-18650-usbc", 0.004, false, 4.0);   // a few tens of seconds from empty
