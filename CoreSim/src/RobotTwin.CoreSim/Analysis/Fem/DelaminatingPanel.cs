@@ -143,7 +143,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int it = 1; it <= most; it++)
             {
                 Iterations = it;
-                double[] du;
+                double[]? du;
                 var (kt, internalForce) = Assemble(u, band, true);
                 var residual = new double[n];
                 double unbalanced = 0, held = 1e-30;
