@@ -473,7 +473,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             double[] x0 = xs, y0 = ys, z0 = zs;
             bool Kept(int i, int j, int k) => i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && keep[(k * ny + j) * nx + i];
-            var seeds = new List<(int I, int J, int K, double Radius, int Cut, bool X, bool Y, bool Z)>();
+            var seeds = new List<(int I, int J, int K, int Class, int Cut, bool X, bool Y, bool Z)>();
             for (int k = 0; k < nz; k++)
             for (int j = 0; j < ny; j++)
             for (int i = 0; i < nx; i++)
@@ -492,14 +492,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 int cut = Math.Min(MaxRefine, (int)Math.Ceiling(CellsPerRadius * h / radius - 1e-5));
                 if (cut < 2) continue;
                 // along the axes the surface curves along (a hole through a plate curves across it, not through it)
-                seeds.Add((i, j, k, radius, cut, dxx < 0.2501 * lap, dyy < 0.2501 * lap, dzz < 0.2501 * lap));
+                // its radius against the cell in quarter octaves: a part moved, turned onto other axes or scaled keeps its classes
+                seeds.Add((i, j, k, (int)Math.Floor(4 * Math.Log(radius / h, 2)), cut, dxx < 0.2501 * lap, dyy < 0.2501 * lap, dzz < 0.2501 * lap));
             }
 
             if (seeds.Count == 0) return false;
-            // [kose-butce] the largest radius first (a stable sort: of equal ones, the grid's order)
+            // [kose-butce] the largest radius first (a stable sort: of one class, the grid's order)
             var order = new List<int>(seeds.Count);
             for (int n = 0; n < seeds.Count; n++) order.Add(n);
-            order.Sort((a, b) => seeds[a].Radius != seeds[b].Radius ? seeds[b].Radius.CompareTo(seeds[a].Radius) : a.CompareTo(b));
+            order.Sort((a, b) => seeds[a].Class != seeds[b].Class ? seeds[b].Class.CompareTo(seeds[a].Class) : a.CompareTo(b));
 
             // the cuts the first `count` of them ask for
             (int[] X, int[] Y, int[] Z) Cuts(int count)
@@ -555,16 +556,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             int taken = seeds.Count;
             if (Cells(taken) > limit)
             {
-                // the longest run of them, in that order, the budget holds
-                int lo = 0, hi = seeds.Count;
-                while (lo < hi)
+                // a whole class at a time, as long as the budget holds them: where to stop then depends on no seed's place among its
+                // like ones (a tube moved by a few millimetres, its walls' radii a last bit apart, was cut to 11 010 nodes and to 4106)
+                taken = 0;
+                for (int n = 0; n < seeds.Count;)
                 {
-                    int mid = (lo + hi + 1) / 2;
-                    if (Cells(mid) <= limit) lo = mid;
-                    else hi = mid - 1;
+                    int end = n;
+                    while (end < seeds.Count && seeds[order[end]].Class == seeds[order[n]].Class) end++;
+                    if (Cells(end) > limit) break;
+                    taken = n = end;
                 }
-
-                taken = lo;
             }
 
             if (taken == 0) return false;

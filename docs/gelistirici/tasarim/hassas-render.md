@@ -209,11 +209,12 @@ sezgileri birbirine bağlı; içe aktarılan parçalar için kendi yüzeyinden i
 katına çıkarabilir (`TetMesh.GradeBudget`; 4000 hücreye kadar her zaman, `GradeFloor`: hücresi cidarı kadar kalın bir boru 45 hücrenin dört
 katında hacminin %14'ünü yitiriyordu). Bütçe önce kendi yarıçapı olan yüzeye (delik, yuvarlatma) gider, keskin iç köşeye en son; yetmeyen
 kesilmez. Kesilmeyen köşenin basamağı çeyrek hücreyi geçerse dış döngü parçayı her oyukta olduğu gibi ince hücreyle yeniden ağlar (bu
-basamakları ölçümden ayırmak denendi: koninin gerçek oyuğunu da gizledi, bırakıldı). Baskı klipsi 99 binden 46 bine, titreşim 175 s / 11,9 GB'tan
-23 s / 3,8 GB'a; ilk titreşimi hücreler küçülürken yakınsadığı değerin %1 yerine %2,5 üstünde. Tutucu 72 binden 7 bine, pim 10 binden 8 bine. Kancalı
-kollu, kökleri çentikli, tabanı delikli U klips (CornerBudgetTests): 30 bin yerine 7 bin eleman, ilk titreşimi 0,6 kat hücredekinin %2,6
-üstünde (eski ağ %0,5). Delikli plakanın Kt'si ve konsol kökü değişmedi; hazır dünyalarda değişen parça: baskı tepsisi 24,5 binden 2,3 bin
-elemana, trafik konisi 22 binden 4,7 bine (hacmi yakınsadığı değerin %1,7 üstünden %2,0 altına).
+basamakları ölçümden ayırmak denendi: koninin gerçek oyuğunu da gizledi, bırakıldı). Baskı klipsi 99 binden 23 bine, titreşim 175 s / 11,9 GB'tan
+6 s / 2,0 GB'a; ilk titreşimi hücreler küçülürken yakınsadığı değerin %1 yerine %3 üstünde. Tutucu 72 binden 7 bine, pim 10 binden 8 bine. Kancalı
+kollu, kökleri çentikli, tabanı delikli U klips (CornerBudgetTests): 30 bin yerine 3 bin eleman, ilk titreşimi 0,6 kat hücredekinin %1,6
+üstünde (eski ağ %0,5). Bütçe tohumları yarıçap sınıflarıyla (hücreye göre çeyrek oktav) bütün olarak alır: tek tek alınca
+yarıçapları son bitte ayrılan cidarlarda kesilecek yer sıçrıyor, birkaç milimetre kaydırılan boru 11 010 ve 4106 düğüm alıyordu (RandomStrengthTests). Delikli plakanın Kt'si ve konsol kökü değişmedi; hazır dünyalarda değişen parça: baskı tepsisi 24,5 binden 2,3 bin
+elemana, trafik konisi 22 binden 1,1 bine: en büyük yarıçap sınıfı tek başına bütçeyi aşıyor, hiç kesilmiyor, hacmi yakınsadığı değerin %1,7 yerine %4 üstünde (açık).
 
 **İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
 duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
