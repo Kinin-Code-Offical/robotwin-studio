@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -498,6 +498,31 @@ namespace RobotTwin.CoreSim.Automation
                     return coupling.Id;
                 }
 
+                case "add_urdf":
+                {
+                    // [api-urdf] a robot description (URDF, xacro) put into the world as the app's "Robot ekle" does: every link
+                    // with a shape a part, every joint a hinge, a slider or a weld. The first part's id comes back; what the
+                    // description left out or the reader approximated is said in the result's warnings.
+                    string path = SafePath(J.ReqStr(op, "path"), ".urdf", ".xacro");
+                    if (!System.IO.File.Exists(path)) throw ApiException.Missing("path", path);
+                    var options = new Formats.UrdfImportOptions { Placement = Pose(op, new WorldPose()) };
+                    if (op["fixed_base"] != null) options.FixedBase = J.Bool(op, "fixed_base", false);
+                    if (op["self_collide"] != null) options.SelfCollide = J.Bool(op, "self_collide", false);
+                    Formats.UrdfImportResult made;
+                    try
+                    {
+                        made = Formats.UrdfImport.Import(path, doc, options);
+                    }
+                    catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is System.Xml.XmlException || ex is FormatException || ex is NotSupportedException)
+                    {
+                        throw ApiException.BadParam("path", "the description could not be read: " + ex.Message);
+                    }
+
+                    if (made.Objects.Count == 0) throw ApiException.BadParam("path", "the description has no link with a shape");
+                    foreach (var note in made.Notes) (_warnings ??= new List<string>()).Add(note);
+                    return made.Objects[0].Id;
+                }
+
                 case "add_robot":
                 {
                     // [l1-l2] a project's Montaj as a robot linked to it
@@ -737,6 +762,7 @@ namespace RobotTwin.CoreSim.Automation
             ["couple"] = new[] { "op", "kind", "joint_a", "joint_b", "size_a", "size_b", "reverse", "efficiency", "backlash" },   // [api-bag]
             ["uncouple"] = new[] { "op", "coupling" },
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
+            ["add_urdf"] = new[] { "op", "path", "position", "rpy_deg", "fixed_base", "self_collide" },   // [api-urdf]
             ["refresh_robot"] = new[] { "op", "robot" },
             ["remove_robot"] = new[] { "op", "robot" },
             ["unlink_robot"] = new[] { "op", "robot" },

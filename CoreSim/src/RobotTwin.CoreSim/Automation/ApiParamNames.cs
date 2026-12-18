@@ -13,6 +13,7 @@ namespace RobotTwin.CoreSim.Automation
         public static readonly HashSet<string> All = new HashSet<string>(StringComparer.Ordinal)
         {
             "backlash", "coupling", "efficiency", "joint_a", "joint_b", "reverse", "size_a", "size_b",   // [api-bag] world.edit couple, uncouple
+            "fixed_base", "self_collide",   // [api-urdf] world.edit add_urdf
             "results", "subject",   // [hf-guvenilirlik] analysis.trust, validation.list
             "cameras", "closeups", "most", "slow", "zoom",   // [video-olay] analysis.video, analysis.moments
             "inner_pct", "kelvin", "lumens", "lux", "range_m",   // [isik] add_light

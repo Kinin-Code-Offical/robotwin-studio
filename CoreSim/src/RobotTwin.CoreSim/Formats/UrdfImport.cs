@@ -26,6 +26,12 @@ namespace RobotTwin.CoreSim.Formats
 
         /// <summary>Material of the links (density only counts where the URDF gives no mass).</summary>
         public string Material { get; set; } = "ALÜMİNYUM";
+
+        /// <summary>
+        /// [urdf-kendine] Whether the robot's links collide with each other; null: as the description says
+        /// (<see cref="UrdfRobot.SelfCollide"/>: not, unless it asks for it).
+        /// </summary>
+        public bool? SelfCollide { get; set; }
     }
 
     public sealed class UrdfImportResult
@@ -308,6 +314,10 @@ namespace RobotTwin.CoreSim.Formats
                 result.Sensors++;
             }
 
+            // [urdf-kendine] A robot's links do not collide with each other unless its description asks for it (or the caller
+            // does): one part told so keeps its whole assembly from colliding with itself; the floor and other objects meet it.
+            if (!(options.SelfCollide ?? robot.SelfCollide) && result.Objects.Count > 1)
+                result.Objects[0].Parameters[WorldPhysics.AssemblyCollisionKey] = "off";
             return result;
         }
 

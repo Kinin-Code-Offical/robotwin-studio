@@ -127,6 +127,14 @@ namespace RobotTwin.CoreSim.Formats
         /// <summary>[ros] The sensors its <c>&lt;gazebo&gt;</c> elements declare (laser scanners, IMUs).</summary>
         public List<UrdfSensor> Sensors { get; } = new List<UrdfSensor>();
 
+        /// <summary>
+        /// [urdf-kendine] Whether the description asks for its links to collide with each other: a <c>&lt;gazebo&gt;</c> element
+        /// (the robot's or a link's) with <c>&lt;selfCollide&gt;</c> or <c>&lt;self_collide&gt;</c> true. Without it they do not, as
+        /// the simulators the format is written for read it: collision shapes of links two or three joints apart often overlap
+        /// as built (panels drawn edge to edge, simplified shapes round a joint), which no simulator can keep apart.
+        /// </summary>
+        public bool SelfCollide { get; internal set; }
+
         public UrdfLink? Link(string name) => Links.FirstOrDefault(l => l.Name == name);
 
         /// <summary>The link no joint carries (the robot's base); with several, the first.</summary>
@@ -192,6 +200,8 @@ namespace RobotTwin.CoreSim.Formats
             if (robot.Links.Count == 0) throw new InvalidDataException("URDF'de bağlantı (<link>) yok.");
             string rootLink = robot.Root?.Name ?? robot.Links[0].Name;
             foreach (var g in gazebo) robot.Sensors.AddRange(UrdfSensorReader.Read(g, rootLink, robot.Notes));
+            robot.SelfCollide = gazebo.SelectMany(g => g.Elements()).Any(e => (e.Name.LocalName == "selfCollide" || e.Name.LocalName == "self_collide")
+                && e.Value.Trim() is var told && (told.Equals("true", StringComparison.OrdinalIgnoreCase) || told == "1"));   // [urdf-kendine]
             return robot;
         }
 

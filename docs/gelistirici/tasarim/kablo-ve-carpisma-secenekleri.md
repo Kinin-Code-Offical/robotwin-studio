@@ -153,6 +153,14 @@ sürümüne göre saklanıyor (`[kesim-surumu]`, `ConvexDecomposition.CutVersion
 3,0 s'de açılıyor. 18. madde yeniden üretilemedi: aynı dünyada 25 kablonun hepsi kelepçeli ve halatken araç 2 s boyunca 0,0°
 yatıyor (kablonun iki ucunun bağlı olduğu montajın parçalarına itişi iç kuvvettir, `a2e84b97`).
 
+3. ve 11. maddeler (aynı aracın URDF'i, kopyası üzerinde): 16 gövde, 15 eklem, 183 506 üçgen; kurma soğukken 11,1 s, sonra 1,1 s.
+Benzetim gerçek zamanın 0,22 katındaydı ve sürenin tamamı temas aramasındaydı (saniyede 4,37 / 4,46 s). Parça çifti sayacı
+tek bir gövde çiftini gösterdi: sürgülü kapı ile sağ ön kapı (üç eklem uzakta) kurulduğu duruşta 1,647 mm iç içe; çağrı başına
+19 parça çifti, 55 temas, 2,2 ms. 11. maddedeki 2,3° aralık da aynı çiftin itişiydi. Kural (`[urdf-kendine]`): URDF'ten gelen
+robotun bağlantıları, tanım `<selfCollide>` ile istemedikçe birbirine çarpmaz (içe aktarma ilk parçaya `collision.assembly=off`
+yazar; seçenek `UrdfImportOptions.SelfCollide`, API'de `add_urdf` `self_collide`). Sonuç: ilk yarım saniye 0,70×, sonra 1,7×,
+3,2× ve yerleşince 10× gerçek zaman; sağ ön kapı 0,00°.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

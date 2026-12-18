@@ -339,6 +339,93 @@ names: [shoulder, elbow]
             Assert.True(miss < 0.003, $"{miss * 1000:0.00} mm");
         }
 
+        /// <summary>A body with a hinged door and, three joints from it over a rail, a sliding door drawn 2 mm into the first.</summary>
+        private static string TwoDoors(string extra) => @"<robot name='kasa'>
+  <link name='body'><inertial><mass value='1'/></inertial><visual><origin xyz='0 -0.05 0.05'/><geometry><box size='0.3 0.04 0.1'/></geometry></visual></link>
+  <link name='door'><inertial><mass value='0.05'/></inertial><visual><origin xyz='0.05 0 0.05'/><geometry><box size='0.1 0.01 0.08'/></geometry></visual></link>
+  <link name='rail'><inertial><mass value='0.01'/></inertial><visual><origin xyz='0 0.02 0.005'/><geometry><box size='0.02 0.01 0.01'/></geometry></visual></link>
+  <link name='slider'><inertial><mass value='0.05'/></inertial><visual><origin xyz='0.05 0 0.05'/><geometry><box size='0.1 0.01 0.08'/></geometry></visual></link>
+  <joint name='hinge' type='revolute'><parent link='body'/><child link='door'/><origin xyz='-0.1 0 0'/><axis xyz='0 0 1'/><limit lower='0' upper='1.2' effort='0.05' velocity='2'/></joint>
+  <joint name='out' type='prismatic'><parent link='body'/><child link='rail'/><origin xyz='0.05 0 0'/><axis xyz='0 1 0'/><limit lower='0' upper='0.004' effort='0.05' velocity='1'/></joint>
+  <joint name='back' type='prismatic'><parent link='rail'/><child link='slider'/><origin xyz='-0.052 0 0'/><axis xyz='1 0 0'/><limit lower='0' upper='0.03' effort='0.05' velocity='1'/></joint>
+" + extra + "</robot>";
+
+        /// <summary>
+        /// [urdf-kendine] A robot's links do not collide with each other unless its description asks for it, as the simulators
+        /// the format is written for read it. A van's front door drawn 1.6 mm into the sliding door beside it (three joints
+        /// apart) was met at every substep: that one pair took the step (0.2 of real time) and had stood the door 2.3° open.
+        /// </summary>
+        [Fact]
+        public void ARobotsLinksDoNotMeetEachOtherUnlessItAsks()
+        {
+            (bool Quiet, double Slid, int Contacts) Run(string extra, bool? option)
+            {
+                var world = new WorldDocument();
+                var r = UrdfImport.Import(Write("kasa-" + Guid.NewGuid().ToString("N") + ".urdf", TwoDoors(extra)), world, new UrdfImportOptions { FixedBase = true, SelfCollide = option, Placement = new WorldPose { Z = 0.05 } });   // clear of the floor
+                bool quiet = world.Objects.Any(WorldPhysics.AssemblyQuiet);
+                var p = WorldPhysics.Build(world, new ApproximateGeometry(world, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
+                int most = 0;
+                for (int i = 0; i < 400; i++)
+                {
+                    p.Advance(1e-3, null);
+                    most = Math.Max(most, p.Scene.ContactCount);
+                }
+
+                var back = p.Scene.Joints.Single(j => j.Id == JointTo(world, "slider").Id);
+                return (quiet, back.Position * 1000, most);
+            }
+
+            var asWritten = Run(string.Empty, null);
+            var asked = Run("<gazebo><selfCollide>true</selfCollide></gazebo>", null);
+            var askedOfALink = Run("<gazebo reference='slider'><self_collide>1</self_collide></gazebo>", null);
+            var toldNotTo = Run("<gazebo><selfCollide>true</selfCollide></gazebo>", false);
+            var toldTo = Run(string.Empty, true);
+            _out.WriteLine($"as written: quiet {asWritten.Quiet}, the sliding door moved {asWritten.Slid:F3} mm, {asWritten.Contacts} contacts; asked to collide: quiet {asked.Quiet}, {asked.Slid:F3} mm, {asked.Contacts} contacts");
+            Assert.True(asWritten.Quiet);
+            Assert.Equal(0, asWritten.Contacts);                       // the doors drawn into each other are not met
+            Assert.InRange(asWritten.Slid, -0.01, 0.01);               // and stay where they were built
+            Assert.False(asked.Quiet);
+            Assert.True(asked.Contacts > 0 && asked.Slid > 1, $"asked to collide, the door drawn 2 mm into the other is pushed back ({asked.Slid:F3} mm, {asked.Contacts} contacts)");
+            Assert.False(askedOfALink.Quiet);
+            Assert.True(toldNotTo.Quiet && toldNotTo.Contacts == 0);   // the caller's word over the description's
+            Assert.True(!toldTo.Quiet && toldTo.Contacts > 0);
+        }
+
+        /// <summary>[api-urdf] world.edit's add_urdf puts a description into the world as the app's "Robot ekle" does.</summary>
+        [Fact]
+        public void ADescriptionComesInThroughTheApi()
+        {
+            static System.Text.Json.Nodes.JsonObject Send(ApiSession s, string method, System.Text.Json.Nodes.JsonObject args) =>
+                System.Text.Json.Nodes.JsonNode.Parse(s.Handle(new System.Text.Json.Nodes.JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = args }.ToJsonString())!)!.AsObject();
+            System.Text.Json.Nodes.JsonObject Add(ApiSession s, string path, bool? selfCollide)
+            {
+                var op = new System.Text.Json.Nodes.JsonObject { ["op"] = "add_urdf", ["path"] = path, ["position"] = new System.Text.Json.Nodes.JsonArray(0.0, 0.0, 0.05), ["fixed_base"] = true };
+                if (selfCollide is { } told) op["self_collide"] = told;
+                return Send(s, "world.edit", new System.Text.Json.Nodes.JsonObject { ["ops"] = new System.Text.Json.Nodes.JsonArray(op) });
+            }
+
+            string file = Write("kasa-api.urdf", TwoDoors(string.Empty));
+            foreach (bool? told in new bool?[] { null, true })
+            {
+                using var s = new ApiSession();
+                Assert.Null(Send(s, "world.load", new System.Text.Json.Nodes.JsonObject { ["example"] = "empty", ["firmware"] = false })["error"]);
+                var r = Add(s, file, told);
+                Assert.True(r["error"] == null, r["error"]?.ToJsonString());
+                var world = ((WorldRunner)s.Runner!).World;
+                string first = (string)r["result"]!["ids"]![0]!;
+                Assert.Equal("body", world.Find(first)!.Name);
+                Assert.Equal(new[] { "body", "door", "rail", "slider" }, world.Objects.Select(o => o.Name).Where(n => n is "body" or "door" or "rail" or "slider").ToArray());
+                Assert.Equal(3, world.Joints.Count(j => j.Kind != WorldJointKind.Fixed));
+                Assert.Equal(told != true, world.Objects.Any(WorldPhysics.AssemblyQuiet));   // its links meet each other only when told to
+                Assert.InRange(world.Find(first)!.Pose.Z, 0.049, 0.051);
+            }
+
+            using var bad = new ApiSession();
+            Send(bad, "world.load", new System.Text.Json.Nodes.JsonObject { ["example"] = "empty", ["firmware"] = false });
+            Assert.Contains("not found", Add(bad, Path.Combine(_dir, "yok.urdf"), null)["error"]!.ToJsonString());
+            Assert.Contains("could not be read", Add(bad, Write("bozuk.urdf", "<robot name='x'><link name='a'>"), null)["error"]!.ToJsonString());
+        }
+
         [Fact]
         public void ARobotOnWheelsKeepsAFreeBase()
         {
