@@ -68,6 +68,21 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public const int MaxRefine = 3;
 
         /// <summary>
+        /// [kose-butce] The most the cuts round concave surfaces may make of the grid: this many times its cells. A cut runs
+        /// along a whole line of cells, so a part with concave corners all over (a printed clip: 161 of them, sharp) came out
+        /// cut 21 times over, 1309 cells to 27 489 and 99 thousand elements. The cuts go first where the surface has a radius
+        /// of its own (a hole, a fillet: the stress there is what the cut finds), last at sharp inner corners, where it never
+        /// settles however fine the cells; what passes the budget is left uncut (where its step is deeper than a quarter of a
+        /// cell, the whole part is laid again on finer cells, as for any hollow). A small grid is cut as far as
+        /// <see cref="GradeFloor"/> cells whatever its own count: a tube on cells as large as its wall is thick lost 14 % of
+        /// its volume on four times its 45 cells.
+        /// </summary>
+        public const double GradeBudget = 4;
+
+        /// <summary>[kose-butce] How many cells the cuts may make whatever the grid's own count.</summary>
+        public const int GradeFloor = 4000;
+
+        /// <summary>
         /// Meshes a solid: a regular grid of size ≈ <paramref name="h"/> over its bounds, cells whose centre is
         /// inside kept, each split into 6 tetrahedra (Kuhn subdivision, conforming), boundary nodes moved onto
         /// the true surface where that keeps every element valid, then mid-edge nodes added for quadratic order.
@@ -450,21 +465,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// (−1/r just inside a hole of radius r); an outer edge or a boss is convex (positive) and gathers no stress, and is
         /// left alone. Where the concave radius R is under <see cref="CellsPerRadius"/> cells, the cells around it are cut
         /// along each axis the surface curves along into ⌈CellsPerRadius·h/R⌉ pieces (at most <see cref="MaxRefine"/>).
-        /// Returns false when nothing is cut or the cut grid would pass <paramref name="maxCells"/> (the uniform grid stays).
+        /// [kose-butce] Within <see cref="GradeBudget"/> times the grid's cells (or <see cref="GradeFloor"/>): the places with the
+        /// largest radius first, a sharp inner corner (its radius a fraction of a cell) last; those past it are left uncut.
+        /// Returns false when nothing is cut.
         /// </summary>
         private static bool Grade(Solid solid, bool[] keep, int nx, int ny, int nz, ref double[] xs, ref double[] ys, ref double[] zs, int maxCells)
         {
-            var fx = new int[nx];
-            var fy = new int[ny];
-            var fz = new int[nz];
             double[] x0 = xs, y0 = ys, z0 = zs;
             bool Kept(int i, int j, int k) => i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && keep[(k * ny + j) * nx + i];
-            bool any = false;
-            void Mark(int[] f, int at, int n, int cut)
-            {
-                for (int t = Math.Max(0, at - 1); t <= Math.Min(n - 1, at + 1); t++) f[t] = Math.Max(f[t], cut);
-            }
-
+            var seeds = new List<(int I, int J, int K, double Radius, int Cut, bool X, bool Y, bool Z)>();
             for (int k = 0; k < nz; k++)
             for (int j = 0; j < ny; j++)
             for (int i = 0; i < nx; i++)
@@ -483,14 +492,34 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 int cut = Math.Min(MaxRefine, (int)Math.Ceiling(CellsPerRadius * h / radius - 1e-5));
                 if (cut < 2) continue;
                 // along the axes the surface curves along (a hole through a plate curves across it, not through it)
-                if (dxx < 0.2501 * lap) Mark(fx, i, nx, cut);
-                if (dyy < 0.2501 * lap) Mark(fy, j, ny, cut);
-                if (dzz < 0.2501 * lap) Mark(fz, k, nz, cut);
-                any = true;
+                seeds.Add((i, j, k, radius, cut, dxx < 0.2501 * lap, dyy < 0.2501 * lap, dzz < 0.2501 * lap));
             }
 
-            if (!any) return false;
+            if (seeds.Count == 0) return false;
+            // [kose-butce] the largest radius first (a stable sort: of equal ones, the grid's order)
+            var order = new List<int>(seeds.Count);
+            for (int n = 0; n < seeds.Count; n++) order.Add(n);
+            order.Sort((a, b) => seeds[a].Radius != seeds[b].Radius ? seeds[b].Radius.CompareTo(seeds[a].Radius) : a.CompareTo(b));
+
+            // the cuts the first `count` of them ask for
+            (int[] X, int[] Y, int[] Z) Cuts(int count)
             {
+                var fx = new int[nx];
+                var fy = new int[ny];
+                var fz = new int[nz];
+                static void Mark(int[] f, int at, int cut)
+                {
+                    for (int t = Math.Max(0, at - 1); t <= Math.Min(f.Length - 1, at + 1); t++) f[t] = Math.Max(f[t], cut);
+                }
+
+                for (int n = 0; n < count; n++)
+                {
+                    var sd = seeds[order[n]];
+                    if (sd.X) Mark(fx, sd.I, sd.Cut);
+                    if (sd.Y) Mark(fy, sd.J, sd.Cut);
+                    if (sd.Z) Mark(fz, sd.K, sd.Cut);
+                }
+
                 // An axis no concave surface curves along is cut too, to half as fine: cells cut three times along x and y
                 // but left whole through a 1 mm plate were too slender for the hole's edge nodes to be moved onto the
                 // circle (a few dozen stayed off it, the stress there read 5.6 % low).
@@ -505,6 +534,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     if (touched) continue;
                     for (int t = 0; t < f.Length; t++) f[t] = Math.Max(f[t], least);
                 }
+
+                return (fx, fy, fz);
             }
 
             static int Count(int[] f)
@@ -514,7 +545,30 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 return c;
             }
 
-            if ((long)Count(fx) * Count(fy) * Count(fz) > maxCells) return false;
+            double limit = Math.Min(maxCells, Math.Max(GradeFloor, GradeBudget * nx * ny * nz));
+            double Cells(int count)
+            {
+                var (fx, fy, fz) = Cuts(count);
+                return (double)Count(fx) * Count(fy) * Count(fz);
+            }
+
+            int taken = seeds.Count;
+            if (Cells(taken) > limit)
+            {
+                // the longest run of them, in that order, the budget holds
+                int lo = 0, hi = seeds.Count;
+                while (lo < hi)
+                {
+                    int mid = (lo + hi + 1) / 2;
+                    if (Cells(mid) <= limit) lo = mid;
+                    else hi = mid - 1;
+                }
+
+                taken = lo;
+            }
+
+            if (taken == 0) return false;
+            var (cx, cy, cz) = Cuts(taken);
             static double[] Cut(double[] lines, int[] f)
             {
                 var l = new List<double> { lines[0] };
@@ -528,9 +582,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 return l.ToArray();
             }
 
-            xs = Cut(xs, fx);
-            ys = Cut(ys, fy);
-            zs = Cut(zs, fz);
+            xs = Cut(xs, cx);
+            ys = Cut(ys, cy);
+            zs = Cut(zs, cz);
             return true;
         }
 

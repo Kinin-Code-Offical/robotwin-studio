@@ -205,6 +205,16 @@ Klipsin iç köşeleri keskin (60–100° katlı 16 cm kenar; 5–30° arası ka
 99→78 bin, ama köşeler yüzeye oturmayınca derin çukur kalır ve dış döngü bütün parçayı 0,8 kat ince hücreyle yeniden ağlar (pim 10→21 bin). Izgaranın
 sezgileri birbirine bağlı; içe aktarılan parçalar için kendi yüzeyinden içeri dolan bir ağlayıcı gerekir.
 
+**Köşe inceltmesine bütçe (`kose-butce`, 18 Aralık).** Ayrı ağlayıcıya kadar bir sınır: iç köşe kesimleri ızgaranın hücre sayısını en çok dört
+katına çıkarabilir (`TetMesh.GradeBudget`; 4000 hücreye kadar her zaman, `GradeFloor`: hücresi cidarı kadar kalın bir boru 45 hücrenin dört
+katında hacminin %14'ünü yitiriyordu). Bütçe önce kendi yarıçapı olan yüzeye (delik, yuvarlatma) gider, keskin iç köşeye en son; yetmeyen
+kesilmez. Kesilmeyen köşenin basamağı çeyrek hücreyi geçerse dış döngü parçayı her oyukta olduğu gibi ince hücreyle yeniden ağlar (bu
+basamakları ölçümden ayırmak denendi: koninin gerçek oyuğunu da gizledi, bırakıldı). Baskı klipsi 99 binden 46 bine, titreşim 175 s / 11,9 GB'tan
+23 s / 3,8 GB'a; ilk titreşimi hücreler küçülürken yakınsadığı değerin %1 yerine %2,5 üstünde. Tutucu 72 binden 7 bine, pim 10 binden 8 bine. Kancalı
+kollu, kökleri çentikli, tabanı delikli U klips (CornerBudgetTests): 30 bin yerine 7 bin eleman, ilk titreşimi 0,6 kat hücredekinin %2,6
+üstünde (eski ağ %0,5). Delikli plakanın Kt'si ve konsol kökü değişmedi; hazır dünyalarda değişen parça: baskı tepsisi 24,5 binden 2,3 bin
+elemana, trafik konisi 22 binden 4,7 bine (hacmi yakınsadığı değerin %1,7 üstünden %2,0 altına).
+
 **İçi boş parçalar havada (`kabuk-hava`, 17 Aralık).** Hava da aynı şekli alır. Hücreden ince bir duvar hücre ortalarının arasında kalıp havayı geçirirdi; `PartGeometry.On`
 duvarı içeri doğru bir buçuk hücreye kalınlaştırır, dış ölçü değişmez.
 

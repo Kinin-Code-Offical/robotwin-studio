@@ -6310,6 +6310,16 @@ asamalar:
     tarih: 2026-12-18
     not: '18 Aralık: ışın yalnız odadan çeyrek kelvinden fazla farklı parçalardan çıkar (ikisi de bunun içindeyse aralarında yarım kelvinden az fark vardır, bir şey akmaz). Serin parçanın sıcakla alışverişteki payı sıcağın onu görüşünden gelir (A_i F_ij = A_j F_ji); alışverişe katılan yüzleri sıcağın ışınlarının değdiği yüzleridir; ötekileri gören kısmı odaya ışımaz. Çeyrek kelvini geçerek ısınan parça duran görüşlere kendi ışınlarını ekler, görüşler yeniden atılmaz. Işın ayrıca cisimlerin kendi kutularından kurulan bir ağaçta yalnız yanından geçtiği cisimlere bakar (`PhysicsScene.BodyRays`; bir gövde parçasının temas noktaları 32, katısı 270-905 düzlem olduğundan kutu şeklin kendi yerel kutusundan alınır). Arabanın üç sıcak parçasından en çok 21 bin ışın; uzun sürüşün direksiyon evrelerinde ısı 1,8-5 s yerine 0,3-0,5 s tuttu, evreler gerçek zamanın 0,15-0,30 katından 0,28-0,55 katına çıktı; bütün parçalardan atıldığında görüşler eskisiyle bit bit aynı, 13-14 s yerine 6 s işlemci. Oda sıcaklığındaki levha sıcağın görüşüyle kendi ışınlarıyla olandan %0,3 farklı geçirir (RadiationExchangeTests). Altın izlerde bimetal 0,0008 K, buhar dünyasında taş 0,13 K, kapak 0,09 K değişti; izler yeniden kaydedildi.'
 
+  - id: kose-butce
+    baslik: 'İç köşe inceltmesine bütçe: baskı parçaları birkaç kat daha az elemanla'
+    ayrinti: 'İçe aktarılan bir baskı klipsi (1,8 cm³) ızgarada 99 bin eleman alıyor, titreşimi 175 s ve 11,9 GB sürüyordu; her iç köşenin kesimi bütün çizgi boyunca gidiyor, hücreler 21 katına çıkıyordu.'
+    alan: FEM
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-18
+    not: '18 Aralık: iç köşe kesimleri (`TetMesh.Grade`) ızgaranın hücre sayısının en çok dört katı (`GradeBudget`), 4000 hücreye kadar her zaman (`GradeFloor`). Bütçe önce kendi yarıçapı olan yüzeye, keskin iç köşeye en son gider; yetmeyen kesilmez, basamağı çeyrek hücreyi geçerse dış döngü parçayı ince hücreyle yeniden ağlar. Klips 99→46 bin eleman, titreşim 175 s / 11,9 GB → 23 s / 3,8 GB; ilk titreşim yakınsanmış değerin %1 yerine %2,5 üstünde. Tutucu 72→7 bin, pim 10→8 bin. Kancalı U klips (CornerBudgetTests) 30→7 bin, ilk titreşim ince ağın %2,6 üstünde. Delikli plaka Kt ve konsol kökü aynı; hazır dünyalarda baskı tepsisi 24,5→2,3 bin, trafik konisi 22→4,7 bin eleman. Kalan: içe aktarılan parçalar için yüzeyinden içeri dolan ayrı ağlayıcı.'
+
   - id: kabuk-kutle
     baslik: 'Kutu kabuk verilen kütleyi tartar'
     ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'
