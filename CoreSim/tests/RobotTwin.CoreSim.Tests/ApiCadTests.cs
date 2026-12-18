@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Tests
             _out = output;
             for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
             {
-                string candidate = Path.Combine(dir.FullName, "third_party", "occt", "win-x64");
+                string candidate = Path.Combine(dir.FullName, "third_party", "occt", (OperatingSystem.IsWindows() ? "win-" : "linux-") + (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64"));
                 if (!Directory.Exists(candidate)) continue;
                 OcctBridge.AddSearchFolder(candidate);
                 break;

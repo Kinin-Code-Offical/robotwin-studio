@@ -138,7 +138,7 @@ namespace RobotTwin.CoreSim.Tests
                 for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
                 {
                     // [kurulum-arm64] the bridge built for this process's architecture
-                    string arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "win-arm64" : "win-x64";
+                    string arch = (OperatingSystem.IsWindows() ? "win-" : "linux-") + (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64");
                     string candidate = Path.Combine(d.FullName, "third_party", "occt", arch);
                     if (!Directory.Exists(candidate)) continue;
                     RobotTwin.CoreSim.Formats.OcctBridge.AddSearchFolder(candidate);

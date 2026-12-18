@@ -232,6 +232,12 @@ jobs:
           mkdir -p "out/$name/FmuRuntime"
           cp builds/RobotWin.FmuRuntime/Release/net10.0/linux-x64/publish/robotwin_fmu.so "out/$name/FmuRuntime/"
           cp tools/RobotWin.Headless/OKUBENI.txt "out/$name/"
+          # [step-okuma] the Open CASCADE bridge that reads STEP, IGES and BREP, once the repository has its Linux build
+          if [ -d third_party/occt/linux-x64 ]; then
+            mkdir -p "out/$name/occt"
+            cp -a third_party/occt/linux-x64/. "out/$name/occt/"
+            cp third_party/occt/LICENSE_LGPL_21.txt third_party/occt/OCCT_LGPL_EXCEPTION.txt "out/$name/occt/"
+          fi
           # It really runs on Linux: a 1 s batch run of the car example, JSON on stdout.
           "out/$name/RobotWin.Headless" --run 1 --example car > run.json
           grep -q '"sim_time"' run.json
