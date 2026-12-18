@@ -6875,7 +6875,7 @@ asamalar:
     kim: Test ve API oturumu
     durum: kismen
     tarih: 2026-12-18
-    not: '0.14''teki kompozit''in devamı (7 Aralık). Tasarım: docs/gelistirici/tasarim/kompozit-2.md. Yapıldı: laminat kabuk eleman (Analysis/Fem/LaminateShell.cs; FSDT, MITC4 kayma, bantlı Cholesky). Basit mesnetli çapraz katlı plaklar Navier çözümüne a/h = 5…1000''de %0,31 içinde (ince plakta kilitlenme yok; [0/90/90/0] a/h = 10''da normalize çökme 0,6627), serbest şeritte çekme ve moment CLT''nin şekil değiştirmesini 1e-11, katman gerilmelerini 1e-10 içinde veriyor; 16 × 16 panel 10 ms. Kalan: kohezif ara yüz, part.laminate''e bağlanması.'
+    not: '0.14''teki kompozit''in devamı (7 Aralık). Tasarım: docs/gelistirici/tasarim/kompozit-2.md. Yapıldı: laminat kabuk eleman (Analysis/Fem/LaminateShell.cs; FSDT, MITC4 kayma, bantlı Cholesky). Basit mesnetli çapraz katlı plaklar Navier çözümüne a/h = 5…1000''de %0,31 içinde (ince plakta kilitlenme yok; [0/90/90/0] a/h = 10''da normalize çökme 0,6627), serbest şeritte çekme ve moment CLT''nin şekil değiştirmesini 1e-11, katman gerilmelerini 1e-10 içinde veriyor; 16 × 16 panel 10 ms. Kohezif ara yüz (DelaminatingPanel.cs: iki alt laminat, düğümlerde Camanho–Dávila yasası, B-K; tutarlı teğetle Newton–Raphson): kabuklarla kurulan DCB, kiriş modelinin (CohesiveDcb) tepe yükünü %1,3, yayılan çatlaktaki yükü %0,93, soğurulan enerjiyi ve çatlak boyunu (1 mm) tutturuyor; başlangıç anında kabukların çatlağı bir adımda 3 mm koşuyor (kirişte 0,9), 5,5 mm''de birleşiyorlar; 300 elemanlı DCB 15 s. Kalan: ENF (mod II), hız, part.laminate''e bağlanması.'
   - id: rulman-asinma-2
     baslik: 'Stribeck geçişi eklem sürtünmesinde'
     ayrinti: 'Yağlamanın Stribeck geçişinin eklemlerin sürtünmesine bağlanması.'

@@ -44,6 +44,13 @@ göre yapılır.
   verir; ENF'nin tepe yükü `DelaminationEnf`'e %3 içinde. Ara yüzün soğurduğu enerji, ayrılan alan × G_c'ye %2 içinde.
 - Hız: 32 × 32 elemanlı sekiz katmanlı panel bir saniyenin altında; kohezif DCB (200 eleman) beş saniyenin altında.
 
+## Durum (18 Aralık)
+
+- Kabuk eleman bitti: Navier'e %0,31 içinde (a/h 5…1000), serbest şeritte CLT'ye 1e-11, katman gerilmeleri 1e-10.
+- Kohezif ara yüz: DCB'nin tepe yükü kiriş modeline %1,3, yayılan çatlaktaki yük %0,93 içinde; enerji ve çatlak boyu tutuyor.
+  Fark: çatlak başlarken kabuklarda bir adımda 3 mm koşuyor (kirişte 0,9 mm), 5,5 mm açıklıkta birleşiyorlar; 0,25 mm'lik
+  elemanlar da aynısını yapıyor. 300 elemanlı DCB 15 s sürüyor (ölçüt 5 s); hız ve ENF kalan iş.
+
 ## Kapsam dışı
 
 - Eğri kabuklar ve rastgele parça yüzeyleri (bu adımda düz paneller); katmanın kendi içinde ilerleyen hasar.
