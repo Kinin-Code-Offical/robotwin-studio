@@ -349,7 +349,14 @@ Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı
 
 Her biri ayrı dilim; giriş koşulu yanında.
 
-1. **Havada yerel ince ızgara.** Yuvarlak ve ince parçaların çevresinde.
+1. **Havada yerel ince ızgara.** Yuvarlak ve ince parçaların çevresinde. Önce ölçüldü (18 Aralık, makine yükteyken, 5 m/s rüzgâr, 0,3 s): 50 mm
+   kürenin kuvveti Hızlı 18,5, Standart 16,8, Referans 15,2 mN (kuram 13,3; kaba hücre 7,0, 5,05, 2,64 mm); düşüş hücreyle aşağı yukarı doğrusal
+   ve kurama gidiyor, yani fazlalık sistematik değil, sınır tabakasının çözünürlüğü. Girdap katsayısı (`AeroSmagorinsky`) 0,17'den 0,1'e: küre
+   +%26'dan +%20'ye, silindir +%41'den +%32'ye iner, ama küp −%6'dan −%7'ye, levha −%2'den +%12'ye gider ve gürültülenir; keskin kenarda
+   ayrılma kenarda olduğundan katsayı yalnız yuvarlakta etkili, genel değişiklik değil. Üçüncü, çeyrek hücreli bir kutu yalnız yuvarlak parçanın
+   çevresinde (1,5 × 1,5 × 2 çap) aynı iş bütçesinde işi 3,8 katına çıkarır, kaba hücre 1,39 kat büyür, yüzeydeki hücre yarım değil 0,35 kaba
+   hücre olur (%30 ince): kürede Referans'ın düzeyi, ~%6. `LbmNest`'in iki katlı oranına bağlı ~25 yer (kuvvetler, ısı taşınımı, disk itişi,
+   kesitler, takip eden kutu, ekran kartı) değişmeli; kazancına göre büyük, şimdilik açık.
 2. **Canlı plan.** Isınan bölgenin gerilme artışı, yalnız o bölge için istenir; güçlü bağlaşım birlikte yinelenir.
 
 ## Öğrenilmiş modelin yeri
