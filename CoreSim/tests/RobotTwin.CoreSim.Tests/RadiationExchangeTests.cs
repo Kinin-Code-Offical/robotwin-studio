@@ -99,6 +99,52 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [isi-atis] Only the parts more than a quarter kelvin from the room cast rays: a plate at the room's temperature takes
+        /// its share of the exchange from the hot plate's view of it, and the two pass what they pass when it casts its own (the
+        /// same plate a few tenths of a kelvin warmer), within a percent of the conductance (0.3 %). Warming past the quarter
+        /// kelvin, it adds its rays to the views that stand, which are not cast anew, and passes what a plate casting from the
+        /// start does (0.1 %).
+        /// </summary>
+        [Fact]
+        public void APlateAtTheRoomsTemperatureTakesItsShareFromTheHotOnesView()
+        {
+            (double G, int Casts, WorldPhysics P) Run(double coldC, int steps)
+            {
+                const double s = 0.1, t = 0.003, gap = 0.01;
+                var w = new WorldDocument();
+                w.Environment.AmbientC = 20;
+                var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+                var cold = w.AddBody("box", s, s, t, new WorldPose { X = 0.02, Z = 0.5 + t + gap }, "PLA");
+                foreach (var o in new[] { hot, cold })
+                {
+                    o.IsStatic = true;
+                    o.MassKg = 1240 * s * s * t;
+                }
+
+                cold.Parameters["temperature"] = coldC.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var p = WorldPhysics.Build(w, Geometry, null);
+                for (int i = 0; i < steps; i++)
+                {
+                    p.SetTemperature(hot.Id, 100);
+                    p.Advance(0.05, null);
+                }
+
+                double th = p.TemperatureOf(hot.Id) + 273.15, tc = p.TemperatureOf(cold.Id) + 273.15;
+                return (p.RadiationBetween(hot.Id, cold.Id) / (5.670374419e-8 * (th * th * th * th - tc * tc * tc * tc)), p.ViewCasts, p);
+            }
+
+            var alone = Run(20, 2);      // the cold plate casts none: within a quarter kelvin of the room
+            var both = Run(20.4, 2);     // a few tenths warmer, it casts its own
+            var warmed = Run(20, 400);   // warmed by the hot one past the quarter kelvin over 20 s, and its rays added
+            var warmedBoth = Run(20.4, 400);
+            _out.WriteLine($"A·F as conductance after 0.1 s: from the hot plate's view {alone.G * 1e4:F3} cm², from both {both.G * 1e4:F3} cm²; " +
+                           $"after 20 s: warmed past the quarter kelvin {warmed.G * 1e4:F3} cm² ({warmed.Casts} cast), casting from the start {warmedBoth.G * 1e4:F3} cm²");
+            Assert.InRange(alone.G / both.G, 0.99, 1.01);
+            Assert.InRange(warmed.G / warmedBoth.G, 0.995, 1.005);   // the same views; the plates' fields warmed a little apart
+            Assert.Equal(1, warmed.Casts);
+        }
+
+        /// <summary>
         /// [perf] The exchange between the parts is refreshed every 20 ms, held between: the same temperatures as refreshed every
         /// step (a hot steel block and a hot aluminium one facing four cooler parts for 60 s, within 0.05 K, 0.1 % of the rise),
         /// and what leaves one part reaches another: over the pairs, the watts to and from the parts sum to nothing.

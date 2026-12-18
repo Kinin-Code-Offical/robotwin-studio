@@ -3896,19 +3896,20 @@ namespace RobotTwin.CoreSim.Mechanics
             bool found = false;
             // [isi-gorus] the ground first, so a ray that meets it soon looks no farther among the bodies (one met at the same
             // distance still wins, as when the ground came last)
-            double groundAt = !(ground && GroundEnabled) ? -1 : Terrain != null ? Terrain.Raycast(origin, d, best) : (d.Z < -1e-12 && origin.Z >= 0 ? -origin.Z / d.Z : origin.Z < 0 ? 0 : -1);
+            double groundAt = GroundAlong(origin, d, best, ground);
             double reach = groundAt >= 0 && groundAt < best ? groundAt : best;
             for (int i = 0; i < bodies.Count; i++)
             {
                 var b = bodies[i];
                 var shape = b.EffectiveShape;
-                if (shape == null || (filter != null && !filter(b))) continue;
+                if (shape == null) continue;
                 if (shape.Kind == ShapeKind.Points && shape.Planes.Length == 0) continue;
                 var oc = b.Position - origin;
                 double tc = oc.Dot(d);
                 double r = shape.BoundingRadius;
                 if (tc < -r || tc - r > reach) continue;
                 if ((oc - d * tc).LengthSquared > r * r) continue;
+                if (filter != null && !filter(b)) continue;   // [isi-atis] after the sphere: most bodies are off the ray
                 var lo = b.Orientation.InverseRotate(origin - b.Position);
                 var ld = b.Orientation.InverseRotate(d);
                 if (!b.RaycastSolid(shape, lo, ld, reach, out double t, out var nl) || t >= best || t > reach) continue;
@@ -3925,12 +3926,21 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     best = t;
                     found = true;
-                    var p = origin + d * t;
-                    hit = new SceneRayHit { Distance = t, Point = p, Normal = GroundNormal(p.X, p.Y), Body = null, Material = GroundMaterialAt(p.X, p.Y) };
+                    hit = GroundHit(origin, d, t);
                 }
             }
 
             return found;
+        }
+
+        /// <summary>[isi-atis] How far along a ray (unit <paramref name="d"/>) the ground or the terrain is, within <paramref name="best"/>; −1: not met.</summary>
+        private double GroundAlong(Vec3 origin, Vec3 d, double best, bool ground) =>
+            !(ground && GroundEnabled) ? -1 : Terrain != null ? Terrain.Raycast(origin, d, best) : (d.Z < -1e-12 && origin.Z >= 0 ? -origin.Z / d.Z : origin.Z < 0 ? 0 : -1);
+
+        private SceneRayHit GroundHit(Vec3 origin, Vec3 d, double t)
+        {
+            var p = origin + d * t;
+            return new SceneRayHit { Distance = t, Point = p, Normal = GroundNormal(p.X, p.Y), Body = null, Material = GroundMaterialAt(p.X, p.Y) };
         }
 
         /// <summary>True when the point lies inside a solid body (other than <paramref name="ignore"/>) or under the ground.</summary>

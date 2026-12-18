@@ -125,6 +125,14 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3 _localLow, _localHigh;
         private bool _localBox;
 
+        /// <summary>[isi-atis] The box holding the whole solid in the body frame, where it is known.</summary>
+        internal bool LocalBox(out Vec3 low, out Vec3 high)
+        {
+            low = _localLow;
+            high = _localHigh;
+            return _localBox;
+        }
+
         /// <summary>Whether a ray (body frame) within <paramref name="maxDistance"/> can meet the box holding the solid (true where none is known).</summary>
         private bool RayMeetsBox(Vec3 o, Vec3 d, double maxDistance)
         {

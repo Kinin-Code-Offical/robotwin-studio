@@ -6300,6 +6300,16 @@ asamalar:
     durum: bitti
     tarih: 2026-12-17
     not: '17 Aralık: eksen çevresinde dönen bir parça tek kalınlaştırılmış tabakaysa (kâse, kubbe, açık boru) halkalar yerine cidarından ağlanır (`TetMesh.FromSolid`, `RoundWalls` dalı); tabaka değilse (tabanlı bardak, çubuk) halkalarda kalır. Eğri cidarda üçgen, cidarın eğilme uzunluğu √(R t)''nin yarısını geçmez (`SurfaceRemesh.ShellShare`): 9 mm üçgenle kâse %8 yüksek çınlıyordu. Kâse 16 bin eleman, ilk titreşimi dörtte bir hücrede bulunan 141,4 Hz''e %0,6 (halkalar da %0,6 ama 59 bin eleman ve 318 s); 3 mm kâse %0,2; 5 mm cidarlı boru %0,3 (halkalar %0,5). Hazır dünyalarda değişen parça: containers borusu (3744 yerine 4596 eleman). Büyük yarıçaplı ince kutularda eleman biraz artar (R12,7/1,1 mm: 21 yerine 25 bin).'
+  - id: isi-atis
+    baslik: 'Isıl görüşler yalnız odadan farklı parçalardan atılır'
+    ayrinti: '364 parçalı bir arabada motor ısınınca parçalar arası görüşler, direksiyon döndükçe yarım saniyede bir bütün parçalardan atılıyordu: 1,3 milyon ışın, her atışta 13-14 s işlemci; uzun sürüşte evreler gerçek zamanın 0,25-0,58 katına düşüyordu.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-18
+    not: '18 Aralık: ışın yalnız odadan çeyrek kelvinden fazla farklı parçalardan çıkar (ikisi de bunun içindeyse aralarında yarım kelvinden az fark vardır, bir şey akmaz). Serin parçanın sıcakla alışverişteki payı sıcağın onu görüşünden gelir (A_i F_ij = A_j F_ji); alışverişe katılan yüzleri sıcağın ışınlarının değdiği yüzleridir; ötekileri gören kısmı odaya ışımaz. Çeyrek kelvini geçerek ısınan parça duran görüşlere kendi ışınlarını ekler, görüşler yeniden atılmaz. Işın ayrıca cisimlerin kendi kutularından kurulan bir ağaçta yalnız yanından geçtiği cisimlere bakar (`PhysicsScene.BodyRays`; bir gövde parçasının temas noktaları 32, katısı 270-905 düzlem olduğundan kutu şeklin kendi yerel kutusundan alınır). Arabanın üç sıcak parçasından en çok 21 bin ışın; uzun sürüşün direksiyon evrelerinde ısı 1,8-5 s yerine 0,3-0,5 s tuttu, evreler gerçek zamanın 0,15-0,30 katından 0,28-0,55 katına çıktı; bütün parçalardan atıldığında görüşler eskisiyle bit bit aynı, 13-14 s yerine 6 s işlemci. Oda sıcaklığındaki levha sıcağın görüşüyle kendi ışınlarıyla olandan %0,3 farklı geçirir (RadiationExchangeTests). Altın izlerde bimetal 0,0008 K, buhar dünyasında taş 0,13 K, kapak 0,09 K değişti; izler yeniden kaydedildi.'
+
   - id: kabuk-kutle
     baslik: 'Kutu kabuk verilen kütleyi tartar'
     ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'

@@ -17,7 +17,11 @@ namespace RobotTwin.CoreSim.Sandbox
     /// takes nor gives radiation to the parts. The views are cast again every half second, and only while some part is more
     /// than half a kelvin from another or the room (with everything at one temperature nothing flows). [fizik-uyku] While no
     /// body has moved more than a tenth of a millimetre or turned more than a milliradian since they were cast, they stand:
-    /// a world at rest casts them once (its rays were a third of a resting world's physics time).
+    /// a world at rest casts them once (its rays were a third of a resting world's physics time). [isi-atis] The rays leave
+    /// only from the parts more than a quarter kelvin from the room: two within it are less than half a kelvin apart, and
+    /// between them nothing flows. A cooler part's share of its exchange with a warmer one is the warmer's view of it
+    /// (A_i·F_ij = A_j·F_ji), its faces in the exchange those the warmer's rays landed on, and what of it sees the warmer no
+    /// longer radiates to the room. A part warming past the quarter kelvin adds its own rays to the views that stand.
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -53,14 +57,32 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Dictionary<SceneBody, (Vec3 P, Quat Q)> _viewPoses = new Dictionary<SceneBody, (Vec3, Quat)>();
         private List<ThermalNode>? _viewNodes;
 
-        /// <summary>[fizik-uyku] How many times the views between parts have been cast.</summary>
+        /// <summary>[fizik-uyku] How many times the views between parts have been cast anew (a part warming adds its own rays without it).</summary>
         public int ViewCasts { get; private set; }
+
+        /// <summary>[isi-atis] How far from the room (K) a part casts rays of its own; nearer, its share of any exchange is the others' view of it.</summary>
+        private const double ViewWarm = 0.25;
+
+        /// <summary>[isi-atis] One part's rays: what each landed on, cell by cell; the area of its faces that see each other part; the faces of each other part they landed on (a bit for each); their whole weight.</summary>
+        private sealed class PartRays
+        {
+            public readonly Dictionary<ThermalNode, Dictionary<(int, int), double>> Hits = new Dictionary<ThermalNode, Dictionary<(int, int), double>>();
+            public readonly Dictionary<ThermalNode, double> FaceSees = new Dictionary<ThermalNode, double>();
+            public readonly Dictionary<ThermalNode, int> Landed = new Dictionary<ThermalNode, int>();
+            public double Total;
+        }
+
+        // [isi-atis] each part's rays since the views were last cast anew, while they stand; each shape's box the rays leave from
+        private readonly Dictionary<ThermalNode, PartRays> _viewRays = new Dictionary<ThermalNode, PartRays>();
+        private readonly Dictionary<CollisionShape, Vec3> _viewBoxes = new Dictionary<CollisionShape, Vec3>();
 
         /// <summary>The views are cast as the parts stand once they warm or cool: nothing to set up when the world is built.</summary>
         private void BuildRadiation()
         {
             _radiation.Clear();
             _viewAF.Clear();
+            _viewRays.Clear();
+            _viewBoxes.Clear();
             _viewVersion++;
             _viewAge = double.PositiveInfinity;
             _viewNodes = null;
@@ -200,13 +222,20 @@ namespace RobotTwin.CoreSim.Sandbox
                 _viewAge = 0;
                 if (Uneven(nodes))
                 {
+                    var warm = nodes.FindAll(Warm);
                     if (!ViewsStand(nodes))
                     {
-                        CastViews(nodes);
+                        CastViews(nodes, warm);
                         ViewCasts++;
                         _viewNodes = nodes;
                         _viewPoses.Clear();
                         foreach (var b in Scene.Bodies) _viewPoses[b] = (b.Position, b.Orientation);
+                    }
+                    else
+                    {
+                        // [isi-atis] a part warmed past the room's quarter kelvin since they were cast: its own rays, added to them
+                        var newcomers = warm.FindAll(n => !_viewRays.ContainsKey(n));
+                        if (newcomers.Count > 0) AddViews(nodes, newcomers);
                     }
                 }
                 else if (_viewNodes != null && !ViewsStand(nodes))
@@ -215,6 +244,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     // stand are kept: a motor half a kelvin above the room, cooling and warming across it, cast them anew each half second.
                     _viewNodes = null;
                     _viewAF.Clear();
+                    _viewRays.Clear();
                     _viewVersion++;
                     _radiation.Clear();
                     foreach (var n in _thermalNodes) n.Shaded = 0;
@@ -341,6 +371,16 @@ namespace RobotTwin.CoreSim.Sandbox
             return list;
         }
 
+        /// <summary>[isi-atis] Whether a part is more than <see cref="ViewWarm"/> from the room, as a whole or anywhere in it.</summary>
+        private bool Warm(ThermalNode n)
+        {
+            if (Math.Abs(n.T - _ambient) > ViewWarm) return true;
+            if (n.Field is { } field)
+                for (int c = 0; c < field.Count; c++)
+                    if (Math.Abs(field.T[c] - _ambient) > ViewWarm) return true;
+            return false;
+        }
+
         /// <summary>Whether any part is more than half a kelvin from another or from the room.</summary>
         private bool Uneven(List<ThermalNode> nodes)
         {
@@ -354,11 +394,38 @@ namespace RobotTwin.CoreSim.Sandbox
             return hi - lo > 0.5;
         }
 
+        /// <summary>[isi-atis] The views cast anew, from the parts that differ from the room (<paramref name="from"/>).</summary>
+        private void CastViews(List<ThermalNode> nodes, List<ThermalNode> from)
+        {
+            _viewRays.Clear();
+            AddViews(nodes, from);
+        }
+
         /// <summary>
-        /// Each part's view of the others: rays from a grid of points on each face of its body's box, in cosine-weighted
-        /// directions about the face's normal, each face weighted by its area; the first part a ray meets takes its share.
+        /// Some parts' views of the others (<paramref name="from"/>), cast where the bodies stand now: rays from a grid of points on
+        /// each face of each one's body box, in cosine-weighted directions about the face's normal, each face weighted by its area;
+        /// the first part a ray meets takes its share. Then the views put together again with every part's rays cast so far.
         /// </summary>
-        private void CastViews(List<ThermalNode> nodes)
+        private void AddViews(List<ThermalNode> nodes, List<ThermalNode> from)
+        {
+            var halves = new Dictionary<ThermalNode, Vec3>();
+            foreach (var n in nodes)
+                if (n.Item.Body.EffectiveShape != null) halves[n] = ViewBox(n);
+            // [gorus-paralel] Each part's rays are its own (they read the scene, which stands while they are cast): the parts are
+            // shared among the threads, and what each saw is put together afterwards in the parts' order, so the sums are the
+            // ones a single thread made. A car of 53 parts cast its 366 thousand rays in 0.5 to 0.9 s on one thread, twice a
+            // second while its steering moved. [isi-atis] The bodies stand while the rays are cast: put in a tree of boxes once, a
+            // ray looks only at those it passes near (a car of 364 parts cast its 1.3 million rays with 6 s of processor time
+            // instead of 14).
+            var cast = new PartRays[from.Count];
+            var rays = Scene.RaysAmongBodies();
+            Mechanics.WorkTeam.Each(from.Count, at => cast[at] = RaysFrom(from[at], rays, halves));
+            for (int at = 0; at < from.Count; at++) _viewRays[from[at]] = cast[at];
+            MergeViews(nodes, halves);
+        }
+
+        /// <summary>The views from every part's rays cast so far: each pair's A·F, cell by cell, and what of each part sees the others.</summary>
+        private void MergeViews(List<ThermalNode> nodes, Dictionary<ThermalNode, Vec3> halves)
         {
             _viewAF.Clear();
             _viewVersion++;
@@ -368,29 +435,24 @@ namespace RobotTwin.CoreSim.Sandbox
             var seen = new Dictionary<(ThermalNode, ThermalNode), (Dictionary<(int, int), double> Cells, int Sides)>();
             var order = new Dictionary<ThermalNode, int>();
             for (int i = 0; i < nodes.Count; i++) order[nodes[i]] = i;
-            // [gorus-paralel] Each part's rays are its own (they read the scene, which stands while they are cast): the parts are
-            // shared among the threads, and what each saw is put together afterwards in the parts' order, so the sums are the
-            // ones a single thread made. A car of 53 parts cast its 366 thousand rays in 0.5 to 0.9 s on one thread, twice a
-            // second while its steering moved.
-            var cast = new (Dictionary<ThermalNode, Dictionary<(int, int), double>>? Hits, Dictionary<ThermalNode, double>? FaceSees, double Total)[nodes.Count];
-            Mechanics.WorkTeam.Each(nodes.Count, at => cast[at] = RaysFrom(nodes[at]));
             for (int at = 0; at < nodes.Count; at++)
             {
                 var n = nodes[at];
-                var (hits, faceSees, total) = cast[at];
-                if (hits == null || faceSees == null || !(total > 0)) continue;
+                if (!_viewRays.TryGetValue(n, out var r) || !(r.Total > 0)) continue;
                 double taken = 0;
-                foreach (var (other, byCell) in hits)
+                foreach (var (other, byCell) in r.Hits)
                 {
                     if (!order.TryGetValue(other, out int oi)) continue;
                     bool first = order[n] <= oi;
                     var key = first ? (n, other) : (other, n);
                     if (!seen.TryGetValue(key, out var entry)) entry = (new Dictionary<(int, int), double>(), 0);
                     var vis = visible.TryGetValue(key, out var vv) ? vv : (0.0, 0.0);
-                    visible[key] = first ? (faceSees[other], vis.Item2) : (vis.Item1, faceSees[other]);
-                    foreach (var ((mineCell, otherCell), s) in byCell)
+                    // [isi-atis] the other's faces in it: its own, where its rays were cast; else those these rays landed on
+                    double mine = r.FaceSees[other], theirs = _viewRays.ContainsKey(other) ? (first ? vis.Item2 : vis.Item1) : LandedArea(r.Landed[other], halves[other]);
+                    visible[key] = first ? (mine, theirs) : (theirs, mine);
+                    foreach (var ((mineCell, otherCell), sh) in byCell)
                     {
-                        double f = s / total;   // F from this part (that cell of it) to the other (that cell of it)
+                        double f = sh / r.Total;   // F from this part (that cell of it) to the other (that cell of it)
                         taken += f;
                         var cells = first ? (mineCell, otherCell) : (otherCell, mineCell);
                         entry.Cells[cells] = (entry.Cells.TryGetValue(cells, out double was) ? was : 0) + n.Area * f;
@@ -402,7 +464,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 n.Shaded = n.Area * Math.Min(1, taken);
             }
 
-            // reciprocity: the pair's A·F is the mean of what each side saw (one side's alone if the other saw none)
+            // reciprocity: the pair's A·F is the mean of what each side saw (one side's alone if the other saw none, or cast none)
             foreach (var (key, (cells, sides)) in seen)
             {
                 if (sides > 1)
@@ -410,65 +472,106 @@ namespace RobotTwin.CoreSim.Sandbox
                 _viewAF[key] = cells;
                 var v = visible.TryGetValue(key, out var vis) ? vis : (0.0, 0.0);
                 _radiation.Add(new RadiationPair { A = key.Item1, B = key.Item2, VisibleA = v.Item1, VisibleB = v.Item2 });
+                // [isi-atis] a part that cast no rays: what of it the others see, A_j·F_ji = A_i·F_ij, no longer radiates to the room
+                foreach (var side in new[] { key.Item1, key.Item2 })
+                {
+                    if (_viewRays.ContainsKey(side)) continue;
+                    double af = 0;
+                    foreach (var x in cells.Values) af += x;
+                    side.Shaded = Math.Min(side.Area, side.Shaded + af);
+                }
             }
         }
 
-        /// <summary>[gorus-paralel] One part's rays: what each landed on, cell by cell, the area of its faces that see each other part, and the rays' whole weight.</summary>
-        private (Dictionary<ThermalNode, Dictionary<(int, int), double>>? Hits, Dictionary<ThermalNode, double>? FaceSees, double Total) RaysFrom(ThermalNode n)
+        /// <summary>[isi-atis] The area of the faces of a part's box (half its sides) that a part's rays landed on (a bit for each).</summary>
+        private static double LandedArea(int faces, Vec3 half)
         {
-            {
-                var body = n.Item.Body;
-                var shape = body.EffectiveShape;
-                if (shape == null) return (null, null, 0);
-                var box = shape.Kind == ShapeKind.Box ? shape.HalfExtents : HalfOf(shape.WorldBounds(Vec3.Zero, Quat.Identity));
-                var q = body.Orientation;
-                var mine = n.Solids;
-                bool Other(SceneBody b) => !ReferenceEquals(b, body) && !mine.Contains(b);
-                double total = 0, largest = Math.Max(Math.Max(box.Y * box.Z, box.X * box.Z), box.X * box.Y) * 4;
-                var hits = new Dictionary<ThermalNode, Dictionary<(int, int), double>>();
-                var faceSees = new Dictionary<ThermalNode, double>();   // the area of its faces that see the other at all
-                for (int axis = 0; axis < 3; axis++)
+            double area = 0;
+            for (int f = 0; f < 6; f++)
+                if ((faces & (1 << f)) != 0)
                 {
-                    double ha = Of(box, axis), hb = Of(box, (axis + 1) % 3), hc = Of(box, (axis + 2) % 3);
-                    double faceArea = 4 * hb * hc;
-                    if (!(faceArea > 0)) continue;
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        var normal = Unit(axis) * side;
-                        var t1 = Unit((axis + 1) % 3);
-                        var t2 = Unit((axis + 2) % 3);
-                        // a grid over the face, as fine along each side as that side is long against the largest face's
-                        int ni = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hb * hb / largest))), nj = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hc * hc / largest)));
-                        ni = Math.Min(ni, ViewGrid);
-                        nj = Math.Min(nj, ViewGrid);
-                        double w = faceArea / (ni * nj * ViewDirections);
-                        var sawHere = new HashSet<ThermalNode>();
-                        for (int gi = 0; gi < ni; gi++)
-                            for (int gj = 0; gj < nj; gj++)
-                            {
-                                var local = normal * ha + t1 * (((gi + 0.5) / ni * 2 - 1) * hb) + t2 * (((gj + 0.5) / nj * 2 - 1) * hc);
-                                var from = body.Position + q.Rotate(local + normal * 1e-4);
-                                int fromCell = n.Field != null ? CellOf(n, body, from) : -1;
-                                for (int k = 0; k < ViewDirections; k++)
-                                {
-                                    // a cosine-weighted direction: its radius √u on the disc, lifted to the hemisphere
-                                    double u = (k + 0.5) / ViewDirections, phi = k * 2.399963229728653 + (gi * nj + gj) * 0.7;
-                                    double rr = Math.Sqrt(u);
-                                    var dir = q.Rotate(t1 * (rr * Math.Cos(phi)) + t2 * (rr * Math.Sin(phi)) + normal * Math.Sqrt(1 - u));
-                                    total += w;
-                                    if (!Scene.Raycast(from, dir, ViewReach, out var hit, Other, ground: true) || hit.Body == null) continue;
-                                    if (!_thermalByBody.TryGetValue(hit.Body, out var other) || ReferenceEquals(other, n) || other.Inner) continue;
-                                    if (!hits.TryGetValue(other, out var byCell)) hits[other] = byCell = new Dictionary<(int, int), double>();
-                                    if (sawHere.Add(other)) faceSees[other] = (faceSees.TryGetValue(other, out double fs) ? fs : 0) + faceArea;
-                                    var pair = (fromCell, other.Field != null ? CellOf(other, hit.Body, hit.Point) : -1);
-                                    byCell[pair] = (byCell.TryGetValue(pair, out double s) ? s : 0) + w;
-                                }
-                            }
-                    }
+                    int axis = f / 2;
+                    area += 4 * Of(half, (axis + 1) % 3) * Of(half, (axis + 2) % 3);
                 }
 
-                return (hits, faceSees, total);
+            return area;
+        }
+
+        /// <summary>[isi-atis] The face of a part's box (half its sides) a point on it is on: twice the axis, one more on its positive side.</summary>
+        private static int FaceOf(SceneBody body, Vec3 half, Vec3 world)
+        {
+            var p = body.Orientation.InverseRotate(world - body.Position);
+            double bx = half.X > 0 ? Math.Abs(p.X) / half.X : 0, by = half.Y > 0 ? Math.Abs(p.Y) / half.Y : 0, bz = half.Z > 0 ? Math.Abs(p.Z) / half.Z : 0;
+            int axis = bx >= by && bx >= bz ? 0 : by >= bz ? 1 : 2;
+            return 2 * axis + (Of(p, axis) > 0 ? 1 : 0);
+        }
+
+        /// <summary>The box a part's rays leave from, half its sides: its body's own box, a round or meshed body's bounding box.</summary>
+        private Vec3 ViewBox(ThermalNode n)
+        {
+            var shape = n.Item.Body.EffectiveShape!;
+            if (shape.Kind == ShapeKind.Box) return shape.HalfExtents;
+            if (!_viewBoxes.TryGetValue(shape, out var half)) _viewBoxes[shape] = half = HalfOf(shape.WorldBounds(Vec3.Zero, Quat.Identity));
+            return half;
+        }
+
+        /// <summary>[gorus-paralel] One part's rays.</summary>
+        private PartRays RaysFrom(ThermalNode n, PhysicsScene.BodyRays rays, Dictionary<ThermalNode, Vec3> halves)
+        {
+            var result = new PartRays();
+            var body = n.Item.Body;
+            if (body.EffectiveShape == null || !halves.TryGetValue(n, out var box)) return result;
+            var q = body.Orientation;
+            var mine = n.Solids;
+            bool Other(SceneBody b) => !ReferenceEquals(b, body) && !mine.Contains(b);
+            double total = 0, largest = Math.Max(Math.Max(box.Y * box.Z, box.X * box.Z), box.X * box.Y) * 4;
+            var hits = result.Hits;
+            var faceSees = result.FaceSees;   // the area of its faces that see the other at all
+            for (int axis = 0; axis < 3; axis++)
+            {
+                double ha = Of(box, axis), hb = Of(box, (axis + 1) % 3), hc = Of(box, (axis + 2) % 3);
+                double faceArea = 4 * hb * hc;
+                if (!(faceArea > 0)) continue;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var normal = Unit(axis) * side;
+                    var t1 = Unit((axis + 1) % 3);
+                    var t2 = Unit((axis + 2) % 3);
+                    // a grid over the face, as fine along each side as that side is long against the largest face's
+                    int ni = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hb * hb / largest))), nj = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hc * hc / largest)));
+                    ni = Math.Min(ni, ViewGrid);
+                    nj = Math.Min(nj, ViewGrid);
+                    double w = faceArea / (ni * nj * ViewDirections);
+                    var sawHere = new HashSet<ThermalNode>();
+                    for (int gi = 0; gi < ni; gi++)
+                        for (int gj = 0; gj < nj; gj++)
+                        {
+                            var local = normal * ha + t1 * (((gi + 0.5) / ni * 2 - 1) * hb) + t2 * (((gj + 0.5) / nj * 2 - 1) * hc);
+                            var from = body.Position + q.Rotate(local + normal * 1e-4);
+                            int fromCell = n.Field != null ? CellOf(n, body, from) : -1;
+                            for (int k = 0; k < ViewDirections; k++)
+                            {
+                                // a cosine-weighted direction: its radius √u on the disc, lifted to the hemisphere
+                                double u = (k + 0.5) / ViewDirections, phi = k * 2.399963229728653 + (gi * nj + gj) * 0.7;
+                                double rr = Math.Sqrt(u);
+                                var dir = q.Rotate(t1 * (rr * Math.Cos(phi)) + t2 * (rr * Math.Sin(phi)) + normal * Math.Sqrt(1 - u));
+                                total += w;
+                                if (!rays.Raycast(from, dir, ViewReach, out var hit, Other, ground: true) || hit.Body == null) continue;
+                                if (!_thermalByBody.TryGetValue(hit.Body, out var other) || ReferenceEquals(other, n) || other.Inner) continue;
+                                if (!hits.TryGetValue(other, out var byCell)) hits[other] = byCell = new Dictionary<(int, int), double>();
+                                if (sawHere.Add(other)) faceSees[other] = (faceSees.TryGetValue(other, out double fs) ? fs : 0) + faceArea;
+                                var pair = (fromCell, other.Field != null ? CellOf(other, hit.Body, hit.Point) : -1);
+                                byCell[pair] = (byCell.TryGetValue(pair, out double s) ? s : 0) + w;
+                                // [isi-atis] the face of the other it landed on: the faces it shows this part, should it cast no rays
+                                if (halves.TryGetValue(other, out var oh))
+                                    result.Landed[other] = (result.Landed.TryGetValue(other, out int faces) ? faces : 0) | 1 << FaceOf(other.Item.Body, oh, hit.Point);
+                            }
+                        }
+                }
             }
+
+            result.Total = total;
+            return result;
         }
 
         private static Vec3 HalfOf(Aabb box) => (box.Max - box.Min) * 0.5;

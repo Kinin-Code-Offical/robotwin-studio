@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Views between parts are cast only from the parts that differ from the room.** The rays that tell how much each part sees of the others now leave only from parts more than a quarter kelvin from the room: two parts within it are less than half a kelvin apart, and nothing flows between them. A cooler part's share of its exchange with a warmer one is the warmer one's view of it, and a part warming past the quarter kelvin adds its own rays without the others being cast again. Each ray also looks only at the parts whose boxes it passes through. A car of 364 parts, three of them warm, cast 1.3 million rays from all of them, 13 to 14 s of processor time each time, twice a second while it steered; it now casts at most 21 thousand from its warm parts, and in a long drive the heat took 0.3 to 0.5 s of each steering phase instead of 1.8 to 5 s, which ran at 0.28 to 0.55 of real time instead of 0.15 to 0.30. Cast from every part, the views are the same to the bit as before, with 6 s of processor time instead of 13 to 14. [isi-atis]
+
 ## [0.15.8] - 2026-12-18 (Early access)
 
 ### Added
