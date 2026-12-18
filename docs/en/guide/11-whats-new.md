@@ -2,6 +2,40 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.8 — 18 December 2026 (Early access)
+
+**A car built from real parts drives at real time: its shut doors, standing wheels and gear trains ride with its body, its wires can be current alone, and a still motor is pushed back through its gears. ESP32, Pico and STM32 sketches and exported FMUs run on Linux. Printed boxes, bowls and thin walls have a stress mesh. Headless pictures are lit by the world's own lamps, and films are written as WebM too.**
+
+### Added
+
+- **Cables that only carry current:** **Electrical only** on a cable's card makes no rope for it; it is drawn along the way it was laid and rides with the parts at its two ends.
+- **How a model collides:** automatic, none, hull, box or pieces, in the part's **Physics** section.
+- **No collisions within the assembly:** one switch keeps the parts joined into an assembly from colliding with one another.
+- **Which way a coupling turns:** with a coupled part selected, an arrow round each of the two shafts shows the turn.
+- **A servo's lead has a length:** **Cable length** on the servo; at 0 the plug sits at the case.
+- **Gears, belts and robot descriptions through the API:** `world.edit` takes `couple`, `uncouple` and `add_urdf`, and `world.describe` lists the couplings with their ratios.
+- **Sketches and FMUs on Linux:** the headless package builds ESP32, Pico and STM32 sketches there, and an exported world or circuit carries its Linux binary.
+- **Checkpoints that hold the run itself:** `sim.checkpoint` copies everything a run holds and `sim.checkpoint_restore` brings it back in milliseconds; the run goes on from it to the bit.
+- **Surface cracks with a curved front** in a part's crack study.
+- **WebM films:** `render.record` and `analysis.video` write a WebM where the path ends in .webm, coded by the engine itself, on Windows and Linux.
+- **The world's lamps in the headless picture:** with `style: real` the scene's lights and the circuit's LEDs and bulbs light the world, as bright as their current makes them, with the shadows of what stands between.
+
+### Changed
+
+- **What stands still costs next to nothing:** doors held shut, geared wheels and belted steering at rest ride with the body they hang on. A standing car of 53 parts runs at 3.7 times real time (3.0 before).
+- **A body of many parts fixed together is kept from step to step,** and a closed model is cut into its collision pieces once: a car of eleven closed panels opens in 4 s the second time (40 s before), after an update of the app too.
+- **The views between warm parts are cast on every core.**
+
+### Fixed
+
+- **A still motor is turned back through its gears:** wheels geared to a motor at rest were locked to the body.
+- **A car steered through belts drives on its four wheels,** and a belt or a rigid gear holds what it turns where its driver is.
+- **A servo reads its pulses in the fast mode,** and times each pulse where its edges fall.
+- **Wires inside a moving body ride with it:** past shut doors, and tied cables whatever the body does. An LED's wire leaves behind its light.
+- **A robot from a URDF does not collide with itself** unless its description asks for it.
+- **Printed parts have a stress mesh:** thin flat walls, boxes with rounded edges, bowls and domes brought in as triangles. A box shell is solved with its walls and weighs what it is given.
+- **A `char` in a sketch is unsigned,** as on the board.
+
 ## 0.15.7 — 17 December 2026 (Early access)
 
 **What breaks looks like its material: metal bends and stays bent, glass parts in a star, a circuit board takes its circuit with it, and the render goes on with the stress of the pieces. The part editor's tools wait in hand for a press and a drag. Heavy parts come in within seconds, and a render no longer stands still on one part.**

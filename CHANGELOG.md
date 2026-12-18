@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.8] - 2026-12-18 (Early access)
+
 ### Added
 
 - **A cable can carry its current alone.** **Electrical only** on a cable's card (`electrical_only` in `world.edit` `connect`) makes no rope for it: it does not sag, rest on parts, pull its ends or come unplugged, and it is drawn along the way it was laid, carried with the parts at its two ends. A car body of 364 parts with 40 wires: half a second took 10.6 s of processor time over all cores with the wires as ropes, 3.0 s with them electrical only (2.05 s and 1.8 s by the clock) [yalniz-elektrik]

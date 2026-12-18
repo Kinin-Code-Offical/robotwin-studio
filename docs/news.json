@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-8",
+      "date": "2026-12-18",
+      "title": "0.15.8: gerçek parçalardan kurulan araç gerçek zamanda",
+      "body": "- **Duran parçalar:** kapalı kapılar, duran tekerler ve dişli takımları gövdeyle taşınır; duran motor dişlilerinden geri döndürülür.\n- **Kablolar ve çarpışma:** kablo yalnızca akım taşıyabilir, model çarpışma biçimini seçer, montaj kendine çarpmayabilir.\n- **Linux:** ESP32, Pico ve STM32 programları ile FMU'lar başsız pakette çalışır.\n- **Gerilme ağı:** basılmış kutular, kâseler ve ince cidarlar.\n- **Başsız resim ve film:** dünyanın lambaları resmi aydınlatır; filmler WebM olarak da yazılır.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.8: a car built from real parts, at real time",
+        "body": "- **What stands still:** shut doors, standing wheels and gear trains ride with their body; a still motor is turned back through its gears.\n- **Cables and collisions:** a cable can carry its current alone, a model chooses how it collides, an assembly need not collide with itself.\n- **Linux:** ESP32, Pico and STM32 sketches and FMUs run in the headless package.\n- **Stress mesh:** printed boxes, bowls and thin walls.\n- **Headless pictures and films:** the world's lamps light the picture; films are written as WebM too.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-7",
       "date": "2026-12-17",
       "title": "0.15.7: kırılan parça malzemesine benziyor",

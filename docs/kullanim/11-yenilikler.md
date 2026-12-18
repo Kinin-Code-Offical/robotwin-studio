@@ -2,6 +2,40 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.8 — 18 Aralık 2026 (Erken erişim)
+
+**Gerçek parçalardan kurulan araç gerçek zamanda sürülüyor: kapalı kapıları, duran tekerleri ve dişli takımları gövdesiyle birlikte taşınıyor, kabloları yalnızca akım taşıyabiliyor, duran motoru dişlileri üzerinden geri itilebiliyor. ESP32, Pico ve STM32 programları ile dışa aktarılan FMU'lar Linux'ta çalışıyor. Basılmış kutuların, kâselerin ve ince cidarların gerilme ağı var. Başsız resmi dünyanın kendi lambaları aydınlatıyor, filmler WebM olarak da yazılıyor.**
+
+### Yenilikler
+
+- **Yalnızca akım taşıyan kablo:** kablonun kartındaki **Yalnız elektrik** onun için halat kurmaz; kablo döşendiği yol boyunca çizilir ve iki ucundaki parçalarla taşınır.
+- **Model nasıl çarpışır:** otomatik, yok, dış zarf, kutu ya da parçalı; parçanın **Fizik** bölümünde.
+- **Montaj kendine çarpmasın:** tek anahtar, bir montaja bağlı parçaların birbiriyle çarpışmasını kapatır.
+- **Bağ hangi yöne döndürür:** bağlı bir parça seçiliyken iki milin çevresinde birer ok dönüşü gösterir.
+- **Servonun kablosunun boyu var:** servoda **Kablo boyu**; 0'da fiş kasanın dibindedir.
+- **API'den dişli, kayış ve robot tanımı:** `world.edit` `couple`, `uncouple` ve `add_urdf` alır; `world.describe` bağları oranlarıyla listeler.
+- **Linux'ta programlar ve FMU'lar:** başsız paket ESP32, Pico ve STM32 programlarını orada derler; dışa aktarılan dünya ya da devre Linux ikilisini taşır.
+- **Koşunun kendisini tutan kayıt noktaları:** `sim.checkpoint` koşunun tuttuğu her şeyi kopyalar, `sim.checkpoint_restore` milisaniyeler içinde geri getirir; koşu oradan bit bit aynı sürer.
+- **Eğri cepheli yüzey çatlağı,** parçanın çatlak çalışmasında.
+- **WebM film:** `render.record` ve `analysis.video`, yol .webm ile bitiyorsa WebM yazar; motorun kendi kodlayıcısıyla, Windows'ta ve Linux'ta.
+- **Başsız resimde dünyanın lambaları:** `style: real` ile sahnenin ışıkları ve devrenin LED'leri ile ampulleri dünyayı aydınlatır; akımları kadar parlak, aradakilerin gölgesiyle.
+
+### Değişenler
+
+- **Duranın maliyeti yok denecek kadar az:** kapalı tutulan kapılar, dişliyle bağlı tekerler ve kayışlı direksiyon dururken asılı oldukları gövdeyle taşınır. 53 parçalı duran araç gerçek zamanın 3,7 katında çalışır (önce 3,0).
+- **Birbirine sabitlenmiş çok parçalı gövde adımdan adıma korunur,** kapalı model de çarpışma parçalarına bir kez kesilir: on bir kapalı panelli araç ikinci açılışta 4 s'de açılır (önce 40 s), uygulama güncellendikten sonra da.
+- **Ilık parçalar arasındaki görüşler bütün çekirdeklerde atılır.**
+
+### Düzeltmeler
+
+- **Duran motor dişlileri üzerinden geri döndürülür:** duran motora dişliyle bağlı tekerler gövdeye kilitleniyordu.
+- **Kayışla yönlendirilen araç dört tekeri üstünde gider;** kayış ve katı dişli, döndürdüğünü sürücüsünün olduğu yerde tutar.
+- **Servo hızlı kipte darbelerini okur** ve her darbeyi kenarlarının düştüğü yerde ölçer.
+- **Hareket eden gövdenin içindeki kablolar onunla taşınır:** kapalı kapıların yanından geçerken de; bağlı kablolar gövde ne yaparsa yapsın. LED'in kablosu ışığının arkasından çıkar.
+- **URDF'ten gelen robot kendine çarpmaz,** tanımı istemedikçe.
+- **Basılmış parçaların gerilme ağı var:** ince düz cidarlar, kenarları yuvarlatılmış kutular, üçgen olarak gelen kâseler ve kubbeler. Kutu kabuk cidarlarıyla çözülür ve verilen ağırlıkta gelir.
+- **Programdaki `char` işaretsizdir,** karttaki gibi.
+
 ## 0.15.7 — 17 Aralık 2026 (Erken erişim)
 
 **Kırılan parça malzemesine benziyor: metal eğilip eğik kalıyor, cam yıldız gibi çatlıyor, devre kartı devresiyle birlikte kopuyor; render kırılan parçaların gerilmesiyle sürüyor. Parça düzenleyicinin araçları elde bekliyor, basıp sürükleyince çalışıyor. Ağır parçalar saniyeler içinde açılıyor, render tek bir parçada takılıp kalmıyor.**
