@@ -242,7 +242,7 @@ TOOLS: List[Tool] = [
          "or \"instance\" gives each pixel's class or object (with the legend), \"points\" the point cloud's size, \"depth\" distances. "
          "hide leaves objects out, ghost draws them see-through, section {point, normal} cuts away the normal's side, background "
          "transparent gives a PNG with only the objects, crop [x, y, width, height] a region. A colour picture shows real "
-         "materials, sun, sky and reflections; style flat gives each body one colour. layers draws the physics over it and "
+         "materials, sun, sky, the world's lamps and reflections; style flat gives each body one colour. layers draws the physics over it and "
          "gives its numbers: forces (every force and moment on each part, in N and N·m), contacts, com (centres of mass), "
          "inertia, joints (angles, limits, loads), collision (the shapes contacts are found on).",
          _schema({"object": {"type": "string"}, "output": {"type": "string", "enum": ["rgb", "depth", "segmentation", "instance", "points", "normal", "material", "motion", "flow", "visibility", "wireframe", "field:temperature", "field:speed"]},

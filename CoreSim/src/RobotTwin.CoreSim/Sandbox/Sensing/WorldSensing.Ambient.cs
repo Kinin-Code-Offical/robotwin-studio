@@ -276,22 +276,38 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// estimated the same way one bounce deeper (what covers it within <see cref="ShadeReach"/> shades it). The world's
         /// lights add their beams, I(θ)·cos φ / d² where nothing stands between, on the face and on the surfaces it sees.
         /// </summary>
-        private void LookAround(LdrUnit l)
+        /// <summary>Where a light shines from now and where it points.</summary>
+        private void Place(LightUnit e)
         {
+            var (pos, q) = PoseOf(e.Object);
+            if (e.Emitter.Kind != SceneKind.Part)
+            {
+                // [isik] a scene light: from the object's origin, along its −Z
+                e.Axis = q.Rotate(-Vec3.UnitZ);
+                e.Position = pos;
+                return;
+            }
+
+            e.Axis = q.Rotate(Vec3.UnitZ);
+            e.Position = e.Emitter.Exponent < 0 ? CentreOf(e.Object, pos) : FacePoint(e.Object, e.Axis, 0);
+        }
+
+        /// <summary>[bas-isik] The world's lights as they shine now (the scene lights and the circuit's LEDs and lamps): each one, where it shines from, where it points and its object.</summary>
+        internal List<(WorldLights.Emitter Emitter, Vec3 Position, Vec3 Axis, string ObjectId)> LightsNow()
+        {
+            var list = new List<(WorldLights.Emitter, Vec3, Vec3, string)>(_emitters.Count);
             foreach (var e in _emitters)
             {
-                var (pos, q) = PoseOf(e.Object);
-                if (e.Emitter.Kind != SceneKind.Part)
-                {
-                    // [isik] a scene light: from the object's origin, along its −Z
-                    e.Axis = q.Rotate(-Vec3.UnitZ);
-                    e.Position = pos;
-                    continue;
-                }
-
-                e.Axis = q.Rotate(Vec3.UnitZ);
-                e.Position = e.Emitter.Exponent < 0 ? CentreOf(e.Object, pos) : FacePoint(e.Object, e.Axis, 0);
+                Place(e);
+                list.Add((e.Emitter, e.Position, e.Axis, e.Object.Id));
             }
+
+            return list;
+        }
+
+        private void LookAround(LdrUnit l)
+        {
+            foreach (var e in _emitters) Place(e);
 
             var (_, lq) = PoseOf(l.Object);
             var n = lq.Rotate(Vec3.UnitZ);

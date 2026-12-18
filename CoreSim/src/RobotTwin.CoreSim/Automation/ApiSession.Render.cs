@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky and reflections), hide?[objects], output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → kamera okuması", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections), hide?[objects], output?: rgb|depth|segmentation|instance|points, overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, depth?, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → kamera okuması", RenderFrame);
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 

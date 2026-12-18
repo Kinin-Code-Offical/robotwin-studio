@@ -45,6 +45,105 @@ namespace RobotTwin.CoreSim.Tests
 
         private static RealLook Look(WorldRunner r, Vec3 sun, double pixel = 1e-6) => new RealLook(r, new List<VisualSurface>(), _ => true, null, sun.Normalized(), 50, pixel, 1);
 
+        /// <summary>A big matt slab for a floor, a lamp hanging over it if asked (a scene light on a small ball), the room's daylight as asked.</summary>
+        private static WorldRunner Room(double roomLight, string? light, double height = 0.5, params (string Key, string Value)[] settings)
+        {
+            var w = new WorldDocument { Title = "room", RoomLight = roomLight };
+            var slab = w.AddBody("box", 4, 4, 0.02, new WorldPose { Z = 0.01 }, "concrete");
+            slab.IsStatic = true;
+            slab.Parameters["surface"] = "mat-boya";
+            if (light != null)
+            {
+                var lamp = w.AddBody("sphere", 0.01, 0.01, 0.01, new WorldPose { Z = 0.02 + height }, "PLA");
+                lamp.IsStatic = true;
+                lamp.Parameters["light"] = light;
+                foreach (var (key, value) in settings) lamp.Parameters[key] = value;
+            }
+
+            return new WorldRunner(w, new RunnerOptions { Firmware = false });
+        }
+
+        /// <summary>The slab's light at a point seen from straight above: the mean of 8 × 8 rays over 2 cm.</summary>
+        private static double FloorAt(RealLook look, double x, double y = 0) =>
+            look.Light(8, 8, (u, v) => (new Vec3(x + (u - 3.5) * 0.0025, y + (v - 3.5) * 0.0025, 0.3), -Vec3.UnitZ, 1, 0), false).Average(c => c.Light);
+
+        /// <summary>
+        /// [bas-isik] A dark room, one 800 lm bulb (6500 K, no reach) 0.5 m over the floor: the floor under it gets I/h² = 254.6 lx, which
+        /// is 0.637 of the 400 lx the room's daylight gives it; away from it the light falls as cos³θ.
+        /// </summary>
+        [Fact]
+        public void ABulbLightsTheFloorByTheInverseSquareAndItsCosine()
+        {
+            using var lit = Room(0, "point", 0.5, ("light.lm", "800"), ("light.k", "6500"), ("light.range", "0"));
+            using var day = Room(1, null);
+            var sun = new Vec3(0.3, 0.2, 1).Normalized();
+            double under = FloorAt(Look(lit, sun), 0.3), daylight = FloorAt(Look(day, sun), 0.3);
+            // (0.3 m off the bulb: its cos³θ there)
+            double cos = 0.5 / Math.Sqrt(0.25 + 0.09), expected = 800 / (4 * Math.PI) / 0.25 * cos * cos * cos / 400;
+            _out.WriteLine($"0.3 m off the bulb: {under / daylight:F4} of the daylight ({expected:F4} by its lux)");
+            Assert.InRange(under / daylight, expected * 0.93, expected * 1.07);
+            double at0 = FloorAt(Look(lit, sun), 0.05);
+            foreach (double x in new[] { 0.25, 0.5, 0.8 })
+            {
+                double c0 = 0.5 / Math.Sqrt(0.25 + 0.0025), c = 0.5 / Math.Sqrt(0.25 + x * x), law = Math.Pow(c / c0, 3), share = FloorAt(Look(lit, sun), x) / at0;
+                _out.WriteLine($"{x} m out: {share:F3} of the light by it (cos³θ {law:F3})");
+                Assert.InRange(share, law * 0.93, law * 1.07);
+            }
+        }
+
+        /// <summary>[bas-isik] A spot of 40° pointing down from 0.5 m lights the floor within its cone (0.18 m round) and none beyond it.</summary>
+        [Fact]
+        public void ASpotLightsItsConeAndNothingOutside()
+        {
+            using var lit = Room(0, "spot", 0.5, ("light.angle", "40"), ("light.inner", "70"));
+            var look = Look(lit, Vec3.UnitZ);
+            double inside = FloorAt(look, 0.05), outside = FloorAt(look, 0.25);
+            _out.WriteLine($"inside the cone {inside:E3}, outside {outside:E3}");
+            Assert.True(inside > 0.01, $"{inside}");
+            Assert.True(outside < 1e-3 * inside, $"{outside}");
+        }
+
+        /// <summary>[bas-isik] A room dimmed to half its daylight is half as bright; dark, it is black.</summary>
+        [Fact]
+        public void ADimmedRoomDimsTheDaylight()
+        {
+            var sun = new Vec3(0.3, 0.2, 1).Normalized();
+            using var full = Room(1, null);
+            using var half = Room(0.5, null);
+            using var dark = Room(0, null);
+            double f = FloorAt(Look(full, sun), 0.3), h = FloorAt(Look(half, sun), 0.3), d = FloorAt(Look(dark, sun), 0.3);
+            _out.WriteLine($"full {f:F4}, half {h:F4}, dark {d:E2}");
+            Assert.InRange(h / f, 0.49, 0.51);
+            Assert.Equal(0, d, 12);
+        }
+
+        /// <summary>
+        /// [bas-isik] The dark room of LEDs and bulbs (its room light 6 % of 400 lx), run 0.3 s (a bulb's filament warms in tens of
+        /// milliseconds): the floor 6 cm from the lit bulb is brighter than the floor far from all of them by what the lights give
+        /// it over what the room does, (24 lx + E) / 24 lx, E the lights' I·cos φ / d² there.
+        /// </summary>
+        [Fact]
+        public void TheLitPartsOfADarkRoomLightIt()
+        {
+            using var r = new WorldRunner(WorldExamples.Lights(RobotTwin.CoreSim.Design.PartLibrary.Default), new RunnerOptions { Firmware = false });
+            for (int i = 0; i < 300; i++) r.Step(1e-3);
+            var look = Look(r, new Vec3(-0.35, 0.45, 1).Normalized());
+            var at = new Vec3(0.26, -0.09, 0);
+            double near = look.Light(8, 8, (u, v) => (new Vec3(at.X + (u - 3.5) * 0.002, at.Y + (v - 3.5) * 0.002, 0.3), -Vec3.UnitZ, 1, 0), false).Average(c => c.Light);
+            double far = look.Light(8, 8, (u, v) => (new Vec3(0.9 + (u - 3.5) * 0.002, 0.9 + (v - 3.5) * 0.002, 0.3), -Vec3.UnitZ, 1, 0), false).Average(c => c.Light);
+            double lux = 0;
+            foreach (var (e, from, axis, _) in r.Sensing!.LightsNow())
+            {
+                var to = from - at;
+                double d = to.Length, cos = to.Z / d;
+                if (cos > 0) lux += e.Flux * e.IntensityPerLumen(-(to / d).Dot(axis)) * cos / Math.Max(d * d, 2.5e-5) * e.Window(d);
+            }
+
+            double room = r.Sensing.Environment.AmbientLux * r.World.RoomLight, expected = (room + lux) / room;
+            _out.WriteLine($"by the bulb {near / far:F3} times the floor far off ({expected:F3} by {lux:F1} lx over the room's {room:F0})");
+            Assert.InRange(near / far, expected * 0.85, expected * 1.15);
+        }
+
         /// <summary>Under a sky as bright all round and no sun, nothing looks brighter than the sky, and glass, a mirror and white paint nearly as bright.</summary>
         [Theory]
         [InlineData("PLA", "parlak-boya")]

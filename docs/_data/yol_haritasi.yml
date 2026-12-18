@@ -6416,7 +6416,7 @@ asamalar:
     kim: Ana oturum
     durum: kismen
     tarih: 2026-12-14
-    not: 'İlk dilim: malzeme rengi, deseni, pürüzlülüğü ve metalliği uygulamayla tek tablodan (SurfacePattern), güneş ve yumuşak gölge, gökyüzü ve ortam örtülmesi, yansıma, cam ve su (RealLook, style: real). Kalan: dünyanın lambaları, devre parçalarının 3B modelleri, uyduğu yerde varsayılan olması. Tasarım ve ölçütler: docs/gelistirici/tasarim/olgunluk-0.16.md'
+    not: 'İlk dilim: malzeme rengi, deseni, pürüzlülüğü ve metalliği uygulamayla tek tablodan (SurfacePattern), güneş ve yumuşak gölge, gökyüzü ve ortam örtülmesi, yansıma, cam ve su (RealLook, style: real). Dünyanın lambaları (sahne ışıkları ve devrenin LED ve ampulleri, akımları kadar parlak) algılayıcıların huzmeleriyle aydınlatıyor, yanan LED kendi renginde parlıyor; gün ışığı dünyanın ışık düzeyi, oda ışığıyla kısılıyor (RealLookTests: ters kare ve cos³θ %7 içinde, karanlık odada ampulün yanı 2,631 kat, hesap 2,633). Kalan: devre parçalarının 3B modelleri, uyduğu yerde varsayılan olması. Tasarım ve ölçütler: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: buhar-hava
     baslik: 'Buharı taşıyan hava çözülür'
     ayrinti: 'Görünür buhar veren sıvının çevresindeki hava bir ızgarada çözülür: buhar kapağın altından açık kenara akar, yükselir, havayı içine alarak genişler ve dağılır; ince cam ve kapak sızdırmaz, yoğuşma ve ısı bitişik hücrelerden gider, kütle son basamağına kadar kapanır.'

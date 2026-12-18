@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -15,8 +16,13 @@ namespace RobotTwin.CoreSim.Automation
     /// <item>the sun, a disc 0.53° wide: the shadow of what stands in it is soft as far as it falls;</item>
     /// <item>the sky and the ground, by rays spread over the hemisphere the surface faces (cosine-weighted): what closes it off
     /// darkens it, what stands by it tints it;</item>
-    /// <item>what it mirrors, one ray for each look, spread by its roughness (GGX's visible normals) and weighed by Fresnel.</item>
+    /// <item>what it mirrors, one ray for each look, spread by its roughness (GGX's visible normals) and weighed by Fresnel;</item>
+    /// <item>the world's lamps (its scene lights and its circuit's LEDs and bulbs, as bright as their current makes them), by the
+    /// same beams the light sensors take (<see cref="WorldLights"/>): a point's intensity over the distance squared, a spot's cone,
+    /// a reach, a shadow; a lit LED or bulb shines with its flux spread over its surface.</item>
     /// </list>
+    /// The daylight stands for the world's room light: on an open floor it is the world's light level (<c>AmbientLux</c>), and the
+    /// lamps' lux are put in that measure; a room dimmed (<c>RoomLight</c>) dims the sky and the sun with it.
     /// Glass and water let the light through by Fresnel and bend it by Snell. The sky's part is averaged over a pixel's neighbours
     /// on the same surface before the surface's own colour goes on it, so few rays are enough and the pattern stays sharp. The
     /// picture depends on the world, the camera and the seed alone, whatever number of cores draws it.
@@ -60,6 +66,35 @@ namespace RobotTwin.CoreSim.Automation
         private readonly int _seed;
         private readonly Dictionary<SceneBody, Look> _looks = new Dictionary<SceneBody, Look>();
         private readonly Dictionary<string, Look> _meshLooks = new Dictionary<string, Look>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[bas-isik] A world light as the picture takes it: its beam, where it is and points, its colour, flux now and own body.</summary>
+        private readonly struct Lamp
+        {
+            public Lamp(WorldLights.Emitter emitter, Vec3 position, Vec3 axis, double flux, SceneBody? body, string id)
+            {
+                (Emitter, Position, Axis, Flux, Body, Object) = (emitter, position, axis, flux, body, id);
+                // its colour as much light as one lux is (lux weigh the colours as the eye does): a red LED's lux are a deep red's
+                var colour = new Rgb(emitter.R, emitter.G, emitter.B);
+                Colour = colour.Light > 1e-9 ? colour * (1 / colour.Light) : colour;
+            }
+
+            public readonly WorldLights.Emitter Emitter;
+            public readonly Vec3 Position, Axis;
+            public readonly Rgb Colour;
+            public readonly double Flux;
+            public readonly SceneBody? Body;
+            public readonly string Object;
+        }
+
+        private readonly List<Lamp> _lamps = new List<Lamp>();
+
+        /// <summary>[bas-isik] What a lit LED's or bulb's surface sends out every way (its luminance, in the picture's measure).</summary>
+        private readonly Dictionary<SceneBody, Rgb> _glow = new Dictionary<SceneBody, Rgb>();
+
+        private readonly Dictionary<string, Rgb> _meshGlow = new Dictionary<string, Rgb>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[bas-isik] The share of the daylight the room has (its room light), and the picture's light per lux.</summary>
+        private readonly double _day = 1, _perLux;
 
         /// <summary>[buhar-hacim] The steam in the world, as light goes through it.</summary>
         private readonly List<RobotTwin.CoreSim.Analysis.SteamVolume> _steam = new List<RobotTwin.CoreSim.Analysis.SteamVolume>();
@@ -125,7 +160,77 @@ namespace RobotTwin.CoreSim.Automation
                     (look.Rough, look.Metal, look.Clear, look.Top, look.Side) = (0.03, 0, clear, string.Empty, string.Empty);   // [canli-kirilma] a glass part is glass in pieces too
                 _meshLooks[m.Key] = look;
             }
+
+            // [bas-isik] the world's light: the daylight as its room has it, the lamps in the same measure (the open floor's daylight
+            // here is the world's light level in lux)
+            if (runner is WorldRunner wr)
+            {
+                _day = Math.Max(0, Math.Min(1, wr.World?.RoomLight ?? 1));
+                if (wr.Sensing is { } sensing)
+                {
+                    _perLux = FloorDaylight(sun) / Math.Max(1, sensing.Environment.AmbientLux);
+                    foreach (var (emitter, at, axis, id) in sensing.LightsNow())
+                    {
+                        double flux = emitter.Flux;
+                        if (!(flux > 0)) continue;
+                        var body = _solids.FirstOrDefault(b => string.Equals(runner.LabelOf(b).Id, id, StringComparison.OrdinalIgnoreCase));
+                        var lamp = new Lamp(emitter, at, axis, flux, body, id);
+                        _lamps.Add(lamp);
+                        if (emitter.Kind != SceneKind.Part) continue;
+                        // a lit LED or bulb: its flux leaves its surface alike every way, L = Φ / (π·A)
+                        double radius = body?.EffectiveShape?.BoundingRadius ?? 0.0025;   // (drawn as a model alone: an indicator LED's 5 mm dome)
+                        var glow = Pure(lamp) * (flux / (Math.PI * 4 * Math.PI * Math.Max(1e-6, radius * radius)) * _perLux);
+                        if (body != null) _glow[body] = _glow.TryGetValue(body, out var g) ? g + glow : glow;
+                        _meshGlow[id] = _meshGlow.TryGetValue(id, out var mg) ? mg + glow : glow;
+                    }
+
+                    // a die is thousands of times brighter than what it lights: drawn so, every LED is white. Its own face is drawn
+                    // no brighter than its brightest colour reaches white, so a red one is red; what it lights keeps all its light
+                    foreach (var key in _glow.Keys.ToList()) _glow[key] = Shown(_glow[key]);
+                    foreach (var key in _meshGlow.Keys.ToList()) _meshGlow[key] = Shown(_meshGlow[key]);
+                }
+            }
         }
+
+        /// <summary>
+        /// [bas-isik] The colour a lit die is drawn in: a coloured LED's light is one narrow band of the spectrum, purer than any colour
+        /// the display shows, so its most saturated version; a white LED's or a bulb's, spread over the spectrum, as it is.
+        /// </summary>
+        private static Rgb Pure(in Lamp lamp)
+        {
+            var c = lamp.Colour;
+            double most = Math.Max(c.R, Math.Max(c.G, c.B)), least = Math.Min(c.R, Math.Min(c.G, c.B));
+            if (lamp.Emitter.Device is not RobotTwin.CoreSim.Analog.Devices.Led || most - least < 0.4 * most) return c;
+            var pure = new Rgb(c.R - least, c.G - least, c.B - least);
+            return pure.Light > 1e-9 ? pure * (1 / pure.Light) : c;
+        }
+
+        /// <summary>[bas-isik] A glow as bright as it is drawn: its brightest colour at most where the display's tones reach white.</summary>
+        private static Rgb Shown(Rgb glow)
+        {
+            double most = Math.Max(glow.R, Math.Max(glow.G, glow.B));
+            return most > GlowMost ? glow * (GlowMost / most) : glow;
+        }
+
+        /// <summary>Where the display's tones (ACES) give 80 % of white: brighter, a die's other colours would whiten it too.</summary>
+        private const double GlowMost = 1;
+
+        /// <summary>[bas-isik] The daylight on an open floor at full day: the sky over it as the picture gathers it, and the sun on it.</summary>
+        private double FloorDaylight(Vec3 sun)
+        {
+            const int n = 512;
+            double sum = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double u = (i + 0.5) / n, phi = 2 * Math.PI * i * 0.6180339887498949, r = Math.Sqrt(u);
+                sum += Open(new Vec3(r * Math.Cos(phi), r * Math.Sin(phi), Math.Sqrt(Math.Max(0, 1 - u)))).Light;
+            }
+
+            return Math.PI * sum / n + Sun.Light * Math.Max(0, sun.Z);
+        }
+
+        /// <summary>The sun's light as the room has it.</summary>
+        private Rgb Day => _day == 1 ? Sun : Sun * _day;
 
         private static Look LookOf(WorldObject? o, (double R, double G, double B) colour)
         {
@@ -174,8 +279,11 @@ namespace RobotTwin.CoreSim.Automation
 
         private static Rgb Linear((double R, double G, double B) c) => new Rgb(Linear(Math.Max(0, Math.Min(1, c.R))), Linear(Math.Max(0, Math.Min(1, c.G))), Linear(Math.Max(0, Math.Min(1, c.B))));
 
-        /// <summary>The sky's light from a direction: paler at the horizon, the ground's own below it.</summary>
-        internal Rgb Sky(Vec3 d)
+        /// <summary>The sky's light from a direction as the room has it.</summary>
+        internal Rgb Sky(Vec3 d) => _day == 1 ? Open(d) : Open(d) * _day;
+
+        /// <summary>The sky's light from a direction at full day: paler at the horizon, the ground's own below it.</summary>
+        private Rgb Open(Vec3 d)
         {
             if (EvenSky is { } even) return even;
             if (d.Z < 0) return new Rgb(0.20, 0.19, 0.18);
@@ -369,7 +477,7 @@ namespace RobotTwin.CoreSim.Automation
                     double through = Math.Exp(-e * step), lit = 0, depth = -Math.Log(Math.Max(1e-6, sun)), strong = 1;
                     for (int o = 0; o < 3; o++, strong *= 0.5) lit += strong * Math.Exp(-depth * strong) * (o == 0 ? 0.8 * Ahead(cos, 0.85) + 0.2 / (4 * Math.PI) : Ahead(cos, 0.85 * strong));
                     double share = left * (1 - through);
-                    sent += (Sun * lit + sky * (0.35 + 0.65 * open)) * share;
+                    sent += (Day * lit + sky * (0.35 + 0.65 * open)) * share;
                     left *= through;
                 }
             }
@@ -403,7 +511,8 @@ namespace RobotTwin.CoreSim.Automation
             irradiance = albedo = sheen = mirrored = default;
             var n = s.Normal.Dot(dir) < -1e-3 ? s.Normal : s.Face;
             double nv = Math.Max(1e-3, -n.Dot(dir));
-            if (s.Clear > 0) return Through(s, dir, n, nv, depth, ref dice);
+            var glow = Glow(s);   // [bas-isik] a lit LED or bulb
+            if (s.Clear > 0) return Through(s, dir, n, nv, depth, ref dice) + glow;
             double f0d = Math.Pow((s.Index - 1) / (s.Index + 1), 2);
             var f0 = new Rgb(f0d, f0d, f0d) * (1 - s.Metal) + s.Colour * s.Metal;
             albedo = s.Colour * (1 - s.Metal);
@@ -417,16 +526,17 @@ namespace RobotTwin.CoreSim.Automation
             if (nl > 0 && s.Face.Dot(l) > 0)
             {
                 double seen = SunSeen(above, l);
-                if (seen > 0)
-                {
-                    var h = (l - dir).Normalized();
-                    double nh = Math.Max(0, n.Dot(h)), vh = Math.Max(0, -h.Dot(dir)), a2 = a * a, d = nh * nh * (a2 - 1) + 1;
-                    double k = (a + 1) * (a + 1) / 8, dg = a2 / (Math.PI * d * d) * (nv / (nv * (1 - k) + k)) * (nl / (nl * (1 - k) + k)) / (4 * nv * nl + 1e-4);
-                    double p = Math.Pow(1 - vh, 5);
-                    var f = new Rgb(f0.R + (1 - f0.R) * p, f0.G + (1 - f0.G) * p, f0.B + (1 - f0.B) * p);
-                    var diffuse = new Rgb((1 - f.R) * albedo.R, (1 - f.G) * albedo.G, (1 - f.B) * albedo.B) * (1 / Math.PI);
-                    light += (diffuse + f * dg) * Sun * (nl * seen);
-                }
+                if (seen > 0) light += Reflected(n, dir, l, nv, nl, a, f0, albedo) * Day * (nl * seen);
+            }
+
+            // [bas-isik] the world's lamps: each one's light at the point, as far as nothing stands between
+            foreach (var lamp in _lamps)
+            {
+                if (!Toward(lamp, s.Point, out var to, out double e, out double reach)) continue;
+                double nlamp = n.Dot(to);
+                if (nlamp <= 0 || s.Face.Dot(to) <= 0) continue;
+                double through = LampSeen(above, to, reach, lamp);
+                if (through > 0) light += Reflected(n, dir, to, nv, nlamp, a, f0, albedo) * lamp.Colour * (e * nlamp * through);
             }
 
             // what it mirrors (Karis' fit of the share a rough surface sends back)
@@ -466,7 +576,67 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             irradiance *= 1.0 / rays;
-            return light;
+            return light + glow;
+        }
+
+        private Rgb Glow(in Surface s) =>
+            s.Body != null && _glow.TryGetValue(s.Body, out var g) ? g : s.Mesh != null && _meshGlow.Count > 0 && _meshGlow.TryGetValue(s.Mesh.Key, out var m) ? m : default;
+
+        /// <summary>What a surface sends back toward the eye of light coming from <paramref name="l"/>, per unit of irradiance (diffuse and GGX).</summary>
+        private static Rgb Reflected(Vec3 n, Vec3 dir, Vec3 l, double nv, double nl, double a, Rgb f0, Rgb albedo)
+        {
+            var h = (l - dir).Normalized();
+            double nh = Math.Max(0, n.Dot(h)), vh = Math.Max(0, -h.Dot(dir)), a2 = a * a, d = nh * nh * (a2 - 1) + 1;
+            double k = (a + 1) * (a + 1) / 8, dg = a2 / (Math.PI * d * d) * (nv / (nv * (1 - k) + k)) * (nl / (nl * (1 - k) + k)) / (4 * nv * nl + 1e-4);
+            double p = Math.Pow(1 - vh, 5);
+            var f = new Rgb(f0.R + (1 - f0.R) * p, f0.G + (1 - f0.G) * p, f0.B + (1 - f0.B) * p);
+            var diffuse = new Rgb((1 - f.R) * albedo.R, (1 - f.G) * albedo.G, (1 - f.B) * albedo.B) * (1 / Math.PI);
+            return diffuse + f * dg;
+        }
+
+        /// <summary>
+        /// [bas-isik] A lamp's light at a point: the way to it, the irradiance it gives a face turned to it (the picture's measure),
+        /// and how far a shadow ray goes. A point's or a spot's intensity over the distance squared within its reach; a directional
+        /// light's lux along its rays.
+        /// </summary>
+        private bool Toward(in Lamp lamp, Vec3 at, out Vec3 to, out double irradiance, out double reach)
+        {
+            if (lamp.Emitter.Kind == SceneKind.Directional)
+            {
+                (to, irradiance, reach) = (-lamp.Axis, lamp.Flux * _perLux, 50);
+                return irradiance > 0;
+            }
+
+            var v = lamp.Position - at;
+            double d = v.Length;
+            to = d > 1e-9 ? v / d : Vec3.UnitZ;
+            reach = d;
+            irradiance = 0;
+            if (d < 1e-4) return false;
+            double perLumen = lamp.Emitter.IntensityPerLumen(-to.Dot(lamp.Axis));
+            // (closer than 5 mm a die is no point: the sensors take it so too)
+            irradiance = lamp.Flux * perLumen / Math.Max(d * d, 2.5e-5) * lamp.Emitter.Window(d) * _perLux;
+            return irradiance > 0;
+        }
+
+        /// <summary>[bas-isik] How much of a lamp a point sees: 1, the share clear things on the way let through, or none; the lamp's own body does not shade it.</summary>
+        private double LampSeen(Vec3 from, Vec3 dir, double reach, in Lamp lamp)
+        {
+            double share = 1;
+            SceneBody? past = lamp.Body;
+            VisualSurface? pastMesh = null;
+            for (int i = 0; i < 4; i++)
+            {
+                if (!Cast(from, dir, reach, past, pastMesh, out var s) || s.Distance >= reach - 1e-4) return share;
+                if (s.Body != null && ReferenceEquals(s.Body, lamp.Body) || s.Mesh != null && string.Equals(s.Mesh.Key, lamp.Object, StringComparison.OrdinalIgnoreCase)) return share;
+                if (!(s.Clear > 0)) return 0;
+                share *= s.Clear;
+                (past, pastMesh) = (s.Body, s.Mesh);
+                reach -= s.Distance;
+                from = s.Point;
+            }
+
+            return share;
         }
 
         /// <summary>The light that comes to a matt surface from a direction: the sky's, or what a thing there sends on (the sun on it and the sky over it, no further).</summary>
@@ -476,8 +646,18 @@ namespace RobotTwin.CoreSim.Automation
             if (s.Clear > 0) return Sky(d) * s.Clear;
             double nl = s.Face.Dot(_sun);
             var got = Sky(s.Face) * 0.55;
-            if (nl > 0 && SunSeen(s.Point + s.Face * 1e-4, _sun) is var seen && seen > 0) got += Sun * (nl * seen / Math.PI);
-            return s.Colour * got;
+            if (nl > 0 && SunSeen(s.Point + s.Face * 1e-4, _sun) is var seen && seen > 0) got += Day * (nl * seen / Math.PI);
+            foreach (var lamp in _lamps)
+            {
+                // [bas-isik] what a lamp lights there sends on too, where it is worth a ray (a thousandth of the daylight)
+                if (!Toward(lamp, s.Point, out var to, out double e, out double reach)) continue;
+                double cos = s.Face.Dot(to);
+                if (cos <= 0 || e * cos < 1e-3 * _perLux * 400) continue;
+                double through = LampSeen(s.Point + s.Face * 1e-4, to, reach, lamp);
+                if (through > 0) got += lamp.Colour * (e * cos * through / Math.PI);
+            }
+
+            return s.Colour * got;   // (a lit LED seen here sends nothing more: its light came straight from it above)
         }
 
         /// <summary>A facet's normal about <paramref name="n"/>, GGX's spread of roughness <paramref name="a"/>.</summary>
@@ -499,7 +679,7 @@ namespace RobotTwin.CoreSim.Automation
             // the sun's glint on it
             var h = (_sun - dir).Normalized();
             double glint = Math.Pow(Math.Max(0, n.Dot(h)), 1500) * 40;
-            if (glint > 1e-3 && SunSeen(above, _sun) > 0) back += Sun * glint;
+            if (glint > 1e-3 && SunSeen(above, _sun) > 0) back += Day * glint;
             // into it, bent, and out again where it leaves a solid (water's far side is its floor: the ray goes on from there)
             var bent = Bend(dir, n, 1 / s.Index, out _);
             var from = s.Point - s.Face * 1e-4;
