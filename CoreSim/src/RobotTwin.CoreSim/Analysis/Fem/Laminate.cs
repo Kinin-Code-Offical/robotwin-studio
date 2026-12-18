@@ -27,6 +27,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public double Nu12 { get; init; }
         public double G12 { get; init; }
 
+        /// <summary>[kompozit-2] Transverse shear moduli, across the ply's thickness: G13 in the fibres' plane (G12 when not given) and G23 across them (E2 / 2.9, a ν23 of 0.45, when not given).</summary>
+        public double G13 { get; init; }
+
+        public double G23 { get; init; }
+
+        internal double ShearAlong => G13 > 0 ? G13 : G12;
+
+        internal double ShearAcross => G23 > 0 ? G23 : E2 / 2.9;
+
         /// <summary>Tensile and compressive strengths along (X) and across (Y) the fibres, and in-plane shear strength S (Pa, all positive).</summary>
         public double Xt { get; init; }
         public double Xc { get; init; }
@@ -139,6 +148,27 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             return abd;
+        }
+
+        /// <summary>
+        /// [kompozit-2] The transverse shear stiffness (N/m) of first-order shear deformation: [A44 A45; A45 A55] for (γyz, γxz),
+        /// k·Σ Q̄ₛ·t with the shear correction k = 5/6; a ply's Q̄44 = G23·c² + G13·s², Q̄55 = G13·c² + G23·s², Q̄45 = (G13 − G23)·c·s.
+        /// </summary>
+        public double[,] TransverseShear()
+        {
+            var a = new double[2, 2];
+            foreach (var (m, angle, t) in Plies)
+            {
+                double th = angle * Math.PI / 180, c = Math.Cos(th), s = Math.Sin(th), g13 = m.ShearAlong, g23 = m.ShearAcross;
+                a[0, 0] += (g23 * c * c + g13 * s * s) * t;
+                a[1, 1] += (g13 * c * c + g23 * s * s) * t;
+                a[0, 1] += (g13 - g23) * c * s * t;
+            }
+
+            a[1, 0] = a[0, 1];
+            for (int i = 0; i < 2; i++)
+                for (int j = 0; j < 2; j++) a[i, j] *= 5.0 / 6;
+            return a;
         }
 
         /// <summary>The midplane strains and curvatures (ε⁰x, ε⁰y, γ⁰xy, κx, κy, κxy) under N (N/m) and M (N·m/m).</summary>

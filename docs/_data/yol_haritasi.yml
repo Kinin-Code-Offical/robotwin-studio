@@ -6873,8 +6873,9 @@ asamalar:
     alan: Fizik
     oncelik: P2
     kim: Test ve API oturumu
-    durum: yapilacak
-    not: '0.14''teki kompozit''in devamı (7 Aralık). 0.14''te: katman ayrılması, part.laminate ve Laminat paneli. Tasarım (18 Aralık): docs/gelistirici/tasarim/kompozit-2.md'
+    durum: kismen
+    tarih: 2026-12-18
+    not: '0.14''teki kompozit''in devamı (7 Aralık). Tasarım: docs/gelistirici/tasarim/kompozit-2.md. Yapıldı: laminat kabuk eleman (Analysis/Fem/LaminateShell.cs; FSDT, MITC4 kayma, bantlı Cholesky). Basit mesnetli çapraz katlı plaklar Navier çözümüne a/h = 5…1000''de %0,31 içinde (ince plakta kilitlenme yok; [0/90/90/0] a/h = 10''da normalize çökme 0,6627), serbest şeritte çekme ve moment CLT''nin şekil değiştirmesini 1e-11, katman gerilmelerini 1e-10 içinde veriyor; 16 × 16 panel 10 ms. Kalan: kohezif ara yüz, part.laminate''e bağlanması.'
   - id: rulman-asinma-2
     baslik: 'Stribeck geçişi eklem sürtünmesinde'
     ayrinti: 'Yağlamanın Stribeck geçişinin eklemlerin sürtünmesine bağlanması.'
