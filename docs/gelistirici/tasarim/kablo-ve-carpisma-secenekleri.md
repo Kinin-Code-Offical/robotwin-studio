@@ -171,6 +171,22 @@ kaydırmanın nedeni). Tekerler dönerken araç ön tekerlerin gösterdiği vira
 bağlantıdır: iki mafsal, arka aksın ortasına bakan kollar ve rot; dış teker dört çubuk geometrisine 0,0000° ile uyuyor (iç teker
 30° iken dış 24,16°; tek merkezli dönüş koşulundan 1,74° uzak, yamuğun kendi hatası).
 
+## Son ölçüm (18 Aralık, `58cb0d08`)
+
+Başsız, kullanıcının dosyalarının kopyalarında, yazılım ve devre açık; benzetilen süre / geçen süre:
+
+| Evre | Kapılı dünya (53 gövde) | Kablolu dünya (364 gövde), kablolar halat | yalnız elektrik | hızlı kip |
+|---|---|---|---|---|
+| Boşta | 3,0–3,1× | 1,14× | 1,23× | 1,5× |
+| Tam gaz (15,1 / 14,6 km/sa) | 1,96× | 0,71× | 0,89× | 0,90× |
+| Yarım gaz, sağa ve sola dönüş | 1,10× / 1,06× | 0,51× / 0,50× | 0,61× / 0,60× | 0,80× |
+| Gaz 0 (araç duruyor) | 1,89× | 0,75× | 0,89× | 0,96× |
+
+Yükleme: kapılı dünya 3,7 s, kablolu dünya 6,3 s. Kayışla direksiyon, taklit eklemli sürüme göre: boşta %13, tam gazda %17,
+dönüşlerde %15–16, gaz bırakılıp durulan evrede %30 daha uzun (bütün evrelerin toplamında %19). Duruş evresindeki fark bilinen
+açık maddedir: bağlı (dişli, kayış) eklemler dururken tutulmuyor (`PhysicsScene.HeldJoints`: "geared or belted … is never held"),
+kayışlı aracın eklem zinciri bu yüzden daha uzun kalıyor.
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.
