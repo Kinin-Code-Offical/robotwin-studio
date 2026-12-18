@@ -161,6 +161,16 @@ robotun bağlantıları, tanım `<selfCollide>` ile istemedikçe birbirine çarp
 yazar; seçenek `UrdfImportOptions.SelfCollide`, API'de `add_urdf` `self_collide`). Sonuç: ilk yarım saniye 0,70×, sonra 1,7×,
 3,2× ve yerleşince 10× gerçek zaman; sağ ön kapı 0,00°.
 
+Sürüş gerçekçiliği (yanal kayma, yaylı süspansiyon, Ackermann): motorun bunlar için ayrı bir modeli yok, gerek de yok; üçü de
+var olan parçalardan çıkıyor ve araç düzeyinde kapalı biçimleriyle sınandı (`CarHandlingTests`, kullanıcının kuracağı gibi
+gövde + göbek + teker + eklem). Yaylı göbekler (kızak eklemi + yay): gövde 4,914 mm çöküyor (m·g/4k = 4,905) ve 140,6 ms'de bir
+yaylanıyor (2π√(m/4k) = 140,5). Kilitli tekerler hangi yöne kayarsa kaysın aynı tutunuyor: 1 m/s'den ileri, yana ve 45° çapraz
+70,5 mm (μ 0,723; sürtünme karesi olsaydı çaprazda %71'inde dururdu). Arka tekerler kilitliyken araç yön kararsız: yoluna 10°
+yan gönderilince 51°'ye kadar açılıyor; ön tekerler kilitliyken 0°'ye düzeliyor (ders kitabı sonucu, el freniyle kuyruk
+kaydırmanın nedeni). Tekerler dönerken araç ön tekerlerin gösterdiği virajı %7 geniş alıyor (1,52 / 1,64 rad/m). Ackermann bir
+bağlantıdır: iki mafsal, arka aksın ortasına bakan kollar ve rot; dış teker dört çubuk geometrisine 0,0000° ile uyuyor (iç teker
+30° iken dış 24,16°; tek merkezli dönüş koşulundan 1,74° uzak, yamuğun kendi hatası).
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.
