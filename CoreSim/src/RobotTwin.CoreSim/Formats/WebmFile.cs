@@ -7,8 +7,9 @@ namespace RobotTwin.CoreSim.Formats
 {
     /// <summary>
     /// [video-cikti] A WebM film (Matroska with one VP8 video track, a key picture every two seconds), written as it is made: the header, then a cluster of pictures a
-    /// second; no picture is kept past its cluster. Its length and the segment's size are written into the header at the end where
-    /// the stream can go back; else they are left "unknown", as a live stream has them.
+    /// second and at every key picture; no picture is kept past its cluster. Where the stream can go back, the end writes its length,
+    /// the segment's size and an index of where its key pictures are (Cues, found through a SeekHead at its start: a player seeks
+    /// by them); else they are left out, as a live stream has them.
     /// </summary>
     public sealed class WebmFile : IFilmWriter
     {
@@ -17,7 +18,11 @@ namespace RobotTwin.CoreSim.Formats
         private readonly bool _own;
         private readonly double _fps;
         private readonly List<(long Ms, byte[] Frame, bool Key)> _cluster = new List<(long, byte[], bool)>();
-        private long _segmentData = -1, _durationAt = -1, _clusterMs;
+        private long _segmentData = -1, _durationAt = -1, _clusterMs, _seekAt = -1, _infoAt = -1, _tracksAt = -1;
+        private readonly List<(long Ms, long At)> _cues = new List<(long, long)>();
+
+        /// <summary>The room kept at the segment's start for its SeekHead (a Void until the end).</summary>
+        private const int SeekRoom = 96;
         private int _frames;
         private bool _done;
 
@@ -42,9 +47,9 @@ namespace RobotTwin.CoreSim.Formats
         {
             if (_done) throw new InvalidOperationException("the file is closed");
             long ms = (long)Math.Round(_frames * 1000 / _fps);
-            if (_cluster.Count > 0 && ms - _clusterMs >= 1000) Flush();
-            if (_cluster.Count == 0) _clusterMs = ms;
             var frame = _encoder.Encode(rgb, out bool key);
+            if (_cluster.Count > 0 && (ms - _clusterMs >= 1000 || key)) Flush();
+            if (_cluster.Count == 0) _clusterMs = ms;
             _cluster.Add((ms, frame, key));
             _frames++;
         }
@@ -57,7 +62,42 @@ namespace RobotTwin.CoreSim.Formats
             Flush();
             if (_out.CanSeek && _segmentData >= 0)
             {
+                // the index of the clusters a key picture begins, and where the parts are, in the room kept for it
+                long cuesAt = _out.Position - _segmentData;
+                Write(_out, 0x1C53BB6B, Element(cues =>
+                {
+                    foreach (var (ms, at) in _cues)
+                        Write(cues, 0xBB, Element(point =>
+                        {
+                            Uint(point, 0xB3, (ulong)ms);
+                            Write(point, 0xB7, Element(where =>
+                            {
+                                Uint(where, 0xF7, 1);
+                                Uint(where, 0xF1, (ulong)at);
+                            }));
+                        }));
+                }));
                 long end = _out.Position;
+                var seek = Element(s => Write(s, 0x114D9B74, Element(head =>
+                {
+                    foreach (var (id, at) in new[] { (0x1549A966u, _infoAt), (0x1654AE6Bu, _tracksAt), (0x1C53BB6Bu, cuesAt) })
+                        Write(head, 0x4DBB, Element(one =>
+                        {
+                            Id(one, 0x53AB);
+                            Size(one, 4, 0);
+                            for (int i = 3; i >= 0; i--) one.WriteByte((byte)(id >> (8 * i)));
+                            Uint(one, 0x53AC, (ulong)at);
+                        }));
+                })));
+                int left = SeekRoom - (int)seek.Length;
+                if (left >= 2)
+                {
+                    _out.Position = _seekAt;
+                    seek.Position = 0;
+                    seek.CopyTo(_out);
+                    Void(_out, left);
+                }
+
                 _out.Position = _segmentData - 8;
                 Size(_out, end - _segmentData, 8);
                 _out.Position = _durationAt;
@@ -93,6 +133,11 @@ namespace RobotTwin.CoreSim.Formats
             Id(_out, 0x18538067);            // the segment: its size once known
             Size(_out, -1, 8);
             _segmentData = _out.CanSeek ? _out.Position : -1;
+            if (_out.CanSeek)
+            {
+                _seekAt = _out.Position;      // room for the SeekHead, written at the end
+                Void(_out, SeekRoom);
+            }
             var info = new MemoryStream();
             Uint(info, 0x2AD7B1, 1000000);    // times in milliseconds
             Id(info, 0x4489);                 // its length (ms), a double, once known
@@ -101,11 +146,13 @@ namespace RobotTwin.CoreSim.Formats
             info.Write(new byte[8], 0, 8);
             Text(info, 0x4D80, "RobotWin Studio");
             Text(info, 0x5741, "RobotWin Studio");
+            if (_out.CanSeek) _infoAt = _out.Position - _segmentData;
             Id(_out, 0x1549A966);
             Size(_out, info.Length, 8);
             if (_out.CanSeek) _durationAt = _out.Position + durationInInfo;
             info.Position = 0;
             info.CopyTo(_out);
+            if (_out.CanSeek) _tracksAt = _out.Position - _segmentData;
             Write(_out, 0x1654AE6B, Element(tracks => Write(tracks, 0xAE, Element(t =>
             {
                 Uint(t, 0xD7, 1);            // track number
@@ -126,6 +173,7 @@ namespace RobotTwin.CoreSim.Formats
         private void Flush()
         {
             if (_cluster.Count == 0) return;
+            if (_out.CanSeek && _cluster[0].Key) _cues.Add((_clusterMs, _out.Position - _segmentData));
             Write(_out, 0x1F43B675, Element(c =>
             {
                 Uint(c, 0xE7, (ulong)_clusterMs);
@@ -145,6 +193,22 @@ namespace RobotTwin.CoreSim.Formats
         }
 
         // ------------------------------------------------------------------ EBML
+
+        /// <summary>A Void element of <paramref name="bytes"/> in all (≥ 2), its body zeros.</summary>
+        private static void Void(Stream s, int bytes)
+        {
+            s.WriteByte(0xEC);
+            int body = bytes - 2;
+            if (body > 126)
+            {
+                body = bytes - 3;
+                s.WriteByte((byte)(0x40 | body >> 8));
+                s.WriteByte((byte)body);
+            }
+            else s.WriteByte((byte)(0x80 | body));
+
+            for (int i = 0; i < body; i++) s.WriteByte(0);
+        }
 
         private static MemoryStream Element(Action<MemoryStream> fill)
         {

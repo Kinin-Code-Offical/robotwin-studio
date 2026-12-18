@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Tests
     /// [video-cikti] WebM films of VP8. The encoder's films were decoded by an independent decoder (ffmpeg 9.1's VP8): 1872 pictures
     /// of 80 random films (noise, waves, a moving ball; 2 to 200 pixels a side, odd and even; every quality; up to 60 pictures, the
     /// ones coded from the last as well as the key ones) came out as the encoder says a decoder has them, to the bit. The films here
-    /// are three of them, and their bytes and pictures are what that decoder was shown and gave.
+    /// are three of them: their frames (the blocks' bytes) and pictures are what that decoder was shown and gave.
     /// </summary>
     public class WebmFileTests
     {
@@ -57,9 +57,9 @@ namespace RobotTwin.CoreSim.Tests
         private static string Hash(byte[] b) => Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant();
 
         [Theory]
-        [InlineData("noise", 162, 98, 70, 24, "ece4da3fc85d3b7c60404825b15014bef4634ade9b9e81368e13ed9bfa1baa9f", "6b66bd8a731775a4e75ca31b8c3cfc516e14b5951b92e6cee43b9be85561332c")]
-        [InlineData("waves", 50, 34, 95, 5, "2f1e3187903c7b05feb7bc11e681ef27a379c74785e54c55c60c86413c001e65", "596039ce7bf6030ea443157efd88f60e7ca7a5fa9e9e5ef730f31515b52fdc2a")]
-        [InlineData("ball", 130, 66, 30, 12, "3d6965b4ca0d8bc3b6eec262ddd7f67ed771e3bca465b7430597eb7661ba280b", "15d7a529ef1c476703dc785db7ceb322f8ed0fbcd7159df226d2bacb2f4d8089")]
+        [InlineData("noise", 162, 98, 70, 24, "c75694b13aef67d77138e5c4fbec93b3287abda9347119233f895992869a0f4a", "6b66bd8a731775a4e75ca31b8c3cfc516e14b5951b92e6cee43b9be85561332c")]
+        [InlineData("waves", 50, 34, 95, 5, "d65fd4ddcff0454637ca4211f7ace28e4ac30bc1f77b237cbd754e11c2241923", "596039ce7bf6030ea443157efd88f60e7ca7a5fa9e9e5ef730f31515b52fdc2a")]
+        [InlineData("ball", 130, 66, 30, 12, "671226e8bf85d04b65f2d8ba53c3d021572aef6df274ad8c6cb7655de9ec3082", "15d7a529ef1c476703dc785db7ceb322f8ed0fbcd7159df226d2bacb2f4d8089")]
         public void AFilmsBytesAreTheOnesADecoderTook(string kind, int w, int h, int quality, int pictures, string bytes, string decoded)
         {
             using var file = new MemoryStream();
@@ -86,8 +86,32 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             if (kind != "noise") Assert.True(psnr > (quality >= 70 ? 38 : 26), $"{psnr:F1} dB");
-            Assert.Equal(bytes, Hash(file.ToArray()));
+            _out.WriteLine($"frames {Hash(Frames(file.ToArray()))}");
+            Assert.Equal(bytes, Hash(Frames(file.ToArray())));
             Assert.Equal(decoded, Hash(seen.ToArray()));
+        }
+
+        /// <summary>The VP8 frames a film's blocks carry, one after the other: what a decoder is given of it.</summary>
+        private static byte[] Frames(byte[] b)
+        {
+            var all = new MemoryStream();
+            var head = Element(b, 0);
+            var segment = Element(b, head.Body + (int)head.Size);
+            for (int at = segment.Body; at < b.Length;)
+            {
+                var e = Element(b, at);
+                if (e.Id == 0x1F43B675)
+                    for (int i = e.Body; i < e.Body + e.Size;)
+                    {
+                        var f = Element(b, i);
+                        if (f.Id == 0xA3) all.Write(b, f.Body + 4, (int)f.Size - 4);
+                        i = f.Body + (int)f.Size;
+                    }
+
+                at = e.Body + (int)e.Size;
+            }
+
+            return all.ToArray();
         }
 
         /// <summary>One EBML element: its ID, where its body starts and how long it is (−1: to the end).</summary>
@@ -112,8 +136,9 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// The file is an EBML header naming webm, then one segment that fills the rest: its info (milliseconds, the film's length),
-        /// one VP8 track of the film's size and rate, and clusters of a second each whose blocks are the pictures, a key picture every two seconds.
+        /// The file is an EBML header naming webm, then one segment that fills the rest: a SeekHead saying where its parts are, its
+        /// info (milliseconds, the film's length), one VP8 track of the film's size and rate, clusters of a second each (and one at
+        /// every key picture) whose blocks are the pictures, a key picture every two seconds, and the cues of the key pictures.
         /// </summary>
         [Fact]
         public void TheFileIsOneSegmentOfAVp8TrackAndClustersOfASecond()
@@ -175,9 +200,62 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"{b.Length} bytes: {clusters} clusters, {blocks} pictures, {duration} ms");
-            Assert.Equal(new uint[] { 0x1549A966, 0x1654AE6B }, seen.Take(2));
+            Assert.Equal(new uint[] { 0x114D9B74, 0xEC, 0x1549A966, 0x1654AE6B }, seen.Take(4));   // the SeekHead in its room, what is left of it
+            Assert.Equal(0x1C53BB6Bu, seen.Last());
+            // the SeekHead says where the info, the tracks and the cues are; each cue is a cluster that begins with a key picture
+            var place = new Dictionary<uint, long>();
+            var seekHead = Element(b, segment.Body);
+            for (int i = seekHead.Body; i < seekHead.Body + seekHead.Size;)
+            {
+                var entry = Element(b, i);
+                uint id = 0;
+                long position = 0;
+                for (int j = entry.Body; j < entry.Body + entry.Size;)
+                {
+                    var f = Element(b, j);
+                    if (f.Id == 0x53AB) for (int k = 0; k < f.Size; k++) id = id << 8 | b[f.Body + k];
+                    if (f.Id == 0x53AC) for (int k = 0; k < f.Size; k++) position = position << 8 | b[f.Body + k];
+                    j = f.Body + (int)f.Size;
+                }
+
+                place[id] = position;
+                i = entry.Body + (int)entry.Size;
+            }
+
+            foreach (var id in new uint[] { 0x1549A966, 0x1654AE6B, 0x1C53BB6B }) Assert.Equal(id, Element(b, segment.Body + (int)place[id]).Id);
+            var cues = Element(b, segment.Body + (int)place[0x1C53BB6B]);
+            var keys = new List<long>();
+            for (int i = cues.Body; i < cues.Body + cues.Size;)
+            {
+                var point = Element(b, i);
+                long time = -1, cluster = -1;
+                for (int j = point.Body; j < point.Body + point.Size;)
+                {
+                    var f = Element(b, j);
+                    if (f.Id == 0xB3) for (int k = 0; k < f.Size; k++) time = (time < 0 ? 0 : time) << 8 | b[f.Body + k];
+                    if (f.Id == 0xB7)
+                        for (int k = f.Body; k < f.Body + f.Size;)
+                        {
+                            var g = Element(b, k);
+                            if (g.Id == 0xF1) for (int q = 0; q < g.Size; q++) cluster = (cluster < 0 ? 0 : cluster) << 8 | b[g.Body + q];
+                            k = g.Body + (int)g.Size;
+                        }
+
+                    j = f.Body + (int)f.Size;
+                }
+
+                var c = Element(b, segment.Body + (int)cluster);
+                Assert.Equal(0x1F43B675u, c.Id);
+                var timecode = Element(b, c.Body);
+                var block = Element(b, timecode.Body + (int)timecode.Size);
+                Assert.Equal(0x80, b[block.Body + 3]);   // it begins with a key picture
+                keys.Add(time);
+                i = point.Body + (int)point.Size;
+            }
+
+            Assert.Equal(new long[] { 0, 2000 }, keys);   // 50 pictures, a key one every 48
             Assert.Equal(50, blocks);
-            Assert.Equal(3, clusters);   // 50 pictures at 24 a second
+            Assert.Equal(3, clusters);   // 50 pictures at 24 a second, the third beginning at the second key picture
             Assert.Equal(50 * 1000 / 24.0, duration, 6);
         }
 
