@@ -6488,6 +6488,7 @@ asamalar:
     oncelik: P2
     kim: Ana oturum
     durum: yapilacak
+    not: 'Tasarım yazıldı (18 Aralık): köprünün Linux derlemesi; adımlar ve ölçütler docs/gelistirici/tasarim/step-okuma.md'
   - id: step-dis
     baslik: 'Diş ve dişli yanağının STEP dosyasında eğri yüzeyle yazılması'
     ayrinti: 'Vida dişi ve evolvent yanak STEP dosyasına düz parçalarla yazılıyor: sekiz M6 dişli delikli bir levha 12 878 yüz ve 14 MB tutuyor. Helis ve evolvent yüzeyler B-spline olarak yazılırsa dosya çok küçülür ve yüzey tam olur.'
