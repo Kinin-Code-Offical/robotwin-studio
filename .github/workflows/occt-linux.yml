@@ -1,0 +1,89 @@
+name: OCCT bridge for Linux
+
+# [step-okuma] The Open CASCADE bridge for STEP / IGES / BREP (libRobotWin.Occt.so and the OCCT toolkits it loads) built
+# on Linux from the same source and options as the Windows one (tools/scripts/build_occt.bat), for x64 and arm64. Every
+# library finds its neighbours through an RPATH of $ORIGIN, so the folder works wherever it is put. The result is uploaded
+# as an artifact; it goes into third_party/occt/linux-x64 and linux-arm64 by a commit, as the Windows builds went in.
+# Design: docs/gelistirici/tasarim/step-okuma.md
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/occt-linux.yml"
+      - "CoreSim/native/occt/rw_occt.cpp"
+
+permissions:
+  contents: read
+
+jobs:
+  occt:
+    name: OCCT bridge (Linux ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build g++ patchelf
+
+      - name: Open CASCADE V8_0_2 source
+        run: |
+          mkdir -p /tmp/o
+          curl -sSfL https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_2.tar.gz | tar xz -C /tmp/o
+          mv /tmp/o/OCCT-* /tmp/o/s
+
+      - name: The toolkits (the Windows build's options)
+        run: |
+          cmake -G Ninja -S /tmp/o/s -B /tmp/o/b -DCMAKE_BUILD_TYPE=Release -DBUILD_LIBRARY_TYPE=Shared -DBUILD_MODULE_Draw=OFF \
+            -DUSE_FREETYPE=OFF -DUSE_TK=OFF -DUSE_TCL=OFF -DUSE_OPENGL=OFF -DUSE_GLES2=OFF -DUSE_TBB=OFF \
+            -DUSE_VTK=OFF -DUSE_FREEIMAGE=OFF -DUSE_FFMPEG=OFF -DUSE_OPENVR=OFF -DUSE_RAPIDJSON=OFF -DUSE_DRACO=OFF \
+            -DUSE_MMGR_TYPE=NATIVE -DBUILD_DOC_Overview=OFF -DBUILD_USE_PCH=OFF
+          ninja -C /tmp/o/b TKDESTEP TKDEIGES TKMesh TKRWMesh
+
+      - name: The bridge, and the toolkits beside it
+        run: |
+          out=third_party/occt/linux-${{ matrix.arch }}
+          mkdir -p "$out"
+          lib=$(dirname "$(find /tmp/o/b -name 'libTKernel.so' | head -1)")
+          inc=$(dirname "$(find /tmp/o/b -name 'Standard.hxx' | head -1)")
+          echo "libraries in $lib, headers in $inc"
+          g++ -O2 -std=c++17 -fPIC -shared -DNDEBUG -I"$inc" CoreSim/native/occt/rw_occt.cpp -o "$out/libRobotWin.Occt.so" \
+            -L"$lib" -lTKernel -lTKMath -lTKBRep -lTKG2d -lTKG3d -lTKGeomBase -lTKTopAlgo -lTKMesh -lTKXSBase -lTKDESTEP \
+            -lTKDEIGES -lTKXCAF -lTKLCAF -lTKCAF -lTKCDF -lTKRWMesh -lTKDE -Wl,--no-undefined
+          for t in TKernel TKMath TKG2d TKG3d TKGeomBase TKBRep TKGeomAlgo TKTopAlgo TKPrim TKBO TKBool TKShHealing TKMesh \
+                   TKHLR TKService TKV3d TKCDF TKLCAF TKCAF TKVCAF TKXCAF TKXSBase TKDE TKDESTEP TKDEIGES TKRWMesh; do
+            so=$(readelf -d "$lib/lib$t.so" | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')
+            cp -L "$lib/lib$t.so" "$out/${so:-lib$t.so}"
+          done
+          for f in "$out"/*.so*; do patchelf --set-rpath '$ORIGIN' "$f"; done
+          ls -la "$out"
+
+      - name: The bridge loads and says its version
+        run: |
+          out=third_party/occt/linux-${{ matrix.arch }}
+          python3 - "$out/libRobotWin.Occt.so" <<'PY'
+          import ctypes, sys
+          bridge = ctypes.CDLL(sys.argv[1])
+          buffer = ctypes.create_string_buffer(64)
+          bridge.rw_occt_version(buffer, 64)
+          print("Open CASCADE", buffer.value.decode())
+          for name in ("rw_occt_read", "rw_occt_mesh", "rw_occt_free", "rw_occt_write_step"):
+              getattr(bridge, name)
+          PY
+          ldd "$out/libRobotWin.Occt.so" | grep -v "not found" || true
+          if ldd "$out/libRobotWin.Occt.so" | grep -q "not found"; then exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: occt-linux-${{ matrix.arch }}
+          path: third_party/occt/linux-${{ matrix.arch }}

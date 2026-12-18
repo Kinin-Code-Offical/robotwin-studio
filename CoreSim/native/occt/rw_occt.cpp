@@ -4,11 +4,17 @@
 // placements, colours), meshed with BRepMesh, and handed to RobotWin as triangles; a RobotWin triangle mesh is sewn
 // into a solid and written as STEP. Modelling, physics and drawing stay in RobotWin's own engines.
 //
-// Plain C entry points (P/Invoke from RobotTwin.CoreSim.Formats.OcctBridge). Lengths are millimetres.
+// Plain C entry points (P/Invoke from RobotTwin.CoreSim.Formats.OcctBridge). Lengths are millimetres. Paths come in as
+// UTF-16 (.NET's wide strings): wchar_t on Windows, char16_t on Linux (libRobotWin.Occt.so), the same bytes either way.
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+typedef wchar_t rw_char;
+#else
+typedef char16_t rw_char;
+#endif
 
 #include <cmath>
 #include <cstring>
@@ -47,7 +53,11 @@
 #include <XCAFDoc_ShapeTool.hxx>
 #include <XCAFPrs_DocumentExplorer.hxx>
 
+#ifdef _WIN32
 #define RW_API extern "C" __declspec(dllexport)
+#else
+#define RW_API extern "C" __attribute__((visibility("default")))
+#endif
 
 namespace
 {
@@ -60,25 +70,40 @@ struct Mesh
   int                        shapes  = 0;
 };
 
-std::string Utf8(const wchar_t* w)
+std::string Utf8(const rw_char* w)
 {
   if (w == nullptr) return std::string();
+#ifdef _WIN32
   int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
   std::string s(n > 0 ? n - 1 : 0, '\0');
   if (n > 1) WideCharToMultiByte(CP_UTF8, 0, w, -1, &s[0], n, nullptr, nullptr);
   return s;
+#else
+  std::string s;
+  for (const char16_t* p = w; *p; ++p)
+  {
+    unsigned int c = *p;
+    if (c >= 0xD800 && c < 0xDC00 && p[1] >= 0xDC00 && p[1] < 0xE000) c = 0x10000 + ((c - 0xD800) << 10) + (*++p - 0xDC00);
+    if (c < 0x80) s += (char)c;
+    else if (c < 0x800) { s += (char)(0xC0 | c >> 6); s += (char)(0x80 | (c & 0x3F)); }
+    else if (c < 0x10000) { s += (char)(0xE0 | c >> 12); s += (char)(0x80 | (c >> 6 & 0x3F)); s += (char)(0x80 | (c & 0x3F)); }
+    else { s += (char)(0xF0 | c >> 18); s += (char)(0x80 | (c >> 12 & 0x3F)); s += (char)(0x80 | (c >> 6 & 0x3F)); s += (char)(0x80 | (c & 0x3F)); }
+  }
+  return s;
+#endif
 }
 
-std::wstring Lower(const wchar_t* w)
+// A path's ending in lower case (its ASCII letters: the endings asked for are ASCII)
+std::string Lower(const std::string& u)
 {
-  std::wstring s(w ? w : L"");
-  for (auto& c : s) c = (wchar_t)towlower(c);
+  std::string s(u);
+  for (auto& c : s) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
   return s;
 }
 
-bool EndsWith(const std::wstring& s, const wchar_t* tail)
+bool EndsWith(const std::string& s, const char* tail)
 {
-  size_t n = wcslen(tail);
+  size_t n = strlen(tail);
   return s.size() >= n && s.compare(s.size() - n, n, tail) == 0;
 }
 
@@ -180,18 +205,18 @@ RW_API int rw_occt_version(char* buffer, int capacity)
 
 // Reads a STEP (.step/.stp), IGES (.iges/.igs) or BREP (.brep) file and meshes it. Returns a handle (free it with
 // rw_occt_free) or null with the reason in error. linear <= 0: the deflection follows each shape's size.
-RW_API void* rw_occt_read(const wchar_t* path, double linear, double angular, int* vertexCount, int* triangleCount,
+RW_API void* rw_occt_read(const rw_char* path, double linear, double angular, int* vertexCount, int* triangleCount,
                           int* colored, char* error, int errorCapacity)
 {
   Quiet();
   try
   {
-    std::wstring lower = Lower(path);
     std::string  file  = Utf8(path);
+    std::string  lower = Lower(file);
     occ::handle<TDocStd_Document> doc;
     XCAFApp_Application::GetApplication()->NewDocument("BinXCAF", doc);
     XCAFDoc_DocumentTool::SetLengthUnit(doc, 0.001);   // the document in millimetres: the readers convert into it
-    if (EndsWith(lower, L".step") || EndsWith(lower, L".stp"))
+    if (EndsWith(lower, ".step") || EndsWith(lower, ".stp"))
     {
       STEPCAFControl_Reader reader;
       reader.SetColorMode(true);
@@ -209,7 +234,7 @@ RW_API void* rw_occt_read(const wchar_t* path, double linear, double angular, in
         return nullptr;
       }
     }
-    else if (EndsWith(lower, L".iges") || EndsWith(lower, L".igs"))
+    else if (EndsWith(lower, ".iges") || EndsWith(lower, ".igs"))
     {
       IGESCAFControl_Reader reader;
       reader.SetColorMode(true);
@@ -226,7 +251,7 @@ RW_API void* rw_occt_read(const wchar_t* path, double linear, double angular, in
         return nullptr;
       }
     }
-    else if (EndsWith(lower, L".brep"))
+    else if (EndsWith(lower, ".brep"))
     {
       TopoDS_Shape shape;
       BRep_Builder builder;
@@ -288,7 +313,7 @@ RW_API void rw_occt_free(void* handle) { delete static_cast<Mesh*>(handle); }
 
 // Writes a triangle mesh (mm) as STEP AP214: the triangles sewn into a shell, closed into a solid when they close.
 // Returns 0, or -1 with the reason in error.
-RW_API int rw_occt_write_step(const wchar_t* path, const double* xyz, int vertexCount, const int* tri, int triangleCount,
+RW_API int rw_occt_write_step(const rw_char* path, const double* xyz, int vertexCount, const int* tri, int triangleCount,
                               char* error, int errorCapacity)
 {
   Quiet();

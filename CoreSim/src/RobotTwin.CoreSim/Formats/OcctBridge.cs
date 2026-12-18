@@ -12,12 +12,16 @@ namespace RobotTwin.CoreSim.Formats
     /// [occt] CAD exchange files through Open CASCADE Technology: STEP / IGES / BREP in (meshed, with assembly placements
     /// and colours), STEP out (a RobotWin mesh sewn into a solid). OCCT is only the file-format bridge; modelling, physics
     /// and drawing stay in RobotWin's own engines. The bridge lives in the app's <c>occt</c> folder (RobotWin.Occt.dll with
-    /// the OCCT toolkits it needs); without it, <see cref="Available"/> is false and callers say so.
+    /// the OCCT toolkits it needs; on Linux libRobotWin.Occt.so beside its toolkits, found through its RPATH of $ORIGIN,
+    /// [step-okuma]); without it, <see cref="Available"/> is false and callers say so.
     /// </summary>
     public static class OcctBridge
     {
         public const string FolderName = "occt";
         public const string DllName = "RobotWin.Occt.dll";
+
+        /// <summary>[step-okuma] The bridge's file on Linux.</summary>
+        public const string SoName = "libRobotWin.Occt.so";
 
         private static readonly List<string> Extra = new List<string>();
 
@@ -67,6 +71,17 @@ namespace RobotTwin.CoreSim.Formats
 
         private const uint LoadLibrarySearchDllLoadDir = 0x100, LoadLibrarySearchDefaultDirs = 0x1000;
 
+        [DllImport("libdl.so.2", CharSet = CharSet.Ansi)]
+        private static extern IntPtr dlopen(string path, int flags);
+
+        [DllImport("libdl.so.2", CharSet = CharSet.Ansi)]
+        private static extern IntPtr dlsym(IntPtr handle, string name);
+
+        [DllImport("libdl.so.2")]
+        private static extern IntPtr dlerror();
+
+        private const int RtldNow = 2;
+
         /// <summary>The bridge is installed and loads (STEP / IGES / BREP can be read, STEP written).</summary>
         public static bool Available
         {
@@ -114,27 +129,44 @@ namespace RobotTwin.CoreSim.Formats
             {
                 if (_tried) return;
                 _tried = true;
-                if (Environment.OSVersion.Platform != PlatformID.Win32NT)
+                bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+                bool linux = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
+                if (!windows && !linux)
                 {
-                    _loadError = "the Open CASCADE bridge is built for Windows";
+                    _loadError = "the Open CASCADE bridge is built for Windows and Linux";
                     return;
                 }
 
+                string name = windows ? DllName : SoName;
                 foreach (var folder in Folders())
                 {
-                    string dll = Path.Combine(folder, DllName);
+                    string dll = Path.Combine(folder, name);
                     if (!File.Exists(dll)) continue;
-                    // Its OCCT toolkits sit beside it: they load from the same folder.
-                    IntPtr module = LoadLibraryExW(Path.GetFullPath(dll), IntPtr.Zero, LoadLibrarySearchDllLoadDir | LoadLibrarySearchDefaultDirs);
-                    if (module == IntPtr.Zero)
+                    IntPtr module;
+                    if (windows)
                     {
-                        _loadError = $"{dll} did not load (Windows error {Marshal.GetLastWin32Error()})";
-                        continue;
+                        // Its OCCT toolkits sit beside it: they load from the same folder.
+                        module = LoadLibraryExW(Path.GetFullPath(dll), IntPtr.Zero, LoadLibrarySearchDllLoadDir | LoadLibrarySearchDefaultDirs);
+                        if (module == IntPtr.Zero)
+                        {
+                            _loadError = $"{dll} did not load (Windows error {Marshal.GetLastWin32Error()})";
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        // [step-okuma] its toolkits beside it, found through its RPATH ($ORIGIN)
+                        module = dlopen(Path.GetFullPath(dll), RtldNow);
+                        if (module == IntPtr.Zero)
+                        {
+                            _loadError = $"{dll} did not load ({Marshal.PtrToStringAnsi(dlerror()) ?? "dlopen"})";
+                            continue;
+                        }
                     }
 
-                    T? Fn<T>(string name) where T : class
+                    T? Fn<T>(string export) where T : class
                     {
-                        IntPtr p = GetProcAddress(module, name);
+                        IntPtr p = windows ? GetProcAddress(module, export) : dlsym(module, export);
                         return p == IntPtr.Zero ? null : Marshal.GetDelegateForFunctionPointer(p, typeof(T)) as T;
                     }
 
@@ -153,7 +185,7 @@ namespace RobotTwin.CoreSim.Formats
                     _loadError = $"{dll} lacks the bridge's functions";
                 }
 
-                _loadError ??= $"{DllName} is not in the app's '{FolderName}' folder";
+                _loadError ??= $"{name} is not in the app's '{FolderName}' folder";
             }
         }
 

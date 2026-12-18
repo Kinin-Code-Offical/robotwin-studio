@@ -21,11 +21,12 @@ kullanılan sürüm ve seçeneklerle Linux'ta da derlenir; iki platform aynı do
 ## Adımlar
 
 1. **Köprü kaynağı taşınabilir.** `rw_occt.cpp` yalnız yol dönüşümü için `windows.h` kullanıyor (`WideCharToMultiByte`).
-   Dışa açılan işlevler yolu UTF-8 (`const char*`) alır; Windows'taki geniş karakter girişi kalkar. Dışa açma makrosu
+   .NET geniş dizgileri her platformda UTF-16 geçirir: işlevler yolu Windows'ta `wchar_t`, Linux'ta `char16_t` olarak alır,
+   ikili arayüz aynı kalır ve depodaki Windows derlemesi yeniden derlenmeden çalışmayı sürdürür. Dışa açma makrosu
    Windows'ta `__declspec(dllexport)`, Linux'ta `__attribute__((visibility("default")))`.
 2. **Yükleyici iki platformda.** `OcctBridge` Windows'ta bugünkü gibi; Linux'ta `NativeLibrary.Load` ile
    `libRobotWin.Occt.so`. Köprü ve OCCT kitaplıkları aynı klasörde, köprü `RPATH=$ORIGIN` ile bağlanır; ortam değişkeni
-   gerekmez. Dizgiler `LPUTF8Str` ile geçer.
+   gerekmez.
 3. **CI'da derleme.** Yeni bir iş akışı (occt-linux, `occt-arm64.yml`'nin yanında): `ubuntu-22.04` (x64) ve `ubuntu-22.04-arm` (arm64). OCCT
    `V8_0_2` kaynağı, `build_occt.bat` ile aynı CMake seçenekleri (Draw, Tk, Tcl, OpenGL, FreeType, TBB, VTK, FreeImage,
    FFmpeg kapalı), aynı Ninja hedefleri (`TKDESTEP TKDEIGES TKMesh TKRWMesh`), köprü g++ ile. glibc 2.35'e bağlı kalır;

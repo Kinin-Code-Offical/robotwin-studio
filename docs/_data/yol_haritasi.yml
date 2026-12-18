@@ -6487,8 +6487,9 @@ asamalar:
     alan: API ve Headless
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
-    not: 'Tasarım yazıldı (18 Aralık): köprünün Linux derlemesi; adımlar ve ölçütler docs/gelistirici/tasarim/step-okuma.md'
+    durum: kismen
+    tarih: 2026-12-18
+    not: 'Tasarım (18 Aralık): köprünün Linux derlemesi, docs/gelistirici/tasarim/step-okuma.md. Yapıldı: köprü kaynağı taşınabilir (Windows ikili arayüzü aynı), OcctBridge Linux''ta libRobotWin.Occt.so''yu dlopen ile açıyor, occt-linux iş akışı x64 ve arm64 için derleyip yüklendiğini denetliyor. Kalan: artefaktların third_party/occt/linux-* altına işlenmesi, Linux başsız paketine konması, köprü testlerinin Linux CI işinde koşması.'
   - id: step-dis
     baslik: 'Diş ve dişli yanağının STEP dosyasında eğri yüzeyle yazılması'
     ayrinti: 'Vida dişi ve evolvent yanak STEP dosyasına düz parçalarla yazılıyor: sekiz M6 dişli delikli bir levha 12 878 yüz ve 14 MB tutuyor. Helis ve evolvent yüzeyler B-spline olarak yazılırsa dosya çok küçülür ve yüzey tam olur.'
