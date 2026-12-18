@@ -49,7 +49,10 @@ göre yapılır.
 - Kabuk eleman bitti: Navier'e %0,31 içinde (a/h 5…1000), serbest şeritte CLT'ye 1e-11, katman gerilmeleri 1e-10.
 - Kohezif ara yüz: DCB'nin tepe yükü kiriş modeline %1,3, yayılan çatlaktaki yük %0,93 içinde; enerji ve çatlak boyu tutuyor.
   Fark: çatlak başlarken kabuklarda bir adımda 3 mm koşuyor (kirişte 0,9 mm), 5,5 mm açıklıkta birleşiyorlar; 0,25 mm'lik
-  elemanlar da aynısını yapıyor. 300 elemanlı DCB 15 s sürüyor (ölçüt 5 s); hız ve ENF kalan iş.
+  elemanlar da aynısını yapıyor. 300 elemanlı DCB 11 s sürüyor (ölçüt 5 s): elastik adımlar iki Newton yinelemesinde
+  biter, yayılmada çatlak ucunda yumuşamanın eşiğindeki düğümler yükleme ile boşalma arasında gidip gelir (1e-10 m'lik
+  sallantı, K₀ = 1e15 Pa/m ile düğüm başına ~1 N) ve adım 60 yinelemeye dayanır; viskoz düzenlileştirme ya da çizgi
+  araması kalan iş, ENF (mod II) ile birlikte.
 
 ## Kapsam dışı
 

@@ -146,7 +146,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double[] du;
                 var (kt, internalForce) = Assemble(u, band, true);
                 var residual = new double[n];
-                for (int i = 0; i < n; i++) residual[i] = _load[i] - internalForce[i];
+                double unbalanced = 0, held = 1e-30;
+                for (int i = 0; i < n; i++)
+                {
+                    residual[i] = _load[i] - internalForce[i];
+                    if (_set.ContainsKey(i)) held = Math.Max(held, Math.Abs(residual[i]));
+                    else unbalanced = Math.Max(unbalanced, Math.Abs(residual[i]));
+                }
+
+                // stood: what is left unbalanced at the free freedoms a ten-thousandth of what the held ones carry (nodes at the
+                // onset of softening chatter between loading and unloading below that)
+                if (it > 1 && unbalanced < 1e-4 * held) break;
                 du = Step(kt, residual, u, band);
                 if (du == null)
                 {
@@ -162,8 +172,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     scale = Math.Max(scale, Math.Abs(u[i]));
                 }
 
-                // stood: within a hundredth of the separation the interface starts to soften at (nodes at the onset chatter below it)
-                if (change < Math.Max(1e-10 * scale, 0.01 * Math.Min(StrengthI, StrengthII) / Penalty)) break;
+                if (change < 1e-12 * scale) break;
             }
 
             Solution = u;
