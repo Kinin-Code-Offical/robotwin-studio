@@ -143,13 +143,13 @@ modeli kabloyu o boyda çizer, başsız koşu fişi aynı yere koyar (uygulaman�
 × 3 pin, 0 µm fark). Yan bulgu: uygulama standart boy servonun çarpışma gövdesine kablosunu ve kolunu da katıyordu (126 × 44 mm);
 gövde artık kasa, pin tablosunun iki satırı yeniden üretildi.
 
-13. ve 18. maddeler, kullanıcının dünyalarının kopyalarında ölçüldü (başsız, kablolar halat). Tek parça gövdeli, kapıları
+13. ve 18. maddeler, aracın dünyalarının kopyalarında ölçüldü (başsız, kablolar halat). Tek parça gövdeli, kapıları
 menteşeli dünyada 25 kablonun 328 noktasından 19'u aracın kutusunun dışında (en çok 45 mm: tavanın üstünde ve tabanın
 altında). Neden: gövde üçgeni eksiltilmiş açık ağ, çarpışma şekli dış zarfı; zarf oyuğu dolduruyor ve içindeki kablo noktalarını
 en yakın yüzüne itiyor. Aynı araç kapalı ağlarla kurulunca (üçgen silmeden, 199 880 üçgen) gövde 37 dışbükey parçaya bölünüyor ve
 dışarıda 0 nokta kalıyor; 364 parçaya bölünmüş dünyada 2 nokta, en çok 7,7 mm. Kapalı ağlı araç ilk açılışta 40,7 s (kesim, bütün
 çekirdeklerde 321 s), sonra 2,9 s; kesim yapıya göre adlandırıldığı için her güncellemede yeniden ödeniyordu, artık kesimin kendi
-sürümüne göre saklanıyor (`[kesim-surumu]`, `ConvexDecomposition.CutVersion`, `ConcaveCollisionTests`). Kullanıcının kapılı dünyası
+sürümüne göre saklanıyor (`[kesim-surumu]`, `ConvexDecomposition.CutVersion`, `ConcaveCollisionTests`). Aracın kapılı dünyası
 3,0 s'de açılıyor. 18. madde yeniden üretilemedi: aynı dünyada 25 kablonun hepsi kelepçeli ve halatken araç 2 s boyunca 0,0°
 yatıyor (kablonun iki ucunun bağlı olduğu montajın parçalarına itişi iç kuvvettir, `a2e84b97`).
 
@@ -173,7 +173,7 @@ bağlantıdır: iki mafsal, arka aksın ortasına bakan kollar ve rot; dış tek
 
 ## Son ölçüm (18 Aralık, `58cb0d08`)
 
-Başsız, kullanıcının dosyalarının kopyalarında, yazılım ve devre açık; benzetilen süre / geçen süre:
+Başsız, ölçülen aracın dosyalarının kopyalarında, yazılım ve devre açık; benzetilen süre / geçen süre:
 
 | Evre | Kapılı dünya (53 gövde) | Kablolu dünya (364 gövde), kablolar halat | yalnız elektrik | hızlı kip |
 |---|---|---|---|---|
