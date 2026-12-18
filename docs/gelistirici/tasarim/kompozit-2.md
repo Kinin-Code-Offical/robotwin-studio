@@ -47,12 +47,21 @@ göre yapılır.
 ## Durum (18 Aralık)
 
 - Kabuk eleman bitti: Navier'e %0,31 içinde (a/h 5…1000), serbest şeritte CLT'ye 1e-11, katman gerilmeleri 1e-10.
-- Kohezif ara yüz: DCB'nin tepe yükü kiriş modeline %1,3, yayılan çatlaktaki yük %0,93 içinde; enerji ve çatlak boyu tutuyor.
-  Fark: çatlak başlarken kabuklarda bir adımda 3 mm koşuyor (kirişte 0,9 mm), 5,5 mm açıklıkta birleşiyorlar; 0,25 mm'lik
-  elemanlar da aynısını yapıyor. 300 elemanlı DCB 11 s sürüyor (ölçüt 5 s): elastik adımlar iki Newton yinelemesinde
-  biter, yayılmada çatlak ucunda yumuşamanın eşiğindeki düğümler yükleme ile boşalma arasında gidip gelir (1e-10 m'lik
-  sallantı, K₀ = 1e15 Pa/m ile düğüm başına ~1 N) ve adım 60 yinelemeye dayanır; viskoz düzenlileştirme ya da çizgi
-  araması kalan iş, ENF (mod II) ile birlikte.
+- Kohezif ara yüz, DCB (mod I): tepe yük kiriş modeline %1,3, yayılan çatlaktaki yük %1,34 içinde; enerji ve çatlak boyu
+  tutuyor. Çatlak başlarken kabuklarda bir adımda 3 mm koşuyor (kirişte 0,9 mm), 5,5 mm açıklıkta birleşiyorlar. 300
+  elemanlı DCB 1 s sürüyor (ölçüt 5 s).
+- ENF (mod II): başlangıç çatlağında katmanlar yalnız birbirine bastırıyor, sürtünmesiz kayıyor. 400 elemanla eğim kiriş
+  teorisine %0,1, tepe yük `CohesiveEnf`'e %0,5, kararlı büyümedeki yük %0,56 içinde; son adımda çatlak 18,0 mm (kiriş 17,9),
+  enerji %0,17 içinde; 60 adım 8 s.
+- Çözücü: yumuşayan ara yüz teğeti sınırdan ya da bir dallanmadan sonra pozitif olmaktan çıkar. Cholesky düşünce sekanta
+  inmek Newton'u doğrusal yakınsamaya bırakıyordu (her yinelemede kalıntının %3'ü). ENF'de şeridin enine simetrisi yuvarlama
+  hatasından bozuluyor ve çatlak tek kenar boyunca koşuyordu. Teğet artık LDLᵀ ile çözülüyor; adımlar 2–5 yinelemede
+  bitiyor. Kalıntıya göre bir çizgi araması var. Altı yinelemeden sonra her düğüm bulunduğu dalda tutuluyor (yükleme ya da
+  boşalma; bastırılmış ya da ayrık) ve ayrılan payı geçince çevriliyor; temas durumları en çok iki kez çevriliyor (başlangıç
+  çatlağında neredeyse sıfır basınçla değen kollar her seferinde bir iki düğüm çevirip durmuyordu).
+- Kalan: ENF'de çatlağın başladığı ve yükleme noktasına koştuğu son altı adım (adım başına 2–3 mm) 60 yinelemede durmuyor;
+  tuttukları sonuç yine kiriş eğrisinde. Bunun yolu sönüme göre denetlenen yay boyu (dissipation-based arc-length).
+  `part.laminate`'e kabuk paneli olarak bağlanması.
 
 ## Kapsam dışı
 
