@@ -991,6 +991,7 @@ namespace RobotTwin.CoreSim.Mechanics
             EndHolds(dt);   // [yuk-cizelgesi]
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
             ReleaseHeld();   // [tutulan-eklem] and the held joints whose load passed what holds them
+            LockedDrives();   // [kilitli-surucu] a drive inside one rigid body still pushes (Mechanics/PhysicsScene.Welds.cs)
 
             EndPairPushes();   // [cift-itis]
             EndThrown();   // [agir-yuk]

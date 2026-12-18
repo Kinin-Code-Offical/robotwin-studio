@@ -62,6 +62,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>[kaynak-obek] The welds' spanning tree from <see cref="Root"/>: the parts in the order found, each one's parent and the weld to it.</summary>
             public int Root = -1, Reached;
+
+            /// <summary>
+            /// [duran-kaynak] One of its parts is fixed to a part that cannot move: the group cannot move either. Its welds' tree
+            /// starts at that part (one node more than its members, the last), so the welds to it carry what hangs on them.
+            /// </summary>
+            public bool Anchored;
             public int[] Order = Array.Empty<int>(), Parent = Array.Empty<int>();
             public SceneJoint?[] Edge = Array.Empty<SceneJoint?>();
             public Vec3[] Force = Array.Empty<Vec3>(), Torque = Array.Empty<Vec3>();
@@ -90,6 +96,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Solve welded parts as one rigid body (default). Off: every weld is a soft fixed joint, as before.</summary>
         public bool WeldsEnabled { get; set; } = true;
+
+        /// <summary>
+        /// [duran-kaynak] A part fixed for good to one that cannot move stands with it (default): a lid screwed to a fixed box was
+        /// held by a soft joint, and tilted 28 times what it does on the same box left free (2.69 mrad against 0.095 under half a
+        /// kilogram at its edge). Off: such a weld is a soft fixed joint, as before.
+        /// </summary>
+        public bool AnchorWelds { get; set; } = true;
         private int[] _solverOf = new int[16];
         private WeldGroup?[] _groupOf = new WeldGroup?[16];
         private int[] _weldUf = new int[16];
@@ -130,8 +143,14 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!j.Weld || !j.Enabled || j.Broken || j.Kind != JointKind.Fixed) return false;
             if (!double.IsPositiveInfinity(j.BreakForce) || !double.IsPositiveInfinity(j.BreakTorque)) return false;
             int p = j.ParentSlot, c = j.ChildSlot;
-            return p >= 0 && c >= 0 && p != c && !Bodies[p].IsStatic && !Bodies[c].IsStatic;
+            if (p < 0 || c < 0 || p == c) return false;
+            SceneBody parent = Bodies[p], child = Bodies[c];
+            if (!parent.IsStatic && !child.IsStatic) return true;
+            // [duran-kaynak] one end on what cannot move (not on what is moved by hand, whose parts are carried by their joints)
+            return AnchorWelds && parent.IsStatic != child.IsStatic && !(parent.IsStatic ? parent : child).IsKinematic;
         }
+
+        private static bool TreeStands(WeldGroup g) => g.Root == g.Rep && g.Order.Length == g.Members.Count + (g.Anchored ? 1 : 0);
 
         private int WeldFind(int i)
         {
@@ -243,9 +262,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (byRoot.TryGetValue(WeldFind(j.ChildSlot), out var g))
                     g.Welds.Add(j);
 
+            for (int i = 0; i < count; i++)
+                if (Bodies[i].IsStatic && _welded[i] && byRoot.TryGetValue(WeldFind(i), out var on))
+                    on.Anchored = true;   // [duran-kaynak]
+
             foreach (var g in byRoot.Values)
             {
-                if (g.Members.Count < 2) continue;
+                if (g.Members.Count < (g.Anchored ? 1 : 2)) continue;
                 _weldGroups.Add(g);
                 Gather(g, true);
             }
@@ -332,10 +355,17 @@ namespace RobotTwin.CoreSim.Mechanics
             g.V = momentum / mass;
             g.InvIWorld = GroupInertia(g).Inverse();
             g.W = g.InvIWorld * angular;
-            if (g.Root != rep || g.Order.Length != m) FindWeldTree(g);
+            if (g.Anchored)
+            {
+                // [duran-kaynak] it stands with what it is fixed to
+                g.V = Vec3.Zero;
+                g.W = Vec3.Zero;
+            }
+
+            if (!TreeStands(g)) FindWeldTree(g);
             // [tutulan-eklem] a joint held from this step on stops what was left of its parts' motion against each other: that
             // impulse is its own, so the balance starts from their momenta before they move together
-            bool held = false;
+            bool held = g.Anchored;
             foreach (var j in g.Welds) held |= j.Held;
             if (held)
                 foreach (int k in g.Members)
@@ -389,53 +419,56 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void FindWeldTree(WeldGroup g)
         {
-            int m = g.Members.Count, welds = g.Welds.Count;
-            if (g.Order.Length != m)
+            // [duran-kaynak] an anchored group's tree starts at what it is fixed to: one node more, the last, for every part of it
+            // that cannot move
+            int m = g.Members.Count, welds = g.Welds.Count, nodes = g.Anchored ? m + 1 : m;
+            if (g.Order.Length != nodes)
             {
-                g.Order = new int[m];
-                g.Parent = new int[m];
-                g.Edge = new SceneJoint?[m];
-                g.Force = new Vec3[m];
-                g.Torque = new Vec3[m];
-                g.GroundForce = new Vec3[m];
-                g.GroundTorque = new Vec3[m];
-                g.GroundAt = new Vec3[m];
-                g.GroundWeight = new double[m];
+                g.Order = new int[nodes];
+                g.Parent = new int[nodes];
+                g.Edge = new SceneJoint?[nodes];
+                g.Force = new Vec3[nodes];
+                g.Torque = new Vec3[nodes];
+                g.GroundForce = new Vec3[nodes];
+                g.GroundTorque = new Vec3[nodes];
+                g.GroundAt = new Vec3[nodes];
+                g.GroundWeight = new double[nodes];
             }
 
             if (_weldLocal.Length < Bodies.Count) _weldLocal = new int[Math.Max(Bodies.Count, 2 * _weldLocal.Length)];
             for (int n = 0; n < m; n++) _weldLocal[g.Members[n]] = n;
+            int Local(int slot) => Bodies[slot].IsStatic ? m : _weldLocal[slot];
             // each part's welds, in the welds' order
-            var first = new int[m + 1];
+            var first = new int[nodes + 1];
             foreach (var j in g.Welds)
             {
-                first[_weldLocal[j.ParentSlot] + 1]++;
-                first[_weldLocal[j.ChildSlot] + 1]++;
+                first[Local(j.ParentSlot) + 1]++;
+                first[Local(j.ChildSlot) + 1]++;
             }
 
-            for (int n = 0; n < m; n++) first[n + 1] += first[n];
-            var next = new int[m];
+            for (int n = 0; n < nodes; n++) first[n + 1] += first[n];
+            var next = new int[nodes];
             var touching = new int[2 * welds];
             for (int e = 0; e < welds; e++)
             {
-                int a = _weldLocal[g.Welds[e].ParentSlot], b = _weldLocal[g.Welds[e].ChildSlot];
+                int a = Local(g.Welds[e].ParentSlot), b = Local(g.Welds[e].ChildSlot);
                 touching[first[a] + next[a]++] = e;
                 touching[first[b] + next[b]++] = e;
             }
 
-            var seen = new bool[m];
-            int root = _weldLocal[g.Rep], reached = 0;
-            Array.Clear(g.Edge, 0, m);
+            var seen = new bool[nodes];
+            int root = g.Anchored ? m : _weldLocal[g.Rep], reached = 0;
+            Array.Clear(g.Edge, 0, nodes);
             seen[root] = true;
             g.Parent[root] = -1;
             g.Order[reached++] = root;
             for (int q = 0; q < reached; q++)
             {
-                int u = g.Order[q], bu = g.Members[u];
+                int u = g.Order[q];
                 for (int e = first[u]; e < first[u + 1]; e++)
                 {
                     var j = g.Welds[touching[e]];
-                    int v = _weldLocal[j.ParentSlot == bu ? j.ChildSlot : j.ParentSlot];
+                    int a = Local(j.ParentSlot), v = a == u ? Local(j.ChildSlot) : a;
                     if (seen[v]) continue;
                     seen[v] = true;
                     g.Parent[v] = u;
@@ -500,6 +533,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     b.Torque = Vec3.Zero;
                 }
 
+                if (g.Anchored)
+                {
+                    // [duran-kaynak] its parts' forces are kept for its welds' loads; it does not move: what it is fixed to gives them back
+                    Impulse(MomentumSource.Ground, g.X, force * -h, torque * -h);
+                    continue;
+                }
+
                 var I = GroupInertia(g);
                 g.InvIWorld = I.Inverse();
                 _state[g.Rep].V0 = g.V;   // [phys] the group's velocity before this substep's forces: its contacts' stick or slip
@@ -532,8 +572,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 st.X = g.X;
                 st.V = g.V;
                 st.W = g.W;
-                st.InvMass = 1.0 / g.Mass;
-                st.InvI = g.InvIWorld;
+                st.InvMass = g.Anchored ? 0 : 1.0 / g.Mass;   // [duran-kaynak] fixed to what cannot move
+                st.InvI = g.Anchored ? Mat3.Zero : g.InvIWorld;
+                if (!g.Anchored) continue;
+                st.V0 = Vec3.Zero;
+                st.W0 = Vec3.Zero;
             }
         }
 
@@ -542,7 +585,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             foreach (var g in _weldGroups)
             {
-                if (Asleep(g.Rep)) continue;
+                if (Asleep(g.Rep) || g.Anchored) continue;
                 ref var st = ref _state[g.Rep];
                 g.V = st.V;
                 g.W = st.W;
@@ -562,7 +605,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             foreach (var g in _weldGroups)
             {
-                if (Asleep(g.Rep)) continue;
+                if (Asleep(g.Rep) || g.Anchored) continue;
                 g.V = _state[g.Rep].V;
                 g.W = _state[g.Rep].W;
                 SyncGroupMembers(g, false);
@@ -602,8 +645,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (g.Welds.Count == 0 || Asleep(g.Rep)) continue;
                 int m = g.Members.Count;
                 // Spanning tree from the representative; a weld closing a loop shares no load (statically indeterminate).
-                if (g.Root != g.Rep || g.Order.Length != m) FindWeldTree(g);   // [kaynak-obek] found as the group was made
+                if (!TreeStands(g)) FindWeldTree(g);   // [kaynak-obek] found as the group was made
                 Vec3[] subF = g.Force, subT = g.Torque;   // each part's, then with all beyond it; the torques about the world origin
+                if (g.Anchored)
+                {
+                    subF[m] = Vec3.Zero;
+                    subT[m] = Vec3.Zero;
+                    g.GroundForce[m] = Vec3.Zero;
+                    g.GroundTorque[m] = Vec3.Zero;
+                    g.GroundAt[m] = Vec3.Zero;
+                    g.GroundWeight[m] = 0;
+                }
                 var turn = Mat3.FromQuat(g.Q);
                 var back = turn.Transpose();
                 // [tutulan-takim] with a joint held in it, what the ground gave is kept apart (Mechanics/PhysicsScene.HeldJoints.cs)
@@ -688,6 +740,38 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.GroundArm = j.Kind == JointKind.Slider ? 0 : (from - along * from.Dot(along)).Length;
                     j.GroundLever = (met - g.X).Length;
                 }
+            }
+        }
+
+        /// <summary>
+        /// [kilitli-surucu] A drive between two parts that are rigid with each other (both fixed to one body, or to what cannot
+        /// move) turns nothing, and still pushes: a motor whose wheel is fixed to a stop is stalled, and its winding must see the
+        /// load. Its row is not solved inside a rigid body, so its torque is set here: a drive that holds a speed gives its most
+        /// against what will not turn (rising to it over the speed that counts as still, so a drive asking for none gives none);
+        /// a damper toward a speed or a spring toward a place gives that speed's or that place's, up to its most. The motor's
+        /// own equation then settles where its torque is the load's: at no speed, with its stall current.
+        /// </summary>
+        private bool Stands(int slot) =>
+            slot < 0 || slot >= Bodies.Count || (Bodies[slot].IsStatic && !Bodies[slot].IsKinematic) || (slot < _groupOf.Length && _groupOf[slot] is { Anchored: true });
+
+        private void LockedDrives()
+        {
+            foreach (var j in Joints)
+            {
+                if (j.Drive == JointDrive.None || j.Held || !j.Enabled || j.Broken || j.Kind is not (JointKind.Hinge or JointKind.Slider)) continue;
+                int p = j.ParentSlot, c = j.ChildSlot;
+                if (!SameWeldGroup(p, c) && !(Stands(p) && Stands(c))) continue;   // one rigid body, or each on what cannot move
+                double push;
+                if (j.Drive == JointDrive.Velocity && j.Damping == 0)
+                {
+                    double still = j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill;
+                    push = double.IsInfinity(j.MaxTorque) ? 0 : j.MaxTorque * Math.Max(-1, Math.Min(1, j.TargetSpeed / still));
+                }
+                else if (j.Drive == JointDrive.Velocity) push = j.Damping * j.TargetSpeed;
+                else push = j.Stiffness * (j.TargetAngle - j.Angle);
+
+                j.Speed = 0;
+                j.DriveTorque = Math.Max(-j.MaxTorque, Math.Min(j.MaxTorque, push));
             }
         }
 
