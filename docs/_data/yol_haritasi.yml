@@ -6519,7 +6519,7 @@ asamalar:
     kim: Ana oturum
     durum: kismen
     tarih: 2026-12-18
-    not: 'Tasarım (18 Aralık): köprünün Linux derlemesi, docs/gelistirici/tasarim/step-okuma.md. Yapıldı: köprü kaynağı taşınabilir (Windows ikili arayüzü aynı), OcctBridge Linux''ta libRobotWin.Occt.so''yu dlopen ile açıyor, occt-linux iş akışı x64 ve arm64 için derleyip yüklendiğini denetliyor. Kalan: artefaktların third_party/occt/linux-* altına işlenmesi, Linux başsız paketine konması, köprü testlerinin Linux CI işinde koşması.'
+    not: 'Tasarım (18 Aralık): köprünün Linux derlemesi, docs/gelistirici/tasarim/step-okuma.md. Yapıldı: köprü kaynağı taşınabilir (Windows ikili arayüzü aynı), OcctBridge Linux''ta libRobotWin.Occt.so''yu dlopen ile açıyor, occt-linux iş akışı x64 ve arm64 için ilk koşuda derleyip yüklendiğini denetledi (Open CASCADE 8.0.2, eksik kitaplık yok); x64 derlemesi third_party/occt/linux-x64 altında (65 MB, tar.gz 24 MB), başsız Linux paketi onu taşıyor, köprü testleri Linux CI işinde onu buluyor. Kalan: testlerin Linux CI sonucunun görülmesi.'
   - id: step-dis
     baslik: 'Diş ve dişli yanağının STEP dosyasında eğri yüzeyle yazılması'
     ayrinti: 'Vida dişi ve evolvent yanak STEP dosyasına düz parçalarla yazılıyor: sekiz M6 dişli delikli bir levha 12 878 yüz ve 14 MB tutuyor. Helis ve evolvent yüzeyler B-spline olarak yazılırsa dosya çok küçülür ve yüzey tam olur.'

@@ -80,7 +80,9 @@ Open CASCADE Technology is licensed under the GNU Lesser General Public License 
 Open CASCADE exception (`third_party/occt/LICENSE_LGPL_21.txt`, `third_party/occt/OCCT_LGPL_EXCEPTION.txt`).
 Its libraries ship as separate DLLs in the app's `occt` folder; you may replace them with your own build of the
 same version (the bridge's source and build script are in this repository). Modelling, physics and drawing in
-RobotWin do not use Open CASCADE.
+RobotWin do not use Open CASCADE. On Linux the headless package carries the same bridge and libraries as shared objects
+(`occt/libRobotWin.Occt.so`, `libTK*.so.8.0`), built by the `occt-linux` workflow with the same options, with the
+licence and its exception beside them.
 
 The `occt` folder also carries the Microsoft Visual C++ runtime DLLs the bridge needs (msvcp140, msvcp140_2,
 vcruntime140, vcruntime140_1), redistributed app-locally under the Visual Studio redistribution terms.

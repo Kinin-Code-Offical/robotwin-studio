@@ -30,8 +30,8 @@ kullanılan sürüm ve seçeneklerle Linux'ta da derlenir; iki platform aynı do
 3. **CI'da derleme.** Yeni bir iş akışı (occt-linux, `occt-arm64.yml`'nin yanında): `ubuntu-22.04` (x64) ve `ubuntu-22.04-arm` (arm64). OCCT
    `V8_0_2` kaynağı, `build_occt.bat` ile aynı CMake seçenekleri (Draw, Tk, Tcl, OpenGL, FreeType, TBB, VTK, FreeImage,
    FFmpeg kapalı), aynı Ninja hedefleri (`TKDESTEP TKDEIGES TKMesh TKRWMesh`), köprü g++ ile. glibc 2.35'e bağlı kalır;
-   daha eski dağıtımlar için ayrı derleme yok. Çıktı artefakt olarak yüklenir ve `third_party/occt/linux-x64`,
-   `linux-arm64` klasörlerine commit ile girer (Windows derlemeleri gibi).
+   daha eski dağıtımlar için ayrı derleme yok. Çıktı artefakt olarak yüklenir; `third_party/occt/linux-x64` klasörüne commit
+   ile girer (Windows derlemeleri gibi). arm64 derlemesi de yapılır ama Linux arm64 paketi çıkana kadar depoya girmez.
 4. **Paket.** Linux başsız paketi (`release.yml`, `RobotWin-Headless-<v>-linux-x64.tar.gz`) `occt` klasörünü taşır;
    `THIRD_PARTY_NOTICES.md`'deki OCCT bildirimi (LGPL 2.1 ve istisnası) Linux için de geçerli, kitaplıklar paylaşılan
    kitaplık olarak kalır.
@@ -44,7 +44,8 @@ kullanılan sürüm ve seçeneklerle Linux'ta da derlenir; iki platform aynı do
   yerleşimleri ve renkleri aynı verir (`RealStepTests`'in dosyaları ve motorun kendi yazdığı STEP'ler).
 - Motorun yazdığı STEP Linux'ta okunup yeniden yazılınca hacim %0,1 içinde (gidiş dönüş).
 - `model.import` başsız Linux paketinde bir STEP montajını alır; bir dosya bozuksa hatayı adıyla söyler, süreç düşmez.
-- Linux paketi en çok 60 MB büyür.
+- Linux paketi köprüyle açılmış hâlde 65 MB, indirilen (tar.gz) hâlde 24 MB büyür (ölçülen; Windows'taki 42 / 17 MB: GCC'nin
+  konumdan bağımsız kodu daha büyük, kitaplıklar ayıklanmış).
 
 ## Kapsam dışı
 
