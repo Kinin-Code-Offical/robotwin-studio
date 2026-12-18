@@ -6874,7 +6874,7 @@ asamalar:
     oncelik: P2
     kim: Test ve API oturumu
     durum: yapilacak
-    not: '0.14''teki kompozit''in devamı (7 Aralık). 0.14''te: katman ayrılması, part.laminate ve Laminat paneli.'
+    not: '0.14''teki kompozit''in devamı (7 Aralık). 0.14''te: katman ayrılması, part.laminate ve Laminat paneli. Tasarım (18 Aralık): docs/gelistirici/tasarim/kompozit-2.md'
   - id: rulman-asinma-2
     baslik: 'Stribeck geçişi eklem sürtünmesinde'
     ayrinti: 'Yağlamanın Stribeck geçişinin eklemlerin sürtünmesine bağlanması.'
