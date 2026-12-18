@@ -145,6 +145,44 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [isi-kutu] A part whose centre of mass is set by hand keeps its solid where it was, and its rays leave from that solid's
+        /// box, not from one about its centre of mass: the plate above the hot one, its centre of mass moved 30 mm along it,
+        /// takes what it took (within a percent). Its rays left 30 mm to one side, a third of them from the air beyond its edge.
+        /// </summary>
+        [Fact]
+        public void APartsRaysLeaveFromItsSolidWhereverItsCentreOfMassIs()
+        {
+            double Watts(bool shifted)
+            {
+                const double s = 0.1, t = 0.003, gap = 0.01;
+                var w = new WorldDocument();
+                w.Environment.AmbientC = 20;
+                var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+                var cold = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 + t + gap }, "PLA");
+                foreach (var o in new[] { hot, cold })
+                {
+                    o.IsStatic = true;
+                    o.MassKg = 1240 * s * s * t;
+                }
+
+                cold.Parameters["temperature"] = "20.4";   // casting its own rays
+                var p = WorldPhysics.Build(w, Geometry, null);
+                if (shifted) System.Linq.Enumerable.First(p.Scene.Bodies, b => ReferenceEquals(b.Tag, cold)).ShiftCentreOfMass(new Vec3(0.03, 0, 0));
+                for (int i = 0; i < 2; i++)
+                {
+                    p.SetTemperature(hot.Id, 100);
+                    p.Advance(0.05, null);
+                }
+
+                return p.RadiationBetween(hot.Id, cold.Id);
+            }
+
+            double plain = Watts(false), moved = Watts(true);
+            _out.WriteLine($"the plate above takes {plain:F4} W; its centre of mass 30 mm along it, {moved:F4} W ({(moved / plain - 1) * 100:+0.00;-0.00} %)");
+            Assert.InRange(moved / plain, 0.99, 1.01);
+        }
+
+        /// <summary>
         /// [perf] The exchange between the parts is refreshed every 20 ms, held between: the same temperatures as refreshed every
         /// step (a hot steel block and a hot aluminium one facing four cooler parts for 60 s, within 0.05 K, 0.1 % of the rise),
         /// and what leaves one part reaches another: over the pairs, the watts to and from the parts sum to nothing.

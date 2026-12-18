@@ -6320,6 +6320,16 @@ asamalar:
     tarih: 2026-12-18
     not: '18 Aralık: iç köşe kesimleri (`TetMesh.Grade`) ızgaranın hücre sayısının en çok dört katı (`GradeBudget`), 4000 hücreye kadar her zaman (`GradeFloor`). Bütçe önce kendi yarıçapı olan yüzeye, keskin iç köşeye en son gider; yetmeyen kesilmez, basamağı çeyrek hücreyi geçerse dış döngü parçayı ince hücreyle yeniden ağlar. Klips 99→46 bin eleman, titreşim 175 s / 11,9 GB → 23 s / 3,8 GB; ilk titreşim yakınsanmış değerin %1 yerine %2,5 üstünde. Tutucu 72→7 bin, pim 10→8 bin. Kancalı U klips (CornerBudgetTests) 30→7 bin, ilk titreşim ince ağın %2,6 üstünde. Delikli plaka Kt ve konsol kökü aynı; hazır dünyalarda baskı tepsisi 24,5→2,3 bin, trafik konisi 22→4,7 bin eleman. Kalan: içe aktarılan parçalar için yüzeyinden içeri dolan ayrı ağlayıcı.'
 
+  - id: isi-kutu
+    baslik: 'Parçanın ışınları katısının kutusundan çıkar'
+    ayrinti: 'Görüş ışınları gövdenin kütle merkezine ortalanmış bir kutudan çıkıyordu; hull ya da ağ biçimli parçanın kutusu ondan kayık (elle kütle merkezi verilmiş parça, içe aktarılanların çoğu: bir arabanın 350 hull''unun 272''si yarım boyunun onda birinden fazla).'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-18
+    not: '18 Aralık: ışın kutusu şeklin kendi sınır kutusunun ortasından (`ViewBox`: orta ve yarım boy), ters yüz tahmini de aynı kutudan. Kütle merkezi 30 mm kaydırılmış levha sıcak levhadan %9,9 eksik alıyordu, artık %0,01 içinde (RadiationExchangeTests). Arabanın görüşlerinde çift 11.367 yerine 10.613 (komşunun içinden başlayan ışınlar), toplam A·F %3,4 fazla. Altın izler değişmedi.'
+
   - id: kabuk-kutle
     baslik: 'Kutu kabuk verilen kütleyi tartar'
     ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'
