@@ -35,6 +35,36 @@ namespace RobotWin.Studio.World
         /// long, so the circuit and the mechanics are stepped a tenth as often while it runs; each input change still reaches
         /// the program at its own cycle, one slice later. From the next slice on.
         /// </summary>
+        /// <summary>
+        /// [yan-yana] The rigid bodies' step runs beside the circuit's and the firmware's next millisecond, on another core (as
+        /// the headless run's RunnerOptions.SideBySide): what the mechanics give the circuit reaches it a millisecond later.
+        /// </summary>
+        public bool SideBySide
+        {
+            get => _sideBySide;
+            set
+            {
+                if (_sideBySide == value) return;
+                _sideBySide = value;
+                ApplySideBySide();
+            }
+        }
+
+        private bool _sideBySide;
+        private RobotTwin.CoreSim.Sandbox.BesidePoses? _radioPoses;
+
+        private (RobotTwin.CoreSim.Mechanics.Vec3 Position, RobotTwin.CoreSim.Mechanics.Quat Orientation) RadioPose(WorldObject o) => (_radioPoses ??= new RobotTwin.CoreSim.Sandbox.BesidePoses(() => Physics)).Of(o);
+
+        private void ApplySideBySide()
+        {
+            if (Physics == null) return;
+            Physics.Finish();   // what runs beside the circuit now ends first
+            _radioPoses ??= new RobotTwin.CoreSim.Sandbox.BesidePoses(() => Physics);
+            Physics.SideBySide = _sideBySide;
+            Physics.StepDone = _sideBySide ? _radioPoses.Keep : null;
+            if (!_sideBySide) _radioPoses.Clear();
+        }
+
         public bool Fast
         {
             get => _fast;
@@ -167,6 +197,7 @@ namespace RobotWin.Studio.World
                         Physics = WorldPhysics.Build(world, geometry, Circuit);
                         Physics.FollowCircuit(Simulator);   // [devre-defteri]
                     Physics.Fast = _fast;   // [h13]
+                    ApplySideBySide();   // [yan-yana]
                     Physics.DrawsBreaksAhead = true;   // [kirik-yuzey] a broken surface is put on when it is ready: neither the run nor the window waits
                     Mark("fizik");
                     // Parts that start inside each other would be pushed apart violently: say which ones.
@@ -834,7 +865,11 @@ namespace RobotWin.Studio.World
                         t1 = Lap(ref _costPhysics, t1);
                         AdvanceSense(dt);   // [sense] line sensors, LiDAR, GPS, IMU, compass, encoders
                         Lap(ref _costSense, t1);
-                        Sliced?.Invoke(dt);   // [unified-timeline] a live recording samples here, on this thread
+                        if (Sliced != null)
+                        {
+                            Physics?.WaitBodies();   // [yan-yana] what samples here reads the bodies
+                            Sliced(dt);   // [unified-timeline] a live recording samples here, on this thread
+                        }
                         covered += dt;
                         _simulated += dt;
                     }
@@ -871,6 +906,8 @@ namespace RobotWin.Studio.World
 
                     if (budget != null && budget.Elapsed.TotalSeconds > maxWall) break;
                 }
+
+                Physics?.Finish();   // [yan-yana] what was left beside the last slices: whoever looks next sees a whole step
             }
             catch (AnalogSimulationException ex)
             {

@@ -144,6 +144,13 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool Fast { get; set; }
 
+        /// <summary>
+        /// [yan-yana] A world's rigid bodies step beside the circuit's and the firmware's next millisecond, on another core
+        /// (docs/gelistirici/tasarim/yan-yana-adim.md): what the mechanics give the circuit reaches it a millisecond later, and
+        /// the run is as repeatable as before. Off: everything in a row.
+        /// </summary>
+        public bool SideBySide { get; set; }
+
         /// <summary>[e-ayri-surec] The world's C# scripts run in a process of their own (null: as WorldSdkRuntime.ScriptsOutOfProcess says).</summary>
         public bool? IsolateScripts { get; set; }
 
@@ -292,6 +299,21 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[h13] The mode's own settings of what a runner adds to the circuit (the world's physics).</summary>
         protected virtual void ApplyFast()
+        {
+        }
+
+        /// <summary>[yan-yana] A world's rigid bodies step beside the circuit's next millisecond from the next step on (<see cref="RunnerOptions.SideBySide"/>).</summary>
+        public bool SideBySide
+        {
+            get => Options.SideBySide;
+            set
+            {
+                Options.SideBySide = value;
+                ApplySideBySide();
+            }
+        }
+
+        protected virtual void ApplySideBySide()
         {
         }
 
@@ -597,6 +619,7 @@ namespace RobotTwin.CoreSim.Automation
                 AddFault(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + ex.Message }, string.Empty);
             }
 
+            SettleMechanics();   // [yan-yana] what was left beside the last slices: the caller sees a whole step
             StepCalls++;
             LastStepWall = watch.Elapsed.TotalSeconds;
             LastStepSim = covered;
@@ -785,6 +808,11 @@ namespace RobotTwin.CoreSim.Automation
         /// session does it in the same place.
         /// </summary>
         protected virtual void BeforeCircuit(AnalogSimulator sim, double dt)
+        {
+        }
+
+        /// <summary>[yan-yana] Ends a mechanics step left under way beside the circuit (a world's bodies), at the end of a call to Step.</summary>
+        protected virtual void SettleMechanics()
         {
         }
 

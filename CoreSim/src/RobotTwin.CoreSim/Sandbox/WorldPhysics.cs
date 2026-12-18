@@ -794,6 +794,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (Halted != null) throw new InvalidStateException(Halted);   // [dr-gecersiz-durum] stopped: it stays stopped
             _pending += dt;
+            if (_pending >= Step * (1 - 1e-9)) Finish();   // [yan-yana] the step left beside the caller's slices, before the next
             // [phys] a step is due within a billionth of it: summed in floating point, fifty 0.01 s calls leave 0.000999999…
             // and a whole step waited for the next call (the mechanics at 0.499 s at 0.5)
             while (_pending >= Step * (1 - 1e-9))
@@ -803,17 +804,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 StartOperators();   // [hf-operator] each operator's cost from here to its mark (Sandbox/WorldPhysics.Operators.cs)
                 _movedSinceTake = true;   // what came between two steps (a script's or the API's push) is taken first
                 // [hf-derleyici] the compiled plan's order (Sandbox/WorldPhysics.Run.cs): each operator in turn, skipped with nothing
-                // to apply to; what follows it whether it ran or not (its stage's forces taken, the solvers' timers) after it
-                foreach (var op in PlanOrder)
-                {
-                    var (run, after) = _entries[op.Index];
-                    bool ran = Due(op) && run();
-                    if (ran && ((op.Writes | op.Adds) & PhysicsPlan.Mechanical) != 0) _movedSinceTake = true;
-                    if (ran || op.TimeScale == OperatorTimeScale.EveryStep) Mark(op);
-                    after?.Invoke();
-                }
-
-                Times.Steps++;
+                // to apply to; what follows it whether it ran or not (its stage's forces taken, the solvers' timers) after it.
+                // [yan-yana] The call's last step may leave its bodies to another thread (Sandbox/WorldPhysics.SideBySide.cs).
+                if (!RunPlan(0, SideBySide && !(_pending >= Step * (1 - 1e-9)))) return;
             }
         }
 

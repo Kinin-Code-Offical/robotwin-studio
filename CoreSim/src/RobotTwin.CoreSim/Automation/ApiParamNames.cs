@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Automation
             "resistance", "resolution", "resolution_m", "resume", "right", "robot", "roll", "rotation", "roughness_b_um", "roughness_um",
             "rpy_deg", "run", "run_a", "run_b", "run_id", "run_s", "runs", "runtime", "samples", "scale", "schema_version",
             "seconds", "section", "sections", "seed", "segments", "sensor_axis", "sensor_mm", "sensor_noise", "sensor_origin",
-            "sensors", "severity", "shadow", "shadow_alpha", "shadows", "shaft_c", "shaft_material", "shape", "side",
+            "sensors", "severity", "shadow", "shadow_alpha", "shadows", "shaft_c", "shaft_material", "shape", "side_by_side", "side",
             "size", "size_max", "size_min", "size_mm", "size_x", "size_y", "slow_ms", "smagorinsky", "source", "space",
             "spec", "specific_heat", "speed", "speed_m_s", "spin", "start", "static", "step", "step_s", "steps", "stop_on_failure",
             "stress_unit", "stribeck_exponent", "stribeck_speed", "style", "substeps", "supply", "target", "target_altitude", "task", "tcp",

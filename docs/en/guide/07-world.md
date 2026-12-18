@@ -1271,6 +1271,7 @@ A clip added or changed while the world runs acts at once. A load that acts show
 | **Stop and rewind** (Shift+F5) | Stops and puts everything back to the start |
 | Speed | 0.01×, 0.1×, 0.5×, real time, 5× |
 | **Fast run** (the run button's arrow) | While boards run their code, the circuit and the mechanics are stepped a tenth as often: the code still runs every cycle and sees each input change at its own cycle, half a millisecond later. Off: accurate |
+| **Bodies on their own core** (the run button's arrow) | The rigid bodies' step runs beside the circuit's and the boards' next millisecond, on another core. A motor's load, a servo's angle and the sensors' readings reach the circuit a millisecond later; a run gives the same result each time. It gains in a world with firmware, a circuit and many bodies, and gains nothing in one with sensors that read the bodies (line, lidar, GPS, IMU, compass, encoder). |
 | **Task…** (the run button's arrow) | A task file (a reinforcement-learning task, in `robotwin.task`'s format) is followed on the open world: the strip over the view shows the episode, its step, its return, the last episodes (green success, red failure, grey step limit) and the success rate. The agent is the world's own code; at an episode's end the world rewinds and runs again. The strip's × closes the task |
 
 If a board has no firmware, the **Events** tab says "No firmware loaded (the board is idle)".

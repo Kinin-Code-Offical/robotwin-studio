@@ -163,12 +163,26 @@ namespace RobotTwin.CoreSim.Mechanics
         /// them, on the shared team (waiting its turn while another thread's pass runs); in order on the caller's thread
         /// for a job started from inside an item, or with no team. The first exception is rethrown as it was.
         /// </summary>
+        /// <summary>
+        /// [yan-yana] The team this thread's jobs go to in place of the shared one (null: the shared one). A step that runs
+        /// beside another (a world's bodies beside its circuit) has a team of its own: on the shared one each waited for the
+        /// other's pass to end, a millisecond at a time.
+        /// </summary>
+        [ThreadStatic]
+        private static WorkTeam? _mine;
+
+        public static WorkTeam? Mine
+        {
+            get => _mine;
+            set => _mine = value;
+        }
+
         public static void Each(int count, Action<int> body)
         {
             bool shared;
             try
             {
-                shared = count > 1 && Shared.RunOrWait(count, 1, (from, to) =>
+                shared = count > 1 && (_mine ?? Shared).RunOrWait(count, 1, (from, to) =>
                 {
                     for (int i = from; i < to; i++) body(i);
                 });
@@ -189,7 +203,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public static void For(int count, int chunk, Action<int> body)
         {
-            if (Shared.RunOrWait(count, chunk, (from, to) =>
+            if ((_mine ?? Shared).RunOrWait(count, chunk, (from, to) =>
                 {
                     for (int i = from; i < to; i++) body(i);
                 }))

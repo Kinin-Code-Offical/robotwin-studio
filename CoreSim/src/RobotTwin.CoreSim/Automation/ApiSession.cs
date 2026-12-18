@@ -1469,9 +1469,11 @@ namespace RobotTwin.CoreSim.Automation
         {
             var r = R;
             if (FastMode(p) is bool fast) r.Fast = fast;
+            if (J.Get(p, "side_by_side") is { }) r.SideBySide = J.Bool(p, "side_by_side", false);   // [yan-yana]
             return new JsonObject
             {
                 ["mode"] = r.Fast ? "fast" : "accurate",
+                ["side_by_side"] = r.SideBySide,
                 ["firmware_slice_s"] = r.FirmwareSliceNow > 0 ? J.N(r.FirmwareSliceNow) : null,
             };
         }

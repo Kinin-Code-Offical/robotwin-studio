@@ -115,7 +115,11 @@ namespace RobotWin.Studio.World
 
         private void AdvanceSense(double dt)
         {
-            if (Sensing != null && Simulator != null) Sensing.Advance(Simulator.Time, dt, Simulator);
+            if (Sensing != null && Simulator != null)
+            {
+                if (Sensing.ReadsBodies) Physics?.WaitBodies();   // [yan-yana] the readings are the bodies' own
+                Sensing.Advance(Simulator.Time, dt, Simulator);
+            }
             while (_senseNotes.TryDequeue(out var note)) AddLog(new SimLogEntry(Time, "kamera", note, AnalogEventKind.StateChange));
         }
 

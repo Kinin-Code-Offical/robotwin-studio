@@ -1266,6 +1266,7 @@ Dünya çalışırken eklenen ya da değiştirilen klip hemen geçerlidir. Etkin
 | **Durdur ve başa dön** (Shift+F5) | Durdurur, her şeyi başlangıç konumuna getirir |
 | Hız | 0.01×, 0.1×, 0.5×, Gerçek zaman, 5× |
 | **Hızlı çalışma** (çalıştır düğmesinin oku) | Kartlar kodunu çalıştırırken devre ve mekanik onda bir sıklıkla adımlanır: kod yine her çevrimi çalışır ve her giriş değişimini kendi çevriminde, yarım milisaniye sonra görür. Kapalıyken hassas |
+| **Gövdeler ayrı çekirdekte** (çalıştır düğmesinin oku) | Katı gövdelerin adımı, devrenin ve kartların sonraki milisaniyesiyle aynı anda, başka bir çekirdekte koşar. Motorun yükü, servonun açısı ve algılayıcıların okuması devreye bir milisaniye geç ulaşır; koşu her seferinde aynı sonucu verir. Yazılımı, devresi ve çok gövdesi olan dünyada kazandırır; gövdeleri okuyan algılayıcısı (çizgi, lidar, GPS, IMU, pusula, kodlayıcı) olan dünyada kazandırmaz. |
 | **Görev…** (çalıştır düğmesinin oku) | Bir görev dosyası (pekiştirmeli öğrenme görevi, `robotwin.task` biçiminde) açık dünyada izlenir: görünümün üstündeki şerit bölümü, adımı, getiriyi, son bölümleri (yeşil başarı, kırmızı başarısızlık, gri adım sınırı) ve başarı oranını gösterir. Ajan dünyanın kendi kodudur; bölüm bitince dünya başa döner ve yeniden çalışır. Şeridin × düğmesi görevi kapatır |
 
 Kartta yazılım yoksa **Olaylar** sekmesine "Yüklü yazılım yok (kart boşta)" yazılır.

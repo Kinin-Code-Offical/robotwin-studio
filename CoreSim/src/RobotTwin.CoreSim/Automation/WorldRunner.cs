@@ -144,6 +144,7 @@ namespace RobotTwin.CoreSim.Automation
                     Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
                     Physics.FollowCircuit(Simulator);   // [devre-defteri]
                 Physics.Fast = Options.Fast;   // [h13]
+                ApplySideBySide();   // [yan-yana]
                 // [route] With the app's pin positions (a baked geometry file) the cables are the same physical ropes as in
                 // the app: routed, laid, settled, colliding and pulling on their plugs.
                 if (World.Cables.Any(c => Geometry.PinsOf(c) != null)) Physics.AttachCables(World, Geometry.PinsOf, WorldPhysics.StartRelaxSteps);
@@ -202,7 +203,7 @@ namespace RobotTwin.CoreSim.Automation
             Radio = null;
             try
             {
-                Radio = WorldRadio.Build(World, Circuit, Library, o => Physics?.PoseOf(o.Id)?.Position ?? o.Pose.Position, o => Physics?.PoseOf(o.Id)?.Orientation ?? o.Pose.Orientation, Physics);
+                Radio = WorldRadio.Build(World, Circuit, Library, o => RadioPose(o).Position, o => RadioPose(o).Orientation, Physics);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -477,6 +478,36 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics?.Halted is { } state) throw new ApiException(ApiException.InternalError, state.English, EventCodes.InvalidState) { Time = state.Time };
         }
 
+        // [yan-yana] where the radio's parts stood when the bodies' last whole step ended (Sandbox/BesidePoses.cs)
+        private BesidePoses? _radioPoses;
+
+        private (Vec3 Position, Quat Orientation) RadioPose(WorldObject o) => (_radioPoses ??= new BesidePoses(() => Physics)).Of(o);
+
+        protected override void ApplySideBySide()
+        {
+            if (Physics == null) return;
+            SettleMechanics();   // what runs beside the circuit now ends first
+            Physics.SideBySide = Options.SideBySide;
+            _radioPoses ??= new BesidePoses(() => Physics);
+            Physics.StepDone = Options.SideBySide ? _radioPoses.Keep : null;
+            if (!Options.SideBySide) _radioPoses.Clear();
+        }
+
+        protected override void SettleMechanics()
+        {
+            if (Physics == null || !Physics.BodiesRunning) return;
+            try
+            {
+                Physics.Finish();
+            }
+            catch (WorldPhysics.InvalidStateException ex)
+            {
+                Halted = true;
+                HaltReason = ex.Message;
+                StepHalted();
+            }
+        }
+
         protected override void AdvanceMechanics(double dt)
         {
             if (Supply != null && Simulator != null) Supply.Sample(Simulator.Time, Simulator);   // [supply]
@@ -492,7 +523,11 @@ namespace RobotTwin.CoreSim.Automation
                 StepHalted();
             }
 
-            if (Sensing != null && Simulator != null) Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
+            if (Sensing != null && Simulator != null)
+            {
+                if (Sensing.ReadsBodies) Physics?.WaitBodies();   // [yan-yana] the readings are the bodies' own
+                Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
+            }
         }
 
         /// <summary>
@@ -503,7 +538,7 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void DrainMechanicsEvents()
         {
-            if (Physics == null) return;
+            if (Physics == null || Physics.BodiesRunning) return;   // [yan-yana] a step under way says what it has to say when it ends
             // [machine-events] What the machines say (a PLC in STOP, a compile error, an injected fault, a cylinder with no
             // unit), as the app's run log shows it: a fault is a failure event and its object is failed. They stayed in the
             // physics' own list here, so an API client or a batch run never heard of a PLC in STOP (H2 of the 0.8.0 review).
@@ -603,6 +638,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             hit = default;
             if (Physics == null) return false;
+            Physics.WaitBodies();   // [yan-yana]
             return Physics.Scene.Raycast(origin, direction, maxDistance, out hit, RayFilter(ignoreObject));
         }
 
@@ -619,7 +655,7 @@ namespace RobotTwin.CoreSim.Automation
             transmitted = 1;
             if (Physics == null) return false;
             var ignore = ignoreObject != null ? AssemblyOf(ignoreObject) : null;
-            return Physics.Scene.RaycastOptical(origin, direction, maxDistance, out hit, out transmitted,
+            return Physics.Settled().Scene.RaycastOptical(origin, direction, maxDistance, out hit, out transmitted,
                 ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b), true, returnAngle);
         }
 
@@ -820,7 +856,7 @@ namespace RobotTwin.CoreSim.Automation
         public override bool RaycastWhere(Vec3 origin, Vec3 direction, double maxDistance, Func<SceneBody, bool> keep, out SceneRayHit hit)
         {
             hit = default;
-            return Physics != null && Physics.Scene.Raycast(origin, direction, maxDistance, out hit, keep);
+            return Physics != null && Physics.Settled().Scene.Raycast(origin, direction, maxDistance, out hit, keep);
         }
 
         public override (double R, double G, double B) ColorOf(SceneBody? body)

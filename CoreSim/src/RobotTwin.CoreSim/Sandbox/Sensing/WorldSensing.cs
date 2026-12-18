@@ -224,6 +224,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         // ================================================================ stepping
 
         /// <summary>Samples what is due at simulated <paramref name="time"/> after a step of <paramref name="dt"/>.</summary>
+        /// <summary>[yan-yana] Some sensor here reads where the bodies are or how they move: its readings want a whole step.</summary>
+        public bool ReadsBodies => _lines.Count + _lidars.Count + _gps.Count + _imus.Count + _compasses.Count + _encoders.Count > 0;
+
         public void Advance(double time, double dt, AnalogSimulator? sim)
         {
             _sim = sim;
@@ -340,7 +343,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public (double Distance, double Reflectance) Cast(string ownerId, Vec3 origin, Vec3 dir, double max)
         {
             double best = double.PositiveInfinity, refl = 0;
-            if (_physics != null && _physics.Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
+            if (_physics != null && _physics.Settled().Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
             {
                 best = hit.Distance;
                 refl = LightBack(hit, through);
@@ -544,7 +547,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private (double Distance, double Reflectance) CastObjects(string ownerId, Vec3 origin, Vec3 dir, double max)
         {
-            if (_physics != null && _physics.Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
+            if (_physics != null && _physics.Settled().Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
             {
                 return (hit.Distance, LightBack(hit, through));
             }

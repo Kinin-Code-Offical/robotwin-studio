@@ -421,7 +421,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         {
             var s = new Surface { Distance = double.PositiveInfinity };
             // [d20-9] light goes through clear bodies: a window lets the daylight in, a glass box shows what is in it
-            if (_physics != null && _physics.Scene.RaycastOptical(origin, dir, max, out var hit, out double through, filter, false))
+            if (_physics != null && _physics.Settled().Scene.RaycastOptical(origin, dir, max, out var hit, out double through, filter, false))
             {
                 var normal = hit.Normal.Dot(dir) > 0 ? hit.Normal * -1 : hit.Normal;
                 s = new Surface

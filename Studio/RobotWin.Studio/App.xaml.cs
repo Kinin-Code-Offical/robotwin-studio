@@ -1238,6 +1238,41 @@ namespace RobotWin.Studio
                 bool same = looked == 27 && worst < 2e-5;
                 log.AppendLine($"servo-lead      pins={looked} apart={worst * 1e6:0} um {(same ? "OK" : "FAIL")}");
                 if (!same) failures++;
+
+            // [yan-yana] The app's world session with the bodies on their own core: two runs end in the same place to the bit,
+            // and beside the circuit a motor's wheel stands where it stands in a row (its load reaches the circuit a millisecond late).
+            try
+            {
+                (string Bits, double Angle, long Steps) Drive(bool beside)
+                {
+                    var world = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("motor-wheel", PartLibrary.Default)!;
+                    var session = new World.WorldSession(PartLibrary.Default) { SideBySide = beside };
+                    if (!session.Start(world, _ => 0.25, new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, PartLibrary.Default).GeometryOf, out string why)) throw new InvalidOperationException(why);
+                    for (int i = 0; i < 6; i++) session.StepOnce(0.05);
+                    var bits = new System.Text.StringBuilder();
+                    double angle = 0;
+                    foreach (var body in session.Physics!.Scene.Bodies)
+                        bits.Append(BitConverter.DoubleToInt64Bits(body.Position.X)).Append(' ').Append(BitConverter.DoubleToInt64Bits(body.Orientation.W)).Append(';');
+                    foreach (var joint in session.Physics.Scene.Joints) angle = Math.Max(angle, Math.Abs(joint.Angle));
+                    long steps = session.Physics.Times.Steps;
+                    bool left = session.Physics.BodiesRunning;
+                    session.Stop();
+                    if (left) throw new InvalidOperationException("a step was left under way");
+                    return (bits.ToString(), angle, steps);
+                }
+
+                var one = Drive(true);
+                var two = Drive(true);
+                var row = Drive(false);
+                bool besideOk = one.Bits == two.Bits && one.Steps == row.Steps && row.Angle > 1 && Math.Abs(one.Angle - row.Angle) < 0.01 * row.Angle;
+                log.AppendLine($"side-by-side    steps={one.Steps} same={(one.Bits == two.Bits ? "yes" : "no")} wheel={one.Angle:0.0000} rad, in a row {row.Angle:0.0000} {(besideOk ? "OK" : "FAIL")}");
+                if (!besideOk) failures++;
+            }
+            catch (Exception exn)
+            {
+                log.AppendLine("side-by-side    EXCEPTION " + exn.GetType().Name + ": " + exn.Message + " @ " + (exn.StackTrace ?? string.Empty).Split('\n')[0].Trim());
+                failures++;
+            }
             }
 
             // [ai-proje-uretim] A project an AI agent builds through the API opens whole and editable here: built by the API in

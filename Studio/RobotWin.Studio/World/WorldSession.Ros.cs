@@ -68,7 +68,9 @@ namespace RobotWin.Studio.World
         /// <summary>After each step of the run (simulation thread or the frames, gate held).</summary>
         private void StepRos()
         {
-            if (_rosLink != null && Simulator != null) _rosLink.Step(Simulator.Time);
+            if (_rosLink == null || Simulator == null) return;
+            Physics?.WaitBodies();   // [yan-yana] the joint states are the bodies' own
+            _rosLink.Step(Simulator.Time);
         }
     }
 }

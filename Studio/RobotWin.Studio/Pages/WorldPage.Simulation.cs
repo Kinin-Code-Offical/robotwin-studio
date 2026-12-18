@@ -186,6 +186,10 @@ namespace RobotWin.Studio.Pages
             var fast = new MenuItem { Header = "Hızlı çalışma", IsCheckable = true, IsChecked = _session.Fast };
             fast.Click += (_, _) => _session.Fast = fast.IsChecked;
             menu.Items.Add(fast);
+            // [yan-yana] the bodies' step beside the circuit's next millisecond (Sandbox/WorldPhysics.SideBySide.cs)
+            var beside = new MenuItem { Header = "Gövdeler ayrı çekirdekte", IsCheckable = true, IsChecked = _session.SideBySide };
+            beside.Click += (_, _) => _session.SideBySide = beside.IsChecked;
+            menu.Items.Add(beside);
             menu.Items.Add(Item("Görev…", "", OpenTask));   // [ai-gorev-kalan] Pages/WorldPage.Task.cs
             menu.Items.Add(Item("Gerçek ikiz…", "", OpenTwin));   // [ikiz-golge] Pages/WorldPage.Twin.cs
             menu.Items.Add(new Separator());

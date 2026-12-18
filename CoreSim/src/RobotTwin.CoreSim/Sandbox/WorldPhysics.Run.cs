@@ -25,6 +25,15 @@ namespace RobotTwin.CoreSim.Sandbox
         private bool _movedSinceTake = true;
         private long _lapStamp;
 
+        /// <summary>What the bodies' operator does once their step is done (apart from it, so the step alone can run beside the circuit).</summary>
+        private void AfterBodies()
+        {
+            InduceCoils(Step);   // [enerji-induksiyon] what the coming step of the circuit has induced in it (Sandbox/WorldPhysics.Induction.cs)
+            StepFracture();   // [canli-kirilma] Sandbox/WorldPhysics.Fracture.cs
+            if (_stepSim != null && _brokenBoards.Count > 0) OpenBoards(_stepSim);   // [kirilma-kart] Sandbox/WorldPhysics.Boards.cs
+            KeepRestingContacts();   // [hf-cizge] a body falling asleep keeps its contacts in the graph (Sandbox/WorldPhysics.Graph.cs)
+        }
+
         private void Lap(ref double seconds, ref long bytes) => _lapStamp = Lap(ref seconds, ref bytes, _lapStamp);
 
         /// <summary>Each operator's work and what follows it, once the world is built.</summary>
@@ -113,10 +122,7 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Bodies, () =>
             {
                 Scene.Step(Step);
-                InduceCoils(Step);   // [enerji-induksiyon] what the coming step of the circuit has induced in it (Sandbox/WorldPhysics.Induction.cs)
-                StepFracture();   // [canli-kirilma] Sandbox/WorldPhysics.Fracture.cs
-                if (_stepSim != null && _brokenBoards.Count > 0) OpenBoards(_stepSim);   // [kirilma-kart] Sandbox/WorldPhysics.Boards.cs
-                KeepRestingContacts();   // [hf-cizge] a body falling asleep keeps its contacts in the graph (Sandbox/WorldPhysics.Graph.cs)
+                AfterBodies();
             });
             When(PhysicsOperator.Impacts, () =>   // [r-cesit-2] a render's impacts between its samples (Sandbox/WorldPhysics.Impacts.cs)
             {

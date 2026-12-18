@@ -1,0 +1,113 @@
+# Yan yana adım: mekanik, devre ve yazılımla aynı anda (`per-alt`)
+
+Durum: ilk sürüm yazıldı (18 Aralık 2026): başsız koşu, API ve uygulamanın dünya oturumu (çalıştır düğmesinin okunda **Gövdeler ayrı çekirdekte**); yalnız gövdelerin adımı. Yol haritası maddesi: `per-alt` (0.16, P1).
+
+## Ölçüm
+
+Bir dünyanın bir milisaniyesi bugün sırayla koşuyor: kartların yazılımı ve devre 50 µs'lik dilimlerle (birbirini bekleyen bir
+zincir), sonra mekanik (fizik planının bütün işleçleri), sonra algılayıcılar. Başsız koşuda, yazılım ve devre açıkken, 53 gövdeli
+araçta (18 Aralık, `82d4925f`), 1,2 s'lik yarım gaz dönüşünde:
+
+| Pay | Süre |
+|---|---|
+| Yazılım | 0,07 s |
+| Devre (1 kHz PWM) | 0,58 s |
+| Gövdeler | 0,35–0,41 s |
+| Isı ve kalan | 0,03 s |
+| Toplam | 1,07–1,10 s (1,09–1,12×) |
+
+364 gövdeli dünyada aynı evre: devre 0,80 s, gövdeler 0,85 s, ısı 0,13 s; toplam 2,27 s (0,53×). İki büyük pay ayrı
+çekirdeklerde koşsa evre, ikisinin büyüğü kadar sürer: 1,09 s yerine yaklaşık 0,70 s, 2,27 s yerine yaklaşık 1,3 s. 7 Aralık'taki
+ölçüm de aynıydı (servo kolda 871 → yaklaşık 440 ms/s).
+
+Zincirin içinde kazanç yok: kartın bir sonraki dilimini mekanikle aynı anda koşmak bit bit aynı sonucu verir ama %1,5 kazandırır
+(7 Aralık). Kazanç mekaniğin bütün adımını devre ve yazılımın **sonraki** milisaniyesiyle aynı anda koşmakta.
+
+## Neyi değiştirir
+
+Bugün k. milisaniyenin mekaniği bitmeden k+1. milisaniyenin devresi başlamaz: motorun yük torku, servonun ölçülen açısı,
+basılan anahtar, ultrasonik uzaklık, parçanın sıcaklığı devreye aynı milisaniyenin sonunda ulaşır. Yan yana adımda devre k+1'i
+koşarken mekanik k hâlâ koşuyor olur; mekaniğin devreye yazdıkları bir milisaniye geç ulaşır. Sonuçlar değişir (bir milisaniyelik
+gecikme; gerçek bir kodlayıcının ya da ADC'nin gecikmesi mertebesinde), ama koşu belirlenimci kalır: birleşme noktası sabittir,
+iş parçacıklarının zamanlamasına bağlı hiçbir şey yoktur.
+
+Bu yüzden bir seçenektir, kapalıyken her şey bugünkü sırayla ve bit bit aynı koşar. İlk olarak hızlı kipin (`h13`) içinde açılır;
+altın izler ve doğrulama sayfaları kapalı haliyle korunur.
+
+## Nasıl
+
+Fizik planının işleçleri devreye neyle dokunduklarını zaten bildiriyor (`StateField.Circuit` okur, `StateField.CircuitInput`
+yazar). Bugünkü bildirimlere göre devreyi okuyanlar: `sources`, `actuators`, `ready-parts`, `machines`, `gas`, `coils`,
+`induction`, `valves`, `pumps`, `resonance`, `field`, `cables`, `thermal`, `interactions`; devreye yazanlar: `switches`,
+`machines`, `induction`, `cables`, `feedback`, `thermal`. Ağır işleçlerin çoğu devreye hiç dokunmuyor: `bodies`, `liquids`,
+`flex`, `cloths`.
+
+Adım üç bölüme ayrılır; sıra planın sırasıdır, yalnızca nerede koştukları değişir:
+
+1. **Önce** (ana iş parçacığı, devrenin k. milisaniyesi bittikten sonra): plandaki ilk ağır işlece kadar olan işleçler. Devreyi
+   okurlar, sürücüleri ve kuvvetleri kurarlar; devreye yazdıkları bugünkü gibi hemen yazılır.
+2. **Ağır** (işçi iş parçacığı): devreye dokunmayan ardışık işleçler (`liquids`, `bodies` ve aralarındakiler; ilk sürümde
+   yalnız bunlar). Bu sırada ana iş parçacığı devrenin ve yazılımın k+1. milisaniyesini koşar.
+3. **Sonra** (ana iş parçacığı, ikisi de bitince): kalan işleçler (`cables`, `feedback`, `thermal`, algılayıcılar, betikler).
+   Devreyi k+1'in sonundaki haliyle okurlar; yazdıkları k+2. milisaniyede görülür.
+
+Bir `Step(dt)` çağrısı dönmeden son ağır bölüm birleştirilir ve "sonra" bölümü koşar: çağıranın gördüğü durum tamdır. Çağrı
+başına ilk milisaniyenin yanında koşacak mekanik yoktur; 50 ms'lik çağrıda kayıp %2, birer milisaniyelik çağrılarda kazanç olmaz.
+
+Ağır bölüm koşarken ana iş parçacığının gövdelere dokunduğu yerler birleşme noktasına alınır:
+
+- **Radyo ve kızılötesi** (`BeforeCircuit` içinde, görüş hattı için sahneye ışın atıyor): son birleşmedeki konumlarla.
+- **Algılama** (IMU okumaları, `Sensing.Advance`): "sonra" bölümünün sonunda.
+- **Olaylar**: ağır bölümde doğan fizik olayları bir kuyruğa girer, birleşmede sırayla verilir.
+- **İşleç süreleri** (`OperatorCosts`, bayt sayımı): işçi iş parçacığının kendi sayacıyla.
+- **`WorkTeam`**: gövdelerin adaları ile devrenin şeritleri aynı takımı aynı anda isteyebilir; ikinci isteyen bugün işi kendi
+  iş parçacığında yapar. Ölçülecek; gerekirse iki ayrı takım.
+
+## Güvence
+
+- Ağır bölüm boyunca işleçlerin devreye ulaştığı alan (`_stepSim`) boştur: bildirmeden devreye dokunan bir işleç ilk testte
+  düşer. Ayrıca bir test, kaynağında devreye dokunan her işlecin bunu bildirdiğini denetler.
+- Seçenek kapalıyken 51 örnek dünya 2000 adımda bit bit aynı kalır (bugünkü karşılaştırma).
+- Seçenek açıkken aynı dünya iki kez koşunca bit bit aynı çıkar (belirlenim), 1 ve 16 iş parçacığında da.
+- Seçenek açık ve kapalı sonuçlar arasındaki fark ölçülür ve yazılır: araçta hız, dönüş ve duruş; servo kolda konum; PID'li
+  bir örnekte kapalı çevrimin oturması. Bir milisaniyelik gecikmenin beklenen etkisinden büyük fark hata sayılır.
+- Uygulamanın dünya oturumu (`WorldSession`) alt sistemleri ayrı bağlıyor: aynı bölme orada da yapılır ve başsız koşuyla aynı
+  sonuç verdiği test edilir.
+
+## Sıra
+
+1. Planı üç bölüme ayıran ve bölümleri bugünkü gibi art arda koşan düzenleme (davranış değişmez; bit bit aynı).
+2. Ana iş parçacığının gövdelere dokunduğu yerler birleşme noktasına (radyo, algılama, olaylar); hâlâ art arda.
+3. Seçenek: ağır bölüm işçi iş parçacığında. Belirlenim ve fark testleri.
+4. Ölçüm: 53 ve 364 gövdeli dünyalarda evreler; servo kol; mini dron. Kazanç ölçülen payların büyüğüne inmiyorsa nedenine bakılır.
+5. Uygulama oturumu, seçeneğin hızlı kipe bağlanması, kılavuz ve API (`sim.options`).
+6. Sonraki adım, ayrı ölçümle: kabloların ve ısının ağır kısımlarını da ana iş parçacığından almak.
+
+## İlk sürümde ölçülen (18 Aralık)
+
+Yazılan: sıranın 1–3. adımları, başsız koşuda (`RunnerOptions.SideBySide`, `sim.mode` `side_by_side`). Ağır bölüm yalnız
+`Scene.Step`; `bodies` işlecinin kalanı (indüksiyon, kırılma, kırılan kartlar, duran temaslar) ve sonraki işleçler birleşmede
+koşuyor. Radyonun parçaları son tam adımdaki yerleriyle okunuyor; gövdeleri okuyan algılayıcılar (çizgi, lidar, GPS, IMU, pusula,
+kodlayıcı) ve algılayıcı ışınları adımın bitmesini bekliyor, böyle bir dünyada kazanç olmaz.
+
+Art arda, aynı yük altında ölçüldü (makinede başka oturumların işleri koşarken; sıralı koşu o gün sessiz makinede 1,09 s idi):
+
+| Dünya, evre | Sırayla | Yan yana |
+|---|---|---|
+| 53 gövde, boşta (2 s) | 0,67 s | 0,59 s |
+| 53 gövde, tam gaz (1,5 s) | 0,80 s | 0,67 s |
+| 53 gövde, yarım gaz sağa / sola (1,2 s) | 1,38 s / 1,41 s | 1,02 s / 0,94 s |
+| 53 gövde, gaz 0 (2 s) | 1,18 s | 0,94 s |
+| 364 gövde, halat kablolar, boşta (2 s) | 2,16 s | 1,41 s |
+| 364 gövde, tam gaz (1,5 s) | 2,82 s | 2,15 s |
+| 364 gövde, yarım gaz sağa / sola (1,2 s) | 3,07 s / 2,98 s | 2,13 s / 2,19 s |
+| 364 gövde, gaz 0 (2 s) | 3,01 s | 3,13 s |
+
+- İki yan yana koşu gövdenin konumunu 16 haneye kadar aynı veriyor; kapalıyken 51 örnek dünya 2000 adımda bit bit aynı.
+- Sırayla koşuya göre fark: motorun döndürdüğü teker 11 rad'da 0,75 µrad ayrı. Araçta 6,4 s'lik sürüşün sonunda yön 3° ayrı
+  (−92° / −89°): dönerken lastiğin tutunması kaotik, bir milisaniyelik gecikme oraya büyüyerek ulaşıyor.
+- Gövdelerin adımı kendi iş takımıyla koşuyor (çekirdeklerin yarısı): ortak takımda gövdelerin adaları ile devrenin şeritleri
+  birbirinin geçişinin bitmesini bekliyordu (milisaniyelik bekleyişlerle), gövde adımı %44 uzuyordu ve dönüşler 1,15 s / 1,03 s
+  sürüyordu. Takımın seçimi sonucu değiştirmiyor (konum aynı 16 hane). 364 gövdeli dünyanın satırları ortak takımla ölçüldü.
+- 364 gövdeli dünyanın gaz 0 evresi kazanmıyor: durduktan sonra takımların tutulması bir milisaniyelik gecikmeyle farklı
+  oturuyor (2 tutulan, sırayla 10).
