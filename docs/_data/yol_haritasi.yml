@@ -6457,9 +6457,10 @@ asamalar:
     alan: API ve Headless
     oncelik: P1
     kim: Ana oturum
-    durum: kismen
-    tarih: 2026-12-14
-    not: 'MP4 yapıldı: motorun kendi H.264 kodlayıcısı (H264Encoder, Mp4File), canlı kayıt çekilirken kodlanıyor; render.record, render.record_stop ve analysis.video .mp4 alıyor. 40 rastgele filmin 326 karesi bağımsız çözücüde bit bit aynı. Kalan: WebM.'
+    durum: bitti
+    tarih: 2026-12-18
+    kanit: 'VideoFileTests, WebmFileTests; Formats/H264Encoder.cs, Formats/Vp8Encoder.cs, Formats/WebmFile.cs'
+    not: 'MP4: motorun kendi H.264 kodlayıcısı (H264Encoder, Mp4File); 40 rastgele filmin 326 karesi bağımsız çözücüde bit bit aynı. WebM: motorun kendi VP8 kodlayıcısı (RFC 6386; iki saniyede bir anahtar kare, aradakiler değişmeyen blokları bir öncekinden alır) ve WebM kabı; 80 rastgele filmin 1872 karesi bağımsız çözücüde (ffmpeg 9.1) bit bit aynı, kenarları tek de olabilir. Canlı kayıt çekilirken kodlanıyor; render.record, render.record_stop ve analysis.video .mp4 ve .webm alıyor. Aynı kayıt WebM olarak MP4 boyutunun %5–25 üstünde, daha hızlı kodlanıyor.'
   - id: video-olay
     baslik: 'Olayın yakın planı ve eşzamanlı kameralar'
     ayrinti: 'Çarpışma, kırılma ve temas anları kendiliğinden bulunur, kadraja alınır ve yavaşlatılır; aynı koşu birkaç kameradan birlikte kaydedilir.'

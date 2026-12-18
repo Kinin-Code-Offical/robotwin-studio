@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Automation
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → the air flow's frames [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines", AnalysisFlow);
             Add("analysis.events", "{from?, to?, kind?, code?, max=1000} → [{time, source, kind, code, message}]", AnalysisEvents);
-            Add("analysis.video", "{path (.gif | .mp4), from?, to? | around: {event | peak, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?, overlays?, scale?, deform_scale?, style?: flat|real, quality=70 (.mp4), closeups?: true | {most=3, slow?, zoom=1, codes?[]} (the impacts and breaks near and slow), cameras?: [{name, eye?, target?, object?, view?: front|back|left|right|top|iso, fov_deg?, closeups?}] (one film each, path-name.mp4)} → {path, frames, bytes, moments?, films?} (frames between two samples marked *)", AnalysisVideo);
+            Add("analysis.video", "{path (.gif | .mp4 | .webm), from?, to? | around: {event | peak, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?, overlay?, overlays?, scale?, deform_scale?, style?: flat|real, quality=70 (a film), closeups?: true | {most=3, slow?, zoom=1, codes?[]} (the impacts and breaks near and slow), cameras?: [{name, eye?, target?, object?, view?: front|back|left|right|top|iso, fov_deg?, closeups?}] (one film each, path-name.mp4 | .webm)} → {path, frames, bytes, moments?, films?} (frames between two samples marked *)", AnalysisVideo);
             AddDirectorMethods();   // [video-olay] analysis.moments (Automation/ApiSession.Director.cs)
             AddRenderMomentMethods();   // [render-olay] render.pick (Automation/ApiSession.RenderMoment.cs)
         }
@@ -304,9 +304,9 @@ namespace RobotTwin.CoreSim.Automation
 
         private JsonNode AnalysisVideo(JsonObject? p)
         {
-            string path = SafePath(J.ReqStr(p, "path"), ".gif", ".mp4");
+            string path = SafePath(J.ReqStr(p, "path"), ".gif", ".mp4", ".webm");
             if (J.Get(p, "cameras") != null) return CameraFilms(AnalysisOrThrow(), p!, path);   // [video-olay]
-            var v = ReplayFilm(AnalysisOrThrow(), p, "en", path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase));
+            var v = ReplayFilm(AnalysisOrThrow(), p, "en", IsFilm(path) ? path : null);
             if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
             File.WriteAllBytes(path, v.Film);
             return new JsonObject
@@ -323,7 +323,7 @@ namespace RobotTwin.CoreSim.Automation
         /// middle of everywhere the moving bodies went, far enough for all of it (a falling sheet from its start to the floor).
         /// <c>speed</c> below 1 is slow motion.
         /// </summary>
-        private (byte[] Film, int Frames, int Width, int Height, double Fps, double From, double To, string Caption, JsonNode? Eye, JsonNode? Target) ReplayFilm(AnalysisResult r, JsonObject? p, string language, bool mp4 = false)
+        private (byte[] Film, int Frames, int Width, int Height, double Fps, double From, double To, string Caption, JsonNode? Eye, JsonNode? Target) ReplayFilm(AnalysisResult r, JsonObject? p, string language, string? film = null)
         {
             var store = r.Channels;
             if (store.Count == 0) throw ApiException.Missing("recording", "analysis");
@@ -339,10 +339,11 @@ namespace RobotTwin.CoreSim.Automation
             if (!(to > from)) throw ApiException.BadParam("to", "must be after from, within the recording (" + start.ToString("0.###", CultureInfo.InvariantCulture) + " … " + end.ToString("0.###", CultureInfo.InvariantCulture) + " s)");
             double fps = J.Num(p, "fps", 1, 60) ?? 20, speed = J.Num(p, "speed", 0.01, 100) ?? 1;
             int w = J.Int(p, "width") ?? 480, h = J.Int(p, "height") ?? 360;
-            int widest = mp4 ? 1920 : 1280, tallest = mp4 ? 1080 : 960, most = mp4 ? 18000 : 1500;   // (an MP4 is coded as it is drawn)
+            bool coded = film != null;   // (an MP4 or a WebM is coded as it is drawn)
+            int widest = coded ? 1920 : 1280, tallest = coded ? 1080 : 960, most = coded ? 18000 : 1500;
             if (w < 16 || w > widest) throw ApiException.BadParam("width", "must be within 16 … " + widest);
             if (h < 16 || h > tallest) throw ApiException.BadParam("height", "must be within 16 … " + tallest);
-            if (mp4) EvenSize(w, h);
+            if (coded && !IsWebm(film!)) EvenSize(w, h);
             var director = DirectorOf(r, p, from, to, speed, fps);   // [video-olay] Automation/ApiSession.Director.cs
             _filmed = director?.Moments;
             var times = director?.Times;
@@ -365,9 +366,9 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (director != null) Frame(r, director, view, fov, w, h);
-            var pictures = new List<byte[]>(mp4 ? 0 : frames);
+            var pictures = new List<byte[]>(coded ? 0 : frames);
             using var ms = new MemoryStream();
-            using var film = mp4 ? new Formats.Mp4File(ms, w, h, fps, QualityOf(p)) : null;
+            using var writer = coded ? OpenFilm(ms, film!, w, h, fps, QualityOf(p)) : null;
             for (int k = 0; k < frames; k++)
             {
                 double now = times?[k] ?? Math.Min(to, from + k * speed / fps);
@@ -387,12 +388,12 @@ namespace RobotTwin.CoreSim.Automation
                 bool between = reading["interpolated"]?.GetValue<bool>() == true;   // [render-olay] a frame between two samples: marked *
                 Stamp(bgra, w, h, "t=" + ((double)view["time"]!).ToString(director != null ? "0.000" : "0.00", CultureInfo.InvariantCulture) + "s" + (between ? "*" : string.Empty) +
                     (director != null ? " x" + director.Rate(now).ToString("0.###", CultureInfo.InvariantCulture) : string.Empty));
-                if (film != null) film.Add(Rgb(bgra));
+                if (writer != null) writer.Add(Rgb(bgra));
                 else pictures.Add(bgra);
             }
 
-            film?.Close();
-            if (film == null) GifWriter.Write(ms, w, h, pictures, (int)Math.Round(1000 / fps));
+            writer?.Close();
+            if (writer == null) GifWriter.Write(ms, w, h, pictures, (int)Math.Round(1000 / fps));
             var inv = CultureInfo.InvariantCulture;
             string caption = language == "tr"
                 ? string.Format(Formats.TextCulture.Turkish, "{0:0.##}–{1:0.##} s, saniyede {2:0.#} kare, {3:0.##}× hız{4}", from, to, fps, speed, view.ContainsKey("overlay") ? ", " + J.Str(view, "overlay") : string.Empty)

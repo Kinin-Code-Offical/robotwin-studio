@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Formats
     /// then the index that tells where each one is and how long it is shown. The index goes before the pictures in the file that is
     /// left, so a browser starts to play it before all of it has come.
     /// </summary>
-    public sealed class Mp4File : IDisposable
+    public sealed class Mp4File : IFilmWriter
     {
         private readonly H264Encoder _encoder;
         private readonly Stream _out;

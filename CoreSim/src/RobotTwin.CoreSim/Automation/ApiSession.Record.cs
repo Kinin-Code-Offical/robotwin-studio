@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
             public SimRunner Runner = null!;
             public Action<double> Pump = null!;
             public bool Full;
-            public Mp4File? Film;       // coded as it runs: no picture is kept
+            public IFilmWriter? Film;   // coded as it runs: no picture is kept
             public string? Path;
             public int Taken;
         }
@@ -33,8 +33,8 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRecordMethods()
         {
-            Add("render.record", "{path? (.mp4: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, fov_deg=60, style?: flat|real, samples?, shadows?, layers?, layer_objects?, arrow_scale?, labels?, quality=70, max_frames=600 (an .mp4: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
-            Add("render.record_stop", "{path? (.gif | .mp4), quality=70} → {frames, seconds, bytes, path | data (GIF, base64)} — the pictures since render.record as a GIF or an MP4 (H.264); one begun with an .mp4 path is closed", RecordStop);
+            Add("render.record", "{path? (.mp4 | .webm: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, fov_deg=60, style?: flat|real, samples?, shadows?, layers?, layer_objects?, arrow_scale?, labels?, quality=70, max_frames=600 (a film: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
+            Add("render.record_stop", "{path? (.gif | .mp4 | .webm), quality=70} → {frames, seconds, bytes, path | data (GIF, base64)} — the pictures since render.record as a GIF, an MP4 (H.264) or a WebM (VP8); one begun with a film's path is closed", RecordStop);
         }
 
         private JsonNode RecordStart(JsonObject? p)
@@ -46,8 +46,8 @@ namespace RobotTwin.CoreSim.Automation
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(J.Num(p, "fov_deg", 5, 170) ?? 60) };
             foreach (var key in new[] { "eye", "target", "object", "style", "samples", "shadows", "layers", "layer_objects", "arrow_scale", "labels" })
                 if (J.Get(p, key) is { } v) view[key] = v.DeepClone();
-            string? film = J.Str(p, "path") is { } to ? SafePath(to, ".mp4") : null;
-            if (film != null) EvenSize(w, h);
+            string? film = J.Str(p, "path") is { } to ? SafePath(to, ".mp4", ".webm") : null;
+            if (film != null && !IsWebm(film)) EvenSize(w, h);
             var video = new LiveVideo
             {
                 View = view, Fps = J.Num(p, "fps", 0.1, 60) ?? 10, Width = w, Height = h, MaxFrames = J.Int(p, "max_frames") ?? (film != null ? 36000 : 600), Path = film,
@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Automation
             if (film != null)
             {
                 if (Path.GetDirectoryName(film) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-                video.Film = new Mp4File(film, w, h, video.Fps, QualityOf(p));
+                video.Film = IsWebm(film) ? new WebmFile(film, w, h, video.Fps, QualityOf(p)) : new Mp4File(film, w, h, video.Fps, QualityOf(p));
             }
 
             video.Pump = t => Capture(video, t);
@@ -66,6 +66,18 @@ namespace RobotTwin.CoreSim.Automation
             r.AddPump(video.Pump);
             return new JsonObject { ["recording"] = true, ["fps"] = J.N(video.Fps), ["width"] = w, ["height"] = h };
         }
+
+        /// <summary>[video-cikti] A film by its path's ending: a WebM of VP8, or an MP4 of H.264 (its sides even).</summary>
+        private static IFilmWriter OpenFilm(Stream stream, string path, int w, int h, double fps, int quality)
+        {
+            if (IsWebm(path)) return new WebmFile(stream, w, h, fps, quality);
+            EvenSize(w, h);
+            return new Mp4File(stream, w, h, fps, quality);
+        }
+
+        private static bool IsWebm(string path) => path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsFilm(string path) => IsWebm(path) || path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>H.264 codes colour for two pixels by two: a film's sides are even.</summary>
         private static void EvenSize(int w, int h)
@@ -131,12 +143,11 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     ["frames"] = video.Taken, ["seconds"] = J.N(video.Taken / video.Fps), ["bytes"] = new FileInfo(video.Path).Length, ["full"] = video.Full, ["path"] = video.Path
                 };
-            string? path = J.Str(p, "path") is { } asked ? SafePath(asked, ".gif", ".mp4") : null;
+            string? path = J.Str(p, "path") is { } asked ? SafePath(asked, ".gif", ".mp4", ".webm") : null;
             using var ms = new MemoryStream();
-            if (path != null && path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
+            if (path != null && IsFilm(path))
             {
-                EvenSize(video.Width, video.Height);
-                using var film = new Mp4File(ms, video.Width, video.Height, video.Fps, QualityOf(p));
+                using var film = OpenFilm(ms, path, video.Width, video.Height, video.Fps, QualityOf(p));
                 foreach (var f in video.Frames) film.Add(Rgb(f));
                 film.Close();
             }

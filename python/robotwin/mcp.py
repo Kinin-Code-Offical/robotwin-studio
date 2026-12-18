@@ -363,11 +363,11 @@ TOOLS: List[Tool] = [
          _schema({"spec": {"type": "object"}, "file": {"type": "string"}, "out": {"type": "string"}}),
          lambda sim, a: sim.call("experiment.optimize", **_pick(a, "spec", "file", "out"))),
     Tool("replay_video", "Record a run's replay as a video",
-         "Writes the last run_analysis' replay as an MP4 (path ends in .mp4) or an animated GIF (.gif): from and to (s), fps, speed (0.5 = "
+         "Writes the last run_analysis' replay as an MP4 (path ends in .mp4), a WebM (.webm) or an animated GIF (.gif): from and to (s), fps, speed (0.5 = "
          "slow motion), width, height; one view holds everything that moved unless object follows one or eye and target "
          "set it; overlay paints the bodies by stress, fatigue, temperature or speed; style real (the default without an overlay) "
          "shows materials, sun and reflections, flat one colour a body. closeups: true goes in to every break and hard blow and "
-         "slows down there; cameras films the same run from several sides, one file each (path-name.mp4).",
+         "slows down there; cameras films the same run from several sides, one file each (path-name.mp4 or .webm).",
          _schema({"path": {"type": "string"}, "style": {"type": "string", "enum": ["real", "flat"]}, "from": {"type": "number"}, "to": {"type": "number"},
                   "fps": {"type": "number", "minimum": 1, "maximum": 60}, "speed": {"type": "number", "exclusiveMinimum": 0},
                   "width": {"type": "integer", "minimum": 16, "maximum": 1920}, "height": {"type": "integer", "minimum": 16, "maximum": 1080},

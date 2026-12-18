@@ -99,7 +99,7 @@ namespace RobotTwin.CoreSim.Automation
             return plan;
         }
 
-        /// <summary>One film a camera, all of the same recording at the same times: path-name.mp4 beside one another.</summary>
+        /// <summary>One film a camera, all of the same recording at the same times: path-name.mp4 beside one another (or .webm).</summary>
         private JsonNode CameraFilms(AnalysisResult r, JsonObject p, string path)
         {
             if (!(J.Get(p, "cameras") is JsonArray cameras) || cameras.Count == 0) throw ApiException.BadParam("cameras", "expected [{name, eye?, target?, object?, view?, fov_deg?}]");
