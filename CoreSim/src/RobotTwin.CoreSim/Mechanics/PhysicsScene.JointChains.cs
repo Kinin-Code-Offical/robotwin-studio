@@ -439,7 +439,12 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _pointCount; i++) _jointChainOfPoint[i] = -1;
             if (JointChainsFrom < 2 || _rowCount + _pointCount == 0)
             {
+                // [zincir-unutma] no joint is solved this substep (all held, or asleep): there are no chains, and the ones
+                // known from before are not known for the next search. Left known, the joints that came back with the same
+                // units on the same bodies were taken as "the same chains", of which there were now none: a mechanism let
+                // go from a hold was solved joint by joint from then on.
                 _jointChainCount = 0;
+                _jointChainKnown = false;
                 return;
             }
 

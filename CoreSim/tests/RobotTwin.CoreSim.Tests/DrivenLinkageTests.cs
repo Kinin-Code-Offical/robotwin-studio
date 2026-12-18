@@ -85,6 +85,51 @@ namespace RobotTwin.CoreSim.Tests
         /// A parallelogram of light steel bars turned by a motor: its torque, not the bars' weight, is what its joints carry. Held through the
         /// soft step's give, a motor of 50 N·m opened them by 8.5 mm.
         /// </summary>
+        [Fact]
+        public void ARotorOnALinkagesBarDoesNotSetTheLinkagesSubstep()
+        {
+            // [donen-kol] a parallelogram turned at 2 rad/s with a rotor at 2000 rad/s hinged on its coupler: the rotor lies on no loop
+            var s = Space(0);
+            Vec3 a = new Vec3(0.08 * Math.Cos(1), 0, 0.08 * Math.Sin(1)), far = new Vec3(0.2, 0, 0), b = far + a, mid = (a + b) / 2;
+            var crank = Bar(s, "crank", Vec3.Zero, a);
+            var coupler = Bar(s, "coupler", a, b);
+            var rocker = Bar(s, "rocker", far, b);
+            var motor = s.AddJoint(JointKind.Hinge, crank, null, Vec3.Zero, Up, "motor");
+            s.AddJoint(JointKind.Hinge, coupler, crank, a, Vec3.UnitY, "a");
+            s.AddJoint(JointKind.Hinge, coupler, rocker, b, Vec3.UnitY, "b");
+            s.AddJoint(JointKind.Hinge, rocker, null, far, Vec3.UnitY, "far");
+            var rotor = s.AddBody(SceneBody.Box("rotor", new Vec3(0.01, 0.01, 0.01), 0.005, mid, "steel"));
+            rotor.Collides = false;
+            rotor.LinearDamping = rotor.AngularDamping = 0;
+            var spin = s.AddJoint(JointKind.Hinge, rotor, coupler, mid, Vec3.UnitY, "spin");
+            motor.Drive = spin.Drive = JointDrive.Velocity;
+            motor.TargetSpeed = 2;
+            motor.MaxTorque = 5;
+            spin.TargetSpeed = 2000;
+            spin.MaxTorque = 0.05;
+            double Each(int steps)
+            {
+                long before = s.PhaseTimes.Substeps;
+                for (int i = 0; i < steps; i++) s.Step(1e-3);
+                return (s.PhaseTimes.Substeps - before) / (double)steps;
+            }
+
+            Each(300);   // the rotor comes up to speed
+            double slow = Each(300), open = s.Joints.Max(PhysicsScene.JointDrift);
+            _out.WriteLine($"linkage at {motor.Speed:F2} rad/s, rotor at {spin.Speed:F0} rad/s: {slow:F1} substeps a step, the joints open {open * 1e6:F2} µm");
+            Assert.InRange(Math.Abs(spin.Speed), 1900, 2100);
+            Assert.True(slow <= 2.01, $"the rotor's speed sets no substep for the loop ({slow:F1} a step)");
+            Assert.InRange(open, 0, 2e-5);
+
+            // the loop itself fast: its own joints still set it
+            motor.TargetSpeed = 150;
+            motor.MaxTorque = 50;
+            Each(300);
+            double fast = Each(300);
+            _out.WriteLine($"linkage at {motor.Speed:F1} rad/s: {fast:F1} substeps a step");
+            Assert.True(fast > 4, $"a fast loop is still stepped finely ({fast:F1} a step)");
+        }
+
         [Theory]
         [InlineData(60, 50)]
         [InlineData(60, 5)]

@@ -98,11 +98,14 @@ namespace RobotTwin.CoreSim.Mechanics
         public bool WeldsEnabled { get; set; } = true;
 
         /// <summary>
-        /// [duran-kaynak] A part fixed for good to one that cannot move stands with it (default): a lid screwed to a fixed box was
+        /// [duran-kaynak] A part fixed for good to one that cannot move stands with it: a lid screwed to a fixed box was
         /// held by a soft joint, and tilted 28 times what it does on the same box left free (2.69 mrad against 0.095 under half a
-        /// kilogram at its edge). Off: such a weld is a soft fixed joint, as before.
+        /// kilogram at its edge). Off (the default for now): such a weld is a soft fixed joint, as before. Not yet the default
+        /// because what bends and breaks was written for a clamped part that gives: a clamped steel bar bent by a load shows
+        /// half its beam's stress in its free side (PieceStressTests), and a clamped PLA bar struck at its tip stops at 99 % of
+        /// the stretch it breaks at, where the soft clamp's spring-back took it over (BlowBooksTests).
         /// </summary>
-        public bool AnchorWelds { get; set; } = true;
+        public bool AnchorWelds { get; set; }
         private int[] _solverOf = new int[16];
         private WeldGroup?[] _groupOf = new WeldGroup?[16];
         private int[] _weldUf = new int[16];

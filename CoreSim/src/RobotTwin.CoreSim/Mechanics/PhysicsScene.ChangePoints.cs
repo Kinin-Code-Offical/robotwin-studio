@@ -267,6 +267,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (!any) return;
             _linkageAny = true;
+            MarkOnNoLoop(count);
             for (int i = 0; i < count; i++)
                 if (_linkageSpin[i] < 0 && LinkageRoot(i) is var r && r != i) _linkageSpin[r] = -1;
             for (int i = 0; i < count; i++)
@@ -277,6 +278,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
                 int r = LinkageRoot(c >= 0 ? c : p);
                 if (_linkageSpin[r] == 0) continue;   // open: no loop in it
+                if (_onNoLoop[k]) continue;   // [donen-kol] a wheel, a rotor, an arm hinged on the linkage: its turning changes no loop's shape
                 _linkageJoints.Add((p, c));
                 _linkageRoots.Add(r);
             }
@@ -287,6 +289,102 @@ namespace RobotTwin.CoreSim.Mechanics
                 _linkageRootOf[i] = r;
                 if (r == i && _linkageSpin[i] < 0) _linkageClosed.Add(i);
             }
+        }
+
+        private bool[] _onNoLoop = Array.Empty<bool>();   // by joint: it lies on no loop
+
+        /// <summary>
+        /// [donen-kol] The joints that lie on no loop: taken away, each leaves what it joins in two pieces (the bridges of the
+        /// graph of parts, whatever cannot move being one part; two joints between the same two parts are one hold). A
+        /// motor's shaft, a wheel or an arm hinged on a linkage is such: however fast it turns, the loops keep their shape,
+        /// and the linkage's substep is not theirs to set. Looked for with the linkages, when a joint changes.
+        /// </summary>
+        private void MarkOnNoLoop(int count)
+        {
+            int joints = Joints.Count, nodes = count + 1;   // the last node: whatever cannot move
+            if (_onNoLoop.Length < joints) _onNoLoop = new bool[joints * 2];
+            var edgeOf = new int[joints];
+            var ends = new List<(int A, int B)>();
+            var byPair = new Dictionary<long, int>();
+            for (int k = 0; k < joints; k++)
+            {
+                _onNoLoop[k] = false;
+                edgeOf[k] = -1;
+                var j = Joints[k];
+                if (j.Weld || !j.Enabled || j.Broken || !LinkageEnds(j, out int p, out int c)) continue;
+                int a = p >= 0 && _linkagePart[p] >= 0 ? _linkagePart[p] : count, b = c >= 0 && _linkagePart[c] >= 0 ? _linkagePart[c] : count;
+                if (a == b) continue;
+                long pair = a < b ? (long)a * nodes + b : (long)b * nodes + a;
+                if (!byPair.TryGetValue(pair, out int e))
+                {
+                    byPair[pair] = e = ends.Count;
+                    ends.Add((a, b));
+                }
+
+                edgeOf[k] = e;
+            }
+
+            int m = ends.Count;
+            if (m == 0) return;
+            int[] head = new int[nodes], next = new int[2 * m], to = new int[2 * m];
+            for (int i = 0; i < nodes; i++) head[i] = -1;
+            for (int e = 0; e < m; e++)
+            {
+                var (a, b) = ends[e];
+                to[2 * e] = b;
+                next[2 * e] = head[a];
+                head[a] = 2 * e;
+                to[2 * e + 1] = a;
+                next[2 * e + 1] = head[b];
+                head[b] = 2 * e + 1;
+            }
+
+            // depth first, each part's earliest part reachable without the edge it was come by: an edge to a part that reaches
+            // nothing earlier than itself is the only way there
+            int[] found = new int[nodes], low = new int[nodes], atNode = new int[nodes], cameBy = new int[nodes], at = new int[nodes];
+            var only = new bool[m];
+            int clock = 0;
+            for (int start = 0; start < nodes; start++)
+            {
+                if (found[start] != 0 || head[start] < 0) continue;
+                int top = 0;
+                atNode[0] = start;
+                cameBy[0] = -1;
+                at[0] = head[start];
+                found[start] = low[start] = ++clock;
+                while (top >= 0)
+                {
+                    int u = atNode[top], it = at[top];
+                    if (it >= 0)
+                    {
+                        at[top] = next[it];
+                        int e = it >> 1, v = to[it];
+                        if (e == cameBy[top]) continue;
+                        if (found[v] != 0)
+                        {
+                            if (found[v] < low[u]) low[u] = found[v];
+                            continue;
+                        }
+
+                        found[v] = low[v] = ++clock;
+                        top++;
+                        atNode[top] = v;
+                        cameBy[top] = e;
+                        at[top] = head[v];
+                    }
+                    else
+                    {
+                        top--;
+                        if (top < 0) break;
+                        int parent = atNode[top];
+                        if (low[u] < low[parent]) low[parent] = low[u];
+                        if (low[u] > found[parent]) only[cameBy[top + 1]] = true;
+                    }
+                }
+            }
+
+            for (int k = 0; k < joints; k++)
+                if (edgeOf[k] >= 0 && only[edgeOf[k]]) _onNoLoop[k] = true;
         }
 
         /// <summary>The joints of the closed linkages of this step, by their moving bodies (−1: none on that side).</summary>

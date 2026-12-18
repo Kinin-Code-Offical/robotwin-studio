@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// it. What turned it in the substep before is known by how its speed changed; a piece of a gram would else be thrown back by a moment
         /// meant for a bar.
         /// </summary>
-        private static void StandAgainst(SceneJoint j, double h)
+        private void StandAgainst(SceneJoint j, double h)
         {
             if (j.Flows == 0)
             {
@@ -106,7 +106,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var point = Mat3.Zero;
             foreach (var (b, side) in new[] { (j.ChildBody, 1), (j.ParentBody, -1) })
             {
-                if (b is not { IsStatic: false }) continue;
+                if (b is not { IsStatic: false } || Stands(b.Slot)) continue;   // [duran-kaynak] fixed to what cannot move: it gives nothing
                 var inverse = b.InverseInertiaWorld();
                 var turns = inverse * axis;
                 var arm = j.WorldAnchor - b.Position;

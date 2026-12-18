@@ -46,7 +46,10 @@ namespace RobotTwin.CoreSim.Mechanics
             int n = _couplingCount;
             if (n < ChainsFrom || ChainsFrom < 2)
             {
+                // [zincir-unutma] no chain this substep (its couplings ride with a held train, or sleep): the ones known
+                // from before are not known for the next search (as the joints' chains, Mechanics/PhysicsScene.JointChains.cs)
                 _chainCount = 0;
+                _chainRows = -1;
                 return;
             }
 
