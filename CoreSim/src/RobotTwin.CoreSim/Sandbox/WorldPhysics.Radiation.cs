@@ -70,6 +70,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public readonly Dictionary<ThermalNode, double> FaceSees = new Dictionary<ThermalNode, double>();
             public readonly Dictionary<ThermalNode, int> Landed = new Dictionary<ThermalNode, int>();
             public double Total;
+            // [isi-genlesme] how much larger its faces were than as drawn when they were cast (its expansion, squared)
+            public double Grown = 1;
         }
 
         // [isi-atis] each part's rays since the views were last cast anew, while they stand; each shape's box the rays leave from
@@ -455,7 +457,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         double f = sh / r.Total;   // F from this part (that cell of it) to the other (that cell of it)
                         taken += f;
                         var cells = first ? (mineCell, otherCell) : (otherCell, mineCell);
-                        entry.Cells[cells] = (entry.Cells.TryGetValue(cells, out double was) ? was : 0) + n.Area * f;
+                        // [isi-genlesme] A·F of the part as it stands: rays from a grown shape share its grown faces (a PLA plate
+                        // at 120 °C is 1.4 % larger), else a hot part's side of a pair fell that short of the other's
+                        entry.Cells[cells] = (entry.Cells.TryGetValue(cells, out double was) ? was : 0) + n.Area * r.Grown * f;
                     }
 
                     seen[key] = (entry.Cells, entry.Sides + 1);
@@ -532,6 +536,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var body = n.Item.Body;
             if (body.EffectiveShape == null || !boxes.TryGetValue(n, out var own)) return result;
             var (mid, box) = own;
+            if (_drawn.TryGetValue(body, out var drawn)) result.Grown = drawn.Scale * drawn.Scale;
             var q = body.Orientation;
             var mine = n.Solids;
             bool Other(SceneBody b) => !ReferenceEquals(b, body) && !mine.Contains(b);

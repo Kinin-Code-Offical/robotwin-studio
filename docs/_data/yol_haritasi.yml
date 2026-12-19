@@ -6330,6 +6330,16 @@ asamalar:
     tarih: 2026-12-18
     not: '18 Aralık: ışın kutusu şeklin kendi sınır kutusunun ortasından (`ViewBox`: orta ve yarım boy), ters yüz tahmini de aynı kutudan. Kütle merkezi 30 mm kaydırılmış levha sıcak levhadan %9,9 eksik alıyordu, artık %0,01 içinde (RadiationExchangeTests). Arabanın görüşlerinde çift 11.367 yerine 10.613 (komşunun içinden başlayan ışınlar), toplam A·F %3,4 fazla. Altın izler değişmedi.'
 
+  - id: isi-genlesme
+    baslik: 'Sıcak parçanın görüşü büyümüş yüzlerinden'
+    ayrinti: 'Parça ısıyla büyür, ışınları büyümüş şeklinden çıkıyordu; alışverişteki payı ise yüzlerini çizildiği gibi sayıyordu. 120 °C''deki PLA levha (%0,7 geniş) oda sıcaklığındaki levhayı onun kendi ışınlarının verdiğinden %1,4 az görüyordu; doğrulama sayfasında 100 mm arayla duran levhalar görüş faktörünün verdiğinden %1,6 az alışveriş yapıyordu.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-19
+    not: '19 Aralık: parçanın ışınları atıldığı andaki büyümesi (ölçeğinin karesi) A·F''sine katılır (`PartRays.Grown`). Genleşmeyen malzemedeki aynı levhaya göre alışveriş %0,9 artar, iki boyun tam görüş faktörleri %1,1 verir (RadiationTests). Doğrulama satırları: 100 mm −%1,6 → −%0,3; 10 ve 30 mm %0,6 yukarı (+3,8 → +4,4, +2,3 → +2,9), çünkü formül çizilmiş levhalarınki, sıcak levhanın büyümesi onun dışında (tam faktörde +%0,7 / +0,9 / +1,1).'
+
   - id: kabuk-kutle
     baslik: 'Kutu kabuk verilen kütleyi tartar'
     ayrinti: 'Kütle dış yüzeylere göre paylaştırılıyordu, köşeler iki kez sayılıyordu: 50 g verilen kutu 47,8 g tartıyordu.'
