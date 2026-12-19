@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
@@ -53,9 +51,7 @@ namespace RobotTwin.CoreSim.Tests
             double expected = Sigma * (t1 * t1 * t1 * t1 - t2 * t2 * t2 * t2) * face / (2 * (1 - eps) / eps + 1 / f);
             _out.WriteLine($"gap {gap * 1000:F0} mm: F {f:F3}; {watts * 1000:F2} mW from {t1 - 273.15:F1} to {t2 - 273.15:F1} °C (the exact view factor's grey exchange {expected * 1000:F2} mW)");
             ValidationRecord.Row("heat.radiation-" + (gap * 1000).ToString("0", System.Globalization.CultureInfo.InvariantCulture), expected * 1000, watts * 1000, "mW", 1, 1);
-            // its rays' grid sees a close plate's rim a little fuller, and the plates' thin edges each other; the hot plate is 0.7 %
-            // wider than the drawn plates of the formula ([isi-genlesme]: their exact A·F +0.7 / +0.9 / +1.1 % at 10 / 30 / 100 mm)
-            Assert.InRange(watts, 0.97 * expected, 1.08 * expected);
+            Assert.InRange(watts, 0.97 * expected, 1.08 * expected);   // its rays' grid sees a close plate's rim a little fuller, and the plates' thin edges each other
         }
 
         [Fact]
@@ -74,67 +70,6 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"hot plate to the cold one {toCold * 1000:F3} mW, to the shield between them {toShield * 1000:F3} mW");
             Assert.True(toShield > 0);
             Assert.True(toCold < 0.02 * toShield, "the shield hides the cold plate");
-        }
-
-        /// <summary>
-        /// [isi-genlesme] A PLA plate at 120 °C is 0.7 % wider (α 68·10⁻⁶/K), and its view of a plate at the room's temperature
-        /// 100 mm above is its grown faces' view: against the same plate in a PLA that does not grow, its exchange per
-        /// σ·(T₁⁴ − T₂⁴) rises by what the exact factor of the two sizes gives in the grey exchange (+1.1 %), cast from its side
-        /// alone. Its A·F counted its drawn faces with its grown faces' rays, and fell 1.4 % short of the cold plate's side.
-        /// </summary>
-        [Fact]
-        public void AHotPlateSeesTheOtherFromItsGrownFaces()
-        {
-            const double gap = 0.1, eps = 0.92;
-            var still = ProjectMaterial.From("PLA", "PLA genleşmez [isi-genlesme]");
-            still.Alpha = 1e-12;   // 0 is the base's
-            (double G, double Wide) Run(string material)
-            {
-                var w = new WorldDocument();
-                w.Environment.AmbientC = 20;
-                w.Materials = new List<ProjectMaterial> { still };
-                var hot = Plate(w, 0.5, 120);
-                hot.Material = material;
-                var cold = Plate(w, 0.5 + H + gap, 20);
-                var p = WorldPhysics.Build(w, Geometry, null);
-                for (int i = 0; i < 20; i++) p.Advance(0.05, null);
-                double t1 = p.PartTemperatures(hot.Id)[0].T, t2 = p.PartTemperatures(cold.Id)[0].T;
-                double k1 = t1 + 273.15, k2 = t2 + 273.15;
-                double wide = A * (1 + StructuralMaterial.For(material).Alpha * (t1 - 20));
-                return (p.RadiationBetween(hot.Id, cold.Id) / (Sigma * (k1 * k1 * k1 * k1 - k2 * k2 * k2 * k2)), wide);
-            }
-
-            // the grey exchange of two aligned squares, sides a below and b above: 1 / ((1 − ε)/(ε·a²) + 1/(A·F) + (1 − ε)/(ε·b²))
-            static double Grey(double a, double b, double z) => 1 / ((1 - eps) / (eps * a * a) + 1 / SquaresAF(a, b, z) + (1 - eps) / (eps * b * b));
-            var grows = Run("PLA");
-            var stays = Run(still.Name);
-            double expected = Grey(grows.Wide, A, gap) / Grey(A, A, gap);
-            _out.WriteLine($"conductance {grows.G * 1e4:F3} cm² grown to {grows.Wide * 1000:F2} mm, {stays.G * 1e4:F3} cm² not grown: " +
-                           $"{(grows.G / stays.G - 1) * 100:+0.00;-0.00} % (the exact factors' {(expected - 1) * 100:+0.00} %)");
-            Assert.InRange(stays.Wide / A, 1, 1 + 1e-9);
-            Assert.InRange(grows.G / stays.G / expected, 0.997, 1.003);
-        }
-
-        /// <summary>
-        /// A·F of two aligned parallel squares a distance z apart, sides a and b about one axis: the corners' sum over
-        /// (x√(y² + z²)·atan(x/√(y² + z²)) + y√(x² + z²)·atan(y/√(x² + z²)) − z²/2·ln(x² + y² + z²)) / 2π.
-        /// </summary>
-        private static double SquaresAF(double a, double b, double z)
-        {
-            static double G(double x, double y, double z)
-            {
-                double p = Math.Sqrt(y * y + z * z), q = Math.Sqrt(x * x + z * z);
-                return (x * p * Math.Atan(x / p) + y * q * Math.Atan(y / q) - z * z / 2 * Math.Log(x * x + y * y + z * z)) / (2 * Math.PI);
-            }
-
-            double[] one = { -a / 2, a / 2 }, two = { -b / 2, b / 2 };
-            double sum = 0;
-            for (int i = 0; i < 2; i++)
-                for (int j = 0; j < 2; j++)
-                    for (int k = 0; k < 2; k++)
-                        for (int l = 0; l < 2; l++)
-                            sum += ((i + j + k + l) % 2 == 0 ? 1 : -1) * G(one[i] - two[k], one[j] - two[l], z);
-            return sum;
         }
     }
 }

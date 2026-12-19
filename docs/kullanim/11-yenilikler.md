@@ -31,7 +31,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 - **Tutulmuş bir mekanizma bırakılınca yine zincirleriyle çözülür;** hiçbir döngüde olmayan hızlı bir mil bütün mekanizmayı yavaşlatmaz.
 - **Hızlı dönen milin tur sayısı tutar:** alt adımda yarım turdan çok dönen mil turunu kaybetmez, dişlileri oranında kalır; her adımın sonunda ve daha ince adımlanan bir parçanın yanında da.
 - **Servo dururken boşta akımını çeker,** kapatılan sürücü hemen bırakır; mikro dişli motor kendi süresinde hızlanır.
-- **Sıcak parçanın ısı ışıması katısının olduğu yerden ve büyümüş yüzlerinden çıkar.**
+- **Sıcak parçanın ısı ışıması katısının olduğu yerden çıkar.**
 - **Sıvının yüzeyi kendi başına kaymaya direnmez:** ince parçacıklı sıvıda damla doğru döneme yakın çınlar.
 - **Menüden verilen komut simülasyonla aynı anda çalışmaz:** koşu sürerken çalıştır menüsünden bir seçeneği değiştirmek koşuyu bozabiliyordu.
 
