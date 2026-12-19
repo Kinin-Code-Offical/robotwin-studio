@@ -159,6 +159,7 @@ namespace RobotWin.Studio.Pages
             if (_session.State == SimState.Stopped) Run();
             if (_session.State == SimState.Running) _session.Pause();
             _session.StepOnce(0.01);
+            if (_session.State == SimState.Paused) W.Status = $"Duraklatıldı · t = {_session.Time:0.00} s";   // (it went on saying the world was running)
             UpdateRunButton();
         }
 

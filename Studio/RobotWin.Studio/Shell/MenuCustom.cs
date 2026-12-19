@@ -106,6 +106,13 @@ namespace RobotWin.Studio.Shell
             var s = AppSettings.Current;
             var pin = new Dictionary<string, CheckBox>();
             var show = new Dictionary<string, CheckBox>();
+            var rows = EditRows(keys, s, pin, show);
+            ShowEdit(keys, s, pin, show, rows);
+        }
+
+        /// <summary>The window's table: a heading row, then each item with its two boxes.</summary>
+        internal static Grid EditRows(IReadOnlyList<string> keys, AppSettings s, Dictionary<string, CheckBox> pin, Dictionary<string, CheckBox> show)
+        {
             var rows = new Grid { Margin = new Thickness(0, 10, 0, 16) };
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             rows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -119,8 +126,8 @@ namespace RobotWin.Studio.Shell
 
             rows.RowDefinitions.Add(new RowDefinition());
             Cell(Caption("Öğe"), 0, 0);
-            Cell(Caption("En üstte"), 0, 1);
-            Cell(Caption("Görünsün"), 0, 2);
+            Cell(Caption("En üstte", true), 0, 1);
+            Cell(Caption("Görünsün", true), 0, 2);
             for (int i = 0; i < keys.Count; i++)
             {
                 string key = keys[i];
@@ -138,6 +145,11 @@ namespace RobotWin.Studio.Shell
                 Cell(v, i + 1, 2);
             }
 
+            return rows;
+        }
+
+        private static void ShowEdit(IReadOnlyList<string> keys, AppSettings s, Dictionary<string, CheckBox> pin, Dictionary<string, CheckBox> show, Grid rows)
+        {
             var owner = Application.Current?.MainWindow;
             var window = new Window
             {
@@ -181,9 +193,10 @@ namespace RobotWin.Studio.Shell
             window.ShowDialog();
         }
 
-        private static TextBlock Caption(string text)
+        private static TextBlock Caption(string text, bool overBoxes = false)
         {
-            var t = new TextBlock { Text = Lang.T(text), Margin = new Thickness(0, 4, 0, 4) };
+            // (a column of check boxes: its heading over their middle, with their room either side: the two headings ran together)
+            var t = new TextBlock { Text = Lang.T(text), Margin = new Thickness(overBoxes ? 8 : 0, 4, overBoxes ? 8 : 0, 4), HorizontalAlignment = overBoxes ? HorizontalAlignment.Center : HorizontalAlignment.Left };
             t.SetResourceReference(FrameworkElement.StyleProperty, "Text.Caption");
             return t;
         }

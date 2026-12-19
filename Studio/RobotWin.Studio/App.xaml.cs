@@ -1326,6 +1326,29 @@ namespace RobotWin.Studio
                 failures++;
             }
 
+            // The menu editor's two columns of boxes: their headings stand apart, each over its own boxes
+            try
+            {
+                var rows = Shell.MenuCustom.EditRows(new[] { "Kes", "Kopyala", "Sil" }, new Shell.AppSettings(), new System.Collections.Generic.Dictionary<string, System.Windows.Controls.CheckBox>(), new System.Collections.Generic.Dictionary<string, System.Windows.Controls.CheckBox>());
+                rows.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                rows.Arrange(new Rect(rows.DesiredSize));
+                Rect At(UIElement e) => e.TransformToAncestor(rows).TransformBounds(new Rect(e.RenderSize));
+                var heads = rows.Children.OfType<System.Windows.Controls.TextBlock>().Where(t => System.Windows.Controls.Grid.GetRow(t) == 0).OrderBy(t => System.Windows.Controls.Grid.GetColumn(t)).ToList();
+                var boxes = rows.Children.OfType<System.Windows.Controls.CheckBox>().Where(b => System.Windows.Controls.Grid.GetRow(b) == 1).OrderBy(b => System.Windows.Controls.Grid.GetColumn(b)).ToList();
+                double gap = heads.Count == 3 ? At(heads[2]).Left - At(heads[1]).Right : -1;
+                double off = heads.Count == 3 && boxes.Count == 2
+                    ? Math.Max(Math.Abs((At(heads[1]).Left + At(heads[1]).Right) / 2 - (At(boxes[0]).Left + At(boxes[0]).Right) / 2), Math.Abs((At(heads[2]).Left + At(heads[2]).Right) / 2 - (At(boxes[1]).Left + At(boxes[1]).Right) / 2))
+                    : 99;
+                bool headsOk = gap >= 12 && off <= 1;
+                log.AppendLine($"menu-headings   gap={gap:F0}px off-centre={off:F1}px {(headsOk ? "OK" : "FAIL")}");
+                if (!headsOk) failures++;
+            }
+            catch (Exception exn)
+            {
+                log.AppendLine("menu-headings   EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                failures++;
+            }
+
             // [ai-proje-uretim] A project an AI agent builds through the API opens whole and editable here: built by the API in
             // this process (a circuit, a part model, a world with a sensor), project.validate clean, then each document read by
             // the app's own loaders and used as the app uses it (the circuit compiled and run, the model read, the world's 3D

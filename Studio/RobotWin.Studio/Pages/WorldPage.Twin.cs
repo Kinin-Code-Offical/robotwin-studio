@@ -29,7 +29,7 @@ namespace RobotWin.Studio.Pages
             var robots = TwinRobots(world);
             if (robots.Count == 0)
             {
-                W.Status = Lang.T("Dünyada eklemli robot yok");
+                W.Status = Lang.T("Dünyada eklemli montaj yok");
                 return;
             }
 
@@ -65,7 +65,7 @@ namespace RobotWin.Studio.Pages
             var robot = new ComboBox();
             foreach (var (id, name) in robots) robot.Items.Add(new ComboBoxItem { Content = Lang.Name(name), Tag = id, IsSelected = id == s.Robot });
             if (robot.SelectedIndex < 0) robot.SelectedIndex = 0;
-            Row("Robot", robot);
+            Row("Montaj", robot);
 
             var source = new TextBox { Text = s.Source, ToolTip = "ws://… · .jsonl" };
             var browse = new Button { Content = "…", Width = 28, Margin = new Thickness(6, 0, 0, 0), ToolTip = Lang.T("Kayıt dosyası") };
