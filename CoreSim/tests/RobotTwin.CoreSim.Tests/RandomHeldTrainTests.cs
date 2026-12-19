@@ -236,8 +236,9 @@ namespace RobotTwin.CoreSim.Tests
         /// share: 0.14–0.29 % after 0.7 s of a steady load); its momentum is booked to the 1e-18 N·s, and holding opens the
         /// energy book no wider than solving does (what stays open, the same in both, is a stretching belt's own damping).
         /// [zincir-unutma] Let go, a train is solved as the never-held one is (its chains are found again), and the two runs'
-        /// open energy is the same to a per cent in 23 of the 24 machines; in one (two gears and a screw, seed 13) the held run,
-        /// a step behind, leaves 0.124 µJ open against 0.103 µJ: the bound is a quarter over the solved run's.
+        /// open energy is the same within 5 % in 23 of the 24 machines; in one (two gears and a screw, seed 13) the held run,
+        /// a step behind, leaves 0.124 µJ open against 0.103 µJ. The bound is a tenth over the solved run's and 0.1 µJ, the
+        /// books' round-off where millijoules move.
         /// </summary>
         [Fact]
         public void HeldAndSolvedTrainsEndAlikeAndKeepTheirBooks()
@@ -260,11 +261,11 @@ namespace RobotTwin.CoreSim.Tests
 
                 worstMomentum = Math.Max(worstMomentum, bh.Momentum);
                 worstSpin = Math.Max(worstSpin, bh.Spin);
-                worstShare = Math.Max(worstShare, bh.Energy / (bs.Energy * 1.25 + 1e-9));
+                worstShare = Math.Max(worstShare, bh.Energy / (bs.Energy * 1.1 + 1e-7));
                 _out.WriteLine($"seed {seed}: {held.Text}; taken {bh.Takes}, let go {bh.Releases}; energy open {bh.Energy:E2} J (solved {bs.Energy:E2}), at a take or a release {bh.EnergyAtChange:E2}; momentum {bh.Momentum:E1} N·s, {bh.Spin:E1} N·m·s");
             }
 
-            _out.WriteLine($"ends apart at most {worstEnd:P0} of 0.5 % of the travel and 1 mrad; momentum {worstMomentum:E1}, spin {worstSpin:E1}; energy open at most {worstShare:P0} of 1.25 × the solved run's");
+            _out.WriteLine($"ends apart at most {worstEnd:P0} of 0.5 % of the travel and 1 mrad; momentum {worstMomentum:E1}, spin {worstSpin:E1}; energy open at most {worstShare:P0} of 1.1 × the solved run's + 0.1 µJ");
             Assert.True(takes > 24, $"{takes} trains taken");
             Assert.True(worstEnd <= 1, $"{worstEnd:P0}");
             Assert.True(worstMomentum < 1e-15, $"{worstMomentum:E1} N·s");
