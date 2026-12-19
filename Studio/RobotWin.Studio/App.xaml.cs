@@ -1292,6 +1292,40 @@ namespace RobotWin.Studio
             }
             }
 
+            // [menu-kilit] A menu item's command holds the simulation's gate: WPF raises its Click at render priority, after the
+            // menu has closed, and the UI thread keeps the gate for everything but drawing.
+            try
+            {
+                bool clicked = false, held = false;
+                var item = new System.Windows.Controls.MenuItem { Header = "x" };
+                item.Click += (_, _) => clicked = true;
+                var menu = new System.Windows.Controls.ContextMenu();
+                menu.Items.Add(item);
+                DispatcherHookEventHandler watch = (_, e) => held |= e.Operation.Priority == DispatcherPriority.Render && Simulation.SimThread.HoldsGate(e.Operation);
+                var ui = Dispatcher.CurrentDispatcher;
+                ui.Hooks.OperationStarted += watch;
+                try
+                {
+                    ((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.MenuItemAutomationPeer(item)).Invoke();
+                    var frame = new DispatcherFrame();
+                    ui.BeginInvoke(DispatcherPriority.Background, new Action(() => frame.Continue = false));
+                    Dispatcher.PushFrame(frame);
+                }
+                finally
+                {
+                    ui.Hooks.OperationStarted -= watch;
+                }
+
+                bool menuOk = clicked && held;
+                log.AppendLine($"menu-gate       clicked={(clicked ? "yes" : "no")} gate={(held ? "held" : "not held")} {(menuOk ? "OK" : "FAIL")}");
+                if (!menuOk) failures++;
+            }
+            catch (Exception exn)
+            {
+                log.AppendLine("menu-gate       EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                failures++;
+            }
+
             // [ai-proje-uretim] A project an AI agent builds through the API opens whole and editable here: built by the API in
             // this process (a circuit, a part model, a world with a sensor), project.validate clean, then each document read by
             // the app's own loaders and used as the app uses it (the circuit compiled and run, the model read, the world's 3D

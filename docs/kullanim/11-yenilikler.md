@@ -33,6 +33,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 - **Servo dururken boşta akımını çeker,** kapatılan sürücü hemen bırakır; mikro dişli motor kendi süresinde hızlanır.
 - **Sıcak parçanın ısı ışıması katısının olduğu yerden ve büyümüş yüzlerinden çıkar.**
 - **Sıvının yüzeyi kendi başına kaymaya direnmez:** ince parçacıklı sıvıda damla doğru döneme yakın çınlar.
+- **Menüden verilen komut simülasyonla aynı anda çalışmaz:** koşu sürerken çalıştır menüsünden bir seçeneği değiştirmek koşuyu bozabiliyordu.
 
 ## 0.15.8 — 18 Aralık 2026 (Erken erişim)
 

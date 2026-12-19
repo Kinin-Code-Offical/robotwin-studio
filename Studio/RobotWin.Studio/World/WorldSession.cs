@@ -45,6 +45,8 @@ namespace RobotWin.Studio.World
             set
             {
                 if (_sideBySide == value) return;
+                // [menu-kilit] with the simulation thread out, whoever asks (a menu's command came without the gate)
+                using var gate = SimThread.Hold();
                 _sideBySide = value;
                 ApplySideBySide();
             }
@@ -70,6 +72,7 @@ namespace RobotWin.Studio.World
             get => _fast;
             set
             {
+                using var gate = SimThread.Hold();   // [menu-kilit]
                 _fast = value;
                 // [h13] the circuit's PWM by its average and the rigid bodies' fewer passes, from the next step on
                 if (Simulator != null) Simulator.Options.AveragePwm = value;
@@ -603,6 +606,9 @@ namespace RobotWin.Studio.World
             return _owed >= 1e-4 * Speed && State == SimState.Running && _haltedOnThread == null && !_stopOnThread;
         }
 
+        /// <summary>A state that is not valid, in the language shown: its sentence is made of the run's own names and numbers, so no pack holds it.</summary>
+        private static string Said(RobotTwin.CoreSim.Sandbox.WorldPhysics.InvalidState state) => Shell.Lang.Current == "tr" ? state.Turkish : state.English;
+
         void ISimThreadWork.SettleUnderGate()
         {
             if (Physics is not { BodiesRunning: true } physics) return;
@@ -617,7 +623,7 @@ namespace RobotWin.Studio.World
             }
             catch (RobotTwin.CoreSim.Sandbox.WorldPhysics.InvalidStateException ex)
             {
-                _solverStopOnThread = ex.State.Turkish;
+                _solverStopOnThread = Said(ex.State);
                 _stopOnThread = true;
             }
         }
@@ -952,13 +958,13 @@ namespace RobotWin.Studio.World
                 // [dr-gecersiz-durum] a body's state went NaN or infinite: the bodies are back at the last good step, the run stops
                 if (onThread)
                 {
-                    _solverStopOnThread = ex.State.Turkish;
+                    _solverStopOnThread = Said(ex.State);
                     _stopOnThread = true;
                 }
                 else
                 {
                     Pause();
-                    RaiseFault(Time, string.Empty, "fizik", FaultArea.Solver, ex.State.Turkish, false);
+                    RaiseFault(Time, string.Empty, "fizik", FaultArea.Solver, Said(ex.State), false);
                 }
             }
 

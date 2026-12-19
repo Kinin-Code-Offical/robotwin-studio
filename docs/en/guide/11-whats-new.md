@@ -33,6 +33,7 @@ What each release brought, changed and fixed. After an update, the first start s
 - **A servo at rest draws its idle current,** a drive switched off lets go at once, and a micro gear motor comes up to speed in its own time.
 - **A hot part's heat radiation leaves from where its solid is and from its grown faces.**
 - **A liquid's surface carries no shear of its own:** a drop of a fine-particle liquid rings nearer its true period.
+- **A command from a menu does not run beside the simulation:** changing an option from the run menu while a world ran could end the run.
 
 ## 0.15.8 — 18 December 2026 (Early access)
 

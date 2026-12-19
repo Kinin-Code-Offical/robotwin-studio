@@ -166,7 +166,12 @@ namespace RobotWin.Studio.Simulation
         /// </summary>
         private static bool Handles(DispatcherOperation op)
         {
-            if (op.Priority == DispatcherPriority.Render) return false;
+            // [menu-kilit] A menu item raises its Click at render priority, after its menu has closed (MenuItem's
+            // InvokeClickAfterRender): that is a command, not drawing. Left out with the drawing, every menu command ran
+            // beside the simulation thread: switching the bodies' own core off from the run menu while a step was under way
+            // left both threads on the world at once, and the run ended on a body that was not a number.
+            if (op.Priority == DispatcherPriority.Render)
+                return OperationMethod?.GetValue(op) is Delegate click && click.Method.Name == "InvokeClickAfterRender";
             if (op.Priority != DispatcherPriority.Input || OperationMethod?.GetValue(op) is not Delegate d) return true;
             var type = d.Method.DeclaringType;
             // [per-kilit] a render pass WPF runs at input priority (when it falls behind) is drawing too: its frame handlers
@@ -175,6 +180,9 @@ namespace RobotWin.Studio.Simulation
                      || type?.FullName == "System.Windows.Media.MediaContext" && d.Method.Name is "InputMarkerMessageHandler" or "RenderMessageHandler"
                          or "AnimatedRenderMessageHandler");   // the same render pass with animations (20 ms a second in the sugar motor)
         }
+
+        /// <summary>[menu-kilit] Whether the UI thread holds the gate while it runs <paramref name="op"/> (for the self-test).</summary>
+        internal static bool HoldsGate(DispatcherOperation op) => Handles(op);
 
         // the operation's delegate (WPF keeps it in a private field; without it every operation holds the gate, as before)
         private static readonly System.Reflection.FieldInfo? OperationMethod =
