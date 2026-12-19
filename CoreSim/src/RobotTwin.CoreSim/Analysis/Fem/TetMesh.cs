@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public const int MaxRefine = 3;
 
         /// <summary>
-        /// [kose-butce] The most the cuts round concave surfaces may make of the grid: this many times its cells. A cut runs
+        /// [kose-butce] The most the cuts round concave surfaces may make of the part's cells: this many times as many. A cut runs
         /// along a whole line of cells, so a part with concave corners all over (a printed clip: 161 of them, sharp) came out
         /// cut 21 times over, 1309 cells to 27 489 and 99 thousand elements. The cuts go first where the surface has a radius
         /// of its own (a hole, a fillet: the stress there is what the cut finds), last at sharp inner corners, where it never
@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public const double GradeBudget = 4;
 
-        /// <summary>[kose-butce] How many cells the cuts may make whatever the grid's own count.</summary>
+        /// <summary>[kose-butce] How many of the part's cells the cuts may make whatever its own count.</summary>
         public const int GradeFloor = 4000;
 
         /// <summary>
@@ -465,7 +465,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// (−1/r just inside a hole of radius r); an outer edge or a boss is convex (positive) and gathers no stress, and is
         /// left alone. Where the concave radius R is under <see cref="CellsPerRadius"/> cells, the cells around it are cut
         /// along each axis the surface curves along into ⌈CellsPerRadius·h/R⌉ pieces (at most <see cref="MaxRefine"/>).
-        /// [kose-butce] Within <see cref="GradeBudget"/> times the grid's cells (or <see cref="GradeFloor"/>): the places with the
+        /// [kose-butce] Within <see cref="GradeBudget"/> times the part's cells (or <see cref="GradeFloor"/>): the places with the
         /// largest radius first, a sharp inner corner (its radius a fraction of a cell) last; those past it are left uncut.
         /// Returns false when nothing is cut.
         /// </summary>
@@ -546,15 +546,32 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 return c;
             }
 
-            double limit = Math.Min(maxCells, Math.Max(GradeFloor, GradeBudget * nx * ny * nz));
-            double Cells(int count)
+            // [kose-butce] the part's own cells, what its elements come of: a hollow cone stands in a box of air, and counted with
+            // that air it was not cut at all, its volume 4 % over (the grid as a whole stays within maxCells)
+            int kept = 0;
+            foreach (bool k in keep)
+                if (k)
+                    kept++;
+            double limit = Math.Max(GradeFloor, GradeBudget * kept);
+            bool Fits(int count)
             {
                 var (fx, fy, fz) = Cuts(count);
-                return (double)Count(fx) * Count(fy) * Count(fz);
+                if ((double)Count(fx) * Count(fy) * Count(fz) > maxCells) return false;
+                double cells = 0;
+                for (int k = 0; k < nz; k++)
+                for (int j = 0; j < ny; j++)
+                {
+                    double row = Math.Max(1, fz[k]) * Math.Max(1, fy[j]);
+                    for (int i = 0; i < nx; i++)
+                        if (keep[(k * ny + j) * nx + i])
+                            cells += row * Math.Max(1, fx[i]);
+                }
+
+                return cells <= limit;
             }
 
             int taken = seeds.Count;
-            if (Cells(taken) > limit)
+            if (!Fits(taken))
             {
                 // a whole class at a time, as long as the budget holds them: where to stop then depends on no seed's place among its
                 // like ones (a tube moved by a few millimetres, its walls' radii a last bit apart, was cut to 11 010 nodes and to 4106)
@@ -563,7 +580,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 {
                     int end = n;
                     while (end < seeds.Count && seeds[order[end]].Class == seeds[order[n]].Class) end++;
-                    if (Cells(end) > limit) break;
+                    if (!Fits(end)) break;
                     taken = n = end;
                 }
             }
