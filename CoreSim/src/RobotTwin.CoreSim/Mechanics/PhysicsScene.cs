@@ -330,6 +330,7 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Vec3 AxisP, AxisC;
         internal Quat Rest;             // qP⁻¹·qC at creation
         internal double PrevWrapped;
+        internal double DriveAsked = double.NaN, DriveGainWas;   // [surucu-degisti] the damper drive's target and gain when its row was last made
         internal double AngleAt = double.NaN;   // [cok-tur] the scene's substep clock when its angle was last read (NaN: never)
         internal readonly double[] Impulse = new double[26];   // [d6] the configurable joint's rows past slot 11
         internal Vec3 PointImpulse;
@@ -3414,6 +3415,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else if (j.Drive == JointDrive.Velocity && j.Damping > 0)
                 {
+                    // [surucu-degisti] The impulses kept from the last substep were for the drive as it was told then, and for
+                    // the friction and the damping that met the motion it made. Switched off or turned round since (a servo's
+                    // amplifier inside its dead band), the joint's own rows start afresh: kept, the old push and the friction
+                    // that had answered it went on for a substep against each other, and a horn of two grams was thrown back
+                    // out of the dead band it had just entered, every step, the servo drawing current for it.
+                    if (!double.IsNaN(j.DriveAsked) && (j.TargetSpeed == 0) != (j.DriveAsked == 0 ) | j.TargetSpeed * j.DriveAsked < 0)
+                        j.Impulse[RoleDrive] = j.Impulse[RoleFriction] = j.Impulse[RoleSpring] = 0;
+
+                    j.DriveAsked = j.TargetSpeed;
+                    j.DriveGainWas = j.Damping;
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleDrive, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Err = 0, Target = j.TargetSpeed,

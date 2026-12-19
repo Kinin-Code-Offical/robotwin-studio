@@ -333,11 +333,31 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Commanded output angle (rad, joint frame). NaN = no pulses yet (motor off).</summary>
         public double CommandAngle { get; set; } = double.NaN;
 
-        /// <summary>Internal gear/brush friction torque implied by the no-load current.</summary>
-        public double FrictionTorque => StallTorque * Math.Max(0, Math.Min(0.9, (MovingCurrent - IdleCurrent) / Math.Max(1e-9, StallCurrent - IdleCurrent)));
+        /// <summary>What its gears and brushes take at the no-load speed, as the no-load current says (N·m at the horn).</summary>
+        public double RunningFriction => StallTorque * Math.Max(0, Math.Min(0.9, (MovingCurrent - IdleCurrent) / Math.Max(1e-9, StallCurrent - IdleCurrent)));
+
+        /// <summary>
+        /// [servo-surtunme] The friction that is there at any speed, and at rest (Coulomb): half of the running friction, the
+        /// other half growing with speed (<see cref="ViscousFriction"/>), as the DC motor's model splits its no-load current.
+        /// The whole of it at rest held an MG90S 2.3° off its target against 0.092 N·m, drawing 0.3 A.
+        /// </summary>
+        public double FrictionTorque => 0.5 * RunningFriction;
+
+        /// <summary>[servo-surtunme] The friction that grows with speed (N·m·s/rad): half the running friction at the no-load speed.</summary>
+        public double ViscousFriction => 0.5 * RunningFriction / Math.Max(1e-9, NoLoadSpeed);
 
         /// <summary>Speed constant of the internal motor so that the free speed (after friction) matches the datasheet.</summary>
-        public double MotorNoLoadSpeed => NoLoadSpeed / Math.Max(0.1, 1 - FrictionTorque / StallTorque);
+        public double MotorNoLoadSpeed => NoLoadSpeed / Math.Max(0.1, 1 - RunningFriction / StallTorque);
+
+        /// <summary>
+        /// [servo-surtunme] The least drive outside the dead band: the amplifier stretches its shortest pulses, so the motor
+        /// always has enough to turn its own gears and an unloaded horn ends inside the dead band, the motor off.
+        /// </summary>
+        public double LeastDuty => Math.Min(1, 1.25 * FrictionTorque / Math.Max(1e-9, StallTorque));
+
+        /// <summary>The drive for an error <paramref name="e"/> (rad): none inside the dead band, then in proportion, never under the least.</summary>
+        private double DutyFor(double e) =>
+            Math.Abs(e) <= DeadBand ? 0 : Math.Sign(e) * Math.Min(1, Math.Max(Math.Abs(e) / ProportionalBand, LeastDuty));
 
         public double Duty { get; private set; }
         public double SupplyCurrent { get; private set; }
@@ -364,6 +384,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double v = Math.Max(0, SupplyVoltage / Math.Max(0.1, RatedVoltage));
             // Gear and brush friction acts in the joint whether powered or not (Coulomb: resists motion both ways).
             joint.Friction = FrictionTorque;
+            joint.SpringDamping = ViscousFriction;   // [servo-surtunme]
             if (Backlash > 0 && FreeInPlay(joint, v, dt)) return;
             if (double.IsNaN(CommandAngle) || v < 0.4)
             {
@@ -374,7 +395,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             double e = CommandAngle - joint.Angle;
-            double u = Math.Abs(e) <= DeadBand ? 0 : Math.Max(-1, Math.Min(1, e / ProportionalBand));
+            double u = DutyFor(e);
             Duty = u;
             // DC motor torque–speed line: τ = τ_stall·u·V/V_rated − (τ_stall/ω₀)·ω, i.e. a damper of
             // gain τ_stall/ω₀ towards u·ω₀·V/V_rated, limited to the stall torque.
@@ -396,7 +417,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // touching, the gear turned with the horn (the play stays where it was); apart, each at its own speed
             if (!Engaged) Play = Math.Max(-half, Math.Min(half, Play + (_gearSpeed - horn) * dt));
             double e = double.IsNaN(CommandAngle) || v < 0.4 ? 0 : CommandAngle - joint.Angle;
-            double u = Math.Abs(e) <= DeadBand ? 0 : Math.Max(-1, Math.Min(1, e / ProportionalBand));
+            double u = DutyFor(e);
             const double Touch = 1e-6;
             bool atUpper = Play >= half - Touch, atLower = Play <= -half + Touch;
             // driving: touching on the side it drives; holding: touching where the horn presses into the gear

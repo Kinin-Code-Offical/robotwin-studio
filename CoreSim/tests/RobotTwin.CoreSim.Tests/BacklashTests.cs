@@ -74,7 +74,10 @@ namespace RobotTwin.CoreSim.Tests
                 }
                 else Assert.InRange(loose - tight, gap - 2 * dt, gap + 2 * dt);
                 Assert.InRange(tight, 1.5e-3, 2.5e-3);   // without play: 1° at its free speed (1.66 ms) and the speed's rise, at any step
-                Assert.InRange(heldLoose, heldTight - 1e-4, heldTight + 1e-4);   // the feedback is on the horn: no standing error
+                // the feedback is on the horn: no standing error. [servo-surtunme] Both now end just inside the dead band's edge,
+                // as far in as the step that crossed it carried them (0.009° apart at 1 ms, 0.001° at 0.1 ms)
+                double carried = 1e-4 + 2e-4 * dt / 1e-3;
+                Assert.InRange(heldLoose, heldTight - carried, heldTight + carried);
             }
         }
     }
