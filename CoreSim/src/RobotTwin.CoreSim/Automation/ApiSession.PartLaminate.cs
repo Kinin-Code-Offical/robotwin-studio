@@ -21,7 +21,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartLaminateMethods()
         {
-            Add("part.laminate", "{plies: [{material (T300/5208 | AS/3501 | Scotchply 1002) | {e1, e2, g12 GPa, nu12, xt, xc, yt, yc, s MPa}, angle_deg, thickness_mm?}], n?: [Nx, Ny, Nxy] N/mm, m?: [Mx, My, Mxy] N·mm/mm, panel?: {width_mm, height_mm, edges?: simple | clamped | free | {left, right, bottom, top}, pressure_pa?, force?: {x_mm, y_mm, n}, elements?=24, delamination?: {after_ply?, toughness_j_m2?: [i, ii], strength_mpa?: [i, ii], crack?: {x_mm: [from, to], y_mm: [from, to]}, push?: {x_mm?, y_mm?, mm}, steps?=10}}} → {thickness_mm, abd{a N/mm, b N, d N·mm}, strains[3], curvatures[3] 1/mm, plies[{ply, angle_deg, z_mm, s1, s2, t12 MPa, tsai_wu, hashin, mode}], first_ply{ply, factor, n, m}, materials[], panel?{elements[2], deflection_max_mm, at_mm[2], deflection_centre_mm, plies[{ply, tsai_wu, at_mm, s1, s2, t12 MPa}], first_ply{ply, factor, at_mm}, delamination?{after_ply, onset_factor, gives_way_factor?, steps[{factor, force_n?, deflection_max_mm, opening_max_mm, delaminated_mm2, softening_mm2, dissipated_mj, stood}], delaminated_mm2, extent_mm?{x[2], y[2]}, damage[rows], seconds}, seconds}}", LaminateCall);
+            Add("part.laminate", "{plies: [{material (T300/5208 | AS/3501 | Scotchply 1002) | {e1, e2, g12 GPa, nu12, xt, xc, yt, yc, s MPa}, angle_deg, thickness_mm?}], n?: [Nx, Ny, Nxy] N/mm, m?: [Mx, My, Mxy] N·mm/mm, panel?: {width_mm, height_mm, edges?: simple | clamped | free | {left, right, bottom, top}, pressure_pa?, force?: {x_mm, y_mm, n}, elements?=24, delamination?: {after_ply?, toughness_j_m2?: [i, ii], strength_mpa?: [i, ii], crack?: {x_mm: [from, to], y_mm: [from, to]}, push?: {x_mm?, y_mm?, mm}, steps?=10}}} → {thickness_mm, abd{a N/mm, b N, d N·mm}, strains[3], curvatures[3] 1/mm, plies[{ply, angle_deg, z_mm, s1, s2, t12 MPa, tsai_wu, hashin, mode}], first_ply{ply, factor, n, m}, materials[], panel?{elements[2], deflection_max_mm, at_mm[2], deflection_centre_mm, plies[{ply, tsai_wu, at_mm, s1, s2, t12 MPa}], first_ply{ply, factor, at_mm}, delamination?{after_ply, onset_factor, gives_way_factor?, peak_force_n?, steps[{factor, force_n?, deflection_max_mm, opening_max_mm, delaminated_mm2, softening_mm2, dissipated_mj, by, stood}], delaminated_mm2, extent_mm?{x[2], y[2]}, damage[rows], seconds}, seconds}}", LaminateCall);
         }
 
         private static LaminatePly PlyOf(JsonNode? node, string at)
@@ -223,14 +223,14 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>
         /// [kompozit-2] The panel as two sublaminates, the plies up to <c>after_ply</c> and those above, bonded by a cohesive
-        /// interface (Analysis/Fem/DelaminatingPanel.cs), on the same edges and elements, under its load raised in equal steps
-        /// to the whole: the load factor at which the interface starts to soften (from the response to a thousandth of the load,
-        /// which grows with the load until then), and at each step the deflection, how far the layers stand apart, the areas
-        /// failed and softening and the energy taken; at the end each node's damage. A step that does not stand is the load
-        /// the panel gives way at (the delamination runs: held by its load, it finds no state that carries it nearby); the steps
-        /// end there. With push, a point is pushed across the panel instead, its deflection raised in the steps (a quasi-static
-        /// indentation, ASTM D6264), and each step gives the force it takes: the panel followed where the force falls as the
-        /// delamination runs.
+        /// interface (Analysis/Fem/DelaminatingPanel.cs), on the same edges and elements, followed along its path to its whole
+        /// load: in equal shares of it while the interface takes little, past that by the energy the interface takes, so that
+        /// where the delamination runs and the load falls the path is followed too (<see cref="DelaminatingPanel.Advance"/>).
+        /// It gives the load factor at which the interface starts to soften (from the response to a thousandth of the load,
+        /// which grows with the load until then), the largest one where the load falls after it (the panel gives way there),
+        /// and at each step the deflection, how far the layers stand apart, the areas failed and softening and the energy
+        /// taken; at the end each node's damage. With push a point is pushed across the panel instead (a quasi-static
+        /// indentation, ASTM D6264): the same path under a force on it, until it is as deep as asked, each step's force on it.
         /// </summary>
         private static JsonObject DelaminationCall(JsonObject d, PartLaminate part, double width, double height, int nx, int ny, PanelEdge[] edges, double pressure, int fi, int fj, double force)
         {
@@ -277,7 +277,7 @@ namespace RobotTwin.CoreSim.Automation
                 dp.Unbond((x, y) => x >= x0 - slack && x <= x1 + slack && y >= y0 - slack && y <= y1 + slack);
             }
 
-            int pushAt = -1, pushDof = 0;
+            int pushAt = -1;
             double depth = 0;
             if (J.Get(d, "push") is JsonNode pn)
             {
@@ -285,7 +285,7 @@ namespace RobotTwin.CoreSim.Automation
                 double px = (J.Num(push, "x_mm", 0, width * 1e3) ?? width * 500) * 1e-3, py = (J.Num(push, "y_mm", 0, height * 1e3) ?? height * 500) * 1e-3;
                 depth = (J.Num(push, "mm") is { } mm && mm != 0 ? mm : throw ApiException.BadParam("panel.delamination.push.mm", "how far the point is pushed, mm (+ along z: the lower layer from below; −: the upper from above)")) * 1e-3;
                 pushAt = dp.Node((int)Math.Round(px / width * nx), (int)Math.Round(py / height * ny));
-                pushDof = depth > 0 ? 2 : 7;
+                dp.Force(pushAt, Math.Sign(depth));   // a newton along the push: the load factor is the force on the point
             }
             else
             {
@@ -293,19 +293,25 @@ namespace RobotTwin.CoreSim.Automation
                 if (fi >= 0 && force != 0) dp.Force(dp.Node(fi, fj), force);
             }
 
+            // how far along the run is: the load factor, or the pushed point's share of its depth
+            double Along() => pushAt < 0 ? dp.LoadFactor : dp.W(pushAt, depth > 0 ? 0 : 1) / depth;
+
             // until the first node starts to soften the response grows with the load (the contact where the layers are not
             // bonded too: pressed or apart, it scales), so a thousandth of the load gives where that is
             dp.LoadFactor = 1e-3;
-            if (pushAt >= 0) dp.Set(pushAt, pushDof, 1e-3 * depth);
             dp.Solve();
-            double ratio = dp.OnsetRatio();
+            double ratio = dp.OnsetRatio(), unit = Along() / 1e-3;
+            // along the path: equal shares of the way while the interface takes little, past that by the energy it takes (a
+            // step's at most what the whole interface takes in sliding, shared over eight times the steps), the load falling
+            // where the delamination runs, until the whole load (or push) is reached
+            double energy = Math.Max(toughness[0], toughness[1]) * width * height / (8 * steps), peak = 0, givesWay = double.NaN;
             var rows = new JsonArray();
-            double givesWay = double.NaN;
-            for (int s = 1; s <= steps && double.IsNaN(givesWay); s++)
+            for (int s = 1; s <= 10 * steps && Along() < 1 - 1e-9; s++)
             {
-                dp.LoadFactor = (double)s / steps;
-                if (pushAt >= 0) dp.Set(pushAt, pushDof, dp.LoadFactor * depth);
-                dp.Solve();
+                double secant = dp.LoadFactor > 0 && Along() > 0 ? Along() / dp.LoadFactor : unit;
+                dp.Advance(Math.Min(1.0 / steps / unit, (1 - Along()) / secant), energy);
+                peak = Math.Max(peak, dp.LoadFactor);
+                if (pushAt < 0 && double.IsNaN(givesWay) && dp.LoadFactor < peak * (1 - 1e-3)) givesWay = peak;
                 double deepest = 0, apart = 0;
                 for (int node = 0; node < dp.Nodes; node++)
                 {
@@ -314,21 +320,22 @@ namespace RobotTwin.CoreSim.Automation
                     apart = Math.Max(apart, dp.W(node, 1) - dp.W(node, 0));
                 }
 
-                var row = new JsonObject { ["factor"] = J.N(dp.LoadFactor) };
-                if (pushAt >= 0) row["force_n"] = J.N(dp.Reactions[pushAt * DelaminatingPanel.Dofs + pushDof]);
+                var row = new JsonObject { ["factor"] = J.N(Along()) };
+                if (pushAt >= 0) row["force_n"] = J.N(Math.Sign(depth) * dp.LoadFactor);
                 row["deflection_max_mm"] = J.N(deepest * 1e3);
                 row["opening_max_mm"] = J.N(apart * 1e3);
                 row["delaminated_mm2"] = J.N(dp.Failed() * 1e6);
                 row["softening_mm2"] = J.N(dp.Softening() * 1e6);
                 row["dissipated_mj"] = J.N(dp.Dissipated() * 1e3);
+                row["by"] = dp.ByEnergy ? "energy" : "load";
                 row["stood"] = dp.Stood;
                 rows.Add(row);
-                if (!dp.Stood && pushAt < 0) givesWay = dp.LoadFactor;   // pushed, the point goes where it is set
             }
 
             var answer = new JsonObject { ["after_ply"] = after };
-            if (ratio > 0) answer["onset_factor"] = J.N(1e-3 / ratio);
+            if (ratio > 0) answer["onset_factor"] = J.N(1e-3 / ratio * unit);
             if (!double.IsNaN(givesWay)) answer["gives_way_factor"] = J.N(givesWay);
+            if (pushAt >= 0) answer["peak_force_n"] = J.N(Math.Sign(depth) * peak);
             answer["steps"] = rows;
             answer["delaminated_mm2"] = J.N(dp.Failed() * 1e6);
             double minX = double.PositiveInfinity, maxX = double.NegativeInfinity, minY = double.PositiveInfinity, maxY = double.NegativeInfinity;

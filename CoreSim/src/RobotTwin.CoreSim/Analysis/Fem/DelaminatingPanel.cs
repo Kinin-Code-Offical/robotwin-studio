@@ -233,12 +233,22 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public double[] Solve(int most = 60)
         {
-            int n = Nodes * Dofs, band = (Math.Min(_nx, _ny) + 3) * Dofs;
+            int n = Nodes * Dofs, band = Band;
             var u = Solution.Length == n ? (double[])Solution.Clone() : new double[n];
             _applied = new double[n];
             for (int i = 0; i < n; i++) _applied[i] = _load[i] * LoadFactor;
             Iterations = 0;
             Stood = Iterate(u, most, band);
+            Finish(u, band);
+            return u;
+        }
+
+        // the stiffness's half band: a node's farthest neighbour is a row (or a column) and a node on
+        private int Band => (Math.Min(_nx, _ny) + 3) * Dofs;
+
+        /// <summary>Keeps a solve's freedoms, the reactions they take and the separations reached (the damage never heals).</summary>
+        private void Finish(double[] u, int band)
+        {
             Solution = u;
             var (_, final) = Assemble(u, band, false);
             Reactions.Clear();
@@ -249,8 +259,204 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 var (sx, sy, sz) = Separation(u, node);
                 _reach[node] = Math.Max(_reach[node], Effective(sx, sy, sz));
             }
+        }
 
-            return u;
+        /// <summary>
+        /// [kompozit-2] Goes on along the panel's path under its loads (the pattern <see cref="Load"/>, <see cref="Force"/> and
+        /// <see cref="Pressure"/> gave, times the load factor) until the interface has taken <paramref name="energy"/> more
+        /// (J), the load factor found with the freedoms: the path is followed where the load falls as a crack runs, and back
+        /// where it snaps (dissipation-controlled arc length: Gutiérrez 2004; Verhoosel, Remmers and Gutiérrez 2009). For an
+        /// interface that unloads to nothing, as this one does, a step takes ½·f̂ᵀ(λ₀·Δu − Δλ·u₀). Along a path that takes
+        /// nothing (no node softening) the energy fixes no step; there <see cref="Solve"/> raises the load. Every set freedom
+        /// must be held at nothing. Returns whether it stood within <paramref name="most"/> iterations; <see cref="LoadFactor"/>
+        /// is where it ended.
+        /// </summary>
+        public bool Dissipate(double energy, int most = 60)
+        {
+            foreach (var (_, value) in _set)
+                if (value != 0) throw new InvalidOperationException("the energy steers the loads alone: every set freedom held at nothing");
+            int n = Nodes * Dofs, band = Band;
+            var u = Solution.Length == n ? (double[])Solution.Clone() : new double[n];
+            var start = (double[])u.Clone();
+            double from = LoadFactor, factor = from, before = 0;
+            for (int i = 0; i < n; i++) before += _load[i] * start[i];
+            _applied = new double[n];
+            var pattern = new double[n];
+            for (int i = 0; i < n; i++) pattern[i] = _set.ContainsKey(i) ? 0 : _load[i];
+            Iterations = 0;
+            bool stood = false;
+            for (int it = 1; it <= most; it++)
+            {
+                Iterations++;
+                for (int i = 0; i < n; i++) _applied[i] = _load[i] * factor;
+                var (kt, internalForce) = Assemble(u, band, true);
+                var residual = new double[n];
+                double unbalanced = 0, held = 1e-30, taken = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    residual[i] = _applied[i] - internalForce[i];
+                    taken += _load[i] * (from * (u[i] - start[i]) - (factor - from) * start[i]);
+                    if (_set.ContainsKey(i))
+                    {
+                        held = Math.Max(held, Math.Abs(residual[i]));
+                        residual[i] = 0;
+                    }
+                    else unbalanced = Math.Max(unbalanced, Math.Abs(residual[i]));
+                }
+
+                double miss = 0.5 * taken - energy;
+                if (it > 1 && unbalanced < 1e-4 * held && Math.Abs(miss) < 1e-6 * energy && (!Reholds(u) || Unbalanced(Residual(u, band)) < Math.Pow(1e-4 * held, 2)))
+                {
+                    stood = true;
+                    break;
+                }
+
+                if (it == Freeze) Hold(u);
+                HoldSet(kt, band);
+                if (!Factor(kt, band)) break;
+                var a = Substitute(kt, residual, band);
+                var b = Substitute(kt, (double[])pattern.Clone(), band);
+                double ga = 0, gb = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    ga += _load[i] * a[i];
+                    gb += _load[i] * b[i];
+                }
+
+                // the step's energy as the freedoms and the load factor move: ½·λ₀·f̂ᵀ·δu − ½·f̂ᵀu₀·δλ
+                double slope = 0.5 * from * gb - 0.5 * before;
+                if (!(Math.Abs(slope) > 1e-12 * (Math.Abs(0.5 * from * gb) + Math.Abs(0.5 * before)))) break;
+                double move = -(miss + 0.5 * from * ga) / slope;
+                double change = 0, scale = 1e-15;
+                for (int i = 0; i < n; i++)
+                {
+                    double du = a[i] + move * b[i];
+                    u[i] += du;
+                    change = Math.Max(change, Math.Abs(du));
+                    scale = Math.Max(scale, Math.Abs(u[i]));
+                }
+
+                factor += move;
+                if (change < 1e-12 * scale && Math.Abs(miss) < 1e-6 * energy)
+                {
+                    stood = true;
+                    break;
+                }
+            }
+
+            Array.Clear(_branch, 0, _branch.Length);
+            Array.Clear(_across, 0, _across.Length);
+            LoadFactor = factor;
+            for (int i = 0; i < n; i++) _applied[i] = _load[i] * factor;
+            Stood = stood;
+            Finish(u, band);
+            return stood;
+        }
+
+        // [kompozit-2] the path's steps: by the load or by the energy the interface takes, and that energy now
+        private bool _byEnergy;
+        private double _steer;
+
+        /// <summary>Whether the last <see cref="Advance"/> stepped by the energy the interface takes (else by the load).</summary>
+        public bool ByEnergy => _byEnergy;
+
+        /// <summary>
+        /// [kompozit-2] A step along the panel's path under its loads (Verhoosel, Remmers and Gutiérrez 2009). By the load
+        /// while the interface only bears: the load factor raised by <paramref name="raise"/>, or less, to just past where the
+        /// next node starts to soften. From a state where none softens the path is a straight line through nothing (the
+        /// interface unloads to nothing, its contact scales), so that is where the separations reach their onsets or what
+        /// they reached before (<see cref="SofteningRatio"/>). Past that by the energy the interface takes
+        /// (<see cref="Dissipate"/>): <paramref name="energy"/> at most, half as much again after a step that settled within
+        /// eight iterations, halved after one that did not stand (from where it began, eight times at most). A step by energy
+        /// whose interface took less than a quarter of what it was given went along a path that takes nothing (the energy's
+        /// measure, ½·f̂ᵀ(λ₀·Δu − Δλ·u₀), is first order: where the layers' contact turns it reads what is not there): back to
+        /// the load. Each try within <paramref name="most"/> iterations. Returns whether the step stood.
+        /// </summary>
+        public bool Advance(double raise, double energy, int most = 25)
+        {
+            var kept = Keep();
+            double before = Dissipated();
+            if (_byEnergy && Softening() > 0)
+            {
+                for (int tries = 0; tries < 8; tries++)
+                {
+                    bool stood = Dissipate(_steer, most);
+                    if (stood && Dissipated() - before >= 0.25 * _steer)
+                    {
+                        if (Iterations <= 8) _steer = Math.Min(energy, _steer * 1.5);
+                        return true;
+                    }
+
+                    Return(kept);
+                    if (stood) break;   // the path takes nothing here
+                    _steer /= 2;
+                }
+            }
+
+            _byEnergy = false;
+            double ratio = SofteningRatio(), next = ratio > 0 ? kept.Factor / ratio : double.PositiveInfinity;
+            if (kept.Factor + raise < next)
+            {
+                LoadFactor = kept.Factor + raise;
+                Solve(most);
+                return Stood;
+            }
+
+            // just past where the next node starts to soften, then by energy
+            LoadFactor = next * (1 + 1e-6);
+            Solve(most);
+            _byEnergy = true;
+            _steer = _steer > 0 ? Math.Min(_steer, energy) : energy / 16;
+            return Stood;
+        }
+
+        /// <summary>
+        /// The largest ratio over the bonded nodes that bear (not failed, not softening now) of the effective separation after
+        /// the last solve to where it starts to soften: its onset for its mix of opening and sliding, or what it reached before
+        /// if more. From a state where none softens, the load factor over this ratio is where the next one starts to; nodes
+        /// softening now (a crack's last ones, nearly failed, as the load rises again) go on as the load does.
+        /// </summary>
+        public double SofteningRatio()
+        {
+            double most = 0;
+            for (int node = 0; node < Nodes; node++)
+            {
+                if (!_bonded[node]) continue;
+                var (sx, sy, sz) = Separation(Solution, node);
+                double m = Effective(sx, sy, sz);
+                if (m <= 0) continue;
+                var (d, onset, _) = Law(sx, sy, sz, _reach[node]);
+                if (d >= 1 || d > 0 && m >= _reach[node] * (1 - 1e-9)) continue;
+                most = Math.Max(most, m / Math.Max(onset, _reach[node]));
+            }
+
+            return most;
+        }
+
+        /// <summary>The panel as a solve left it, to go back to: its freedoms, what each node's separation reached, the load factor.</summary>
+        public sealed class State
+        {
+            internal State(double[] solution, double[] reach, double factor)
+            {
+                Solution = solution;
+                Reach = reach;
+                Factor = factor;
+            }
+
+            internal double[] Solution { get; }
+
+            internal double[] Reach { get; }
+
+            internal double Factor { get; }
+        }
+
+        public State Keep() => new State((double[])Solution.Clone(), (double[])_reach.Clone(), LoadFactor);
+
+        public void Return(State state)
+        {
+            Solution = (double[])state.Solution.Clone();
+            Array.Copy(state.Reach, _reach, _reach.Length);
+            LoadFactor = state.Factor;
         }
 
         /// <summary>
@@ -441,21 +647,41 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
         }
 
+        /// <summary>The set freedoms' rows and columns out of a band stiffness, one on their diagonal.</summary>
+        private void HoldSet(double[,] kb, int band)
+        {
+            foreach (var (dof, _) in _set)
+            {
+                for (int d = 0; d <= band; d++) kb[dof, d] = 0;
+                for (int d = 1; d <= band && dof - d >= 0; d++) kb[dof - d, d] = 0;
+                kb[dof, 0] = 1;
+            }
+        }
+
         /// <summary>
         /// K·x = f for a symmetric band K that need not be positive (K = Uᵀ·D·U, U unit upper, no pivoting): a softening interface
-        /// leaves the tangent indefinite past a limit or a branch, where Newton still converges on it. Row by row, each row's
-        /// share taken from the rows below it within the band at once (the rows lie in memory as they are read).
+        /// leaves the tangent indefinite past a limit or a branch, where Newton still converges on it.
         /// </summary>
         private static double[] BandLdl(double[,] kb, double[] f, int band)
         {
-            int n = f.Length, w = band + 1;
+            if (!Factor(kb, band)) throw new InvalidOperationException("the tangent is singular");
+            return Substitute(kb, f, band);
+        }
+
+        /// <summary>
+        /// Factors a symmetric band K in place as Uᵀ·D·U (U unit upper, no pivoting); false where a pivot is nothing. Row by row,
+        /// each row's share taken from the rows below it within the band at once (the rows lie in memory as they are read).
+        /// </summary>
+        private static bool Factor(double[,] kb, int band)
+        {
+            int n = kb.GetLength(0), w = band + 1;
             var k = MemoryMarshal.CreateSpan(ref kb[0, 0], kb.Length);   // k[i·w + t] = K[i, i + t]
             var scale = new double[n];
             for (int i = 0; i < n; i++) scale[i] = Math.Abs(k[i * w]);
             for (int i = 0; i < n; i++)
             {
                 double d = k[i * w];
-                if (!(Math.Abs(d) > 1e-13 * scale[i])) throw new InvalidOperationException("the tangent is singular");
+                if (!(Math.Abs(d) > 1e-13 * scale[i])) return false;
                 int top = Math.Min(n - 1, i + band);
                 var row = k.Slice(i * w, top - i + 1);
                 for (int j = i + 1; j <= top; j++)
@@ -471,7 +697,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 for (int t = 1; t < row.Length; t++) row[t] /= d;
             }
 
-            var x = (double[])f.Clone();
+            return true;
+        }
+
+        /// <summary>Solves the factored band K·x = f (f is taken as x).</summary>
+        private static double[] Substitute(double[,] kb, double[] f, int band)
+        {
+            int n = f.Length, w = band + 1;
+            var k = MemoryMarshal.CreateSpan(ref kb[0, 0], kb.Length);
+            var x = f;
             for (int i = 0; i < n; i++)
             {
                 double xi = x[i];

@@ -86,9 +86,25 @@ göre yapılır.
     (E·G_IIc/τ²) ~20 mm, ağ inceldikçe Davies'e yaklaşıyor. Repro paylaşılan notlarda (kompozit-12-19).
   - Çözücü: düğümler kısa kenar boyunca numaralanıyor (bant bir sıra düğüm genişliğinde). LDLᵀ satır satır, her satırın payı
     alttaki satırlardan bir kerede düşülüyor (satırlar bellekte okundukları sırada); sonuçlar aynı, üç kat hızlı (ENF 8 → 3,8 s).
-- Kalan: ENF'de çatlağın başladığı ve yükleme noktasına koştuğu son altı adım (adım başına 2–3 mm) 60 yinelemede durmuyor;
-  tuttukları sonuç yine kiriş eğrisinde. Bunun yolu sönüme göre denetlenen yay boyu (dissipation-based arc-length). Aynısı
-  bastırılan panelde durmayan adımlar için. Laminat paneli arayüzünün panel ve ayrılma çözümünü göstermesi.
+- Sönüme göre denetlenen yay boyu (19 Aralık; Gutiérrez 2004, Verhoosel–Remmers–Gutiérrez 2009): `Dissipate(enerji)`
+  adımında yük çarpanı serbestlik dereceleriyle birlikte bulunur, kısıt ara yüzün adımda aldığı enerji:
+  ½·f̂ᵀ(λ₀·Δu − Δλ·u₀) = Δτ. Teğet bir kez çarpanlarına ayrılır, iki sağ taraf çözülür. `Advance` yolu sürer: hiçbir düğüm
+  yumuşamazken yol orijinden geçen bir doğru (ara yüz sıfıra boşalır, temas ölçeklenir); yük tam olarak sonraki düğümün
+  yumuşamaya başladığı yere (onset ya da daha önce ulaştığı ayrılma) götürülür, oradan enerjiyle. Enerji adımı en çok verilen
+  enerji, sekiz yinelemenin altında oturursa 1,5 katı, durmazsa yarısı. Ara yüzün aldığı, verilenin çeyreğinden azsa yol
+  hiçbir şey almıyordur: ölçü birinci mertebe, temas dönerken olmayanı okur (ilk denemede 637 ↔ 1016 kPa döngüsü). Şu an
+  yumuşayan düğümler (bir dişin son, neredeyse kırılmış düğümleri) bir sonraki yumuşama hesabına girmez; yük yeniden
+  artarken kırılmayı tamamlarlar (girince 213 kPa'da 25 adım sürünüyordu).
+  - ENF kuvvetle yüklenip böyle izlenince 87 adımın hepsi duruyor (yer değiştirmeyle 6 adım durmuyordu), tepe ve büyüyen
+    çatlaktaki kuvvet kiriş modeline %0,4 içinde, 1,9 s.
+  - Ankastre [0/90/90/0]₂ panel basınç altında: başlangıçta yük düşüyor, her diş iki düğüm (156 mm²) kırarken yük 1139
+    kPa'dan ~200 kPa'ya iniyor, yeniden yüklenip 800–1100 kPa'da bir sonraki dişe geçiyor; 16 × 16 ağın tanesi. 150 adımın
+    hepsi duruyor, 3,6 s (ilk sürümde aynı yol 4 dakikaydı: her başarısız deneme 60 yineleme, düğümün yumuşadığı yeri yarılayarak
+    arıyordu).
+  - Bastırılan noktada yol geri sıçramayı da izliyor (ayrılma koşarken nokta 12 mm'den 5 mm'ye dönüyor, kuvvet 1275 N'dan
+    440 N'a). 69 adımın 2'si durmuyor.
+- Kalan: bastırılan panelde durmayan iki adım; kaba ağda dişler (her diş bir düğüm halkası). Laminat paneli arayüzünün panel ve
+  ayrılma çözümünü göstermesi.
 
 ## Kapsam dışı
 

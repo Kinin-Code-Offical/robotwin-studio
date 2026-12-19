@@ -77,7 +77,8 @@ namespace RobotTwin.CoreSim.Tests
         /// mid-span; in the starter crack the layers press on each other and slide freely): its stiffness, its peak force and
         /// the force while the crack runs stably toward the load follow the beam model's (<see cref="CohesiveEnf"/>), and the
         /// energy taken and the crack's length too. (Where the crack starts it runs 2 to 3 mm a step and the last six steps do
-        /// not stand within their 60 iterations; what they keep is still on the beam's curve.)
+        /// not stand within their 60 iterations; what they keep is still on the beam's curve. Followed by the energy its
+        /// interface takes every step stands: <see cref="AnEndNotchedFlexureFollowedByItsDissipationStandsEveryStep"/>.)
         /// </summary>
         [Fact]
         public void AnEndNotchedFlexureOfShellsSlidesAsTheBeamModel()
@@ -126,6 +127,72 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 0.03, $"{worst:P2}");
             Assert.InRange(energy / last.Dissipated, 0.97, 1.03);
             Assert.InRange(run - (last.Crack - beam.InitialCrack), -0.002, 0.002);
+        }
+
+        /// <summary>
+        /// [kompozit-2] The same end-notched flexure loaded by a force at mid-span and followed by the energy its interface takes
+        /// (dissipation-controlled arc length) once a node softens: every step stands, where the crack starts and runs to the
+        /// load as well, and the force at each deflection is the beam model's.
+        /// </summary>
+        [Fact]
+        public void AnEndNotchedFlexureFollowedByItsDissipationStandsEveryStep()
+        {
+            var beam = new CohesiveEnf();
+            var ply = new Lamina { Name = "arm", E1 = beam.Modulus, E2 = 10e9, G12 = 5e9, G13 = 1e13, G23 = 1e13, Nu12 = 0, Xt = 1e9, Xc = 1e9, Yt = 1e8, Yc = 1e8, S = 1e8 };
+            var arm = new Laminate().Ply(ply, 90, beam.ArmThickness);
+            const int along = 400;
+            var panel = new DelaminatingPanel(arm, arm, beam.Width, 2 * beam.HalfSpan, 1, along) { ToughnessII = beam.Toughness, StrengthII = beam.Strength, ToughnessI = beam.Toughness, StrengthI = beam.Strength, Penalty = beam.Penalty };
+            panel.Unbond((x, y) => y < beam.InitialCrack - 1e-9);
+            for (int i = 0; i <= 1; i++)
+            {
+                panel.Set(panel.Node(i, 0), 2, 0);
+                panel.Set(panel.Node(i, along), 2, 0);
+                panel.Set(panel.Node(i, along), 1, 0);
+                panel.Load(panel.Node(i, along / 2), 7, -0.5);   // a newton down in all: the load factor is the force
+            }
+
+            panel.Set(panel.Node(0, 0), 0, 0);
+            panel.Set(panel.Node(0, 0), 5, 0);
+            double reach = beam.LefmCritical(beam.HalfSpan) * beam.Compliance(beam.HalfSpan);
+            var reference = beam.Run(0.98 * reach, 120);
+            double Deflection() => -(panel.W(panel.Node(0, along / 2), 1) + panel.W(panel.Node(1, along / 2), 1)) / 2;
+            double BeamForce(double d)
+            {
+                for (int k = 1; k < reference.Count; k++)
+                    if (reference[k].Deflection >= d)
+                    {
+                        var (lo, hi) = (reference[k - 1], reference[k]);
+                        return lo.Force + (hi.Force - lo.Force) * (d - lo.Deflection) / (hi.Deflection - lo.Deflection);
+                    }
+
+                return double.NaN;
+            }
+
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            panel.LoadFactor = 1;
+            panel.Solve();
+            double onset = 1 / panel.OnsetRatio();
+            int steps = 0, unsettled = 0;
+            double worst = 0, peak = 0, step = beam.Toughness * beam.Width * 0.0005;   // what a row of elements takes
+            panel.LoadFactor = 0;
+            panel.Solve();
+            while (panel.Failed() / beam.Width < beam.HalfSpan - beam.InitialCrack - 0.003 && steps < 400)
+            {
+                bool stood = panel.Advance(onset / 5, step);
+                steps++;
+                if (!stood) unsettled++;
+                double d = Deflection(), force = panel.LoadFactor, run = panel.Failed() / beam.Width;
+                peak = Math.Max(peak, force);
+                double expected = BeamForce(d);
+                if (run > 0.005 && run < beam.HalfSpan - beam.InitialCrack - 0.003 && !double.IsNaN(expected)) worst = Math.Max(worst, Math.Abs(force / expected - 1));
+                if (steps % 5 == 0 || !stood) _out.WriteLine($"step {steps} ({(panel.ByEnergy ? "energy" : "load")}): δ {d * 1000:F3} mm, {force:F2} N (beam {expected:F2}), failed {run * 1000:F1} mm, taken {panel.Dissipated() * 1000:F2} mJ, {panel.Iterations} iterations{(stood ? "" : ", did not stand")}");
+            }
+
+            double peakBeam = reference.Max(r => r.Force);
+            _out.WriteLine($"onset {onset:F1} N; peak {peak:F2} N (beam {peakBeam:F2}); growing, at most {worst:P2} off the beam; {steps} steps, {unsettled} did not stand; {watch.Elapsed.TotalSeconds:F1} s");
+            Assert.Equal(0, unsettled);
+            Assert.InRange(peak / peakBeam, 0.97, 1.03);
+            Assert.True(worst < 0.03, $"{worst:P2}");
         }
     }
 }

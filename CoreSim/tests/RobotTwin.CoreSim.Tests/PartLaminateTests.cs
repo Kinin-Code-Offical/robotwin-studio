@@ -142,10 +142,11 @@ namespace RobotTwin.CoreSim.Tests
         /// shear at its middle, 1.5·Q/h with Q = q·L/2, reaches the interface's shear strength. A square cross-ply bonded
         /// through bends as the same panel unsplit. Its two halves not bonded at all press on each other and slide freely: the
         /// plate bends as Navier's series with the halves' bending stiffnesses added (a quarter of the whole's for two alike).
-        /// Clamped and held by its load, a pressure or a force at its middle, once it starts to delaminate it gives way: the
-        /// first step past onset does not stand. Its middle pushed down instead (a quasi-static indentation) it takes at first
-        /// the force its stiffness there gives, and past onset delaminates more at each step, softer for it. Throughout, what
-        /// the interface takes lies between the failed area's mode I toughness and the failed and softening areas' mode II.
+        /// Clamped and under a pressure or a force at its middle, its load falls as soon as it starts to delaminate: it gives
+        /// way at its onset, and the path is followed on down and up again by the energy the interface takes, every step
+        /// standing. Its middle pushed down instead (a quasi-static indentation) it takes at first the force its stiffness
+        /// there gives, and past onset delaminates more as it goes deeper, softer for it. Throughout, what the interface takes
+        /// lies between the failed area's mode I toughness and the failed and softening areas' mode II.
         /// </summary>
         [Fact]
         public void APanelDelaminatesWhereTheInterlaminarShearReachesItsStrengthAndTakesItsToughness()
@@ -185,8 +186,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(loose["delamination"]!["onset_factor"] == null);
 
             // clamped, under a pressure raised past onset: the interlaminar shear is largest at the edges' middles, the
-            // delamination starts there and, the pressure held, runs (the energy it frees as it runs is far above what it
-            // takes): the first step past onset does not stand
+            // delamination starts there and the load falls at once (the energy it frees as it runs is far above what it takes)
             const string clamped = "\"width_mm\":100,\"height_mm\":100,\"edges\":\"clamped\",\"elements\":16";
             double start = (double)Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"pressure_pa\":1,\"delamination\":{\"steps\":1}}}")["panel"]!["delamination"]!["onset_factor"]!;
             double pressure = 2.5 * start;
@@ -208,19 +208,20 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(before > 0, "pressed past its onset the panel delaminates");
             Assert.True(lastStiff < firstStiff, "a delaminated panel is softer");
             double gaveWay = (double)grown["gives_way_factor"]! * 2.5;   // × the onset pressure
-            Assert.InRange(gaveWay, 1, 1 + 2.5 / 15 + 1e-9);
+            Assert.InRange(gaveWay, 1, 1.001);
+            Assert.All(grown["steps"]!.AsArray(), step => Assert.True((bool)step!["stood"]!));
 
             // a force at its middle: past onset likewise
             var pushed = Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"force\":{\"x_mm\":50,\"y_mm\":50,\"n\":4000},\"delamination\":{\"steps\":12}}}")["panel"]!["delamination"]!;
             _out.WriteLine($"pushed: onset at {(double)pushed["onset_factor"]! * 4000:F1} N, gives way at {pushed["gives_way_factor"]?.ToJsonString()} × 4000 N after {pushed["steps"]!.AsArray().Count} steps, {(double)pushed["delaminated_mm2"]!:F1} mm² failed; {(double)pushed["seconds"]!:F2} s");
-            Assert.InRange((double)pushed["gives_way_factor"]!, (double)pushed["onset_factor"]!, (double)pushed["onset_factor"]! + 1.0 / 12 + 1e-9);
+            Assert.InRange((double)pushed["gives_way_factor"]! / (double)pushed["onset_factor"]!, 1, 1.001);
 
             // the same point pushed down instead (a quasi-static indentation): bonded, it takes the force the panel's stiffness
-            // there gives; past onset the delamination grows as the point goes deeper, the panel softer for it
+            // there gives; past onset the delamination grows, the point springing back where it runs, the panel softer for it
             double sink = -(double)Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"force\":{\"x_mm\":50,\"y_mm\":50,\"n\":-1000}}}")["panel"]!["deflection_max_mm"]! / 1000;   // mm/N
             double reach = (double)Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"delamination\":{\"steps\":1,\"push\":{\"mm\":-1}}}}")["panel"]!["delamination"]!["onset_factor"]!;
             var indented = Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"delamination\":{\"steps\":10,\"push\":{\"mm\":" + (-2 * reach).ToString("R", invariant) + "}}}}")["panel"]!["delamination"]!;
-            Assert.True(indented["gives_way_factor"] == null, "a pushed point goes where it is set");
+            Assert.True(indented["gives_way_factor"] == null, "a pushed point's force is its own");
             double grew = 0, stiffAtFirst = 0, stiffAtLast = 0;
             foreach (var step in indented["steps"]!.AsArray())
             {
