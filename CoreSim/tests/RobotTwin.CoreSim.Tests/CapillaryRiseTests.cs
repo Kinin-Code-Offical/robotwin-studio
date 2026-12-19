@@ -89,6 +89,7 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back, its swing dies away and it stays round; with the pulls as
         /// they lay it stayed at 21 %. It rings half as fast again as Rayleigh's √(8σ/ρR³), at any particle and drop size, less so the finer the step: a known limit.
+        /// Its particles' packing holds shear like a soft solid (without the pressure's evening the drop stays 17 % long and shakes at 60 ms, G ≈ 39 Pa), which the evening relaxes only in part.
         /// </summary>
         [Fact]
         public void ADropLetGoStretchedRingsAndComesToRestRound()
