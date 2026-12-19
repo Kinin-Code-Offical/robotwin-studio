@@ -140,6 +140,21 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Particle positions from end A to end B (world).</summary>
         public IReadOnlyList<Vec3> Points => _x;
 
+        // [yan-kablo] where its bits stood when it was last handed over, for whoever draws it while it is stepped on another thread
+        private Vec3[]? _shown, _shownNext;
+
+        /// <summary>[yan-kablo] Its bits as they were last kept (<see cref="KeepShown"/>); as they are, when none were.</summary>
+        public IReadOnlyList<Vec3> Shown => _shown ?? _x;
+
+        /// <summary>[yan-kablo] Keeps its bits as they stand now for <see cref="Shown"/>: written aside and put in place at once.</summary>
+        internal void KeepShown()
+        {
+            var next = _shownNext is { } free && free.Length == _x.Length ? free : new Vec3[_x.Length];
+            Array.Copy(_x, next, _x.Length);
+            _shownNext = _shown;
+            _shown = next;
+        }
+
         /// <summary>Largest penetration of a particle into a body or the floor after the last step (m).</summary>
         public double MaxPenetration => _scene == null ? 0 : Penetration(_scene);
 

@@ -60,6 +60,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (beside && ReferenceEquals(op, PhysicsOperator.Bodies) && Due(op))
                 {
                     _bodiesAt = i;
+                    _bodiesTicks = 0;
                     double step = Step;
                     _bodiesRun = Task.Run(() =>
                     {
@@ -69,11 +70,13 @@ namespace RobotTwin.CoreSim.Sandbox
                         try
                         {
                             Scene.Step(step);
+                            _bodiesTicks = Stopwatch.GetTimestamp() - since;
+                            StepRopesAhead(step);   // [yan-kablo] the ropes against the bodies as they stand now, on this thread too
                         }
                         finally
                         {
                             Mechanics.WorkTeam.Mine = null;
-                            _bodiesTicks = Stopwatch.GetTimestamp() - since;
+                            if (_bodiesTicks == 0) _bodiesTicks = Stopwatch.GetTimestamp() - since;
                         }
                     });
                     return false;

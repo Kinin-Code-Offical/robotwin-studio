@@ -595,11 +595,31 @@ namespace RobotWin.Studio.World
             {
                 // [per-kilit] a frame asked: the poses it draws with, taken here while the world is ours anyway
                 _renderAsked = false;
+                Physics?.WaitBodies();   // [yan-parca] the poses of a whole step of the bodies
                 Physics?.PublishRender(Time);
                 System.Threading.Volatile.Write(ref _publishedWall, _wall.Elapsed.TotalSeconds);
             }
 
             return _owed >= 1e-4 * Speed && State == SimState.Running && _haltedOnThread == null && !_stopOnThread;
+        }
+
+        void ISimThreadWork.SettleUnderGate()
+        {
+            if (Physics is not { BodiesRunning: true } physics) return;
+            try
+            {
+                physics.Finish();
+            }
+            catch (AnalogSimulationException ex)
+            {
+                _solverStopOnThread = "Simülasyon durdu: " + ex.Message;
+                _stopOnThread = true;
+            }
+            catch (RobotTwin.CoreSim.Sandbox.WorldPhysics.InvalidStateException ex)
+            {
+                _solverStopOnThread = ex.State.Turkish;
+                _stopOnThread = true;
+            }
         }
 
         void ISimThreadWork.FailedOnSimThread(Exception error)
@@ -907,7 +927,11 @@ namespace RobotWin.Studio.World
                     if (budget != null && budget.Elapsed.TotalSeconds > maxWall) break;
                 }
 
-                Physics?.Finish();   // [yan-yana] what was left beside the last slices: whoever looks next sees a whole step
+                // [yan-yana] what was left beside the last slices: whoever looks next sees a whole step. [yan-parca] On the
+                // simulation thread it is left running: a piece is a slice or two, and ended at every piece the bodies ran
+                // beside the circuit for half the slices at most. Whoever takes the gate next ends it (SettleUnderGate), and
+                // so does this thread's next piece.
+                if (!onThread) Physics?.Finish();
             }
             catch (AnalogSimulationException ex)
             {

@@ -92,6 +92,47 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(apart < 1e-4, $"bodies {apart} m apart");
         }
 
+        private static WorldRunner RunWithRopes(string world, bool beside, double seconds, double call)
+        {
+            var w = WorldCatalog.Build(world, PartLibrary.Default)!;
+            var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = beside, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+            for (double t = 0; t < seconds - 1e-9; t += call) r.Step(call);
+            return r;
+        }
+
+        /// <summary>
+        /// [yan-kablo] A world's wires as ropes are stepped beside the circuit too, on the thread that has just stepped the bodies;
+        /// what they do to the bodies and their plugs is handed over in the plan's turn. Two such runs end the same to the bit,
+        /// wires and all, and the wires lie where they lie in a row to a tenth of a millimetre.
+        /// </summary>
+        [Theory]
+        [InlineData("motor-wheel")]
+        [InlineData("servo-arm")]
+        public void TheRopesAreSteppedBesideTheCircuitToo(string world)
+        {
+            string Ropes(WorldRunner r)
+            {
+                var sb = new StringBuilder(Digest(r));
+                foreach (var rope in r.Physics!.Ropes)
+                    foreach (var p in rope.Points) sb.Append(BitConverter.DoubleToInt64Bits(p.X)).Append(' ').Append(BitConverter.DoubleToInt64Bits(p.Y)).Append(' ').Append(BitConverter.DoubleToInt64Bits(p.Z)).Append(';');
+                return sb.ToString();
+            }
+
+            using var a = RunWithRopes(world, true, 0.4, 0.05);
+            using var b = RunWithRopes(world, true, 0.4, 0.05);
+            using var row = RunWithRopes(world, false, 0.4, 0.05);
+            int ropes = a.Physics!.Ropes.Count();
+            Assert.True(ropes > 0, "the world has wires");
+            Assert.True(a.Physics.RopeStepsAhead > 300, $"their steps are taken ahead ({a.Physics.RopeStepsAhead} of 400)");
+            Assert.Equal(0, row.Physics!.RopeStepsAhead);
+            Assert.Equal(Ropes(a), Ropes(b));
+            double apart = 0;
+            foreach (var (x, y) in a.Physics.Ropes.Zip(row.Physics.Ropes, (x, y) => (x, y)))
+                apart = Math.Max(apart, x.Points.Zip(y.Points, (p, q) => (p - q).Length).Max());
+            _out.WriteLine($"{world}: {ropes} wires, {a.Physics.RopeStepsAhead} steps ahead; a wire's bit at most {apart * 1e6:F1} µm from where it lies in a row");
+            Assert.True(apart < 1e-4, $"wires {apart} m apart");
+        }
+
         /// <summary>Through the API: `sim.mode` turns it on and off and says which it is; switched on mid-run the run goes on whole.</summary>
         [Fact]
         public void TheApiTurnsItOnAndOff()

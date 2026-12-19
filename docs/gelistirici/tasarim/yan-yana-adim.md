@@ -111,3 +111,29 @@ Art arda, aynı yük altında ölçüldü (makinede başka oturumların işleri 
   sürüyordu. Takımın seçimi sonucu değiştirmiyor (konum aynı 16 hane). 364 gövdeli dünyanın satırları ortak takımla ölçüldü.
 - 364 gövdeli dünyanın gaz 0 evresi kazanmıyor: durduktan sonra takımların tutulması bir milisaniyelik gecikmeyle farklı
   oturuyor (2 tutulan, sırayla 10).
+
+## Halatlar ve parça sınırı (19 Aralık)
+
+Kablolar düzeldikten sonra (bkz. `kablo-ve-carpisma-secenekleri.md`) arabanın sürüşünde üç pay kaldı: devre, gövdeler, halatlar.
+Yan yana adımda halatlar hâlâ çağıranın iş parçacığındaydı, uygulamada ise kazanç ölçülenden çok küçük çıkıyordu (×0,76 → ×0,83).
+
+- `[yan-kablo]` Halatların kendi adımları gövdelerin adımının hemen ardından, aynı iş parçacığında atılır
+  (`StepRopesAhead`): her halat gövdeleri yalnız okur; gövdelere verdiği kuvvetler ve çektiği fişler planın kendi sırasında
+  (`StepCables`) verilir, halatlar çekirdeklere dağıtılırken olduğu gibi. Çizen, halatın son verilişteki noktalarını okur
+  (`CableRope.Shown`).
+- `[yan-parca]` Uygulamada simülasyon iş parçacığı kilidi en çok 2 ms'lik parçalar hâlinde tutar; bir parça bir iki dilimdir ve
+  her parçanın sonunda gövdelerin adımı bekleniyordu: dilimlerin en çok yarısı devreyle yan yana koşuyordu. Artık parça sonunda
+  beklenmez; kilidi sonra kim alırsa (arayüz, API) önce onu bitirir (`ISimThreadWork.SettleUnderGate`), iş parçacığının kendi
+  sonraki parçası da öyle. Karenin çizdiği duruşlar için yalnız gövdelerin adımı beklenir.
+
+Ölçüm (54 parçalı araba, 25 halat, yazılım ve devre açık; gerçek zamanın katı):
+
+| Evre (başsız) | Sırayla | Yan yana (önce) | Yan yana (halatlarla) |
+|---|---|---|---|
+| Boşta | 3,65 | 3,79 | 4,20 |
+| Tam gaz | 1,39 | 1,41 | 1,54 |
+| Yarım gaz, dönüş | 0,86–0,89 | 1,03–1,07 | 1,39–1,43 |
+| Gaz bırakıldı | 1,36 | 1,65 | 1,82 |
+
+Uygulamada sürüş çevrimi: sırayla ×0,76; yan yana ×0,83 → ×0,90. Uygulamada her çözücü başsız koşudakinden 1,3–1,45 kat yavaş
+(çizim aynı işlemcide); kalan fark orada. İki yan yana koşu halatlarıyla birlikte bit bit aynı (`SideBySideTests`).

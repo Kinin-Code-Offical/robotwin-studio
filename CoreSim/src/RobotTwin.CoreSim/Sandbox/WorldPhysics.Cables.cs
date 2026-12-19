@@ -438,9 +438,60 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[perf] From this many cables they are stepped side by side on the cores (each against the same scene).</summary>
         internal static int CablesSideBySideFrom = 4;
 
+        // [yan-kablo] the ropes' own steps, taken ahead beside the circuit; what they do to the bodies and the plugs waits for the plan
+        private bool _ropesAhead;
+        private long _ropesAheadTicks;
+
+        /// <summary>[yan-kablo] How many steps had their ropes stepped ahead, beside the circuit.</summary>
+        public long RopeStepsAhead { get; private set; }
+
+        /// <summary>
+        /// [yan-kablo] The ropes' steps on the thread that has just stepped the bodies, beside the caller's circuit and firmware
+        /// (Sandbox/WorldPhysics.SideBySide.cs). Each rope moves against the bodies as they stand and reads them only; the
+        /// forces it gives them and the plugs it pulls out wait for the plan's own turn (<see cref="StepCables"/>), as they
+        /// do when the ropes are stepped side by side on the cores. A world's ropes were the heaviest thing left in a row
+        /// after the bodies: a car's 25 wires took as long as its bodies while it drove.
+        /// </summary>
+        private void StepRopesAhead(double dt)
+        {
+            if (_cables.Count == 0) return;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            foreach (var c in _cables)
+            {
+                if (c.Rope.Shown == c.Rope.Points) c.Rope.KeepShown();   // (before its first step off the caller's thread)
+                c.Rope.Deferred = true;
+            }
+
+            if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Shared.Workers > 0) Mechanics.WorkTeam.Each(_cables.Count, i => _cables[i].Rope.Step(Scene, dt, true));
+            else
+                foreach (var c in _cables) c.Rope.Step(Scene, dt, true);
+            _ropesAheadTicks = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+            _ropesAhead = true;
+        }
+
         private void StepCables(double dt)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (_ropesAhead)
+            {
+                // stepped ahead: what they held back is handed over now, rope by rope in the cables' order
+                _ropesAhead = false;
+                RopeStepsAhead++;
+                foreach (var c in _cables) c.Rope.Deferred = false;
+                foreach (var c in _cables)
+                {
+                    c.Rope.Flush();
+                    UpdateContacts(c);
+                    c.Rope.KeepShown();
+                }
+
+                CableSeconds += (_ropesAheadTicks + System.Diagnostics.Stopwatch.GetTimestamp() - t0) / (double)System.Diagnostics.Stopwatch.Frequency;
+                // (their cost is their own time, not the caller's slices that ran beside them: the laps that follow take it in)
+                _opStamp -= _ropesAheadTicks;
+                _lapStamp -= _ropesAheadTicks;
+                return;
+            }
+
             if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Shared.Workers > 0)
             {
                 // [perf] Each rope moves against the scene as it stands, reading it only; what a rope does to the bodies and
@@ -543,7 +594,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool CableBroken(string cableId) => RopeOf(cableId)?.Broken ?? false;
 
         /// <summary>Points of a cable's rope from end A to end B (world), or null when it has none.</summary>
-        public IReadOnlyList<Vec3>? CablePoints(string cableId) => RopeOf(cableId)?.Points ?? CarriedPoints(cableId);
+        public IReadOnlyList<Vec3>? CablePoints(string cableId) => (BodiesRunning ? RopeOf(cableId)?.Shown : RopeOf(cableId)?.Points) ?? CarriedPoints(cableId);
 
         /// <summary>The rope of a cable, or null.</summary>
         public CableRope? RopeOf(string cableId)

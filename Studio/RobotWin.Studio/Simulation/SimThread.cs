@@ -19,6 +19,14 @@ namespace RobotWin.Studio.Simulation
 
         /// <summary>An error the simulation thread caught in <see cref="AdvanceOnSimThread"/>: stop and say so (UI thread).</summary>
         void FailedOnSimThread(Exception error);
+
+        /// <summary>
+        /// [yan-parca] Another thread has just taken <see cref="SimThread.Gate"/> to look at the simulation or change it: what the
+        /// last piece left running beside it ends first, so it sees a whole step (nothing to do for one that leaves nothing).
+        /// </summary>
+        void SettleUnderGate()
+        {
+        }
     }
 
     /// <summary>
@@ -194,7 +202,14 @@ namespace RobotWin.Studio.Simulation
 
             long asked = Stopwatch.GetTimestamp();
             Counted.Enter();
-            if (_depth++ == 0) _heldFrom = Stopwatch.GetTimestamp();
+            if (_depth++ == 0)
+            {
+                _heldFrom = Stopwatch.GetTimestamp();
+                // [yan-parca] what a piece of the simulation left running beside it ends before anyone else looks
+                if (!_isSimThread)
+                    for (int i = 0; i < Work.Count; i++) Work[i].SettleUnderGate();
+            }
+
             long waited = Stopwatch.GetTimestamp() - asked;
             if (waited > Interlocked.Read(ref _uiLongestWait)) Interlocked.Exchange(ref _uiLongestWait, waited);
         }
