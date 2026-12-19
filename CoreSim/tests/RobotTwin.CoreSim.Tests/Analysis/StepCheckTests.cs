@@ -13,6 +13,29 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 
         public StepCheckTests(ITestOutputHelper output) => _out = output;
 
+        /// <summary>The car at the two steps, in the headless runner: where its heaviest body and its ball are, and what its driven joints do.</summary>
+        private void Trace(params double[] steps)
+        {
+            foreach (double step in steps)
+            {
+                using var r = new RobotTwin.CoreSim.Automation.WorldRunner(WorldExamples.CarDetailed(PartLibrary.Default), new RobotTwin.CoreSim.Automation.RunnerOptions { Firmware = false });
+                r.Physics!.Step = step;
+                var scene = r.Physics.Scene;
+                var heavy = scene.Bodies.Where(b => !b.IsStatic).OrderByDescending(b => b.Mass).First();
+                var ball = scene.Bodies.Where(b => !b.IsStatic).OrderBy(b => b.Mass).First();
+                double next = 0.02;
+                while (r.Time < 1.0 - 1e-9)
+                {
+                    r.Step(0.01);
+                    if (r.Time < next - 1e-9) continue;
+                    next = r.Time < 0.09 ? next + 0.03 : r.Time < 0.19 ? 0.2 : r.Time < 0.49 ? 0.5 : 1.0;
+                    var x = heavy.Orientation.Rotate(RobotTwin.CoreSim.Mechanics.Vec3.UnitX);
+                    string drives = string.Join(" ", scene.Joints.Where(j => j.DriveInertia > 0).Select(j => $"[{j.Speed:F3} run {j.DriveRun:F3} {j.DriveTorque * 1000:F2} mN·m{(j.Held ? " held" : "")}]"));
+                    _out.WriteLine($"  step {step * 1000} ms t={r.Time:F2}: {heavy.Id} ({heavy.Position.X * 1000:F3}, {heavy.Position.Y * 1000:F3}) mm yaw {Math.Atan2(x.Y, x.X) * 180 / Math.PI:F4}°, lightest {ball.Id} ({ball.Position.X * 1000:F3}, {ball.Position.Y * 1000:F3}, {ball.Position.Z * 1000:F3}); held {scene.Joints.Count(j => j.Held)} of {scene.Joints.Count}; drives {drives}");
+                }
+            }
+        }
+
         [Fact]
         public void TheCarsPathBarelyDependsOnTheStep()
         {
@@ -32,6 +55,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"{c!.Seconds} s at {c.Step * 1000} / {c.HalfStep * 1000} ms: position {c.PositionM * 1000:F3} mm ({c.PositionObject}), worst {c.WorstRelative * 100:F2} % ({c.WorstChannel})");
             Assert.InRange(c.Seconds, 0.99, 1.01);
             Assert.Equal(c.Step / 2, c.HalfStep, 12);
+            if (c.PositionM >= 0.005) Trace(c.Step, c.HalfStep);   // on Linux it has been 14 mm since the motors' rotors joined the bodies' solve: what differs
             Assert.True(c.PositionM < 0.01, $"{c.PositionM * 1000:F1} mm");   // a car rolling for a second: millimetres at most
             Assert.NotNull(c.PositionObject);
 
