@@ -70,8 +70,9 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// Let go level, and with the narrow leg 6 mm higher: both come to about the same place, some two particles from the law's. With the particles' pulls
-        /// as they lay it stood where it was put: 0.5 and 5.6 mm apart on glass for 3.0, −0.2 and 3.9 on PTFE for −1.1.
+        /// Let go level, and with the narrow leg 6 mm higher: on glass both come to the same place, 4.1 and 4.0 mm for the law's 3.0; on PTFE from level to
+        /// −1.1 for −1.1, from 6 mm to −0.1. With the particles' pulls as they lay it stood where it was put: 0.5 and 5.6 mm apart on glass, −0.2 and 3.9 on
+        /// PTFE; while the surface's skin held its own shear ([sivi-deri]) 3.9 and 2.6 on glass, −0.2 and −0.1 on PTFE.
         /// </summary>
         [Theory]
         [InlineData("glass", 25.0)]
@@ -83,13 +84,15 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{material} ({angle}°): {level * 1000:F2} mm apart from level, {above * 1000:F2} from 6 mm; by Jurin's law {law * 1000:F2}");
             ValidationRecord.Row(material == "glass" ? "liquid.capillary-glass" : "liquid.capillary-ptfe", law * 1000, (level + above) * 500, "mm", 2, 0);
             Assert.InRange((level + above) / 2 - law, -1.2e-3, 1.2e-3);
-            Assert.InRange(above - level, -1.8e-3, 1.8e-3);   // (5.1 and 4.1 mm as the pulls lay)
+            Assert.InRange(above - level, -1.2e-3, 1.2e-3);   // (5.1 and 4.1 mm as the pulls lay; 1.3 on glass while the skin held shear)
         }
 
         /// <summary>
         /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back, its swing dies away and it stays round; with the pulls as
-        /// they lay it stayed at 21 %. It rings half as fast again as Rayleigh's √(8σ/ρR³), at any particle and drop size, less so the finer the step: a known limit.
-        /// Its particles' packing holds shear like a soft solid (without the pressure's evening the drop stays 17 % long and shakes at 60 ms, G ≈ 39 Pa), which the evening relaxes only in part.
+        /// they lay it stayed at 21 %. It rings a third faster than Rayleigh's √(8σ/ρR³) at a render's substep, 68 ms for 92 (3 and 7 mm drops 0.79 and
+        /// 0.73 of theirs), nearer the finer the step (at 16 µs 0.84, a 3 mm drop at its own): a known limit. While its surface's skin held its own shear
+        /// ([sivi-deri]) it rang at 60 ms and a 3 mm drop kept 1 % of its stretch; without the pressure's evening its packing holds shear like a soft
+        /// solid (it stays 17 % long and shakes at 60 ms, G ≈ 39 Pa).
         /// </summary>
         [Fact]
         public void ADropLetGoStretchedRingsAndComesToRestRound()
@@ -116,13 +119,14 @@ namespace RobotTwin.CoreSim.Tests
                 s[i] = Stretch();
             }
 
-            int least = Enumerable.Range(5, 50).OrderBy(i => s[i]).First(), next = Enumerable.Range(least + 35, 40).OrderBy(i => s[i]).First();
+            int least = Enumerable.Range(5, 50).OrderBy(i => s[i]).First(), next = Enumerable.Range(least + 40, 100).OrderBy(i => s[i]).First();
             double period = next - least, rayleigh = 2000 * Math.PI / Math.Sqrt(8 * LiquidKind.Water.SurfaceTension / (998.2 * r * r * r));
-            _out.WriteLine($"{water.Count} particles: {s[0]:P0} long, {s[least]:P1} after {least} ms, a swing {period} ms ({rayleigh:F0} by Rayleigh), {s[^1]:P1} after 300 ms");
+            _out.WriteLine($"{water.Count} particles: {s[0]:P0} long, {s[least]:P1} after {least} ms, a swing {period} ms ({rayleigh:F0} by Rayleigh), {s[^1]:P1} after 300 ms; " +
+                           $"swings {s.Take(100).Max(Math.Abs):P1} in its first 100 ms, {s.Skip(200).Max(Math.Abs):P1} in its last; {s.Skip(200).Average():P2} long on average in its last 100 ms");
             ValidationRecord.Row("liquid.drop-swing", rayleigh, period, "ms", 0, 0);
             Assert.True(s[least] < -0.05, "it goes past round");
             Assert.InRange(s.Skip(280).Average(), -0.015, 0.015);
-            Assert.InRange(period / rayleigh, 0.55, 0.8);
+            Assert.InRange(period / rayleigh, 0.68, 0.9);
         }
     }
 }

@@ -551,9 +551,9 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liquid.source-3-->Aynısı 3 mm parçacıkla | 6,000 mL | 5,990 mL | −0,010 mL | −0,17 % | ±½ parçacık |
 | <!--v:liquid.source-4-->Aynısı 4 mm parçacıkla | 6,000 mL | 5,977 mL | −0,023 mL | −0,39 % | ±½ parçacık |
 | <!--v:liquid.narrow-press-->48 ve 20 mm'lik iki kolu olan dar preste 4 mm'lik parçacıklarla su, kollarında birer piston: küçük pistonun ağırlıkların istediği yükseklik farkı, 2,5 s sonra | 17,9 mm | 15,6 mm | −2,3 mm | −13 % | ±4 mm |
-| <!--v:liquid.capillary-glass-->Altından bağlı 3 ve 9 mm'lik iki cam kol, 0,5 mm parçacık: düzeylerinin farkı, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (eşit düzeyden ve 6 mm yukarıdan bırakılanın ortası) | 3,00 mm | 3,23 mm | +0,23 mm | +8 % | ±1,2 mm |
-| <!--v:liquid.capillary-ptfe-->Aynısı PTFE kollarda | −1,13 mm | −0,14 mm | +0,99 mm | +88 % | ±1,2 mm |
-| <!--v:liquid.drop-swing-->%15 uzatılıp bırakılan 5 mm yarıçaplı ağırlıksız su damlası: salınım süresi (Rayleigh) | 92 ms | 60 ms | −32 ms | −35 % | yuvarlanır; 0,55–0,8 katı |
+| <!--v:liquid.capillary-glass-->Altından bağlı 3 ve 9 mm'lik iki cam kol, 0,5 mm parçacık: düzeylerinin farkı, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (eşit düzeyden ve 6 mm yukarıdan bırakılanın ortası) | 3,00 mm | 4,03 mm | +1,03 mm | +34 % | ±1,2 mm |
+| <!--v:liquid.capillary-ptfe-->Aynısı PTFE kollarda | −1,13 mm | −0,59 mm | +0,54 mm | +47 % | ±1,2 mm |
+| <!--v:liquid.drop-swing-->%15 uzatılıp bırakılan 5 mm yarıçaplı ağırlıksız su damlası: salınım süresi (Rayleigh) | 92 ms | 68 ms | −24 ms | −26 % | yuvarlanır; 0,68–0,9 katı |
 | <!--v:liquid.source-flow-->1 L/min musluk: akarken penceresi (on katmanı) boyunca ölçülen debisi | 1,0000 L/min | 1,0001 L/min | +0,0001 L/min | +0,01 % | ±%10 |
 | <!--v:liq.pour-->Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %98 | — | — | > %60 |
 | <!--v:liq.dam-break-->Baraj yıkılması, cephe x/a (Martin ve Moyce 1952), T = 0,84 … 2,98 | 1,22 … 3,67 | 1,28 … 3,84 | — | +4,7 … +9,6 % | ±12 % |

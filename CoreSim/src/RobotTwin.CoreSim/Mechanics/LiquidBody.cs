@@ -192,7 +192,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// a millimetre hold each other by, a few per cent, as much as capillaries pull with (44 Pa in a gap of 3 mm). A drop let go stretched
         /// stayed so, and water between plates stood where it was put. Where liquid or wall lies all round, each particle's pulls are weighed
         /// with the inverse of that stress over the one it should have: the whole space's, less the half-space a wall takes from it, across it and
-        /// along it (which is what the wall's wetting hangs on). At a free surface they stay as they are: what is missing there is the surface tension.
+        /// along it (which is what the wall's wetting hangs on). At a free surface only their spread along it is evened: what is missing across it is the surface tension.
         /// </summary>
         private void EvenPull(int i)
         {
@@ -239,19 +239,43 @@ namespace RobotTwin.CoreSim.Mechanics
 
             double full = 1 + (xx + yy + zz) / 3, lean = Math.Sqrt(gx * gx + gy * gy + gz * gz) / (nd * _adh[0]);
             double share = Math.Max(0, Math.Min(1, (full - FullFrom) / (FullAt - FullFrom))) * Math.Max(0, Math.Min(1, 2 - lean / PullLeanAt));
+            // [sivi-deri] At a surface what is missing is the half beyond it, not an arrangement along it: there the pulls along the surface
+            // are evened (their spread within its plane made the same every way) and their difference across it, which is the tension, is
+            // left as it is. A skin of pair pulls held its own shear like a stretched net: a drop rang half as fast again as Rayleigh's
+            // √(8σ/ρR³) and kept 1 % of its stretch, and water in two joined legs stood 1.3 mm apart by the way it came.
+            double q0 = 0, q1 = 0, q2 = 0, q3 = 0, q4 = 0, q5 = 0, gn = Math.Sqrt(gx * gx + gy * gy + gz * gz);
+            if (share < 1 && gn > 0)
+            {
+                double nx = gx / gn, ny = gy / gn, nz = gz / gn;
+                double dnx = xx * nx + xy * ny + zx * nz, dny = xy * nx + yy * ny + yz * nz, dnz = zx * nx + yz * ny + zz * nz, ndn = nx * dnx + ny * dny + nz * dnz;
+                // the stress's part within the surface's plane (P·D·P, P = I − n⊗n), less its mean there
+                double txx = xx - 2 * nx * dnx + ndn * nx * nx, tyy = yy - 2 * ny * dny + ndn * ny * ny, tzz = zz - 2 * nz * dnz + ndn * nz * nz;
+                double txy = xy - nx * dny - dnx * ny + ndn * nx * ny, tyz = yz - ny * dnz - dny * nz + ndn * ny * nz, tzx = zx - nz * dnx - dnz * nx + ndn * nz * nx;
+                double half = (txx + tyy + tzz) / 2;
+                txx -= half * (1 - nx * nx);
+                tyy -= half * (1 - ny * ny);
+                tzz -= half * (1 - nz * nz);
+                txy += half * nx * ny;
+                tyz += half * ny * nz;
+                tzx += half * nz * nx;
+                double plane = Math.Sqrt(txx * txx + tyy * tyy + tzz * tzz + 2 * (txy * txy + tyz * tyz + tzx * tzx));
+                double w = -0.5 * (1 - share) * (plane > EvenReach ? EvenReach / plane : 1);
+                (q0, q1, q2, q3, q4, q5) = (w * txx, w * tyy, w * tzz, w * txy, w * tyz, w * tzx);
+            }
+
             if (share == 0)
             {
-                Array.Clear(_evenPull, e, 6);
+                (_evenPull[e], _evenPull[e + 1], _evenPull[e + 2], _evenPull[e + 3], _evenPull[e + 4], _evenPull[e + 5]) = (q0, q1, q2, q3, q4, q5);
                 return;
             }
 
             double size = Math.Sqrt(xx * xx + yy * yy + zz * zz + 2 * (xy * xy + yz * yz + zx * zx)), second = size > EvenReach ? 0 : 1, keep = 0.5 * (size > EvenReach ? share * EvenReach / size : share);
-            _evenPull[e] = keep * (-xx + second * (xx * xx + xy * xy + zx * zx));
-            _evenPull[e + 1] = keep * (-yy + second * (xy * xy + yy * yy + yz * yz));
-            _evenPull[e + 2] = keep * (-zz + second * (zx * zx + yz * yz + zz * zz));
-            _evenPull[e + 3] = keep * (-xy + second * (xx * xy + xy * yy + zx * yz));
-            _evenPull[e + 4] = keep * (-yz + second * (xy * zx + yy * yz + yz * zz));
-            _evenPull[e + 5] = keep * (-zx + second * (xx * zx + xy * yz + zx * zz));
+            _evenPull[e] = keep * (-xx + second * (xx * xx + xy * xy + zx * zx)) + q0;
+            _evenPull[e + 1] = keep * (-yy + second * (xy * xy + yy * yy + yz * yz)) + q1;
+            _evenPull[e + 2] = keep * (-zz + second * (zx * zx + yz * yz + zz * zz)) + q2;
+            _evenPull[e + 3] = keep * (-xy + second * (xx * xy + xy * yy + zx * yz)) + q3;
+            _evenPull[e + 4] = keep * (-yz + second * (xy * zx + yy * yz + yz * zz)) + q4;
+            _evenPull[e + 5] = keep * (-zx + second * (xx * zx + xy * yz + zx * zz)) + q5;
         }
 
         /// <summary>[sivi-yonsuz-basinc] How far round a particle its neighbours may lie to one side before its pushes are left as they are (a spray, an edge).</summary>

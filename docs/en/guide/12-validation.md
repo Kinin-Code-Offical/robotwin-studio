@@ -551,9 +551,9 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liquid.source-3-->The same at 3 mm particles | 6.000 mL | 5.990 mL | −0.010 mL | −0.17 % | ±½ particle |
 | <!--v:liquid.source-4-->The same at 4 mm particles | 6.000 mL | 5.977 mL | −0.023 mL | −0.39 % | ±½ particle |
 | <!--v:liquid.narrow-press-->Water of 4 mm particles in a narrow press with legs of 48 and 20 mm, a piston in each: how far the small one stands over the big one by their weights, after 2.5 s | 17.9 mm | 15.6 mm | −2.3 mm | −13 % | ±4 mm |
-| <!--v:liquid.capillary-glass-->Two glass legs of 3 and 9 mm joined below, 0.5 mm particles: how far apart their levels stand, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (the mean of let go level and from 6 mm up) | 3.00 mm | 3.23 mm | +0.23 mm | +8 % | ±1.2 mm |
-| <!--v:liquid.capillary-ptfe-->The same in PTFE legs | −1.13 mm | −0.14 mm | +0.99 mm | +88 % | ±1.2 mm |
-| <!--v:liquid.drop-swing-->A weightless water drop 5 mm in radius let go 15 % stretched: its swing's period (Rayleigh) | 92 ms | 60 ms | −32 ms | −35 % | goes round; 0.55–0.8 of it |
+| <!--v:liquid.capillary-glass-->Two glass legs of 3 and 9 mm joined below, 0.5 mm particles: how far apart their levels stand, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (the mean of let go level and from 6 mm up) | 3.00 mm | 4.03 mm | +1.03 mm | +34 % | ±1.2 mm |
+| <!--v:liquid.capillary-ptfe-->The same in PTFE legs | −1.13 mm | −0.59 mm | +0.54 mm | +47 % | ±1.2 mm |
+| <!--v:liquid.drop-swing-->A weightless water drop 5 mm in radius let go 15 % stretched: its swing's period (Rayleigh) | 92 ms | 68 ms | −24 ms | −26 % | goes round; 0.68–0.9 of it |
 | <!--v:liquid.source-flow-->A 1 L/min tap: its flow as measured over its window (ten of its layers) while it pours | 1.0000 L/min | 1.0001 L/min | +0.0001 L/min | +0.01 % | ±10 % |
 | <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 98 % | — | — | > 60 % |
 | <!--v:liq.dam-break-->Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.28 … 3.84 | — | +4.7 … +9.6 % | ±12 % |

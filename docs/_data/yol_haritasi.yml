@@ -6330,6 +6330,16 @@ asamalar:
     tarih: 2026-12-18
     not: '18 Aralık: ışın kutusu şeklin kendi sınır kutusunun ortasından (`ViewBox`: orta ve yarım boy), ters yüz tahmini de aynı kutudan. Kütle merkezi 30 mm kaydırılmış levha sıcak levhadan %9,9 eksik alıyordu, artık %0,01 içinde (RadiationExchangeTests). Arabanın görüşlerinde çift 11.367 yerine 10.613 (komşunun içinden başlayan ışınlar), toplam A·F %3,4 fazla. Altın izler değişmedi.'
 
+  - id: sivi-deri
+    baslik: 'Sıvının yüzeyi kendi kaymasını taşımaz'
+    ayrinti: 'Yüzey geriliminin çözüldüğü ince parçacıklı sıvıda (render) yüzey parçacıklarının çekimi yüzeyin kendi kaymasını gerilmiş bir ağ gibi taşıyordu: uzatılıp bırakılan damla Rayleigh''den yarım kat hızlı çınlıyor, 3 mm damla uzamasının %1''ini tutuyor, birleşik iki koldaki su geldiği yöne göre 1,3 mm farklı yerde duruyordu.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-19
+    not: '19 Aralık: yüzeyde (çevresi dolu olmayan parçacıkta) çekimin yüzey düzlemindeki yayılışı eşitlenir, düzlemin ortalaması ve karşısındaki fark (gerilim) kalır (`EvenPull`). Render alt adımında 5 mm damla 60 yerine 68 ms çınlar (Rayleigh 92), 3 ve 7 mm 0,61 / 0,63 yerine 0,79 / 0,73; 16 µs alt adımda 3 mm damla Rayleigh''de, 5 mm 0,84. Damla yuvarlak durur, daha yavaş söner. Jurin kollarında iki yön camda 0,12 mm içinde (4,1 / 4,0 mm, yasa 3,0), PTFE düzeyden yasada (−1,07 / −1,13), 6 mm''den −0,12''de takılı. Birikintiler aynı (PTFE 4,73 → 4,60, PLA 3,53 → 3,54 mm). Kalan: büyük damlada içte biraz katılık (yığının kayması) ve alt adıma bağlılık.'
+
   - id: isi-genlesme
     baslik: 'Sıcak parçanın görüşü büyümüş yüzlerinden'
     ayrinti: 'Parça ısıyla büyür, ışınları büyümüş şeklinden çıkıyordu; alışverişteki payı ise yüzlerini çizildiği gibi sayıyordu. 120 °C''deki PLA levha (%0,7 geniş) oda sıcaklığındaki levhayı onun kendi ışınlarının verdiğinden %1,4 az görüyordu; doğrulama sayfasında 100 mm arayla duran levhalar görüş faktörünün verdiğinden %1,6 az alışveriş yapıyordu.'
