@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Automation
             "move",   // [fem-yer-degistirme] part.stress
             "replay",   // [gercek-checkpoint] sim.checkpoint_restore
             "surface_length_mm",   // [kirilma-mekanigi-2] part.crack
-            "bottom", "elements", "height_mm", "panel", "top", "width_mm", "x_mm", "y_mm",   // [kompozit-2] part.laminate panel
+            "bottom", "elements", "height_mm", "panel", "top", "width_mm", "x_mm", "y_mm", "after_ply", "delamination", "mm", "push", "strength_mpa", "toughness_j_m2",   // [kompozit-2] part.laminate panel
             "model",   // [hf-baglanti] world.couplings
             "arc", "c", "chamfer", "circle", "clearance", "constraints", "construction", "count2", "d", "deflection_mm", "ellipse", "entities", "external", "feature", "fillet", "heights", "major", "make", "minor", "mirror", "pattern", "plane", "polyline", "rect", "replace", "search", "set", "spline", "step2", "through", "values", "x_axis",   // [api-cad] model.sketch, model.feature, model.library, model.import
             "a", "accuracy", "action_latency_ms", "actions", "actuator", "after_s", "air", "align", "all", "alpha",

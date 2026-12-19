@@ -13,13 +13,15 @@ namespace RobotTwin.CoreSim.Automation
     /// and D matrices, its midplane strains and curvatures under force and moment resultants, each ply's stresses in its
     /// material axes at its bottom and top with Tsai–Wu's and Hashin's indices, and the first ply to fail with the load
     /// factor at which it does and the resultants then. [kompozit-2] With panel, the same laminate as a flat panel of laminate
-    /// shells under a pressure or a force across it: its deflection and each ply's worst stresses over the panel.
+    /// shells under a pressure or a force across it: its deflection and each ply's worst stresses over the panel; with
+    /// delamination, the panel as two sublaminates bonded by a cohesive interface above a ply, under its load raised step by
+    /// step: where and at what load the interface starts to soften, fails and what it takes.
     /// </summary>
     public sealed partial class ApiSession
     {
         private void AddPartLaminateMethods()
         {
-            Add("part.laminate", "{plies: [{material (T300/5208 | AS/3501 | Scotchply 1002) | {e1, e2, g12 GPa, nu12, xt, xc, yt, yc, s MPa}, angle_deg, thickness_mm?}], n?: [Nx, Ny, Nxy] N/mm, m?: [Mx, My, Mxy] N·mm/mm, panel?: {width_mm, height_mm, edges?: simple | clamped | free | {left, right, bottom, top}, pressure_pa?, force?: {x_mm, y_mm, n}, elements?=24}} → {thickness_mm, abd{a N/mm, b N, d N·mm}, strains[3], curvatures[3] 1/mm, plies[{ply, angle_deg, z_mm, s1, s2, t12 MPa, tsai_wu, hashin, mode}], first_ply{ply, factor, n, m}, materials[], panel?{elements[2], deflection_max_mm, at_mm[2], deflection_centre_mm, plies[{ply, tsai_wu, at_mm, s1, s2, t12 MPa}], first_ply{ply, factor, at_mm}, seconds}}", LaminateCall);
+            Add("part.laminate", "{plies: [{material (T300/5208 | AS/3501 | Scotchply 1002) | {e1, e2, g12 GPa, nu12, xt, xc, yt, yc, s MPa}, angle_deg, thickness_mm?}], n?: [Nx, Ny, Nxy] N/mm, m?: [Mx, My, Mxy] N·mm/mm, panel?: {width_mm, height_mm, edges?: simple | clamped | free | {left, right, bottom, top}, pressure_pa?, force?: {x_mm, y_mm, n}, elements?=24, delamination?: {after_ply?, toughness_j_m2?: [i, ii], strength_mpa?: [i, ii], crack?: {x_mm: [from, to], y_mm: [from, to]}, push?: {x_mm?, y_mm?, mm}, steps?=10}}} → {thickness_mm, abd{a N/mm, b N, d N·mm}, strains[3], curvatures[3] 1/mm, plies[{ply, angle_deg, z_mm, s1, s2, t12 MPa, tsai_wu, hashin, mode}], first_ply{ply, factor, n, m}, materials[], panel?{elements[2], deflection_max_mm, at_mm[2], deflection_centre_mm, plies[{ply, tsai_wu, at_mm, s1, s2, t12 MPa}], first_ply{ply, factor, at_mm}, delamination?{after_ply, onset_factor, gives_way_factor?, steps[{factor, force_n?, deflection_max_mm, opening_max_mm, delaminated_mm2, softening_mm2, dissipated_mj, stood}], delaminated_mm2, extent_mm?{x[2], y[2]}, damage[rows], seconds}, seconds}}", LaminateCall);
         }
 
         private static LaminatePly PlyOf(JsonNode? node, string at)
@@ -83,7 +85,7 @@ namespace RobotTwin.CoreSim.Automation
             if (a.FirstPly >= 0)
                 result["first_ply"] = new JsonObject { ["ply"] = a.FirstPly, ["factor"] = J.N(a.FirstPlyFactor), ["n"] = J.Arr(a.FirstN), ["m"] = J.Arr(a.FirstM) };
             if (J.Get(p, "panel") is JsonNode panel)
-                result["panel"] = PanelCall(panel as JsonObject ?? throw ApiException.BadParam("panel", "{width_mm, height_mm, edges?, pressure_pa?, force?, elements?}"), lam.ToLaminate());
+                result["panel"] = PanelCall(panel as JsonObject ?? throw ApiException.BadParam("panel", "{width_mm, height_mm, edges?, pressure_pa?, force?, elements?, delamination?}"), lam);
             return result;
         }
 
@@ -105,9 +107,10 @@ namespace RobotTwin.CoreSim.Automation
         /// supported, clamped or free, a pressure over it and a force at a point across it; its deflection and each ply's worst
         /// Tsai–Wu index over its elements, and the first ply to fail with the load factor at which it does.
         /// </summary>
-        private static JsonObject PanelCall(JsonObject panel, Laminate lam)
+        private static JsonObject PanelCall(JsonObject panel, PartLaminate part)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
+            var lam = part.ToLaminate();
             double width = (J.Num(panel, "width_mm", 1e-3, 1e5) ?? throw ApiException.BadParam("panel.width_mm", "the panel's width along x, mm")) * 1e-3;
             double height = (J.Num(panel, "height_mm", 1e-3, 1e5) ?? throw ApiException.BadParam("panel.height_mm", "the panel's height along y, mm")) * 1e-3;
             PanelEdge left, right, bottom, top;
@@ -133,16 +136,21 @@ namespace RobotTwin.CoreSim.Automation
             double pressure = J.Num(panel, "pressure_pa") ?? 0;
             if (pressure != 0) shell.Pressure((x, y) => pressure);
             bool forced = false;
+            int fi = -1, fj = -1;
+            double force = 0;
             if (J.Get(panel, "force") is JsonNode fn)
             {
                 if (!(fn is JsonObject f)) throw ApiException.BadParam("panel.force", "{x_mm, y_mm, n}");
                 double fx = (J.Num(f, "x_mm", 0, width * 1e3) ?? width * 500) * 1e-3, fy = (J.Num(f, "y_mm", 0, height * 1e3) ?? height * 500) * 1e-3;
-                double force = J.Num(f, "n") ?? throw ApiException.BadParam("panel.force.n", "the force across the panel, N (+ along z)");
-                shell.Force(shell.Node((int)Math.Round(fx / width * nx), (int)Math.Round(fy / height * ny)), 0, 0, force);
+                force = J.Num(f, "n") ?? throw ApiException.BadParam("panel.force.n", "the force across the panel, N (+ along z)");
+                fi = (int)Math.Round(fx / width * nx);
+                fj = (int)Math.Round(fy / height * ny);
+                shell.Force(shell.Node(fi, fj), 0, 0, force);
                 forced = force != 0;
             }
 
-            if (pressure == 0 && !forced) throw ApiException.BadParam("panel", "a load: pressure_pa or force");
+            bool pushed = J.Get(panel, "delamination") is JsonObject dl && J.Get(dl, "push") != null;
+            if (pressure == 0 && !forced && !pushed) throw ApiException.BadParam("panel", "a load: pressure_pa, force or delamination.push");
             try
             {
                 shell.Solve();
@@ -203,6 +211,149 @@ namespace RobotTwin.CoreSim.Automation
             };
             if (firstPly >= 0 && double.IsFinite(least))
                 answer["first_ply"] = new JsonObject { ["ply"] = firstPly, ["factor"] = J.N(least), ["at_mm"] = J.Arr(new[] { fxAt * 1e3, fyAt * 1e3 }) };
+            if (J.Get(panel, "delamination") is JsonNode dn)
+            {
+                var d = dn as JsonObject ?? throw ApiException.BadParam("panel.delamination", "{after_ply?, toughness_j_m2?, strength_mpa?, crack?, steps?}");
+                answer["delamination"] = DelaminationCall(d, part, width, height, nx, ny, new[] { left, right, bottom, top }, pressure, fi, fj, force);
+            }
+
+            answer["seconds"] = J.N(clock.Elapsed.TotalSeconds);
+            return answer;
+        }
+
+        /// <summary>
+        /// [kompozit-2] The panel as two sublaminates, the plies up to <c>after_ply</c> and those above, bonded by a cohesive
+        /// interface (Analysis/Fem/DelaminatingPanel.cs), on the same edges and elements, under its load raised in equal steps
+        /// to the whole: the load factor at which the interface starts to soften (from the response to a thousandth of the load,
+        /// which grows with the load until then), and at each step the deflection, how far the layers stand apart, the areas
+        /// failed and softening and the energy taken; at the end each node's damage. A step that does not stand is the load
+        /// the panel gives way at (the delamination runs: held by its load, it finds no state that carries it nearby); the steps
+        /// end there. With push, a point is pushed across the panel instead, its deflection raised in the steps (a quasi-static
+        /// indentation, ASTM D6264), and each step gives the force it takes: the panel followed where the force falls as the
+        /// delamination runs.
+        /// </summary>
+        private static JsonObject DelaminationCall(JsonObject d, PartLaminate part, double width, double height, int nx, int ny, PanelEdge[] edges, double pressure, int fi, int fj, double force)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            int count = part.Plies.Count;
+            if (count < 2) throw ApiException.BadParam("panel.delamination", "two plies at least: one either side of the interface");
+            int after = J.Int(d, "after_ply", count / 2 - 1);
+            if (after < 0 || after > count - 2) throw ApiException.BadParam("panel.delamination.after_ply", "0 to " + (count - 2) + ": the interface above that ply");
+            double[] Pair(string key, double first, double second)
+            {
+                var node = J.Get(d, key);
+                if (node is null) return new[] { first, second };
+                if (!(node is JsonArray a) || a.Count != 2 || !a.All(x => x is JsonValue v && v.TryGetValue(out double y) && y > 0))
+                    throw ApiException.BadParam("panel.delamination." + key, "two numbers above 0: opening (mode I), sliding (mode II)");
+                return new[] { (double)a[0]!, (double)a[1]! };
+            }
+
+            var toughness = Pair("toughness_j_m2", 352, 1002);
+            var strength = Pair("strength_mpa", 30, 60);
+            int steps = J.Int(d, "steps", 10);
+            if (steps < 1 || steps > 100) throw ApiException.BadParam("panel.delamination.steps", "1 to 100");
+            var lower = new PartLaminate { Plies = part.Plies.Take(after + 1).ToList() };
+            var upper = new PartLaminate { Plies = part.Plies.Skip(after + 1).ToList() };
+            var dp = new DelaminatingPanel(lower.ToLaminate(), upper.ToLaminate(), width, height, nx, ny)
+            {
+                ToughnessI = toughness[0], ToughnessII = toughness[1], StrengthI = strength[0] * 1e6, StrengthII = strength[1] * 1e6, InPlaneSpring = 1e-9
+            };
+            dp.Hold(edges[0], edges[1], edges[2], edges[3]);
+            if (J.Get(d, "crack") is JsonNode cn)
+            {
+                var c = cn as JsonObject ?? throw ApiException.BadParam("panel.delamination.crack", "{x_mm: [from, to], y_mm: [from, to]}");
+                (double From, double To) Span(string key, double size)
+                {
+                    var node = J.Get(c, key);
+                    if (node is null) return (0, size);
+                    if (!(node is JsonArray a) || a.Count != 2 || !a.All(x => x is JsonValue v && v.TryGetValue(out double _)) || (double)a[0]! > (double)a[1]!)
+                        throw ApiException.BadParam("panel.delamination.crack." + key, "[from, to] mm, from ≤ to");
+                    return ((double)a[0]! * 1e-3, (double)a[1]! * 1e-3);
+                }
+
+                var (x0, x1) = Span("x_mm", width);
+                var (y0, y1) = Span("y_mm", height);
+                double slack = 1e-9 * Math.Max(width, height);
+                dp.Unbond((x, y) => x >= x0 - slack && x <= x1 + slack && y >= y0 - slack && y <= y1 + slack);
+            }
+
+            int pushAt = -1, pushDof = 0;
+            double depth = 0;
+            if (J.Get(d, "push") is JsonNode pn)
+            {
+                var push = pn as JsonObject ?? throw ApiException.BadParam("panel.delamination.push", "{x_mm?, y_mm?, mm}");
+                double px = (J.Num(push, "x_mm", 0, width * 1e3) ?? width * 500) * 1e-3, py = (J.Num(push, "y_mm", 0, height * 1e3) ?? height * 500) * 1e-3;
+                depth = (J.Num(push, "mm") is { } mm && mm != 0 ? mm : throw ApiException.BadParam("panel.delamination.push.mm", "how far the point is pushed, mm (+ along z: the lower layer from below; −: the upper from above)")) * 1e-3;
+                pushAt = dp.Node((int)Math.Round(px / width * nx), (int)Math.Round(py / height * ny));
+                pushDof = depth > 0 ? 2 : 7;
+            }
+            else
+            {
+                if (pressure != 0) dp.Pressure((x, y) => pressure);
+                if (fi >= 0 && force != 0) dp.Force(dp.Node(fi, fj), force);
+            }
+
+            // until the first node starts to soften the response grows with the load (the contact where the layers are not
+            // bonded too: pressed or apart, it scales), so a thousandth of the load gives where that is
+            dp.LoadFactor = 1e-3;
+            if (pushAt >= 0) dp.Set(pushAt, pushDof, 1e-3 * depth);
+            dp.Solve();
+            double ratio = dp.OnsetRatio();
+            var rows = new JsonArray();
+            double givesWay = double.NaN;
+            for (int s = 1; s <= steps && double.IsNaN(givesWay); s++)
+            {
+                dp.LoadFactor = (double)s / steps;
+                if (pushAt >= 0) dp.Set(pushAt, pushDof, dp.LoadFactor * depth);
+                dp.Solve();
+                double deepest = 0, apart = 0;
+                for (int node = 0; node < dp.Nodes; node++)
+                {
+                    for (int layer = 0; layer < 2; layer++)
+                        if (Math.Abs(dp.W(node, layer)) > Math.Abs(deepest)) deepest = dp.W(node, layer);
+                    apart = Math.Max(apart, dp.W(node, 1) - dp.W(node, 0));
+                }
+
+                var row = new JsonObject { ["factor"] = J.N(dp.LoadFactor) };
+                if (pushAt >= 0) row["force_n"] = J.N(dp.Reactions[pushAt * DelaminatingPanel.Dofs + pushDof]);
+                row["deflection_max_mm"] = J.N(deepest * 1e3);
+                row["opening_max_mm"] = J.N(apart * 1e3);
+                row["delaminated_mm2"] = J.N(dp.Failed() * 1e6);
+                row["softening_mm2"] = J.N(dp.Softening() * 1e6);
+                row["dissipated_mj"] = J.N(dp.Dissipated() * 1e3);
+                row["stood"] = dp.Stood;
+                rows.Add(row);
+                if (!dp.Stood && pushAt < 0) givesWay = dp.LoadFactor;   // pushed, the point goes where it is set
+            }
+
+            var answer = new JsonObject { ["after_ply"] = after };
+            if (ratio > 0) answer["onset_factor"] = J.N(1e-3 / ratio);
+            if (!double.IsNaN(givesWay)) answer["gives_way_factor"] = J.N(givesWay);
+            answer["steps"] = rows;
+            answer["delaminated_mm2"] = J.N(dp.Failed() * 1e6);
+            double minX = double.PositiveInfinity, maxX = double.NegativeInfinity, minY = double.PositiveInfinity, maxY = double.NegativeInfinity;
+            var damage = new JsonArray();
+            for (int j = 0; j <= ny; j++)
+            {
+                var row = new JsonArray();
+                for (int i = 0; i <= nx; i++)
+                {
+                    int node = dp.Node(i, j);
+                    double dmg = dp.Damage(node);
+                    row.Add(J.N(Math.Round(dmg, 3)));
+                    if (dmg < 1 || !dp.Bonded(node)) continue;   // failed, not the starter crack
+                    var (x, y) = dp.Position(node);
+                    minX = Math.Min(minX, x);
+                    maxX = Math.Max(maxX, x);
+                    minY = Math.Min(minY, y);
+                    maxY = Math.Max(maxY, y);
+                }
+
+                damage.Add(row);
+            }
+
+            if (minX <= maxX) answer["extent_mm"] = new JsonObject { ["x"] = J.Arr(new[] { minX * 1e3, maxX * 1e3 }), ["y"] = J.Arr(new[] { minY * 1e3, maxY * 1e3 }) };
+            answer["damage"] = damage;
             answer["seconds"] = J.N(clock.Elapsed.TotalSeconds);
             return answer;
         }

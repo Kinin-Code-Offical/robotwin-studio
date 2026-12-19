@@ -44,7 +44,7 @@ göre yapılır.
   verir; ENF'nin tepe yükü `DelaminationEnf`'e %3 içinde. Ara yüzün soğurduğu enerji, ayrılan alan × G_c'ye %2 içinde.
 - Hız: 32 × 32 elemanlı sekiz katmanlı panel bir saniyenin altında; kohezif DCB (200 eleman) beş saniyenin altında.
 
-## Durum (18 Aralık)
+## Durum (19 Aralık)
 
 - Kabuk eleman bitti: Navier'e %0,31 içinde (a/h 5…1000), serbest şeritte CLT'ye 1e-11, katman gerilmeleri 1e-10.
 - Kohezif ara yüz, DCB (mod I): tepe yük kiriş modeline %1,3, yayılan çatlaktaki yük %1,34 içinde; enerji ve çatlak boyu
@@ -64,9 +64,31 @@ göre yapılır.
   mesnetli kare [0/90/90/0] Navier serisine %0,07, ankastre şerit ve iki ucu basit şerit kirişe %0,02 ve %0,12 içinde;
   24 × 24 panel 0,03 s. Hiçbir kenarın tutmadığı düzlem içi kaymayı milyarda bir sertlikte yumuşak yaylar tutar; enine
   tutulmayan panel (bir ankastre ya da iki basit kenardan az) nedeniyle geri çevrilir.
+- API'de ayrılma (19 Aralık): `panel`'in `delamination`'ı paneli bir katmanın üstünden ikiye böler, alt laminatları kohezif
+  ara yüzle bağlar. Başlangıç çatlağı (yapışmayan dikdörtgen) verilebilir. Yük eşit adımlarla artar ya da yükler yerine bir
+  nokta bastırılır (yarı statik batırma, ASTM D6264). Sonuçlar: ara yüzün yumuşamaya başladığı yük çarpanı (yükün binde biriyle
+  çözülür; o ana kadar tepki yükle orantılı, temas da), yük altında durmayan ilk adım (ayrılma koşar), adım başına çökme,
+  bastırılan noktanın kuvveti, katmanların açılması, ayrılan ve yumuşayan alan, harcanan enerji, sonda düğüm başına hasar.
+  Kenarlar iki katmanda da aynı tutulur; +z basıncı alt katmana alttan, −z üst katmana üstten biner.
+  - İki eşit izotrop katlı (ν = 0) basit mesnetli şerit, 1,5·Q/h'nin kayma dayanımına ulaştığı yükte ayrılmaya başlıyor:
+    %1,6 içinde. Fark, kenar düğümünün çekmesinin ilk elemanın ortalaması olmasından (Δx/L).
+  - Yapışık [0/90/90/0]₂ kare, bölünmemiş panelle aynı çöküyor (5 haneye). Yarıları hiç yapışmamış olan, yarıların D'leri
+    toplanmış Navier serisine %0,17 içinde (bütününün 3,96 katı).
+  - Ankastre panel yük altında (basınç ya da ortadan kuvvet) ayrılmaya başlayınca çöküyor: başlangıçtan sonraki ilk adım
+    durmuyor. Kayma dayanımına göre başlangıç yükü, bir milimetrelik panelde LEFM'in ilerleme yükünden çok yüksek; çatlak
+    oluştuğu anda koşuyor. Bastırılan noktada ise büyüme kararlı: önce tek panelin o noktadaki sertliği (111,95 N/mm; tek
+    panel 111,96), başlangıçtan sonra her adımda daha çok ayrılma, iki kat derinlikte sertliğin %73'ü.
+  - Enerji her adımda ayrılan alan × G_Ic ile (ayrılan + yumuşayan) × G_IIc arasında.
+  - Davies'in eşiği (P_c = π·√(32·D·G_IIc/3), ortadan bastırılan plakta ortadaki ayrılmanın büyüdüğü kuvvet, ayrılmanın ve
+    plağın boyundan bağımsız): ν = 0,3 izotrop 2 mm ankastre kare, ortada 30 ya da 44 mm başlangıç çatlağı. 6,25 mm elemanla
+    büyüme 3,8–5,1 kN (100 ve 150 mm plakta aynı aralık), 4,2 mm elemanla (100 mm, 30 mm çatlak) 2,9–3,1 kN'luk düz bir
+    plato; Davies 2,33 kN. Kohezif bölge
+    (E·G_IIc/τ²) ~20 mm, ağ inceldikçe Davies'e yaklaşıyor. Repro paylaşılan notlarda (kompozit-12-19).
+  - Çözücü: düğümler kısa kenar boyunca numaralanıyor (bant bir sıra düğüm genişliğinde). LDLᵀ satır satır, her satırın payı
+    alttaki satırlardan bir kerede düşülüyor (satırlar bellekte okundukları sırada); sonuçlar aynı, üç kat hızlı (ENF 8 → 3,8 s).
 - Kalan: ENF'de çatlağın başladığı ve yükleme noktasına koştuğu son altı adım (adım başına 2–3 mm) 60 yinelemede durmuyor;
-  tuttukları sonuç yine kiriş eğrisinde. Bunun yolu sönüme göre denetlenen yay boyu (dissipation-based arc-length).
-  Panelde kohezif ara yüzün API'ye açılması ve Laminat paneli arayüzünün panel çözümünü göstermesi.
+  tuttukları sonuç yine kiriş eğrisinde. Bunun yolu sönüme göre denetlenen yay boyu (dissipation-based arc-length). Aynısı
+  bastırılan panelde durmayan adımlar için. Laminat paneli arayüzünün panel ve ayrılma çözümünü göstermesi.
 
 ## Kapsam dışı
 

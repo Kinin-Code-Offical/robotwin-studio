@@ -135,5 +135,110 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"simply supported strip: middle {middle * 1e3:F4} mm, the beam {simply * 1e3:F4} mm ({middle / simply - 1:P2})");
             Assert.InRange(middle / simply, 0.97, 1.03);
         }
+
+        /// <summary>
+        /// [kompozit-2] part.laminate's panel.delamination, against closed forms. A strip of two isotropic plies (no Poisson's give:
+        /// a beam) simply supported at its ends under a pressure starts to delaminate at its supports where the interlaminar
+        /// shear at its middle, 1.5·Q/h with Q = q·L/2, reaches the interface's shear strength. A square cross-ply bonded
+        /// through bends as the same panel unsplit. Its two halves not bonded at all press on each other and slide freely: the
+        /// plate bends as Navier's series with the halves' bending stiffnesses added (a quarter of the whole's for two alike).
+        /// Clamped and held by its load, a pressure or a force at its middle, once it starts to delaminate it gives way: the
+        /// first step past onset does not stand. Its middle pushed down instead (a quasi-static indentation) it takes at first
+        /// the force its stiffness there gives, and past onset delaminates more at each step, softer for it. Throughout, what
+        /// the interface takes lies between the failed area's mode I toughness and the failed and softening areas' mode II.
+        /// </summary>
+        [Fact]
+        public void APanelDelaminatesWhereTheInterlaminarShearReachesItsStrengthAndTakesItsToughness()
+        {
+            using var s = new ApiSession();
+            var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            const string iso = "{\"material\":{\"e1\":70,\"e2\":70,\"g12\":35,\"nu12\":0,\"xt\":500,\"xc\":500,\"yt\":500,\"yc\":500,\"s\":300},\"angle_deg\":0,\"thickness_mm\":1}";
+            const double q = 1000, length = 0.1, h = 0.002, shear = 60e6;
+            var strip = Ok(s, "part.laminate", "{\"plies\":[" + iso + "," + iso + "],\"panel\":{\"width_mm\":100,\"height_mm\":10,\"edges\":{\"left\":\"simple\",\"right\":\"simple\",\"bottom\":\"free\",\"top\":\"free\"},\"pressure_pa\":1000,\"elements\":64,\"delamination\":{\"strength_mpa\":[30,60],\"steps\":1}}}")["panel"]!;
+            double onset = (double)strip["delamination"]!["onset_factor"]!, theory = shear * h / (1.5 * q * length / 2);
+            _out.WriteLine($"strip: onset at {onset:F1} × the pressure (1.5·Q/h = S: {theory:F1}, {onset / theory - 1:P2}); {(double)strip["delamination"]!["seconds"]!:F2} s");
+            Assert.InRange(onset / theory, 0.98, 1.02);
+
+            const string half = "{\"material\":\"T300/5208\",\"angle_deg\":0},{\"material\":\"T300/5208\",\"angle_deg\":90},{\"material\":\"T300/5208\",\"angle_deg\":90},{\"material\":\"T300/5208\",\"angle_deg\":0}";
+            const string square = "\"width_mm\":200,\"height_mm\":200,\"edges\":\"simple\",\"pressure_pa\":100,\"elements\":16";
+            var bonded = Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + square + ",\"delamination\":{\"steps\":1}}}")["panel"]!;
+            double whole = (double)bonded["deflection_max_mm"]!, split = (double)bonded["delamination"]!["steps"]![0]!["deflection_max_mm"]!;
+            _out.WriteLine($"bonded: {split:F4} mm, the panel unsplit {whole:F4} mm ({split / whole - 1:P3}); onset at {(double)bonded["delamination"]!["onset_factor"]!:F0} × the pressure; {(double)bonded["delamination"]!["seconds"]!:F2} s");
+            Assert.InRange(split / whole, 0.995, 1.005);
+            Assert.Equal(0, (double)bonded["delamination"]!["delaminated_mm2"]!);
+
+            var loose = Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + square + ",\"delamination\":{\"steps\":1,\"crack\":{\"x_mm\":[0,200],\"y_mm\":[0,200]}}}}")["panel"]!;
+            var d = Ok(s, "part.laminate", "{\"plies\":[" + half + "]}")["abd"]!["d"]!.AsArray();
+            double D(int i, int j) => 2 * (double)d[i]![j]! * 1e-3;   // the two halves' added, N·m
+            double navier = 0, side = 0.2;
+            for (int m = 1; m < 200; m += 2)
+                for (int n = 1; n < 200; n += 2)
+                {
+                    double am = m * Math.PI / side, bn = n * Math.PI / side;
+                    double sign = ((m - 1) / 2 + (n - 1) / 2) % 2 == 0 ? 1 : -1;
+                    navier += sign * 16 * 100 / (Math.PI * Math.PI * m * n) / (D(0, 0) * Math.Pow(am, 4) + 2 * (D(0, 1) + 2 * D(2, 2)) * am * am * bn * bn + D(1, 1) * Math.Pow(bn, 4));
+                }
+
+            double apart = (double)loose["delamination"]!["steps"]![0]!["deflection_max_mm"]! * 1e-3;
+            _out.WriteLine($"not bonded: {apart * 1e3:F4} mm (Navier, the halves' D added: {navier * 1e3:F4}, {apart / navier - 1:P2}; {apart * 1e3 / whole:F3} × the bonded), layers apart by {(double)loose["delamination"]!["steps"]![0]!["opening_max_mm"]! * 1e3:F4} µm at most");
+            Assert.InRange(apart / navier, 0.99, 1.01);
+            Assert.True(loose["delamination"]!["onset_factor"] == null);
+
+            // clamped, under a pressure raised past onset: the interlaminar shear is largest at the edges' middles, the
+            // delamination starts there and, the pressure held, runs (the energy it frees as it runs is far above what it
+            // takes): the first step past onset does not stand
+            const string clamped = "\"width_mm\":100,\"height_mm\":100,\"edges\":\"clamped\",\"elements\":16";
+            double start = (double)Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"pressure_pa\":1,\"delamination\":{\"steps\":1}}}")["panel"]!["delamination"]!["onset_factor"]!;
+            double pressure = 2.5 * start;
+            var grown = Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"pressure_pa\":" + pressure.ToString("R", invariant) + ",\"delamination\":{\"steps\":15}}}")["panel"]!["delamination"]!;
+            double before = 0, firstStiff = 0, lastStiff = 0;
+            foreach (var step in grown["steps"]!.AsArray())
+            {
+                double factor = (double)step!["factor"]!, failed = (double)step["delaminated_mm2"]! * 1e-6, softening = (double)step["softening_mm2"]! * 1e-6, taken = (double)step["dissipated_mj"]! * 1e-3;
+                double stiff = factor * pressure / ((double)step["deflection_max_mm"]! * 1e-3);
+                if (firstStiff == 0) firstStiff = stiff;
+                lastStiff = stiff;
+                _out.WriteLine($"{factor * pressure / 1e3:F1} kPa: deflection {(double)step["deflection_max_mm"]!:F4} mm, failed {failed * 1e6:F1} mm², softening {softening * 1e6:F1} mm², taken {taken * 1e3:F4} mJ ({352 * failed * 1e3:F4}–{1002 * (failed + softening) * 1e3:F4}), stood {step["stood"]}");
+                Assert.True(failed >= before - 1e-12, "the delamination never closes");
+                Assert.InRange(taken, 352 * failed * (1 - 1e-9), 1002 * (failed + softening) * (1 + 1e-9));
+                before = failed;
+            }
+
+            _out.WriteLine($"onset at {start / 1e3:F1} kPa; gives way {grown["gives_way_factor"]?.ToJsonString()}; failed at the end {(double)grown["delaminated_mm2"]!:F1} mm² over {grown["extent_mm"]?.ToJsonString()} mm; {lastStiff / firstStiff:P1} of the stiffness at first; {(double)grown["seconds"]!:F2} s");
+            Assert.True(before > 0, "pressed past its onset the panel delaminates");
+            Assert.True(lastStiff < firstStiff, "a delaminated panel is softer");
+            double gaveWay = (double)grown["gives_way_factor"]! * 2.5;   // × the onset pressure
+            Assert.InRange(gaveWay, 1, 1 + 2.5 / 15 + 1e-9);
+
+            // a force at its middle: past onset likewise
+            var pushed = Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"force\":{\"x_mm\":50,\"y_mm\":50,\"n\":4000},\"delamination\":{\"steps\":12}}}")["panel"]!["delamination"]!;
+            _out.WriteLine($"pushed: onset at {(double)pushed["onset_factor"]! * 4000:F1} N, gives way at {pushed["gives_way_factor"]?.ToJsonString()} × 4000 N after {pushed["steps"]!.AsArray().Count} steps, {(double)pushed["delaminated_mm2"]!:F1} mm² failed; {(double)pushed["seconds"]!:F2} s");
+            Assert.InRange((double)pushed["gives_way_factor"]!, (double)pushed["onset_factor"]!, (double)pushed["onset_factor"]! + 1.0 / 12 + 1e-9);
+
+            // the same point pushed down instead (a quasi-static indentation): bonded, it takes the force the panel's stiffness
+            // there gives; past onset the delamination grows as the point goes deeper, the panel softer for it
+            double sink = -(double)Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"force\":{\"x_mm\":50,\"y_mm\":50,\"n\":-1000}}}")["panel"]!["deflection_max_mm"]! / 1000;   // mm/N
+            double reach = (double)Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"delamination\":{\"steps\":1,\"push\":{\"mm\":-1}}}}")["panel"]!["delamination"]!["onset_factor"]!;
+            var indented = Ok(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + clamped + ",\"delamination\":{\"steps\":10,\"push\":{\"mm\":" + (-2 * reach).ToString("R", invariant) + "}}}}")["panel"]!["delamination"]!;
+            Assert.True(indented["gives_way_factor"] == null, "a pushed point goes where it is set");
+            double grew = 0, stiffAtFirst = 0, stiffAtLast = 0;
+            foreach (var step in indented["steps"]!.AsArray())
+            {
+                double depth = (double)step!["factor"]! * 2 * reach, f = -(double)step["force_n"]!, failed = (double)step["delaminated_mm2"]! * 1e-6, softening = (double)step["softening_mm2"]! * 1e-6, taken = (double)step["dissipated_mj"]! * 1e-3;
+                if (stiffAtFirst == 0) stiffAtFirst = f / depth;
+                stiffAtLast = f / depth;
+                _out.WriteLine($"pushed {depth:F3} mm: {f:F1} N, failed {failed * 1e6:F1} mm², softening {softening * 1e6:F1} mm², taken {taken * 1e3:F2} mJ, stood {step["stood"]}");
+                Assert.True(failed >= grew - 1e-12, "the delamination never closes");
+                Assert.InRange(taken, 352 * failed * (1 - 1e-9), 1002 * (failed + softening) * (1 + 1e-9));
+                grew = failed;
+            }
+
+            _out.WriteLine($"indented: {stiffAtFirst:F2} N/mm at first (the panel under a force there: {1 / sink:F2}), {stiffAtLast:F2} at the end; onset at {reach:F3} mm; {(double)indented["seconds"]!:F2} s");
+            Assert.InRange(stiffAtFirst * sink, 0.999, 1.001);
+            Assert.True(grew > 0, "pushed twice as deep as its onset the panel delaminates");
+            Assert.True(stiffAtLast < stiffAtFirst, "a delaminated panel is softer");
+
+            Assert.Contains("0 to 6", Error(s, "part.laminate", "{\"plies\":[" + half + "," + half + "],\"panel\":{" + square + ",\"delamination\":{\"after_ply\":7}}}"));
+        }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace RobotTwin.CoreSim.Analysis.Fem
 {
@@ -23,7 +24,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         private readonly double _a, _b, _hLower, _hUpper;
         private readonly int _nx, _ny;
+
+        // [kompozit-2] the nodes numbered row by row along x (true) or column by column along y, whichever side has fewer:
+        // the band of the stiffness is a row or a column of nodes wide
+        private readonly bool _rows;
         private readonly double[,] _kLower, _kUpper;
+        private readonly double _inPlaneMost;
+        private double[] _applied = Array.Empty<double>();
         private readonly bool[] _bonded;
         private readonly double[] _area, _reach;
 
@@ -39,6 +46,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             _b = height;
             _nx = nx;
             _ny = ny;
+            _rows = nx <= ny;
             _hLower = lower.Thickness;
             _hUpper = upper.Thickness;
             _kLower = new LaminateShell(lower, width, height, nx, ny).ElementStiffness(width / nx, height / ny);
@@ -56,6 +64,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 foreach (var (di, dj) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
                     _area[Node(i + di, j + dj)] += cell;
             for (int n = 0; n < nodes; n++) _bonded[n] = true;
+            // the largest in-plane stiffness of a node inside the panel (four elements round it, at each of their corners)
+            foreach (var k in new[] { _kLower, _kUpper })
+                for (int d = 0; d < 2; d++)
+                {
+                    double sum = 0;
+                    for (int c = 0; c < 4; c++) sum += k[c * 5 + d, c * 5 + d];
+                    _inPlaneMost = Math.Max(_inPlaneMost, sum);
+                }
         }
 
         /// <summary>Mode I and mode II toughness (J/m²), strengths (Pa), the stiffness before onset (Pa/m) and B–K's exponent.</summary>
@@ -73,9 +89,80 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         public int Nodes => (_nx + 1) * (_ny + 1);
 
-        public int Node(int i, int j) => j * (_nx + 1) + i;
+        public int Node(int i, int j) => _rows ? j * (_nx + 1) + i : i * (_ny + 1) + j;
 
-        public (double X, double Y) Position(int node) => (node % (_nx + 1) * _a / _nx, node / (_nx + 1) * _b / _ny);
+        public (double X, double Y) Position(int node)
+        {
+            int i = _rows ? node % (_nx + 1) : node / (_ny + 1), j = _rows ? node / (_nx + 1) : node % (_ny + 1);
+            return (i * _a / _nx, j * _b / _ny);
+        }
+
+        /// <summary>
+        /// A weak spring to the ground on every in-plane freedom of both layers not set, as a share of the largest in-plane
+        /// stiffness of a node (0: none): it holds the in-plane movements no edge holds, as <see cref="LaminateShell.InPlaneSpring"/>.
+        /// </summary>
+        public double InPlaneSpring { get; init; }
+
+        /// <summary>What the loads given are multiplied by in the solves to come: a load raised step by step.</summary>
+        public double LoadFactor { get; set; } = 1;
+
+        /// <summary>
+        /// The panel's edges held, both layers alike (at x = 0, x = width, y = 0 and y = height): simply supported as
+        /// <see cref="PanelEdge.Simple"/> has it or clamped.
+        /// </summary>
+        public void Hold(PanelEdge left, PanelEdge right, PanelEdge bottom, PanelEdge top)
+        {
+            void Edge(PanelEdge how, bool alongY, Func<int, int> node, int count)
+            {
+                if (how == PanelEdge.Free) return;
+                for (int k = 0; k < count; k++)
+                    for (int layer = 0; layer < 2; layer++)
+                    {
+                        int n = node(k), first = layer * 5;
+                        if (how == PanelEdge.Clamped)
+                        {
+                            for (int d = 0; d < 5; d++) Set(n, first + d, 0);
+                            continue;
+                        }
+
+                        Set(n, first + 2, 0);
+                        Set(n, first + (alongY ? 1 : 0), 0);
+                        Set(n, first + (alongY ? 4 : 3), 0);
+                    }
+            }
+
+            Edge(left, true, k => Node(0, k), _ny + 1);
+            Edge(right, true, k => Node(_nx, k), _ny + 1);
+            Edge(bottom, false, k => Node(k, 0), _nx + 1);
+            Edge(top, false, k => Node(k, _ny), _nx + 1);
+        }
+
+        /// <summary>
+        /// A pressure across the panel (Pa, + along z), spread to the nodes as the elements' shape functions weigh it (3 × 3 Gauss
+        /// points): along +z it pushes on the lower layer from below, along −z on the upper one from above.
+        /// </summary>
+        public void Pressure(Func<double, double, double> q)
+        {
+            double hx = _a / _nx, hy = _b / _ny;
+            var g = new[] { -Math.Sqrt(0.6), 0, Math.Sqrt(0.6) };
+            var wg = new[] { 5.0 / 9, 8.0 / 9, 5.0 / 9 };
+            var sx = new[] { -1, 1, 1, -1 };
+            var sy = new[] { -1, -1, 1, 1 };
+            for (int ej = 0; ej < _ny; ej++)
+            for (int ei = 0; ei < _nx; ei++)
+            {
+                int[] corners = { Node(ei, ej), Node(ei + 1, ej), Node(ei + 1, ej + 1), Node(ei, ej + 1) };
+                for (int p = 0; p < 3; p++)
+                for (int r = 0; r < 3; r++)
+                {
+                    double xi = g[p], eta = g[r], f = q((ei + (xi + 1) / 2) * hx, (ej + (eta + 1) / 2) * hy) * wg[p] * wg[r] * hx * hy / 4;
+                    for (int c = 0; c < 4; c++) _load[corners[c] * Dofs + (f > 0 ? 2 : 7)] += f * 0.25 * (1 + sx[c] * xi) * (1 + sy[c] * eta);
+                }
+            }
+        }
+
+        /// <summary>A force across the panel at a node (N, + along z): along +z on the lower layer from below, along −z on the upper one from above.</summary>
+        public void Force(int node, double fz) => _load[node * Dofs + (fz > 0 ? 2 : 7)] += fz;
 
         /// <summary>Where the layers are not bonded at all (a starter crack, a release film).</summary>
         public void Unbond(Func<double, double, bool> where)
@@ -146,14 +233,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public double[] Solve(int most = 60)
         {
-            int n = Nodes * Dofs, band = (_nx + 3) * Dofs;
+            int n = Nodes * Dofs, band = (Math.Min(_nx, _ny) + 3) * Dofs;
             var u = Solution.Length == n ? (double[])Solution.Clone() : new double[n];
+            _applied = new double[n];
+            for (int i = 0; i < n; i++) _applied[i] = _load[i] * LoadFactor;
             Iterations = 0;
             Stood = Iterate(u, most, band);
             Solution = u;
             var (_, final) = Assemble(u, band, false);
             Reactions.Clear();
-            foreach (var (dof, _) in _set) Reactions[dof] = final[dof] - _load[dof];
+            foreach (var (dof, _) in _set) Reactions[dof] = final[dof] - _applied[dof];
             for (int node = 0; node < Nodes; node++)
             {
                 if (!_bonded[node]) continue;
@@ -183,7 +272,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double unbalanced = 0, held = 1e-30;
                 for (int i = 0; i < n; i++)
                 {
-                    residual[i] = _load[i] - internalForce[i];
+                    residual[i] = _applied[i] - internalForce[i];
                     if (_set.ContainsKey(i)) held = Math.Max(held, Math.Abs(residual[i]));
                     else unbalanced = Math.Max(unbalanced, Math.Abs(residual[i]));
                 }
@@ -217,7 +306,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         var trial = new double[n];
                         for (int i = 0; i < n; i++) trial[i] = u[i] + alpha * du[i];
                         var (_, at) = Assemble(trial, band, false, false);
-                        for (int i = 0; i < n; i++) at[i] = _load[i] - at[i];
+                        for (int i = 0; i < n; i++) at[i] = _applied[i] - at[i];
                         double after = Unbalanced(at);
                         if (after < best)
                         {
@@ -306,7 +395,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private double[] Residual(double[] u, int band)
         {
             var (_, internalForce) = Assemble(u, band, false, false);
-            for (int i = 0; i < u.Length; i++) internalForce[i] = _load[i] - internalForce[i];
+            for (int i = 0; i < u.Length; i++) internalForce[i] = _applied[i] - internalForce[i];
             return internalForce;
         }
 
@@ -354,31 +443,52 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         /// <summary>
         /// K·x = f for a symmetric band K that need not be positive (K = Uᵀ·D·U, U unit upper, no pivoting): a softening interface
-        /// leaves the tangent indefinite past a limit or a branch, where Newton still converges on it.
+        /// leaves the tangent indefinite past a limit or a branch, where Newton still converges on it. Row by row, each row's
+        /// share taken from the rows below it within the band at once (the rows lie in memory as they are read).
         /// </summary>
         private static double[] BandLdl(double[,] kb, double[] f, int band)
         {
-            int n = f.Length;
+            int n = f.Length, w = band + 1;
+            var k = MemoryMarshal.CreateSpan(ref kb[0, 0], kb.Length);   // k[i·w + t] = K[i, i + t]
+            var scale = new double[n];
+            for (int i = 0; i < n; i++) scale[i] = Math.Abs(k[i * w]);
             for (int i = 0; i < n; i++)
             {
-                double scale = Math.Abs(kb[i, 0]), d = kb[i, 0];
-                for (int k = Math.Max(0, i - band); k < i; k++) d -= kb[k, i - k] * kb[k, i - k] * kb[k, 0];
-                if (!(Math.Abs(d) > 1e-13 * scale)) throw new InvalidOperationException("the tangent is singular");
-                kb[i, 0] = d;
-                for (int j = i + 1; j <= Math.Min(n - 1, i + band); j++)
+                double d = k[i * w];
+                if (!(Math.Abs(d) > 1e-13 * scale[i])) throw new InvalidOperationException("the tangent is singular");
+                int top = Math.Min(n - 1, i + band);
+                var row = k.Slice(i * w, top - i + 1);
+                for (int j = i + 1; j <= top; j++)
                 {
-                    double s = kb[i, j - i];
-                    for (int k = Math.Max(0, j - band); k < i; k++) s -= kb[k, i - k] * kb[k, j - k] * kb[k, 0];
-                    kb[i, j - i] = s / d;
+                    double kij = row[j - i];
+                    if (kij == 0) continue;
+                    double factor = kij / d;
+                    var below = k.Slice(j * w, top - j + 1);   // K[j, j..top] less K[i, j]·K[i, j..top] / d
+                    var from = row.Slice(j - i);
+                    for (int t = 0; t < below.Length; t++) below[t] -= factor * from[t];
                 }
+
+                for (int t = 1; t < row.Length; t++) row[t] /= d;
             }
 
             var x = (double[])f.Clone();
             for (int i = 0; i < n; i++)
-                for (int k = Math.Max(0, i - band); k < i; k++) x[i] -= kb[k, i - k] * x[k];
-            for (int i = 0; i < n; i++) x[i] /= kb[i, 0];
+            {
+                double xi = x[i];
+                if (xi == 0) continue;
+                int top = Math.Min(n - 1, i + band);
+                for (int j = i + 1; j <= top; j++) x[j] -= k[i * w + j - i] * xi;
+            }
+
+            for (int i = 0; i < n; i++) x[i] /= k[i * w];
             for (int i = n - 1; i >= 0; i--)
-                for (int j = i + 1; j <= Math.Min(n - 1, i + band); j++) x[i] -= kb[i, j - i] * x[j];
+            {
+                int top = Math.Min(n - 1, i + band);
+                double sum = x[i];
+                for (int j = i + 1; j <= top; j++) sum -= k[i * w + j - i] * x[j];
+                x[i] = sum;
+            }
+
             return x;
         }
 
@@ -413,6 +523,53 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             return area;
+        }
+
+        /// <summary>The area (m²) where the interface is softening: damaged, not yet failed.</summary>
+        public double Softening()
+        {
+            double area = 0;
+            for (int node = 0; node < Nodes; node++)
+            {
+                double d = _bonded[node] ? Damage(node) : 0;
+                if (d > 0 && d < 1) area += _area[node];
+            }
+
+            return area;
+        }
+
+        /// <summary>A node's damage after the last solve: 0 whole, 1 failed (where the layers were never bonded, 1 too).</summary>
+        public double Damage(int node)
+        {
+            if (!_bonded[node]) return 1;
+            if (_reach[node] <= 0) return 0;
+            var (sx, sy, sz) = Separation(Solution, node);
+            return Law(sx, sy, sz, _reach[node]).Damage;
+        }
+
+        /// <summary>Whether a node's layers were bonded at all (not a starter crack).</summary>
+        public bool Bonded(int node) => _bonded[node];
+
+        /// <summary>A node's deflection after the last solve (m), of the lower layer (0) or the upper one (1).</summary>
+        public double W(int node, int layer) => Solution[node * Dofs + layer * 5 + 2];
+
+        /// <summary>
+        /// The largest ratio over the bonded nodes of the effective separation after the last solve to the one at which the
+        /// interface starts to soften for its mix of opening and sliding: under loads raised from nothing it grows with them,
+        /// until it reaches 1 where the first node starts to soften.
+        /// </summary>
+        public double OnsetRatio()
+        {
+            double most = 0;
+            for (int node = 0; node < Nodes; node++)
+            {
+                if (!_bonded[node]) continue;
+                var (sx, sy, sz) = Separation(Solution, node);
+                double m = Effective(sx, sy, sz);
+                if (m > 0) most = Math.Max(most, m / Law(sx, sy, sz, 0).Onset);
+            }
+
+            return most;
         }
 
         private static double Row(double[,] kb, double[] u, int i, int band)
@@ -454,6 +611,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         }
                     }
                 }
+            }
+
+            if (InPlaneSpring > 0)
+            {
+                double ks = InPlaneSpring * _inPlaneMost;
+                for (int node = 0; node < Nodes; node++)
+                    foreach (int d in new[] { 0, 1, 5, 6 })
+                    {
+                        int i = node * Dofs + d;
+                        if (_set.ContainsKey(i)) continue;
+                        internalForce[i] += ks * u[i];
+                        if (stiffness) kb[i, 0] += ks;
+                    }
             }
 
             for (int node = 0; node < Nodes; node++)
