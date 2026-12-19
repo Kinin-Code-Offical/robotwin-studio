@@ -370,13 +370,13 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:heat.water-column-->Bardaktaki su sütunu 20 °C'den 80 °C'ye ısınınca, 0,9 s: yüksekliğinin oranı / yoğunlukların oranı (Kell: 998,2 / 971,8) | ×1,0272 | ×1,0285 | +0,0013 | +%5 (artışın) | artışın ±%30'u |
 | <!--v:heat.boiling-->99,5 °C'lik bardak suyuna 600 °C'lik çelik blok, 100 °C oda, 3 s: suyun ısınması + bardak + kaynayanın gizli ısısı (192 + 12,7 + 2087 J) / bloğun verdiği (2291 J); su 99,997 °C'de, 0,833 g kaynadı | 1,0000 | 1,0002 | +0,0002 | +0,02 % | 0,95–1,002 |
 | <!--v:heat.resistor-->10 Ω 2 W direnç (kendi 15 × 5 mm'lik, 2 g'lık gövdesi) 4×AA'da, durgun hava, 600 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W); dünyadaki gövdesi 147,9 °C | 148,2 °C | 148,0 °C | −0,3 K | −0,2 % (artışın) | −5 / +3 % |
-| <!--v:heat.resistor-block-->Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki (15 × 5 mm'lik yüzü bloğun ısısını yavaş alır) | 29,63 °C | 29,63 °C | 0 K | — | ±0,5 K |
+| <!--v:heat.resistor-block-->Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki (15 × 5 mm'lik yüzü bloğun ısısını yavaş alır) | 29,63 °C | 29,62 °C | 0 K | — | ±0,5 K |
 | <!--v:heat.resistor-draught-->Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (55,9 K / 125,1 K); gövdesi durgun havada 1/R_th'nin üçte birini yüzeyinden atar (Churchill ve Chu, 350 mm² üzerinde ışınımla 14 W/m²K), kalanını bacakları; 4 m/s'de yüzeyin h'si 94 W/m²K (Churchill ve Bernstein) | 0,46 | 0,50 | +0,04 | — | 0,35–0,8 |
 | <!--v:heat.resistor-prop-->10 Ω 2 W direnç (kendi AXIAL-800 gövdesi), 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,78…11,6 m/s; 1 | 9,76 m/s; 38,64 / 38,70 K | — | −0,1 % | v_i…2·v_i; ±3 % (durgun hava 73,40 K) |
 | <!--v:heat.cell-resistance-->2 Ω'a bağlı 18650 (lityum iyon, 25 °C'de 50 mΩ): direnci 0 °C'de / −10 °C'de / 45 °C'de, 25 °C'dekine göre (lityum iyon hücrelerin DC direnci: yaklaşık ×2, ×3–4 ve ×0,6–0,8) | ~2; 3–4; 0,6–0,8 | 2,21; 3,26; 0,62 | — | — | 1,8–2,6; 3,0–4,0; 0,55–0,8 |
 | <!--v:heat.cell-warms-->−10 °C'lik odada 7 A çeken 3 Ah'lik lityum iyon hücre, 5 dk: kendi ısınması / direncinin önceye oranı | ısınır; düşer | +15,2 K; 0,57 | — | — | > 5 K; < 0,8 |
 | <!--v:heat.cell-cutoff-->Aynı hücre, yükünün %15'i kalmış, 10 Ω'a: 25 °C'de / −10 °C'de (orada yükünün %82'sini verir, son %18'i tutulur) / yeniden 25 °C'ye ısınınca | verir; keser; verir | 3,587 V; 0,000 V; 3,587 V | — | — | > 3,4 V; < 0,1 V; > 3,4 V |
-| <!--v:heat.resistor-standin-->470 Ω ¼ W direnç 9 V pilde, gövdesi yer tutucu kutu (şekli bilinmiyor), 180 s: parçanın sıcaklığı, 25 °C + P·R_th (340 K/W) / dünyadaki gövdesininki | 90,2 °C; gövdeyle aynı | 89,9 / 89,9 °C | −0,3 K | −0,4 % | −10 / +3 %; gövde en çok 3 K altında |
+| <!--v:heat.resistor-standin-->470 Ω ¼ W direnç 9 V pilde, gövdesi yer tutucu kutu (şekli bilinmiyor), 180 s: parçanın sıcaklığı, 25 °C + P·R_th (340 K/W) / dünyadaki gövdesininki | 90,2 °C; gövdeyle aynı | 89,8 / 89,8 °C | −0,3 K | −0,5 % | −10 / +3 %; gövde en çok 3 K altında |
 | <!--v:heat.resistor-axial-->9 V pilde 470 Ω ¼ W direnç kendi AXIAL-400 gövdesinde (0,25 g, epoksi altında seramik 850 J/kgK), 180 s: 25 °C + P·R_th artışının payı (1 − e^(−180/72)) / dünyadaki gövdesi ona göre | %92; eşit | %92 (59,9 / 65,2 K); 59,9 K | — | +%0,1 | %88–96; −1 / +0,5 K |
 | <!--v:heat.fin-->Ucundan 100 °C'lik çelik bloğa tutturulan 150 × 3 × 3 mm alüminyum çubuk, durgun 20 °C hava, dengede: dokuz hücresinin taban yükselişine oranı / kanat profili cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 10,81 1/m, Lc = L + A/P | 1,000 … 0,412 | 1,000 … 0,414 | en çok 0,002 | — | ±0,02 |
 | <!--v:heat.8520-winding-->8520 motor itki standında 55 mm pervaneyle (1,51 A, 2,89 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 76,9 °C'de dengede | 28,9 K | 27,7 K | −1,1 K | −4 % | ±%20 |
@@ -398,9 +398,9 @@ Durgun havada uzun ve ince parçalar Morgan'ın ölçümlerinden biraz sıcak ka
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:heat.radiation-10-->Aralarında 10 mm olan, yüz yüze iki 100 × 100 × 0,5 mm PLA plaka, biri 120 °C'de: geçen ısı, σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F)'ye göre, F 0,827 | 6462,9 mW | 6706,2 mW | +243,3 mW | +3,8 % | −3 / +8 % |
-| <!--v:heat.radiation-30-->Aynısı, aralık 30 mm (F 0,580) | 4709,2 mW | 4815,5 mW | +106,3 mW | +2,3 % | −3 / +8 % |
-| <!--v:heat.radiation-100-->Aynısı, aralık 100 mm (F 0,200) | 1730,2 mW | 1725,2 mW | −4,9 mW | −0,3 % | −3 / +8 % |
+| <!--v:heat.radiation-10-->Aralarında 10 mm olan, yüz yüze iki 100 × 100 × 0,5 mm PLA plaka, biri 120 °C'de: geçen ısı, σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F)'ye göre, F 0,827 | 6463,2 mW | 6707,1 mW | +243,9 mW | +3,8 % | −3 / +8 % |
+| <!--v:heat.radiation-30-->Aynısı, aralık 30 mm (F 0,580) | 4709,4 mW | 4815,9 mW | +106,5 mW | +2,3 % | −3 / +8 % |
+| <!--v:heat.radiation-100-->Aynısı, aralık 100 mm (F 0,200) | 1730,2 mW | 1702,9 mW | −27,4 mW | −1,6 % | −3 / +8 % |
 
 Aralarındaki üçüncü plaka hepsini alır (`RadiationTests`). Parçalar arasındaki hava iletmez.
 
@@ -494,7 +494,7 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 | <!--v:cfd.render-moving-->Render'da durgun havada 2,65 m/s ile giden 60 mm küp: aynı küpün 2,65 m/s rüzgârda dururken aldığı kuvvet | 14,88 mN | 14,73 mN | −0,15 mN | −1 % | ±8 % |
 | <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 42,5 mN | +3,1 mN | +8 % | −15 / +25 % |
 | <!--v:cfd.still-->Rüzgârsız dünyada yerde duran parça: hava akışı | yok | yok | — | — | hiç akış karesi yok |
-| <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,08 m/s | 6,57 m/s | +0,49 m/s | +8 % | −50 / +60 %, kararlı |
+| <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,07 m/s | 6,56 m/s | +0,49 m/s | +8 % | −50 / +60 %, kararlı |
 
 Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelenir). Önceki sürüm duran bir montaja 2 m/s'lik bir "test hızı" üflüyordu; artık hava yalnızca rüzgârdan ve parçaların kendi hareketinden gelir.
 
@@ -562,7 +562,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | Hassas render, su bardağı: parçacık / kütle / en büyük sıkışma | — / 192,45 g / 0 | 41 760 / 192,45 g / %0,01 | — | — | tolerans %0,2 |
 | <!--v:liq.viscosity-->Akmazlık sıcaklıkla (CRC): su 80 °C / gliserin 40 °C | 0,355 mPa·s / 0,284 Pa·s | 0,355 mPa·s / 0,284 Pa·s | — | +0,02 / +0,1 % | ±2 / ±3 % |
 | <!--v:liq.honey-->40 °C'de tutulan bal, çözücüye giden akmazlık (20 °C'dekine oranla) | ~0,1 | 0,0951 | — | — | 0,08–0,12 |
-| <!--v:liq.block-cools-->80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,197 K / 0,103 K | — | ×41 | > ×15 |
+| <!--v:liq.block-cools-->80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,200 K / 0,103 K | — | ×41 | > ×15 |
 | <!--v:liq.evaporation-->1 m² su yüzeyinden buharlaşma (Shah 2012, ölçülmüş havuzların korelasyonu), 20 °C ve %50 oda: su 25 / 40 / 60 / 80 °C | 0,161 / 0,745 / 2,985 / 11,16 kg/h | 0,169 / 0,795 / 3,198 / 11,09 kg/h | +0,008 / +0,050 / +0,213 / −0,07 kg/h | +5,0 / +6,7 / +7,1 / −0,6 % | ±15 % |
 | <!--v:liq.boiling-point-->Kaynama noktası (buhar tabloları): su deniz seviyesinde / 2000 m'de, etil alkol | 100,00 / 93,4 / 78,37 °C | 99,997 / 93,36 / 78,32 °C | −0,003 / −0,04 / −0,05 °C | — | ±0,3 °C |
 | <!--v:liq.latent-->Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
@@ -579,7 +579,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:water.buoy-heave-->Suyun yarı yoğunluğunda 100 mm küre, 3 m boyunda 40 mm Airy dalgalarında: dalga frekansındaki dalıp çıkması, A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp))'ye göre | 44,52 mm | 44,61 mm | +0,09 mm | +0,2 % | ±10 % |
 | <!--v:liq.orifice-->Tank tabanındaki 16 mm'lik yarıktan boşalma (Torricelli): 4 / 5,3 parçacık genişliğinde boşalma katsayısı Cd ve inceldikçe | 0,61 (keskin kenarlı) | 0,547 / 0,562 → 0,609 | — | %0 | 0,58 … 0,66 |
 | <!--v:liq.gap-->Parçacıktan dar aralık (4 mm parçacığın altında 3 mm), 0,5 s | tutar | 0 / 4200 dışarıda | — | — | ≤ %1 |
-| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,316 m/s | ×814; 0,053 / 0,104 / 0,206 m/s; 1368 / 25952 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
+| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,317 m/s | ×814; 0,049 / 0,096 / 0,199 m/s; 1372 / 25812 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
 | <!--v:vap.mist-->95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 8,9 g/m³ | −1,2 g/m³ | −12 % | ±15 % |
 | <!--v:vap.plume-->Isıtılan diskten yükselen hava kolonu (kaldırma akısı 2·10⁻³ m⁴/s³), diskten 0,8 m yukarıda: yarı genişliği ve hızı, 0,34 m'den sonra Morton, Taylor ve Turner'ın denklemleri ölçülen hava alımıyla (α 0,11; 0,10–0,12) izlenince | 127 mm; 0,301 m/s | 122 mm; 0,310 m/s (α 0,101) | — | −%4,4; +%3,0 | ±%10 |
 | <!--v:vap.thermal-->Bırakılan 40 mm yarıçaplı sıcak hava topu: yükseldikçe genişlemesi dr/dz (Scorer ve sonrası); yüksekliğinin karesinin zamanla düzgünlüğü (R²) | 0,2–0,35; 1 | 0,26; 1,000 | — | — | 0,18–0,36; > 0,99 |

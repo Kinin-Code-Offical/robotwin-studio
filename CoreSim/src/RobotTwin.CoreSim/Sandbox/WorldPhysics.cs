@@ -888,9 +888,11 @@ namespace RobotTwin.CoreSim.Sandbox
         private void DriveActuators(AnalogSimulator? sim)
         {
             // [rotor-satir] A run begins with each motor's model where its shaft is: the circuit's operating point has a motor on
-            // a supply running free, the mechanism has it at rest. (A run taken up later finds the two together already.)
-            bool begin = !_motorsBegun && sim != null && sim.Time <= Step * 1.5;
-            _motorsBegun = true;
+            // a supply running free, the mechanism has it at rest. The first time the bodies meet the circuit, whenever that is
+            // (the bodies may have settled alone before it, and the circuit may run a slice of several of their steps before
+            // their first: asked for "within a step and a half of the start", an analysis at half a millisecond never began).
+            bool begin = !_motorsBegun && sim != null;
+            if (sim != null) _motorsBegun = true;
             foreach (var it in _items.Values)
             {
                 if (it.RotorJoint == null) continue;
@@ -919,9 +921,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     double gear = Math.Max(1e-9, it.Motor.GearRatio), rotor = it.Motor.OutputInertia;
                     if (begin)
                     {
-                        it.Motor.Shaft(it.RotorJoint.Speed - it.Motor.AngularVelocity / gear, 0);
+                        // the shaft's speed from the bodies themselves: the joint has not been solved yet and reads none
+                        var hinge = it.RotorJoint;
+                        double turns = ((hinge.ChildBody.AngularVelocity - (hinge.ParentBody?.AngularVelocity ?? Vec3.Zero))).Dot(hinge.WorldAxis);
+                        it.Motor.Shaft(turns - it.Motor.AngularVelocity / gear, 0);
                         it.Motor.TakeFreeGain();
-                        it.RotorJoint.DriveRun = it.RotorJoint.Speed;
+                        hinge.DriveRun = turns;
                     }
 
                     it.RotorJoint.Drive = JointDrive.Velocity;
@@ -962,7 +967,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 else if (it.Motor != null)
                 {
                     // Torque the shaft took = load on the gearbox output; [rotor-satir] and the speed rotor and shaft ended at.
-                    if (it.RotorJoint.DriveInertia > 0) it.Motor.Shaft(it.RotorJoint.DriveRun - it.MotorStood, it.RotorJoint.DriveTorque);
+                    if (it.RotorJoint.DriveInertia > 0) it.Motor.Shaft(it.RotorJoint.DriveRun - it.MotorStood, it.RotorJoint.DriveTorque, Step);
                     else it.Motor.LoadTorque = it.RotorJoint.DriveTorque;
                 }
                 else if (it.Stepper != null)

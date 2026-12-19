@@ -53,6 +53,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public Switch? ChargeFet { get; set; }
 
+        /// <summary>
+        /// [bms-birakma] How long a load must draw through the charge transistor's diode, the cell under its over-charge
+        /// voltage, before an over-charged cell is connected again (s; the chip's short delay). A charger with a winding
+        /// (a generator) keeps its current for a moment when it is cut and rings across the transistor: read at once as a
+        /// load, the cell was connected again 50 µs after the cut and went on being charged.
+        /// </summary>
+        public double LoadReleaseDelay { get; set; } = 0.01;
+
         /// <summary>Why the pack is cut off ("" while it conducts).</summary>
         public string Tripped { get; private set; } = string.Empty;
 
@@ -65,6 +73,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[quiet] When the last step was taken: the over-current delay ends that long after it.</summary>
         private double _acceptedAt = double.NaN;
         private double _lowTime, _highTime;   // [bms-gecikme] how long the cell has been past each voltage threshold
+        private double _loadTime;             // [bms-birakma] how long a load has drawn from the over-charged cell
 
         /// <summary>
         /// [quiet] The over-current delay's end and the retry after a cut: steps end there, so the chip cuts and reconnects
@@ -83,6 +92,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 }
             }
             else if (!double.IsNaN(_retryAt)) t = _retryAt;
+            else if (_loadTime > 0 && !double.IsNaN(_acceptedAt)) t = _acceptedAt + LoadReleaseDelay - _loadTime;
             return t > time ? t : double.PositiveInfinity;
         }
 
@@ -91,6 +101,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _overTime = 0;
             _lowTime = 0;
             _highTime = 0;
+            _loadTime = 0;
             _acceptedAt = double.NaN;
             _retryAt = double.NaN;
             Tripped = string.Empty;
@@ -156,11 +167,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             bool charger = ctx.V(Fet.A, Fet.B) > 0.3;
             // [bms-iki-fet] a load drawing through the charge transistor's diode, the cell back under the threshold: connected again
             bool load = ChargeFet != null && ctx.V(ChargeFet.B, ChargeFet.A) > 0.3;
+            bool overCharged = Tripped.StartsWith("aşırı şarj", StringComparison.Ordinal);
+            // [bms-birakma] the cell settled under its release voltage, or a load drawing with the cell under the threshold:
+            // steadily for the chip's short delay, not for a half-wave of the ring a winding's cut current makes
+            bool calm = CellVoltage < 4.1 || (load && CellVoltage < OverChargeV);
+            _loadTime = overCharged && calm ? _loadTime + ctx.Dt : 0;
             bool release = Tripped.StartsWith("aşırı deşarj", StringComparison.Ordinal) ? charger
-                : Tripped.StartsWith("aşırı şarj", StringComparison.Ordinal) ? CellVoltage < 4.1 || (load && CellVoltage < OverChargeV)
+                : overCharged ? _loadTime >= LoadReleaseDelay - 1e-12
                 : !double.IsNaN(_retryAt) && ctx.Time >= _retryAt - 1e-12;
             if (!release) return;
             Tripped = string.Empty;
+            _loadTime = 0;
             _overTime = 0;
             _retryAt = double.NaN;
             Fet.Closed = true;

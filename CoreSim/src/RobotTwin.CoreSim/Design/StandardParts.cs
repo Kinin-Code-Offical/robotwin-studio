@@ -956,7 +956,7 @@ namespace RobotTwin.CoreSim.Design
 
             Preset(lib, "motor-tt", "TT Redüktörlü Motor 1:48", "dc-motor", Electromechanical, "Redüktörlü DC motor, 3-6 V");
             Preset(lib, "motor-n20", "N20 Mikro Motor 1:100", "dc-motor", Electromechanical, "6 V 300 rpm metal dişli",
-                "model=N20 1:100;voltage=6;rpm=300;i0=0.04;istall=0.36;gear=100;inductance=0.5m");
+                "model=N20 1:100;voltage=6;rpm=300;i0=0.04;istall=0.36;gear=100;inductance=0.5m;inertia=1e-8");   // a 2 g rotor of 3 mm radius
             Preset(lib, "motor-25ga370", "25GA-370 Redüktörlü Motor", "dc-motor", Electromechanical, "6 V 280 rpm",
                 "model=25GA-370;voltage=6;rpm=280;i0=0.12;istall=2;gear=21.3;inductance=1.5m");
             Preset(lib, "motor-jga25-12v", "JGA25-370 12 V 100 rpm", "dc-motor", Electromechanical, "Encoder'lı redüktörlü motor",

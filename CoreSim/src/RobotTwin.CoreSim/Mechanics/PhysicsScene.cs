@@ -330,6 +330,7 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Vec3 AxisP, AxisC;
         internal Quat Rest;             // qP⁻¹·qC at creation
         internal double PrevWrapped;
+        internal double AngleAt = double.NaN;   // [cok-tur] the scene's substep clock when its angle was last read (NaN: never)
         internal readonly double[] Impulse = new double[26];   // [d6] the configurable joint's rows past slot 11
         internal Vec3 PointImpulse;
         /// <summary>[mentese-surtunme-adim] Of <see cref="PointImpulse"/>, what the hinge's axis rows put in to keep the point where it is.</summary>
@@ -1096,8 +1097,14 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        private double _angleClock;   // [cok-tur] the substeps' time so far, for how long ago a joint's angle was read
+
+        /// <summary>[cok-tur] The longest between two readings of a turning joint's angle (s): a whole step at a coarse rate; beyond it the joint was not being solved.</summary>
+        private const double LongestBetweenAngles = 0.05;
+
         private void Substep(double h)
         {
+            _angleClock += h;
             int count = Bodies.Count;
             var g = Gravity;
             FitWarmStarts(h);   // [adim-degisimi] Mechanics/PhysicsScene.WarmStarts.cs
@@ -3794,9 +3801,17 @@ namespace RobotTwin.CoreSim.Mechanics
             double wrapped = 2 * Math.Atan2(new Vec3(qr.X, qr.Y, qr.Z).Dot(j.AxisC), qr.W);
             if (wrapped > Math.PI) wrapped -= 2 * Math.PI;
             if (wrapped < -Math.PI) wrapped += 2 * Math.PI;
+            // [cok-tur] The turn since it was last read, folded to the whole turns its speed says it made, not to the nearest:
+            // a joint turning more than half a turn between two readings (60 000 rpm at half a millisecond; 10 000 rpm read
+            // every 3 ms at a coarse rate) lost a whole turn at each, and a gear tied to it was dragged back by the jump.
             double delta = wrapped - j.PrevWrapped;
-            if (delta > Math.PI) delta -= 2 * Math.PI;
-            if (delta < -Math.PI) delta += 2 * Math.PI;
+            // (a joint read for the first time, or not read for a while because it slept or was held, did not turn meanwhile)
+            double since = double.IsNaN(j.AngleAt) ? 0 : _angleClock - j.AngleAt;
+            if (since > LongestBetweenAngles) since = 0;
+            j.AngleAt = _angleClock;
+            var spin = Bodies[c].AngularVelocity - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero);
+            double turned = since > 0 ? spin.Dot(Bodies[c].Orientation.Rotate(j.AxisC)) * since : 0;
+            delta += 2 * Math.PI * Math.Round((turned - delta) / (2 * Math.PI));
             j.Angle += delta;
             j.PrevWrapped = wrapped;
         }

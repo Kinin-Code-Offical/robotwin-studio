@@ -370,13 +370,13 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:heat.water-column-->A column of water in a glass warmed from 20 to 80 °C, 0.9 s: its height ratio against the density ratio (Kell: 998.2 / 971.8) | ×1.0272 | ×1.0285 | +0.0013 | +5 % (of the rise) | ±30 % of the rise |
 | <!--v:heat.boiling-->A 600 °C steel block dropped into 99.5 °C water in a glass, 100 °C room, 3 s: the water's warming + the glass + the latent heat of what boiled (192 + 12.7 + 2087 J) over the heat the block gives (2291 J); the water at 99.997 °C, 0.833 g boiled | 1.0000 | 1.0002 | +0.0002 | +0.02 % | 0.95–1.002 |
 | <!--v:heat.resistor-->A 10 Ω 2 W resistor (its own 15 × 5 mm, 2 g body) on 4×AA, still air, 600 s: the part's temperature against 25 °C + P·R_th (datasheet 42.5 K/W); its world body 147.9 °C | 148.2 °C | 148.0 °C | −0.3 K | −0.2 % (of the rise) | −5 / +3 % |
-| <!--v:heat.resistor-block-->The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's (its 15 × 5 mm face takes the block's heat slowly) | 29.63 °C | 29.63 °C | 0 K | — | ±0.5 K |
+| <!--v:heat.resistor-block-->The same resistor unpowered, screwed to an 80 °C steel block, 60 s: the part's temperature against its world body's (its 15 × 5 mm face takes the block's heat slowly) | 29.63 °C | 29.62 °C | 0 K | — | ±0.5 K |
 | <!--v:heat.resistor-draught-->The same resistor in a 4 m/s draught, 240 s: its rise over still air's P·R_th (55.9 K / 125.1 K); its body sheds a third of 1/R_th from its surface in still air (Churchill and Chu, 14 W/m²K with radiation over 350 mm²), its leads the rest, and at 4 m/s that surface's h is 94 W/m²K (Churchill and Bernstein) | 0.46 | 0.50 | +0.04 | — | 0.35–0.8 |
 | <!--v:heat.resistor-prop-->A 10 Ω 2 W resistor (its own AXIAL-800 body) in the slipstream of an 8520 motor's 55 mm propeller on a 1S LiPo, 60 s: the air over it (disc theory v_i…2·v_i) / its rise against a draught of that speed | v_i 5.78…11.6 m/s; 1 | 9.76 m/s; 38.64 / 38.70 K | — | −0.1 % | v_i…2·v_i; ±3 % (still air 73.40 K) |
 | <!--v:heat.cell-resistance-->An 18650 (Li-ion, 50 mΩ at 25 °C) into 2 Ω: its resistance at 0 °C / at −10 °C / at 45 °C over 25 °C's (DC resistance of lithium-ion cells: about ×2, ×3–4 and ×0.6–0.8) | ~2; 3–4; 0.6–0.8 | 2.21; 3.26; 0.62 | — | — | 1.8–2.6; 3.0–4.0; 0.55–0.8 |
 | <!--v:heat.cell-warms-->A 3 Ah lithium-ion cell under 7 A in a −10 °C room, 5 min: its own warming / its resistance after over before | warms; falls | +15.2 K; 0.57 | — | — | > 5 K; < 0.8 |
 | <!--v:heat.cell-cutoff-->The same cell with 15 % of its charge left into 10 Ω: at 25 °C / at −10 °C (it delivers 82 % of its charge there, the last 18 % held back) / warmed back to 25 °C | delivers; cuts; delivers | 3.587 V; 0.000 V; 3.587 V | — | — | > 3.4 V; < 0.1 V; > 3.4 V |
-| <!--v:heat.resistor-standin-->A 470 Ω ¼ W resistor on a 9 V battery, its body a stand-in box (its shape unknown), 180 s: the part's temperature against 25 °C + P·R_th (340 K/W) / its world body's | 90.2 °C; the body's | 89.9 / 89.9 °C | −0.3 K | −0.4 % | −10 / +3 %; the body at most 3 K under it |
+| <!--v:heat.resistor-standin-->A 470 Ω ¼ W resistor on a 9 V battery, its body a stand-in box (its shape unknown), 180 s: the part's temperature against 25 °C + P·R_th (340 K/W) / its world body's | 90.2 °C; the body's | 89.8 / 89.8 °C | −0.3 K | −0.5 % | −10 / +3 %; the body at most 3 K under it |
 | <!--v:heat.resistor-axial-->A 470 Ω ¼ W resistor on a 9 V battery on its own AXIAL-400 body (0.25 g, ceramic under epoxy 850 J/kgK), 180 s: its share of its 25 °C + P·R_th rise (1 − e^(−180/72)) / its world body against it | 92 %; equal | 92 % (59.9 / 65.2 K); 59.9 K | — | +0.1 % | 88–96 %; −1 / +0.5 K |
 | <!--v:heat.fin-->A 150 × 3 × 3 mm aluminium rod held at one end in a 100 °C steel block, still 20 °C air, settled: its nine cells' share of the base's rise against the fin's profile cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 10.81 1/m, Lc = L + A/P | 1.000 … 0.412 | 1.000 … 0.414 | at most 0.002 | — | ±0.02 |
 | <!--v:heat.8520-winding-->An 8520 motor on a thrust stand with a 55 mm prop (1.51 A, 2.89 W copper loss), 90 s: the winding over the can against the copper loss × the winding's share of `rth` (10 K/W); winding settled at 76.9 °C | 28.9 K | 27.7 K | −1.1 K | −4 % | ±20 % |
@@ -398,9 +398,9 @@ In still air long thin parts run a little warmer than Morgan's measurements (Chu
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:heat.radiation-10-->Two 100 × 100 × 0.5 mm PLA plates face to face 10 mm apart, one at 120 °C: the heat across against σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F), F 0.827 | 6462.9 mW | 6706.2 mW | +243.3 mW | +3.8 % | −3 / +8 % |
-| <!--v:heat.radiation-30-->The same, 30 mm apart (F 0.580) | 4709.2 mW | 4815.5 mW | +106.3 mW | +2.3 % | −3 / +8 % |
-| <!--v:heat.radiation-100-->The same, 100 mm apart (F 0.200) | 1730.2 mW | 1725.2 mW | −4.9 mW | −0.3 % | −3 / +8 % |
+| <!--v:heat.radiation-10-->Two 100 × 100 × 0.5 mm PLA plates face to face 10 mm apart, one at 120 °C: the heat across against σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F), F 0.827 | 6463.2 mW | 6707.1 mW | +243.9 mW | +3.8 % | −3 / +8 % |
+| <!--v:heat.radiation-30-->The same, 30 mm apart (F 0.580) | 4709.4 mW | 4815.9 mW | +106.5 mW | +2.3 % | −3 / +8 % |
+| <!--v:heat.radiation-100-->The same, 100 mm apart (F 0.200) | 1730.2 mW | 1702.9 mW | −27.4 mW | −1.6 % | −3 / +8 % |
 
 A third plate between them takes all of it (`RadiationTests`). The air between parts does not conduct.
 
@@ -494,7 +494,7 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 | <!--v:cfd.render-moving-->A 60 mm cube going through still air at 2.65 m/s, in a render: the force on it standing in a 2.65 m/s wind | 14.88 mN | 14.73 mN | −0.15 mN | −1 % | ±8 % |
 | <!--v:cfd.render-cube-->A 50 mm cube fixed in a 5 m/s wind, in a render: ½ρv²·Cd·A, Cd 1.05 (Hoerner) | 39.4 mN | 42.5 mN | +3.1 mN | +8 % | −15 / +25 % |
 | <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
-| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.08 m/s | 6.57 m/s | +0.49 m/s | +8 % | −50 / +60 %, stable |
+| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.07 m/s | 6.56 m/s | +0.49 m/s | +8 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 
@@ -562,7 +562,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | Precise render, glass of water: particles / mass / largest compression | — / 192.45 g / 0 | 41 760 / 192.45 g / 0.01 % | — | — | tolerance 0.2 % |
 | <!--v:liq.viscosity-->Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.02 / +0.1 % | ±2 / ±3 % |
 | <!--v:liq.honey-->Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
-| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.197 K / 0.103 K | — | ×41 | > ×15 |
+| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.200 K / 0.103 K | — | ×41 | > ×15 |
 | <!--v:liq.evaporation-->Evaporation off 1 m² of water (Shah 2012, a correlation of measured pools), room at 20 °C and 50 %: water at 25 / 40 / 60 / 80 °C | 0.161 / 0.745 / 2.985 / 11.16 kg/h | 0.169 / 0.795 / 3.198 / 11.09 kg/h | +0.008 / +0.050 / +0.213 / −0.07 kg/h | +5.0 / +6.7 / +7.1 / −0.6 % | ±15 % |
 | <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
@@ -579,7 +579,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
 | <!--v:liq.orifice-->Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.547 / 0.562 → 0.609 | — | 0 % | 0.58 … 0.66 |
 | <!--v:liq.gap-->A gap narrower than a particle (3 mm under 4 mm particles), 0.5 s | holds | 0 of 4200 out | — | — | ≤ 1 % |
-| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.316 m/s | ×814; 0.053 / 0.104 / 0.206 m/s; 1368 / 25952 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
+| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.317 m/s | ×814; 0.049 / 0.096 / 0.199 m/s; 1372 / 25812 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
 | <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 8.9 g/m³ | −1.2 g/m³ | −12 % | ±15 % |
 | <!--v:vap.plume-->A column of air rising off a heated disc (buoyancy flux 2·10⁻³ m⁴/s³), 0.8 m over it: its half width and speed, Morton, Taylor and Turner's equations followed from 0.34 m up with the entrainment measured in plumes (α 0.11; 0.10–0.12) | 127 mm; 0.301 m/s | 122 mm; 0.310 m/s (α 0.101) | — | −4.4 %; +3.0 % | ±10 % |
 | <!--v:vap.thermal-->A ball of warm air 40 mm in radius let go: how it widens as it climbs, dr/dz (Scorer and after); how evenly its height's square grows with time (R²) | 0.2–0.35; 1 | 0.26; 1.000 | — | — | 0.18–0.36; > 0.99 |

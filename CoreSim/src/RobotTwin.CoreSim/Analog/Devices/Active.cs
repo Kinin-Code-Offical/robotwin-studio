@@ -691,7 +691,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ViscousFriction = MotorConstant * noLoadCurrent / w0 * 0.5;
             CoulombFriction = MotorConstant * noLoadCurrent * 0.5;
             Inductance = inductance;
-            Inertia = Math.Max(1e-7, MotorConstant * MotorConstant * 0.02 / Resistance);
+            // a mechanical time constant of 20 ms where the rotor's inertia is not given. [kucuk-rotor] No floor of 1e-7 kg·m²
+            // under it any more (it was there for the old hand-over with the bodies, which a light rotor upset): a micro
+            // gear motor's rotor is a hundredth of that, and behind 100:1 the floor made it take 0.58 s to come up to speed.
+            Inertia = Math.Max(1e-9, MotorConstant * MotorConstant * 0.02 / Resistance);
         }
 
         private double TotalInertia => Inertia + LoadInertia / (GearRatio * GearRatio);
@@ -717,14 +720,32 @@ namespace RobotTwin.CoreSim.Analog.Devices
             return gain;
         }
 
+        private double _shaftImpulse, _shaftSeconds;   // [rotor-satir] what the shaft took over the bodies' steps since the circuit's last
+        private bool _shaftOpen;                        // those steps are still being gathered: no circuit step has begun since
+
         /// <summary>
         /// [rotor-satir] The mechanism has solved a step with the rotor's inertia in it: its shaft ended
         /// <paramref name="ahead"/> (rad/s at the output) from where the model stood then, and took
-        /// <paramref name="loadTorque"/> (N·m) from the motor on the way. The model moves by as much and goes on under that
-        /// load (it may have run on meanwhile, the bodies stepping beside the circuit: what it gained since stays).
+        /// <paramref name="loadTorque"/> (N·m) from the motor over <paramref name="seconds"/>. The model moves by as much
+        /// and goes on under that load (it may have run on meanwhile, the bodies stepping beside the circuit: what it gained
+        /// since stays). Where the bodies take several steps in one of the circuit's, the load is their mean: the last of
+        /// them alone took nothing, the rotor's gain having gone to the first.
         /// </summary>
-        public void Shaft(double ahead, double loadTorque)
+        public void Shaft(double ahead, double loadTorque, double seconds = 0)
         {
+            if (seconds > 0)
+            {
+                if (!_shaftOpen)
+                {
+                    _shaftImpulse = _shaftSeconds = 0;
+                    _shaftOpen = true;
+                }
+
+                _shaftImpulse += loadTorque * seconds;
+                _shaftSeconds += seconds;
+                loadTorque = _shaftImpulse / _shaftSeconds;
+            }
+
             LoadTorque = loadTorque;
             if (Jammed) return;
             double w = _wPrev + ahead * GearRatio, k = double.IsNaN(_k) ? HotConstant : _k;
@@ -823,6 +844,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _k = HotConstant;   // [motor-thermal] the magnets as warm as the housing is now
             _loadUsed = LoadTorque;
+            if (!step.IsDc) _shaftOpen = false;   // [rotor-satir] the bodies' next steps begin a new mean
             double load = LoadTorque / (GearRatio * Math.Max(GearEfficiency, 0.05));
             _friction = CoulombFriction * Math.Tanh(_wPrev / 0.5) + load;
 

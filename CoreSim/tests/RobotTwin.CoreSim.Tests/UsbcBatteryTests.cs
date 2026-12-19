@@ -119,6 +119,45 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AnOverChargedCellStaysCutFromAChargerWithAWinding()
+        {
+            // [bms-birakma] the same full pack, charged through 1 mH (a generator's winding): cut, the winding's current rings
+            // across the charge transistor; that is not a load drawing, and the cell is not connected again while it is pushed
+            var s = new Schematic { Title = "usbc" };
+            var bat = s.AddPart(Lib, "bat-18650-usbc", new GridPoint(0, 0));
+            bat.Parameters["soc"] = "1";
+            bat.Parameters["usb"] = "false";
+            VehicleTemplates.Tie(s, Lib, bat, "+", "VB");
+            VehicleTemplates.Tie(s, Lib, bat, "-", "GND");
+            var compiled = CircuitCompiler.Compile(s, Lib);
+            var c = compiled.Circuit;
+            int src = c.Node("src"), feed = c.Node("feed");
+            c.Add(new VoltageSource("VX", src, c.Node("GND"), new DcWaveform(5.5)));
+            var push = c.Add(new Switch("SX", src, feed, false) { ContactMaterial = null });
+            c.Add(new Coil("LX", feed, c.Node("VB"), 0.2, 1e-3));
+            var sim = new AnalogSimulator(c) { MaxSubstepsPerCall = 200_000 };
+            sim.Initialize();
+            var bms = c.Find<LithiumProtection>(bat.RefDes + ".BMS")!;
+            var cell = compiled.Device<Battery>(bat.RefDes)!;
+            sim.Step(0.01);
+            push.Closed = true;
+            sim.Step(0.15);   // past the chip's 80 ms: cut
+
+            Assert.StartsWith("aşırı şarj", bms.Tripped);
+            double charged = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                sim.Step(1e-3);
+                charged += Math.Max(0, -cell.Current) * 1e-3;
+            }
+
+            int again = sim.Events.Count(e => e.Code == EventCodes.BmsReconnected);
+            _out.WriteLine($"pushed through 1 mH for 0.3 s after the cut: connected again {again} time(s), {charged * 1000:F3} mA·s into the cell, cut: '{bms.Tripped}'");
+            Assert.Equal(0, again);
+            Assert.True(charged < 1e-3, $"nothing more goes into the cell ({charged * 1000:F3} mA·s)");
+        }
+
+        [Fact]
         public void TheProtectionBoardCutsAFlatPackAndUsbCRevivesIt()
         {
             var flat = Circuit("bat-18650-usbc", 0.004, false, 4.0);   // a few tens of seconds from empty

@@ -127,9 +127,10 @@ namespace RobotTwin.CoreSim.Tests
             return speeds;
         }
 
-        private void SpinsUpAsOneInertia(string preset, string battery, double ballMass, double ballDiameter, int steps)
+        private void SpinsUpAsOneInertia(string preset, string battery, double ballMass, double ballDiameter, int steps, double bodiesStep = 1e-3)
         {
             var rig = Build(preset, battery, ballMass, ballDiameter, 0);
+            rig.Physics.Step = bodiesStep;   // the circuit still runs a millisecond at a time: several of the bodies' steps in each
             double carried = Carried(rig), rotor = rig.Device.Inertia * rig.Device.GearRatio * rig.Device.GearRatio;
             var judge = Judge(rig, carried, steps);
             double worst = 0, most = 0;
@@ -154,6 +155,28 @@ namespace RobotTwin.CoreSim.Tests
 
         [Fact]
         public void GearedMotorAndItsLoadSpinUpAsOne() => SpinsUpAsOneInertia("motor-tt", "bat-4aa", 0.05, 0.04, 400);
+
+        /// <summary>The bodies stepped four times in each of the circuit's milliseconds (an analysis's finer step): the run still begins at rest.</summary>
+        [Theory]
+        [InlineData("motor-130", "bat-2aa", 0.025, 0.02)]
+        [InlineData("motor-tt", "bat-4aa", 0.05, 0.04)]
+        public void WithTheBodiesStepFinerThanTheCircuitsSliceTheRunStillBeginsAtRest(string preset, string battery, double ballMass, double ballDiameter) =>
+            SpinsUpAsOneInertia(preset, battery, ballMass, ballDiameter, 400, 2.5e-4);
+
+        [Fact]
+        public void AShaftAlreadyTurningWhenTheRunBeginsKeepsItsSpeed()
+        {
+            // a flywheel on a geared motor's shaft turning at 20 rad/s as the run begins: the model starts there, not at rest
+            var rig = Build("motor-tt", "bat-4aa", 0.3, 0.06, 0);
+            var axis = rig.Shaft.WorldAxis;
+            foreach (var body in new[] { rig.Shaft.ChildBody, rig.Physics.Scene.FindBody(rig.Ball.Id)! }) body.AngularVelocity = axis * 20;
+            rig.Step();
+            double first = rig.Shaft.Speed, model = rig.Device.AngularVelocity / rig.Device.GearRatio;
+            for (int i = 0; i < 4; i++) rig.Step();
+            _out.WriteLine($"begun at 20 rad/s: {first:F3} rad/s after the first millisecond (the model {model:F3}), {rig.Shaft.Speed:F3} after five");
+            Assert.InRange(first, 19, 21);
+            Assert.InRange(model, 19, 21);
+        }
 
         [Fact]
         public void UnpoweredDirectDriveMotorOnlyBrakesWhatSwingsOnIt()
