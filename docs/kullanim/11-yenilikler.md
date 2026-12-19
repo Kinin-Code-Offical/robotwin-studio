@@ -2,6 +2,38 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.9 — 20 Aralık 2026 (Erken erişim)
+
+**Kablolu bir araç sürülürken koşu iki kat hızlı: açık yüzeyli panellerin içindeki kablolar duruyor, tel yalnızca erişebileceği parçalara bakıyor, gövdelerin ve kabloların adımı devrenin yanında koşabiliyor. Motorun rotoru döndürdüğüyle tek atalet; lityum paketin koruması çipinin gecikmeleriyle çalışıyor. Laminat paneller kabuk elemanlarıyla, katmanlarının ayrılmasıyla birlikte çözülüyor; STEP, IGES ve BREP Linux'ta da okunuyor.**
+
+### Yenilikler
+
+- **Gövdeler ayrı çekirdekte:** çalıştır düğmesinin okundaki seçenekle katı gövdelerin, ardından kabloların adımı devrenin ve kartların sonraki milisaniyesiyle aynı anda koşar; API'de `sim.mode` `side_by_side`. 25 kablolu araç yarım gazda dönerken gerçek zamanın 0,87 yerine 1,4 katında.
+- **Laminat panel:** `part.laminate` bir `panel` alır ve laminatı kabuk elemanlarıyla düz bir panel olarak çözer: sehim, her katmanın en kötü Tsai–Wu sayısı ve ilk kırılacak katman, yük katsayısıyla.
+- **Katmanların ayrılması:** `panel.delamination` iki kabuk katmanını yapışkan bir ara yüzle bağlar; açılarak ve kayarak ayrılma, yük düştükten sonra da izlenir.
+- **STEP, IGES ve BREP Linux'ta:** başsız paket bu dosyaları orada da okur (`model.import`).
+- **WebM filmde gezinme:** dosya anahtar karelerinin dizinini taşır; oynatıcı uzun filmde istenen yere hemen gider.
+
+### Değişenler
+
+- **Tel yalnızca erişebileceği parçalara bakar:** bir montajda çoğu parça tele sınır küresiyle yakındır; uzakta kalanlar tel ile parça birbirine göre 4 mm oynayana dek sorulmaz. Sonuç bit bit aynı, adımlanan telin adımı üçte birine iner.
+- **Parçalar arasındaki ısı görüşleri yalnızca odadan farklı sıcaklıktaki parçalardan atılır.**
+- **Keskin iç köşeli basılmış parçalar çok daha az elemanla ağlanır.**
+
+### Düzeltmeler
+
+- **Açık yüzeyli panellerden kurulu gövdenin içindeki kablolar durur:** su geçirmez olmayan model dışbükey zarfıyla çarpışır ve zarflar gövdenin içini doldurur; 25 kablolu bir aracın bütün telleri zarfların içinde her adımda itiliyordu. Tel artık modelin kendi yüzeyiyle karşılaşır. Aynı araç dururken gerçek zamanın 0,5 yerine 3,5 katında, tam gazda 0,5 yerine 1,0–1,3 katında; uygulamada sürüş 0,39 yerine 0,76 katında.
+- **Bir parçanın içinden serilen tel orada geçer;** fişi duvarın arkasında kalan tel koşu boyunca itilmez.
+- **Taşınan tel ne kadar sallanacağına göre bırakılır:** tek adımlık bir sarsıntı onu bıraktırmaz, derin sarkan bir halka hafif frende de sallanır.
+- **Motor ve döndürdüğü tek atalettir:** rotorun ataleti dişlisinden geçerek gövdelerin çözümüne katılır; koşu, milleri dönerek başlayan motorlarla başlar.
+- **Açık anahtar açık kalır:** koşu başlarken açık olan kontak ilk mikrosaniyede kıvılcımla akım geçirmez.
+- **Lityum paketin koruması çipinin beklediği kadar bekler,** dolu hücre yükünü beslemeyi sürdürür, sargılı bir şarj kaynağında kesik kalır.
+- **Tutulmuş bir mekanizma bırakılınca yine zincirleriyle çözülür;** hiçbir döngüde olmayan hızlı bir mil bütün mekanizmayı yavaşlatmaz.
+- **Hızlı dönen milin tur sayısı tutar:** alt adımda yarım turdan çok dönen mil turunu kaybetmez, dişlileri oranında kalır; her adımın sonunda ve daha ince adımlanan bir parçanın yanında da.
+- **Servo dururken boşta akımını çeker,** kapatılan sürücü hemen bırakır; mikro dişli motor kendi süresinde hızlanır.
+- **Sıcak parçanın ısı ışıması katısının olduğu yerden ve büyümüş yüzlerinden çıkar.**
+- **Sıvının yüzeyi kendi başına kaymaya direnmez:** ince parçacıklı sıvıda damla doğru döneme yakın çınlar.
+
 ## 0.15.8 — 18 Aralık 2026 (Erken erişim)
 
 **Gerçek parçalardan kurulan araç gerçek zamanda sürülüyor: kapalı kapıları, duran tekerleri ve dişli takımları gövdesiyle birlikte taşınıyor, kabloları yalnızca akım taşıyabiliyor, duran motoru dişlileri üzerinden geri itilebiliyor. ESP32, Pico ve STM32 programları ile dışa aktarılan FMU'lar Linux'ta çalışıyor. Basılmış kutuların, kâselerin ve ince cidarların gerilme ağı var. Başsız resmi dünyanın kendi lambaları aydınlatıyor, filmler WebM olarak da yazılıyor.**

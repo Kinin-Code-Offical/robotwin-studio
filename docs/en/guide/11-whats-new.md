@@ -2,6 +2,38 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.9 — 20 December 2026 (Early access)
+
+**A car with wiring drives twice as fast: wires inside a body of open panels come to rest, a wire asks only the parts in its reach, and the bodies' and the wires' steps can run beside the circuit's. A motor's rotor is one inertia with what it turns; a lithium pack's protection waits as its chip does. Laminate panels are solved by shell elements, with their layers coming apart; STEP, IGES and BREP are read on Linux too.**
+
+### Added
+
+- **Bodies on their own core:** with the option under the run button's arrow the rigid bodies' step, and after it the wires', run beside the circuit's and the boards' next millisecond; `sim.mode` `side_by_side` in the API. A car with 25 wires at half throttle in a turn: 1.4 times real time instead of 0.87.
+- **A laminate as a panel:** `part.laminate` takes a `panel` and solves the laminate as a flat panel of shell elements: its deflection, each ply's worst Tsai–Wu index and the first ply to fail with its load factor.
+- **Layers coming apart:** `panel.delamination` bonds two shell layers by a cohesive interface; opening and sliding apart, followed after the load has fallen too.
+- **STEP, IGES and BREP on Linux:** the headless package reads these files there as well (`model.import`).
+- **Seeking in a WebM film:** the file carries an index of its key pictures; a player moves through a long film at once.
+
+### Changed
+
+- **A wire asks only the parts in its reach:** in an assembly most parts are near a wire by their bounding sphere; those out of reach are not asked until wire and part have moved 4 mm against each other. The same result bit for bit, and a stepped wire's step takes a third of the time.
+- **Heat views between parts are cast only from the parts that differ from the room.**
+- **Printed parts with sharp inside corners are meshed on far fewer elements.**
+
+### Fixed
+
+- **Wiring inside a body of open panels comes to rest:** a model that is not watertight collides as its convex hull, and the hulls fill the body's inside; every wire of a car with 25 of them was pushed by the hulls at every step. A wire now meets the model's own surface. The same car parked: 3.5 times real time instead of 0.5; at full throttle 1.0–1.3 instead of 0.5; driven in the app 0.76 instead of 0.39.
+- **A wire laid across a part passes it there;** a wire whose plug sits behind a wall is not pushed for the whole run.
+- **A carried wire is let go by how far it would swing:** a jolt of one step does not let it go, and a loop hanging deep swings under gentle braking too.
+- **A motor and what it turns are one inertia:** the rotor's inertia takes part in the bodies' solve through its gears; a run begins with motors whose shafts already turn.
+- **A switch that is open stays open:** a contact open when the run begins does not spark a pulse through in its first microsecond.
+- **A lithium pack's protection waits as its chip does,** a full cell still feeds its load, and it stays cut from a charger with a winding.
+- **A mechanism let go from a hold is solved in its chains again;** a fast shaft on no loop does not slow a whole mechanism.
+- **A fast shaft keeps count of its turns:** one turning more than half a turn a substep does not lose a turn and its gears stay on their ratio, after every step and beside a part stepped more finely.
+- **A servo at rest draws its idle current,** a drive switched off lets go at once, and a micro gear motor comes up to speed in its own time.
+- **A hot part's heat radiation leaves from where its solid is and from its grown faces.**
+- **A liquid's surface carries no shear of its own:** a drop of a fine-particle liquid rings nearer its true period.
+
 ## 0.15.8 — 18 December 2026 (Early access)
 
 **A car built from real parts drives at real time: its shut doors, standing wheels and gear trains ride with its body, its wires can be current alone, and a still motor is pushed back through its gears. ESP32, Pico and STM32 sketches and exported FMUs run on Linux. Printed boxes, bowls and thin walls have a stress mesh. Headless pictures are lit by the world's own lamps, and films are written as WebM too.**

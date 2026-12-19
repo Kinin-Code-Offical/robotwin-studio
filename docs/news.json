@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-9",
+      "date": "2026-12-20",
+      "title": "0.15.9: kablolu araç iki kat hızlı",
+      "body": "- **Kablolar:** açık yüzeyli panellerin içindeki teller durur, tel yalnızca erişebileceği parçalara bakar; 25 kablolu araç uygulamada iki kat hızlı sürülür.\n- **Gövdeler ayrı çekirdekte:** gövdelerin ve kabloların adımı devrenin yanında koşar.\n- **Motor ve pil:** rotor döndürdüğüyle tek atalet, lityum koruması çipinin gecikmeleriyle.\n- **Laminat panel:** kabuk elemanlarıyla, katmanlarının ayrılmasıyla birlikte; STEP, IGES ve BREP Linux'ta.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.9: a car with wiring, twice as fast",
+        "body": "- **Wires:** wiring inside a body of open panels comes to rest and a wire asks only the parts in its reach; a car with 25 wires drives twice as fast in the app.\n- **Bodies on their own core:** the bodies' and the wires' steps run beside the circuit's.\n- **Motor and battery:** a rotor is one inertia with what it turns, a lithium pack's protection waits as its chip does.\n- **Laminate panels:** shell elements, with their layers coming apart; STEP, IGES and BREP on Linux.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-8",
       "date": "2026-12-18",
       "title": "0.15.8: gerçek parçalardan kurulan araç gerçek zamanda",

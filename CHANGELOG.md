@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.9] - 2026-12-20 (Early access)
+
 ### Added
 
 - **The frame-rate bench can drive.** With `ROBOTWIN_BENCH_DRIVE=1` the bench runs the world's controllers through a cycle of eight simulated seconds (full throttle, half throttle turning right, then left, then let go), so the running figures are a drive's and not a parked car's; it writes the fastest body beside them. [surus-olcum]
