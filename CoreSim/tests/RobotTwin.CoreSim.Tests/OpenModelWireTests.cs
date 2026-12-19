@@ -296,6 +296,47 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(swung > 100, $"a lasting push lets it swing within the smoothing's 20 ms ({swung} of 200 steps)");
         }
 
+        /// <summary>
+        /// [kaldirac] A carried wire is let go when the change of the gravity it feels would swing its deepest bit by more than
+        /// 3 mm: a loop hanging 75 mm deep at a twentieth of g, a wire hanging 10 mm deep not at a fifth of g.
+        /// </summary>
+        [Theory]
+        [InlineData(0.20, 0.05, true)]    // 200 mm of wire between plugs 120 mm apart: deep; a gentle push
+        [InlineData(0.20, 0.02, false)]   // the same loop, a push it would answer by a millimetre
+        [InlineData(0.122, 0.20, false)]  // nearly taut: a hard push, 2 mm of swing
+        public void ACarriedWireIsLetGoByHowFarItWouldSwing(double length, double gs, bool letGo)
+        {
+            var scene = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            var cart = scene.AddBody(SceneBody.Box("cart", new Vec3(0.4, 0.2, 0.06), 0.5, new Vec3(0, 0, 0.5)));
+            // hung under the cart from two plugs 120 mm apart
+            var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.15, -0.06, -0.03), Exit = -Vec3.UnitZ }, new RopeEnd { Body = cart, Local = new Vec3(0.15, 0.06, -0.03), Exit = -Vec3.UnitZ }, length, 26)
+            {
+                InternalTo = new HashSet<SceneBody> { cart },
+            };
+            void Step(double ax)
+            {
+                // the cart held against its weight, and pushed
+                cart.AddForce((new Vec3(ax, 0, 0) - scene.Gravity) * cart.Mass);
+                scene.Step(1e-3);
+                rope.Step(scene, 1e-3, true);
+            }
+
+            rope.Relax(scene, 1500);
+            for (int i = 0; i < 8000 && !rope.CarriedNow; i++) Step(0);
+            Assert.True(rope.CarriedNow, "hanging still under its cart it is carried");
+            double depth = rope.Points.Max(p => cart.Position.Z - 0.03 - p.Z);
+            int stepped = 0;
+            for (int i = 0; i < 300; i++)
+            {
+                Step(gs * 9.81);
+                if (!rope.CarriedNow) stepped++;
+            }
+
+            _out.WriteLine($"{length * 1000:F0} mm of wire hanging {depth * 1000:F0} mm deep, pushed at {gs:F2} g (it would swing {depth * gs * 1000:F1} mm): stepped in {stepped} of 300 steps");
+            if (letGo) Assert.True(stepped > 200, $"let go to swing ({stepped} of 300 steps)");
+            else Assert.Equal(0, stepped);
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

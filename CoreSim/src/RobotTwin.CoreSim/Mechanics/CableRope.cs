@@ -908,7 +908,11 @@ namespace RobotTwin.CoreSim.Mechanics
             _frameSeen = true;
             _gLocal = frame.Orientation.InverseRotate(scene.Gravity - _frameAcc);
             if (!_carry) return false;
-            if ((!HeldAlong && (_gLocal - _gRest).Length > 0.15 * Math.Max(1, _gRest.Length)) || !OnlyFrameNear(scene))
+            // [kaldirac] Let go when the change of the gravity it feels would swing it by more than SwingAllowed: a hanging wire
+            // turns about the line through its two ends, so its deepest bit moves by its depth times the change. A flat 15 % of
+            // g left a loop hanging 95 mm deep still where it should have swung 6 mm, and let a taut wire 5 mm deep go for nothing.
+            bool swings = !HeldAlong && _restDepth * (_gLocal - _gRest).Length > SwingAllowed * Math.Max(1, _gRest.Length);
+            if (swings || !OnlyFrameNear(scene))
             {
                 _carry = false;
                 _relStill = 0;
@@ -949,7 +953,23 @@ namespace RobotTwin.CoreSim.Mechanics
             _gRest = _gLocal;
             _carryX = frame.Position;
             _carryQ = frame.Orientation;
+            // [kaldirac] how deep it hangs: its farthest bit from the line through its two ends
+            var from = _x[0];
+            var line = _x[_x.Length - 1] - from;
+            double l2 = line.LengthSquared;
+            _restDepth = 0;
+            foreach (var x in _x)
+            {
+                var d = x - from;
+                if (l2 > 1e-18) d -= line * (d.Dot(line) / l2);
+                _restDepth = Math.Max(_restDepth, d.Length);
+            }
         }
+
+        private double _restDepth;
+
+        /// <summary>[kaldirac] How far (m) a carried wire's deepest bit may be owed a swing before the wire is let go and stepped.</summary>
+        internal const double SwingAllowed = 0.003;
 
         /// <summary>[siper] Whether nothing but the body it lies in can reach the wire as it lies now (what lets it be carried), for the tests.</summary>
         internal bool OnlyItsBodyInReach(PhysicsScene scene)
