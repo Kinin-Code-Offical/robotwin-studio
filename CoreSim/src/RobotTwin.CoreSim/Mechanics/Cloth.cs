@@ -917,7 +917,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double pad = Math.Max(Dx, Dy) + CollisionRadius + 0.05;
             foreach (var b in scene.Bodies)
             {
-                if (!b.Collides || b.EffectiveShape is not { } shape) continue;
+                if (!b.Collides || b.WireShape is not { } shape) continue;   // [acik-kabuk-sivi] an open model's surface, not its hull
                 double r = shape.BoundingRadius + pad;
                 var c = b.Position;
                 if (c.X + r < lo.X || c.X - r > hi.X || c.Y + r < lo.Y || c.Y - r > hi.Y || c.Z + r < lo.Z || c.Z - r > hi.Z) continue;
@@ -971,7 +971,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 foreach (var b in _near)
                 {
-                    var shape = b.EffectiveShape!;
+                    var shape = b.WireShape!;
                     var local = b.Orientation.InverseRotate(_p[k] - b.Position);
                     if (local.LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) continue;
                     if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl) || d >= r) continue;
@@ -1025,7 +1025,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // a triangle held by a pin on this body is fastened to it there, not lying on it
                 if ((!fa && _pinBody[a] == body) || (!fb && _pinBody[b] == body) || (!fc && _pinBody[c] == body)) continue;
-                var shape = body.EffectiveShape!;
+                var shape = body.WireShape!;
                 var lm = body.Orientation.InverseRotate(mid - body.Position);
                 if ((lm - shape.LocalCentre).LengthSquared > (shape.LocalRadius + reach) * (shape.LocalRadius + reach)) continue;
                 if (!body.SignedDistanceSolid(shape, lm, reach, out _, out _)) continue;

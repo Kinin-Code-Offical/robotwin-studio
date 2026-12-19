@@ -6330,6 +6330,16 @@ asamalar:
     tarih: 2026-12-18
     not: '18 Aralık: ışın kutusu şeklin kendi sınır kutusunun ortasından (`ViewBox`: orta ve yarım boy), ters yüz tahmini de aynı kutudan. Kütle merkezi 30 mm kaydırılmış levha sıcak levhadan %9,9 eksik alıyordu, artık %0,01 içinde (RadiationExchangeTests). Arabanın görüşlerinde çift 11.367 yerine 10.613 (komşunun içinden başlayan ışınlar), toplam A·F %3,4 fazla. Altın izler değişmedi.'
 
+  - id: acik-kabuk-sivi
+    baslik: 'Açık kaptaki su kapta kalır'
+    ayrinti: 'Su geçirmez olmayan (bir yüzü eksik) modelin dışbükey zarfı parçanın kendi boşluğunu dolduruyordu: sıvı, buharın havası ve kumaş zarfla karşılaşıyor, açık bir tepsiye dökülen su yarım saniyede tümüyle dışarı atılıyordu.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-20
+    not: '20 Aralık: sıvı (`LiquidBody` duvarları ve uzaklık alanı), dünyada sıvı doldurma, buharın hava ızgarası ve kumaş da telin karşılaştığı yüzeyle (`SceneBody.WireShape`, iki yanlı) karşılaşır. İki yanlı yüzeyin alanı işaretsiz uzaklık tutar, katının payı (Φ) düz duvarınki gibi uzaklıktan alınır; buharda ince duvar ışını yüzeyin kendisine atılır. Bir üçgeni eksik tepsi suyun %0''ını değil %100''ünü tutar, düzeyi 13,5 mm (kapalı tepside 13,7). Açık olmayan modellerde her şey aynı: sıvı, buhar, kumaş, altın iz ve açık model sınıfları 91/91, doğrulama satırları değişmedi (OpenModelLiquidTests).'
+
   - id: sivi-deri
     baslik: 'Sıvının yüzeyi kendi kaymasını taşımaz'
     ayrinti: 'Yüzey geriliminin çözüldüğü ince parçacıklı sıvıda (render) yüzey parçacıklarının çekimi yüzeyin kendi kaymasını gerilmiş bir ağ gibi taşıyordu: uzatılıp bırakılan damla Rayleigh''den yarım kat hızlı çınlıyor, 3 mm damla uzamasının %1''ini tutuyor, birleşik iki koldaki su geldiği yöne göre 1,3 mm farklı yerde duruyordu.'

@@ -23,13 +23,19 @@ namespace RobotTwin.CoreSim.Mechanics
             public CollisionShape? Shape;
             public CollisionShape[]? Pieces;
             public double Far;
+
+            /// <summary>
+            /// [acik-kabuk-sivi] Its body is an open model's surface, met from either side: the distances have no sign, and the solid under
+            /// the kernel is a flat wall's at that distance (a surface without a thickness covers nothing a grid could count).
+            /// </summary>
+            public bool TwoSided;
         }
 
         private readonly Dictionary<SceneBody, Field?> _fields = new Dictionary<SceneBody, Field?>();
 
         private Field? FieldOf(SceneBody b)
         {
-            var shape = b.EffectiveShape;
+            var shape = b.WireShape;
             if (_fields.TryGetValue(b, out var f) && (f == null || (f.Shape == shape && f.Pieces == b.Pieces))) return f;
             f = null;
             if (shape != null && (b.Pieces != null || shape.Kind == ShapeKind.ConvexHull || shape.Kind == ShapeKind.Mesh)) f = BuildField(b, shape);
@@ -104,7 +110,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 Nz = (int)Math.Ceiling(size.Z / cell) + 1,
                 Shape = shape,
                 Pieces = b.Pieces,
-                Far = 2 * margin
+                Far = 2 * margin,
+                TwoSided = shape.TwoSided
             };
             f.D = new float[f.Nx * f.Ny * f.Nz];
             Parallel.For(0, f.Nz, z =>
@@ -117,6 +124,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             });
 
+            if (f.TwoSided) return f;
             // Φ(x) = ∫_solid W(|x − y|) dy (Koschier & Bender's density map): each cell's solid share from its signed
             // distance, convolved with the kernel. Corners, thin walls and whatever lies behind them come out right.
             double cell3 = cell * cell * cell;

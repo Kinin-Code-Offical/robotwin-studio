@@ -1125,7 +1125,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in scene.Bodies)
             {
                 if (!b.Collides || (Ignore != null && Ignore.Contains(b))) continue;
-                var s = b.EffectiveShape;
+                var s = b.WireShape;   // [acik-kabuk-sivi] an open model's own surface, not the hull that fills its hollow
                 if (s == null || !s.HasSolid) continue;
                 double r = s.BoundingRadius + b.Velocity.Length * dt;
                 var c = b.Position;
@@ -1146,7 +1146,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // Built here, read in parallel below: per particle and body only array reads.
             for (int b = 0; b < nn; b++)
             {
-                var shape = _near[b].EffectiveShape!;
+                var shape = _near[b].WireShape!;
                 var field = FieldOf(_near[b]);
                 _nearShape[b] = shape;
                 _nearField[b] = field;
@@ -1766,7 +1766,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (slot < 0) continue;
                 var surface = body.IsStatic || dist >= reach ? Vec3.Zero : body.PointVelocity(p - nw * dist);
                 SetSlot(slot, b, Math.Min(dist, reach), nw, surface);
-                if (field != null && SamplePhi(field, body.Orientation.InverseRotate(p - body.Position), out double fphi, out var fg))
+                if (field != null && !field.TwoSided && SamplePhi(field, body.Orientation.InverseRotate(p - body.Position), out double fphi, out var fg))
                 {
                     var gw = body.Orientation.Rotate(fg);
                     _wfield[slot] = true;

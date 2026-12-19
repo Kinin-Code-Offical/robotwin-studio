@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A stepper driver that lets go of its windings ends their current at zero.** Switched off with current flowing, the bridge's diodes carry it down against the supply at a steady rate, and they were taken to stop only once a step had ended past zero: for that step the current ran the wrong way, 10.6 mA with 9 V across the winding in the driver's own test (70 mA and 65 V with a longer step). The driver now tells the solver the instant the current reaches zero, a step ahead, and the step ends there: 0.00 mA the wrong way, zero at 0.140 ms for L·i/(V + 1.4 V) [sifira-inis]
+- **Water stays in an open vessel.** A part whose model is not watertight (a shell with a face left out) collides as its convex hull, and the hull fills the part's own hollow: water poured into such a tray was thrown out of it, all of it within half a second. A liquid, steam's air and a cloth now meet the surface itself from either side, as a wire does; the open tray keeps all its water, 13.5 mm deep where the closed one stands at 13.7, and a liquid set in such a vessel in a world fills its hollow. [acik-kabuk-sivi]
 
 ## [0.15.9] - 2026-12-20 (Early access)
 

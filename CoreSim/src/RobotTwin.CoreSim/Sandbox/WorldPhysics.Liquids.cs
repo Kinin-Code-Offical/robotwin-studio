@@ -197,7 +197,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var b in Scene.Bodies)
                     {
                         if (!b.Collides || IsPropDisc(b)) continue;   // [d20-16] a propeller's disc is water's to fill
-                        var shape = b.EffectiveShape;
+                        var shape = b.WireShape;   // [acik-kabuk-sivi] an open model's surface: its hollow can be filled
                         if (shape == null || !shape.HasSolid) continue;
                         if (shape.Kind != ShapeKind.Mesh && (p - b.Position).Length > shape.BoundingRadius + clear) continue;
                         var local = b.Orientation.InverseRotate(p - b.Position);

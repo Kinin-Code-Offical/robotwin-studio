@@ -428,7 +428,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var one = new SceneBody[1];
             foreach (var b in Scene.Bodies)
             {
-                if (!b.Collides || b.EffectiveShape is not { HasSolid: true } shape) continue;
+                if (!b.Collides || b.WireShape is not { HasSolid: true } shape) continue;   // [acik-kabuk-sivi] an open model's surface, not its hull
                 var box = shape.WorldBounds(b.Position, b.Orientation);
                 if (box.Max.X < low.X || box.Min.X > high.X || box.Max.Y < low.Y || box.Min.Y > high.Y || box.Max.Z < low.Z || box.Min.Z > high.Z) continue;
                 here.Add(b);
@@ -487,7 +487,9 @@ namespace RobotTwin.CoreSim.Sandbox
                                     var m1 = f.Middle(i, j, k);
                                     double length = (m1 - m0).Length;
                                     if (Math.Min(a, e) > 0.5 * length) continue;
-                                    shut = Scene.RaycastAmong(m0, axes[axis], length, out _, one, ground: false);
+                                    shut = shape.TwoSided
+                                        ? b.RaycastSolid(shape, b.Orientation.InverseRotate(m0 - b.Position), b.Orientation.InverseRotate(axes[axis]), length, out _, out _)
+                                        : Scene.RaycastAmong(m0, axes[axis], length, out _, one, ground: false);
                                 }
 
                                 if (!shut) continue;
