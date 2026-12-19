@@ -67,5 +67,73 @@ namespace RobotTwin.CoreSim.Tests
             var given = Ok(s, "part.laminate", "{\"plies\":[{\"material\":{\"e1\":38.6,\"e2\":8.27,\"g12\":4.14,\"nu12\":0.26,\"xt\":1062,\"xc\":610,\"yt\":31,\"yc\":118,\"s\":72},\"angle_deg\":0,\"thickness_mm\":0.5}],\"n\":[100,0,0]}");
             Assert.Equal(expected, (double)given["first_ply"]!["factor"]!, 6);
         }
+
+        private static string Error(ApiSession s, string method, string args)
+        {
+            var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args + "}")!)!.AsObject();
+            Assert.True(r["error"] != null, method + " answered " + r["result"]?.ToJsonString());
+            return r["error"]!["message"]!.GetValue<string>();
+        }
+
+        /// <summary>
+        /// [kompozit-2] part.laminate's panel: a simply supported square [0/90/90/0] plate of T300/5208 (200 mm, 0.5 mm thick)
+        /// under a uniform pressure bends at its middle as Navier's double series of classical lamination theory gives with the
+        /// laminate's own D; strips clamped at one end or simply supported at both bend as beams of the laminate's d11; the first
+        /// ply's load factor is where that ply's Tsai–Wu index reaches one; a panel held by fewer
+        /// than one clamped or two simply supported edges, or with no load, is turned away saying why.
+        /// </summary>
+        [Fact]
+        public void APanelBendsAsNaviersSeriesAndItsFirstPlyFailsAtItsFactor()
+        {
+            using var s = new ApiSession();
+            const string plies = "[{\"material\":\"T300/5208\",\"angle_deg\":0},{\"material\":\"T300/5208\",\"angle_deg\":90},{\"material\":\"T300/5208\",\"angle_deg\":90},{\"material\":\"T300/5208\",\"angle_deg\":0}]";
+            const double q = 100, side = 0.2;
+            var r = Ok(s, "part.laminate", "{\"plies\":" + plies + ",\"panel\":{\"width_mm\":200,\"height_mm\":200,\"edges\":\"simple\",\"pressure_pa\":100}}");
+            var d = r["abd"]!["d"]!.AsArray();
+            double D(int i, int j) => (double)d[i]![j]! * 1e-3;   // N·mm → N·m
+            double navier = 0;
+            for (int m = 1; m < 200; m += 2)
+                for (int n = 1; n < 200; n += 2)
+                {
+                    double am = m * Math.PI / side, bn = n * Math.PI / side;
+                    double sign = ((m - 1) / 2 + (n - 1) / 2) % 2 == 0 ? 1 : -1;
+                    navier += sign * 16 * q / (Math.PI * Math.PI * m * n) / (D(0, 0) * Math.Pow(am, 4) + 2 * (D(0, 1) + 2 * D(2, 2)) * am * am * bn * bn + D(1, 1) * Math.Pow(bn, 4));
+                }
+
+            var panel = r["panel"]!;
+            double centre = (double)panel["deflection_centre_mm"]! * 1e-3, deepest = (double)panel["deflection_max_mm"]! * 1e-3;
+            _out.WriteLine($"centre {centre * 1e3:F4} mm (Navier {navier * 1e3:F4}, {centre / navier - 1:P2}), deepest {deepest * 1e3:F4} mm at {panel["at_mm"]!.ToJsonString()}; {panel["elements"]!.ToJsonString()} elements in {(double)panel["seconds"]!:F2} s");
+            Assert.InRange(centre / navier, 0.99, 1.01);
+            Assert.InRange(deepest / centre, 0.999, 1.001);
+
+            var first = panel["first_ply"]!;
+            int ply = (int)first["ply"]!;
+            double factor = (double)first["factor"]!;
+            var atFailure = Ok(s, "part.laminate", "{\"plies\":" + plies + ",\"panel\":{\"width_mm\":200,\"height_mm\":200,\"edges\":\"simple\",\"pressure_pa\":" + (q * factor).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "}}")["panel"]!;
+            double index = (double)atFailure["plies"]![ply]!["tsai_wu"]!;
+            _out.WriteLine($"first ply {ply} at {factor:F1} times the pressure, at {first["at_mm"]!.ToJsonString()} mm: there its Tsai–Wu index {index:F6}");
+            Assert.InRange(index, 0.9999, 1.0001);
+
+            string loose = Error(s, "part.laminate", "{\"plies\":" + plies + ",\"panel\":{\"width_mm\":200,\"height_mm\":100,\"edges\":{\"left\":\"simple\",\"right\":\"free\",\"bottom\":\"free\",\"top\":\"free\"},\"pressure_pa\":100}}");
+            string bare = Error(s, "part.laminate", "{\"plies\":" + plies + ",\"panel\":{\"width_mm\":200,\"height_mm\":100}}");
+            _out.WriteLine($"one simple edge: {loose}; no load: {bare}");
+            Assert.Contains("not held", loose);
+            Assert.Contains("load", bare);
+
+            // a strip clamped at one end, a force at its free end's middle: within a few per cent of the beam's F·L³/(3·b) d11
+            var strip = Ok(s, "part.laminate", "{\"plies\":" + plies + ",\"panel\":{\"width_mm\":200,\"height_mm\":20,\"edges\":{\"left\":\"clamped\",\"right\":\"free\",\"bottom\":\"free\",\"top\":\"free\"},\"force\":{\"x_mm\":200,\"y_mm\":10,\"n\":0.01},\"elements\":40}}")["panel"]!;
+            var dm = new double[3, 3];
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) dm[i, j] = D(i, j);
+            double d11 = (dm[1, 1] * dm[2, 2] - dm[1, 2] * dm[2, 1]) / (dm[0, 0] * (dm[1, 1] * dm[2, 2] - dm[1, 2] * dm[2, 1]) - dm[0, 1] * (dm[1, 0] * dm[2, 2] - dm[1, 2] * dm[2, 0]) + dm[0, 2] * (dm[1, 0] * dm[2, 1] - dm[1, 1] * dm[2, 0]));
+            double beam = 0.01 * Math.Pow(0.2, 3) * d11 / (3 * 0.02), tip = (double)strip["deflection_max_mm"]! * 1e-3;
+            _out.WriteLine($"strip: tip {tip * 1e3:F4} mm, the beam (D⁻¹'s d11) {beam * 1e3:F4} mm ({tip / beam - 1:P2})");
+            Assert.InRange(tip / beam, 0.97, 1.05);
+
+            // simply supported at its two ends only (free to slide along them: the weak in-plane springs hold it): 5·q·L⁴/384 · d11
+            var span = Ok(s, "part.laminate", "{\"plies\":" + plies + ",\"panel\":{\"width_mm\":200,\"height_mm\":20,\"edges\":{\"left\":\"simple\",\"right\":\"simple\",\"bottom\":\"free\",\"top\":\"free\"},\"pressure_pa\":100,\"elements\":40}}")["panel"]!;
+            double middle = (double)span["deflection_centre_mm"]! * 1e-3, simply = 5 * q * Math.Pow(0.2, 4) * d11 / 384;
+            _out.WriteLine($"simply supported strip: middle {middle * 1e3:F4} mm, the beam {simply * 1e3:F4} mm ({middle / simply - 1:P2})");
+            Assert.InRange(middle / simply, 0.97, 1.03);
+        }
     }
 }

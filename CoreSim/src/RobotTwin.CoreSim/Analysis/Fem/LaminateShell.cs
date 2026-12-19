@@ -55,6 +55,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         public int Nodes => (_nx + 1) * (_ny + 1);
 
+        /// <summary>
+        /// A weak spring to the ground on every in-plane freedom (u, v) not held, as a share of the largest in-plane stiffness
+        /// of a node (0: none). It holds the in-plane movements no edge holds (two opposite edges simply supported leave the
+        /// panel free to slide along them) which a load across the panel does not reach; at a billionth it changes no
+        /// deflection or stress that counts.
+        /// </summary>
+        public double InPlaneSpring { get; set; }
+
         public int Node(int i, int j) => j * (_nx + 1) + i;
 
         public (double X, double Y) Position(int node) => (node % (_nx + 1) * _a / _nx, node / (_nx + 1) * _b / _ny);
@@ -256,6 +264,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         kb[gi, gj - gi] += ke[ci * Dofs + di, cj * Dofs + dj];
                     }
                 }
+            }
+
+            if (InPlaneSpring > 0)
+            {
+                double most = 0;
+                for (int i = 0; i < n; i++)
+                    if (i % Dofs < 2) most = Math.Max(most, kb[i, 0]);
+                for (int i = 0; i < n; i++)
+                    if (i % Dofs < 2 && !_held[i]) kb[i, 0] += InPlaneSpring * most;
             }
 
             var f = (double[])_load.Clone();

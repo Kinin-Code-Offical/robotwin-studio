@@ -59,9 +59,14 @@ göre yapılır.
   bitiyor. Kalıntıya göre bir çizgi araması var. Altı yinelemeden sonra her düğüm bulunduğu dalda tutuluyor (yükleme ya da
   boşalma; bastırılmış ya da ayrık) ve ayrılan payı geçince çevriliyor; temas durumları en çok iki kez çevriliyor (başlangıç
   çatlağında neredeyse sıfır basınçla değen kollar her seferinde bir iki düğüm çevirip durmuyordu).
+- API (19 Aralık): `part.laminate`'in `panel`'i laminatı kabuk paneli olarak çözer: boyutlar, her kenar basit/ankastre/
+  serbest, basınç ya da noktasal kuvvet; çökme, katman başına en büyük Tsai–Wu ve ilk kırılan katman yük çarpanıyla. Basit
+  mesnetli kare [0/90/90/0] Navier serisine %0,07, ankastre şerit ve iki ucu basit şerit kirişe %0,02 ve %0,12 içinde;
+  24 × 24 panel 0,03 s. Hiçbir kenarın tutmadığı düzlem içi kaymayı milyarda bir sertlikte yumuşak yaylar tutar; enine
+  tutulmayan panel (bir ankastre ya da iki basit kenardan az) nedeniyle geri çevrilir.
 - Kalan: ENF'de çatlağın başladığı ve yükleme noktasına koştuğu son altı adım (adım başına 2–3 mm) 60 yinelemede durmuyor;
   tuttukları sonuç yine kiriş eğrisinde. Bunun yolu sönüme göre denetlenen yay boyu (dissipation-based arc-length).
-  `part.laminate`'e kabuk paneli olarak bağlanması.
+  Panelde kohezif ara yüzün API'ye açılması ve Laminat paneli arayüzünün panel çözümünü göstermesi.
 
 ## Kapsam dışı
 
