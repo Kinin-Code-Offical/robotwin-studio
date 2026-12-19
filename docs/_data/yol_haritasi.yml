@@ -6338,7 +6338,7 @@ asamalar:
     kim: Fizik oturumu
     durum: bitti
     tarih: 2026-12-19
-    not: '19 Aralık: yüzeyde (çevresi dolu olmayan parçacıkta) çekimin yüzey düzlemindeki yayılışı eşitlenir, düzlemin ortalaması ve karşısındaki fark (gerilim) kalır (`EvenPull`). Render alt adımında 5 mm damla 60 yerine 68 ms çınlar (Rayleigh 92), 3 ve 7 mm 0,61 / 0,63 yerine 0,79 / 0,73; 16 µs alt adımda 3 mm damla Rayleigh''de, 5 mm 0,84. Damla yuvarlak durur, daha yavaş söner. Jurin kollarında iki yön camda 0,12 mm içinde (4,1 / 4,0 mm, yasa 3,0), PTFE düzeyden yasada (−1,07 / −1,13), 6 mm''den −0,12''de takılı. Birikintiler aynı (PTFE 4,73 → 4,60, PLA 3,53 → 3,54 mm). Kalan: büyük damlada içte biraz katılık (yığının kayması) ve alt adıma bağlılık.'
+    not: '19 Aralık: yüzeyde (çevresi dolu olmayan parçacıkta) çekimin yüzey düzlemindeki yayılışı eşitlenir, düzlemin ortalaması ve karşısındaki fark (gerilim) kalır (`EvenPull`). Render alt adımında 5 mm damla 60 yerine 68 ms çınlar (Rayleigh 92), 3 ve 7 mm 0,61 / 0,63 yerine 0,79 / 0,73; 16 µs alt adımda 3 mm damla Rayleigh''de, 5 mm 0,84. Damla yuvarlak durur, daha yavaş söner. Jurin kollarında camda iki yön değme çizgisinin tutunuşu kadar ayrık (dürtülmüş sekiz koşuda 0,1–0,7 mm, bir Linux koşusunda 1,35; yasa 3,0), PTFE düzeyden yasada (−1,07 / −1,13), 6 mm''den −0,12''de takılı. Birikintiler aynı (PTFE 4,73 → 4,60, PLA 3,53 → 3,54 mm). Kalan: büyük damlada içte biraz katılık (yığının kayması) ve alt adıma bağlılık.'
 
   - id: isi-genlesme
     baslik: 'Sıcak parçanın görüşü büyümüş yüzlerinden'
