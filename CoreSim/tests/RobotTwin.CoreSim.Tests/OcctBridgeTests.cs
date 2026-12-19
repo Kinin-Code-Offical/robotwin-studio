@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 
 namespace RobotTwin.CoreSim.Tests
 {
-    /// <summary>[occt] STEP in and out through the Open CASCADE bridge (third_party/occt/win-x64).</summary>
+    /// <summary>[occt] STEP in and out through the Open CASCADE bridge (third_party/occt: win-x64, linux-x64), on Windows and Linux.</summary>
     public class OcctBridgeTests
     {
         private readonly ITestOutputHelper _out;
@@ -53,7 +53,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
-        [WindowsFact]
+        [Fact]
         public void ReadsAStepPartAsAMeshInMetres()
         {
             Assert.True(OcctBridge.Available, OcctBridge.LoadError);
@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.All(mesh.Indices, i => Assert.InRange(i, 0, mesh.Vertices.Count - 1));
         }
 
-        [WindowsFact]
+        [Fact]
         public void WritesAMeshAsAStepSolidThatReadsBack()
         {
             Assert.True(OcctBridge.Available, OcctBridge.LoadError);
@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        [WindowsFact]
+        [Fact]
         public void AMissingFileOrABadFileSaysWhy()
         {
             Assert.True(OcctBridge.Available, OcctBridge.LoadError);
