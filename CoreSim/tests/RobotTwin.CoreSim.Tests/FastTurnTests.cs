@@ -58,5 +58,59 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 1e-6, $"the gear keeps its ratio ({worst:E1})");
             Assert.InRange(drive.Angle / turned, 0.99, 1.01);
         }
+
+        /// <summary>
+        /// [tur-saati] The angle as it is read after a step has the last substep's turns too, and a train beside a body that needs a
+        /// finer substep (its own island at the coarse rate) keeps count as alone: the gears' angles stay on their ratio at the
+        /// end of every step, not only their speeds.
+        /// </summary>
+        [Theory]
+        [InlineData(62_000, 5e-4, false)]   // more than half a turn a substep: the reading after the step lacked a turn
+        [InlineData(6_000, 5e-4, true)]     // a tenth of half a turn: beside a finer island the tie slipped a whole turn
+        [InlineData(30_000, 5e-4, true)]
+        [InlineData(100_000, 5e-4, true)]   // 1.7 of half a turn a substep, several rates
+        public void TheGearsAnglesStayOnTheirRatioAfterEveryStep(double rpm, double substep, bool besideAFinerBody)
+        {
+            var s = new PhysicsScene { Gravity = Vec3.Zero, GroundEnabled = false, AirDensity = 0, MaxSubstep = substep, MultiRate = besideAFinerBody };
+            if (besideAFinerBody)
+            {
+                var fine = SceneBody.Sphere("fine", 0.01, 0.01, new Vec3(5, 5, 5));
+                fine.SubstepLimit = substep / 16;
+                fine.Velocity = new Vec3(0.1, 0, 0);
+                s.AddBody(fine);
+            }
+
+            SceneBody Wheel(string id, double radius, double mass, double x)
+            {
+                var b = s.AddBody(SceneBody.Cylinder(id, radius, 0.02, mass, new Vec3(x, 0, 0.5)));
+                b.LinearDrag = b.AngularDrag = 0;
+                return b;
+            }
+
+            var rotor = Wheel("rotor", 0.006, 0.01, -0.3);
+            var shaft = Wheel("shaft", 0.01, 0.05, -0.1);
+            var axle = Wheel("axle", 0.03, 0.3, 0.1);
+            var drive = s.AddJoint(JointKind.Hinge, rotor, null, rotor.Position, Vec3.UnitZ, "drive");
+            var mid = s.AddJoint(JointKind.Hinge, shaft, null, shaft.Position, Vec3.UnitZ, "mid");
+            var end = s.AddJoint(JointKind.Hinge, axle, null, axle.Position, Vec3.UnitZ, "end");
+            var first = s.AddCoupling(drive, mid, -1.0 / 6);
+            var second = s.AddCoupling(mid, end, -1.0 / 2.5);
+            drive.Drive = JointDrive.Velocity;
+            drive.MaxTorque = 5;
+            double w = rpm * 2 * Math.PI / 60, off = 0;
+            const double dt = 0.01;
+            for (int i = 0; i < 60; i++)
+            {
+                drive.TargetSpeed = w * Math.Min(1, (i + 1) * dt / 0.3);   // up to speed in 0.3 s
+                s.Step(dt);
+                foreach (var c in new[] { first, second }) off = Math.Max(off, Math.Abs(c.Ratio * c.A.Angle - c.B.Angle - c.Offset));
+            }
+
+            _out.WriteLine($"{rpm} rpm at {substep * 1e3} ms ({w * substep / Math.PI:F2} of half a turn a substep){(besideAFinerBody ? $", beside a body stepped {s.MultiRateFactor}× finer" : string.Empty)}: " +
+                $"rotor {drive.Speed * 60 / (2 * Math.PI):F0} rpm, the ties off by {off:E1} rad at the worst step's end");
+            if (besideAFinerBody) Assert.True(s.MultiRateFactor > 1, "the islands step at several rates");
+            Assert.InRange(drive.Speed / w, 0.999, 1.001);
+            Assert.True(off < 1e-6, $"the gears' angles stay on their ratio ({off:E1} rad)");
+        }
     }
 }

@@ -331,7 +331,7 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Quat Rest;             // qP⁻¹·qC at creation
         internal double PrevWrapped;
         internal double DriveAsked = double.NaN, DriveGainWas;   // [surucu-degisti] the damper drive's target and gain when its row was last made
-        internal double AngleAt = double.NaN;   // [cok-tur] the scene's substep clock when its angle was last read (NaN: never)
+        internal double AngleAt = double.NaN;   // [cok-tur] the scene's time when its angle was last read (NaN: never)
         internal readonly double[] Impulse = new double[26];   // [d6] the configurable joint's rows past slot 11
         internal Vec3 PointImpulse;
         /// <summary>[mentese-surtunme-adim] Of <see cref="PointImpulse"/>, what the hinge's axis rows put in to keep the point where it is.</summary>
@@ -1098,14 +1098,11 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        private double _angleClock;   // [cok-tur] the substeps' time so far, for how long ago a joint's angle was read
-
         /// <summary>[cok-tur] The longest between two readings of a turning joint's angle (s): a whole step at a coarse rate; beyond it the joint was not being solved.</summary>
         private const double LongestBetweenAngles = 0.05;
 
         private void Substep(double h)
         {
-            _angleClock += h;
             int count = Bodies.Count;
             var g = Gravity;
             FitWarmStarts(h);   // [adim-degisimi] Mechanics/PhysicsScene.WarmStarts.cs
@@ -3817,9 +3814,13 @@ namespace RobotTwin.CoreSim.Mechanics
             // every 3 ms at a coarse rate) lost a whole turn at each, and a gear tied to it was dragged back by the jump.
             double delta = wrapped - j.PrevWrapped;
             // (a joint read for the first time, or not read for a while because it slept or was held, did not turn meanwhile)
-            double since = double.IsNaN(j.AngleAt) ? 0 : _angleClock - j.AngleAt;
-            if (since > LongestBetweenAngles) since = 0;
-            j.AngleAt = _angleClock;
+            // ([tur-saati] by the scene's own time: a clock counted up at each substep's start read no time at all for the angle taken
+            // after a step, which then lacked the last substep's turns until the next one, and with islands at several rates it ran
+            // on through every rate's pass, so a joint of the coarse island was given a finer island's time as well and a gear tied
+            // to it slipped a turn at 6000 rpm. A pass of another rate that begins before the last reading: no time)
+            double since = double.IsNaN(j.AngleAt) ? 0 : Time - j.AngleAt;
+            if (since > LongestBetweenAngles || since < 0) since = 0;
+            j.AngleAt = Time;
             var spin = Bodies[c].AngularVelocity - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero);
             double turned = since > 0 ? spin.Dot(Bodies[c].Orientation.Rotate(j.AxisC)) * since : 0;
             delta += 2 * Math.PI * Math.Round((turned - delta) / (2 * Math.PI));
