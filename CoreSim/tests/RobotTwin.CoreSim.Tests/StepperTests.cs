@@ -177,20 +177,24 @@ namespace RobotTwin.CoreSim.Tests
             var r = Build(0, disableAt: 0.05);
             Run(r, 0.0499);
             double held = Math.Max(Math.Abs(r.Motor.CurrentA), Math.Abs(r.Motor.CurrentB));
-            double peak = 0, zeroAt = double.NaN, supplyIn = 0;
+            double heldA = r.Motor.CurrentA, heldB = r.Motor.CurrentB;
+            double peak = 0, zeroAt = double.NaN, supplyIn = 0, reversed = 0;
             var vm = r.Sim.Circuit.Devices.OfType<VoltageSource>().Single(v => v.Id == "VM");
             r.Sim.SubstepAccepted = t =>
             {
                 peak = Math.Max(peak, Math.Max(Math.Abs(r.Sim.NodeVoltage(r.Motor.A1) - r.Sim.NodeVoltage(r.Motor.A2)), Math.Abs(r.Sim.NodeVoltage(r.Motor.B1) - r.Sim.NodeVoltage(r.Motor.B2))));
                 if (double.IsNaN(zeroAt) && t > 0.05 && Math.Abs(r.Motor.CurrentA) < 0.01 && Math.Abs(r.Motor.CurrentB) < 0.01) zeroAt = t;
                 supplyIn = Math.Min(supplyIn, vm.Current);
+                // [sifira-inis] the diodes let nothing through the other way: the current ends at zero, not past it
+                if (t > 0.05) reversed = Math.Max(reversed, Math.Max(-r.Motor.CurrentA * Math.Sign(heldA), -r.Motor.CurrentB * Math.Sign(heldB)));
             };
             Run(r, 0.003);
-            _out.WriteLine($"tutma {held:0.00} A; EN HIGH sonrası akım {(zeroAt - 0.05) * 1000:0.000} ms'de sıfır, sargıda en çok {peak:0.0} V, kaynağa geri en çok {-supplyIn * 1000:0} mA");
+            _out.WriteLine($"tutma {held:0.00} A; EN HIGH sonrası akım {(zeroAt - 0.05) * 1000:0.000} ms'de sıfır, sargıda en çok {peak:0.0} V, kaynağa geri en çok {-supplyIn * 1000:0} mA, ters yöne en çok {reversed * 1000:0.00} mA");
             Assert.InRange(held, 0.65, 1.05);
             Assert.False(r.Driver.Enabled);
             Assert.InRange(zeroAt - 0.05, 0.1e-3, 0.4e-3);   // L·i/(VMOT + 1.4)
             Assert.InRange(peak, 12, 15);   // the supply and two diode drops
+            Assert.True(reversed < 2e-3, $"the current went {reversed * 1000:0.0} mA past zero");   // (10.6 mA, and 9 V the wrong way across the winding, while the instant was not told ahead)
             Assert.True(supplyIn < -0.1, "the winding's energy goes back into VMOT");
         }
 

@@ -309,6 +309,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _logic = 0.04;   // [cf-enerji-defteri] its logic supply's draw (W)
         private readonly int[] _mode = new int[2];   // 0 regulating, ±1 bridge full on
         private readonly int[] _decay = new int[2];   // switched off with current flowing: ∓1 while the body diodes return it to VMOT
+        // [sifira-inis] when each winding's current, carried down by the diodes, reaches zero (∞: not on its way there)
+        private readonly double[] _zeroAt = { double.PositiveInfinity, double.PositiveInfinity };
         private bool _stepHigh, _hot;
         private double _vmot, _edgeTime = double.NaN, _interval, _from;
 
@@ -408,6 +410,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Array.Clear(_ff, 0, 2);
             Array.Clear(_mode, 0, 2);
             Array.Clear(_decay, 0, 2);
+            _zeroAt[0] = _zeroAt[1] = double.PositiveInfinity;
             Array.Clear(_target, 0, 2);
             Position = 0;
             Steps = 0;
@@ -558,6 +561,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
             G(Gnd, Gnd, g);
         }
 
+        /// <summary>[sifira-inis] The next instant a winding's current, let go by the bridge, reaches zero.</summary>
+        public override double NextBreakpoint(double time)
+        {
+            double next = double.PositiveInfinity;
+            for (int p = 0; p < 2; p++)
+                if (_zeroAt[p] > time && _zeroAt[p] < next) next = _zeroAt[p];
+            return next;
+        }
+
         public override void Accept(AcceptContext ctx)
         {
             double vdd = Vdd > 0 ? ctx.V(Vdd, Gnd) : 3.3;
@@ -571,6 +583,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             for (int p = 0; p < 2; p++)
             {
+                double was = _i[p];
                 _i[p] = ctx.Unknown(BranchBase + p);
                 int a = p == 0 ? _out1[0] : _out2[0], b = p == 0 ? _out1[1] : _out2[1];
                 _u[p] = ctx.V(a, b);
@@ -579,6 +592,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 {
                     _decay[p] = 0;
                     ctx.RequestDiscontinuity();
+                }
+
+                // [sifira-inis] Against the supply the current falls at a steady rate, so the instant it reaches zero is known a
+                // step ahead and the solver is told to stop there (NextBreakpoint). The diodes stop conducting only once a
+                // step has ended at zero: a step that went past it kept them on with the current reversed, 70 mA the wrong
+                // way and 65 V across the winding for the supply's 13.8 V.
+                _zeroAt[p] = double.PositiveInfinity;
+                if (!Enabled && _decay[p] != 0 && !ctx.IsDc && ctx.Dt > 0)
+                {
+                    double rate = (_i[p] - was) / ctx.Dt;
+                    if (rate * _i[p] < 0) _zeroAt[p] = ctx.Time + Math.Abs(_i[p] / rate);
                 }
 
                 if (ctx.IsDc && _mode[p] == 0 && Enabled)
