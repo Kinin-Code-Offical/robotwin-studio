@@ -104,20 +104,12 @@ namespace SandboxProbes
 
         private static readonly Lazy<Assembly> Probes = new Lazy<Assembly>(() =>
         {
-            string old = ScriptCompiler.WorkRoot;
-            try
-            {
-                ScriptCompiler.WorkRoot = Path.Combine(Path.GetTempPath(), "rw-sandbox-scripts");
-                var built = ScriptCompiler.Build(new[] { ("Probes.cs", Source) }, "SandboxProbes");
-                if (!built.Success) throw new InvalidOperationException(built.Summary + "\n" + built.Output);
-                var asm = Assembly.LoadFrom(built.AssemblyPath!);
-                foreach (var t in asm.GetExportedTypes()) BehaviorRegistry.Shared.RegisterType(t, BehaviorRegistry.ScriptId);
-                return asm;
-            }
-            finally
-            {
-                ScriptCompiler.WorkRoot = old;
-            }
+            // (its own folder, given to the build: the compiler's shared folder is not changed under the tests that run beside this)
+            var built = ScriptCompiler.Build(new[] { ("Probes.cs", Source) }, "SandboxProbes", workRoot: Path.Combine(Path.GetTempPath(), "rw-sandbox-scripts"));
+            if (!built.Success) throw new InvalidOperationException(built.Summary + "\n" + built.Output);
+            var asm = Assembly.LoadFrom(built.AssemblyPath!);
+            foreach (var t in asm.GetExportedTypes()) BehaviorRegistry.Shared.RegisterType(t, BehaviorRegistry.ScriptId);
+            return asm;
         });
 
         private static WorldBodyGeometry Geometry(WorldObject o) =>

@@ -151,7 +151,8 @@ namespace RobotTwin.CoreSim.Sdk
         }
 
         /// <summary>Builds the scripts into one assembly. Blocking (seconds on the first build; instant from cache).</summary>
-        public static ScriptBuildResult Build(IReadOnlyList<(string Name, string Source)> files, string assemblyName = "RobotWinScripts", CancellationToken cancel = default)
+        /// <param name="workRoot">The build and cache folders' root for this build (default: <see cref="WorkRoot"/>).</param>
+        public static ScriptBuildResult Build(IReadOnlyList<(string Name, string Source)> files, string assemblyName = "RobotWinScripts", CancellationToken cancel = default, string? workRoot = null)
         {
             var result = new ScriptBuildResult();
             var sw = Stopwatch.StartNew();
@@ -177,7 +178,7 @@ namespace RobotTwin.CoreSim.Sdk
 
             string safeName = Regex.Replace(assemblyName, @"[^A-Za-z0-9_\.]", "_");
             string hash = Hash(files, coreSim, info.SdkVersion!, safeName);
-            string dir = Path.Combine(WorkRoot, hash);
+            string dir = Path.Combine(workRoot ?? WorkRoot, hash);
             string outDir = Path.Combine(dir, "out");
             string dll = Path.Combine(outDir, safeName + ".dll");
             if (File.Exists(dll))

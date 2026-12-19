@@ -713,17 +713,17 @@ namespace RobotTwin.CoreSim.Tests
             Assert.False(string.IsNullOrWhiteSpace(info.Explanation));
             if (!info.Available) return;
             string root = Path.Combine(Path.GetTempPath(), "rw-sdk-scripts-" + Guid.NewGuid().ToString("N"));
-            string old = ScriptCompiler.WorkRoot;
             try
             {
-                ScriptCompiler.WorkRoot = root;
-                var bad = ScriptCompiler.Build(new[] { ("Bad.cs", "public class X { void M() { int a = ; } }") }, "BadScripts");
+                // (the folder is given to each build: set on the compiler itself, a test beside this one that did the same sent
+                // the second build to its folder, and it did not come from the cache)
+                var bad = ScriptCompiler.Build(new[] { ("Bad.cs", "public class X { void M() { int a = ; } }") }, "BadScripts", workRoot: root);
                 Assert.False(bad.Success);
                 Assert.Contains(bad.Diagnostics, d => d.IsError && d.File == "Bad.cs" && d.Line == 1);
-                var ok = ScriptCompiler.Build(new[] { ("Spring.cs", ScriptCompiler.StarterScript) }, "GoodScripts");
+                var ok = ScriptCompiler.Build(new[] { ("Spring.cs", ScriptCompiler.StarterScript) }, "GoodScripts", workRoot: root);
                 _out.WriteLine(ok.Summary);
                 Assert.True(ok.Success, ok.Summary + "\n" + ok.Output);
-                var again = ScriptCompiler.Build(new[] { ("Spring.cs", ScriptCompiler.StarterScript) }, "GoodScripts");
+                var again = ScriptCompiler.Build(new[] { ("Spring.cs", ScriptCompiler.StarterScript) }, "GoodScripts", workRoot: root);
                 Assert.True(again.FromCache);
                 var host = new PluginHost(new BehaviorRegistry(), new PartLibrary()) { TrustPath = Path.Combine(root, "trust.json") };
                 var loaded = host.LoadAssemblyFile(ok.AssemblyPath!, "scripttest");
@@ -737,7 +737,6 @@ namespace RobotTwin.CoreSim.Tests
             }
             finally
             {
-                ScriptCompiler.WorkRoot = old;
                 try
                 {
                     Directory.Delete(root, true);
