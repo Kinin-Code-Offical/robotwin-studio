@@ -280,6 +280,56 @@ karşılıklılıktan gelir) ve atış aralığını görüşlerin gerçekten ne
 Testler: `HeldTrainTests` (8): dişli çift, dişlileri üzerinden geri döndürülen motor, kendi sürtünmesine karşı iten servo,
 boşluktaki teker, yükünü tutan ve tutmayan vida, yerde duran araba, bekleyiş. 51 örnek dünya 2000 adım sonunda bit bit aynı.
 
+## Açık modeller ve sürüşte kablolar (19 Aralık)
+
+Uygulamada, kumandayla sürülen 54 parçalı arabada (25 halat kablo) simülasyon gerçek zamanın 0,39 katında kalıyordu: kablolar
+simüle edilen saniye başına 1,13 s (%45), devre 0,60 s, katı cisimler 0,55 s. Kareler akıcıydı (161 FPS); yavaş olan koşunun
+kendisiydi. Araba dururken bile kablolar saniye başına 1,1–1,4 s istiyordu.
+
+**Kök neden.** Gövde panellerinin modelleri su geçirmez değil (her birinde tek üçgen eksik: 3 sınır kenarı). Su geçirmez olmayan
+model parçalara bölünmez, tek dışbükey zarfı olarak çarpışır. Yan panelin, tavanın, davlumbazların, stop ve menteşelerin zarfları
+aracın içini dolduruyor: 25 kablonun 25'i de "açık yolu yok" diye zarfların içinden serilmişti (birinde 68 mm), her adımda on
+zarf birden itiyor, hiçbiri durmuyor, hiçbiri taşınmıyordu. Zaman da bu zarfların yüzlerinde gidiyordu (tel parçası başına her
+zarfın bütün yüzleri).
+
+**Kararlar.**
+
+1. `[acik-kabuk]` Açık modelin zarfı gövdeler içindir. Tel, modelin kendi yüzeyiyle karşılaşır: üçgen ağacı (`MeshBvh`), iki
+   yandan (`CollisionShape.Surface`, `TwoSided`; `SceneBody.WireShape`). Halat, yol bulucu ve fiş çıkışı bunu sorar. Yüzey ilk
+   kablo sorduğunda, model başına bir kez kurulur.
+2. Yüzeyin içi olmadığı için kesişme geri alınmalı, itilemez: bir yüzde duran parçacığın kayması yandaki yüzde biter; bir
+   parçada durdurulan parçacık öteki parçalara yeniden sorulur (en çok üç tur); uçları kenarın iki yanında kalıp yüzeyi kesen tel
+   parçası, o alt adımdaki hareketinde kesmediği son yere döner (altı yarılama).
+3. `[gecit]` Tel bir parçanın ancak içinden serilebiliyorsa orada geçer (`CableRope.OpenPassages`, serimden sonra, yatışmadan
+   önce). Yüzeyi alt adımın başında da kesmiş bulunan parça için de aynı geçit açılır: çözücünün kaçırdığı bir kesişme sonsuza
+   dek iki yandan itilmez.
+4. `[yumusak-ivme]` Taşınan telin hissettiği ivme 20 ms üzerinden alınır ve son sorulduğundan beri geçen süreye bölünür (uyuyan
+   tel sorulmuyordu: iki saniye önceki hız tek adıma bölününce bin g okunuyordu).
+5. `[siper]` Telin kendi gövdesinin duvarı arkasındaki yabancı parça yakın sayılmaz; zemin de öteki parçalar gibi 5 mm'de sayılır.
+6. `[uzak-govde]` Her tel parçacığına, yakın gövdelerden hangilerinin erişim dışında olduğu (yarı parça boyu + yarıçap + 4 mm)
+   bir kez sorulur; tel ile gövde birbirine göre 4 mm oynayana dek o gövde o parçacık için sorulmaz. Ölçü, telin takılı olduğu
+   parçadan ve ikisi de telin son adımındaki yerinde alınır (gövdeler bir adım ileride: ilk yazımda şimdiki yerleriyle
+   karşılaştırılınca 11 m/s'deki kutuda tel kapağın içinden geçti; `CableRouteTests` yakaladı). Sonuç bit bit aynı
+   (`CableRope.KeepFar`).
+
+**Ölçüm** (arabanın dünyasının bir kopyası, başsız, halat kablolar açık, yazılım ve devre açık; gerçek zamanın katı):
+
+| Evre | Önce | Sonra |
+|---|---|---|
+| Boşta | 0,48–0,54 | 3,4–3,5 |
+| Tam gaz | 0,51 | 1,0–1,3 |
+| Yarım gaz, dönüş | 0,44–0,51 | 0,65–0,82 |
+| Gaz bırakıldı | 0,43 | 0,9–1,25 |
+
+Kablolar: boşta saniye başına 1,35 s → 0,01 s (25 kablonun 25'i uyuyor); sürüşte 0,7–1,1 s → 0,25–0,30 s. Açık yolu olmayan
+kablo 25 → 2. Adımlanan bir halatın adımı 190–250 µs → 65–85 µs; karşılaşmaların %81–95'i sorulmuyor.
+
+**Kalan.** Yarım gazda en büyük pay artık devre (PWM: simüle saniye başına 0,5 s). Sürüşte halatların üçte biri hâlâ adımlanıyor
+(ivme değişirken sallanıyorlar); paralel dağıtımın kendisi adım başına ~150 µs. Tekerin davlumbazın içine 1–2 mm girdiği yerde
+siper işlemiyor (model çakışması). Açık modelle sıvı, buhar ve kumaş hâlâ zarfla karşılaşıyor.
+
+Testler: `OpenModelWireTests` (9).
+
 ## Sıra
 
 1. Yalnız elektrik kablo: motor, başsız koşu, API, denetçi, kılavuz.

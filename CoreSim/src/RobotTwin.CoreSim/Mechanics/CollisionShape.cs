@@ -345,6 +345,23 @@ namespace RobotTwin.CoreSim.Mechanics
             return s;
         }
 
+        /// <summary>[acik-kabuk] The shape has no inside: a point behind a face is as far from it as one in front, and a ray stops on either side.</summary>
+        internal bool TwoSided { get; private set; }
+
+        /// <summary>
+        /// [acik-kabuk] An open model's own surface in the body frame, met from either side: what a wire lies against where the part's
+        /// collision shape is only its hull.
+        /// </summary>
+        internal static CollisionShape Surface(MeshModel mesh)
+        {
+            var s = new CollisionShape(ShapeKind.Mesh) { Mesh = mesh, Bvh = new MeshBvh(mesh), TwoSided = true };
+            double r = 0;
+            foreach (var v in mesh.Vertices) r = Math.Max(r, v.Length);
+            s.BoundingRadius = r;
+            s.Enclose(mesh.Vertices);
+            return s;
+        }
+
         /// <summary>Concave triangle mesh in the body frame (static bodies only).</summary>
         public static CollisionShape TriangleMesh(MeshModel mesh)
         {
@@ -514,9 +531,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 case ShapeKind.Mesh:
                 {
-                    if (Bvh == null || !Bvh.ClosestPoint(q, maxDistance + 0.05, out var c, out var fn, out double dist)) return false;
+                    if (Bvh == null || !Bvh.ClosestPoint(q, TwoSided ? maxDistance : maxDistance + 0.05, out var c, out var fn, out double dist)) return false;   // [acik-kabuk] no inside to look for behind a surface
                     var d = q - c;
-                    bool inside = fn.Dot(d) < 0;
+                    bool inside = !TwoSided && fn.Dot(d) < 0;
                     if (!inside && dist >= maxDistance) return false;
                     distance = inside ? -dist : dist;
                     normal = dist > 1e-9 ? (inside ? -d / dist : d / dist) : fn;
@@ -838,7 +855,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (Bvh != null && Bvh.Raycast(o, d, maxDistance, out var hit))
                     {
                         t = hit.Distance;
-                        n = hit.Normal;
+                        n = TwoSided && hit.Normal.Dot(d) > 0 ? hit.Normal * -1.0 : hit.Normal;   // [acik-kabuk] the side the ray came from
                         return true;
                     }
 

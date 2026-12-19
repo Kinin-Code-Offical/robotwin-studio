@@ -123,7 +123,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            foreach (var b in Scene.Bodies) _ = b.EffectiveShape;   // built once here, not raced for by the workers
+            foreach (var b in Scene.Bodies) _ = b.WireShape;   // built once here, not raced for by the workers
             System.Threading.Tasks.Parallel.ForEach(ropes, relax);
         }
 
@@ -174,7 +174,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var found = new List<Vec3>?[wires.Count];
             if (wires.Count > 1)
             {
-                foreach (var b in Scene.Bodies) _ = b.EffectiveShape;   // built once here, not raced for by the workers
+                foreach (var b in Scene.Bodies) _ = b.WireShape;   // built once here, not raced for by the workers
                 System.Threading.Tasks.Parallel.For(0, wires.Count, i => found[i] = RouteOf(wires[i].EndA, wires[i].EndB, wires[i].A.Body, wires[i].B.Body, wires[i].Cable.Awg, ignore));
             }
             else if (wires.Count == 1)
@@ -223,6 +223,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // where a wire can be: it is laid along the route instead.
                 if (route != null && (rope.Crossings(Scene).Count > 0 || rope.KeepOutDepth() > 0)) rope.LayAlong(route.GetRange(1, route.Count - 2));
                 laying += Lap();
+                rope.OpenPassages(Scene);   // [gecit] where it could only be laid across a part, it passes that part
                 // Settled in full even from the editor's settled shape: a short warm-up let a wire kick its parts at the
                 // start of a run (the glass-pouring servo's world never drew its next frame).
                 if (relaxSteps > 0) settle.Add((rope, relaxSteps));
@@ -323,7 +324,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_keepOut != null && _keepOut(tip, radius)) return true;
             foreach (var b in Scene.Bodies)
             {
-                if (ReferenceEquals(b, own) || ignore.Contains(b) || !b.Collides || b.EffectiveShape is not { HasSolid: true } shape) continue;
+                if (ReferenceEquals(b, own) || ignore.Contains(b) || !b.Collides || b.WireShape is not { HasSolid: true } shape) continue;
                 if (shape.Kind != ShapeKind.Mesh && (tip - b.Position).Length > shape.BoundingRadius + RouteLead + radius) continue;
                 var lo = b.Orientation.InverseRotate(pin + dir * 0.001 - b.Position);
                 var ld = b.Orientation.InverseRotate(dir);
@@ -460,6 +461,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     c.Rope.Flush();
                     UpdateContacts(c);
                 }
+
             }
             else
             {

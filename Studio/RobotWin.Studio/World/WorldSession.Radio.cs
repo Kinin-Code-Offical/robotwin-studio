@@ -22,6 +22,9 @@ namespace RobotWin.Studio.World
         private readonly Dictionary<object, string> _boardObject = new Dictionary<object, string>();
         private readonly Dictionary<string, IGamepadSource> _padSources = new Dictionary<string, IGamepadSource>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>[surus-olcum] The bench's driving: a controller's report by the run's time (--bench with ROBOTWIN_BENCH_DRIVE=1).</summary>
+        internal static Action<double, GamepadState>? BenchDrive;
+
         /// <summary>The world's radio environment while simulating (null when stopped).</summary>
         public RadioMedium? Radio { get; private set; }
 
@@ -212,6 +215,7 @@ namespace RobotWin.Studio.World
                 try
                 {
                     if (!src.Read(pad.Input)) pad.Input.Clear();
+                    BenchDrive?.Invoke(Time, pad.Input);   // [surus-olcum] the bench drives in place of a hand
                     src.SetFeedback(pad.Feedback, Time);
                     Journal?.AddPad(Time, pad.Id, pad.Input);   // [replay] the report as the world receives it
                 }

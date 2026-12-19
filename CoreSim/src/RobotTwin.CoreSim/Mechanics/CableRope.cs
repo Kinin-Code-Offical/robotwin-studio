@@ -301,7 +301,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 foreach (var b in _near)
                 {
                     if (Ignored(b, k) || Ignored(b, k + 1)) continue;
-                    var shape = b.EffectiveShape!;
+                    var shape = b.WireShape!;
                     var lp = b.Orientation.InverseRotate(p - b.Position);
                     var lq = b.Orientation.InverseRotate(q - b.Position);
                     var dir = (lq - lp) / len;
@@ -376,7 +376,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 foreach (var b in _near)
                 {
                     if (Ignored(b, i)) continue;
-                    var shape = b.EffectiveShape!;
+                    var shape = b.WireShape!;
                     var local = b.Orientation.InverseRotate(x - b.Position);
                     if (local.LengthSquared > (shape.BoundingRadius + Radius) * (shape.BoundingRadius + Radius)) continue;
                     if (b.SignedDistanceSolid(shape, local, Radius, out double d, out _) && d < Radius) sum += Radius - d;
@@ -415,6 +415,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// With <paramref name="couple"/> the plug tension is applied to the bodies (call before
         /// <see cref="PhysicsScene.Step"/>) and plugs pull out above <see cref="PullOutForce"/>.
         /// </summary>
+
         public void Step(PhysicsScene scene, double dt, bool couple)
         {
             if (dt <= 0) return;
@@ -471,6 +472,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var held0 = Book.Held;
 
             Gather(scene, dt);
+            NoteFar(dt);   // [uzak-govde]
             int subs = Math.Max(1, Substeps);
             double h = dt / subs;
             var g = scene.Gravity;
@@ -821,7 +823,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var body in _near)
             {
                 if (Ignored(body, i)) continue;
-                var shape = body.EffectiveShape;
+                var shape = body.WireShape;
                 if (shape == null) continue;
                 var local = body.Orientation.InverseRotate(_x[i] - body.Position);
                 if (local.LengthSquared > (shape.BoundingRadius + reach) * (shape.BoundingRadius + reach)) continue;
@@ -849,6 +851,11 @@ namespace RobotTwin.CoreSim.Mechanics
         internal bool CarriedNow => _carry;
         private double _relStill;
         private Vec3 _frameV, _gLocal, _gRest, _carryX;
+        private Vec3 _frameAcc;
+        private double _frameAt;
+
+        /// <summary>[yumusak-ivme] Over how long (s) a body's acceleration is taken for the wires lying in it.</summary>
+        internal const double FrameSmoothing = 0.02;
         private Quat _carryQ = Quat.Identity;
 
         /// <summary>
@@ -873,10 +880,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 return false;
             }
 
-            var acc = _frameSeen ? (frame.Velocity - _frameV) / dt : Vec3.Zero;
+            // [yumusak-ivme] The frame's acceleration as a wire answers it: over the time since it was last asked (a wire asleep is
+            // not asked: its body's speed of two seconds ago, taken over one step, read as a thousand g on waking), and smoothed
+            // over 20 ms. A jolt of one step (a wheel over a seam, the solver's own noise at rest: 0.15 g is 1.5 mm/s in a
+            // millisecond) leaves a wire a millimetre a second and let it go all the same, to be stepped until it lay still again.
+            double since = _frameSeen ? scene.Time - _frameAt : 0;
+            if (!(since > 0)) since = dt;
+            var acc = _frameSeen ? (frame.Velocity - _frameV) / since : Vec3.Zero;
+            _frameAcc += (acc - _frameAcc) * (1 - Math.Exp(-since / FrameSmoothing));
             _frameV = frame.Velocity;
+            _frameAt = scene.Time;
             _frameSeen = true;
-            _gLocal = frame.Orientation.InverseRotate(scene.Gravity - acc);
+            _gLocal = frame.Orientation.InverseRotate(scene.Gravity - _frameAcc);
             if (!_carry) return false;
             if ((!HeldAlong && (_gLocal - _gRest).Length > 0.15 * Math.Max(1, _gRest.Length)) || !OnlyFrameNear(scene))
             {
@@ -921,6 +936,13 @@ namespace RobotTwin.CoreSim.Mechanics
             _carryQ = frame.Orientation;
         }
 
+        /// <summary>[siper] Whether nothing but the body it lies in can reach the wire as it lies now (what lets it be carried), for the tests.</summary>
+        internal bool OnlyItsBodyInReach(PhysicsScene scene)
+        {
+            Gather(scene, 0);
+            return OnlyFrameNear(scene);
+        }
+
         /// <summary>
         /// Whether nothing but the rigid body it is carried with can touch the wire: any other part near it (a servo horn
         /// swinging, a motor's rotor) is at least 5 mm clear of it, and so is the floor.
@@ -946,21 +968,53 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [kablo-tasima] a part held still on the frame this step (a shut door, the bonnet) moves with it: the wires lying
                 // against it inside a car were stepped all the time, a third of the run, for doors that did not move
                 if (A.Body != null && scene.RidesWith(A.Body, b)) continue;
-                var shape = b.EffectiveShape!;
+                var shape = b.WireShape!;
                 double reach = shape.BoundingRadius + clear;
                 foreach (var x in _x)
                 {
                     if ((x - b.Position).LengthSquared > reach * reach) continue;
-                    if (b.SignedDistanceSolid(shape, b.Orientation.InverseRotate(x - b.Position), clear, out double d, out _) && d < clear) return false;
+                    if (!b.SignedDistanceSolid(shape, b.Orientation.InverseRotate(x - b.Position), clear, out double d, out var away) || d >= clear) continue;
+                    // [siper] behind a wall of the wire's own body it cannot be reached: a wheel 4 mm from the leads that lie on
+                    // the inside of its arch kept them stepped for the whole drive
+                    if (d > 0 && Shielded(x, x - b.Orientation.Rotate(away) * d)) continue;
+                    return false;
                 }
             }
 
             // ([bagli-tasima] a wire tied along its way does not drop onto the floor under the body: in a 1:20 car, whose floor runs
             // 6 mm over the ground, every wire laid on it was within the centimetre asked here and never carried)
             if (!scene.GroundEnabled || HeldAlong) return true;
+            // (the floor as any other part beside it: 5 mm clear. A centimetre was asked, and a wire on the floor pan of a 1:20 car,
+            // 8 mm over the road with the pan between them, was never carried)
             foreach (var x in _x)
-                if (x.Z < scene.GroundHeight(x.X, x.Y) + Radius + 0.01) return false;
+                if (x.Z < scene.GroundHeight(x.X, x.Y) + clear) return false;
             return true;
+        }
+
+        /// <summary>
+        /// [siper] Whether a part of the body the wire is carried with lies between a bit of the wire at <paramref name="from"/> and
+        /// the nearest point <paramref name="to"/> of another part: the wire cannot swing through its own body's wall.
+        /// </summary>
+        private bool Shielded(Vec3 from, Vec3 to)
+        {
+            var d = to - from;
+            double len = d.Length;
+            if (len < 1e-9 || InternalTo == null) return false;
+            var dir = d / len;
+            foreach (var wall in _near)
+            {
+                if (!InternalTo.Contains(wall)) continue;
+                var shape = wall.WireShape!;
+                // (the ray's nearest point to the wall's sphere)
+                var centre = wall.Position + wall.Orientation.Rotate(shape.LocalCentre);
+                double along = Math.Max(0, Math.Min(len, (centre - from).Dot(dir)));
+                if ((from + dir * along - centre).LengthSquared > shape.LocalRadius * shape.LocalRadius) continue;
+                var lo = wall.Orientation.InverseRotate(from - wall.Position);
+                var ld = wall.Orientation.InverseRotate(dir);
+                if (wall.RaycastSolid(shape, lo, ld, len, out double t, out _) && t > 1e-6 && t < len) return true;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -1050,7 +1104,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var body in _near)
             {
                 if (body.IsStatic) continue;
-                double r = body.EffectiveShape?.BoundingRadius ?? 0.05;
+                double r = body.WireShape?.BoundingRadius ?? 0.05;
                 if (body.Velocity.LengthSquared > 1e-6 || body.AngularVelocity.Length * r > 1e-3)
                 {
                     nearStill = false;
@@ -1270,7 +1324,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in scene.Bodies)
             {
                 if (!b.Collides || (Ignore != null && Ignore.Contains(b))) continue;
-                var s = b.EffectiveShape;
+                var s = b.WireShape;
                 if (s == null || !s.HasSolid) continue;
                 // [perf] a mesh's BoundingRadius encloses its vertices too: a far mesh (a wing, the terrain's far side,
                 // another part) is left out like any far body instead of being tested at every node and substep.
@@ -1291,7 +1345,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _near.Count; k++)
             {
                 var b = _near[k];
-                var shape = b.EffectiveShape!;
+                var shape = b.WireShape!;
                 _nearCentre[k] = b.Position + b.Orientation.Rotate(shape.LocalCentre);
                 _nearRadius[k] = shape.LocalRadius;
             }
@@ -1299,6 +1353,139 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private Vec3[] _nearCentre = new Vec3[8];
         private double[] _nearRadius = new double[8];
+
+        // ---------------------------------------------------------------- [uzak-govde] the near bodies that are out of reach
+
+        /// <summary>[uzak-govde] How far (m) the wire and a body may move against each other before the body is asked again.</summary>
+        internal const double FarMargin = 0.004;
+
+        /// <summary>[uzak-govde] Off: every near body is asked at every bit and piece of the wire, as before (for the tests that hold the two alike).</summary>
+        internal static bool KeepFar = true;
+
+        private SceneBody?[] _proofBody = Array.Empty<SceneBody?>();
+        private Vec3[] _proofX = Array.Empty<Vec3>(), _proofAt = Array.Empty<Vec3>();
+        private Quat[] _proofTurn = Array.Empty<Quat>();
+        private bool[] _proofFar = Array.Empty<bool>(), _far = Array.Empty<bool>();
+        private bool[] _bitFar = Array.Empty<bool>();   // bit i against near body k, at i·_proofNear + k
+        private int _proofNear = -1, _proofPoints = -1;
+
+        /// <summary>[uzak-govde] Whether bit <paramref name="i"/> cannot meet near body <paramref name="k"/> in this step.</summary>
+        private bool Far(int i, int k) => _far[k] && _bitFar[i * _proofNear + k];
+        private SceneBody? _proofFrame;
+
+        /// <summary>[uzak-govde] How many of the bits' meetings with near bodies this step leaves out, of how many.</summary>
+        internal (int Far, int All) FarBits { get; private set; }
+
+        /// <summary>
+        /// [uzak-govde] Which near bodies each bit of the wire cannot meet in this step. A body is near by its bounding sphere: in an
+        /// assembly most parts' spheres hold the whole wire, and each bit and each piece of it then asked each of them at every
+        /// pass (a search down a panel's triangles to learn that it lies centimetres off). Each bit is asked once instead whether a
+        /// body comes within a piece's half length, the wire's radius and <see cref="FarMargin"/> of it: where none does, the body
+        /// is left out for that bit (and for a piece between two such bits) for as long as the wire and the body have moved
+        /// against each other by less than the margin, seen from the part the wire is plugged in (a wire in a car moves with the
+        /// car). Nothing it could have met is left out: every point of such a piece stays farther from the body than the wire's
+        /// radius. A bit moving faster than the margin allows for a step is given the whole list.
+        /// </summary>
+        private void NoteFar(double dt)
+        {
+            int n = _near.Count, count = _x.Length;
+            FarBits = default;
+            if (_far.Length < n) _far = new bool[2 * n];
+            if (!KeepFar || n == 0)
+            {
+                Array.Clear(_far, 0, _far.Length);
+                _proofNear = -1;
+                return;
+            }
+
+            // The bits are where the wire's last step left them and the bodies have stepped since (a car at 11 m/s is 11 mm on):
+            // a bit is seen from the frame, and asked about a body, as both stood then; how far a body has moved in the frame
+            // since is seen as both stand now.
+            var frame = A.Attached && A.Body is { IsStatic: false } ab ? ab : null;
+            (Vec3 X, Quat Q) Then(SceneBody b) => _poses.TryGetValue(b, out var pose) && pose.Pass == _pass ? (pose.X, pose.Q) : (b.Position, b.Orientation);
+            var (fx, fq) = frame != null ? Then(frame) : (Vec3.Zero, Quat.Identity);
+            Vec3 nx = frame?.Position ?? Vec3.Zero;
+            Quat nq = frame?.Orientation ?? Quat.Identity;
+            bool same = _proofNear == n && _proofPoints == count && ReferenceEquals(_proofFrame, frame);
+            for (int k = 0; same && k < n; k++) same = ReferenceEquals(_proofBody[k], _near[k]);
+            double moved = 0, fastest = 0, longest = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (same) moved = Math.Max(moved, (fq.InverseRotate(_x[i] - fx) - _proofX[i]).LengthSquared);
+                if (!IsPinned(i))   // (a plugged end rides with its part and is kept no speed of its own)
+                {
+                    var rel = frame != null ? _v[i] - frame.PointVelocity(_x[i]) : _v[i];
+                    fastest = Math.Max(fastest, rel.LengthSquared);
+                }
+
+                if (i > 0) longest = Math.Max(longest, (_x[i] - _x[i - 1]).LengthSquared);
+            }
+
+            moved = Math.Sqrt(moved);
+            // what a step may add: twice the fastest bit's way at its speed now, and half a millimetre
+            double step = 2 * Math.Sqrt(fastest) * dt + 0.0005;
+            if (!same || moved + step > 0.5 * FarMargin)
+            {
+                if (_proofBody.Length < n)
+                {
+                    _proofBody = new SceneBody?[2 * n];
+                    _proofAt = new Vec3[2 * n];
+                    _proofTurn = new Quat[2 * n];
+                    _proofFar = new bool[2 * n];
+                }
+
+                if (_proofX.Length < count) _proofX = new Vec3[count];
+                if (_bitFar.Length < count * n) _bitFar = new bool[2 * count * n];
+                for (int i = 0; i < count; i++) _proofX[i] = fq.InverseRotate(_x[i] - fx);
+                double reach = 0.5 * Math.Max(SegmentLength, Math.Sqrt(longest)) + Radius + FarMargin;
+                for (int k = 0; k < n; k++)
+                {
+                    var b = _near[k];
+                    var shape = b.WireShape!;
+                    var (bx, bq) = Then(b);
+                    _proofBody[k] = b;
+                    _proofAt[k] = fq.InverseRotate(bx - fx);
+                    _proofTurn[k] = fq.Conjugate * bq;
+                    // (a shape with a face on the floor answers by the side a bit is on, not by how far: asked every time)
+                    bool told = !shape.HasFloorFace && !(b.Pieces is { } pieces && Array.Exists(pieces, piece => piece.HasFloorFace));
+                    double outer = shape.LocalRadius + reach;
+                    var centre = shape.LocalCentre;
+                    for (int i = 0; told && i < count; i++)
+                    {
+                        var local = bq.InverseRotate(_x[i] - bx);
+                        _bitFar[i * n + k] = (local - centre).LengthSquared > outer * outer || !b.SignedDistanceSolid(shape, local, reach, out _, out _);
+                    }
+
+                    _proofFar[k] = told;
+                }
+
+                _proofNear = n;
+                _proofPoints = count;
+                _proofFrame = frame;
+                moved = 0;
+            }
+
+            for (int k = 0; k < n; k++)
+            {
+                _far[k] = false;
+                if (!_proofFar[k]) continue;
+                var b = _near[k];
+                double shift = (nq.InverseRotate(b.Position - nx) - _proofAt[k]).Length;
+                var turned = nq.Conjugate * b.Orientation;
+                var was = _proofTurn[k];
+                double dot = Math.Abs(turned.W * was.W + turned.X * was.X + turned.Y * was.Y + turned.Z * was.Z);
+                double turn = 2 * Math.Sqrt(Math.Max(0, 1 - Math.Min(1, dot * dot)));   // 2·sin(θ/2), a little over
+                if (moved + step + shift + turn * b.WireShape!.BoundingRadius >= FarMargin) continue;
+                _far[k] = true;
+            }
+
+            int left = 0;
+            for (int k = 0; k < n; k++)
+                if (_far[k])
+                    for (int i = 0; i < count; i++)
+                        if (_bitFar[i * n + k]) left++;
+            FarBits = (left, n * count);
+        }
 
         /// <summary>Whether a point (world) is farther than <paramref name="margin"/> from near body <paramref name="k"/>'s solid, by its sphere.</summary>
         private bool Beyond(int k, Vec3 x, double margin)
@@ -1347,8 +1534,58 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Dictionary<SceneBody, (Vec3 X, Quat Q, int Pass)> _poses = new Dictionary<SceneBody, (Vec3, Quat, int)>();
         private int _pass;
 
+        /// <summary>[gecit] For each bit of wire, the parts it passes where it was laid across them (null: none).</summary>
+        private List<SceneBody>?[]? _passes;
+
+        /// <summary>[gecit] How many bits of the wire pass a part they were laid across.</summary>
+        public int Passages => _passes == null ? 0 : _passes.Count(p => p != null);
+
+        /// <summary>[gecit] Whether bit <paramref name="i"/> passes a part it was laid across.</summary>
+        public bool PassesAt(int i) => _passes != null && i >= 0 && i < _passes.Length && _passes[i] != null;
+
+        /// <summary>
+        /// [gecit] Where the wire as it lies now crosses a part, it passes that part from here on: the bits at both ends of each
+        /// crossing piece of it no longer meet that part. A wire is laid across a part when there is no way round it (its plug sits
+        /// behind the part's wall, a lamp's lead leaves through the panel the lamp is set in, a box has no cable hole): a real one
+        /// has an opening there. Left to meet the part it crosses, it was pushed from both sides at every step for as long as the
+        /// run lasted and never came to rest. Asked once, after it is laid and before it settles.
+        /// </summary>
+        public void OpenPassages(PhysicsScene scene)
+        {
+            _passes = null;
+            Gather(scene, 0);
+            for (int k = 0; k < Segments; k++)
+            {
+                var p = _x[k];
+                var q = _x[k + 1];
+                double len = (q - p).Length;
+                if (len < 1e-9) continue;
+                foreach (var b in _near)
+                {
+                    if (Ignored(b, k) || Ignored(b, k + 1)) continue;
+                    var shape = b.WireShape!;
+                    var lp = b.Orientation.InverseRotate(p - b.Position);
+                    var lq = b.Orientation.InverseRotate(q - b.Position);
+                    var dir = (lq - lp) / len;
+                    if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out _)) continue;
+                    // a surface is crossed wherever the piece meets it; a solid, where more than the wire's own radius of it lies inside
+                    if (!shape.TwoSided && (!b.RaycastSolid(shape, lq, -dir, len, out double t2, out _) || len - t1 - t2 <= Radius)) continue;
+                    Pass(k, b);
+                    Pass(k + 1, b);
+                }
+            }
+        }
+
+        private void Pass(int i, SceneBody b)
+        {
+            _passes ??= new List<SceneBody>?[Segments + 1];
+            var list = _passes[i] ??= new List<SceneBody>(1);
+            if (!list.Contains(b)) list.Add(b);
+        }
+
         private bool Ignored(SceneBody body, int i)
         {
+            if (_passes != null && _passes[i] is { } passed && passed.Contains(body)) return true;   // [gecit]
             double arc = i * SegmentLength;
             if (A.Attached && body == A.Body && arc < PlugClearance) return true;
             if (B.Attached && body == B.Body && Length - arc < PlugClearance) return true;
@@ -1383,6 +1620,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 for (int k = 0; k < _near.Count; k++)
                 {
+                    if (Far(i, k)) continue;   // [uzak-govde]
                     var b = _near[k];
                     if (Ignored(b, i)) continue;
                     Sweep(k, b, ref x, i, h);
@@ -1414,9 +1652,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (pi && pj) continue;
                 for (int k = 0; k < _near.Count; k++)
                 {
+                    if (Far(i, k) && Far(j, k)) continue;   // [uzak-govde]
                     var b = _near[k];
                     if (Ignored(b, i) || Ignored(b, j)) continue;
-                    var shape = b.EffectiveShape!;
+                    var shape = b.WireShape!;
                     var mid = (_x[i] + _x[j]) * 0.5;
                     double half = 0.5 * (_x[j] - _x[i]).Length;
                     if (Beyond(k, mid, r + half)) continue;
@@ -1454,7 +1693,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                     else
                     {
-                        SegmentContact(b, shape, i, j, pi, pj, h, la, lb);
+                        SegmentContact(b, shape, i, j, pi, pj, h, la, lb, k);
                     }
                 }
             }
@@ -1466,7 +1705,64 @@ namespace RobotTwin.CoreSim.Mechanics
         /// along the segment for round shapes. Applied to the segment's free particles; the body gets the reaction.
         /// </summary>
         /// <returns>Whether it pushed the segment.</returns>
-        private bool SegmentContact(SceneBody b, CollisionShape shape, int i, int j, bool pi, bool pj, double h, Vec3 la, Vec3 lb)
+        /// <summary>
+        /// [acik-kabuk] A piece of wire that cuts a surface (its ends on either side of a panel's corner or rim, neither of which
+        /// crossed the panel) goes back along its move of this substep to the last place it did not cut: a surface has no inside to
+        /// push it out of, and left across it the piece is pushed from both sides at every step for good. As far back as six
+        /// halvings find. False when it does not cut, or lay across already when the substep began.
+        /// </summary>
+        private bool CutBack(SceneBody b, CollisionShape shape, int near, int i, int j, bool pi, bool pj, double h, Vec3 la, Vec3 lb)
+        {
+            bool Cuts(Vec3 a, Vec3 c)
+            {
+                var d = c - a;
+                double len = d.Length;
+                return len > 1e-12 && b.RaycastSolid(shape, a, d / len, len, out _, out _);
+            }
+
+            if (!Cuts(la, lb)) return false;
+            // its ends when the substep began, in the body's frame of then
+            var a0 = _swQ0[near].InverseRotate(_p[i] - _swX0[near]);
+            var b0 = _swQ0[near].InverseRotate(_p[j] - _swX0[near]);
+            if (Cuts(a0, b0))
+            {
+                // across it already when the substep began, by no move this one can take back (two pushes from two panels in one
+                // pass): it passes the part there from now on, as where it was laid across one, and is not pushed from both sides
+                Pass(i, b);
+                Pass(j, b);
+                return false;
+            }
+
+            double lo = 0, hi = 1;
+            for (int n = 0; n < 6; n++)
+            {
+                double m = 0.5 * (lo + hi);
+                if (Cuts(a0 + (la - a0) * m, b0 + (lb - b0) * m)) hi = m;
+                else lo = m;
+            }
+
+            var moved = Vec3.Zero;   // mass-weighted, as a push gives it
+            if (!pi)
+            {
+                var to = b.Position + b.Orientation.Rotate(a0 + (la - a0) * lo);
+                moved += (to - _x[i]) * (1.0 / _w[i]);
+                _x[i] = to;
+            }
+
+            if (!pj)
+            {
+                var to = b.Position + b.Orientation.Rotate(b0 + (lb - b0) * lo);
+                moved += (to - _x[j]) * (1.0 / _w[j]);
+                _x[j] = to;
+            }
+
+            BookContact(b, moved);   // [enerji-momentum]
+            if (_coupleDt > 0 && !b.IsStatic && !Inside(b))
+                Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);
+            return true;
+        }
+
+        private bool SegmentContact(SceneBody b, CollisionShape shape, int i, int j, bool pi, bool pj, double h, Vec3 la, Vec3 lb, int near = -1)
         {
             double r = Radius;
             // Every point of the segment is within half its length of its middle: a solid farther than that (plus the
@@ -1547,6 +1843,9 @@ namespace RobotTwin.CoreSim.Mechanics
             }
             else if (shape.Kind == ShapeKind.Mesh)
             {
+                // (the cut is asked by a ray along the piece: asking how near the surface comes within the piece's whole reach
+                // went through every triangle of a panel within half a centimetre, for each piece that runs along one)
+                if (shape.TwoSided && near >= 0 && CutBack(b, shape, near, i, j, pi, pj, h, la, lb)) return true;
                 var mid = (la + lb) * 0.5;
                 if (!shape.SignedDistance(mid, r, out double dm, out var nm) || dm >= r) return false;
                 pushLocal = nm * (r - dm);
@@ -1598,8 +1897,16 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (IsPinned(i)) continue;
                 var x = _x[i];
-                for (int k = 0; k < _near.Count; k++)
-                    if (!Ignored(_near[k], i)) Sweep(k, _near[k], ref x, i, h);
+                // [acik-kabuk] stopped on one part, the bit is where no earlier part was asked about: asked again, until none stops
+                // it (a bit between two panels was held off the second and left across the first, and a surface has no inside to
+                // push it out of afterwards)
+                for (int pass = 0; pass < 3; pass++)
+                {
+                    bool stopped = false;
+                    for (int k = 0; k < _near.Count; k++)
+                        if (!Far(i, k) && !Ignored(_near[k], i)) stopped |= Sweep(k, _near[k], ref x, i, h);
+                    if (!stopped) break;
+                }
             }
         }
 
@@ -1627,7 +1934,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < n; k++)
             {
                 var b = _near[k];
-                var mid = b.EffectiveShape!.LocalCentre;
+                var mid = b.WireShape!.LocalCentre;
                 Vec3 x1 = b.Position, x0 = x1;
                 Quat q1 = b.Orientation, q0 = q1;
                 if (_poses.TryGetValue(b, out var pose) && pose.Pass == _pass)
@@ -1654,6 +1961,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             _pass++;
             foreach (var b in _near) _poses[b] = (b.Position, b.Orientation, _pass);
+            if (A.Attached && A.Body is { IsStatic: false } frame) _poses[frame] = (frame.Position, frame.Orientation, _pass);   // [uzak-govde] the part the wire is seen from
         }
 
         /// <summary>
@@ -1662,9 +1970,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// would then put the wire out on the far side. The move stops on the face it reached and keeps its slide along it;
         /// the push that stopped it acts back on the body.
         /// </summary>
-        private void Sweep(int k, SceneBody b, ref Vec3 x, int i, double h)
+        private bool Sweep(int k, SceneBody b, ref Vec3 x, int i, double h)
         {
-            var shape = b.EffectiveShape!;
+            var shape = b.WireShape!;
             var start = _p[i];
             double reach = shape.LocalRadius + Radius;
             {
@@ -1675,19 +1983,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 // same, so it is not made (the drone's wires spent a third of their time turning points into its frame).
                 double move = (x - start).Length + _swShift[k] + _swTurn[k] * (start - _swX0[k]).Length;
                 double clear = reach * (1 + 1e-9) + 1e-12 + 0.5 * move;
-                if ((start - _swC0[k]).LengthSquared > clear * clear && (x - _swC1[k]).LengthSquared > clear * clear) return;
+                if ((start - _swC0[k]).LengthSquared > clear * clear && (x - _swC1[k]).LengthSquared > clear * clear) return false;
             }
 
             var ls = _swQ0[k].InverseRotate(start - _swX0[k]);
             var le = b.Orientation.InverseRotate(x - b.Position);
             var d = le - ls;
             double len = d.Length;
-            if (len < 1e-7) return;
+            if (len < 1e-7) return false;
             // [perf] The sphere about the shape's own middle holds all of it (a mesh's too): a move that stays outside
             // that sphere cannot reach it.
             var mid = shape.LocalCentre;
             double f = Math.Max(0, Math.Min(1, -(ls - mid).Dot(d) / (len * len)));
-            if ((ls - mid + d * f).LengthSquared > reach * reach) return;
+            if ((ls - mid + d * f).LengthSquared > reach * reach) return false;
 
             // A bit of wire that already started inside is pushed out by its nearest face instead.
             int[]? only = b.Pieces is { Length: > 0 } pieces ? PiecesNear(ref _sweepCand, i, b, pieces, ls, len) : null;   // [kablo-aday]
@@ -1695,22 +2003,32 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // [perf] Asked up to the move's length: a start farther than that from the solid cannot reach it (the
                 // distance a convex shape reports outside it never exceeds the true one), and the ray is not cast.
-                if (!b.SignedDistanceSolid(shape, ls, len + 1e-9, out double far, out _) || far < 0) return;
+                if (!b.SignedDistanceSolid(shape, ls, len + 1e-9, out double far, out _) || far < 0) return false;
             }
             else if (b.SignedDistanceSolid(shape, ls, 0, out double ds, out _, only) && ds < 0)
             {
-                return;
+                return false;
             }
             var dir = d / len;
-            if (!b.RaycastSolid(shape, ls, dir, len, out double t, out var nl, only)) return;
+            if (!b.RaycastSolid(shape, ls, dir, len, out double t, out var nl, only)) return false;
             var hit = ls + dir * t;
             var stopped = le + nl * ((hit - le).Dot(nl) + Radius);   // on the face it reached, its radius off it
+            if (shape.Kind == ShapeKind.Mesh)
+            {
+                // [acik-kabuk] a surface turns corners (a convex solid's face never leads into the solid): the slide along the face
+                // it reached goes no farther than the next face lets it
+                var first = hit + nl * Radius;
+                var slide = stopped - first;
+                double sl = slide.Length;
+                if (sl > 1e-7 && b.RaycastSolid(shape, first, slide / sl, sl + Radius, out double t2, out _, only)) stopped = first + slide * (Math.Max(0, t2 - Radius) / sl);
+            }
             var before = x;
             x = b.Position + b.Orientation.Rotate(stopped);
             _x[i] = x;
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0 && !Inside(b))
                 Push(b, (before - x) * (1.0 / _w[i] / (h * h) * (h / _coupleDt)), x);
+            return true;
         }
 
         /// <summary>
@@ -1793,7 +2111,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void PushOut(SceneBody b, ref Vec3 x, int i, double h, double scale)
         {
-            var shape = b.EffectiveShape!;
+            var shape = b.WireShape!;
             double r = Radius;
             if ((x - b.Position).LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) return;
             var local = b.Orientation.InverseRotate(x - b.Position);
@@ -1835,7 +2153,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 foreach (var b in _near)
                 {
                     if (Ignored(b, i)) continue;
-                    var shape = b.EffectiveShape!;
+                    var shape = b.WireShape!;
                     var local = b.Orientation.InverseRotate(x - b.Position);
                     if (local.LengthSquared > (shape.BoundingRadius + Radius) * (shape.BoundingRadius + Radius)) continue;
                     if (b.SignedDistanceSolid(shape, local, Radius, out double d, out _) && d < Radius) worst = Math.Max(worst, Radius - d);

@@ -140,6 +140,47 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Centre of mass in the source model's frame (meshes); world = Position + R·(p − ModelOffset).</summary>
         public Vec3 ModelOffset { get; set; }
 
+        /// <summary>
+        /// [acik-kabuk] Its collision shape is the convex hull of a model that is an open surface (not watertight): a solid the part
+        /// does not have, which fills the part's own hollow. Bodies meet it as that hull; a wire meets the surface itself
+        /// (<see cref="WireShape"/>).
+        /// </summary>
+        public bool HullOfOpenModel => _openMesh != null;
+
+        private MeshModel? _openMesh;
+        private Vec3 _openCentre;
+        private long _openKey;
+        private CollisionShape? _openSurface;
+
+        internal void OpenModel(MeshModel mesh, Vec3 centreOfMass, long key) => (_openMesh, _openCentre, _openKey, _openSurface) = (mesh, centreOfMass, key, null);
+
+        /// <summary>
+        /// [acik-kabuk] What a wire meets of this body: the model's own surface (its triangles, from either side) where the collision
+        /// shape is only the hull of an open model, else the collision shape. The hull of a car's side panel, of its wheel arches, of
+        /// its lamps closes the hollow the wiring lies in: a wire laid there was inside ten such hulls at once, pushed by all of them
+        /// at every step and never at rest. Made when a wire first asks, once for each model.
+        /// </summary>
+        internal CollisionShape? WireShape
+        {
+            get
+            {
+                if (_openMesh == null) return EffectiveShape;
+                if (_openSurface != null) return _openSurface;
+                lock (OpenSurfaces)
+                {
+                    if (!OpenSurfaces.TryGetValue(_openKey, out var made))
+                    {
+                        if (OpenSurfaces.Count > 256) OpenSurfaces.Clear();
+                        OpenSurfaces[_openKey] = made = CollisionShape.Surface(_openMesh.Transformed(Quat.Identity, _openCentre * -1.0));
+                    }
+
+                    return _openSurface = made;
+                }
+            }
+        }
+
+        private static readonly Dictionary<long, CollisionShape> OpenSurfaces = new Dictionary<long, CollisionShape>();
+
         /// <summary>Contact force (N) above which the body fractures (raises an incident, sets <see cref="Broken"/>).</summary>
         public double BreakImpactForce { get; set; } = double.PositiveInfinity;
 
@@ -282,6 +323,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var b = Make(id, mp, shapes.Hull, mat, modelOrigin + com);
             b.ModelOffset = com;
             if (shapes.Pieces != null) b.Pieces = (CollisionShape[])shapes.Pieces.Clone();
+            if (!box && shapes.Pieces == null && !mp.IsClosed) b.OpenModel(mesh, com, key);   // [acik-kabuk]
             return b;
         }
 

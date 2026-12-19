@@ -32,6 +32,9 @@ namespace RobotWin.Studio.Pages
         private readonly MainWindow _main;
         private readonly WorldSession _session = new WorldSession(PartLibrary.Default);
 
+        /// <summary>[surus-olcum] The bodies' step beside the circuit's for a bench run.</summary>
+        public void BesideForBench() => _session.SideBySide = true;
+
         /// <summary>State and time of the world simulation (for the navigation rail).</summary>
         public (Simulation.SimState State, double Time) SimulationState => (_session.State, _session.Time);
 

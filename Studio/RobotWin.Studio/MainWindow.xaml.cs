@@ -134,6 +134,9 @@ namespace RobotWin.Studio
 
         public void StudioForBench(bool on) => _world.SetStudio(on);
 
+        /// <summary>[surus-olcum] The bench runs the bodies' step beside the circuit's (ROBOTWIN_BENCH_BESIDE=1), as the run menu's item does.</summary>
+        public void BesideForBench() => _world.BesideForBench();
+
         /// <summary>[perf] The bench edits the ground before the run (ROBOTWIN_BENCH_TERRAIN=1).</summary>
         public void TerrainForBench() => _world.TerrainStrokeForBench();
 
@@ -168,6 +171,9 @@ namespace RobotWin.Studio
 
         /// <summary>[perf] The running world's simulated time (for --bench: how close to real time it ran).</summary>
         public double WorldSimTime => _world.SimTime;
+
+        /// <summary>[surus-olcum] The fastest body of the running world (m/s): whether the bench's drive moves anything.</summary>
+        public double WorldTopSpeed => _world.Scene.Session?.Physics?.Scene.Bodies.Select(b => b.Velocity.Length).DefaultIfEmpty().Max() ?? 0;
 
         /// <summary>[lang] Every event-log entry of the run (world and circuit), shown or not: --lang-missing checks them all.</summary>
         public System.Collections.Generic.IEnumerable<Simulation.SimLogEntry> RunLogs() => _world.SessionLog.Concat(W.Simulation.Log).ToList();

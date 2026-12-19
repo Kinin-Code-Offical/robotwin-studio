@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (KeepOut != null && KeepOut(c, inflate)) return true;
                 foreach (var b in Bodies)
                 {
-                    var shape = b.EffectiveShape!;
+                    var shape = b.WireShape!;
                     // [perf] BoundingRadius encloses every shape (a mesh's vertices included) about the body origin:
                     // a far body is rejected before its signed distance, which for a mesh is the costly part.
                     double reach = shape.BoundingRadius + inflate;
@@ -125,7 +125,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double half = size.Length / 2;
             foreach (var b in scene.Bodies)
             {
-                var shape = b.EffectiveShape;
+                var shape = b.WireShape;
                 if (!b.Collides || shape == null || !shape.HasSolid) continue;
                 if ((b.Position - centre).Length > half + shape.BoundingRadius + g.Inflate) continue;
                 g.Bodies.Add(b);
@@ -236,7 +236,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var bodies = new List<SceneBody>();
             foreach (var b in scene.Bodies)
             {
-                if (!b.Collides || b.EffectiveShape is not { HasSolid: true } bs) continue;
+                if (!b.Collides || b.WireShape is not { HasSolid: true } bs) continue;
                 var c = b.Position;
                 double dx = Math.Max(0, Math.Max(lo.X - c.X, c.X - hi.X));
                 double dy = Math.Max(0, Math.Max(lo.Y - c.Y, c.Y - hi.Y));
@@ -255,7 +255,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var dir = d / len;
                 foreach (var b in bodies)
                 {
-                    var shape = b.EffectiveShape!;
+                    var shape = b.WireShape!;
                     double reach = shape.BoundingRadius + radius;
                     var lp0 = p - b.Position;
                     double f = Math.Max(0, Math.Min(len, -lp0.Dot(dir)));

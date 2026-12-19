@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [acik-kabuk] [gecit] [uzak-govde] [yumusak-ivme] [siper] Wires in an assembly: a part drawn as an open surface is that
+    /// surface for a wire (not the hull bodies meet it as, which fills its hollow); a wire laid across a part passes it there; the
+    /// near parts out of a wire's reach are not asked at every step, with the same result; a jolt of one step does not let a
+    /// carried wire go; and a part behind a wall of the wire's own body does not keep it stepped.
+    /// </summary>
+    public class OpenModelWireTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public OpenModelWireTests(ITestOutputHelper output) => _out = output;
+
+        /// <summary>60 × 40 × 30 mm tray with 2.5 mm walls, opening up, bottom at z = 0 (metres); <paramref name="open"/>: one triangle left out, so not watertight.</summary>
+        private static MeshModel Tray(bool open)
+        {
+            var m = PrimitiveBuilder.RoundedBox(60, 40, 30, 0, 1, false).Translate(new Vec3(0, 0, 15));
+            int top = Enumerable.Range(0, m.Faces.Count).First(f => m.FaceNormal(f).Z > 0.9);
+            MeshEdit.DeleteFaces(m, new[] { top });
+            MeshCut.Solidify(m, 2.5);
+            var mesh = m.ToMeshModel();
+            if (!open) return mesh;
+            var holed = mesh.Clone();
+            holed.Indices.RemoveRange(0, 3);
+            return holed;
+        }
+
+        private static RopeEnd On(SceneBody body, Vec3 world, Vec3 exit) =>
+            new RopeEnd { Body = body, Local = body.Orientation.InverseRotate(world - body.Position), Exit = body.Orientation.InverseRotate(exit) };
+
+        private (CableRope Rope, SceneBody Tray, PhysicsScene Scene, int Rested) InATray(bool open)
+        {
+            var s = new PhysicsScene { AirDensity = 0 };
+            var tray = s.AddBody(SceneBody.FromMesh("tray", Tray(open), null, 0.05, "pla", default, 32, concave: true));
+            tray.IsStatic = true;
+            // both plugs on the tray's floor, 40 mm apart; 70 mm of wire: its arch falls over and leans on a wall
+            var rope = new CableRope("w", On(tray, new Vec3(-0.02, 0, 0.004), Vec3.UnitZ), On(tray, new Vec3(0.02, 0, 0.004), Vec3.UnitZ), 0.07, 26)
+            {
+                InternalTo = new HashSet<SceneBody> { tray },
+            };
+            int rested = -1;
+            for (int i = 0; i < 4000; i++)
+            {
+                rope.Step(s, 1e-3, true);
+                s.Step(1e-3);
+                if (rested < 0 && (rope.Asleep || rope.CarriedNow)) rested = i + 1;
+            }
+
+            return (rope, tray, s, rested);
+        }
+
+        [Fact]
+        public void AWireInAnOpenModelsHollowLiesThereAsInTheClosedModels()
+        {
+            var open = InATray(true);
+            var closed = InATray(false);
+            Assert.True(open.Tray.HullOfOpenModel, "a model with a triangle left out is an open surface: bodies meet its hull");
+            Assert.Null(open.Tray.Pieces);
+            Assert.False(closed.Tray.HullOfOpenModel);
+            double r = open.Rope.Radius;
+            (double Low, double High, double Wide) Box(CableRope rope) => (rope.Points.Min(p => p.Z), rope.Points.Max(p => p.Z), rope.Points.Max(p => Math.Abs(p.Y)));
+            var o = Box(open.Rope);
+            var c = Box(closed.Rope);
+            _out.WriteLine($"open model: z {o.Low * 1000:F2} … {o.High * 1000:F2} mm, |y| ≤ {o.Wide * 1000:F2} mm, at rest from step {open.Rested}; closed: z {c.Low * 1000:F2} … {c.High * 1000:F2} mm, |y| ≤ {c.Wide * 1000:F2} mm, from step {closed.Rested}");
+            // inside the hollow: on the floor (2.5 mm), within the walls (17.5 mm inside), under the rim (30 mm): its hull's top is the rim
+            Assert.InRange(o.Low, 0.0025 + r - 0.0003, 0.0045);
+            Assert.True(o.High < 0.03, $"it stays in the hollow, under the rim ({o.High * 1000:F2} mm)");
+            Assert.True(o.Wide < 0.0175 - r + 0.0003, $"it stays within the walls ({o.Wide * 1000:F2} mm)");
+            Assert.Empty(open.Rope.Crossings(open.Scene));
+            Assert.True(open.Rested > 0, "it comes to rest");
+            // and as in the same tray drawn watertight (cut into its floor and walls)
+            Assert.InRange(o.Low - c.Low, -0.0005, 0.0005);
+            Assert.True(c.High < 0.03 && closed.Rested > 0);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AWireLiesOnAnOpenSheetWhicheverWayItFaces(bool faceUp)
+        {
+            // one face of a plate: a sheet 80 × 80 mm at z = 20 mm, its normal up or down
+            var m = PrimitiveBuilder.RoundedBox(80, 80, 2, 0, 1, false).Translate(new Vec3(0, 0, faceUp ? 19 : 21));
+            var others = Enumerable.Range(0, m.Faces.Count).Where(f => faceUp ? !(m.FaceNormal(f).Z > 0.9) : !(m.FaceNormal(f).Z < -0.9)).ToArray();
+            MeshEdit.DeleteFaces(m, others);
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            var sheet = s.AddBody(SceneBody.FromMesh("sheet", m.ToMeshModel(), null, 0.01, "pla"));
+            sheet.IsStatic = true;
+            Assert.True(sheet.HullOfOpenModel);
+            // hung from two points 30 mm over it, 60 mm apart, 140 mm long: it would sag 50 mm
+            var rope = new CableRope("w", new RopeEnd { Local = new Vec3(-0.03, 0, 0.05), Exit = -Vec3.UnitZ }, new RopeEnd { Local = new Vec3(0.03, 0, 0.05), Exit = -Vec3.UnitZ }, 0.14, 26);
+            for (int i = 0; i < 3000; i++)
+            {
+                rope.Step(s, 1e-3, true);
+                s.Step(1e-3);
+            }
+
+            double low = rope.Points.Min(p => p.Z);
+            _out.WriteLine($"sheet facing {(faceUp ? "up" : "down")}: the wire's lowest bit at {low * 1000:F2} mm (the sheet at 20, its radius {rope.Radius * 1000:F2})");
+            Assert.InRange(low, 0.02 + rope.Radius - 0.0004, 0.02 + rope.Radius + 0.002);
+        }
+
+        [Fact]
+        public void AWireLaidAcrossAWallPassesItThereAndRests()
+        {
+            (CableRope Rope, PhysicsScene Scene, int Rested) Run(bool passages)
+            {
+                var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                // a wall with no way round it for a wire this short
+                var wall = s.AddBody(SceneBody.Box("wall", new Vec3(0.2, 0.002, 0.2), 1, new Vec3(0, 0, 0.05)));
+                wall.IsStatic = true;
+                var rope = new CableRope("w", new RopeEnd { Local = new Vec3(0, -0.02, 0.05), Exit = Vec3.UnitY }, new RopeEnd { Local = new Vec3(0, 0.02, 0.05), Exit = -Vec3.UnitY }, 0.06, 26);
+                if (passages) rope.OpenPassages(s);
+                int rested = -1;
+                for (int i = 0; i < 3000; i++)
+                {
+                    rope.Step(s, 1e-3, true);
+                    s.Step(1e-3);
+                    if (rested < 0 && rope.Asleep) rested = i + 1;
+                }
+
+                return (rope, s, rested);
+            }
+
+            var through = Run(true);
+            var pushed = Run(false);
+            _out.WriteLine($"with its passage: {through.Rope.Passages} bits pass the wall, asleep from step {through.Rested}; without: asleep from step {pushed.Rested}, {pushed.Rope.MaxPenetration * 1000:F2} mm in the wall");
+            Assert.InRange(through.Rope.Passages, 2, 4);
+            Assert.True(through.Rested > 0, "it hangs through the wall and comes to rest");
+            // the bits that do not pass stay on their own side of the wall, a radius clear of it
+            var points = through.Rope.Points;
+            for (int i = 0; i < points.Count; i++)
+            {
+                if (Math.Abs(points[i].Y) < 0.001 + through.Rope.Radius) Assert.True(through.Rope.PassesAt(i), $"bit {i} at y = {points[i].Y * 1000:F2} mm is in the wall without a passage");
+            }
+        }
+
+        /// <summary>
+        /// [uzak-govde] A wire sliding over a tube that moves under it, among blocks that are near by their spheres and out of its
+        /// reach: left out for the bits they cannot meet, it lies bit for bit where it lies when each is asked at every pass.
+        /// </summary>
+        [Fact]
+        public void AWireAmongPartsOutOfItsReachLiesAlikeLeavingThemOut()
+        {
+            (Vec3[] Points, int LeftOut, int All) Run(bool keep)
+            {
+                CableRope.KeepFar = keep;
+                try
+                {
+                    var s = new PhysicsScene();
+                    var tube = SceneBody.FromMesh("tube", PrimitiveBuilder.Tube(20, 15, 50, 32).Translate(new Vec3(0, 0, 25)).ToMeshModel(), null, 0.05, "pla", default, 32, concave: true);
+                    s.AddBody(tube);
+                    tube.Velocity = new Vec3(0.03, 0.01, 0);
+                    for (int k = 0; k < 6; k++)
+                    {
+                        var block = s.AddBody(SceneBody.Box("block" + k, new Vec3(0.02, 0.02, 0.02), 0.01, new Vec3(-0.05 + 0.02 * k, k % 2 == 0 ? 0.045 : -0.04, 0.09)));
+                        block.IsStatic = true;
+                    }
+
+                    var rope = new CableRope("w", new RopeEnd { Local = new Vec3(-0.06, 0, 0.07), Exit = -Vec3.UnitZ }, new RopeEnd { Local = new Vec3(0.06, 0.01, 0.07), Exit = -Vec3.UnitZ }, 0.2, 24);
+                    int left = 0, all = 0;
+                    for (int i = 0; i < 1500; i++)
+                    {
+                        rope.Step(s, 1e-3, true);
+                        s.Step(1e-3);
+                        left += rope.FarBits.Far;
+                        all += rope.FarBits.All;
+                    }
+
+                    return (rope.Points.ToArray(), left, all);
+                }
+                finally
+                {
+                    CableRope.KeepFar = true;
+                }
+            }
+
+            var kept = Run(true);
+            var asked = Run(false);
+            _out.WriteLine($"left out {kept.LeftOut} of {kept.All} meetings of a bit and a near part ({100.0 * kept.LeftOut / Math.Max(1, kept.All):F0} %); lowest bit {kept.Points.Min(p => p.Z) * 1000:F1} mm");
+            Assert.Equal(asked.Points, kept.Points);   // bit for bit
+            Assert.Equal(0, asked.LeftOut);
+            Assert.True(kept.LeftOut > kept.All / 2, $"most meetings are left out ({kept.LeftOut} of {kept.All})");
+            Assert.True(kept.Points.Min(p => p.Z) < 0.06, "it lies on the tube");
+        }
+
+        /// <summary>
+        /// [uzak-govde] On a cart sped up at 12 m/s² to 10 m/s and then braked as hard, with blocks riding beside the wire: the
+        /// bits are where the wire's last step left them and the bodies a step on (a centimetre at that speed), so a bit is seen
+        /// from the cart, and asked about a block, as both stood then. Seen against where the bodies stand now, a block ahead of
+        /// the wire looked a centimetre farther than it was, was called out of reach, and the wire thrown forward by the braking
+        /// went through it.
+        /// </summary>
+        [Fact]
+        public void AWireOnACartAtSpeedLiesAlikeLeavingPartsOut()
+        {
+            (Vec3[] Points, double Speed, int LeftOut, int All, int Across) Run(bool keep)
+            {
+                CableRope.KeepFar = keep;
+                try
+                {
+                    var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                    var cart = s.AddBody(SceneBody.Box("cart", new Vec3(0.4, 0.2, 0.06), 0.5, new Vec3(0, 0, 0.03)));
+                    var riders = new List<SceneBody> { cart };
+                    // blocks the wire is thrown against, 6 mm behind and 6 mm ahead of its line, and others farther off
+                    foreach (var at in new[] { new Vec3(0.134, 0, 0.07), new Vec3(0.166, 0, 0.07), new Vec3(0.1, 0.05, 0.07), new Vec3(0.1, -0.05, 0.07), new Vec3(0.2, 0.04, 0.075) })
+                        riders.Add(s.AddBody(SceneBody.Box("block" + riders.Count, new Vec3(0.02, 0.02, 0.02), 0.01, at)));
+                    var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.15, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.15, 0.06, 0.03) }, 0.16, 26)
+                    {
+                        InternalTo = new HashSet<SceneBody> { cart },
+                    };
+                    int left = 0, all = 0;
+                    double fastest = 0;
+                    for (int i = 0; i < 1250; i++)
+                    {
+                        // every rider held against its weight and sped up, then braked, alike: nothing but the wire moves on the cart
+                        foreach (var b in riders) b.AddForce((new Vec3(i < 850 ? 12 : -12, 0, 0) - s.Gravity) * b.Mass);
+                        fastest = Math.Max(fastest, cart.Velocity.X);
+                        s.Step(1e-3);
+                        rope.Step(s, 1e-3, true);
+                        left += rope.FarBits.Far;
+                        all += rope.FarBits.All;
+                    }
+
+                    return (rope.Points.Select(p => p - cart.Position).ToArray(), fastest, left, all, rope.Crossings(s).Count);
+                }
+                finally
+                {
+                    CableRope.KeepFar = true;
+                }
+            }
+
+            var kept = Run(true);
+            var asked = Run(false);
+            _out.WriteLine($"cart up to {kept.Speed:F1} m/s; left out {kept.LeftOut} of {kept.All} meetings ({100.0 * kept.LeftOut / Math.Max(1, kept.All):F0} %); the wire reaches {kept.Points.Min(p => p.X) * 1000:F1} … {kept.Points.Max(p => p.X) * 1000:F1} mm along the cart");
+            Assert.True(kept.Speed > 9, $"the cart is at speed ({kept.Speed:F1} m/s)");
+            Assert.Equal(asked.Points, kept.Points);   // bit for bit
+            Assert.True(kept.LeftOut > 0, "parts are left out");
+            // thrown back onto the block behind it and then forward onto the one ahead, it has gone through neither
+            Assert.Equal(0, kept.Across);
+        }
+
+        private static (PhysicsScene Scene, SceneBody Cart, CableRope Rope) OnACart()
+        {
+            var scene = new PhysicsScene { AirDensity = 0 };
+            var cart = scene.AddBody(SceneBody.Box("cart", new Vec3(0.4, 0.2, 0.06), 0.5, new Vec3(0, 0, 0.03)));
+            var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.15, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.15, 0.06, 0.03) }, 0.125, 26)
+            {
+                InternalTo = new HashSet<SceneBody> { cart },
+            };
+            return (scene, cart, rope);
+        }
+
+        [Fact]
+        public void AJoltOfOneStepDoesNotLetACarriedWireGo()
+        {
+            var (scene, cart, rope) = OnACart();
+            for (int i = 0; i < 600; i++)
+            {
+                rope.Step(scene, 1e-3, true);
+                scene.Step(1e-3);
+            }
+
+            Assert.True(rope.CarriedNow, "at rest on its cart a loose wire is carried");
+            // 0.4 g for one millisecond and back: 4 mm/s it never has time to follow
+            int let = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                if (i == 10) cart.Velocity += new Vec3(0.004, 0, 0);
+                if (i == 11) cart.Velocity -= new Vec3(0.004, 0, 0);
+                rope.Step(scene, 1e-3, true);
+                scene.Step(1e-3);
+                if (!rope.CarriedNow) let++;
+            }
+
+            // a push that lasts does: 0.4 g for 0.2 s
+            int swung = 0;
+            for (int i = 0; i < 200; i++)
+            {
+                cart.AddForce(new Vec3(4.5, 0, 0));
+                rope.Step(scene, 1e-3, true);
+                scene.Step(1e-3);
+                if (!rope.CarriedNow) swung++;
+            }
+
+            _out.WriteLine($"a jolt of one step: stepped in {let} of 100 steps; a push of 0.4 g for 0.2 s: stepped in {swung} of 200");
+            Assert.Equal(0, let);
+            Assert.True(swung > 100, $"a lasting push lets it swing within the smoothing's 20 ms ({swung} of 200 steps)");
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void APartBehindAWallOfTheWiresOwnBodyDoesNotKeepItStepped(bool walls)
+        {
+            var (scene, cart, rope) = OnACart();
+            cart.IsStatic = true;   // (the posts and walls stand through its top: nothing here is to be pushed about)
+            double r = rope.Radius;
+            // two posts that are not the cart's, their faces 4.5 mm from the wire's line on either side: within the 5 mm a loose wire may swing
+            // (posts and walls reach from 10 mm under the cart's top, where the plugs are, to 60 mm over it)
+            foreach (int side in new[] { -1, 1 })
+            {
+                var post = scene.AddBody(SceneBody.Box("post" + side, new Vec3(0.01, 0.16, 0.08), 1, new Vec3(0.15 + side * (0.0045 + 0.005), 0, 0.09)));
+                post.IsStatic = true;
+                if (!walls) continue;
+                // and, between the wire and each post, a wall of the cart's own: 1 mm thick, its face 1.5 mm from the wire's line
+                var wall = scene.AddBody(SceneBody.Box("wall" + side, new Vec3(0.001, 0.16, 0.08), 0.01, new Vec3(0.15 + side * (0.0015 + 0.0005), 0, 0.09)));
+                wall.IsStatic = true;
+                rope.InternalTo!.Add(wall);
+            }
+
+            for (int i = 0; i < 1500; i++)
+            {
+                rope.Step(scene, 1e-3, true);
+                scene.Step(1e-3);
+            }
+
+            bool free = rope.OnlyItsBodyInReach(scene);
+            double aside = rope.Points.Max(p => Math.Abs(p.X - 0.15));
+            _out.WriteLine($"{(walls ? "walls of its own body between it and the posts" : "posts with nothing between")}: nothing else in its reach: {free} (wire radius {r * 1000:F2} mm, at most {aside * 1000:F2} mm off its line)");
+            Assert.True(aside < 0.0045 - r, "it has not come to lean on a post");
+            Assert.Equal(walls, free);
+        }
+    }
+}

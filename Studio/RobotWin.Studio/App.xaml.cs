@@ -767,6 +767,18 @@ namespace RobotWin.Studio
             window.ShowInTaskbar = false;
             window.Show();
             Perf.Start();
+            // [surus-olcum] ROBOTWIN_BENCH_DRIVE=1: the world's controllers driven through a cycle of eight simulated seconds (full
+            // throttle, half throttle turning right, then left, then let go), so the running figures are a drive's, not a parked car's
+            if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_DRIVE") == "1")
+            {
+                World.WorldSession.BenchDrive = (t, pad) =>
+                {
+                    double s = t % 8;
+                    pad.Throttle = s < 2 ? 1023 : s < 6 ? 500 : 0;
+                    pad.AxisX = s >= 2 && s < 4 ? 480 : s >= 4 && s < 6 ? -480 : 0;
+                };
+            }
+
             // --bench-filter id1,id2: only these templates (quick A/B runs between versions).
             var only = Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-filter").Skip(1).FirstOrDefault()?.Split(',');
             var templates = Examples.WorldTemplates.All.Where(t => only == null || only.Contains(t.Id)).ToList();
@@ -794,6 +806,7 @@ namespace RobotWin.Studio
             double warmup = double.TryParse(Environment.GetCommandLineArgs().SkipWhile(a => a != "--bench-warmup").Skip(1).FirstOrDefault(), NumberStyles.Float, CultureInfo.InvariantCulture, out double wu) ? Math.Max(0, wu) : 0.5;
             double runStart = 0;
             double simStart = 0;   // [perf] simulated time when the running measurement began
+            double topSpeed = 0;   // [surus-olcum] the fastest any body went while it was measured
             (int G0, int G1, int G2, TimeSpan Pause) gcMark = default;   // [per-kilit] the collector's counts when it began
             // The log is written as it grows, with the step under way last: a run that hangs or is stopped still says
             // what it measured and where it stopped.
@@ -840,6 +853,7 @@ namespace RobotWin.Studio
                         window.DockForBench();   // [yuk-formul] ROBOTWIN_DOCK=loads: with the timeline open
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_STUDIO") == "1") window.StudioForBench(true);
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TERRAIN") == "1") window.TerrainForBench();
+                        if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_BESIDE") == "1") window.BesideForBench();   // [surus-olcum]
                         Write($"{templates[index].Id,-14} durgun ölçülüyor…");
                         phase = 1;
                         phaseStart = DateTime.Now;
@@ -911,6 +925,7 @@ namespace RobotWin.Studio
                         break;
                     case 2 when elapsed <= secs:
                         window.GiveWorldControl();   // [akicilik-olcum] a control ten times a second, wherever its frame is
+                        topSpeed = Math.Max(topSpeed, window.WorldTopSpeed);
                         break;
                     case 2:
                         // [perf] How much of real time the run kept up with, and whether it ran on the simulation thread.
@@ -930,6 +945,8 @@ namespace RobotWin.Studio
                         run["gc_longest_ms"] = Math.Round(Perf.LongestPauseMs, 2);
                         figures[templates[index].Id]!["run"] = run;
                         log.AppendLine($"{string.Empty,-14} simülasyon ×{pace.ToString("0.00", CultureInfo.InvariantCulture)} gerçek zaman ({where})");
+                        if (World.WorldSession.BenchDrive != null) log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} sürüş      en hızlı gövde {1:F2} m/s", string.Empty, topSpeed));
+                        topSpeed = 0;
                         log.AppendLine($"{string.Empty,-14} çözücüler  {window.WorldSolverProfile}");   // [bigscene] which one holds it back
                         log.AppendLine($"{string.Empty,-14} kilit      {Simulation.SimThread.GateProfile()}");   // [per-kilit] what the UI's hold on the gate costs
                         log.AppendLine($"{string.Empty,-14} tutan      {Simulation.SimThread.GateHolders()}");   // [per-kilit] and what held it

@@ -193,7 +193,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double best = maxDistance;
             int bestTri = -1;
             double bu = 0, bv = 0;
-            var stack = new int[2 * _depth + 4];
+            Span<int> stack = stackalloc int[2 * _depth + 4];   // [perf] asked a million times a second by wires: not from the heap
             int sp = 0;
             stack[sp++] = 0;
             while (sp > 0)
@@ -264,7 +264,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_nodes == 0) return false;
             double best2 = maxDistance * maxDistance;
             int bestTri = -1;
-            var stack = new int[2 * _depth + 4];
+            Span<int> stack = stackalloc int[2 * _depth + 4];   // [perf] asked a million times a second by wires: not from the heap
             int sp = 0;
             stack[sp++] = 0;
             while (sp > 0)
