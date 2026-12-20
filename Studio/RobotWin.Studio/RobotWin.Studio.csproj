@@ -24,8 +24,14 @@
 
   <ItemGroup>
     <!-- The GC compacts the large-object heap when it fragments: an analysis's many large arrays (a stress solve's matrices on
-         every core) left gigabytes of free room behind; a mini-drone stress render peaked at 4.9 GB, 2.2 GB with this. -->
-    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+         every core) left gigabytes of free room behind; a mini-drone stress render peaked at 4.9 GB, 2.2 GB with this.
+         [basta-topla] At 5, not 9. The setting does two things in the collector: it caps the old generation's and the large
+         objects' growth before a full pass (5.6 % of their size at 9, 50 % at 5), and it makes that pass a blocking, moving
+         one once the holes pass a share of the heap (10 % at 9, 50 % at 5). At 9 a driven car had a full pass every 10 to
+         15 s and one of them stopped every thread for 60 to 95 ms (18 % of holes: what the first seconds of a run leave
+         among the large objects); at 5 a minute's drive has no full pass at all. A 20 s stress analysis of the mini-drone
+         peaks at 4.5 GB instead of 4.0 (5.9 GB without the setting), in the same time. The headless tool keeps 9. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <!-- [akicilik-olcum] The code a run leans on is compiled for speed as soon as it is seen to be hot, not once nothing new has
          started for 100 ms: a world's first seconds took 0.5 to 0.3 s of computing a simulated second, 0.28 to 0.15 with this. -->
     <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />

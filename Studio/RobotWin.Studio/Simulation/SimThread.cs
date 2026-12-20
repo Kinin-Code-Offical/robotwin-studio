@@ -118,12 +118,15 @@ namespace RobotWin.Studio.Simulation
                 {
                     // [per-kilit] the longest piece of work the UI thread did, drawing included: a long frame that no
                     // section and no hold explains is one of these
-                    long took = Stopwatch.GetTimestamp() - _opStarts.Pop();
+                    long began = _opStarts.Pop(), took = Stopwatch.GetTimestamp() - began;
                     if (_opStarts.Count == 0 && took > _longestOp)
                     {
                         _longestOp = took;
                         _longestOpName = Describe(e.Operation);
                     }
+
+                    // [takilma-nedeni] and each piece of a fifth of a millisecond and more, for the late frames to be put down to one
+                    if (_opStarts.Count == 0 && took > Stopwatch.Frequency / 5000 && LongWork.Count < 200000) LongWork.Add((began, took, Describe(e.Operation)));
                 }
 
                 if (Handles(e.Operation)) Busy(ref _operations, -1);
@@ -135,6 +138,12 @@ namespace RobotWin.Studio.Simulation
             };
             InputManager.Current.PostNotifyInput += (_, _) => Busy(ref _inputs, -1);
         }
+
+        /// <summary>
+        /// [takilma-nedeni] The UI thread's pieces of work of 0.2 ms and more since <see cref="MarkGate"/>: when each began and
+        /// how long it took (Stopwatch ticks) and what it ran. Written and read on the UI thread.
+        /// </summary>
+        internal static readonly List<(long Began, long Took, string What)> LongWork = new List<(long, long, string)>();
 
         /// <summary>[per-kilit] What a held operation runs: a timer's handler, or the posted delegate (its priority first).</summary>
         private static string Describe(DispatcherOperation op)
@@ -314,6 +323,7 @@ namespace RobotWin.Studio.Simulation
         {
             _profiling = true;
             _opStarts.Clear();
+            LongWork.Clear();
             _longestOp = 0;
             _longestOpName = null;
             lock (Holders) Holders.Clear();

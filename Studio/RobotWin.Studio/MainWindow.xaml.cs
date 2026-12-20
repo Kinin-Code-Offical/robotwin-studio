@@ -165,7 +165,14 @@ namespace RobotWin.Studio
         public void StopWorldForBench() => _world.StopSimulation();
 
         /// <summary>[akicilik-olcum] The running world's frames traced: how evenly it moves and how soon a control shows.</summary>
-        public void BeginWorldTrace() => _world.Scene.Session!.BeginTrace();
+        public void BeginWorldTrace()
+        {
+            _world.Scene.Session!.BeginTrace();
+            _world.Scene.WatchFrames(true);   // [takilma-nedeni]
+        }
+
+        /// <summary>[takilma-nedeni] The traced frames that came late, by what made them late.</summary>
+        public string WorldHitches => _world.Scene.Hitches;
 
         public void GiveWorldControl() => _world.Scene.Session!.TraceControl();
 

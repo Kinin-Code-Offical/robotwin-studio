@@ -1716,6 +1716,7 @@ namespace RobotWin.Studio.World
                 using (_pulling || _stroking ? Simulation.SimThread.Hold() : Simulation.SimThread.HoldToRead())
                 {
                     long built = System.Diagnostics.Stopwatch.GetTimestamp();
+                    NoteFrame(built, (built - _sceneStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);   // [takilma-nedeni]
                     _inFrame = true;
                     try
                     {
@@ -1730,15 +1731,23 @@ namespace RobotWin.Studio.World
                     _sceneCost = (System.Diagnostics.Stopwatch.GetTimestamp() - built) / (double)System.Diagnostics.Stopwatch.Frequency;
                 }
 
+                long building = System.Diagnostics.Stopwatch.GetTimestamp();
                 Session?.FlushLog();   // [per-kilit] the log's lines the frame took, now that the simulation runs again
                 FrameBuild();   // [per-kilit] what was taken from the run is built while the simulation goes on
+                if (_frameCostsOn)
+                {
+                    _costHeld += _sceneCost * 1000;
+                    _costBuild += Ms(building);
+                }
             }
 
+            long drawing = System.Diagnostics.Stopwatch.GetTimestamp();
             GpuFrame();   // [render] our GPU renderer draws what the frame built (World/WorldScene.Gpu.cs)
             PlaceTechLabel();   // [technical] the label follows the camera
             PlaceJointMarks();   // [ui-montaj-baglanti] and the joints' marks
             PlaceLoadMarks();   // [yuk-cizelgesi] and what the timeline puts on the parts
             PlaceMeasure();   // [montaj-ortami] and the ruler's
+            if (_frameCostsOn) _costGpu += Ms(drawing);   // [takilma-nedeni]
             if (e is RenderingEventArgs shown) PanTraceFrame(shown.RenderingTime);   // [kamera-akis] the bench's evenness
         }
 
