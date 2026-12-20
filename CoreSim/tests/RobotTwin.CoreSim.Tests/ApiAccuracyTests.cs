@@ -104,6 +104,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((double)acc["rigid_bodies"]!["worst_joint_drift_m"]!, 0, 1e-4);   // the hinge's two anchors stay within 0.1 mm
             Assert.InRange((double)acc["energy"]!["unaccounted_share"]!, 0, 0.02);
             Assert.Equal(0, (int)acc["cables"]!["count"]!);
+            Assert.Empty(acc["cables"]!["stepped"]!.AsArray());   // [tel-neden] no wires: none stepped
 
             Ok(p, "sim.accuracy", "{\"reset\":true}");
             Assert.Equal(0.0, (double)Ok(p, "sim.accuracy")["circuit"]!["max_error_ratio"]!);

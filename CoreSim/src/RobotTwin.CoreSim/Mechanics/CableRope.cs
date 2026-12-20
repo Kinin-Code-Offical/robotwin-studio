@@ -862,6 +862,29 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool _carry, _frameSeen;
 
+        /// <summary>
+        /// [tel-neden] Why the wire is stepped and not carried with the body it lies in ("": it is carried, or asleep): its two
+        /// plugs are on parts that move against each other, a plug is out, it has not lain still yet, another part or the
+        /// ground is within its reach, or what it feels would swing it. Where a world with wiring runs slowly this names the
+        /// wires that cost the steps, and with <see cref="SteppedBy"/> the part that keeps one awake.
+        /// </summary>
+        public string SteppedBecause => _carry || _asleep ? string.Empty : _why;
+
+        /// <summary>[tel-neden] The part within the wire's reach that keeps it from being carried (null: none, or another reason).</summary>
+        public SceneBody? SteppedBy => _carry || _asleep || _why != WhyPart ? null : _whyBody;
+
+        /// <summary>
+        /// [tel-neden] How far that part's surface is from the wire's axis where it is nearest (m; negative: inside it), and how
+        /// far along the wire that is (0 at end A, 1 at end B). NaN with another reason.
+        /// </summary>
+        public (double Gap, double Along) SteppedGap => SteppedBy == null ? (double.NaN, double.NaN) : (_whyGap, _x.Length > 1 ? _whyBit / (double)(_x.Length - 1) : 0);
+
+        internal const string WhyTwoBodies = "two-bodies", WhyUnplugged = "unplugged", WhyMoving = "moving", WhyPart = "part-near", WhyGround = "ground-near", WhySwings = "swings";
+        private string _why = WhyMoving;
+        private SceneBody? _whyBody;
+        private double _whyGap;
+        private int _whyBit;
+
         /// <summary>[kablo-tasima] Whether the wire is carried with the rigid body it lies in, not stepped.</summary>
         internal bool CarriedNow => _carry;
         private double _relStill;
@@ -892,6 +915,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (InternalTo == null || frame == null || !A.Attached || !B.Attached)
             {
                 _carry = false;
+                _why = !A.Attached || !B.Attached ? WhyUnplugged : WhyTwoBodies;
                 return false;
             }
 
@@ -916,6 +940,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 _carry = false;
                 _relStill = 0;
+                if (swings) _why = WhySwings;   // (else OnlyFrameNear has said which part, or the ground)
                 return false;
             }
 
@@ -948,7 +973,14 @@ namespace RobotTwin.CoreSim.Mechanics
             _relStill = vmax < 1e-4 ? _relStill + dt : 0;   // under 1 cm/s
             // ([bagli-tasima] a tied wire is not waited for: its ties hold it where it was laid. Pressed between two parts of the
             // body it lies in, one never came to rest and was stepped for good, a tenth of a millisecond a step each)
-            if ((!HeldAlong && _relStill < 0.2) || !OnlyFrameNear(_scene!)) return;
+            if (!HeldAlong && _relStill < 0.2)
+            {
+                // (let go for a swing a moment ago: that stays the reason until it has lain still again)
+                if (_why != WhySwings || _relStill > 0) _why = WhyMoving;
+                return;
+            }
+
+            if (!OnlyFrameNear(_scene!)) return;
             _carry = true;
             _gRest = _gLocal;
             _carryX = frame.Position;
@@ -1005,13 +1037,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (A.Body != null && scene.RidesWith(A.Body, b)) continue;
                 var shape = b.WireShape!;
                 double reach = shape.BoundingRadius + clear;
-                foreach (var x in _x)
+                for (int i = 0; i < _x.Length; i++)
                 {
+                    var x = _x[i];
                     if ((x - b.Position).LengthSquared > reach * reach) continue;
                     if (!b.SignedDistanceSolid(shape, b.Orientation.InverseRotate(x - b.Position), clear, out double d, out var away) || d >= clear) continue;
                     // [siper] behind a wall of the wire's own body it cannot be reached: a wheel 4 mm from the leads that lie on
                     // the inside of its arch kept them stepped for the whole drive
                     if (d > 0 && Shielded(x, x - b.Orientation.Rotate(away) * d)) continue;
+                    _why = WhyPart;
+                    _whyBody = b;
+                    _whyGap = d;
+                    _whyBit = i;
                     return false;
                 }
             }
@@ -1022,7 +1059,12 @@ namespace RobotTwin.CoreSim.Mechanics
             // (the floor as any other part beside it: 5 mm clear. A centimetre was asked, and a wire on the floor pan of a 1:20 car,
             // 8 mm over the road with the pan between them, was never carried)
             foreach (var x in _x)
-                if (x.Z < scene.GroundHeight(x.X, x.Y) + clear) return false;
+            {
+                if (x.Z >= scene.GroundHeight(x.X, x.Y) + clear) continue;
+                _why = WhyGround;
+                return false;
+            }
+
             return true;
         }
 

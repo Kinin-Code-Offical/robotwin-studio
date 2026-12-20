@@ -370,5 +370,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(aside < 0.0045 - r, "it has not come to lean on a post");
             Assert.Equal(walls, free);
         }
+
+        /// <summary>
+        /// [tel-neden] A wire that is stepped says why. Not known to lie in one body, it says that; asleep on a cart that stands,
+        /// it is not stepped and says nothing. (Beside a part that is not its body's it names the part:
+        /// HeldJointTests.AWireBesideAHeldDoorIsCarriedWithItsCart.)
+        /// </summary>
+        [Fact]
+        public void AWireSaysWhyItIsStepped()
+        {
+            var (scene, cart, rope) = OnACart();
+            cart.IsStatic = true;
+            var loose = new CableRope("t", new RopeEnd { Body = cart, Local = new Vec3(0.05, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.05, 0.06, 0.03) }, 0.125, 26);
+            for (int i = 0; i < 50; i++)
+            {
+                loose.Step(scene, 1e-3, true);
+                rope.Step(scene, 1e-3, true);
+                scene.Step(1e-3);
+            }
+
+            Assert.Equal("two-bodies", loose.SteppedBecause);
+            Assert.Null(loose.SteppedBy);
+            Assert.Equal("moving", rope.SteppedBecause);   // laid a moment ago: it has not lain still yet
+            for (int i = 0; i < 1500; i++)
+            {
+                rope.Step(scene, 1e-3, true);
+                scene.Step(1e-3);
+            }
+
+            Assert.True(rope.Asleep || rope.CarriedNow);
+            Assert.Equal(string.Empty, rope.SteppedBecause);
+            Assert.True(double.IsNaN(rope.SteppedGap.Gap));
+        }
     }
 }

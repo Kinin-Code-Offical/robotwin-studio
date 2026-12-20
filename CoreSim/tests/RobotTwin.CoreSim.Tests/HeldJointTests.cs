@@ -89,14 +89,15 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [kablo-tasima] A wire lying 3 mm from a shut door inside a moving cart is carried with the cart while the door is held:
         /// the door moves with the cart as one body. Solved on its hinge every substep, the door counts as another part beside the
-        /// wire, and the wire is stepped.
+        /// wire, and the wire is stepped. [tel-neden] Stepped, the wire says why and names the door: how far its face is from the
+        /// wire's line, and where along the wire.
         /// </summary>
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
         public void AWireBesideAHeldDoorIsCarriedWithItsCart(bool hold)
         {
-            var (scene, cart, _, _) = Cart();
+            var (scene, cart, door, _) = Cart();
             scene.HoldJoints = hold;
             var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.15, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.15, 0.06, 0.03) }, 0.125, 26)
             {
@@ -110,6 +111,19 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             Assert.Equal(hold, rope.CarriedNow);
+            var (gap, along) = rope.SteppedGap;
+            _out.WriteLine($"door {(hold ? "held" : "on its hinge")}: stepped because \"{rope.SteppedBecause}\", by {rope.SteppedBy?.Id ?? "nothing"}, {gap * 1000:F2} mm at {along:F2} of its length");
+            if (hold)
+            {
+                Assert.Equal(string.Empty, rope.SteppedBecause);
+                Assert.Null(rope.SteppedBy);
+                return;
+            }
+
+            Assert.Equal("part-near", rope.SteppedBecause);
+            Assert.Same(door, rope.SteppedBy);
+            Assert.InRange(gap, 0.002, 0.004);   // the door's face 3 mm from the wire's line
+            Assert.InRange(along, 0.0, 1.0);
         }
     }
 }

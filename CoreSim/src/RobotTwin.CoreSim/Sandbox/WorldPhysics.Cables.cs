@@ -596,6 +596,26 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Points of a cable's rope from end A to end B (world), or null when it has none.</summary>
         public IReadOnlyList<Vec3>? CablePoints(string cableId) => (BodiesRunning ? RopeOf(cableId)?.Shown : RopeOf(cableId)?.Points) ?? CarriedPoints(cableId);
 
+        /// <summary>
+        /// [tel-neden] The cables whose wires are stepped now, each with why it is not carried with the body it lies in
+        /// (<see cref="CableRope.SteppedBecause"/>) and, where a part within its reach keeps it awake, that part's object, how
+        /// far its surface is from the wire's axis (m) and how far along the wire (0 at end A, 1 at end B).
+        /// A wire carried or asleep costs next to nothing; where a world with wiring runs slowly these are the ones that cost.
+        /// </summary>
+        public IReadOnlyList<(string Cable, string Because, string? By, double Gap, double Along)> CablesStepped()
+        {
+            var list = new List<(string, string, string?, double, double)>();
+            foreach (var c in _cables)
+            {
+                string why = c.Rope.SteppedBecause;
+                if (why.Length == 0) continue;
+                var (gap, along) = c.Rope.SteppedGap;
+                list.Add((c.Cable.Id, why, c.Rope.SteppedBy is { } part ? IdOfBody(part) : null, gap, along));
+            }
+
+            return list;
+        }
+
         /// <summary>[kare-kablo] The cables' wires as they lie now, into a state published for drawing.</summary>
         private void PublishCables(RenderState into)
         {

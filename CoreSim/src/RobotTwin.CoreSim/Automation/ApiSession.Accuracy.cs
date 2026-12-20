@@ -15,7 +15,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddAccuracyMethods()
         {
-            Add("sim.accuracy", "{reset?} → {circuit{max_error_ratio, max_local_error_v, error_rel_tol, error_abs_tol_v, error_abs_tol_following, error_abs_tol_branch, error_on_states, error_states, unknowns, rejected_steps, forced_steps, held_by[{unknown, rejected, slowed}]}, rigid_bodies{deepest_penetration_m, between, worst_joint_drift_m, joint, joint_drift_now_m}, cables{count, max_stretch, cable, max_penetration_m}, liquids[{id, max_compression, mean_density_error, compression_tolerance}], energy{unaccounted_share, worst_account, unaccounted_j}} — each solver's own error since the run began (or the last reset)", Accuracy);
+            Add("sim.accuracy", "{reset?} → {circuit{max_error_ratio, max_local_error_v, error_rel_tol, error_abs_tol_v, error_abs_tol_following, error_abs_tol_branch, error_on_states, error_states, unknowns, rejected_steps, forced_steps, held_by[{unknown, rejected, slowed}]}, rigid_bodies{deepest_penetration_m, between, worst_joint_drift_m, joint, joint_drift_now_m}, cables{count, max_stretch, cable, max_penetration_m, stepped[{cable, because, by, gap_m, along}]}, liquids[{id, max_compression, mean_density_error, compression_tolerance}], energy{unaccounted_share, worst_account, unaccounted_j}} — each solver's own error since the run began (or the last reset)", Accuracy);
         }
 
         private JsonNode Accuracy(JsonObject? p)
@@ -82,9 +82,14 @@ namespace RobotTwin.CoreSim.Automation
                     penetration = Math.Max(penetration, rope.MaxPenetration);
                 }
 
+                // [tel-neden] the wires that are stepped now and why each is not carried with its body (the ones that cost)
+                var stepped = new JsonArray();
+                foreach (var (cable, because, by, gap, along) in ph.CablesStepped())
+                    stepped.Add(new JsonObject { ["cable"] = cable, ["because"] = because, ["by"] = by, ["gap_m"] = by != null ? J.N(gap) : null, ["along"] = by != null ? J.N(along) : null });
                 result["cables"] = new JsonObject
                 {
                     ["count"] = ropes, ["max_stretch"] = J.N(stretch), ["cable"] = worstCable, ["max_penetration_m"] = J.N(penetration),
+                    ["stepped"] = stepped,
                 };
 
                 var liquids = new JsonArray();
