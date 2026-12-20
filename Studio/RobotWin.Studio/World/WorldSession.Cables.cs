@@ -40,9 +40,12 @@ namespace RobotWin.Studio.World
             }
         }
 
-        /// <summary>Rope points of a cable while simulating (null when stopped or without physics).</summary>
+        /// <summary>
+        /// Rope points of a cable while simulating, where its part is drawn (null when stopped or without physics).
+        /// [tel-duraklama] Paused, a frame draws the parts between their last two steps: the wire with them.
+        /// </summary>
         public IReadOnlyList<Vec3>? CablePoints(WorldCable cable) =>
-            State == SimState.Stopped ? null : Physics?.CablePoints(cable.Id);
+            State == SimState.Stopped ? null : Physics?.DrawnCablePoints(cable.Id);
 
         /// <summary>Whether each plug of a cable is still in its pin.</summary>
         public (bool A, bool B) PlugState(WorldCable cable) =>

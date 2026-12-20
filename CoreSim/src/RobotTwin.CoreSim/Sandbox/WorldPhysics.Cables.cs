@@ -622,27 +622,57 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var c in _cables)
             {
                 if (CablePoints(c.Cable.Id) is not { Count: > 1 } points) continue;
-                var copy = new Vec3[points.Count];
-                for (int i = 0; i < copy.Length; i++) copy[i] = points[i];
-                // The part its first end is plugged in is drawn between its last two steps (or ahead of the last), not where it
-                // stands: the wire goes with it, or it would lie up to a step's way off the part at every frame, each frame
-                // by another share (2 mm on a car at 4.4 m/s).
-                if (_items.TryGetValue(c.Cable.A.ObjectId, out var carrier) && carrier.Body is { } body && (!body.IsStatic || body.IsKinematic))
-                {
-                    var (at, turned) = DrawnBody(carrier);
-                    // [halat-yaninda] With ropes under way beside the circuit the wire read here is the one last shown, which
-                    // lies as the part stood before its last step (the ropes move against the bodies after each step of
-                    // theirs): taken from there, not from where the part stands now, a step on.
-                    var (stood, faced) = RopesRunning && carrier.HasPrev ? (carrier.PrevPosition, carrier.PrevOrientation) : (body.Position, body.Orientation);
-                    if (!at.Equals(stood) || !turned.Equals(faced))
-                    {
-                        var turn = turned * faced.Conjugate;
-                        for (int i = 0; i < copy.Length; i++) copy[i] = at + turn.Rotate(copy[i] - stood);
-                    }
-                }
-
-                into.Cables[c.Cable.Id] = copy;
+                into.Cables[c.Cable.Id] = Drawn(c, points);
             }
+        }
+
+        /// <summary>
+        /// [tel-duraklama] A cable's wire where a frame that reads the run itself draws it: with the part its first end is
+        /// plugged in, as that part is drawn (null without a rope). A paused world (or one run in the interface's frames) has
+        /// no published state: its parts were drawn between their last two steps and the wire where it lay after the last,
+        /// 3 to 4 mm off its plug on a car stopped at speed.
+        /// </summary>
+        public IReadOnlyList<Vec3>? DrawnCablePoints(string cableId)
+        {
+            var points = CablePoints(cableId);
+            if (points is not { Count: > 1 }) return points;
+            if (_cableById == null || _cableByIdCount != _cables.Count)
+            {
+                _cableById = new Dictionary<string, CableLink>(StringComparer.OrdinalIgnoreCase);
+                foreach (var c in _cables)
+                    if (!_cableById.ContainsKey(c.Cable.Id)) _cableById[c.Cable.Id] = c;
+                _cableByIdCount = _cables.Count;
+            }
+
+            return _cableById.TryGetValue(cableId, out var link) ? Drawn(link, points) : points;
+        }
+
+        private Dictionary<string, CableLink>? _cableById;
+        private int _cableByIdCount = -1;
+
+        /// <summary>A copy of a cable's wire moved with the part its first end is plugged in, from where that part stands to where it is drawn.</summary>
+        private Vec3[] Drawn(CableLink c, IReadOnlyList<Vec3> points)
+        {
+            var copy = new Vec3[points.Count];
+            for (int i = 0; i < copy.Length; i++) copy[i] = points[i];
+            // The part its first end is plugged in is drawn between its last two steps (or ahead of the last), not where it
+            // stands: the wire goes with it, or it would lie up to a step's way off the part at every frame, each frame
+            // by another share (2 mm on a car at 4.4 m/s).
+            if (_items.TryGetValue(c.Cable.A.ObjectId, out var carrier) && carrier.Body is { } body && (!body.IsStatic || body.IsKinematic))
+            {
+                var (at, turned) = DrawnBody(carrier);
+                // [halat-yaninda] With ropes under way beside the circuit the wire read here is the one last shown, which
+                // lies as the part stood before its last step (the ropes move against the bodies after each step of
+                // theirs): taken from there, not from where the part stands now, a step on.
+                var (stood, faced) = RopesRunning && carrier.HasPrev ? (carrier.PrevPosition, carrier.PrevOrientation) : (body.Position, body.Orientation);
+                if (!at.Equals(stood) || !turned.Equals(faced))
+                {
+                    var turn = turned * faced.Conjugate;
+                    for (int i = 0; i < copy.Length; i++) copy[i] = at + turn.Rotate(copy[i] - stood);
+                }
+            }
+
+            return copy;
         }
 
         /// <summary>The rope of a cable, or null.</summary>

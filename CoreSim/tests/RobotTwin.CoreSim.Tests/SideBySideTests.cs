@@ -279,6 +279,47 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [tel-duraklama] A frame that reads the run itself (a paused world: nothing is published) draws each part between its
+        /// last two steps, and the wire plugged in it with it: seen from the part as it is drawn, the wire lies as it lies in
+        /// the part as it stands. Read as the run has it, a wire lay 3 to 4 mm off its plug on a car paused at speed.
+        /// </summary>
+        [Fact]
+        public void AWireReadByAFrameOfItsOwnGoesWithItsPart()
+        {
+            var w = WorldCatalog.Build("line-follower", PartLibrary.Default)!;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+            var p = r.Physics!;
+            foreach (var body in p.Scene.Bodies)
+                if (!body.IsStatic) body.Velocity += new Vec3(0.8, 0.3, 0);   // the robot shoved along its floor
+            for (int i = 0; i < 40; i++) p.Advance(0.0013, null);   // the last call ends part of the way through a step
+            int moving = 0;
+            double apart = 0, worst = 0, before = 0;
+            foreach (var c in w.Cables)
+            {
+                var lies = p.CablePoints(c.Id);
+                var drawnWire = p.DrawnCablePoints(c.Id);
+                if (lies == null || lies.Count < 2 || drawnWire == null) continue;
+                var stands = p.PoseOf(c.A.ObjectId);
+                var drawn = p.RenderPoseOf(c.A.ObjectId);
+                if (stands == null || drawn == null) continue;
+                double off = (stands.Value.Position - drawn.Value.Position).Length;
+                if (off < 1e-5) continue;
+                moving++;
+                apart = Math.Max(apart, off);
+                for (int i = 0; i < lies.Count; i++)
+                {
+                    var inStanding = stands.Value.Orientation.InverseRotate(lies[i] - stands.Value.Position);
+                    worst = Math.Max(worst, (drawn.Value.Orientation.InverseRotate(drawnWire[i] - drawn.Value.Position) - inStanding).Length);
+                    before = Math.Max(before, (drawn.Value.Orientation.InverseRotate(lies[i] - drawn.Value.Position) - inStanding).Length);
+                }
+            }
+
+            _out.WriteLine($"{moving} wires on parts drawn up to {apart * 1000:F3} mm from where they stand; seen from their parts they lie within {worst * 1e9:F3} nm ({before * 1e6:F1} µm read as the run has them)");
+            Assert.True(moving > 0, "a wire is plugged in a part that is drawn off where it stands");
+            Assert.True(worst < 1e-9, $"the wire goes with its part ({worst * 1e6:F3} µm off)");
+        }
+
+        /// <summary>
         /// [halat-yaninda] Published while the ropes are under way beside the circuit, a wire is the one last shown, which lies
         /// as its part stood a step ago: it is published with the part as that is drawn all the same. Seen from the part as it
         /// is drawn, every wire lies where it lay in the part when the run last stood whole, one step of the bodies before;
