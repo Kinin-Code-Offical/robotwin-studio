@@ -47,7 +47,7 @@ namespace RobotWin.Studio.Pages
             _sceneTreeShown = 0;   // [k16] set again as it is built
             TreePanel.Children.Clear();
             TreePanel.ContextMenu = null;
-            TreeSearch.ToolTip = Shell.Lang.T("Ada ya da türe göre arar; t: ile etikete, l: ile katmana göre süzer (t:robot, l:engeller)");
+            TreeSearch.ToolTip = Shell.Lang.T("Ad, tür · t:etiket · l:katman");
             BuildScenePalette();
         }
 

@@ -356,7 +356,20 @@ namespace RobotWin.Studio.Shell
             var sb = new StringBuilder("^");
             for (int i = 0; i < parts.Length; i++)
             {
-                sb.Append(string.Join(@"\s+", Gap.Split(parts[i]).Select(Regex.Escape)));   // a wide number leaves one space
+                var words = Gap.Split(parts[i]);
+                // A column that ends at a hole: its gap is two spaces or more, one only before a number (a wide number leaves
+                // one space). "Sol         {…}" took any text after "Sol " before: an object named "Sol sinyal arka" stood
+                // as "Left        sinyal arka".
+                bool column = i < parts.Length - 1 && words.Length > 1 && words[words.Length - 1].Length == 0;
+                if (column)
+                {
+                    sb.Append(string.Join(@"\s+", words.Take(words.Length - 1).Select(Regex.Escape))).Append(@"(?:\s{2,}|\s(?=[-+−]?[0-9]))");
+                }
+                else
+                {
+                    sb.Append(string.Join(@"\s+", words.Select(Regex.Escape)));   // a wide number leaves one space
+                }
+
                 if (i == parts.Length - 1) break;
                 // A hole stays a whole word: after "yol" it cannot begin with a letter, so "{…} yol{…}" leaves
                 // "yollarla" alone; before "una" it cannot end with one.
@@ -415,9 +428,29 @@ namespace RobotWin.Studio.Shell
         /// Name("Taban") stays "Renamed: Taban" (the status's parts are translated one by one, and "Taban" is also a word
         /// of the interface). The mark is a zero-width space on each side: it is not seen.
         /// </summary>
-        public static string Name(string name) => NameMark + name + NameMark;
+        public static string Name(string name) =>
+            name.Length > 1 && name[0] == NameMark && name[name.Length - 1] == NameMark ? name : NameMark + name + NameMark;
 
         private const char NameMark = '\u200B';
+
+        /// <summary>
+        /// [ad-butun] An object's name where a list shows it (the scene tree, a cable's ends, a part's connections): the
+        /// whole name in the language in use when the pack has it (a template's "Taban", "Duvar 2", "Kol 1"), as written
+        /// otherwise, and marked either way. No pattern reads words into a part of it: a lamp named "Sol sinyal arka"
+        /// stood as "Left        sinyal arka" in the tree, by a readout's "Sol         {…}".
+        /// </summary>
+        public static string ObjectName(string? name) => Name(NameText(name));
+
+        /// <summary>[ad-butun] <see cref="ObjectName"/> without the mark, to join into a text that is marked as a whole.</summary>
+        public static string NameText(string? name)
+        {
+            if (string.IsNullOrEmpty(name)) return string.Empty;
+            if (Current == "tr" || IsData(name)) return name;
+            if (Exact.TryGetValue(name, out var hit)) return hit;
+            // joined from texts the pack has word for word, or a pattern whose holes took numbers or texts read whole
+            // themselves ("Kol {…}" and "Kol 1"; "Kanatçık {…} ({…})" and "Kanatçık 1 (3 mm kontrplak)")
+            return ExactParts(name) ?? ByPattern(name, true) ?? name;
+        }
 
         /// <summary>
         /// A file's name: data, never words ("Kol 1.rwmodel" stood as "Arm 1.rwmodel" in a status). Not a text joined from
@@ -530,31 +563,7 @@ namespace RobotWin.Studio.Shell
             }
             else
             {
-                // a name the user gave at either end ("Kol 1 ← M1 · horn"): no pattern whose words fall inside it ("Kol {…}")
-                int headName = UserNameAt(text, true), tailName = UserNameAt(text, false);
-                foreach (var pat in Patterns)
-                {
-                    if (headName > 0 && pat.Prefix.Length > 0 && pat.Prefix.Length <= headName) continue;
-                    if (tailName > 0 && pat.Suffix.Length > 0 && pat.Suffix.Length <= tailName) continue;
-                    // Most patterns are ruled out by their own text before the expression runs (canvases draw live values).
-                    if (!text.StartsWith(pat.Prefix, StringComparison.Ordinal) || !text.EndsWith(pat.Suffix, StringComparison.Ordinal)
-                        || text.IndexOf(pat.Anchor, StringComparison.Ordinal) < 0) continue;
-                    var m = pat.Key.Match(text);
-                    if (!m.Success) continue;
-                    string value = pat.Value;
-                    // The parts are translated too ("Durum: Hazır"); each is shorter than the text, so this ends.
-                    var args = m.Groups.Cast<Group>().Skip(1).Select(g => (object)(g.Value.Length < text.Length ? T(g.Value) : g.Value)).ToArray();
-                    try
-                    {
-                        result = string.Format(System.Globalization.CultureInfo.InvariantCulture, value, args);
-                    }
-                    catch (FormatException)
-                    {
-                        result = text;   // a pack's value with a stray brace: the text stays as it was
-                    }
-
-                    break;
-                }
+                result = ByPattern(text, false) ?? text;
 
                 // Texts the interface joins from parts ("Bantlı Konveyör · sabit", "Durum: Hazır", "A → B"): each part
                 // on its own when the whole has no translation.
@@ -573,6 +582,50 @@ namespace RobotWin.Studio.Shell
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// The text by the first pattern that takes it, null when none does. With <paramref name="whole"/> only a pattern
+        /// counts whose every hole took a number or a text the pack reads whole itself (an object's name: "Kol 1" by
+        /// "Kol {…}", never "Sol sinyal arka" by "Sol {…}", which would leave "sinyal arka" beside a translated word).
+        /// </summary>
+        private static string? ByPattern(string text, bool whole)
+        {
+            // a name the user gave at either end ("Kol 1 ← M1 · horn"): no pattern whose words fall inside it ("Kol {…}")
+            int headName = UserNameAt(text, true), tailName = UserNameAt(text, false);
+            foreach (var pat in Patterns)
+            {
+                if (headName > 0 && pat.Prefix.Length > 0 && pat.Prefix.Length <= headName) continue;
+                if (tailName > 0 && pat.Suffix.Length > 0 && pat.Suffix.Length <= tailName) continue;
+                // Most patterns are ruled out by their own text before the expression runs (canvases draw live values).
+                if (!text.StartsWith(pat.Prefix, StringComparison.Ordinal) || !text.EndsWith(pat.Suffix, StringComparison.Ordinal)
+                    || text.IndexOf(pat.Anchor, StringComparison.Ordinal) < 0) continue;
+                var m = pat.Key.Match(text);
+                if (!m.Success) continue;
+                object[] args;
+                if (whole)
+                {
+                    var read = m.Groups.Cast<Group>().Skip(1).Select(g => g.Value).Select(v => (Was: v, Now: v.Any(char.IsLetter) && v.Length < text.Length ? NameText(v) : v)).ToList();
+                    if (read.Any(r => r.Was.Any(char.IsLetter) && r.Now == r.Was)) continue;
+                    args = read.Select(r => (object)r.Now).ToArray();
+                }
+                else
+                {
+                    // The parts are translated too ("Durum: Hazır"); each is shorter than the text, so this ends.
+                    args = m.Groups.Cast<Group>().Skip(1).Select(g => (object)(g.Value.Length < text.Length ? T(g.Value) : g.Value)).ToArray();
+                }
+
+                try
+                {
+                    return string.Format(System.Globalization.CultureInfo.InvariantCulture, pat.Value, args);
+                }
+                catch (FormatException)
+                {
+                    return text;   // a pack's value with a stray brace: the text stays as it was
+                }
+            }
+
+            return null;
         }
 
         /// <summary>A Turkish "%15" (after a space, a bracket, a sign or the start, never inside a word) and the number after it.</summary>

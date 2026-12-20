@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 
@@ -12,7 +13,9 @@ namespace RobotWin.Studio.Shell
     /// the 80 buttons a world's page shows, 57 had no name at all, and their tooltips went out as help text only. A button
     /// with no name of its own and no text for its content is named by its tooltip's first line, and follows it when it
     /// changes or is first given (a tab's close button, the record button, whose tooltips code sets later). In every
-    /// language: the language pass translates the tooltip, and the name with it.
+    /// language: the language pass translates the tooltip, and the name with it. A text box and a choice box likewise
+    /// (a world's page had four with no name: the two searches, the speed, the move step); a text box that shows a hint
+    /// when empty is named by that hint, its tooltip then being more than a name.
     /// </summary>
     internal static class ReaderNames
     {
@@ -29,6 +32,41 @@ namespace RobotWin.Studio.Shell
             _installed = true;
             EventManager.RegisterClassHandler(typeof(ButtonBase), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((s, _) => Name(s as ButtonBase)), true);
             EventManager.RegisterClassHandler(typeof(ButtonBase), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => Name(s as ButtonBase)), true);
+            foreach (var input in new[] { typeof(TextBoxBase), typeof(ComboBox) })
+            {
+                EventManager.RegisterClassHandler(input, FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((s, _) => NameInput(s as Control)), true);
+                EventManager.RegisterClassHandler(input, FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => NameInput(s as Control)), true);
+            }
+        }
+
+        /// <summary>
+        /// Names a text box by its hint (its Tag, shown in the empty box), one without a hint and a choice box by the
+        /// tooltip's first line, when it has no name of its own. One inside another control (a choice box's own text box) is left.
+        /// </summary>
+        internal static void NameInput(Control? input)
+        {
+            if (input == null || input.TemplatedParent is Control) return;   // (a row's own box, made by a data template, is named)
+            if (input.ReadLocalValue(AutomationProperties.NameProperty) != DependencyProperty.UnsetValue) return;   // named, or already following
+            if (AutomationProperties.GetLabeledBy(input) != null) return;
+            var both = new MultiBinding { Mode = BindingMode.OneWay, Converter = TipOrHint.Only };
+            both.Bindings.Add(new Binding { Source = input, Path = new PropertyPath(FrameworkElement.ToolTipProperty), Mode = BindingMode.OneWay });
+            // (a choice box's Tag is no hint: code keeps what it likes there)
+            if (input is TextBoxBase) both.Bindings.Add(new Binding { Source = input, Path = new PropertyPath(FrameworkElement.TagProperty), Mode = BindingMode.OneWay });
+            input.SetBinding(AutomationProperties.NameProperty, both);
+        }
+
+        /// <summary>The hint in the language shown when there is one, else the tooltip's first line; nothing when neither is words.</summary>
+        private sealed class TipOrHint : IMultiValueConverter
+        {
+            public static readonly TipOrHint Only = new TipOrHint();
+
+            public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+            {
+                if (values.Length > 1 && values[1] is string hint && hint.Length > 0) return Lang.T(hint);
+                return values.Length > 0 && values[0] is string tip ? Words.Only.Convert(tip, targetType, parameter, culture) : string.Empty;
+            }
+
+            public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => Array.Empty<object>();
         }
 
         /// <summary>Names the button by its tooltip when it has neither a name nor words (does nothing otherwise).</summary>

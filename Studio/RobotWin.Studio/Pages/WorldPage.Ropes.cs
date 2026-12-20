@@ -73,12 +73,13 @@ namespace RobotWin.Studio.Pages
             if (world.Ropes is not { Count: > 0 } ropes || !Section("§ropes", "İpler", ropes.Count)) return;
             foreach (var r in ropes.Take(200))
             {
-                string End(WorldRopeEnd e) => string.IsNullOrEmpty(e.ObjectId) ? Shell.Lang.T("zemin") : world.Find(e.ObjectId)?.Name ?? "?";
+                string Named(string objectId) => world.Find(objectId) is { } o ? Shell.Lang.ObjectName(o.Name) : "?";   // [ad-butun]
+                string End(WorldRopeEnd e) => string.IsNullOrEmpty(e.ObjectId) ? Shell.Lang.T("zemin") : Named(e.ObjectId);
                 var way = new List<string> { End(r.A) };
-                way.AddRange(r.Wraps.Select(w => world.Find(w.ObjectId)?.Name ?? "?"));
+                way.AddRange(r.Wraps.Select(w => Named(w.ObjectId)));
                 way.Add(End(r.B));
                 string id = r.Id;
-                TreePanel.Children.Add(TreeRow(0, Kind.Rope, r.Name, string.Join(" → ", way), false, false, null, null, () => PickRope(id), null,
+                TreePanel.Children.Add(TreeRow(0, Kind.Rope, Shell.Lang.ObjectName(r.Name), string.Join(" → ", way), false, false, null, null, () => PickRope(id), null,
                     string.Equals(_ropePick, id, StringComparison.OrdinalIgnoreCase)));
             }
         }

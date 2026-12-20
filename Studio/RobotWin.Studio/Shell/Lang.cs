@@ -92,7 +92,8 @@ namespace RobotWin.Studio.Shell
             // A button's tooltip that a style or code changes later (a tab's close button once its document has changes) is
             // read by a screen reader as it stands, opened or not: it is watched like a text.
             // (one that has none yet, too: the record button's is set by code after it is loaded)
-            if (e is System.Windows.Controls.Primitives.ButtonBase) FollowTip(e);
+            // (a text box's and a choice box's too: they are named by their tooltips as an icon's button is)
+            if (e is System.Windows.Controls.Primitives.ButtonBase || e is System.Windows.Controls.Primitives.TextBoxBase || e is ComboBox) FollowTip(e);
         }
 
         private static readonly DependencyProperty TipWatchProperty = DependencyProperty.RegisterAttached("LangTipWatch", typeof(Watch), typeof(Lang));

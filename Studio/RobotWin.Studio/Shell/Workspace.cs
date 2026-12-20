@@ -168,6 +168,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>[tabs] The name on the tab (the unsaved state is a dot of its own, not part of the name).</summary>
         public string TabTitle => BaseTitle + TitleSuffix;
 
+        /// <summary>[okuyucu-adi] What a screen reader says of the tab: its title as the tab shows it (the class's name went out before).</summary>
+        public override string ToString() => Lang.T(TabTitle);
+
         /// <summary>[tabs] The tab's tooltip: name, kind, file and state.</summary>
         public string TabToolTip
         {

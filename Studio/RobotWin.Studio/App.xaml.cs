@@ -1405,10 +1405,22 @@ namespace RobotWin.Studio
                     Shell.Lang.Translate(late);
                     late.ToolTip = "Kapat (Ctrl+W)\nKaydedilmemiş değişiklikler var";
                     string lateName = System.Windows.Automation.AutomationProperties.GetName(late);
+                    // a choice box is named by its tooltip, a text box with no tooltip by the hint its empty box shows
+                    var speed = new System.Windows.Controls.ComboBox { ToolTip = "Simülasyon hızı" };
+                    Shell.ReaderNames.NameInput(speed);
+                    Shell.Lang.Translate(speed);
+                    string speedName = System.Windows.Automation.AutomationProperties.GetName(speed);
+                    var search = new System.Windows.Controls.TextBox { Tag = "Sahnede ara" };
+                    Shell.ReaderNames.NameInput(search);
+                    Shell.Lang.Translate(search);
+                    string searchName = System.Windows.Automation.AutomationProperties.GetName(search);
+                    // a tab's item says its title, not its class
+                    string tabName = new Shell.OpenDocument(Shell.DocumentKind.World).ToString() ?? string.Empty;
                     bool readerOk = said == "Draw a cable" && (tool.ToolTip as string) == said
                         && first == "Close (Ctrl+W)" && then == "There are unsaved changes · Close (Ctrl+W)" && (icon.ToolTip as string) == then
-                        && lateName == "Close (Ctrl+W)";
-                    log.AppendLine($"reader-names    \"Kablo çek\" -> \"{said}\"; icon \"{first}\" -> \"{then}\"; late \"{lateName}\" {(readerOk ? "OK" : "FAIL")}");
+                        && lateName == "Close (Ctrl+W)" && speedName == "Simulation speed" && searchName == "Search the scene"
+                        && tabName.Length > 0 && !tabName.Contains("OpenDocument");
+                    log.AppendLine($"reader-names    \"Kablo çek\" -> \"{said}\"; icon \"{first}\" -> \"{then}\"; late \"{lateName}\"; inputs \"{speedName}\", \"{searchName}\"; tab \"{tabName}\" {(readerOk ? "OK" : "FAIL")}");
                     if (!readerOk) failures++;
                 }
                 catch (Exception exn)

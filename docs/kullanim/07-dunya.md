@@ -205,7 +205,7 @@ Herhangi bir gövdeye denetçide **Bileşen ekle → Kurtarma paraşütü** ile 
 
 ### Etiket ve katman
 
-Denetçide nesnenin adının altında **Etiket** ve **Katman** vardır. Etiket parçanın ne olduğunu betiklere ve aramalara söyleyen bir sözcüktür (engel, hedef); listeden seçilir ya da **Etiket ekle…** ile yazılır. Katman çarpışmalar için bir gruptur: **Katman ekle…** yeni bir katmana ad verir (31'e kadar), **Çarpışma matrisi…** katman çarpışma matrisini açar. Matriste işareti kaldırılan iki katmanın parçaları birbirinin içinden geçer; zemin, arazi ve kablolar her zaman çarpışır. Değişiklik seçili bütün nesnelere uygulanır ve çalıştırmada etkilidir.
+Denetçide nesnenin adının altında **Etiket** ve **Katman** vardır. Etiket parçanın ne olduğunu betiklere ve aramalara söyleyen bir sözcüktür (engel, hedef); listeden seçilir ya da **Etiket ekle…** ile yazılır. Katman çarpışmalar için bir gruptur: **Katman ekle…** yeni bir katmana ad verir (31'e kadar), **Çarpışma matrisi…** katman çarpışma matrisini açar. Matriste işareti kaldırılan iki katmanın parçaları birbirinin içinden geçer; zemin, arazi ve kablolar her zaman çarpışır. Değişiklik seçili bütün nesnelere uygulanır ve çalıştırmada etkilidir. Sahne ağacının araması nesneleri ada ya da türe göre bulur; sözcüğün önündeki `t:` etikete, `l:` katmana göre süzer (`t:engel`, `l:duvarlar`).
 
 Eklemlerle birbirine bağlı parçalar, en çok iki eklem uzaktaysa birbirine çarpmaz; daha uzaktakiler gerçekteki gibi çarpışır. Bir montajın parçalarının hiçbirinin birbirine çarpmaması isteniyorsa, montajdaki herhangi bir parçanın **Fizik** bölümünde **Montaj kendine çarpmasın** açılır. Montajın zemin, duvar ve öteki nesnelerle çarpışması sürer.
 

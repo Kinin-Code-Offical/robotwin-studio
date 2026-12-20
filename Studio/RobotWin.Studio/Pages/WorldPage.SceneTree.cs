@@ -165,7 +165,7 @@ namespace RobotWin.Studio.Pages
                     // the port by its name ("Servo kolu"), not its key ("horn")
                     string port = string.IsNullOrEmpty(j.PortB) ? string.Empty
                         : " · " + (b != null && Scene.PortOf(b.Id) is { } pf && pf.Name == j.PortB ? Shell.Lang.T(pf.Label) : j.PortB);
-                    string on = b != null ? Shell.Lang.Name(b.Name) + port : Shell.Lang.T("zemin");
+                    string on = b != null ? Shell.Lang.ObjectName(b.Name) + port : Shell.Lang.T("zemin");
                     string kind = j.Kind switch
                     {
                         WorldJointKind.Fixed when !string.IsNullOrEmpty(j.PortB) && b != null && Scene.PortOf(b.Id) != null => "tahrikli",   // on a turning shaft
@@ -176,7 +176,7 @@ namespace RobotWin.Studio.Pages
                         _ => "ayarlı"
                     };
                     string id = j.Id;
-                    var jointRow = TreeRow(0, Kind.Joint, $"{(a != null ? Shell.Lang.Name(a.Name) : "?")} ← {on}", kind, false, false, null, null, () =>
+                    var jointRow = TreeRow(0, Kind.Joint, $"{(a != null ? Shell.Lang.ObjectName(a.Name) : "?")} ← {on}", kind, false, false, null, null, () =>
                     {
                         Scene.Select(j.ObjectA);
                         Scene.HighlightJoint(id);
@@ -195,9 +195,9 @@ namespace RobotWin.Studio.Pages
                     var b = world.Find(c.B.ObjectId);
                     // [ui-review] a cable reads by what it joins ("Uno 5V → Omuz servosu V+"); a name made of ids
                     // ("O1:5V → O3:V+") goes under it with the gauge, a name the user gave stays on top
-                    string ends = $"{a?.Name ?? "?"} {c.A.Pin} → {b?.Name ?? "?"} {c.B.Pin}";
+                    string ends = CableEnds(a, c.A.Pin, b, c.B.Pin);   // [ad-butun] names and pins: nothing in it is read as words
                     bool ids = c.Name.Length == 0 || (c.Name.StartsWith(c.A.ObjectId + ":", StringComparison.Ordinal) && c.Name.Contains(" → " + c.B.ObjectId + ":", StringComparison.Ordinal));
-                    TreePanel.Children.Add(TreeRow(0, Kind.Cable, ids ? ends : c.Name,
+                    TreePanel.Children.Add(TreeRow(0, Kind.Cable, ids ? ends : Shell.Lang.Name(c.Name),
                         (ids ? string.Empty : ends + " · ") + $"{c.Awg:0} AWG", false, false, null, () => Scene.Select(c.A.ObjectId), null));
                 }
             }
@@ -374,7 +374,7 @@ namespace RobotWin.Studio.Pages
             // [u9] a board's or a PLC's state, a dot and a word before the subtitle; [montaj-ortami] in an assembly, a part's freedom
             var chip = StateChip(o) ?? (World is { } cw ? FreedomChip(cw, o) : null);
             _treeOrder.Add(o.Id);
-            TreePanel.Children.Add(TreeRow(depth, kind, o.Name, sub, kids.Count > 0, open, o.Id, chip,
+            TreePanel.Children.Add(TreeRow(depth, kind, Shell.Lang.ObjectName(o.Name), sub, kids.Count > 0, open, o.Id, chip,   // [ad-butun]
                 () => ClickTreeRow(o.Id),   // [multiselect] Ctrl+click, Shift+click (Pages/WorldPage.MultiSelect.cs)
                 kids.Count == 0 ? null : () =>
                 {
@@ -427,6 +427,13 @@ namespace RobotWin.Studio.Pages
                 ? $"{obj.SizeX * 1000:0.#} × {obj.SizeY * 1000:0.#} × {obj.SizeZ * 1000:0.#} mm"
                 : $"{b.SizeX * 1000:0.#} × {b.SizeY * 1000:0.#} × {b.SizeZ * 1000:0.#} mm";
         }
+
+        /// <summary>
+        /// [ad-butun] A cable by what it joins ("Uno 5V → Omuz servosu V+"), each object's name read whole and the text
+        /// marked as names: a pin's letter after a name ("Sol sinyal on A") gave a pattern its words.
+        /// </summary>
+        private static string CableEnds(WorldObject? a, string pinA, WorldObject? b, string pinB) =>
+            Shell.Lang.Name($"{(a != null ? Shell.Lang.NameText(a.Name) : "?")} {pinA} → {(b != null ? Shell.Lang.NameText(b.Name) : "?")} {pinB}");
 
         /// <summary>
         /// [lang] A body from the user's own part file is called what the part calls it ("Kol 1" stood as "Arm 1"): never

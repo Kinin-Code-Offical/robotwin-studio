@@ -176,7 +176,7 @@ namespace RobotWin.Studio.Pages
         {
             var a = world.Find(c.A.ObjectId);
             var b = world.Find(c.B.ObjectId);
-            Inspector.Children.Add(new TextBlock { Text = $"Kablo: {a?.Name} {c.A.Pin} → {b?.Name} {c.B.Pin}", FontSize = TitleSize, TextWrapping = TextWrapping.Wrap });
+            Inspector.Children.Add(new TextBlock { Text = "Kablo: " + CableEnds(a, c.A.Pin, b, c.B.Pin), FontSize = TitleSize, TextWrapping = TextWrapping.Wrap });
             Inspector.Children.Add(Note($"AWG {c.Awg:0} · {(c.SolderedA ? "lehimli" : "geçmeli")} / {(c.SolderedB ? "lehimli" : "geçmeli")} uçlar"));
 
             var sizes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 8) };
@@ -435,7 +435,7 @@ namespace RobotWin.Studio.Pages
                     grid.Children.Add(hl);
                 }
 
-                Cell($"{a?.Name} {c.A.Pin} → {b?.Name} {c.B.Pin}", 0, null, false, c.Id);
+                Cell(CableEnds(a, c.A.Pin, b, c.B.Pin), 0, null, false, c.Id);
                 Cell($"AWG {c.Awg:0}", Col("Kesit"), null, false, c.Id);
                 Cell($"{len * 100:0.0} cm", Col("Kablo boyu"), null, false, c.Id);
                 Cell($"{span * 100:0.0} cm", Col("Fişler arası"), null, false, c.Id);

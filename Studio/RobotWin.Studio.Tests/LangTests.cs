@@ -620,4 +620,71 @@ public class LangTests
             Lang.Load("tr");
         }
     }
+
+    /// <summary>[ad-butun] An object's name is read whole or left as written; a readout's column takes one space only before a number.</summary>
+    [Fact]
+    public void AnObjectsNameIsReadWholeOrLeftAsWritten()
+    {
+        Lang.LoadJson("en", """{ "strings": { "Taban": "Base", "Duvar": "Wall", "Kepçe": "Ladle" }, "patterns": { "Sol         {n}": "Left        {0}", "Kol {n}": "Arm {0}", "{a} dünyaya eklendi": "{0} added to the world" } }""");
+        try
+        {
+            // a lamp the user named: no readout's column reads its first word (it stood as "Left        sinyal arka")
+            Assert.Equal("Sol sinyal arka", Lang.T("Sol sinyal arka"));
+            Assert.Equal("Sol sinyal arka added to the world", Lang.T("Sol sinyal arka dünyaya eklendi"));
+            // the readout itself, at any width of its number
+            Assert.Equal("Left        205", Lang.T("Sol        205"));
+            Assert.Equal("Left        12345", Lang.T("Sol 12345"));
+            Assert.Equal("Left        -7", Lang.T("Sol -7"));
+            // where a list shows a name: whole by the pack or as written, and marked
+            Assert.Equal(Lang.Name("Base"), Lang.ObjectName("Taban"));
+            Assert.Equal(Lang.Name("Wall 2"), Lang.ObjectName("Duvar 2"));
+            Assert.Equal(Lang.Name("Arm 1"), Lang.ObjectName("Kol 1"));
+            Assert.Equal(Lang.Name("Kol kapak"), Lang.ObjectName("Kol kapak"));   // a pattern's hole takes no words of a name
+            Assert.Equal(Lang.Name("Sol sinyal arka"), Lang.ObjectName("Sol sinyal arka"));
+            Assert.Equal("Base V+ → Sol sinyal arka A", Lang.NameText("Taban") + " V+ → " + Lang.NameText("Sol sinyal arka") + " A");
+            // marked once, and left alone where it is shown
+            Assert.Equal(Lang.ObjectName("Taban"), Lang.Name(Lang.ObjectName("Taban")));
+            Assert.Equal(Lang.ObjectName("Taban"), Lang.T(Lang.ObjectName("Taban")));
+            Assert.Equal("Sol sinyal arka: " + Lang.ObjectName("Taban"), Lang.T("Sol sinyal arka: " + Lang.ObjectName("Taban")));
+            // a name the user gave stays as written
+            Assert.Equal(Lang.Name("Ladle"), Lang.ObjectName("Kepçe"));
+            Lang.UserName("Kepçe");
+            Assert.Equal(Lang.Name("Kepçe"), Lang.ObjectName("Kepçe"));
+            Assert.Equal(string.Empty, Lang.NameText(null));
+        }
+        finally
+        {
+            Lang.Load("tr");
+        }
+    }
+
+    /// <summary>[ad-butun] The built-in worlds' objects are called in a list what they are called elsewhere: reading a name whole loses none of them.</summary>
+    [Fact]
+    public void EveryTemplatesObjectIsNamedInAListAsElsewhere()
+    {
+        Lang.Load("en");
+        try
+        {
+            var lib = RobotTwin.CoreSim.Design.PartLibrary.Default;
+            var differ = new System.Collections.Generic.List<string>();
+            int seen = 0;
+            foreach (var world in RobotTwin.CoreSim.Sandbox.WorldCatalog.Names)
+            {
+                var w = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build(world, lib)!;
+                var names = w.Objects.Select(o => o.Name).Concat((w.Ropes ?? new System.Collections.Generic.List<RobotTwin.CoreSim.Sandbox.WorldRope>()).Select(r => r.Name));
+                foreach (var n in names.Where(n => !string.IsNullOrEmpty(n)).Distinct())
+                {
+                    seen++;
+                    if (Lang.NameText(n) != Lang.T(n)) differ.Add($"{world}: \"{n}\" in a list \"{Lang.NameText(n)}\", elsewhere \"{Lang.T(n)}\"");
+                }
+            }
+
+            Assert.True(seen > 200, $"{seen} names");
+            Assert.True(differ.Count == 0, $"{differ.Count} of {seen} names differ:\n" + string.Join("\n", differ.Take(60)));
+        }
+        finally
+        {
+            Lang.Load("tr");
+        }
+    }
 }

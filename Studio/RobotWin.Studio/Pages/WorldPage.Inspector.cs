@@ -841,7 +841,7 @@ namespace RobotWin.Studio.Pages
                 var del = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "Kabloyu sök", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Delete"), Size = 13 } };
                 DockPanel.SetDock(del, Dock.Right);
                 line.Children.Add(del);
-                line.Children.Add(new TextBlock { Text = $"{mine.Pin} → {otherObj?.Name} {other.Pin}", TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(new TextBlock { Text = Lang.Name($"{mine.Pin} → {(otherObj != null ? Lang.NameText(otherObj.Name) : "?")} {other.Pin}"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
                 sp.Children.Add(line);
                 var (span, len, verdict, bad) = CableFit(c);
                 double drop = CableDrop(c);
