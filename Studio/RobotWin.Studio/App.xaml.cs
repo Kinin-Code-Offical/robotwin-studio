@@ -544,7 +544,21 @@ namespace RobotWin.Studio
                 phase++;
                 if (phase == 1)
                 {
-                    window.PrepareSnapshot(page, simulate, fault);
+                    try
+                    {
+                        window.PrepareSnapshot(page, simulate, fault);
+                    }
+                    catch (Exception ex)
+                    {
+                        // [goruntu-hata] what the picture was asked of could not be set up (a world file that is not there): said
+                        // and ended. Left to the handler for unexpected errors the window stayed, off screen, with no picture
+                        // to take and nobody to close it, until whoever started it gave up (five minutes in the contrast audit)
+                        timer.Stop();
+                        Console.Error.WriteLine("Görüntü hazırlanamadı: " + ex.Message);
+                        Shutdown(3);
+                        return;
+                    }
+
                     if (Environment.GetCommandLineArgs().Contains("--perf")) window.ShowPerfForSnapshot();   // [perf] this run only
                     // [perf] --memory-log file: the world runs live through --wait while the memory in use after a full
                     // collection is written every two seconds (a long run that leaks shows a rising line).

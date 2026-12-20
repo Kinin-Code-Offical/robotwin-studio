@@ -30,8 +30,11 @@ def states(quick):
         return pages, []
     more = []
     shots = json.load(io.open(os.path.join(repo, 'docs', 'images', 'shots.json'), encoding='utf-8'))['shots']
+    images = os.path.join(repo, 'docs', 'images')
     for spec in shots.values():
-        a = list(spec if isinstance(spec, list) else spec['args'])
+        # ("{images}" is docs/images, as doc_images.py reads it: the worlds some pictures open are kept there. Passed on as
+        # written, the app was asked for a file of that name and the state never ended)
+        a = [x.replace('{images}', images) for x in (spec if isinstance(spec, list) else spec['args'])]
         if a[a.index('--page') + 1] == 'splash':
             continue
         # colours, not results: short runs
