@@ -596,6 +596,18 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Points of a cable's rope from end A to end B (world), or null when it has none.</summary>
         public IReadOnlyList<Vec3>? CablePoints(string cableId) => (BodiesRunning ? RopeOf(cableId)?.Shown : RopeOf(cableId)?.Points) ?? CarriedPoints(cableId);
 
+        /// <summary>[kare-kablo] The cables' wires as they lie now, into a state published for drawing.</summary>
+        private void PublishCables(RenderState into)
+        {
+            foreach (var c in _cables)
+            {
+                if (CablePoints(c.Cable.Id) is not { Count: > 1 } points) continue;
+                var copy = new Vec3[points.Count];
+                for (int i = 0; i < copy.Length; i++) copy[i] = points[i];
+                into.Cables[c.Cable.Id] = copy;
+            }
+        }
+
         /// <summary>The rope of a cable, or null.</summary>
         public CableRope? RopeOf(string cableId)
         {

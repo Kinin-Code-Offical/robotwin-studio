@@ -27,6 +27,12 @@ namespace RobotTwin.CoreSim.Sandbox
         private int _bodiesAt = -1;
         private long _bodiesTicks;
 
+        /// <summary>
+        /// The time (Stopwatch ticks) the bodies' steps beside the circuit took, by the logical processor each ended on (its
+        /// number modulo 64): a host that knows its processor's kinds of core says from it where the step ran.
+        /// </summary>
+        public long[] BodiesTicksByProcessor { get; } = new long[64];
+
         /// <summary>A bodies' step is under way, or done and waiting for <see cref="Finish"/>: the bodies are not to be read without <see cref="WaitBodies"/>.</summary>
         public bool BodiesRunning => _bodiesRun != null;
 
@@ -77,6 +83,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         {
                             Mechanics.WorkTeam.Mine = null;
                             if (_bodiesTicks == 0) _bodiesTicks = Stopwatch.GetTimestamp() - since;
+                            BodiesTicksByProcessor[System.Threading.Thread.GetCurrentProcessorId() & 63] += Stopwatch.GetTimestamp() - since;
                         }
                     });
                     return false;

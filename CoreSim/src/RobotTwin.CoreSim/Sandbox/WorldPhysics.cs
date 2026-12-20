@@ -1008,6 +1008,12 @@ namespace RobotTwin.CoreSim.Sandbox
             public Dictionary<string, double> PortAngles { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             public Dictionary<string, double> Wings { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
+            /// <summary>
+            /// [kare-kablo] Each cable's wire, end A to end B (world), as it lay with these poses: a frame that drew the wires
+            /// as they were when it looked and the parts between two published states showed them a few milliseconds apart.
+            /// </summary>
+            public Dictionary<string, Vec3[]> Cables { get; } = new Dictionary<string, Vec3[]>(StringComparer.OrdinalIgnoreCase);
+
             /// <summary>[suzul] The simulated time it was taken at (NaN: not given): a frame draws between two of them by it.</summary>
             public double Time { get; set; } = double.NaN;
         }
@@ -1031,6 +1037,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 r.Wings[id] = WingDeflection(id);
             }
 
+            PublishCables(r);   // [kare-kablo] Sandbox/WorldPhysics.Cables.cs
             _render = r;
         }
 

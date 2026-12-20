@@ -950,6 +950,7 @@ namespace RobotWin.Studio
                         log.AppendLine($"{string.Empty,-14} çözücüler  {window.WorldSolverProfile}");   // [bigscene] which one holds it back
                         log.AppendLine($"{string.Empty,-14} kilit      {Simulation.SimThread.GateProfile()}");   // [per-kilit] what the UI's hold on the gate costs
                         log.AppendLine($"{string.Empty,-14} tutan      {Simulation.SimThread.GateHolders()}");   // [per-kilit] and what held it
+                        log.AppendLine($"{string.Empty,-14} çekirdek   {Simulation.SimThread.CoreProfile()} · {window.WorldBodiesCoreProfile}");   // on which kind of core the simulation ran
                         log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} çöp        gen0 {1} · gen1 {2} · gen2 {3} · duraklama {4:F0} ms", string.Empty,
                             GC.CollectionCount(0) - gcMark.G0, GC.CollectionCount(1) - gcMark.G1, GC.CollectionCount(2) - gcMark.G2, (GC.GetTotalPauseDuration() - gcMark.Pause).TotalMilliseconds));   // [per-kilit] a long frame no section explains
                         log.AppendLine($"{string.Empty,-14} en uzun iş {Simulation.SimThread.LongestOperation()}");   // [per-kilit] and the UI's longest piece of work

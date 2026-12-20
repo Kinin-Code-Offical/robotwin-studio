@@ -151,3 +151,60 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
     Çizim iş parçacığı kare başına 1,9–2,4 ms çalışıyor (GPU'yu beklemesi içinde).
   - Öz test (`--render-test`): pencereli bir çizici aynı sahneyi iş parçacığında ve satır içinde çiziyor, iki resim bayt
     bayt aynı.
+
+## Yan yana adımda kare (20 Aralık 2026)
+
+7 Aralık'taki kapanışta simülasyonun kilit için beklemesi bütün şablonlarda saniyede 5–11 ms'ydi. Kablolu araçta (54 nesne,
+25 kablo, 161 FPS) gövdelerin adımı devrenin yanında koşarken (`yan-yana-adim.md`) bu ölçü tutmuyor:
+
+| Koşu (sürüş çevrimi, 24 s) | Simülasyon bekledi | Arayüz tuttu | Gerçek zaman |
+|---|---|---|---|
+| Sırayla | 28 ms/s | 26 ms/s | ×0,76 |
+| Yan yana, parça sonunda bitirerek | 27–35 ms/s | 26–33 ms/s | ×0,83–0,85 |
+| Yan yana, parça sonunda bitirmeden ([yan-parca]) | 108–128 ms/s | 110–130 ms/s | ×0,90–0,95 |
+
+[yan-parca] ile gövdelerin adımı parçanın sonunu aşıyor; kilidi alan onu bitiriyor (`SettleUnderGate`). Kare saniyede 161 kez
+kilit alıyor, her seferinde uçuştaki gövde adımını bekliyor ve planın kalanını arayüz iş parçacığında koşuyor. Kilit
+altındaki ölçülen okuma kare başına 0,2 ms; tutuşun kalanı bu bitirme: tezgâhın yeni satırına göre arayüzün tuttuğu
+116–130 ms/s'nin 85–99 ms/s'si yanındakini bitirirken geçiyor. Bu sırada devre ilerleyemiyor: yan yana koşmanın kazancının
+bir kısmı her karede geri veriliyor.
+
+İşlemcinin çekirdek türü neden değil (8 hızlı, 16 verimli çekirdek): simülasyon iş parçacığı zamanının %2–6'sını, gövde
+adımları %9'unu verimli çekirdekte geçiriyor (`Shell/CpuCores.cs`, tezgâhın `çekirdek` satırı). Bütün süreci hızlı
+çekirdeklere bağlamak koşuyu yavaşlatıyor (×0,93 → ×0,58): kartların öykünücüsü çekirdek bulamıyor.
+
+### Yapılan
+
+- **Tezgâh neyin nereye gittiğini söylüyor.** `kilit` satırı arayüzün tutuşunun ne kadarının yanındakini bitirirken geçtiğini,
+  yeni `çekirdek` satırı simülasyon iş parçacığının ve gövde adımlarının zamanının ne kadarını verimli çekirdekte
+  geçirdiğini verir (`Simulation/SimThread.cs`, `Shell/CpuCores.cs`, `WorldPhysics.BodiesTicksByProcessor`).
+- **Teller yayımlanan durumda** ([kare-kablo], motor tarafı). `WorldPhysics.RenderState` her kablonun telini de taşıyor
+  (`PublishRender` → `PublishCables`); yayımlanan kopya sonraki adımlarla değişmez.
+
+### Dalda, ekranda görülmeyi bekliyor (`kare-kilit`)
+
+- **Tel, parçalarla aynı ana çizilir.** Kare parçaları iki yayın arasında, kendi saatiyle çiziyor ([suzul]); telleri ise
+  baktığı andaki hâliyle. İkisi birkaç milisaniye ayrı anlara ait: 4 m/s'de giden araçta tel gövdeye göre 1–2 cm oynar.
+  Dalda tel de iki yayın arasında, parçalarla aynı ana çiziliyor (`WorldSession.Drawn`, `WorldScene.RopePoints`).
+- **Yayın adımın sonunda** ([kare-yayin]). Yan yana koşarken parça sonunda gövdeler beklenip yayımlanıyor (`WaitBodies`);
+  dalda istek duruyor ve adımın kendi sonu yayımlıyor (`WorldPhysics.StepDone` → `WorldSession.StepEnded`).
+
+### Kalan
+
+Kare kilidi almadan çizebilmeli: okuduğu her şey yayımlanmış olmalı. Bugün kilit altında kalanlar:
+
+| Okuma | Ne okuyor | Yol |
+|---|---|---|
+| `s.Frame()` | olaylar, paneller, ses | düşük hızda, kilitle |
+| `UpdateLive`, `ReadyFrame`, `RadioFrame` | canlı değerler, LED'ler, radyo bağları | durumu düşük hızda oku, canlandırmayı her karede yap |
+| `UpdateBroken/Flex/Cloths/Waters/Cell` | kırık parçalar, esnek gövdeler, kumaş, su, hücre | bunlar varken kare bugünkü gibi kilit alır |
+| Sıvı, buhar, toprak, jet, paraşüt | parçacıklar | bunlar varken kare bugünkü gibi kilit alır |
+
+Kilit altı okumaların her biri "oku" ve "kur" diye ikiye ayrılmadan karenin hızı düşürülemez: canlandırmalar (radyo
+dalgaları, efektler) okumayla aynı işlevde. Ayrım işlev işlev yapılacak; yanlış ayrılan okuma çökme değil, gecikmiş resim
+verir (hızlı kare yalnız yayımlanmış veriye dokunur).
+
+### Kabul ölçütü
+
+Kablolu araçta, yan yana koşuda simülasyonun beklemesi saniyede 30 ms'nin altında; karenin kilidi beklediği en uzun süre
+yarıya iniyor; tel ile gövde aynı karede aynı ana ait (yan yana iki kare karşılaştırması).

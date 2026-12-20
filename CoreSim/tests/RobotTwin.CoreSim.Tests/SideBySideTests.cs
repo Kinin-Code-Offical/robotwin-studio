@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -131,6 +133,53 @@ namespace RobotTwin.CoreSim.Tests
                 apart = Math.Max(apart, x.Points.Zip(y.Points, (p, q) => (p - q).Length).Max());
             _out.WriteLine($"{world}: {ropes} wires, {a.Physics.RopeStepsAhead} steps ahead; a wire's bit at most {apart * 1e6:F1} µm from where it lies in a row");
             Assert.True(apart < 1e-4, $"wires {apart} m apart");
+        }
+
+        /// <summary>
+        /// [kare-kablo] What is published for drawing carries each wire as it lies with the poses, so a frame draws the wires and
+        /// the parts of one moment. With a bodies' step under way the wires published are the ones kept at the last whole step,
+        /// not the ones being moved; and what was published stays as it was through the steps after it.
+        /// </summary>
+        [Theory]
+        [InlineData("motor-wheel", false)]
+        [InlineData("servo-arm", true)]
+        public void ThePublishedStateCarriesTheWiresOfItsMoment(string world, bool beside)
+        {
+            using var r = RunWithRopes(world, beside, 0.2, 0.05);
+            var p = r.Physics!;
+            p.Finish();
+            p.PublishRender(0.2);
+            var state = p.LastRender!;
+            int wires = 0;
+            var kept = new Dictionary<string, Vec3[]>();
+            foreach (var c in r.World.Cables)
+            {
+                var lies = p.CablePoints(c.Id);
+                if (lies == null || lies.Count < 2)
+                {
+                    Assert.False(state.Cables.ContainsKey(c.Id));
+                    continue;
+                }
+
+                wires++;
+                var published = state.Cables[c.Id];
+                Assert.Equal(lies.Count, published.Length);
+                for (int i = 0; i < published.Length; i++) Assert.Equal(0.0, (published[i] - lies[i]).Length, 15);
+                kept[c.Id] = published.ToArray();
+            }
+
+            Assert.True(wires > 0, "the world has wires");
+            r.Step(0.05);   // the published wires are a copy: the steps after it move the ropes, not them
+            Assert.Same(state, p.LastRender);
+            double moved = 0;
+            foreach (var kv in kept)
+            {
+                for (int i = 0; i < kv.Value.Length; i++) Assert.Equal(0.0, (state.Cables[kv.Key][i] - kv.Value[i]).Length, 15);
+                var now = p.CablePoints(kv.Key)!;
+                for (int i = 0; i < Math.Min(now.Count, kv.Value.Length); i++) moved = Math.Max(moved, (now[i] - kv.Value[i]).Length);
+            }
+
+            _out.WriteLine($"{world}: {wires} wires published; in the 50 ms after a bit moved {moved * 1e6:F1} µm at most");
         }
 
         /// <summary>Through the API: `sim.mode` turns it on and off and says which it is; switched on mid-run the run goes on whole.</summary>

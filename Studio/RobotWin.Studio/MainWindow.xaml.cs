@@ -154,6 +154,7 @@ namespace RobotWin.Studio
 
         /// <summary>[bigscene] Where the world's run went, by solver (for --bench).</summary>
         public string WorldSolverProfile => _world.SolverProfile();
+        public string WorldBodiesCoreProfile => _world.BodiesCoreProfile();
 
         /// <summary>[perf] The solver figures count from here (--bench's warm-up left out).</summary>
         public void MarkWorldSolvers() => _world.MarkSolvers();

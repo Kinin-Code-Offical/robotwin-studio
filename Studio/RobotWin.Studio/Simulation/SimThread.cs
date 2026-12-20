@@ -215,7 +215,10 @@ namespace RobotWin.Studio.Simulation
                 _heldFrom = Stopwatch.GetTimestamp();
                 // [yan-parca] what a piece of the simulation left running beside it ends before anyone else looks
                 if (!_isSimThread)
+                {
                     for (int i = 0; i < Work.Count; i++) Work[i].SettleUnderGate();
+                    if (_profiling) Interlocked.Add(ref _uiSettleTicks, Stopwatch.GetTimestamp() - _heldFrom);
+                }
             }
 
             long waited = Stopwatch.GetTimestamp() - asked;
@@ -249,6 +252,8 @@ namespace RobotWin.Studio.Simulation
         [ThreadStatic] private static int _depth;          // this thread's holds of the gate (re-entrant)
         [ThreadStatic] private static long _heldFrom;      // when its outermost hold began
         private static long _uiHeldTicks, _uiHolds, _uiLongest, _uiLongestWait, _simWaitTicks, _simAdvanceTicks, _markedAt;
+        private static long _uiSettleTicks;                       // of the UI's holds: ending what ran beside the simulation's piece
+        private static long _simFastTicks, _simEfficientTicks;    // the simulation thread's pieces, by the kind of core each ended on
 
         // [per-kilit] Who held the gate, counted once the bench marks it: the operation, input or Hold() caller that took it.
         private static volatile bool _profiling;
@@ -276,6 +281,9 @@ namespace RobotWin.Studio.Simulation
             Interlocked.Exchange(ref _uiLongestWait, 0);
             Interlocked.Exchange(ref _simWaitTicks, 0);
             Interlocked.Exchange(ref _simAdvanceTicks, 0);
+            Interlocked.Exchange(ref _uiSettleTicks, 0);
+            Interlocked.Exchange(ref _simFastTicks, 0);
+            Interlocked.Exchange(ref _simEfficientTicks, 0);
             Interlocked.Exchange(ref _markedAt, Stopwatch.GetTimestamp());
         }
 
@@ -289,10 +297,23 @@ namespace RobotWin.Studio.Simulation
             if (wall <= 0) return "—";
             double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
             var c = System.Globalization.CultureInfo.InvariantCulture;
-            return string.Format(c, "simülasyon bekledi {0:F0} ms/s, ilerledi {1:F0} ms/s · arayüz tuttu {2:F0} ms/s, {3:F0} kez/s, en uzun {4:F1} ms, en çok bekledi {5:F1} ms",
+            return string.Format(c, "simülasyon bekledi {0:F0} ms/s, ilerledi {1:F0} ms/s · arayüz tuttu {2:F0} ms/s ({6:F0} ms/s yanındakini bitirirken), {3:F0} kez/s, en uzun {4:F1} ms, en çok bekledi {5:F1} ms",
                 Ms(Interlocked.Read(ref _simWaitTicks)) / wall, Ms(Interlocked.Read(ref _simAdvanceTicks)) / wall,
                 Ms(Interlocked.Read(ref _uiHeldTicks)) / wall, Interlocked.Read(ref _uiHolds) / wall, Ms(Interlocked.Read(ref _uiLongest)),
-                Ms(Interlocked.Read(ref _uiLongestWait)));
+                Ms(Interlocked.Read(ref _uiLongestWait)), Ms(Interlocked.Read(ref _uiSettleTicks)) / wall);
+        }
+
+        /// <summary>
+        /// Which kind of core the simulation thread's pieces ran on since <see cref="MarkGate"/>, by their time: on a processor
+        /// with fast and efficient cores a piece on an efficient one takes a third or so longer.
+        /// </summary>
+        public static string CoreProfile()
+        {
+            long fast = Interlocked.Read(ref _simFastTicks), efficient = Interlocked.Read(ref _simEfficientTicks);
+            if (!Shell.CpuCores.Hybrid) return "tek tür çekirdek";
+            if (fast + efficient == 0) return "—";
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "simülasyon zamanının %{0:F0}'i verimli çekirdekte ({1} hızlı, {2} verimli çekirdek)",
+                100.0 * efficient / (fast + efficient), Shell.CpuCores.Fast().Count, Shell.CpuCores.Count - Shell.CpuCores.Fast().Count);
         }
 
         /// <summary>[akicilik-olcum] The longest the UI thread waited for the gate since <see cref="MarkGate"/> (ms).</summary>
@@ -392,7 +413,7 @@ namespace RobotWin.Studio.Simulation
                 long asked = Stopwatch.GetTimestamp();
                 var spin = new SpinWait();
                 while (UiWaiting) spin.SpinOnce(-1);
-                bool behind = false, any;
+                bool behind = false, any = false;
                 while (!Monitor.TryEnter(Gate))
                 {
                     // past a frame's worth of spinning, the UI is doing something long (a rebuild): sleep in the lock instead
@@ -427,7 +448,9 @@ namespace RobotWin.Studio.Simulation
                 }
                 finally
                 {
-                    Interlocked.Add(ref _simAdvanceTicks, Stopwatch.GetTimestamp() - got);
+                    long advanced = Stopwatch.GetTimestamp() - got;
+                    Interlocked.Add(ref _simAdvanceTicks, advanced);
+                    if (_profiling && any) Interlocked.Add(ref Shell.CpuCores.IsFast(Shell.CpuCores.Current) ? ref _simFastTicks : ref _simEfficientTicks, advanced);
                     Monitor.Exit(Gate);
                 }
 

@@ -55,6 +55,21 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>[bigscene] The world's solvers since the run began (or the last <see cref="MarkSolvers"/>): milliseconds per simulated second and share (for --bench).</summary>
+        /// <summary>The share of the bodies' steps beside the circuit that ran on an efficient core, by their time (the whole run so far; "—": none).</summary>
+        public string BodiesCoreProfile()
+        {
+            if (_session.Physics is not { } physics || !Shell.CpuCores.Hybrid) return "—";
+            long fast = 0, efficient = 0;
+            var ticks = physics.BodiesTicksByProcessor;
+            for (int i = 0; i < ticks.Length; i++)
+            {
+                if (Shell.CpuCores.IsFast(i)) fast += ticks[i];
+                else efficient += ticks[i];
+            }
+
+            return fast + efficient == 0 ? "—" : string.Format(System.Globalization.CultureInfo.InvariantCulture, "gövde adımlarının %{0:F0}'i verimli çekirdekte", 100.0 * efficient / (fast + efficient));
+        }
+
         public string SolverProfile()
         {
             var costs = new System.Collections.Generic.List<(string Name, double Seconds)>();
