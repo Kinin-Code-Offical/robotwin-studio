@@ -17,11 +17,12 @@ import sys
 import tempfile
 import threading
 import unittest
+import warnings
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from robotwin import RobotWinClient, RobotWinEnv, RobotWinError, VectorEnv, decode_image, find_server, launch  # noqa: E402
+from robotwin import RobotWinClient, RobotWinEnv, RobotWinError, RobotWinWarning, VectorEnv, decode_image, find_server, launch  # noqa: E402
 from robotwin.imitation import DemoRecorder, fit_linear_policy, load_demos  # noqa: E402
 from robotwin.tasks import hover, line_follow, line_position, obstacle_stop  # noqa: E402
 from robotwin.urdf import world_to_urdf  # noqa: E402
@@ -53,6 +54,19 @@ class ClientTests(unittest.TestCase):
                                   {"jsonrpc": "2.0", "id": 1, "result": "pong"}])
         try:
             self.assertEqual(c.call("ping"), "pong")
+        finally:
+            c.close()
+            theirs.close()
+
+    def test_a_parameter_the_method_does_not_take_is_warned_where_the_script_runs(self):
+        c, theirs = self._client([{"jsonrpc": "2.0", "id": 1, "result": {"time": 0.01, "warnings": [
+            "'seconds' is not a parameter of sim.step; it was not used", "the joint J3 is near its limit"]}}])
+        try:
+            with warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter("always")
+                self.assertEqual(c.call("sim.step", seconds=1.0)["time"], 0.01)
+            self.assertEqual([str(w.message) for w in seen if issubclass(w.category, RobotWinWarning)],
+                             ["'seconds' is not a parameter of sim.step; it was not used"])   # the world's own warnings stay in the reply
         finally:
             c.close()
             theirs.close()

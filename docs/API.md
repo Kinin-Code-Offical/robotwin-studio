@@ -183,7 +183,7 @@ total time gives the same poses however it is cut into calls.
 | `api.schema` | `def?` (one definition: `sensor_reading`, `reading_lidar`, `observation`, `action`, `event`, `step_result` …) | the JSON Schema (2020-12) of the sensors' readings, the observations, the actions, the events and `sim.step`'s answer, with its `version`; published as [`schema/robotwin-api.schema.json`](schema/robotwin-api.schema.json). A field added raises the minor version, one taken away or renamed the major; a client ignores fields it does not know |
 | `api.schema` `{method}` | `method` | a method's params as JSON Schema 2020-12, read from its signature (`type`, `enum`, `default`, `required`, `x-instead-of`), its result's description, and `checked` (whether its parameter names are checked) |
 | `api.openrpc` | – | the OpenRPC 1.3 document of every method, for client generators |
-| (every method) | | a parameter name a slip away from one of the method's ("durationn") is refused with it (`suggestions`); one far from all of them is answered, the result's `warnings` saying it was not used; a number out of its range says it in `expected` {type, min, max} |
+| (every method) | | a parameter name a slip away from one of the method's ("durationn") is refused with it (`suggestions`); one far from all of them is answered, the result's `warnings` saying it was not used (the Python client raises it as a `RobotWinWarning`: `sim.step(seconds=1)` steps its default `dt`); a number out of its range says it in `expected` {type, min, max} |
 | `ping` | – | `"pong"` |
 | `methods` | – | `{method: help}` |
 | `shutdown` | – | `true`; the process exits |

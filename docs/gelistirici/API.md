@@ -145,7 +145,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `api.schema` | `def?` (tek bir tanım: `sensor_reading`, `reading_lidar`, `observation`, `action`, `event`, `step_result` …) | sensör okumalarının, gözlemlerin, eylemlerin, olayların ve `sim.step` yanıtının JSON Şeması (2020-12), `version`'ıyla; [`schema/robotwin-api.schema.json`](../schema/robotwin-api.schema.json) olarak yayımlanır. Eklenen bir alan küçük sürümü, kaldırılan ya da adı değişen büyük sürümü artırır; istemci bilmediği alanları yok sayar |
 | `api.schema` `{method}` | `method` | bir yöntemin parametreleri JSON Schema 2020-12 olarak, imzasından okunmuş (`type`, `enum`, `default`, `required`, `x-instead-of`), sonucunun tanımı ve `checked` (parametre adlarının denetlenip denetlenmediği) |
 | `api.openrpc` | – | her yöntemin OpenRPC 1.3 belgesi, istemci üreticileri için |
-| (her yöntem) | | yöntemin bir parametresinden bir harf kaymış ad ("durationn") onunla birlikte reddedilir (`suggestions`); hepsinden uzak bir ad yanıtlanır, sonucun `warnings`'i kullanılmadığını söyler; aralığı dışındaki sayı aralığını `expected` {type, min, max} ile söyler |
+| (her yöntem) | | yöntemin bir parametresinden bir harf kaymış ad ("durationn") onunla birlikte reddedilir (`suggestions`); hepsinden uzak bir ad yanıtlanır, sonucun `warnings`'i kullanılmadığını söyler (Python istemcisi bunu `RobotWinWarning` olarak bildirir: `sim.step(seconds=1)` varsayılan `dt` kadar ilerler); aralığı dışındaki sayı aralığını `expected` {type, min, max} ile söyler |
 | `ping` | – | `"pong"` |
 | `methods` | – | `{yöntem: yardım}` |
 | `shutdown` | – | `true`; süreç kapanır |

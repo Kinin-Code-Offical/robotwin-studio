@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import warnings
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -28,6 +29,12 @@ __all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server",
            "png_bytes", "mask_ids", "save_mask_png", "save_ply"]
 
 DEFAULT_PORT = 5555
+
+
+class RobotWinWarning(UserWarning):
+    """A parameter the server did not use: a name some other method reads, sent to one that does not take it
+    (``sim.step(seconds=1)`` steps its default ``dt``). Turn it into an error with
+    ``warnings.simplefilter("error", RobotWinWarning)``."""
 
 
 class RobotWinError(RuntimeError):
@@ -118,7 +125,13 @@ class RobotWinClient:
             response = self._answer(lambda r: isinstance(r, dict) and r.get("id") == request["id"])
         if "error" in response and response["error"] is not None:
             raise RobotWinError.from_error(response["error"], method)
-        return response.get("result")
+        result = response.get("result")
+        # [api-uyari] a name the method does not take is answered, not refused: say so where the script runs
+        if isinstance(result, dict) and isinstance(result.get("warnings"), list):
+            for w in result["warnings"]:
+                if isinstance(w, str) and " is not a parameter of " in w:
+                    warnings.warn(RobotWinWarning(w), stacklevel=2)
+        return result
 
     def _answer(self, mine) -> Any:
         """The next answer that is this call's: a late answer to an earlier call that timed out is dropped, not taken
