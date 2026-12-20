@@ -1172,11 +1172,24 @@ namespace RobotWin.Studio.World
         /// [perf] Fills a mesh with a tube along a polyline: its points and normals built in collections of the right size and
         /// frozen before they go in (one change for the mesh, not one per point); the triangles stay when their count does.
         /// </summary>
-        public static void FillTube(MeshGeometry3D mesh, IReadOnlyList<Point3D> pts, double radius, int sides = 8)
+        /// <summary>
+        /// [tup-yerinde] With <paramref name="keep"/> the mesh's own buffers are written again in place, off the mesh
+        /// meanwhile (a write to a buffer a mesh holds tells the mesh each time): a wire that sways in its part is a new
+        /// tube at every frame, and two new buffers a frame for each (38 kB for a wire of 100 points) were most of what the
+        /// drawing thread allocated in a drive. Without it the buffers are new and frozen, as a mesh made once wants them.
+        /// </summary>
+        public static void FillTube(MeshGeometry3D mesh, IReadOnlyList<Point3D> pts, double radius, int sides = 8, bool keep = false)
         {
             int n = pts.Count;
-            var positions = new Point3DCollection(n * sides);
-            var normals = new Vector3DCollection(n * sides);
+            var positions = keep && mesh.Positions is { IsFrozen: false } hadPositions ? hadPositions : new Point3DCollection(n * sides);
+            var normals = keep && mesh.Normals is { IsFrozen: false } hadNormals ? hadNormals : new Vector3DCollection(n * sides);
+            if (keep)
+            {
+                mesh.Positions = NoPoints;
+                mesh.Normals = NoNormals;
+            }
+
+            int at = 0;
             Span<double> cos = stackalloc double[sides], sin = stackalloc double[sides];
             for (int s = 0; s < sides; s++)
             {
@@ -1196,13 +1209,24 @@ namespace RobotWin.Studio.World
                 for (int s = 0; s < sides; s++)
                 {
                     var normal = u * cos[s] + v * sin[s];
-                    positions.Add(pts[i] + normal * radius);
-                    normals.Add(normal);
+                    var position = pts[i] + normal * radius;
+                    if (at < positions.Count) positions[at] = position;
+                    else positions.Add(position);
+                    if (at < normals.Count) normals[at] = normal;
+                    else normals.Add(normal);
+                    at++;
                 }
             }
 
-            positions.Freeze();
-            normals.Freeze();
+            // (a wire that got shorter: what the longer one left)
+            for (int extra = positions.Count - 1; extra >= at; extra--) positions.RemoveAt(extra);
+            for (int extra = normals.Count - 1; extra >= at; extra--) normals.RemoveAt(extra);
+            if (!keep)
+            {
+                positions.Freeze();
+                normals.Freeze();
+            }
+
             mesh.Positions = positions;
             mesh.Normals = normals;
             int triangles = Math.Max(0, n - 1) * sides * 6;
@@ -1225,6 +1249,10 @@ namespace RobotWin.Studio.World
             indices.Freeze();
             mesh.TriangleIndices = indices;
         }
+
+        // [tup-yerinde] what a mesh holds while its own buffers are written
+        private static readonly Point3DCollection NoPoints = Frozen(new Point3DCollection());
+        private static readonly Vector3DCollection NoNormals = Frozen(new Vector3DCollection());
 
         /// <summary>A hanging cable: quadratic curve sagging between the ends, never below the floor.</summary>
         private static List<Point3D> CablePath(Point3D a, Point3D b)
@@ -1295,8 +1323,9 @@ namespace RobotWin.Studio.World
                 }
 
                 // [phys] along the rope (drapes over parts, pulled-out plugs hang free)
-                var path = ExplodedCable(a, b, ref pa, ref pb, out var apart) ? apart : RopePath(c, pa, pb, out pa, out pb, out _, out _);   // [explode] a moved end: a slack line
                 var look = CableLookOf(c.Id);
+                // [tup-yerinde] (the path is written into the look's spare list: no new list a wire a frame)
+                var path = ExplodedCable(a, b, ref pa, ref pb, out var apart) ? apart : RopePath(c, pa, pb, out pa, out pb, out _, out _, look.Spare);   // [explode] a moved end: a slack line
                 look.Tube.Material = CableMaterial(color, heat, selected);
                 // [tel-tasima-cizim] A wire that lies in a part as it lay (carried with it: every wire of a car that drives) is the
                 // tube it was, moved with the part: its mesh stays and only where it is drawn changes. Compared where it lies
@@ -1319,13 +1348,14 @@ namespace RobotWin.Studio.World
                     {
                         // [tel-isinma] melted through: parted at its middle, as wide as the arc burnt it back
                         var (first, second) = PartAtMiddle(path, gap);
-                        FillTube(look.Mesh, first, r, 8);
-                        FillTube(look.Rest, second, r, 8);
+                        FillTube(look.Mesh, first, r, 8, true);
+                        FillTube(look.Rest, second, r, 8, true);
                         look.BreakA = first[first.Count - 1];
                         look.BreakB = second[0];
                     }
-                    else FillTube(look.Mesh, path, r, 8);
+                    else FillTube(look.Mesh, path, r, 8, true);
 
+                    if (ReferenceEquals(path, look.Spare)) look.Spare = look.Path;   // the two lists change places
                     look.Path = path;
                     look.Radius = r;
                     look.Gap = gap;
@@ -1416,6 +1446,7 @@ namespace RobotWin.Studio.World
             public readonly TranslateTransform3D PlugA = new TranslateTransform3D(), PlugB = new TranslateTransform3D();
             public readonly GeometryModel3D PlugModelA, PlugModelB;
             public List<Point3D> Path = new List<Point3D>();
+            public List<Point3D> Spare = new List<Point3D>();   // [tup-yerinde] where the next frame's path is written
             public double Radius = double.NaN;
 
             // [tel-isinma] melted through: the far half, where the ends are, the gap drawn

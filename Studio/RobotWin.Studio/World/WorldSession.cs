@@ -264,6 +264,15 @@ namespace RobotWin.Studio.World
             StartModbus();   // [modbus] World/WorldSession.Modbus.cs
             IndexHeat();
             Mark("sensörler");
+            // [basta-topla] One full pass of the collector now, as the run starts, the large objects moved together too: what
+            // opening the world and building its physics left behind goes before the first step. Left to itself the
+            // collector found the heap too full of holes some seconds into the run (30 MB of them among a car's 125 MB of
+            // large objects, where the loading's buffers had been) and took a full pass with every thread stopped, moving
+            // the heap: 85 to 97 ms, the longest stop of a drive, in five runs of six. After a pass made here the full
+            // passes of a run are made in the background.
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Forced, true, true);
+            Mark("bellek");
             LastStartProfile = string.Join(" · ", steps) + " ms";
             int parts = Circuit.Compiled.DevicesByPart.Count;
             AddLog(new SimLogEntry(0, "dünya", $"{world.Objects.Count} nesne, {world.Cables.Count} kablo, {parts} parça tek devrede çözülüyor", AnalogEventKind.StateChange));

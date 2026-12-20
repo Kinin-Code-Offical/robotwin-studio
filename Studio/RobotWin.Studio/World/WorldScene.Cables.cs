@@ -308,7 +308,11 @@ namespace RobotWin.Studio.World
             return pts;
         }
 
-        private List<Point3D> RopePath(WorldCable cable, Point3D pa, Point3D pb, out Point3D endA, out Point3D endB, out bool plugA, out bool plugB)
+        // [tup-yerinde] a wire's points before they are smoothed: one list for every wire of every frame
+        private readonly List<Point3D> _ropeRaw = new List<Point3D>();
+
+        /// <summary>The wire's path as it is drawn, written into <paramref name="into"/> when one is given (a list of the caller's, kept from frame to frame).</summary>
+        private List<Point3D> RopePath(WorldCable cable, Point3D pa, Point3D pb, out Point3D endA, out Point3D endB, out bool plugA, out bool plugB, List<Point3D>? into = null)
         {
             endA = pa;
             endB = pb;
@@ -328,21 +332,32 @@ namespace RobotWin.Studio.World
             }
 
             if (pts == null || pts.Count < 2) return CablePath(pa, pb);
-            var list = new List<Point3D>(pts.Count);
-            foreach (var p in pts) list.Add(new Point3D(p.X, p.Y, p.Z));
+            var list = _ropeRaw;
+            list.Clear();
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var p = pts[i];
+                list.Add(new Point3D(p.X, p.Y, p.Z));
+            }
+
             // (a broken part's plug is on the piece its socket is on: where the rope ends)
             if (plugA && !_brokenLooks.ContainsKey(cable.A.ObjectId)) list[0] = pa;
             if (plugB && !_brokenLooks.ContainsKey(cable.B.ObjectId)) list[list.Count - 1] = pb;
             endA = list[0];
             endB = list[list.Count - 1];
-            return Smooth(list);
+            return Smooth(list, into ?? new List<Point3D>(list.Count * 2));
         }
 
-        /// <summary>Catmull–Rom subdivision so the tube looks like a cable, not a chain of sticks.</summary>
-        private static List<Point3D> Smooth(List<Point3D> p)
+        /// <summary>Catmull–Rom subdivision so the tube looks like a cable, not a chain of sticks; written into <paramref name="r"/>.</summary>
+        private static List<Point3D> Smooth(List<Point3D> p, List<Point3D> r)
         {
-            if (p.Count < 3) return p;
-            var r = new List<Point3D>(p.Count * 2);
+            r.Clear();
+            if (p.Count < 3)
+            {
+                r.AddRange(p);
+                return r;
+            }
+
             for (int i = 0; i + 1 < p.Count; i++)
             {
                 var p0 = p[Math.Max(0, i - 1)];
