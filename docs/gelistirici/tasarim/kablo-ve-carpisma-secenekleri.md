@@ -308,7 +308,7 @@ görünüyordu; en uzun duruşu tek başına veren satır da hep bunu gösteriyo
 koşunun yanında atıp sabit bir simülasyon gecikmesiyle uygulamak (belirlenimci, duruş yok).
 (2) Koşarken saniyede 113 MB ayrılıyor (koşunun iş parçacığı 40, arayüz 67: kare başına ~420 kB); saniyede 6 kısa çöp geçişi
 bundan. Arayüzün payının büyük adayı her karede yeniden kurulan kablo ağları: gövdesiyle taşınan telin biçimi gövdede
-değişmiyor, dönüşümle çizilebilir. (3) Arayüzün kilidi 60 ms tuttuğu kareler ("sırasını bekledi").
+değişmiyor, dönüşümle çizilebilir. (3) Arayüzün kilidi 60 ms tuttuğu kareler bulundu ve kapandı (`[kumanda-tarama]`): gerçek kumandası olmayan dünya her karede "takıldı mı" diye soruyor, iki saniyede bir bilgisayarın bütün HID aygıtlarına ve dört XInput yerine çizen iş parçacığında bakılıyordu (çoğunlukla 11 ms, bazen 63 ms: koşuların yarısında en uzun kilit tutuşu). Bakış artık arka planda; üç sürüşte en uzun tutuş 13–16 ms.
 
 Testler: `HeldTrainTests` (8): dişli çift, dişlileri üzerinden geri döndürülen motor, kendi sürtünmesine karşı iten servo,
 boşluktaki teker, yükünü tutan ve tutmayan vida, yerde duran araba, bekleyiş. 51 örnek dünya 2000 adım sonunda bit bit aynı.

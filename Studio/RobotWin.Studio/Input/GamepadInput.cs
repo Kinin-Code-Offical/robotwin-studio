@@ -87,41 +87,83 @@ namespace RobotWin.Studio.Input
             get
             {
                 Rescan(false);
-                return Sources.Where(s => s.IsConnected).ToList();
+                lock (Sources) return Sources.Where(s => s.IsConnected).ToList();
             }
         }
 
+        private static readonly object Scanning = new object();
+        private static int _scanAsked;
+
+        /// <summary>
+        /// Looks for controllers plugged in or pulled out. <paramref name="force"/>: now, on the caller's thread (someone
+        /// pressed a button for it). Otherwise at most every two seconds, and [kumanda-tarama] in the background: a world with
+        /// no real controller asks at every frame whether one has come, and the look itself (every HID device of the PC, four
+        /// XInput places) took 11 ms, at times 63, on the thread that draws, with the run waiting for it. The first look of
+        /// all is the caller's own, so whoever asks first is told what is there.
+        /// </summary>
         public static void Rescan(bool force)
         {
             double now = Clock.Elapsed.TotalSeconds;
             if (!force && now - _lastScan < 2.0) return;
+            bool first = double.IsNegativeInfinity(_lastScan);
             _lastScan = now;
-            try
+            if (force || first)
             {
-                foreach (var dead in Sources.Where(s => !s.IsConnected).ToList())
-                {
-                    dead.Dispose();
-                    Sources.Remove(dead);
-                }
-
-                foreach (var path in SonyHidGamepad.Enumerate())
-                {
-                    if (Sources.Any(s => s.Id == "sony:" + path.Path)) continue;
-                    var pad = SonyHidGamepad.Open(path.Path, path.ProductId);
-                    if (pad != null) Sources.Add(pad);
-                }
-
-                for (int i = 0; i < 4; i++)
-                {
-                    if (Sources.Any(s => s.Id == "xinput:" + i)) continue;
-                    if (XInputGamepad.IsPresent(i)) Sources.Add(new XInputGamepad(i));
-                }
-
-                LastError = null;
+                Scan();
+                return;
             }
-            catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is System.ComponentModel.Win32Exception || ex is System.IO.IOException)
+
+            if (System.Threading.Interlocked.Exchange(ref _scanAsked, 1) != 0) return;   // one is on its way
+            System.Threading.Tasks.Task.Run(() =>
             {
-                LastError = ex.Message;
+                try
+                {
+                    Scan();
+                }
+                finally
+                {
+                    System.Threading.Volatile.Write(ref _scanAsked, 0);
+                }
+            });
+        }
+
+        private static void Scan()
+        {
+            lock (Scanning)   // one look at a time; the list itself is held only to read it and to change it
+            {
+                try
+                {
+                    List<IGamepadSource> known;
+                    lock (Sources) known = Sources.ToList();
+                    var gone = known.Where(s => !s.IsConnected).ToList();
+                    foreach (var dead in gone) known.Remove(dead);
+                    var come = new List<IGamepadSource>();
+                    foreach (var path in SonyHidGamepad.Enumerate())
+                    {
+                        if (known.Any(s => s.Id == "sony:" + path.Path)) continue;
+                        var pad = SonyHidGamepad.Open(path.Path, path.ProductId);
+                        if (pad != null) come.Add(pad);
+                    }
+
+                    for (int i = 0; i < 4; i++)
+                    {
+                        if (known.Any(s => s.Id == "xinput:" + i)) continue;
+                        if (XInputGamepad.IsPresent(i)) come.Add(new XInputGamepad(i));
+                    }
+
+                    lock (Sources)
+                    {
+                        foreach (var dead in gone) Sources.Remove(dead);
+                        Sources.AddRange(come);
+                    }
+
+                    foreach (var dead in gone) dead.Dispose();
+                    LastError = null;
+                }
+                catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is System.ComponentModel.Win32Exception || ex is System.IO.IOException)
+                {
+                    LastError = ex.Message;
+                }
             }
         }
 
