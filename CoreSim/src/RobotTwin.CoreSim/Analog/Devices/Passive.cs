@@ -343,6 +343,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         public override int BranchCount => 1;
+        public override bool IntegratesInBranches => true;   // [durum-hata] its current
 
         public override void Reset()
         {

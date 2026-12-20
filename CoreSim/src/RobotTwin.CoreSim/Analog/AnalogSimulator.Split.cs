@@ -50,7 +50,20 @@ namespace RobotTwin.CoreSim.Analog
 
             internal double Time;
             internal double HNext, HPrev, HPrev2;
-            internal double WorstLte;   // [d6-8] the last error estimate at its worst node (V)
+            internal double WorstLte;   // [d6-8] the last error estimate at its worst unknown (V; A or its own unit on a branch)
+            internal int WorstAt = -1;  // [adimi-tutan] and which unknown that was
+
+            // [durum-hata] The unknowns a step's error is watched on (AnalogSimulator.States.cs): positions in Unknowns (every
+            // node, and the branches something integrates) and each one's kind; null until learned (every node, as before).
+            // What each device has read and stamped is noted while Watching.
+            internal int[]? Checked;
+            internal byte[]? Kinds;
+            internal bool[]? ReadsStep;        // per device: it has read the step's length
+            internal List<int>[]? Touched;     // per device: the unknowns it stamped in the step being learned from
+            internal bool Watching;            // this step notes who reads its length
+            internal bool Learning;            // and lists what each device stamps
+            internal bool Listed;              // every device's stamps have been listed in this step
+            internal readonly StepReads StepReads = new StepReads();
 
             /// <summary>
             /// [perf] The step the part was going at before its last discontinuity: a restart begins at a hundredth of it
@@ -167,6 +180,7 @@ namespace RobotTwin.CoreSim.Analog
         private void AssignObservers()
         {
             _whole.Observers = _observers.Count == 0 ? null : _observers.Select(o => o.Call).ToArray();
+            ForgetStates();   // [durum-hata] the circuit's parts or its listeners have changed (AnalogSimulator.States.cs)
             if (_parts == null) return;
             var lists = new List<Action<double>>?[_parts.Length];
             foreach (var (nodes, call) in _observers)

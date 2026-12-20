@@ -679,6 +679,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double OutputTorque => HotConstant * Current * GearRatio * GearEfficiency;
 
         public override int BranchCount => 2;
+        public override bool IntegratesInBranches => true;   // [durum-hata] its current and its speed
 
         /// <summary>Fills the model from typical datasheet numbers.</summary>
         public void SetFromDatasheet(double ratedVoltage, double noLoadRpm, double noLoadCurrent, double stallCurrent,

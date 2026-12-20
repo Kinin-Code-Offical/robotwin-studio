@@ -56,6 +56,23 @@ namespace RobotTwin.CoreSim.Analog
         public double ErrorRelTol { get; set; } = 5e-3;
         public double ErrorAbsTol { get; set; } = 1e-4;
 
+        /// <summary>
+        /// [durum-hata] Each unknown's error is held to what the unknown is (AnalogSimulator.States.cs): what a device
+        /// integrates (a capacitor's node, a winding's current, a motor's current and speed) to the tolerance, a branch with
+        /// <see cref="ErrorAbsTolBranch"/> for its absolute part; a node that only follows from those, with the wider
+        /// <see cref="ErrorAbsTolFollowing"/>. Off: every node's voltage to <see cref="ErrorAbsTol"/> and no branch, as before.
+        /// </summary>
+        public bool ErrorOnStates { get; set; } = true;
+
+        /// <summary>[durum-hata] The absolute part of the allowed error on a branch a device integrates (A for a current).</summary>
+        public double ErrorAbsTolBranch { get; set; } = 1e-5;
+
+        /// <summary>
+        /// [durum-hata] The absolute part of the allowed error at a node nothing integrates (V): it holds no error of its own,
+        /// and what is followed there is the shape of its waveform.
+        /// </summary>
+        public double ErrorAbsTolFollowing { get; set; } = 5e-3;
+
         public double AmbientTempC { get; set; } = 25.0;
 
         /// <summary>Parts overheat, burn out or break down when driven outside their ratings.</summary>
@@ -257,6 +274,8 @@ namespace RobotTwin.CoreSim.Analog
             _xNew = new double[_size];
             _xPrev = new double[_size];
             _xPrev2 = new double[_size];
+            _rejectedBy = new int[_size];
+            _slowedBy = new int[_size];
 
             var all = new int[_size];
             for (int i = 0; i < _size; i++) all[i] = i;
@@ -434,10 +453,12 @@ namespace RobotTwin.CoreSim.Analog
                     if (ratio > 1.0 && h > Options.MinStep * 4.0)
                     {
                         stats.RejectedSteps++;
+                        if (p.WorstAt >= 0) _rejectedBy[p.WorstAt]++;   // [adimi-tutan] AnalogSimulator.States.cs
                         p.HNext = Math.Max(h * Math.Max(0.2, Math.Min(0.9, factor)), Options.MinStep);
                         continue;
                     }
 
+                    if (factor < 1.5 && p.WorstAt >= 0) _slowedBy[p.WorstAt]++;   // [adimi-tutan] the step may hardly grow for it
                     growth = Math.Max(0.5, Math.Min(4.0, factor));
                     if (ratio > stats.MaxErrorRatio)
                     {
@@ -487,6 +508,7 @@ namespace RobotTwin.CoreSim.Analog
                 accept.AmbientTempC = Options.AmbientTempC;
                 accept.EnableDamage = Options.EnableDamage;
                 AcceptAll(p, accept);
+                if (p.Watching) EndWatched(p);   // [durum-hata] AnalogSimulator.States.cs
                 StepTaken?.Invoke(p.Devices, h);
                 if (accept.Events.Count > 0)
                 {
@@ -748,10 +770,17 @@ namespace RobotTwin.CoreSim.Analog
         {
             var info = new StepInfo(time, h, false, trapezoidal, Options.AmbientTempC, Options.AveragePwm);
             bool switched = false;
-            foreach (var device in p.Devices)
+            // [durum-hata] who reads the step's length is noted in a part's first step over time and in the step after every
+            // discontinuity (a device changes what it does there, if anywhere); AnalogSimulator.States.cs
+            p.Watching = Options.ErrorControl && Options.ErrorOnStates && _recording == null && (p.Checked == null || p.StepsSinceDiscontinuity == 0);
+            if (p.Watching) BeginWatched(p, info, ref switched);
+            else
             {
-                device.BeginStep(info);
-                if (device.PendingDiscontinuity) switched = true;   // [edges] a level it was told to take at this step's start
+                foreach (var device in p.Devices)
+                {
+                    device.BeginStep(info);
+                    if (device.PendingDiscontinuity) switched = true;   // [edges] a level it was told to take at this step's start
+                }
             }
 
             p.StepAtBreak = switched;
@@ -913,6 +942,12 @@ namespace RobotTwin.CoreSim.Analog
                 return;
             }
 
+            if (p.Watching)
+            {
+                StampWatched(p, stamp);   // [durum-hata]
+                return;
+            }
+
             foreach (var device in devices)
             {
                 stamp.Moved = device.Moved;
@@ -933,14 +968,21 @@ namespace RobotTwin.CoreSim.Analog
             const double Ringing = 4;
             double worst = 0.0;
             p.WorstLte = 0;
+            p.WorstAt = -1;
             p.Zigzag = false;
             bool zigzag = false;
-            double relTol = Options.ErrorRelTol, absTol = Options.ErrorAbsTol;
+            double relTol = Options.ErrorRelTol, absTol = Options.ErrorAbsTol, absBranch = Options.ErrorAbsTolBranch;
             double h1 = p.HPrev, h2 = p.HPrev2;
             bool third = trapezoidal && h2 > 0.0 && p.StepsSinceDiscontinuity >= 3;
             var u = p.Unknowns;
-            for (int j = 0; j < p.NodeCount; j++)
+            // [durum-hata] every node, each held by its kind once that is known, and the branches something integrates
+            var check = Options.ErrorOnStates ? p.Checked : null;
+            var kinds = p.Kinds;
+            double absFollowing = Options.ErrorAbsTolFollowing;
+            int count = check?.Length ?? p.NodeCount;
+            for (int c = 0; c < count; c++)
             {
+                int j = check != null ? check[c] : c;
                 int i = u[j];
                 double xn = _xNew[i], x0 = _x[i], x1 = _xPrev[i];
                 double d1a = (xn - x0) / h, d1b = (x0 - x1) / h1;
@@ -963,12 +1005,14 @@ namespace RobotTwin.CoreSim.Analog
                     lte = h * h * Math.Abs(d2a);
                 }
 
-                double allowed = relTol * Math.Max(Math.Abs(xn), Math.Abs(x0)) + absTol;
+                double floor = check == null || kinds == null ? absTol : kinds[c] == Integrated ? absTol : kinds[c] == Branch ? absBranch : absFollowing;
+                double allowed = relTol * Math.Max(Math.Abs(xn), Math.Abs(x0)) + floor;
                 double ratio = lte / allowed;
                 if (ratio > worst)
                 {
                     worst = ratio;
                     p.WorstLte = lte;
+                    p.WorstAt = i;
                     zigzag = swings;
                 }
             }

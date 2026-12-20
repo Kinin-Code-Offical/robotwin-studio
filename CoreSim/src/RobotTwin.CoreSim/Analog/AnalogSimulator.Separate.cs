@@ -55,6 +55,8 @@ namespace RobotTwin.CoreSim.Analog
             _xNew = Grown(_xNew);
             _xPrev = Grown(_xPrev);
             _xPrev2 = Grown(_xPrev2);
+            Array.Resize(ref _rejectedBy, _size);
+            Array.Resize(ref _slowedBy, _size);
             foreach (var device in _devices)
                 if (device.BranchBase >= 0) device.BranchBase += more;
 

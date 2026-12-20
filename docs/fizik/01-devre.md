@@ -49,6 +49,8 @@ Adım boyu yerel kesme hatasına göre ayarlanır. Trapez kuralında hata, geril
 \text{LTE} \approx \frac{h^3}{12}\,\dddot{v}, \qquad h_{\text{yeni}} = h\left(\frac{\varepsilon}{\text{LTE}}\right)^{1/3}
 ```
 
+Her bilinmeyen kendi hatasına göre tutulur. Cihazların adım boyunca integre ettiği büyüklükler (kondansatörün gerilimi, sargının akımı, motorun akımı ve hızı) toleransa tutulur. Hiçbir cihazın integre etmediği düğüm her adımda bunlardan ve kaynaklardan yeniden çözülür, kendi hatası olmaz: yine izlenir, çünkü dalga biçimi orada görülür ve adımdan sonra toplanan bir iç durum (erimeye doğru ısınan sigorta teli) yalnız orada kendini gösterir; ama mutlak payı daha geniştir (0,1 mV yerine 5 mV). Sürücünün diyotunun yükün akımını devraldığı köşe, toprağa yakın bir düğümde milivoltun onda biri için adım reddettirmez. Hangi bilinmeyenlerin integre edildiği cihazlardan öğrenilir (adımın modelini kurarken adım boyunu kullanan cihaz, damgaladığı bilinmeyenlerde integre ediyordur; sargı ve motor kendi bilinmeyenlerinde tutar); `sim.accuracy` kaç tane olduğunu (`error_states` / `unknowns`) ve adımı hangi bilinmeyenlerin tuttuğunu (`held_by`) verir. 1 kHz'de transistörünün bıraktığı bobinin akımı kenardan 276,3 µs sonra sıfıra iner; toleransın ellide biriyle koşan başvuruda 278,0 µs. Yalnız 10 Ω'unun arkasındaki düğümden izlenirken 295–309 µs'de iniyordu. Bölücüden geçen 50 mV'luk sinüs 20 ms'de 523 yerine 204 adım alır; bölücünün düğümü her adımda son basamağına kadar doğrudur.
+
 | Durum | Yöntem | Adım |
 | --- | --- | --- |
 | Sakin devre | Trapez | 1 ms'ye kadar |

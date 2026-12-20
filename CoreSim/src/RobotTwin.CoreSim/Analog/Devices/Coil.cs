@@ -50,6 +50,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Energy => 0.5 * Inductance * _iPrev * _iPrev;
 
         public override int BranchCount => 1;
+        public override bool IntegratesInBranches => true;   // [durum-hata] its current
 
         private double _factor;   // 2/dt (trapezoidal), 1/dt (backward Euler), 0 (DC)
 

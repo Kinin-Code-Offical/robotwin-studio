@@ -1049,6 +1049,8 @@ namespace RobotTwin.CoreSim.Instruments
     /// </summary>
     public sealed class ScopeProbeLoad : AnalogDevice
     {
+        public override bool WatchesItsNodes => true;   // [durum-hata] the trace is drawn from every step
+
         private int _node = -1;
         private bool _fresh = true;
         private double _vPrev, _iPrev, _geq, _ieq;

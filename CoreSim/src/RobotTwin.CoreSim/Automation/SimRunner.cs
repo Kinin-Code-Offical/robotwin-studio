@@ -430,6 +430,7 @@ namespace RobotTwin.CoreSim.Automation
             CircuitMaxLocalError = 0;
             CircuitRejectedSteps = 0;
             CircuitForcedSteps = 0;
+            Simulator?.ResetErrorHeldBy();   // [adimi-tutan]
         }
 
         public double TotalSim { get; private set; }

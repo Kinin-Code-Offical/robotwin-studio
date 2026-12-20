@@ -274,6 +274,8 @@ namespace RobotTwin.CoreSim.Instruments
     /// </summary>
     public sealed class Multimeter : AnalogDevice
     {
+        public override bool WatchesItsNodes => true;   // [durum-hata] its readings are sums over the steps
+
         private enum CapPhase
         {
             Discharge,

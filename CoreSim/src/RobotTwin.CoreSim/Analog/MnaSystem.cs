@@ -99,9 +99,18 @@ namespace RobotTwin.CoreSim.Analog
             Array.Clear(_b, 0, _size);
         }
 
+        /// <summary>[durum-hata] While set, every unknown stamped is added to it (the simulator's numbering): what a device touches.</summary>
+        internal List<int>? Log;
+
         public void Add(int row, int col, double value)
         {
             if (row < 0 || col < 0) return;
+            if (Log != null)
+            {
+                Log.Add(row);
+                Log.Add(col);
+            }
+
             if (Watch != null && !Watch.Map(ref row, ref col)) return;
             int slot = _dense ? _slotOf[row * _size + col] : Find(row, col);
             if (slot < 0) slot = NewSlot(row, col);
@@ -114,6 +123,12 @@ namespace RobotTwin.CoreSim.Analog
         /// </summary>
         internal void AddConductance(int ra, int rb, double g)
         {
+            if (Log != null)
+            {
+                if (ra >= 0) Log.Add(ra);
+                if (rb >= 0) Log.Add(rb);
+            }
+
             if (Watch != null && !Watch.MapPair(ref ra, ref rb)) return;
             int slot;
             if (ra >= 0)
@@ -214,6 +229,7 @@ namespace RobotTwin.CoreSim.Analog
         public void AddRhs(int row, double value)
         {
             if (row < 0) return;
+            Log?.Add(row);
             if (Watch != null && !Watch.Map(ref row)) return;
             _b[row] += value;
         }

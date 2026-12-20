@@ -15,7 +15,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddAccuracyMethods()
         {
-            Add("sim.accuracy", "{reset?} → {circuit{max_error_ratio, max_local_error_v, error_rel_tol, error_abs_tol_v, rejected_steps, forced_steps}, rigid_bodies{deepest_penetration_m, between, worst_joint_drift_m, joint, joint_drift_now_m}, cables{count, max_stretch, cable, max_penetration_m}, liquids[{id, max_compression, mean_density_error, compression_tolerance}], energy{unaccounted_share, worst_account, unaccounted_j}} — each solver's own error since the run began (or the last reset)", Accuracy);
+            Add("sim.accuracy", "{reset?} → {circuit{max_error_ratio, max_local_error_v, error_rel_tol, error_abs_tol_v, error_abs_tol_following, error_abs_tol_branch, error_on_states, error_states, unknowns, rejected_steps, forced_steps, held_by[{unknown, rejected, slowed}]}, rigid_bodies{deepest_penetration_m, between, worst_joint_drift_m, joint, joint_drift_now_m}, cables{count, max_stretch, cable, max_penetration_m}, liquids[{id, max_compression, mean_density_error, compression_tolerance}], energy{unaccounted_share, worst_account, unaccounted_j}} — each solver's own error since the run began (or the last reset)", Accuracy);
         }
 
         private JsonNode Accuracy(JsonObject? p)
@@ -30,9 +30,24 @@ namespace RobotTwin.CoreSim.Automation
                 ["max_local_error_v"] = J.N(r.CircuitMaxLocalError),
                 ["error_rel_tol"] = options != null ? J.N(options.ErrorRelTol) : null,
                 ["error_abs_tol_v"] = options != null ? J.N(options.ErrorAbsTol) : null,
+                // [durum-hata] each unknown held by its kind: how many the devices integrate, and the two other absolute parts
+                ["error_abs_tol_following"] = options != null ? J.N(options.ErrorAbsTolFollowing) : null,
+                ["error_abs_tol_branch"] = options != null ? J.N(options.ErrorAbsTolBranch) : null,
+                ["error_on_states"] = options?.ErrorOnStates,
+                ["error_states"] = r.Simulator?.ErrorStates.Integrated,
+                ["unknowns"] = r.Simulator?.ErrorStates.Unknowns,
                 ["rejected_steps"] = r.CircuitRejectedSteps,
                 ["forced_steps"] = r.CircuitForcedSteps,   // accepted at the smallest step without converging
             };
+            // [adimi-tutan] which unknowns set the circuit's pace: the ones whose error had steps rejected or kept them from growing
+            if (r.Simulator != null)
+            {
+                var held = new JsonArray();
+                foreach (var (unknown, rejected, slowed) in r.Simulator.ErrorHeldBy())
+                    held.Add(new JsonObject { ["unknown"] = unknown, ["rejected"] = rejected, ["slowed"] = slowed });
+                result["circuit"]!["held_by"] = held;
+            }
+
 
             if (r is WorldRunner w && w.Physics is { } ph)
             {

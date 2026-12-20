@@ -49,6 +49,8 @@ The step size follows the local truncation error, estimated for the trapezoidal 
 \text{LTE} \approx \frac{h^3}{12}\,\dddot{v}, \qquad h_\text{new} = h\left(\frac{\varepsilon}{\text{LTE}}\right)^{1/3}
 ```
 
+Each unknown is held to its own error. What a device integrates over the step (a capacitor's voltage, a winding's current, a motor's current and speed) is held to the tolerance. A node that nothing integrates is solved anew at every step from those and from the sources, so it holds no error of its own: it stays watched, for the shape of its waveform and because a device's inner state that is added up after each step (a fuse's wire heating towards its melting) shows only there, but with a wider absolute part (5 mV for 0.1 mV). The corner where a driver's diode takes the load's current over no longer has steps rejected for a tenth of a millivolt at a node near ground. Which unknowns are integrated is learned from the devices (one that uses the step's length while it builds the step's model integrates on what it stamps; a winding and a motor keep theirs in their own unknowns); `sim.accuracy` reports how many (`error_states` of `unknowns`) and which unknowns hold the step (`held_by`). A coil let go by its transistor at 1 kHz reaches zero 276.3 µs after the edge, 278.0 µs by a run at a fiftieth of the tolerance; watched only through the node behind its 10 Ω it got there at 295–309 µs. A 50 mV sine through a divider takes 204 steps in 20 ms for 523, and the divider's node is right to the last digit at every step.
+
 | Situation | Method | Step |
 | --- | --- | --- |
 | Quiet circuit | Trapezoidal | up to 1 ms |

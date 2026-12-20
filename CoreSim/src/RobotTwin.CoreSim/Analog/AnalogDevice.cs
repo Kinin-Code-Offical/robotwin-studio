@@ -69,6 +69,20 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Number of extra MNA unknowns (branch currents etc.).</summary>
         public virtual int BranchCount => 0;
 
+        /// <summary>
+        /// [durum-hata] Where a device that integrates over a step keeps what it integrates. One that reads the step's length
+        /// while it builds the step is taken to integrate on its nodes (a capacitor's voltage), and the step's error is held
+        /// to the tolerance there. A device that keeps it in its own unknowns instead (a winding's current, a motor's
+        /// current and speed) says so here: the error is held on those, and its terminals' voltages only follow.
+        /// </summary>
+        public virtual bool IntegratesInBranches => false;
+
+        /// <summary>
+        /// [durum-hata] It looks at the waveform on its nodes between steps (an instrument's probe, a meter): the step's error
+        /// is held there as on what is integrated, so what it shows is followed as closely as before.
+        /// </summary>
+        public virtual bool WatchesItsNodes => false;
+
         /// <summary>Index of the first branch unknown inside the solution vector.</summary>
         public int BranchBase { get; internal set; } = -1;
 
@@ -159,17 +173,41 @@ namespace RobotTwin.CoreSim.Analog
         protected internal virtual bool RunsBesideOthers => GetType().Assembly == typeof(AnalogDevice).Assembly;
     }
 
+    /// <summary>[durum-hata] Whether the device asked has read the step's length (see <see cref="StepInfo.Watched"/>).</summary>
+    internal sealed class StepReads
+    {
+        internal bool Dt;
+    }
+
     public readonly struct StepInfo
     {
+        private readonly double _dt;
+        private readonly StepReads? _reads;
+
         public StepInfo(double time, double dt, bool isDc, bool trapezoidal, double ambientTempC = 25.0, bool averagePwm = false)
         {
             Time = time;
-            Dt = dt;
+            _dt = dt;
+            _reads = null;
             IsDc = isDc;
             Trapezoidal = trapezoidal;
             AmbientTempC = ambientTempC;
             AveragePwm = averagePwm;
         }
+
+        private StepInfo(StepInfo of, StepReads reads)
+        {
+            Time = of.Time;
+            _dt = of._dt;
+            _reads = reads;
+            IsDc = of.IsDc;
+            Trapezoidal = of.Trapezoidal;
+            AmbientTempC = of.AmbientTempC;
+            AveragePwm = of.AveragePwm;
+        }
+
+        /// <summary>[durum-hata] The same step, telling <paramref name="reads"/> when its length is read.</summary>
+        internal StepInfo Watched(StepReads reads) => new StepInfo(this, reads);
 
         /// <summary>[h13] Drive PWM pins by their average (<see cref="AnalogOptions.AveragePwm"/>).</summary>
         public bool AveragePwm { get; }
@@ -179,7 +217,15 @@ namespace RobotTwin.CoreSim.Analog
 
         /// <summary>Time at the end of the step being solved.</summary>
         public double Time { get; }
-        public double Dt { get; }
+        public double Dt
+        {
+            get
+            {
+                if (_reads != null) _reads.Dt = true;
+                return _dt;
+            }
+        }
+
         public bool IsDc { get; }
         public bool Trapezoidal { get; }
     }
@@ -229,9 +275,20 @@ namespace RobotTwin.CoreSim.Analog
         internal double[] X = Array.Empty<double>();
         internal UnknownWatch? Watch;   // [split] what the devices read is checked too
         internal Dictionary<int, int>? Moved;   // [kirilma-kart] the stamping device's
+        internal bool DtRead;   // [durum-hata] the step's length has been read since this was cleared
+        private double _dt;
 
         public double Time { get; internal set; }
-        public double Dt { get; internal set; }
+        public double Dt
+        {
+            get
+            {
+                DtRead = true;
+                return _dt;
+            }
+            internal set => _dt = value;
+        }
+
         public bool IsDc { get; internal set; }
         public bool Trapezoidal { get; internal set; }
         public double Gmin { get; internal set; }
