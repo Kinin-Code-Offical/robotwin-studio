@@ -315,13 +315,19 @@ namespace RobotWin.Studio.Firmware
         /// </summary>
         public static string WriteSketch(string source, string sketchDir)
         {
-            string main = Path.Combine(sketchDir, "sketch.ino");
+            // [profil-yol] The folder as the system writes it: a profile given with forward slashes ("C:/…") left the main file's
+            // path with them and every file's full path with back slashes, so the main file was never "inside" the folder and
+            // never written; the ESP32 compiler then took the missing file's name for the sketch's text. And inside means under
+            // the folder, not beside it with a longer name ("sketch2").
+            string root = Path.GetFullPath(sketchDir);
+            string inside = root.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal) ? root : root + Path.DirectorySeparatorChar;
+            string main = Path.Combine(root, "sketch.ino");
             bool first = true;
             foreach (var (path, content) in RobotTwin.CoreSim.Formats.FirmwareSource.Unbundle(source))
             {
-                string full = first ? main : Path.GetFullPath(Path.Combine(sketchDir, path.Replace('/', Path.DirectorySeparatorChar)));
+                string full = first ? main : Path.GetFullPath(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
                 first = false;
-                if (!full.StartsWith(Path.GetFullPath(sketchDir), StringComparison.OrdinalIgnoreCase)) continue;
+                if (!full.StartsWith(inside, StringComparison.OrdinalIgnoreCase)) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(full)!);
                 File.WriteAllText(full, content, new UTF8Encoding(false));
             }

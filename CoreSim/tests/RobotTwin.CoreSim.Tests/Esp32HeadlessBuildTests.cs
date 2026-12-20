@@ -67,5 +67,31 @@ namespace RobotTwin.CoreSim.Tests
             RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(null);
             Assert.Null(RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.LastError);
         }
+
+        /// <summary>
+        /// [profil-yol] The name of a sketch file that is not there is said to be missing: taken for the sketch's own text, it was
+        /// compiled as C++ ("C:/…/sketch.ino") and the build failed on its line 1 with an error about a missing type. A one-line
+        /// program is still a program.
+        /// </summary>
+        [Fact]
+        public void AMissingSketchFileIsSaidSoAndNotCompiled()
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-missing-sketch-" + System.Guid.NewGuid().ToString("N").Substring(0, 8));
+            try
+            {
+                string name = System.IO.Path.Combine(dir, "no", "sketch.ino").Replace('\\', '/');
+                var build = new RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler().Compile(name, System.IO.Path.Combine(dir, "out"));
+                Assert.False(build.Success);
+                Assert.Contains("sketch file was not found", build.Log);
+                Assert.Contains(build.Diagnostics, d => d.Severity == RobotTwin.CoreSim.Firmware.Esp32.CompilerSeverity.Error && d.File == name);
+                Assert.True(RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.NamesMissingFile(name));
+                Assert.False(RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.NamesMissingFile("void setup() {} void loop() {} // a/b.ino"));
+                Assert.False(RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.NamesMissingFile("#include \"x.c\""));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+            }
+        }
     }
 }

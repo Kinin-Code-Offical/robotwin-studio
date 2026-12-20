@@ -214,6 +214,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 sketchSourceOrPath = sketchSourceOrPath.Substring(Design.Rp2040Parts.PicoWMarker.Length);
             }
 
+            // [profil-yol] The name of a sketch file that is not there: said so. Taken for the sketch's text, the name was compiled as
+            // C++ and the build failed on its first line with an error about a missing type.
+            if (NamesMissingFile(sketchSourceOrPath))
+            {
+                var missing = new Esp32BuildResult { Log = "The sketch file was not found: " + sketchSourceOrPath };
+                missing.Diagnostics.Add(new CompilerDiagnostic { File = sketchSourceOrPath, Line = 0, Severity = CompilerSeverity.Error, Message = "the sketch file was not found" });
+                return missing;
+            }
+
             if (sketchSourceOrPath.StartsWith("//@robotwin-sketch", StringComparison.Ordinal))
             {
                 // [code] A sketch of several files (Formats.FirmwareSource.Bundle): laid out in a folder, compiled from its main file.
@@ -488,6 +497,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 });
             }
         }
+
+        /// <summary>[profil-yol] A line that names an .ino, .cpp or .c file, has none of a program's signs, and no such file is there.</summary>
+        internal static bool NamesMissingFile(string s) =>
+            s.Length < 1024 && s.IndexOfAny(new[] { '\n', '{', '}', ';', '(', ')', '#' }) < 0 &&
+            (s.EndsWith(".ino", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".cpp", StringComparison.OrdinalIgnoreCase) || s.EndsWith(".c", StringComparison.OrdinalIgnoreCase)) &&
+            !File.Exists(s);
 
         private static bool LooksLikePath(string s) =>
             s.Length < 1024 && s.IndexOf('\n') < 0 && (s.EndsWith(".ino", StringComparison.OrdinalIgnoreCase) ||

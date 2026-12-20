@@ -1289,6 +1289,36 @@ namespace RobotWin.Studio
                 log.AppendLine($"servo-lead      pins={looked} apart={worst * 1e6:0} um {(same ? "OK" : "FAIL")}");
                 if (!same) failures++;
 
+            // [profil-yol] A sketch is laid out in its build folder whatever slashes the folder was given with: with a profile given as
+            // "C:/…" the main file was never written and the ESP32 build failed on the line "C:/…/sketch.ino". A file that would
+            // land beside the folder rather than in it is not written.
+            {
+                string root = Path.Combine(Path.GetTempPath(), "robotwin-selftest-sketch-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                try
+                {
+                    string forward = Path.Combine(root, "sketch").Replace('\\', '/');
+                    Directory.CreateDirectory(forward);
+                    var fw = new RobotTwin.CoreSim.Formats.FirmwareSource { Source = "void setup() {}\nvoid loop() {}\n" };
+                    fw.Files.Add(new RobotTwin.CoreSim.Formats.FirmwareFile { Path = "src/motor.h", Content = "#pragma once\n" });
+                    fw.Files.Add(new RobotTwin.CoreSim.Formats.FirmwareFile { Path = "../sketch2/escape.h", Content = "// beside the folder\n" });
+                    string main = Firmware.ArduinoCompiler.WriteSketch(fw.Bundle(), forward);
+                    bool written = File.Exists(main) && File.ReadAllText(main).Contains("void loop()") && File.Exists(Path.Combine(root, "sketch", "src", "motor.h"));
+                    bool kept = !File.Exists(Path.Combine(root, "sketch2", "escape.h"));
+                    bool sketchOk = written && kept;
+                    log.AppendLine($"sketch-folder   main written={written} beside kept out={kept} {(sketchOk ? "OK" : "FAIL")}");
+                    if (!sketchOk) failures++;
+                }
+                catch (Exception exn)
+                {
+                    log.AppendLine("sketch-folder   EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                    failures++;
+                }
+                finally
+                {
+                    try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch (IOException) { }
+                }
+            }
+
             // [yan-yana] The app's world session with the bodies on their own core: two runs end in the same place to the bit,
             // and beside the circuit a motor's wheel stands where it stands in a row (its load reaches the circuit a millisecond late).
             try
