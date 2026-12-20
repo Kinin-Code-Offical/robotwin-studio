@@ -2,13 +2,41 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.10 — 20 December 2026 (Early access)
+
+**Driving a car with wiring runs faster and without the stops: the cables' step runs beside the circuit, the thermal views are cast again only where parts have moved, wires are drawn with their parts at the same moment, and neither the look for controllers nor the collector's full pass stops the run; a drive's longest stop is 30 ms instead of 97. The circuit's step holds each unknown to its own error. A screen reader names every button.**
+
+### Added
+
+- **Cables on their own core:** the step of the cables simulated as ropes runs beside the circuit's next slices (the bodies in a row); on from the start, switched off under the run button's arrow; `sim.mode` `ropes_beside` in the API. A car with 25 wires drives at 0.93 to 0.95 of real time instead of 0.81, its frames as smooth as before.
+- **Why a wire is stepped:** `sim.accuracy` names each stepped cable, the reason and which part lies how near it (`cables.stepped`).
+- **A controller through the API:** `gamepad.list`, `gamepad.get` and `gamepad.set` drive a world's wireless controller without a hand on it.
+- **Who holds the circuit's step:** `sim.accuracy` `circuit.held_by` names the unknowns that reject or slow the steps.
+- **The Python client** says when a parameter was not used.
+
+### Changed
+
+- **The circuit's step error by kind:** the unknowns a device really integrates are held to the tolerance, nodes that only follow to 5 mV; a driven car takes a third fewer circuit substeps for the same result.
+- **Thermal views:** when parts move only the bodies that moved are asked, the cast is shared out face by face on every core, and a part spinning on the spot does not cast them anew; a drive's stops of 20 ms and more fall from 7 or 8 a run to 2.
+- **Wires:** a wire unchanged in its part keeps its tube, which moves with the part; a tube built anew is written into the buffers it has (the drawing thread allocates 30 MB/s instead of 49 in a drive); a stepped wire is left out piece by piece by how far it stood from a surface.
+
+### Fixed
+
+- **No stop for the collector in a drive:** the full pass that stopped every thread for 85 to 97 ms some seconds into a run is gone; a run starts with one full pass (50 ms) and the later ones are made in the background.
+- **Wires at the same moment as their parts:** while a world ran a wire, but for its ends, was drawn ahead of its part (25 mm at 4.4 m/s).
+- **The look for controllers:** in a world with no real controller the look every two seconds held the drawing thread 11 to 63 ms; it runs in the background now.
+- **Screen-reader names:** 57 of the 66 buttons of a world's page, its four inputs and the tabs had no name; names are in the language shown.
+- **Objects' names shown whole:** in a language other than Turkish a name beginning with "Sol" was half translated in the scene tree, a part's connections and the cables' rows.
+- **Stepper driver:** a driver that lets go of its windings ends their current at zero.
+- **Open vessel:** liquid stays in a vessel whose model is not watertight.
+- **The API host** says why a sketch did not build; a picture asked of a world file that is not there ends with an error.
+
 ## 0.15.9 — 20 December 2026 (Early access)
 
 **A car with wiring drives twice as fast: wires inside a body of open panels come to rest, a wire asks only the parts in its reach, and the bodies' and the wires' steps can run beside the circuit's. A motor's rotor is one inertia with what it turns; a lithium pack's protection waits as its chip does. Laminate panels are solved by shell elements, with their layers coming apart; STEP, IGES and BREP are read on Linux too.**
 
 ### Added
 
-- **Cables on their own core:** the step of the cables simulated as ropes runs beside the circuit's next slices (the bodies in a row); on from the start, switched off under the run button's arrow; `sim.mode` `ropes_beside` in the API. A car with 25 wires drives at 0.93 to 0.95 of real time instead of 0.81, its frames as smooth as before.
 - **Bodies on their own core:** with the option under the run button's arrow the rigid bodies' step, and after it the wires', run beside the circuit's and the boards' next millisecond; `sim.mode` `side_by_side` in the API. A car with 25 wires at half throttle in a turn: 1.4 times real time instead of 0.87.
 - **A laminate as a panel:** `part.laminate` takes a `panel` and solves the laminate as a flat panel of shell elements: its deflection, each ply's worst Tsai–Wu index and the first ply to fail with its load factor.
 - **Layers coming apart:** `panel.delamination` bonds two shell layers by a cohesive interface; opening and sliding apart, followed after the load has fallen too.

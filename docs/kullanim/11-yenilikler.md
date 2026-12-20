@@ -2,13 +2,41 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.10 — 20 Aralık 2026 (Erken erişim)
+
+**Kablolu bir araç sürülürken koşu daha hızlı ve takılmadan ilerliyor: kabloların adımı devrenin yanında koşuyor, ısıl görüşler yalnız parçaların oynadığı yerde yeniden atılıyor, teller parçalarıyla aynı andan çiziliyor, kumanda taraması ve çöp toplayıcının tam geçişi koşuyu durdurmuyor; sürüşün en uzun duruşu 97 ms yerine 30 ms. Devrenin adımı her bilinmeyeni kendi hatasına göre tutuyor. Ekran okuyucu her düğmenin adını söylüyor.**
+
+### Yenilikler
+
+- **Kablolar ayrı çekirdekte:** halat olarak benzetilen kabloların adımı devrenin sonraki dilimleriyle aynı anda koşar (gövdeler sırayla); açık gelir, çalıştır düğmesinin okundan kapatılır; API'de `sim.mode` `ropes_beside`. 25 kablolu araçta sürüş gerçek zamanın 0,81 yerine 0,93–0,95 katında, kare akıcılığı aynı.
+- **Tel neden adımlanıyor:** `sim.accuracy` her adımlanan kabloyu, nedenini ve hangi parçanın ne kadar yakınında olduğunu söyler (`cables.stepped`).
+- **Kumanda API'den:** `gamepad.list`, `gamepad.get` ve `gamepad.set` bir dünyanın kablosuz kumandasını elle tutmadan sürer.
+- **Devrenin adımını kim tutuyor:** `sim.accuracy` `circuit.held_by` adımı reddeden ya da yavaşlatan bilinmeyenleri adıyla verir.
+- **Python istemcisi** kullanılmayan bir parametreyi söyler.
+
+### Değişenler
+
+- **Devrenin adım hatası türüne göre:** bir aygıtın gerçekten integre ettiği bilinmeyenler toleransa, yalnız izleyen düğümler 5 mV'a tutulur; sürülen araçta devrenin alt adımı üçte bir azalır, sonuç aynı.
+- **Isıl görüşler:** parçalar oynadığında yalnız oynayan gövdelere sorulur, atış yüz yüz bütün çekirdeklerde yapılır, yerinde dönen parça yeniden attırmaz; sürüşte 20 ms'yi geçen duruşlar koşu başına 7–8'den 2'ye iner.
+- **Teller:** biçimi parçasında değişmeyen telin tüpü yeniden kurulmaz, parçasıyla taşınır; yeniden kurulan tüp elindeki tamponlara yazılır (çizen iş parçacığı sürüşte 49 yerine 30 MB/s ayırır); adımlanan tel yüzeye uzaklığından parça parça atlanır.
+
+### Düzeltmeler
+
+- **Sürüşte çöp toplayıcı duruşu yok:** koşunun ilk saniyelerinde bütün iş parçacıklarını durduran 85–97 ms'lik tam geçiş kalktı; koşu bir tam geçişle başlar (50 ms), sonrakiler arka planda yapılır.
+- **Teller parçalarıyla aynı anda:** koşarken tel, uçları dışında, parçasının önünde çiziliyordu (4,4 m/s'de 25 mm).
+- **Kumanda taraması:** gerçek kumandası olmayan dünyada iki saniyede bir yapılan tarama çizen iş parçacığını 11–63 ms tutuyordu; artık arka planda.
+- **Ekran okuyucu adları:** bir dünya sayfasındaki 66 düğmenin 57'sinin, dört giriş kutusunun ve sekmelerin adı yoktu; adlar gösterilen dilde.
+- **Nesne adları bütün gösterilir:** Türkçe dışındaki dillerde "Sol" ile başlayan bir ad sahne ağacında, bağlantılarda ve kablo satırlarında yarım çevriliyordu.
+- **Adım sürücüsü:** sargılarını bırakan sürücüde akım sıfırda biter.
+- **Açık kap:** su geçirmez olmayan modelde sıvı kapta kalır.
+- **API ana makinesi** derlenmeyen çizimin nedenini söyler; olmayan dünya dosyasıyla istenen resim hata verip çıkar.
+
 ## 0.15.9 — 20 Aralık 2026 (Erken erişim)
 
 **Kablolu bir araç sürülürken koşu iki kat hızlı: açık yüzeyli panellerin içindeki kablolar duruyor, tel yalnızca erişebileceği parçalara bakıyor, gövdelerin ve kabloların adımı devrenin yanında koşabiliyor. Motorun rotoru döndürdüğüyle tek atalet; lityum paketin koruması çipinin gecikmeleriyle çalışıyor. Laminat paneller kabuk elemanlarıyla, katmanlarının ayrılmasıyla birlikte çözülüyor; STEP, IGES ve BREP Linux'ta da okunuyor.**
 
 ### Yenilikler
 
-- **Kablolar ayrı çekirdekte:** halat olarak benzetilen kabloların adımı devrenin sonraki dilimleriyle aynı anda koşar (gövdeler sırayla); açık gelir, çalıştır düğmesinin okundan kapatılır; API'de `sim.mode` `ropes_beside`. 25 kablolu araçta sürüş gerçek zamanın 0,81 yerine 0,93–0,95 katında, kare akıcılığı aynı.
 - **Gövdeler ayrı çekirdekte:** çalıştır düğmesinin okundaki seçenekle katı gövdelerin, ardından kabloların adımı devrenin ve kartların sonraki milisaniyesiyle aynı anda koşar; API'de `sim.mode` `side_by_side`. 25 kablolu araç yarım gazda dönerken gerçek zamanın 0,87 yerine 1,4 katında.
 - **Laminat panel:** `part.laminate` bir `panel` alır ve laminatı kabuk elemanlarıyla düz bir panel olarak çözer: sehim, her katmanın en kötü Tsai–Wu sayısı ve ilk kırılacak katman, yük katsayısıyla.
 - **Katmanların ayrılması:** `panel.delamination` iki kabuk katmanını yapışkan bir ara yüzle bağlar; açılarak ve kayarak ayrılma, yük düştükten sonra da izlenir.

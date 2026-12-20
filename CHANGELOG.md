@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.10] - 2026-12-20 (Early access)
+
 ### Added
 
 - **Cables on their own core.** A world's cables simulated as ropes were stepped in a row after its bodies: on a 1:20 car with 25 wires a quarter of the solvers' time while it drove. Their step now runs beside the circuit's and the firmware's next slices on another thread: the bodies are stepped in a row and stand, the plan stops at the cables, and the rest of it (what reads the ropes) goes on when the two meet again, before the next step of the bodies. What the cables pull on the bodies with is given before that step, as before; a plug's contact resistance and a plug pulled out reach the circuit a step later. Two such runs end the same to the bit, and wires and bodies lie within 1.3 µm of where they lie in a row (`SideBySideTests.TheRopesAloneAreSteppedBesideTheCircuit`). In the app it is on from the start (the run button's arrow: **Kablolar ayrı çekirdekte**); `WorldPhysics.RopesBeside`, `RunnerOptions.RopesBeside` and `sim.mode` `ropes_beside` elsewhere, off unless asked. The frame takes the simulation's gate to read only (`SimThread.HoldToRead`), so ropes under way are not ended at every frame; whoever means to change the world inside it settles first. The car's drive, in turns on the same machine: 0.93 to 0.95 of real time for 0.81, the gate held by the frame as long as in a row (27 ms/s), frames as smooth [halat-yaninda]
