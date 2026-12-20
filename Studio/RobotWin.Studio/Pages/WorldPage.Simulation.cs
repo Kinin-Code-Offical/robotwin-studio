@@ -191,6 +191,10 @@ namespace RobotWin.Studio.Pages
             var beside = new MenuItem { Header = "Gövdeler ayrı çekirdekte", IsCheckable = true, IsChecked = _session.SideBySide };
             beside.Click += (_, _) => _session.SideBySide = beside.IsChecked;
             menu.Items.Add(beside);
+            // [halat-yaninda] the cables' ropes alone beside the circuit's next slices, the bodies in a row
+            var ropes = new MenuItem { Header = "Kablolar ayrı çekirdekte", IsCheckable = true, IsChecked = _session.RopesBeside };
+            ropes.Click += (_, _) => _session.RopesBeside = ropes.IsChecked;
+            menu.Items.Add(ropes);
             menu.Items.Add(Item("Görev…", "", OpenTask));   // [ai-gorev-kalan] Pages/WorldPage.Task.cs
             menu.Items.Add(Item("Gerçek ikiz…", "", OpenTwin));   // [ikiz-golge] Pages/WorldPage.Twin.cs
             menu.Items.Add(new Separator());

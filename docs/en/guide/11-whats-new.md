@@ -8,6 +8,7 @@ What each release brought, changed and fixed. After an update, the first start s
 
 ### Added
 
+- **Cables on their own core:** the step of the cables simulated as ropes runs beside the circuit's next slices (the bodies in a row); on from the start, switched off under the run button's arrow; `sim.mode` `ropes_beside` in the API. A car with 25 wires drives at 0.93 to 0.95 of real time instead of 0.81, its frames as smooth as before.
 - **Bodies on their own core:** with the option under the run button's arrow the rigid bodies' step, and after it the wires', run beside the circuit's and the boards' next millisecond; `sim.mode` `side_by_side` in the API. A car with 25 wires at half throttle in a turn: 1.4 times real time instead of 0.87.
 - **A laminate as a panel:** `part.laminate` takes a `panel` and solves the laminate as a flat panel of shell elements: its deflection, each ply's worst Tsai–Wu index and the first ply to fail with its load factor.
 - **Layers coming apart:** `panel.delamination` bonds two shell layers by a cohesive interface; opening and sliding apart, followed after the load has fallen too.

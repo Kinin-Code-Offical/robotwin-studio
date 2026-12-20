@@ -1681,7 +1681,8 @@ namespace RobotWin.Studio.World
                 double dt = Math.Min(0.1, (now - _lastFrame).TotalSeconds);
                 _lastFrame = now;
                 _sceneStart = System.Diagnostics.Stopwatch.GetTimestamp();
-                using (Simulation.SimThread.Hold())
+                // [halat-yaninda] the frame looks; with a hand on a part or a brush on the ground it also changes the world
+                using (_pulling || _stroking ? Simulation.SimThread.Hold() : Simulation.SimThread.HoldToRead())
                 {
                     long built = System.Diagnostics.Stopwatch.GetTimestamp();
                     _inFrame = true;

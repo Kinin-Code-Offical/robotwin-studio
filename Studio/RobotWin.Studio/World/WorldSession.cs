@@ -53,6 +53,24 @@ namespace RobotWin.Studio.World
         }
 
         private bool _sideBySide;
+
+        /// <summary>
+        /// [halat-yaninda] The cables' ropes alone step beside the circuit's next slices, the bodies in a row
+        /// (Sandbox/WorldPhysics.SideBySide.cs). The bodies' own mode comes first when both are on.
+        /// </summary>
+        public bool RopesBeside
+        {
+            get => _ropesBeside;
+            set
+            {
+                if (_ropesBeside == value) return;
+                using var gate = SimThread.Hold();
+                _ropesBeside = value;
+                ApplySideBySide();
+            }
+        }
+
+        private bool _ropesBeside = true;   // on from the start: what it costs a frame is what a frame in a row costs
         private RobotTwin.CoreSim.Sandbox.BesidePoses? _radioPoses;
 
         private (RobotTwin.CoreSim.Mechanics.Vec3 Position, RobotTwin.CoreSim.Mechanics.Quat Orientation) RadioPose(WorldObject o) => (_radioPoses ??= new RobotTwin.CoreSim.Sandbox.BesidePoses(() => Physics)).Of(o);
@@ -63,6 +81,7 @@ namespace RobotWin.Studio.World
             Physics.Finish();   // what runs beside the circuit now ends first
             _radioPoses ??= new RobotTwin.CoreSim.Sandbox.BesidePoses(() => Physics);
             Physics.SideBySide = _sideBySide;
+            Physics.RopesBeside = _ropesBeside;   // [halat-yaninda]
             Physics.StepDone = _sideBySide ? _radioPoses.Keep : null;
             if (!_sideBySide) _radioPoses.Clear();
         }
@@ -670,9 +689,14 @@ namespace RobotWin.Studio.World
         /// <summary>A state that is not valid, in the language shown: its sentence is made of the run's own names and numbers, so no pack holds it.</summary>
         private static string Said(RobotTwin.CoreSim.Sandbox.WorldPhysics.InvalidState state) => Shell.Lang.Current == "tr" ? state.Turkish : state.English;
 
-        void ISimThreadWork.SettleUnderGate()
+        void ISimThreadWork.SettleUnderGate() => ((ISimThreadWork)this).SettleUnderGate(false);
+
+        void ISimThreadWork.SettleUnderGate(bool reading)
         {
-            if (Physics is not { BodiesRunning: true } physics) return;
+            if (Physics is not { RopesRunning: true } physics) return;   // (the bodies, or [halat-yaninda] the ropes alone)
+            // [halat-yaninda] only the ropes are under way and the gate was taken to look: the bodies stand, a rope is read
+            // as it was last shown, and the plan's rest has not begun. The ropes go on beside the circuit.
+            if (reading && !physics.BodiesRunning) return;
             try
             {
                 physics.Finish();

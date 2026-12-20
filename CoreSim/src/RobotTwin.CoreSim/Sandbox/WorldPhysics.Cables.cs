@@ -594,7 +594,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public bool CableBroken(string cableId) => RopeOf(cableId)?.Broken ?? false;
 
         /// <summary>Points of a cable's rope from end A to end B (world), or null when it has none.</summary>
-        public IReadOnlyList<Vec3>? CablePoints(string cableId) => (BodiesRunning ? RopeOf(cableId)?.Shown : RopeOf(cableId)?.Points) ?? CarriedPoints(cableId);
+        public IReadOnlyList<Vec3>? CablePoints(string cableId) => (RopesRunning ? RopeOf(cableId)?.Shown : RopeOf(cableId)?.Points) ?? CarriedPoints(cableId);
 
         /// <summary>
         /// [tel-neden] The cables whose wires are stepped now, each with why it is not carried with the body it lies in

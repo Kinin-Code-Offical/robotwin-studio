@@ -488,6 +488,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics == null) return;
             SettleMechanics();   // what runs beside the circuit now ends first
             Physics.SideBySide = Options.SideBySide;
+            Physics.RopesBeside = Options.RopesBeside;   // [halat-yaninda]
             _radioPoses ??= new BesidePoses(() => Physics);
             Physics.StepDone = Options.SideBySide ? _radioPoses.Keep : null;
             if (!Options.SideBySide) _radioPoses.Clear();
@@ -495,7 +496,7 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void SettleMechanics()
         {
-            if (Physics == null || !Physics.BodiesRunning) return;
+            if (Physics == null || !Physics.RopesRunning) return;   // (the bodies, or the ropes alone)
             try
             {
                 Physics.Finish();

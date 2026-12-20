@@ -137,6 +137,9 @@ namespace RobotWin.Studio
         /// <summary>[surus-olcum] The bench runs the bodies' step beside the circuit's (ROBOTWIN_BENCH_BESIDE=1), as the run menu's item does.</summary>
         public void BesideForBench() => _world.BesideForBench();
 
+        /// <summary>[halat-yaninda] The bench runs the cables' ropes alone beside the circuit (ROBOTWIN_BENCH_ROPES=1).</summary>
+        public void RopesBesideForBench() => _world.RopesBesideForBench();
+
         /// <summary>[perf] The bench edits the ground before the run (ROBOTWIN_BENCH_TERRAIN=1).</summary>
         public void TerrainForBench() => _world.TerrainStrokeForBench();
 

@@ -60,7 +60,7 @@ namespace RobotTwin.CoreSim.Automation
             "pose_topic", "position", "position_m", "positions", "predict_s", "prefix", "preset", "pressure_kpa", "pressure_pa", "probe", "project_data",
             "projection", "prony", "psd", "purpose", "q", "quality", "quantity", "query", "queue_id", "radius", "randomize", "range_max", "rate",
             "rate_hz", "realtime", "recording", "ref", "reference", "reference_c", "refine", "regions", "rel_tol", "remove", "reset",
-            "resistance", "resolution", "resolution_m", "resume", "right", "robot", "roll", "rotation", "roughness_b_um", "roughness_um",
+            "resistance", "resolution", "resolution_m", "resume", "right", "robot", "roll", "ropes_beside", "rotation", "roughness_b_um", "roughness_um",
             "rpy_deg", "run", "run_a", "run_b", "run_id", "run_s", "runs", "runtime", "samples", "scale", "schema_version",
             "seconds", "section", "sections", "seed", "segments", "sensor_axis", "sensor_mm", "sensor_noise", "sensor_origin",
             "sensors", "severity", "shadow", "shadow_alpha", "shadows", "shaft_c", "shaft_material", "shape", "side_by_side", "side",

@@ -20,6 +20,20 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The bodies' step runs beside the caller's next slices (off: every operator in a row, as before).</summary>
         public bool SideBySide { get; set; }
 
+        /// <summary>
+        /// [halat-yaninda] The ropes' step alone runs beside the caller's next slices: the bodies are stepped in a row and stand,
+        /// the plan stops at the cables instead, and the ropes move against the standing bodies on another thread while the
+        /// caller goes on with the circuit and the firmware. The rest of the plan (what reads the ropes: fields, heat, …)
+        /// waits for <see cref="Finish"/> as with <see cref="SideBySide"/>, which comes first when both are on (the ropes then
+        /// go with the bodies). A car's 25 wires took a quarter of its solvers' time while it drove.
+        /// </summary>
+        public bool RopesBeside { get; set; }
+
+        private bool _flightHasBodies;   // what is under way is a bodies' step (with its ropes), not the ropes alone
+
+        /// <summary>[halat-yaninda] Ropes are being stepped beside the caller (with the bodies or alone): a rope is read as it was last shown, not as it moves.</summary>
+        public bool RopesRunning => _bodiesRun != null;
+
         /// <summary>A whole step has ended (before the next one's bodies start): for whoever keeps what the bodies show while they run.</summary>
         public Action? StepDone { get; set; }
 
@@ -34,11 +48,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public long[] BodiesTicksByProcessor { get; } = new long[64];
 
         /// <summary>A bodies' step is under way, or done and waiting for <see cref="Finish"/>: the bodies are not to be read without <see cref="WaitBodies"/>.</summary>
-        public bool BodiesRunning => _bodiesRun != null;
+        public bool BodiesRunning => _bodiesRun != null && _flightHasBodies;
 
         /// <summary>Waits for the bodies' step under way (the rest of the plan stays for <see cref="Finish"/>): for whoever must read the bodies now.</summary>
         public void WaitBodies()
         {
+            if (!_flightHasBodies) return;   // [halat-yaninda] ropes alone are under way: the bodies stand
             try
             {
                 _bodiesRun?.Wait();
@@ -63,10 +78,33 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var op = PlanOrder[i];
                 var (run, after) = _entries[op.Index];
-                if (beside && ReferenceEquals(op, PhysicsOperator.Bodies) && Due(op))
+                if (beside && !SideBySide && RopesBeside && ReferenceEquals(op, PhysicsOperator.Cables) && Due(op) && _cables.Count > 0 && !_ropesAhead)
+                {
+                    // [halat-yaninda] the bodies have been stepped and stand: the ropes alone go beside the caller's slices
+                    _bodiesAt = i;
+                    _bodiesTicks = 0;
+                    _flightHasBodies = false;
+                    double ropeStep = Step;
+                    _bodiesRun = Task.Run(() =>
+                    {
+                        Mechanics.WorkTeam.Mine = Mechanics.WorkTeam.Wide(Math.Max(2, Environment.ProcessorCount / 2));
+                        try
+                        {
+                            StepRopesAhead(ropeStep);
+                        }
+                        finally
+                        {
+                            Mechanics.WorkTeam.Mine = null;
+                        }
+                    });
+                    return false;
+                }
+
+                if (beside && SideBySide && ReferenceEquals(op, PhysicsOperator.Bodies) && Due(op))
                 {
                     _bodiesAt = i;
                     _bodiesTicks = 0;
+                    _flightHasBodies = true;
                     double step = Step;
                     _bodiesRun = Task.Run(() =>
                     {
@@ -116,6 +154,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 long now = Stopwatch.GetTimestamp();
                 _opStamp = now - _bodiesTicks;
                 _lapStamp = now - _bodiesTicks;
+            }
+
+            if (!_flightHasBodies)
+            {
+                // [halat-yaninda] the ropes alone were under way: the plan goes on from the cables themselves, whose turn
+                // hands over what the ropes held back (their pushes, the plugs they pulled out, their contacts)
+                RunPlan(_bodiesAt, false);
+                return;
             }
 
             var op = PlanOrder[_bodiesAt];

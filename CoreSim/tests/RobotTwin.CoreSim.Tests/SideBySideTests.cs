@@ -136,6 +136,58 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [halat-yaninda] The ropes alone beside the circuit, the bodies in a row: a call to Step still leaves a whole step
+        /// behind (nothing running, every step taken); two such runs end the same to the bit, wires and all; the wires lie where
+        /// they lie in a row to a tenth of a millimetre, and the bodies with them. With the bodies beside the circuit as well,
+        /// that mode is the one that counts.
+        /// </summary>
+        [Theory]
+        [InlineData("motor-wheel")]
+        [InlineData("servo-arm")]
+        [InlineData("line-follower")]
+        public void TheRopesAloneAreSteppedBesideTheCircuit(string world)
+        {
+            WorldRunner With(bool ropesBeside, bool bodiesBeside = false)
+            {
+                var w = WorldCatalog.Build(world, PartLibrary.Default)!;
+                var r = new WorldRunner(w, new RunnerOptions { Firmware = false, RopesBeside = ropesBeside, SideBySide = bodiesBeside, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+                for (double t = 0; t < 0.4 - 1e-9; t += 0.05) r.Step(0.05);
+                return r;
+            }
+
+            string Ropes(WorldRunner r)
+            {
+                var sb = new StringBuilder(Digest(r));
+                foreach (var rope in r.Physics!.Ropes)
+                    foreach (var p in rope.Points) sb.Append(BitConverter.DoubleToInt64Bits(p.X)).Append(' ').Append(BitConverter.DoubleToInt64Bits(p.Y)).Append(' ').Append(BitConverter.DoubleToInt64Bits(p.Z)).Append(';');
+                return sb.ToString();
+            }
+
+            using var a = With(true);
+            using var b = With(true);
+            using var row = With(false);
+            using var both = With(true, bodiesBeside: true);
+            using var bodies = With(false, bodiesBeside: true);
+            int ropes = a.Physics!.Ropes.Count();
+            Assert.True(ropes > 0, "the world has wires");
+            Assert.False(a.Physics.RopesRunning);
+            Assert.False(a.Physics.BodiesRunning);
+            Assert.Equal(row.Physics!.Times.Steps, a.Physics.Times.Steps);
+            Assert.True(a.Physics.RopeStepsAhead > 0, $"their steps are taken beside the circuit ({a.Physics.RopeStepsAhead} of {a.Physics.Times.Steps})");
+            Assert.Equal(0, row.Physics.RopeStepsAhead);
+            Assert.Equal(Ropes(a), Ropes(b));
+            Assert.Equal(Ropes(bodies), Ropes(both));   // the bodies' mode comes first
+            double apart = 0, bodiesApart = 0;
+            foreach (var (x, y) in a.Physics.Ropes.Zip(row.Physics.Ropes, (x, y) => (x, y)))
+                apart = Math.Max(apart, x.Points.Zip(y.Points, (p, q) => (p - q).Length).Max());
+            foreach (var (x, y) in a.Physics.Scene.Bodies.Zip(row.Physics.Scene.Bodies, (x, y) => (x, y)))
+                bodiesApart = Math.Max(bodiesApart, (x.Position - y.Position).Length);
+            _out.WriteLine($"{world}: {ropes} wires, {a.Physics.RopeStepsAhead} of {a.Physics.Times.Steps} steps beside the circuit; a wire's bit at most {apart * 1e6:F1} µm and a body {bodiesApart * 1e6:F1} µm from where they are in a row");
+            Assert.True(apart < 1e-4, $"wires {apart} m apart");
+            Assert.True(bodiesApart < 1e-4, $"bodies {bodiesApart} m apart");
+        }
+
+        /// <summary>
         /// [kare-kablo] What is published for drawing carries each wire as it lies with the poses, so a frame draws the wires and
         /// the parts of one moment. With a bodies' step under way the wires published are the ones kept at the last whole step,
         /// not the ones being moved; and what was published stays as it was through the steps after it.

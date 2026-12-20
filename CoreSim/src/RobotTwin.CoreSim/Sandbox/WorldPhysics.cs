@@ -807,7 +807,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [hf-derleyici] the compiled plan's order (Sandbox/WorldPhysics.Run.cs): each operator in turn, skipped with nothing
                 // to apply to; what follows it whether it ran or not (its stage's forces taken, the solvers' timers) after it.
                 // [yan-yana] The call's last step may leave its bodies to another thread (Sandbox/WorldPhysics.SideBySide.cs).
-                if (!RunPlan(0, SideBySide && !(_pending >= Step * (1 - 1e-9)))) return;
+                if (!RunPlan(0, (SideBySide || RopesBeside) && !(_pending >= Step * (1 - 1e-9)))) return;
             }
         }
 

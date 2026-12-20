@@ -54,7 +54,7 @@ namespace RobotWin.Studio.World
             _links.Clear();
             _beams.Clear();
             if (m == null) return;
-            using (Simulation.SimThread.Hold())   // [perf] the radio medium advances on the simulation thread (the frame holds it already: free)
+            using (Simulation.SimThread.HoldToRead())   // [perf] the radio medium advances on the simulation thread (the frame holds it already: free; [halat-yaninda] it only looks)
             {
                 _now = m.Time;
                 if (ShowRings)

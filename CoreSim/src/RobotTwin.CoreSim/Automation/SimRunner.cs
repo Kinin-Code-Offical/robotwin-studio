@@ -151,6 +151,13 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool SideBySide { get; set; }
 
+        /// <summary>
+        /// [halat-yaninda] A world's ropes alone step beside the circuit's and the firmware's next slices (the bodies in a row):
+        /// a plug's contact and a plug pulled out reach the circuit a step later, and the run is as repeatable as before.
+        /// <see cref="SideBySide"/> comes first when both are on.
+        /// </summary>
+        public bool RopesBeside { get; set; }
+
         /// <summary>[e-ayri-surec] The world's C# scripts run in a process of their own (null: as WorldSdkRuntime.ScriptsOutOfProcess says).</summary>
         public bool? IsolateScripts { get; set; }
 
@@ -309,6 +316,17 @@ namespace RobotTwin.CoreSim.Automation
             set
             {
                 Options.SideBySide = value;
+                ApplySideBySide();
+            }
+        }
+
+        /// <summary>[halat-yaninda] A world's ropes alone step beside the circuit's next slices from the next step on (<see cref="RunnerOptions.RopesBeside"/>).</summary>
+        public bool RopesBeside
+        {
+            get => Options.RopesBeside;
+            set
+            {
+                Options.RopesBeside = value;
                 ApplySideBySide();
             }
         }

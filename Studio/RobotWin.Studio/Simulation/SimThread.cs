@@ -27,6 +27,14 @@ namespace RobotWin.Studio.Simulation
         void SettleUnderGate()
         {
         }
+
+        /// <summary>
+        /// [halat-yaninda] The same, said with what the gate was taken for. <paramref name="reading"/>: a frame, which only
+        /// looks (<see cref="SimThread.HoldToRead"/>). What is left running may then stay so if nothing the frame looks at is
+        /// being changed by it (ropes stepped alone beside the circuit: the bodies stand, and a rope is read as it was last
+        /// shown): ending it at every frame made the frame wait a rope's step, and the circuit with it.
+        /// </summary>
+        void SettleUnderGate(bool reading) => SettleUnderGate();
     }
 
     /// <summary>
@@ -201,10 +209,13 @@ namespace RobotWin.Studio.Simulation
 
         private static void Take()
         {
+            bool reading = _toRead;
+            _toRead = false;
             if (Monitor.IsEntered(Gate))
             {
                 Monitor.Enter(Gate);
                 _depth++;
+                if (!reading) SettleNow();   // [halat-yaninda] inside a hold that only read, someone means to do more
                 return;
             }
 
@@ -216,7 +227,9 @@ namespace RobotWin.Studio.Simulation
                 // [yan-parca] what a piece of the simulation left running beside it ends before anyone else looks
                 if (!_isSimThread)
                 {
-                    for (int i = 0; i < Work.Count; i++) Work[i].SettleUnderGate();
+                    // [halat-yaninda] (a hold that only reads says so, and what it does not look at may go on)
+                    for (int i = 0; i < Work.Count; i++) Work[i].SettleUnderGate(reading);
+                    _unsettled = reading;
                     if (_profiling) Interlocked.Add(ref _uiSettleTicks, Stopwatch.GetTimestamp() - _heldFrom);
                 }
             }
@@ -225,9 +238,38 @@ namespace RobotWin.Studio.Simulation
             if (waited > Interlocked.Read(ref _uiLongestWait)) Interlocked.Exchange(ref _uiLongestWait, waited);
         }
 
+        [ThreadStatic] private static bool _toRead;      // the hold being taken only reads (HoldToRead)
+        [ThreadStatic] private static string? _settler;  // who took the hold that is being taken (the bench's count of who settles inside a frame)
+        [ThreadStatic] private static bool _unsettled;   // this thread's outermost hold only read: what ran beside the simulation may still run
+
+        /// <summary>
+        /// [halat-yaninda] Inside a hold that was taken to read (<see cref="HoldToRead"/>): ends what the simulation's last piece
+        /// left running, for whoever is about to change the world after all. Nothing to do in any other hold.
+        /// </summary>
+        public static void SettleNow()
+        {
+            if (!_unsettled || _isSimThread) return;
+            _unsettled = false;
+            long since = Stopwatch.GetTimestamp();
+            for (int i = 0; i < Work.Count; i++) Work[i].SettleUnderGate(false);
+            if (_profiling)
+            {
+                // who, inside a frame that only looked, had the world settled after all, and what it cost
+                long took = Stopwatch.GetTimestamp() - since;
+                Interlocked.Add(ref _uiSettleTicks, took);
+                string who = _settler ?? "?";
+                lock (Holders)
+                {
+                    Holders.TryGetValue("kare içinde: " + who, out var h);
+                    Holders["kare içinde: " + who] = (h.Count + 1, h.Ticks + took);
+                }
+            }
+        }
+
         /// <summary>Gives the gate back; the outermost release of the UI thread's hold is counted (<see cref="GateProfile"/>).</summary>
         private static void Release()
         {
+            if (_depth == 1) _unsettled = false;
             if (--_depth == 0 && _ui != null && _ui.CheckAccess())
             {
                 long held = Stopwatch.GetTimestamp() - _heldFrom;
@@ -359,6 +401,24 @@ namespace RobotWin.Studio.Simulation
             if (_isSimThread) return default;
             if (_profiling && _depth == 0 && _ui != null && _ui.CheckAccess())
                 _holder = System.IO.Path.GetFileNameWithoutExtension(file) + "." + member;
+            if (_profiling && _unsettled) _settler = System.IO.Path.GetFileNameWithoutExtension(file) + "." + member;
+            Take();
+            return new Holding(true);
+        }
+
+        /// <summary>
+        /// [halat-yaninda] <see cref="Hold"/> for a frame that only looks at the running simulation: what its last piece left
+        /// running beside the circuit ends only if the frame could see it change (<see cref="ISimThreadWork.SettleUnderGate(bool)"/>).
+        /// Whoever, inside it, means to change the world calls <see cref="SettleNow"/> first; a hold taken inside it by
+        /// <see cref="Hold"/> does so by itself.
+        /// </summary>
+        public static Holding HoldToRead([System.Runtime.CompilerServices.CallerFilePath] string file = "",
+            [System.Runtime.CompilerServices.CallerMemberName] string member = "")
+        {
+            if (_isSimThread) return default;
+            if (_profiling && _depth == 0 && _ui != null && _ui.CheckAccess())
+                _holder = System.IO.Path.GetFileNameWithoutExtension(file) + "." + member;
+            _toRead = true;
             Take();
             return new Holding(true);
         }

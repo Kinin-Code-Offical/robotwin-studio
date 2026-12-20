@@ -873,6 +873,7 @@ namespace RobotWin.Studio
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_STUDIO") == "1") window.StudioForBench(true);
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TERRAIN") == "1") window.TerrainForBench();
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_BESIDE") == "1") window.BesideForBench();   // [surus-olcum]
+                        if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_ROPES") == "1") window.RopesBesideForBench();   // [halat-yaninda]
                         Write($"{templates[index].Id,-14} durgun ölçülüyor…");
                         phase = 1;
                         phaseStart = DateTime.Now;

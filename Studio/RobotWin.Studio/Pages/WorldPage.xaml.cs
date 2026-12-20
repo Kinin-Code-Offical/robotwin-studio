@@ -35,6 +35,9 @@ namespace RobotWin.Studio.Pages
         /// <summary>[surus-olcum] The bodies' step beside the circuit's for a bench run.</summary>
         public void BesideForBench() => _session.SideBySide = true;
 
+        /// <summary>[halat-yaninda] The bench runs the ropes alone beside the circuit (ROBOTWIN_BENCH_ROPES=1).</summary>
+        public void RopesBesideForBench() => _session.RopesBeside = true;
+
         /// <summary>State and time of the world simulation (for the navigation rail).</summary>
         public (Simulation.SimState State, double Time) SimulationState => (_session.State, _session.Time);
 

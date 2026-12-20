@@ -8,6 +8,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ### Yenilikler
 
+- **Kablolar ayrı çekirdekte:** halat olarak benzetilen kabloların adımı devrenin sonraki dilimleriyle aynı anda koşar (gövdeler sırayla); açık gelir, çalıştır düğmesinin okundan kapatılır; API'de `sim.mode` `ropes_beside`. 25 kablolu araçta sürüş gerçek zamanın 0,81 yerine 0,93–0,95 katında, kare akıcılığı aynı.
 - **Gövdeler ayrı çekirdekte:** çalıştır düğmesinin okundaki seçenekle katı gövdelerin, ardından kabloların adımı devrenin ve kartların sonraki milisaniyesiyle aynı anda koşar; API'de `sim.mode` `side_by_side`. 25 kablolu araç yarım gazda dönerken gerçek zamanın 0,87 yerine 1,4 katında.
 - **Laminat panel:** `part.laminate` bir `panel` alır ve laminatı kabuk elemanlarıyla düz bir panel olarak çözer: sehim, her katmanın en kötü Tsai–Wu sayısı ve ilk kırılacak katman, yük katsayısıyla.
 - **Katmanların ayrılması:** `panel.delamination` iki kabuk katmanını yapışkan bir ara yüzle bağlar; açılarak ve kayarak ayrılma, yük düştükten sonra da izlenir.

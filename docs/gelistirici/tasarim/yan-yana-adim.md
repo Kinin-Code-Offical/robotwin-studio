@@ -171,3 +171,25 @@ bütün şablonlarda deneme geçtikten sonra uygulamada varsayılan açılır.
 
 **Kabul.** Arabada sürüş tezgâhı ×1,0 ve üstü; kilit tutma ve takılma sırayla adımdakinden kötü değil; `SideBySideTests`
 kalıbıyla iki koşu bit bit aynı, teller sırayla koşudakinin onda bir milimetresi içinde.
+
+### Yapıldı ve ölçüldü (20 Aralık, aynı gün)
+
+Motor, koşucu ve API yazıldı (`WorldPhysics.RopesBeside`, `RunnerOptions.RopesBeside`, `sim.mode` `ropes_beside`); testler:
+`SideBySideTests.TheRopesAloneAreSteppedBesideTheCircuit` (üç dünya: 400 adımın 400'ü devrenin yanında, iki koşu bit bit aynı,
+teller sırayla koşudakinden en çok 1,3 µm, gövdeler 0,2 µm; gövde kipi ikisi açıkken geçerli).
+
+Uygulamada ilk ölçüm ×0,88–0,93'te kaldı: kare her seferinde havadaki halatları kilit altında bitiriyordu (kilit tutma
+27 → 68–74 ms/s). İki değişiklikle giderildi: kare kilidi yalnız okumak için alıyor (`SimThread.HoldToRead`: yalnız halatlar
+havadayken bitirmez; içinde dünyayı değiştirecek olan önce `SettleNow` der, içinde `Hold()` ile alınan kilit bunu kendisi
+yapar; elle çekme ve arazi fırçası sırasında kare eskisi gibi tam kilit alır) ve radyo katmanının kare içindeki kendi kilidi de
+okuma kilidi oldu (tezgâhın `tutan` satırı kare içinde kimin bitirdiğini adıyla gösterdi: `RadioOverlay.Take`, saniyede 162
+kez, 25 ms/s).
+
+| Araba, sürüş tezgâhı (sırayla ikişer koşu, aynı makine durumu) | Sırayla | Halatlar yanında |
+|---|---|---|
+| Gerçek zamanın katı | 0,81 / 0,81 | 0,95 / 0,93 |
+| Arayüzün kilidi tutması | 27–29 ms/s | 32 ms/s |
+| Takılma (dakikada) | 40 / 40 | 22 / 32 |
+| En büyük sıçrama | 7,4 / 6,1 ms | 3,9 / 3,2 ms |
+
+Uygulamada açık gelir (çalıştır düğmesinin oku: **Kablolar ayrı çekirdekte**); başsız koşuda ve API'de istenince.
