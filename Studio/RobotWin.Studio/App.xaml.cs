@@ -1420,11 +1420,19 @@ namespace RobotWin.Studio
                     string searchName = System.Windows.Automation.AutomationProperties.GetName(search);
                     // a tab's item says its title, not its class
                     string tabName = new Shell.OpenDocument(Shell.DocumentKind.World).ToString() ?? string.Empty;
+                    // a text with a name in it is read without the name's marks, and follows its text
+                    var marked = new System.Windows.Controls.TextBlock { Text = Shell.Lang.Name("Far sag") + " ← " + Shell.Lang.Name("Govde") };
+                    Shell.ReaderNames.NameText(marked);
+                    Shell.Lang.Translate(marked);
+                    string markedName = System.Windows.Automation.AutomationProperties.GetName(marked);
+                    marked.Text = Shell.Lang.Name("Far sol");
+                    string markedThen = System.Windows.Automation.AutomationProperties.GetName(marked);
                     bool readerOk = said == "Draw a cable" && (tool.ToolTip as string) == said
                         && first == "Close (Ctrl+W)" && then == "There are unsaved changes · Close (Ctrl+W)" && (icon.ToolTip as string) == then
                         && lateName == "Close (Ctrl+W)" && speedName == "Simulation speed" && searchName == "Search the scene"
-                        && tabName.Length > 0 && !tabName.Contains("OpenDocument");
-                    log.AppendLine($"reader-names    \"Kablo çek\" -> \"{said}\"; icon \"{first}\" -> \"{then}\"; late \"{lateName}\"; inputs \"{speedName}\", \"{searchName}\"; tab \"{tabName}\" {(readerOk ? "OK" : "FAIL")}");
+                        && tabName.Length > 0 && !tabName.Contains("OpenDocument")
+                        && markedName == "Far sag ← Govde" && markedThen == "Far sol";
+                    log.AppendLine($"reader-names    \"Kablo çek\" -> \"{said}\"; icon \"{first}\" -> \"{then}\"; late \"{lateName}\"; inputs \"{speedName}\", \"{searchName}\"; tab \"{tabName}\"; marked \"{markedName}\" -> \"{markedThen}\" {(readerOk ? "OK" : "FAIL")}");
                     if (!readerOk) failures++;
                 }
                 catch (Exception exn)

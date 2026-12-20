@@ -87,8 +87,9 @@ namespace RobotWin.Studio.Shell
             }
 
             Set(e, FrameworkElement.ToolTipProperty);
-            // (what a screen reader says of it: a tool's name stood in the source language beside its translated tooltip)
-            Set(e, System.Windows.Automation.AutomationProperties.NameProperty);
+            // (what a screen reader says of it: a tool's name stood in the source language beside its translated tooltip;
+            // [okuyucu-adi] a text block's is its own text, already in the language shown, with the names in it as written)
+            if (!(e is TextBlock)) Set(e, System.Windows.Automation.AutomationProperties.NameProperty);
             // A button's tooltip that a style or code changes later (a tab's close button once its document has changes) is
             // read by a screen reader as it stands, opened or not: it is watched like a text.
             // (one that has none yet, too: the record button's is set by code after it is loaded)

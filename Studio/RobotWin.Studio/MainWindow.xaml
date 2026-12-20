@@ -62,7 +62,7 @@
                     </Button>
                 <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                               VerticalAlignment="Center" PreviewMouseWheel="OnTabsWheel" ScrollChanged="OnTabsScrolled" x:Name="TabScroll">
-                    <ItemsControl x:Name="Tabs">
+                    <ItemsControl x:Name="Tabs" AutomationProperties.Name="Sekmeler">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal"/>

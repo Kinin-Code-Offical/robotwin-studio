@@ -433,6 +433,12 @@ namespace RobotWin.Studio.Shell
 
         private const char NameMark = '\u200B';
 
+        /// <summary>[okuyucu-adi] Whether a text carries the mark of a name (<see cref="Name"/>) anywhere in it.</summary>
+        public static bool IsMarked(string? text) => text != null && text.IndexOf(NameMark) >= 0;
+
+        /// <summary>[okuyucu-adi] A text without the marks of the names in it: what a screen reader is given (the mark is not seen, but it is a character).</summary>
+        public static string Unmarked(string? text) => string.IsNullOrEmpty(text) ? string.Empty : text.IndexOf(NameMark) < 0 ? text : text.Replace(NameMark.ToString(), string.Empty);
+
         /// <summary>
         /// [ad-butun] An object's name where a list shows it (the scene tree, a cable's ends, a part's connections): the
         /// whole name in the language in use when the pack has it (a template's "Taban", "Duvar 2", "Kol 1"), as written

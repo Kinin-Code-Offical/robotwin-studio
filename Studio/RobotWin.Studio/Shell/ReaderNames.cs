@@ -32,6 +32,9 @@ namespace RobotWin.Studio.Shell
             _installed = true;
             EventManager.RegisterClassHandler(typeof(ButtonBase), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((s, _) => Name(s as ButtonBase)), true);
             EventManager.RegisterClassHandler(typeof(ButtonBase), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => Name(s as ButtonBase)), true);
+            // [okuyucu-adi] a text with a name in it: the reader is given it without the name's marks
+            EventManager.RegisterClassHandler(typeof(TextBlock), FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((s, _) => NameText(s as TextBlock)), true);
+            EventManager.RegisterClassHandler(typeof(TextBlock), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => NameText(s as TextBlock)), true);
             foreach (var input in new[] { typeof(TextBoxBase), typeof(ComboBox) })
             {
                 EventManager.RegisterClassHandler(input, FrameworkElement.SizeChangedEvent, new SizeChangedEventHandler((s, _) => NameInput(s as Control)), true);
@@ -53,6 +56,32 @@ namespace RobotWin.Studio.Shell
             // (a choice box's Tag is no hint: code keeps what it likes there)
             if (input is TextBoxBase) both.Bindings.Add(new Binding { Source = input, Path = new PropertyPath(FrameworkElement.TagProperty), Mode = BindingMode.OneWay });
             input.SetBinding(AutomationProperties.NameProperty, both);
+        }
+
+        /// <summary>
+        /// A text that carries a name's mark (the zero-width space <see cref="Lang.Name"/> puts round a name the user gave, so it
+        /// is never read as words) is named by its own text without the marks, and follows it: the mark is not seen, but it
+        /// went out to the reader with the name (134 of a world page's 326 texts), and a script that looks an element up by
+        /// its name did not find "Far sag".
+        /// </summary>
+        internal static void NameText(TextBlock? text)
+        {
+            if (text == null || !Lang.IsMarked(text.Text)) return;
+            if (text.ReadLocalValue(AutomationProperties.NameProperty) != DependencyProperty.UnsetValue) return;   // named, or already following
+            text.SetBinding(AutomationProperties.NameProperty, new Binding
+            {
+                Source = text, Path = new PropertyPath(TextBlock.TextProperty), Mode = BindingMode.OneWay, Converter = Plain.Only,
+            });
+        }
+
+        /// <summary>A text without the marks of the names in it.</summary>
+        private sealed class Plain : IValueConverter
+        {
+            public static readonly Plain Only = new Plain();
+
+            public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => Lang.Unmarked(value as string);
+
+            public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
         }
 
         /// <summary>The hint in the language shown when there is one, else the tooltip's first line; nothing when neither is words.</summary>
