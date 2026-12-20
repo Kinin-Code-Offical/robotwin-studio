@@ -842,7 +842,7 @@ The tools:
   in, a joint held a millimetre open, for 0.2 s: a light body under one more than a hundred times heavier) says so once: a
   `model_limit` warning event and `model_limits` in `sim.status`. A baked file keeps a key of the world it was
   made from; a world changed since (objects or cables) loads it with `geometry: "stale"` and a warning: bake it again.
-* ESP32, Pico and STM32 boards run only where their sketches can be built (MSVC on Windows), Uno and Nano sketches without a HEX only where arduino-cli is found; elsewhere such a board idles and an event says why. A program of its own embedding `ApiSession` gives the builds (`ApiHostOptions.Esp32Builder`, `Rp2040Builder`, `AvrBuilder`: `AvrSketchCache.Builder()`).
+* ESP32, Pico and STM32 boards run only where their sketches can be built (MSVC on Windows), Uno and Nano sketches without a HEX only where arduino-cli is found; elsewhere such a board idles and an event says why. A program of its own embedding `ApiSession` gives the builds (`ApiHostOptions.Esp32Builder`, `Rp2040Builder`, `AvrBuilder`: `AvrSketchCache.Builder()`). An ESP32 or Pico builder of its own that gives no build says why with `Esp32SketchCache.ReportError(reason)` before it returns null: the board's `firmware_build_failed` event then carries the reason (the app's API host reports the compiler's first error this way).
 * Joint-level actuator commands and virtual sensors are idealised additions (documented above); pin and driver
   commands go through the real circuit.
 * The ray-cast camera is flat-shaded and low resolution — for learning pipelines, not photorealism.

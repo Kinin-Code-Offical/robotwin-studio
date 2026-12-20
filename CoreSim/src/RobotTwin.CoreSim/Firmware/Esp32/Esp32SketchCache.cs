@@ -34,6 +34,17 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Why the last build on this thread gave no DLL (no compiler, the sketch's first error); null after one that did.</summary>
         public static string? LastError => _lastError;
 
+        /// <summary>
+        /// [derleme-nedeni] A host that builds with a builder of its own (<see cref="Automation.ApiHostOptions.Esp32Builder"/>)
+        /// says here why it gave no DLL, on the thread it was asked on, and null when it gave one: the board's event then
+        /// carries the reason instead of "did not build" alone.
+        /// </summary>
+        public static void ReportError(string? why)
+        {
+            _lastError = string.IsNullOrWhiteSpace(why) ? null : why;
+            _lastDiagnostics = null;
+        }
+
         [ThreadStatic]
         private static List<CompilerDiagnostic>? _lastDiagnostics;
 

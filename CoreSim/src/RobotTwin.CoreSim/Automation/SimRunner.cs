@@ -1055,15 +1055,16 @@ namespace RobotTwin.CoreSim.Automation
                 tr = chip + " çizimi derlenmedi: bu ana bilgisayarda hızlı mod derleyicisi tanımlı değil (uygulama ve RobotWin.Headless tanımlar; kendi programınızda ApiHostOptions.Esp32Builder) — kart boşta.";
                 en = "The " + chip + " sketch was not built: this host has no fast-mode build (the app and RobotWin.Headless have one; a program of its own sets ApiHostOptions.Esp32Builder); the board idles.";
             }
+            else if (Esp32SketchCache.LastError is { } why && why != Esp32SketchCompiler.MissingToolchain.English)
+            {
+                // (the builder's own reason first: a host's builder need not be the one this computer lacks)
+                tr = chip + " çizimi derlenemedi: " + why + " — kart boşta.";
+                en = "The " + chip + " sketch did not build: " + why + "; the board idles.";
+            }
             else if (!Esp32SketchCompiler.IsToolchainAvailable)
             {
                 tr = chip + " çizimi bu bilgisayarda derlenemiyor (" + Esp32SketchCompiler.MissingToolchain.Turkish + ") — kart boşta.";
                 en = "The " + chip + " sketch cannot build on this computer (" + Esp32SketchCompiler.MissingToolchain.English + "); the board idles.";
-            }
-            else if (Esp32SketchCache.LastError is { } why)
-            {
-                tr = chip + " çizimi derlenemedi: " + why + " — kart boşta.";
-                en = "The " + chip + " sketch did not build: " + why + "; the board idles.";
             }
             else
             {

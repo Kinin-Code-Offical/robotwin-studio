@@ -42,5 +42,30 @@ namespace RobotTwin.CoreSim.Tests
             if (failed == null) Assert.Contains(events, x => (string)x["code"]! == "firmware_running");   // MSVC here: it runs
             else Assert.DoesNotContain("no fast-mode build", (string)failed["message"]!);
         }
+
+        /// <summary>
+        /// [derleme-nedeni] A host with a builder of its own (the app's API host builds with the Code page's compiler) that gives
+        /// no DLL: the reason it reported is in the event. It said "The ESP32 sketch did not build" and no more, whatever the
+        /// compiler had said, and on a computer without MSVC it blamed that although the host's builder may need none.
+        /// </summary>
+        [Fact]
+        public void AHostsOwnBuildersReasonReachesTheEvent()
+        {
+            const string why = "sketch.ino:3: cannot open include file: 'Ps5Pad.h'";
+            var host = new ApiHostOptions
+            {
+                Esp32Builder = _ =>
+                {
+                    RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(why);
+                    return null;
+                }
+            };
+            using var s = new ApiSession(host);
+            Ok(s, "world.load", "{\"example\":\"trafik-isigi\",\"firmware\":true}");
+            var e = ((JsonArray)Ok(s, "events.poll")).First(x => (string)x!["code"]! == "firmware_build_failed")!;
+            Assert.Contains(why, (string)e["message"]!);
+            RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(null);
+            Assert.Null(RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.LastError);
+        }
     }
 }

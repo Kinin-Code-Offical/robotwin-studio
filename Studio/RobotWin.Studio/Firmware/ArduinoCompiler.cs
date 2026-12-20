@@ -248,12 +248,14 @@ namespace RobotWin.Studio.Firmware
                 result.Hex = "esp32:" + cached;
                 result.Log = "Önbellekteki derleme kullanıldı: " + cached;
                 result.Duration = watch.Elapsed;
+                RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(null);
                 return result;
             }
 
             string? vcvars = string.IsNullOrWhiteSpace(Shell.AppSettings.Current.VcVarsPath) ? null : Shell.AppSettings.Current.VcVarsPath;
             if (!RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.ToolchainAvailable(vcvars))
             {
+                RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.MissingToolchain.English);
                 result.Log = "ESP32 çizimleri yerel olarak MSVC ile derlenir: Visual Studio Build Tools içindeki 'C++ ile masaüstü geliştirme' iş yükünü kurun.";
                 result.Diagnostics.Add(new CodeDiagnostic(1, 0, true, "MSVC (vcvars64.bat) bulunamadı"));
                 return result;
@@ -288,9 +290,16 @@ namespace RobotWin.Studio.Firmware
                 File.Delete(Path.Combine(dir, "fast.failed"));
                 result.Success = true;
                 result.Hex = "esp32:" + build.DllPath;
+                RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(null);
             }
             else
             {
+                // [derleme-nedeni] the first error as the compiler gave it, for whoever asked through the API (the board's event
+                // said "did not build" and no more: the API host's builder dropped this build's log)
+                var first = build.Diagnostics.FirstOrDefault(d => d.Severity == RobotTwin.CoreSim.Firmware.Esp32.CompilerSeverity.Error);
+                RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(first != null
+                    ? (string.IsNullOrEmpty(first.File) ? string.Empty : Path.GetFileName(first.File) + ":" + first.Line + ": ") + first.Message
+                    : "the build failed");
                 if (result.Diagnostics.Count == 0) result.Diagnostics.Add(new CodeDiagnostic(1, 0, true, "Derleme başarısız (günlüğe bakın)."));
                 File.WriteAllText(Path.Combine(dir, "fast.failed"), (result.Diagnostics.FirstOrDefault(d => d.IsError) ?? result.Diagnostics[0]).Message);   // remembered: not built again for nothing
             }
