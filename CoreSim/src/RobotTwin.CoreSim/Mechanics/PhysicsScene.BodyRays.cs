@@ -13,6 +13,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         internal BodyRays RaysAmongBodies() => new BodyRays(this);
 
+        /// <summary>[gorus-artimli] The same among some of the bodies only (<paramref name="only"/>): what a ray meets of those.</summary>
+        internal BodyRays RaysAmongBodies(Func<SceneBody, bool> only) => new BodyRays(this, only);
+
         internal sealed class BodyRays
         {
             private const int Leaf = 4;
@@ -27,7 +30,7 @@ namespace RobotTwin.CoreSim.Mechanics
             private readonly int[] _first, _count;       // a leaf's run of bodies (count > 0)
             private int _nodes;
 
-            public BodyRays(PhysicsScene scene)
+            public BodyRays(PhysicsScene scene, Func<SceneBody, bool>? only = null)
             {
                 _scene = scene;
                 var bodies = scene.Bodies;
@@ -36,6 +39,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var s = bodies[i].EffectiveShape;
                     if (s == null || (s.Kind == ShapeKind.Points && s.Planes.Length == 0)) continue;
+                    if (only != null && !only(bodies[i])) continue;
                     at.Add(i);
                 }
 

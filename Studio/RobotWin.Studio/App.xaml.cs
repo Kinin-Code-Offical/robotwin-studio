@@ -960,7 +960,7 @@ namespace RobotWin.Studio
                         log.AppendLine($"{templates[index].Id,-14} çalışırken {Perf.EndRecording()}");
                         if (smooth != null) log.AppendLine($"{string.Empty,-14} akıcılık   {RobotTwin.CoreSim.Analysis.Smoothness.Describe(smooth, CultureInfo.InvariantCulture)}");   // [akicilik-olcum]
                         log.AppendLine($"{string.Empty,-14} en uzun durma {window.WorldLongestStop.What}");
-                        log.AppendLine($"{string.Empty,-14} durmalar   ≥{World.WorldSession.StopNoted:0} ms: {window.WorldStops.Stops} | ısıl görüşler {window.WorldStops.ViewCasts} kez atıldı");   // [durma-sayimi]
+                        log.AppendLine($"{string.Empty,-14} durmalar   ≥{World.WorldSession.StopNoted:0} ms: {window.WorldStops.Stops} | ısıl görüşler {window.WorldStops.ViewCasts} kez atıldı ({window.WorldStops.InPart} kez yalnız oynayanlar için)");   // [durma-sayimi] [gorus-artimli]
                         var run = Frames();
                         if (smooth != null) run["motion"] = smooth.ToJson();
                         run["gate_wait_ms"] = Math.Round(Simulation.SimThread.LongestWaitMs, 1);

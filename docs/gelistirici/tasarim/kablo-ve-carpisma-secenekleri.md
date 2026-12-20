@@ -294,8 +294,18 @@ görünüyordu; en uzun duruşu tek başına veren satır da hep bunu gösteriyo
 - Ölçülüp bırakılan: çöp toplayıcının `SustainedLowLatency` kipi durdurarak yapılan tam geçişi önlemedi (neden: küçük nesnelerin
   bütçesi, sıkıştırarak, 187 MB; koşunun 9. saniyesinde bir kez, 55–62 ms).
 
-**Kalan (sırayla).** (1) Atış hâlâ 30 ms duruyor: görüşleri o anın pozlarının kopyasından koşunun yanında atıp sabit bir
-simülasyon gecikmesiyle uygulamak (belirlenimci, duruş yok) ya da yalnız yerinden oynayan parçaların ışınlarını yenilemek.
+- `[gorus-artimli]` (20 Aralık, sonra) Parçalar birbirine göre oynadığı için yeniden atılırken her parçanın ışınları
+  saklanıyor ve yalnız o parçaya göre yerinden oynamış gövdelere soruluyor: onlardan birine değmiş ışın yeniden atılır;
+  öteki ışınlara yalnız "oynayanlardan biri artık değdiğin şeyin önüne geçiyor mu" diye sorulur (yalnız oynayan gövdelerin
+  kutu ağacında, eski değme uzaklığına kadar); hiçbir şeyin kendisine göre oynamadığı parçanın ışınlarına dokunulmaz.
+  Sıcaklığıyla yeni biçim almış gövde (genleşme) oynamış sayılır, kendi ışınları baştan atılır. Yirmi atışta bir hepsi baştan
+  atılır (durma payının içinde sürünen parçalar birikmesin). Duran gövdeler tam duruyorsa sonuç bütün ışınları baştan atmakla
+  bit bit aynı (`RadiationExchangeTests.ViewsCastAgainOnlyWhereAPartMovedAreTheViewsCastAnew`: plakalar arasına sürülen
+  perde, 15 680 ışının 6917'si yeniden atıldı, 8763'üne yalnız perde soruldu; sıcaklıklar ve akılar eşit). Arabada 20 ms'yi
+  geçen ısı duruşu koşu başına 7–8'den 2'ye indi (biri ilk atış), ısının payı 30 → 23 ms/s.
+
+**Kalan (sırayla).** (1) İlk atış ve yirmide bir yapılan tam atış 30 ms duruyor: görüşleri o anın pozlarının kopyasından
+koşunun yanında atıp sabit bir simülasyon gecikmesiyle uygulamak (belirlenimci, duruş yok).
 (2) Koşarken saniyede 113 MB ayrılıyor (koşunun iş parçacığı 40, arayüz 67: kare başına ~420 kB); saniyede 6 kısa çöp geçişi
 bundan. Arayüzün payının büyük adayı her karede yeniden kurulan kablo ağları: gövdesiyle taşınan telin biçimi gövdede
 değişmiyor, dönüşümle çizilebilir. (3) Arayüzün kilidi 60 ms tuttuğu kareler ("sırasını bekledi").

@@ -292,6 +292,78 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [gorus-artimli] A hot plate, a plate over it, a block beside them and a shutter that is slid in between the plates in
+        /// three moves, then drawn out again: at each move only the rays that the shutter can change are looked at again (those
+        /// that met it, thrown anew; the others asked whether it now comes before what they met; a part nothing moved against,
+        /// left as it was). The plates and the block end at the temperatures they end at when every ray is thrown anew at every
+        /// cast, to the last bit, and so does what they radiate to each other.
+        /// </summary>
+        [Fact]
+        public void ViewsCastAgainOnlyWhereAPartMovedAreTheViewsCastAnew()
+        {
+            (double[] Temperatures, double[] Flows, int Casts, int InPart, (int Anew, int Asked, int Kept) Rays) Run(bool full)
+            {
+                WorldPhysics.ViewsInFull = full;
+                try
+                {
+                    const double s = 0.1, t = 0.003;
+                    var w = new WorldDocument();
+                    w.Environment.AmbientC = 20;
+                    var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+                    var cold = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 + t + 0.03 }, "PLA");
+                    var block = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.09, Y = 0.02, Z = 0.49 }, "PLA");
+                    var shutter = w.AddBody("box", 0.08, 0.12, 0.002, new WorldPose { X = -0.25, Z = 0.5 + t + 0.014 }, "PLA");
+                    foreach (var o in new[] { hot, cold, block, shutter })
+                    {
+                        o.IsStatic = true;
+                        o.MassKg = 0.03;
+                    }
+
+                    var p = WorldPhysics.Build(w, Geometry, null);
+                    SceneBody Body(WorldObject o) => System.Linq.Enumerable.First(p.Scene.Bodies, b => ReferenceEquals(b.Tag, o));
+                    void Steps(int steps)
+                    {
+                        for (int i = 0; i < steps; i++)
+                        {
+                            p.SetTemperature(hot.Id, 100);
+                            p.SetTemperature(block.Id, 60);
+                            p.Advance(0.05, null);
+                        }
+                    }
+
+                    Steps(40);
+                    var rays = default((int, int, int));
+                    foreach (double x in new[] { -0.12, -0.05, 0.0, -0.25 })
+                    {
+                        Body(shutter).Position = new Vec3(x, 0, Body(shutter).Position.Z);
+                        Steps(30);
+                        if (x == 0.0) rays = p.LastCastRays;
+                    }
+
+                    var ids = new[] { hot.Id, cold.Id, block.Id, shutter.Id };
+                    return (System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(ids, id => p.TemperatureOf(id))),
+                        new[] { p.RadiationBetween(hot.Id, cold.Id), p.RadiationBetween(hot.Id, block.Id), p.RadiationBetween(block.Id, cold.Id), p.RadiationBetween(hot.Id, shutter.Id) },
+                        p.ViewCasts, p.ViewCastsInPart, rays);
+                }
+                finally
+                {
+                    WorldPhysics.ViewsInFull = false;
+                }
+            }
+
+            var part = Run(false);
+            var whole = Run(true);
+            _out.WriteLine($"{part.Casts} casts, {part.InPart} of them of what moved only; the cast with the shutter between the plates: {part.Rays.Anew} rays thrown anew, {part.Rays.Asked} asked of the shutter alone, {part.Rays.Kept} left as they were " +
+                $"({whole.Rays.Anew} when all are thrown); cold plate {part.Temperatures[1]:F4} °C, hot to cold {part.Flows[0]:F4} W");
+            Assert.Equal(whole.Casts, part.Casts);
+            Assert.Equal(0, whole.InPart);
+            Assert.True(part.InPart >= 4, $"the moves' casts looked only at what moved ({part.InPart})");
+            Assert.True(part.Rays.Anew < whole.Rays.Anew / 2, $"fewer than half the rays are thrown anew ({part.Rays.Anew} of {whole.Rays.Anew})");
+            Assert.Equal(whole.Temperatures, part.Temperatures);   // to the last bit
+            Assert.Equal(whole.Flows, part.Flows);
+        }
+
+        /// <summary>
         /// [donen-gorus] A square block spinning on the spot beside a hot plate, at 30 rad/s: over the half second between two casts
         /// it shows the plate every side more than twice, and the views cast at whatever angle it had then stand. Turned to
         /// another angle and left there, it is a part that has moved: cast again, once.
