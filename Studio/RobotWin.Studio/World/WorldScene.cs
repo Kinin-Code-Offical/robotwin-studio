@@ -1298,9 +1298,23 @@ namespace RobotWin.Studio.World
                 var path = ExplodedCable(a, b, ref pa, ref pb, out var apart) ? apart : RopePath(c, pa, pb, out pa, out pb, out _, out _);   // [explode] a moved end: a slack line
                 var look = CableLookOf(c.Id);
                 look.Tube.Material = CableMaterial(color, heat, selected);
-                // [perf] The tube is built again only when the rope moved (or its thickness changed); the GPU keeps the rest.
-                if (r != look.Radius || !SamePath(look.Path, path) || gap != look.Gap)
+                // [tel-tasima-cizim] A wire that lies in a part as it lay (carried with it: every wire of a car that drives) is the
+                // tube it was, moved with the part: its mesh stays and only where it is drawn changes. Compared where it lies
+                // in the room, each of a car's 25 wires was a new tube at every frame, 420 kB of new buffers a frame.
+                var frame = _items.TryGetValue(a.Id, out var carrier) ? carrier.Current : Matrix3D.Identity;
+                bool framed = frame.HasInverse;
+                var inFrame = frame;
+                if (framed) inFrame.Invert();
+                // (a wire melted through keeps the old rule: the ends of its gap, where the arc is drawn, are places in the room)
+                bool lies = r == look.Radius && gap == look.Gap && (framed && look.Framed && gap == 0 ? SamePathIn(look.Local, path, inFrame) : SamePath(look.Path, path));
+                if (lies)
                 {
+                    look.Carry.Matrix = framed && look.Framed && gap == 0 ? look.FromFill * frame : Matrix3D.Identity;
+                    CablesCarried++;
+                }
+                else
+                {
+                    CablesRebuilt++;
                     if (gap > 0 && path.Count >= 2)
                     {
                         // [tel-isinma] melted through: parted at its middle, as wide as the arc burnt it back
@@ -1315,6 +1329,13 @@ namespace RobotWin.Studio.World
                     look.Path = path;
                     look.Radius = r;
                     look.Gap = gap;
+                    // the tube stands where the wire lies now: seen from the part, for the frames that follow
+                    look.Framed = framed;
+                    look.FromFill = inFrame;
+                    look.Local.Clear();
+                    if (framed)
+                        foreach (var point in path) look.Local.Add(inFrame.Transform(point));
+                    look.Carry.Matrix = Matrix3D.Identity;
                 }
 
                 if (gap > 0)
@@ -1403,10 +1424,17 @@ namespace RobotWin.Studio.World
             public Point3D BreakA, BreakB;
             public double Gap;
 
+            // [tel-tasima-cizim] where the wire lay when its tube was filled, as the part it is plugged in saw it; the way from
+            // the room of then to that part; and the move that takes the tube to where the part is now
+            public readonly List<Point3D> Local = new List<Point3D>();
+            public Matrix3D FromFill = Matrix3D.Identity;
+            public bool Framed;
+            public readonly MatrixTransform3D Carry = new MatrixTransform3D();
+
             public CableLook()
             {
-                Tube = new GeometryModel3D { Geometry = Mesh };
-                RestModel = new GeometryModel3D { Geometry = Rest };
+                Tube = new GeometryModel3D { Geometry = Mesh, Transform = Carry };
+                RestModel = new GeometryModel3D { Geometry = Rest, Transform = Carry };
                 PlugModelA = new GeometryModel3D(PlugMesh, PlugMaterial) { Transform = PlugA };
                 PlugModelB = new GeometryModel3D(PlugMesh, PlugMaterial) { Transform = PlugB };
             }
@@ -1452,6 +1480,23 @@ namespace RobotWin.Studio.World
             if (selected) mat.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0x3B, 0x82, 0xF6))));
             mat.Freeze();
             return _cableMaterials[key] = mat;
+        }
+
+        /// <summary>[tel-tasima-cizim] How many wires the frames drew as the tube they were, moved with their part, and how many were filled anew (for the bench).</summary>
+        internal int CablesCarried, CablesRebuilt;
+
+        /// <summary>[tel-tasima-cizim] Whether a rope lies in its part where it lay (<paramref name="toPart"/>: from the room to the part now), every point within 20 µm.</summary>
+        private static bool SamePathIn(List<Point3D> before, List<Point3D> now, Matrix3D toPart)
+        {
+            if (before.Count != now.Count) return false;
+            const double tolerance2 = 2e-5 * 2e-5;
+            for (int i = 0; i < now.Count; i++)
+            {
+                var d = toPart.Transform(now[i]) - before[i];
+                if (d.LengthSquared > tolerance2) return false;
+            }
+
+            return true;
         }
 
         /// <summary>Whether a rope lies where it lay (every point within 20 µm: closer than anything on screen can show).</summary>

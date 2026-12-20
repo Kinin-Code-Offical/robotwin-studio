@@ -171,6 +171,9 @@ namespace RobotWin.Studio
         /// <summary>[durma-sayimi] The traced run's stops of a frame and more by what took them, and how often its thermal views were cast.</summary>
         public (string Stops, int ViewCasts) WorldStops => (_world.Scene.Session!.Stops, _world.Scene.Session!.Physics?.ViewCasts ?? 0);
 
+        /// <summary>[tel-tasima-cizim] The wires the world's frames drew as the tube they were, and those filled anew.</summary>
+        public (int Carried, int Rebuilt) WorldCablesDrawn => (_world.Scene.CablesCarried, _world.Scene.CablesRebuilt);
+
         /// <summary>[cop-nedeni] What the world's run has asked the collector for on its own thread (bytes).</summary>
         public long WorldRunAllocated => _world.Scene.Session?.RunAllocated ?? 0;
 

@@ -624,6 +624,19 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (CablePoints(c.Cable.Id) is not { Count: > 1 } points) continue;
                 var copy = new Vec3[points.Count];
                 for (int i = 0; i < copy.Length; i++) copy[i] = points[i];
+                // The part its first end is plugged in is drawn between its last two steps (or ahead of the last), not where it
+                // stands: the wire goes with it, or it would lie up to a step's way off the part at every frame, each frame
+                // by another share (2 mm on a car at 4.4 m/s).
+                if (_items.TryGetValue(c.Cable.A.ObjectId, out var carrier) && carrier.Body is { } body && (!body.IsStatic || body.IsKinematic))
+                {
+                    var (at, turned) = DrawnBody(carrier);
+                    if (!at.Equals(body.Position) || !turned.Equals(body.Orientation))
+                    {
+                        var turn = turned * body.Orientation.Conjugate;
+                        for (int i = 0; i < copy.Length; i++) copy[i] = at + turn.Rotate(copy[i] - body.Position);
+                    }
+                }
+
                 into.Cables[c.Cable.Id] = copy;
             }
         }

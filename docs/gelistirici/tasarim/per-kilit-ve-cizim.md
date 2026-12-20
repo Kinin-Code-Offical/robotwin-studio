@@ -208,3 +208,27 @@ verir (hızlı kare yalnız yayımlanmış veriye dokunur).
 
 Kablolu araçta, yan yana koşuda simülasyonun beklemesi saniyede 30 ms'nin altında; karenin kilidi beklediği en uzun süre
 yarıya iniyor; tel ile gövde aynı karede aynı ana ait (yan yana iki kare karşılaştırması).
+
+## Teller çizilen durumdan, parçasıyla taşınarak (20 Aralık 2026)
+
+Sürüş tezgâhında arayüz iş parçacığı saniyede 67 MB ayırıyordu (kare başına ~420 kB) ve bunun çoğu kablolardı: arabanın 25
+telinin her biri her karede yeniden kurulan bir tüptü. Tüp, tel "yerinden oynadıysa" yeniden kurulur; karşılaştırma odada
+yapıldığı için süren arabanın bütün telleri her karede oynamış sayılıyordu.
+
+Telin biçimi takılı olduğu parçanın çerçevesinde karşılaştırılıp tüp parçayla birlikte bir dönüşümle taşınınca
+(`[tel-tasima-cizim]`, `CableLook.Carry`) ilk ölçümde tellerin yalnız %8'i tutuldu. İki ayrı uyumsuzluk çıktı:
+
+1. Teller koşunun en son anından (`CaptureCables`), parçalar ise çizilen durumdan (iki yayımlanmış durum arasında, koşunun
+   ~6 ms gerisinde) alınıyordu: tel, uçları dışında, parçasının koşunun resme öndeliği kadar ilerisinde çiziliyordu
+   (4,4 m/s'de 25 mm). Teller artık çizilen durumdan geliyor ve iki durum arasında pozlar gibi aralanıyor (`[kare-kablo]`,
+   `WorldSession.Drawn`). %31 tutuldu.
+2. Yayımlanan pozlar gövdenin son iki adımı arasında aralanıyor (`RenderPoseOf`), tel ise durduğu yerde yayımlanıyordu:
+   her karede adımın başka bir payı kadar (4,4 m/s'de 2 mm'ye dek) parçasından ayrı. Tel artık ilk ucunun takılı olduğu
+   parçanın çizildiği pozla yayımlanıyor (`PublishCables`, `DrawnBody`). %72 tutuldu; kalanı gerçekten oynayan teller.
+
+Ölçüm (araba, sırayla adım, 24 s, ikişer koşu): ayrılan bellek 113–115 → 97 MB/s (arayüz 67–68 → 49), kısa çöp geçişi
+153–156 → 131–132, kabloların karedeki payı 0,26 → 0,18 ms. Kalan arayüz payı: her karede kurulan yol listeleri
+(`RopePath`, `Smooth`) ve gerçekten oynayan tellerin tüpleri.
+
+Testler: `SideBySideTests.APublishedWireGoesWithItsPartAsThatIsDrawn` (19 tel, parçaları durdukları yerden 0,68 mm geride
+çiziliyor: parçalarından görülen sapma 0; değişiklik olmadan 685 µm).

@@ -182,6 +182,50 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{world}: {wires} wires published; in the 50 ms after a bit moved {moved * 1e6:F1} µm at most");
         }
 
+        /// <summary>
+        /// [kare-kablo] A wire is published with the part it is plugged in: where that part is drawn (between its last two steps,
+        /// a share of a step behind where it stands), not where the run has it. Seen from the part as it is published, the wire
+        /// lies as it lies in the part as it stands: on a robot that drives, the frames' wires went a step's way off their
+        /// parts, each frame by another share.
+        /// </summary>
+        [Fact]
+        public void APublishedWireGoesWithItsPartAsThatIsDrawn()
+        {
+            var w = WorldCatalog.Build("line-follower", PartLibrary.Default)!;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+            var p = r.Physics!;
+            // the robot shoved along its floor, and a call that ends part of the way through a step of the bodies
+            foreach (var body in p.Scene.Bodies)
+                if (!body.IsStatic) body.Velocity += new Vec3(0.8, 0.3, 0);
+            for (int i = 0; i < 40; i++) p.Advance(0.0013, null);
+            p.PublishRender(0.05);
+            var state = p.LastRender!;
+            int moving = 0;
+            double apart = 0, worst = 0;
+            foreach (var c in w.Cables)
+            {
+                var lies = p.CablePoints(c.Id);
+                if (lies == null || lies.Count < 2 || !state.Cables.TryGetValue(c.Id, out var published)) continue;
+                var stands = p.PoseOf(c.A.ObjectId);
+                var drawn = p.RenderPoseOf(c.A.ObjectId);
+                if (stands == null || drawn == null) continue;
+                double off = (stands.Value.Position - drawn.Value.Position).Length;
+                if (off < 1e-5) continue;   // a part that stands still, or is drawn where it stands
+                moving++;
+                apart = Math.Max(apart, off);
+                for (int i = 0; i < published.Length; i++)
+                {
+                    var inDrawn = drawn.Value.Orientation.InverseRotate(published[i] - drawn.Value.Position);
+                    var inStanding = stands.Value.Orientation.InverseRotate(lies[i] - stands.Value.Position);
+                    worst = Math.Max(worst, (inDrawn - inStanding).Length);
+                }
+            }
+
+            _out.WriteLine($"{moving} wires on parts drawn up to {apart * 1000:F3} mm from where they stand; seen from their parts they lie within {worst * 1e9:F3} nm");
+            Assert.True(moving > 0, "a wire is plugged in a part that is drawn off where it stands");
+            Assert.True(worst < 1e-9, $"the wire goes with its part ({worst * 1e6:F3} µm off)");
+        }
+
         /// <summary>Through the API: `sim.mode` turns it on and off and says which it is; switched on mid-run the run goes on whole.</summary>
         [Fact]
         public void TheApiTurnsItOnAndOff()

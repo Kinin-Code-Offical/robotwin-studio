@@ -1044,6 +1044,17 @@ namespace RobotTwin.CoreSim.Sandbox
         public (Vec3 Position, Quat Orientation)? RenderPoseOf(string objectId)
         {
             if (!_items.TryGetValue(objectId, out var it)) return null;
+            var (bodyPos, bodyRot) = DrawnBody(it);
+            var q = bodyRot * it.ShapeTurn.Conjugate;
+            return (bodyPos - q.Rotate(it.Centre), q);
+        }
+
+        /// <summary>
+        /// Where an object's body is drawn: between its last two steps or ahead of the last by what is pending, as the object
+        /// asks, else where it stands. [kare-kablo] A wire plugged in it is drawn with it (Sandbox/WorldPhysics.Cables.cs).
+        /// </summary>
+        private (Vec3 Position, Quat Orientation) DrawnBody(Item it)
+        {
             var b = it.Body;
             double alpha = Step > 0 ? Math.Max(0, Math.Min(1, _pending / Step)) : 0;
             Vec3 bodyPos = b.Position;
@@ -1063,8 +1074,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 bodyRot = b.Orientation.Spun(b.AngularVelocity, ahead);
             }
 
-            var q = bodyRot * it.ShapeTurn.Conjugate;
-            return (bodyPos - q.Rotate(it.Centre), q);
+            return (bodyPos, bodyRot);
         }
 
         /// <summary>

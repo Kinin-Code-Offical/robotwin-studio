@@ -351,8 +351,12 @@ namespace RobotWin.Studio.World
         {
             var state = NextDrawState();
             if (_trace != null && state != null) TraceFrame(state);
+            Drawn = state;
             return state;
         }
+
+        /// <summary>[kare-kablo] The state the last frame drew (<see cref="DrawState"/>): its wires go with its poses.</summary>
+        public RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState? Drawn { get; private set; }
 
         // [akicilik-olcum] --bench: what each frame drew, and when the effect of a control given came onto the screen
         private RobotTwin.CoreSim.Analysis.Smoothness? _trace;
@@ -547,6 +551,21 @@ namespace RobotWin.Studio.World
             // a port's angle and a wing's deflection as the newer state has them: a spinning shaft's angle wraps round
             foreach (var kv in b.PortAngles) r.PortAngles[kv.Key] = kv.Value;
             foreach (var kv in b.Wings) r.Wings[kv.Key] = kv.Value;
+            // [kare-kablo] a wire between the two states like the parts it hangs on (a wire laid anew has other points: as the newer has it)
+            foreach (var kv in b.Cables)
+            {
+                var w1 = kv.Value;
+                if (!a.Cables.TryGetValue(kv.Key, out var w0) || w0.Length != w1.Length)
+                {
+                    r.Cables[kv.Key] = w1;
+                    continue;
+                }
+
+                var w = new RobotTwin.CoreSim.Mechanics.Vec3[w1.Length];
+                for (int k = 0; k < w.Length; k++) w[k] = w0[k] + (w1[k] - w0[k]) * f;
+                r.Cables[kv.Key] = w;
+            }
+
             return r;
         }
         private double _owed;                            // simulated seconds it is behind the wall clock (simulation thread)

@@ -437,6 +437,7 @@ namespace RobotWin.Studio
 
         private Shell.GcWatch? _gcWatch;   // [cop-nedeni] the bench's
         private long _allocMark, _allocUi, _allocRun;
+        private (int Carried, int Rebuilt) _cablesMark;
 
         private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
@@ -943,6 +944,7 @@ namespace RobotWin.Studio
                         _allocMark = GC.GetTotalAllocatedBytes(false);
                         _allocUi = GC.GetAllocatedBytesForCurrentThread();
                         _allocRun = window.WorldRunAllocated;
+                        _cablesMark = window.WorldCablesDrawn;
                         Perf.BeginRecording();
                         window.BeginWorldTrace();   // [akicilik-olcum]
                         break;
@@ -980,6 +982,7 @@ namespace RobotWin.Studio
                             + " · tam geçişler: " + (_gcWatch?.Take() ?? "–")
                             + string.Format(CultureInfo.InvariantCulture, " · {0:F0} MB/s ayrıldı (koşu {1:F0}, arayüz {2:F0})", (GC.GetTotalAllocatedBytes(false) - _allocMark) / 1048576.0 / Math.Max(1e-3, elapsed),
                                 (window.WorldRunAllocated - _allocRun) / 1048576.0 / Math.Max(1e-3, elapsed), (GC.GetAllocatedBytesForCurrentThread() - _allocUi) / 1048576.0 / Math.Max(1e-3, elapsed)));   // [per-kilit] a long frame no section explains; [cop-nedeni]
+                        log.AppendLine($"{string.Empty,-14} teller     {window.WorldCablesDrawn.Carried - _cablesMark.Carried} kez parçasıyla taşındı, {window.WorldCablesDrawn.Rebuilt - _cablesMark.Rebuilt} kez yeniden kuruldu");   // [tel-tasima-cizim]
                         log.AppendLine($"{string.Empty,-14} en uzun iş {Simulation.SimThread.LongestOperation()}");   // [per-kilit] and the UI's longest piece of work
                         log.AppendLine($"{string.Empty,-14} başlatma   {window.WorldStartProfile}");   // [perf] where pressing Run went
                         Write($"{templates[index].Id,-14} durduruluyor…");
