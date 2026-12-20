@@ -290,5 +290,52 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(1, cooled);
             Assert.Equal(2, p.ViewCasts);
         }
+
+        /// <summary>
+        /// [donen-gorus] A square block spinning on the spot beside a hot plate, at 30 rad/s: over the half second between two casts
+        /// it shows the plate every side more than twice, and the views cast at whatever angle it had then stand. Turned to
+        /// another angle and left there, it is a part that has moved: cast again, once.
+        /// </summary>
+        [Fact]
+        public void APartSpinningOnTheSpotDoesNotCastTheViewsAnew()
+        {
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var hot = w.AddBody("box", 0.1, 0.1, 0.01, new WorldPose { Z = 0.5 }, "PLA");
+            var block = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.03, Z = 0.56 }, "PLA");
+            foreach (var o in new[] { hot, block })
+            {
+                o.IsStatic = true;
+                o.MassKg = 0.04;
+            }
+
+            var p = WorldPhysics.Build(w, Geometry, null);
+            SceneBody Body(WorldObject o) => System.Linq.Enumerable.First(p.Scene.Bodies, b => ReferenceEquals(b.Tag, o));
+            void Run(int steps)
+            {
+                for (int i = 0; i < steps; i++)
+                {
+                    p.SetTemperature(hot.Id, 100);
+                    p.Advance(0.05, null);
+                }
+            }
+
+            Run(40);
+            int first = p.ViewCasts;
+            var spinner = Body(block);
+            spinner.IsKinematic = true;   // it goes where its own spin takes it, whatever it meets
+            spinner.AngularVelocity = new Vec3(0, 0, 30);
+            var before = spinner.Orientation;
+            Run(60);
+            int spinning = p.ViewCasts;
+            double turned = 2 * Math.Acos(Math.Min(1, Math.Abs((before.Conjugate * spinner.Orientation).W)));
+            spinner.AngularVelocity = Vec3.Zero;
+            spinner.Orientation = before * Quat.FromAxisAngle(Vec3.UnitZ, 0.6);
+            Run(40);
+            _out.WriteLine($"cast {first}; three seconds spinning at 30 rad/s (it stands {turned:F2} rad off) {spinning}; stopped at another angle {p.ViewCasts}");
+            Assert.Equal(1, first);
+            Assert.Equal(1, spinning);
+            Assert.Equal(2, p.ViewCasts);
+        }
     }
 }

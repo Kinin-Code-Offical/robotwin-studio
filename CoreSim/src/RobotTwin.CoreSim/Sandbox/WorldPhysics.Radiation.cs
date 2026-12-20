@@ -53,6 +53,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[isi-gorus] How much of their distance two parts may move against each other (and how far turn, rad) before the views are cast again.</summary>
         private const double ViewShare = 0.01;
 
+        /// <summary>
+        /// [donen-gorus] How fast (rad/s) one part turns against another for its turn to be left out of the views: more than a
+        /// turn between two casts (<see cref="ViewRecast"/>). Cast again, the views would be of whatever side it happened to
+        /// show then, no nearer what it shows over the half second than the views that stand.
+        /// </summary>
+        internal const double ViewSpin = 2 * Math.PI / ViewRecast;
+
         // [fizik-uyku] the bodies' poses and the parts the views were last cast from (null: none stand)
         private readonly Dictionary<SceneBody, (Vec3 P, Quat Q)> _viewPoses = new Dictionary<SceneBody, (Vec3, Quat)>();
         private List<ThermalNode>? _viewNodes;
@@ -157,13 +164,20 @@ namespace RobotTwin.CoreSim.Sandbox
             if (ra == 0)
             {
                 // the first keeps a frame: the other's place in it, and its turn (or its axis, or nothing) as it sees it
-                if ((qa.InverseRotate(was) - a.Orientation.InverseRotate(now)).Length > still) return false;
+                if ((qa.InverseRotate(was) - a.Orientation.InverseRotate(now)).Length > still)
+                {
+                    // [donen-gorus] unless it is the first that spins on the second (a wheel listed before the body it turns on):
+                    // then the second keeps the frame
+                    return rb == 0 && Spinning(b, pb, qb, a, pa, qa, -was, -now, still, turn);
+                }
+
                 if (rb == 2) return true;
                 if (rb == 1) return Same(qa.InverseRotate(axisBWas), a.Orientation.InverseRotate(axisBNow));
                 var turnWas = qa.Conjugate * qb;
                 var turnNow = a.Orientation.Conjugate * b.Orientation;
                 double dot = Math.Abs(turnWas.W * turnNow.W + turnWas.X * turnNow.X + turnWas.Y * turnNow.Y + turnWas.Z * turnNow.Z);
-                return 2 * Math.Acos(Math.Min(1, dot)) <= turn;
+                if (2 * Math.Acos(Math.Min(1, dot)) <= turn) return true;
+                return Spinning(a, pa, qa, b, pb, qb, was, now, still, turn);
             }
 
             // both round: what stays when either turns about its own axis
@@ -201,6 +215,24 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             return w;
+        }
+
+        /// <summary>
+        /// [donen-gorus] Whether <paramref name="b"/> stands to <paramref name="a"/> as it did but for spinning on it: its place as
+        /// <paramref name="a"/> sees it kept, turning against it at more than <see cref="ViewSpin"/>, about an axis that points for
+        /// <paramref name="a"/> where it pointed (a wheel on its axle, a shaft, a propeller: whatever their shape). A car's wheels are
+        /// meshes, not cylinders: once its motor had warmed half a kelvin, a drive cast the views anew every half second for
+        /// their turning, 41 ms each time with the whole run waiting.
+        /// </summary>
+        private static bool Spinning(SceneBody a, Vec3 pa, Quat qa, SceneBody b, Vec3 pb, Quat qb, Vec3 was, Vec3 now, double still, double turn)
+        {
+            if ((qa.InverseRotate(was) - a.Orientation.InverseRotate(now)).Length > still) return false;
+            var spin = b.AngularVelocity - a.AngularVelocity;
+            double rate = spin.Length;
+            if (rate < ViewSpin) return false;
+            var axis = spin / rate;   // as it points now; in b it is the same line it was (b turns about it)
+            var then = qb.Rotate(b.Orientation.InverseRotate(axis));
+            return Math.Acos(Math.Max(-1, Math.Min(1, qa.InverseRotate(then).Dot(a.Orientation.InverseRotate(axis))))) <= turn;
         }
 
         /// <summary>This step's radiation links between parts, from their views and their temperatures now.</summary>
@@ -417,10 +449,41 @@ namespace RobotTwin.CoreSim.Sandbox
             // second while its steering moved. [isi-atis] The bodies stand while the rays are cast: put in a tree of boxes once, a
             // ray looks only at those it passes near (a car of 364 parts cast its 1.3 million rays with 6 s of processor time
             // instead of 14).
-            var cast = new PartRays[from.Count];
+            // [gorus-yuz] Shared out face by face, among all the cores: a part's rays were one piece of work, so a cast took as
+            // long as its slowest part (a car's front axle, 6144 rays at 4 to 5 µs: 25 to 31 ms of the 31 to 33 the whole cast
+            // took, on the eight threads the solvers' short passes share), and the run stood still for it twice a second
+            // while the steering moved. What each face's rays met is kept in their order and put together afterwards as one
+            // thread would have summed it, to the last bit.
             var rays = Scene.RaysAmongBodies();
-            Mechanics.WorkTeam.Each(from.Count, at => cast[at] = RaysFrom(from[at], rays, boxes));
-            for (int at = 0; at < from.Count; at++) _viewRays[from[at]] = cast[at];
+            var faces = new List<(int Part, int Axis, int Side)>(6 * from.Count);
+            for (int at = 0; at < from.Count; at++)
+                for (int axis = 0; axis < 3; axis++)
+                    for (int side = -1; side <= 1; side += 2) faces.Add((at, axis, side));
+            // (what the faces met is written into sheets kept from cast to cast: a megabyte made anew at every cast brought the
+            // collector's long passes on, 55 to 62 ms each with the run standing)
+            while (_faceSheets.Count < faces.Count) _faceSheets.Add(new FaceRays());
+            var met = new FaceRays?[faces.Count];
+            var sheets = _faceSheets;
+            // (a team of every core for this job, milliseconds a piece; with no team to share with, one thread as before)
+            var own = Mechanics.WorkTeam.Mine;
+            if ((own ?? Mechanics.WorkTeam.Shared).Workers > 0) Mechanics.WorkTeam.Mine = Mechanics.WorkTeam.Wide(Environment.ProcessorCount);
+            try
+            {
+                Mechanics.WorkTeam.Each(faces.Count, f => met[f] = RaysOfFace(sheets[f], from[faces[f].Part], faces[f].Axis, faces[f].Side, rays, boxes));
+            }
+            finally
+            {
+                Mechanics.WorkTeam.Mine = own;
+            }
+
+            for (int at = 0; at < from.Count; at++)
+            {
+                var result = new PartRays();
+                for (int f = 6 * at; f < 6 * at + 6; f++)
+                    if (met[f] is { } face) Take(result, face);
+                _viewRays[from[at]] = result;
+            }
+
             MergeViews(nodes, boxes);
         }
 
@@ -525,64 +588,94 @@ namespace RobotTwin.CoreSim.Sandbox
             return box;
         }
 
-        /// <summary>[gorus-paralel] One part's rays.</summary>
-        private PartRays RaysFrom(ThermalNode n, PhysicsScene.BodyRays rays, Dictionary<ThermalNode, (Vec3 Middle, Vec3 Half)> boxes)
+        /// <summary>[gorus-yuz] What one face's rays met, in their order: the other part and the two cells of each (no part: it met none), and the face of the other it landed on.</summary>
+        private sealed class FaceRays
         {
-            var result = new PartRays();
+            public double Weight, FaceArea;   // each ray's share of the face's area (m²), and that area
+            public int Count;                 // the face's rays
+            public ThermalNode?[] Other = Array.Empty<ThermalNode?>();
+            public (int From, int To)[] Cells = Array.Empty<(int, int)>();
+            public int[] Landed = Array.Empty<int>();   // the other's face (−1: its box is not known)
+        }
+
+        private readonly List<FaceRays> _faceSheets = new List<FaceRays>();
+
+        /// <summary>[gorus-paralel] [gorus-yuz] The rays of one face of a part's box (null: the part has no box, or the face no area).</summary>
+        private FaceRays? RaysOfFace(FaceRays result, ThermalNode n, int axis, int side, PhysicsScene.BodyRays rays, Dictionary<ThermalNode, (Vec3 Middle, Vec3 Half)> boxes)
+        {
             var body = n.Item.Body;
-            if (body.EffectiveShape == null || !boxes.TryGetValue(n, out var own)) return result;
+            if (body.EffectiveShape == null || !boxes.TryGetValue(n, out var own)) return null;
             var (mid, box) = own;
             var q = body.Orientation;
             var mine = n.Solids;
             bool Other(SceneBody b) => !ReferenceEquals(b, body) && !mine.Contains(b);
-            double total = 0, largest = Math.Max(Math.Max(box.Y * box.Z, box.X * box.Z), box.X * box.Y) * 4;
+            double largest = Math.Max(Math.Max(box.Y * box.Z, box.X * box.Z), box.X * box.Y) * 4;
+            double ha = Of(box, axis), hb = Of(box, (axis + 1) % 3), hc = Of(box, (axis + 2) % 3);
+            double faceArea = 4 * hb * hc;
+            if (!(faceArea > 0)) return null;
+            var normal = Unit(axis) * side;
+            var t1 = Unit((axis + 1) % 3);
+            var t2 = Unit((axis + 2) % 3);
+            // a grid over the face, as fine along each side as that side is long against the largest face's
+            int ni = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hb * hb / largest))), nj = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hc * hc / largest)));
+            ni = Math.Min(ni, ViewGrid);
+            nj = Math.Min(nj, ViewGrid);
+            int count = ni * nj * ViewDirections;
+            result.Weight = faceArea / count;
+            result.FaceArea = faceArea;
+            result.Count = count;
+            if (result.Other.Length < count)
+            {
+                result.Other = new ThermalNode?[count];
+                result.Cells = new (int, int)[count];
+                result.Landed = new int[count];
+            }
+            else Array.Clear(result.Other, 0, count);
+
+            int at = 0;
+            for (int gi = 0; gi < ni; gi++)
+                for (int gj = 0; gj < nj; gj++)
+                {
+                    var local = mid + normal * ha + t1 * (((gi + 0.5) / ni * 2 - 1) * hb) + t2 * (((gj + 0.5) / nj * 2 - 1) * hc);
+                    var from = body.Position + q.Rotate(local + normal * 1e-4);
+                    int fromCell = n.Field != null ? CellOf(n, body, from) : -1;
+                    for (int k = 0; k < ViewDirections; k++, at++)
+                    {
+                        // a cosine-weighted direction: its radius √u on the disc, lifted to the hemisphere
+                        double u = (k + 0.5) / ViewDirections, phi = k * 2.399963229728653 + (gi * nj + gj) * 0.7;
+                        double rr = Math.Sqrt(u);
+                        var dir = q.Rotate(t1 * (rr * Math.Cos(phi)) + t2 * (rr * Math.Sin(phi)) + normal * Math.Sqrt(1 - u));
+                        if (!rays.Raycast(from, dir, ViewReach, out var hit, Other, ground: true) || hit.Body == null) continue;
+                        if (!_thermalByBody.TryGetValue(hit.Body, out var other) || ReferenceEquals(other, n) || other.Inner) continue;
+                        result.Other[at] = other;
+                        result.Cells[at] = (fromCell, other.Field != null ? CellOf(other, hit.Body, hit.Point) : -1);
+                        // [isi-atis] the face of the other it landed on: the faces it shows this part, should it cast no rays
+                        result.Landed[at] = boxes.TryGetValue(other, out var ob) ? FaceOf(other.Item.Body, ob.Middle, ob.Half, hit.Point) : -1;
+                    }
+                }
+
+            return result;
+        }
+
+        /// <summary>[gorus-yuz] One face's rays added to its part's, ray by ray in the order they were cast.</summary>
+        private static void Take(PartRays result, FaceRays face)
+        {
             var hits = result.Hits;
             var faceSees = result.FaceSees;   // the area of its faces that see the other at all
-            for (int axis = 0; axis < 3; axis++)
+            var sawHere = new HashSet<ThermalNode>();
+            double total = result.Total, w = face.Weight;
+            for (int at = 0; at < face.Count; at++)
             {
-                double ha = Of(box, axis), hb = Of(box, (axis + 1) % 3), hc = Of(box, (axis + 2) % 3);
-                double faceArea = 4 * hb * hc;
-                if (!(faceArea > 0)) continue;
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    var normal = Unit(axis) * side;
-                    var t1 = Unit((axis + 1) % 3);
-                    var t2 = Unit((axis + 2) % 3);
-                    // a grid over the face, as fine along each side as that side is long against the largest face's
-                    int ni = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hb * hb / largest))), nj = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hc * hc / largest)));
-                    ni = Math.Min(ni, ViewGrid);
-                    nj = Math.Min(nj, ViewGrid);
-                    double w = faceArea / (ni * nj * ViewDirections);
-                    var sawHere = new HashSet<ThermalNode>();
-                    for (int gi = 0; gi < ni; gi++)
-                        for (int gj = 0; gj < nj; gj++)
-                        {
-                            var local = mid + normal * ha + t1 * (((gi + 0.5) / ni * 2 - 1) * hb) + t2 * (((gj + 0.5) / nj * 2 - 1) * hc);
-                            var from = body.Position + q.Rotate(local + normal * 1e-4);
-                            int fromCell = n.Field != null ? CellOf(n, body, from) : -1;
-                            for (int k = 0; k < ViewDirections; k++)
-                            {
-                                // a cosine-weighted direction: its radius √u on the disc, lifted to the hemisphere
-                                double u = (k + 0.5) / ViewDirections, phi = k * 2.399963229728653 + (gi * nj + gj) * 0.7;
-                                double rr = Math.Sqrt(u);
-                                var dir = q.Rotate(t1 * (rr * Math.Cos(phi)) + t2 * (rr * Math.Sin(phi)) + normal * Math.Sqrt(1 - u));
-                                total += w;
-                                if (!rays.Raycast(from, dir, ViewReach, out var hit, Other, ground: true) || hit.Body == null) continue;
-                                if (!_thermalByBody.TryGetValue(hit.Body, out var other) || ReferenceEquals(other, n) || other.Inner) continue;
-                                if (!hits.TryGetValue(other, out var byCell)) hits[other] = byCell = new Dictionary<(int, int), double>();
-                                if (sawHere.Add(other)) faceSees[other] = (faceSees.TryGetValue(other, out double fs) ? fs : 0) + faceArea;
-                                var pair = (fromCell, other.Field != null ? CellOf(other, hit.Body, hit.Point) : -1);
-                                byCell[pair] = (byCell.TryGetValue(pair, out double s) ? s : 0) + w;
-                                // [isi-atis] the face of the other it landed on: the faces it shows this part, should it cast no rays
-                                if (boxes.TryGetValue(other, out var ob))
-                                    result.Landed[other] = (result.Landed.TryGetValue(other, out int faces) ? faces : 0) | 1 << FaceOf(other.Item.Body, ob.Middle, ob.Half, hit.Point);
-                            }
-                        }
-                }
+                total += w;
+                if (face.Other[at] is not { } other) continue;
+                if (!hits.TryGetValue(other, out var byCell)) hits[other] = byCell = new Dictionary<(int, int), double>();
+                if (sawHere.Add(other)) faceSees[other] = (faceSees.TryGetValue(other, out double fs) ? fs : 0) + face.FaceArea;
+                var pair = face.Cells[at];
+                byCell[pair] = (byCell.TryGetValue(pair, out double s) ? s : 0) + w;
+                if (face.Landed[at] >= 0) result.Landed[other] = (result.Landed.TryGetValue(other, out int faces) ? faces : 0) | 1 << face.Landed[at];
             }
 
             result.Total = total;
-            return result;
         }
 
         private static Vec3 HalfOf(Aabb box) => (box.Max - box.Min) * 0.5;

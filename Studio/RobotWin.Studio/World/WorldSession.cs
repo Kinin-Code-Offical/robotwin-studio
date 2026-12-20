@@ -364,6 +364,7 @@ namespace RobotWin.Studio.World
         {
             _controlWall = _controlSim = double.NaN;
             _longest = default;
+            _stops.Clear();
             _turnEnded = double.NaN;
             _trace = new RobotTwin.CoreSim.Analysis.Smoothness();
         }
@@ -400,27 +401,67 @@ namespace RobotWin.Studio.World
             ((ISolverCosts)this).Costs(_sliceBefore);
             _slicePaused = GC.GetTotalPauseDuration().TotalMilliseconds;
             _sliceWall = _wall.Elapsed.TotalSeconds;
+            _sliceAllocated = GC.GetAllocatedBytesForCurrentThread();
         }
+
+        private long _sliceAllocated;
+
+        /// <summary>[cop-nedeni] What the run's own thread has asked the collector for, in all its slices (bytes): its share of what the frame-rate bench sees made a second.</summary>
+        internal long RunAllocated;
 
         private void SliceEnds()
         {
+            RunAllocated += GC.GetAllocatedBytesForCurrentThread() - _sliceAllocated;
             double ms = (_wall.Elapsed.TotalSeconds - _sliceWall) * 1000;
-            if (ms <= _longest.Ms) return;
+            if (ms <= _longest.Ms && ms < StopNoted) return;
             _sliceAfter.Clear();
             ((ISolverCosts)this).Costs(_sliceAfter);
-            string what = string.Empty;
+            string what = string.Empty, who = string.Empty;
             double most = 0;
             for (int i = 0; i < _sliceAfter.Count && i < _sliceBefore.Count; i++)
             {
                 double s = _sliceAfter[i].Seconds - _sliceBefore[i].Seconds;
                 if (s <= most) continue;
                 most = s;
+                who = _sliceAfter[i].Name;
                 what = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:F1} ms", _sliceAfter[i].Name, s * 1000);
             }
 
             double paused = GC.GetTotalPauseDuration().TotalMilliseconds - _slicePaused;
-            _longest = (ms, Time, what + (paused > 0.5 ? string.Format(System.Globalization.CultureInfo.InvariantCulture, " · çöp toplama {0:F1} ms", paused) : string.Empty));
+            // [durma-sayimi] every slice of the run that took a frame's worth and more, by what took most of it
+            if (ms >= StopNoted && _trace != null) NoteStop(paused > 0.5 * ms ? "çöp toplama" : who, ms);
+            if (ms <= _longest.Ms) return;
+            _longest = (ms, Time, what + (paused > 0.5 ? string.Format(System.Globalization.CultureInfo.InvariantCulture, " · çöp toplama {0:F1} ms", paused) + CollectionOf(paused) : string.Empty));
         }
+
+        /// <summary>[durma-sayimi] The collector's last pass, for a stop it made: which generation, in the background or not, how much it kept and moved.</summary>
+        private static string CollectionOf(double paused)
+        {
+            if (paused < 10) return string.Empty;
+            var info = GC.GetGCMemoryInfo(GCKind.Any);
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, " (kuşak {0}{1}{2}, {3:F0} MB tutuldu, yığın {4:F0} MB, kip {5})",
+                info.Generation, info.Concurrent ? ", arka planda" : string.Empty, info.Compacted ? ", sıkıştırıldı" : string.Empty,
+                info.PromotedBytes / 1048576.0, info.HeapSizeBytes / 1048576.0, System.Runtime.GCSettings.LatencyMode);
+        }
+
+        /// <summary>[durma-sayimi] How long (ms) a slice of the run takes to be counted as a stop: a frame and more at 60 a second.</summary>
+        internal const double StopNoted = 20;
+
+        private readonly Dictionary<string, (int Count, double Longest)> _stops = new Dictionary<string, (int, double)>();
+
+        private void NoteStop(string who, double ms)
+        {
+            if (string.IsNullOrEmpty(who)) who = "–";
+            _stops[who] = _stops.TryGetValue(who, out var s) ? (s.Count + 1, Math.Max(s.Longest, ms)) : (1, ms);
+        }
+
+        /// <summary>
+        /// [durma-sayimi] The traced run's stops of <see cref="StopNoted"/> and more, by what took most of each: how many and the
+        /// longest (the longest alone named one; a solver that stops the run twice a second for 40 ms showed as a few per cent
+        /// of the time).
+        /// </summary>
+        internal string Stops => _stops.Count == 0 ? "–" : string.Join(" · ", _stops.OrderByDescending(s => s.Value.Count).Select(s =>
+            string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1} kez (en uzun {2:F1} ms)", s.Key, s.Value.Count, s.Value.Longest)));
 
         private void TraceFrame(RobotTwin.CoreSim.Sandbox.WorldPhysics.RenderState state)
         {
@@ -590,6 +631,7 @@ namespace RobotWin.Studio.World
             _owed = Math.Min(_owed + (now - _threadWall) * Speed, 0.05 * Speed);
             _threadWall = now;
             if (_owed < 1e-4 * Speed) return false;
+            if (_trace != null && !double.IsNaN(_turnEnded) && (now - _turnEnded) * 1000 >= StopNoted) NoteStop("sırasını bekledi", (now - _turnEnded) * 1000);   // [durma-sayimi]
             if (_trace != null && !double.IsNaN(_turnEnded) && (now - _turnEnded) * 1000 > _longest.Ms) _longest = ((now - _turnEnded) * 1000, Time, "sırasını bekledi");
             if (_trace != null && !double.IsNaN(System.Threading.Volatile.Read(ref _controlWall)) && double.IsNaN(_controlSim)) System.Threading.Volatile.Write(ref _controlSim, Time);   // [akicilik-olcum]
             _owed -= Advance(_owed, Stopwatch.StartNew(), maxWall);

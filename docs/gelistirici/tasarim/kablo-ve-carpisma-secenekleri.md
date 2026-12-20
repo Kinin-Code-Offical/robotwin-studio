@@ -277,6 +277,29 @@ Kalan: 364 parçalı dünyada atış hâlâ 0,5–1,7 s (2,5 milyon ışın, her
 0,25–0,58×. İki yol ölçülmeden seçilmedi: ışınları yalnız odadan farklı sıcaklıktaki parçalardan atmak (soğuk parçaların payı
 karşılıklılıktan gelir) ve atış aralığını görüşlerin gerçekten ne kadar değiştiğine göre uzatmak.
 
+**Sürüşte takılma (20 Aralık, `01f1424f` üzerinde ölçüm).** Uygulamanın sürüş tezgâhında (araba kopyası, sırayla adım, 24 s)
+koşunun bir kare süresinden uzun durduğu yerler artık nedenine göre sayılıyor (`durmalar` satırı, `[durma-sayimi]`): 20 ms ve
+üstü duruşların hemen hepsi ısıl görüşlerin atılması, 24 s'de 7–8 kez, her biri 41–45 ms (ortalamada "ısı 30 ms/s" olarak
+görünüyordu; en uzun duruşu tek başına veren satır da hep bunu gösteriyordu). Atış başına 43 düğüm, 14 ılık parçadan 53 440
+ışın, ışın başına 4–5 µs, işlemci süresi 205 ms; sekiz iş parçacığında duvar süresi en yavaş tek parçanınki kadardı (ön aks:
+6144 ışın, 25–31 ms).
+
+- `[gorus-yuz]` Atış artık yüz yüz paylaştırılıyor ve bütün çekirdeklerde koşuyor (`WorkTeam.Wide`); her yüzün ışınlarının
+  ne gördüğü sırasıyla tutulup sonra tek iş parçacığının toplayacağı sırayla ekleniyor (toplamlar bit bit aynı; altın izler
+  değişmedi). Tutulan sayfalar atıştan atışa saklanıyor (her atışta bir megabayt yeniden ayrılınca çöp toplayıcının orta
+  kuşak geçişleri 2'den 9'a çıkmıştı). Duruş 41–45 ms → 29–33 ms.
+- `[donen-gorus]` Yerinde dönen parça (iki atış arasında bir turdan fazla: 12,6 rad/s) görüşleri yeniden attırmıyor: yeniden
+  atılsa o an hangi yüzünü gösteriyorsa onun görüşü olurdu, duran görüşten daha doğru değil. Silindir ve küre için bu zaten
+  vardı; ağ ya da zarf biçimli dişli, mil, pervane için yoktu (bu arabanın tekerleri silindir, onda fark etmiyor).
+- Ölçülüp bırakılan: çöp toplayıcının `SustainedLowLatency` kipi durdurarak yapılan tam geçişi önlemedi (neden: küçük nesnelerin
+  bütçesi, sıkıştırarak, 187 MB; koşunun 9. saniyesinde bir kez, 55–62 ms).
+
+**Kalan (sırayla).** (1) Atış hâlâ 30 ms duruyor: görüşleri o anın pozlarının kopyasından koşunun yanında atıp sabit bir
+simülasyon gecikmesiyle uygulamak (belirlenimci, duruş yok) ya da yalnız yerinden oynayan parçaların ışınlarını yenilemek.
+(2) Koşarken saniyede 113 MB ayrılıyor (koşunun iş parçacığı 40, arayüz 67: kare başına ~420 kB); saniyede 6 kısa çöp geçişi
+bundan. Arayüzün payının büyük adayı her karede yeniden kurulan kablo ağları: gövdesiyle taşınan telin biçimi gövdede
+değişmiyor, dönüşümle çizilebilir. (3) Arayüzün kilidi 60 ms tuttuğu kareler ("sırasını bekledi").
+
 Testler: `HeldTrainTests` (8): dişli çift, dişlileri üzerinden geri döndürülen motor, kendi sürtünmesine karşı iten servo,
 boşluktaki teker, yükünü tutan ve tutmayan vida, yerde duran araba, bekleyiş. 51 örnek dünya 2000 adım sonunda bit bit aynı.
 

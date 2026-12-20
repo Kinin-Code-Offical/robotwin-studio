@@ -435,6 +435,9 @@ namespace RobotWin.Studio
         private string? _lastCrash;
         private int _crashRepeats;
 
+        private Shell.GcWatch? _gcWatch;   // [cop-nedeni] the bench's
+        private long _allocMark, _allocUi, _allocRun;
+
         private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             try
@@ -935,6 +938,11 @@ namespace RobotWin.Studio
                         window.MarkWorldSolvers();
                         Simulation.SimThread.MarkGate();   // [per-kilit]
                         gcMark = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), GC.GetTotalPauseDuration());   // [per-kilit] the collector's share
+                        _gcWatch ??= new Shell.GcWatch();   // [cop-nedeni] and why its full passes came
+                        _gcWatch.Take();
+                        _allocMark = GC.GetTotalAllocatedBytes(false);
+                        _allocUi = GC.GetAllocatedBytesForCurrentThread();
+                        _allocRun = window.WorldRunAllocated;
                         Perf.BeginRecording();
                         window.BeginWorldTrace();   // [akicilik-olcum]
                         break;
@@ -950,6 +958,7 @@ namespace RobotWin.Studio
                         log.AppendLine($"{templates[index].Id,-14} çalışırken {Perf.EndRecording()}");
                         if (smooth != null) log.AppendLine($"{string.Empty,-14} akıcılık   {RobotTwin.CoreSim.Analysis.Smoothness.Describe(smooth, CultureInfo.InvariantCulture)}");   // [akicilik-olcum]
                         log.AppendLine($"{string.Empty,-14} en uzun durma {window.WorldLongestStop.What}");
+                        log.AppendLine($"{string.Empty,-14} durmalar   ≥{World.WorldSession.StopNoted:0} ms: {window.WorldStops.Stops} | ısıl görüşler {window.WorldStops.ViewCasts} kez atıldı");   // [durma-sayimi]
                         var run = Frames();
                         if (smooth != null) run["motion"] = smooth.ToJson();
                         run["gate_wait_ms"] = Math.Round(Simulation.SimThread.LongestWaitMs, 1);
@@ -967,7 +976,10 @@ namespace RobotWin.Studio
                         log.AppendLine($"{string.Empty,-14} tutan      {Simulation.SimThread.GateHolders()}");   // [per-kilit] and what held it
                         log.AppendLine($"{string.Empty,-14} çekirdek   {Simulation.SimThread.CoreProfile()} · {window.WorldBodiesCoreProfile}");   // on which kind of core the simulation ran
                         log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} çöp        gen0 {1} · gen1 {2} · gen2 {3} · duraklama {4:F0} ms", string.Empty,
-                            GC.CollectionCount(0) - gcMark.G0, GC.CollectionCount(1) - gcMark.G1, GC.CollectionCount(2) - gcMark.G2, (GC.GetTotalPauseDuration() - gcMark.Pause).TotalMilliseconds));   // [per-kilit] a long frame no section explains
+                            GC.CollectionCount(0) - gcMark.G0, GC.CollectionCount(1) - gcMark.G1, GC.CollectionCount(2) - gcMark.G2, (GC.GetTotalPauseDuration() - gcMark.Pause).TotalMilliseconds)
+                            + " · tam geçişler: " + (_gcWatch?.Take() ?? "–")
+                            + string.Format(CultureInfo.InvariantCulture, " · {0:F0} MB/s ayrıldı (koşu {1:F0}, arayüz {2:F0})", (GC.GetTotalAllocatedBytes(false) - _allocMark) / 1048576.0 / Math.Max(1e-3, elapsed),
+                                (window.WorldRunAllocated - _allocRun) / 1048576.0 / Math.Max(1e-3, elapsed), (GC.GetAllocatedBytesForCurrentThread() - _allocUi) / 1048576.0 / Math.Max(1e-3, elapsed)));   // [per-kilit] a long frame no section explains; [cop-nedeni]
                         log.AppendLine($"{string.Empty,-14} en uzun iş {Simulation.SimThread.LongestOperation()}");   // [per-kilit] and the UI's longest piece of work
                         log.AppendLine($"{string.Empty,-14} başlatma   {window.WorldStartProfile}");   // [perf] where pressing Run went
                         Write($"{templates[index].Id,-14} durduruluyor…");

@@ -168,6 +168,12 @@ namespace RobotWin.Studio
 
         public (double Ms, string What) WorldLongestStop => (_world.Scene.Session!.LongestStopMs, _world.Scene.Session!.LongestStop);
 
+        /// <summary>[durma-sayimi] The traced run's stops of a frame and more by what took them, and how often its thermal views were cast.</summary>
+        public (string Stops, int ViewCasts) WorldStops => (_world.Scene.Session!.Stops, _world.Scene.Session!.Physics?.ViewCasts ?? 0);
+
+        /// <summary>[cop-nedeni] What the world's run has asked the collector for on its own thread (bytes).</summary>
+        public long WorldRunAllocated => _world.Scene.Session?.RunAllocated ?? 0;
+
         public RobotTwin.CoreSim.Analysis.Smoothness.Reading? EndWorldTrace() => _world.Scene.Session!.EndTrace();
 
         /// <summary>[perf] The running world's simulated time (for --bench: how close to real time it ran).</summary>
