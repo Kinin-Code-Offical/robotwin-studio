@@ -68,7 +68,9 @@ namespace RobotWin.Studio.Pages
             Row("Montaj", robot);
 
             var source = new TextBox { Text = s.Source, ToolTip = "ws://… · .jsonl" };
-            var browse = new Button { Content = "…", Width = 28, Margin = new Thickness(6, 0, 0, 0), ToolTip = Lang.T("Kayıt dosyası") };
+            // (as wide as the other windows' browse button, and no padding inside: at 28 with the button's own padding one dot showed)
+            var browse = new Button { Content = "…", Width = 34, Padding = new Thickness(0), Margin = new Thickness(6, 0, 0, 0), ToolTip = Lang.T("Kayıt dosyası") };
+            System.Windows.Automation.AutomationProperties.SetName(browse, Lang.T("Kayıt dosyası"));   // (its three dots say nothing to a screen reader)
             browse.Click += (_, _) =>
             {
                 var open = new OpenFileDialog { Filter = Lang.Filter("Kayıt (*.jsonl;*.json)|*.jsonl;*.json"), Title = Lang.T("Kayıt dosyası") };

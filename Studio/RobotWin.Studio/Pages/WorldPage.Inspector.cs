@@ -467,7 +467,8 @@ namespace RobotWin.Studio.Pages
         {
             // the assembly's name without the " — montaj" its document carries (the page's badge says it is one)
             string title = world.IsAssembly && world.Title.EndsWith(" — montaj", StringComparison.Ordinal) ? world.Title.Substring(0, world.Title.Length - 9) : world.Title;
-            Inspector.Children.Add(new TextBlock { Text = title, FontSize = TitleSize, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
+            // (the world's own name, as it was written: one that is also a phrase of the interface was shown translated here and as written in the explorer)
+            Inspector.Children.Add(new TextBlock { Text = Lang.Name(title), FontSize = TitleSize, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
             string? N(int n) => n > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
             Inspector.Children.Add(InfoTable(("Nesne", world.Objects.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Kart tasarımı", N(world.Designs.Count)),
                 ("Kablo", N(world.Cables.Count)), ("Mekanik bağlantı", N(world.Joints.Count))));

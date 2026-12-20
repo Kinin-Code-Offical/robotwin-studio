@@ -50,7 +50,7 @@ namespace RobotWin.Studio.Theme
                     b.Width = double.NaN;   // the tool style's square, widened to its word
                 }
 
-                AutomationProperties.SetName(b, label);
+                AutomationProperties.SetName(b, Shell.Lang.T(label));
                 b.Click += (_, _) => Choose(value);
                 _buttons.Add(b);
                 row.Children.Add(b);

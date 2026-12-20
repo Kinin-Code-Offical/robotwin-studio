@@ -121,7 +121,8 @@ namespace RobotWin.Studio.Theme
             AutomationName(button, c.Label);
         }
 
-        private static void AutomationName(ButtonBase b, string name) => System.Windows.Automation.AutomationProperties.SetName(b, name);
+        // (in the language shown: the face changes after the language pass has been over the button)
+        private static void AutomationName(ButtonBase b, string name) => System.Windows.Automation.AutomationProperties.SetName(b, Shell.Lang.T(name));
 
         private static void Open(ButtonBase button, State state)
         {

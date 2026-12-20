@@ -248,6 +248,7 @@ namespace RobotWin.Studio
             RobotTwin.CoreSim.Compute.GpuCompute.Preference = Render.GpuComputeDevice.PreferenceOf(Shell.AppSettings.Current.ComputeDevice);
             RobotTwin.CoreSim.Localization.Translate = Shell.Lang.T;   // [lang] what the simulator writes into files (BOM …)
             Shell.Lang.Install();
+            Shell.ReaderNames.Install();   // [okuyucu-adi] an icon's button is named by its tooltip, in every language
             Shell.StartupSplash.Open();   // [startup] the first window, on its own thread
             Shell.Backups.BeginSession();   // [backup] a run left open by a crash shows on the start page
             Shell.StartupTrace.Mark("Parça kütüphanesi yükleniyor", 0.05);
@@ -1348,6 +1349,47 @@ namespace RobotWin.Studio
             {
                 log.AppendLine("menu-headings   EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
                 failures++;
+            }
+
+            // What a screen reader says of a control is in the language shown, as its tooltip is (in English a tool was named
+            // "Kablo çek" beside the tooltip "Draw a cable")
+            {
+                string was = Shell.Lang.Current;
+                try
+                {
+                    Shell.Lang.Load("en");
+                    var tool = new System.Windows.Controls.Button { ToolTip = "Kablo çek" };
+                    System.Windows.Automation.AutomationProperties.SetName(tool, "Kablo çek");
+                    Shell.Lang.Translate(tool);
+                    string said = System.Windows.Automation.AutomationProperties.GetName(tool);
+                    // a button that shows only an icon is named by its tooltip, and follows it when it changes
+                    var icon = new System.Windows.Controls.Button { Content = new System.Windows.Shapes.Path(), ToolTip = "Kapat (Ctrl+W)" };
+                    Shell.ReaderNames.Name(icon);
+                    Shell.Lang.Translate(icon);
+                    string first = System.Windows.Automation.AutomationProperties.GetName(icon);
+                    icon.ToolTip = "Kaydedilmemiş değişiklikler var · Kapat (Ctrl+W)";
+                    string then = System.Windows.Automation.AutomationProperties.GetName(icon);
+                    // one whose tooltip comes after it is loaded, in several lines: named by the first
+                    var late = new System.Windows.Controls.Button { Content = new System.Windows.Shapes.Path() };
+                    Shell.ReaderNames.Name(late);
+                    Shell.Lang.Translate(late);
+                    late.ToolTip = "Kapat (Ctrl+W)\nKaydedilmemiş değişiklikler var";
+                    string lateName = System.Windows.Automation.AutomationProperties.GetName(late);
+                    bool readerOk = said == "Draw a cable" && (tool.ToolTip as string) == said
+                        && first == "Close (Ctrl+W)" && then == "There are unsaved changes · Close (Ctrl+W)" && (icon.ToolTip as string) == then
+                        && lateName == "Close (Ctrl+W)";
+                    log.AppendLine($"reader-names    \"Kablo çek\" -> \"{said}\"; icon \"{first}\" -> \"{then}\"; late \"{lateName}\" {(readerOk ? "OK" : "FAIL")}");
+                    if (!readerOk) failures++;
+                }
+                catch (Exception exn)
+                {
+                    log.AppendLine("reader-names    EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                    failures++;
+                }
+                finally
+                {
+                    Shell.Lang.Load(was);
+                }
             }
 
             // [ai-proje-uretim] A project an AI agent builds through the API opens whole and editable here: built by the API in

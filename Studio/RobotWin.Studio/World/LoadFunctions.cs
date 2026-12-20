@@ -50,7 +50,7 @@ namespace RobotWin.Studio.World
             row.Children.Add(menu);
             _box = new TextBox { Text = text, MaxLength = 2000 };
             _box.SetResourceReference(Control.FontFamilyProperty, "F.Mono");
-            System.Windows.Automation.AutomationProperties.SetName(_box, label);
+            System.Windows.Automation.AutomationProperties.SetName(_box, Shell.Lang.T(label));
             row.Children.Add(_box);
             Children.Add(row);
             _wrong = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0), Visibility = Visibility.Collapsed };

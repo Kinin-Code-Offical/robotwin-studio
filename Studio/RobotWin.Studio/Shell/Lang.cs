@@ -43,7 +43,8 @@ namespace RobotWin.Studio.Shell
         }
 
         /// <summary>
-        /// The element's texts: a text block's text, a control's string content, a header, a tooltip, a window's title.
+        /// The element's texts: a text block's text, a control's string content, a header, a tooltip, a window's title, the
+        /// name a screen reader says.
         /// They are changed with SetCurrentValue, so a bound text (a tab's title, a list's selected item) keeps its
         /// binding: when its source changes the new text comes through and is translated in turn. A text already in the
         /// pack's language is left alone, so a resize changes nothing.
@@ -86,6 +87,22 @@ namespace RobotWin.Studio.Shell
             }
 
             Set(e, FrameworkElement.ToolTipProperty);
+            // (what a screen reader says of it: a tool's name stood in the source language beside its translated tooltip)
+            Set(e, System.Windows.Automation.AutomationProperties.NameProperty);
+            // A button's tooltip that a style or code changes later (a tab's close button once its document has changes) is
+            // read by a screen reader as it stands, opened or not: it is watched like a text.
+            // (one that has none yet, too: the record button's is set by code after it is loaded)
+            if (e is System.Windows.Controls.Primitives.ButtonBase) FollowTip(e);
+        }
+
+        private static readonly DependencyProperty TipWatchProperty = DependencyProperty.RegisterAttached("LangTipWatch", typeof(Watch), typeof(Lang));
+
+        private static void FollowTip(FrameworkElement e)
+        {
+            if (e.GetValue(TipWatchProperty) != null) return;
+            var w = new Watch { Owner = e };
+            e.SetValue(TipWatchProperty, w);
+            System.Windows.Data.BindingOperations.SetBinding(w, Watch.ValueProperty, new System.Windows.Data.Binding { Source = e, Path = new PropertyPath(FrameworkElement.ToolTipProperty), Mode = System.Windows.Data.BindingMode.OneWay });
         }
 
         /// <summary>
