@@ -630,10 +630,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (_items.TryGetValue(c.Cable.A.ObjectId, out var carrier) && carrier.Body is { } body && (!body.IsStatic || body.IsKinematic))
                 {
                     var (at, turned) = DrawnBody(carrier);
-                    if (!at.Equals(body.Position) || !turned.Equals(body.Orientation))
+                    // [halat-yaninda] With ropes under way beside the circuit the wire read here is the one last shown, which
+                    // lies as the part stood before its last step (the ropes move against the bodies after each step of
+                    // theirs): taken from there, not from where the part stands now, a step on.
+                    var (stood, faced) = RopesRunning && carrier.HasPrev ? (carrier.PrevPosition, carrier.PrevOrientation) : (body.Position, body.Orientation);
+                    if (!at.Equals(stood) || !turned.Equals(faced))
                     {
-                        var turn = turned * body.Orientation.Conjugate;
-                        for (int i = 0; i < copy.Length; i++) copy[i] = at + turn.Rotate(copy[i] - body.Position);
+                        var turn = turned * faced.Conjugate;
+                        for (int i = 0; i < copy.Length; i++) copy[i] = at + turn.Rotate(copy[i] - stood);
                     }
                 }
 

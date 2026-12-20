@@ -278,6 +278,50 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 1e-9, $"the wire goes with its part ({worst * 1e6:F3} µm off)");
         }
 
+        /// <summary>
+        /// [halat-yaninda] Published while the ropes are under way beside the circuit, a wire is the one last shown, which lies
+        /// as its part stood a step ago: it is published with the part as that is drawn all the same. Seen from the part as it
+        /// is drawn, every wire lies where it lay in the part when the run last stood whole, one step of the bodies before;
+        /// taken as if it lay where the part stands now it was a step's way off, at every frame published with ropes under way.
+        /// </summary>
+        [Fact]
+        public void AWirePublishedWithTheRopesUnderWayGoesWithItsPart()
+        {
+            var w = WorldCatalog.Build("line-follower", PartLibrary.Default)!;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true, RopesBeside = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+            var p = r.Physics!;
+            foreach (var body in p.Scene.Bodies)
+                if (!body.IsStatic) body.Velocity += new Vec3(0.8, 0.3, 0);   // the robot shoved along its floor
+            for (int i = 0; i < 40; i++) p.Advance(0.0013, null);
+            p.Finish();   // the run stands whole: bodies and ropes of one step
+            var lay = new Dictionary<string, Vec3[]>();
+            foreach (var c in w.Cables)
+                if (p.CablePoints(c.Id) is { Count: > 1 } points && p.PoseOf(c.A.ObjectId) is { } stood)
+                    lay[c.Id] = points.Select(x => stood.Orientation.InverseRotate(x - stood.Position)).ToArray();
+            for (int i = 0; i < 12 && !p.RopesRunning; i++) p.Advance(1e-4, null);   // up to the next step of the bodies: its ropes go beside
+            Assert.True(p.RopesRunning, "ropes are under way beside the caller");
+            Assert.False(p.BodiesRunning);
+            p.PublishRender(1.0);
+            var state = p.LastRender!;
+            int moving = 0;
+            double worst = 0, apart = 0;
+            foreach (var c in w.Cables)
+            {
+                if (!lay.TryGetValue(c.Id, out var was) || !state.Cables.TryGetValue(c.Id, out var published) || published.Length != was.Length) continue;
+                if (p.RenderPoseOf(c.A.ObjectId) is not { } drawn || p.PoseOf(c.A.ObjectId) is not { } stands) continue;
+                if ((stands.Position - drawn.Position).Length < 1e-5) continue;   // a part drawn where it stands tells nothing
+                moving++;
+                apart = Math.Max(apart, (stands.Position - drawn.Position).Length);
+                for (int i = 0; i < published.Length; i++)
+                    worst = Math.Max(worst, (drawn.Orientation.InverseRotate(published[i] - drawn.Position) - was[i]).Length);
+            }
+
+            p.Finish();
+            _out.WriteLine($"{moving} wires on parts drawn up to {apart * 1000:F3} mm from where they stand, published with the ropes under way: within {worst * 1e9:F3} nm of where they lay in their parts a step before");
+            Assert.True(moving > 0, "a wire is plugged in a part that is drawn off where it stands");
+            Assert.True(worst < 1e-9, $"the wire goes with its part ({worst * 1e6:F3} µm off)");
+        }
+
         /// <summary>Through the API: `sim.mode` turns it on and off and says which it is; switched on mid-run the run goes on whole.</summary>
         [Fact]
         public void TheApiTurnsItOnAndOff()
