@@ -235,3 +235,21 @@ yazarsa güncellenir). (4) Sürüş tezgâhında ≥ 20 ms duruşlar ve `takılm
 **Beklenen.** Atışın işi aynı kalır (koşu yavaşlamaz, hızlanmaz); 8–32 ms'lik tek dilim 50 adıma bölünür
 (adım başına ~0,2–0,4 ms). Sürüşte 20 ms'yi geçen duruş kalmaması, kilit beklemesinden geç karelerin dakikada
 23–28'den birkaça inmesi beklenir.
+
+### Yapıldı ve ölçüldü (20 Aralık, aynı gün)
+
+İş parçası bir yüz satırı yerine ızgaranın bir noktası oldu (32 ışın): satır başına iş 192 ışınken bir adımın payı sekiz
+parçaya iniyor ve en yavaşı kadar sürüyordu (ısının payı simüle saniye başına 23'ten 40 ms'ye çıkmıştı). Paylar her fizik
+adımında `StepThermal`'den atılıyor, sonuç ısının `ViewLag` sonrasındaki adımında uygulanıyor. Yeni ılınan parçaların ışınları da
+yayılıyor; koşunun ilk atışı tek adımda. Sessiz makinede önceki yapıyla sırayla, 60 s sürüş:
+
+| | Önce | Sonra |
+|---|---|---|
+| Isı için ≥ 20 ms duruş | 3–4 | 1 (ilk atış) |
+| Kilidi bekleyen geç kare | 20–25 | 2–4 |
+| Geç kare (dakikada) | 35–58 | 18–37 |
+| Isının payı (ms / simüle s) | 29–30 | 33–34 |
+| Gerçek zamanın katı | ×0,89–0,90 | ×0,90–0,91 |
+
+Yayılan atış ile aynı atışın tek adımda atılıp aynı süre tutulması bit bit aynı görüşleri veriyor (kayan panjurla); bir
+doğrulama satırı son hanesinde oynadı (`heat.radiation-10`, 6707,1 → 6707,2 mW).

@@ -82,6 +82,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // positive side), kept to be looked at again only where something has moved against the part
             public readonly FaceRays[] Faces = { new FaceRays(), new FaceRays(), new FaceRays(), new FaceRays(), new FaceRays(), new FaceRays() };
             public readonly bool[] Has = new bool[6];
+            public bool Touched;   // [gorus-yayili] a cast is writing its faces: put together again when the cast ends
         }
 
         // [isi-atis] each part's rays since the views were last cast anew, while they stand; each shape's box the rays leave from
@@ -98,6 +99,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _viewVersion++;
             _viewAge = double.PositiveInfinity;
             _viewNodes = null;
+            _cast = null;
         }
 
         /// <summary>[fizik-uyku] Whether the views cast last still stand: the same parts, and no body moved or turned since.</summary>
@@ -246,6 +248,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var nodes = RadiatingNodes();
             if (nodes.Count < 2)
             {
+                if (_cast != null) DropCast();   // [gorus-yayili] fewer than two parts radiate: nothing to cast between
                 ClearRadiated();
                 _radiationLinks.Clear();
                 if (_radiation.Count > 0) BuildRadiation();
@@ -254,10 +257,22 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             _viewAge += h;
+            // [gorus-yayili] the cast under way has had its time (its rows thrown step by step, see ShareOfCast): it takes effect
+            if (_cast is { } due && due.Age >= ViewLag - 1e-9)
+            {
+                ThrowRows(due, due.Rows.Count);
+                _cast = null;
+                EndCast(due);
+            }
+
             if (_viewAge >= ViewRecast)
             {
                 _viewAge = 0;
-                if (Uneven(nodes))
+                if (_cast != null)
+                {
+                    // (a cast takes effect long before the next is due; one still under way is left to end)
+                }
+                else if (Uneven(nodes))
                 {
                     var warm = nodes.FindAll(Warm);
                     if (!ViewsStand(nodes))
@@ -266,20 +281,26 @@ namespace RobotTwin.CoreSim.Sandbox
                         // difference are looked at again. All of them anew every FullCastEvery casts, so parts that creep
                         // inside what counts as standing do not creep on for good.
                         bool again = !ViewsInFull && SameParts(nodes) && ++_castsSinceFull < FullCastEvery;
+                        // [gorus-yayili] thrown over the steps that follow, from where the bodies stand now; a run's first
+                        // cast alone is done at once (a world that starts with a hot part: its exchange begins with the run).
+                        // (A car's parts are within half a kelvin of each other for its first seconds, and their views are
+                        // let go; the cast that brings them back, 43 parts' 53 thousand rays, was 27 to 37 ms in one step.)
+                        bool spread = ViewsSpread && ViewCasts > 0;
                         if (again)
                         {
                             foreach (var cold in _viewRays.Keys.Where(k => !warm.Contains(k)).ToList()) _viewRays.Remove(cold);
-                            AddViews(nodes, warm, again: true);
+                            BeginCast(nodes, warm, again: true, whole: false, spread);
                             ViewCastsInPart++;
                         }
                         else
                         {
                             _castsSinceFull = 0;
-                            CastViews(nodes, warm);
+                            BeginCast(nodes, warm, again: false, whole: true, spread);
                         }
 
                         ViewCasts++;
                         _viewNodes = nodes;
+                        if (_cast != null) _cast.Standing = nodes;
                         _viewPoses.Clear();
                         _viewShapes.Clear();
                         foreach (var b in Scene.Bodies)
@@ -292,7 +313,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         // [isi-atis] a part warmed past the room's quarter kelvin since they were cast: its own rays, added to them
                         var newcomers = warm.FindAll(n => !_viewRays.ContainsKey(n));
-                        if (newcomers.Count > 0) AddViews(nodes, newcomers);
+                        // [gorus-yayili] (thrown over the steps too, as any cast is while views stand)
+                        if (newcomers.Count > 0) BeginCast(nodes, newcomers, again: false, whole: false, spread: ViewsSpread);
+                        if (_cast != null) _cast.Standing = _viewNodes;
                     }
                 }
                 else if (_viewNodes != null && !ViewsStand(nodes))
@@ -300,6 +323,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     // [isi-gorus] even, and the parts have moved since: nothing flows, and the old views would be wrong. Views that still
                     // stand are kept: a motor half a kelvin above the room, cooling and warming across it, cast them anew each half second.
                     _viewNodes = null;
+                    _cast = null;
                     _viewAF.Clear();
                     _viewRays.Clear();
                     _viewVersion++;
@@ -502,23 +526,74 @@ namespace RobotTwin.CoreSim.Sandbox
             return moved;
         }
 
-        /// <summary>[isi-atis] The views cast anew, from the parts that differ from the room (<paramref name="from"/>).</summary>
-        private void CastViews(List<ThermalNode> nodes, List<ThermalNode> from)
-        {
-            _viewRays.Clear();
-            AddViews(nodes, from);
-        }
+        /// <summary>
+        /// [gorus-yayili] How long after the poses they were cast from the views of a cast take effect (s of simulated time): its
+        /// rays are thrown over the steps of that stretch, each step its share, instead of in the one step that asked for them. A
+        /// driven car cast its views 33 to 35 times a minute, each cast 8 to 20 ms inside one step (20 to 32 ms when the parts
+        /// that differ from the room had changed): every stop of a drive of a frame and more, and the frames that waited for
+        /// that step came late. The views are cast every half second as it is; a twentieth of a second more does not show in
+        /// what parts within a kelvin of each other exchange.
+        /// </summary>
+        public const double ViewLag = 0.05;
+
+        /// <summary>[gorus-yayili] Off: a cast is thrown whole in the step that asks for it and takes effect there, as before.</summary>
+        public bool ViewsSpread { get; set; } = true;
 
         /// <summary>
-        /// Some parts' views of the others (<paramref name="from"/>), cast where the bodies stand now: rays from a grid of points on
+        /// [gorus-yayili] On: a cast's rays are all thrown in the step that asks for it, and still take effect <see cref="ViewLag"/>
+        /// later (for the test that holds this and the spread cast alike: the rays read nothing that has moved on since).
+        /// </summary>
+        internal bool ViewsThrownAtOnce;
+
+        /// <summary>[gorus-yayili] How many casts were thrown over the steps that followed them.</summary>
+        public int ViewCastsSpread { get; private set; }
+
+        /// <summary>[gorus-yayili] A cast under way: what it was prepared from in the step that asked for it, and how far it has got.</summary>
+        private sealed class ViewCast
+        {
+            public List<ThermalNode> Nodes = null!, From = null!;
+            public bool Whole;   // every part's rays anew: the rays that stood go when it takes effect
+            public Dictionary<ThermalNode, (Vec3 Middle, Vec3 Half)> Boxes = null!;
+            public Dictionary<SceneBody, (Vec3 P, Quat Q)> Poses = null!;   // where every body stood
+            public PhysicsScene.BodyRays Rays = null!;
+            public PartRays[] Parts = null!;
+            public HashSet<SceneBody>?[] Moved = null!;
+            public PhysicsScene.BodyRays?[] Among = null!;
+            public readonly List<CastFace> Faces = new List<CastFace>();
+            public readonly List<(int Face, int Row, int Column)> Rows = new List<(int, int, int)>();   // the pieces of work: a point of a face's grid
+            public (int Anew, int Asked)[] Counts = Array.Empty<(int, int)>();
+            public int Thrown;   // rows done
+            public double Age;   // s since it was prepared
+            public int Bodies, Parts0;   // the world's bodies and thermal parts then: a world that has others since drops the cast
+            public List<ThermalNode>? Standing;   // the parts whose views stood when it began (they are the same list while they stand)
+        }
+
+        /// <summary>[gorus-yayili] One face of a part's box in a cast: its grid, and whether its rays as they were can be looked at again.</summary>
+        private sealed class CastFace
+        {
+            public int Part, Axis, Side, Ni, Nj;
+            public bool Kept;
+            public Vec3 Mid, Box;
+            public FaceRays Sheet = null!;
+        }
+
+        private ViewCast? _cast;
+
+        /// <summary>
+        /// Some parts' views of the others (<paramref name="from"/>), from where the bodies stand now: rays from a grid of points on
         /// each face of each one's body box, in cosine-weighted directions about the face's normal, each face weighted by its area;
         /// the first part a ray meets takes its share. Then the views put together again with every part's rays cast so far.
+        /// [gorus-yayili] Prepared here; thrown and put together here too, or (<paramref name="spread"/>) over the steps of
+        /// <see cref="ViewLag"/>.
         /// </summary>
-        private void AddViews(List<ThermalNode> nodes, List<ThermalNode> from, bool again = false)
+        private void BeginCast(List<ThermalNode> nodes, List<ThermalNode> from, bool again, bool whole, bool spread)
         {
-            var boxes = new Dictionary<ThermalNode, (Vec3 Middle, Vec3 Half)>();
+            var c = new ViewCast { Nodes = nodes, From = from, Whole = whole, Bodies = Scene.Bodies.Count, Parts0 = _thermalNodes.Count };
+            c.Boxes = new Dictionary<ThermalNode, (Vec3 Middle, Vec3 Half)>();
             foreach (var n in nodes)
-                if (n.Item.Body.EffectiveShape != null) boxes[n] = ViewBox(n);
+                if (n.Item.Body.EffectiveShape != null) c.Boxes[n] = ViewBox(n);
+            c.Poses = new Dictionary<SceneBody, (Vec3 P, Quat Q)>(Scene.Bodies.Count);
+            foreach (var b in Scene.Bodies) c.Poses[b] = (b.Position, b.Orientation);
             // [gorus-paralel] Each part's rays are its own (they read the scene, which stands while they are cast): the parts are
             // shared among the threads, and what each saw is put together afterwards in the parts' order, so the sums are the
             // ones a single thread made. A car of 53 parts cast its 366 thousand rays in 0.5 to 0.9 s on one thread, twice a
@@ -530,66 +605,123 @@ namespace RobotTwin.CoreSim.Sandbox
             // took, on the eight threads the solvers' short passes share), and the run stood still for it twice a second
             // while the steering moved. What each face's rays met is kept in their order and put together afterwards as one
             // thread would have summed it, to the last bit.
-            // [gorus-artimli] Cast again because parts have moved against each other (a car's steering): a part's rays are kept,
+            // [gorus-artimli] ViewCast again because parts have moved against each other (a car's steering): a part's rays are kept,
             // and only the bodies that moved against that part are asked about them. A ray that met one of those is thrown
             // anew; any other is asked only whether one of those now comes before what it met. Nothing has moved against
             // most parts of a car when its front wheels steer, and their rays stand as they are. (What the faces met is
             // written into sheets each part keeps: a megabyte made anew at every cast brought the collector's long passes on.)
-            var rays = Scene.RaysAmongBodies();
-            var parts = new PartRays[from.Count];
-            var moved = new HashSet<SceneBody>?[from.Count];
-            var among = new PhysicsScene.BodyRays?[from.Count];
-            var faces = new List<(int Part, int Axis, int Side)>(6 * from.Count);
+            c.Rays = Scene.RaysAmongBodies();
+            c.Parts = new PartRays[from.Count];
+            c.Moved = new HashSet<SceneBody>?[from.Count];
+            c.Among = new PhysicsScene.BodyRays?[from.Count];
             for (int at = 0; at < from.Count; at++)
             {
                 PartRays? kept = again && _viewRays.TryGetValue(from[at], out var has) ? has : null;
                 if (kept != null && MovedAgainst(from[at]) is { } set)
                 {
-                    parts[at] = kept;
+                    c.Parts[at] = kept;
                     if (set.Count == 0) continue;   // nothing has moved against it: its rays stand
-                    moved[at] = set;
-                    among[at] = Scene.RaysAmongBodies(set.Contains);
+                    c.Moved[at] = set;
+                    c.Among[at] = Scene.RaysAmongBodies(set.Contains);
                 }
-                else parts[at] = new PartRays();
+                else c.Parts[at] = new PartRays();
 
                 for (int axis = 0; axis < 3; axis++)
-                    for (int side = -1; side <= 1; side += 2) faces.Add((at, axis, side));
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        int face = 2 * axis + (side > 0 ? 1 : 0);
+                        var f = FaceOfCast(c, at, axis, side);
+                        c.Parts[at].Has[face] = f != null;
+                        c.Parts[at].Touched = true;
+                        if (f == null) continue;
+                        c.Faces.Add(f);
+                        // [gorus-yayili] a point of the face's grid is a piece of work: its 32 rays, a tenth of a millisecond.
+                        // (A row of the grid at a time, 192 rays, a step's share was eight pieces and took as long as its
+                        // slowest: the heat's share of a drive rose from 23 to 40 ms a simulated second.)
+                        for (int row = 0; row < f.Ni; row++)
+                            for (int column = 0; column < f.Nj; column++) c.Rows.Add((c.Faces.Count - 1, row, column));
+                    }
             }
 
-            var counts = new (int Anew, int Asked, int Kept)[faces.Count];
+            c.Counts = new (int, int)[c.Rows.Count];
+            if (spread && c.Rows.Count > 0)
+            {
+                _cast = c;
+                ViewCastsSpread++;
+                if (!ViewsThrownAtOnce) return;
+            }
+
             // (a team of every core for this job, milliseconds a piece; with no team to share with, one thread as before)
             var own = Mechanics.WorkTeam.Mine;
             if ((own ?? Mechanics.WorkTeam.Shared).Workers > 0) Mechanics.WorkTeam.Mine = Mechanics.WorkTeam.Wide(Environment.ProcessorCount);
             try
             {
-                Mechanics.WorkTeam.Each(faces.Count, f =>
-                {
-                    var (at, axis, side) = faces[f];
-                    int face = 2 * axis + (side > 0 ? 1 : 0);
-                    parts[at].Has[face] = RaysOfFace(parts[at].Faces[face], from[at], axis, side, rays, boxes, among[at], moved[at], out counts[f]);
-                });
+                ThrowRows(c, c.Rows.Count);
             }
             finally
             {
                 Mechanics.WorkTeam.Mine = own;
             }
 
-            var done = new bool[from.Count];
-            int anew = 0, asked = 0, stand = 0;
-            for (int f = 0; f < faces.Count; f++)
+            if (_cast == null) EndCast(c);   // (one held for its time takes effect then)
+        }
+
+        /// <summary>
+        /// [gorus-yayili] The cast under way gets this physics step's share of its rows: as many as the time since it was
+        /// prepared is of <see cref="ViewLag"/> (the heat is stepped every <see cref="ThermalStep"/>, the bodies a millisecond
+        /// at a time: thrown from the heat's own step, the rows all fell into one). It takes effect at the heat's first step
+        /// after <see cref="ViewLag"/> has passed.
+        /// </summary>
+        private void ShareOfCast(double h)
+        {
+            var c = _cast!;
+            // the world has other bodies or parts than it was prepared from (a part broke, one was added): dropped, and the
+            // next cast is of every ray (the sheets may be half written)
+            if (Scene.Bodies.Count != c.Bodies || _thermalNodes.Count != c.Parts0 || !ReferenceEquals(_viewNodes, c.Standing))
             {
-                done[faces[f].Part] = true;
-                anew += counts[f].Anew;
-                asked += counts[f].Asked;
-                stand += counts[f].Kept;
+                DropCast();
+                return;
             }
 
-            for (int at = 0; at < from.Count; at++)
+            c.Age += h;
+            ThrowRows(c, c.Age >= ViewLag - 1e-9 ? c.Rows.Count : (int)(c.Rows.Count * (c.Age / ViewLag)));
+        }
+
+        /// <summary>[gorus-yayili] A cast under way is given up: the views that stand stay until the next cast, which is of every ray.</summary>
+        private void DropCast()
+        {
+            _cast = null;
+            _viewNodes = null;
+            _viewRays.Clear();
+        }
+
+        /// <summary>[gorus-yayili] The cast's rows up to <paramref name="upTo"/> are thrown, shared among the team's threads.</summary>
+        private void ThrowRows(ViewCast c, int upTo)
+        {
+            int first = c.Thrown, count = upTo - first;
+            if (count <= 0) return;
+            c.Thrown = upTo;
+            Mechanics.WorkTeam.Each(count, i => ThrowRow(c, first + i));
+        }
+
+        /// <summary>[gorus-yayili] The rays are in: each part's put together from its faces, and the views from the parts'.</summary>
+        private void EndCast(ViewCast c)
+        {
+            if (c.Whole) _viewRays.Clear();
+            int anew = 0, asked = 0, stand = 0;
+            foreach (var (a, q) in c.Counts)
             {
-                var result = parts[at];
-                if (done[at])
+                anew += a;
+                asked += q;
+            }
+
+            for (int at = 0; at < c.From.Count; at++)
+            {
+                var result = c.Parts[at];
+                if (result.Touched)
                 {
                     // put together again from its six faces, in their order
+                    result.Touched = false;
                     result.Hits.Clear();
                     result.FaceSees.Clear();
                     result.Landed.Clear();
@@ -602,12 +734,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var sheet in result.Faces) stand += sheet.Count;
                 }
 
-                _viewRays[from[at]] = result;
+                _viewRays[c.From[at]] = result;
             }
 
             LastCastRays = (anew, asked, stand);
 
-            MergeViews(nodes, boxes);
+            MergeViews(c.Nodes, c.Boxes);
         }
 
         /// <summary>The views from every part's rays cast so far: each pair's A·F, cell by cell, and what of each part sees the others.</summary>
@@ -684,9 +816,11 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>[isi-atis] The face of a part's box (its middle and half its sides) a point on it is on: twice the axis, one more on its positive side.</summary>
-        private static int FaceOf(SceneBody body, Vec3 middle, Vec3 half, Vec3 world)
+        private static int FaceOf(SceneBody body, Vec3 middle, Vec3 half, Vec3 world, Dictionary<SceneBody, (Vec3 P, Quat Q)> poses)
         {
-            var p = body.Orientation.InverseRotate(world - body.Position) - middle;
+            // [gorus-yayili] (where the body stood when the cast was prepared)
+            var (at, turn) = poses.TryGetValue(body, out var stood) ? stood : (body.Position, body.Orientation);
+            var p = turn.InverseRotate(world - at) - middle;
             double bx = half.X > 0 ? Math.Abs(p.X) / half.X : 0, by = half.Y > 0 ? Math.Abs(p.Y) / half.Y : 0, bz = half.Z > 0 ? Math.Abs(p.Z) / half.Z : 0;
             int axis = bx >= by && bx >= bz ? 0 : by >= bz ? 1 : 2;
             return 2 * axis + (Of(p, axis) > 0 ? 1 : 0);
@@ -724,32 +858,29 @@ namespace RobotTwin.CoreSim.Sandbox
             public double[] Far = Array.Empty<double>();
         }
 
-        /// <summary>[gorus-paralel] [gorus-yuz] The rays of one face of a part's box (null: the part has no box, or the face no area).</summary>
-        private bool RaysOfFace(FaceRays result, ThermalNode n, int axis, int side, PhysicsScene.BodyRays rays, Dictionary<ThermalNode, (Vec3 Middle, Vec3 Half)> boxes,
-            PhysicsScene.BodyRays? among, HashSet<SceneBody>? moved, out (int Anew, int Asked, int Kept) counts)
+        /// <summary>
+        /// [gorus-paralel] [gorus-yuz] One face of a part's box, made ready for its rays (null: the part has no box, or the face no
+        /// area): its grid, its sheet sized for them, and whether the rays the sheet holds can be looked at again.
+        /// </summary>
+        private CastFace? FaceOfCast(ViewCast c, int part, int axis, int side)
         {
-            counts = default;
+            var n = c.From[part];
+            var result = c.Parts[part].Faces[2 * axis + (side > 0 ? 1 : 0)];
             result.Count = 0;
             var body = n.Item.Body;
-            if (body.EffectiveShape == null || !boxes.TryGetValue(n, out var own)) return false;
+            if (body.EffectiveShape == null || !c.Boxes.TryGetValue(n, out var own)) return null;
             var (mid, box) = own;
-            var q = body.Orientation;
-            var mine = n.Solids;
-            bool Other(SceneBody b) => !ReferenceEquals(b, body) && !mine.Contains(b);
             double largest = Math.Max(Math.Max(box.Y * box.Z, box.X * box.Z), box.X * box.Y) * 4;
-            double ha = Of(box, axis), hb = Of(box, (axis + 1) % 3), hc = Of(box, (axis + 2) % 3);
+            double hb = Of(box, (axis + 1) % 3), hc = Of(box, (axis + 2) % 3);
             double faceArea = 4 * hb * hc;
-            if (!(faceArea > 0)) return false;
-            var normal = Unit(axis) * side;
-            var t1 = Unit((axis + 1) % 3);
-            var t2 = Unit((axis + 2) % 3);
+            if (!(faceArea > 0)) return null;
             // a grid over the face, as fine along each side as that side is long against the largest face's
             int ni = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hb * hb / largest))), nj = Math.Max(1, (int)Math.Round(ViewGrid * Math.Sqrt(4 * hc * hc / largest)));
             ni = Math.Min(ni, ViewGrid);
             nj = Math.Min(nj, ViewGrid);
             int count = ni * nj * ViewDirections;
             // (its rays as they were can be looked at again only if they are the same rays: the same grid on the same face)
-            bool kept = among != null && moved != null && result.Met.Length >= count && result.Kept == count;
+            bool kept = c.Among[part] != null && c.Moved[part] != null && result.Met.Length >= count && result.Kept == count;
             result.Weight = faceArea / count;
             result.FaceArea = faceArea;
             result.Count = count;
@@ -764,60 +895,86 @@ namespace RobotTwin.CoreSim.Sandbox
                 kept = false;
             }
 
-            int at = 0;
-            for (int gi = 0; gi < ni; gi++)
-                for (int gj = 0; gj < nj; gj++)
+            return new CastFace { Part = part, Axis = axis, Side = side, Ni = ni, Nj = nj, Kept = kept, Mid = mid, Box = box, Sheet = result };
+        }
+
+        /// <summary>
+        /// [gorus-yayili] One point of a face's grid: its rays thrown from where the part stood when the cast was prepared, at
+        /// the bodies as they stood then, each written to its own place in the face's sheet (so the points can be thrown in
+        /// any order, in any step, by any thread).
+        /// </summary>
+        private void ThrowRow(ViewCast c, int at0)
+        {
+            var (faceAt, gi, gj) = c.Rows[at0];
+            var f = c.Faces[faceAt];
+            var n = c.From[f.Part];
+            var result = f.Sheet;
+            var rays = c.Rays;
+            var among = c.Among[f.Part];
+            var moved = c.Moved[f.Part];
+            var body = n.Item.Body;
+            var (p, q) = c.Poses.TryGetValue(body, out var stood) ? stood : (body.Position, body.Orientation);
+            var mine = n.Solids;
+            bool Other(SceneBody b) => !ReferenceEquals(b, body) && !mine.Contains(b);
+            int axis = f.Axis, ni = f.Ni, nj = f.Nj;
+            double ha = Of(f.Box, axis), hb = Of(f.Box, (axis + 1) % 3), hc = Of(f.Box, (axis + 2) % 3);
+            var normal = Unit(axis) * f.Side;
+            var t1 = Unit((axis + 1) % 3);
+            var t2 = Unit((axis + 2) % 3);
+            bool kept = f.Kept;
+            (int Anew, int Asked) counts = default;
+            int at = (gi * nj + gj) * ViewDirections;
+            {
+                var local = f.Mid + normal * ha + t1 * (((gi + 0.5) / ni * 2 - 1) * hb) + t2 * (((gj + 0.5) / nj * 2 - 1) * hc);
+                var from = p + q.Rotate(local + normal * 1e-4);
+                int fromCell = n.Field != null ? CellOf(n, body, from, c.Poses) : -1;
+                for (int k = 0; k < ViewDirections; k++, at++)
                 {
-                    var local = mid + normal * ha + t1 * (((gi + 0.5) / ni * 2 - 1) * hb) + t2 * (((gj + 0.5) / nj * 2 - 1) * hc);
-                    var from = body.Position + q.Rotate(local + normal * 1e-4);
-                    int fromCell = n.Field != null ? CellOf(n, body, from) : -1;
-                    for (int k = 0; k < ViewDirections; k++, at++)
+                    // a cosine-weighted direction: its radius √u on the disc, lifted to the hemisphere
+                    double u = (k + 0.5) / ViewDirections, phi = k * 2.399963229728653 + (gi * nj + gj) * 0.7;
+                    double rr = Math.Sqrt(u);
+                    var dir = q.Rotate(t1 * (rr * Math.Cos(phi)) + t2 * (rr * Math.Sin(phi)) + normal * Math.Sqrt(1 - u));
+                    SceneRayHit hit;
+                    bool found;
+                    if (kept)
                     {
-                        // a cosine-weighted direction: its radius √u on the disc, lifted to the hemisphere
-                        double u = (k + 0.5) / ViewDirections, phi = k * 2.399963229728653 + (gi * nj + gj) * 0.7;
-                        double rr = Math.Sqrt(u);
-                        var dir = q.Rotate(t1 * (rr * Math.Cos(phi)) + t2 * (rr * Math.Sin(phi)) + normal * Math.Sqrt(1 - u));
-                        SceneRayHit hit;
-                        bool found;
-                        if (kept)
+                        var was = result.Met[at];
+                        if (was != null && moved!.Contains(was))
                         {
-                            var was = result.Met[at];
-                            if (was != null && moved!.Contains(was))
-                            {
-                                // what it met has moved against the part: thrown anew
-                                found = rays.Raycast(from, dir, ViewReach, out hit, Other, ground: true);
-                                counts.Anew++;
-                            }
-                            else
-                            {
-                                // what it met stands (or it met nothing): whether something that moved now comes before it
-                                found = among!.Raycast(from, dir, was != null ? result.Far[at] : ViewReach, out hit, Other, ground: true);
-                                counts.Asked++;
-                                if (!found || (hit.Body == null && was == null)) continue;   // nothing does: as it was
-                                if (hit.Body != null && was != null && !(hit.Distance < result.Far[at])) continue;
-                            }
-                        }
-                        else
-                        {
+                            // what it met has moved against the part: thrown anew
                             found = rays.Raycast(from, dir, ViewReach, out hit, Other, ground: true);
                             counts.Anew++;
                         }
-
-                        result.Other[at] = null;
-                        result.Met[at] = null;
-                        result.Far[at] = double.PositiveInfinity;
-                        if (!found || hit.Body == null) continue;
-                        result.Met[at] = hit.Body;
-                        result.Far[at] = hit.Distance;
-                        if (!_thermalByBody.TryGetValue(hit.Body, out var other) || ReferenceEquals(other, n) || other.Inner) continue;
-                        result.Other[at] = other;
-                        result.Cells[at] = (fromCell, other.Field != null ? CellOf(other, hit.Body, hit.Point) : -1);
-                        // [isi-atis] the face of the other it landed on: the faces it shows this part, should it cast no rays
-                        result.Landed[at] = boxes.TryGetValue(other, out var ob) ? FaceOf(other.Item.Body, ob.Middle, ob.Half, hit.Point) : -1;
+                        else
+                        {
+                            // what it met stands (or it met nothing): whether something that moved now comes before it
+                            found = among!.Raycast(from, dir, was != null ? result.Far[at] : ViewReach, out hit, Other, ground: true);
+                            counts.Asked++;
+                            if (!found || (hit.Body == null && was == null)) continue;   // nothing does: as it was
+                            if (hit.Body != null && was != null && !(hit.Distance < result.Far[at])) continue;
+                        }
                     }
-                }
+                    else
+                    {
+                        found = rays.Raycast(from, dir, ViewReach, out hit, Other, ground: true);
+                        counts.Anew++;
+                    }
 
-            return true;
+                    result.Other[at] = null;
+                    result.Met[at] = null;
+                    result.Far[at] = double.PositiveInfinity;
+                    if (!found || hit.Body == null) continue;
+                    result.Met[at] = hit.Body;
+                    result.Far[at] = hit.Distance;
+                    if (!_thermalByBody.TryGetValue(hit.Body, out var other) || ReferenceEquals(other, n) || other.Inner) continue;
+                    result.Other[at] = other;
+                    result.Cells[at] = (fromCell, other.Field != null ? CellOf(other, hit.Body, hit.Point, c.Poses) : -1);
+                    // [isi-atis] the face of the other it landed on: the faces it shows this part, should it cast no rays
+                    result.Landed[at] = c.Boxes.TryGetValue(other, out var ob) ? FaceOf(other.Item.Body, ob.Middle, ob.Half, hit.Point, c.Poses) : -1;
+                }
+            }
+
+            c.Counts[at0] = counts;
         }
 
         /// <summary>[gorus-yuz] One face's rays added to its part's, ray by ray in the order they were cast.</summary>

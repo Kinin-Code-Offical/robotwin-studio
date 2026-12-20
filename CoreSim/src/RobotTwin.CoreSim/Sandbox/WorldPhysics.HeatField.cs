@@ -369,14 +369,16 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>[e-render-fizik] A flexible beam's piece nearest a world point (its cell), or −1 for any other part.</summary>
-        private static int FlexCellAt(ThermalNode n, Vec3 world)
+        private static int FlexCellAt(ThermalNode n, Vec3 world, Dictionary<SceneBody, (Vec3 P, Quat Q)>? poses = null)
         {
             if (n.Field == null || n.Item.Flex is not { } pieces || pieces.Count != n.Field.Count) return -1;
             int best = 0;
             double bestD = double.MaxValue;
             for (int c = 0; c < pieces.Count; c++)
             {
-                double d = (pieces[c].Position - world).LengthSquared;
+                // [gorus-yayili] (where the piece stood when the poses were taken, when they are given)
+                var at = poses != null && poses.TryGetValue(pieces[c], out var stood) ? stood.P : pieces[c].Position;
+                double d = (at - world).LengthSquared;
                 if (d < bestD)
                 {
                     bestD = d;
@@ -393,6 +395,15 @@ namespace RobotTwin.CoreSim.Sandbox
             if (FlexCellAt(n, world) is var flex && flex >= 0) return flex;   // [e-render-fizik] a flexible beam's piece
             if (n.Field == null || !ReferenceEquals(body, n.Item.Body)) return n.Field != null ? n.Field.Grid.CellAt(Vec3.Zero) : -1;
             return n.Field.Grid.CellAt(body.Orientation.InverseRotate(world - body.Position));
+        }
+
+        /// <summary>[gorus-yayili] <see cref="CellOf(ThermalNode, SceneBody, Vec3)"/> with the bodies where <paramref name="poses"/> have them.</summary>
+        private static int CellOf(ThermalNode n, SceneBody body, Vec3 world, Dictionary<SceneBody, (Vec3 P, Quat Q)> poses)
+        {
+            if (FlexCellAt(n, world, poses) is var flex && flex >= 0) return flex;
+            if (n.Field == null || !ReferenceEquals(body, n.Item.Body)) return n.Field != null ? n.Field.Grid.CellAt(Vec3.Zero) : -1;
+            var (p, q) = poses.TryGetValue(body, out var stood) ? stood : (body.Position, body.Orientation);
+            return n.Field.Grid.CellAt(q.InverseRotate(world - p));
         }
 
         /// <summary>A node's temperature at one of its cells (its one temperature for −1 or a node without a field).</summary>

@@ -24,6 +24,10 @@ namespace RobotTwin.CoreSim.Mechanics
             private readonly PhysicsScene _scene;
             private readonly SceneBody[] _body;          // the bodies a ray can meet, in the tree's order
             private readonly CollisionShape[] _shape;
+            // [gorus-yayili] where each stood when the tree was built: a ray is tested against that, so the tree can be asked
+            // in later steps as if the bodies had stood still (its boxes are of that moment too)
+            private readonly Vec3[] _at;
+            private readonly Quat[] _turn;
             private readonly int[] _order;               // each one's place in the scene's list
             private readonly Vec3[] _lo, _hi;            // each node's box
             private readonly int[] _left, _right;        // an inner node's two children
@@ -72,11 +76,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 _body = new SceneBody[n];
                 _shape = new CollisionShape[n];
+                _at = new Vec3[n];
+                _turn = new Quat[n];
                 _order = ids;
                 for (int k = 0; k < n; k++)
                 {
                     _body[k] = bodies[ids[k]];
                     _shape[k] = bodies[ids[k]].EffectiveShape!;
+                    _at[k] = _body[k].Position;
+                    _turn[k] = _body[k].Orientation;
                 }
             }
 
@@ -191,14 +199,14 @@ namespace RobotTwin.CoreSim.Mechanics
                         {
                             var b = _body[k];
                             var shape = _shape[k];
-                            var oc = b.Position - origin;
+                            var oc = _at[k] - origin;
                             double tc = oc.Dot(d);
                             double r = shape.BoundingRadius;
                             if (tc < -r || tc - r > reach) continue;
                             if ((oc - d * tc).LengthSquared > r * r) continue;
                             if (filter != null && !filter(b)) continue;
-                            var lo = b.Orientation.InverseRotate(origin - b.Position);
-                            var ld = b.Orientation.InverseRotate(d);
+                            var lo = _turn[k].InverseRotate(origin - _at[k]);
+                            var ld = _turn[k].InverseRotate(d);
                             // as far as the walk would look for this one were it the nearest: the ground's (or the ray's end), else
                             // just past the nearest met so far
                             double cap = Math.Min(first, Up(reach));
@@ -217,7 +225,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var b = _body[nearAt];
                     found = true;
-                    hit = new SceneRayHit { Distance = near, Point = origin + d * near, Normal = b.Orientation.Rotate(nearNormal), Body = b, Material = b.Material };
+                    hit = new SceneRayHit { Distance = near, Point = origin + d * near, Normal = _turn[nearAt].Rotate(nearNormal), Body = b, Material = b.Material };
                 }
 
                 if (ground && _scene.GroundEnabled && groundAt >= 0 && groundAt < (found ? near : maxDistance))

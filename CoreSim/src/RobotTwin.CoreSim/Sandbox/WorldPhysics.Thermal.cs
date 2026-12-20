@@ -822,6 +822,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (_thermal.Count == 0) return;
             _thermalPending += dt;
+            if (_cast != null) ShareOfCast(dt);   // [gorus-yayili] this step's share of the thermal views' cast (Sandbox/WorldPhysics.Radiation.cs)
             // [dr-sigorta-enerji] the devices' losses over every physics step, as the cells' energy is booked: sampled at
             // the thermal step alone, what a fuse took before it opened between two samples heated nothing and the
             // ledger lost it (85 % of a short through 1 Ω)

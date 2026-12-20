@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The thermal views' cast is thrown over the steps that follow it.** When parts that differ from the room move against each other the views between them are cast again, every half second at most; the cast was done inside the one step that asked for it, 8 to 20 ms of a driven car's run each time (20 to 32 ms when other parts had warmed), 33 to 35 times a minute in a long drive: every stop of a drive of a frame and more, and the frames that waited for that step came late. The cast is now prepared in the step that asks for it (where every body stands, the tree of bodies the rays are thrown at) and its rays are thrown over the physics steps of the next 50 ms, each step its share, a point of a face's grid at a time; the views take effect at the heat's step 50 ms after the poses they were cast from (`WorldPhysics.ViewLag`). The rays read the bodies as they stood then (the tree keeps each body's pose; a cast thrown over the steps and the same cast thrown at once give the same views to the last bit, with a shutter sliding all the while), and a world whose bodies or parts change meanwhile drops the cast and casts whole at the next. The first cast of a world, with no views standing, is still done at once. Measured in turns with the build before it on a quiet machine, a minute's drive of the 1:20 car: one stop of 20 ms and more for the heat instead of three or four (the run's first cast, still done at once), 2 to 4 frames late for the simulation's gate instead of 20 to 25 and 18 to 37 late frames a minute instead of 35 to 58; the heat takes 33 to 34 ms a simulated second instead of 29 to 30 and the run keeps its pace (0.90 to 0.91 of real time). `WorldPhysics.ViewsSpread` turns it off.
+
 ## [0.15.10] - 2026-12-20 (Early access)
 
 ### Added

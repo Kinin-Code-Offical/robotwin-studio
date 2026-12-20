@@ -398,7 +398,7 @@ Durgun havada uzun ve ince parçalar Morgan'ın ölçümlerinden biraz sıcak ka
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:heat.radiation-10-->Aralarında 10 mm olan, yüz yüze iki 100 × 100 × 0,5 mm PLA plaka, biri 120 °C'de: geçen ısı, σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F)'ye göre, F 0,827 | 6463,2 mW | 6707,1 mW | +243,9 mW | +3,8 % | −3 / +8 % |
+| <!--v:heat.radiation-10-->Aralarında 10 mm olan, yüz yüze iki 100 × 100 × 0,5 mm PLA plaka, biri 120 °C'de: geçen ısı, σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F)'ye göre, F 0,827 | 6463,2 mW | 6707,2 mW | +243,9 mW | +3,8 % | −3 / +8 % |
 | <!--v:heat.radiation-30-->Aynısı, aralık 30 mm (F 0,580) | 4709,4 mW | 4815,9 mW | +106,5 mW | +2,3 % | −3 / +8 % |
 | <!--v:heat.radiation-100-->Aynısı, aralık 100 mm (F 0,200) | 1730,2 mW | 1702,9 mW | −27,4 mW | −1,6 % | −3 / +8 % |
 

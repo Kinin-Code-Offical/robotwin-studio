@@ -409,5 +409,116 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(1, spinning);
             Assert.Equal(2, p.ViewCasts);
         }
+
+        /// <summary>
+        /// [gorus-yayili] A cast thrown over the steps that follow it reads nothing that has moved on since: with a shutter
+        /// sliding between two plates all the while, the views it gives are those of the same cast thrown whole in the step
+        /// that asked for it and held for the same time, to the last bit.
+        /// </summary>
+        [Fact]
+        public void ACastThrownOverTheStepsIsTheCastThrownAtOnce()
+        {
+            (double[] Temperatures, double[] Flows, int Casts, int Spread) Run(bool atOnce)
+            {
+                const double s = 0.1, t = 0.003;
+                var w = new WorldDocument();
+                w.Environment.AmbientC = 20;
+                var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+                var cold = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 + t + 0.03 }, "PLA");
+                var block = w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.09, Y = 0.02, Z = 0.49 }, "PLA");
+                var shutter = w.AddBody("box", 0.08, 0.12, 0.002, new WorldPose { X = -0.25, Z = 0.5 + t + 0.014 }, "PLA");
+                foreach (var o in new[] { hot, cold, block, shutter })
+                {
+                    o.IsStatic = true;
+                    o.MassKg = 0.03;
+                }
+
+                var p = WorldPhysics.Build(w, Geometry, null);
+                p.ViewsThrownAtOnce = atOnce;
+                SceneBody Body(WorldObject o) => System.Linq.Enumerable.First(p.Scene.Bodies, b => ReferenceEquals(b.Tag, o));
+                void Steps(int steps, double vx)
+                {
+                    for (int i = 0; i < steps; i++)
+                    {
+                        p.SetTemperature(hot.Id, 100);
+                        p.SetTemperature(block.Id, 60);
+                        // the shutter slides a tenth of a millimetre a step: 5 mm while a cast is under way
+                        if (vx != 0) Body(shutter).Position += new Vec3(vx * 0.001, 0, 0);
+                        p.Advance(0.001, null);
+                    }
+                }
+
+                Steps(1200, 0);
+                Steps(2500, 0.1);
+                Steps(800, 0);
+                var ids = new[] { hot.Id, cold.Id, block.Id, shutter.Id };
+                return (System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(ids, id => p.TemperatureOf(id))),
+                    new[] { p.RadiationBetween(hot.Id, cold.Id), p.RadiationBetween(hot.Id, block.Id), p.RadiationBetween(block.Id, cold.Id), p.RadiationBetween(hot.Id, shutter.Id) },
+                    p.ViewCasts, p.ViewCastsSpread);
+            }
+
+            var over = Run(false);
+            var once = Run(true);
+            _out.WriteLine($"{over.Casts} casts, {over.Spread} of them thrown over the steps that followed; cold plate {over.Temperatures[1]:F6} °C, hot to cold {over.Flows[0]:F6} W");
+            Assert.True(over.Spread >= 4, $"the casts while the shutter slid were thrown over the steps ({over.Spread})");
+            Assert.Equal(once.Casts, over.Casts);
+            Assert.Equal(once.Temperatures, over.Temperatures);   // to the last bit
+            Assert.Equal(once.Flows, over.Flows);
+        }
+
+        /// <summary>
+        /// [gorus-yayili] A cast's views take effect a fixed time after the poses they were cast from, whatever the step: a
+        /// shutter put between two plates cuts their exchange <see cref="WorldPhysics.ViewLag"/> later than it does when the cast
+        /// is thrown and applied in one step, with steps of a millisecond and of half a millisecond alike.
+        /// </summary>
+        [Theory]
+        [InlineData(0.001)]
+        [InlineData(0.0005)]
+        public void ACastsViewsTakeEffectAFixedTimeAfterItsPoses(double h)
+        {
+            double Cut(bool spread)
+            {
+                const double s = 0.1, t = 0.003;
+                var w = new WorldDocument();
+                w.Environment.AmbientC = 20;
+                var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+                var cold = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 + t + 0.03 }, "PLA");
+                var shutter = w.AddBody("box", 0.12, 0.12, 0.002, new WorldPose { X = -0.4, Z = 0.5 + t + 0.014 }, "PLA");
+                foreach (var o in new[] { hot, cold, shutter })
+                {
+                    o.IsStatic = true;
+                    o.MassKg = 0.03;
+                }
+
+                var p = WorldPhysics.Build(w, Geometry, null);
+                p.ViewsSpread = spread;
+                SceneBody Body(WorldObject o) => System.Linq.Enumerable.First(p.Scene.Bodies, b => ReferenceEquals(b.Tag, o));
+                double time = 0;
+                void Step()
+                {
+                    p.SetTemperature(hot.Id, 100);
+                    p.Advance(h, null);
+                    time += h;
+                }
+
+                while (time < 1.2 - 1e-9) Step();
+                double open = p.RadiationBetween(hot.Id, cold.Id);
+                Assert.True(open > 0.05, $"the plates exchange heat while nothing is between them ({open:F4} W)");
+                Body(shutter).Position = new Vec3(0, 0, Body(shutter).Position.Z);
+                double moved = time;
+                while (time < moved + 1.0)
+                {
+                    Step();
+                    if (p.RadiationBetween(hot.Id, cold.Id) < 0.5 * open) return time - moved;
+                }
+
+                return double.NaN;
+            }
+
+            double atOnce = Cut(false), later = Cut(true);
+            _out.WriteLine($"step {h * 1000:0.##} ms: the shutter cuts the exchange {atOnce * 1000:F1} ms after it is put in when the cast is applied at once, {later * 1000:F1} ms when it is thrown over the steps");
+            Assert.True(atOnce <= WorldPhysics.ViewRecast + 2 * h, $"at the next cast ({atOnce:F4} s)");
+            Assert.InRange(later - atOnce, WorldPhysics.ViewLag - 2 * h, WorldPhysics.ViewLag + 2 * h);
+        }
     }
 }

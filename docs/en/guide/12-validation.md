@@ -398,7 +398,7 @@ In still air long thin parts run a little warmer than Morgan's measurements (Chu
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:heat.radiation-10-->Two 100 × 100 × 0.5 mm PLA plates face to face 10 mm apart, one at 120 °C: the heat across against σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F), F 0.827 | 6463.2 mW | 6707.1 mW | +243.9 mW | +3.8 % | −3 / +8 % |
+| <!--v:heat.radiation-10-->Two 100 × 100 × 0.5 mm PLA plates face to face 10 mm apart, one at 120 °C: the heat across against σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F), F 0.827 | 6463.2 mW | 6707.2 mW | +243.9 mW | +3.8 % | −3 / +8 % |
 | <!--v:heat.radiation-30-->The same, 30 mm apart (F 0.580) | 4709.4 mW | 4815.9 mW | +106.5 mW | +2.3 % | −3 / +8 % |
 | <!--v:heat.radiation-100-->The same, 100 mm apart (F 0.200) | 1730.2 mW | 1702.9 mW | −27.4 mW | −1.6 % | −3 / +8 % |
 
