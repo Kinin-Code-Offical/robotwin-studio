@@ -4,7 +4,7 @@ What each release brought, changed and fixed. After an update, the first start s
 
 ## 0.15.10 — 20 December 2026 (Early access)
 
-**Driving a car with wiring runs faster and without the stops: the cables' step runs beside the circuit, the thermal views are cast again only where parts have moved, wires are drawn with their parts at the same moment, and neither the look for controllers nor the collector's full pass stops the run; a drive's longest stop is 30 ms instead of 97. The circuit's step holds each unknown to its own error. A screen reader names every button.**
+**Driving a car with wiring runs faster and without the stops: the cables' step runs beside the circuit, the thermal views are cast again only where parts have moved, wires are drawn with their parts at the same moment, the look for controllers no longer holds the run, and the collector's first full pass is made as a run starts; a 24-second drive's longest stop is 30 ms instead of 97. The circuit's step holds each unknown to its own error. A screen reader names every button.**
 
 ### Added
 
@@ -22,7 +22,7 @@ What each release brought, changed and fixed. After an update, the first start s
 
 ### Fixed
 
-- **No stop for the collector in a drive:** the full pass that stopped every thread for 85 to 97 ms some seconds into a run is gone; a run starts with one full pass (50 ms) and the later ones are made in the background.
+- **The collector's stop at the start of a drive is gone:** the full pass that stopped every thread for 85 to 97 ms some seconds into a run is made as the run starts (50 ms). In a drive of a minute a stop of 59 to 77 ms can still come (three runs of seven).
 - **Wires at the same moment as their parts:** while a world ran a wire, but for its ends, was drawn ahead of its part (25 mm at 4.4 m/s).
 - **The look for controllers:** in a world with no real controller the look every two seconds held the drawing thread 11 to 63 ms; it runs in the background now.
 - **Screen-reader names:** 57 of the 66 buttons of a world's page, its four inputs and the tabs had no name; names are in the language shown.

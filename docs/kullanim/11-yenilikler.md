@@ -4,7 +4,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ## 0.15.10 — 20 Aralık 2026 (Erken erişim)
 
-**Kablolu bir araç sürülürken koşu daha hızlı ve takılmadan ilerliyor: kabloların adımı devrenin yanında koşuyor, ısıl görüşler yalnız parçaların oynadığı yerde yeniden atılıyor, teller parçalarıyla aynı andan çiziliyor, kumanda taraması ve çöp toplayıcının tam geçişi koşuyu durdurmuyor; sürüşün en uzun duruşu 97 ms yerine 30 ms. Devrenin adımı her bilinmeyeni kendi hatasına göre tutuyor. Ekran okuyucu her düğmenin adını söylüyor.**
+**Kablolu bir araç sürülürken koşu daha hızlı ve takılmadan ilerliyor: kabloların adımı devrenin yanında koşuyor, ısıl görüşler yalnız parçaların oynadığı yerde yeniden atılıyor, teller parçalarıyla aynı andan çiziliyor, kumanda taraması koşuyu bekletmiyor, çöp toplayıcının ilk tam geçişi koşu başına alındı; 24 saniyelik sürüşte en uzun duruş 97 ms yerine 30 ms. Devrenin adımı her bilinmeyeni kendi hatasına göre tutuyor. Ekran okuyucu her düğmenin adını söylüyor.**
 
 ### Yenilikler
 
@@ -22,7 +22,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ### Düzeltmeler
 
-- **Sürüşte çöp toplayıcı duruşu yok:** koşunun ilk saniyelerinde bütün iş parçacıklarını durduran 85–97 ms'lik tam geçiş kalktı; koşu bir tam geçişle başlar (50 ms), sonrakiler arka planda yapılır.
+- **Sürüşün başındaki çöp toplayıcı duruşu kalktı:** koşunun ilk saniyelerinde bütün iş parçacıklarını durduran 85–97 ms'lik tam geçiş artık koşu başlarken yapılır (50 ms). Bir dakikayı bulan sürüşte 59–77 ms'lik bir duruş yine gelebilir (yedi koşunun üçünde).
 - **Teller parçalarıyla aynı anda:** koşarken tel, uçları dışında, parçasının önünde çiziliyordu (4,4 m/s'de 25 mm).
 - **Kumanda taraması:** gerçek kumandası olmayan dünyada iki saniyede bir yapılan tarama çizen iş parçacığını 11–63 ms tutuyordu; artık arka planda.
 - **Ekran okuyucu adları:** bir dünya sayfasındaki 66 düğmenin 57'sinin, dört giriş kutusunun ve sekmelerin adı yoktu; adlar gösterilen dilde.
