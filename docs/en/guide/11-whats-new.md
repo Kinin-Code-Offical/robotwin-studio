@@ -22,7 +22,7 @@ What each release brought, changed and fixed. After an update, the first start s
 
 ### Fixed
 
-- **No stop for the collector in a drive:** a drive was cut with every thread stopped, 85 to 97 ms at its start and 59 to 79 ms about once a minute after; the cause was the collector's memory-conserving setting at its highest. The app runs with it eased, and a run starts with one full pass (50 ms): a minute's drive has no full pass. The price is memory: 835 MB instead of 731 for the driven car, and a 20-second stress analysis peaks at 4.5 GB instead of 4.0.
+- **No stop for the collector in a drive:** a drive was cut with every thread stopped, 85 to 97 ms at its start and 59 to 79 ms about once a minute after; the cause was the collector's memory-conserving setting at its highest. The app runs with it eased, and a run starts with one full pass (50 ms): a minute's drive has no full pass. The price is memory: 835 MB instead of 731 for the driven car, and the mini-drone's 20-second stress render (the Structure preset, its accuracy raised to fine) peaks at 17.9 GB instead of 16.0. The headless tool's setting is unchanged.
 - **Wires at the same moment as their parts:** while a world ran a wire, but for its ends, was drawn ahead of its part (25 mm at 4.4 m/s).
 - **The look for controllers:** in a world with no real controller the look every two seconds held the drawing thread 11 to 63 ms; it runs in the background now.
 - **Screen-reader names:** 57 of the 66 buttons of a world's page, its four inputs and the tabs had no name; names are in the language shown.

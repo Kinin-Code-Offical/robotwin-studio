@@ -22,7 +22,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 
 ### Düzeltmeler
 
-- **Sürüşte çöp toplayıcı duruşu yok:** sürüş, başında 85–97 ms, sonra dakikada bir 59–79 ms bütün iş parçacıkları durdurularak kesiliyordu; nedeni toplayıcının en yüksekte duran bellek koruma ayarıydı. Ayar uygulamada yumuşatıldı ve koşu bir tam geçişle başlıyor (50 ms): bir dakikalık sürüşte tam geçiş yok. Karşılığı bellek: sürülen araçta 731 yerine 835 MB, 20 saniyelik gerilme analizinde tepe 4,0 yerine 4,5 GB.
+- **Sürüşte çöp toplayıcı duruşu yok:** sürüş, başında 85–97 ms, sonra dakikada bir 59–79 ms bütün iş parçacıkları durdurularak kesiliyordu; nedeni toplayıcının en yüksekte duran bellek koruma ayarıydı. Ayar uygulamada yumuşatıldı ve koşu bir tam geçişle başlıyor (50 ms): bir dakikalık sürüşte tam geçiş yok. Karşılığı bellek: sürülen araçta 731 yerine 835 MB; mini drone'un 20 saniyelik gerilme render'ında (Yapı önayarı, doğruluk hassasa çıkmış) tepe 16,0 yerine 17,9 GB. Başsız araçta ayar değişmedi.
 - **Teller parçalarıyla aynı anda:** koşarken tel, uçları dışında, parçasının önünde çiziliyordu (4,4 m/s'de 25 mm).
 - **Kumanda taraması:** gerçek kumandası olmayan dünyada iki saniyede bir yapılan tarama çizen iş parçacığını 11–63 ms tutuyordu; artık arka planda.
 - **Ekran okuyucu adları:** bir dünya sayfasındaki 66 düğmenin 57'sinin, dört giriş kutusunun ve sekmelerin adı yoktu; adlar gösterilen dilde.
