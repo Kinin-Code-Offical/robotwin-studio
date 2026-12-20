@@ -398,9 +398,9 @@ In still air long thin parts run a little warmer than Morgan's measurements (Chu
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:heat.radiation-10-->Two 100 × 100 × 0.5 mm PLA plates face to face 10 mm apart, one at 120 °C: the heat across against σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F), F 0.827 | 6463.2 mW | 6707.2 mW | +243.9 mW | +3.8 % | −3 / +8 % |
-| <!--v:heat.radiation-30-->The same, 30 mm apart (F 0.580) | 4709.4 mW | 4815.9 mW | +106.5 mW | +2.3 % | −3 / +8 % |
-| <!--v:heat.radiation-100-->The same, 100 mm apart (F 0.200) | 1730.2 mW | 1702.9 mW | −27.4 mW | −1.6 % | −3 / +8 % |
+| <!--v:heat.radiation-10-->Two 100 × 100 × 0.5 mm PLA plates face to face 10 mm apart, one at 120 °C: the heat across against σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F), F 0.827 | 6462.5 mW | 6745.3 mW | +282.8 mW | +4.4 % | −3 / +8 % |
+| <!--v:heat.radiation-30-->The same, 30 mm apart (F 0.580) | 4709.0 mW | 4844.7 mW | +135.7 mW | +2.9 % | −3 / +8 % |
+| <!--v:heat.radiation-100-->The same, 100 mm apart (F 0.200) | 1730.2 mW | 1725.1 mW | −5.0 mW | −0.3 % | −3 / +8 % |
 
 A third plate between them takes all of it (`RadiationTests`). The air between parts does not conduct.
 
@@ -562,7 +562,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | Precise render, glass of water: particles / mass / largest compression | — / 192.45 g / 0 | 41 760 / 192.45 g / 0.01 % | — | — | tolerance 0.2 % |
 | <!--v:liq.viscosity-->Viscosity with temperature (CRC): water at 80 °C / glycerol at 40 °C | 0.355 mPa·s / 0.284 Pa·s | 0.355 mPa·s / 0.284 Pa·s | — | +0.02 / +0.1 % | ±2 / ±3 % |
 | <!--v:liq.honey-->Honey held at 40 °C, the viscosity its solver runs with (over its 20 °C one) | ~0.1 | 0.0951 | — | — | 0.08–0.12 |
-| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.200 K / 0.103 K | — | ×41 | > ×15 |
+| <!--v:liq.block-cools-->A 20 mm steel cube at 80 °C dropped into 20 °C water: cooling in 2 s, in water / in air (water ~500 W/m²K) | — | 4.193 K / 0.103 K | — | ×41 | > ×15 |
 | <!--v:liq.evaporation-->Evaporation off 1 m² of water (Shah 2012, a correlation of measured pools), room at 20 °C and 50 %: water at 25 / 40 / 60 / 80 °C | 0.161 / 0.745 / 2.985 / 11.16 kg/h | 0.169 / 0.795 / 3.198 / 11.09 kg/h | +0.008 / +0.050 / +0.213 / −0.07 kg/h | +5.0 / +6.7 / +7.1 / −0.6 % | ±15 % |
 | <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
@@ -584,7 +584,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:vap.plume-->A column of air rising off a heated disc (buoyancy flux 2·10⁻³ m⁴/s³), 0.8 m over it: its half width and speed, Morton, Taylor and Turner's equations followed from 0.34 m up with the entrainment measured in plumes (α 0.11; 0.10–0.12) | 127 mm; 0.301 m/s | 122 mm; 0.310 m/s (α 0.101) | — | −4.4 %; +3.0 % | ±10 % |
 | <!--v:vap.thermal-->A ball of warm air 40 mm in radius let go: how it widens as it climbs, dr/dz (Scorer and after); how evenly its height's square grows with time (R²) | 0.2–0.35; 1 | 0.26; 1.000 | — | — | 0.18–0.36; > 0.99 |
 | <!--v:vap.conserved-->Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.023 g | 0.023 g (what is under a 3 mm puff waits) | — | ≈0 % | ±2 % |
-| <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 15.35 K | 16.56 K | — | — | ≥ 80 % of it |
+| <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 15.37 K | 16.60 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
 | Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
 | <!--v:vap.dew-latent-->A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room (6.9 mg of dew) | equal | 18.99 / 18.93 J | −0.07 J | −0.3 % | ±10 % |

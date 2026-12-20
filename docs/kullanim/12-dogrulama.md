@@ -398,9 +398,9 @@ Durgun havada uzun ve ince parçalar Morgan'ın ölçümlerinden biraz sıcak ka
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:heat.radiation-10-->Aralarında 10 mm olan, yüz yüze iki 100 × 100 × 0,5 mm PLA plaka, biri 120 °C'de: geçen ısı, σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F)'ye göre, F 0,827 | 6463,2 mW | 6707,2 mW | +243,9 mW | +3,8 % | −3 / +8 % |
-| <!--v:heat.radiation-30-->Aynısı, aralık 30 mm (F 0,580) | 4709,4 mW | 4815,9 mW | +106,5 mW | +2,3 % | −3 / +8 % |
-| <!--v:heat.radiation-100-->Aynısı, aralık 100 mm (F 0,200) | 1730,2 mW | 1702,9 mW | −27,4 mW | −1,6 % | −3 / +8 % |
+| <!--v:heat.radiation-10-->Aralarında 10 mm olan, yüz yüze iki 100 × 100 × 0,5 mm PLA plaka, biri 120 °C'de: geçen ısı, σ·A·(T₁⁴ − T₂⁴)/(2(1 − ε)/ε + 1/F)'ye göre, F 0,827 | 6462,5 mW | 6745,3 mW | +282,8 mW | +4,4 % | −3 / +8 % |
+| <!--v:heat.radiation-30-->Aynısı, aralık 30 mm (F 0,580) | 4709,0 mW | 4844,7 mW | +135,7 mW | +2,9 % | −3 / +8 % |
+| <!--v:heat.radiation-100-->Aynısı, aralık 100 mm (F 0,200) | 1730,2 mW | 1725,1 mW | −5,0 mW | −0,3 % | −3 / +8 % |
 
 Aralarındaki üçüncü plaka hepsini alır (`RadiationTests`). Parçalar arasındaki hava iletmez.
 
@@ -562,7 +562,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | Hassas render, su bardağı: parçacık / kütle / en büyük sıkışma | — / 192,45 g / 0 | 41 760 / 192,45 g / %0,01 | — | — | tolerans %0,2 |
 | <!--v:liq.viscosity-->Akmazlık sıcaklıkla (CRC): su 80 °C / gliserin 40 °C | 0,355 mPa·s / 0,284 Pa·s | 0,355 mPa·s / 0,284 Pa·s | — | +0,02 / +0,1 % | ±2 / ±3 % |
 | <!--v:liq.honey-->40 °C'de tutulan bal, çözücüye giden akmazlık (20 °C'dekine oranla) | ~0,1 | 0,0951 | — | — | 0,08–0,12 |
-| <!--v:liq.block-cools-->80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,200 K / 0,103 K | — | ×41 | > ×15 |
+| <!--v:liq.block-cools-->80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,193 K / 0,103 K | — | ×41 | > ×15 |
 | <!--v:liq.evaporation-->1 m² su yüzeyinden buharlaşma (Shah 2012, ölçülmüş havuzların korelasyonu), 20 °C ve %50 oda: su 25 / 40 / 60 / 80 °C | 0,161 / 0,745 / 2,985 / 11,16 kg/h | 0,169 / 0,795 / 3,198 / 11,09 kg/h | +0,008 / +0,050 / +0,213 / −0,07 kg/h | +5,0 / +6,7 / +7,1 / −0,6 % | ±15 % |
 | <!--v:liq.boiling-point-->Kaynama noktası (buhar tabloları): su deniz seviyesinde / 2000 m'de, etil alkol | 100,00 / 93,4 / 78,37 °C | 99,997 / 93,36 / 78,32 °C | −0,003 / −0,04 / −0,05 °C | — | ±0,3 °C |
 | <!--v:liq.latent-->Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
@@ -584,7 +584,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:vap.plume-->Isıtılan diskten yükselen hava kolonu (kaldırma akısı 2·10⁻³ m⁴/s³), diskten 0,8 m yukarıda: yarı genişliği ve hızı, 0,34 m'den sonra Morton, Taylor ve Turner'ın denklemleri ölçülen hava alımıyla (α 0,11; 0,10–0,12) izlenince | 127 mm; 0,301 m/s | 122 mm; 0,310 m/s (α 0,101) | — | −%4,4; +%3,0 | ±%10 |
 | <!--v:vap.thermal-->Bırakılan 40 mm yarıçaplı sıcak hava topu: yükseldikçe genişlemesi dr/dz (Scorer ve sonrası); yüksekliğinin karesinin zamanla düzgünlüğü (R²) | 0,2–0,35; 1 | 0,26; 1,000 | — | — | 0,18–0,36; > 0,99 |
 | <!--v:vap.conserved-->Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,023 g | 0,023 g (henüz parsel olmayan 3 mm altı pay bekler) | — | ≈0 % | ±2 % |
-| <!--v:vap.lid-latent-->900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 15,35 K | 16,56 K | — | — | ≥ %80'i |
+| <!--v:vap.lid-latent-->900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 15,37 K | 16,60 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
 | Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
 | <!--v:vap.dew-latent-->5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması (6,9 mg çiy) | eşit | 18,99 / 18,93 J | −0,07 J | −0,3 % | ±10 % |

@@ -27,26 +27,29 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[d5-5] Each rigid part's shape at its temperature: built again when it has grown or shrunk by a step.</summary>
         private void ExpandSolids()
         {
-            foreach (var n in _thermalNodes)
+            foreach (var n in _thermalNodes) Expand(n);
+        }
+
+        /// <summary>[d5-5] One part's shape at its temperature.</summary>
+        private void Expand(ThermalNode n)
+        {
+            if (n.Inner) return;
+            double alpha = n.Material.Alpha;
+            if (!(alpha > 0)) return;
+            double scale = 1 + alpha * (n.T - _ambient);
+            // a temperature or a room that is not a number (or one past any material's melting) gives no size: the part
+            // keeps the one it had; growth stays within ±10 % (α·ΔT of any solid short of melting is a few per cent)
+            if (!double.IsFinite(scale)) return;
+            scale = Math.Clamp(scale, 0.9, 1.1);
+            foreach (var b in n.Solids)
             {
-                if (n.Inner) continue;
-                double alpha = n.Material.Alpha;
-                if (!(alpha > 0)) continue;
-                double scale = 1 + alpha * (n.T - _ambient);
-                // a temperature or a room that is not a number (or one past any material's melting) gives no size: the part
-                // keeps the one it had; growth stays within ±10 % (α·ΔT of any solid short of melting is a few per cent)
-                if (!double.IsFinite(scale)) continue;
-                scale = Math.Clamp(scale, 0.9, 1.1);
-                foreach (var b in n.Solids)
-                {
-                    if (b.Shape is not { } shape || b.Pieces != null) continue;
-                    if (!_drawn.TryGetValue(b, out var drawn)) _drawn[b] = drawn = (shape, 1);
-                    if (Math.Abs(scale - drawn.Scale) < ExpansionStep) continue;
-                    if (Grown(drawn.Drawn, scale) is not { } grown) continue;
-                    b.Shape = grown;
-                    _drawn[b] = (drawn.Drawn, scale);
-                    Scene.WakeAlone(b);
-                }
+                if (b.Shape is not { } shape || b.Pieces != null) continue;
+                if (!_drawn.TryGetValue(b, out var drawn)) _drawn[b] = drawn = (shape, 1);
+                if (Math.Abs(scale - drawn.Scale) < ExpansionStep) continue;
+                if (Grown(drawn.Drawn, scale) is not { } grown) continue;
+                b.Shape = grown;
+                _drawn[b] = (drawn.Drawn, scale);
+                Scene.WakeAlone(b);
             }
         }
 

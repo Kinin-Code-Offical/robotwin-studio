@@ -553,13 +553,14 @@ namespace RobotTwin.CoreSim.Sandbox
             return hc;
         }
 
-        /// <summary>[shared] Sets a part's temperature now, as a heater would bring it there (a test's shortcut).</summary>
+        /// <summary>[shared] Sets a part's temperature now, as a heater would bring it there (a test's shortcut): at its size at that temperature too.</summary>
         internal void SetTemperature(string objectId, double tempC)
         {
             if (!_thermal.TryGetValue(objectId, out var n)) return;
             n.T = n.T0 = tempC;
             if (n.Field != null)
                 for (int c = 0; c < n.Field.Count; c++) n.Field.T[c] = n.Field.T0[c] = tempC;
+            Expand(n);   // [isi-genlesme]
         }
 
         /// <summary>[shared] The thermal resistance (K/W) a part's own parameters state, 0 when it takes its model's default.</summary>

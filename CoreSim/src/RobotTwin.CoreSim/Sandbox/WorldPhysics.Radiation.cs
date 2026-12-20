@@ -83,6 +83,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public readonly FaceRays[] Faces = { new FaceRays(), new FaceRays(), new FaceRays(), new FaceRays(), new FaceRays(), new FaceRays() };
             public readonly bool[] Has = new bool[6];
             public bool Touched;   // [gorus-yayili] a cast is writing its faces: put together again when the cast ends
+            // [isi-genlesme] how much larger its faces were than as drawn when they were cast (its expansion, squared)
+            public double Grown = 1;
         }
 
         // [isi-atis] each part's rays since the views were last cast anew, while they stand; each shape's box the rays leave from
@@ -275,7 +277,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 else if (Uneven(nodes))
                 {
                     var warm = nodes.FindAll(Warm);
-                    if (!ViewsStand(nodes))
+                    if (!ViewsStand(nodes) || Regrown())
                     {
                         // [gorus-artimli] the same parts, some moved against others: only the rays that can tell the
                         // difference are looked at again. All of them anew every FullCastEvery casts, so parts that creep
@@ -303,10 +305,12 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (_cast != null) _cast.Standing = nodes;
                         _viewPoses.Clear();
                         _viewShapes.Clear();
+                        _viewScales.Clear();
                         foreach (var b in Scene.Bodies)
                         {
                             _viewPoses[b] = (b.Position, b.Orientation);
                             _viewShapes[b] = b.EffectiveShape;
+                            _viewScales[b] = ScaleOf(b);
                         }
                     }
                     else
@@ -489,6 +493,29 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private int _castsSinceFull;
         private readonly Dictionary<SceneBody, CollisionShape?> _viewShapes = new Dictionary<SceneBody, CollisionShape?>();   // beside _viewPoses: each body's shape then
+        private readonly Dictionary<SceneBody, double> _viewScales = new Dictionary<SceneBody, double>();   // [isi-genlesme] and its growth then
+
+        /// <summary>
+        /// [isi-genlesme] How far (relative) a part may grow or shrink with its temperature before the views are cast again
+        /// although nothing has moved: a thousandth, its faces' area right within two thousandths (a PLA plate warming by
+        /// 15 K, a steel one by 80 K). Cast again only when something moved, a plate warmed in a still world kept the views
+        /// of its size at the room's temperature.
+        /// </summary>
+        internal const double ViewGrowth = 1e-3;
+
+        private double ScaleOf(SceneBody b) => _drawn.TryGetValue(b, out var d) ? d.Scale : 1;
+
+        /// <summary>
+        /// [isi-genlesme] Whether a part has grown or shrunk with its temperature by more than <see cref="ViewGrowth"/> since the
+        /// views were cast: its faces stand elsewhere. Asked only while heat flows: a part cooled to the room and warmed again
+        /// is back at the size it was cast at.
+        /// </summary>
+        private bool Regrown()
+        {
+            foreach (var b in Scene.Bodies)
+                if (Math.Abs(ScaleOf(b) - (_viewScales.TryGetValue(b, out double then) ? then : 1)) > ViewGrowth) return true;
+            return false;
+        }
 
         /// <summary>[gorus-artimli] Whether the views cast last are of these parts and these bodies (wherever they stand now).</summary>
         private bool SameParts(List<ThermalNode> nodes)
@@ -559,6 +586,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public PartRays[] Parts = null!;
             public HashSet<SceneBody>?[] Moved = null!;
             public PhysicsScene.BodyRays?[] Among = null!;
+            public double[] Grown = null!;   // [isi-genlesme] each part's faces' growth as the cast began (its rays leave from that shape)
             public readonly List<CastFace> Faces = new List<CastFace>();
             public readonly List<(int Face, int Row, int Column)> Rows = new List<(int, int, int)>();   // the pieces of work: a point of a face's grid
             public (int Anew, int Asked)[] Counts = Array.Empty<(int, int)>();
@@ -614,8 +642,11 @@ namespace RobotTwin.CoreSim.Sandbox
             c.Parts = new PartRays[from.Count];
             c.Moved = new HashSet<SceneBody>?[from.Count];
             c.Among = new PhysicsScene.BodyRays?[from.Count];
+            c.Grown = new double[from.Count];
             for (int at = 0; at < from.Count; at++)
             {
+                double grown = ScaleOf(from[at].Item.Body);
+                c.Grown[at] = grown * grown;
                 PartRays? kept = again && _viewRays.TryGetValue(from[at], out var has) ? has : null;
                 if (kept != null && MovedAgainst(from[at]) is { } set)
                 {
@@ -728,6 +759,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     result.Total = 0;
                     for (int face = 0; face < 6; face++)
                         if (result.Has[face]) Take(result, result.Faces[face]);
+                    // [isi-genlesme] its shape's growth when these rays were cast (a new shape is cast in full: kept rays are of the same one)
+                    result.Grown = c.Grown[at];
                 }
                 else
                 {
@@ -751,6 +784,10 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var n in _thermalNodes) n.Shaded = 0;
             var visible = new Dictionary<(ThermalNode, ThermalNode), (double A, double B)>();
             var seen = new Dictionary<(ThermalNode, ThermalNode), (Dictionary<(int, int), double> Cells, int Sides)>();
+            // [isi-genlesme] in the parts' names' order, not the world's: a pair's cells are summed and its sides ordered alike however
+            // the world is written (in the order it was written in, the sums differed in their last digits)
+            nodes = new List<ThermalNode>(nodes);
+            nodes.Sort(ByName);
             var order = new Dictionary<ThermalNode, int>();
             for (int i = 0; i < nodes.Count; i++) order[nodes[i]] = i;
             for (int at = 0; at < nodes.Count; at++)
@@ -773,7 +810,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         double f = sh / r.Total;   // F from this part (that cell of it) to the other (that cell of it)
                         taken += f;
                         var cells = first ? (mineCell, otherCell) : (otherCell, mineCell);
-                        entry.Cells[cells] = (entry.Cells.TryGetValue(cells, out double was) ? was : 0) + n.Area * f;
+                        // [isi-genlesme] A·F of the part as it stands: rays from a grown shape share its grown faces (a PLA plate
+                        // at 120 °C is 1.4 % larger), else a hot part's side of a pair fell that short of the other's
+                        entry.Cells[cells] = (entry.Cells.TryGetValue(cells, out double was) ? was : 0) + n.Area * r.Grown * f;
                     }
 
                     seen[key] = (entry.Cells, entry.Sides + 1);
@@ -799,6 +838,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     side.Shaded = Math.Min(side.Area, side.Shaded + af);
                 }
             }
+        }
+
+        /// <summary>[isi-genlesme] Parts by their names, a part's inner nodes by theirs.</summary>
+        private static int ByName(ThermalNode a, ThermalNode b)
+        {
+            int c = string.CompareOrdinal(a.Item.Object.Id, b.Item.Object.Id);
+            return c != 0 ? c : string.CompareOrdinal(a.Label, b.Label);
         }
 
         /// <summary>[isi-atis] The area of the faces of a part's box (half its sides) that a part's rays landed on (a bit for each).</summary>
