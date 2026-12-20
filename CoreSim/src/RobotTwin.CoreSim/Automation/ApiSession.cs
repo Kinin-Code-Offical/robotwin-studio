@@ -612,6 +612,7 @@ namespace RobotTwin.CoreSim.Automation
                 string id = ObjectId(J.ReqStr(p, "id"));
                 bool closed = J.Get(p, "closed") is { } c ? (bool)c : throw ApiException.BadParam("closed", "true or false");
                 if (w.Physics?.SetSwitch(id, closed) != true) throw ApiException.BadParam("id", "it has no contacts to work by hand (a button, a switch or an emergency stop)");
+                _inputs.Note(w.Time, InputEvent.Switch, id, closed ? 1 : 0);   // [api-girdi-oynat]
                 return new JsonObject { ["id"] = id, ["closed"] = w.Physics.SwitchState(id) };
             });
             Add("switch.get", "{id} → {id, closed}", p =>
@@ -894,7 +895,10 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("serial.write", "{text, board?}", p =>
             {
-                R.WriteSerial(J.ReqStr(p, "text"), J.Str(p, "board"));
+                string text = J.ReqStr(p, "text");
+                string? board = J.Str(p, "board");
+                R.WriteSerial(text, board);
+                _inputs.Note(R.Time, InputEvent.Serial, board ?? string.Empty, 0, text);   // [api-girdi-oynat]
                 return true;
             });
             Add("firmware.set", "{board, hex? | path?} — sıfırlamada yüklenir; ESP32: path bir ESP-IDF projesinin .elf'i ya da klasörü", p =>
@@ -1100,6 +1104,7 @@ namespace RobotTwin.CoreSim.Automation
 
             Runner?.Dispose();
             Runner = runner;
+            _inputs = new InputJournal();   // [api-girdi-oynat] another run: nothing given to it yet
             _task = null;   // [ai-gorev-kalan] another world: the task is closed (task.open sets it after loading)
             _loadParams = (JsonObject)p.DeepClone();
             _loadedFile = read;

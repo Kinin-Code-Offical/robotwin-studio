@@ -41,6 +41,7 @@ namespace RobotTwin.CoreSim.Automation
             public object? ProfileMark;
             public TaskTracker? Task;
             public JsonObject? LoadParams;
+            public InputJournal? Inputs;   // [api-girdi-oynat] what was given to the run by then
         }
 
         private sealed class RunCheckpoint
@@ -64,7 +65,7 @@ namespace RobotTwin.CoreSim.Automation
             Session = new SessionPart
             {
                 Journal = _journal, Undo = _undo, Redo = _redo, Pending = _pendingActions, Latency = _actionLatency, NoiseBase = _noiseBase,
-                PhysicalBase = _physicalBase, ProfileMark = _profileMark, Task = _task, LoadParams = _loadParams,
+                PhysicalBase = _physicalBase, ProfileMark = _profileMark, Task = _task, LoadParams = _loadParams, Inputs = _inputs,
             },
         };
 
@@ -124,6 +125,7 @@ namespace RobotTwin.CoreSim.Automation
             _profileMark = ((double Sim, double Wall, Dictionary<string, double> Seconds, long Substeps, long Newton, Dictionary<string, double> Phases, long SceneSubsteps, Dictionary<string, long> Bytes)?)part.ProfileMark;
             _task = part.Task;
             _loadParams = part.LoadParams;
+            _inputs = part.Inputs ?? new InputJournal();
             _published = R.EventCount;   // what was raised before the checkpoint was heard then
         }
 

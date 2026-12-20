@@ -27,8 +27,8 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisMethods()
         {
-            Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step, the meshes of the parts that work hard, the flexible bodies' pieces and the steaming air's cells; the answer's step says which, and what it leaves), refine=1 (0.5 to 4: so many times finer flexible bodies and steaming air; auto sets its own), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume)} → özet", RunAnalysis);
-            Add("analysis.resume", "{path} → özet — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings)", ResumeAnalysis);
+            Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step, the meshes of the parts that work hard, the flexible bodies' pieces and the steaming air's cells; the answer's step says which, and what it leaves), refine=1 (0.5 to 4: so many times finer flexible bodies and steaming air; auto sets its own), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume), inputs?: \"session\" | path (replayed at their instants: the session's own gamepad.set, serial.write and switch.set since the world was loaded, or an input journal's .json; the answer's inputs {events, kinds, last_s, after_end})} → özet", RunAnalysis);
+            Add("analysis.resume", "{path, inputs?} → özet — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings; a run that replayed inputs is carried on with the same inputs)", ResumeAnalysis);
             Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {column: channel}, tolerance?: {column: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max=2000} → [{name, label, unit, group, count}]", p =>
             {
@@ -364,8 +364,12 @@ namespace RobotTwin.CoreSim.Automation
                 settings.CheckpointEvery = J.Num(ck, "every_s", 0.001, 3600) ?? Math.Max(0.1, seconds / 10);
             }
 
+            var inputs = InputsOf(p);   // [api-girdi-oynat]
+            settings.Inputs = inputs;
             var provenance = Provenance.Make("analysis", world, w.Seed, p?.DeepClone());   // [bilimsel-iz] before the run: the world as it starts
-            return Analyse(provenance, (token, progress) => AnalysisRun.Run(world, settings, null, token, progress, checkpoint));
+            var answer = (JsonObject)Analyse(provenance, (token, progress) => AnalysisRun.Run(world, settings, null, token, progress, checkpoint));
+            if (inputs != null) answer["inputs"] = InputsAnswer(inputs, seconds);
+            return answer;
         }
 
         /// <summary>[r-simulasyon] analysis.resume: a render cut short carried on from its checkpoint, in the session's world.</summary>
@@ -374,6 +378,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "analysis.resume needs a world", "unsupported", null);
             string path = SafePath(J.ReqStr(p, "path"));
             if (!System.IO.File.Exists(path)) throw ApiException.BadParam("path", "an existing checkpoint file");
+            var inputs = InputsOf(p);   // [api-girdi-oynat] the run's own, as it was started with them
             _analysisWorld = w.World.Clone();
             var world = _analysisWorld.Clone();
             var provenance = Provenance.Make("analysis", world, w.Seed, p?.DeepClone());
@@ -381,7 +386,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 try
                 {
-                    return AnalysisRun.Resume(world, path, null, token, progress);
+                    return AnalysisRun.Resume(world, path, null, token, progress, inputs);
                 }
                 catch (InvalidOperationException e)
                 {

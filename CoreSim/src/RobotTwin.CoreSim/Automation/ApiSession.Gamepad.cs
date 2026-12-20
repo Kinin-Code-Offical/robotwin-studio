@@ -36,6 +36,43 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>A trigger counts as pressed past this (the app's virtual controller and its keys do the same).</summary>
         private const int TriggerPressed = 100;
 
+        /// <summary>
+        /// [api-girdi-oynat] What the API gave the running world as a hand gives it in the app (a controller's report, a
+        /// controller switched on or off or put to pairing, text written to a board's serial, a switch worked by hand), stamped
+        /// with the simulation time it went in at: analysis.run's <c>inputs: "session"</c> replays it at the same instants,
+        /// as the app's render replays a live run's. A world loaded anew starts it empty; a checkpoint carries its own.
+        /// </summary>
+        private InputJournal _inputs = new InputJournal();
+
+        /// <summary>The inputs analysis.run and analysis.resume are asked to replay: the session's own, or a journal file's.</summary>
+        private InputJournal? InputsOf(JsonObject? p)
+        {
+            if (J.Get(p, "inputs") is not { } given) return null;
+            string which = given is JsonValue v && v.TryGetValue(out string? text) && text != null ? text : throw ApiException.BadParam("inputs", "\"session\" or the path of an input journal (.json)");
+            if (which == "session") return InputJournal.FromJson(_inputs.ToJson());   // a copy: the session's goes on
+            if (!which.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) throw ApiException.BadParam("inputs", "\"session\" or the path of an input journal (.json)");
+            string path = SafePath(which);
+            if (!System.IO.File.Exists(path)) throw ApiException.BadParam("inputs", "an existing input journal file, or \"session\"");
+            try
+            {
+                return InputJournal.Load(path);
+            }
+            catch (System.Text.Json.JsonException e)
+            {
+                throw ApiException.BadParam("inputs", "not an input journal: " + e.Message);
+            }
+        }
+
+        /// <summary>analysis.run's answer on the inputs it replayed: how many of each kind, the last one's time, and those past the run's end.</summary>
+        private static JsonObject InputsAnswer(InputJournal journal, double seconds) => new JsonObject
+        {
+            ["events"] = journal.Count,
+            ["kinds"] = new JsonObject(journal.Events.GroupBy(e => e.Kind).OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => new KeyValuePair<string, JsonNode?>(g.Key, g.Count()))),
+            ["last_s"] = journal.Count > 0 ? J.N(journal.Events[journal.Count - 1].Time) : null,
+            ["after_end"] = journal.Events.Count(e => e.Time > seconds + 1e-12),
+        };
+
         private void AddGamepadMethods()
         {
             Add("gamepad.list", "{} → [{id, name, model, powered, pairing, paired_with, status}] — the world's wireless controllers", _ =>
@@ -103,8 +140,20 @@ namespace RobotTwin.CoreSim.Automation
             s.Set(GamepadState.ButtonR2, s.Throttle > TriggerPressed);
 
             pad.Input.CopyFrom(s);
-            if (J.Has(p, "power")) pad.PoweredOn = J.Bool(p, "power", pad.PoweredOn);
-            if (J.Bool(p, "pairing", false)) w.Radio!.StartPairing(pad);
+            _inputs.AddPad(w.Time, pad.Id, pad.Input);   // [api-girdi-oynat] kept only when it changed
+            if (J.Has(p, "power"))
+            {
+                bool on = J.Bool(p, "power", pad.PoweredOn);
+                if (on != pad.PoweredOn) _inputs.Note(w.Time, InputEvent.GamepadPower, pad.Id, on ? 1 : 0);
+                pad.PoweredOn = on;
+            }
+
+            if (J.Bool(p, "pairing", false))
+            {
+                w.Radio!.StartPairing(pad);
+                _inputs.Note(w.Time, InputEvent.Pairing, pad.Id);
+            }
+
             return PadState(w, pad);
         }
 
