@@ -1447,7 +1447,29 @@ namespace RobotTwin.CoreSim.Mechanics
         private int _proofNear = -1, _proofPoints = -1;
 
         /// <summary>[uzak-govde] Whether bit <paramref name="i"/> cannot meet near body <paramref name="k"/> in this step.</summary>
-        private bool Far(int i, int k) => _far[k] && _bitFar[i * _proofNear + k];
+        private bool Far(int i, int k) => _proofNear > 0 && (_far[k] && _bitFar[i * _proofNear + k] || _bitRoom[i * _proofNear + k] - Radius > _used[k] + RoomKept);
+
+        /// <summary>[siki-kanit] Whether the piece from bit <paramref name="s"/> to the next cannot meet near body <paramref name="k"/> in this step.</summary>
+        private bool FarPiece(int s, int k) => _proofNear > 0 && (_far[k] && _bitFar[s * _proofNear + k] && _bitFar[(s + 1) * _proofNear + k]
+            || _pieceRoom[s * _proofNear + k] - Radius > _used[k] + RoomKept);
+
+        /// <summary>
+        /// [siki-kanit] The room (m) left between the wire and a part beyond what both can have moved, when a meeting is left out by
+        /// how far they stood apart: as much as a part out of reach has left when it is asked again (half of <see cref="FarMargin"/>).
+        /// </summary>
+        internal const double RoomKept = 0.5 * FarMargin;
+
+        // [siki-kanit] how far each bit stood from each near body's solid when it was asked (no more than it was asked to), the
+        // least any point of the piece after it can have stood from it, and how far wire and body may have moved since (each at
+        // i·_proofNear + k, the last by body)
+        private float[] _bitRoom = Array.Empty<float>(), _pieceRoom = Array.Empty<float>();
+        private double[] _used = Array.Empty<double>();
+        private Vec3[] _lastX = Array.Empty<Vec3>();   // the bits as the last step left them, seen from the frame
+        private int _lastCount = -1;
+        private SceneBody? _lastFrame;
+
+        /// <summary>[siki-kanit] How many of the pieces' meetings with near bodies this step leaves out, of how many.</summary>
+        internal (int Far, int All) FarPieces { get; private set; }
         private SceneBody? _proofFrame;
 
         /// <summary>[uzak-govde] How many of the bits' meetings with near bodies this step leaves out, of how many.</summary>
@@ -1462,12 +1484,25 @@ namespace RobotTwin.CoreSim.Mechanics
         /// against each other by less than the margin, seen from the part the wire is plugged in (a wire in a car moves with the
         /// car). Nothing it could have met is left out: every point of such a piece stays farther from the body than the wire's
         /// radius. A bit moving faster than the margin allows for a step is given the whole list.
+        /// <para>[siki-kanit] That asks a bit to stand half a piece and the margin clear, a centimetre for a wire in centimetre
+        /// pieces: inside a model car nearly every panel is nearer than that to a wire, and half of the pieces asked of a panel,
+        /// with a ray along each and a search for its distance at every pass, lay more than 6 mm from it. So the distance found is
+        /// kept, not only whether it was out of reach, and a piece's own is bounded from it: no point of the surface nearer than
+        /// d₁ to one point and d₂ to another, h apart, comes nearer than (d₁ + d₂ − h)/2 to the line between them. A piece with an
+        /// end in reach is asked once more at its middle, and is left out while that bound, less the wire's radius, exceeds what
+        /// wire and body may have moved since by <see cref="RoomKept"/>. A bit is left out the same way by its own distance.</para>
         /// </summary>
         private void NoteFar(double dt)
         {
             int n = _near.Count, count = _x.Length;
             FarBits = default;
-            if (_far.Length < n) _far = new bool[2 * n];
+            FarPieces = default;
+            if (_far.Length < n)
+            {
+                _far = new bool[2 * n];
+                _used = new double[2 * n];
+            }
+
             if (!KeepFar || n == 0)
             {
                 Array.Clear(_far, 0, _far.Length);
@@ -1486,9 +1521,17 @@ namespace RobotTwin.CoreSim.Mechanics
             bool same = _proofNear == n && _proofPoints == count && ReferenceEquals(_proofFrame, frame);
             for (int k = 0; same && k < n; k++) same = ReferenceEquals(_proofBody[k], _near[k]);
             double moved = 0, fastest = 0, longest = 0;
+            // [siki-kanit] how far the bits went in the last step, seen from the frame: a wire being laid, or one the solver has
+            // just pulled straight, moves millimetres in a step from a standstill, which its speed does not foretell
+            bool known = _lastCount == count && ReferenceEquals(_lastFrame, frame);
+            double lastMove = 0;
+            if (_lastX.Length < count) _lastX = new Vec3[count];
             for (int i = 0; i < count; i++)
             {
-                if (same) moved = Math.Max(moved, (fq.InverseRotate(_x[i] - fx) - _proofX[i]).LengthSquared);
+                var seen = fq.InverseRotate(_x[i] - fx);
+                if (known) lastMove = Math.Max(lastMove, (seen - _lastX[i]).LengthSquared);
+                _lastX[i] = seen;
+                if (same) moved = Math.Max(moved, (seen - _proofX[i]).LengthSquared);
                 if (!IsPinned(i))   // (a plugged end rides with its part and is kept no speed of its own)
                 {
                     var rel = frame != null ? _v[i] - frame.PointVelocity(_x[i]) : _v[i];
@@ -1498,9 +1541,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (i > 0) longest = Math.Max(longest, (_x[i] - _x[i - 1]).LengthSquared);
             }
 
+            _lastCount = count;
+            _lastFrame = frame;
             moved = Math.Sqrt(moved);
             // what a step may add: twice the fastest bit's way at its speed now, and half a millimetre
             double step = 2 * Math.Sqrt(fastest) * dt + 0.0005;
+            // ([siki-kanit] for what is left out by its room: twice the last step's way too, and not at all while the wire is
+            // laid, or in the first step seen)
+            bool roomy = known && _coupleDt > 0;
+            double stepRoom = Math.Max(step, 2 * Math.Sqrt(lastMove) + 0.0005);
             if (!same || moved + step > 0.5 * FarMargin)
             {
                 if (_proofBody.Length < n)
@@ -1512,7 +1561,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (_proofX.Length < count) _proofX = new Vec3[count];
-                if (_bitFar.Length < count * n) _bitFar = new bool[2 * count * n];
+                if (_bitFar.Length < count * n)
+                {
+                    _bitFar = new bool[2 * count * n];
+                    _bitRoom = new float[2 * count * n];
+                    _pieceRoom = new float[2 * count * n];
+                }
+
                 for (int i = 0; i < count; i++) _proofX[i] = fq.InverseRotate(_x[i] - fx);
                 double reach = 0.5 * Math.Max(SegmentLength, Math.Sqrt(longest)) + Radius + FarMargin;
                 for (int k = 0; k < n; k++)
@@ -1527,10 +1582,35 @@ namespace RobotTwin.CoreSim.Mechanics
                     bool told = !shape.HasFloorFace && !(b.Pieces is { } pieces && Array.Exists(pieces, piece => piece.HasFloorFace));
                     double outer = shape.LocalRadius + reach;
                     var centre = shape.LocalCentre;
-                    for (int i = 0; told && i < count; i++)
+                    for (int i = 0; i < count; i++)
                     {
+                        _bitRoom[i * n + k] = 0;
+                        _pieceRoom[i * n + k] = 0;
+                        if (!told) continue;
                         var local = bq.InverseRotate(_x[i] - bx);
-                        _bitFar[i * n + k] = (local - centre).LengthSquared > outer * outer || !b.SignedDistanceSolid(shape, local, reach, out _, out _);
+                        double d = reach;
+                        bool out0 = (local - centre).LengthSquared > outer * outer || !b.SignedDistanceSolid(shape, local, reach, out d, out _);
+                        _bitFar[i * n + k] = out0;
+                        _bitRoom[i * n + k] = Below(out0 ? reach : Math.Min(d, reach));
+                    }
+
+                    // [siki-kanit] each piece: out of reach at both ends it is that far less half its length; else asked at its middle
+                    for (int i = 0; told && i + 1 < count; i++)
+                    {
+                        double da = _bitRoom[i * n + k], db = _bitRoom[(i + 1) * n + k];
+                        double half = 0.5 * (_x[i + 1] - _x[i]).Length;
+                        double room;
+                        if (_bitFar[i * n + k] && _bitFar[(i + 1) * n + k]) room = reach - half;
+                        else if (Math.Min(da, db) - Radius <= RoomKept) room = Math.Min(da, db);   // (too near at an end already: not asked)
+                        else
+                        {
+                            var local = bq.InverseRotate((_x[i] + _x[i + 1]) * 0.5 - bx);
+                            double dm = reach;
+                            if ((local - centre).LengthSquared <= outer * outer && b.SignedDistanceSolid(shape, local, reach, out double d, out _)) dm = Math.Min(d, reach);
+                            room = 0.5 * Math.Min(da + dm - half, dm + db - half);
+                        }
+
+                        _pieceRoom[i * n + k] = Below(room);
                     }
 
                     _proofFar[k] = told;
@@ -1545,6 +1625,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < n; k++)
             {
                 _far[k] = false;
+                _used[k] = double.PositiveInfinity;
                 if (!_proofFar[k]) continue;
                 var b = _near[k];
                 double shift = (nq.InverseRotate(b.Position - nx) - _proofAt[k]).Length;
@@ -1552,17 +1633,28 @@ namespace RobotTwin.CoreSim.Mechanics
                 var was = _proofTurn[k];
                 double dot = Math.Abs(turned.W * was.W + turned.X * was.X + turned.Y * was.Y + turned.Z * was.Z);
                 double turn = 2 * Math.Sqrt(Math.Max(0, 1 - Math.Min(1, dot * dot)));   // 2·sin(θ/2), a little over
-                if (moved + step + shift + turn * b.WireShape!.BoundingRadius >= FarMargin) continue;
+                double body = shift + turn * b.WireShape!.BoundingRadius;
+                if (roomy) _used[k] = moved + stepRoom + body;
+                if (moved + step + body >= FarMargin) continue;
                 _far[k] = true;
             }
 
-            int left = 0;
+            int left = 0, leftPieces = 0;
             for (int k = 0; k < n; k++)
-                if (_far[k])
-                    for (int i = 0; i < count; i++)
-                        if (_bitFar[i * n + k]) left++;
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (Far(i, k)) left++;
+                    if (i + 1 < count && FarPiece(i, k)) leftPieces++;
+                }
+            }
+
             FarBits = (left, n * count);
+            FarPieces = (leftPieces, n * (count - 1));
         }
+
+        /// <summary>[siki-kanit] A distance kept in single precision, never above what was found (a millionth of a millimetre under).</summary>
+        private static float Below(double d) => (float)(d - Math.Abs(d) * 1e-6 - 1e-9);
 
         /// <summary>Whether a point (world) is farther than <paramref name="margin"/> from near body <paramref name="k"/>'s solid, by its sphere.</summary>
         private bool Beyond(int k, Vec3 x, double margin)
@@ -1729,7 +1821,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (pi && pj) continue;
                 for (int k = 0; k < _near.Count; k++)
                 {
-                    if (Far(i, k) && Far(j, k)) continue;   // [uzak-govde]
+                    if (FarPiece(s, k)) continue;   // [uzak-govde] [siki-kanit]
                     var b = _near[k];
                     if (Ignored(b, i) || Ignored(b, j)) continue;
                     var shape = b.WireShape!;

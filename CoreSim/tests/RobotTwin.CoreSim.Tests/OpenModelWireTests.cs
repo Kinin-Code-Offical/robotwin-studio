@@ -248,6 +248,83 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, kept.Across);
         }
 
+        /// <summary>
+        /// [siki-kanit] A wire on a cart between two open panels 5.5 mm to either side of its line: no bit between them is out of
+        /// the panels' reach, so by its ends alone every such piece was asked of both at every pass. Drawn nearly straight and
+        /// lying still, its pieces are left out by how far their ends and middles stood from the panels; 40 mm longer and thrown
+        /// from one panel to the other by the shaken cart, it lies bit for bit where it lies when each is asked.
+        /// </summary>
+        [Fact]
+        public void AWireBesideOpenPanelsLiesAlikeLeavingItsPiecesOut()
+        {
+            (Vec3[] Points, int LeftOut, int All, int StillLeftOut, int StillAll, double Swing, int Across) Run(bool keep, double length, double shake)
+            {
+                CableRope.KeepFar = keep;
+                try
+                {
+                    var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                    var cart = s.AddBody(SceneBody.Box("cart", new Vec3(0.4, 0.2, 0.06), 0.5, new Vec3(0, 0, 0.03)));
+                    var riders = new List<SceneBody> { cart };
+                    foreach (double side in new[] { -1.0, 1.0 })
+                    {
+                        // one face of a plate 100 × 40 mm standing on the cart, turned to the wire
+                        var m = PrimitiveBuilder.RoundedBox(2, 100, 40, 0, 1, false).Translate(new Vec3(150 + side * 6.5, 0, 80));
+                        var others = Enumerable.Range(0, m.Faces.Count).Where(f => !(m.FaceNormal(f).X * -side > 0.9)).ToArray();
+                        MeshEdit.DeleteFaces(m, others);
+                        var panel = s.AddBody(SceneBody.FromMesh("panel" + riders.Count, m.ToMeshModel(), null, 0.01, "pla"));
+                        Assert.True(panel.HullOfOpenModel);
+                        riders.Add(panel);
+                    }
+
+                    var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.15, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.15, 0.06, 0.03) }, length, 26)
+                    {
+                        InternalTo = new HashSet<SceneBody> { cart },
+                    };
+                    int left = 0, all = 0, stillLeft = 0, stillAll = 0;
+                    double lo = double.MaxValue, hi = double.MinValue;
+                    for (int i = 0; i < 1500; i++)
+                    {
+                        // every rider held against its weight and, from 0.3 s, shaken alike at 5 Hz: nothing but the wire moves on the cart
+                        double a = i < 300 ? 0 : shake * Math.Sin(2 * Math.PI * 5 * (i - 300) * 1e-3);
+                        foreach (var b in riders) b.AddForce((new Vec3(a, 0, 0) - s.Gravity) * b.Mass);
+                        s.Step(1e-3);
+                        rope.Step(s, 1e-3, true);
+                        if (i >= 200 && i < 300)
+                        {
+                            stillLeft += rope.FarPieces.Far;
+                            stillAll += rope.FarPieces.All;
+                        }
+
+                        if (i < 300) continue;
+                        left += rope.FarPieces.Far;
+                        all += rope.FarPieces.All;
+                        double mid = rope.Points[rope.Points.Count / 2].X - cart.Position.X;
+                        lo = Math.Min(lo, mid);
+                        hi = Math.Max(hi, mid);
+                    }
+
+                    return (rope.Points.Select(p => p - cart.Position).ToArray(), left, all, stillLeft, stillAll, hi - lo, rope.Crossings(s).Count);
+                }
+                finally
+                {
+                    CableRope.KeepFar = true;
+                }
+            }
+
+            var straight = Run(true, 0.1202, 0);
+            var kept = Run(true, 0.16, 1.5);
+            var asked = Run(false, 0.16, 1.5);
+            _out.WriteLine($"nearly straight and still: left out {straight.StillLeftOut} of {straight.StillAll} meetings of a piece and a near part ({100.0 * straight.StillLeftOut / Math.Max(1, straight.StillAll):F0} %); " +
+                $"thrown about: {kept.LeftOut} of {kept.All} ({100.0 * kept.LeftOut / Math.Max(1, kept.All):F0} %), its middle goes {kept.Swing * 1000:F1} mm on the cart");
+            Assert.Equal(asked.Points, kept.Points);   // bit for bit
+            Assert.Equal(0, asked.LeftOut);
+            Assert.True(kept.Swing > 0.001, $"the wire moves on the cart ({kept.Swing * 1000:F2} mm)");
+            Assert.Equal(0, kept.Across);
+            // (three parts near it. The cart it lies on is asked at every pass, and so is the panel its slack bows it towards, where
+            // it bows: 44 % are left out. By its ends alone 10 % were, the pieces past the panels' edges)
+            Assert.True(straight.StillLeftOut * 10 > straight.StillAll * 3, $"lying still, the panels' pieces are left out ({straight.StillLeftOut} of {straight.StillAll})");
+        }
+
         private static (PhysicsScene Scene, SceneBody Cart, CableRope Rope) OnACart()
         {
             var scene = new PhysicsScene { AirDensity = 0 };

@@ -311,6 +311,16 @@ zarfın bütün yüzleri).
    parçadan ve ikisi de telin son adımındaki yerinde alınır (gövdeler bir adım ileride: ilk yazımda şimdiki yerleriyle
    karşılaştırılınca 11 m/s'deki kutuda tel kapağın içinden geçti; `CableRouteTests` yakaladı). Sonuç bit bit aynı
    (`CableRope.KeepFar`).
+7. `[siki-kanit]` (20 Aralık) Erişim dışı sayılmak için parçacığın yarı parça boyu + 4 mm açıkta durması gerekiyordu: santimlik
+   parçalı telde bir santim. Model arabanın içinde hemen her panel tele bundan yakın; adımlanan telin sorduğu parçaların yarısı
+   panelden 6 mm'den uzaktaydı ve her geçişte her biri için bir ışın ile bir uzaklık araması yapılıyordu. Artık bulunan
+   uzaklığın kendisi saklanıyor: bir noktasına d₁, h ötedeki bir noktasına d₂ uzaklıkta duran yüzey aradaki doğruya
+   (d₁ + d₂ − h)/2'den fazla yaklaşamaz. Bir ucu erişimde olan parça ortasından bir kez daha sorulur; bu sınır, telin
+   yarıçapı düşüldükten sonra, tel ile gövdenin o zamandan beri oynamış olabileceği kadardan 2 mm (`RoomKept`) fazlaysa parça
+   sorulmaz. Parçacık da kendi uzaklığıyla aynı kuralla atlanır. Adımın getirebileceği pay hızdan değil, son adımda gerçekten
+   gidilen yoldan da alınır ve tel serilirken kural kapalıdır: serilen tel duruştan bir adımda milimetrelerce oynar, hızı bunu
+   haber vermez (ilk yazımda araba yüklenirken 24 karşılaşma kaçtı ve sürüş adım adım ayrıldı; yalnız yeni kuralın atladığı
+   her karşılaşmayı yine de sorup teli oynatanı yazan geçici bir denetimle bulundu).
 
 **Ölçüm** (arabanın dünyasının bir kopyası, başsız, halat kablolar açık, yazılım ve devre açık; gerçek zamanın katı):
 
@@ -328,7 +338,22 @@ kablo 25 → 2. Adımlanan bir halatın adımı 190–250 µs → 65–85 µs; k
 (ivme değişirken sallanıyorlar); paralel dağıtımın kendisi adım başına ~150 µs. Tekerin davlumbazın içine 1–2 mm girdiği yerde
 siper işlemiyor (model çakışması). Açık modelle sıvı, buhar ve kumaş hâlâ zarfla karşılaşıyor.
 
-Testler: `OpenModelWireTests` (9).
+**Sürüşte adımlanan teller (20 Aralık, `d87586e0` üzerinde ölçüm).** Adımlanan bir halatın adımı 76–105 µs; bunun 47–64 µs'si
+açık (kapalı olmayan) ağlarla parça sınaması: adım başına 42–52 sınama, her biri bir ışın (0,9 µs) ve bir uzaklık araması.
+Denenip ölçümle elenenler:
+
+- Dönen parçalar (tekerlekler, miller) kanıtlarını her adımda yitiriyor, ama payları küçük: parça sınamalarının 47 µs'sinin
+  2 µs'si. Onlar için ayrı bir kanıt yazılmadı.
+- Teli hareketli parçalardan uzak sermek (dal `uzak-doseme`, itilmedi): arka sinyal teli kardan milinin 0,5 mm yanından
+  kalktı, ama taşınan tel sayısı artmadı (23 → 22). Teller hareketli parça yüzünden değil kendi salınımından adımlanıyor.
+- Sürüş boyunca adımlanan iki tel 283 ve 290 mm'lik gevşek arka sinyal telleri: gövdeye göre 10–16 mm/s ile oynuyor,
+  0,2 s içinde 2 mm (en çok 5–7 mm, gaz bırakılınca 21 mm) geziniyorlar. Adımlanmaları doğru; öteki 23 tel taşınıyor.
+
+`[siki-kanit]` ile aynı arabada kabloların süresi (ana dal ile sırayla üçer koşu, ortalama): tam gaz 0,39 → 0,34 s, yarım gaz
+sağa 0,36 → 0,31 s, sola 0,35 → 0,30 s, gaz bırakılınca 0,53 → 0,47 s (%11–14). Sürüş adım adım aynı (devrenin alt adım
+sayıları dört evrede de eşit: 25 242, 35 822, 38 362, 28 002).
+
+Testler: `OpenModelWireTests` (14; `AWireBesideOpenPanelsLiesAlikeLeavingItsPiecesOut` yeni kural için).
 
 ## Sıra
 
