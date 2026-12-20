@@ -137,3 +137,37 @@ Yan yana adımda halatlar hâlâ çağıranın iş parçacığındaydı, uygulam
 
 Uygulamada sürüş çevrimi: sırayla ×0,76; yan yana ×0,83 → ×0,90. Uygulamada her çözücü başsız koşudakinden 1,3–1,45 kat yavaş
 (çizim aynı işlemcide); kalan fark orada. İki yan yana koşu halatlarıyla birlikte bit bit aynı (`SideBySideTests`).
+
+## Yalnız halatlar devrenin yanında (20 Aralık 2026) — tasarım
+
+**Ölçüm (`263d06d3`, araba, uygulamanın sürüş tezgâhı, sırayla adım, ×0,85).** Simüle saniye başına: katı cisimler 377 ms,
+devre 324 ms, kablolar 264–286 ms, yazılım 62 ms, ısı 23 ms. Gövdelerin yan yana adımı (yukarıdaki) hızı ×0,95'e çıkarıyor
+ama arayüzün kilidi tutmasını 26'dan 107–125 ms/s'ye, takılmayı dakikada 27'den 52'ye çıkarıyor: her kare havadaki gövde
+adımını kilit altında bitirmek zorunda (0,3 ms'ye kadar bekleyiş). Varsayılan yapılmadı.
+
+**Öneri.** Planı gövdelerde değil kablo işlecinde böl: gövdeler sırayla adımlanır ve durur; halatların adımı
+(`StepRopesAhead`, bugün gövde adımının ardından aynı görevde koşan kısım) ayrı bir göreve bırakılır ve çağıran, devrenin ve
+yazılımın sonraki dilimleriyle devam eder. Planın kablodan sonraki işleçleri (alan, indüksiyon, ısı, …: halat noktalarını
+okuyorlar) bugünkü yan yana adımdaki gibi birleşme anına kalır; birleşme (`Finish`) sonraki adım vadesi geldiğinde ya da
+biri dünyayı kilit altında okumak istediğinde olur ve plan kablo işlecinin kendisinden sürer (`StepCables` ileride atılmış
+adımı görüp ittirmeleri, fiş çıkmalarını ve temas dirençlerini sırayla teslim eder).
+
+**Neden örtüşür.** ESP32'li dünyada dilim 100 µs, gövde adımı 0,5 ms: iki gövde adımı arasında beş dilim devre ve yazılım
+var (duvar saatiyle ~190 µs); bir halat adımı ~130 µs. Halatların 264 ms/s'sinin hemen hepsi kritik yoldan çıkar; beklenen
+hız ×1,1–1,2.
+
+**Neyi değiştirir.** Halatların gövdelere ittirmesi bugünkü gibi bir sonraki gövde adımından önce verilir (gövdeler için
+sıra aynı). Fişteki temas direnci ve çıkan fiş devreye bir adım geç ulaşır (yan yana adımdaki gecikmenin aynısı; koşu aynı
+ölçüde yinelenebilir). Kablodan sonraki işleçlerin devreye verdikleri de bir adım geç.
+
+**Okuyanlar.** Gövdeler havada değildir: `WaitBodies` / `Settled` bu kipte beklemez (algılayıcılar her dilimde gövdeyi
+okuyabilir, örtüşme kaybolmaz). Halatı okuyan (`CablePoints`, yayımlanan teller) havadayken `Shown` kopyasını alır
+(`RopesRunning`). Kare artık telleri yayımlanan durumdan çizdiği için halatı beklemez; kilit altında dünyaya dokunan herkes
+bugünkü gibi önce `Finish` eder (en çok bir halat adımı kadar bekleyiş, 0,13 ms).
+
+**Seçenek.** `WorldPhysics.RopesBeside`, `RunnerOptions.RopesBeside`, API `sim.mode` `ropes_beside`. `SideBySide` açıkken o
+geçerli (halatlar gövdelerle birlikte gider). Önce kapalı gelir; iki koşunun bit bit aynılığı, sırayla koşuya yakınlığı ve
+bütün şablonlarda deneme geçtikten sonra uygulamada varsayılan açılır.
+
+**Kabul.** Arabada sürüş tezgâhı ×1,0 ve üstü; kilit tutma ve takılma sırayla adımdakinden kötü değil; `SideBySideTests`
+kalıbıyla iki koşu bit bit aynı, teller sırayla koşudakinin onda bir milimetresi içinde.
