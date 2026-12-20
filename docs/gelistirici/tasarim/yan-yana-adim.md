@@ -193,3 +193,45 @@ kez, 25 ms/s).
 | En büyük sıçrama | 7,4 / 6,1 ms | 3,9 / 3,2 ms |
 
 Uygulamada açık gelir (çalıştır düğmesinin oku: **Kablolar ayrı çekirdekte**); başsız koşuda ve API'de istenince.
+
+## Isıl görüşlerin atışı adımlara yayılır (20 Aralık 2026) — tasarım
+
+**Ölçüm (`1797820a`, araba, uygulamanın sürüş tezgâhı).** Çöp toplayıcının duruşları kalktıktan sonra bir sürüşün 20 ms'yi
+geçen duruşlarının hepsi ısıl görüş atışı: uzun sürüşte dakikada 33–35 atış, her biri tek bir adımın içinde 8–20 ms
+(parça kümesi değişince tam atış 20–32 ms). Tezgâhın `takılmalar` satırı dakikadaki 47–71 geç karenin 23–28'ini bu
+adımları bekleyen karelere yazıyor (kare, kilidi adım bitene dek alamıyor). Bir atışın bileşimi: 14 ılık parçanın
+53 440 ışınından 17–20 bini yeniden atılıyor, 34–36 bini soruluyor (`[gorus-artimli]`); yeniden atılanların üçte ikisi
+direksiyonla dönen iki ön aks parçasının gövdeye bakan ışınları (her atışta 2 × 5760). İş 16 çekirdekte toplam ~100 ms
+işlemci süresi; adımın geri kalanı o sırada bekliyor.
+
+**Öneri.** Atışı tek adımda bitirmek yerine izleyen adımlara yay: görüşlerin yeniden atılması gerektiği adımda (t₀)
+gövdelerin pozları ve ışın ağacı bir kez alınır (anlık görüntü); ışınlar, yüzlerin ızgara sıralarına bölünmüş iş
+parçaları olarak, sonraki adımların her birinde payına düşen kadarıyla (ekibin çekirdeklerinde) atılır; sonuç
+t₀ + `ViewLag` (50 ms simülasyon süresi) anında uygulanır. Görüşler zaten yarım saniyede bir atılıyor
+(`ViewRecast`); 50 ms daha eski olmaları, aralarında bir kelvinin altında fark olan parçaların alışverişinde
+ölçülemez. Arka plan görevi yok: bütün iş koşunun kendi iş parçacığında, adımlar arasında yapılır; kırılma ya da
+parça eklenmesi gibi yapısal bir değişiklikle yarışacak bir okuyucu kalmaz.
+
+- **Anlık görüntü.** `PhysicsScene.BodyRays` kurulurken her gövdenin pozunu kendine alır ve ışını o pozla sınar
+  (bugün canlı pozu okuyor; aynı adımda kullanıldığı için fark yoktu). `RaysOfFace`, `CellOf` ve `FaceOf` gövde
+  pozunu `_viewPoses`'tan (t₀) okur.
+- **İş parçası.** (yüz, ızgara sırası): en çok 6 × 32 = 192 ışın, bir milisaniyenin altında. Işınların sonuçları
+  sayfalarındaki kendi yerlerine yazılır; sıra ve adım sayısı sonucu değiştirmez. Toplama (`Take`) ve birleştirme
+  (`MergeViews`) uygulanma anında, bugünkü sırayla yapılır: sonuç, aynı anlık görüntüden tek adımda atılanla bit bit
+  aynıdır.
+- **Pay.** Geçen sürenin `ViewLag`'e oranı kadar iş parçası bitmiş olur (adım boyundan bağımsız); `ViewLag` dolduğunda
+  kalan ne varsa biter ve sonuç uygulanır. Başsız koşu ile uygulama aynı adımda aynı sonucu uygular.
+- **Eşzamanlı kalanlar.** İlk atış (henüz görüş yokken) ve `ViewsInFull` sınama anahtarı bugünkü gibi tek adımda.
+  Atış sürerken yeni ılınan parçaların ışın eklemesi (`newcomers`) uygulanmanın ardına kalır.
+- **Yarıda kalan atış.** Isıl düğümler yeniden kurulursa (kırılma, parça ekleme/çıkarma), koşu durur ya da durum geri
+  yüklenirse süren atış bırakılır ve sıradaki atış tam yapılır (sayfalar yarım yazılmış olabilir).
+
+**Güvence.** (1) Yayılan atışın uyguladığı görüşler, aynı t₀ pozlarından tek adımda atılanlarla bit bit aynı
+(`RadiationExchangeTests`, yeni sınama; anahtar: `ViewsSpread`). (2) Adım boyu 1 ms ve 0,25 ms ile aynı anda aynı
+görüşler uygulanır. (3) Isı alışverişinin enerji defteri değişmez; hareketli ılık parçası olan altın izler ve
+doğrulama satırları yeniden ölçülür (görüşler 50 ms geç yenilendiği için küçük kayma beklenir, tablolar farkı
+yazarsa güncellenir). (4) Sürüş tezgâhında ≥ 20 ms duruşlar ve `takılmalar` satırındaki kilit beklemeleri.
+
+**Beklenen.** Atışın işi aynı kalır (koşu yavaşlamaz, hızlanmaz); 8–32 ms'lik tek dilim 50 adıma bölünür
+(adım başına ~0,2–0,4 ms). Sürüşte 20 ms'yi geçen duruş kalmaması, kilit beklemesinden geç karelerin dakikada
+23–28'den birkaça inmesi beklenir.
