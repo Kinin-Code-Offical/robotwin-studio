@@ -1058,6 +1058,7 @@ In the **Two boards on the internet** template one ESP32 posts a counter to the 
 2. Use the on-screen controller with **Open the virtual gamepad (mouse / keyboard)** (or **Simulation › Virtual gamepad**) (W/S throttle, A/D steering), or connect a real controller to the PC over USB or Bluetooth. If it does not show, **Rescan gamepads**.
 3. The **Distance to ESP32** slider (while running) shows how the signal weakens with distance.
 4. **Switch gamepad on** / **Switch gamepad off** and **Forget pairing** are here too.
+5. A script or an agent holds the same controller through the API with `gamepad.set` (triggers, sticks and buttons, held until the next call).
 
 With an ESP32 selected, **Upload example code: gamepad-controlled car (Bluepad32)** loads a ready car program.
 

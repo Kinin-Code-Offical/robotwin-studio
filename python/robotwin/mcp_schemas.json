@@ -1195,6 +1195,57 @@
    "type": "object"
   }
  },
+ "gamepad.get": {
+  "help": "{id?} → {id, name, model, powered, pairing, paired_with, status, throttle, brake, left, right, buttons, lightbar, player_leds, rumble{weak, strong, on}} — the controller's report now and what its board shows on it",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "description": "id?"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "gamepad.set": {
+  "help": "{id?, throttle? (R2, 0…1), brake? (L2, 0…1), left? [x, y], right? [x, y] (−1…1, left and up −1), buttons? [held: cross, circle, square, triangle, l1, r1, l2, r2, l3, r3, dpad_up … dpad_right, ps, create, options, touchpad; a, b, x, y, home, select, start too], release?: true (all let go first), power?, pairing?: true} → gamepad.get — held as a hand holds it until the next call: what is not given stays",
+  "params": {
+   "properties": {
+    "brake": {
+     "description": "brake? (L2, 0…1)"
+    },
+    "buttons": {
+     "description": "buttons? [held: cross, circle, square, triangle, l1, r1, l2, r2, l3, r3, dpad_up … dpad_right, ps, create, options, touchpad; a, b, x, y, home, select, start too]",
+     "type": "array"
+    },
+    "id": {
+     "description": "id?"
+    },
+    "left": {
+     "description": "left? [x, y]",
+     "type": "array"
+    },
+    "pairing": {
+     "description": "pairing?: true",
+     "type": "boolean"
+    },
+    "power": {
+     "description": "power?"
+    },
+    "release": {
+     "description": "release?: true (all let go first)"
+    },
+    "right": {
+     "description": "right? [x, y] (−1…1, left and up −1)",
+     "type": "array"
+    },
+    "throttle": {
+     "description": "throttle? (R2, 0…1)"
+    }
+   },
+   "type": "object"
+  }
+ },
  "geometry.distance": {
   "help": "{a, b} → {distance_m, point_a[x,y,z], point_b[x,y,z], touching} — the gap between two objects' solids and their nearest points (0 and touching when they meet)",
   "params": {

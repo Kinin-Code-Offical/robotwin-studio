@@ -591,6 +591,19 @@ class RobotWinClient:
     def release(self, name: Optional[str] = None) -> bool:
         return self.call("actuator.release", name=name)
 
+    def gamepads(self) -> List[dict]:
+        """The world's wireless controllers."""
+        return self.call("gamepad.list")
+
+    def gamepad(self, id: Optional[str] = None) -> dict:
+        """A controller's report now and what its board shows on it (lightbar, player lights, rumble)."""
+        return self.call("gamepad.get", id=id)
+
+    def set_gamepad(self, id: Optional[str] = None, **report: Any) -> dict:
+        """Holds a controller until the next call: throttle, brake (0 … 1), left, right ([x, y], −1 … 1), buttons,
+        release, power, pairing (see docs/API.md)."""
+        return self.call("gamepad.set", id=id, **report)
+
     def pin_write(self, pin: str, mode: str, board: Optional[str] = None, **kw: Any) -> dict:
         """mode: high | low | input | pullup | pwm (duty, frequency) | servo (angle) | release."""
         return self.call("pin.write", pin=pin, mode=mode, board=board, **kw)

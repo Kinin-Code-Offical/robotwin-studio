@@ -548,6 +548,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("sim_task", "task.open", "Load a task file's world and follow its episodes: reward, success, failure each step", False),
     ("sim_task_status", "task.status", "The task's episode now and the episodes so far: returns, ends, success rate", True),
     ("sim_task_close", "task.close", "Stop following the task (the world stays)", False),
+    ("sim_gamepad", "gamepad.set", "Hold a world's controller: its triggers, sticks and buttons", False),
+    ("sim_gamepad_state", "gamepad.get", "A world's controller: its report and what its board shows on it", True),
 ]
 
 

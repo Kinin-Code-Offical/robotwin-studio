@@ -297,6 +297,9 @@ In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=[
 |---|---|---|
 | `switch.set` | `id` (id or name), `closed` | `{id, closed}`: works a button, a switch or an emergency stop in the world by hand, as a click on it does, and keeps it so (an emergency stop pressed is `closed: false`: its NC contacts open) |
 | `switch.get` | `id` | `{id, closed}` |
+| `gamepad.list` | – | the world's wireless controllers: `[{id, name, model, powered, pairing, paired_with, status}]` (`paired_with`: the board it is connected to) |
+| `gamepad.get` | `id?` (needed when the world has more than one) | `{id, name, model, powered, pairing, paired_with, status, throttle, brake, left, right, buttons, lightbar, player_leds, rumble{weak, strong, on}}`: its report now and what its board shows on it |
+| `gamepad.set` | `id?`, `throttle?` (R2) and `brake?` (L2) 0 … 1, `left?` and `right?` `[x, y]` −1 … 1 (left and up −1), `buttons?` (the held ones: `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `ps`, `create`, `options`, `touchpad`; `a`, `b`, `x`, `y`, `home`, `select`, `start` too), `release?` (all let go first), `power?`, `pairing?` | holds the controller as a hand holds it in the app: the radio carries its report to the board it is paired with at its report rate, and the report stays until the next call (what is not given stays; a trigger counts as pressed past 10 % of its travel, one named in `buttons` without a travel is pressed all the way); `unknown_button` names the likely one; the reply as `gamepad.get`. `analysis.run` runs the world from its start without these reports |
 
 ### PLCs
 
