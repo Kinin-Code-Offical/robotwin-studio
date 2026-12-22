@@ -314,6 +314,36 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// A wheel without friction inside the play of its belt has nothing to hold it and nothing to turn it: its load is the rounding of its
+        /// train's, and the train stands held, whatever the others in it carry; the wheel's own pull lets it go the step it comes.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2e-3)]
+        [InlineData(0.5)]
+        public void AFreeWheelInsideItsPlayLetsItsTrainStand(double load)
+        {
+            var rig = new Rig();
+            var (_, motor) = rig.Wheel("motor", -0.08, 0);
+            motor.Drive = JointDrive.Velocity;
+            motor.TargetSpeed = 0;
+            motor.MaxTorque = 1;
+            var (idler, free) = rig.Wheel("free", 0, 0);
+            var (loaded, axle) = rig.Wheel("loaded", 0.08, 0);
+            rig.Scene.AddCoupling(motor, free, 1).Backlash = 0.02;
+            rig.Scene.AddCoupling(motor, axle, -1);
+            rig.Run(1.0, loaded, load);
+            int gathered = rig.Scene.WeldGroupings;
+            _out.WriteLine($"{load} N·m: held {motor.Held}/{free.Held}/{axle.Held}, the free wheel's load {free.HeldLoad:E1} N·m, gathered anew {gathered} times");
+            Assert.True(motor.Held && free.Held && axle.Held, "the train stands held");
+            Assert.True(gathered <= 2, $"held once and left so: {gathered}");
+
+            rig.Run(0.05, idler, 1e-6);
+            Assert.False(free.Held, "a pull on the free wheel turns it");
+            Assert.InRange(free.Angle / (0.5 * 1e-6 / idler.Inertia.Z * 0.05 * 0.05), 0.9, 1.01);
+        }
+
+        /// <summary>
         /// A train let go that did not move is taken again after twice the wait: a joint whose load stands a hair past what holds it
         /// (a drive of 1 mN·m under a pull of 1.0005, its speed kept under what counts as still by a damper) is not taken and let
         /// go every 50 ms for good.
