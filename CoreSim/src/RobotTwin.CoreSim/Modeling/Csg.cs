@@ -18,13 +18,13 @@ namespace RobotTwin.CoreSim.Modeling
     }
 
     /// <summary>
-    /// Constructive solid geometry on closed polygon meshes with BSP trees (the csg.js
-    /// scheme with coplanar-face handling), followed by welding, T-junction repair and
-    /// coplanar-face dissolving so the result is a clean, watertight <see cref="PolyMesh"/>.
+    /// Constructive solid geometry on polygon meshes: the faces of two closed solids cut each other where they meet
+    /// (<see cref="Solid"/>), an open surface is cut by the tree of its planes, and welding, T-junction repair and
+    /// coplanar-face dissolving follow, so the result is a clean, watertight <see cref="PolyMesh"/>.
     /// Only the polygons near the other operand's bounding box take part in clipping,
     /// which keeps large meshes fast and untouched faces exact.
     /// </summary>
-    public static class Csg
+    public static partial class Csg
     {
         private readonly struct Plane
         {
@@ -45,16 +45,47 @@ namespace RobotTwin.CoreSim.Modeling
             {
                 V = v;
                 P = p;
+                Vec3 lo = v[0], hi = v[0];
+                for (int i = 1; i < v.Length; i++)
+                {
+                    lo = new Vec3(Math.Min(lo.X, v[i].X), Math.Min(lo.Y, v[i].Y), Math.Min(lo.Z, v[i].Z));
+                    hi = new Vec3(Math.Max(hi.X, v[i].X), Math.Max(hi.Y, v[i].Y), Math.Max(hi.Z, v[i].Z));
+                }
+
+                C = (lo + hi) * 0.5;
+                double far = 0;
+                foreach (var q in v) far = Math.Max(far, (q - C).LengthSquared);
+                R = Math.Sqrt(far) * (1 + 1e-12) + 1e-12 * (1 + C.Length);
             }
+
+            private Poly(Vec3[] v, Plane p, Vec3 c, double r) => (V, P, C, R) = (v, p, c, r);
 
             public readonly Vec3[] V;
             public readonly Plane P;
+
+            /// <summary>[kati-hiz] A ball round the polygon (the rounding of a distance to a plane in its radius): a plane that misses it misses the polygon.</summary>
+            public readonly Vec3 C;
+            public readonly double R;
 
             public Poly Flipped()
             {
                 var r = (Vec3[])V.Clone();
                 Array.Reverse(r);
-                return new Poly(r, P.Flipped);
+                return new Poly(r, P.Flipped, C, R);
+            }
+        }
+
+        /// <summary>Lists used again: a tree of n faces hands them on n times.</summary>
+        private sealed class Spare
+        {
+            private readonly Stack<List<Poly>> _free = new Stack<List<Poly>>();
+
+            public List<Poly> Take() => _free.Count > 0 ? _free.Pop() : new List<Poly>();
+
+            public void Give(List<Poly> list)
+            {
+                list.Clear();
+                _free.Push(list);
             }
         }
 
@@ -74,7 +105,36 @@ namespace RobotTwin.CoreSim.Modeling
         public static PolyMesh Apply(PolyMesh target, IEnumerable<PolyMesh> tools, BooleanOp op)
         {
             var result = target;
-            foreach (var t in tools) result = Apply(result, t, op);
+            if (op == BooleanOp.Intersection)
+            {
+                foreach (var t in tools) result = Apply(result, t, op);
+                return result;
+            }
+
+            // [desen-tek] tools that do not reach each other are one tool: a plate's sixty-four holes are cut at once, not each from the whole plate
+            var sets = new List<(PolyMesh Tool, List<Aabb> Boxes)>();
+            foreach (var t in tools)
+            {
+                var box = t.Bounds;
+                if (!t.IsEmpty && Whole(t))
+                {
+                    var room = box.Expanded(Math.Max(1e-5, 1e-3 * MaxExtent(box)));
+                    int at = sets.FindIndex(s => s.Boxes.Count > 0 && !s.Boxes.Exists(b => b.Intersects(room)));
+                    if (at >= 0)
+                    {
+                        sets[at].Tool.Append(t);
+                        sets[at].Boxes.Add(room);
+                        continue;
+                    }
+
+                    sets.Add((t.Clone(), new List<Aabb> { room }));
+                    continue;
+                }
+
+                sets.Add((t, new List<Aabb>()));   // an open surface goes by itself
+            }
+
+            foreach (var (tool, _) in sets) result = Apply(result, tool, op);
             return result;
         }
 
@@ -102,8 +162,9 @@ namespace RobotTwin.CoreSim.Modeling
                 }
             }
 
+            bool closed = Whole(a) && Whole(b);
             var mesh = ToMesh(Clipped(0, eps, b), weldTol);
-            if (Whole(mesh) || !Whole(a) || !Whole(b)) return mesh;
+            if (!closed || Whole(mesh)) return mesh;
 
             // [api-cad] Two closed solids have to leave one. Where they did not, a sliver about as thin as the weld was closed on one side only
             // (a thread's crest running out of a face at a grazing angle): welded finer or coarser, or cut in another order, it is whole. The
@@ -127,14 +188,28 @@ namespace RobotTwin.CoreSim.Modeling
             {
                 var polysA = ToPolys(a, eps);
                 var polysB = ToPolys(b, eps);
-                var treeA = Build(polysA, eps, order);
-                var treeB = Build(polysB, eps, order);
                 var boxA = ba.Expanded(weldTol * 10);
                 var boxB = bb.Expanded(weldTol * 10);
                 Split(polysA, boxB, out var nearA, out var farA);
                 Split(polysB, boxA, out var nearB, out var farB);
 
                 var result = new List<Poly>();
+                if (closed)
+                {
+                    if (op != BooleanOp.Intersection) result.AddRange(farA);
+                    if (op == BooleanOp.Union) result.AddRange(farB);
+                    var side = op == BooleanOp.Intersection ? Place.Inside : Place.Outside;
+                    var on = op == BooleanOp.Difference ? Place.OnOpposite : Place.OnSame;
+                    result.AddRange(new Solid(polysB, eps, order).Keep(nearA, at => at == side || at == on));
+                    // where the faces of both lie together, one is enough: A's
+                    var inner = new Solid(polysA, eps, order).Keep(nearB, at => at == (op == BooleanOp.Union ? Place.Outside : Place.Inside));
+                    result.AddRange(op == BooleanOp.Difference ? Flip(inner) : inner);
+                    return result;
+                }
+
+                // a surface with holes in it has no inside a line could find: its planes close them as they run on
+                var treeA = Build(polysA, eps, order);
+                var treeB = Build(polysB, eps, order);
                 switch (op)
                 {
                     case BooleanOp.Union:
@@ -262,7 +337,9 @@ namespace RobotTwin.CoreSim.Modeling
                 var a = pts[(i - 1 + pts.Length) % pts.Length];
                 var b = pts[i];
                 var c = pts[(i + 1) % pts.Length];
-                if ((b - a).Cross(c - b).Dot(n) < -eps) return false;
+                Vec3 come = b - a, go = c - b;
+                // how far the corner stands inwards, a length like eps: the cross product is an area, and small faces with a notch passed by it
+                if (come.Cross(go).Dot(n) < -eps * Math.Sqrt(Math.Max(come.LengthSquared, go.LengthSquared))) return false;
             }
 
             return true;
@@ -276,14 +353,13 @@ namespace RobotTwin.CoreSim.Modeling
             var root = new Node();
             var stack = new Stack<(Node Node, List<Poly> Polys)>();
             stack.Push((root, polys));
+            var spare = new Spare();
             while (stack.Count > 0)
             {
                 var (node, list) = stack.Pop();
                 int splitter = ChooseSplitter(list, eps, order);
                 node.Plane = list[splitter].P;
-                var front = new List<Poly>();
-                var back = new List<Poly>();
-                var coplanar = new List<Poly>();
+                List<Poly> front = spare.Take(), back = spare.Take(), coplanar = spare.Take();
                 // The splitter always stays in this node, so every level consumes a polygon (termination).
                 for (int i = 0; i < list.Count; i++)
                 {
@@ -295,12 +371,17 @@ namespace RobotTwin.CoreSim.Modeling
                     node.Front = new Node();
                     stack.Push((node.Front, front));
                 }
+                else spare.Give(front);
 
                 if (back.Count > 0)
                 {
                     node.Back = new Node();
                     stack.Push((node.Back, back));
                 }
+                else spare.Give(back);
+
+                spare.Give(coplanar);
+                if (!ReferenceEquals(list, polys)) spare.Give(list);
             }
 
             return root;
@@ -322,6 +403,19 @@ namespace RobotTwin.CoreSim.Modeling
                 for (int s = 0; s < sample; s++)
                 {
                     var p = list[s * list.Count / sample];
+                    double away = plane.N.Dot(p.C) - plane.W;
+                    if (away > p.R + eps)
+                    {
+                        front++;
+                        continue;
+                    }
+
+                    if (away < -p.R - eps)
+                    {
+                        back++;
+                        continue;
+                    }
+
                     int type = 0;
                     foreach (var v in p.V)
                     {
@@ -351,6 +445,20 @@ namespace RobotTwin.CoreSim.Modeling
         /// </summary>
         private static void SplitPoly(Plane plane, Poly poly, List<Poly>? coFront, List<Poly>? coBack, List<Poly> front, List<Poly> back, double eps)
         {
+            // most polygons lie wholly to one side: seen from the ball round them, the corners are not asked
+            double away = plane.N.Dot(poly.C) - plane.W;
+            if (away > poly.R + eps)
+            {
+                front.Add(poly);
+                return;
+            }
+
+            if (away < -poly.R - eps)
+            {
+                back.Add(poly);
+                return;
+            }
+
             int n = poly.V.Length;
             int polyType = 0;
             Span<int> types = n <= 64 ? stackalloc int[n] : new int[n];
@@ -424,22 +532,25 @@ namespace RobotTwin.CoreSim.Modeling
 
             var stack = new Stack<(Node Node, List<Poly> Polys)>();
             stack.Push((root, polys));
+            var spare = new Spare();
             while (stack.Count > 0)
             {
                 var (node, list) = stack.Pop();
                 var plane = inverted ? node.Plane.Flipped : node.Plane;
                 var frontChild = inverted ? node.Back : node.Front;
                 var backChild = inverted ? node.Front : node.Back;
-                var front = new List<Poly>();
-                var back = new List<Poly>();
+                List<Poly> front = spare.Take(), back = spare.Take();
                 foreach (var p in list) SplitPoly(plane, p, front, back, front, back, eps);
-                if (front.Count > 0)
+                if (front.Count > 0 && frontChild != null) stack.Push((frontChild, front));
+                else
                 {
-                    if (frontChild != null) stack.Push((frontChild, front));
-                    else result.AddRange(front);
+                    result.AddRange(front);
+                    spare.Give(front);
                 }
 
                 if (back.Count > 0 && backChild != null) stack.Push((backChild, back));
+                else spare.Give(back);
+                if (!ReferenceEquals(list, polys)) spare.Give(list);
             }
 
             return result;
@@ -471,6 +582,7 @@ namespace RobotTwin.CoreSim.Modeling
                 if (m.FixTJunctions(tol) == 0) break;
             }
 
+            m.Unfold();
             m.DissolveCoplanar(1e-3, tol * 10);
             m.RemoveCollinearVertices(tol);
             m.RemoveDegenerateFaces(tol * tol);

@@ -229,6 +229,108 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(8, m.Faces.Count);
         }
 
+        /// <summary>
+        /// [pah-kose] What chamfers and fillets take away, against its closed form: along an edge with corners in its middle, half an edge,
+        /// round an L (whose inner corner turns the other way), up to that corner, round a cylinder's rim and a bore's mouth. A rim of 64
+        /// sides lost 3 mm³ of 117, the L's chamfer went out of the part at its inner corner, and a fillet's arcs did not meet there.
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(6)]
+        public void BevelsTakeWhatTheirClosedFormSays(int segments)
+        {
+            var box = PrimitiveBuilder.Box(40, 30, 12);
+            bool Front(Vec3 p) => Math.Abs(p.Y + 15) < 1e-9 && Math.Abs(p.Z - 6) < 1e-9;
+            Takes("a whole edge", box, Front, 3, 40 * Strip(3));
+            Takes("corners in its middle", WithCorners(box, -11, 3, 4.5), Front, 3, 40 * Strip(3));
+            Takes("the same in triangles", Triangles(WithCorners(box, 3)), Front, 3, 40 * Strip(3));
+            Takes("half of it", WithCorners(box, 3), p => Front(p) && p.X > 2, 3, 17 * Strip(3));
+            var ell = Prism(new[] { (0.0, 0.0), (40, 0), (40, 20), (20, 20), (20, 40), (0, 40) }, 12);
+            Takes("round an L", ell, p => p.Z > 11.9, 2, Rim(d => (40 - 2 * d) * (40 - 2 * d) - 400, 2));
+            Takes("up to its inner corner", ell, p => p.Z > 11.9 && Math.Abs(p.Y - 20) < 1e-9, 2, 20 * Strip(2));
+            foreach (int n in new[] { 16, 64, 256 })
+            {
+                double flat = 10 * Math.Cos(Math.PI / n), area = 50 * n * Math.Sin(2 * Math.PI / n);
+                Takes($"a rim of {n} sides", PrimitiveBuilder.Cylinder(10, 20, n), p => p.Z > 9.9, 2, Rim(d => area * Math.Pow(1 - d / flat, 2), 2));
+                var plate = Csg.Difference(PrimitiveBuilder.Box(60, 60, 10), PrimitiveBuilder.Cylinder(10, 40, n));
+                Takes($"a bore of {n} sides", plate, p => p.Z > 4.9 && Math.Abs(p.X) < 15 && Math.Abs(p.Y) < 15, 2, -Rim(d => area * Math.Pow(1 + d / flat, 2), 2));
+            }
+
+            // the upright corners of a bored plate, whose faces lie in pieces round its bores
+            var bored = Csg.Difference(box, PrimitiveBuilder.Cylinder(6, 40, 48));
+            foreach (double x in new[] { -4.0, 4 })
+            {
+                var pin = PrimitiveBuilder.Cylinder(2, 40, 24);
+                for (int i = 0; i < pin.Vertices.Count; i++) pin.Vertices[i] += new Vec3(3 * x, 9, 0);
+                bored = Csg.Difference(bored, pin);
+            }
+
+            foreach (int sx in new[] { -1, 1 })
+                Takes("an upright corner by the bores", bored, p => Math.Abs(p.X - 20 * sx) < 1e-9 && Math.Abs(p.Y - 15) < 1e-9, 3, 12 * Strip(3));
+
+            void Takes(string what, PolyMesh part, Func<Vec3, bool> on, double width, double expected)
+            {
+                var m = part.Clone();
+                MeshCut.Bevel(m, m.Edges().Where(e => on(m.Vertices[e.A]) && on(m.Vertices[e.B])).ToList(), width, segments);
+                Closed(m, what);
+                Assert.Equal(expected, part.Volume() - m.Volume(), 1e-6 * expected);
+            }
+
+            // the profile at a height z over the strip's lower line: how far in from the side it is
+            IEnumerable<(double Z, double In)> Profile(double w) => Enumerable.Range(0, segments + 1).Select(i => (double)i / segments * Math.PI / 2)
+                .Select(t => (w * Math.Sin(t), w - w * Math.Cos(t)));
+
+            double Strip(double w) => w * w / 2 - Profile(w).Zip(Profile(w).Skip(1), (a, b) => (b.Z - a.Z) * (w - (a.In + b.In) / 2)).Sum() + w * w / 2;
+
+            // of a body whose section at a set-back d has the area A(d): exact for sections that are quadratic in it
+            double Rim(Func<double, double> a, double w) => w * a(0) - Profile(w).Zip(Profile(w).Skip(1), (p, q) => (q.Z - p.Z) * (a(p.In) + 4 * a((p.In + q.In) / 2) + a(q.In)) / 6).Sum();
+        }
+
+        private static PolyMesh Prism((double X, double Y)[] outline, double height)
+        {
+            var m = new PolyMesh();
+            int n = outline.Length;
+            foreach (double z in new[] { 0, height })
+                foreach (var (x, y) in outline) m.Vertices.Add(new Vec3(x, y, z));
+            m.Faces.Add(Enumerable.Range(0, n).Reverse().ToArray());
+            m.Faces.Add(Enumerable.Range(n, n).ToArray());
+            for (int k = 0; k < n; k++) m.Faces.Add(new[] { k, (k + 1) % n, n + (k + 1) % n, n + k });
+            return m;
+        }
+
+        /// <summary>The box with corners put in the middle of its front top edge, in both its faces.</summary>
+        private static PolyMesh WithCorners(PolyMesh box, params double[] at)
+        {
+            var m = box.Clone();
+            foreach (double x in at)
+            {
+                int v = m.AddVertex(new Vec3(x, -15, 6));
+                for (int f = 0; f < m.Faces.Count; f++)
+                    for (int k = 0; k < m.Faces[f].Length; k++)
+                    {
+                        Vec3 a = m.Vertices[m.Faces[f][k]], b = m.Vertices[m.Faces[f][(k + 1) % m.Faces[f].Length]];
+                        if (Math.Abs(a.Y + 15) + Math.Abs(b.Y + 15) + Math.Abs(a.Z - 6) + Math.Abs(b.Z - 6) > 1e-9 || (a.X - x) * (b.X - x) >= 0) continue;
+                        m.Faces[f] = m.Faces[f].Take(k + 1).Append(v).Concat(m.Faces[f].Skip(k + 1)).ToArray();
+                        break;
+                    }
+            }
+
+            return m;
+        }
+
+        private static PolyMesh Triangles(PolyMesh m)
+        {
+            var t = m.Clone();
+            t.Faces.Clear();
+            for (int f = 0; f < m.Faces.Count; f++)
+            {
+                var c = Triangulator.TriangulatePolygon(m.Faces[f].Select(v => m.Vertices[v]).ToList(), m.FaceNormal(f));
+                for (int k = 0; k + 2 < c.Count; k += 3) t.Faces.Add(new[] { m.Faces[f][c[k]], m.Faces[f][c[k + 1]], m.Faces[f][c[k + 2]] });
+            }
+
+            return t;
+        }
+
         [Theory]
         [InlineData(1, -0.5, 0.25)]
         [InlineData(1, 0.9, 0.95)]

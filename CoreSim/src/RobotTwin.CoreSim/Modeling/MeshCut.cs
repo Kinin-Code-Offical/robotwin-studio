@@ -653,6 +653,20 @@ namespace RobotTwin.CoreSim.Modeling
         /// </summary>
         public static EditResult Bevel(PolyMesh m, IEnumerable<(int A, int B)> edges, double width, int segments = 1)
         {
+            var list = edges.ToList();
+            var before = m.Clone();
+            if (Bevel(m, list, width, segments, true) is { } whole) return whole;
+            // a flat face that could not be filled again as a whole: its pieces each by themselves
+            m.Vertices.Clear();
+            m.Vertices.AddRange(before.Vertices);
+            m.Faces.Clear();
+            m.Faces.AddRange(before.Faces);
+            return Bevel(m, list, width, segments, false)!;
+        }
+
+        /// <summary>Null when a face taken as a whole (<paramref name="plates"/>) could not be filled again.</summary>
+        private static EditResult? Bevel(PolyMesh m, List<(int A, int B)> edges, double width, int segments, bool plates)
+        {
             segments = Math.Max(1, Math.Min(64, segments));
             var result = new EditResult();
             var sel = new HashSet<long>(edges.Select(e => PolyMesh.EdgeKey(e.A, e.B)));
@@ -662,20 +676,33 @@ namespace RobotTwin.CoreSim.Modeling
             if (sel.Count == 0) return result;
 
             var bevelVerts = new HashSet<int>();
+            var strips = new Dictionary<int, int>();   // how many of the edges end at a vertex
             foreach (long k in sel)
             {
                 var (a, b) = PolyMesh.EdgeOf(k);
                 bevelVerts.Add(a);
                 bevelVerts.Add(b);
+                strips[a] = strips.GetValueOrDefault(a) + 1;
+                strips[b] = strips.GetValueOrDefault(b) + 1;
             }
+
+            // [pah-kose] the flat faces at these vertices as the loops they are bounded by, not the pieces they are made of
+            var flat = plates ? Plates(m, bevelVerts, sel) : new Dictionary<int, (int Plate, Vec3 Normal)>();
+            if (plates) ModelFeatures.DropStraightVertices(m, bevelVerts);
+            ef = m.EdgeFaces();
+            var filled = new Dictionary<int, (Vec3 Normal, List<List<int>> Loops)>();
+            Vec3 Normal(int face) => flat.TryGetValue(face, out var p) ? p.Normal : m.FaceNormal(face);
 
             // corner points: (face, vertex) → new vertex index
             var corner = new Dictionary<(int Face, int Vert), int>();
             var onEdge = new Dictionary<(int Vert, int Other), List<Vec3>>(); // points that one-sided corners put on an unselected edge
             var oneSided = new List<(int Face, int Vert, int Other)>();
+            var blunt = new HashSet<(int Face, int Vert)>();   // [pah-kose] corners the strip ends at in a wall of its own
             for (int fi = 0; fi < m.Faces.Count; fi++)
             {
                 var f = m.Faces[fi];
+                if (!Array.Exists(f, bevelVerts.Contains)) continue;
+                var into = Normal(fi);
                 for (int k = 0; k < f.Length; k++)
                 {
                     int v = f[k];
@@ -690,6 +717,27 @@ namespace RobotTwin.CoreSim.Modeling
                     if (lp < 1e-12 || ln < 1e-12) continue;
                     dp /= lp;
                     dn /= ln;
+                    // [pah-kose] a face's corner that is nearly straight, straight or turns inward: the set-back lines meet along the bisector
+                    double turn = dn.Cross(dp).Dot(into), open = dp.Dot(dn);
+                    if (turn <= 0 || (turn < 0.5 && open < 0))
+                    {
+                        Vec3 fromPrev = into.Cross(-dp), fromNext = into.Cross(dn);
+                        if (sp && sn)
+                        {
+                            double taken = turn > 0 ? width * (1 + open) / turn : 0;   // of each edge's length
+                            double part = taken > 0.49 * Math.Min(lp, ln) ? 0.49 * Math.Min(lp, ln) / taken : 1;
+                            corner[(fi, v)] = m.AddVertex(pv + (fromPrev + fromNext) * (part * width / Math.Max(0.05, 1 + fromPrev.Dot(fromNext))));
+                            continue;
+                        }
+
+                        if (turn < 0.05)
+                        {
+                            corner[(fi, v)] = m.AddVertex(pv + (sp ? fromPrev : fromNext) * width);
+                            blunt.Add((fi, v));
+                            continue;
+                        }
+                    }
+
                     double sin = Math.Max(0.05, dp.Cross(dn).Length);
                     double reach = width / sin;
                     // stay short of the far end of each edge so neighbouring bevels cannot cross
@@ -739,30 +787,83 @@ namespace RobotTwin.CoreSim.Modeling
                         continue;
                     }
 
+                    int prev = f[(k - 1 + f.Length) % f.Length], next = f[(k + 1) % f.Length];
                     if (corner.TryGetValue((fi, v), out int c))
                     {
+                        bool ends = blunt.Contains((fi, v)), first = ends && !sel.Contains(PolyMesh.EdgeKey(prev, v));
+                        if (first)
+                        {
+                            if (Point(fi, v, prev) is var p && p != v) loop.Add(p);
+                            loop.Add(v);
+                        }
+
                         loop.Add(c);
+                        if (ends && !first)
+                        {
+                            loop.Add(v);
+                            if (Point(fi, v, next) is var p && p != v) loop.Add(p);
+                        }
+
                         continue;
                     }
 
-                    int prev = f[(k - 1 + f.Length) % f.Length], next = f[(k + 1) % f.Length];
                     int a = Point(fi, v, prev), b = Point(fi, v, next);
                     loop.Add(a);
                     if (b != a) loop.Add(b);
                 }
 
-                output.Add(Dedup(loop));
+                if (!flat.TryGetValue(fi, out var plate))
+                {
+                    output.Add(Dedup(loop));
+                    continue;
+                }
+
+                if (!filled.TryGetValue(plate.Plate, out var border)) filled[plate.Plate] = border = (plate.Normal, new List<List<int>>());
+                border.Loops.Add(Dedup(loop).ToList());
+            }
+
+            foreach (var (normal, loops) in filled.Values)
+            {
+                if (loops.Count == 1 && loops[0].Distinct().Count() == loops[0].Count)
+                {
+                    output.Add(loops[0].ToArray());
+                    continue;
+                }
+
+                if (loops.Exists(l => l.Count < 3) || m.FillRings(normal, loops) is not { } pieces) return null;
+                output.AddRange(pieces);
             }
 
             // chamfer face (or the rounded strip) along every selected edge; the arcs' inner points by (edge, end)
             var arcs = new Dictionary<(long Edge, int End), (int From, List<int> Mid, Vec3 Centre, double Radius)>();
+            var between = new Dictionary<long, (int From, List<int> Mid)>();   // two strips that meet share the arc they meet in
             List<int> Arc(long key, int end, int other, int from, int to, Vec3 nFrom, Vec3 nTo)
             {
                 var mid = new List<int>();
                 if (segments <= 1) return mid;
+                if (between.TryGetValue(PolyMesh.EdgeKey(from, to), out var known))
+                {
+                    mid.AddRange(known.Mid);
+                    if (known.From != from) mid.Reverse();
+                    arcs[(key, end)] = (from, mid, Vec3.Zero, 0);
+                    return mid;
+                }
+
                 Vec3 p0 = m.Vertices[from], p1 = m.Vertices[to];
                 // the tangents meet on the old edge, level with the two set-back points
                 Vec3 va = m.Vertices[end], u = (m.Vertices[other] - va).Normalized();
+                if (strips[end] < 3)
+                {
+                    // [pah-kose] the strip's own lines, each a share of the two set-backs from the old edge, cut where the strip ends:
+                    // at the wall it runs into or the strip it turns into
+                    Vec3 s0 = p0 - va, s1 = p1 - va;
+                    var shares = ArcShares(s0 - u * s0.Dot(u), s1 - u * s1.Dot(u), segments);
+                    foreach (var (a, b) in shares) mid.Add(m.AddVertex(va + s0 * a + s1 * b));
+                    between[PolyMesh.EdgeKey(from, to)] = (from, mid);
+                    arcs[(key, end)] = (from, mid, Vec3.Zero, 0);
+                    return mid;
+                }
+
                 var half = (p0 + p1) / 2;
                 var control = va + u * (half - va).Dot(u);
                 // the arc's centre: inward from each set-back point along its face's normal, as far as both agree
@@ -818,7 +919,7 @@ namespace RobotTwin.CoreSim.Modeling
                 {
                     // the rounded strip: arcs at both ends from face fl's set-back point to face fr's
                     var arcA = new List<int> { corner[(fl, a)] };
-                    Vec3 nl = m.FaceNormal(fl), nr = m.FaceNormal(fr);
+                    Vec3 nl = Normal(fl), nr = Normal(fr);
                     arcA.AddRange(Arc(key, a, b, corner[(fl, a)], corner[(fr, a)], nl, nr));
                     arcA.Add(corner[(fr, a)]);
                     var arcB = new List<int> { corner[(fl, b)] };
@@ -858,7 +959,17 @@ namespace RobotTwin.CoreSim.Modeling
                     var loop = m.Faces[f];
                     int k = Array.IndexOf(loop, v);
                     int prev = loop[(k - 1 + loop.Length) % loop.Length], next = loop[(k + 1) % loop.Length];
-                    if (corner.TryGetValue((f, v), out int c)) pts.Add(c);
+                    if (blunt.Contains((f, v)))
+                    {
+                        // round the corner from the edge after it to the one before
+                        bool ending = sel.Contains(PolyMesh.EdgeKey(prev, v));
+                        if (!ending) pts.Add(corner[(f, v)]);
+                        else if (Point(f, v, next) != v) pts.Add(Point(f, v, next));
+                        pts.Add(v);
+                        if (ending) pts.Add(corner[(f, v)]);
+                        else if (Point(f, v, prev) != v) pts.Add(Point(f, v, prev));
+                    }
+                    else if (corner.TryGetValue((f, v), out int c)) pts.Add(c);
                     else
                     {
                         pts.Add(Point(f, v, next));
@@ -874,10 +985,10 @@ namespace RobotTwin.CoreSim.Modeling
                     }
                 }
 
-                var patch = Dedup(pts);
+                var patch = Turnless(Dedup(pts));
                 if (patch.Length < 3) continue;
                 var normal = Vec3.Zero;
-                foreach (int f in ring) normal += m.FaceNormalRaw(f);
+                foreach (int f in ring) normal += flat.TryGetValue(f, out var p) ? p.Normal * m.FaceNormalRaw(f).Length : m.FaceNormalRaw(f);
                 if (PolyMesh.NewellNormal(patch, m.Vertices).Dot(normal) < 0) Array.Reverse(patch);
                 if (centres.Count == ring.Count && centres.Count >= 3)
                 {
@@ -904,6 +1015,145 @@ namespace RobotTwin.CoreSim.Modeling
             result.Vertices.Clear();
             result.Vertices.AddRange(verts);
             return result;
+        }
+
+        /// <summary>
+        /// The faces lying in one plane round the given vertices, joined: their pieces are taken out of the mesh and the loops that bound
+        /// them put in, one face each (a hole's too, which runs the other way round). By new face: its plate and the plate's normal.
+        /// </summary>
+        private static Dictionary<int, (int Plate, Vec3 Normal)> Plates(PolyMesh m, HashSet<int> around, HashSet<long> selected)
+        {
+            var b = m.Bounds;
+            double near = Math.Max(1e-9, 1e-6 * (b.Max - b.Min).Length);
+            var sides = m.EdgeFaces();
+            var along = around.ToDictionary(v => v, _ => new List<Vec3>());   // the strips' directions at each vertex
+            foreach (long s in selected)
+            {
+                var (a, c) = PolyMesh.EdgeOf(s);
+                var d = (m.Vertices[c] - m.Vertices[a]).Normalized();
+                along[a].Add(d);
+                along[c].Add(d);
+            }
+
+            var taken = new bool[m.Faces.Count];
+            var made = new List<(int[] Loop, int Plate, Vec3 Normal)>();
+            int plates = 0;
+            for (int seed = 0; seed < taken.Length; seed++)
+            {
+                if (taken[seed] || !Array.Exists(m.Faces[seed], around.Contains)) continue;
+                Vec3 n = m.FaceNormal(seed), at = m.Vertices[m.Faces[seed][0]];
+                var region = new List<int> { seed };
+                taken[seed] = true;
+                for (int i = 0; i < region.Count; i++)
+                {
+                    var f = m.Faces[region[i]];
+                    for (int k = 0; k < f.Length; k++)
+                    {
+                        long key = PolyMesh.EdgeKey(f[k], f[(k + 1) % f.Length]);
+                        if (selected.Contains(key) || !sides.TryGetValue(key, out var two) || two.Count != 2) continue;
+                        int g = two[0] == region[i] ? two[1] : two[0];
+                        if (taken[g] || m.FaceNormal(g).Dot(n) < 1 - 1e-8 || Array.Exists(m.Faces[g], v => Math.Abs((m.Vertices[v] - at).Dot(n)) > near)) continue;
+                        taken[g] = true;
+                        region.Add(g);
+                    }
+                }
+
+                bool whole = region.Count > 1 && Spoked(region, n);
+                var loops = whole ? m.BoundaryLoops(region, out whole) : null;
+                if (loops == null || !whole || loops.Count == 0 || loops.Exists(l => l.GroupBy(v => v).Any(v => v.Count() > 1 && around.Contains(v.Key))))
+                {
+                    foreach (int f in region) made.Add((m.Faces[f], -1, n));
+                    continue;
+                }
+
+                foreach (var l in loops) made.Add((l.ToArray(), plates, n));
+                plates++;
+            }
+
+            var kept = new List<int[]>();
+            for (int f = 0; f < taken.Length; f++)
+                if (!taken[f]) kept.Add(m.Faces[f]);
+            var by = new Dictionary<int, (int Plate, Vec3 Normal)>();
+            foreach (var (loop, plate, n) in made)
+            {
+                if (plate >= 0) by[kept.Count] = (plate, n);
+                kept.Add(loop);
+            }
+
+            m.Faces.Clear();
+            m.Faces.AddRange(kept);
+            return by;
+
+            // an edge between two pieces that leaves one of the vertices: other than square to a strip along the face (a grid's own edges
+            // stay), any at all where a strip ends at the face
+            bool Spoked(List<int> region, Vec3 normal)
+            {
+                var inside = new HashSet<int>(region);
+                foreach (int fi in region)
+                {
+                    var f = m.Faces[fi];
+                    for (int k = 0; k < f.Length; k++)
+                        foreach (var (v, to) in new[] { (f[k], f[(k + 1) % f.Length]), (f[(k + 1) % f.Length], f[k]) })
+                        {
+                            if (!around.Contains(v) || !sides.TryGetValue(PolyMesh.EdgeKey(v, to), out var two) || two.Count != 2 || !inside.Contains(two[0]) || !inside.Contains(two[1])) continue;
+                            var spoke = (m.Vertices[to] - m.Vertices[v]).Normalized();
+                            if (along[v].Exists(d => Math.Abs(d.Dot(spoke)) > 1e-6 || Math.Abs(d.Dot(normal)) > 1e-6)) return true;
+                        }
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The inner points of the arc that leaves one face at the set-back <paramref name="s0"/> and reaches the other at
+        /// <paramref name="s1"/>, tangent to both (both from the edge, square to it), as shares of the two. Uneven set-backs: a rational
+        /// quadratic Bézier with the edge as its control point.
+        /// </summary>
+        private static List<(double A, double B)> ArcShares(Vec3 s0, Vec3 s1, int segments)
+        {
+            var shares = new List<(double A, double B)>(segments);
+            double l0 = s0.Length, l1 = s1.Length, cos = l0 > 0 && l1 > 0 ? Math.Max(-1, Math.Min(1, s0.Dot(s1) / (l0 * l1))) : 1;
+            double theta = Math.PI - Math.Acos(cos);
+            bool round = Math.Abs(l0 - l1) < 1e-6 * Math.Max(l0, l1) && theta > 1e-6 && Math.Sin(theta) > 1e-6;
+            double centre = 1 / (1 + cos), w = Math.Sqrt(Math.Max(0, (1 - cos) / 2));
+            for (int i = 1; i < segments; i++)
+            {
+                double t = (double)i / segments;
+                if (round)
+                {
+                    // points at equal angles round the centre
+                    double k0 = Math.Sin((1 - t) * theta) / Math.Sin(theta), k1 = Math.Sin(t * theta) / Math.Sin(theta);
+                    shares.Add((centre * (1 - k0 - k1) + k0, centre * (1 - k0 - k1) + k1));
+                }
+                else
+                {
+                    double a = (1 - t) * (1 - t), b = 2 * w * t * (1 - t), c = t * t;
+                    shares.Add((a / (a + b + c), c / (a + b + c)));
+                }
+            }
+
+            return shares;
+        }
+
+        /// <summary>A loop without the stretches it runs there and back.</summary>
+        private static int[] Turnless(int[] loop)
+        {
+            var l = new List<int>(loop);
+            for (int k = 0; l.Count >= 3 && k < l.Count;)
+            {
+                int next = (k + 1) % l.Count, prev = (k - 1 + l.Count) % l.Count;
+                if (l[prev] != l[next])
+                {
+                    k++;
+                    continue;
+                }
+
+                foreach (int at in new[] { k, next }.OrderByDescending(x => x)) l.RemoveAt(at);
+                k = 0;
+            }
+
+            return l.ToArray();
         }
 
         /// <summary>
@@ -959,7 +1209,7 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Faces around a vertex in rotation order (stepping across each face's edge before the vertex); null at an open border.</summary>
         private static List<int>? RingAround(PolyMesh m, int v, List<int> faces)
         {
-            if (faces.Count < 3) return null;
+            if (faces.Count < 2) return null;
             var byOutgoing = new Dictionary<int, int>(); // first vertex after v → face
             foreach (int f in faces)
             {

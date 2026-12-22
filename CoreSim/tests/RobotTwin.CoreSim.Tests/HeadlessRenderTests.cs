@@ -240,7 +240,7 @@ namespace RobotTwin.CoreSim.Tests
                 ["lake"] = "d5b768de6b838f71",
                 ["su-bardagi"] = "8ddd9103e5033144",
                 ["esnek-govdeler"] = "8ad23edd66a112b2",
-                ["cad"] = "ba5fcb581d01f7f0",
+                ["cad"] = "a82084b2fa061d38",
             };
             var got = new List<string>();
             foreach (var name in kept.Keys)

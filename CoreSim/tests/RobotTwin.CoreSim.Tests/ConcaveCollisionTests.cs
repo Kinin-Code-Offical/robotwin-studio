@@ -192,7 +192,7 @@ namespace RobotTwin.CoreSim.Tests
                 }
 
                 string all = string.Join("; ", seen);
-                Assert.Equal(1, ConvexDecomposition.CutVersion);
+                Assert.Equal(2, ConvexDecomposition.CutVersion);
                 Assert.True(all == PinnedCut, "the cutting gives other pieces now (raise ConvexDecomposition.CutVersion and pin these): " + all);
             }
             finally

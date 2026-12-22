@@ -515,6 +515,32 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[desen-tek] Every side of the rings is a side of one triangle and every other side of two, with corners of many holes on one line too.</summary>
+        [Theory]
+        [InlineData(3)]
+        [InlineData(40)]
+        [InlineData(150)]
+        public void TheTrianglesOfAFaceWithHolesMeetSideToSide(int holes)
+        {
+            var outer = new[] { new Vec2(0, -20), new Vec2(20 * holes, -20), new Vec2(20 * holes, 20), new Vec2(0, 20) };
+            var rings = Enumerable.Range(0, holes).Select(h => (IReadOnlyList<Vec2>)Enumerable.Range(0, 24).Select(i =>
+                new Vec2(10 + 20 * h + 4 * Math.Cos(i * Math.PI / 12), (h % 2 == 0 ? 8 : -8) + 4 * Math.Sin(i * Math.PI / 12))).ToArray()).ToList();
+            var tri = Triangulator.Triangulate(outer, rings);
+            var points = outer.Concat(rings.SelectMany(r => r)).ToArray();
+            var sides = new HashSet<(int, int)>();
+            double area = 0;
+            for (int t = 0; t < tri.Count; t += 3)
+            {
+                double a = (points[tri[t + 1]] - points[tri[t]]).Cross(points[tri[t + 2]] - points[tri[t]]) / 2;
+                Assert.True(a > 1e-9, "a triangle without an area");
+                area += a;
+                for (int k = 0; k < 3; k++) Assert.True(sides.Add((tri[t + k], tri[t + (k + 1) % 3])));
+            }
+
+            Assert.Equal(800 * holes - holes * Triangulator.SignedArea(rings[0]), area, 1e-6);
+            Assert.Equal(points.Length, sides.Count(s => !sides.Contains((s.Item2, s.Item1))));
+        }
+
         [Fact]
         public void TriangulatorHandlesHolesAndCollinearPoints()
         {

@@ -132,7 +132,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             var toolList = tools.Where(t => t != target).ToList();
             var result = doc.WorldMesh(target);
-            foreach (var t in toolList) result = Csg.Apply(result, doc.WorldMesh(t), op);
+            result = Csg.Apply(result, toolList.Select(doc.WorldMesh), op);
             result.Transform(doc.WorldMatrix(target).Inverse());
             target.SetMesh(result);
             foreach (var t in toolList)

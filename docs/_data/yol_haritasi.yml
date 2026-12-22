@@ -7391,6 +7391,20 @@ asamalar:
     alan: Dünya
     oncelik: P1
     durum: bitti
+  - id: kati-hiz
+    baslik: 'Hızlı ve doğru katı işlemler'
+    ayrinti: 'Birleştirme, çıkarma ve kesişimde her yüz yalnız değdiği yüzlerle kesiliyor: 6400 yüzlü iki küre 18 s yerine 1,2 s, 1024 kenarlı mili enine delmek 12,6 s yerine 0,27 s sürüyor ve sonuç kapalı çıkıyor. Küçük girintili yüzlerin yol açtığı fazlalık (hacimde %2,2''ye kadar) giderildi.'
+    alan: CAD
+    oncelik: P1
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: temiz-ag
+    baslik: 'Delikli yüzlerde temiz ağ ve kenarın tamamına yuvarlatma'
+    ayrinti: 'Delik açılan yüz yalnız kendi köşelerini ve deliğin çemberini taşıyor; desenle çoğaltılan delikler tek seferde kesiliyor (200 delik 66 s yerine 0,9 s) ve sonuç kapalı. Yan kenara değen bir göbekten sonra yapılan pah ve yuvarlatma kenarın tamamını işliyor; bölünmüş, içe dönen, yuvarlak ve delikli plakanın dikey kenarlarında alınan malzeme kapalı formülle aynı.'
+    alan: CAD
+    oncelik: P1
+    durum: bitti
+    baglanti: kullanim/05-modelle.md
 - id: s017
   surum: '0.17'
   ad: 'RP2040 yonga emülatörü'

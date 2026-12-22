@@ -174,6 +174,24 @@ namespace RobotTwin.CoreSim.Tests
             return () => Assert.Empty(BoardDiff.Compare(board, layout));
         });
 
+        /// <summary>[kati-hiz] Two rings of n faces each made one: every face was cut by the planes of all the other's faces, and the time took their square.</summary>
+        [Fact]
+        public void JoiningTwoSolidsGrowsWithTheirFaces() => GrowsEvenly("union", 3000, n =>
+        {
+            int k = (int)Math.Sqrt(n / 2.0);
+            PolyMesh a = PrimitiveBuilder.Torus(0.03, 0.01, 2 * k, k), b = PrimitiveBuilder.Torus(0.03, 0.009, 2 * k, k).Transform(Affine.Translate(new Vec3(0.02, 0.003, 0.001)) * Affine.Rotate(new Vec3(1, 0.3, 0.2), 70));
+            return () => Assert.True(Csg.Union(a, b).IsClosed);
+        });
+
+        /// <summary>[desen-tek] A plate with n holes cut at once: each was cut from the whole plate, holes and all.</summary>
+        [Fact]
+        public void BoringAPlateGrowsWithItsHoles() => GrowsEvenly("bored plate", 100, n =>
+        {
+            var plate = PrimitiveBuilder.Box(20.0 * n, 40, 10);
+            var bits = Enumerable.Range(0, n).Select(i => PrimitiveBuilder.Cylinder(4, 30, 24).Translate(new Vec3(-10.0 * n + 10 + 20 * i, i % 2 == 0 ? -8 : 8, 0))).ToList();
+            return () => Assert.True(Csg.Apply(plate, bits, BooleanOp.Difference).IsClosed);
+        });
+
         [Fact]
         public void ASoftMoveGrowsWithTheMesh() => GrowsEvenly("soft move", 8000, n =>
         {

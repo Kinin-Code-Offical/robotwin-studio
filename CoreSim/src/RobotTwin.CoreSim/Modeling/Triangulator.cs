@@ -7,17 +7,17 @@ namespace RobotTwin.CoreSim.Modeling
     /// <summary>
     /// Ear-clipping triangulation of simple polygons with holes (an "earcut"-style
     /// linked-list algorithm: hole bridging, ear clipping, local-intersection cure and
-    /// split fallback). Collinear boundary points are kept on the first pass so that
-    /// faces with T-junction vertices still triangulate watertight.
+    /// split fallback). Every corner of the rings is a corner of a triangle, those in the
+    /// middle of a straight stretch too, so neighbouring faces meet watertight.
     /// </summary>
-    public static class Triangulator
+    public static partial class Triangulator
     {
         private sealed class Node
         {
             public int I;
             public double X, Y;
             public Node Prev = null!, Next = null!;
-            public bool Steiner;
+            public bool Steiner, Gone;
         }
 
         /// <summary>
@@ -54,6 +54,7 @@ namespace RobotTwin.CoreSim.Modeling
             }
 
             EarcutLinked(outerNode, tris, 0);
+            TurnFlat(tris, outer, holes);
             return tris;
         }
 
@@ -165,6 +166,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             p.Next.Prev = p.Prev;
             p.Prev.Next = p.Next;
+            p.Gone = true;
         }
 
         private static bool EqualsPt(Node a, Node b) => a.X == b.X && a.Y == b.Y;
@@ -172,7 +174,8 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Twice the signed area of (p, q, r), negative for a counter-clockwise (left) turn.</summary>
         private static double Area(Node p, Node q, Node r) => (q.Y - p.Y) * (r.X - q.X) - (q.X - p.X) * (r.Y - q.Y);
 
-        private static Node? Filter(Node? start, Node? end, bool keepCollinear)
+        /// <summary>Takes out double points and (with <paramref name="flat"/>) those on a straight line, each of these as the triangle without area it stands for.</summary>
+        private static Node? Filter(Node? start, Node? end, List<int>? flat)
         {
             if (start == null) return null;
             end ??= start;
@@ -181,8 +184,15 @@ namespace RobotTwin.CoreSim.Modeling
             do
             {
                 again = false;
-                if (!p.Steiner && (EqualsPt(p, p.Next) || (!keepCollinear && Area(p.Prev, p, p.Next) == 0)))
+                if (!p.Steiner && (EqualsPt(p, p.Next) || (flat != null && Area(p.Prev, p, p.Next) == 0)))
                 {
+                    if (flat != null && p.I != p.Next.I && p.I != p.Prev.I && p.Prev.I != p.Next.I)
+                    {
+                        flat.Add(p.Prev.I);
+                        flat.Add(p.I);
+                        flat.Add(p.Next.I);
+                    }
+
                     Remove(p);
                     p = end = p.Prev;
                     if (p == p.Next) break;
@@ -203,13 +213,14 @@ namespace RobotTwin.CoreSim.Modeling
         {
             if (ear == null) return;
             var stop = ear;
+            var near = Near.Of(ear);
             int guard = 0;
             while (ear.Prev != ear.Next)
             {
                 if (++guard > 10_000_000) return;
                 var prev = ear.Prev;
                 var next = ear.Next;
-                if (IsEar(ear))
+                if (IsEar(ear, near))
                 {
                     tris.Add(prev.I);
                     tris.Add(ear.I);
@@ -223,10 +234,10 @@ namespace RobotTwin.CoreSim.Modeling
                 ear = next;
                 if (ear == stop)
                 {
-                    if (pass == 0) EarcutLinked(Filter(ear, null, false), tris, 1);
+                    if (pass == 0) EarcutLinked(Filter(ear, null, tris), tris, 1);
                     else if (pass == 1)
                     {
-                        var cured = CureLocalIntersections(Filter(ear, null, false), tris);
+                        var cured = CureLocalIntersections(Filter(ear, null, tris), tris);
                         EarcutLinked(cured, tris, 2);
                     }
                     else if (pass == 2) SplitEarcut(ear, tris);
@@ -236,7 +247,7 @@ namespace RobotTwin.CoreSim.Modeling
             }
         }
 
-        private static bool IsEar(Node ear)
+        private static bool IsEar(Node ear, Near? near)
         {
             var a = ear.Prev;
             var b = ear;
@@ -244,6 +255,7 @@ namespace RobotTwin.CoreSim.Modeling
             if (Area(a, b, c) >= 0) return false;
             double x0 = Math.Min(a.X, Math.Min(b.X, c.X)), y0 = Math.Min(a.Y, Math.Min(b.Y, c.Y));
             double x1 = Math.Max(a.X, Math.Max(b.X, c.X)), y1 = Math.Max(a.Y, Math.Max(b.Y, c.Y));
+            if (near != null) return !near.Any(a, b, c, x0, y0, x1, y1);
             var p = c.Next;
             while (p != a)
             {
@@ -282,7 +294,7 @@ namespace RobotTwin.CoreSim.Modeling
                 p = p.Next;
             } while (p != start);
 
-            return Filter(p, null, false);
+            return Filter(p, null, tris);
         }
 
         private static void SplitEarcut(Node start, List<int> tris)
@@ -296,8 +308,8 @@ namespace RobotTwin.CoreSim.Modeling
                     if (a.I != b.I && IsValidDiagonal(a, b))
                     {
                         var c = Split(a, b);
-                        var a2 = Filter(a, a.Next, false);
-                        var c2 = Filter(c, c.Next, false);
+                        var a2 = Filter(a, a.Next, tris);
+                        var c2 = Filter(c, c.Next, tris);
                         EarcutLinked(a2, tris, 0);
                         EarcutLinked(c2, tris, 0);
                         return;
@@ -387,7 +399,7 @@ namespace RobotTwin.CoreSim.Modeling
             var left = start;
             do
             {
-                if (p.X < left.X || (p.X == left.X && p.Y < left.Y)) left = p;
+                if (p.X < left.X || (p.X == left.X && (p.Y < left.Y || (p.Y == left.Y && Area(p.Prev, p, p.Next) > 0 && Area(left.Prev, left, left.Next) <= 0)))) left = p;   // (of a corner passed twice, the side that looks out)
                 p = p.Next;
             } while (p != start);
 
@@ -399,8 +411,8 @@ namespace RobotTwin.CoreSim.Modeling
             var bridge = FindHoleBridge(hole, outer);
             if (bridge == null) return outer;
             var bridgeReverse = Split(bridge, hole);
-            Filter(bridgeReverse, bridgeReverse.Next, true);
-            return Filter(bridge, bridge.Next, true) ?? outer;
+            Filter(bridgeReverse, bridgeReverse.Next, null);
+            return Filter(bridge, bridge.Next, null) ?? outer;
         }
 
         private static Node? FindHoleBridge(Node hole, Node outer)

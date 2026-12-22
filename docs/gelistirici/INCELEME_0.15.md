@@ -395,7 +395,7 @@ Geniş faz cisimleri X'e göre sıralıyor (`Mechanics/PhysicsScene.cs:1610`, `S
 
 Katı işlemlerin kendisi de yüz sayısıyla 1,5–2 üssüyle büyüyor (6400 yüzlü iki küre: 3,8 s). Sürenin üçte ikisi `Csg.SplitPoly`'de; dışbükey gövdede ağaç dengeli bölünemiyor, uzun bir zincire dönüyor.
 
-**Düzeltildi (22 Aralık).** Kapalı gövdelerde tek katı işlem yapılıyor ve iş arka planda. Katı işlemlerin dışbükey gövdelerdeki kendi büyümesi açık.
+**Düzeltildi (22 Aralık).** Kapalı gövdelerde tek katı işlem yapılıyor ve iş arka planda. Katı işlemin kendisi de hızlandı: her yüz yalnız değdiği yüzlerle kesiliyor (6400 yüzlü iki küre 18 s → 1,2 s, 1024 kenarlı mili enine delmek 12,6 s → 0,27 s). Bu sırada bir doğruluk hatası çıktı ve düzeltildi: küçük girintili bir yüz dışbükey sayılıyor, bazı birleşimlerin hacmi %2,2'ye kadar fazla çıkıyordu.
 
 ### B31. Küçük işler (P3, Doğrulandı + Kodda)
 
@@ -573,4 +573,3 @@ Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B39) ekle
 1. B33: kazılan toprağın miktarı ve yeri.
 2. B3: 0.8.0'a göre kalan yavaşlık.
 3. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
-4. B30'un geri kalanı: dışbükey gövdelerde katı işlemlerin kendi büyümesi.

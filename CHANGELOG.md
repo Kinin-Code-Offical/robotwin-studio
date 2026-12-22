@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The realistic picture stands on the world's own ground.** `render.frame` with `style: real` (`render.queue` too) drew a pale tiled floor under every world. The ground is its material now (concrete, boards, asphalt, carpet, tiles, grass, sand, ice, steel …), the same metre the world's scene lays, to the horizon when it is endless, with a track's tape and the patches of another material on it. A world without a floor material keeps the tiles, and flat pictures are as they were [zemin-render]
 
+### Changed
+
+- **Joining, cutting and intersecting solids takes a fraction of the time.** Each face of one solid was cut by the planes of all the other's faces, however far away, and a finely faceted body came out in thousands of strips that did not close, so the work was done up to forty times over. A face is cut by the faces that touch it now, and a line from each piece says on which side it lies. Two spheres of 6400 faces: 18 s before, 1.2 s now; a bar of 1024 sides bored across: 12.6 s and 0.27 s, in 1438 faces instead of 8309; a plate with 64 holes: 3.1 s and 1.3 s. The time grows with the faces, not with their square. Tests: SolidOperationTests, GrowthTests [kati-hiz]
+- **A bored face keeps its own corners.** The planes a bore was cut with ran on to the edges of the face and left a corner there each, and each was a fan of long triangles in the wireframe and in the exported file. A block with one bore has its 8 corners and the bore's two circles now; nothing else is in it [temiz-ag]
+- **Many holes are cut at once.** The copies of a pattern, a hole's own tools and a cut with several tools were taken out one by one, each from the whole part with all its holes. Tools that do not reach each other are one tool now: 100 holes in a plate took 15.8 s and take 0.4 s, 200 took 66 s and take 0.9 s; the time grows with the holes, not with their square. Tests: SolidOperationTests, GrowthTests [desen-tek]
+
+### Fixed
+
+- **A solid operation leaves no piece behind.** A face with a notch of a few millimetres passed as convex, since the check held an area against a length, and what lay behind the notch was judged wrong: of 60 random bodies joined with a ball that lies wholly inside them, 7 came out up to 2.2 % too big, without a warning. All 60 are right now, and 3000 random pairs and 1200 chains of operations keep their volumes; the check asks random points on which side they are [kati-hiz]
+- **A fillet or a chamfer reaches the whole edge after a join.** Where a round boss just reached the part's side, the face there touched itself and stayed in pieces, and so did its edges; a 3 mm fillet on such an edge took 4 mm³ away where 80 belong and left the part open. The face is whole now, and the strip is the same before and after joins, pockets and holes [temiz-ag]
+- **Fillets and chamfers take what their shape says.** Checked against closed forms on whole, split and half edges, inward corners, rims of cylinders and bores, and the upright corners of bored plates: where an edge was in several pieces, turned a corner inwards or ran round a bore, the strip was cut short or leaned at the corners, and a bored plate's upright corners lost a third of what they should. The 34 cases are right to the last digit now and closed. Test: MeshCutTests [pah-kose]
+- **A face with many holes closes.** Where the outermost points of several holes lie on one line, the triangles of the face left some of them out, and the part was open there (a plate with 200 holes) [desen-tek]
+- **A part's second bore stays open to shafts.** The collision shape takes the material round a bore out in cuts, and which cut came first hung on the mesh's largest triangle: for one triangulation of a block with two bores the first bore's cut went through the second, which was closed then. Cuts that go through no other bore come first. Models are cut into their collision pieces once more after the update [kati-hiz]
+
 ## [0.15.11] - 2026-12-22 (Early access)
 
 ### Added

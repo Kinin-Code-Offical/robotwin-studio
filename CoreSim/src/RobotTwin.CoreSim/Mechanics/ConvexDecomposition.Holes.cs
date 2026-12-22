@@ -22,12 +22,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private static bool OpenHoles(MeshModel mesh, List<Piece> pieces)
         {
             bool any = false;
-            foreach (var hole in HoleFinder.Find(mesh).Where(h => h.Radius > 0 && h.Depth > 0.1 * h.Radius).OrderByDescending(h => h.Radius).Take(MaxOpenHoles))
+            var holes = HoleFinder.Find(mesh).Where(h => h.Radius > 0 && h.Depth > 0.1 * h.Radius).OrderByDescending(h => h.Radius).Take(MaxOpenHoles).ToList();
+            foreach (var hole in holes)
             {
                 var across = Across(mesh, hole.Axis);
                 // the widest column that is whole: near an edge, a step or another hole a narrow one still may be
                 foreach (double wide in new[] { 1.5, 1.25, 1.12 })
-                    if (TakeOut(hole, across, wide * hole.Radius, pieces))
+                    if (TakeOut(hole, across, wide * hole.Radius, pieces, holes))
                     {
                         any = true;
                         break;
@@ -52,7 +53,7 @@ namespace RobotTwin.CoreSim.Mechanics
             return best.Normalized();
         }
 
-        private static bool TakeOut(MeshHole hole, Vec3 u, double half, List<Piece> pieces)
+        private static bool TakeOut(MeshHole hole, Vec3 u, double half, List<Piece> pieces, List<MeshHole> holes)
         {
             var axis = hole.Axis;
             var w = axis.Cross(u);
@@ -60,7 +61,10 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 (hole.Center + u * half, u), (hole.Center - u * half, -u), (hole.Center + w * half, w), (hole.Center - w * half, -w),
                 (hole.EndB, axis), (hole.EndA, -axis),
-            };
+            }
+            // a plane through another hole parts it for good, unless a cut before it left that hole on the other side: those come last. Which
+            // direction came first hung on the mesh's largest triangle, and another triangulation of the same block closed its second hole.
+            .OrderBy(plane => holes.Count(h => h != hole && Parts(h, plane.Item1, plane.Item2))).ToArray();
             double section = 4 * half * half - Math.PI * hole.Radius * hole.Radius, size = 2 * half + hole.Depth;
             foreach (var piece in pieces)
             {
@@ -97,6 +101,14 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return false;
+        }
+
+        /// <summary>Whether a plane goes through a hole.</summary>
+        private static bool Parts(MeshHole h, Vec3 point, Vec3 normal)
+        {
+            double along = h.Axis.Dot(normal), wide = h.Radius * Math.Sqrt(Math.Max(0, 1 - along * along));
+            double a = (h.EndA - point).Dot(normal), b = (h.EndB - point).Dot(normal);
+            return Math.Min(a, b) - wide < 0 && Math.Max(a, b) + wide > 0;
         }
 
         /// <summary>A part reaches as far as the hole's column does on every side of it.</summary>

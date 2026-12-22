@@ -174,6 +174,13 @@ namespace RobotTwin.CoreSim.Modeling
 
             var places = f.Pattern.Places();
             if ((long)places.Count * sources.Count > MostCopies) throw new InvalidOperationException($"en çok {MostCopies} kopya");
+            // copies that only take away are taken away together
+            if (sources.TrueForAll(s => s.Item1.Kind is FeatureKind.Hole or FeatureKind.Cut))
+            {
+                var part = mesh;
+                return Csg.Apply(mesh, places.SelectMany(place => sources.SelectMany(s => CutTools(part, Placed(s.Item1, place * s.Item2)))), BooleanOp.Difference);
+            }
+
             foreach (var place in places)
                 foreach (var (source, at) in sources)
                     mesh = ApplyOne(mesh, Placed(source, place * at), out _);
