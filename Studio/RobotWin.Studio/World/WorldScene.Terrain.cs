@@ -766,9 +766,9 @@ namespace RobotWin.Studio.World
         public static string FormatLength(double m)
         {
             double a = Math.Abs(m);
-            if (a < 0.1) return (m * 1000).ToString("0.#", CultureInfo.InvariantCulture) + " mm";
-            if (a < 1) return (m * 100).ToString("0.##", CultureInfo.InvariantCulture) + " cm";
-            return m.ToString("0.###", CultureInfo.InvariantCulture) + " m";
+            if (a < 0.1) return (m * 1000).ToString("0.#", CultureInfo.CurrentCulture) + " mm";
+            if (a < 1) return (m * 100).ToString("0.##", CultureInfo.CurrentCulture) + " cm";
+            return m.ToString("0.###", CultureInfo.CurrentCulture) + " m";
         }
 
         public static string ToolName(TerrainTool t) => t switch

@@ -37,7 +37,7 @@ namespace RobotWin.Studio.Pages
                 foreach (var pin in def.Pins)
                 {
                     string name = pin.Name;
-                    LiveRow($"{name} pini", () => SiValue.Format(sim.PinVoltage(part.RefDes, name), "V"));
+                    LiveRow($"{name} pini", () => SiValue.Shown(sim.PinVoltage(part.RefDes, name), "V"));
                 }
             }
 
@@ -47,14 +47,14 @@ namespace RobotWin.Studio.Pages
                 switch (device)
                 {
                     case Mosfet m:
-                        LiveRow(Prefix("VGS"), () => SiValue.Format(Node(m.Gate) - Node(m.Source), "V"));
-                        LiveRow(Prefix("ID"), () => SiValue.Format(m.DrainCurrent, "A"));
-                        LiveRow(Prefix("Güç kaybı"), () => SiValue.Format(Math.Abs(m.DrainCurrent * (Node(m.Drain) - Node(m.Source))), "W"));   // the junction's temperature is a rating below
+                        LiveRow(Prefix("VGS"), () => SiValue.Shown(Node(m.Gate) - Node(m.Source), "V"));
+                        LiveRow(Prefix("ID"), () => SiValue.Shown(m.DrainCurrent, "A"));
+                        LiveRow(Prefix("Güç kaybı"), () => SiValue.Shown(Math.Abs(m.DrainCurrent * (Node(m.Drain) - Node(m.Source))), "W"));   // the junction's temperature is a rating below
                         break;
                     case Servo s:
                         LiveRow(Prefix("Hedef açı"), () => double.IsNaN(s.TargetAngleDeg) ? "—" : $"{s.TargetAngleDeg:0.0}°");
                         LiveRow(Prefix("Gerçek açı"), () => $"{s.AngleDeg:0.0}°");
-                        LiveRow(Prefix("Akım"), () => SiValue.Format(s.SupplyCurrent, "A"));
+                        LiveRow(Prefix("Akım"), () => SiValue.Shown(s.SupplyCurrent, "A"));
                         // [servo-torque] what its motor pushes with, from its current, by the same law the world's physics
                         // drives it with (current over idle grows with torque up to stall); the stall torque its model's
                         var drive = RobotTwin.CoreSim.Mechanics.ServoMotor.ForModel(part.Parameters.TryGetValue("model", out var model) ? model : def.DefaultParameter("model"));
@@ -66,7 +66,7 @@ namespace RobotWin.Studio.Pages
                         });
                         break;
                     default:
-                        if (!double.IsNaN(SimulationSession.DeviceCurrent(device))) LiveRow(Prefix("Akım"), () => SiValue.Format(SimulationSession.DeviceCurrent(device), "A"));
+                        if (!double.IsNaN(SimulationSession.DeviceCurrent(device))) LiveRow(Prefix("Akım"), () => SiValue.Shown(SimulationSession.DeviceCurrent(device), "A"));
                         break;
                 }
 
@@ -125,7 +125,7 @@ namespace RobotWin.Studio.Pages
                     return;
                 }
 
-                text.Text = $"{SiValue.Format(s.Value, s.Unit)} / {SiValue.Format(s.Rating, s.Unit)}";
+                text.Text = $"{SiValue.Shown(s.Value, s.Unit)} / {SiValue.Shown(s.Rating, s.Unit)}";
                 double r = Math.Max(0, Math.Min(1, s.Ratio));
                 fill.Width = Math.Max(0, grid.ActualWidth) * r;
                 fill.SetResourceReference(Border.BackgroundProperty, s.Ratio >= 1 ? "B.Danger" : s.Ratio >= 0.8 ? "B.Warning" : "B.Success");

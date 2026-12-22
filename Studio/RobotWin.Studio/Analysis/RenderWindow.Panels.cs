@@ -180,7 +180,7 @@ namespace RobotWin.Studio.Analysis
             Row(Lang.T("Olay"), r.Events.Count.ToString(CultureInfo.CurrentCulture), () => ShowTab("Olaylar"));
             // [render-yeni-fizik] the field, the hottest wire and the moments wires, fuses and breakers gave way
             if (r.Field is { Frames.Count: > 0 } field)
-                Row(Lang.T("Manyetik alan"), SiValue.Format(field.Frames.Max(f => f.Peak), "T"), () =>
+                Row(Lang.T("Manyetik alan"), SiValue.Shown(field.Frames.Max(f => f.Peak), "T"), () =>
                 {
                     _magneticOn.IsChecked = true;
                     Seek(_t);

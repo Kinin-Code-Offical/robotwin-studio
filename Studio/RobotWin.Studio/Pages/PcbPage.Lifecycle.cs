@@ -904,12 +904,12 @@ namespace RobotWin.Studio.Pages
             {
                 // [polar] KiCad's polar coordinates: how far and at what angle from the board's origin (the angle counter-clockwise, Y up)
                 double r = Math.Sqrt(x * x + y * y), angle = Math.Atan2(-y, x) * 180 / Math.PI;
-                CursorText.Text = string.Format(CultureInfo.InvariantCulture, "r {0:0.00} {1}  θ {2:0.0}° · ızgara {3} · {4}",
+                CursorText.Text = string.Format(CultureInfo.CurrentCulture, "r {0:0.00} {1}  θ {2:0.0}° · ızgara {3} · {4}",
                     r * k, unit, angle, Canvas.Length(Canvas.GridSize), PcbLayers.DisplayName(Canvas.ActiveLayer));
                 return;
             }
 
-            CursorText.Text = string.Format(CultureInfo.InvariantCulture, "x {0:0.00}  y {1:0.00} {2} · ızgara {3} · {4}",
+            CursorText.Text = string.Format(CultureInfo.CurrentCulture, "x {0:0.00}  y {1:0.00} {2} · ızgara {3} · {4}",
                 x * k, y * k, unit, Canvas.Length(Canvas.GridSize), PcbLayers.DisplayName(Canvas.ActiveLayer));
         }
     }

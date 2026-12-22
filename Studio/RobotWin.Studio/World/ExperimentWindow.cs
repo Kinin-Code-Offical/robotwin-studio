@@ -549,7 +549,7 @@ namespace RobotWin.Studio.World
                 _world.Save(Path.Combine(folder, "world" + WorldDocument.Extension));   // the world as run, to repeat it
                 _folder = folder;
                 _openFolder.Visibility = Visibility.Visible;
-                _status.Text = Shell.Lang.T($"{r.Runs.Count} koşu, {r.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s: {folder}");
+                _status.Text = Shell.Lang.T($"{r.Runs.Count} koşu, {r.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture)} s: {folder}");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {

@@ -305,7 +305,7 @@ namespace RobotWin.Studio.Simulation
                 _ => "Durduruldu"
             });   // [lang] before it joins the status line
             double fs = Scope.SampleRate;
-            var hText = Label($"H {SiValue.Format(Scope.SecondsPerDiv, "s")}/div   ◀▶ {SiValue.Format(Scope.Delay, "s")}", Text, 10.5);
+            var hText = Label($"H {SiValue.Shown(Scope.SecondsPerDiv, "s")}/div   ◀▶ {SiValue.Shown(Scope.Delay, "s")}", Text, 10.5);
             dc.DrawText(hText, new Point(_plot.Right - hText.Width, 4 + (16 - hText.Height) / 2));
             double room = _plot.Right - hText.Width - 12 - (badge.Right + 10);
             string points = Shell.Lang.T($"{(frame?.Length ?? Scope.RecordLength) / 1000.0:0.#}k nokta".Replace(',', '.'));   // [lang] before it joins the line
@@ -313,7 +313,7 @@ namespace RobotWin.Studio.Simulation
             if (Scope.Reference is { } kept && frame != null)
             {
                 var dev = frame.Traces.Select(t => (t, d: Oscilloscope.ReferenceDeviation(kept, frame, t))).Where(x => !double.IsNaN(x.d))
-                    .Select(x => $"CH{(x.t.Channel?.Index ?? 0) + 1} Δ{SiValue.Format(x.d, x.t.Unit)}");
+                    .Select(x => $"CH{(x.t.Channel?.Index ?? 0) + 1} Δ{SiValue.Shown(x.d, x.t.Unit)}");
                 status += "   REF " + string.Join(" ", dev);
                 // [mask] pass while every live sample stays in the band, fail with how many left it
                 if (Scope.MaskDivisions > 0)
@@ -326,8 +326,8 @@ namespace RobotWin.Studio.Simulation
 
             foreach (string candidate in new[]
             {
-                $"{status}   {SiValue.Format(fs, "Sa/s", 3)}   {points}   BW {SiValue.Format(Scope.Bandwidth, "Hz")}",
-                $"{status}   {SiValue.Format(fs, "Sa/s", 3)}",
+                $"{status}   {SiValue.Shown(fs, "Sa/s", 3)}   {points}   BW {SiValue.Shown(Scope.Bandwidth, "Hz")}",
+                $"{status}   {SiValue.Shown(fs, "Sa/s", 3)}",
                 status
             })
             {
@@ -349,7 +349,7 @@ namespace RobotWin.Studio.Simulation
                 string coupling = ch.Coupling == ScopeCoupling.GND ? "⏚" : ch.Coupling.ToString();
                 string text = ch.Source == null
                     ? $"{ch.Index + 1}  —"
-                    : $"{ch.Index + 1}{(ch.Title.Length > 0 ? " " + ch.Title : "")} {SiValue.Format(ch.Scale, ch.Unit)}/div {coupling}{(ch.IsCurrent ? " " + Shell.Lang.T("akım") : $" {ch.ProbeAttenuation:0}×")}{(ch.BandwidthLimit ? " BW" : "")}{(ch.Invert ? " INV" : "")}";
+                    : $"{ch.Index + 1}{(ch.Title.Length > 0 ? " " + ch.Title : "")} {SiValue.Shown(ch.Scale, ch.Unit)}/div {coupling}{(ch.IsCurrent ? " " + Shell.Lang.T("akım") : $" {ch.ProbeAttenuation:0}×")}{(ch.BandwidthLimit ? " BW" : "")}{(ch.Invert ? " INV" : "")}";
                 var ft = Label(text.Replace(" ", " "), color, 10.5);
                 var box = new Rect(x, y, ft.Width + 10, ft.Height + 4);
                 dc.DrawRoundedRectangle(null, Pen(ch.Index == Sim.SelectedScopeChannel ? color : Color.FromArgb(0x50, color.R, color.G, color.B), 1), box, 3, 3);
@@ -361,8 +361,8 @@ namespace RobotWin.Studio.Simulation
             {
                 var math = Scope.Frame?.Math;   // [scope] its name and unit follow the function (CH1×CH2 in W, ∫CH2 in C …)
                 // [scope-fft] a spectrum says its frequency scale too: 0 Hz at the left, the Nyquist frequency at the right
-                string across = math != null && math.FrequencySpan > 0 ? " · " + SiValue.Format(math.FrequencySpan / 10, "Hz", 3) + "/div" : string.Empty;
-                var ft = Label(math != null ? $"M {math.Name} {SiValue.Format(Scope.MathScale, math.Unit)}/div{across}" : "M —", MathColor, 10.5);
+                string across = math != null && math.FrequencySpan > 0 ? " · " + SiValue.Shown(math.FrequencySpan / 10, "Hz", 3) + "/div" : string.Empty;
+                var ft = Label(math != null ? $"M {math.Name} {SiValue.Shown(Scope.MathScale, math.Unit)}/div{across}" : "M —", MathColor, 10.5);
                 dc.DrawText(ft, new Point(x + 2, y + 2));
                 x += ft.Width + 12;
             }
@@ -370,8 +370,8 @@ namespace RobotWin.Studio.Simulation
             var src = Scope.Channels[Math.Max(0, Math.Min(3, Scope.TriggerSource))];
             string slope = Scope.TriggerSlope == TriggerSlope.Rising ? "↗" : "↘";
             string mode = Scope.TriggerMode switch { TriggerMode.Normal => "Normal", TriggerMode.Single => "Tek", _ => "Auto" };
-            var trig = Label($"T CH{src.Index + 1} {slope} {SiValue.Format(Scope.TriggerLevel, src.Unit, 3)} {mode}" +
-                             (Scope.Holdoff > 0 ? $" HO {SiValue.Format(Scope.Holdoff, "s")}" : string.Empty), TriggerColor, 10.5);
+            var trig = Label($"T CH{src.Index + 1} {slope} {SiValue.Shown(Scope.TriggerLevel, src.Unit, 3)} {mode}" +
+                             (Scope.Holdoff > 0 ? $" HO {SiValue.Shown(Scope.Holdoff, "s")}" : string.Empty), TriggerColor, 10.5);
             dc.DrawText(trig, new Point(Math.Max(x, plot.Right - trig.Width), y + 2));
         }
 
@@ -604,8 +604,8 @@ namespace RobotWin.Studio.Simulation
                 double f1 = Cursors[0] / 10 * trace.FrequencySpan, f2 = Cursors[1] / 10 * trace.FrequencySpan;
                 double l1 = Oscilloscope.ValueAt(frame, trace, frame.StartTime + Cursors[0] * Scope.SecondsPerDiv);
                 double l2 = Oscilloscope.ValueAt(frame, trace, frame.StartTime + Cursors[1] * Scope.SecondsPerDiv);
-                lines.Add($"F1 {SiValue.Format(f1, "Hz", 4)}  F2 {SiValue.Format(f2, "Hz", 4)}");
-                lines.Add($"ΔF {SiValue.Format(f2 - f1, "Hz", 4)}");
+                lines.Add($"F1 {SiValue.Shown(f1, "Hz", 4)}  F2 {SiValue.Shown(f2, "Hz", 4)}");
+                lines.Add($"ΔF {SiValue.Shown(f2 - f1, "Hz", 4)}");
                 lines.Add($"F1: {l1.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)} {unit}  F2: {l2.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)} {unit}");
             }
             else if (CursorMode == ScopeCursorMode.Time)
@@ -616,13 +616,13 @@ namespace RobotWin.Studio.Simulation
                 dc.DrawText(Label("T1", CursorColor, 10), new Point(x1 + 3, plot.Bottom - 16));
                 dc.DrawText(Label("T2", CursorColor, 10), new Point(x2 + 3, plot.Bottom - 16));
                 double dt = (Cursors[1] - Cursors[0]) * Scope.SecondsPerDiv;
-                lines.Add($"ΔT {SiValue.Format(dt, "s", 4)}");
-                if (Math.Abs(dt) > 0) lines.Add($"1/ΔT {SiValue.Format(1.0 / Math.Abs(dt), "Hz", 4)}");
+                lines.Add($"ΔT {SiValue.Shown(dt, "s", 4)}");
+                if (Math.Abs(dt) > 0) lines.Add($"1/ΔT {SiValue.Shown(1.0 / Math.Abs(dt), "Hz", 4)}");
                 if (frame != null && trace != null)
                 {
                     double v1 = Oscilloscope.ValueAt(frame, trace, frame.StartTime + Cursors[0] * Scope.SecondsPerDiv);
                     double v2 = Oscilloscope.ValueAt(frame, trace, frame.StartTime + Cursors[1] * Scope.SecondsPerDiv);
-                    lines.Add($"T1: {SiValue.Format(v1, unit, 3)}  T2: {SiValue.Format(v2, unit, 3)}");
+                    lines.Add($"T1: {SiValue.Shown(v1, unit, 3)}  T2: {SiValue.Shown(v2, unit, 3)}");
                 }
             }
             else
@@ -633,8 +633,8 @@ namespace RobotWin.Studio.Simulation
                 dc.DrawText(Label("V1", CursorColor, 10), new Point(plot.Left + 4, y1 - 15));
                 dc.DrawText(Label("V2", CursorColor, 10), new Point(plot.Left + 4, y2 - 15));
                 double v1 = (Cursors[2] - pos) * scale, v2 = (Cursors[3] - pos) * scale;
-                lines.Add($"V1 {SiValue.Format(v1, unit, 3)}  V2 {SiValue.Format(v2, unit, 3)}");
-                lines.Add($"ΔV {SiValue.Format(v1 - v2, unit, 4)}");
+                lines.Add($"V1 {SiValue.Shown(v1, unit, 3)}  V2 {SiValue.Shown(v2, unit, 3)}");
+                lines.Add($"ΔV {SiValue.Shown(v1 - v2, unit, 4)}");
             }
 
             var ft = Label(string.Join("\n", lines), CursorColor, 10.5);
@@ -649,7 +649,7 @@ namespace RobotWin.Studio.Simulation
             if (trace == null) return;
             var m = trace.Measurements;
             string u = trace.Unit;
-            string F(double v, string unit, int d = 3) => double.IsNaN(v) || double.IsInfinity(v) ? "?" : SiValue.Format(v, unit, d);
+            string F(double v, string unit, int d = 3) => double.IsNaN(v) || double.IsInfinity(v) ? "?" : SiValue.Shown(v, unit, d);
             if (trace.FrequencySpan > 0)
             {
                 // [scope-fft] a spectrum's readings: its highest line, and the band it spans
@@ -732,7 +732,7 @@ namespace RobotWin.Studio.Simulation
             int ch = Math.Max(0, Math.Min(Scope.Channels.Count - 1, Scope.DecodeA));
             string? wire = Scope.Channels[ch].Source is ProbeChannel probe && probe.Kind == ProbeKind.Voltage ? probe.Name : null;
             if (wire != null) Shell.CrossProbe.HighlightNet(this, wire);
-            Workspace.Current.Status = $"{Scope.DecodeProtocol} {field.Text} · {SiValue.Format(field.Start, "s")} · {SiValue.Format(field.End - field.Start, "s")}" + (wire != null ? " · " + wire : string.Empty);
+            Workspace.Current.Status = $"{Scope.DecodeProtocol} {field.Text} · {SiValue.Shown(field.Start, "s")} · {SiValue.Shown(field.End - field.Start, "s")}" + (wire != null ? " · " + wire : string.Empty);
             CursorsMoved?.Invoke(this, EventArgs.Empty);
             InvalidateVisual();
             return true;

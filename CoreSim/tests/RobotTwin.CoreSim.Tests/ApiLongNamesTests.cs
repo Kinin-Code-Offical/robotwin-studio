@@ -68,6 +68,22 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>One text where a list goes is a list of it, or refused: it was taken for nothing given, and a parameter that needs another said nothing without it.</summary>
+        [Fact]
+        public void ATextWhereAListGoesIsNotLeftOut()
+        {
+            using var api = new ApiSession();
+            api.Call("world.load", new JsonObject { ["example"] = "sarkac", ["firmware"] = false });
+            string? Refused(string method, JsonObject p) => (string?)Ask(api, method, p)["error"]?["data"]?["param"];
+            Assert.Equal("sensor_mm", Refused("render.frame", new JsonObject { ["sensor_mm"] = "zz" }));
+            Assert.Equal("sensor_mm", Refused("render.frame", new JsonObject { ["sensor_mm"] = "zz", ["focal_mm"] = 50 }));
+            Assert.Equal("sensor_mm", Refused("render.frame", new JsonObject { ["sensor_mm"] = new JsonArray("a", 24), ["focal_mm"] = 50 }));
+            Assert.Equal("layer_objects", Refused("render.frame", new JsonObject { ["layer_objects"] = "zz" }));
+            Assert.Null(Refused("render.frame", new JsonObject { ["sensor_mm"] = new JsonArray(36, 24), ["focal_mm"] = 50, ["width"] = 32, ["height"] = 24 }));
+            api.Call("analysis.run", new JsonObject { ["seconds"] = 0.02 });
+            Assert.Equal("results", Refused("analysis.trust", new JsonObject { ["results"] = "zz" }));
+        }
+
         [Fact]
         public void AFaultInTheStatusSpeaksBothLanguagesLikeItsEvent()
         {

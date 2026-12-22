@@ -581,7 +581,7 @@ namespace RobotWin.Studio.Libraries
                     wrap.Children.Add(new Border
                     {
                         BorderBrush = B("B.Border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(0, 0, 6, 6),
-                        Child = new TextBlock { Text = kv.Key + " = " + kv.Value.ToString("G4", CultureInfo.InvariantCulture), Style = S("Text.Mono"), FontSize = 12 }
+                        Child = new TextBlock { Text = kv.Key + " = " + kv.Value.ToString("G4", CultureInfo.CurrentCulture), Style = S("Text.Mono"), FontSize = 12 }
                     });
                 }
 

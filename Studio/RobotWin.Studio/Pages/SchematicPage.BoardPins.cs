@@ -194,7 +194,7 @@ namespace RobotWin.Studio.Pages
                 string board = kv.Key.Substring(0, dot), pin = kv.Key.Substring(dot + 1);
                 var dev = W.Simulation.BoardPin(board, pin);
                 if (dev == null) continue;
-                kv.Value.Volts.Text = SiValue.Format(dev.Voltage, "V", 3);
+                kv.Value.Volts.Text = SiValue.Shown(dev.Voltage, "V", 3);
                 string mode = dev.Mode switch
                 {
                     PinMode.OutputHigh => "çıkış ",
@@ -205,7 +205,7 @@ namespace RobotWin.Studio.Pages
                 string level = mode + (dev.DigitalValue ? "HIGH" : "LOW");
                 if (dev.PwmActive) level = $"PWM %{dev.PwmDuty * 100:F0}";
                 if (dev.IsFailed) level = "HASARLI";
-                kv.Value.Level.Text = level + (Math.Abs(dev.Current) > 1e-4 ? "  " + SiValue.Format(dev.Current, "A", 3) : string.Empty);
+                kv.Value.Level.Text = level + (Math.Abs(dev.Current) > 1e-4 ? "  " + SiValue.Shown(dev.Current, "A", 3) : string.Empty);
             }
         }
 

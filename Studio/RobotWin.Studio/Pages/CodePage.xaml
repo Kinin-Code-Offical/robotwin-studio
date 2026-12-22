@@ -62,15 +62,7 @@
                     </StackPanel>
                 </DockPanel>
                 <TreeView x:Name="Explorer" BorderThickness="0" Background="Transparent" Margin="4,0,0,6" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                          SelectedItemChanged="OnExplorerPick" MouseRightButtonUp="OnExplorerMenu" AllowDrop="True" Drop="OnExplorerDrop">
-                    <TreeView.Resources>
-                        <!-- The selected file: the theme's soft accent, not the system's white. -->
-                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="{StaticResource C.AccentSoft}"/>
-                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="{StaticResource C.AccentSoft}"/>
-                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="{StaticResource C.Text}"/>
-                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="{StaticResource C.Text}"/>
-                    </TreeView.Resources>
-                </TreeView>
+                          SelectedItemChanged="OnExplorerPick" MouseRightButtonUp="OnExplorerMenu" AllowDrop="True" Drop="OnExplorerDrop"/>
             </DockPanel>
 
             <DockPanel Grid.Column="2">

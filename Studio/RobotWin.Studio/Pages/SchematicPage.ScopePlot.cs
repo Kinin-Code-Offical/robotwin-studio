@@ -52,8 +52,8 @@ namespace RobotWin.Studio.Pages
             if (frame.Math is { } math && math.Values.Length >= frame.Length && W.Simulation.Scope.MathFunction != RobotTwin.CoreSim.Instruments.ScopeMathFunction.Fft
                 && (units.Contains(math.Unit) || units.Count < 2))
                 _scopePlot.Series.Add(new PlotSeries { Name = math.Name, Unit = math.Unit, X = t, Y = math.Values.Take(frame.Length).ToArray(), Color = ScopeView.MathColor, Dashed = true });
-            _scopePlot.XLabel = "t (s) · t₀ = " + SiValue.Format(frame.StartTime, "s");
-            _scopePlot.XTickLabel = v => SiValue.Format(v, "s");
+            _scopePlot.XLabel = "t (s) · t₀ = " + SiValue.Shown(frame.StartTime, "s");
+            _scopePlot.XTickLabel = v => SiValue.Shown(v, "s");
             _scopePlot.View = null;
             _scopePlot.Visibility = Visibility.Visible;
             Scope.Visibility = Visibility.Collapsed;

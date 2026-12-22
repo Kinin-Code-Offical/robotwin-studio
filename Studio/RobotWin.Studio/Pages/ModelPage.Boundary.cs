@@ -22,7 +22,7 @@ namespace RobotWin.Studio.Pages
             while (spec.Heights.Count < spec.Sections.Count) spec.Heights.Add((spec.Heights.Count > 0 ? spec.Heights[^1] : 0) + 20);
             for (int i = 0; i < spec.Sections.Count; i++)
             {
-                Section(string.Format(CultureInfo.InvariantCulture, "Kesit {0}", i + 1), string.Format(CultureInfo.InvariantCulture, "{0:0.##} mm", spec.Heights[i]));
+                Section(string.Format(CultureInfo.CurrentCulture, "Kesit {0}", i + 1), string.Format(CultureInfo.CurrentCulture, "{0:0.##} mm", spec.Heights[i]));
                 ShapeEditor(spec.Sections[i].Outer, false);
             }
 

@@ -74,7 +74,7 @@ namespace RobotWin.Studio.Pages
             string Hz(double logF)
             {
                 double f = Math.Pow(10, logF);
-                return f >= 1e6 ? (f / 1e6).ToString("0.##", CultureInfo.InvariantCulture) + " MHz" : f >= 1e3 ? (f / 1e3).ToString("0.##", CultureInfo.InvariantCulture) + " kHz" : f.ToString("0.##", CultureInfo.InvariantCulture) + " Hz";
+                return f >= 1e6 ? (f / 1e6).ToString("0.##", CultureInfo.CurrentCulture) + " MHz" : f >= 1e3 ? (f / 1e3).ToString("0.##", CultureInfo.CurrentCulture) + " kHz" : f.ToString("0.##", CultureInfo.CurrentCulture) + " Hz";
             }
 
             _acGain = new LinePlot { Title = "Kazanç (dB)", XLabel = "frekans", XTickLabel = Hz, LogX = true };
@@ -202,8 +202,8 @@ namespace RobotWin.Studio.Pages
             _acNoisePlot.Refresh();
             plots.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
             double total = noise.OutputRms;
-            var lines = new List<string> { $"Gürültü: {SiValue.Format(total, "V")} rms" };
-            if (!double.IsNaN(noise.InputRms)) lines.Add($"Girişe göre: {SiValue.Format(noise.InputRms, "V")} rms");
+            var lines = new List<string> { $"Gürültü: {SiValue.Shown(total, "V")} rms" };
+            if (!double.IsNaN(noise.InputRms)) lines.Add($"Girişe göre: {SiValue.Shown(noise.InputRms, "V")} rms");
             foreach (var (part, rms) in noise.PartRms().Take(3))
                 if (total > 0) lines.Add($"{part}: %{100 * rms * rms / (total * total):0}");
             _acResult.Text += "\n" + string.Join("\n", lines);

@@ -200,7 +200,7 @@ namespace RobotWin.Studio.Pages
         {
             if (field == "mass")
                 return double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double kg)
-                    ? (kg * 1000).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " g" : Lang.T("otomatik");
+                    ? (kg * 1000).ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) + " g" : Lang.T("otomatik");
             return value.Length == 0 ? "—" : value == "true" || value == "false" ? Lang.ChoiceText(value) : value;
         }
 

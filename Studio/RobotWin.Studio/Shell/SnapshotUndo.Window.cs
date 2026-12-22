@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace RobotWin.Studio.Shell
@@ -37,6 +38,33 @@ namespace RobotWin.Studio.Shell
             }
 
             return Dialog.Show(window, Lang.T("Kaydedilmemiş değişiklikler"), message, Lang.T("Kaydetmeden kapat"), Lang.T("Vazgeç")) == 0;
+        }
+
+        /// <summary>Undo and redo as two icon buttons, enabled as the history allows.</summary>
+        public static StackPanel Buttons<T>(this SnapshotUndo<T> history) where T : class
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var (icon, tip, redo) in new[] { ("I.Undo", "Geri al (Ctrl+Z)", false), ("I.Redo", "Yinele (Ctrl+Y)", true) })
+            {
+                var glyph = new Theme.Icon { Size = 16 };
+                glyph.SetResourceReference(Theme.Icon.DataProperty, icon);
+                glyph.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextSecondary");
+                var b = new Button { Content = glyph, ToolTip = Lang.T(tip), Margin = new Thickness(0, 0, 4, 0), IsEnabled = false, Opacity = 0.4 };
+                b.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
+                b.Click += (_, _) =>
+                {
+                    if (redo) history.Redo();
+                    else history.Undo();
+                };
+                history.StateChanged += () =>
+                {
+                    b.IsEnabled = redo ? history.CanRedo : history.CanUndo;
+                    b.Opacity = b.IsEnabled ? 1 : 0.4;   // the icon's ink does not follow the button's state
+                };
+                row.Children.Add(b);
+            }
+
+            return row;
         }
     }
 }

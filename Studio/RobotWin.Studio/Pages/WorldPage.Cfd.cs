@@ -289,20 +289,20 @@ namespace RobotWin.Studio.Pages
             foreach (var f in a.Faces.Where(f => f.Kind != FlowFace.Wall))
             {
                 string label = CfdFaces.FirstOrDefault(x => x.Face == f.Face).Label ?? f.Face;
-                rows.Add((label + " · Q", double.IsNaN(f.FlowM3s) ? "–" : SiValue.Format(f.FlowM3s * 1000, "L/s")));
-                rows.Add((label + " · p", double.IsNaN(f.PressurePa) ? "–" : SiValue.Format(f.PressurePa, "Pa")));
+                rows.Add((label + " · Q", double.IsNaN(f.FlowM3s) ? "–" : SiValue.Shown(f.FlowM3s * 1000, "L/s")));
+                rows.Add((label + " · p", double.IsNaN(f.PressurePa) ? "–" : SiValue.Shown(f.PressurePa, "Pa")));
             }
 
-            rows.Add(("Basınç düşümü", double.IsNaN(a.PressureDropPa) ? "–" : SiValue.Format(a.PressureDropPa, "Pa")));
+            rows.Add(("Basınç düşümü", double.IsNaN(a.PressureDropPa) ? "–" : SiValue.Shown(a.PressureDropPa, "Pa")));
             if (!double.IsNaN(a.SheddingHz))
             {
                 // a run followed in time: the vortices' frequency, Strouhal's number and the drop's swing
-                rows.Add(("Kopma frekansı", SiValue.Format(a.SheddingHz, "Hz")));
+                rows.Add(("Kopma frekansı", SiValue.Shown(a.SheddingHz, "Hz")));
                 rows.Add(("Strouhal", a.Strouhal.ToString("0.###", CultureInfo.CurrentCulture)));
-                if (!double.IsNaN(a.DropMean)) rows.Add(("Basınç düşümü (ort. ± yarım salınım)", SiValue.Format(a.DropMean, "Pa") + " ± " + SiValue.Format(a.DropSwing, "Pa")));
+                if (!double.IsNaN(a.DropMean)) rows.Add(("Basınç düşümü (ort. ± yarım salınım)", SiValue.Shown(a.DropMean, "Pa") + " ± " + SiValue.Shown(a.DropSwing, "Pa")));
             }
 
-            rows.Add(("En yüksek hız", SiValue.Format(a.MaxSpeedMs, "m/s")));
+            rows.Add(("En yüksek hız", SiValue.Shown(a.MaxSpeedMs, "m/s")));
             rows.Add(("Reynolds", a.Reynolds.ToString(a.Reynolds >= 100 ? "0" : "0.#", CultureInfo.CurrentCulture)));
             rows.Add(("Hücre", a.CellMm.ToString("0.###", CultureInfo.CurrentCulture) + " mm"));
             Palette.Children.Add(Theme.InfoTable.Build(rows.ToArray()));

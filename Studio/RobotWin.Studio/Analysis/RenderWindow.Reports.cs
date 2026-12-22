@@ -245,7 +245,7 @@ namespace RobotWin.Studio.Analysis
                 new[] { Lang.T("Ortalama Cl"), N(c.MeanCl, "0.###") },
                 new[] { Lang.T("Strouhal sayısı"), N(c.Strouhal, "0.###") },
                 new[] { Lang.T("Reynolds sayısı"), N(c.ReynoldsPhysical, "0") },
-                new[] { Lang.T("Sürükleme kuvveti"), RobotTwin.CoreSim.Design.SiValue.Format(c.DragForce, "N") },
+                new[] { Lang.T("Sürükleme kuvveti"), RobotTwin.CoreSim.Design.SiValue.Shown(c.DragForce, "N") },
                 new[] { Lang.T("Duvardaki y+"), N(c.WallYPlus, "0.#") },
                 new[] { Lang.T("Oturdu mu"), Lang.T(c.Converged ? "Evet" : "Hayır") },
             };
@@ -592,10 +592,10 @@ namespace RobotWin.Studio.Analysis
         {
             legend.AppendLine("Renk: yorulma hasarı (log)");
             if (_fatigueWorst.Damage > 0)
-                legend.AppendLine($"En hasarlı: {_fatigueWorst.Part}, hasar {_fatigueWorst.Damage.ToString("0.##E+0", CultureInfo.InvariantCulture)} ({N(1 / _fatigueWorst.Damage, "0.##E+0")} tekrarda kırılır)");
+                legend.AppendLine($"En hasarlı: {_fatigueWorst.Part}, hasar {_fatigueWorst.Damage.ToString("0.##E+0", CultureInfo.CurrentCulture)} ({N(1 / _fatigueWorst.Damage, "0.##E+0")} tekrarda kırılır)");
             else legend.AppendLine("Hasar yok: yükler yorulma sınırının altında");
             _colorBar.Show("Yorulma hasarı", _fatigueLogHigh - FatigueDecades, _fatigueLogHigh, LinePlot.Heat,
-                v => Math.Pow(10, v).ToString("0.#E+0", CultureInfo.InvariantCulture));
+                v => Math.Pow(10, v).ToString("0.#E+0", CultureInfo.CurrentCulture));
         }
 
         /// <summary>[r-cesit] The moving bodies' paths up to now, thin tubes coloured by speed: one a way gone (at most six).</summary>

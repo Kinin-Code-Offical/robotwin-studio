@@ -267,7 +267,7 @@ namespace RobotWin.Studio.Analysis
             string unit = units.Count >= 1 && (units.Count == 1 || twin) ? units[0] : string.Empty;
             double top = Title.Length > 0 ? 24 : 10, plotH = Math.Max(10, h - top - 46);
             var yTicks = Ticks(y0, y1, Math.Max(2, (int)(plotH / 40))).ToList();
-            double left = Math.Max(64, yTicks.Select(v => T(SiValue.Format(v, unit), text, 11.5).Width).DefaultIfEmpty(0).Max() + 12);
+            double left = Math.Max(64, yTicks.Select(v => T(SiValue.Shown(v, unit), text, 11.5).Width).DefaultIfEmpty(0).Max() + 12);
             var area = new Rect(left, top, Math.Max(10, w - left - 12 - (twin ? 56 : 0)), plotH);
             double X(double v) => area.Left + (v - x0) / (x1 - x0) * area.Width;
             double Y(double v) => area.Bottom - (v - y0) / (y1 - y0) * area.Height;
@@ -277,7 +277,7 @@ namespace RobotWin.Studio.Analysis
             foreach (double v in yTicks)
             {
                 dc.DrawLine(grid, new Point(area.Left, Y(v)), new Point(area.Right, Y(v)));
-                var ft = T(SiValue.Format(v, unit), text, 11.5);
+                var ft = T(SiValue.Shown(v, unit), text, 11.5);
                 dc.DrawText(ft, new Point(area.Left - ft.Width - 6, Y(v) - ft.Height / 2));
             }
 
@@ -285,7 +285,7 @@ namespace RobotWin.Studio.Analysis
             {
                 foreach (double v in Ticks(r0, r1, Math.Max(2, (int)(area.Height / 40))))
                 {
-                    var ft = T(SiValue.Format(v, units[1]), text, 11.5);
+                    var ft = T(SiValue.Shown(v, units[1]), text, 11.5);
                     dc.DrawText(ft, new Point(area.Right + 6, YR(v) - ft.Height / 2));
                 }
             }
@@ -303,7 +303,7 @@ namespace RobotWin.Studio.Analysis
                 }
 
                 dc.DrawLine(grid, new Point(X(v), area.Top), new Point(X(v), area.Bottom));
-                var ft = T(XTickLabel?.Invoke(v) ?? v.ToString("0.###", CultureInfo.InvariantCulture), text, 11.5);
+                var ft = T(XTickLabel?.Invoke(v) ?? v.ToString("0.###", CultureInfo.CurrentCulture), text, 11.5);
                 dc.DrawText(ft, new Point(X(v) - ft.Width / 2, area.Bottom + 4));
             }
 
@@ -350,9 +350,9 @@ namespace RobotWin.Studio.Analysis
             {
                 // [r-grafikler] the cursors' readout, top right of the plot
                 var lines = new List<string>();
-                string F(double v, string u) => SiValue.Format(v, u);
-                string XF(double v) => XTickLabel?.Invoke(v) ?? v.ToString("0.#####", CultureInfo.InvariantCulture);
-                lines.Add(MarkB is double b0 ? $"A {XF(a)} · B {XF(b0)} · Δ {XF(b0 - a)}" + (Math.Abs(b0 - a) > 1e-12 && XLabel.StartsWith("t", StringComparison.Ordinal) ? $" · 1/Δ {SiValue.Format(1 / Math.Abs(b0 - a), "Hz")}" : string.Empty) : $"A {XF(a)}");
+                string F(double v, string u) => SiValue.Shown(v, u);
+                string XF(double v) => XTickLabel?.Invoke(v) ?? v.ToString("0.#####", CultureInfo.CurrentCulture);
+                lines.Add(MarkB is double b0 ? $"A {XF(a)} · B {XF(b0)} · Δ {XF(b0 - a)}" + (Math.Abs(b0 - a) > 1e-12 && XLabel.StartsWith("t", StringComparison.Ordinal) ? $" · 1/Δ {SiValue.Shown(1 / Math.Abs(b0 - a), "Hz")}" : string.Empty) : $"A {XF(a)}");
                 foreach (var s in live.Where(x => !x.Dashed).Take(4))
                 {
                     double ya = ValueAt(s, a);

@@ -92,7 +92,7 @@ namespace RobotWin.Studio.Pages
             {
                 string id = f.ObjectId;
                 r.Problems.Add(new Problem(ProblemsHub.RunFaults, ProblemLevel.Error, Shell.Lang.T(f.AreaName) + " · " + f.Name,
-                    f.Time.ToString("0.000", CultureInfo.InvariantCulture) + " s · " + Shell.Lang.T(f.Message), () =>
+                    f.Time.ToString("0.000", CultureInfo.CurrentCulture) + " s · " + Shell.Lang.T(f.Message), () =>
                 {
                     if (id.Length > 0 && World?.Find(id) != null) Scene.Select(id);
                 }));

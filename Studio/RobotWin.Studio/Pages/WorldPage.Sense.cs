@@ -363,7 +363,7 @@ namespace RobotWin.Studio.Pages
                     bmp.WritePixels(new Int32Rect(0, 0, r.Width, r.Height), r.Bgra, r.Width * 4, 0);
                 }
 
-                info.Text = string.Format(CultureInfo.InvariantCulture, "{0} · {1}×{2} {3} · {4:0.#}/{5:0.#} fps · pozlama {6:0.###} ms · kazanç {7:0.0}× · kare {8}",
+                info.Text = string.Format(CultureInfo.CurrentCulture, "{0} · {1}×{2} {3} · {4:0.#}/{5:0.#} fps · pozlama {6:0.###} ms · kazanç {7:0.0}× · kare {8}",
                     r.Model, r.Width, r.Height, r.Format, r.AchievedFps, r.TargetFps, r.ExposureMs, r.Gain, r.FrameIndex);
             };
             win.Closed += (_, _) => timer.Stop();

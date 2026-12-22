@@ -197,11 +197,11 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         private void CrackResults(PartStudyResult r)
         {
-            string K(double pa) => double.IsNaN(pa) ? "–" : SiValue.Format(pa, "Pa√m");
+            string K(double pa) => double.IsNaN(pa) ? "–" : SiValue.Shown(pa, "Pa√m");
             _study.Children.Add(Overline(Lang.T("Çatlak cephesi")));
             _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(
                 ("K_I", K(r.KI)), ("K_II", K(r.KII)), ("K_III", K(r.KIII)), ("K_eş", K(r.KEquivalent)),
-                ("J", double.IsNaN(r.J) ? "–" : SiValue.Format(r.J, "J/m²")),
+                ("J", double.IsNaN(r.J) ? "–" : SiValue.Shown(r.J, "J/m²")),
                 ("K_IC", K(r.Toughness)),
                 ("K_IC / K_eş", double.IsNaN(r.CrackSafety) ? "–" : r.CrackSafety.ToString("0.##", CultureInfo.CurrentCulture)),
                 ("Cephe", r.CrackFrontMm.ToString("0.##", CultureInfo.CurrentCulture) + " mm")));

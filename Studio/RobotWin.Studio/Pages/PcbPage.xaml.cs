@@ -394,7 +394,7 @@ namespace RobotWin.Studio.Pages
             BoardPanel.Children.Add(_selectionHost);
 
             BoardPanel.Children.Add(Overline("Kart"));
-            BoardPanel.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Bakır katman", board.LayerCount.ToString(CultureInfo.InvariantCulture)), ("Kalınlık", $"{board.Stackup.Thickness:0.##} mm"),
+            BoardPanel.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Bakır katman", board.LayerCount.ToString(CultureInfo.CurrentCulture)), ("Kalınlık", $"{board.Stackup.Thickness:0.##} mm"),
                 ("Dış bakır", $"{BoardStackup.UmToOz(board.Rules.CopperThicknessUm):0.#} oz"), ("Kör/gömülü via", board.Stackup.AllowBlindBuriedVias ? "izinli" : null)));
             BoardPanel.Children.Add(Buttons(Button("Kart ayarları…", OnBoardSetup), Button("İstatistikler…", OnStatistics, tip: "Parçalar")));
             bool polygon = board.Outline.Count >= 3;
@@ -923,7 +923,7 @@ namespace RobotWin.Studio.Pages
         private void PairsSection(BoardDocument board)
         {
             var lengths = NetLengths.Measure(board);
-            static string F1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);   // lengths to a tenth of a millimetre
+            static string F1(double v) => v.ToString("0.0", CultureInfo.CurrentCulture);   // lengths to a tenth of a millimetre
             string L(string net) => lengths.TryGetValue(net, out var l) ? F1(l) : "—";
             ClassesPanel.Children.Add(Overline("Fark çiftleri"));
             ClassesPanel.Children.Add(Tip("Birlikte, aynı aralıkla ve aynı uzunlukta gitmesi gereken iki hat (USB D+/D−, CAN H/L). DRC uzunluk farkını ve yan yana gidişi denetler.", 0));

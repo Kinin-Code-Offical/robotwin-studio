@@ -266,9 +266,9 @@ namespace RobotWin.Studio.Analysis
         private static string FieldTitle(int what) => what == FieldTemperature ? "Sıcaklık" : what == FieldStress ? "Gerilme (von Mises)" : "Buhar yoğunluğu";
 
         private static string FieldText(int what, double v) =>
-            what == FieldTemperature ? v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " °C"
-            : what == FieldStress ? SiValue.Format(v, "Pa")
-            : SiValue.Format(v, "kg/m³");
+            what == FieldTemperature ? v.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) + " °C"
+            : what == FieldStress ? SiValue.Shown(v, "Pa")
+            : SiValue.Shown(v, "kg/m³");
 
         /// <summary>The scale the mode shows now when it shows this field (the thermal camera's, the stress view's), else null.</summary>
         private (double, double, Func<double, Color>)? ShownScale(int what)

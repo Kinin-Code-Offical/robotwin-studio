@@ -2449,7 +2449,7 @@ namespace RobotWin.Studio.World
             if (Session != null && Session.State != Simulation.SimState.Stopped)
             {
                 double v = Session.Voltage(new CableEnd { ObjectId = o.Id, Pin = pin });
-                if (!double.IsNaN(v)) text += "  ·  " + RobotTwin.CoreSim.Design.SiValue.Format(v, "V");
+                if (!double.IsNaN(v)) text += "  ·  " + RobotTwin.CoreSim.Design.SiValue.Shown(v, "V");
             }
 
             int wired = World!.Cables.Count(c => (c.A.ObjectId == o.Id && c.A.Pin == pin) || (c.B.ObjectId == o.Id && c.B.Pin == pin));

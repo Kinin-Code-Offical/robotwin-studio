@@ -101,15 +101,15 @@ namespace RobotWin.Studio.Pages
         {
             string loss = "verim %" + (eta * 100).ToString("0", CultureInfo.InvariantCulture);
             if (c.Kind == WorldCoupling.Cam)   // [cam] its lift, not a ratio
-                return "Kalkış " + c.SizeA.ToString("0.##", CultureInfo.InvariantCulture) + " mm · tur başına " + Math.Max(1, Math.Round(c.SizeB)).ToString("0", CultureInfo.InvariantCulture) + " tepe · " + loss;
+                return "Kalkış " + c.SizeA.ToString("0.##", CultureInfo.CurrentCulture) + " mm · tur başına " + Math.Max(1, Math.Round(c.SizeB)).ToString("0", CultureInfo.InvariantCulture) + " tepe · " + loss;
             if (!WorldCoupling.Linear(a.Kind, b.Kind))
             {
                 double r = c.Ratio(a.Kind, b.Kind) ?? 0;
-                return "Hız oranı ×" + Math.Abs(r).ToString("0.###", CultureInfo.InvariantCulture) + " · " + (r < 0 ? "ters yönde" : "aynı yönde") + " · " + loss;
+                return "Hız oranı ×" + Math.Abs(r).ToString("0.###", CultureInfo.CurrentCulture) + " · " + (r < 0 ? "ters yönde" : "aynı yönde") + " · " + loss;
             }
 
             double perTurn = c.Kind == WorldCoupling.Screw ? c.SizeA : Math.PI * c.SizeA;
-            string travel = perTurn.ToString("0.##", CultureInfo.InvariantCulture) + " mm/tur · " + loss;
+            string travel = perTurn.ToString("0.##", CultureInfo.CurrentCulture) + " mm/tur · " + loss;
             if (c.Kind != WorldCoupling.Screw) return travel;
             return travel + " · " + (eta <= 0.5 ? "kendini kilitler: yük mili geri çeviremez" : "yük mili geri çevirebilir");
         }
@@ -240,9 +240,9 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(NumberField("Yatak delik çapı (mm)", j.BearingBore > 0 ? j.BearingBore : spec.Bore, v => Edit("Yatak değişti", () => joint.BearingBore = v), 1, 500, "0.#"));
             if (hinge && spec.Id is "bronze" or "plastic" or "pin") FitRow(joint, j.BearingBore > 0 ? j.BearingBore : spec.Bore);
             double perNewton = Bearings.LoadFriction(j);
-            string drag = hinge ? (perNewton * 100 * 1000).ToString("0.##", CultureInfo.InvariantCulture) + " N·mm" : (perNewton * 100).ToString("0.##", CultureInfo.InvariantCulture) + " N";
+            string drag = hinge ? (perNewton * 100 * 1000).ToString("0.##", CultureInfo.CurrentCulture) + " N·mm" : (perNewton * 100).ToString("0.##", CultureInfo.CurrentCulture) + " N";
             Inspector.Children.Add(Tip(spec.Note));
-            Inspector.Children.Add(Note("μ = " + spec.Mu.ToString("0.####", CultureInfo.InvariantCulture) + " · 100 N yükte " + drag + " sürtünme"));
+            Inspector.Children.Add(Note("μ = " + spec.Mu.ToString("0.####", CultureInfo.CurrentCulture) + " · 100 N yükte " + drag + " sürtünme"));
         }
 
         /// <summary>
@@ -293,16 +293,16 @@ namespace RobotWin.Studio.Pages
                     if (a == null || b == null || ph.CouplingState(c.Id) is not { } s) continue;
                     double speed = c.JointA == j.Id ? s.SpeedA : s.SpeedB;
                     string pace = j.Kind == WorldJointKind.Hinge ? $"{speed * 30 / Math.PI:0} rpm" : $"{speed * 1000:0.0} mm/s";
-                    lines.Add($"{c.Title(a.Kind, b.Kind)} yükü: {SiValue.Format(Math.Abs(s.Load), b.Kind == WorldJointKind.Hinge ? "N·m" : "N")} · {pace}");
+                    lines.Add($"{c.Title(a.Kind, b.Kind)} yükü: {SiValue.Shown(Math.Abs(s.Load), b.Kind == WorldJointKind.Hinge ? "N·m" : "N")} · {pace}");
                 }
 
                 if (j.Bearing != null && ph.BearingState(j.Id) is { } drag)   // [bearing]
-                    lines.Add("Yatak sürtünmesi: " + SiValue.Format(drag, j.Kind == WorldJointKind.Hinge ? "N·m" : "N"));
+                    lines.Add("Yatak sürtünmesi: " + SiValue.Shown(drag, j.Kind == WorldJointKind.Hinge ? "N·m" : "N"));
                 if (j.Sprung && ph.SpringState(j.Id) is { } sp)   // [spring]
                 {
                     lines.Add(j.Kind == WorldJointKind.Hinge
-                        ? $"Yay torku: {SiValue.Format(Math.Abs(sp.Load), "N·m")} · {sp.Position:0.0}°"
-                        : $"Yay kuvveti: {SiValue.Format(Math.Abs(sp.Load), "N")} · {sp.Position * 1000:0.0} mm");
+                        ? $"Yay torku: {SiValue.Shown(Math.Abs(sp.Load), "N·m")} · {sp.Position:0.0}°"
+                        : $"Yay kuvveti: {SiValue.Shown(Math.Abs(sp.Load), "N")} · {sp.Position * 1000:0.0} mm");
                 }
             }
         }

@@ -43,7 +43,12 @@ namespace RobotTwin.CoreSim.Automation
             if (p == null || p.Count == 0) return null;
             if (!replaying)
                 foreach (var x in schema.Params)
-                    if (p.TryGetPropertyValue(x.Name, out var value) && value != null) CheckValue(x, value, x.Name);
+                {
+                    if (!p.TryGetPropertyValue(x.Name, out var value) || value == null) continue;
+                    CheckValue(x, value, x.Name);
+                    // one name where a list is told is a list of it: a method that reads lists alone took "zz" for nothing given
+                    if (x.Kinds.Count == 1 && x.Kinds[0] == "array" && value is JsonValue one && one.TryGetValue(out string? text)) p[x.Name] = new JsonArray(text);
+                }
             if (schema.Open) return null;
             List<string>? warnings = null;
             foreach (var kv in p)

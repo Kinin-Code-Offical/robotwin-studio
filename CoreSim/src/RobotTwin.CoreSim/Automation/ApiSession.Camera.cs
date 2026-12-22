@@ -134,13 +134,17 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The lens's angle across: fov_deg, or a focal length on a sensor (mm, 36 × 24 unless given).</summary>
         private static double? FovOf(JsonObject? p)
         {
-            if (J.Num(p, "focal_mm", 0.1, 10000) is not { } focal) return J.Num(p, "fov_deg", 5, 170);
+            if (J.Num(p, "focal_mm", 0.1, 10000) is not { } focal)
+            {
+                if (J.Get(p, "sensor_mm") != null) throw ApiException.BadParam("sensor_mm", "what a focal length is on: goes with focal_mm");
+                return J.Num(p, "fov_deg", 5, 170);
+            }
+
             double sensor = 36;
             if (J.Get(p, "sensor_mm") is JsonArray s)
             {
-                if (s.Count != 2) throw ApiException.BadParam("sensor_mm", "expected [width, height] (mm)");
-                sensor = (double)s[0]!;
-                if (!(sensor > 0)) throw ApiException.BadParam("sensor_mm", "must be above 0");
+                if (s.Count != 2 || !J.TryNumber(s[0], out sensor) || !J.TryNumber(s[1], out double high)) throw ApiException.BadParam("sensor_mm", "expected [width, height] (mm)");
+                if (!(sensor > 0 && high > 0)) throw ApiException.BadParam("sensor_mm", "must be above 0");
             }
 
             return 2 * Math.Atan(sensor / (2 * focal)) * 180 / Math.PI;

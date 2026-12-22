@@ -140,7 +140,8 @@ namespace RobotTwin.CoreSim.Tests
 
             // filtered by code: nothing that is not asked for
             lines.Clear();
-            Ok(s, "events.subscribe", "{\"codes\":[\"no-such-code\"]}", push);
+            Assert.Equal("unknown_event", (string)Request(s, "events.subscribe", "{\"codes\":[\"no-such-code\"]}", push)["error"]!["data"]!["reason"]!);
+            Ok(s, "events.subscribe", "{\"codes\":[\"wire_melted\"]}", push);
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0.3,0,0.5],\"name\":\"Kutu2\"}]}");
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":60}");
             Assert.Empty(lines);

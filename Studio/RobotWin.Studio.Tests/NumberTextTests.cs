@@ -37,4 +37,27 @@ public class NumberTextTests
     [InlineData("4k7", 4700, "4k7")]
     [InlineData("1000/3", 1000.0 / 3, "333.333333")]
     public void WhatIsKeptIsWhatTheCircuitReads(string typed, double value, string kept) => Assert.Equal(kept, NumberText.Quantity(typed, value));
+
+    /// <summary>[ondalik] A value with its unit: the language's separator on the screen, a point in what is written to a file.</summary>
+    [Theory]
+    [InlineData(3.3, "V", "3,3 V", "3.3 V")]
+    [InlineData(0.0047, "A", "4,7 mA", "4.7 mA")]
+    [InlineData(-0.5, "dB", "-0,5 dB", "-0.5 dB")]
+    [InlineData(12, "V", "12 V", "12 V")]
+    public void AValueWithItsUnitIsShownInTheLanguagesDecimals(double value, string unit, string turkish, string kept)
+    {
+        var was = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = RobotTwin.CoreSim.Formats.TextCulture.Turkish;
+            Assert.Equal(turkish, RobotTwin.CoreSim.Design.SiValue.Shown(value, unit));
+            Assert.Equal(kept, RobotTwin.CoreSim.Design.SiValue.Format(value, unit));
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            Assert.Equal(kept, RobotTwin.CoreSim.Design.SiValue.Shown(value, unit));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = was;
+        }
+    }
 }

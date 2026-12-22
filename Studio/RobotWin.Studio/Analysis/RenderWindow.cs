@@ -337,7 +337,7 @@ namespace RobotWin.Studio.Analysis
         private void BuildSettings(StackPanel left, double duration)
         {
             left.Children.Add(new TextBlock { Text = "Render", FontSize = 18 });
-            _duration.Text = duration.ToString("0.###", CultureInfo.InvariantCulture);
+            _duration.Text = duration.ToString("0.###", CultureInfo.CurrentCulture);
             var record = new StackPanel();
             record.Children.Add(Row("Süre (s)", _duration));
             foreach (var a in new[] { AccuracyPreset.Auto, AccuracyPreset.Fast, AccuracyPreset.Standard, AccuracyPreset.Fine, AccuracyPreset.Reference })
@@ -652,7 +652,7 @@ namespace RobotWin.Studio.Analysis
             leftSide.Children.Add(Transport("I.Step", "Sonraki kare (→)", () => Seek(_t + Frame())));
             leftSide.Children.Add(Transport("I.SkipEnd", "Sona (End)", () => Seek(_result?.Channels.Duration ?? 0)));
             leftSide.Children.Add(IconToggle(_loop, "I.Loop"));
-            foreach (var x in new[] { 0.05, 0.1, 0.25, 0.5, 1.0, 2.0 }) _speed.Items.Add(new ComboBoxItem { Content = "×" + x.ToString("0.##", CultureInfo.InvariantCulture), Tag = x });
+            foreach (var x in new[] { 0.05, 0.1, 0.25, 0.5, 1.0, 2.0 }) _speed.Items.Add(new ComboBoxItem { Content = "×" + x.ToString("0.##", CultureInfo.CurrentCulture), Tag = x });
             _speed.SelectedIndex = 3;
             _speed.Width = 64;
             _speed.Margin = new Thickness(8, 0, 0, 0);
@@ -825,7 +825,7 @@ namespace RobotWin.Studio.Analysis
 
         private string StressText(double pa)
         {
-            if (AutoUnit) return SiValue.Format(pa, "Pa");
+            if (AutoUnit) return SiValue.Shown(pa, "Pa");
             var (f, u) = StressUnit();
             return Fmt(pa / f) + " " + u;
         }
@@ -834,7 +834,7 @@ namespace RobotWin.Studio.Analysis
         {
             double a = Math.Abs(v);
             string format = a >= 100 ? "0" : a >= 10 ? "0.#" : a >= 1 ? "0.##" : "0.###";
-            return v.ToString(format, CultureInfo.InvariantCulture);
+            return v.ToString(format, CultureInfo.CurrentCulture);
         }
 
         private static bool TryNumber(TextBox box, out double v) => RobotWin.Studio.Theme.NumberCheck.TryTake(box, out v);   // [k10-k14]
@@ -845,7 +845,7 @@ namespace RobotWin.Studio.Analysis
         /// <summary>[r-alanlar] The stress bar: over the yield, or the range with the log and the threshold.</summary>
         private void ShowStressBar(bool yield, double low, double high, bool fixedRange, double thr)
         {
-            if (yield) _colorBar.Show("von Mises / akma sınırı", 0, 1, BarPalette(LinePlot.Heat, 0, 1, double.NaN), v => v.ToString("0.##", CultureInfo.InvariantCulture), LogScale ? "logaritmik" : string.Empty, f => ValueAt(f, 0, 1));
+            if (yield) _colorBar.Show("von Mises / akma sınırı", 0, 1, BarPalette(LinePlot.Heat, 0, 1, double.NaN), v => v.ToString("0.##", CultureInfo.CurrentCulture), LogScale ? "logaritmik" : string.Empty, f => ValueAt(f, 0, 1));
             else _colorBar.Show("von Mises gerilmesi", low, high, BarPalette(LinePlot.Heat, low, high, thr), StressText, ScaleNote(fixedRange, thr, StressText), f => ValueAt(f, low, high));
         }
 
@@ -1253,7 +1253,7 @@ namespace RobotWin.Studio.Analysis
             _accuracy.SelectedItem = _accuracy.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is AccuracyPreset a && a == accuracy);
 
         private static string StepCheckLine(StepCheck sc) => sc.Chosen ? ChosenStepLine(sc) :
-            Shell.Lang.T($"Zaman adımı: ilk {sc.Seconds:0.#} s yarım adımla ({SiValue.Format(sc.HalfStep, "s")}) yeniden: konum en çok {sc.PositionM * 1000:0.###} mm farklı")
+            Shell.Lang.T($"Zaman adımı: ilk {sc.Seconds:0.#} s yarım adımla ({SiValue.Shown(sc.HalfStep, "s")}) yeniden: konum en çok {sc.PositionM * 1000:0.###} mm farklı")
             + (sc.PositionObject != null ? $" ({sc.PositionObject})" : string.Empty) + MostChanged(sc.WorstChannel, sc.WorstRelative) + " — "
             + Shell.Lang.T(sc.WorstRelative > 0.10 ? "adıma duyarlı: daha yüksek doğrulukla render alın" : sc.WorstRelative > 0.02 ? "adıma az duyarlı" : "adımdan bağımsız sayılır");
 
@@ -1263,7 +1263,7 @@ namespace RobotWin.Studio.Analysis
 
         /// <summary>[hf-render] The step the render chose, and what is left between it and the coarser one it was held against.</summary>
         private static string ChosenStepLine(StepCheck sc) =>
-            Shell.Lang.T($"Zaman adımı: {SiValue.Format(sc.Step, "s")} seçildi, {SiValue.Format(sc.HalfStep, "s")} ile karşılaştırıldı · konum farkı {sc.PositionM * 1000:0.###} mm")
+            Shell.Lang.T($"Zaman adımı: {SiValue.Shown(sc.Step, "s")} seçildi, {SiValue.Shown(sc.HalfStep, "s")} ile karşılaştırıldı · konum farkı {sc.PositionM * 1000:0.###} mm")
             + (sc.LoadObject != null ? " · " + Shell.Lang.T($"en büyük yük farkı %{sc.LoadRelative * 100:0.#} ({sc.LoadObject})") : string.Empty)
             + (sc.Settled ? string.Empty : " — " + Shell.Lang.T("adımla yakınsamıyor"));
 
@@ -1299,8 +1299,8 @@ namespace RobotWin.Studio.Analysis
                         ? new TextBlock { Text = st.Name + " — " + string.Join(" ", st.Notes.Select(Shell.Lang.T)), TextWrapping = TextWrapping.Wrap }
                         : new TextBlock
                         {
-                            Text = broke is { } at ? $"{st.Name} · {st.Material}\nt = {breaking?.Time ?? at:0.000} s'de kırıldı" + (breaking is { Value: > 0 } ? $": kesitte {SiValue.Format(breaking.Value, "Pa")}" : string.Empty) + $"\nkırılmadan önce en çok σ = {SiValue.Format(crit.MaxVonMises, "Pa")}" :
-                                   $"{st.Name} · {st.Material}\nen kötü an t = {crit.Time:0.000} s: σ = {SiValue.Format(crit.MaxVonMises, "Pa")}, emniyet {crit.MinSafetyFactor:0.#}"
+                            Text = broke is { } at ? $"{st.Name} · {st.Material}\nt = {breaking?.Time ?? at:0.000} s'de kırıldı" + (breaking is { Value: > 0 } ? $": kesitte {SiValue.Shown(breaking.Value, "Pa")}" : string.Empty) + $"\nkırılmadan önce en çok σ = {SiValue.Shown(crit.MaxVonMises, "Pa")}" :
+                                   $"{st.Name} · {st.Material}\nen kötü an t = {crit.Time:0.000} s: σ = {SiValue.Shown(crit.MaxVonMises, "Pa")}, emniyet {crit.MinSafetyFactor:0.#}"
                                    + (crit.MinSafetyFactor < 1 ? "  — AKAR / KIRILIR" : crit.MinSafetyFactor < 2 ? "  — sınırda" : string.Empty)
                                    + (double.IsFinite(st.MeshChange) ? $"\nağ yakınsaması: %{st.MeshChange * 100:0.#} " + (!st.MeshSettled ? "(ağla yakınsamıyor)" : st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)") : string.Empty),
                             Foreground = broke != null || crit.MinSafetyFactor < 1 ? Brushes.OrangeRed : crit.MinSafetyFactor < 2 ? Brushes.Orange : Foreground,
@@ -1721,14 +1721,14 @@ namespace RobotWin.Studio.Analysis
             }
 
             var top = now.OrderByDescending(kv => kv.Value).Take(3)
-                .Select(kv => (_world.Cables.FirstOrDefault(x => x.Id == kv.Key) is { } cb ? CableName(cb) : kv.Key) + " " + SiValue.Format(kv.Value, "A"));
+                .Select(kv => (_world.Cables.FirstOrDefault(x => x.Id == kv.Key) is { } cb ? CableName(cb) : kv.Key) + " " + SiValue.Shown(kv.Value, "A"));
             // [r-alanlar] the run's, this frame's or the fixed range; log; the threshold
             var (low, high, fixedRange) = FieldRange(0, peak, 0, now.Values.DefaultIfEmpty(0).Max(), 1);
             double thr = Threshold(1);
             _fieldShown = (low, high, 1);
-            legend.AppendLine($"Kablolar akımla renkli: koyu mavi {SiValue.Format(low, "A")}, kırmızı {SiValue.Format(high, "A")}; en yüklü: " + string.Join(", ", top));
+            legend.AppendLine($"Kablolar akımla renkli: koyu mavi {SiValue.Shown(low, "A")}, kırmızı {SiValue.Shown(high, "A")}; en yüklü: " + string.Join(", ", top));
             Color Paint(double x) => LinePlot.Heat(0.08 + 0.92 * x);
-            if (now.Count > 0) _colorBar.Show("Kablo akımı", low, high, BarPalette(Paint, low, high, thr), v => SiValue.Format(v, "A"), ScaleNote(fixedRange, thr, v => SiValue.Format(v, "A")), f => ValueAt(f, low, high));
+            if (now.Count > 0) _colorBar.Show("Kablo akımı", low, high, BarPalette(Paint, low, high, thr), v => SiValue.Shown(v, "A"), ScaleNote(fixedRange, thr, v => SiValue.Shown(v, "A")), f => ValueAt(f, low, high));
             return c => now.TryGetValue(c.Id, out double a) ? (Frac(a, low, high, thr) is var f && double.IsNaN(f) ? Neutral : Paint(f)) : (Color?)null;
         }
 
@@ -1752,7 +1752,7 @@ namespace RobotWin.Studio.Analysis
             var (low, high, fixedRange) = FieldRange(0, peak, 0, now.Values.DefaultIfEmpty(0).Max(), 1);
             double thr = Threshold(1);
             _fieldShown = (low, high, 1);
-            string Text(double v) => unit == "V" ? SiValue.Format(v, "V") : v.ToString(v >= 10 ? "0.#" : "0.###", CultureInfo.CurrentCulture) + " " + unit;
+            string Text(double v) => unit == "V" ? SiValue.Shown(v, "V") : v.ToString(v >= 10 ? "0.#" : "0.###", CultureInfo.CurrentCulture) + " " + unit;
             Color Paint(double x) => LinePlot.Heat(0.08 + 0.92 * x);
             if (now.Count > 0) _colorBar.Show(title, low, high, BarPalette(Paint, low, high, thr), Text, ScaleNote(fixedRange, thr, Text), f => ValueAt(f, low, high));
             return c => now.TryGetValue(c.Id, out double a) ? (Frac(a, low, high, thr) is var f && double.IsNaN(f) ? Neutral : Paint(f)) : (Color?)null;
@@ -1831,7 +1831,7 @@ namespace RobotWin.Studio.Analysis
                 tints[kv.Key] = Color.FromRgb((byte)(h.R * k), (byte)(h.G * k), (byte)(h.B * k));
             }
 
-            var hot = power.OrderByDescending(kv => kv.Value).Take(3).Select(kv => (_world.Find(kv.Key)?.Name ?? kv.Key) + " " + SiValue.Format(kv.Value, "W"));
+            var hot = power.OrderByDescending(kv => kv.Value).Take(3).Select(kv => (_world.Find(kv.Key)?.Name ?? kv.Key) + " " + SiValue.Shown(kv.Value, "W"));
             legend.AppendLine("Parçalar harcadığı elektrik gücüyle parlıyor; en çok: " + string.Join(", ", hot));
             return tints;
         }
@@ -1940,7 +1940,7 @@ namespace RobotWin.Studio.Analysis
                 }
             }
 
-            if (n > 0) legend.AppendLine($"Oklar: temas (turuncu) ve eklem (camgöbeği) kuvvetleri, en uzun = {SiValue.Format(_forceMax, "N")}");
+            if (n > 0) legend.AppendLine($"Oklar: temas (turuncu) ve eklem (camgöbeği) kuvvetleri, en uzun = {SiValue.Shown(_forceMax, "N")}");
         }
 
         private void AirOverlay(Model3DGroup g, double t, StringBuilder legend)
@@ -1987,7 +1987,7 @@ namespace RobotWin.Studio.Analysis
                 g.Children.Add(Arrow(centre, centre + a.Force.Normalized() * 0.08, Color.FromRgb(0xA8, 0x55, 0xF7), 0.0025));
             }
 
-            legend.AppendLine($"Rüzgâr tüneli (t = {a.Time:0.00} s): {a.Speed:0.##} m/s hava, montaja kuvvet {SiValue.Format(a.Force.Length, "N")}, Cd {a.MeanCd:0.00} (mor ok); akım çizgileri: mavi yavaşlayan, sarı serbest akış, kırmızı hızlanan hava. Dünyada bu hava yoktur.");
+            legend.AppendLine($"Rüzgâr tüneli (t = {a.Time:0.00} s): {a.Speed:0.##} m/s hava, montaja kuvvet {SiValue.Shown(a.Force.Length, "N")}, Cd {a.MeanCd:0.00} (mor ok); akım çizgileri: mavi yavaşlayan, sarı serbest akış, kırmızı hızlanan hava. Dünyada bu hava yoktur.");
         }
 
         /// <summary>
@@ -2054,7 +2054,7 @@ namespace RobotWin.Studio.Analysis
             mat.Children.Add(new DiffuseMaterial(HeatBrush));
             mat.Children.Add(new EmissiveMaterial(HeatBrush) { Color = Color.FromRgb(170, 170, 170) });
             g.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
-            legend.AppendLine($"Hava (t = {a.Time:0.00} s): {n} parçacık · en hızlı {vmax:0.##} m/s · kuvvet {SiValue.Format(a.Force.Length, "N")}");
+            legend.AppendLine($"Hava (t = {a.Time:0.00} s): {n} parçacık · en hızlı {vmax:0.##} m/s · kuvvet {SiValue.Shown(a.Force.Length, "N")}");
         }
 
         /// <summary>A thin tube along a streamline (x, y, z, speed per point), texture u = speed / max for the heat colours.</summary>
@@ -2174,13 +2174,13 @@ namespace RobotWin.Studio.Analysis
         {
             // The settings column shows what the opened render was computed with, not this window's defaults.
             var s = r.Settings;
-            _duration.Text = s.Duration.ToString("0.###", CultureInfo.InvariantCulture);
+            _duration.Text = s.Duration.ToString("0.###", CultureInfo.CurrentCulture);
             Pick(r.StepCheck is { Chosen: true } ? AccuracyPreset.Auto : s.Accuracy);
             _aero.IsChecked = s.Aero;
             _tunnel.IsChecked = s.AeroTunnel;
-            _aeroSpeed.Text = s.AeroSpeed.ToString("0.##", CultureInfo.InvariantCulture);
-            _aeroDir.Text = s.AeroDirectionDeg.ToString("0.#", CultureInfo.InvariantCulture);
-            _aeroElev.Text = s.AeroElevationDeg.ToString("0.#", CultureInfo.InvariantCulture);
+            _aeroSpeed.Text = s.AeroSpeed.ToString("0.##", CultureInfo.CurrentCulture);
+            _aeroDir.Text = s.AeroDirectionDeg.ToString("0.#", CultureInfo.CurrentCulture);
+            _aeroElev.Text = s.AeroElevationDeg.ToString("0.#", CultureInfo.CurrentCulture);
             _thermal.IsChecked = s.Thermal;
             _meshCheck.IsChecked = s.StressMeshCheck;
             _modal.IsChecked = s.StressModal;

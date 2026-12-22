@@ -49,7 +49,7 @@ namespace RobotWin.Studio.Pages
             DiagHeader.Text = errors + warnings > 0 ? $"Arıza tespiti ({errors + warnings})" : "Arıza tespiti";
             DiagSummary.Text = list.Count == 0
                 ? (W.Simulation.IsActive ? "Sorun bulunmadı: tüm parçalar sınırları içinde." : "Yapısal sorun bulunmadı. Değer sınırlarını görmek için simülasyonu çalıştırın.")
-                : $"{errors} hata · {warnings} uyarı · {list.Count - errors - warnings} bilgi" + (W.Simulation.IsActive ? $" · t = {SiValue.Format(W.Simulation.Time, "s")}" : " · statik analiz");
+                : $"{errors} hata · {warnings} uyarı · {list.Count - errors - warnings} bilgi" + (W.Simulation.IsActive ? $" · t = {SiValue.Shown(W.Simulation.Time, "s")}" : " · statik analiz");
             foreach (var d in list) DiagList.Children.Add(DiagnosisCard(d));
         }
 

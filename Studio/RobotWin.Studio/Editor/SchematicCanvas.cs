@@ -871,7 +871,7 @@ namespace RobotWin.Studio.Editor
 
             if ((unit == "Ω" || unit == "F" || unit == "H" || unit == "V" || unit == "A") && SiValue.TryParse(raw, out double v))
             {
-                return SiValue.Format(v, unit).Replace(" ", string.Empty);
+                return SiValue.Shown(v, unit).Replace(" ", string.Empty);
             }
 
             return raw;
@@ -932,7 +932,7 @@ namespace RobotWin.Studio.Editor
                 double v = Sim.NetVoltage(net);
                 if (!double.IsNaN(v))
                 {
-                    var vt = Text(SiValue.Format(v, "V"), 10.5, TextColor, false, true);
+                    var vt = Text(SiValue.Shown(v, "V"), 10.5, TextColor, false, true);
                     DrawPill(dc, left ? new Point(r.Left - vt.Width - 16, r.Top + 1) : new Point(r.Right + 4, r.Top + 1), vt, PanelColor);
                 }
             }
@@ -1246,7 +1246,7 @@ namespace RobotWin.Studio.Editor
                 int idx = Doc.Wires.IndexOf(wire);
                 string? net = idx >= 0 && idx < netlist.WireNets.Count ? netlist.WireNets[idx] : null;
                 if (net == null) return null;
-                return $"{net}\n{SiValue.Format(Sim.NetVoltage(net), "V", 4)}\nTıkla: osiloskoba ekle";
+                return $"{net}\n{SiValue.Shown(Sim.NetVoltage(net), "V", 4)}\nTıkla: osiloskoba ekle";
             }
 
             if (_hover is SchematicPart part)
@@ -1257,7 +1257,7 @@ namespace RobotWin.Studio.Editor
                 var lines = new List<string> { part.RefDes + "  " + (Lib.Find(part.PartId)?.Name ?? string.Empty) };
                 void Add(string label, double value, string unit)
                 {
-                    if (!double.IsNaN(value)) lines.Add($"{label,-3} {SiValue.Format(value, unit, 4)}");
+                    if (!double.IsNaN(value)) lines.Add($"{label,-3} {SiValue.Shown(value, unit, 4)}");
                 }
 
                 switch (d)
@@ -1311,7 +1311,7 @@ namespace RobotWin.Studio.Editor
                 if (!double.IsNaN(temp) && tmax > 60 && temp > 60 && !d.IsFailed) lines.Add($"Isınma: sınırın %{Math.Max(0, (temp - 25) / (tmax - 25)) * 100:F0}'i");
                 if (Sim.Compiled != null && Sim.Compiled.ToleranceDraws.TryGetValue(part.RefDes, out var draws))
                 {
-                    foreach (var draw in draws.Take(2)) lines.Add($"Gerçek {draw.Label.ToLowerInvariant()}: {SiValue.Format(draw.Actual, draw.Unit, 4)} ({draw.DeviationPercent:+0.0;-0.0} %)".Replace(',', '.'));
+                    foreach (var draw in draws.Take(2)) lines.Add($"Gerçek {draw.Label.ToLowerInvariant()}: {SiValue.Shown(draw.Actual, draw.Unit, 4)} ({draw.DeviationPercent:+0.0;-0.0} %)".Replace(',', '.'));
                 }
 
                 if (Lib.Find(part.PartId)?.Symbol == SymbolKind.Board)

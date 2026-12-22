@@ -311,12 +311,12 @@ namespace RobotWin.Studio.Shell
                 }
 
                 Cell(grid, row, 1, r.Parts.ToString(CultureInfo.InvariantCulture), false);
-                string power = SiValue.Format(r.SupplyW, "W");
+                string power = SiValue.Shown(r.SupplyW, "W");
                 if (i > 0 && baseline > 1e-9) power += " (" + Lang.Percent((r.SupplyW / baseline - 1) * 100, "+0;−0;0") + ")";
                 Cell(grid, row, 2, power, false);
-                Cell(grid, row, 3, SiValue.Format(r.PeakSupplyW, "W"), false);
-                Cell(grid, row, 4, r.ChargeMah.ToString("0.###", CultureInfo.InvariantCulture) + " mAh", false);   // as the SI values beside it
-                Cell(grid, row, 5, r.Hottest == null ? "—" : $"{r.Hottest} {r.HottestC.ToString("0.0", CultureInfo.InvariantCulture)} °C", false);
+                Cell(grid, row, 3, SiValue.Shown(r.PeakSupplyW, "W"), false);
+                Cell(grid, row, 4, r.ChargeMah.ToString("0.###", CultureInfo.CurrentCulture) + " mAh", false);   // as the SI values beside it
+                Cell(grid, row, 5, r.Hottest == null ? "—" : $"{r.Hottest} {r.HottestC.ToString("0.0", CultureInfo.CurrentCulture)} °C", false);
                 if (code)
                 {
                     // what each board printed last, so the alternatives' behaviour can be told apart too

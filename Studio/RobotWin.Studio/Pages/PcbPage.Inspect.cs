@@ -28,7 +28,7 @@ namespace RobotWin.Studio.Pages
         private void OnStatistics(object sender, RoutedEventArgs e)
         {
             var st = BoardStatistics.Of(Board);
-            var c = CultureInfo.InvariantCulture;
+            var c = CultureInfo.CurrentCulture;
             string F(double v, string f = "0.##") => v.ToString(f, c);
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock { Text = "Kart istatistikleri", Style = S("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });

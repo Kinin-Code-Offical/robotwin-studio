@@ -67,7 +67,7 @@ namespace RobotWin.Studio.Analysis
         private void AddSlot(AnalysisResult r)
         {
             _slotNumber++;
-            var inv = CultureInfo.InvariantCulture;
+            var inv = CultureInfo.CurrentCulture;
             string what = r.Settings.Duration.ToString("0.##", inv) + " s";
             var slot = new Slot { Result = r, Short = "#" + _slotNumber, Label = Shell.Lang.T($"Yuva {_slotNumber} · {DateTime.Now:HH:mm} · {what}") };
             _slots.Add(slot);

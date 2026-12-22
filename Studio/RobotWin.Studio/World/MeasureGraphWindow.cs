@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using RobotTwin.CoreSim.Automation;
 using RobotWin.Studio.Analysis;
+using RobotWin.Studio.Shell;
 
 namespace RobotWin.Studio.World
 {
@@ -22,7 +23,8 @@ namespace RobotWin.Studio.World
     /// </summary>
     internal sealed class MeasureGraphWindow : Window
     {
-        private readonly MeasureGraph _graph;
+        private MeasureGraph _graph;
+        private readonly SnapshotUndo<MeasureGraph> _history;   // [dugum-geri-al]
         private readonly List<string> _sources;
         private readonly Func<MeasureGraph, MeasureResult>? _trial;
         private readonly NodeCanvas _canvas = new NodeCanvas();
@@ -90,10 +92,27 @@ namespace RobotWin.Studio.World
             ["hysteresis"] = "Histerezis", ["how"] = "Özet", ["what"] = "Ne", ["min_hz"] = "En düşük frekans (Hz)", ["name"] = "Ad", ["accept"] = "Kabul ölçütü",
         };
 
-        public MeasureGraphWindow(Window owner, MeasureGraph graph, List<string> sources, Func<MeasureGraph, MeasureResult>? trial, string title)
+        public MeasureGraphWindow(Window? owner, MeasureGraph graph, List<string> sources, Func<MeasureGraph, MeasureResult>? trial, string title)
         {
             Owner = owner;
             _graph = graph.Copy();
+            _history = new SnapshotUndo<MeasureGraph>(() => _graph.Copy(), g =>
+            {
+                _graph = g.Copy();
+                if (_canvas.Selected is { } picked && _graph.Node(picked) == null) _canvas.Select(null);
+                ShowGraph();
+            });
+            _history.Keys(this);
+            Closing += (_, e) =>
+            {
+                if (DialogResult == true) return;
+                Keyboard.ClearFocus();   // what is being typed in a setting counts
+                if (!_history.MayClose(this, "Ölçüm grafiği", _ok!.IsEnabled ? "Uygula" : null, () =>
+                {
+                    DialogResult = true;
+                    return true;
+                })) e.Cancel = true;
+            };
             _sources = sources;
             _trial = trial;
             Title = T("Ölçüm grafiği") + " — " + title;
@@ -116,6 +135,7 @@ namespace RobotWin.Studio.World
             fit.Click += (_, _) => _canvas.FitAll();
             _try = new Button { Content = T("Dene"), Style = R<Style>("Btn.Ghost"), IsEnabled = trial != null, ToolTip = T("Deneyi bir kez çalıştırır ve her bağın değerini üstüne yazar") };
             _try.Click += async (_, _) => await TryAsync();
+            bar.Children.Add(_history.Buttons());
             bar.Children.Add(add);
             bar.Children.Add(fit);
             bar.Children.Add(_try);
@@ -168,11 +188,10 @@ namespace RobotWin.Studio.World
             };
             _canvas.Moved += (id, x, y) =>
             {
-                if (_graph.Node(id) is { } n)
-                {
-                    n.X = x;
-                    n.Y = y;
-                }
+                if (_graph.Node(id) is not { } n || (n.X == x && n.Y == y)) return;
+                n.X = x;
+                n.Y = y;
+                _history.Changed();
             };
             _canvas.DeleteRequested += id =>
             {
@@ -189,7 +208,7 @@ namespace RobotWin.Studio.World
                 _canvas.FitAll();
                 _canvas.Focus();
             };
-            Changed();
+            ShowGraph();
         }
 
         /// <summary>The graph as it was left, when the window was closed with Tamam.</summary>
@@ -220,7 +239,7 @@ namespace RobotWin.Studio.World
                     string v = n.Param(s);
                     if (v.Length == 0) continue;
                     item.Lines.Add(s == "source" || s == "name" ? v : s == "op" ? (ChoiceLabels.TryGetValue(v, out var l) ? l : v)
-                        : LineLabels.TryGetValue(s, out var head) ? string.Format(CultureInfo.InvariantCulture, T(head), v) : v);
+                        : LineLabels.TryGetValue(s, out var head) ? string.Format(CultureInfo.InvariantCulture, T(head), Theme.NumberText.Shown(v)) : v);
                 }
 
                 if (_result != null && n.Kind == "criterion" && _result.Criteria.FirstOrDefault(c => c.Node == n.Id) is { Node: not null } c && c.Holds is bool holds)
@@ -248,8 +267,14 @@ namespace RobotWin.Studio.World
             _ => T(kind.Label)
         };
 
-        /// <summary>Something changed: the canvas, the settings, the problems, the old values (they were the old graph's).</summary>
         private void Changed()
+        {
+            _history.Changed();
+            ShowGraph();
+        }
+
+        /// <summary>The graph is another than what is shown: the canvas, the settings, the problems, the old values (they were the old graph's).</summary>
+        private void ShowGraph()
         {
             _result = null;
             Rebuild();
@@ -305,12 +330,12 @@ namespace RobotWin.Studio.World
                 }
                 else
                 {
-                    var box = new TextBox { Text = n.Param(s), Margin = new Thickness(0, 0, 0, 10),
+                    var box = new TextBox { Text = Theme.NumberText.Shown(n.Param(s)), Margin = new Thickness(0, 0, 0, 10),
                         ToolTip = s == "accept" ? T("Kabul ölçütü") : null };
-                    box.LostKeyboardFocus += (_, _) => Set(n, setting, box.Text.Trim());
+                    box.LostKeyboardFocus += (_, _) => Set(n, setting, Theme.NumberText.Stored(box.Text));
                     box.KeyDown += (_, e) =>
                     {
-                        if (e.Key == Key.Enter) Set(n, setting, box.Text.Trim());
+                        if (e.Key == Key.Enter) Set(n, setting, Theme.NumberText.Stored(box.Text));
                     };
                     _settings.Children.Add(box);
                 }
@@ -330,7 +355,8 @@ namespace RobotWin.Studio.World
         {
             if (n.Param(key) == value) return;
             n.Params[key] = value;
-            Dispatcher.BeginInvoke(new Action(Changed));   // after the box that changed has let go of its events
+            _history.Changed();
+            Dispatcher.BeginInvoke(new Action(ShowGraph));   // after the box that changed has let go of its events
         }
 
         /// <summary>The add menu at <paramref name="at"/> (the canvas's own coordinates): type to narrow it, Enter or a click adds.</summary>
@@ -373,6 +399,22 @@ namespace RobotWin.Studio.World
             {
                 _try.IsEnabled = true;
             }
+        }
+
+        /// <summary>[dugum-geri-al] For the self-test: a node deleted with its links comes back by undo, goes by redo.</summary>
+        internal bool UndoHolds()
+        {
+            int nodes = _graph.Nodes.Count, links = _graph.Links.Count;
+            string id = _graph.Links[0].To;
+            _canvas.Select(id);
+            _graph.Remove(id);
+            _canvas.Select(null);
+            Changed();
+            bool gone = _graph.Nodes.Count == nodes - 1 && _graph.Links.Count < links && _history.Dirty;
+            _history.Undo();
+            bool back = _graph.Nodes.Count == nodes && _graph.Links.Count == links && _canvas.Nodes.Count == nodes && _canvas.Links.Count == links && !_history.Dirty;
+            _history.Redo();
+            return gone && back && _graph.Node(id) == null && _canvas.Nodes.Count == nodes - 1;
         }
 
         /// <summary>For the picture: the graph tried and its criterion picked.</summary>

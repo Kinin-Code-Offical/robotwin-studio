@@ -234,8 +234,8 @@ namespace RobotWin.Studio.Pcb
         private double SnapFrom(double v, double origin) => GridSize > 0 ? Math.Round(origin + Math.Round((v - origin) / GridSize) * GridSize, 6) : v;
 
         public string Length(double mm) => UseMil
-            ? (mm / 0.0254).ToString("0.#", CultureInfo.InvariantCulture) + " mil"
-            : mm.ToString("0.###", CultureInfo.InvariantCulture) + " mm";
+            ? (mm / 0.0254).ToString("0.#", CultureInfo.CurrentCulture) + " mil"
+            : mm.ToString("0.###", CultureInfo.CurrentCulture) + " mm";
 
         public void Fit()
         {

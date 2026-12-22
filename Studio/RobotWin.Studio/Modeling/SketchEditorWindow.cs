@@ -140,7 +140,7 @@ namespace RobotWin.Studio.Modeling
 
             // Left: the tools.
             var left = new StackPanel { Width = 150, Margin = new Thickness(0, 0, 12, 0) };
-            var undoRow = UndoButtons(_history);
+            var undoRow = Shell.SnapshotUndoWindow.Buttons(_history);
             undoRow.Margin = new Thickness(0, 0, 0, 10);
             left.Children.Add(undoRow);
             left.Children.Add(new TextBlock { Text = "Çizim", Style = R<Style>("Text.Overline"), Margin = new Thickness(0, 0, 0, 6) });
@@ -832,33 +832,6 @@ namespace RobotWin.Studio.Modeling
             }
 
             Refresh();
-        }
-
-        /// <summary>[k4-k5] Undo and redo as two icon buttons, enabled as the history allows.</summary>
-        private static StackPanel UndoButtons<T>(Shell.SnapshotUndo<T> history) where T : class
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var (icon, tip, redo) in new[] { ("I.Undo", "Geri al (Ctrl+Z)", false), ("I.Redo", "Yinele (Ctrl+Y)", true) })
-            {
-                var glyph = new Theme.Icon { Size = 16 };
-                glyph.SetResourceReference(Theme.Icon.DataProperty, icon);
-                glyph.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextSecondary");
-                var b = new Button { Content = glyph, ToolTip = Shell.Lang.T(tip), Margin = new Thickness(0, 0, 4, 0), IsEnabled = false, Opacity = 0.4 };
-                b.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
-                b.Click += (_, _) =>
-                {
-                    if (redo) history.Redo();
-                    else history.Undo();
-                };
-                history.StateChanged += () =>
-                {
-                    b.IsEnabled = redo ? history.CanRedo : history.CanUndo;
-                    b.Opacity = b.IsEnabled ? 1 : 0.4;   // the icon's ink does not follow the button's state
-                };
-                row.Children.Add(b);
-            }
-
-            return row;
         }
 
         private void Refresh()

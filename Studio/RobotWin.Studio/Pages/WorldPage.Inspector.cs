@@ -348,7 +348,7 @@ namespace RobotWin.Studio.Pages
                 if (v > 0) o.Parameters[MassTypedKey] = "true";
                 else o.Parameters.Remove(MassTypedKey);
             }), 0, 1e6, "0.#"));
-            Inspector.Children.Add(Note("Otomatik kütle: " + EstimateMass(world, o, typed: false).ToString("0.#", CultureInfo.InvariantCulture) + " g"));
+            Inspector.Children.Add(Note("Otomatik kütle: " + EstimateMass(world, o, typed: false).ToString("0.#", CultureInfo.CurrentCulture) + " g"));
             RigidbodyFields(o);   // [d10-3] the collision shape against the model is in there too   // [rigidbody] damping and frozen axes (Pages/WorldPage.Rigidbody.cs)
 
             if (o.Kind == WorldObjectKind.Body)
@@ -496,7 +496,7 @@ namespace RobotWin.Studio.Pages
                 case WorldObjectKind.Empty:
                     return "Boş nesne · " + (World?.MountedOn(o.Id).Count ?? 0) + " alt nesne";   // [empty]
                 default:
-                    return ReadyKind(o) ?? DriveKind(o) ?? "Mekanik · " + o.Shape + " · " + Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name);   // [objs] [drive]
+                    return ReadyKind(o) ?? DriveKind(o) ?? "Mekanik · " + Shell.ShapeNames.Of(o.Shape) + " · " + Lang.T(RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For(o.Material).Name);   // [objs] [drive]
             }
         }
 
@@ -847,10 +847,10 @@ namespace RobotWin.Studio.Pages
                 double drop = CableDrop(c);
                 // [baglantilar] while it runs, the current the cable carries (its drop over its resistance)
                 double ohm = drop > 0 ? _session.CableElectrical(c).Resistance : 0;
-                string current = ohm > 1e-9 ? $" · akım {SiValue.Format(drop / ohm, "A")}" : string.Empty;
+                string current = ohm > 1e-9 ? $" · akım {SiValue.Shown(drop / ohm, "A")}" : string.Empty;
                 sp.Children.Add(InfoTable(("Kesit", $"AWG {c.Awg:0}"), ("Uzunluk", $"{len * 100:0} cm"), ("Uçlar arası", $"{span * 100:0} cm"),
-                    ("Direnç", $"{WorldCable.Resistance(c.Awg, len) * 1000:0.#} mΩ"), ("Düşüm", drop > 0 ? SiValue.Format(drop, "V") : null),
-                    ("Akım", drop > 0 && ohm > 1e-9 ? SiValue.Format(drop / ohm, "A") : null), ("En çok", $"{WorldCable.Ampacity(c.Awg):0.#} A")));
+                    ("Direnç", $"{WorldCable.Resistance(c.Awg, len) * 1000:0.#} mΩ"), ("Düşüm", drop > 0 ? SiValue.Shown(drop, "V") : null),
+                    ("Akım", drop > 0 && ohm > 1e-9 ? SiValue.Shown(drop / ohm, "A") : null), ("En çok", $"{WorldCable.Ampacity(c.Awg):0.#} A")));
                 sp.Children.Add(new TextBlock { Text = verdict, Style = (Style)FindResource("Text.Caption"), Foreground = bad ? DangerBrush : (Brush)FindResource("B.TextSecondary") });
                 // [baglantilar] a click on the row shows the cable in the scene
                 string cableId = c.Id;
@@ -951,8 +951,8 @@ namespace RobotWin.Studio.Pages
             {
                 // [urdf] A mimic joint follows its master: it has no target of its own.
                 var master = World?.Joints.FirstOrDefault(x => x.Id == j.MimicOf);
-                string factor = j.MimicFactor is { } f ? $" × {f.ToString("0.###", CultureInfo.InvariantCulture)}" : string.Empty;
-                string offset = j.MimicOffset != 0 ? $" + {(j.MimicOffset * (hinge ? 180 / Math.PI : 1000)).ToString("0.##", CultureInfo.InvariantCulture)} {(hinge ? "°" : "mm")}" : string.Empty;
+                string factor = j.MimicFactor is { } f ? $" × {f.ToString("0.###", CultureInfo.CurrentCulture)}" : string.Empty;
+                string offset = j.MimicOffset != 0 ? $" + {(j.MimicOffset * (hinge ? 180 / Math.PI : 1000)).ToString("0.##", CultureInfo.CurrentCulture)} {(hinge ? "°" : "mm")}" : string.Empty;
                 Inspector.Children.Add(Note("İzlediği eklem: " + (master?.RosName ?? j.MimicOf) + factor + offset));
                 return;
             }
@@ -964,7 +964,7 @@ namespace RobotWin.Studio.Pages
                 Edit("Motor hedefi değişti", () => j.DriveTarget = value);
                 _session.Physics?.SetJointTarget(j.Id, value);   // a running world: at once
             }, min, max, "0.#"));
-            string force = j.DriveForce > 0 ? j.DriveForce.ToString("0.#", CultureInfo.InvariantCulture) + (hinge ? " N·m" : " N") : (hinge ? "10 N·m" : "200 N");
+            string force = j.DriveForce > 0 ? j.DriveForce.ToString("0.#", CultureInfo.CurrentCulture) + (hinge ? " N·m" : " N") : (hinge ? "10 N·m" : "200 N");
             Inspector.Children.Add(new TextBlock
             {
                 Text = "Tork sınırı " + force + (min > double.MinValue ? $" · aralık {min:0.#} … {max:0.#} {unit}" : string.Empty),
@@ -1008,7 +1008,7 @@ namespace RobotWin.Studio.Pages
                     ? $"Gövde sıcaklığı: {tb:0.0} °C · {mat.Name}: {ph.MaterialStateOf(o.Id)} (sertlik %{stiff:0})"
                     : $"Gövde sıcaklığı: {tb:0.0} °C · {mat.Name}: {ph.MaterialStateOf(o.Id)} (sertlik %{stiff:0}, camsı geçiş {mat.GlassTransition:0} °C)");
                 double q = ph.HeatOf(o.Id);
-                if (q > 0.001) lines.Add($"Üretilen ısı   : {SiValue.Format(q, "W")}");
+                if (q > 0.001) lines.Add($"Üretilen ısı   : {SiValue.Shown(q, "W")}");
             }
             if (_session.FaultOf(o.Id) is { } fault) lines.Add($"DURUM          : ARIZALI · {fault.AreaName}: {fault.Message}");   // [u8]
             if (o.Kind == WorldObjectKind.Component)
@@ -1019,7 +1019,7 @@ namespace RobotWin.Studio.Pages
                     switch (d)
                     {
                         case Servo s:
-                            lines.Add($"Servo açısı    : {s.AngleDeg:0.0}° (hedef {(double.IsNaN(s.TargetAngleDeg) ? "—" : s.TargetAngleDeg.ToString("0.0", CultureInfo.InvariantCulture) + "°")})");
+                            lines.Add($"Servo açısı    : {s.AngleDeg:0.0}° (hedef {(double.IsNaN(s.TargetAngleDeg) ? "—" : s.TargetAngleDeg.ToString("0.0", CultureInfo.CurrentCulture) + "°")})");
                             lines.Add($"Darbe          : {s.PulseWidth * 1e6:0} µs · akım {s.SupplyCurrent * 1000:0} mA");
                             break;
                         case DcMotor m:
@@ -1036,7 +1036,7 @@ namespace RobotWin.Studio.Pages
             foreach (var pin in Scene.PinsOf(o.Id).Take(16))
             {
                 double v = _session.Voltage(new CableEnd { ObjectId = o.Id, Pin = pin.Pin });
-                if (!double.IsNaN(v)) lines.Add($"{pin.Pin,-14} : {SiValue.Format(v, "V")}");
+                if (!double.IsNaN(v)) lines.Add($"{pin.Pin,-14} : {SiValue.Shown(v, "V")}");
             }
 
             _live.Text = Shell.Lang.T(string.Join("\n", lines));   // [lang] line by line

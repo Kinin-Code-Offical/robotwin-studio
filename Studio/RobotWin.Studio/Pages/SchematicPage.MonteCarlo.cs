@@ -130,8 +130,8 @@ namespace RobotWin.Studio.Pages
                 double spread = result.Max - result.Min;
                 McStats.Text = ok == 0
                     ? string.Empty
-                    : $"{options.Net} · {MonteCarlo.MetricName(options.Metric)}   nominal {SiValue.Format(result.Nominal, "V", 4)}   ortalama {SiValue.Format(result.Mean, "V", 4)}   σ {SiValue.Format(result.StdDev, "V", 3)}\n" +
-                      $"en düşük {SiValue.Format(result.Min, "V", 4)} (koşu {result.MinRun})   en yüksek {SiValue.Format(result.Max, "V", 4)} (koşu {result.MaxRun})   yayılım {SiValue.Format(spread, "V", 3)}" +
+                    : $"{options.Net} · {MonteCarlo.MetricName(options.Metric)}   nominal {SiValue.Shown(result.Nominal, "V", 4)}   ortalama {SiValue.Shown(result.Mean, "V", 4)}   σ {SiValue.Shown(result.StdDev, "V", 3)}\n" +
+                      $"en düşük {SiValue.Shown(result.Min, "V", 4)} (koşu {result.MinRun})   en yüksek {SiValue.Shown(result.Max, "V", 4)} (koşu {result.MaxRun})   yayılım {SiValue.Shown(spread, "V", 3)}" +
                       (Math.Abs(result.Nominal) > 1e-12 ? $" ({spread / Math.Abs(result.Nominal) * 100:0.0} %)".Replace(',', '.') : string.Empty);
             }
 

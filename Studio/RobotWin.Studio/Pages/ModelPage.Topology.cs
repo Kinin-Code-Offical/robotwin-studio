@@ -62,8 +62,8 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(
                 ("Hacim oranı", Lang.Percent(r.TopologyVolume * 100)),
                 ("Yineleme", r.Compliance.Length.ToString(CultureInfo.CurrentCulture)),
-                ("Uyum, ilk", SiValue.Format(first, "J")),
-                ("Uyum, son", SiValue.Format(last, "J"))));
+                ("Uyum, ilk", SiValue.Shown(first, "J")),
+                ("Uyum, son", SiValue.Shown(last, "J"))));
             if (r.Compliance.Length > 2)
             {
                 var plot = new LinePlot { Height = 150, Margin = new Thickness(0, 6, 0, 4), Title = Lang.T("Uyum"), XLabel = Lang.T("yineleme") };

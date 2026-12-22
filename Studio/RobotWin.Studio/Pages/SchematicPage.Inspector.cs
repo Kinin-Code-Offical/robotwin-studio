@@ -279,11 +279,11 @@ namespace RobotWin.Studio.Pages
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.1, GridUnitType.Star) });
                     row.Children.Add(new TextBlock { Text = $"{label} ({unit})", Style = (Style)FindResource("Text.Body"), VerticalAlignment = VerticalAlignment.Center });
-                    var box = new TextBox { Text = get().ToString("0.###", CultureInfo.InvariantCulture) };
+                    var box = new TextBox { Text = get().ToString("0.###", CultureInfo.CurrentCulture) };
                     var check = NumberCheck.Attach(box, unit, 0);   // [k10-k14] refused with the reason, not ignored
                     Commit(box, v =>
                     {
-                        if (v.Trim() == get().ToString("0.###", CultureInfo.InvariantCulture)) return;
+                        if (v.Trim() == get().ToString("0.###", CultureInfo.CurrentCulture)) return;
                         var r = check.Take();
                         if (r.Ok)
                         {
@@ -291,7 +291,7 @@ namespace RobotWin.Studio.Pages
                             W.Simulation.Simulator?.NotifyDiscontinuity();
                         }
 
-                        check.SetQuietly(get().ToString("0.###", CultureInfo.InvariantCulture));
+                        check.SetQuietly(get().ToString("0.###", CultureInfo.CurrentCulture));
                     });
                     Grid.SetColumn(box, 1);
                     row.Children.Add(box);
@@ -499,7 +499,7 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(new TextBlock { Text = d.Label, Style = (Style)FindResource("Text.Body"), VerticalAlignment = VerticalAlignment.Center });
                 var value = new TextBlock
                 {
-                    Text = SiValue.Format(d.Actual, d.Unit, 4) + "  " + d.DeviationPercent.ToString("+0.00;-0.00", CultureInfo.InvariantCulture) + " %",
+                    Text = SiValue.Shown(d.Actual, d.Unit, 4) + "  " + d.DeviationPercent.ToString("+0.00;-0.00", CultureInfo.CurrentCulture) + " %",
                     FontFamily = (FontFamily)FindResource("F.Mono"),
                     FontSize = 12,
                     Foreground = (Brush)FindResource(Math.Abs(d.DeviationPercent) > 10 ? "B.Warning" : "B.Text")
@@ -509,7 +509,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(row);
                 Inspector.Children.Add(new TextBlock
                 {
-                    Text = $"nominal {SiValue.Format(d.Nominal, d.Unit, 4)} · {d.Note}",
+                    Text = $"nominal {SiValue.Shown(d.Nominal, d.Unit, 4)} · {d.Note}",
                     Style = (Style)FindResource("Text.Caption"),
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 8)

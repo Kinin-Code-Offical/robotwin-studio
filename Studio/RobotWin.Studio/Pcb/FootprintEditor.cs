@@ -569,7 +569,7 @@ namespace RobotWin.Studio.Pcb
             // Toolbar
             var bar = new Border { BorderBrush = B("B.Border"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(10, 6, 10, 6) };
             var tools = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-            var undoRow = UndoButtons(_history);
+            var undoRow = RobotWin.Studio.Shell.SnapshotUndoWindow.Buttons(_history);
             undoRow.Margin = new Thickness(0, 0, 10, 0);
             tools.Children.Add(undoRow);
             void Tool(FootprintTool t, string text, string tip)
@@ -594,7 +594,7 @@ namespace RobotWin.Studio.Pcb
             Tool(FootprintTool.Text, "Yazı", "Serigrafi yazısı ekle");
             tools.Children.Add(new Border { Width = 1, Height = 20, Background = B("B.Border"), Margin = new Thickness(8, 0, 8, 0) });
             tools.Children.Add(new TextBlock { Text = "Izgara", Style = S("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-            var grid = Combo(new[] { 0.01, 0.05, 0.1, 0.25, 0.5, 0.635, 1.27 }, 0.05, v => { _canvas.Grid = v; _canvas.InvalidateVisual(); }, v => v.ToString("0.###", CultureInfo.InvariantCulture) + " mm");
+            var grid = Combo(new[] { 0.01, 0.05, 0.1, 0.25, 0.5, 0.635, 1.27 }, 0.05, v => { _canvas.Grid = v; _canvas.InvalidateVisual(); }, v => v.ToString("0.###", CultureInfo.CurrentCulture) + " mm");
             grid.Width = 90;
             tools.Children.Add(grid);
             var fitCourt = new Button { Content = "Courtyard'ı sığdır", Style = S("Btn"), Margin = new Thickness(8, 0, 0, 0), ToolTip = null };
@@ -891,33 +891,6 @@ namespace RobotWin.Studio.Pcb
         {
             _canvas.InvalidateVisual();
             _history.Changed();
-        }
-
-        /// <summary>[k4-k5] Undo and redo as two icon buttons, enabled as the history allows.</summary>
-        private static StackPanel UndoButtons<T>(RobotWin.Studio.Shell.SnapshotUndo<T> history) where T : class
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (var (icon, tip, redo) in new[] { ("I.Undo", "Geri al (Ctrl+Z)", false), ("I.Redo", "Yinele (Ctrl+Y)", true) })
-            {
-                var glyph = new RobotWin.Studio.Theme.Icon { Size = 16 };
-                glyph.SetResourceReference(RobotWin.Studio.Theme.Icon.DataProperty, icon);
-                glyph.SetResourceReference(RobotWin.Studio.Theme.Icon.ForegroundProperty, "B.TextSecondary");
-                var b = new Button { Content = glyph, ToolTip = RobotWin.Studio.Shell.Lang.T(tip), Margin = new Thickness(0, 0, 4, 0), IsEnabled = false, Opacity = 0.4 };
-                b.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
-                b.Click += (_, _) =>
-                {
-                    if (redo) history.Redo();
-                    else history.Undo();
-                };
-                history.StateChanged += () =>
-                {
-                    b.IsEnabled = redo ? history.CanRedo : history.CanUndo;
-                    b.Opacity = b.IsEnabled ? 1 : 0.4;   // the icon's ink does not follow the button's state
-                };
-                row.Children.Add(b);
-            }
-
-            return row;
         }
 
         /// <summary>For snapshots: select the first pad so the property panel is populated.</summary>

@@ -176,7 +176,7 @@ namespace RobotWin.Studio.Pages
                 var supplierBox = Edit(source.Supplier, 6, (s, v) => s.Supplier = v);
                 supplierBox.ToolTip = null;
                 Edit(source.SupplierPn, 7, (s, v) => s.SupplierPn = v);
-                Edit(source.UnitPrice > 0 ? source.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture) : string.Empty, 8,
+                Edit(source.UnitPrice > 0 ? source.UnitPrice.ToString("0.####", CultureInfo.CurrentCulture) : string.Empty, 8,
                     (s, v) => s.UnitPrice = RobotTwin.CoreSim.Design.NumberInput.Read(v, string.Empty, 0) is { Ok: true } p ? p.Value : 0, number: true);
                 Edit(source.MinimumOrder > 1 ? source.MinimumOrder.ToString(CultureInfo.InvariantCulture) : string.Empty, 9,
                     (s, v) => s.MinimumOrder = RobotTwin.CoreSim.Design.NumberInput.Read(v, string.Empty, 1, 1e9, whole: true) is { Ok: true } m ? (int)m.Value : 1, number: true, whole: true);
