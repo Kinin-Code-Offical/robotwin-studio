@@ -14,12 +14,12 @@ namespace RobotTwin.CoreSim.Automation
             {
                 int nelx = J.Int(p, "nelx") ?? 60, nely = J.Int(p, "nely") ?? 20, nelz = J.Int(p, "nelz") ?? 1;
                 if (nelz > 1) return Topology3D(p, nelx, nely, nelz);
-                if (nelx < 2 || nely < 2 || nelx * nely > 40000) throw ApiException.BadParam("nelx", "2 × 2 to 40000 elements");
+                if (nelx < 2 || nely < 2 || (long)nelx * nely > 40000) throw ApiException.BadParam("nelx", "2 × 2 to 40000 elements");
                 double volume = J.Num(p, "volume", 0.5);
                 if (!(volume > 0 && volume < 1)) throw ApiException.BadParam("volume", "between 0 and 1");
                 string filter = J.Str(p, "filter") ?? "sensitivity";
                 if (filter != "sensitivity" && filter != "density") throw ApiException.BadParam("filter", "sensitivity or density");
-                var simp = new Simp2D(nelx, nely, volume, J.Num(p, "penalty", 3), J.Num(p, "radius", 2.4), filter == "density");
+                var simp = new Simp2D(nelx, nely, volume, J.Num(p, "penalty", 1, 10) ?? 3, FilterRadius(p, r => Math.PI * r * r * nelx * nely), filter == "density");
                 if (J.Str(p, "preset") is { } preset)
                 {
                     if (preset != "mbb") throw ApiException.BadParam("preset", "mbb");
@@ -47,7 +47,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 if (simp.Force.All(f => f == 0)) throw ApiException.BadParam("loads", "a load, or preset mbb");
                 if (simp.Fixed.Count(f => f) < 3) throw ApiException.BadParam("supports", "enough supports to hold it still (three degrees of freedom at least)");
-                simp.Optimise(0.01, J.Int(p, "max_iterations") ?? 500);
+                simp.Optimise(0.01, J.Int(p, "max_iterations", 1, 10000) ?? 500);
                 var rows = new JsonArray();
                 for (int y = 0; y < nely; y++)
                     for (int x = 0; x < nelx; x++) rows.Add(Math.Round(simp.Physical[x * nely + y], 4));
@@ -58,13 +58,13 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[topoloji] analysis.topology on a box (Simp3D): the API's y counts down from the top, the solver's up from the bottom.</summary>
         private JsonObject Topology3D(JsonObject p, int nelx, int nely, int nelz)
         {
-            if (nelx < 2 || nely < 2 || nelz < 2 || nelx * nely * nelz > 20000) throw ApiException.BadParam("nelz", "2 × 2 × 2 to 20000 elements");
+            if (nelx < 2 || nely < 2 || nelz < 2 || Math.Max(nelx, Math.Max(nely, nelz)) > 20000 || (long)nelx * nely * nelz > 20000) throw ApiException.BadParam("nelz", "2 × 2 × 2 to 20000 elements");
             if ((nely + 1) * (nelz + 1) > 300) throw ApiException.BadParam("nelz", "nely and nelz small enough for (nely + 1)·(nelz + 1) ≤ 300 (x the long side)");
             double volume = J.Num(p, "volume", 0.5);
             if (!(volume > 0 && volume < 1)) throw ApiException.BadParam("volume", "between 0 and 1");
             string filter = J.Str(p, "filter") ?? "sensitivity";
             if (filter != "sensitivity" && filter != "density") throw ApiException.BadParam("filter", "sensitivity or density");
-            var simp = new Simp3D(nelx, nely, nelz, volume, J.Num(p, "penalty", 3), J.Num(p, "radius", 2.4), filter == "density");
+            var simp = new Simp3D(nelx, nely, nelz, volume, J.Num(p, "penalty", 1, 10) ?? 3, FilterRadius(p, r => 4.0 / 3 * Math.PI * r * r * r * nelx * nely * nelz), filter == "density");
             if (J.Str(p, "preset") is { } preset)
             {
                 if (preset != "mbb") throw ApiException.BadParam("preset", "mbb");
@@ -111,12 +111,19 @@ namespace RobotTwin.CoreSim.Automation
 
             if (simp.Force.All(f => f == 0)) throw ApiException.BadParam("loads", "a load, or preset mbb");
             if (simp.Fixed.Count(f => f) < 6) throw ApiException.BadParam("supports", "enough supports to hold it still (six degrees of freedom at least)");
-            simp.Optimise(0.01, J.Int(p, "max_iterations") ?? 200);
+            simp.Optimise(0.01, J.Int(p, "max_iterations", 1, 10000) ?? 200);
             var cells = new JsonArray();
             for (int z = 0; z < nelz; z++)
                 for (int y = nely - 1; y >= 0; y--)
                     for (int x = 0; x < nelx; x++) cells.Add(Math.Round(simp.Physical[simp.Element(x, y, z)], 4));
             return new JsonObject { ["compliance"] = J.N(simp.Compliance), ["iterations"] = simp.Iterations, ["volume"] = J.N(simp.Physical.Average()), ["densities"] = cells };
+        }
+
+        /// <summary>[api-sinir] The filter's reach in elements: every element holds those within it, so a wide one on a fine mesh fills the memory.</summary>
+        private static double FilterRadius(JsonObject? p, Func<double, double> pairs)
+        {
+            double r = J.Num(p, "radius", 0.1, 1000) ?? 2.4;
+            return pairs(r) <= 5e7 ? r : throw ApiException.BadParam("radius", "too wide for this many elements");
         }
     }
 }

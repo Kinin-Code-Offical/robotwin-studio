@@ -59,7 +59,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             int runs = J.Int(p, "runs") ?? 1000;
-            int steps = J.Int(p, "steps") ?? (J.Num(p, "seconds", 1e-6, 1e5) is { } sec ? (int)Math.Ceiling(sec / world.Step) : throw ApiException.BadParam("seconds", "how long each run is (seconds, or steps)"));
+            int steps = J.Int(p, "steps", 1, 10_000_000) ?? (J.Num(p, "seconds", 1e-6, 1e5) is { } sec ? (int)Math.Ceiling(sec / world.Step) : throw ApiException.BadParam("seconds", "how long each run is (seconds, or steps)"));
             var faults = world.Faults(runs, steps);
             if (faults.Length > 0) throw ApiException.BadParam("boxes", faults[0]);
 

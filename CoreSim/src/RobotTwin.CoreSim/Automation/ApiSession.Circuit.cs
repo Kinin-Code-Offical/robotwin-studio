@@ -74,7 +74,7 @@ namespace RobotTwin.CoreSim.Automation
                 var nets = J.StrList(p, "nets");
                 foreach (var n in nets)
                     if (!compiled.NodeByNet.ContainsKey(n)) throw ApiException.Missing("node", n, compiled.NodeByNet.Keys);
-                var sweep = Analog.DcSweep.Run(compiled, source, from, to, points, nets.Count > 0 ? nets : null, J.Num(p, "ambient", 25));
+                var sweep = Analog.DcSweep.Run(compiled, source, from, to, points, nets.Count > 0 ? nets : null, J.Celsius(p, "ambient", 25));
                 var netJson = new JsonObject();
                 foreach (var kv in sweep.Nets.OrderBy(kv => kv.Key, StringComparer.Ordinal)) netJson[kv.Key] = J.Arr(kv.Value);
                 return new JsonObject
@@ -152,7 +152,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (points < 2 || points > 2001) throw ApiException.BadParam("points", "must be within 2 … 2001");
                 var nets = J.StrList(p, "nets");
                 var pkg = CopyOf(Draft);   // swept on a copy: the draft is not touched
-                var sweep = ParameterSweep.Run(pkg.Schematic, _host.Library, r, param, from, to, points, log, nets.Count > 0 ? nets : null, J.Num(p, "ambient", 25));
+                var sweep = ParameterSweep.Run(pkg.Schematic, _host.Library, r, param, from, to, points, log, nets.Count > 0 ? nets : null, J.Celsius(p, "ambient", 25));
                 foreach (var n in nets)
                     if (!sweep.Nets.ContainsKey(n)) throw ApiException.Missing("node", n, sweep.Nets.Keys);
                 var netJson = new JsonObject();
@@ -536,7 +536,7 @@ namespace RobotTwin.CoreSim.Automation
             if (perDecade < 1 || perDecade > 1000) throw ApiException.BadParam("per_decade", "must be within 1 … 1000");
             var f = Analog.AnalogSimulator.Decades(from, to, perDecade).ToList();
             if (f.Count > 20001) throw ApiException.BadParam("per_decade", "at most 20001 frequencies");
-            var sim = new Analog.AnalogSimulator(compiled.Circuit, new Analog.AnalogOptions { AmbientTempC = J.Num(p, "ambient", 25) });
+            var sim = new Analog.AnalogSimulator(compiled.Circuit, new Analog.AnalogOptions { AmbientTempC = J.Celsius(p, "ambient", 25) });
             sim.Initialize(Analog.InitialState.OperatingPoint);
             return (sim, outNode, refNode, source, f);
         }

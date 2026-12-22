@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     Kind = PartStudy.Creep,
                     Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
-                    ElementSize = J.Num(p, "element_size") ?? 0,
+                    ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0,
                     CreepLaw = law
                 };
                 HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, of any kinds

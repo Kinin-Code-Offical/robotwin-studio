@@ -341,8 +341,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Mechanics == null || Mechanics.Kind != VehicleKind.Rover) throw new ApiException(ApiException.Unsupported, "Not a ground vehicle");
             var a = Mechanics.Assembly;
-            double track = J.Num(p, "track") ?? WheelTrack() ?? a.Width;
-            double vmax = J.Num(p, "max_speed", 0.6);
+            double track = J.Num(p, "track", 1e-4, 1000) ?? WheelTrack() ?? a.Width;
+            double vmax = J.Num(p, "max_speed", 1e-3, 1e4) ?? 0.6;
             DriveMode(p);
             var result = new JsonArray();
             int i = 0;
@@ -364,7 +364,9 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (result.Count == 0) throw new ApiException(ApiException.Unsupported, "No PWM driver drives the wheel motors");
-            return new JsonObject { ["track"] = J.N(track), ["max_speed"] = J.N(vmax), ["wheels"] = result, ["note"] = "one-way drivers: no reverse" };
+            var driven = new JsonObject { ["track"] = J.N(track), ["max_speed"] = J.N(vmax), ["wheels"] = result, ["note"] = "one-way drivers: no reverse" };
+            NoteUnused(driven, p, "a vehicle's drivers are set to a share of max_speed, all of them", "left", "right", "base", "wheel_radius", "max_torque", "supply");
+            return driven;
         }
 
         // ================================================================ flight

@@ -1105,7 +1105,7 @@ namespace RobotTwin.CoreSim.Automation
         private SimRunner ProjectRunner(ProjectPackage pkg, RunnerOptions options, JsonObject p)
         {
             if (pkg.Schematic.Assembly == null || pkg.Schematic.Assembly.Kind == VehicleKind.None)
-                return new CircuitRunner(pkg.Schematic, pkg, options, J.Num(p, "ambient", 25.0));
+                return new CircuitRunner(pkg.Schematic, pkg, options, J.Celsius(p, "ambient", 25));
             ApplyArena(pkg.Schematic, p);
             return new VehicleRunner(pkg.Schematic, pkg, options);
         }

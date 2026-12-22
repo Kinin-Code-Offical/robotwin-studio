@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
             var study = new PartStudy
             {
                 Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
-                ElementSize = J.Num(p, "element_size") ?? 0,
+                ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0,
                 Gravity = J.Bool(p, "gravity", false)
             };
             HoldsOf(p, mesh, study);

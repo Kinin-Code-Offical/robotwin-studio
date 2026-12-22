@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
                     : doc.Objects.FirstOrDefault(x => !x.IsReference) ?? throw ApiException.BadParam("object", "the draft has no part");
                 var mesh = doc.WorldMesh(o);
                 if (mesh.IsEmpty) throw ApiException.BadParam("object", "the part has no solid");
-                var study = new PartStudy { Kind = PartStudy.Crack, ElementSize = J.Num(p, "element_size") ?? 0 };
+                var study = new PartStudy { Kind = PartStudy.Crack, ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0 };
                 HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, those that act on its surface
                 PutLoads(p, mesh, study);
                 double top = study.Loads.Sum(l => Math.Abs(l.Magnitude));   // what K is per, and the swing's whole

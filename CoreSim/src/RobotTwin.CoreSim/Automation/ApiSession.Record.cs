@@ -46,11 +46,12 @@ namespace RobotTwin.CoreSim.Automation
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(J.Num(p, "fov_deg", 5, 170) ?? 60) };
             foreach (var key in new[] { "eye", "target", "object", "style", "samples", "shadows", "layers", "layer_objects", "arrow_scale", "labels" })
                 if (J.Get(p, key) is { } v) view[key] = v.DeepClone();
+            QualityOf(p);   // refused here, with a path or without
             string? film = J.Str(p, "path") is { } to ? SafePath(to, ".mp4", ".webm") : null;
             if (film != null && !IsWebm(film)) EvenSize(w, h);
             var video = new LiveVideo
             {
-                View = view, Fps = J.Num(p, "fps", 0.1, 60) ?? 10, Width = w, Height = h, MaxFrames = J.Int(p, "max_frames") ?? (film != null ? 36000 : 600), Path = film,
+                View = view, Fps = J.Num(p, "fps", 0.1, 60) ?? 10, Width = w, Height = h, MaxFrames = J.Int(p, "max_frames", 1, 10_000_000) ?? (film != null ? 36000 : 600), Path = film,
                 Runner = r, Start = r.Time, Next = r.Time
             };
             RenderFrame(view);   // a view it cannot draw fails here
