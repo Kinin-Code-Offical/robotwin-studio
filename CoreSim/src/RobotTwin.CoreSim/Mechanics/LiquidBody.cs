@@ -156,7 +156,7 @@ namespace RobotTwin.CoreSim.Mechanics
         // [sivi-yonsuz-basinc] a wall's share of the stress across it, 2π ∫_d^h z² W(z) dz, and a particle's own in the rest lattice
         private readonly double[] _across = new double[Table + 1];
         private readonly double _evenAtRest;
-        private bool _capillary;   // in this step
+        private bool _capillary, _pullEvened;   // in this step
         private double[] _even = Array.Empty<double>();
 
         private readonly double _pullAtRest;
@@ -1010,7 +1010,7 @@ namespace RobotTwin.CoreSim.Mechanics
         // quivers about fixed places by about g·h² each step (10 µm at 1 ms), which reads as a speed of about g·h
         // (10 mm/s) that never dies away, so a still liquid was never found slower than 1.5 mm/s and never slept. Over a
         // window of 0.2 s the quiver cancels and only real flow adds up.
-        private double[] _restX = Array.Empty<double>();
+        private double[] _restX = Array.Empty<double>(), _went = Array.Empty<double>();
         private readonly Dictionary<SceneBody, (Vec3 X, Quat Q)> _restPoses = new Dictionary<SceneBody, (Vec3 X, Quat Q)>();
         private double _restTime = -1;
 
@@ -1018,8 +1018,8 @@ namespace RobotTwin.CoreSim.Mechanics
         public double RestWindow { get; set; } = 0.2;
 
         /// <summary>
-        /// True when the liquid sleeps through this step. It falls asleep when, over <see cref="RestWindow"/>, no particle
-        /// went a quarter of the spacing and on average they went under 3 % of it, while the bodies around it stayed within
+        /// True when the liquid sleeps through this step. It falls asleep when, over <see cref="RestWindow"/>, the liquid went
+        /// nowhere by half a spacing and on average by under a tenth of it, while the bodies around it stayed within
         /// 2 % of the spacing of where they stood. Asleep, its containers keep carrying its last push; it wakes when a body
         /// moves that far from where it stood when the liquid fell asleep, or faster than two spacings a second.
         /// </summary>
@@ -1047,17 +1047,36 @@ namespace RobotTwin.CoreSim.Mechanics
 
             _restTime += dt;
             if (_restTime < RestWindow) return false;
+            // [sivi-ic-cekim] by where the liquid went round each particle: its own way averaged with its neighbours'. A still
+            // liquid's particles wander among each other, each its own way, and go nowhere together.
             double worst = 0, sum = 0;
+            if (_went.Length < 3 * Count) _went = new double[_x.Length];
             for (int i = 0; i < Count; i++)
             {
                 int k = 3 * i, r = 3 * _id[i];
-                double dx = _x[k] - _restX[r], dy = _x[k + 1] - _restX[r + 1], dz = _x[k + 2] - _restX[r + 2];
-                double d = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                for (int c = 0; c < 3; c++) _went[k + c] = _x[k + c] - _restX[r + c];
+            }
+
+            for (int i = 0; i < Count; i++)
+            {
+                int k = 3 * i, b0 = i * MaxNeighbours, with = 1;
+                double dx = _went[k], dy = _went[k + 1], dz = _went[k + 2];
+                for (int a = 0; a < _nbCount[i]; a++)
+                {
+                    int j = 3 * _nb[b0 + a];
+                    if (j >= 3 * Count) continue;
+                    dx += _went[j];
+                    dy += _went[j + 1];
+                    dz += _went[j + 2];
+                    with++;
+                }
+
+                double d = Math.Sqrt(dx * dx + dy * dy + dz * dz) / with;
                 worst = Math.Max(worst, d);
                 sum += d;
             }
 
-            if (worst < 0.25 * Spacing && sum / Count < 0.03 * Spacing)
+            if (worst < 0.5 * Spacing && sum / Count < 0.1 * Spacing)
             {
                 Asleep = true;
                 Array.Clear(_v, 0, 3 * Count);   // at rest: the quiver is not motion
@@ -1194,6 +1213,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int n = Count;
             var g = scene.Gravity;
             _spilled.Clear();
+            _substep = h;
             if (DivergenceFree)
             {
                 if (++_substeps % 16 == 1) Reorder(scene);
@@ -1292,12 +1312,27 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_even.Length < 6 * n) _even = new double[2 * _x.Length];
             int cap = tol > 0 ? Math.Max(iterations, MaxIterations) : iterations;
             LastIterations = cap;
+            // [sivi-ilik-basinc] each particle's λ = −p·h²/ρ₀ gathered over the rounds: a round may take back what one before it gave, the
+            // whole only pushes. The first gives a share of what the last substep came to. Each substep from nothing, and every round
+            // only pushing, still water was pressed by its weight and thrown back a thousand times a second. (A liquid solved to a
+            // tolerance goes on until it is there, and keeps its rounds.)
+            bool gathered = tol <= 0;
+            if (gathered)
+            {
+                int ids = 0;
+                for (int i = 0; i < n; i++) ids = Math.Max(ids, _id[i] + 1);
+                if (_lastLam.Length < ids) Array.Resize(ref _lastLam, ids + ids / 4);
+                if (_sumLam.Length < n) _sumLam = new double[_x.Length / 3];
+            }
+
+            double begin = _lastLamStep > 0 ? BeginWith * _substep * _substep / (_lastLamStep * _lastLamStep) : 0;
+            _lastLamStep = _substep;
 #if NET7_0_OR_GREATER
             bool four = SimdReady;
 #endif
             for (int it = 0; it < cap; it++)
             {
-                bool last = it == cap - 1;
+                bool last = it == cap - 1, first = it == 0;
                 For(n, (from, to) =>
                 {
                     for (int i = from; i < to; i++)
@@ -1353,8 +1388,15 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
 
                         _rho[i] = rho;
-                        double c = Math.Max(0, rho / rho0 - 1);
-                        _lam[i] = -c / (g2 + gx * gx + gy * gy + gz * gz + eps);
+                        double c = rho / rho0 - 1, soft = g2 + gx * gx + gy * gy + gz * gz + eps;
+                        if (gathered)
+                        {
+                            double had = first ? 0 : _sumLam[i], now = Math.Min(0, first ? begin * _lastLam[_id[i]] : had - Eased * c / soft);
+                            _lam[i] = now - had;
+                            _sumLam[i] = now;
+                        }
+                        else _lam[i] = -Math.Max(0, c) / soft;
+
                         Even(i, _lam[i], Math.Sqrt(gx * gx + gy * gy + gz * gz) * Spacing, sxx, syy, szz, sxy, syz, szx);
                     }
                 });
@@ -1463,6 +1505,7 @@ namespace RobotTwin.CoreSim.Mechanics
                             else PlanarSlot(ws);
                         }
 
+                        Corner(i * Slots);
                         _q[k] = qx;
                         _q[k + 1] = qy;
                         _q[k + 2] = qz;
@@ -1471,7 +1514,19 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 (_p, _q) = (_q, _p);
             }
+
+            if (gathered) for (int i = 0; i < n; i++) _lastLam[_id[i]] = _sumLam[i];
         }
+
+        /// <summary>
+        /// [sivi-ilik-basinc] The share of the last substep's pressure the next begins with, and of a round's correction that is taken. Measured on a
+        /// sloshing tank, a still one and a weightless block together: all three hold from 0.3 to 0.5 and from 0.35 to 0.5; the
+        /// quiver grows from a share of 0.6 on (the pressure lags behind the flow and feeds it), and the rounds run away at 0.7.
+        /// </summary>
+        private const double BeginWith = 0.4, Eased = 0.4;
+
+        private double[] _lastLam = Array.Empty<double>(), _sumLam = Array.Empty<double>();   // by lasting number; by place
+        private double _substep, _lastLamStep;
 
         /// <summary>
         /// Brings a freshly poured liquid to rest before the world starts, as if it had been poured a moment earlier: it is
@@ -1794,7 +1849,11 @@ namespace RobotTwin.CoreSim.Mechanics
             _p[k] = p.X;
             _p[k + 1] = p.Y;
             _p[k + 2] = p.Z;
-            if (sweep) Shadow(s0);
+            if (sweep)
+            {
+                Shadow(s0);
+                Corner(s0);
+            }
         }
 
         /// <summary>
@@ -1820,6 +1879,45 @@ namespace RobotTwin.CoreSim.Mechanics
                         PlanarSlot(wb);
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// [sivi-kose-yogunluk] Two walls at an angle stand for the liquid behind each of them, and what lies behind both was counted
+        /// twice: in a tank's corner the water stood 2 to 4 % thinner than in its middle, rose there as if it were warm, and a still
+        /// tank went round and round at a few millimetres a second. Behind both of two walls square to each other lies the product
+        /// of their shares (exact for a Gaussian kernel, within 0.002 of the whole for this one), behind facing ones nothing.
+        /// </summary>
+        private void Corner(int s0)
+        {
+            Span<int> at = stackalloc int[Slots];
+            int n = 0;
+            for (int s = 0; s < Slots; s++)
+                if (_wb[s0 + s] != -1 && !_wfield[s0 + s] && _wphi[s0 + s] > 0) at[n++] = s0 + s;
+            if (n < 2) return;
+            double Both(int a, int b) => Math.Max(0, Math.Min(1, 1 + _wn[3 * a] * _wn[3 * b] + _wn[3 * a + 1] * _wn[3 * b + 1] + _wn[3 * a + 2] * _wn[3 * b + 2]));
+            Span<double> phi = stackalloc double[Slots], keep = stackalloc double[Slots];
+            for (int a = 0; a < n; a++) phi[a] = _wphi[at[a]];
+            double sum = 0, all = 0, three = n == 3 ? Both(at[0], at[1]) * Both(at[1], at[2]) * Both(at[0], at[2]) : 0;
+            for (int a = 0; a < n; a++)
+            {
+                sum += phi[a];
+                keep[a] = 1;
+                for (int b = 0; b < n; b++)
+                    if (b != a) keep[a] -= Both(at[a], at[b]) * phi[b];
+                if (three > 0) keep[a] += three * phi[(a + 1) % 3] * phi[(a + 2) % 3];
+                all += phi[a] * (1 + keep[a]) / 2;   // each pair's share taken half from either
+            }
+
+            if (three > 0) all -= three * phi[0] * phi[1] * phi[2] / 2;
+            for (int a = 0; a < n; a++)
+            {
+                int ws = at[a];
+                _wphi[ws] = phi[a] * all / sum;
+                double g = Math.Max(0, keep[a]);
+                _wg[3 * ws] *= g;
+                _wg[3 * ws + 1] *= g;
+                _wg[3 * ws + 2] *= g;
             }
         }
 
@@ -2278,8 +2376,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     for (int i = from; i < to; i++) Normal(i);
                 });
-            if (_capillary && _evenPull.Length < 6 * n) _evenPull = new double[2 * _x.Length];
-            if (_capillary)
+            // [sivi-ic-cekim] in a liquid of particles too coarse for its capillary waves as well: its pulls held a sheared arrangement like a
+            // jelly's springs, and water of 2 mm particles in a 100 mm tank sloshed 11 % too fast. (The velocity-level solver keeps the
+            // plain pulls: not measured there.)
+            _pullEvened = _capillary || a0 > 0 && gamma == 0 && !DivergenceFree;
+            if (_pullEvened && _evenPull.Length < 6 * n) _evenPull = new double[2 * _x.Length];
+            if (_pullEvened)
                 For(n, (from, to) =>
                 {
                     for (int i = from; i < to; i++) EvenPull(i);
@@ -2412,7 +2514,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     ax -= f * dx;
                     ay -= f * dy;
                     az -= f * dz;
-                    if (_capillary)
+                    if (_pullEvened)
                     {
                         int p6 = 6 * i, q6 = 6 * j;
                         double cxx = _evenPull[p6] + _evenPull[q6], cyy = _evenPull[p6 + 1] + _evenPull[q6 + 1], czz = _evenPull[p6 + 2] + _evenPull[q6 + 2];
