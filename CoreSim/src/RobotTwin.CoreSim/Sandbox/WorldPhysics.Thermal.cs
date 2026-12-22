@@ -758,7 +758,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var body = n.Item.Body;
             var p = body.Position;
             var flow = water?.Velocity ?? Scene.WindAt(p);
-            double v = body.IsStatic ? flow.Length : (body.Velocity - flow).Length;
+            double v = ((body.Goes ? body.Velocity : Vec3.Zero) - flow).Length;
             double rho = water?.Density ?? Scene.AirDensity;
             if (rho <= 0) return 0;
             foreach (var pr in Scene.Propellers)

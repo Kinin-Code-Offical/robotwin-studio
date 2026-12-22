@@ -189,6 +189,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Surface speed of a static body (a conveyor belt): contacts feel it through friction.</summary>
         public Vec3 SurfaceVelocity { get; set; }   // [arm]
 
+        /// <summary>[hareketli-yuz] Whether it moves at all: a part held in the world does not, one moved by hand (<see cref="Body3D.IsKinematic"/>) does.</summary>
+        public bool Goes => !IsStatic || IsKinematic;
+
+        /// <summary>[hareketli-yuz] How fast its face goes at a point (m/s): what lies on it, flows or blows along it is dragged by that. A belt's face runs though the belt stands.</summary>
+        public Vec3 FaceVelocity(Vec3 at) => Goes ? PointVelocity(at) : SurfaceVelocity;
+
         /// <summary>
         /// [rigidbody] Unity's centre of mass set by hand: the body's origin (its centre of mass) moves by
         /// <paramref name="d"/> (body frame) while its solid, contact points and model stay where they are in the world. The

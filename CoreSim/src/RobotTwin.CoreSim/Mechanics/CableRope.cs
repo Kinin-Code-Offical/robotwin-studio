@@ -1180,7 +1180,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool nearStill = true;
             foreach (var body in _near)
             {
-                if (body.IsStatic) continue;
+                if (!body.Goes) continue;   // [hareketli-yuz]
                 double r = body.WireShape?.BoundingRadius ?? 0.05;
                 if (body.Velocity.LengthSquared > 1e-6 || body.AngularVelocity.Length * r > 1e-3)
                 {
@@ -2291,7 +2291,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var before = x;
             x += n * pen;
             _x[i] = x;
-            ApplyFriction(i, n, pen, b.IsStatic ? Vec3.Zero : b.PointVelocity(x) * h, h);
+            ApplyFriction(i, n, pen, b.FaceVelocity(x) * h, h);
             x = _x[i];
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             // [phys] Newton's third law: the push that kept this bit of wire out of the body (and the friction that

@@ -357,8 +357,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     if ((f.Centre - c.Centre).Length > 10 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
                     var body = m.Item.Body;
                     double size = Math.Min(c.Radius, Math.Max(m.FieldRadius, m.FieldHalf));
-                    double way = ((body.IsStatic ? Vec3.Zero : body.Velocity) - (coil.IsStatic ? Vec3.Zero : coil.Velocity)).Length * dt / size
-                                 + ((body.IsStatic ? Vec3.Zero : body.AngularVelocity) - (coil.IsStatic ? Vec3.Zero : coil.AngularVelocity)).Length * dt;
+                    double way = ((body.Goes ? body.Velocity : Vec3.Zero) - (coil.Goes ? coil.Velocity : Vec3.Zero)).Length * dt / size
+                                 + ((body.Goes ? body.AngularVelocity : Vec3.Zero) - (coil.Goes ? coil.AngularVelocity : Vec3.Zero)).Length * dt;
                     Vec3 force = Vec3.Zero, torque = Vec3.Zero, onCoil = Vec3.Zero;
                     int places = way > 0.15 ? 2 : 1;
                     for (int i = 0; i < places; i++)

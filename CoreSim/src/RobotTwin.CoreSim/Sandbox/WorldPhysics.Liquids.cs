@@ -256,7 +256,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (saved != null)
                 foreach (var b in Scene.Bodies)
                 {
-                    if (b.IsStatic) continue;
+                    if (!b.Goes) continue;   // [hareketli-yuz]
                     saved.Add((b, b.Position, b.Orientation));
                     b.Position += b.Velocity * dt;
                     var w = b.AngularVelocity;

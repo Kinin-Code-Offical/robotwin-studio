@@ -714,16 +714,23 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int s = 0; s < subs; s++)
             {
                 // where each particle would go on its own (its inertia, gravity, the air): backward Euler's target
+                // [hareketli-yuz] the cloth's own loss is on its motion against what carries it: taken from the world, a cloth on a car
+                // at 12 m/s was pulled back at a quarter of its weight with no air about
+                var (way, spin, middle) = Carrier(out var along);
                 for (int k = 0; k < n; k++)
                 {
                     if (_pinned[k])
                     {
-                        _p[k] = Pinned(_pinBody[k], _pinLocal[k]);
+                        // [hareketli-yuz] its share of the step's way: the whole of it in the first substep flung the cloth along
+                        _p[k] = _x[k] + (Pinned(_pinBody[k], _pinLocal[k]) - _x[k]) / (subs - s);
                         continue;
                     }
 
-                    _y[k] = _x[k] + _v[k] * (h * keep) + (g + _f[k] * _w[k]) * (h * h);
-                    _p[k] = _x[k];   // the Newton step from where it is (a hard push's target can lie far off the sheet's shape)
+                    _y[k] = _x[k] + (along + (_v[k] - along) * keep) * h + (g + _f[k] * _w[k]) * (h * h);
+                    // the Newton step from where it is (a hard push's target can lie far off the sheet's shape), gone on with its carrier:
+                    // with its pins alone gone on, each row under them stood askew by a step's way, and a curtain on a cart at 1 m/s
+                    // folded under its rail and stayed so
+                    _p[k] = _x[k] + (way + spin.Cross(_x[k] - middle)) * h;
                 }
 
                 Newton(invH2);
@@ -746,6 +753,45 @@ namespace RobotTwin.CoreSim.Mechanics
 
             Yield();
             Tear();   // [kumas-muhendislik]
+        }
+
+        /// <summary>
+        /// [hareketli-yuz] The motion that all it is pinned to has in common, at the pins' middle: one cart's own; none where one of them is
+        /// the world or stands. A loose cloth has no carrier; its own loss goes with its middle (<paramref name="own"/>).
+        /// </summary>
+        private (Vec3 Way, Vec3 Spin, Vec3 Middle) Carrier(out Vec3 own)
+        {
+            int pins = 0;
+            Vec3 middle = Vec3.Zero, momentum = Vec3.Zero;
+            double mass = 0;
+            for (int k = 0; k < _x.Length; k++)
+            {
+                mass += _m[k];
+                momentum += _v[k] * _m[k];
+                if (!_pinned[k]) continue;
+                pins++;
+                middle += _x[k];
+            }
+
+            own = pins == 0 && mass > 0 ? momentum / mass : Vec3.Zero;
+            if (pins == 0) return default;
+            middle /= pins;
+            Vec3 way = Vec3.Zero, spin = Vec3.Zero;
+            SceneBody? last = null;
+            for (int k = 0; k < _x.Length; k++)
+            {
+                if (!_pinned[k]) continue;
+                if (_pinBody[k] is not { Goes: true } b) return default;
+                if (b == last) continue;
+                (way, spin) = last == null ? (b.PointVelocity(middle), b.AngularVelocity) : (Common(way, b.PointVelocity(middle)), Common(spin, b.AngularVelocity));
+                last = b;
+            }
+
+            own = way;
+            return (way, spin, middle);
+
+            static Vec3 Common(Vec3 a, Vec3 b) => new Vec3(Least(a.X, b.X), Least(a.Y, b.Y), Least(a.Z, b.Z));
+            static double Least(double a, double b) => a * b <= 0 ? 0 : Math.Abs(a) < Math.Abs(b) ? a : b;
         }
 
         /// <summary>The last solve's conjugate-gradient iterations and its residual against its start.</summary>
@@ -979,7 +1025,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double pen = r - d;
                     var before = _p[k];
                     _p[k] += nrm * pen;
-                    var surface = b.Velocity + b.AngularVelocity.Cross(_p[k] - b.Position);
+                    var surface = b.FaceVelocity(_p[k]);
                     Rub(k, nrm, pen, surface, Materials.Pair(Material, b.Material), b, h, share);
                     if (!b.IsStatic)
                     {
@@ -1046,7 +1092,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (local is not { } pl) continue;
                 var push = body.Orientation.Rotate(pl) * (3.0 / free);
                 double pen = push.Length;
-                var surface = body.Velocity + body.AngularVelocity.Cross(mid - body.Position);
+                var surface = body.FaceVelocity(mid);
                 var pair = Materials.Pair(Material, body.Material);
                 var moved = Vec3.Zero;
                 foreach (var (k, isFree) in new[] { (a, fa), (b, fb), (c, fc) })
