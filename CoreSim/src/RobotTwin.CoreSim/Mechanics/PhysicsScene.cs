@@ -429,6 +429,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public bool HardPoint { get; set; }
 
+        /// <summary>[doner-top] It carries a rotor faster than the soft step's give can follow: held without it (Mechanics/PhysicsScene.Rotors.cs).</summary>
+        internal bool Whirls;
+
         /// <summary>
         /// Lower/upper limit of the angle (rad) or position (m); null = free. [machines] It is an end stop that does not give, whatever
         /// pushes: as a spring on the mass that turns, a 200 mm hydraulic cylinder's 100 bar pressed its rod 6.4 mm past its stroke, and a
@@ -637,6 +640,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Mass, Err, Target, Lo, Hi, Gamma, BiasCoef;
             public RowType Type;
             public bool Angular;
+
+            /// <summary>[doner-top] A fast rotor's hinge: held without the soft step's give.</summary>
+            public bool Firm;
 
             /// <summary>[dayama-rotor] A stop's: the row (index + 1) of the drive that pushes its joint, solved with it.</summary>
             public int DrivePlus1;
@@ -3520,7 +3526,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (j.Kind == JointKind.Hinge && _pointCount > 0 && _points[_pointCount - 1].Joint == ji)
                 {
                     ref var pr = ref _points[_pointCount - 1];
-                    for (int k = lastRow; k < _rowCount; k++)
+                    int first = lastRow;
+                    // [doner-top] a fast rotor's two rows across its shaft as well: one after the other with its point, a ball 39 mm out along
+                    // the shaft had a fifth of what turned it aside left after a pass, and its turn carried that round
+                    while (j.Whirls && first > 0 && _rows[first - 1].Joint == ji) first--;
+                    for (int k = first; k < _rowCount; k++)
                     {
                         ref var r = ref _rows[k];
                         var u = PointCoupling(p, c, rP, rC, r.LP, r.AP, r.LC, r.AC);
@@ -3552,7 +3562,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void AddAngular(int ji, int slot, int p, int c, Vec3 dir, double err)
         {
             double mass = RowMass(p, c, Vec3.Zero, -dir, Vec3.Zero, dir);
-            AddRow(new Row { P = p, C = c, Joint = ji, Slot = slot, AP = -dir, AC = dir, Mass = mass, Err = err, Type = RowType.Equality, Angular = true });
+            AddRow(new Row { P = p, C = c, Joint = ji, Slot = slot, AP = -dir, AC = dir, Mass = mass, Err = err, Type = RowType.Equality, Angular = true, Firm = Joints[ji].Whirls });
         }
 
         private void AddLinear(int ji, int slot, int p, int c, Vec3 rPd, Vec3 rC, Vec3 dir, double err)
@@ -3670,7 +3680,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 switch (r.Type)
                 {
                     case RowType.Equality:
-                        lambda = useBias ? -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (acc - r.Holds) : -r.Mass * cdot;
+                        lambda = !useBias ? -r.Mass * cdot
+                            : r.Firm ? -r.Mass * (cdot + biasRate * r.Err)
+                            : -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (acc - r.Holds);
                         next = acc + lambda;
                         break;
                     case RowType.Limit:
@@ -3731,7 +3743,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 cdot += arc;
 
                 Vec3 imp;
-                if (useBias && j.HardPoint) imp = -(pr.Mass * (cdot + pr.Err * biasRate));   // [flex]
+                if (useBias && (j.HardPoint || j.Whirls)) imp = -(pr.Mass * (cdot + pr.Err * biasRate));   // [flex]
                 // [mentese-surtunme-adim] the soft step gives back only what the point pushed itself: the pushes the hinge's axis
                 // rows add to keep it in place (a friction row's, held at its bound by a light part) are theirs. Given back too,
                 // the point let go of what they held and the part turned on its own centre of mass while its velocity read
