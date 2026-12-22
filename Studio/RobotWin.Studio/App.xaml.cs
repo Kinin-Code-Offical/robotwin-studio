@@ -439,6 +439,9 @@ namespace RobotWin.Studio
         private long _allocMark, _allocUi, _allocRun;
         private (int Carried, int Rebuilt) _cablesMark;
 
+        /// <summary>A snapshot run is writing what it was started for: an error then ends it, with 1 (it stood there until it was killed).</summary>
+        private static bool _snapshotEnds;
+
         private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
             try
@@ -467,6 +470,14 @@ namespace RobotWin.Studio
             }
             catch (UnauthorizedAccessException)
             {
+            }
+
+            if (_snapshotEnds)
+            {
+                Console.Error.WriteLine(e.Exception.GetBaseException().Message);
+                e.Handled = true;
+                Shutdown(1);
+                return;
             }
 
             Simulation.SimThread.AfterUnhandledException();   // [perf] an input handler that threw gives its gate hold back
@@ -623,6 +634,7 @@ namespace RobotWin.Studio
                 }
 
                 timer.Stop();
+                _snapshotEnds = true;   // an error from here on has nobody to wait for
                 window.UpdateLayout();
                 var root = SnapshotTarget ?? (FrameworkElement)window.Content;
                 root.UpdateLayout();
@@ -672,6 +684,9 @@ namespace RobotWin.Studio
                     foreach (var source in PresentationSource.CurrentSources.OfType<PresentationSource>().ToList())
                         if (source.RootVisual is { } rootVisual)
                             lines.AddRange(Shell.ContrastAudit.Find(rootVisual, under).Select(f => Shell.ContrastAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty), Shell.AppSettings.Current.Theme)));
+                    foreach (var source in PresentationSource.CurrentSources.OfType<PresentationSource>().ToList())
+                        if (source.RootVisual is { } drawn)
+                            lines.AddRange(Shell.ThemeAudit.Find(drawn, page + (fault != null ? ":" + fault : string.Empty), Shell.AppSettings.Current.Theme));
                     File.AppendAllLines(contrastPath, lines.Distinct());
                 }
 
@@ -1254,6 +1269,21 @@ namespace RobotWin.Studio
                 log.AppendLine($"pin-places      parts={fresh.Count(l => l.Length > 0 && l[0] != '#')} {(stale.Count == 0 ? "OK" : "STALE " + stale.Count)}");
                 foreach (var l in stale.Take(5)) log.AppendLine("    " + (l.Length > 140 ? l.Substring(0, 140) : l));
                 if (stale.Count > 0) failures++;
+            }
+
+            // [dugum-geri-al] both node editors take a deleted node back
+            {
+                var graph = new RobotTwin.CoreSim.Automation.MeasureGraph();
+                string from = graph.Add("channel", 0, 0).Id, to = graph.Add("abs", 200, 0).Id;
+                graph.Connect(from, to, "in");
+                var fbd = new RobotTwin.CoreSim.Industrial.FbdProgram();
+                fbd.Networks.Add(new RobotTwin.CoreSim.Industrial.FbdNetwork());
+                string start = fbd.Add(fbd.Networks[0], "in", 0, 0).Id, motor = fbd.Add(fbd.Networks[0], "out", 200, 0).Id;
+                fbd.Connect(fbd.Networks[0], start, "OUT", motor, "IN");
+                bool measure = new World.MeasureGraphWindow(null, graph, new System.Collections.Generic.List<string>(), null, "selftest").UndoHolds();
+                bool blocks = new Pages.FbdWindow(fbd, _ => { }, null, "selftest").UndoHolds();
+                log.AppendLine($"node-undo       measure graph {(measure ? "OK" : "FAIL")}, function blocks {(blocks ? "OK" : "FAIL")}");
+                if (!measure || !blocks) failures++;
             }
 
             // [servo-kablo] a servo's own lead set on an object: the app's model and the core's rule put its plug at the same

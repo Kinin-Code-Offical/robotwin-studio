@@ -33,7 +33,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var c = CultureInfo.InvariantCulture;
+            var c = CultureInfo.CurrentCulture;
             string Mm(double v) => v.ToString("0.###", c) + " mm";
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock { Text = Lang.T("Aralık çözümlemesi"), Style = S("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });
@@ -83,8 +83,8 @@ namespace RobotWin.Studio.Pages
 
         private static string ItemName(object o) => o switch
         {
-            Track t => "Hat " + t.Width.ToString("0.##", CultureInfo.InvariantCulture) + " mm",
-            Via v => "Via Ø" + v.Diameter.ToString("0.##", CultureInfo.InvariantCulture) + " mm",
+            Track t => "Hat " + t.Width.ToString("0.##", CultureInfo.CurrentCulture) + " mm",
+            Via v => "Via Ø" + v.Diameter.ToString("0.##", CultureInfo.CurrentCulture) + " mm",
             BoardComponent c => c.RefDes,
             Zone z => "Dolgu " + (string.IsNullOrEmpty(z.Name) ? z.Net : z.Name),
             _ => "?"

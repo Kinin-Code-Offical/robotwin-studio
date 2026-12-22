@@ -1870,7 +1870,9 @@ namespace RobotTwin.CoreSim.Automation
                 ["object"] = f.Object,
                 ["source"] = f.Event.Source,
                 ["area"] = FaultAreas.Key(f.Event.Area ?? FaultArea.Circuit),
-                ["message"] = f.Event.Message
+                ["code"] = f.Event.Code.Length > 0 ? f.Event.Code : "failure",
+                ["message"] = f.Event.English.Length > 0 ? f.Event.English : f.Event.Message,   // [iki-dil] as the fault's own event says it
+                ["message_tr"] = f.Event.Message
             }).ToArray()),
             ["rtf"] = J.N(RealtimeFactor),
             ["rtf_average"] = J.N(AverageRealtimeFactor),

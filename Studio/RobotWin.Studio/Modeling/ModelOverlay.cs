@@ -112,8 +112,8 @@ namespace RobotWin.Studio.Modeling
                 var mid = Cam.Project((seg.A + seg.B) * 0.5);
                 if (mid.Visible)
                 {
-                    var ft = Text(string.Format(CultureInfo.InvariantCulture, "{0:0.##} mm", d.Length), 13, TextBrush, true);
-                    var ft2 = Text(string.Format(CultureInfo.InvariantCulture, "X {0:0.##}  Y {1:0.##}  Z {2:0.##}", d.X, d.Y, d.Z), 11, MutedBrush);
+                    var ft = Text(string.Format(CultureInfo.CurrentCulture, "{0:0.##} mm", d.Length), 13, TextBrush, true);
+                    var ft2 = Text(string.Format(CultureInfo.CurrentCulture, "X {0:0.##}  Y {1:0.##}  Z {2:0.##}", d.X, d.Y, d.Z), 11, MutedBrush);
                     double bw = Math.Max(ft.Width, ft2.Width) + 16;
                     var r = new Rect(mid.Screen.X + 10, mid.Screen.Y - 20, bw, ft.Height + ft2.Height + 10);
                     dc.DrawRoundedRectangle(PanelBrush, PanelPen, r, 5, 5);

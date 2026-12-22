@@ -117,7 +117,7 @@ namespace RobotWin.Studio.Analysis
             double sx = w - 70, top = 30, height = h - 70;
             for (int i = 0; i < 64; i++)
                 dc.DrawRectangle(new SolidColorBrush(LinePlot.Heat(1 - i / 63.0)), null, new Rect(sx, top + i * height / 64, 14, height / 64 + 1));
-            dc.DrawText(T(RobotTwin.CoreSim.Design.SiValue.Format(vmax, "Pa"), 10), new Point(sx - 8, top - 16));
+            dc.DrawText(T(RobotTwin.CoreSim.Design.SiValue.Shown(vmax, "Pa"), 10), new Point(sx - 8, top - 16));
             dc.DrawText(T("0", 10), new Point(sx + 2, top + height + 2));
             dc.DrawText(T($"t = {f.Time:0.000} s · deformasyon ×{scale:0} · sürükleyerek döndür", 10), new Point(12, h - 18));
         }
@@ -132,7 +132,7 @@ namespace RobotWin.Studio.Analysis
         private string _title = string.Empty;
         private double _low, _high = 1;
         private Func<double, Color> _palette = LinePlot.Heat;
-        private Func<double, string> _label = v => v.ToString("0.###", CultureInfo.InvariantCulture);
+        private Func<double, string> _label = v => v.ToString("0.###", CultureInfo.CurrentCulture);
         private string _note = string.Empty;
         private Func<double, double>? _valueAt;
         private bool _wanted;

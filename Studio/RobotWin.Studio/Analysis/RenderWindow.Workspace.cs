@@ -127,7 +127,7 @@ namespace RobotWin.Studio.Analysis
                     group.Children.Add(new GeometryModel3D(bands[k], m));
                 }
 
-                lines.Add(name + " " + SiValue.Format(near, "m") + " … " + SiValue.Format(far, "m"));
+                lines.Add(name + " " + SiValue.Shown(near, "m") + " … " + SiValue.Shown(far, "m"));
             }
 
             group.Freeze();

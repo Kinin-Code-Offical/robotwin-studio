@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>"Object 'O9' not found", reason unknown_object (kind: object, sensor, board, pin, part, actuator, machine, body, base, file).</summary>
         public static ApiException Missing(string kind, string name, string? on = null) =>
-            new ApiException(NotFound, char.ToUpperInvariant(kind[0]) + kind.Substring(1) + " '" + name + "'" + (on != null ? " on " + on : string.Empty) + " not found",
+            new ApiException(NotFound, char.ToUpperInvariant(kind[0]) + kind.Substring(1) + " '" + Shown(name) + "'" + (on != null ? " on " + on : string.Empty) + " not found",
                 "unknown_" + kind);
 
         /// <summary>
@@ -109,15 +109,36 @@ namespace RobotTwin.CoreSim.Automation
             return new ApiException(NotFound, text, "unknown_" + kind) { Received = name }.Suggesting(close, Array.Empty<string>());
         }
 
+        /// <summary>[uzun-ad] The longest name worth comparing with the known ones.</summary>
+        public const int LongestName = 256;
+
+        /// <summary>
+        /// [uzun-ad] Text a client sent, as an answer repeats it: its first <see cref="LongestName"/> characters and how long it was.
+        /// A file's content sent by mistake where an id goes came back whole.
+        /// </summary>
+        public static string Shown(string sent) => sent.Length <= LongestName ? sent
+            : sent.Substring(0, LongestName) + FormattableString.Invariant($"… ({sent.Length} characters)");
+
+        /// <summary>[uzun-ad] What was sent, for error.data.received: a long text or a large value shortened.</summary>
+        internal static JsonNode? Shown(JsonNode? sent)
+        {
+            if (sent is JsonValue v && v.TryGetValue(out string? text)) return text.Length <= LongestName ? sent : JsonValue.Create(Shown(text));
+            if (sent is not JsonObject && sent is not JsonArray) return sent;
+            string json = sent.ToJsonString(J.Wire);
+            return json.Length <= 16 * LongestName ? sent : JsonValue.Create(Shown(json));
+        }
+
         /// <summary>The known name a typed one most likely meant: at most a third of its letters off (at least 2), else null.</summary>
         public static string? Closest(string typed, IReadOnlyList<string> known)
         {
+            if (typed.Length > LongestName) return null;   // [uzun-ad] nobody's slip; compared letter by letter, 4 million took 5 s and 1.3 GB
             string a = typed.ToLowerInvariant();
             string? best = null;
             int bestCost = Math.Max(2, a.Length / 3) + 1;
             foreach (var k in known)
             {
                 string b = k.ToLowerInvariant();
+                if (Math.Abs(a.Length - b.Length) >= bestCost && !b.StartsWith(a, StringComparison.Ordinal)) continue;   // as many letters off at least
                 int cost = b.StartsWith(a, StringComparison.Ordinal) && a.Length >= 3 ? 1 : Distance(a, b);
                 if (cost < bestCost)
                 {
@@ -158,7 +179,7 @@ namespace RobotTwin.CoreSim.Automation
         public static ApiException UnknownPart(string typed, IEnumerable<string> ids)
         {
             var (close, holding) = Likely(typed, ids);
-            string text = "Part '" + typed + "' not found" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+            string text = "Part '" + Shown(typed) + "' not found" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
                           + (holding.Count > 0 ? " (like it: " + string.Join(", ", holding.Take(10)) + (holding.Count > 10 ? ", … " + holding.Count + " in all" : string.Empty) + ")" : string.Empty)
                           + "; parts.list {query} searches the library";
             return new ApiException(NotFound, text, "unknown_part") { Received = typed }.Suggesting(close, holding);
@@ -172,7 +193,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var all = names.ToList();
             var (close, _) = Likely(typed, all);
-            string text = "Material '" + typed + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+            string text = "Material '" + Shown(typed) + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
                           + " (known: " + string.Join(", ", all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) + ")";
             return new ApiException(InvalidParams, text, "unknown_material", param) { Received = typed }.Suggesting(close, Array.Empty<string>());
         }
@@ -182,7 +203,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var all = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             var (close, _) = Likely(typed, all);
-            string text = char.ToUpperInvariant(what[0]) + what.Substring(1) + " '" + typed + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+            string text = char.ToUpperInvariant(what[0]) + what.Substring(1) + " '" + Shown(typed) + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
                           + " (known: " + string.Join(", ", all) + ")";
             return new ApiException(InvalidParams, text, reason, param) { Received = typed }.Suggesting(close, Array.Empty<string>());
         }
@@ -197,6 +218,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The likeliest of <paramref name="ids"/> for what was typed, and the others like it.</summary>
         private static (string? Close, List<string> Like) Likely(string typed, IEnumerable<string> ids)
         {
+            if (typed.Length > LongestName) return (null, new List<string>());
             var all = ids.Where(i => !string.IsNullOrEmpty(i)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             string lower = typed.ToLowerInvariant();
             // an id holding all of what was typed ("18650" → "bat-18650") is the likeliest, the shortest such first

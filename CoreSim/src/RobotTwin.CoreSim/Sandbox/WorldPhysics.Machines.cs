@@ -15,8 +15,9 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public sealed class MachineMessage
     {
-        public MachineMessage(double time, string objectId, string text, bool fault, string code, string english)
+        public MachineMessage(double time, string objectId, string text, bool fault, string code, string english, bool warning = false)
         {
+            Warning = warning && !fault;
             Time = time;
             ObjectId = objectId;
             Text = text;
@@ -29,6 +30,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public string ObjectId { get; }
         public string Text { get; }
         public bool Fault { get; }
+
+        /// <summary>[ornek-arizasiz] Something to look at that failed nothing: the machine goes on.</summary>
+        public bool Warning { get; }
         public string Code { get; }
         public string English { get; }
 
@@ -193,8 +197,11 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Bellows compression (m, ≤ 0).</summary>
         public double CupTravel => CupJoint?.Position ?? 0;
 
-        /// <summary>The body currently held by suction.</summary>
-        public SceneBody? HeldBody => Grip?.B;
+        /// <summary>The body held now: sealed on the cup, or between the fingers.</summary>
+        public SceneBody? HeldBody => Grip?.B ?? Gripped;
+
+        /// <summary>[ornek-arizasiz] The part between a gripper's closed fingers, held by their friction alone.</summary>
+        internal SceneBody? Gripped;
 
         public double TotalStroke => Stroke;
     }
@@ -298,8 +305,8 @@ namespace RobotTwin.CoreSim.Sandbox
             return r;
         }
 
-        private void MachineSay(string objectId, string text, bool fault, string? code = null, string? english = null) =>
-            _machineLog.Add(new MachineMessage(Scene.Time, objectId, text, fault, code ?? (fault ? EventCodes.MachineFault : EventCodes.MachineMessage), english ?? string.Empty));
+        private void MachineSay(string objectId, string text, bool fault, string? code = null, string? english = null, bool warning = false) =>
+            _machineLog.Add(new MachineMessage(Scene.Time, objectId, text, fault, code ?? (fault ? EventCodes.MachineFault : EventCodes.MachineMessage), english ?? string.Empty, warning));
 
         internal static Quat ShapeTurnOf(string shape) => shape switch
         {
@@ -469,8 +476,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     if (CheckArmPath(arm, motion) is not { } hit) return null;
                     string text = hit.ToString();
-                    if (!controller.StopOnPathCollision && warned.Add(hit.Moving + "|" + hit.Other)) MachineSay(o.Id, "Yolda çarpışma: " + text, true, EventCodes.PathCollision, "Collision on the path: " + hit.English());
-                    return text;
+                    if (!controller.StopOnPathCollision && warned.Add(hit.Moving + "|" + hit.Other)) MachineSay(o.Id, "Yolda çarpışma: " + text, false, EventCodes.PathCollision, "Collision on the path: " + hit.English(), warning: true);
+                    return (text, hit.English());
                 };
             }
 
@@ -811,11 +818,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            if (arm.Booting)
-            {
-                arm.Booting = false;
-                if (arm.AutoStart) c.Start();
-            }
+            bool booted = arm.Booting;
+            arm.Booting = false;
 
             // ---- inputs
             if (sim != null && arm.Pins.Count > 0)
@@ -840,6 +844,9 @@ namespace RobotTwin.CoreSim.Sandbox
             if (arm.Wired.Contains("SAFE")) safe = sim != null && PinHigh(arm.Pins.GetValueOrDefault("SAFE"), sim);
             else safe = _curtains.All(lc => !lc.Blocked);
             c.SafetyOk = safe;
+            // [ornek-arizasiz] a program that starts by itself starts once the inputs are read: started before them it ran one step
+            // on an unread safety circuit, and every line whose safety relay waits for its reset began with a fault
+            if (booted && arm.AutoStart) c.StartWithPower();
 
             c.Update(dt, arm.Q);
 
@@ -889,6 +896,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 tool.StallTime = closing && stalled ? tool.StallTime + dt : 0;
                 tool.Holding = closing && tool.StallTime > 0.05;
+                if (!tool.Holding) tool.Gripped = null;
+                else tool.Gripped ??= BetweenFingers(tool);
                 return;
             }
 
@@ -988,6 +997,34 @@ namespace RobotTwin.CoreSim.Sandbox
                 Release(tool);
             }
         }
+
+        /// <summary>
+        /// [ornek-arizasiz] The part a gripper's fingers press on hardest. Without it a part carried by friction was unknown to the
+        /// arm: its next move was checked against the block standing where it was picked up, its weight was in no torque, and
+        /// an emptied pallet could take it out of the fingers.
+        /// </summary>
+        private SceneBody? BetweenFingers(MachineTool tool)
+        {
+            _gripContacts.Clear();
+            Scene.CopyContacts(_gripContacts);
+            SceneBody? held = null;
+            double most = 0;
+            foreach (var c in _gripContacts)
+            {
+                var part = tool.Fingers.Contains(c.A) ? c.B : c.B != null && tool.Fingers.Contains(c.B) ? c.A : null;
+                if (part == null || part.IsStatic || tool.Own.Contains(part)) continue;
+                double force = 0;
+                foreach (var d in _gripContacts)
+                    if ((d.A == part && d.B != null && tool.Fingers.Contains(d.B)) || (d.B == part && tool.Fingers.Contains(d.A))) force += d.NormalForce;
+                if (force <= most) continue;
+                most = force;
+                held = part;
+            }
+
+            return held;
+        }
+
+        private readonly List<ContactSample> _gripContacts = new List<ContactSample>();
 
         private void Release(MachineTool tool)
         {

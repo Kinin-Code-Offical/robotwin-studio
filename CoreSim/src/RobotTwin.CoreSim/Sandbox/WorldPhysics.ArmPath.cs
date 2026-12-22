@@ -19,6 +19,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>What it hits: another object, one of the arm's own links, or the floor.</summary>
         public string Other { get; internal set; } = "";
 
+        /// <summary>It is the ground it runs into, not an object.</summary>
+        public bool Floor { get; internal set; }
+
         /// <summary>How far the boxes overlap there (m).</summary>
         public double Depth { get; internal set; }
 
@@ -29,7 +32,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[api-olaylar] The same in English, for the API.</summary>
         public string English() => string.Format(CultureInfo.InvariantCulture,
-            "{0} ↔ {1}, {2:0.00} s into the move ({3:0} mm overlap)", Moving, Other, Time, Depth * 1000);
+            "{0} ↔ {1}, {2:0.00} s into the move ({3:0} mm overlap)", Moving, Floor ? "the floor" : Other, Time, Depth * 1000);
     }
 
     public sealed partial class WorldPhysics
@@ -63,10 +66,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 var bodies = new List<(SceneBody Body, string Name)> { (tool.Body, tool.Object.Name) };
                 bodies.AddRange(tool.Fingers.Select(f => (f, tool.Object.Name)));
                 if (tool.Cup != null) bodies.Add((tool.Cup, tool.Object.Name));
-                if (tool.Grip is { } grip)
+                // the part it carries, on the cup or between the fingers, with every solid of its object
+                if (tool.HeldBody is { } held)
                 {
-                    var held = tool.Own.Contains(grip.ChildBody) ? grip.ParentBody : grip.ChildBody;
-                    if (held != null) bodies.Add((held, (held.Tag as WorldObject)?.Name ?? held.Id));
+                    bodies.Add((held, (held.Tag as WorldObject)?.Name ?? held.Id));
+                    if (held.Tag is WorldObject carried && _items.TryGetValue(carried.Id, out var whole))
+                        bodies.AddRange(SolidsOf(whole).Where(b => b != held).Select(b => (b, carried.Name)));
                 }
 
                 foreach (var (body, name) in bodies)
@@ -156,7 +161,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     double under = floor - Below(m.Box);
                     if (under > tolerance && !before.Contains((m.Name, "")))
-                        return new ArmPathHit { Time = t, Moving = m.Name, Other = "zemin", Depth = under, Joints = (double[])q.Clone() };
+                        return new ArmPathHit { Time = t, Moving = m.Name, Other = "zemin", Floor = true, Depth = under, Joints = (double[])q.Clone() };
                 }
 
                 // The arm against itself: links two or more joints apart, and what it carries against the links behind the wrist.

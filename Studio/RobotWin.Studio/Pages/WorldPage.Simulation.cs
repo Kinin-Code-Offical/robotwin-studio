@@ -241,7 +241,7 @@ namespace RobotWin.Studio.Pages
             RunIcon.Data = (Geometry)FindResource(running ? "I.Pause" : "I.Play");
             RunText.Text = running ? "Duraklat" : _session.State == SimState.Paused ? "Devam" : World?.IsAssembly == true ? "Montajı çalıştır" : "Dünyayı çalıştır";
             RunButton.ToolTip = RobotWin.Studio.Shell.Lang.T(RunText.Text) + " (F5)";   // [toolbar] an icon: its word is the tooltip
-            SimStatus.Text = _session.State == SimState.Stopped ? string.Empty : $"t = {SiValue.Format(_session.Time, "s")}";
+            SimStatus.Text = _session.State == SimState.Stopped ? string.Empty : $"t = {SiValue.Shown(_session.Time, "s")}";
             ArmRunStateChanged();   // [kin]
         }
 
@@ -253,7 +253,7 @@ namespace RobotWin.Studio.Pages
             if (_session.State == SimState.Running && (now - _lastPanels).TotalMilliseconds < 120) return;
             _lastPanels = now;
             if (_rosStatus != null && _rosStatus.IsLoaded) _rosStatus.Text = RosStatusText();   // [ros] traffic, joints
-            SimStatus.Text = $"t = {SiValue.Format(_session.Time, "s")}" + (_session.RealtimeFactor < 0.9 * _session.Speed ? $" · gerçek zamanın {_session.RealtimeFactor:P0}'i" : string.Empty);
+            SimStatus.Text = $"t = {SiValue.Shown(_session.Time, "s")}" + (_session.RealtimeFactor < 0.9 * _session.Speed ? $" · gerçek zamanın {_session.RealtimeFactor:P0}'i" : string.Empty);
             UpdateSerial();
             UpdateLive();
             UpdateRadioLive();   // [radio]

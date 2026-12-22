@@ -66,7 +66,7 @@ namespace RobotWin.Studio.Shell
         }
 
         private static string Mm(double metres) =>
-            metres >= 1 ? (metres).ToString("0.###", CultureInfo.InvariantCulture) + " m" : (metres * 1000).ToString(metres * 1000 >= 10 ? "0.#" : "0.###", CultureInfo.InvariantCulture) + " mm";
+            metres >= 1 ? (metres).ToString("0.###", CultureInfo.CurrentCulture) + " m" : (metres * 1000).ToString(metres * 1000 >= 10 ? "0.#" : "0.###", CultureInfo.CurrentCulture) + " mm";
 
         private static MeshUnits? Ask(Window? owner, string file, double x, double y, double z, MeshUnits suggested)
         {

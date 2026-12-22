@@ -67,6 +67,8 @@ namespace RobotWin.Studio.Shell
             var next = current?.GetType().GetMethod("GetNextTab", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null,
                 new[] { typeof(DependencyObject), typeof(DependencyObject), typeof(bool) }, null);
             if (current == null || next == null) return null;
+            // which navigation the rule reads (Tab's, the arrows') WPF sets at the first key; before one, the rule throws
+            current.GetType().GetField("_navigationProperty", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(current, KeyboardNavigation.TabNavigationProperty);
             var reached = new HashSet<DependencyObject>();
             // the walk starts where a user's first Tab does: the first tab stop in the window's own order (not wherever WPF
             // last remembered an active element, which made the walk start in a side panel now and then)

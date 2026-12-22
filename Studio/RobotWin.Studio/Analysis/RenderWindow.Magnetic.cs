@@ -66,7 +66,7 @@ namespace RobotWin.Studio.Analysis
                 }
 
             if (frame.Map.Length == FieldTrack.MapSize * FieldTrack.MapSize && frame.Plane.Length == 9) marks.Children.Add(StrengthMap(frame, Strength));
-            legend.AppendLine(Shell.Lang.T($"Manyetik alan: {frame.Lines.Count} çizgi, en güçlü {SiValue.Format(peak, "T")}"));
+            legend.AppendLine(Shell.Lang.T($"Manyetik alan: {frame.Lines.Count} çizgi, en güçlü {SiValue.Shown(peak, "T")}"));
         }
 
         /// <summary>The strength over the plane as a see-through picture on it (weak field nearly clear).</summary>

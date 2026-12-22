@@ -1066,9 +1066,9 @@ namespace RobotWin.Studio.Editor
             double mm = steps * RobotTwin.CoreSim.Pcb.KiCadExporter.SchematicGridMm;
             return Units switch
             {
-                "mm" => mm.ToString("0.00", CultureInfo.InvariantCulture),
+                "mm" => mm.ToString("0.00", CultureInfo.CurrentCulture),
                 "mil" => (mm / 0.0254).ToString("0", CultureInfo.InvariantCulture),
-                "in" => (mm / 25.4).ToString("0.000", CultureInfo.InvariantCulture),
+                "in" => (mm / 25.4).ToString("0.000", CultureInfo.CurrentCulture),
                 _ => steps.ToString("0", CultureInfo.InvariantCulture)
             };
         }

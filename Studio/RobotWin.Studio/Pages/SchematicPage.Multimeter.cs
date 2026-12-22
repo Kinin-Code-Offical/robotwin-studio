@@ -97,7 +97,7 @@ namespace RobotWin.Studio.Pages
                 var extra = mode switch
                 {
                     MultimeterMode.DcVoltage or MultimeterMode.AcVoltage => new (string, string?)[] { ("Giriş empedansı", "10 MΩ") },
-                    MultimeterMode.DcCurrent or MultimeterMode.AcCurrent => new (string, string?)[] { ("Şönt", "mA 1,8 Ω · 10 A 0,03 Ω"), ("Yük gerilimi", meter != null ? SiValue.Format(meter.BurdenVoltage, "V") : null), ("Sigortalar", "F 440 mA · F 11 A") },
+                    MultimeterMode.DcCurrent or MultimeterMode.AcCurrent => new (string, string?)[] { ("Şönt", "mA 1,8 Ω · 10 A 0,03 Ω"), ("Yük gerilimi", meter != null ? SiValue.Shown(meter.BurdenVoltage, "V") : null), ("Sigortalar", "F 440 mA · F 11 A") },
                     MultimeterMode.Resistance => new (string, string?)[] { ("Test gerilimi", "≤ 1 V") },
                     MultimeterMode.Continuity => new (string, string?)[] { ("Bip eşiği", "30 Ω") },
                     MultimeterMode.Diode => new (string, string?)[] { ("Test akımı", "≈ 1 mA"), ("Açık devre", "3,3 V") },
@@ -107,7 +107,7 @@ namespace RobotWin.Studio.Pages
                 var rows = new System.Collections.Generic.List<(string, string?)>
                 {
                     ("İşlev", MultimeterSpec.ModeName(mode)), ("Aralık", range),
-                    ("Doğruluk", $"±({pct.ToString("0.##", CultureInfo.InvariantCulture)} % + {digits} sayım)"), ("Çözünürlük", "6000 sayım"), ("Okuma hızı", "3 /s")
+                    ("Doğruluk", $"±({pct.ToString("0.##", CultureInfo.CurrentCulture)} % + {digits} sayım)"), ("Çözünürlük", "6000 sayım"), ("Okuma hızı", "3 /s")
                 };
                 rows.AddRange(extra);
                 string key = string.Join("|", rows);

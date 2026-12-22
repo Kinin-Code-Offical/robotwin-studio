@@ -29,8 +29,8 @@ namespace RobotWin.Studio.Pages
 
             string N(double v, string f = "0.###")
             {
-                string t = v.ToString(f, CultureInfo.InvariantCulture);
-                return t.TrimStart('-').Trim('0', '.').Length == 0 ? "0" : t;   // no "−0"
+                string t = v.ToString(f, CultureInfo.CurrentCulture);
+                return t.TrimStart('-').Trim('0', '.', ',').Length == 0 ? "0" : t;   // no "−0"
             }
             var sb = new StringBuilder();
             void Row(string label, string value) => sb.Append(Lang.T(label).PadRight(30)).Append(value).Append('\n');

@@ -70,11 +70,11 @@ namespace RobotWin.Studio.Simulation
 
             // ---- horizontal
             Section("Yatay");
-            Stepper("Zaman/div", () => SiValue.Format(Scope.SecondsPerDiv, "s") + "/div", dir =>
+            Stepper("Zaman/div", () => SiValue.Shown(Scope.SecondsPerDiv, "s") + "/div", dir =>
             {
                 Scope.SecondsPerDiv = Steps125.Next(Scope.SecondsPerDiv, dir, Oscilloscope.MinSecondsPerDiv, Oscilloscope.MaxSecondsPerDiv);
             });
-            Stepper("Konum", () => SiValue.Format(Scope.Delay, "s"), dir => Scope.Delay += dir * Scope.SecondsPerDiv, () => Scope.Delay = 0);
+            Stepper("Konum", () => SiValue.Shown(Scope.Delay, "s"), dir => Scope.Delay += dir * Scope.SecondsPerDiv, () => Scope.Delay = 0);
 
             // ---- trigger
             Section("Tetik");
@@ -89,12 +89,12 @@ namespace RobotWin.Studio.Simulation
             });
             Chips("Kaynak", new[] { "1", "2", "3", "4" }, () => Scope.TriggerSource, i => Scope.TriggerSource = i, colored: true);
             Chips("Eğim", new[] { "↗ yükselen", "↘ düşen" }, () => (int)Scope.TriggerSlope, i => Scope.TriggerSlope = (TriggerSlope)i);
-            Stepper("Seviye", () => SiValue.Format(Scope.TriggerLevel, TriggerChannel.Unit, 3), dir => Scope.TriggerLevel += dir * 0.2 * TriggerChannel.Scale, () =>
+            Stepper("Seviye", () => SiValue.Shown(Scope.TriggerLevel, TriggerChannel.Unit, 3), dir => Scope.TriggerLevel += dir * 0.2 * TriggerChannel.Scale, () =>
             {
                 var t = Scope.Frame?.TraceOf(TriggerChannel);
                 if (t != null && !double.IsNaN(t.Measurements.Max)) Scope.TriggerLevel = 0.5 * (t.Measurements.Max + t.Measurements.Min);
             }, "%50");
-            Stepper("Holdoff", () => Scope.Holdoff <= 0 ? "kapalı" : SiValue.Format(Scope.Holdoff, "s"), dir =>
+            Stepper("Holdoff", () => Scope.Holdoff <= 0 ? "kapalı" : SiValue.Shown(Scope.Holdoff, "s"), dir =>
             {
                 if (Scope.Holdoff <= 0) Scope.Holdoff = dir > 0 ? 1e-6 : 0;
                 else if (dir < 0 && Scope.Holdoff <= 1e-6) Scope.Holdoff = 0;
@@ -121,9 +121,9 @@ namespace RobotWin.Studio.Simulation
                 Selected.Scale *= Selected.ProbeAttenuation / old;
                 Sim.BindScopeLoads();
             });
-            Stepper("V/div", () => SiValue.Format(Selected.Scale, Selected.Unit) + "/div", dir =>
+            Stepper("V/div", () => SiValue.Shown(Selected.Scale, Selected.Unit) + "/div", dir =>
                 Selected.Scale = Steps125.Next(Selected.Scale, dir, Selected.MinScale, Selected.MaxScale));
-            Stepper("Konum", () => Selected.Position.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " div",
+            Stepper("Konum", () => Selected.Position.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture) + " div",
                 dir => Selected.Position = Math.Max(-8, Math.Min(8, Selected.Position + 0.5 * dir)), () => Selected.Position = 0);
             Chips("Kuplaj", new[] { "DC", "AC", "GND" }, () => (int)Selected.Coupling, i => Selected.Coupling = (ScopeCoupling)i);
             var opts = Row();
@@ -315,7 +315,7 @@ namespace RobotWin.Studio.Simulation
                 decodeB.Visibility = p is "I2C" or "SPI" ? Visibility.Visible : Visibility.Collapsed;
                 decodeC.Visibility = mode.Visibility = p == "SPI" ? Visibility.Visible : Visibility.Collapsed;
                 parityChips.Visibility = baudRow.Visibility = p == "UART" ? Visibility.Visible : Visibility.Collapsed;
-                if (!baud.IsKeyboardFocusWithin) baud.Text = Scope.DecodeBaud.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                if (!baud.IsKeyboardFocusWithin) baud.Text = Scope.DecodeBaud.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture);
             });
 
             var bottom = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };

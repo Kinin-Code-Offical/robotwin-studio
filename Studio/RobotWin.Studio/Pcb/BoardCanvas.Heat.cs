@@ -54,7 +54,7 @@ namespace RobotWin.Studio.Pcb
         private static string HeatValue(BoardHeatLayer layer, double v) =>
             layer == BoardHeatLayer.Temperature
                 ? v.ToString(Math.Abs(v) < 100 ? "0.0" : "0", CultureInfo.CurrentCulture) + " °C"
-                : RobotTwin.CoreSim.Design.SiValue.Format(v, "W", 3);
+                : RobotTwin.CoreSim.Design.SiValue.Shown(v, "W", 3);
 
         private void DrawHeat(DrawingContext dc, BoardDocument board)
         {

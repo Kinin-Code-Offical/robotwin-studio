@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Pages
                 double preload = j.TighteningTorque > 0 ? bolt.PreloadFor(j.TighteningTorque) : limit;
                 Inspector.Children.Add(new TextBlock
                 {
-                    Text = RobotWin.Studio.Shell.Lang.T($"Ön yük {RobotTwin.CoreSim.Design.SiValue.Format(preload, "N")} · en çok {RobotTwin.CoreSim.Design.SiValue.Format(limit, "N")}") + RobotWin.Studio.Shell.Lang.T(soft),
+                    Text = RobotWin.Studio.Shell.Lang.T($"Ön yük {RobotTwin.CoreSim.Design.SiValue.Shown(preload, "N")} · en çok {RobotTwin.CoreSim.Design.SiValue.Shown(limit, "N")}") + RobotWin.Studio.Shell.Lang.T(soft),
                     ToolTip = spec.Note, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6),
                 });
             }

@@ -206,7 +206,7 @@ namespace RobotWin.Studio.Analysis
 
         private string PinValue(Pin p, int i, double time, RobotTwin.CoreSim.Analysis.Recording.ChannelStore store)
         {
-            var inv = CultureInfo.InvariantCulture;
+            var inv = CultureInfo.CurrentCulture;
             if (_mode.SelectedIndex == 0 && p.Stress is { } st && st.Frames.Count > 0)
             {
                 if (_vibration.SelectedIndex == 1 && FatigueField(st) is { } field)   // [r-cesit-2] the damage there

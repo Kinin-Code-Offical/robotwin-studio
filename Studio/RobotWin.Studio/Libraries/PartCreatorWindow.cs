@@ -617,7 +617,7 @@ namespace RobotWin.Studio.Libraries
                     }));
                     void Num(string label, double value, Action<double> set)
                     {
-                        var t = Field(box, label, value.ToString("0.###", CultureInfo.InvariantCulture));
+                        var t = Field(box, label, value.ToString("0.###", CultureInfo.CurrentCulture));
                         t.Width = 160;
                         t.HorizontalAlignment = HorizontalAlignment.Left;
                         var check = RobotWin.Studio.Theme.NumberCheck.Of(t);   // [k10-k14] taken while typed when it reads; the note says why when not
@@ -1024,7 +1024,7 @@ namespace RobotWin.Studio.Libraries
                 {
                     void Num(string label, double value, Action<double> set)
                     {
-                        var t = Field(box, label, value.ToString("0.##", CultureInfo.InvariantCulture));
+                        var t = Field(box, label, value.ToString("0.##", CultureInfo.CurrentCulture));
                         t.Width = 120;
                         t.HorizontalAlignment = HorizontalAlignment.Left;
                         t.LostFocus += (_, _) =>

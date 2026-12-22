@@ -1169,7 +1169,7 @@ namespace RobotWin.Studio.Pages
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var name = new TextBox { Text = param.Name, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0, 0, 4, 0) };
                 var formula = new TextBox { Text = param.Expression, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Padding = new Thickness(4, 2, 4, 2) };
-                formula.ToolTip = param.Error != null ? param.Error : "= " + param.Value.ToString("0.####", CultureInfo.InvariantCulture);
+                formula.ToolTip = param.Error != null ? param.Error : "= " + param.Value.ToString("0.####", CultureInfo.CurrentCulture);
                 if (param.Error != null) formula.Foreground = Res("B.Warning");
                 void CommitName()
                 {

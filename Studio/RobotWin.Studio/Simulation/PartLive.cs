@@ -31,18 +31,18 @@ namespace RobotWin.Studio.Simulation
                 switch (d)
                 {
                     case Mosfet m:
-                        lines.Add(p + T($"ID {SiValue.Format(m.DrainCurrent, "A")} · VGS {SiValue.Format(Node(m.Gate) - Node(m.Source), "V")}"));
+                        lines.Add(p + T($"ID {SiValue.Shown(m.DrainCurrent, "A")} · VGS {SiValue.Shown(Node(m.Gate) - Node(m.Source), "V")}"));
                         break;
                     case Servo s:
                         lines.Add(p + T(string.Format(c, "açı {0:0.0}° (hedef {1}) · {2}", s.AngleDeg,
-                            double.IsNaN(s.TargetAngleDeg) ? "—" : s.TargetAngleDeg.ToString("0.0", c) + "°", SiValue.Format(s.SupplyCurrent, "A"))));
+                            double.IsNaN(s.TargetAngleDeg) ? "—" : s.TargetAngleDeg.ToString("0.0", c) + "°", SiValue.Shown(s.SupplyCurrent, "A"))));
                         break;
                     case DcMotor m:
-                        lines.Add(p + T(string.Format(c, "{0:0} rpm · {1} · {2}", m.OutputRpm, SiValue.Format(m.Current, "A"), SiValue.Format(m.Voltage, "V"))));
+                        lines.Add(p + T(string.Format(c, "{0:0} rpm · {1} · {2}", m.OutputRpm, SiValue.Shown(m.Current, "A"), SiValue.Shown(m.Voltage, "V"))));
                         break;
                     default:
                         double i = SimulationSession.DeviceCurrent(d);
-                        if (!double.IsNaN(i)) lines.Add(p + T($"akım {SiValue.Format(i, "A")}"));
+                        if (!double.IsNaN(i)) lines.Add(p + T($"akım {SiValue.Shown(i, "A")}"));
                         break;
                 }
 
@@ -54,14 +54,14 @@ namespace RobotWin.Studio.Simulation
 
             if (!double.IsNaN(temp)) lines.Add(T(string.Format(c, "sıcaklık {0:0.0} °C", temp)));
             if (worst is { } w)
-                lines.Add(T(string.Format(c, "en yakın sınır: {0} {1} / {2} (%{3:0})", Shell.Lang.T(w.Quantity), SiValue.Format(w.Value, w.Unit), SiValue.Format(w.Rating, w.Unit), w.Ratio * 100)));
+                lines.Add(T(string.Format(c, "en yakın sınır: {0} {1} / {2} (%{3:0})", Shell.Lang.T(w.Quantity), SiValue.Shown(w.Value, w.Unit), SiValue.Shown(w.Rating, w.Unit), w.Ratio * 100)));
             if (failed) lines.Add(T("ARIZALI (yandı / bozuldu)"));
             if (padNets != null)
             {
                 foreach (var kv in padNets.OrderBy(k => k.Key, StringComparer.Ordinal).Take(maxPads))
                 {
                     double v = sim.NetVoltage(kv.Value);
-                    if (!double.IsNaN(v)) lines.Add(T($"ped {kv.Key} ({kv.Value}): {SiValue.Format(v, "V")}"));
+                    if (!double.IsNaN(v)) lines.Add(T($"ped {kv.Key} ({kv.Value}): {SiValue.Shown(v, "V")}"));
                 }
             }
 

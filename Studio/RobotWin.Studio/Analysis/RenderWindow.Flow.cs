@@ -213,8 +213,8 @@ namespace RobotWin.Studio.Analysis
             var parts = new List<string>();
             if (traced.Count > 0) parts.Add($"{traced.Count} akım çizgisi");
             if (sections.Count > 0) parts.Add(sections.Count > 1 ? $"{sections.Count} kesit" : "kesit");
-            string scale = sections.Count == 0 || what == 0 ? $"hız 0 … {SiValue.Format(vmax, "m/s")} (mavi yavaş, kırmızı hızlı)"
-                : what == 1 ? $"kesitte basınç ±{SiValue.Format(cutMax, "Pa")} (mavi düşük, kırmızı yüksek)"
+            string scale = sections.Count == 0 || what == 0 ? $"hız 0 … {SiValue.Shown(vmax, "m/s")} (mavi yavaş, kırmızı hızlı)"
+                : what == 1 ? $"kesitte basınç ±{SiValue.Shown(cutMax, "Pa")} (mavi düşük, kırmızı yüksek)"
                 : $"kesitte girdap 0 … {cutMax:0.#} 1/s (dönen hava kırmızı)";
             string legendLine = parts.Count == 0 ? string.Empty
                 : $"Akış ({string.Join(", ", flows.Select(f => f.Name).Distinct())}): {string.Join(" ve ", parts)}, {scale}";
@@ -351,7 +351,7 @@ namespace RobotWin.Studio.Analysis
             m.Children.Add(new DiffuseMaterial(HeatBrush));
             m.Children.Add(new EmissiveMaterial(HeatBrush) { Color = Color.FromRgb(150, 150, 150) });
             g.Children.Add(new GeometryModel3D(mesh, m) { BackMaterial = m });
-            legend.AppendLine($"Sıvının yüzeye bastığı basınç: {patches.Length} yama, 0 … {SiValue.Format(pmax, "Pa")} (koşunun en yükseği)");
+            legend.AppendLine($"Sıvının yüzeye bastığı basınç: {patches.Length} yama, 0 … {SiValue.Shown(pmax, "Pa")} (koşunun en yükseği)");
         }
     }
 }

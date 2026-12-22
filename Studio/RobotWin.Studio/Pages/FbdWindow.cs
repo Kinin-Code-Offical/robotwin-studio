@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using RobotTwin.CoreSim.Industrial;
 using RobotWin.Studio.Analysis;
+using RobotWin.Studio.Shell;
 
 namespace RobotWin.Studio.Pages
 {
@@ -21,7 +22,8 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public sealed class FbdWindow : Window
     {
-        private readonly FbdProgram _fbd;
+        private FbdProgram _fbd;
+        private readonly SnapshotUndo<string> _history;   // [dugum-geri-al]
         private readonly Action<FbdProgram> _save;
         private readonly Func<string, double>? _live;
         private readonly Func<(string Text, string Kind)>? _status;
@@ -34,7 +36,6 @@ namespace RobotWin.Studio.Pages
         private readonly TextBlock _band = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         private readonly Popup _add = new Popup();
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-        private bool _dirty;
 
         private static T R<T>(string key) => (T)Application.Current.FindResource(key);
 
@@ -46,6 +47,17 @@ namespace RobotWin.Studio.Pages
         {
             _fbd = FbdProgram.Load(fbd.Save());
             if (_fbd.Networks.Count == 0) _fbd.Networks.Add(new FbdNetwork());
+            _history = new SnapshotUndo<string>(() => _fbd.Save(), s =>
+            {
+                int at = _networks.SelectedIndex, count = _fbd.Networks.Count;
+                _fbd = FbdProgram.Load(s);
+                _declarations.Text = _fbd.Declarations;
+                if (_canvas.Selected != null) _canvas.Select(null);
+                if (_fbd.Networks.Count != count) FillNetworks(at);
+                else _comment.Text = Net.Comment;
+                ShowProgram();
+            });
+            _history.Keys(this);
             _save = save;
             _live = live;
             _status = status;
@@ -62,6 +74,7 @@ namespace RobotWin.Studio.Pages
             var root = new DockPanel();
             root.SetResourceReference(Panel.BackgroundProperty, "B.Surface");
             var bar = new WrapPanel { Margin = new Thickness(12, 10, 12, 8) };
+            bar.Children.Add(_history.Buttons());
             bar.Children.Add(_networks);
             bar.Children.Add(Button("Ağ ekle", "Yeni, boş bir ağ ekler (ağlar yukarıdan aşağı sırayla çalışır)", () =>
             {
@@ -82,7 +95,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (Net.Comment == _comment.Text) return;
                 Net.Comment = _comment.Text;
-                _dirty = true;
+                _history.Changed();
             };
             bar.Children.Add(_comment);
             var add = Button("Blok ekle", "Arayarak bir blok ekler (tuvalde Shift+A ya da çift tık)", () => { });
@@ -144,12 +157,10 @@ namespace RobotWin.Studio.Pages
             };
             _canvas.Moved += (id, x, y) =>
             {
-                if (Net.Block(id) is { } b)
-                {
-                    b.X = x;
-                    b.Y = y;
-                    _dirty = true;
-                }
+                if (Net.Block(id) is not { } b || (b.X == x && b.Y == y)) return;
+                b.X = x;
+                b.Y = y;
+                _history.Changed();
             };
             _canvas.DeleteRequested += id =>
             {
@@ -182,7 +193,8 @@ namespace RobotWin.Studio.Pages
             Closed += (_, _) => _timer.Stop();
             Closing += (_, e) =>
             {
-                if (!_dirty) return;
+                System.Windows.Input.Keyboard.ClearFocus();   // what is being typed counts
+                if (!_history.Dirty) return;
                 int r = Shell.Dialog.Show(this, T("Kaydedilmemiş FBD"), string.Format(CultureInfo.CurrentCulture, T("'{0}' diyagramındaki değişiklikler kaydedilsin mi?"), title), T("Kaydet"), T("Kaydetme"), T("İptal"));
                 if (r == 0) SaveNow();
                 else if (r != 1) e.Cancel = true;
@@ -209,7 +221,7 @@ namespace RobotWin.Studio.Pages
         {
             _fbd.Declarations = _declarations.Text.Replace("\r", string.Empty);
             _save(FbdProgram.Load(_fbd.Save()));
-            _dirty = false;
+            _history.MarkSaved();
             Check();
         }
 
@@ -241,7 +253,12 @@ namespace RobotWin.Studio.Pages
 
         private void Changed()
         {
-            _dirty = true;
+            _history.Changed();
+            ShowProgram();
+        }
+
+        private void ShowProgram()
+        {
             Rebuild();
             Check();
             ShowSettings();
@@ -350,7 +367,8 @@ namespace RobotWin.Studio.Pages
         {
             if (!changed) return;
             apply();
-            Dispatcher.BeginInvoke(new Action(Changed));
+            _history.Changed();
+            Dispatcher.BeginInvoke(new Action(ShowProgram));
         }
 
         private void OpenAdd(Point at, UIElement? from)
@@ -363,6 +381,22 @@ namespace RobotWin.Studio.Pages
                 _canvas.Select(b.Id);
                 _canvas.Focus();
             });
+        }
+
+        /// <summary>[dugum-geri-al] For the self-test: a block deleted with its links comes back by undo, goes by redo; a saved program is not asked about.</summary>
+        internal bool UndoHolds()
+        {
+            FillNetworks(0);
+            int blocks = Net.Blocks.Count, links = Net.Links.Count;
+            string id = Net.Links[0].To;
+            FbdProgram.Remove(Net, id);
+            Changed();
+            bool gone = Net.Blocks.Count == blocks - 1 && Net.Links.Count < links && _history.Dirty;
+            _history.Undo();
+            bool back = Net.Blocks.Count == blocks && Net.Links.Count == links && _canvas.Nodes.Count == blocks && !_history.Dirty;
+            _history.Redo();
+            SaveNow();
+            return gone && back && Net.Block(id) == null && !_history.Dirty;
         }
 
         /// <summary>For the picture: the first network's last block picked, its values live.</summary>

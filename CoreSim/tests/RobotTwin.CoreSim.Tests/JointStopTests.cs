@@ -1,5 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -21,6 +26,67 @@ namespace RobotTwin.CoreSim.Tests
             var j = s.AddJoint(kind, wheel, null, wheel.Position, Vec3.UnitZ, "j");
             (j.Lower, j.Upper) = (-1, 1);
             return (s, j);
+        }
+
+        /// <summary>
+        /// [dayama-sinirsiz] A drive with no most (a joint load without a limit) told to go on past its stop: it stands there, its push
+        /// finite, holds against a pull off it, and leaves at once at its speed. The two pushed against each other without end, and
+        /// the joint's angle was no number from its stop on.
+        /// </summary>
+        [Theory]
+        [InlineData(JointKind.Hinge, 1)]
+        [InlineData(JointKind.Hinge, -1)]
+        [InlineData(JointKind.Slider, 1)]
+        [InlineData(JointKind.Slider, -1)]
+        public void ADriveWithoutAMostStandsAtItsStop(JointKind kind, int way)
+        {
+            var (s, j) = Wheel(1e-4, kind);
+            (j.Lower, j.Upper, j.Drive, j.TargetSpeed) = (-0.05, 0.05, JointDrive.Velocity, way * 0.5);
+            for (int i = 0; i < 400; i++)
+            {
+                if (i == 200) j.MotorTorque = -way * 0.02;
+                s.Step(1e-3);
+                Assert.True(double.IsFinite(j.Angle) && double.IsFinite(j.DriveTorque), $"{i} ms: {j.Angle}, {j.DriveTorque}");
+                Assert.True(way * j.Angle < 0.05 + 1e-9, $"{i} ms: {j.Angle}");
+                if (i > 110) Assert.True(Math.Abs(way * j.Angle - 0.05) < 1e-7 && Math.Abs(j.Speed) < 1e-6, $"{i} ms: {j.Angle}, {j.Speed}");
+                if (i > 210) Assert.True(Math.Abs(j.DriveTorque - way * 0.02) < 1e-4, $"{i} ms: {j.DriveTorque}");   // what pulls it off, and no more
+            }
+
+            (j.MotorTorque, j.TargetSpeed) = (0, -way * 0.5);
+            for (int i = 0; i < 50; i++) s.Step(1e-3);
+            Assert.True(Math.Abs(j.Angle - way * 0.025) < 1e-6 && Math.Abs(j.Speed + way * 0.5) < 1e-6, $"{j.Angle}, {j.Speed}");
+        }
+
+        /// <summary>[dayama-sinirsiz] The same from a world: a joint load without a limit, its speed or its place past the joint's stop.</summary>
+        [Theory]
+        [InlineData(false, TimedLoadKind.JointSpeed)]
+        [InlineData(false, TimedLoadKind.JointPosition)]
+        [InlineData(true, TimedLoadKind.JointSpeed)]
+        [InlineData(true, TimedLoadKind.JointPosition)]
+        public void AJointLoadWithoutALimitStandsAtTheStop(bool slide, TimedLoadKind kind)
+        {
+            var w = new WorldDocument { Loads = new List<TimedLoad>() };
+            w.Environment.Gravity = 0;
+            var a = w.AddBody("box", 0.2, 0.02, 0.02, new WorldPose { X = 0.1, Z = 1 }, "ÇELİK");
+            a.MassKg = 0.5;
+            w.Joints.Add(new WorldJoint
+            {
+                Id = "J1", Kind = slide ? WorldJointKind.Slider : WorldJointKind.Hinge, ObjectA = a.Id, AnchorZ = 1.01, AxisX = slide ? 1 : 0, AxisZ = slide ? 0 : 1,
+                Lower = slide ? -0.05 : -20, Upper = slide ? 0.05 : 20
+            });
+            w.Loads.Add(new TimedLoad { Id = "L1", Target = "J1", Kind = kind, X = slide ? 0.2 : 1, Duration = 1 });
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var j = p.Scene.Joints.First(x => x.Id == "J1");
+            double stop = j.Upper!.Value, most = 0;
+            while (p.Scene.Time < 0.9)
+            {
+                p.Advance(p.Step, null);
+                Assert.True(double.IsFinite(j.Angle), $"no number at {p.Scene.Time * 1e3:F0} ms");
+                most = Math.Max(most, j.Angle);
+            }
+
+            _out.WriteLine($"stop {stop:F4}, furthest {most:F6}, at {j.Angle:F6}, drive {j.DriveTorque:G3}");
+            Assert.True(most < stop + 1e-6 && Math.Abs(j.Angle - stop) < 1e-5, $"{most} of {stop}, at {j.Angle}");
         }
 
         /// <summary>A steady torque on a wheel at its stop: as a spring on the wheel's own inertia, 2 N·m went 0.88 rad past it on 1e-6 kg·m².</summary>

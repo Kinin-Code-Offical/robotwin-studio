@@ -130,7 +130,7 @@ namespace RobotWin.Studio.World
                     {
                         if (box.IsKeyboardFocusWithin) return;
                         double v = Read(w.Variable);
-                        box.Text = double.IsNaN(v) ? string.Empty : v.ToString("0.###", CultureInfo.InvariantCulture);
+                        box.Text = double.IsNaN(v) ? string.Empty : v.ToString("0.###", CultureInfo.CurrentCulture);
                     });
                     body = box;
                     break;

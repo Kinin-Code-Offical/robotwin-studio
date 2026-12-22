@@ -612,11 +612,11 @@ namespace RobotWin.Studio.Pages
 
         private FrameworkElement Number(string label, double value, Action<double> set, double min, double max, string? help = null)
         {
-            var tb = new TextBox { Text = value.ToString("0.##", CultureInfo.InvariantCulture) };
+            var tb = new TextBox { Text = value.ToString("0.##", CultureInfo.CurrentCulture) };
             var unit = System.Text.RegularExpressions.Regex.Match(label, @"\(([^()\d=\s]{1,8})\)\s*$");
             void Apply()
             {
-                if (tb.Text.Trim() == value.ToString("0.##", CultureInfo.InvariantCulture)) return;
+                if (tb.Text.Trim() == value.ToString("0.##", CultureInfo.CurrentCulture)) return;
                 // [k10-k14] read as typed within the range, or refused with the reason under the box
                 if (RobotWin.Studio.Theme.NumberCheck.TryTake(tb, out double v, unit.Success ? unit.Groups[1].Value : string.Empty, min, max))
                 {
@@ -625,7 +625,7 @@ namespace RobotWin.Studio.Pages
                     Saved();
                 }
 
-                tb.Text = value.ToString("0.##", CultureInfo.InvariantCulture);
+                tb.Text = value.ToString("0.##", CultureInfo.CurrentCulture);
             }
 
             tb.LostKeyboardFocus += (_, _) => Apply();

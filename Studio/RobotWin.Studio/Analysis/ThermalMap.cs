@@ -302,7 +302,7 @@ namespace RobotWin.Studio.Analysis
             for (int k = 0; k <= 5; k++)
             {
                 double v = _lo + (_hi - _lo) * k / 5;
-                var t = T(v.ToString("0.#", CultureInfo.InvariantCulture) + " °C", muted, 10);
+                var t = T(v.ToString("0.#", CultureInfo.CurrentCulture) + " °C", muted, 10);
                 dc.DrawText(t, new Point(scale.Right + 4, scale.Bottom - k * scale.Height / 5 - t.Height / 2));
             }
 
@@ -336,21 +336,21 @@ namespace RobotWin.Studio.Analysis
             {
                 var p = ToScreen(x, y);
                 dc.DrawEllipse(null, new Pen(white, 1.2), p, 4, 4);
-                Label(p, name + "  " + At(x, y).ToString("0.0", CultureInfo.InvariantCulture) + " °C", new Point(Away(p).X, Away(p).Y));
+                Label(p, name + "  " + At(x, y).ToString("0.0", CultureInfo.CurrentCulture) + " °C", new Point(Away(p).X, Away(p).Y));
             }
 
             if (Extreme(true) is { } hot)
             {
                 var p = ToScreen(hot.X, hot.Y);
                 Cross(dc, p, white);
-                Label(p, "max " + hot.C.ToString("0.0", CultureInfo.InvariantCulture) + " °C", new Point(-Away(p).X, -Away(p).Y));
+                Label(p, "max " + hot.C.ToString("0.0", CultureInfo.CurrentCulture) + " °C", new Point(-Away(p).X, -Away(p).Y));
             }
 
             if (Extreme(false) is { } cold && cold.C < (Extreme(true)?.C ?? cold.C) - 0.05)
             {
                 var p = ToScreen(cold.X, cold.Y);
                 Cross(dc, p, white);
-                Label(p, "min " + cold.C.ToString("0.0", CultureInfo.InvariantCulture) + " °C", new Point(-Away(p).X, -Away(p).Y));
+                Label(p, "min " + cold.C.ToString("0.0", CultureInfo.CurrentCulture) + " °C", new Point(-Away(p).X, -Away(p).Y));
             }
 
             if (_line is { } l)
@@ -376,7 +376,7 @@ namespace RobotWin.Studio.Analysis
                 var (lo, hi, mean, cells) = RegionStats();
                 if (cells > 0)
                 {
-                    var inv = CultureInfo.InvariantCulture;
+                    var inv = CultureInfo.CurrentCulture;
                     var t = T(string.Format(inv, "{0} {1:0.0} · {2} {3:0.0} · {4} {5:0.0} °C", Shell.Lang.T("en düşük"), lo, Shell.Lang.T("en yüksek"), hi, Shell.Lang.T("ortalama"), mean), white, 11);
                     double ly = rect.Top - t.Height - 8 >= _map.Top ? rect.Top - t.Height - 8 : rect.Bottom + 4;
                     double lx = Math.Clamp(rect.Left, _map.Left + 2, Math.Max(_map.Left + 2, _map.Right - t.Width - 10));
@@ -388,7 +388,7 @@ namespace RobotWin.Studio.Analysis
 
             // the reading under the pointer, or the part and its size
             string head = _hover is { } hv && _map.Contains(hv) && ToPart(hv) is var q
-                ? string.Format(CultureInfo.InvariantCulture, "x {0:0.0} mm, y {1:0.0} mm:  {2:0.0} °C", q.X * 1000, q.Y * 1000, At(q.X, q.Y))
+                ? string.Format(CultureInfo.CurrentCulture, "x {0:0.0} mm, y {1:0.0} mm:  {2:0.0} °C", q.X * 1000, q.Y * 1000, At(q.X, q.Y))
                 : string.Format(CultureInfo.InvariantCulture, "{0} · {1:0} × {2:0} mm", r.Name, r.Nx * r.Dx * 1000, r.Ny * r.Dy * 1000);
             dc.DrawText(T(head, TryFindResource("B.Text") as Brush ?? Brushes.White, 12), new Point(pad, 4));
         }

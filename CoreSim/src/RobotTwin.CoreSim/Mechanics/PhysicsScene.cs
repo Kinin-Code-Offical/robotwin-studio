@@ -3493,10 +3493,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else if (j.Drive == JointDrive.Velocity)
                 {
+                    // [dayama-sinirsiz] nothing holds a drive without a most, so it goes no faster than its stops leave it (Firm; Err is
+                    // the room below, BiasCoef the room above): told to pass one, the two pushed against each other without end
+                    bool stops = double.IsPositiveInfinity(maxImp) && !(j.StopStiffness > 0) && (j.Lower.HasValue || j.Upper.HasValue);
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleDrive, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Target = j.TargetSpeed, Lo = -maxImp,
-                        Hi = maxImp, Type = RowType.Motor, Angular = angular
+                        Hi = maxImp, Type = RowType.Motor, Angular = angular, Firm = stops,
+                        Err = stops && j.Lower is { } down ? value - down : double.PositiveInfinity, BiasCoef = stops && j.Upper is { } up ? up - value : double.PositiveInfinity
                     });
                 }
                 else j.Impulse[RoleDrive] = 0;
@@ -3532,7 +3536,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 else j.Impulse[RoleSpring] = 0;
 
                 int drive = 0;
-                for (int k = lastRow; k < _rowCount; k++) if (_rows[k].Slot == RoleDrive) drive = k + 1;
+                for (int k = lastRow; k < _rowCount; k++) if (_rows[k].Slot == RoleDrive && !_rows[k].Firm) drive = k + 1;
                 for (int k = lastRow; drive > 0 && k < _rowCount; k++) if (_rows[k].Type == RowType.Limit) _rows[k].DrivePlus1 = drive;
 
                 // Hinge axis rows are solved on the point-constraint manifold: Schur-complement
@@ -3649,6 +3653,9 @@ namespace RobotTwin.CoreSim.Mechanics
             return side * gives;
         }
 
+        /// <summary>[dayama-sinirsiz] The speed toward an end stop <paramref name="room"/> away that the stop's own row leaves: to it and no further, back from past it.</summary>
+        private static double StopLeaves(double room, double invH, double back) => room * (room > 0 ? invH : back);
+
         private void ApplyJointImpulse(int p, int c, Vec3 rP, Vec3 rC, Vec3 imp)
         {
             ref var sc = ref _state[c];
@@ -3726,7 +3733,14 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     case RowType.Motor:
-                        lambda = -r.Mass * (cdot - r.Target);
+                        double goes = r.Target;
+                        if (r.Firm)   // [dayama-sinirsiz]
+                        {
+                            double back = useBias ? biasRate : 0;
+                            goes = Math.Max(-StopLeaves(r.Err, invH, back), Math.Min(StopLeaves(r.BiasCoef, invH, back), goes));
+                        }
+
+                        lambda = -r.Mass * (cdot - goes);
                         next = Math.Max(r.Lo, Math.Min(r.Hi, acc + lambda));
                         break;
                     default:

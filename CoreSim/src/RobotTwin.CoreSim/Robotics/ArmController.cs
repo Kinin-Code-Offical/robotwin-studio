@@ -111,10 +111,10 @@ namespace RobotTwin.CoreSim.Robotics
 
         /// <summary>
         /// [pathcheck] Checks a planned move along its whole path before the arm starts it (the host knows what is around
-        /// the arm: Sandbox/WorldPhysics.ArmPath.cs); returns what it would hit, or null. The move goes ahead with a warning,
+        /// the arm: Sandbox/WorldPhysics.ArmPath.cs); returns what it would hit, in both languages, or null. The move goes ahead with a warning,
         /// or with <see cref="StopOnPathCollision"/> the controller faults before moving, as a collision-aware planner does.
         /// </summary>
-        public Func<ArmMotion, string?>? PathCheck { get; set; }
+        public Func<ArmMotion, (string Text, string English)?>? PathCheck { get; set; }
 
         public bool StopOnPathCollision { get; set; }
 
@@ -224,6 +224,25 @@ namespace RobotTwin.CoreSim.Robotics
             _stepOnce = false;
             StatusText = "Program çalışıyor";
             return true;
+        }
+
+        /// <summary>
+        /// [ornek-arizasiz] The program of an arm set to start by itself, as its controller comes on. With the safety circuit still
+        /// open (a relay waits for its reset) it stands ready and says so; nothing has failed, and it goes on as after any safety stop.
+        /// </summary>
+        public void StartWithPower()
+        {
+            if (SafetyOk || Program == null || Program.Instructions.Count == 0 || Program.Errors.Count > 0)
+            {
+                Start();
+                return;
+            }
+
+            State = ArmState.SafetyStop;
+            _resumeState = ArmState.Running;
+            _cycleStart = Time;
+            StatusText = "Güvenlik devresi bekleniyor";
+            Say("Güvenlik devresi açık: kol, devre kapanınca başlayacak", false, EventCodes.ArmSafetyOpen, "The safety circuit is open: the arm waits for it to close");
         }
 
         /// <summary>Executes the next program line, then pauses.</summary>
@@ -387,10 +406,10 @@ namespace RobotTwin.CoreSim.Robotics
 
             if (m.Duration > 0 && PathCheck?.Invoke(m) is { } hit)
             {
-                PathWarning = hit;
+                PathWarning = hit.Text;
                 if (StopOnPathCollision)
                 {
-                    Fail("Yolda çarpışma: " + hit, EventCodes.PathCollision, "Collision on the path: " + hit);
+                    Fail("Yolda çarpışma: " + hit.Text, EventCodes.PathCollision, "Collision on the path: " + hit.English);
                     return;
                 }
             }

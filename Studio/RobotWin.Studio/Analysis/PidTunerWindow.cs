@@ -68,7 +68,7 @@ namespace RobotWin.Studio.Analysis
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = Res("B.Surface");
             Foreground = Res("B.Text");
-            _supply.Text = supplyVolts.ToString("0.##", CultureInfo.InvariantCulture);
+            _supply.Text = supplyVolts.ToString("0.##", CultureInfo.CurrentCulture);
             _reverse.Style = (Style)Application.Current.FindResource("Switch");
 
             var root = new DockPanel { Background = Res("B.Surface") };

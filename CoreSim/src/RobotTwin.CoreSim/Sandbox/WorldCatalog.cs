@@ -79,6 +79,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Every world the core builds by name, in the app's order.</summary>
         public static IReadOnlyList<string> Names { get; } = Worlds.Select(w => w.Name).ToArray();
 
+        private static readonly Dictionary<string, string[]> Expected = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["kizaran-tel"] = new[] { EventCodes.WireMelted },   // the thin lead glows and melts through: what it is built to show
+        };
+
+        /// <summary>
+        /// [ornek-arizasiz] The failures a ready-made world is built to show, by their event codes; none for the others, and any
+        /// other failure in their first seconds is a fault of the world or the engine (ExamplesRunCleanTests runs them all).
+        /// </summary>
+        public static IReadOnlyList<string> ExpectedFaults(string name) => Expected.TryGetValue(name, out var codes) ? codes : Array.Empty<string>();
+
         /// <summary>The world named <paramref name="name"/> (case does not matter), or null when the core does not build it.</summary>
         public static WorldDocument? Build(string name, PartLibrary lib)
         {

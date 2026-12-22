@@ -884,12 +884,12 @@ namespace RobotWin.Studio.World
             get
             {
                 if (Physics is not { } ph) return null;
-                var parts = new List<string> { Lang.T("fizik adımı") + " " + SiValue.Format(ph.Step, "s") };
+                var parts = new List<string> { Lang.T("fizik adımı") + " " + SiValue.Shown(ph.Step, "s") };
                 if (ph.Scene.StepMode == RobotTwin.CoreSim.Mechanics.StepMode.Adaptive && ph.Scene.LastFinestSubstep > 0)
                 {
                     // [adaptif-adim] the last step's finest and coarsest substeps, and the largest error a body was left with
-                    parts.Add(Lang.T("alt adım") + " " + SiValue.Format(ph.Scene.LastFinestSubstep, "s") + "–" + SiValue.Format(ph.Scene.LastCoarsestSubstep, "s"));
-                    parts.Add(Lang.T("hata") + " " + SiValue.Format(ph.Scene.LastStepError, "m/s"));
+                    parts.Add(Lang.T("alt adım") + " " + SiValue.Shown(ph.Scene.LastFinestSubstep, "s") + "–" + SiValue.Shown(ph.Scene.LastCoarsestSubstep, "s"));
+                    parts.Add(Lang.T("hata") + " " + SiValue.Shown(ph.Scene.LastStepError, "m/s"));
                 }
 
                 foreach (var l in ph.Liquids)

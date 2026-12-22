@@ -88,7 +88,7 @@ namespace RobotWin.Studio.Pages
                 box.Items.Add(new ComboBoxItem { Content = l == 0 ? "oto" : (l * 100).ToString("0", CultureInfo.InvariantCulture) + " cm", Tag = l, IsSelected = sel });
             }
 
-            if (!matched) box.Items.Add(new ComboBoxItem { Content = (cable.Length * 100).ToString("0.#", CultureInfo.InvariantCulture) + " cm", Tag = cable.Length, IsSelected = true });
+            if (!matched) box.Items.Add(new ComboBoxItem { Content = (cable.Length * 100).ToString("0.#", CultureInfo.CurrentCulture) + " cm", Tag = cable.Length, IsSelected = true });
             box.SelectionChanged += (_, _) =>
             {
                 if (box.SelectedItem is ComboBoxItem it && it.Tag is double l && Math.Abs(l - cable.Length) > 0.0001)
@@ -146,7 +146,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (!kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
                 foreach (var d in kv.Value)
-                    Inspector.Children.Add(Note($"{d.Label}: {SiValue.Format(d.Actual, d.Unit)}  (datasheet {SiValue.Format(d.Nominal, d.Unit)}, {d.DeviationPercent:+0;-0} %, {d.Note})"));
+                    Inspector.Children.Add(Note($"{d.Label}: {SiValue.Shown(d.Actual, d.Unit)}  (datasheet {SiValue.Shown(d.Nominal, d.Unit)}, {d.DeviationPercent:+0;-0} %, {d.Note})"));
             }
 
         }
@@ -235,18 +235,18 @@ namespace RobotWin.Studio.Pages
             {
                 ("Kablonun boyu", $"{len * 100:0.0} cm", string.Empty, false),
                 ("Fişler arası", $"{span * 100:0.0} cm", verdict, bad),
-                ("Bakır direnci", SiValue.Format(copper, "Ω"), $"AWG {c.Awg:0}, {len * 100:0} cm", false),
-                ("Temas direnci", SiValue.Format(contact, "Ω"), "iki fiş", contact > c.ContactResistance * 1.5),
+                ("Bakır direnci", SiValue.Shown(copper, "Ω"), $"AWG {c.Awg:0}, {len * 100:0} cm", false),
+                ("Temas direnci", SiValue.Shown(contact, "Ω"), "iki fiş", contact > c.ContactResistance * 1.5),
             };
             if (live)
             {
                 double load = Math.Abs(i) / amp;
                 var (spread, why) = CableSpread(c);
-                rows.Add(("Akım", burned ? "YANDI" : SiValue.Format(Math.Abs(i), "A") + (spread > 0 ? $" ±%{spread * 100:0}" : string.Empty),
+                rows.Add(("Akım", burned ? "YANDI" : SiValue.Shown(Math.Abs(i), "A") + (spread > 0 ? $" ±%{spread * 100:0}" : string.Empty),
                     $"yük %{load * 100:0} (en çok {amp:0.#} A)" + (spread > 0 ? $" · belirsizlik: {why}" : string.Empty), burned || load > 1));
-                rows.Add(("Gerilim düşümü", SiValue.Format(drop, "V"), supply > 0.1 ? $"hattın %{drop / supply * 100:0.0}'i" : string.Empty, supply > 0.5 && drop / supply > 0.03));
-                rows.Add(("Isı kaybı", SiValue.Format(p, "W"), string.Empty, false));
-                rows.Add(("Uçlarda", $"{SiValue.Format(va, "V")} → {SiValue.Format(vb, "V")}", string.Empty, false));
+                rows.Add(("Gerilim düşümü", SiValue.Shown(drop, "V"), supply > 0.1 ? $"hattın %{drop / supply * 100:0.0}'i" : string.Empty, supply > 0.5 && drop / supply > 0.03));
+                rows.Add(("Isı kaybı", SiValue.Shown(p, "W"), string.Empty, false));
+                rows.Add(("Uçlarda", $"{SiValue.Shown(va, "V")} → {SiValue.Shown(vb, "V")}", string.Empty, false));
             }
 
             _diagValues.Children.Clear();
@@ -334,13 +334,13 @@ namespace RobotWin.Studio.Pages
             if (live && contact > c.ContactResistance * 1.5)
             {
                 n++;
-                yield return $"• Fiş zorlanıyor: temas direnci {SiValue.Format(contact, "Ω")} (normalde {SiValue.Format(c.ContactResistance, "Ω")}). Fiş çekildiği için gevşiyor; birazdan çıkabilir.";
+                yield return $"• Fiş zorlanıyor: temas direnci {SiValue.Shown(contact, "Ω")} (normalde {SiValue.Shown(c.ContactResistance, "Ω")}). Fiş çekildiği için gevşiyor; birazdan çıkabilir.";
             }
 
             if (live && !burned && Math.Abs(i) > amp)
             {
                 n++;
-                yield return $"• Aşırı yük: {SiValue.Format(Math.Abs(i), "A")} > {amp:0.#} A. Kablo ısınıyor; kesiti büyütün (AWG {Math.Max(12, c.Awg - 2):0}).";
+                yield return $"• Aşırı yük: {SiValue.Shown(Math.Abs(i), "A")} > {amp:0.#} A. Kablo ısınıyor; kesiti büyütün (AWG {Math.Max(12, c.Awg - 2):0}).";
             }
             else if (live && Math.Abs(i) > 0.8 * amp)
             {
@@ -440,7 +440,7 @@ namespace RobotWin.Studio.Pages
                 Cell($"{len * 100:0.0} cm", Col("Kablo boyu"), null, false, c.Id);
                 Cell($"{span * 100:0.0} cm", Col("Fişler arası"), null, false, c.Id);
                 Cell(verdict, Col("Durum"), warn, false, c.Id);
-                Cell($"{SiValue.Format(copper + contact, "Ω")} ({copper * 1000:0} + {contact * 1000:0} mΩ)", Col("Direnç (bakır + temas)"), null, false, c.Id);
+                Cell($"{SiValue.Shown(copper + contact, "Ω")} ({copper * 1000:0} + {contact * 1000:0} mΩ)", Col("Direnç (bakır + temas)"), null, false, c.Id);
                 if (live)
                 {
                     var (i, burned, p) = _session.CableState(c);
@@ -453,9 +453,9 @@ namespace RobotWin.Studio.Pages
                     }
 
                     var (spread, _) = CableSpread(c);
-                    Cell(SiValue.Format(Math.Abs(i), "A") + (spread > 0 ? $" ±%{spread * 100:0}" : string.Empty), Col("Akım"), null, false, c.Id);
-                    Cell(SiValue.Format(CableDrop(c), "V"), Col("Gerilim düşümü"), null, false, c.Id);
-                    Cell(SiValue.Format(p, "W"), Col("Kayıp"), null, false, c.Id);
+                    Cell(SiValue.Shown(Math.Abs(i), "A") + (spread > 0 ? $" ±%{spread * 100:0}" : string.Empty), Col("Akım"), null, false, c.Id);
+                    Cell(SiValue.Shown(CableDrop(c), "V"), Col("Gerilim düşümü"), null, false, c.Id);
+                    Cell(SiValue.Shown(p, "W"), Col("Kayıp"), null, false, c.Id);
                     Cell(Shell.Lang.Percent(load * 100, "0"), Col("Yük"), load > 1 ? DangerBrush : load > 0.8 ? WarningBrush : null, false, c.Id);
                 }
             }

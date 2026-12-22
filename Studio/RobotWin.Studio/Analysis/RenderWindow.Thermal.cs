@@ -156,7 +156,7 @@ namespace RobotWin.Studio.Analysis
                 if (best is { } hot && hot.C >= ambient + 0.5) spots.Add((o, hot.Local, hot.C));
             }
 
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var inv = System.Globalization.CultureInfo.CurrentCulture;
             foreach (var (o, local, c) in spots.OrderByDescending(x => x.C).Take(MaxHotSpots))
             {
                 var pin = new Pin { ObjectId = o.Id, Local = local };
@@ -213,7 +213,7 @@ namespace RobotWin.Studio.Analysis
             _fieldShown = (low, high, 1);
             double sLow = low, sHigh = high;
             _scene.SetThermalCamera((id, p) => SurfaceTemperature(id, p) is double v && Frac(v, sLow, sHigh, thr) is var f && !double.IsNaN(f) ? sLow + f * (sHigh - sLow) : null, low, high);
-            string Deg(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " °C";
+            string Deg(double v) => v.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) + " °C";
             _colorBar.Show("Sıcaklık", low, high, BarPalette(RobotWin.Studio.World.WorldScene.Iron, low, high, thr), Deg, ScaleNote(fixedRange, thr, Deg), f => ValueAt(f, sLow, sHigh));   // [colour-scale]
             string hottest = string.Empty;
             double hot = double.MinValue;

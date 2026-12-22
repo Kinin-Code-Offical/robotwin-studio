@@ -76,7 +76,7 @@ namespace RobotWin.Studio.Pages
                 RodLength = Param(o, "control.rod", 0.3)
             };
             double up = lk.SurfaceFor(45 * Math.PI / 180) * 180 / Math.PI, down = lk.SurfaceFor(-45 * Math.PI / 180) * 180 / Math.PI;
-            Inspector.Children.Add(Note(FormattableString.Invariant($"Oran (merkezde) {lk.HornRadius / lk.ControlArm:0.00} · servo ±45° → yüzey {up:+0.0;-0.0}° / {down:+0.0;-0.0}° (dört çubuk geometrisi: oran açıyla değişir). Kolu kısaltmak yüzey açısını azaltır, servonun gördüğü yükü de.")));
+            Inspector.Children.Add(Note($"Oran (merkezde) {lk.HornRadius / lk.ControlArm:0.00} · servo ±45° → yüzey {up:+0.0;-0.0}° / {down:+0.0;-0.0}°"));
         }
 
         private FrameworkElement MmParam(WorldObject o, string key, string label, double fallbackMm)

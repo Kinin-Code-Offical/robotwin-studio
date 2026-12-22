@@ -194,8 +194,8 @@ namespace RobotWin.Studio.Pages
             if (!values.TryGetValue(def.Key, out var text) || !SiValue.TryParse(text, out double v)) return;
             if (v > 0)
             {
-                _dcFrom.Text = SiValue.Format(v / 10, string.Empty);
-                _dcTo.Text = SiValue.Format(v * 10, string.Empty);
+                _dcFrom.Text = SiValue.Shown(v / 10, string.Empty);
+                _dcTo.Text = SiValue.Shown(v * 10, string.Empty);
                 _dcLog.IsChecked = true;
             }
             else
@@ -240,9 +240,9 @@ namespace RobotWin.Studio.Pages
                     _dcPlot.Series.Add(new PlotSeries { Name = $"{source} akımı", Unit = "A", X = sweep.Values, Y = sweep.SourceCurrent, Color = LinePlot.Palette[k % LinePlot.Palette.Length], Dashed = true });
                 _dcPlot.View = null;
                 _dcPlot.Refresh();
-                var lines = new List<string> { $"{source}: {SiValue.Format(from, "V")} → {SiValue.Format(to, "V")}, {sweep.Values.Length} adım" };
-                foreach (var n in nets.Take(4)) lines.Add($"{n}: {SiValue.Format(sweep.Nets[n][0], "V")} → {SiValue.Format(sweep.Nets[n][^1], "V")}");
-                if (sweep.SourceCurrent.Length > 0) lines.Add($"I: {SiValue.Format(sweep.SourceCurrent[0], "A")} → {SiValue.Format(sweep.SourceCurrent[^1], "A")}");
+                var lines = new List<string> { $"{source}: {SiValue.Shown(from, "V")} → {SiValue.Shown(to, "V")}, {sweep.Values.Length} adım" };
+                foreach (var n in nets.Take(4)) lines.Add($"{n}: {SiValue.Shown(sweep.Nets[n][0], "V")} → {SiValue.Shown(sweep.Nets[n][^1], "V")}");
+                if (sweep.SourceCurrent.Length > 0) lines.Add($"I: {SiValue.Shown(sweep.SourceCurrent[0], "A")} → {SiValue.Shown(sweep.SourceCurrent[^1], "A")}");
                 if (sweep.Failed > 0) lines.Add($"{sweep.Failed} adımda çalışma noktası bulunamadı");
                 _dcResult.Text = string.Join("\n", lines.Select(Shell.Lang.T));
             }
@@ -286,13 +286,13 @@ namespace RobotWin.Studio.Pages
                     _dcPlot.Series.Add(new PlotSeries { Name = $"{part.RefDes} akımı", Unit = "A", X = x, Y = sweep.PartCurrent.Select(Math.Abs).ToArray(), Color = LinePlot.Palette[k % LinePlot.Palette.Length], Dashed = true });
                 _dcPlot.XLabel = part.RefDes + " " + Shell.Lang.T(def.Label) + (unit.Length > 0 ? " (" + unit + ")" : string.Empty);
                 _dcPlot.LogX = decades;
-                _dcPlot.XTickLabel = decades ? v => SiValue.Format(Math.Pow(10, v), unit) : v => SiValue.Format(v, unit);
+                _dcPlot.XTickLabel = decades ? v => SiValue.Shown(Math.Pow(10, v), unit) : v => SiValue.Shown(v, unit);
                 _dcPlot.View = null;
                 _dcPlot.Refresh();
-                var lines = new List<string> { $"{part.RefDes} {Shell.Lang.T(def.Label)}: {SiValue.Format(from, unit)} → {SiValue.Format(to, unit)}, {sweep.Values.Length} {Shell.Lang.T("adım")}" };
-                foreach (var n in nets.Where(sweep.Nets.ContainsKey).Take(4)) lines.Add($"{n}: {SiValue.Format(sweep.Nets[n][0], "V")} → {SiValue.Format(sweep.Nets[n][^1], "V")}");
+                var lines = new List<string> { $"{part.RefDes} {Shell.Lang.T(def.Label)}: {SiValue.Shown(from, unit)} → {SiValue.Shown(to, unit)}, {sweep.Values.Length} {Shell.Lang.T("adım")}" };
+                foreach (var n in nets.Where(sweep.Nets.ContainsKey).Take(4)) lines.Add($"{n}: {SiValue.Shown(sweep.Nets[n][0], "V")} → {SiValue.Shown(sweep.Nets[n][^1], "V")}");
                 if (sweep.PartCurrent.Length > 0 && double.IsFinite(sweep.PartCurrent[0]))
-                    lines.Add($"I: {SiValue.Format(Math.Abs(sweep.PartCurrent[0]), "A")} → {SiValue.Format(Math.Abs(sweep.PartCurrent[^1]), "A")}");
+                    lines.Add($"I: {SiValue.Shown(Math.Abs(sweep.PartCurrent[0]), "A")} → {SiValue.Shown(Math.Abs(sweep.PartCurrent[^1]), "A")}");
                 if (sweep.Failed > 0) lines.Add(Shell.Lang.T($"{sweep.Failed} adımda çalışma noktası bulunamadı"));
                 _dcResult.Text = string.Join("\n", lines);
             }

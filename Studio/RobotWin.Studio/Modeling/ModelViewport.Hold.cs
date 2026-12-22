@@ -270,7 +270,7 @@ namespace RobotWin.Studio.Modeling
             yield return (a + (b - a) * ((1 + to) / 2), Millimetres((1 - to) * length));
         }
 
-        private static string Millimetres(double mm) => mm.ToString("0.##", CultureInfo.InvariantCulture) + " mm";
+        private static string Millimetres(double mm) => mm.ToString("0.##", CultureInfo.CurrentCulture) + " mm";
 
         /// <summary>The press, the drag and the release of the left button (scripted checks).</summary>
         internal void SimulateDrag(Point from, Point to)

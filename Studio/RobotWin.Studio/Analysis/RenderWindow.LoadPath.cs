@@ -92,9 +92,9 @@ namespace RobotWin.Studio.Analysis
                 }
 
             if (balls.Positions.Count > 0) g.Children.Add(new GeometryModel3D(balls, new DiffuseMaterial(new SolidColorBrush(LinePlot.Heat(0.75)))));
-            var line = new StringBuilder(Shell.Lang.T("Kuvvet akışı") + ": " + carrying + " " + Shell.Lang.T("eklem yük taşıyor") + ", " + Shell.Lang.T("koşunun en büyük eklem kuvveti") + " " + SiValue.Format(peak, "N"));
+            var line = new StringBuilder(Shell.Lang.T("Kuvvet akışı") + ": " + carrying + " " + Shell.Lang.T("eklem yük taşıyor") + ", " + Shell.Lang.T("koşunun en büyük eklem kuvveti") + " " + SiValue.Shown(peak, "N"));
             if (most is { } top)
-                line.Append(" · " + Shell.Lang.T("en yüklü") + " " + JointName(top) + " " + SiValue.Format(top.Force.Length, "N") + ", " + SiValue.Format(top.Torque.Length, "N·m"));
+                line.Append(" · " + Shell.Lang.T("en yüklü") + " " + JointName(top) + " " + SiValue.Shown(top.Force.Length, "N") + ", " + SiValue.Shown(top.Torque.Length, "N·m"));
             legend.AppendLine(line.ToString());
         }
 

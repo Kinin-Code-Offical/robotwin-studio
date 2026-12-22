@@ -318,6 +318,35 @@ jobs:
           EOF
           docker rm -f rw
 
+  # [arayuz-ci] The interface as it is drawn: readable text and no control left to Windows's own look (four themes), nothing cut
+  # off or lying over another at two window sizes, everything in reach of the keyboard.
+  interface:
+    name: Interface checks (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the studio
+        run: dotnet build Studio/RobotWin.Studio -c Release
+
+      - name: Keyboard reach
+        run: python tools/scripts/keyboard_check.py builds/RobotWin.Studio/Release/net10.0-windows/RobotWinStudio.exe
+
+      - name: Layout at 1920 x 1080 and 960 x 540
+        if: always()
+        run: python tools/scripts/layout_check.py builds/RobotWin.Studio/Release/net10.0-windows/RobotWinStudio.exe --sizes 1920x1080,960x540
+
+      - name: Contrast and the theme's own drawing
+        if: always()
+        run: python tools/scripts/contrast_check.py builds/RobotWin.Studio/Release/net10.0-windows/RobotWinStudio.exe --quick
+
   build:
     name: Build & Test (Windows)
     runs-on: windows-latest
@@ -355,6 +384,9 @@ jobs:
 
       - name: Documentation matches the code (paths, .NET version, menu paths)
         run: python tools/scripts/doc_check.py --check
+
+      - name: No new hard-coded colours or sizes in the interface
+        run: python tools/scripts/token_scan.py --check
 
       - name: Build
         run: dotnet build RobotWinStudio.sln -c Release --no-restore

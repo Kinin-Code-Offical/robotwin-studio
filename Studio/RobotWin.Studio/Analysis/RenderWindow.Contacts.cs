@@ -84,8 +84,8 @@ namespace RobotWin.Studio.Analysis
                 g.Children.Add(new GeometryModel3D(rings, m) { BackMaterial = m });
             }
 
-            var line = new StringBuilder(Shell.Lang.T("Temaslar") + ": " + touches + " " + Shell.Lang.T("nokta") + ", " + Shell.Lang.T("koşunun en büyük temas kuvveti") + " " + SiValue.Format(peak, "N"));
-            if (hardestForce > 0) line.Append(" · " + Shell.Lang.T("darbe") + " " + hardest + " " + SiValue.Format(hardestForce, "N") + " (" + Shell.Lang.T("kareler arasındaki tepe") + ")");
+            var line = new StringBuilder(Shell.Lang.T("Temaslar") + ": " + touches + " " + Shell.Lang.T("nokta") + ", " + Shell.Lang.T("koşunun en büyük temas kuvveti") + " " + SiValue.Shown(peak, "N"));
+            if (hardestForce > 0) line.Append(" · " + Shell.Lang.T("darbe") + " " + hardest + " " + SiValue.Shown(hardestForce, "N") + " (" + Shell.Lang.T("kareler arasındaki tepe") + ")");
             legend.AppendLine(line.ToString());
         }
 

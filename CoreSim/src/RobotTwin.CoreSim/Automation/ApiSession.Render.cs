@@ -192,7 +192,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[ai-katman] The layers a picture asks for, read from the world now; null for none.</summary>
         private PhysicsLayers? LayersOf(SimRunner r, JsonObject? p, CameraOutput output)
         {
-            if (J.Get(p, "layers") == null) return null;
+            if (J.Get(p, "layers") == null)
+            {
+                if (J.Get(p, "layer_objects") != null) throw ApiException.BadParam("layer_objects", "whose layers are drawn: goes with layers");
+                return null;
+            }
+
             var kinds = J.StrList(p, "layers");
             foreach (string k in kinds)
                 if (!PhysicsLayers.Kinds.Contains(k)) throw ApiException.BadParam("layers", "a list of " + string.Join(" | ", PhysicsLayers.Kinds));

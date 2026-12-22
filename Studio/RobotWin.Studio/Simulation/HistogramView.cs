@@ -84,14 +84,14 @@ namespace RobotWin.Studio.Simulation
                 dc.DrawText(ft, new Point(tx, plot.Top - 32 + row * 14));
             }
 
-            Marker(r.Nominal, Nominal, "nominal " + SiValue.Format(r.Nominal, Unit, 4), 0);
-            Marker(r.Mean, MeanColor, "ortalama " + SiValue.Format(r.Mean, Unit, 4), 1);
+            Marker(r.Nominal, Nominal, "nominal " + SiValue.Shown(r.Nominal, Unit, 4), 0);
+            Marker(r.Mean, MeanColor, "ortalama " + SiValue.Shown(r.Mean, Unit, 4), 1);
 
-            var lft = Label(SiValue.Format(lo, Unit, 4), Text);
+            var lft = Label(SiValue.Shown(lo, Unit, 4), Text);
             dc.DrawText(lft, new Point(plot.Left, plot.Bottom + 4));
-            var rft = Label(SiValue.Format(hi, Unit, 4), Text);
+            var rft = Label(SiValue.Shown(hi, Unit, 4), Text);
             dc.DrawText(rft, new Point(plot.Right - rft.Width, plot.Bottom + 4));
-            var mid = Label(SiValue.Format((lo + hi) / 2, Unit, 4), Muted);
+            var mid = Label(SiValue.Shown((lo + hi) / 2, Unit, 4), Muted);
             dc.DrawText(mid, new Point(plot.Left + plot.Width / 2 - mid.Width / 2, plot.Bottom + 4));
             var ymax = Label(max.ToString(CultureInfo.InvariantCulture), Text);
             dc.DrawText(ymax, new Point(plot.Left - ymax.Width - 6, plot.Top - 2));

@@ -125,11 +125,11 @@ namespace RobotWin.Studio.Simulation
         public string Device { get; }
         public string Message { get; }
         public AnalogEventKind Kind { get; }
-        public string TimeText => SiValue.Format(Time, "s");
+        public string TimeText => SiValue.Shown(Time, "s");
         public string KindText => Kind == AnalogEventKind.Failure ? "Hasar" : Kind == AnalogEventKind.Warning ? "Uyarı" : "Durum";
 
         /// <summary>[u8] The run's clock as the event list shows it ("1.250 s").</summary>
-        public string ClockText => Time.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture) + " s";
+        public string ClockText => Time.ToString("0.000", System.Globalization.CultureInfo.CurrentCulture) + " s";
 
         /// <summary>[u8] "failure", "warning" or "info": the event list's colour and filter.</summary>
         public string KindKey => Kind == AnalogEventKind.Failure ? "failure" : Kind == AnalogEventKind.Warning ? "warning" : "info";
@@ -213,9 +213,9 @@ namespace RobotWin.Studio.Simulation
         public string StatusText => State switch
         {
             SimState.Running => _realtimeFactor < 0.95 * Speed
-                ? $"Çalışıyor · t = {SiValue.Format(Time, "s")} · gerçek zamanın {_realtimeFactor:P0}'i"
-                : $"Çalışıyor · t = {SiValue.Format(Time, "s")}",
-            SimState.Paused => $"Duraklatıldı · t = {SiValue.Format(Time, "s")}",
+                ? $"Çalışıyor · t = {SiValue.Shown(Time, "s")} · gerçek zamanın {_realtimeFactor:P0}'i"
+                : $"Çalışıyor · t = {SiValue.Shown(Time, "s")}",
+            SimState.Paused => $"Duraklatıldı · t = {SiValue.Shown(Time, "s")}",
             _ => string.IsNullOrEmpty(_message) ? "Simülasyon kapalı" : _message
         };
 
@@ -790,7 +790,7 @@ namespace RobotWin.Studio.Simulation
             Scope.ResetAcquisition();
             foreach (var probe in Probes.Take(ScopeProbes.Length).ToList()) AssignToScope(probe, null, null);
             Scope.Acquire(rec.Duration);
-            _message = $"Kayıt: {rec.Title} · {SiValue.Format(rec.Duration, "s")}";
+            _message = $"Kayıt: {rec.Title} · {SiValue.Shown(rec.Duration, "s")}";
             OnPropertyChanged(nameof(StatusText));
             Updated?.Invoke(this, EventArgs.Empty);
         }

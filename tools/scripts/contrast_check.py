@@ -6,9 +6,12 @@ states (dialogs, popups, tuners) and every Help chapter.
 Every page goes through all 16 themes; the picture states and Help chapters through the four most unlike each other
 (graphite, light, black, pink). --quick: the pages only, in those four. Each finding is a text under WCAG AA's
 contrast against what lies behind it: 4.5:1 for small text, 3:1 from 24 px (or 18.66 px bold) (see docs/TOOLS.md,
---contrast-report). Exits 1 when there is any, and prints them grouped.
+--contrast-report), or a control with no style of the theme's, drawn by Windows. Exits 1 when there is any, or when a state
+ended in an error or never, and prints them grouped.
 """
-import collections, io, json, os, subprocess, sys, tempfile
+import collections, io, json, os, sys, tempfile
+
+import ui_runs
 
 here = os.path.dirname(os.path.abspath(__file__))
 repo = os.path.normpath(os.path.join(here, '..', '..'))
@@ -55,34 +58,23 @@ def main(argv):
     exe = argv[0]
     quick = '--quick' in argv
     out = argv[argv.index('--out') + 1] if '--out' in argv else os.path.join(tempfile.gettempdir(), 'robotwin-contrast.txt')
-    if os.path.exists(out):
-        os.remove(out)
     pages, more = states(quick)
-    shot = os.path.join(tempfile.gettempdir(), 'robotwin-contrast.png')
-    for theme in (FULL if quick else THEMES):
-        for a in pages + (more if theme in FULL else []):
-            cmd = [exe, '--snapshot', shot, '--theme', theme, '--contrast-report', out] + a
-            if '--size' not in a:
-                cmd += ['--size', '1600x1000']
-            try:
-                subprocess.run(cmd, timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except subprocess.TimeoutExpired:
-                print('timeout:', theme, ' '.join(a))
-        print('theme', theme, 'done', flush=True)
-    for leftover in (shot, os.path.splitext(shot)[0] + '.txt'):
-        if os.path.exists(leftover):
-            os.remove(leftover)
-    rows = [l.rstrip('\n').split('\t') for l in io.open(out, encoding='utf-8')] if os.path.exists(out) else []
+    looks = [['--theme', theme] + a + ([] if '--size' in a else ['--size', '1600x1000'])
+             for theme in (FULL if quick else THEMES) for a in pages + (more if theme in FULL else [])]
+    rows, failed = ui_runs.run(exe, '--contrast-report', looks, out)
     if not rows:
-        print('every text readable')
-        return 0
+        print('every text readable' if not failed else 'not every state was looked at')
+        return 1 if failed else 0
     grouped = collections.defaultdict(list)
     for page, theme, ratio, colours, where, text in (r[:6] for r in rows if len(r) >= 6):
         grouped[(where, text)].append((theme, ratio, colours, page))
     for (where, text), hits in sorted(grouped.items(), key=lambda kv: -len(kv[1])):
         theme, ratio, colours, page = hits[0]
+        if colours == 'Windows':
+            print(f'drawn by Windows, not by the theme: {text}  ({page})  {where}')
+            continue
         print(f'{ratio}:1  {colours}  "{text}"  ({page}; {", ".join(sorted({h[0] for h in hits}))})  {where}')
-    print(f'{len(grouped)} texts unreadable, report: {out}')
+    print(f'{len(grouped)} findings, report: {out}')
     return 1
 
 

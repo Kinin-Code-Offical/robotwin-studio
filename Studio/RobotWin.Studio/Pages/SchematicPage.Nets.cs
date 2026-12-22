@@ -190,7 +190,7 @@ namespace RobotWin.Studio.Pages
             panel.Children.Add(box);
             var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
             var size = new ComboBox { Width = 90, Margin = new Thickness(0, 0, 12, 0), ToolTip = Lang.T("Yazı boyu") };
-            foreach (var s in new[] { 0.7, 1.0, 1.5, 2.0, 3.0 }) size.Items.Add(new ComboBoxItem { Content = s.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "×", Tag = s });
+            foreach (var s in new[] { 0.7, 1.0, 1.5, 2.0, 3.0 }) size.Items.Add(new ComboBoxItem { Content = s.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture) + "×", Tag = s });
             size.SelectedIndex = Math.Max(0, new[] { 0.7, 1.0, 1.5, 2.0, 3.0 }.ToList().FindIndex(s => Math.Abs(s - (note?.Size ?? 1.0)) < 1e-6));
             var boxed = new CheckBox { Content = Lang.T("Çerçeveli (metin kutusu)"), IsChecked = note?.Boxed ?? false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
             var bold = new CheckBox { Content = Lang.T("Kalın"), IsChecked = note?.Bold ?? false, VerticalAlignment = VerticalAlignment.Center };
