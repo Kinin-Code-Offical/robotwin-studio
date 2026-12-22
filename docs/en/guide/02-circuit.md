@@ -98,7 +98,7 @@ With a sheet open, a path bar appears at the top left: **◀ Back**, **▲ Up** 
 | Ctrl+F / Ctrl+H | Find / find and replace (`*` and `?` wildcards) |
 | ? | All shortcuts |
 
-- **Annotate**: numbers part names (R1, R2, C1…) by row or column; the names on the PCB and in the assembly follow.
+- **Annotate** (in the toolbar's **…** menu): numbers part names (R1, R2, C1…) by row or column; the names on the PCB and in the assembly follow.
 - **Fields table** (right-click empty space): every part of the sheet in one table with its reference, kind, value, package and description. The same kind and value share a row (or one row per part if you like). A row's value typed or picked from its list changes every part of the row, one step to undo; a value with a unit that does not read (4k7, 100nF) is refused. Clicking the references selects those parts on the sheet.
 - **Group** (Ctrl+G): the selected parts, wires, labels, texts and shapes become one group. Clicking any item of a group selects the whole group, so a sub-circuit moves, turns, copies and deletes as one piece. A selected group shows a dashed frame with its name. **Ungroup** (Ctrl+Shift+G) takes it apart. Groups are saved with the file; a copied and pasted group is a new group. Both are also in the right-click menu and in a multiple selection's properties.
 - **Electrical rules check (ERC)**: finds unconnected pins, single-pin nets, output conflicts and unpowered power inputs. Right-clicking a row offers **Mark as exclusion…** with a note (kept with the part and the net, so it holds when the part moves) or the rule's severity (error, warning, info, **Do not check**); both are saved with the schematic and can be undone. The **Exclusions** box lists the accepted ones too.
@@ -136,7 +136,7 @@ A circuit that would burn in real life burns here too: an LED without a resistor
 
 ### Nets (net navigator)
 
-With the eye-shaped **Highlight net** tool in the toolbar, clicking a pin, wire or label makes that net stand out on the schematic and the board; clicking the same net or empty space clears it (the key left of 1 highlights the one under the cursor).
+With the eye-shaped **Highlight net** tool in the Select tool's group (hold the Select button or right-click it), clicking a pin, wire or label makes that net stand out on the schematic and the board; clicking the same net or empty space clears it (the key left of 1 highlights the one under the cursor).
 
 The **Nets** tab lists every net of the sheet with its pin count: ground first, then the named nets, last the ones named after a pin (dimmed). The search box filters by net name or by pin (`GND`, `R1`, `R1.2`). Picking a net highlights it on the sheet, takes the view there and highlights it on the PCB too; its pins are listed on the right with their part kinds, and picking a pin selects its part.
 

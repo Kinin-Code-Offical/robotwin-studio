@@ -98,7 +98,7 @@ Sayfa açıkken sol üstte bir yol çubuğu belirir: **◀ Geri**, **▲ Üst sa
 | Ctrl+F / Ctrl+H | Bul / bul ve değiştir (`*` ve `?` joker karakterleri) |
 | ? | Tüm kısayollar |
 
-- **Numaralandır:** parça adlarını (R1, R2, C1…) satıra veya sütuna göre sırayla verir; PCB ve montajdaki adlar da güncellenir.
+- **Numaralandır** (araç çubuğundaki **…** menüsünde): parça adlarını (R1, R2, C1…) satıra veya sütuna göre sırayla verir; PCB ve montajdaki adlar da güncellenir.
 - **Alan tablosu** (boş yere sağ tık): şemadaki bütün parçalar referans, tür, değer, kılıf ve açıklamayla tek tabloda. Aynı tür ve değerdekiler bir satırda toplanır (istenirse parça parça). Bir satırın değeri yazılınca ya da listeden seçilince o satırdaki bütün parçalar değişir ve tek adımda geri alınır. Birimli değerler (4k7, 100nF) okunamazsa kabul edilmez. Referansa tıklamak o parçaları şemada seçer.
 - **Grupla** (Ctrl+G): seçili parçalar, kablolar, etiketler, yazılar ve şekiller bir grup olur. Gruptaki herhangi bir öğeye tıklamak bütün grubu seçer; böylece bir alt devre tek parça gibi taşınır, döndürülür, kopyalanır, silinir. Seçili grup kesik çizgili bir çerçeve ve adıyla görünür. **Grubu çöz** (Ctrl+Shift+G) grubu dağıtır. Grup dosyaya kaydedilir; kopyalanıp yapıştırılan grup yeni bir grup olur. İkisi de sağ tık menüsünde ve çoklu seçimin özelliklerinde de var.
 - **Elektriksel kural denetimi (ERC):** bağlanmamış pinleri, tek pinli hatları, çıkış çakışmalarını ve beslemesiz güç girişlerini bulur. Bir satıra sağ tıklayınca işaret notuyla **İstisna olarak işaretle…** (parça ve hatla birlikte tutulur, parça taşınsa da geçerli) ya da kuralın önemi (hata, uyarı, bilgi, **Denetleme**) seçilir; ikisi de şemayla kaydedilir ve geri alınır. **İstisnalar** kutusu kabul edilenleri de listeler.
@@ -136,7 +136,7 @@ Gerçek hayatta yanacak bir devre burada da yanar: dirençsiz LED, aşırı akı
 
 ### Hatlar (ağ gezgini)
 
-Araç çubuğundaki göz biçimli **Hattı vurgula** aracıyla bir pine, tele ya da etikete tıklamak o hattı şemada ve kartta öne çıkarır; aynı hatta ya da boşa tıklamak kaldırır (1 tuşunun solundaki tuş imleçtekini vurgular).
+Seç aracının grubundaki göz biçimli **Hattı vurgula** aracıyla (Seç düğmesini basılı tutun ya da sağ tıklayın) bir pine, tele ya da etikete tıklamak o hattı şemada ve kartta öne çıkarır; aynı hatta ya da boşa tıklamak kaldırır (1 tuşunun solundaki tuş imleçtekini vurgular).
 
 **Hatlar** sekmesi şemadaki bütün hatları pin sayılarıyla listeler: önce toprak, sonra adlandırılmış hatlar, en sonda adı bir pinden türetilenler (soluk). Arama kutusu hat adıyla ya da pinle süzer (`GND`, `R1`, `R1.2`). Bir hat seçilince şemada vurgulanır, görünüm oraya gider ve PCB'de de vurgulanır; sağda pinleri parça türleriyle listelenir, bir pin seçilince parçası seçilir.
 
@@ -189,7 +189,7 @@ Modelica, Simulink, 20-sim, OpenModelica gibi araçlardan dışa aktarılan bir 
 
 ## Dışa aktarma
 
-Devre sayfasından şunları dışa aktarabilirsiniz:
+Devre sayfasından şunları dışa aktarabilirsiniz (araç çubuğunda **…** → **Dışa aktar**):
 
 - Malzeme listesi (BOM): aşağıda
 - KiCad netlist (`.net`)

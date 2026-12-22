@@ -249,7 +249,7 @@ The **Opacity** sliders in the **Layers** tab fade tracks (with their teardrops)
 | Drag with the middle or right button | Pan |
 | PgUp / PgDn | Active layer |
 | H | Show only the active layer / show all |
-| The key left of 1 | Highlight the net under the cursor (the eye-shaped **Highlight net** tool in the left strip highlights the clicked one; clicking the same net or empty space clears it) |
+| The key left of 1 | Highlight the net under the cursor (the eye-shaped **Highlight net** tool in the Select group highlights the clicked one; clicking the same net or empty space clears it) |
 | Ctrl+Shift+M | Measure |
 | Ctrl+Shift+H | Dimension |
 | Ctrl+G / Ctrl+Shift+G | Group / ungroup (clicking an item of a group selects the whole group, and it moves together) |

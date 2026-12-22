@@ -7181,11 +7181,13 @@ asamalar:
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b19-yogunluk
     baslik: 'Araç çubukları ve alt sekmeler sadeleşsin'
-    ayrinti: 'Geniş pencerede görünen simge düğmesi: PCB 33 → 19, Devre 30 → 18, Dünya 23 → 19, Montaj 29 → 21, Parça 26 → 15. Hangi düğmenin nereye gideceği incelemenin 4. bölümünde; hiçbir iş kaybolmaz. Devre''nin 10 alt sekmesi Ölçüm, Analiz ve Çalışma olarak toplanır. Bir test sayıyı denetler.'
+    ayrinti: 'Seçim yokken görünen simge düğmesi: Devre 18, PCB 19, Dünya 22, Montaj 22, Parça 15. Seçime bağlı işler seçimin yanında, kardeş araçlar tek düğmede, sayfanın ne gösterdiği Görünüm menüsünde; hiçbir iş kaybolmadı. Devre''nin 10 alt sekmesi Ölçüm, Analiz ve Koşu gruplarında.'
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
-    baglanti: gelistirici/INCELEME_0.15.md
+    tarih: 2026-12-22
+    kanit: 'layout_check.py her sayfanın düğmelerini sayar, sınırı aşan sayfada kalır; bu denetim CI''da koşar.'
+    durum: bitti
+    baglanti: gelistirici/tasarim/arayuz-yogunluk.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'
     ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'

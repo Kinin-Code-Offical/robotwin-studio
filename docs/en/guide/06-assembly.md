@@ -95,7 +95,7 @@ Several robots or a custom test area go in separate worlds on the [World](07-wor
 
 ## Interference detection
 
-The **Interference detection** button beside **Align** on the toolbar (in the command palette: "detect interference") lists, the pairs of parts taking up the same space with their common volume (mm³). Parts are compared by the outer shapes of their 3D models where they stand. Options:
+The check button's group on the toolbar (hold it or right-click it) has **Interference detection**, clearance, hole alignment and **Mass and centre of mass**. **Interference detection** (in the command palette: "detect interference") lists the pairs of parts taking up the same space with their common volume (mm³). Parts are compared by the outer shapes of their 3D models where they stand. Options:
 
 - **Count touching faces as interference:** parts that only touch are listed too.
 - **Check parts joined by a joint too:** parts overlapping on purpose, as a servo horn and its servo or a wheel and its motor, count too (skipped by default).
