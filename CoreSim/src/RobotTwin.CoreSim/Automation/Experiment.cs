@@ -165,6 +165,12 @@ namespace RobotTwin.CoreSim.Automation
         public bool Paused => !_go.IsSet;
         public Action<int, ExperimentResult.Run>? OnRun { get; set; }
 
+        /// <summary>
+        /// [deney-durdur] An experiment stopped before its end gives the runs it had finished (<see cref="ExperimentResult.Stopped"/>)
+        /// instead of throwing; with none finished it throws as before.
+        /// </summary>
+        public bool KeepFinished { get; set; }
+
         public void Pause() => _go.Reset();
 
         public void Resume() => _go.Set();
@@ -377,6 +383,11 @@ namespace RobotTwin.CoreSim.Automation
         public DateTime Started { get; internal set; }
         public TimeSpan Elapsed { get; internal set; }
 
+        /// <summary>[deney-durdur] The runs the experiment was to make; more than <see cref="Runs"/> when it was stopped.</summary>
+        public int Planned { get; internal set; }
+
+        public bool Stopped => Runs.Count < Planned;
+
         /// <summary>[gpu-toplu-deney] The cores the runs were spread over (1 when they ran one after another).</summary>
         public int Cores { get; internal set; } = 1;
 
@@ -571,6 +582,7 @@ namespace RobotTwin.CoreSim.Automation
             if (failed > 0) sb.Append(", **").Append(failed).Append(" failed**");
             if (HasCriteria) sb.Append(", ").Append(AcceptedRuns).Append(" passed the acceptance criteria");
             sb.Append('\n');
+            if (Stopped) sb.Append("- **Stopped before its end:** ").Append(Runs.Count).Append(" of ").Append(Planned).Append(" runs made\n");
             sb.Append("- Part tolerances: ").Append(Spec.Tolerances ? "drawn per run (Monte Carlo)" : "nominal").Append("; firmware: ").Append(Spec.Firmware ? "on" : "off").Append("\n\n");
             foreach (var f in Spec.Factors)
                 sb.Append("Factor `").Append(f.Target).Append("`: ").Append(ExperimentSampling.Sampled(Spec) && f.Values.Count == 0
@@ -594,7 +606,7 @@ namespace RobotTwin.CoreSim.Automation
             if (HasCriteria)
             {
                 int pass = AcceptedRuns;
-                sb.Append("\n## Acceptance\n\n**").Append(pass == Runs.Count ? "Passed" : "Not passed").Append(":** ").Append(pass).Append(" of ").Append(Runs.Count)
+                sb.Append("\n## Acceptance\n\n**").Append(pass < Runs.Count ? "Not passed" : Stopped ? "Passed so far" : "Passed").Append(":** ").Append(pass).Append(" of ").Append(Runs.Count)
                   .Append(" runs met every criterion.\n");
                 var missed = Runs.Where(r => r.Error.Length == 0 && r.Accepted == false).ToList();
                 if (missed.Count > 0)
@@ -795,26 +807,34 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            // [d20-21] side by side on the cores when asked, each run on its own copy of the world; kept in order either way
-            if ((spec.Parallel || spec.Batch) && total > 1)
+            try
             {
-                try
+                // [d20-21] side by side on the cores when asked, each run on its own copy of the world; kept in order either way
+                if ((spec.Parallel || spec.Batch) && total > 1)
                 {
-                    int width = control?.Cores is int cores ? Math.Max(1, cores) : Math.Max(1, Environment.ProcessorCount - (spec.Batch ? 0 : 1));
-                    result.Cores = Math.Min(width, total);
-                    System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = width }, One);
+                    try
+                    {
+                        int width = control?.Cores is int cores ? Math.Max(1, cores) : Math.Max(1, Environment.ProcessorCount - (spec.Batch ? 0 : 1));
+                        result.Cores = Math.Min(width, total);
+                        System.Threading.Tasks.Parallel.For(0, total, new System.Threading.Tasks.ParallelOptions { CancellationToken = cancel, MaxDegreeOfParallelism = width }, One);
+                    }
+                    catch (AggregateException ex) when (ex.InnerException is OperationCanceledException oce)
+                    {
+                        throw oce;
+                    }
                 }
-                catch (AggregateException ex) when (ex.InnerException is OperationCanceledException oce)
+                else
                 {
-                    throw oce;
+                    for (int i = 0; i < total; i++) One(i);
                 }
             }
-            else
+            catch (OperationCanceledException) when (control?.KeepFinished == true && runs.Any(r => r != null))
             {
-                for (int i = 0; i < total; i++) One(i);
+                // [deney-durdur] stopped: the runs that had ended are its result (Parallel.For waits for the ones going on)
             }
 
-            result.Runs.AddRange(runs);
+            result.Planned = total;
+            result.Runs.AddRange(runs.Where(r => r != null));
             result.Elapsed = watch.Elapsed;
             if (control != null)
             {
@@ -1211,7 +1231,7 @@ namespace RobotTwin.CoreSim.Automation
 
             // [machine-events] A station whose PLC fell into STOP did not run the cycle being measured: the run failed.
             if (runner.Physics?.Plcs.FirstOrDefault(p => p.Program?.Fault != null) is { } stopped)
-                throw new InvalidOperationException($"{stopped.Object.Name}: PLC STOP: {stopped.Program!.Fault}");
+                throw new InvalidOperationException($"{stopped.Object.Name}: PLC STOP: {stopped.Program!.FaultEnglish}");
 
             MeasureSeries? Channel(string src) => recorded.TryGetValue(src, out var r) ? new MeasureSeries(r.T.ToArray(), r.V.ToArray()) : null;
             double Graphed(MeasureGraph graph)

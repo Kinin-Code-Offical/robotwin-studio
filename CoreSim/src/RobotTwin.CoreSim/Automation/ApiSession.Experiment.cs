@@ -234,7 +234,7 @@ namespace RobotTwin.CoreSim.Automation
             ExperimentResult result;
             try
             {
-                result = Cancellable(token => ExperimentRunner.Run(spec, world, new StatusProgress(this), token, null, branch));   // sim.cancel stops it between steps
+                result = Cancellable(token => ExperimentRunner.Run(spec, world, new StatusProgress(this), token, new ExperimentControl { KeepFinished = true }, branch));   // sim.cancel stops it between steps
             }
             catch (ExperimentSpecException ex)
             {
@@ -256,6 +256,7 @@ namespace RobotTwin.CoreSim.Automation
             var files = outFolder != null ? result.Save(outFolder, world.Title) : null;
             var json = ExperimentJson(result, world.Title, files);
             json["provenance"] = provenance.DeepClone();
+            if (result.Stopped) json["cancelled"] = true;   // [deney-durdur] with the runs it had made
             if (from != null) json["from_checkpoint"] = from;
             return json;
         }
@@ -408,7 +409,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["accepted"] = x.Accepted, ["missed"] = x.Missed.Length > 0 ? x.Missed : null, ["error"] = x.Error.Length > 0 ? x.Error : null,
             }).ToArray());
 
-            return new JsonObject
+            var json = new JsonObject
             {
                 ["name"] = spec.Name,
                 ["world"] = world,
@@ -418,7 +419,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["runs_total"] = r.Runs.Count,
                 ["runs_failed"] = r.Runs.Count(x => x.Error.Length > 0),
                 ["runs_accepted"] = r.HasCriteria ? r.AcceptedRuns : null,
-                ["passed"] = r.HasCriteria ? r.AcceptedRuns == r.Runs.Count : null,
+                ["passed"] = !r.HasCriteria || (r.Stopped && r.AcceptedRuns == r.Runs.Count) ? null : r.AcceptedRuns == r.Runs.Count,   // stopped with none missed: not known
                 ["combinations"] = combos,
                 ["sampling"] = sampled ? spec.Sampling.ToLowerInvariant() : null,
                 // [d20-21] what the campaign's runs say together: each metric's spread and the factors it follows
@@ -435,6 +436,13 @@ namespace RobotTwin.CoreSim.Automation
                 ["runs"] = all,
                 ["files"] = files != null ? J.Strs(files) : null,
             };
+            if (r.Stopped)
+            {
+                json["stopped"] = true;   // [deney-durdur]
+                json["planned"] = r.Planned;
+            }
+
+            return json;
         }
     }
 }
