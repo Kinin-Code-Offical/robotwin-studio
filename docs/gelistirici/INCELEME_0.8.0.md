@@ -814,7 +814,7 @@ Sabit bir arayüz her açılışta kendini anlatmamalı. İlk kullanımda yardı
 
 ## 11. Sayfa sayfa öneriler: Devre, PCB, Kod
 
-### Devre
+### 11.1 Devre
 
 - **Özellikler paneli seçim yokken boş kalmalı ya da yalnız küçük bir "Proje" kartı göstermeli** (ad ve tolerans kipi). Kısayol listesi F1'e, tolerans açıklaması "?" kartına gitmeli.
 - **Tek bir araç şeridi.** Bugün üstte 11, solda 13 etiketsiz simge var. Solda kip araçları (Seç, Tel, Etiket, Güç, Metin) kalmalı; döndür, aynala ve sil gibi işler yalnız seçim varken seçimin yanında çıkmalı.
@@ -830,7 +830,7 @@ Sabit bir arayüz her açılışta kendini anlatmamalı. İlk kullanımda yardı
 - **Değer alanları** SI yankısıyla doğrulanmalı (K10).
 - **Parça paletinde** "bu projede kullanılanlar" ve "sık kullanılanlar" olmalı. Kütüphane sayfasındaki model durumu işaretleri (simülasyon modeli, ayak izi, 3B model, mekanik model) palette de görünmeli.
 
-### PCB
+### 11.2 PCB
 
 - **Yaklaşık 42 etiketsiz simge dört ayrı grupta:** iki üst araç çubuğu, tuvalin üstünde yüzen bir görünüm çubuğu ve sol şerit. Bunlar şöyle toplanmalı:
     - tek araç çubuğu: Seç, Yol, Dolgu, Via, Ölç, Metin ve katman seçici;
@@ -842,7 +842,7 @@ Sabit bir arayüz her açılışta kendini anlatmamalı. İlk kullanımda yardı
 - **Kart dışı cihazlar** "M1 bağlantısı" gibi konnektör olarak görünmeli (9. bölüm).
 - **PCB'nin 3B görünümü dördüncü bir 3B görünüm.** Parça, Montaj ve Dünya ile aynı gezinme ve yön küpünü kullanmalı (8.3).
 
-### Kod
+### 11.3 Kod
 
 - **Korunması gerekenler iyi işliyor:** derleme durumu ve saati sağ üstte, durulan satır, çağrı yığını, osiloskopla eşlenen zaman çizelgesi.
 - **Sabit açıklamalar kaldırılmalı:** Değişkenler ve Yazmaçlar panellerinin altındaki paragraflar, zaman çizelgesinin kullanım satırı, durum çubuğundaki "birleşik görünüm" cümlesi.

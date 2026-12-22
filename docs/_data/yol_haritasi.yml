@@ -1817,7 +1817,7 @@ asamalar:
     oncelik: P1
     durum: bitti
     tarih: 2026-12-01
-    not: 'Merdiven editörü bitti (geri al, yinele, kapatırken kaydet sorusu); ayak izi, eskiz ve parça oluşturucu sırada.'
+    not: 'Merdiven, ayak izi, eskiz ve parça oluşturucuda geri al, yinele ve kapatırken soru var (Shell/SnapshotUndo). Düğüm düzenleyicileri ayrı madde: b16-dugum-geri-al.'
     kaynak: K4
     dis: '9.9'
   - id: k27
@@ -2708,7 +2708,7 @@ asamalar:
     alan: Arayüz
     oncelik: P2
     durum: bitti
-    kaynak: '11'
+    kaynak: '11.2'
     tarih: 2026-12-02
     kanit: Studio/RobotWin.Studio/Pages/PcbPage.xaml (ToolbarRight; bul, ızgara, 45°, yakınlaştırma, sığdırma); PcbPage.xaml.cs (ApplyToolbarLevel; seyrek işler … menüsünde); MainWindow.Palette.cs (PCB komutları); 03-pcb.md (Araç çubuğu)
     not: '0.11''den taşındı (2 Aralık): araç çubuklarında yazılar ve çalışma alanları bitti; sayfa başına tek araç çubuğu sayfaların düzenini değiştirdiğinden büyük sınıfların bölünmesiyle (siniflar) birlikte. 2 Aralık: her sayfa bir araç çubuğu ve kendi araç şeridi. PCB''de kartın üstünde ayrı duran görünüm şeridi araç çubuğuna geçti (bul, ızgara, 45°, uzaklaştır, yakınlaştır, seçime sığdır, kartı sığdır); footprint düzenleyici, modül yap, KiCad''e aktar ve KiCad''den al … menüsünde ve komut paletinde; döndür, öbür yüze çevir, aynala ve kilitle sağ tıkta, kısayollarında ve komut paletinde. Devrenin çizim araçları araç şeridinde (Dünya''nınkiyle aynı), üst çubuk tek.'
@@ -3841,7 +3841,7 @@ asamalar:
     durum: bitti
     tarih: 2026-12-05
     not: '5 Aralık, bitti (Tester): deney koşuları artık varsayılan olarak çekirdeklerde yan yana (ExperimentSpec.Parallel varsayılanı açık; uygulamada kutu işaretli, API''de "parallel": false sırayla koşturur). ExperimentParallelTests: servo kolunun Uno''su gerçek yazılımıyla, sekiz yerçekiminde; sırayla 12,0 s, yan yana 1,8 s (23 çekirdekte ×6,7, koşu sayısıyla sınırlı), her koşunun sayıları bit bit aynı ve aynı sırada.'
-    kaynak: '16'
+    kaynak: '16.3'
   - id: per-takim
     baslik: Sıvı çözücüsünün iş takımı verimi
     ayrinti: 'Su bardağında 4 çekirdek ortalama 3,7 dolu, ama hızlanma 1,73 kat: işçiler beklerken dönüyor. Kısa dönüp sonra uyuyan bekleme, daha iyi bölüştürme.'
@@ -3852,7 +3852,7 @@ asamalar:
     tarih: 2026-12-06
     commit: b8f3b920
     kanit: 'WorkTeam: işçiler bir geçişten sonra 2 ms döner, iş gelmezse uyur; iş paylaşılan bir sayaçtan parça parça alınır (yavaş çekirdek az alır); ikinci çağıran sırasını bekler, iş havuzuna düşüp çekirdekler için çekişmez (b8f3b920, WorkTeamTests). Su bardağının ısı ve sıvı adımının çöpü saniyede 22 ve 15,5 MB''tan 0,9 ve 2,5 MB''a indi, sonuçlar bit bit aynı (5bc275c6, SolverAllocationTests).'
-    kaynak: '16'
+    kaynak: '16.3'
   - id: d13-1
     baslik: Her çözücü için CPU, GPU, bellek ve süre profili
     ayrinti: Çözücü başına süre, toplam bellek ve GPU süresi var; çözücü başına bellek/GPU ve API'den okuma yok. Aşama 4 (profiler) işi.
@@ -4028,7 +4028,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     kanit: 'Theme/Icons.xaml (I.Draft, I.Curvature, I.Thermometer, I.EyeOff); ModelPage.xaml analysis bar; ModelPage.Panels.cs axes; PcbPage.Live.cs heat layer; WorldPage.Scatter/PaintBrushes/Sense.cs'
-    not: '5 Aralık''ta bir ekran görüntüsünden eklendi. Sahne ağacının anahtarı simge; öbür sayfalardaki kip anahtarları sırada.'
+    not: '5 Aralık''ta bir ekran görüntüsünden eklendi.'
   - id: h-kumas-masa
     baslik: 'Masa örtüsü masanın içinden geçiyor'
     ayrinti: 'Kumaş şablonunda örtü masanın üst tablasının kenarlarında tablanın içine giriyor: tablanın üst yüzü örtünün içinden görünüyor. Kumaşın noktaları tablanın üstünde dursa da aralarındaki üçgenler köşeyi kesiyor ya da çarpışma payı yok. Kumaşın kalınlığı kadar pay ve kenarlarda üçgenlerin de çarpışması; örtünün tablaya oturduğunu ölçen bir test.'
@@ -4109,7 +4109,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     kanit: 'docs/gelistirici/tasarim/proje-gezinme.md (Montaj projenin kendi belgesi); servo kol sıfırdan kurulurken devre ve üç parça gezginden sürüklenip montaja kondu'
-    not: '5 Aralık: servo kol sıfırdan kurulurken Taban, Kol 1, Kol 2 parçaları montaja hiç giremedi; montaj devrenin altında görünüyordu. Tasarım onay bekliyor.'
+    not: '5 Aralık: servo kol sıfırdan kurulurken Taban, Kol 1, Kol 2 parçaları montaja hiç giremedi; montaj devrenin altında görünüyordu.'
   - id: montaj-ortami
     baslik: 'Montaj ortamı: bağlar, girişim ve boşluk, cetvel; dünyadan ayrı'
     ayrinti: 'Montaj belgesi kendi ortamında açılır: Bağlar klasörlü ağaç, ikonlu şerit (Seç, Bağla, Ölç, Sabitle, Girişim, Patlat), Çalıştır yerine Dünyada dene; dünyada Hizala kalkar. Yüz, kenar, eksen seçimi; bağ türleri (yüz yüze, aynı hiza, paralel, dik, eş eksenli, teğet, mesafe, açı, simetrik, genişlik, sınırlı, sabitle; menteşe, kızak, dişli, motor başlığı), öneri, çözücü, serbestlik gösterimi, serbest eksende sürükleme. Gerçek geometriyle girişim, mil–delik boşluğu ve tam geçirme. Cetvel, kütle, ağırlık merkezi. Bağlar dünyada eklem olur. Kullanıcıya görünen metinlerde robot yerine montaj.'
@@ -4973,7 +4973,7 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     durum: bitti
-    kaynak: '16'
+    kaynak: '16.3'
     dis: '13.4'
     not: '6 Aralık: kare simülasyondan gösterdiğini kilit altında kopyalıyor, 3B modelleri kilitten sonra kuruyor (kablolar, sensörler, kameralar, radyo, hücre, kumaş, açık su, jetler, sıvı, buhar, ultrasonik ışınlar); radyo katmanı kendi kilidini almıyor; WPF''nin girdi önceliğindeki çizim geçişleri kilidi tutmuyor. Simülasyonun beklemesi şablonlarda saniyede 16–137 ms''den çoğunda 6–12 ms''ye indi (buhar kapağı 47 → 12, sensörlü gezgin 137 → 9); mini drone 19, PS5 uçak 14. Bu sırada bulunan hata: uygulamada açık su sınırsızdı, göl bir noktaydı (düzeldi). Kalan: karenin kendi okuması ve Updated''a bağlı panellerin kopyadan okuması (tasarımın 2. ve 3. adımı), girdilerin kuyruğu ve kancasız kilit (4. ve 5. adım). Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md; 0.14 ile onaylandı. 7 Aralık (Ana oturum): olayların arayüzdeki karşılığı (arıza listesi ve bildirimi, kararan parça, ses, günlük satırları) kilit bırakılınca yapılıyor (03858a1d); mini dronun inişinde tek kare 62 ms kilit tutuyordu, en uzun 0,7 ms. Simülasyonun saniyede beklediği: servo kol 9, üretim hattı 10, mini drone 8, PS5 uçak 12, buhar kapağı 11, sensörlü gezgin 10, kumaş 21 ms. Kalan: kopya, kuyruk ve kancasız kilit (tasarımın 2–5. adımları). 7 Aralık (Ana oturum): simülasyon iş parçacığı karenin istediği konumları, port açılarını ve kanat sapmalarını kopyada yayımlıyor; kare kinematiği oradan okuyup dönüşümleri kilitten sonra kuruyor; rüzgâr okları da kilitten sonra. Simülasyonun saniyede beklediği: servo kol 8, üretim hattı 8, mini drone 6, kumaş 21 → 5, PS5 uçak 8–11, buhar kapağı 9, sensörlü gezgin 5 ms; hedef bütün şablonlarda tutuyor. Kapandı: kabul ölçütü (bekleme toplam sürenin %1''i dolayında) tutuyor; 3–5. adımlar ölçüldü, kazançları saniyede 3 ms''nin altında olduğundan yapılmadı, kanca güvenlik ağı olarak kaldı (tasarım belgesinde Kapanış).'
   - id: per-simd
@@ -4986,7 +4986,7 @@ asamalar:
     tarih: 2026-12-06
     commit: 8ca4af53
     kanit: 'Lbm3D''nin iç hücreleri Vector256<double> ile dörder dörder çarpışır, sıradan yolun işlem sırasıyla (bit bit aynı, Lbm3DSimdTests; Re 1e5 küresi 243 s''den 81 s''ye); SkylineCholesky''nin çarpımları vektörlü (8ca4af53).'
-    kaynak: '16'
+    kaynak: '16.3'
     not: '0.14''e kalan: sıvı (SPH) çekirdekleri, FEM birleştirmesi ve esnek gövdeler; bunlar sonuçların son bitlerini değiştirir, altın izler ve kaotik sıvı sınırlarıyla birlikte yapılmalı. 0.13''ten taşındı (6 Aralık): 0.13''te sıcak döngülerin bir kısmı vektörlendi; kalan sıvı (SPH), FEM birleştirmesi ve esnek gövdeler. 0.14''te kapandı (7 Aralık): 0.14''te: 0.13''te sıcak döngüler vektörlendi. Kalan: SPH çekirdekleri 0.15''te e-sivi-dokme''de; FEM birleştirmesi ve esnek gövdeler 0.15''te per-simd-2''de.'
   - id: per-gpu
     baslik: GPU hesaplaması
@@ -4996,7 +4996,7 @@ asamalar:
     kim: Ana oturum
     durum: bitti
     tarih: 2026-12-07
-    kaynak: '16'
+    kaynak: '16.3'
     dis: '13.14'
     not: '7 Aralık: ortak altyapı (GpuCompute, Direct3D 11 hesap aygıtı) ve 3B hava akışı GPU''da. Analizin hava akışı Ayarlar → Hesap aygıtı ya da API''nin device''ıyla GPU''da; künyede aygıtın adı. 1 M hücrede adım CPU''da 12,8 ms, GPU''da tek tek 3,4 ms, toplu 1,2 ms (RTX 5070 Laptop); altı senaryoda CPU ile %0,1 içinde (CI''da WARP). Sahnenin ışınları da GPU''da (SceneRaysGpu): render.frame, analiz kareleri, ikiz, fark ve veri kümesinin derinlik, renk ve nokta bulutu kareleri; 1280 × 720 fabrika hücresinde derinlik 108 ms → 26 ms. Kalan: DFSPH''den sonra sıvı ve buhar. 0.13''ten taşındı (6 Aralık). 7 Aralık (Ana oturum): başsız araç da GPU''da hesaplıyor: Windows''ta uygulamanın Direct3D 11 hesap aygıtı (analizin hava akışı, LiDAR ve kamera ışınları), başka yerde ya da kart yoksa işlemci; --compute auto|cpu|gpu, --compute-info. Kalan: DFSPH''den sonra sıvı ve buhar. 0.14''te kapandı (7 Aralık): 0.14''te: ortak GPU altyapısı (Direct3D 11 hesap aygıtı), 3B hava akışı, sahnenin ışınları, başsız araçta GPU (--compute). Kalan: sıvı ve buhar 0.15''te e-sivi-dokme''de.'
   - id: per-render
@@ -5006,7 +5006,7 @@ asamalar:
     oncelik: P2
     kim: Ana oturum
     durum: bitti
-    kaynak: '16'
+    kaynak: '16.3'
     not: '6 Aralık, ölçüm: GPU çizimi zaten kareyi bir sonraki karede gösteriyor (asenkron), arayüz GPU''yu beklemiyor; arayüz iş parçacığında kalan, D3D11 komutlarının gönderimi (şablonlarda kare başına 0,35–1,3 ms) ve sahne aynasının okunması (0,06–0,24 ms). Bunu ayrı bir iş parçacığına taşımak aynı aygıtı paylaşan bütün görünümlerin tek bir çizim kuyruğundan geçmesini ister; kazancı küçük, sürüm öncesi riski büyük. Tasarımı docs/gelistirici/tasarim/per-kilit-ve-cizim.md (6. adım). 7 Aralık (Ana oturum): pencerenin çizicisi karelerini kendi iş parçacığında kaydediyor ve GPU''yu orada bekliyor; arayüz yalnız sahne aynasını, yeni ve değişmiş ağları ve resimleri okuyor, bitmiş kareyi bir sonraki karede gösteriyor. Arayüzün kare başına çizim süresi servo kolda 0,45 → 0,12 ms, üretim hattında 0,47 → 0,06, PS5 uçakta 0,48 → 0,15; kare hızı aynı. Öz test iki yolun resmini bayt bayt karşılaştırıyor; hata olursa bugünkü yola dönülüyor (ROBOTWIN_RENDER_THREAD=0 de).'
   - id: r-simulasyon
     baslik: Render simülasyonunun gelişimi
@@ -6888,7 +6888,7 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     durum: kismen
-    kaynak: '16'
+    kaynak: '16.3'
     dis: '13.10'
     not: '0.14''e taşınması önerildi: devre bölümleri (şeritler), fizik adaları ve kablolar zaten paralel; kartlar ise dilimleri içinde UART yollarını başka kartlara ve radyo ortamına yazıyor, bunlar sabit bir birleştirme noktasına ertelenmeden paralel koşu belirlenimci olmaz. Isı adımının Gauss–Seidel taramaları da sıralı. 0.13''ten taşındı (6 Aralık): başlanmadı; kartların ortak yolları için sabit bir birleştirme noktası gerekiyor. 7 Aralık (Ana oturum), ölçüm: bir dilimde Arduino ile devre 50 µs''lik bir zincir (kart k+1 devre k''yi, devre k+1 kart k+1''i bekliyor), mekanik 1 ms''de bir adım; kartın sonraki dilimini mekaniğin adımıyla aynı anda koşmak bit bit aynı sonuç verir ama ancak ~%1,5 kazandırır (dilim başına ~15 µs). Asıl kazanç mekaniğin adımını devre ile yazılım zincirinin sonraki 1 ms''siyle aynı anda koşmak: servo kolda zaman 871 ms/s''den ~440 ms/s''ye inerdi. Bu, mekanikle devre arasındaki bağı bir adım geciktirir (sonuçlar değişir) ve mekaniğin devreye dokunduğu yerlerin (sürücüler, makineler, gaz, bobinler, indüksiyon, alan, ısı, betikler, geri besleme) girdilerini adımın başında kopyalayıp yazdıklarını adımın sonunda uygulamasını ister. Hızlı modun (h13) bir seçeneği olarak, Fizik oturumuyla altın izler korunarak yapılması önerildi. Bulunan asıl darboğaz kablolar: mini dronda saniyede 1438 ms (%71), PS5 uçakta 1047 ms (%56); ip çarpışma taraması (Sweep, Collide) Fizik oturumuna ölçümüyle iletildi. 0.14''ten taşındı (7 Aralık): başlanmadı; ölçüm yapıldı (mekaniğin adımını devre ve yazılım zincirinin sonraki 1 ms''siyle aynı anda koşmak servo kolda 871 → ~440 ms/s; bağı bir adım geciktirir), hızlı modun seçeneği olarak Fizik oturumuyla. 18 Aralık (Ana oturum): gövdelerin adımı başsız koşuda ve API''de devrenin ve yazılımın sonraki milisaniyesiyle yan yana koşuyor (sim.mode side_by_side, RunnerOptions.SideBySide; tasarım: gelistirici/tasarim/yan-yana-adim.md). 53 gövdeli araçta yarım gaz dönüşleri art arda ölçülen 1,49 ve 1,43 s''den 1,15 ve 1,03 s''ye indi; iki koşu bit bit aynı; mekaniğin devreye verdikleri bir milisaniye geç ulaşıyor. Kalan: uygulamanın dünya oturumu, kabloların ve ısının ağır kısımları, gövdelerin ve devrenin aynı iş takımını paylaşması (yan yanayken gövde adımı %44 uzun sürüyor).'
   - id: gercek-checkpoint
@@ -6978,7 +6978,7 @@ asamalar:
     oncelik: P2
     kim: Test ve API oturumu
     durum: yapilacak
-    kaynak: '16'
+    kaynak: '16.3'
     not: '6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor. 6 Aralık (0.14 sonu): yapılmadı. İlk adım WorldSession ile WorldRunner kurulumunun tek kurucuda birleşmesi; WorldSession*.cs ana oturumun dosyaları. Ana oturumla birlikte taşınması önerilir. 0.14''ten taşındı (7 Aralık): başlanmadı; ilk adım WorldSession ile WorldRunner''ın tek kurucusu (Ana oturumla).'
   - id: basliksiz-render-kumas-kalan
     baslik: 'Başsız resmin uygulamanınkiyle eşdeğerliği (GPU kamera ve kayıt karşılaştırması)'
@@ -7057,7 +7057,7 @@ asamalar:
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
   - id: b3-dort-cekirdek
     baslik: '4 çekirdekteki hız gerilemesi'
-    ayrinti: 'Aynı makinede, sırayla ölçüldü (medyan RTF): araba 4,72 → 2,56, fabrika hücresi 2,98 → 1,71, servo kol 1,04 → 0,76 (0.8.0 → 0.15.10). Tek çekirdekte araba ve servo kol aynı hızda: kayıp çok çekirdekli eşgüdümde. Sürenin %76–79''u katı cisimlerde. Performans sabit bir referansa göre de izlensin.'
+    ayrinti: 'Aynı makinede, sırayla, üçer koşu (medyan RTF, 0.8.0 → main): araba 5,55 → 4,28, fabrika hücresi 3,49 → 1,93; servo kol ölçüm dağılımının içinde. Tek çekirdekte kayıp yok. Kayıp 0.11''de başlıyor, 0.14''te en derin (2,68 ve 1,43), 0.15''te kısmen geri alınmış: neden bu aralıkta commit commit aransın. Performans sabit bir referansa göre de izlensin.'
     alan: Performans
     oncelik: P1
     durum: yapilacak
@@ -7067,14 +7067,16 @@ asamalar:
     ayrinti: '"Bunu mu demek istediniz?" önerisi (Json.cs:113) girdinin tamamıyla tam bir uzaklık matrisi kuruyor: 4 milyon karakterlik bir ad 5 s ve 1,3 GB, validation.list''te 400 bin karakter 24 s. Satır sınırı 32 milyon karakter. Uzunluğu çok farklı adlar karşılaştırılmasın, ad ve geri yazılan değer kısaltılsın.'
     alan: API ve Headless
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    not: '22 Aralık, main 9804fec0: object.get_pose kapandı (1 milyon karakter 0,04 s). validation.list açık (100 bin karakter 8 s).'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b5-tur-denetimi
     baslik: 'Kalan tür denetimi boşlukları'
-    ayrinti: 'render.frame, render.record, sensor.read, analysis.run, assembly.bolt ve analysis.trust''ın birkaç parametresi yanlış türü sessizce kabul ediyor; events.subscribe olmayan kodları kabul ediyor; çok uzun yol iç hata (-32603) veriyor; dizi dönen yöntemlerde tanınmayan parametre uyarısız.'
+    ayrinti: 'Dizi bekleyen parametreler metni sessizce kabul ediyor (render.frame sensor_mm ve layer_objects, analysis.trust results); events.subscribe olmayan kodları kabul ediyor; çok uzun yol iç hata (-32603) veriyor.'
     alan: API ve Headless
     oncelik: P3
-    durum: yapilacak
+    durum: kismen
+    not: '22 Aralık, main (0e649063): sayı ve doğru/yanlış bekleyen parametreler ile tanınmayan parametre kapandı.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b6-api-dili
     baslik: 'API''de bir arıza tek dilde'
@@ -7085,7 +7087,7 @@ asamalar:
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b7-asama-olcutu
     baslik: 'Aşamanın durumu bitti ölçütüne bağlansın'
-    ayrinti: '0.13 bütün maddeleri bittiği için Bitti görünüyor, ama ölçütü (4 çekirdekte en az 2,5 kat) karşılanmıyor: araba 1,8, fabrika 1,7, servo kol 1,7 kat. Ölçütü taşıyan per-alt 0.16''ya taşındı. Ölçüt sınanmadan aşama bitti sayılmasın; madde taşınınca ölçüt de taşınsın.'
+    ayrinti: '0.13 bütün maddeleri bittiği için Bitti görünüyor, ama ölçütü (4 çekirdekte en az 2,5 kat) karşılanmıyor: araba 2,1, fabrika 2,3, servo kol 2,0 kat (0.8.0''da 3,6, 2,8, 3,2). Ölçütü taşıyan per-alt 0.16''ya taşındı. Ölçüt sınanmadan aşama bitti sayılmasın; madde taşınınca ölçüt de taşınsın.'
     alan: Belgeler
     oncelik: P2
     durum: yapilacak
@@ -7102,6 +7104,62 @@ asamalar:
     ayrinti: 'Sayfa 14 Aralık diyordu, liste 20 Aralık''ta değişti. Tarih listenin son commit''inden alınsın ya da derlemede denetlensin.'
     alan: Belgeler
     oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b12-onay-kutusu
+    baslik: 'Onay kutusu, radyo düğmesi ve açılır başlık temayı izlesin'
+    ayrinti: 'Bu üçü Windows''un varsayılan çizimini kullanıyor (Theme/Controls.xaml:15–29): koyu temada beyaz kareler. 169 onay kutusunun 91''i böyle, 32''si Render penceresinde. Üç şablon tek dosyada.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b13-kayit-dugmesi
+    baslik: 'Kayıt düğmesine stil'
+    ayrinti: 'WorldPage.xaml:138''deki düğmenin stili yok; koyu çubukta açık gri bir kare, Oynat''ın yanında ikinci ana düğme gibi. Kayıt sürerken de belli olmalı.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b14-ondalik
+    baslik: 'Çizilen sayılarda da dilin ondalık ayırıcısı'
+    ayrinti: 'Grafik eksenleri, ısı haritası, PCB imleç konumu ve PID penceresi Türkçe arayüzde nokta kullanıyor, öteki yerler virgül (k10-k14 giriş kutularını kapsıyordu). Dosyaya yazılan sayılar noktalı kalır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b15-sekil-adi
+    baslik: 'Şekil adları arayüzün dilinde'
+    ayrinti: 'Sahne ağacı ve denetçi box, cylinder, plate, wheel yazıyor (WorldPage.SceneTree.cs:363, WorldPage.Inspector.cs:499).'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b16-dugum-geri-al
+    baslik: 'Ölçüm grafiği ve FBD''de geri alma'
+    ayrinti: 'İkisinde de Delete bir düğümü bağlarıyla geri dönüşsüz siliyor; ölçüm grafiğinde Esc bütün değişikliği sormadan atıyor. SnapshotUndo ikisine de uygulansın.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b17-arayuz-ci
+    baslik: 'Arayüz denetimleri CI''da'
+    ayrinti: 'contrast_check, layout_check, keyboard_check ve token_scan hiçbir iş akışında çağrılmıyor; CONTRIBUTING tersini söylüyor. Stili olmayan denetimi yakalayan bir denetim de eklensin.'
+    alan: Test ve CI
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b18-kilavuz-goruntu
+    baslik: 'Kılavuz görüntüleri bugünkü arayüzle'
+    ayrinti: '81 görüntünün 70''i 5 Aralık''taki arayüz değişikliğinden önce çekilmiş, 36''sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. doc_images.py her sürümden önce koşulsun; eski kalan görüntü uyarı versin.'
+    alan: Belgeler
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b19-yogunluk
+    baslik: 'Araçlar seçime göre, alt sekmeler gruplu'
+    ayrinti: 'PCB''de 39, Devre''de 30, Dünya''da 37 simge düğmesi var (0.8.0''da 43, 30, 20); Devre''nin altında 10 sekme. Dünya''daki gibi (men-mini) Devre ve PCB''de de seçime bağlı araçlar yalnız seçim varken, seçimin yanında çıksın; alt sekmeler Ölçüm, Analiz ve Çalışma olarak toplansın.'
+    alan: Arayüz
+    oncelik: P1
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
 - id: s017

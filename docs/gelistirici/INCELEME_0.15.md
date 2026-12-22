@@ -12,7 +12,7 @@ Yöntem:
 - API'nin 250 yönteminin her biri parametresiz, yanlış türde ve uç değerlerle çağrıldı: 7886 çağrı.
 - 51 yerleşik örneğin her biri `--run 5` ile koşuldu.
 - CI'ın gece koşularına bakıldı. 0.8.0'da Linux'ta kırık olan testler (OCCT köprüsü, buhar) burada da koşuldu.
-- Studio yalnız Windows'ta çalıştığı için arayüz maddeleri çalıştırılarak denenmedi; Windows'taki Studio testleri CI'da yeşil.
+- Studio yalnız Windows'ta çalıştığı için arayüz maddeleri çalıştırılarak denenmedi. Arayüz bölümü (B12–B18) kaynağın 0.8.0 ile karşılaştırılmasına ve depodaki ekran görüntülerine dayanıyor; görüntülerin tarihi her bulguda yazılı.
 
 İşaretler ve öncelikler 0.8.0 incelemesindekiyle aynı: **Doğrulandı** (başsız deneyle yeniden üretildi), **Kodda** (kök neden kaynakta gösterildi); **P0** emniyet ve güvenlik, **P1** yanlış sonuç ya da ciddi sorun, **P2** belirgin sorun, **P3** iyileştirme. Bu sayfa da kod içermez.
 
@@ -21,7 +21,8 @@ Yöntem:
 - **0.8.0'ın P0 ve P1 başsız bulgularının hepsi kapalı** ve burada yeniden denendi (H1–H17, K26). API 7886 kötü çağrının hiçbirinde düşmedi.
 - **Fizik sağlamlaştı.** 1:1000 kütle oranlı eklem zinciri 0.8.0'da 3 s'de 8,6 mm uzuyordu, şimdi hiç uzamıyor. 12 kutuluk yığın 60 s'de kaymıyor. Ertelenen buhar işleri yapılmış: oda neminden çiy, eğik yüzeyde akan film, kapalı kapta doyma.
 - **İki yerleşik örnek her koşuda arızaya düşüyor:** SCARA hücresi ve üretim hattı (B1, B2). Biri 0.8.0'da temiz koşan dünyanın gerilemesi.
-- **4 çekirdekte katı cisim ağırlıklı dünyalar 0.8.0'dan %27–46 yavaş** (aynı makine, sırayla ölçüldü; B3). 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
+- **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Yavaşlama 0.11'de başlıyor, 0.14'te en derin, 0.15'te kısmen geri kazanılmış. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
+- **Arayüz düzenlendi ama sadeleşmedi:** tikli maddelerin çoğu kodda gerçek, ancak simge ve sekme sayısı azalmamış; koyu temada biçimsiz beyaz onay kutuları ve kayıt düğmesi kalmış (B12–B18).
 - **API'de tek bir uzun ad sunucuyu saniyelerce, en kötü durumda dakikalarca kilitleyip GB'larca bellek ayırtabiliyor** (B4).
 
 En önemli dört iş:
@@ -89,25 +90,24 @@ CI bunu yakalamadı (B10).
 
 ### B2. Üretim hattı örneği açılışta emniyet durmasına düşüyor (P1, Doğrulandı)
 
-`--run 5 --example production-line` çıkış kodu 5: "The safety circuit opened: the arm made a controlled stop", t = 0,05 s. O anda ışık perdesi kesilmemiş (`blocked: 0`), bakım kapısı kapalı ("Guard door closed"), kimse acil durdurmaya basmamış. Örneğin açıklaması emniyetin yalnız acil durdurmaya basınca devreye girdiğini söylüyor. Büyük olasılıkla emniyet rölesi açılışta kapanmadan kol SAFE girişini düşük görüyor. Açılışta röle kapanana kadar kol beklemeli ya da bu ilk durma arıza sayılmamalı.
+`--run 5 --example production-line` çıkış kodu 5: "The safety circuit opened: the arm made a controlled stop", t = 0,05 s (`main` 9804fec0'da da aynı). O anda ışık perdesi kesilmemiş (`blocked: 0`), bakım kapısı kapalı ("Guard door closed"), kimse acil durdurmaya basmamış. Örneğin açıklaması emniyetin yalnız acil durdurmaya basınca devreye girdiğini söylüyor. Büyük olasılıkla emniyet rölesi açılışta kapanmadan kol SAFE girişini düşük görüyor. Açılışta röle kapanana kadar kol beklemeli ya da bu ilk durma arıza sayılmamalı.
 
 ### B3. 4 çekirdekte katı cisim ağırlıklı dünyalar 0.8.0'dan yavaş (P1, Doğrulandı)
 
-Aynı makinede, aynı dünya dosyalarıyla, `--run`, iki sürüm sırayla üçer kez (medyan RTF; büyük olan hızlı):
+Aynı makinede, aynı dünya dosyalarıyla, `--run`, sürümler sırayla ve her biri üçer kez (medyan RTF; büyük olan hızlı). Araba 15 s, fabrika 10 s, servo kol 4 s; `main` 9804fec0:
 
-| Dünya | 0.8.0, 1 çekirdek | 0.15.10, 1 çekirdek | 0.8.0, 4 çekirdek | 0.15.10, 4 çekirdek | Değişim, 4 çekirdek |
-| --- | --- | --- | --- | --- | --- |
-| Araba | 1,41 | 1,46 | 4,72 | 2,56 | **−%46** |
-| Fabrika hücresi | 1,24 | 0,98 | 2,98 | 1,71 | **−%43** |
-| Servo kol | 0,45 | 0,46 | 1,04 | 0,76 | **−%27** |
-| Esnek gövdeler | 0,09 | 0,23 | 0,13 | 0,36 | +%180 |
-| Su bardağı | 0,04 | 0,03 | 0,13 | 0,10 | −%23 |
+| Dünya, 4 çekirdek | 0.8.0 | 0.10.0 | 0.11.0 | 0.14.0 | 0.15.10 | `main` | `main`, 0.8.0'a göre |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Araba | 5,55 | 5,37 | 4,36 | 2,68 | 4,08 | 4,28 | **−%23** |
+| Fabrika hücresi | 3,49 | 3,21 | 2,15 | 1,43 | 2,22 | 1,93 | **−%45** |
+| Servo kol | 1,16 | 0,92 | 0,89 | 0,80 | 1,01 | 1,04 | −%10 (ölçüm dağılımının içinde) |
 
-(1 çekirdek ve esnek gövdeler, su bardağı tek koşu.)
-
-- Tek çekirdekte araba ve servo kol aynı hızda; gerileme çok çekirdekte. 0.15.10 daha çok çekirdek kullanıyor (4 çekirdekte ortalama dolu çekirdek araba 1,3 → 1,8, servo kol 1,1 → 1,6) ama daha yavaş koşuyor. Paralelleştirmenin (yan yana adım, kendi çekirdeğindeki kablolar, her çekirdekte ısı görüş açıları) eşgüdüm maliyeti küçük dünyalarda kazancını aşıyor gibi.
+- **Kayıp 0.10 ile 0.11 arasında başlıyor, 0.14'e kadar büyüyor;** 0.15 bir kısmını geri almış. Neden bu iki aralıkta aranmalı.
+- **Tek çekirdekte kayıp yok.** Ayrı bir takımda (her biri üç kez) 0.8.0 → `main`: araba 1,28 → 1,40, fabrika 0,88 → 1,05, servo kol 0,32 → 0,38. Yani yavaşlayan şey hesabın kendisi değil, çok çekirdeğin getirdiği kazanç.
+- **Yan yana adım bu kayba neden değil:** başsız koşuda `sim.mode` onu ve kabloların kendi çekirdeğindeki adımını kapalı gösteriyor. Nedeni henüz bilmiyoruz.
+- **Fark koşunun uzunluğuna bağlı.** Fabrika hücresi ilk 6 saniyede 0.8.0 ile aynı hızda (2,44 ve 2,41), 10 ve 20 saniyede yavaş. Araba her uzunlukta yavaş (%23–46). Karşılaştırmalar aynı uzunlukta yapılmalı.
 - `sim.profile`'a göre sürenin %76–79'u katı cisimlerde.
-- Esnek gövdeler 2,5–2,8 kat hızlanmış; su bardağı %23–25 yavaş.
+- Tek koşuluk ölçümlerde esnek gövdeler 2,5–2,8 kat hızlanmış, su bardağı yaklaşık %23 yavaşlamış.
 - Performans taban çizgisi (`tools/perf/baseline.json`) 2 Aralık'ta yeniden ölçülürken simülasyon saniyesinin maliyeti yükselmiş: araba 71,8 → 117,5 ms, fabrika 240 → 320 ms, SCARA 76 → 158 ms. Taban çizgisi o günden beri değişmedi. Gerileme denetimi sürümün kendi taban çizgisine göre çalıştığı için bu kayma uyarı vermedi. Sabit bir referansa (örneğin 0.8.0'ın aynı makinede ölçülen hızı) karşı da izlenmeli.
 
 ### B4. Uzun bir ad API'yi kilitleyip GB'larca bellek ayırtıyor (P2, Doğrulandı + Kodda)
@@ -122,14 +122,16 @@ Bulunamayan bir ad için "bunu mu demek istediniz?" önerisi (`Automation/Json.c
 
 İstekler sırayla yürüdüğü için bu süre boyunca öteki bütün istemciler bekliyor. 32 milyon karakterde bellek onlarca GB'a, süre dakikalara çıkar. Belirteç gerektiği için dışarıdan bir saldırı değil, ama yanlışlıkla ad yerine bir dosyanın içeriğini gönderen bir betik sunucuyu düşürebilir. Uzunlukları eşikten çok farklı adlar karşılaştırılmamalı, adlar makul bir uzunlukta (örneğin 256 karakter) kesilmeli. Hata iletisi gelen değeri de olduğu gibi geri yazıyor (4 MB'lık yanıt); geri yazılan değer kısaltılmalı.
 
+**`main`'de (9804fec0) kısmen kapandı:** `object.get_pose` 1 milyon karaktere 0,04 s'de 189 karakterlik bir hatayla yanıt veriyor. `validation.list` açık: 100 bin karakter 8 s.
+
 ### B5. Birkaç parametrede tür denetimi yok; uzun yol iç hata veriyor (P3, Doğrulandı)
 
 7886 çağrının 4138'i doğru bir parametre hatası, yalnız 3'ü iç hata (-32603) döndü; hiçbir çağrı sunucuyu düşürmedi. Kalan boşluklar:
 
-- Yanlış türü sessizce kabul eden parametreler: `render.frame` (`labels`, `sensor_mm`, `layer_objects`, `shadow_alpha`), `render.record` (`quality`), `sensor.read` (`truth`), `analysis.run` (`reference`, `stress`, `thermal`), `assembly.bolt` (`part_material`), `analysis.trust` (`results`).
-- `events.subscribe` olmayan olay kodlarını ve türlerini (`"zz"`) uyarmadan kabul ediyor; `events.codes`'a göre denetlenmeli.
-- Çok uzun bir yol `dataset.generate`, `sim.checkpoint` ve `world.save`'de `PathTooLongException` ile iç hata veriyor; parametre hatası olmalı.
-- Tanınmayan bir parametre çoğu yöntemde `warnings` ile söyleniyor. Sonucu dizi olan yöntemlerde (`object.list` gibi) uyarının yeri olmadığı için sessizce yok sayılıyor.
+- Bulunduğunda on kadar parametre yanlış türü sessizce kabul ediyordu. **`main`'de (0e649063) sayı ve doğru/yanlış bekleyenler kapandı;** dizi bekleyenler kalıyor: `render.frame`'de `sensor_mm` ve `layer_objects`, `analysis.trust`'ta `results` bir metni kabul ediyor.
+- `events.subscribe` olmayan olay kodlarını ve türlerini (`"zz"`) uyarmadan kabul ediyor; `events.codes`'a göre denetlenmeli. `main`'de de açık.
+- Çok uzun bir yol `dataset.generate`, `sim.checkpoint` ve `world.save`'de `PathTooLongException` ile iç hata veriyor; parametre hatası olmalı. Son ikisi `main`'de de açık.
+- Sonucu dizi olan yöntemlerde (`object.list` gibi) tanınmayan parametre sessizce yok sayılıyordu; `main`'de reddediliyor.
 
 ### B6. Aynı arıza aynı yanıtta iki dilde (P3, Doğrulandı)
 
@@ -137,13 +139,13 @@ Bulunamayan bir ad için "bunu mu demek istediniz?" önerisi (`Automation/Json.c
 
 ### B7. 0.13 "Bitti" görünüyor, bitti ölçütü karşılanmıyor (P2, Doğrulandı)
 
-0.13'ün bitti ölçütü: "Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor." Ölçülen (0.15.10, 1 → 4 çekirdek): araba 1,8 kat, fabrika hücresi 1,7 kat, servo kol 1,7 kat. Bu ölçütü taşıyan madde (`per-alt`, alt sistemler ayrı çekirdeklerde) 0.16'ya "kısmen" olarak taşınmış; 0.13'ün bütün maddeleri bittiği için aşama "Bitti" görünüyor.
+0.13'ün bitti ölçütü: "Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor." Ölçülen (`main` 9804fec0, aynı takımda 1 → 4 çekirdek, üçer koşunun medyanı): araba 2,1 kat (1,40 → 2,89), fabrika hücresi 2,3 kat (1,05 → 2,41), servo kol 2,0 kat (0,38 → 0,75). 0.8.0 aynı takımda 3,6, 2,8 ve 3,2 kat hızlanıyordu. Bu ölçütü taşıyan madde (`per-alt`, alt sistemler ayrı çekirdeklerde) 0.16'ya "kısmen" olarak taşınmış; 0.13'ün bütün maddeleri bittiği için aşama "Bitti" görünüyor.
 
 Bir aşama ancak bitti ölçütü sınandığında bitti sayılmalı. Ölçütü taşıyan madde başka aşamaya geçince ölçüt de onunla gitmeli ya da yeniden yazılmalı. Sayfa, ölçütü sağlanmamış ama maddeleri bitmiş bir aşamayı ayrı göstermeli.
 
 ### B8. Sonuçlar çekirdek sayısına bağlı (P3, Doğrulandı)
 
-Aynı tohumla, aynı istemciyle, `taskset` ile 1 ve 4 çekirdekte 5 s: araba ve servo kol bit bit aynı, fabrika hücresinde vantuzun konumu 1,5·10⁻¹⁰ m farklı (30 s'de 5·10⁻⁹ m). İki 4 çekirdekli koşu birbiriyle aynı. Yani tekrarlanabilirlik aynı çekirdek sayısında sağlanıyor, makineler arasında değil. Bu dünyada fark büyümüyor, ama kaotik bir düzenekte büyüyebilir. Altın izler hem tek işçiyle hem çok işçiyle koşulmalı; farkın kaynağı (paralel bir toplamın sırası) bulunmalı.
+Aynı tohumla, aynı istemciyle, `taskset` ile 1 ve 4 çekirdekte 5 s: araba ve servo kol bit bit aynı, fabrika hücresinde vantuzun konumu 1,5·10⁻¹⁰ m farklı (30 s'de 5·10⁻⁹ m). İki 4 çekirdekli koşu birbiriyle aynı. Yani tekrarlanabilirlik aynı çekirdek sayısında sağlanıyor, makineler arasında değil. Bu dünyada fark büyümüyor, ama kaotik bir düzenekte büyüyebilir. Altın izler hem tek işçiyle hem çok işçiyle koşulmalı; farkın kaynağı bulunmalı (paralel bir toplamın sırası olabilir, denenmedi).
 
 ### B9. Yol haritasındaki inceleme bağlantıları (P3, bu dalda düzeltildi)
 
@@ -155,6 +157,8 @@ Sitedeki "İncelemede …" bağlantıları incelemede ilk eşleşen metne gidiyo
 
 Düzeltme: kimlikler incelemedeki maddelerin yanına yazıldı. Yalnız sayı olan bir kaynak başlığını arıyor ("16" → "16."). İnceleme kimliği olmayan bir kaynak bağlantısız metin olarak gösteriliyor.
 
+Sitenin yerel derlemesinde 51 ayrı bağlantının hepsi tarayıcıda (Chromium) açıldı: 49'u doğru yere gitti. "11." ve "16." sayfanın başındaki içindekiler listesinde kaldı, çünkü aynı yazı önce orada geçiyor. Bu dokuz madde artık bölümün tamamını değil ilgili alt bölümü gösteriyor (11.2 ve 16.3).
+
 ### B10. Yerleşik örneklerin arızasız koştuğunu sınayan test yok (P2, Doğrulandı)
 
 Gece CI'ı yeşil ama B1 ve B2'deki örnekler her koşuda arızaya düşüyor. Her yerleşik örneğin birkaç saniye başsız koşup arıza olayı vermediğini sınayan bir test eklenmeli. Kızaran tel gibi arızayı göstermek için yapılmış örnekler beklenen arızalarını bildirmeli; test bunları ayırsın. 51 örneğin hepsi bu makinede toplam birkaç dakikada koştu.
@@ -162,6 +166,56 @@ Gece CI'ı yeşil ama B1 ve B2'deki örnekler her koşuda arızaya düşüyor. H
 ### B11. Yol haritasının "güncelleme" tarihi eskide kalıyor (P3, Doğrulandı)
 
 Sayfa "Güncelleme 14.12.2026" diyor; liste 20 Aralık'ta değişti (`yol_haritasi.yml`'e 750 commit). Tarih elle yazılıyor ve unutuluyor. Listenin son commit'inin tarihinden alınmalı ya da sitenin derlemesi bunu denetlemeli.
+
+### Arayüzün durumu (B12–B18)
+
+Yol haritasındaki arayüz maddelerinin biri dışında hepsi tikli. Kaynağa göre tiklerin çoğu gerçek:
+
+- Sol ray kalktı, düzenleyiciler başlık çubuğunda; proje gezgini sol panel oldu.
+- Görünümlerin altındaki sabit fare satırı 5 Aralık'ta kalktı; açıklamalar "?" düğmesine taşındı ve bir test yeni yönerge cümlesi eklenmesini engelliyor.
+- Ayak izi, eskiz ve parça oluşturucuda geri alma, yineleme ve kapatırken soru var (`SnapshotUndo`). Yol haritasındaki "sırada" notu eskiydi, düzeltildi.
+- Yalnız simgesi olan düğmelerin ekran okuyucu adı ipucundan geliyor (`Shell/ReaderNames.cs`); öncesinde Dünya sayfasındaki 80 düğmenin 57'sinin adı yoktu.
+- Yük zaman çizelgesi, aramalı menüler, halka menü, FBD düzenleyicisi ve ölçüm grafiği eklendi.
+
+Zayıf kalan yan **yoğunluk**: arayüz düzenlendi ama sadeleşmedi. Sayfaların XAML'ında yalnız simge gösteren düğmeler ve alt panel sekmeleri:
+
+| Sayfa | Simge düğmesi, 0.8.0 | Bugün | Alt sekme, 0.8.0 | Bugün |
+| --- | --- | --- | --- | --- |
+| PCB | 43 | 39 | – | – |
+| Devre | 30 | 30 | 9 | 10 |
+| Dünya ve Montaj | 20 | 37 | 6 | 7 |
+
+(Kodla eklenen düğmeler sayılmadı; bir kısmı yalnız belli bir kipte görünür.) Dünya'da seçimin yanında küçük bir araç çubuğu var; Devre ve PCB'de yok, seçime bağlı araçlar orada hep şeritte duruyor. 0.8.0 incelemesinin önerdiği gibi Devre'nin alt sekmeleri de üç grupta toplanmadı (Ölçüm, Analiz, Çalışma). Sıradaki arayüz işi yeni öğe eklemek değil, bunlar olmalı.
+
+### B12. Onay kutuları, radyo düğmeleri ve açılır başlıklar temayı izlemiyor (P2, Kodda + 14 Aralık görüntüsü)
+
+`Theme/Controls.xaml:15–29` bu üç denetimin yalnız yazı rengini değiştiriyor; çizim Windows'un varsayılanı. Koyu temada bembeyaz kareler çıkıyor ve ekranın en parlak öğesi onlar oluyor. Kodla kurulan 169 onay kutusunun 91'i böyle; 32'si Render penceresinde. Anahtar (`Switch`), düğme, liste ve kaydırıcı temanın kendi çizimini kullanıyor, yani eksik olan üç şablon. Tek dosyada düzelir ve bütün sayfaları etkiler.
+
+### B13. Kayıt düğmesi biçimsiz (P2, Kodda + 14 Aralık görüntüsü)
+
+`Pages/WorldPage.xaml:138`'deki kayıt düğmesine stil verilmemiş; aynı çubuktaki bütün öteki düğmelerin stili var. Koyu çubukta açık gri bir kare olarak duruyor (görüntüde 221, 221, 221; çubuk 17, 17, 19) ve beyaz Oynat düğmesinin yanında ikinci ana düğme gibi görünüyor. Kayıt sürerken de Windows'un varsayılan basılı rengini alıyor.
+
+### B14. Ondalık ayırıcı aynı pencerede karışık (P2, Kodda)
+
+`k10-k14`'teki "tek ondalık ayırıcı politikası" giriş kutularında uygulanmış, çizilen sayılarda değil. Türkçe arayüzde grafik eksenleri (`Analysis/LinePlot.cs:306`), ısı haritası (`Analysis/ThermalMap.cs:339–392`), PCB imleç konumu (`Pages/PcbPage.Lifecycle.cs:907–912`) ve PID penceresinin besleme değeri nokta kullanıyor; öteki yerler virgül. Ölçüm grafiğinde eksen "0.5", yanındaki sonuç "0,9128" yazıyor. Dosyaya yazılan sayılar noktalı kalmalı, ekrandakiler dilin ayırıcısını izlemeli.
+
+### B15. Şekil adları Türkçe arayüzde İngilizce (P3, Kodda + 14 Aralık görüntüsü)
+
+Sahne ağacı ve denetçi temel şeklin iç adını olduğu gibi yazıyor: "box · PLA", "cylinder", "plate", "wheel" (`Pages/WorldPage.SceneTree.cs:363`, `Pages/WorldPage.Inspector.cs:499`). Malzeme adı çevriliyor, şekil çevrilmiyor.
+
+### B16. Düğüm düzenleyicilerinde geri alma yok (P2, Kodda)
+
+Öteki alt düzenleyicilere gelen geri alma ölçüm grafiğine (`World/MeasureGraphWindow.cs`) ve FBD'ye (`Pages/FbdWindow.cs`) gelmemiş. İkisinde de Delete bir düğümü bağlarıyla birlikte geri dönüşsüz siliyor. FBD kapanırken kaydetmeyi soruyor; ölçüm grafiği sormuyor, Esc bütün değişikliği atıyor. `SnapshotUndo` ikisine de uygulanabilir.
+
+### B17. Arayüz denetimleri CI'da koşmuyor (P2, Kodda)
+
+Depoda iyi denetimler var: kontrast (`contrast_check.py`), taşma ve örtüşme (`layout_check.py`), klavyeyle erişim (`keyboard_check.py`), sabit renk ve boyut (`token_scan.py`). `CONTRIBUTING.md` bunlar için "CI'ın baktığı" diyor, ama `.github/workflows` içinde hiçbiri çağrılmıyor. `token_scan.py --check` burada koşuldu: 0,4 s, temiz; hemen CI'a eklenebilir. Ötekiler Windows işine girmeli. Kontrast denetimi yalnız yazılara baktığı için B12 ve B13'ü görmez; stilsiz denetimi yakalayan bir denetim de gerekli.
+
+### B18. Kılavuzdaki görüntülerin çoğu eski arayüzü gösteriyor (P2, Doğrulandı)
+
+Türkçe kılavuzdaki 81 görüntünün 70'i, sabit açıklama satırlarının kalktığı 5 Aralık değişikliğinden önce çekilmiş; 36'sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. Montaj ve Dünya görüntülerinde artık olmayan fare satırı ve yazılı "Hiyerarşi / Türe göre" anahtarı duruyor; bugün anahtar simge, sahne ağacı da paletten ayrı. `doc_images.py` hepsini yeniden çekebiliyor; her sürümden önce koşulmalı ve arayüz değişikliğinden eski kalan görüntü denetimde uyarı vermeli.
+
+Küçük bir kalıntı: PLC çalışma alanının kütüphanesinde hâlâ "Tıklayın: çağrı imlecin yerine yazılır…" yönergesi duruyor (`World/PlcWorkspace.cs:338`).
 
 ## 3. Yerleşik örnekler
 
@@ -172,10 +226,11 @@ Sayfa "Güncelleme 14.12.2026" diyor; liste 20 Aralık'ta değişti (`yol_harita
 
 ## 4. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B18 ve arayüzün yoğunluğu) eklendi; her madde bu sayfaya bağlanır.
 
 1. B1 ve B2: iki örneğin düzeltilmesi ve B10'daki testle korunması.
-2. B3: 4 çekirdekteki gerilemenin profille bulunması (katı cisim adımı, yan yana adımın eşgüdümü, ısı görüş açıları). Sabit referansa karşı performans izlemesi.
-3. B7: aşama durumu bitti ölçütüne bağlansın.
-4. B4, B5, B6: API'nin girdi uzunluğu, tür denetimi ve dil düzeni.
-5. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+2. B3: 4 çekirdekteki gerilemenin 0.10–0.11 ve 0.11–0.14 aralıklarında commit commit aranması. Sabit referansa karşı performans izlemesi.
+3. Arayüz: önce B12 ve B13 (küçük iş, her sayfada görünür), sonra araçların seçime göre çıkması ve sekmelerin gruplanması, ardından B16, B14, B17 ve B18.
+4. B7: aşama durumu bitti ölçütüne bağlansın.
+5. B4, B5, B6: API'nin girdi uzunluğu, tür denetimi ve dil düzeni.
+6. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
