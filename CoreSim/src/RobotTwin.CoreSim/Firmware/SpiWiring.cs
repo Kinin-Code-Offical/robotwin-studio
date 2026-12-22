@@ -112,7 +112,14 @@ namespace RobotTwin.CoreSim.Firmware
         public static List<SpiSlave> Attach(
             IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> parts,
             Func<string, string, int> pinNode, Func<int, int> gpioNode, Func<int, HashSet<int>> reach,
-            Func<string, bool> powered, Context ctx, Action<string>? log = null, Func<int, string?>? gpioName = null)
+            Func<string, bool> powered, Context ctx, Action<string>? log = null, Func<int, string?>? gpioName = null) =>
+            AttachTold(parts, pinNode, gpioNode, reach, powered, ctx, log == null ? (Action<Told>?)null : m => log(m.Turkish), gpioName);
+
+        /// <summary>[api-dil] As <see cref="Attach"/>, what it says in both languages.</summary>
+        public static List<SpiSlave> AttachTold(
+            IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> parts,
+            Func<string, string, int> pinNode, Func<int, int> gpioNode, Func<int, HashSet<int>> reach,
+            Func<string, bool> powered, Context ctx, Action<Told>? log = null, Func<int, string?>? gpioName = null)
         {
             string Name(int g) => gpioName?.Invoke(g) ?? "IO" + g;
             if (ctx.Can is { } can) ctx.CanBusOf = r => CanBus(can, pinNode, reach, r);
@@ -154,7 +161,8 @@ namespace RobotTwin.CoreSim.Firmware
                 }
 
                 list.Add(slave);
-                log?.Invoke($"{r}: SPI veri yoluna bağlandı (SCK {Name(sck)}, MOSI {Name(mosi)}, MISO {(miso >= 0 ? Name(miso) : "bağlı değil")}, CS {Name(cs)})");
+                log?.Invoke(($"{r}: SPI veri yoluna bağlandı (SCK {Name(sck)}, MOSI {Name(mosi)}, MISO {(miso >= 0 ? Name(miso) : "bağlı değil")}, CS {Name(cs)})",
+                    $"{r}: connected to the SPI bus (SCK {Name(sck)}, MOSI {Name(mosi)}, MISO {(miso >= 0 ? Name(miso) : "not connected")}, CS {Name(cs)})"));
             }
 
             return list;

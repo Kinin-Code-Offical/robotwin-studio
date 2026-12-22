@@ -43,13 +43,13 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         /// <summary>[neopixel-vih] The data's high level is below the datasheet's VIH (it works on most strips, not on every one).</summary>
         public bool DataOutOfSpec => Powered && !double.IsNaN(DataHigh) && DataHigh < InputHigh;
 
-        private string? _warning;
+        private Told? _warning;
         private bool _warnedSpec, _warnedLost;
 
         /// <summary>[neopixel-vih] A warning about the data level not yet told (once each kind), or null.</summary>
-        public string? TakeWarning()
+        public Told? TakeWarning()
         {
-            string? w = _warning;
+            var w = _warning;
             _warning = null;
             return w;
         }
@@ -84,7 +84,8 @@ namespace RobotTwin.CoreSim.Firmware.Devices
                 if (!_warnedLost)
                 {
                     _warnedLost = true;
-                    _warning = $"{Id}: veri {level:0.0#} V, {SupplyVoltage:0.0#} V'luk şerit bunu okuyamaz (VIH {InputHigh:0.0#} V); seviye dönüştürücü (74AHCT125) kullanın";
+                    _warning = new Told($"{Id}: veri {level:0.0#} V, {SupplyVoltage:0.0#} V'luk şerit bunu okuyamaz (VIH {InputHigh:0.0#} V); seviye dönüştürücü (74AHCT125) kullanın",
+                        FormattableString.Invariant($"{Id}: data at {level:0.0#} V, a {SupplyVoltage:0.0#} V strip cannot read it (VIH {InputHigh:0.0#} V); use a level shifter (74AHCT125)"));
                 }
 
                 return false;
@@ -93,7 +94,8 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             if (level < InputHigh && !_warnedSpec)
             {
                 _warnedSpec = true;
-                _warning = $"{Id}: veri {level:0.0#} V, {SupplyVoltage:0.0#} V'luk şeridin VIH sınırının ({InputHigh:0.0#} V) altında: çoğu şeritte çalışır ama güvencesi yok; seviye dönüştürücü (74AHCT125) ya da ilk LED'i bir diyotla ~4,3 V'tan besleme";
+                _warning = new Told($"{Id}: veri {level:0.0#} V, {SupplyVoltage:0.0#} V'luk şeridin VIH sınırının ({InputHigh:0.0#} V) altında: çoğu şeritte çalışır ama güvencesi yok; seviye dönüştürücü (74AHCT125) ya da ilk LED'i bir diyotla ~4,3 V'tan besleme",
+                    FormattableString.Invariant($"{Id}: data at {level:0.0#} V is below a {SupplyVoltage:0.0#} V strip's VIH ({InputHigh:0.0#} V): it works on most strips but is not guaranteed; use a level shifter (74AHCT125) or feed the first LED from ~4.3 V through a diode"));
             }
 
             return true;

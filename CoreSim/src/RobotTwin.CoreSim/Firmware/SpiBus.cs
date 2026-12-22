@@ -58,11 +58,11 @@ namespace RobotTwin.CoreSim.Firmware
         public event Action<string?, byte, byte>? Traffic;
 
         /// <summary>A problem a developer should see (contention, CS of an unpowered device …).</summary>
-        public event Action<string>? Warning;
+        public event Action<Told>? Warning;
 
         private readonly HashSet<string> _warned = new HashSet<string>();
 
-        private void Warn(string key, string message)
+        private void Warn(string key, Told message)
         {
             if (_warned.Add(key)) Warning?.Invoke(message);
         }
@@ -94,7 +94,7 @@ namespace RobotTwin.CoreSim.Firmware
                 if (!s.Selected || s.Sck != sck || s.Mosi != mosi) continue;
                 if (!s.Powered())
                 {
-                    Warn(s.RefDes + ":power", $"{s.RefDes}: CS düşük ama modülün beslemesi yok — SPI cevap vermiyor.");
+                    Warn(s.RefDes + ":power", ($"{s.RefDes}: CS düşük ama modülün beslemesi yok — SPI cevap vermiyor.", $"{s.RefDes}: CS is low but the module has no power — SPI doesn't respond."));
                     continue;
                 }
 
@@ -105,11 +105,12 @@ namespace RobotTwin.CoreSim.Firmware
                 // master reads every bit one position late — the classic "wrong values, wiring fine".
                 bool late = mode == 1 || mode == 2;
                 double max = s.MaxClockHz();
-                if (late) Warn(s.RefDes + ":mode", $"{s.RefDes}: SPI modu {mode} — bu cihaz yalnız mod 0 ve 3'ü destekler; okunan bitler bir kayık.");
+                if (late) Warn(s.RefDes + ":mode", ($"{s.RefDes}: SPI modu {mode} — bu cihaz yalnız mod 0 ve 3'ü destekler; okunan bitler bir kayık.", $"{s.RefDes}: SPI mode {mode} — this device supports only modes 0 and 3; the bits read are shifted by one."));
                 if (clockHz > max * 1.0001)
                 {
                     late = true;
-                    Warn(s.RefDes + ":clk", $"{s.RefDes}: SPI saati {clockHz / 1e6:0.##} MHz, cihazın sınırı {max / 1e6:0.##} MHz — veri bozuluyor.");
+                    Warn(s.RefDes + ":clk", ($"{s.RefDes}: SPI saati {clockHz / 1e6:0.##} MHz, cihazın sınırı {max / 1e6:0.##} MHz — veri bozuluyor.",
+                        FormattableString.Invariant($"{s.RefDes}: SPI clock {clockHz / 1e6:0.##} MHz, the device's limit is {max / 1e6:0.##} MHz — data is being corrupted.")));
                 }
 
                 if (late) r = (byte)((r >> 1) | 0x80);
@@ -118,7 +119,7 @@ namespace RobotTwin.CoreSim.Firmware
                 count++;
             }
 
-            if (count > 1) Warn("contention", "SPI çakışması: aynı anda birden fazla cihazın CS'i düşük; MISO hattı karışıyor.");
+            if (count > 1) Warn("contention", ("SPI çakışması: aynı anda birden fazla cihazın CS'i düşük; MISO hattı karışıyor.", "SPI conflict: more than one device has CS low at the same time; the MISO line is garbled."));
             Traffic?.Invoke(who, value, result);
             return result;
         }

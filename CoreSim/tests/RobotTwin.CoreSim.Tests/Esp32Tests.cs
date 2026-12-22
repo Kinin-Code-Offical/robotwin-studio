@@ -1198,7 +1198,9 @@ void loop() { delay(100); }
             var compiled = CircuitCompiler.Compile(sch, Lib);
             using var rig = new Rig(compiled, _fx.Dll("memory"));
             var log = new List<string>();
+            var notes = new List<(string English, bool Warning)>();
             rig.CoSim.Log += log.Add;
+            rig.CoSim.Noted += (m, warning) => notes.Add((m.English, warning));
             rig.Run(0.8, 1e-3);
             string serial = rig.Serial.ToString();
             _out.WriteLine(serial);
@@ -1210,6 +1212,7 @@ void loop() { delay(100); }
             Assert.True(rig.CoSim.PeakMemory > Esp32CoSimulation.HeapBudget);
             Assert.True(log.Count(l => l.Contains("yüzde")) <= 1);   // nearing the budget: said once at most (it may be passed between two checks)
             Assert.Single(log, l => l.Contains("bellek biterdi"));
+            Assert.Single(notes, n => n.Warning && n.English.Contains("it would run out there"));
         }
 
         [Esp32Fact]

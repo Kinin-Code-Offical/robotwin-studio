@@ -246,7 +246,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (pad == null || pad.Attached || pad.Control is not { Open: true } || pad.Interrupt is not { Open: true } || _radio == null) return;
             if (!_radio.PadAttach(c.Peer, c.KeyMade, _now))
             {
-                Log?.Invoke($"BT: {Mac(c.Peer)} kumandası için boş yuva yok");
+                Log?.Invoke(($"BT: {Mac(c.Peer)} kumandası için boş yuva yok", $"BT: no free controller slot for {Mac(c.Peer)}"));
                 DropClassic(link, 0x13);
                 return;
             }
@@ -255,7 +255,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             pad.NextReport = _now + PadReportPeriod;
             if (pad.Model == Xbox && _radio.PadInput(c.Peer, _now, out _) is { } first)
                 Data(link, pad.Interrupt!, new byte[] { 0xA1, 0x04, (byte)Math.Max(0, Math.Min(255, first.Battery)) });   // its battery strength
-            Log?.Invoke($"BT: {Mac(c.Peer)} kumandasının HID kanalları açıldı");
+            Log?.Invoke(($"BT: {Mac(c.Peer)} kumandasının HID kanalları açıldı", $"BT: the HID channels of controller {Mac(c.Peer)} opened"));
         }
 
         private void HidFrame(Link link, Channel ch, byte[] q)

@@ -193,7 +193,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private readonly double[] _rxNext = new double[3];
         private readonly uint[] _baud = { 115200, 115200, 115200 };
         private readonly List<(int Gpio, bool Level, double Time)> _edges = new List<(int, bool, double)>();
-        private readonly List<string> _logLines = new List<string>();
+        private readonly List<(string Text, Told? Note, bool Warning)> _logLines = new List<(string, Told?, bool)>();
 
         // Delegates handed to native code: kept in fields so the GC cannot collect them.
         private readonly Esp32Abi.LogFn _log;
@@ -282,7 +282,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _i2cRead = OnI2cRead;
             _i2cStop = OnI2cStop;
             _systemEvent = OnSystemEvent;
-            Spi.Warning += m => Note("SPI: " + m);
+            Spi.Warning += m => Note(m.Under("SPI: ", "SPI: "), true);
             _radioRequest = OnRadioRequest;
             _callbacks = new Esp32Callbacks
             {
@@ -411,15 +411,18 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (_module.Memory() is not var (heap, stacks)) return;
             long used = heap + stacks;
             if (used > PeakMemory) PeakMemory = used;
+            if (Options.Rp2040 || Options.Stm32) return;   // the budget is an ESP32's
             if (used > HeapBudget && MemoryWarning < 2)
             {
                 MemoryWarning = 2;
-                Note($"bellek: çizim {used / 1024} KB tutuyor (yığın {heap / 1024} KB, görev yığınları {stacks / 1024} KB); gerçek bir ESP32'de yaklaşık {HeapBudget / 1024} KB boş yığın var, orada bellek biterdi (malloc NULL döner, new çöker)");
+                Note(($"bellek: çizim {used / 1024} KB tutuyor (yığın {heap / 1024} KB, görev yığınları {stacks / 1024} KB); gerçek bir ESP32'de yaklaşık {HeapBudget / 1024} KB boş yığın var, orada bellek biterdi (malloc NULL döner, new çöker)",
+                    $"memory: the sketch holds {used / 1024} KB (heap {heap / 1024} KB, task stacks {stacks / 1024} KB); a real ESP32 has about {HeapBudget / 1024} KB of free heap, so it would run out there (malloc returns NULL, new crashes)"), true);
             }
             else if (used > HeapBudget * 85 / 100 && MemoryWarning < 1)
             {
                 MemoryWarning = 1;
-                Note($"bellek: çizim {used / 1024} KB tutuyor; bu, gerçek bir ESP32'deki boş yığının (~{HeapBudget / 1024} KB) yüzde {used * 100 / HeapBudget} kadarı, kart üzerinde az yer kaldı");
+                Note(($"bellek: çizim {used / 1024} KB tutuyor; bu, gerçek bir ESP32'deki boş yığının (~{HeapBudget / 1024} KB) yüzde {used * 100 / HeapBudget} kadarı, kart üzerinde az yer kaldı",
+                    $"memory: the sketch holds {used / 1024} KB, {used * 100 / HeapBudget} % of a real ESP32's free heap (~{HeapBudget / 1024} KB); little room is left on the board"), true);
             }
         }
 
@@ -439,6 +442,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         /// <summary>Simulator notes: core logs, resets, watchdog and crash reports.</summary>
         public event Action<string>? Log;
+
+        public event Action<Told, bool>? Noted;
 
         public double SimulatedTime => _module != null && State == Esp32BoardState.Running ? _module.Now() * 1e-9 : _lastEnd;
 
@@ -507,7 +512,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                         Emit(0, "\r\nBrownout detector was triggered\r\n\r\n");
                     }
 
-                    Note(!powerOk ? $"besleme düştü (brown-out): {vdd:F2} V" : "EN pini düşük tutuldu (sıfırlama)");
+                    if (powerOk) Note((ResetPin + " pini düşük tutuldu (sıfırlama)", ResetPin + " pin held low (reset)"));
+                    else Note((FormattableString.Invariant($"besleme düştü (brown-out): {vdd:F2} V"), FormattableString.Invariant($"supply dropped (brown-out): {vdd:F2} V")), true);
                     Shutdown();
                     State = Esp32BoardState.Off;
                     _minVddWhileOff = vdd;
@@ -563,19 +569,22 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     LastCrashMessage = msg;
                     if (status == Esp32Abi.StatusWatchdog) WatchdogResets++;
                     Emit(0, "\r\n" + msg + "\r\n\r\nRebooting...\r\n");
-                    Note((status == Esp32Abi.StatusWatchdog ? "görev bekçisi (watchdog): " : "çökme (panic): ") + msg);
+                    Note(status == Esp32Abi.StatusWatchdog ? ("görev bekçisi (watchdog): " + msg, "watchdog: " + msg) : ("çökme (panic): " + msg, "crash (panic): " + msg), true);
                     Boot(end, status == Esp32Abi.StatusWatchdog ? 6 : 4);
                 }
                 else if (_pendingRestart)
                 {
-                    Note(_pendingRestartReason == 6 ? "görev bekçisi kartı sıfırladı" : _pendingRestartReason == 4 ? "çökme sonrası yeniden başladı" : "ESP.restart() ile yeniden başladı");
+                    Note(_pendingRestartReason == 6 ? ("görev bekçisi kartı sıfırladı", "the watchdog reset the board")
+                        : _pendingRestartReason == 4 ? ("çökme sonrası yeniden başladı", "restarted after a crash")
+                        : Options.Rp2040 || Options.Stm32 ? ("yazılım yeniden başlattı", "the firmware restarted")
+                        : ("ESP.restart() ile yeniden başladı", "restarted via ESP.restart()"), _pendingRestartReason == 6 || _pendingRestartReason == 4);
                     if (_pendingRestartReason == 6) WatchdogResets++;
                     Boot(end, _pendingRestartReason);
                 }
                 else if (_pendingSleep)
                 {
                     long us = _pendingSleepUs;
-                    Note(us >= 0 ? $"derin uyku: {us} µs" : "derin uyku (zamanlayıcıyla uyanma yok)");
+                    Note(us >= 0 ? ($"derin uyku: {us} µs", $"deep sleep: {us} µs") : ("derin uyku (zamanlayıcıyla uyanma yok)", "deep sleep (no timer wake-up)"));
                     Shutdown();
                     State = Esp32BoardState.DeepSleep;
                     _wakeAt = us >= 0 ? end + us * 1e-6 : double.NaN;
@@ -685,7 +694,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             // [esp32-linux] there the build is a program: it always runs in its own process
             string? host = own ? DllPath : Options.Isolate ? Esp32SketchHost.Find(DllPath) : null;
             bool sandbox = Options.Sandbox && Options.Isolate;
-            string? weaker = Options.Isolate && host == null ? "çizimin süreç sunucusu (.host) derlemenin yanında yok" : null;
+            Told? weaker = Options.Isolate && host == null ? new Told("çizimin süreç sunucusu (.host) derlemenin yanında yok", "its process host (.host) is not beside the build") : (Told?)null;
             if (host != null)
             {
                 try
@@ -694,15 +703,18 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     if (sandbox && process.Isolation != Esp32Isolation.Sandbox && !weakerAllowed)
                     {
                         process.Dispose();
-                        return Refuse("korumalı alan kurulamadı" + (process.SandboxNote != null ? ": " + process.SandboxNote : string.Empty));
+                        return Refuse(process.SandboxNote is { } no ? no.Under("korumalı alan kurulamadı: ", "the sandbox could not be set up: ") : new Told("korumalı alan kurulamadı", "the sandbox could not be set up"));
                     }
 
                     if (!_isolationNoted)
                     {
                         _isolationNoted = true;
-                        Note(process.Isolation == Esp32Isolation.Sandbox
-                            ? "çizim kendi korumalı sürecinde çalışıyor (ağ ve kullanıcı dosyaları kapalı)"
-                            : "çizim kendi sürecinde çalışıyor" + (process.SandboxNote != null ? " (korumalı alan kurulamadı: " + process.SandboxNote + ")" : string.Empty));
+                        if (process.Isolation == Esp32Isolation.Sandbox)
+                            Note(("çizim kendi korumalı sürecinde çalışıyor (ağ ve kullanıcı dosyaları kapalı)", "the sketch runs in its own sandboxed process (no network, none of the user's files)"));
+                        else if (process.SandboxNote is { } why)
+                            Note(("çizim kendi sürecinde çalışıyor (korumalı alan kurulamadı: " + why.Turkish + ")", "the sketch runs in its own process (the sandbox could not be set up: " + why.English + ")"), true);
+                        else
+                            Note(("çizim kendi sürecinde çalışıyor", "the sketch runs in its own process"));
                     }
 
                     Isolation = process.Isolation;
@@ -710,26 +722,28 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
                 catch (Esp32IsolationException ex)
                 {
-                    if (own) throw new InvalidOperationException("çizim süreci başlatılamadı: " + ex.Message);
-                    weaker = "çizim kendi sürecinde başlatılamadı (" + ex.Message + ")";
+                    if (own) throw new Esp32IsolationException("çizim süreci başlatılamadı: " + ex.Message, "the sketch process could not start: " + ex.English);
+                    weaker = new Told("çizim kendi sürecinde başlatılamadı (" + ex.Message + ")", "it could not start in its own process (" + ex.English + ")");
                 }
             }
 
-            if (weaker != null && !weakerAllowed) return Refuse(weaker);
+            if (weaker is { } less && !weakerAllowed) return Refuse(less);
             if (!_isolationNoted)
             {
                 _isolationNoted = true;
-                Note(weaker != null ? weaker + "; uygulamanın içinde, yalıtımsız çalışıyor" : "çizim uygulamanın içinde çalışıyor (yalıtım kapalı)");
+                if (weaker is { } reason) Note((reason.Turkish + "; uygulamanın içinde, yalıtımsız çalışıyor", "the sketch: " + reason.English + "; it runs inside the app, without isolation"), true);
+                else Note(("çizim uygulamanın içinde çalışıyor (yalıtım kapalı)", "the sketch runs inside the app (isolation off)"));
             }
 
             Isolation = Esp32Isolation.InProcess;
             return new Esp32SketchModule(DllPath);
         }
 
-        private IEsp32SketchModule? Refuse(string why)
+        private IEsp32SketchModule? Refuse(Told why)
         {
             _refused = true;
-            Note("çizim çalıştırılmadı: " + why + "; dosya başka bir bilgisayardan geldiği ve ona güvenilmediği için yalıtımsız çalışmaz");
+            Note(("çizim çalıştırılmadı: " + why.Turkish + "; dosya başka bir bilgisayardan geldiği ve ona güvenilmediği için yalıtımsız çalışmaz",
+                "the sketch did not run: " + why.English + "; the file came from another computer and is not trusted, so it does not run without isolation"), true);
             return null;
         }
 
@@ -1112,10 +1126,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (port >= 0 && port < 3) _serialText[port].Append(text);
         }
 
-        private void Note(string text)
+        private void Note(Told said, bool warning = false)
         {
-            _logLines.Add(text);
+            _logLines.Add((said.Turkish, said, warning));
         }
+
+        /// <summary>A device's model threw while the sketch talked to it.</summary>
+        private void Failed(string turkish, string english, Exception ex) => Note(Told.Of(ex).Under(turkish + " hatası: ", english + " error: "), true);
+
+        /// <summary>The name of the chip's reset pin.</summary>
+        private string ResetPin => Options.Rp2040 ? "RUN" : Options.Stm32 ? "NRST" : "EN";
 
         private void FlushText()
         {
@@ -1132,7 +1152,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 var lines = _logLines.ToArray();
                 _logLines.Clear();
-                foreach (var line in lines) Log?.Invoke(line);
+                foreach (var (text, note, warning) in lines)
+                {
+                    Log?.Invoke(text);
+                    if (note is { } said) Noted?.Invoke(said, warning);
+                }
             }
         }
 
@@ -1146,7 +1170,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 string text = Marshal.PtrToStringUTF8(message) ?? string.Empty;
                 if (level <= Esp32Abi.LogWarn && Options.EchoLogsToSerial) Emit(0, text + "\r\n");
-                Note(text);
+                _logLines.Add((text, null, false));   // the sketch's own log
             }
             catch (Exception)
             {
@@ -1267,7 +1291,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                         var bus = CanBusOf?.Invoke(v[0], v[1]);
                         if (bus == null)
                         {
-                            Note($"TWAI: TX (IO{v[0]}) bir CAN alıcı-vericisine bağlı değil");
+                            Note(($"TWAI: TX (IO{v[0]}) bir CAN alıcı-vericisine bağlı değil", $"TWAI: TX (IO{v[0]}) is not wired to a CAN transceiver"), true);
                             return -1;
                         }
 
@@ -1339,7 +1363,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
             catch (Exception ex)
             {
-                Note("TWAI hatası: " + ex.Message);   // never let an exception cross into native code
+                Failed("TWAI", "TWAI", ex);   // never let an exception cross into native code
                 return -1;
             }
         }
@@ -1425,7 +1449,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     {
                         if (g != gpio) continue;
                         strip.Receive(frame, _vdd);
-                        if (strip.TakeWarning() is { } w) Note(w);
+                        if (strip.TakeWarning() is { } w) Note(w, true);
                     }
                 };
                 _pioStrips[gpio] = decoder;
@@ -1494,25 +1518,25 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private int OnI2cStart(IntPtr user, int bus, int address, int read)
         {
             try { return Bus(bus).BeginTransfer((byte)(address & 0x7F), read != 0) ? 1 : 0; }
-            catch (Exception ex) { Note("I²C cihaz hatası: " + ex.Message); return 0; }
+            catch (Exception ex) { Failed("I²C cihaz", "I²C device", ex); return 0; }
         }
 
         private int OnI2cWrite(IntPtr user, int bus, int value)
         {
             try { return Bus(bus).WriteByte((byte)value) ? 1 : 0; }
-            catch (Exception ex) { Note("I²C cihaz hatası: " + ex.Message); return 0; }
+            catch (Exception ex) { Failed("I²C cihaz", "I²C device", ex); return 0; }
         }
 
         private int OnI2cRead(IntPtr user, int bus, int ack)
         {
             try { return Bus(bus).ReadByte(ack != 0); }
-            catch (Exception ex) { Note("I²C cihaz hatası: " + ex.Message); return 0xFF; }
+            catch (Exception ex) { Failed("I²C cihaz", "I²C device", ex); return 0xFF; }
         }
 
         private void OnI2cStop(IntPtr user, int bus)
         {
             try { Bus(bus).EndTransfer(); }
-            catch (Exception ex) { Note("I²C cihaz hatası: " + ex.Message); }
+            catch (Exception ex) { Failed("I²C cihaz", "I²C device", ex); }
         }
 
         /// <summary>SPI devices wired to this board (see <see cref="SpiWiring"/>).</summary>
@@ -1533,8 +1557,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 {
                     case Esp32RadioOp.SpiBegin:
                         _spiPins[bus] = (I32(4), I32(8), I32(12));
-                        Note($"SPI.begin: SCK IO{_spiPins[bus].Sck}, MISO IO{_spiPins[bus].Miso}, MOSI IO{_spiPins[bus].Mosi}" +
-                             (Spi.Slaves.Count == 0 ? " — bu veri yoluna bağlı SPI cihazı yok" : $", {Spi.Slaves.Count} cihaz kablolu"));
+                        string pins = $"SPI.begin: SCK IO{_spiPins[bus].Sck}, MISO IO{_spiPins[bus].Miso}, MOSI IO{_spiPins[bus].Mosi}";
+                        Note(Spi.Slaves.Count == 0 ? (pins + " — bu veri yoluna bağlı SPI cihazı yok", pins + " — no SPI device on this bus")
+                            : (pins + $", {Spi.Slaves.Count} cihaz kablolu", pins + $", {Spi.Slaves.Count} devices wired"));
                         return 0;
                     case Esp32RadioOp.SpiEnd:
                         _spiPins[bus] = (-1, -1, -1);
@@ -1564,7 +1589,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
             catch (Exception ex)
             {
-                Note("SPI cihaz hatası: " + ex.Message);
+                Failed("SPI cihaz", "SPI device", ex);
                 return -2;
             }
         }
@@ -1582,7 +1607,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (g == gpio)
                 {
                     strip.Receive(bytes, _vdd);   // lit only while the strip has its supply; the rest goes down the chain; [neopixel-vih] at the chip's IO level
-                    if (strip.TakeWarning() is { } w) Note(w);
+                    if (strip.TakeWarning() is { } w) Note(w, true);
                 }
             return bytes.Length;
         }
@@ -1654,7 +1679,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
             catch (Exception ex)
             {
-                Note("flash hatası: " + ex.Message);
+                Failed("flash", "flash", ex);
                 return -1;
             }
         }
@@ -1683,7 +1708,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             catch (Exception ex)
             {
                 // Never let an exception cross into native code.
-                Note("radyo hatası: " + ex.Message);
+                Failed("radyo", "radio", ex);
                 return -2;
             }
         }

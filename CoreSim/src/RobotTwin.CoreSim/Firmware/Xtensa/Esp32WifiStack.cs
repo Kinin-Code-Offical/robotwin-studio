@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         public Action<int, byte[]>? Deliver { get; set; }
 
         /// <summary>Notes for the board's log (a refused connection, a dropped stream).</summary>
-        public Action<string>? Log { get; set; }
+        public Action<Told>? Log { get; set; }
 
         /// <summary>One of the chip's interfaces as the network sees it: its address and MAC, the gateway's (the station's AP; the soft-AP is its own), the stations' MACs.</summary>
         private sealed class Iface
@@ -388,7 +388,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 if (id < 0)
                 {
                     SendTcp(link, 0, seq + 1, TcpRst | TcpAck, Array.Empty<byte>());   // refused
-                    Log?.Invoke($"TCP {Esp32WifiText.Ip(dst)}:{dport} reddedildi (dinleyen yok)");
+                    Log?.Invoke(($"TCP {Esp32WifiText.Ip(dst)}:{dport} reddedildi (dinleyen yok)", $"TCP {Esp32WifiText.Ip(dst)}:{dport} refused (nobody listening)"));
                     return;
                 }
 

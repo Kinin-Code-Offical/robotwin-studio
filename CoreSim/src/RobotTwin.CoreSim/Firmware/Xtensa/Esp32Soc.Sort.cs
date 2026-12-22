@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         {
             if (_sorts[c.CoreId] != null || c.CallInc == 0)
             {
-                Stopped = "qsort: iç içe ya da CALL0 ile çağrıldı";
+                Stop("qsort: iç içe ya da CALL0 ile çağrıldı", "qsort: called inside another or with CALL0");
                 c.AtBreak = true;
                 return true;
             }

@@ -63,7 +63,10 @@ namespace RobotTwin.CoreSim.Tests
             Wire(w, esp, "3V3", adc, "CH0");
             Wire(w, esp, "GND3", adc, "CH1");
             Wire(w, esp, "IO25", adc, "CH2");   // the ESP32's own DAC output
-            const string sketch = @"
+            CheckReadings(Run(w, esp, ReadAdc, 0.6));
+        }
+
+        private const string ReadAdc = @"
 #include <SPI.h>
 int readCh(int ch) {
   digitalWrite(5, LOW);
@@ -88,7 +91,9 @@ void setup() {
 }
 void loop() { delay(100); }
 ";
-            string text = Run(w, esp, sketch, 0.6);
+
+        private static void CheckReadings(string text)
+        {
             var line = text.Split('\n').First(l => l.StartsWith("ch0=", StringComparison.Ordinal));
             int Val(string key) => int.Parse(line.Split(key + "=")[1].Split(' ')[0].Trim());
             Assert.InRange(Val("ch0"), 1015, 1023);     // CH0 = VREF
@@ -97,6 +102,46 @@ void loop() { delay(100); }
             // 8 MHz is above the MCP3008's 3.6 MHz limit (even less at 3.3 V): the reading is garbage.
             int fast = int.Parse(text.Split("fast ch0=")[1].Split('\n')[0].Trim());
             Assert.NotEqual(Val("ch0"), fast);
+        }
+
+        /// <summary>
+        /// The same converter in a schematic without a world: its board had no SPI devices there, every byte read 0xFF. And
+        /// what the fast mode says of the wiring (a clock the converter cannot follow) is an event, in both languages.
+        /// </summary>
+        [Esp32Fact]
+        public void ACircuitsBoardReachesItsSpiDevicesAndTellsWhatIsWrong()
+        {
+            var sch = new Schematic { Title = "ADC" };
+            var esp = sch.AddPart(Lib, Esp32Parts.DevKitCId, new GridPoint(0, 0));
+            var adc = sch.AddPart(Lib, "mcp3008", new GridPoint(60, 0));
+            void Label(SchematicPart part, string pin, string net)
+            {
+                var at = Lib.Get(part.PartId).FindPin(pin)!;
+                sch.Labels.Add(new NetLabel { Name = net, Position = part.Transform(at.X, at.Y) });
+            }
+
+            foreach (var (net, board, chip) in new[]
+                     {
+                         ("V3", "3V3", "VDD VREF CH0"), ("GND", "GND1", "AGND DGND CH1"), ("SCK", "IO18", "CLK"), ("MOSI", "IO23", "DIN"),
+                         ("MISO", "IO19", "DOUT"), ("CS", "IO5", "CS"), ("DAC", "IO25", "CH2")
+                     })
+            {
+                Label(esp, board, net);
+                foreach (string pin in chip.Split(' ')) Label(adc, pin, net);
+            }
+
+            var package = new ProjectPackage();
+            package.Firmware.Add(new FirmwareSource { BoardRefDes = esp.RefDes, FileName = "adc.ino", Source = ReadAdc });
+            string dir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-spi-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            using var runner = new CircuitRunner(sch, package, new RunnerOptions { Esp32Builder = Esp32SketchCache.Builder(dir) });
+            runner.Step(0.6);
+            string text = string.Concat(runner.ReadSerial(null, false).Values);
+            _out.WriteLine(text);
+            var events = runner.DrainEvents();
+            foreach (var e in events) _out.WriteLine($"[{e.Time:0.000}] {e.Source} {e.Kind} {e.Code}: {e.English ?? e.Message}");
+            CheckReadings(text);
+            Assert.Contains(events, e => e.Code == EventCodes.DeviceAttached && e.English!.Contains("connected to the SPI bus"));
+            Assert.Contains(events, e => e.Code == EventCodes.FirmwareLog && e.Kind == RunnerEventKind.Warning && e.English!.Contains("SPI clock 8 MHz, the device's limit is"));
         }
 
         [Esp32Fact]

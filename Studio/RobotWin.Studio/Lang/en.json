@@ -12981,7 +12981,12 @@
   "Bağlıları seç": "Select linked",
   "pil yaşlanması": "battery ageing",
   "Düşen plaka": "Falling plate",
-  "1000 yıldan fazla": "more than 1000 years"
+  "1000 yıldan fazla": "more than 1000 years",
+  "yazılım yeniden başlattı": "the firmware restarted",
+  "RUN pini düşük tutuldu (sıfırlama)": "RUN pin held low (reset)",
+  "NRST pini düşük tutuldu (sıfırlama)": "NRST pin held low (reset)",
+  "qsort: iç içe ya da CALL0 ile çağrıldı": "qsort: called inside another or with CALL0",
+  "çizim süreci yalnızca 64 bit Windows'ta ve Linux'ta çalışır": "the sketch process runs on 64-bit Windows and Linux only"
  },
  "patterns": {
   "{…} yıl": "{0} years",
@@ -17364,6 +17369,14 @@
   "{…} / {…} koşu": "{0} / {1} runs",
   "{…} / {…} koşu bitti; biten koşular kaydedilir.": "{0} of {1} runs are done; the finished runs are kept.",
   "Dışa aktarıldı: {…} · {…} katı, {…} yüz ({…} eğri)": "Exported: {0} · {1} solids, {2} faces ({3} curved)",
-  "Dışa aktarıldı: {…} · {…} katı, {…} yüz ({…} eğri) · uyarı: kapalı olmayan ağ ({…})": "Exported: {0} · {1} solids, {2} faces ({3} curved) · warning: mesh not closed ({4})"
+  "Dışa aktarıldı: {…} · {…} katı, {…} yüz ({…} eğri) · uyarı: kapalı olmayan ağ ({…})": "Exported: {0} · {1} solids, {2} faces ({3} curved) · warning: mesh not closed ({4})",
+  "BLE: yazılımın GATT tablosu ATT ile bulundu ({…} hizmet, {…} özellik)": "BLE: the firmware's GATT table was found over ATT ({0} services, {1} characteristics)",
+  "çekirdek durdu @0x{…}": "the core stopped @0x{0}",
+  "ROM işlevi karşılanmadı: {…} (çekirdek {…})": "no such ROM function here: {0} (core {1})",
+  "flash hatası: {…}": "flash error: {0}",
+  "{…}: SPI veri yoluna bağlandı (SCK {…}, MOSI {…}, MISO bağlı değil, CS {…})": "{0}: connected to the SPI bus (SCK {1}, MOSI {2}, MISO not connected, CS {3})",
+  "{…}: SPI veri yoluna bağlandı (SCK {…}, MOSI {…}, MISO {…}, CS {…})": "{0}: connected to the SPI bus (SCK {1}, MOSI {2}, MISO {3}, CS {4})",
+  "SPI.begin: {…} — bu veri yoluna bağlı SPI cihazı yok": "SPI.begin: {0} — no SPI device on this bus",
+  "SPI.begin: {…}, {…} cihaz kablolu": "SPI.begin: {0}, {1} devices wired"
  }
 }

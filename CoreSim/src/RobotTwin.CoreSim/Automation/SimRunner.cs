@@ -545,6 +545,13 @@ namespace RobotTwin.CoreSim.Automation
             return sim;
         }
 
+        /// <summary>
+        /// What a board's chip model says (a crash, a dropped supply, memory the real chip does not have, a line wired wrong)
+        /// as events. The fast mode's were heard by nobody: a sketch that would not run on the real board looked fine.
+        /// </summary>
+        private void TellNotes(IEsp32Board esp, BoardInfo board) =>
+            esp.Noted += (m, warning) => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, board.Name, warning ? RunnerEventKind.Warning : RunnerEventKind.Info, m.Turkish) { Code = EventCodes.FirmwareLog, English = m.English });
+
         /// <summary>[split] A board added to a split circuit time-stamps its input edges at its own pins' steps.</summary>
         private void ObserveBoard(IEsp32Board board)
         {
@@ -966,6 +973,7 @@ namespace RobotTwin.CoreSim.Automation
                 RestoreFlash(board, cosim);   // [nvs]
                 string key = board.RefDes;
                 cosim.SerialOutput += text => AppendSerial(key, text);
+                TellNotes(cosim, board);
                 Esp.Add(cosim);
                 ObserveBoard(cosim);
                 board.Esp = cosim;
@@ -991,7 +999,7 @@ namespace RobotTwin.CoreSim.Automation
                 RestoreFlash(board, emulated);   // [nvs]
                 string key = board.RefDes;
                 emulated.SerialOutput += text => AppendSerial(key, text);
-                emulated.Log += m => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, board.Name, RunnerEventKind.Info, m) { Code = EventCodes.FirmwareLog });
+                TellNotes(emulated, board);
                 Esp.Add(emulated);
                 ObserveBoard(emulated);
                 board.Esp32 = emulated;
@@ -1034,7 +1042,7 @@ namespace RobotTwin.CoreSim.Automation
                 RestoreFlash(board, emulated);   // [nvs]
                 string key = board.RefDes;
                 emulated.SerialOutput += text => AppendSerial(key, text);
-                emulated.Log += m => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, board.Name, RunnerEventKind.Info, m) { Code = EventCodes.FirmwareLog });
+                TellNotes(emulated, board);
                 Esp.Add(emulated);
                 ObserveBoard(emulated);
                 board.Esp32 = emulated;
@@ -1154,6 +1162,7 @@ namespace RobotTwin.CoreSim.Automation
                     });
                 string key = board.RefDes;
                 cosim.SerialOutput += text => AppendSerial(key, text);
+                TellNotes(cosim, board);
                 Esp.Add(cosim);
                 ObserveBoard(cosim);
                 board.Esp = cosim;
@@ -1193,6 +1202,7 @@ namespace RobotTwin.CoreSim.Automation
                     });
                 string key = board.RefDes;
                 cosim.SerialOutput += text => AppendSerial(key, text);
+                TellNotes(cosim, board);
                 Esp.Add(cosim);
                 ObserveBoard(cosim);
                 board.Esp = cosim;
@@ -1266,7 +1276,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[ambient] Temperature of the part with this designator (°C): the object it is on; the ambient air here.</summary>
         protected virtual double TemperatureOf(string fullRef) => AmbientC;
 
-        /// <summary>Puts the SPI devices wired to an ESP32's GPIOs on its SPI master (same rules as the app).</summary>
+        /// <summary>What an ESP32's GPIOs reach: the SPI devices on its SPI master, its CAN controller's bus and its LED strips (same rules as the app).</summary>
         protected void AttachSpi(Firmware.Esp32.IEsp32Board esp, string boardRef)
         {
             AttachSpi(esp.Spi, boardRef, g => GpioPin(boardRef, g));
@@ -1307,14 +1317,14 @@ namespace RobotTwin.CoreSim.Automation
                 Now = () => Simulator?.Time ?? 0,   // [d8-8]
                 Can = Can
             };
-            var slaves = Firmware.SpiWiring.Attach(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(boardRef, pin) : -1, Reach,
+            var slaves = Firmware.SpiWiring.AttachTold(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(boardRef, pin) : -1, Reach,
                 r =>
                 {
                     if (Simulator == null) return false;
                     double vcc = c.PinNode(r, "VDD") > 0 ? c.PinVoltage(Simulator, r, "VDD") - c.PinVoltage(Simulator, r, "DGND") : c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND");
                     return vcc > 2.5;
                 },
-                ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m) { Code = EventCodes.DeviceAttached }), gpioPin);
+                ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m.Turkish) { Code = EventCodes.DeviceAttached, English = m.English }), gpioPin);
             bus.Slaves.AddRange(slaves);
         }
 
@@ -1349,7 +1359,7 @@ namespace RobotTwin.CoreSim.Automation
                         if (AttachEsp32Elf(board, idf.Elf, idf.Image) is { } built)
                         {
                             AttachI2c(built.I2c, part.RefDes, 9.81);
-                            AttachLedStrips(built, part.RefDes);
+                            AttachSpi(built, part.RefDes);
                         }
 
                         continue;
@@ -1366,7 +1376,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (AttachEsp32(board, source, part.Parameters) is { } e)
                     {
                         AttachI2c(e.I2c, part.RefDes, 9.81);
-                        AttachLedStrips(e, part.RefDes);
+                        AttachSpi(e, part.RefDes);
                     }
                     continue;
                 }
@@ -1420,7 +1430,7 @@ namespace RobotTwin.CoreSim.Automation
                 AddEvent(new RunnerEvent(0, strip.Id, RunnerEventKind.Info, $"LED şeridi {boardRef} {AvrPin(pin)} hattına bağlandı ({strip.Strip.Count} LED)") { Code = EventCodes.LedStripAttached, English = $"LED strip attached to {boardRef} {AvrPin(pin)} ({strip.Strip.Count} LEDs)" });
             }
 
-            cosim.Log += m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Warning, m) { Code = EventCodes.DeviceWarning });
+            cosim.Noted += m => AddEvent(new RunnerEvent(Simulator?.Time ?? 0, boardRef, RunnerEventKind.Warning, m.Turkish) { Code = EventCodes.DeviceWarning, English = m.English });
         }
 
         /// <summary>[neopixel] The WS2812B strips whose DIN one of an ESP32's GPIOs drives (same rules as the app).</summary>

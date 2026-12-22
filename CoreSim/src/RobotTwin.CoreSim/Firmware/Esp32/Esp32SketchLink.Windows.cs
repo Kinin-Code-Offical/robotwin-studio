@@ -27,14 +27,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 var inheritable = new Native.SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<Native.SECURITY_ATTRIBUTES>(), bInheritHandle = 1 };
                 _section = Native.CreateFileMappingW(new IntPtr(-1), ref inheritable, Native.PAGE_READWRITE, 0, (uint)size, null);
-                if (_section == IntPtr.Zero) throw Fail("paylaşılan bellek ayrılamadı");
+                if (_section == IntPtr.Zero) throw Fail("paylaşılan bellek ayrılamadı", "the shared memory could not be allocated");
                 _view = Native.MapViewOfFile(_section, Native.FILE_MAP_ALL_ACCESS, 0, 0, new UIntPtr((uint)size));
-                if (_view == IntPtr.Zero) throw Fail("paylaşılan bellek eşlenemedi");
+                if (_view == IntPtr.Zero) throw Fail("paylaşılan bellek eşlenemedi", "the shared memory could not be mapped");
                 IntPtr up = Native.CreateEventW(ref inheritable, false, false, null);
-                if (up == IntPtr.Zero) throw Fail("olay nesnesi oluşturulamadı");
+                if (up == IntPtr.Zero) throw Fail("olay nesnesi oluşturulamadı", "the event object could not be created");
                 _upEvent = new NativeWaitHandle(up);
                 _hostEvent = Native.CreateEventW(ref inheritable, false, false, null);
-                if (_hostEvent == IntPtr.Zero) throw Fail("olay nesnesi oluşturulamadı");
+                if (_hostEvent == IntPtr.Zero) throw Fail("olay nesnesi oluşturulamadı", "the event object could not be created");
                 _job = CreateJob();
             }
             catch
@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public IntPtr View => _view;
 
-        public Esp32Isolation Start(string dll, string host, bool sandbox, out string? note)
+        public Esp32Isolation Start(string dll, string host, bool sandbox, out Told? note)
         {
             note = null;
             IntPtr up = _upEvent!.Raw, process = IntPtr.Zero;
@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
                 catch (Esp32IsolationException ex)
                 {
-                    note = ex.Message;
+                    note = new Told(ex.Message, ex.English);
                 }
             }
 
@@ -130,13 +130,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         // ------------------------------------------------------------------ starting the host
 
-        private static Esp32IsolationException Fail(string what) => new Esp32IsolationException(what + " (Win32 hata kodu " + Marshal.GetLastWin32Error() + ")");
+        private static Esp32IsolationException Fail(string turkish, string english) => Fail(turkish, english, Marshal.GetLastWin32Error());
+
+        private static Esp32IsolationException Fail(string turkish, string english, long error) =>
+            new Esp32IsolationException(turkish + " (Win32 hata kodu " + error + ")", english + " (Win32 error " + error + ")");
 
         /// <summary>The job the host runs in: killed with the app, one process only, a memory limit, no desktop or clipboard.</summary>
         private static IntPtr CreateJob()
         {
             IntPtr job = Native.CreateJobObjectW(IntPtr.Zero, null);
-            if (job == IntPtr.Zero) throw Fail("iş nesnesi oluşturulamadı");
+            if (job == IntPtr.Zero) throw Fail("iş nesnesi oluşturulamadı", "the job object could not be created");
             var info = new Native.JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
             info.BasicLimitInformation.LimitFlags = Native.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | Native.JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION |
                                                     Native.JOB_OBJECT_LIMIT_ACTIVE_PROCESS | Native.JOB_OBJECT_LIMIT_PROCESS_MEMORY;
@@ -145,7 +148,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (!Native.SetInformationJobObject(job, Native.JobObjectExtendedLimitInformation, ref info, Marshal.SizeOf<Native.JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()))
             {
                 Native.CloseHandle(job);
-                throw Fail("iş nesnesinin sınırları kurulamadı");
+                throw Fail("iş nesnesinin sınırları kurulamadı", "the job object's limits could not be set");
             }
 
             int ui = Native.JOB_OBJECT_UILIMIT_ALL;
@@ -163,13 +166,13 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             bool listReady = false;
             try
             {
-                if (!Native.InitializeProcThreadAttributeList(list, 1, 0, ref size)) throw Fail("süreç öznitelikleri hazırlanamadı");
+                if (!Native.InitializeProcThreadAttributeList(list, 1, 0, ref size)) throw Fail("süreç öznitelikleri hazırlanamadı", "the process attributes could not be prepared");
                 listReady = true;
                 for (int i = 0; i < handles.Length; i++) Marshal.WriteIntPtr(handleArray, i * IntPtr.Size, handles[i]);
                 // Only these three handles reach the host.
                 if (!Native.UpdateProcThreadAttribute(list, 0, new IntPtr(Native.PROC_THREAD_ATTRIBUTE_HANDLE_LIST), handleArray,
                         new IntPtr(IntPtr.Size * handles.Length), IntPtr.Zero, IntPtr.Zero))
-                    throw Fail("süreç öznitelikleri hazırlanamadı");
+                    throw Fail("süreç öznitelikleri hazırlanamadı", "the process attributes could not be prepared");
                 if (appContainerSid != IntPtr.Zero) token = LowBoxToken(appContainerSid);
 
                 var si = new Native.STARTUPINFOEX();
@@ -182,10 +185,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 bool started = token != IntPtr.Zero
                     ? Native.CreateProcessAsUserW(token, host, cmd, IntPtr.Zero, IntPtr.Zero, true, flags, IntPtr.Zero, system, ref si, out pi)
                     : Native.CreateProcessW(host, cmd, IntPtr.Zero, IntPtr.Zero, true, flags, IntPtr.Zero, system, ref si, out pi);
-                if (!started) throw Fail(token != IntPtr.Zero ? "korumalı alanda (AppContainer) süreç başlatılamadı" : "çizim süreci başlatılamadı");
+                if (!started) throw token != IntPtr.Zero ? Fail("korumalı alanda (AppContainer) süreç başlatılamadı", "the process could not start in the sandbox (AppContainer)")
+                    : Fail("çizim süreci başlatılamadı", "the sketch process could not start");
                 if (!Native.AssignProcessToJobObject(_job, pi.hProcess))
                 {
-                    var error = Fail("çizim süreci iş nesnesine alınamadı");
+                    var error = Fail("çizim süreci iş nesnesine alınamadı", "the sketch process could not be put in its job object");
                     Native.TerminateProcess(pi.hProcess, 1);
                     Native.CloseHandle(pi.hThread);
                     Native.CloseHandle(pi.hProcess);
@@ -218,14 +222,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             IntPtr directory = LowBoxDirectory(sid);
             if (!Native.OpenProcessToken(Native.GetCurrentProcess(), Native.TOKEN_DUPLICATE | Native.TOKEN_QUERY | Native.TOKEN_ASSIGN_PRIMARY | Native.TOKEN_ADJUST_DEFAULT,
                     out IntPtr own))
-                throw Fail("uygulamanın erişim belirteci açılamadı");
+                throw Fail("uygulamanın erişim belirteci açılamadı", "the app's access token could not be opened");
             try
             {
                 var attributes = new Native.OBJECT_ATTRIBUTES { Length = Marshal.SizeOf<Native.OBJECT_ATTRIBUTES>() };
                 var keep = directory != IntPtr.Zero ? new[] { directory } : Array.Empty<IntPtr>();
                 int status = Native.NtCreateLowBoxToken(out IntPtr token, own, Native.TOKEN_ALL_ACCESS, ref attributes, sid, 0, IntPtr.Zero, (uint)keep.Length,
                     keep.Length > 0 ? keep : null);
-                if (status != 0) throw new Esp32IsolationException("korumalı alan belirteci oluşturulamadı (NTSTATUS 0x" + status.ToString("X8") + ")");
+                if (status != 0) throw new Esp32IsolationException("korumalı alan belirteci oluşturulamadı (NTSTATUS 0x" + status.ToString("X8") + ")", "the sandbox token could not be created (NTSTATUS 0x" + status.ToString("X8") + ")");
                 return token;
             }
             finally
@@ -275,7 +279,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 if (_sid != IntPtr.Zero) return _sid;
                 int hr = Native.DeriveAppContainerSidFromAppContainerName(AppContainerName, out IntPtr sid);
-                if (hr != 0 || sid == IntPtr.Zero) throw new Esp32IsolationException("korumalı alan (AppContainer) kimliği alınamadı (0x" + hr.ToString("X8") + ")");
+                if (hr != 0 || sid == IntPtr.Zero) throw new Esp32IsolationException("korumalı alan (AppContainer) kimliği alınamadı (0x" + hr.ToString("X8") + ")", "the sandbox (AppContainer) identity could not be had (0x" + hr.ToString("X8") + ")");
                 return _sid = sid;   // kept for the process' lifetime
             }
         }
@@ -284,7 +288,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private static void Grant(string path, IntPtr sid)
         {
             int rc = Native.GetNamedSecurityInfoW(path, Native.SE_FILE_OBJECT, Native.DACL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, out IntPtr dacl, IntPtr.Zero, out IntPtr sd);
-            if (rc != 0) throw new Esp32IsolationException("dosya izinleri okunamadı: " + path + " (Win32 hata kodu " + rc + ")");
+            if (rc != 0) throw Fail("dosya izinleri okunamadı: " + path, "a file's permissions could not be read: " + path, rc);
             try
             {
                 var access = new Native.EXPLICIT_ACCESS_W
@@ -295,11 +299,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     Trustee = new Native.TRUSTEE_W { TrusteeForm = Native.TRUSTEE_IS_SID, TrusteeType = Native.TRUSTEE_IS_UNKNOWN, ptstrName = sid }
                 };
                 rc = Native.SetEntriesInAclW(1, ref access, dacl, out IntPtr newDacl);
-                if (rc != 0) throw new Esp32IsolationException("dosya izni hazırlanamadı (Win32 hata kodu " + rc + ")");
+                if (rc != 0) throw Fail("dosya izni hazırlanamadı", "a file permission could not be prepared", rc);
                 try
                 {
                     rc = Native.SetNamedSecurityInfoW(path, Native.SE_FILE_OBJECT, Native.DACL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, newDacl, IntPtr.Zero);
-                    if (rc != 0) throw new Esp32IsolationException("dosyaya korumalı alan izni verilemedi: " + path + " (Win32 hata kodu " + rc + ")");
+                    if (rc != 0) throw Fail("dosyaya korumalı alan izni verilemedi: " + path, "the sandbox could not be given access to a file: " + path, rc);
                 }
                 finally
                 {
