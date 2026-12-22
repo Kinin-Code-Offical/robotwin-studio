@@ -7063,11 +7063,11 @@ asamalar:
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
   - id: b3-dort-cekirdek
     baslik: '4 çekirdekteki hız gerilemesi'
-    ayrinti: 'Aynı makinede, sırayla, üçer koşu (medyan RTF, 0.8.0 → main): araba 5,55 → 4,28, fabrika hücresi 3,49 → 1,93; servo kol ölçüm dağılımının içinde. Tek çekirdekte kayıp yok. Kayıp 0.11''de başlıyor, 0.14''te en derin (2,68 ve 1,43), 0.15''te kısmen geri alınmış: neden bu aralıkta commit commit aransın. Performans sabit bir referansa göre de izlensin.'
+    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %35–38, fabrika hücresi %30–36 yavaş (main c4e2366c). İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
     alan: Performans
     oncelik: P1
     durum: kismen
-    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. Kalan: 0.8.0 ile yeniden karşılaştırma ve sabit bir referansa göre izleme.'
+    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Kalan: 0.12''nin eklemelerini profille ölçmek ve sabit bir referansa göre izleme.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b4-uzun-ad
     baslik: 'Uzun bir ad API''yi kilitlemesin'
@@ -7174,14 +7174,14 @@ asamalar:
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b18-kilavuz-goruntu
     baslik: 'Kılavuz görüntüleri bugünkü arayüzle'
-    ayrinti: '81 görüntünün 70''i 5 Aralık''taki arayüz değişikliğinden önce çekilmiş, 36''sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. doc_images.py her sürümden önce koşulsun; eski kalan görüntü uyarı versin.'
+    ayrinti: '81 görüntünün 70''i 5 Aralık''taki arayüz değişikliğinden önce çekilmiş, 36''sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. doc_images.py her sürümden önce koşulsun; eski kalan görüntü uyarı versin. İki küçük kalıntı da temizlensin: PLC kütüphanesindeki sabit yönerge ve Devre''de F1 diyen kısayol ipucu (F1 kılavuzu açıyor).'
     alan: Belgeler
     oncelik: P2
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b19-yogunluk
     baslik: 'Araç çubukları ve alt sekmeler sadeleşsin'
-    ayrinti: 'Geniş pencerede görünen simge düğmesi: PCB 33 → 19, Devre 30 → 18, Dünya 23 → 19, Montaj 29 → 21, Parça 26 → 16. Hangi düğmenin nereye gideceği incelemenin 4. bölümünde; hiçbir iş kaybolmaz. Devre''nin 10 alt sekmesi Ölçüm, Analiz ve Çalışma olarak toplanır. Bir test sayıyı denetler.'
+    ayrinti: 'Geniş pencerede görünen simge düğmesi: PCB 33 → 19, Devre 30 → 18, Dünya 23 → 19, Montaj 29 → 21, Parça 26 → 15. Hangi düğmenin nereye gideceği incelemenin 4. bölümünde; hiçbir iş kaybolmaz. Devre''nin 10 alt sekmesi Ölçüm, Analiz ve Çalışma olarak toplanır. Bir test sayıyı denetler.'
     alan: Arayüz
     oncelik: P2
     durum: yapilacak
