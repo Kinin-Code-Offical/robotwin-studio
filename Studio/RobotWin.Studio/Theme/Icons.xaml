@@ -166,6 +166,9 @@
     <Geometry x:Key="I.Filter">M4,5 H20 L14,12.5 V19 L10,17 V12.5 Z</Geometry>
     <Geometry x:Key="I.Fix">M14.6,4.2 A4.6,4.6 0 1 0 19.8,9.4 L16.9,9.6 L14.4,7.1 Z M12.4,11.6 L4.6,19.4</Geometry>
     <!-- [dunya-duzenleme] the terrain mode, the scripts tab and the terrain tools -->
+    <Geometry x:Key="I.FollowWith">M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15 M12,9.5 A2.5,2.5 0 1 1 11.99,9.5</Geometry>
+    <Geometry x:Key="I.FollowBehind">M12,3.5 L16.5,13 L12,11 L7.5,13 Z M6,18 C8,16.4 10,15.8 12,15.8 C14,15.8 16,16.4 18,18 M9,20.5 C10,19.8 11,19.5 12,19.5 C13,19.5 14,19.8 15,20.5</Geometry>
+    <Geometry x:Key="I.Floor">M7,7 H17 L22,17.5 H2 Z M12,7 V17.5 M4.8,11.8 H19.2</Geometry>
     <Geometry x:Key="I.Terrain">M2.5,19 L9,8 L13.5,15 L16,11.5 L21.5,19 Z M7.5,10.5 L9,12 L10.5,10.5</Geometry>
     <Geometry x:Key="I.Script">M8,7 L3,12 L8,17 M16,7 L21,12 L16,17 M14,5 L10,19</Geometry>
     <Geometry x:Key="I.TRaise">M3,19 C7,19 8,13 12,13 C16,13 17,19 21,19 M12,10 V3 M9.5,5.5 L12,3 L14.5,5.5</Geometry>

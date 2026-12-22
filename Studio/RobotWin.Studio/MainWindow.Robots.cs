@@ -19,7 +19,7 @@ namespace RobotWin.Studio
             if (W.ActiveWorld == null || W.ActiveWorld.IsAssembly)
             {
                 Navigate("world");
-                if (W.ActiveWorld == null || W.ActiveWorld.IsAssembly) NewWorld(new WorldDocument { Title = Lang.T("Dünya") });
+                if (W.ActiveWorld == null || W.ActiveWorld.IsAssembly) NewWorld(WorldDocument.Empty(Lang.T("Dünya")));
             }
 
             Navigate("world");

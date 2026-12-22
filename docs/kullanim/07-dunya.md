@@ -25,7 +25,7 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 
 | Şablon | İçerik |
 | --- | --- |
-| Boş atölye | 4 × 3 m zemin, 25 °C |
+| Boş atölye | Sonsuz taban, 25 °C |
 | Kabloyla bağlı iki kart | 9 V güç kartı ve LED kartı ayrı PCB'lerde; iki kablo bağlanınca LED'ler yanar |
 | Arduino ile iki eksenli servo kol | Uno iki SG90 servoyu sürer; ikinci servo birincinin koluna vidalı |
 | Arduino ile step motorlu Z ekseni (vidalı mil) | Uno, A4988 ile NEMA 17'yi döndürür; T8 vidalı mil taşıyıcıyı rampalı hızla 40 mm kaldırıp indirir |

@@ -317,22 +317,9 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(g);
 
             Palette.Children.Add(NumberField("Ortam sıcaklığı (°C)", env.AmbientC, v => Edit("Ortam sıcaklığı değişti", () => env.AmbientC = v), -40, 125));
-            if (world.Terrain is { } ground)
-            {
-                // [dunya-duzenleme] one floor: with a terrain the ground is the terrain, its size set in Arazi mode
-                Palette.Children.Add(InfoTable(("Zemin", $"{ground.Width:0.##} × {ground.Depth:0.##} m · {Shell.Lang.T("arazi")}")));
-                Palette.Children.Add(Action("Arazi boyutu…", () => SetTerrainMode(true)));
-            }
-            else
-            {
-                Palette.Children.Add(NumberField("Zemin genişliği (m)", env.Width, v => Edit("Zemin boyutu değişti", () => env.Width = v), 0.3, MaxGround));
-                Palette.Children.Add(NumberField("Zemin derinliği (m)", env.Depth, v => Edit("Zemin boyutu değişti", () => env.Depth = v), 0.3, MaxGround));
-                Palette.Children.Add(Action("Araziye çevir", () => SetTerrainMode(true)));
-            }
-            Palette.Children.Add(NumberField("Zemin sürtünmesi (μ)", env.Friction, v => Edit("Zemin sürtünmesi değişti", () => env.Friction = v), 0.02, 2));
-            var walls = new CheckBox { Content = "Çevre duvarları", IsChecked = env.Walls, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 8) };
-            walls.Click += (_, _) => Edit("Duvarlar değişti", () => env.Walls = walls.IsChecked == true);
-            Palette.Children.Add(walls);
+            Palette.Children.Add(Caption("Zemin"));
+            FloorFields(world, e => Palette.Children.Add(e));   // [sonsuz-taban] Pages/WorldPage.Floor.cs
+            Palette.Children.Add(Caption("Nesneler"));
             var breaks = new CheckBox { Content = "Parçalar kırılabilir", IsChecked = env.Fracture, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 8) };   // [canli-kirilma]
             breaks.Click += (_, _) =>
             {
@@ -341,7 +328,6 @@ namespace RobotWin.Studio.Pages
                     using (SimThread.Hold()) running.Fracture = env.Fracture;
             };
             Palette.Children.Add(breaks);
-            if (env.Walls) Palette.Children.Add(NumberField("Duvar yüksekliği (m)", env.WallHeight, v => Edit("Duvar yüksekliği değişti", () => env.WallHeight = v), 0.01, 5));
             Palette.Children.Add(Action("Engel ekle (200 × 200 × 150 mm)", () => Edit("Engel eklendi", () =>
             {
                 var p = Scene.DropPoint();

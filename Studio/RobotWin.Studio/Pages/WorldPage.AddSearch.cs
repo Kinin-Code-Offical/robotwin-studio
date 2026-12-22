@@ -53,6 +53,7 @@ namespace RobotWin.Studio.Pages
                 entries.Add(new PaletteCommand("Ekle", "Dosyadan montaj ekle…", AddAssemblyFromFile) { Keywords = "robot montaj assembly" });
             }
 
+            entries.AddRange(FloorEntries());   // [sonsuz-taban] Pages/WorldPage.Floor.cs
             entries.Add(new PaletteCommand("Ekle", "3D model içe aktar", ImportModel) { Keywords = "stl step obj model urdf" });
             return SearchMenu.Show(Scene, entries, typed, "Ekle");
         }

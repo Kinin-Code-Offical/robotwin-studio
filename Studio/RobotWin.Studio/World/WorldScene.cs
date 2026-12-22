@@ -248,7 +248,7 @@ namespace RobotWin.Studio.World
             get => _follow;
             set
             {
-                if (value && !_follow) (_followOffset, _followId) = (new Vector3D(), null);   // [kamera-akis] turned on: on the part
+                if (value && !_follow) LetGoOfFollowed();   // [kamera-akis] turned on: on the part (World/WorldScene.Follow.cs)
                 _follow = value;
             }
         }
@@ -846,41 +846,6 @@ namespace RobotWin.Studio.World
             var b = it.Visual.Transform.TransformBounds(it.Visual.Content.Bounds);
             _target = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
             _distance = Math.Max(0.12, Math.Max(b.SizeX, Math.Max(b.SizeY, b.SizeZ)) * 3);
-            UpdateCamera();
-        }
-
-        private void FollowTarget()
-        {
-            var id = Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
-            if (id == null || !_items.TryGetValue(id, out var it)) return;
-            if (!string.Equals(id, _followId, StringComparison.OrdinalIgnoreCase))
-            {
-                _followId = id;
-                _followOffset = new Vector3D();   // [kamera-akis] another part followed: on it again
-            }
-
-            // [kamera-akis] where the view was panned to from the part: it does not glide back (it pulled the pan back every frame)
-            var c = it.Current.Transform(new Point3D(0, 0, 0)) + _followOffset;
-            // Glide towards the object so the view does not jerk; the further it has got away (a rocket), the faster the catch-up.
-            double gap = Math.Sqrt((c.X - _target.X) * (c.X - _target.X) + (c.Y - _target.Y) * (c.Y - _target.Y) + (c.Z + 0.02 - _target.Z) * (c.Z + 0.02 - _target.Z));
-            double k = Math.Min(1, 0.15 + gap / Math.Max(0.05, _distance));
-            _target = new Point3D(_target.X + (c.X - _target.X) * k, _target.Y + (c.Y - _target.Y) * k, _target.Z + (c.Z + 0.02 - _target.Z) * k);
-            UpdateCamera();
-        }
-
-        /// <summary>
-        /// [gif] The follow camera put on its part at once (a recorded frame): eased frame by frame, it was caught at a
-        /// different point of its catch-up in each picture taken a tenth of a second apart, and a flying plane jumped back
-        /// and forth between the guide's frames.
-        /// </summary>
-        public void SnapFollow()
-        {
-            if (!Follow) return;
-            UpdateKinematics();
-            var id = Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
-            if (id == null || !_items.TryGetValue(id, out var it)) return;
-            var c = it.Current.Transform(new Point3D(0, 0, 0)) + _followOffset;
-            _target = new Point3D(c.X, c.Y, c.Z + 0.02);
             UpdateCamera();
         }
 
@@ -1824,7 +1789,7 @@ namespace RobotWin.Studio.World
                     // [per-kilit] with the poses published by the simulation thread, the transforms are set after the gate
                     _kinematicsDue = ReadKinematics();
                     if (!_kinematicsDue) ApplyKinematics();
-                    if (Follow) FollowTarget();
+                    if (Follow) FollowTarget(dt);
                 }
 
                 using (Shell.Perf.Measure("canlı")) UpdateLive(dt);

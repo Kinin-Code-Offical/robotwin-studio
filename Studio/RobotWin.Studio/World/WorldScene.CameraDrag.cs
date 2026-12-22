@@ -12,6 +12,9 @@ namespace RobotWin.Studio.World
         // ================================================================ [kamera-akis] the camera follows the pointer once a frame
 
         private Theme.FrameZoom? _wheelZoom;
+        /// <summary>[sonsuz-taban] How far the view goes back from what it looks at (m): the largest ground whole.</summary>
+        private const double FarthestView = 5000;
+
         private Point _zoomAt;
         private (Point At, long Ticks, Point3D Place)? _zoomPlace;
 
@@ -23,7 +26,7 @@ namespace RobotWin.Studio.World
         {
             if (Follow && Session != null && Session.State != Simulation.SimState.Stopped)
             {
-                _distance = Math.Max(0.05, Math.Min(60, _distance * k));
+                _distance = Math.Max(0.05, Math.Min(FarthestView, _distance * k));
                 UpdateCamera();
                 return;
             }
@@ -41,7 +44,7 @@ namespace RobotWin.Studio.World
                 _distance = deep;
             }
 
-            double to = Math.Max(Math.Min(0.05, _distance), Math.Min(Math.Max(60, _distance), _distance * k));
+            double to = Math.Max(Math.Min(0.05, _distance), Math.Min(Math.Max(FarthestView, _distance), _distance * k));
             _target = place + (_target - place) * (to / _distance);
             _distance = to;
             UpdateCamera();
@@ -60,11 +63,6 @@ namespace RobotWin.Studio.World
 
         /// <summary>[kamera-akis] The bench's pointer (a time-based sweep), read where the mouse's position would be.</summary>
         internal Func<Point>? BenchCursor { get; set; }
-
-        /// <summary>[kamera-akis] The follow camera's offset from its part: a pan while it follows moves the view off the part and it stays so.</summary>
-        private Vector3D _followOffset;
-
-        private string? _followId;
 
         /// <summary>
         /// [kamera-akis] Moves the camera by what the pointer moved since the last frame (called at the start of each frame), to where it is now. They

@@ -124,6 +124,7 @@ namespace RobotWin.Studio.Pages
             create.Items.Add(body);
             if (World?.IsAssembly == false)
             {
+                FloorMenuItems(create);   // [sonsuz-taban] Pages/WorldPage.Floor.cs
                 // [montaj-ortami] a world takes assemblies: the library's parts, lights and sounds are an assembly's
                 create.Items.Add(MenuEntry("Montaj… (Montajlar sekmesi)", null, () =>
                 {

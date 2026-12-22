@@ -132,10 +132,28 @@ namespace RobotWin.Studio.Pages
 
         private void OnTop(object sender, RoutedEventArgs e) => Scene.TopView();
 
+        /// <summary>[kamera-takip] The follow button: a click turns it on and off, held down it lists the three ways to follow.</summary>
+        private void InitFollow() => Theme.ToolFlyout.Attach(FollowToggle, new[]
+        {
+            new Theme.ToolChoice(nameof(FollowMode.Place), "Birlikte takip et", "I.FollowWith", "Shift+F"),
+            new Theme.ToolChoice(nameof(FollowMode.Behind), "Arkasından takip et", "I.FollowBehind", "Shift+F"),
+            new Theme.ToolChoice(nameof(FollowMode.Look), "Yerinden izle", "I.Eye", "Shift+F")
+        }, below: true);
+
         private void OnFollow(object sender, RoutedEventArgs e)
         {
-            Scene.Follow = FollowToggle.IsChecked == true;
-            W.Status = Scene.Follow ? "Kamera seçili nesneyi takip ediyor" : "Kamera takibi kapalı";
+            // picked from the list the button is not switched by the click: following starts in the way picked
+            bool on = FollowToggle.IsChecked != Scene.Follow ? FollowToggle.IsChecked == true : true;
+            if (Enum.TryParse(FollowToggle.Tag as string, out FollowMode mode)) Scene.FollowMode = mode;
+            SetFollow(on);
+            W.Status = on ? "Kamera seçili nesneyi takip ediyor" : "Kamera takibi kapalı";
+        }
+
+        private void SetFollow(bool on)
+        {
+            Scene.Follow = on;
+            FollowToggle.IsChecked = on;
+            Theme.ToolFlyout.Select(FollowToggle, Scene.FollowMode.ToString());
         }
 
         private void OnFit(object sender, RoutedEventArgs e) => Scene.FrameAll();

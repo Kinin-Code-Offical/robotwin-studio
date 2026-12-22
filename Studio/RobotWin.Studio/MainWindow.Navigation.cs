@@ -618,7 +618,7 @@ namespace RobotWin.Studio
             {
                 // [urdf] --fault <file.urdf|file.xacro>[#link]: the robot in a world of its own, that link selected.
                 string file = fault.Split('#')[0];
-                NewWorld(new WorldDocument { Title = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(file)) });
+                NewWorld(WorldDocument.Empty(Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(file))));
                 _world.ImportRobot(file, quiet: true);
                 if (fault.Contains('#') && W.ActiveWorld?.Objects.FirstOrDefault(o => o.Name == fault.Split('#')[1]) is { } link) _world.Scene.Select(link.Id);
                 _world.RobotSnapshot();   // --arm gripper --arm-target x,y,z --arm-preview: its kinematics

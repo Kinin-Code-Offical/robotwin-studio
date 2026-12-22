@@ -859,6 +859,7 @@ namespace RobotWin.Studio.Pages
 
             // [isik] "…:gunes": the sun's row picked (its card, its arrow and the handle it is dragged by)
             if (_snapshotModes.Contains("gunes") && World != null) PickEnvironment("light");
+            if (_snapshotModes.Contains("taban") && World != null) PickEnvironment("floor");   // [sonsuz-taban]
 
             // [parca-gorsel] "…:mekanik" / "…:parcalar": the palette's Mekanik or Parçalar tab, its pictures drawn
             if (_snapshotModes.Contains("mekanik") || _snapshotModes.Contains("parcalar"))
@@ -874,10 +875,9 @@ namespace RobotWin.Studio.Pages
                 OnDockTab(this, new RoutedEventArgs());
             }
 
-            if (_snapshotModes.Contains("follow"))
-            {
-                Scene.Follow = true;
-            }
+            if (_snapshotModes.Contains("arkadan")) Scene.FollowMode = FollowMode.Behind;   // [kamera-takip]
+            if (_snapshotModes.Contains("izle")) Scene.FollowMode = FollowMode.Look;
+            if (_snapshotModes.Contains("follow") || Scene.FollowMode != FollowMode.Place) SetFollow(true);
 
             // [technical] the docs picture of the technical highlight: the object on the first hinge selected; a hinge
             // without limits gets ±45° in this run only (nothing is saved) so its range shows

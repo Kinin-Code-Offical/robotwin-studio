@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Shell;
+using RobotWin.Studio.World;
 
 namespace RobotWin.Studio.Pages
 {
@@ -148,6 +149,7 @@ namespace RobotWin.Studio.Pages
             if (string.IsNullOrWhiteSpace(name)) return;
             var cam = Scene.Camera;
             var view = new WorldCameraView { Name = name.Trim(), Target = new[] { cam.Target.X, cam.Target.Y, cam.Target.Z }, Distance = cam.Distance, Yaw = cam.Yaw, Pitch = cam.Pitch };
+            Scene.KeepFollowed(view);   // [kamera-takip] saved while it follows: it follows again
             Edit(Lang.T("Kamera görünümü kaydedildi: ") + view.Name, () =>
             {
                 world.CameraViews ??= new System.Collections.Generic.List<WorldCameraView>();
@@ -159,7 +161,19 @@ namespace RobotWin.Studio.Pages
         private void GoToCameraView(WorldCameraView v)
         {
             if (v.Target is not { Length: 3 } t) return;
-            Scene.Camera = (new Point3D(t[0], t[1], t[2]), v.Distance, v.Yaw, v.Pitch);
+            if (v.Follow is { } followed && World?.Find(followed) != null)
+            {
+                // [kamera-takip] a view that follows a part: on that part where it is now, and it goes on following it
+                Scene.Select(followed);
+                Scene.FollowMode = v.Turn ? FollowMode.Behind : FollowMode.Place;
+                Scene.Camera = Scene.FollowedView(v);
+                SetFollow(true);
+            }
+            else
+            {
+                Scene.Camera = (new Point3D(t[0], t[1], t[2]), v.Distance, v.Yaw, v.Pitch);
+            }
+
             W.Status = Lang.T("Kamera görünümü: ") + v.Name;
         }
 

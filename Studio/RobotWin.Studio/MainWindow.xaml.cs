@@ -417,7 +417,7 @@ namespace RobotWin.Studio
                 {
                     W.Activate(doc);
                     W.FlushActiveDesign();
-                    var world = new WorldDocument { Title = doc.BaseTitle + " dünyası" };
+                    var world = WorldDocument.Empty(doc.BaseTitle + " dünyası");
                     world.AddBoard(world.AddDesign(doc.Package, doc.FilePath), new WorldPose());
                     NewWorld(world);
                 }));

@@ -18,14 +18,14 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 
 ## Opening a world
 
-- **New world** (Ctrl+Shift+N): an empty 4 × 3 m workshop.
+- **New world** (Ctrl+Shift+N): an empty workshop on an endless floor.
 - **Put this circuit into a new world**: puts your open circuit into a new world as a board.
 - **Open…**: a saved `.rwworld` file.
 - **World templates** (home page or **File → From a world template**):
 
 | Template | Contents |
 | --- | --- |
-| Empty workshop | 4 × 3 m floor, 25 °C |
+| Empty workshop | Endless floor, 25 °C |
 | Two boards connected by cable | A 9 V power board and an LED board on separate PCBs; the LEDs light once two cables connect them |
 | Two-axis servo arm with Arduino | An Uno drives two SG90 servos; the second servo is screwed to the first one's horn |
 | Stepper Z axis with Arduino (lead screw) | An Uno turns a NEMA 17 through an A4988; a T8 lead screw lifts the carriage 40 mm and lowers it with a speed ramp |

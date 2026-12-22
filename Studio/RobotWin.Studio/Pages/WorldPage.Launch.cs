@@ -41,7 +41,7 @@ namespace RobotWin.Studio.Pages
             if (args.Contains("--run"))
             {
                 // Keep the world running through the snapshot's wait, the camera following the selection.
-                Scene.Follow = true;
+                SetFollow(true);
                 _session.Resume();
                 UpdateRunButton();
             }

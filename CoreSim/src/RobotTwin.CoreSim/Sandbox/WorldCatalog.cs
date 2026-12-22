@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static readonly (string Name, Func<PartLibrary, WorldDocument> Build)[] Worlds =
         {
-            ("empty", _ => new WorldDocument { Title = "Atölye" }),   // [d12-6] the empty workshop, to build a world on through the API
+            ("empty", _ => WorldDocument.Empty("Atölye")),   // [d12-6] the empty workshop, to build a world on through the API
             ("two-boards", WorldExamples.TwoBoards),   // [api-sablon] the rest of the app's templates, in its order
             ("servo-arm", WorldExamples.ServoArm),
             ("z-axis", lib => WorldExamples.ZAxis(lib)),

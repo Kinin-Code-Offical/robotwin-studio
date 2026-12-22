@@ -110,6 +110,7 @@ namespace RobotWin.Studio.Pages
             _main = main;
             InitializeComponent();
             Scene.Session = _session;
+            InitFollow();   // [kamera-takip] Pages/WorldPage.Toolbar.cs
             // the speed box starts at the settings' starting speed and keeps what is picked in it across runs (a start used to
             // put the session back to the starting speed while the box still showed the picked one)
             foreach (var item in SpeedBox.Items.OfType<ComboBoxItem>())
@@ -497,7 +498,7 @@ namespace RobotWin.Studio.Pages
         {
             W.FlushActiveDesign();
             var pkg = W.Project;
-            var world = new WorldDocument { Title = (string.IsNullOrWhiteSpace(pkg.Schematic.Title) ? "Devre" : pkg.Schematic.Title) + " dünyası" };
+            var world = WorldDocument.Empty((string.IsNullOrWhiteSpace(pkg.Schematic.Title) ? "Devre" : pkg.Schematic.Title) + " dünyası");
             world.AddBoard(world.AddDesign(pkg, W.FilePath), new WorldPose());
             _main.NewWorld(world);
         }

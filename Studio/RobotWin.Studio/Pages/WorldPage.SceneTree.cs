@@ -284,6 +284,7 @@ namespace RobotWin.Studio.Pages
             if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Rope) return ("I.Rope", (Brush)FindResource("B.TextMuted"));   // [ip-cizim]
             if (kind == Kind.Light) return ("I.Bulb", (Brush)FindResource("B.Warning"));   // [ui-agac-ortam]
+            if (kind == Kind.Floor) return ("I.Floor", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Wind) return ("I.Wind", (Brush)FindResource("B.Info"));
             if (kind == Kind.Gravity) return ("I.Force", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Step) return ("I.Step", (Brush)FindResource("B.TextMuted"));   // [adaptif-adim]
@@ -314,6 +315,7 @@ namespace RobotWin.Studio.Pages
         private enum Kind
         {
             Light,   // [ui-agac-ortam] the environment's rows
+            Floor,   // [sonsuz-taban]
             Wind,
             Gravity,
             Step,   // [adaptif-adim]

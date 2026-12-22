@@ -22,8 +22,8 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddCameraMethods()
         {
-            Add("camera.add", "{name, eye?[x,y,z], target?[x,y,z], follow?: object, offset?[x,y,z], view?: front|back|left|right|top|iso, distance?, fov_deg?, projection?: perspective|orthographic, ortho_height_m?} → the camera; kept with the world, as the app's saved views", CameraAdd);
-            Add("camera.list", "→ [{name, eye, target, distance, yaw_deg, pitch_deg, follow?, offset?, fov_deg?, projection?, ortho_height_m?}]", _ => new JsonArray(Views().Select(v => (JsonNode)CameraJson(v)).ToArray()));
+            Add("camera.add", "{name, eye?[x,y,z], target?[x,y,z], follow?: object, offset?[x,y,z], turn?: bool, view?: front|back|left|right|top|iso, distance?, fov_deg?, projection?: perspective|orthographic, ortho_height_m?} → the camera; kept with the world, as the app's saved views", CameraAdd);
+            Add("camera.list", "→ [{name, eye, target, distance, yaw_deg, pitch_deg, follow?, offset?, turn?, fov_deg?, projection?, ortho_height_m?}]", _ => new JsonArray(Views().Select(v => (JsonNode)CameraJson(v)).ToArray()));
             Add("camera.remove", "{name} → {removed}", p =>
             {
                 var v = ViewOrThrow(J.ReqStr(p, "name"));
@@ -94,6 +94,15 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var offset = -Along(yaw, pitch) * distance;
                 v.Offset = new[] { offset.X, offset.Y, offset.Z };
+                if (J.Bool(p, "turn", false))
+                {
+                    v.Turn = true;   // [kamera-takip] behind a car as it turns
+                    v.TurnYaw = WorldCameraView.YawOf(R.TryGetBody(follow, out var body) ? body.Orientation : world.Find(follow) is { } placed ? placed.Pose.Orientation : Quat.Identity);
+                }
+            }
+            else if (J.Bool(p, "turn", false))
+            {
+                throw ApiException.BadParam("turn", "goes with follow: the object the camera turns with");
             }
 
             world.CameraViews ??= new List<WorldCameraView>();
@@ -112,6 +121,7 @@ namespace RobotTwin.CoreSim.Automation
             };
             if (v.Follow != null) o["follow"] = v.Follow;
             if (v.Offset is { Length: 3 } off) o["offset"] = new JsonArray(J.N(off[0]), J.N(off[1]), J.N(off[2]));
+            if (v.Turn) o["turn"] = true;
             if (v.FovDeg is { } fov) o["fov_deg"] = J.N(fov);
             if (v.Projection != null) o["projection"] = v.Projection;
             if (v.OrthoHeight is { } oh) o["ortho_height_m"] = J.N(oh);
@@ -125,7 +135,7 @@ namespace RobotTwin.CoreSim.Automation
             if (v.Follow != null && r.TryGetBody(v.Follow, out var b))
             {
                 target = b.Position;
-                if (v.Offset is { Length: 3 } off) return (target + new Vec3(off[0], off[1], off[2]), target);
+                if (v.Offset is { Length: 3 }) return (target + v.OffsetFor(b.Orientation), target);
             }
 
             return (target - Along(v.Yaw, v.Pitch) * v.Distance, target);
