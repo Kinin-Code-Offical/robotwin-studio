@@ -92,8 +92,13 @@ namespace RobotWin.Studio.Render
                 DispatcherOperation? work;
                 long due;
                 lock (_gate) (work, due) = (_waiting, _due);
-                long left = (long)((due - Stopwatch.GetTimestamp()) * 1e7 / Stopwatch.Frequency);   // in 100 ns, as Windows counts
-                if (left > 0 && SetWaitableTimer(clock, -left, 0, IntPtr.Zero, IntPtr.Zero, false)) WaitForSingleObject(clock, 50);
+                while (!_stop)
+                {
+                    // Windows counts a wait from its last clock step, so it can come up to half a millisecond early: what is left is waited again
+                    long left = (long)((due - Stopwatch.GetTimestamp()) * 1e7 / Stopwatch.Frequency);   // in 100 ns, as Windows counts
+                    if (left <= 0 || !SetWaitableTimer(clock, -left, 0, IntPtr.Zero, IntPtr.Zero, false) || WaitForSingleObject(clock, 50) != 0) break;
+                }
+
                 if (work is { Status: DispatcherOperationStatus.Pending }) work.Priority = DispatcherPriority.Render;   // as the window's timer does when it comes
             }
 
