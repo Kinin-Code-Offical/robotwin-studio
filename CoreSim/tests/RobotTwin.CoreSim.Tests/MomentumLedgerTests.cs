@@ -174,6 +174,7 @@ namespace RobotTwin.CoreSim.Tests
         /// [enerji-momentum] The other side of the liquid's coupling: a box of water drifting in space, jolted, sloshes; what
         /// the water gains is what its walls pushed it (the bodies' liquid push with its sign turned), within a few tenths of
         /// a per cent. The walls' viscous drag is among those pushes: unbooked, 1.9 % of them went to neither side.
+        /// [sivi-kose-itis] So is the third wall's push on a particle in a corner of the box (up to 0.3 % of them).
         /// </summary>
         [Theory]
         [InlineData(false)]
@@ -194,7 +195,7 @@ namespace RobotTwin.CoreSim.Tests
             var push = m.OutsideSites.Single(s => s.Site == "sıvı itişi").Linear;
             _out.WriteLine($"the water's push on the box {push.X * 1000:F3}, {push.Y * 1000:F3}, {push.Z * 1000:F3} mN·s");
             Assert.True(l.Moving.Length > 5e-3, "the walls pushed the water");
-            Assert.InRange(l.Unaccounted.Length, 0, 0.005 * l.Total);
+            Assert.InRange(l.Unaccounted.Length, 0, 0.0025 * l.Total);
             Assert.InRange((l.Moving + push).Length, 0, 0.005 * l.Moving.Length);   // equal and opposite
             Assert.Equal(0, l.Gravity.Length);
         }
