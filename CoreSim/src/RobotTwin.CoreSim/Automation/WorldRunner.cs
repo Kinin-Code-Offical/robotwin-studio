@@ -189,12 +189,7 @@ namespace RobotTwin.CoreSim.Automation
                 return;
             }
 
-            var bound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var kv in I2cDevices)
-            {
-                string objectId = kv.Key.Split('/')[0];
-                if (kv.Value is Firmware.Devices.Mpu6050 mpu && bound.Add(objectId)) Sensing.BindMpu6050(objectId, mpu);
-            }
+            Sensing.BindModules(I2cDevices);
         }
 
         /// <summary>[radio] The world's radio medium with every running ESP32 attached (as the app's world session does).</summary>

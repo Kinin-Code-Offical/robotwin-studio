@@ -1255,6 +1255,7 @@ namespace RobotTwin.CoreSim.Automation
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
                     "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index)),
                     "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
+                    SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address) { HardIron = parameters.TryGetValue("hardiron", out var iron) ? iron : null },
                     _ => null
                 };
                 if (device == null) continue;

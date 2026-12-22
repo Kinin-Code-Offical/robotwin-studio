@@ -433,6 +433,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(sz, 0.5 * imu.AccelSigma, 1.6 * imu.AccelSigma);
         }
 
+        /// <summary>
+        /// A board's compass answered in the app only: a headless world left it off the bus, and a module no board reads gave
+        /// no value there either. Turned a quarter, the module sees the same field a quarter round.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AHeadlessWorldsCompassReadsTheEarthsField(bool onABoard)
+        {
+            (Hmc5883l? Device, Vec3 Field) Read(double yawDeg)
+            {
+                var w = new WorldDocument();
+                var mag = w.AddComponent(Lib, SensingParts.CompassId, new WorldPose { X = 0.2, Z = 0.1, Yaw = yawDeg });
+                mag.IsStatic = true;
+                if (onABoard)
+                {
+                    var uno = w.AddComponent(Lib, "arduino-uno", new WorldPose { Z = 0.1 });
+                    uno.IsStatic = true;
+                    uno.Firmware = new RobotTwin.CoreSim.Formats.FirmwareSource { FileName = "empty.hex", Hex = ":00000001FF\n" };
+                    foreach (var (a, b) in new[] { ("5V", "VCC"), ("GND", "GND"), ("A4", "SDA"), ("A5", "SCL") })
+                        w.Connect(new CableEnd { ObjectId = uno.Id, Pin = a }, new CableEnd { ObjectId = mag.Id, Pin = b });
+                }
+
+                using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w);
+                r.Step(0.2);
+                var reading = Assert.Single(r.Sensing!.Sensors.OfKind<CompassReading>());
+                return (r.I2cDeviceMap.Values.OfType<Hmc5883l>().SingleOrDefault(), reading.Field);
+            }
+
+            var (device, north) = Read(0);
+            Assert.Equal(onABoard, device != null);
+            Assert.InRange(north.Length, 0.25, 0.65);   // the Earth's field, Gauss
+            var (_, east) = Read(90);
+            Assert.InRange(east.Length / north.Length, 0.97, 1.03);
+            Assert.InRange(Math.Abs(east.X - north.Y), 0, 0.02);
+            Assert.InRange(Math.Abs(east.Y + north.X), 0, 0.02);
+        }
+
         [Fact]
         public void Hmc5883lReportsTheFieldThroughItsRegisters()
         {

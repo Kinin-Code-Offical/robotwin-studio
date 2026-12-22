@@ -433,6 +433,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Noise σ (Gauss).</summary>
         public double Noise { get; set; } = 0.002;
 
+        /// <summary>What the metal around the module adds to the field, "x,y,z" in mGa as its part gives it; null: nothing.</summary>
+        public string? HardIron { get; set; }
+
         public bool Powered { get; set; } = true;
 
         public void Reset()
