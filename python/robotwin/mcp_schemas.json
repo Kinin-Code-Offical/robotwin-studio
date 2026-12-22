@@ -1760,7 +1760,7 @@
   }
  },
  "material.calibrate": {
-  "help": "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
+  "help": "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa|kPa|GPa|psi|ksi, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1803,7 +1803,11 @@
      "description": "stress_unit?: MPa",
      "enum": [
       "MPa",
-      "Pa"
+      "Pa",
+      "kPa",
+      "GPa",
+      "psi",
+      "ksi"
      ],
      "type": "string"
     },

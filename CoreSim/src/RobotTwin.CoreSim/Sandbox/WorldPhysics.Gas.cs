@@ -26,6 +26,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static GasSpecies Air { get; } = new GasSpecies("hava", 287.05, 1.40);
 
+        /// <summary>[api-parametre] The names <see cref="For"/> knows; any other is air to it.</summary>
+        public static IReadOnlyList<string> Names { get; } = new[] { "air", "hava", "co2", "karbondioksit", "n2", "nitrogen", "azot", "he", "helium", "helyum", "h2", "hydrogen", "hidrojen" };
+
         public static GasSpecies For(string? name) => (name ?? string.Empty).Trim().ToLowerInvariant() switch
         {
             "co2" or "karbondioksit" => new GasSpecies("CO₂", 188.9, 1.29),
@@ -42,6 +45,9 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public sealed class Propellant
     {
+        /// <summary>[api-parametre] The propellants <see cref="For"/> knows; any other is KNSB to it.</summary>
+        public static IReadOnlyList<string> Names { get; } = new[] { "KNSB", "KNDX", "APCP" };
+
         public string Name { get; init; } = string.Empty;
         public double Density { get; init; }                 // kg/m³ as cast / pressed
         public double FlameTemperature { get; init; }        // K, delivered (not ideal)

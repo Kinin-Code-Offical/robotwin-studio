@@ -780,7 +780,7 @@ namespace RobotTwin.CoreSim.Automation
         /// refused with that one, a liquid's or open water's name must be one there is, a counted or sized one within its
         /// range; a name far from every one is kept and said in the result's warnings.
         /// </summary>
-        private static void CheckBodyParameter(string key, string value)
+        private static void CheckBodyParameter(WorldObject o, string key, string value)
         {
             string param = "params." + key;
             if (!BodyParameters.IsKnown(key))
@@ -793,7 +793,11 @@ namespace RobotTwin.CoreSim.Automation
             if (string.Equals(key, "liquid", StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
                 && !BodyParameters.LiquidNames.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
                 throw ApiException.UnknownName("liquid", value, BodyParameters.LiquidNames, param, "unknown_liquid");
-            if (string.Equals(key, WorldPhysics.WaterKey, StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
+            // a vessel's "water" is how much of it is in it (L), open water's which it is
+            bool number = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && double.IsFinite(d);
+            bool litres = string.Equals(key, WorldPhysics.WaterKey, StringComparison.OrdinalIgnoreCase) && WorldPhysics.IsVessel(o);
+            if (litres && !(number && d >= 0) && value.Trim().Length > 0) throw ApiException.BadParam(param, "a vessel's water is a number of litres, 0 or more");
+            if (string.Equals(key, WorldPhysics.WaterKey, StringComparison.OrdinalIgnoreCase) && !litres && value.Trim().Length > 0
                 && !BodyParameters.WaterNames.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
                 throw ApiException.UnknownName("water", value, BodyParameters.WaterNames, param, "unknown_liquid");
             // [carpisma-sekli] [montaj-ici] the two collision choices take a word each
@@ -803,11 +807,45 @@ namespace RobotTwin.CoreSim.Automation
             if (string.Equals(key, WorldPhysics.AssemblyCollisionKey, StringComparison.OrdinalIgnoreCase) && value.Trim().Length > 0
                 && !string.Equals(value.Trim(), "off", StringComparison.OrdinalIgnoreCase))
                 throw ApiException.UnknownName("assembly collision", value, new[] { "off" }, param, "unknown_assembly_collision");
-            if (BodyParameters.Ranges.TryGetValue(key, out var range) && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d)
-                && (d < range.Min || d > range.Max))
+            if (value.Trim().Length > 0)
+            {
+                if (BodyParameters.Words.TryGetValue(key, out var words))
+                    o.Parameters[key] = words.FirstOrDefault(x => string.Equals(x, value.Trim(), StringComparison.OrdinalIgnoreCase))   // as the physics spells it
+                                        ?? throw ApiException.UnknownName(key, value, words, param, "unknown_name");
+                if (string.Equals(key, WorldPhysics.FlexLayerKey, StringComparison.OrdinalIgnoreCase) && !Analysis.Fem.StructuralMaterial.IsKnown(value.Trim()))
+                    throw ApiException.UnknownMaterial(value, Analysis.Fem.StructuralMaterial.Names, param);
+                if (BodyParameters.IsNumber(key) && !number) throw new ApiException(ApiException.InvalidParams, "'" + param + "': a number, with a point for its decimals", "not_a_number", param) { Received = value };
+                if (BodyParameters.IsVector(key) && !WorldPhysics.TryVector(value, out _))
+                    throw new ApiException(ApiException.InvalidParams, "'" + param + "': three numbers, [x, y, z] or \"x,y,z\"", "not_a_vector", param) { Received = value };
+                if (BodyParameters.IsAxes(key) && !BodyParameters.ReadsAxes(value))
+                    throw new ApiException(ApiException.InvalidParams, "'" + param + "': the axes' letters, as \"xz\"", "not_axes", param) { Received = value };
+                if (BodyParameters.IsFlag(key))
+                {
+                    if (BodyParameters.YesNo(value) is not { } yes) throw new ApiException(ApiException.InvalidParams, "'" + param + "': true or false", "not_true_or_false", param) { Received = value };
+                    bool digit = string.Equals(key, WorldPhysics.KinematicKey, StringComparison.OrdinalIgnoreCase);
+                    o.Parameters[key] = yes ? (digit ? "1" : "true") : digit ? "0" : "false";   // as the physics and the app read it
+                }
+            }
+
+            if (BodyParameters.Ranges.TryGetValue(key, out var range) && number && (d < range.Min || d > range.Max))
                 throw new ApiException(ApiException.InvalidParams, "'" + param + "': must be within " + range.Min.ToString("R", CultureInfo.InvariantCulture) + " … "
                     + range.Max.ToString("R", CultureInfo.InvariantCulture), "out_of_range", param) { Received = d };
         }
+
+        /// <summary>[api-parca-degeri] A part's setting as the part reads it, or refused with what it takes.</summary>
+        private static string PartValue(PartDefinition? def, string key, string value)
+        {
+            if (def?.Parameters.FirstOrDefault(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase)) is not { } p) return value;
+            if (PartValues.Read(p, value) is { } read) return read;
+            string param = "params." + key;
+            if (p.Choices is { } list) throw ApiException.UnknownName(key, value, list, param, "unknown_choice");
+            throw new ApiException(ApiException.InvalidParams, "'" + param + "': a number in " + p.Unit + (NumberInput.TakesPrefix(p.Unit) ? ", its prefix after it when it has one (\"4.7k\", \"10u\")" : string.Empty), "not_a_number", param) { Received = value };
+        }
+
+        /// <summary>[api-parametre] Three numbers given as a list, as the parameter's text.</summary>
+        private static string? VectorText(string key, JsonNode? value) =>
+            BodyParameters.IsVector(key) && value is JsonArray { Count: 3 } a && a.All(x => x is JsonValue v && v.TryGetValue(out double n) && double.IsFinite(n))
+                ? string.Join(",", a.Select(x => ((double)x!).ToString("R", CultureInfo.InvariantCulture))) : null;
 
         /// <summary>What add_part, add_body and set share: the name, fixed or free, the mass, the material and the parameters.</summary>
         private static void Common(WorldDocument doc, WorldObject o, JsonObject op)
@@ -826,21 +864,27 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Get(op, "params") is { } raw)
             {
                 if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
-                if (o.PartId != null && PartLibrary.Default.Find(o.PartId) is { } def)
+                var def = o.PartId != null ? PartLibrary.Default.Find(o.PartId) : null;
+                if (def != null)
                     ApiException.TypoInParams(ps, def.Id, def.Parameters.Select(x => x.Key).ToList());   // [api-fields]
                 foreach (var kv in ps)
                 {
                     if (kv.Value == null) o.Parameters.Remove(kv.Key);   // null takes a parameter off
+                    else if (o.PartId == null && VectorText(kv.Key, kv.Value) is { } three) o.Parameters[kv.Key] = three;
                     else if (kv.Value is JsonValue v && v.TryGetValue(out double d))
                     {
                         if (!double.IsFinite(d)) throw ApiException.BadParam("params." + kv.Key, "must be a finite number");
-                        o.Parameters[kv.Key] = d.ToString("R", CultureInfo.InvariantCulture);
+                        o.Parameters[kv.Key] = PartValue(def, kv.Key, d.ToString("R", CultureInfo.InvariantCulture));
                     }
-                    else if (kv.Value is JsonValue b && b.TryGetValue(out bool flag)) o.Parameters[kv.Key] = flag ? "true" : "false";
-                    else if (kv.Value is JsonValue s && s.TryGetValue(out string? text)) o.Parameters[kv.Key] = text ?? string.Empty;
+                    else if (kv.Value is JsonValue b && b.TryGetValue(out bool flag)) o.Parameters[kv.Key] = PartValue(def, kv.Key, flag ? "true" : "false");
+                    else if (kv.Value is JsonValue s && s.TryGetValue(out string? text)) o.Parameters[kv.Key] = PartValue(def, kv.Key, text ?? string.Empty);
                     else throw ApiException.BadParam("params." + kv.Key, "a number, true or false, a text or null");
-                    if (o.PartId == null && o.Parameters.TryGetValue(kv.Key, out var set)) CheckBodyParameter(kv.Key, set);   // [api-parametre]
                 }
+
+                // [api-parametre] each as the physics will read it, all of them set and the yes and no first (a vessel's water is litres, open water's a name)
+                if (o.PartId == null)
+                    foreach (var kv in ps.OrderBy(x => BodyParameters.IsFlag(x.Key) ? 0 : 1))
+                        if (o.Parameters.TryGetValue(kv.Key, out var set)) CheckBodyParameter(o, kv.Key, set);
             }
         }
 

@@ -28,6 +28,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The plating's and the surfaces' gap a magnet never closes on steel (m).</summary>
         public const double ContactGap = 0.02e-3;
 
+        /// <summary>[api-parametre] The grades <see cref="Remanence"/> knows; any other is N42 to it.</summary>
+        public static System.Collections.Generic.IReadOnlyList<string> Grades { get; } = new[] { "N35", "N38", "N40", "N42", "N45", "N48", "N50", "N52", "ferrite", "C8", "Y30", "alnico" };
+
         /// <summary>A grade's remanence (T): the middle of its range.</summary>
         public static double Remanence(string? grade)
         {

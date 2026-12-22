@@ -162,8 +162,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static bool IsWing(WorldObject o) => o.Kind == WorldObjectKind.Body && string.Equals(o.Shape, "wing", StringComparison.OrdinalIgnoreCase);
 
+        // [api-parametre] a yes or no among the numbers ("rb.kinematic") may be written as one: "true" read as no number left the part free
         private static double Param(WorldObject o, string key, double fallback) =>
-            o.Parameters.TryGetValue(key, out var s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : fallback;
+            !o.Parameters.TryGetValue(key, out var s) ? fallback
+            : double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v
+            : string.Equals(s, "true", StringComparison.OrdinalIgnoreCase) ? 1
+            : string.Equals(s, "false", StringComparison.OrdinalIgnoreCase) ? 0 : fallback;
 
         /// <summary>[rigidbody] Axes named in a parameter ("xz") as a mask: X = 1, Y = 2, Z = 4.</summary>
         internal static int AxisMask(WorldObject o, string key)
