@@ -9,14 +9,13 @@ namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
     /// [sivi-yuzey-modeli] The divergence-free solver (Mechanics/LiquidBody.Dfsph.cs) and Akinci's surface tension. A
-    /// weightless water drop, settled round and given its l = 2 mode as a flow, rings and keeps its energy; Rayleigh's
+    /// weightless water drop, settled round and given its l = 2 mode as a flow, swings out and back past round; Rayleigh's
     /// ω² = 8σ/(ρR³) (5 mm: 10.9 Hz) is the target the tension's γ is calibrated against. Water standing in a box stands
     /// as under the position-based solver.
     /// <para>
-    /// Measured at 0.5 mm particles, inviscid. Position-based (1 ms substeps): a drop let go stretched 15 % does
-    /// not ring, it creeps to 9–11 % and stays; at 0.1 ms it falls to 2 % and turns back slowly (the projection dissipates
-    /// the more the longer the step). Divergence-free with Akinci γ = 64σ: 7.5 Hz, the mode's swings 62 → −19 → 10 → −3 %,
-    /// its kinetic energy kept (786 → 782 nJ): the mode hands it to the particles' own motion, it is not lost.
+    /// Measured at 0.5 mm particles, inviscid, Akinci γ = 64σ. In the steps its capillary waves bear (0.29 ms, [sivi-ince-adim]) the swings are
+    /// 48 → −10 → 0 %, and the solver's own damping takes five sixths of the mode's 788 nJ in half a second. In steps of 1 ms, twice what those waves
+    /// bear, the energy seemed to stay (786 → 782 nJ) and the swings went on longer: the drop boiled, with 1 100 nJ of its own before it was given any.
     /// </para>
     /// </summary>
     [Collection("Alone")]
@@ -63,7 +62,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
-        public void ADropGivenItsSecondModeRingsAndKeepsItsEnergy()
+        public void ADropGivenItsSecondModeSwingsOutAndBackAndBringsNoEnergyOfItsOwn()
         {
             const double r = 5e-3, sp = 0.5e-3;
             var water = new LiquidBody("w", LiquidKind.Water, sp)
@@ -72,6 +71,7 @@ namespace RobotTwin.CoreSim.Tests
             };
             water.Add(LiquidBody.Lattice(new Vec3(-r, -r, -r), new Vec3(r, r, r), sp, p => p.LengthSquared <= r * r));
             Ring(water, 0.3);   // settled round
+            double own = water.KineticEnergy();
             var ps = Enumerable.Range(0, water.Count).Select(water.Position).ToList();
             var c = new Vec3(ps.Average(p => p.X), ps.Average(p => p.Y), ps.Average(p => p.Z));
             for (int i = 0; i < water.Count; i++)
@@ -80,14 +80,15 @@ namespace RobotTwin.CoreSim.Tests
                 water.SetVelocity(i, new Vec3(d.X, -0.5 * d.Y, -0.5 * d.Z) * (0.1 / r));   // the l = 2 mode, 0.1 m/s at the poles
             }
 
+            Assert.InRange(own, 0, 0.25 * water.KineticEnergy());   // settled, it stirs little: 149 nJ of the mode's 788
             double ke0 = water.KineticEnergy();
             var (t, s) = Ring(water, 0.5);
             double ke1 = water.KineticEnergy();
             double rayleigh = Math.Sqrt(8 * LiquidKind.Water.SurfaceTension / (998.2 * r * r * r)) / (2 * Math.PI);
-            _out.WriteLine($"{water.Count} particles: {Frequency(t, s):0.00} Hz (Rayleigh {rayleigh:0.00}); kinetic energy {ke0 * 1e9:0.0} → {ke1 * 1e9:0.0} nJ; stretch "
+            _out.WriteLine($"{water.Count} particles: {Frequency(t, s):0.00} Hz (Rayleigh {rayleigh:0.00}); kinetic energy {ke0 * 1e9:0.0} → {ke1 * 1e9:0.0} nJ ({own * 1e9:0.0} of its own before); stretch "
                            + string.Join(" ", Enumerable.Range(0, t.Count).Where(k => k % 4 == 0).Select(k => (s[k] * 100).ToString("0.0"))));
-            Assert.True(s.Max() > 0.3 && s.Min() < -0.1, "it swings out along x and back past round");
-            Assert.InRange(ke1 / ke0, 0.9, 1.1);   // inviscid: nothing lost, only handed on
+            Assert.True(s.Max() > 0.3 && s.Min() < -0.05, "it swings out along x and back past round");
+            Assert.True(ke1 < ke0, "nothing drives it");
         }
 
         [Fact]
