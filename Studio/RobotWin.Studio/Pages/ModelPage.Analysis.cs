@@ -38,16 +38,19 @@ namespace RobotWin.Studio.Pages
 
         private static readonly Color[] SymmetryColors = { Color.FromRgb(0x3F, 0xB9, 0x50), Color.FromRgb(0xE5, 0x53, 0x4B) };   // [palette] an analysis colour map
 
-        private void OnAnalysis(object sender, RoutedEventArgs e)
+        private bool _analysisOn;
+
+        private void SetAnalysis(bool on)
         {
-            if (AnalysisToggle.IsChecked == true) ShowAnalysis(_analysisMode);
+            if (on) ShowAnalysis(_analysisMode);
             else CloseAnalysis();
         }
 
         private void ShowAnalysis(AnalysisMode mode)
         {
             _analysisMode = mode;
-            AnalysisToggle.IsChecked = true;
+            _analysisOn = true;
+            SyncBars();
             AnalysisBar.Visibility = Visibility.Visible;
             AnalysisDraft.IsChecked = mode == AnalysisMode.Draft;
             AnalysisCurvature.IsChecked = mode == AnalysisMode.Curvature;
@@ -148,7 +151,8 @@ namespace RobotWin.Studio.Pages
         private void CloseAnalysis()
         {
             _vp.Analysis = null;
-            AnalysisToggle.IsChecked = false;
+            _analysisOn = false;
+            SyncBars();
             AnalysisBar.Visibility = Visibility.Collapsed;
             _vp.Rebuild();
         }

@@ -100,8 +100,8 @@ namespace RobotWin.Studio.Pages
                 new Theme.ToolChoice("Label", "Hat etiketi", "I.Label", "L"), new Theme.ToolChoice("GlobalLabel", "Global etiket", "I.GlobalLabel", "Ctrl+L"),
                 new Theme.ToolChoice("HierLabel", "Hiyerarşik etiket", "I.HierLabel", "H")
             });
-            // [secim-cubugu] siblings in one button: the wire with its junction and no-connect marks, the pointer with the eraser
-            Theme.ToolFlyout.Attach(ToolSelect, new[] { new Theme.ToolChoice("Select", "Seç ve taşı", "I.Pointer", "Esc"), new Theme.ToolChoice("Erase", "Silici", "I.Eraser") });
+            // [secim-cubugu] siblings in one button: the wire with its junction and no-connect marks, the pointer with the eraser and the net highlighter
+            Theme.ToolFlyout.Attach(ToolSelect, new[] { new Theme.ToolChoice("Select", "Seç ve taşı", "I.Pointer", "Esc"), new Theme.ToolChoice("Erase", "Silici", "I.Eraser"), new Theme.ToolChoice("Highlight", "Hattı vurgula", "I.Eye") });
             Theme.ToolFlyout.Attach(ToolWire, new[]
             {
                 new Theme.ToolChoice("Wire", "Kablo", "I.Wire", "W"), new Theme.ToolChoice("Junction", "Bağlantı noktası", "I.Junction", "J"),

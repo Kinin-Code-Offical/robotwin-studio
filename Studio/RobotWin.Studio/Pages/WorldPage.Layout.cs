@@ -69,9 +69,17 @@ namespace RobotWin.Studio.Pages
         /// <summary>The "Panel düzeni" entries for the main window's View menu.</summary>
         public void FillLayoutMenu(ItemsControl menu) => _dock?.FillMenu(menu);
 
-        private void OnLayoutMenu(object sender, RoutedEventArgs e)
+        /// <summary>[b19-yogunluk] What the page shows, in one menu: the game view beside the scene, the overlays, the panels.</summary>
+        private void OnViewMenu(object sender, RoutedEventArgs e)
         {
-            var m = new ContextMenu { PlacementTarget = LayoutButton, Placement = PlacementMode.Bottom };
+            var m = new ContextMenu { PlacementTarget = ViewButton, Placement = PlacementMode.Bottom };
+            var game = new MenuItem { Header = Lang.T("Sahne + Oyun görünümü"), InputGestureText = "G", IsCheckable = true, IsChecked = _studio };
+            game.Click += (_, _) => SetStudio(!_studio);
+            m.Items.Add(game);
+            var overlays = new MenuItem { Header = Lang.T("Kaplamalar…"), InputGestureText = "`" };
+            overlays.Click += (_, _) => ShowOverlayMenu(ViewButton);
+            m.Items.Add(overlays);
+            m.Items.Add(new Separator());
             FillLayoutMenu(m);
             m.IsOpen = true;
         }

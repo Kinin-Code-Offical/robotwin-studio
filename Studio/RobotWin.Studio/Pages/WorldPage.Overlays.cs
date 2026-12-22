@@ -49,8 +49,6 @@ namespace RobotWin.Studio.Pages
             Scene.EstimatedMassGrams = o => Scene.World is { } w ? EstimateMass(w, o) : 0;
         }
 
-        private void OnOverlayMenu(object sender, RoutedEventArgs e) => ShowOverlayMenu(sender as UIElement ?? Scene);
-
         // ================================================================ [overlays] the view's overlay panels (Unity's)
 
         /// <summary>
@@ -100,12 +98,11 @@ namespace RobotWin.Studio.Pages
             Theme.ToolFlyout.Attach(EvaluateButton, new[]
             {
                 new Theme.ToolChoice("Interference", "Çakışma algılama", "I.Interference"), new Theme.ToolChoice("Clearance", "Boşluk doğrulama", "I.Clearance"),
-                new Theme.ToolChoice("Holes", "Delik hizası", "I.HoleAlign"), new Theme.ToolChoice("Explode", "Patlatılmış görünüm", "I.Explode")
-            });
-            Theme.ToolFlyout.Attach(EditButton, new[]
+                new Theme.ToolChoice("Holes", "Delik hizası", "I.HoleAlign"), new Theme.ToolChoice("Mass", "Kütle ve ağırlık merkezi", "I.CentreOfMass")
+            }, below: true);
+            Theme.ToolFlyout.Attach(GizmoAll, new[]
             {
-                new Theme.ToolChoice("Rotate", "Döndürme adımı kadar çevir", "I.Rotate", "Ctrl+E"), new Theme.ToolChoice("Duplicate", "Çoğalt", "I.Plus", "Ctrl+D"),
-                new Theme.ToolChoice("Delete", "Sil", "I.Delete", "Del")
+                new Theme.ToolChoice(nameof(GizmoMode.All), "Hepsi bir arada", "I.Transform", "Y"), new Theme.ToolChoice(nameof(GizmoMode.Rect), "Dikdörtgen", "I.RectTool", "T")
             });
         }
 
@@ -116,17 +113,8 @@ namespace RobotWin.Studio.Pages
                 case "Clearance": OnClearance(sender, e); break;
                 case "Holes": OnHoleAlignment(sender, e); break;
                 case "Explode": OnExplode(sender, e); break;
+                case "Mass": ToggleMass(); break;
                 default: OnInterference(sender, e); break;
-            }
-        }
-
-        private void OnEditAction(object sender, RoutedEventArgs e)
-        {
-            switch ((string?)((FrameworkElement)sender).Tag)
-            {
-                case "Duplicate": OnDuplicate(sender, e); break;
-                case "Delete": OnDelete(sender, e); break;
-                default: OnRotate(sender, e); break;
             }
         }
 
@@ -186,14 +174,11 @@ namespace RobotWin.Studio.Pages
             return b;
         }
 
-        /// <summary>The tools overlay (Unity's): Q W E R Y T, and where the handles stand and which axes they take.</summary>
+        /// <summary>The tools overlay: Q W E R, and Y and T in one button. Where the handles stand and which axes they take are in the grid's window.</summary>
         private FrameworkElement ToolsOverlay(Orientation orientation)
         {
             var p = ToolColumn(orientation);
-            foreach (var b in new ButtonBase[] { ToolSelect, GizmoMove, GizmoRotate, GizmoScale, GizmoAll, GizmoRect }) p.Children.Add(Take(b));
-            p.Children.Add(Divider(orientation));
-            p.Children.Add(Take(GizmoPlace));
-            p.Children.Add(Take(GizmoSpace));
+            foreach (var b in new ButtonBase[] { ToolSelect, GizmoMove, GizmoRotate, GizmoScale, GizmoAll }) p.Children.Add(Take(b));
             p.Children.Add(Divider(orientation));
             p.Children.Add(PickFilterButton());   // [selfilter]
             // [dunya-duzenleme] on top the view's mode, Nesne or Arazi; below it the mode's own tools (Pages/WorldPage.TerrainPanel.cs)
@@ -262,7 +247,7 @@ namespace RobotWin.Studio.Pages
             return b;
         }
 
-        /// <summary>The grid and snap overlay (Unity's): snapping, the grid shown, the move step, and the full window.</summary>
+        /// <summary>The grid and snap overlay (Unity's): snapping, the move step, and the full window (where the grid is shown or hidden, as in the overlays' menu).</summary>
         private FrameworkElement GridOverlay(Orientation orientation)
         {
             var s = AppSettings.Current;
@@ -270,12 +255,6 @@ namespace RobotWin.Studio.Pages
             p.Children.Add(IconToggle("I.Magnet", "Izgaraya yakala (Alt basılıyken serbest)", s.WorldSnap, on =>
             {
                 s.WorldSnap = on;
-                s.Save();
-                ApplyGridSettings();
-            }));
-            p.Children.Add(IconToggle("I.Grid", "Izgarayı göster", s.WorldGridShown, on =>
-            {
-                s.WorldGridShown = on;
                 s.Save();
                 ApplyGridSettings();
             }));

@@ -95,14 +95,18 @@ namespace RobotWin.Studio.Pages
 
         private PartStudy? StudyOf(ModelObject? o) => o == null ? null : _ed.Doc.Studies?.FirstOrDefault(s => s.ObjectId == o.Id);
 
-        private void OnStudy(object sender, RoutedEventArgs e)
+        /// <summary>The study's panel is open and its loads and results are on the part.</summary>
+        private bool _studyOn;
+
+        internal void SetStudy(bool on)
         {
-            bool on = StudyToggle.IsChecked == true;
+            _studyOn = on;
+            SyncBars();
             _dock?.SetVisible("study", on);
             if (on)
             {
                 _dock?.Reveal("study");
-                if (AnalysisToggle.IsChecked == true) CloseAnalysis();
+                if (_analysisOn) CloseAnalysis();
                 BuildStudy();
             }
             else
@@ -532,7 +536,7 @@ namespace RobotWin.Studio.Pages
         private void StudyGeometryChanged()
         {
             if (_vp.ResultModel == null) return;
-            if (StudyOutdated(Lang.T("Parça değişti: sonuç artık ona uymuyor, yeniden çözün.")) && StudyToggle.IsChecked == true) BuildStudy();
+            if (StudyOutdated(Lang.T("Parça değişti: sonuç artık ona uymuyor, yeniden çözün.")) && _studyOn) BuildStudy();
         }
 
         /// <summary>
@@ -958,7 +962,8 @@ namespace RobotWin.Studio.Pages
             _studyResultFor = o.Id;
             _plot = plot;
             if (plot == "life") _lifeCycle = "reversed";
-            StudyToggle.IsChecked = true;
+            _studyOn = true;
+            SyncBars();
             _dock?.SetVisible("library", false);   // the study's column to itself, results in view
             _dock?.SetVisible("study", true);
             _vp.Rebuild();

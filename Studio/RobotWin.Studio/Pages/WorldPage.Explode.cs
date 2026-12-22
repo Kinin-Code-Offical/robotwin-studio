@@ -527,7 +527,7 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            if (args.Contains("--overlays")) ShowOverlayMenu(OverlayButton);   // [overlays] the menu open
+            if (args.Contains("--overlays")) ShowOverlayMenu(ViewButton);   // [overlays] the menu open
             if (args.Contains("--cam") && World is { } cw)   // [cam] a camshaft and its follower, coupled, the shaft picked
             {
                 var shaft = new WorldObject { Id = cw.NextId("O"), Name = "Kam mili", Kind = WorldObjectKind.Body, Shape = "cylinder", SizeX = 0.03, SizeY = 0.03, SizeZ = 0.01, Pose = new WorldPose { X = 0.3, Z = 0.1 } };

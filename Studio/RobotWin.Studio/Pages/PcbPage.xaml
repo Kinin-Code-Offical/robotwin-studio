@@ -106,11 +106,9 @@
                     <ToggleButton x:Name="ToolSelect" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Select" Click="OnTool" ToolTip="Seç (Esc)"><t:Icon Data="{StaticResource I.Pointer}" Size="16"/></ToggleButton>
                     <ToggleButton x:Name="ToolRoute" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Route" Click="OnTool" ToolTip="Yol (X)"/>
                     <ToggleButton x:Name="ToolZone" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Zone" Click="OnTool" ToolTip="Alanlar (Z)"/>
-                    <ToggleButton x:Name="ToolHighlight" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Highlight" Click="OnTool" ToolTip="Hattı vurgula"><t:Icon Data="{StaticResource I.Eye}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="ToolMeasure" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Measure" Click="OnTool" ToolTip="Ölç (Ctrl+Shift+M): mesafe ve açı"><t:Icon Data="{StaticResource I.Measure}" Size="16"/></ToggleButton>
+                    <ToggleButton x:Name="ToolMeasure" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Measure" Click="OnTool" ToolTip="Ölç"><t:Icon Data="{StaticResource I.Measure}" Size="16"/></ToggleButton>
                     <Border Height="1" Background="{DynamicResource B.Border}" Margin="6,4,6,8"/>
                     <ToggleButton x:Name="ToolDraw" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Draw" Click="OnDrawTool" ToolTip="Çizim araçları"><t:Icon Data="{StaticResource I.DrawRect}" Size="16"/></ToggleButton>
-                    <ToggleButton x:Name="ToolDimension" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Dimension:Aligned" Click="OnTool" ToolTip="Ölçüler (Ctrl+Shift+H)"/>
                     <ToggleButton x:Name="ToolHole" Style="{StaticResource Toggle.Tool}" Width="32" Height="32" Margin="0,0,0,4" Tag="Hole" Click="OnTool" ToolTip="Delikler: montaj deliği, via"/>
                 </StackPanel>
             </Border>

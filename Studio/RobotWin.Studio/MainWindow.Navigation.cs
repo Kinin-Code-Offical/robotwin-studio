@@ -413,7 +413,7 @@ namespace RobotWin.Studio
                 // [flyout] a tool group's list opened: the PCB's dimensions or the circuit's labels
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    var list = Theme.ToolFlyout.OpenForSnapshot(fault == "dim-group" ? _pcb.ToolDimension : _schematic.ToolLabel);
+                    var list = Theme.ToolFlyout.OpenForSnapshot(fault == "dim-group" ? _pcb.ToolMeasure : _schematic.ToolLabel);
                     list?.UpdateLayout();
                     App.SnapshotTarget = list;
                 }), System.Windows.Threading.DispatcherPriority.Loaded);

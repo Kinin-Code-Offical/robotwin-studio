@@ -312,7 +312,7 @@ namespace RobotWin.Studio.Pages
             Extra("Referans düzlem", () => _ed.AddReference(ReferenceKind.Plane, DropPoint()));
             Extra("Referans eksen", () => _ed.AddReference(ReferenceKind.Axis, DropPoint()));
             Extra("Referans nokta", () => _ed.AddReference(ReferenceKind.Point, DropPoint()));
-            Extra("STL / OBJ / PLY / STEP içe aktar…", () => OnImport(this, new RoutedEventArgs()));
+            Extra("STL / OBJ / PLY / STEP içe aktar…", Import);
 
             search.TextChanged += (_, _) => Refill();
             search.PreviewKeyDown += (_, e) =>

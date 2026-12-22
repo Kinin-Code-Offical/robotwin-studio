@@ -85,7 +85,8 @@ namespace RobotWin.Studio.Pages
         private void OnStep(object sender, RoutedEventArgs e) => W.Simulation.StepOnce(1e-3);
         private void OnStop(object sender, RoutedEventArgs e) => W.Simulation.Stop();
 
-        private void OnPlaceLeads(object sender, RoutedEventArgs e)
+        /// <summary>[palette] The multimeter's leads, red then black, onto the pins clicked.</summary>
+        internal void PlaceLeads()
         {
             Canvas.BeginLeadPlacement(true);
             ShowDock(1);

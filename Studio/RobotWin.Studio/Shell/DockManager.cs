@@ -91,6 +91,9 @@ namespace RobotWin.Studio.Shell
     /// </summary>
     public sealed partial class DockManager
     {
+        /// <summary>[b19-yogunluk] A docked panel with its header, by this name in the page's tree.</summary>
+        internal const string FrameName = "DockFrame";
+
         private readonly string _layoutKey;
         private readonly FrameworkElement _owner;
         private readonly Grid _overlayHost, _main;
@@ -98,7 +101,7 @@ namespace RobotWin.Studio.Shell
         private readonly Grid _leftStack = new Grid(), _rightStack = new Grid();
 
         /// <summary>[dock-min] A minimized side: a narrow strip with each panel's name, as Visual Studio's and Rider's auto-hide.</summary>
-        private readonly StackPanel _leftStrip = new StackPanel(), _rightStrip = new StackPanel();
+        private readonly StackPanel _leftStrip = new StackPanel { Name = FrameName }, _rightStrip = new StackPanel { Name = FrameName };
         private bool _leftMin, _rightMin;
         private const double StripWidth = 30;
         private readonly GridSplitter _leftSplit, _rightSplit;
@@ -855,7 +858,7 @@ namespace RobotWin.Studio.Shell
             DockPanel.SetDock(header, System.Windows.Controls.Dock.Top);
             it.Body = new Border();
             Tips.SetHostsTips(it.Body, true);   // [u18] its explanations go to the header's "?"
-            it.Frame = new DockPanel();
+            it.Frame = new DockPanel { Name = FrameName };
             it.Frame.Children.Add(header);
             it.Frame.Children.Add(it.Body);
             return it.Frame;

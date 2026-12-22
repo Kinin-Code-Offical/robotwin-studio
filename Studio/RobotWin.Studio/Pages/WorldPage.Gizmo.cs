@@ -49,29 +49,28 @@ namespace RobotWin.Studio.Pages
             GizmoMove.IsChecked = Scene.Gizmo == GizmoMode.Move;
             GizmoRotate.IsChecked = Scene.Gizmo == GizmoMode.Rotate;
             GizmoScale.IsChecked = Scene.Gizmo == GizmoMode.Scale;
-            GizmoAll.IsChecked = Scene.Gizmo == GizmoMode.All;
-            GizmoRect.IsChecked = Scene.Gizmo == GizmoMode.Rect;   // [rect]
-            // [toolbar] icons, not words: the pivot point or the shape's centre; the part's own axes or the world's
-            GizmoPlace.Content = new Theme.Icon { Data = (System.Windows.Media.Geometry)FindResource(Scene.GizmoCenter ? "I.PivotCenter" : "I.PivotPoint"), Size = 16 };
-            GizmoPlace.ToolTip = RobotWin.Studio.Shell.Lang.T(Scene.GizmoCenter ? "Tutamaç şeklin ortasında (Merkez); tıklayınca pivotta" : "Tutamaç parçanın pivotunda; tıklayınca şeklin ortasında (Merkez)");
-            GizmoPlace.IsChecked = Scene.GizmoCenter;
-            GizmoSpace.Content = new Theme.Icon { Data = (System.Windows.Media.Geometry)FindResource(Scene.GizmoLocal ? "I.SpaceLocal" : "I.SpaceWorld"), Size = 16 };
-            GizmoSpace.ToolTip = RobotWin.Studio.Shell.Lang.T(Scene.GizmoLocal ? "Eksenler parçanın kendi eksenleri (Yerel); tıklayınca dünyanınki" : "Eksenler dünyanınki; tıklayınca parçanın kendi eksenleri (Yerel)");
-            GizmoSpace.IsChecked = !Scene.GizmoLocal;
+            GizmoAll.IsChecked = Scene.Gizmo is GizmoMode.All or GizmoMode.Rect;   // [rect]
+            Theme.ToolFlyout.Select(GizmoAll, Scene.Gizmo.ToString());
         }
 
-        private void OnGizmoPlace(object sender, RoutedEventArgs e)
+        /// <summary>The handles at the middle of the part's shape, or at its pivot.</summary>
+        internal void SetHandleCentre(bool centre)
         {
-            Scene.GizmoCenter = !Scene.GizmoCenter;
+            Scene.GizmoCenter = centre;
             Scene.SetGizmo(Scene.Gizmo);
-            W.Status = Scene.GizmoCenter ? "Tutamaç parçanın şeklinin ortasında" : "Tutamaç parçanın pivotunda";
+            W.Status = centre ? "Tutamaç parçanın şeklinin ortasında" : "Tutamaç parçanın pivotunda";
         }
 
-        private void OnGizmoSpace(object sender, RoutedEventArgs e)
+        /// <summary>The handles along the part's own axes, or the world's.</summary>
+        internal void SetHandleLocal(bool local)
         {
-            Scene.GizmoLocal = !Scene.GizmoLocal;
+            Scene.GizmoLocal = local;
             Scene.SetGizmo(Scene.Gizmo);
-            W.Status = Scene.GizmoLocal ? "Tutamaç eksenleri parçanın kendi eksenleri (ölçek her zaman yereldir)" : "Tutamaç eksenleri dünyanın eksenleri";
+            W.Status = local ? "Tutamaç eksenleri parçanın kendi eksenleri (ölçek her zaman yereldir)" : "Tutamaç eksenleri dünyanın eksenleri";
         }
+
+        internal bool HandleCentre => Scene.GizmoCenter;
+
+        internal bool HandleLocal => Scene.GizmoLocal;
     }
 }

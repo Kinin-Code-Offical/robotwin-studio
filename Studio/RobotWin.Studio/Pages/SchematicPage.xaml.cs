@@ -313,13 +313,12 @@ namespace RobotWin.Studio.Pages
 
         private void SyncTools()
         {
-            ToolSelect.IsChecked = Canvas.Tool is EditorTool.Select or EditorTool.Place or EditorTool.Erase;
+            ToolSelect.IsChecked = Canvas.Tool is EditorTool.Select or EditorTool.Place or EditorTool.Erase or EditorTool.Highlight;
             Theme.ToolFlyout.Select(ToolSelect, Canvas.Tool.ToString());
             ToolWire.IsChecked = Canvas.Tool is EditorTool.Wire or EditorTool.Junction or EditorTool.NoConnect;
             Theme.ToolFlyout.Select(ToolWire, Canvas.Tool.ToString());
             ToolLabel.IsChecked = Canvas.Tool is EditorTool.Label or EditorTool.GlobalLabel or EditorTool.HierLabel;
             Theme.ToolFlyout.Select(ToolLabel, Canvas.Tool.ToString());   // [flyout] the group's face follows a label tool picked by its key
-            ToolHighlight.IsChecked = Canvas.Tool == EditorTool.Highlight;   // [highlight]
             ToolSheet.IsChecked = Canvas.Tool is EditorTool.Sheet or EditorTool.SheetPin or EditorTool.HierLabel or EditorTool.Bus or EditorTool.BusEntry;   // [sheets] [bus]
             ToolDraw.IsChecked = IsDrawing || _drawPanel?.IsOpen == true;   // [shapes] the drawing strip open, or a drawing tool in use
             _drawPanel?.Sync();

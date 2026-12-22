@@ -151,28 +151,40 @@ namespace RobotWin.Studio.Pages
         private void OnPowerTool(object sender, RoutedEventArgs e) => ShowPartPicker(true);
         private void OnAddPartTool(object sender, RoutedEventArgs e) => ShowPartPicker(false);
         private void OnNoConnectTool(object sender, RoutedEventArgs e) { Canvas.Tool = EditorTool.NoConnect; Canvas.Focus(); }
-        private void OnAnnotate(object sender, RoutedEventArgs e) => ShowAnnotateDialog();
         private void OnErc(object sender, RoutedEventArgs e) => RunErc(keepOpen: false);
         private void OnFind(object sender, RoutedEventArgs e) => ShowFind(false);
-        private void OnHelp(object sender, RoutedEventArgs e) => ToggleHelp();
 
-        private void OnExportMenu(object sender, RoutedEventArgs e)
+        /// <summary>[b19-yogunluk] The "…" menu: the rare commands, and in a narrow window those whose buttons went.</summary>
+        private void OnMore(object sender, RoutedEventArgs e)
         {
-            var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
+            var menu = new ContextMenu { PlacementTarget = MoreButton, Placement = PlacementMode.Bottom };
+            ItemsControl into = menu;
             void Item(string header, string gesture, SchematicCommand cmd)
             {
-                var mi = new MenuItem { Header = header, InputGestureText = gesture };
+                var mi = new MenuItem { Header = Shell.Lang.T(header), InputGestureText = gesture };
                 mi.Click += (_, _) => RunCommand(cmd, null);
-                menu.Items.Add(mi);
+                into.Items.Add(mi);
             }
 
+            if (EditorExtras.Visibility != Visibility.Visible)
+            {
+                Item("Elektriksel kural denetimi (ERC)", "", SchematicCommand.Erc);
+                Item("Bul / değiştir", "Ctrl+F", SchematicCommand.Find);
+            }
+
+            Item("Numaralandır…", "", SchematicCommand.Annotate);
+            var export = new MenuItem { Header = Shell.Lang.T("Dışa aktar") };
+            menu.Items.Add(export);
+            into = export;
             Item("Malzeme listesi (BOM, .csv)…", "", SchematicCommand.ExportBom);
             Item("KiCad netlist (.net)…", "", SchematicCommand.ExportNetlist);
             Item("SPICE netlist (.cir)…", "", SchematicCommand.ExportSpice);
             Item("FMU (FMI 2.0 / 3.0 ortak benzetim, .fmu)…", "", SchematicCommand.ExportFmu);
-            menu.Items.Add(new Separator());
+            export.Items.Add(new Separator());
             Item("Görüntü (PNG / SVG)…", "", SchematicCommand.ExportImage);
             Item("Yazdır / PDF…", "Ctrl+P", SchematicCommand.Print);
+            into = menu;
+            Item("Kısayollar", "?", SchematicCommand.Help);
             menu.IsOpen = true;
         }
 
@@ -994,7 +1006,7 @@ namespace RobotWin.Studio.Pages
             W.CommitChange($"Numaralandırıldı: {changes.Count} parça ({string.Join(", ", changes.Take(5))}{(changes.Count > 5 ? "…" : string.Empty)})");
         }
 
-        // ================================================================ help overlay (F1 / ?)
+        // ================================================================ help overlay (?)
 
         public void ToggleHelp()
         {

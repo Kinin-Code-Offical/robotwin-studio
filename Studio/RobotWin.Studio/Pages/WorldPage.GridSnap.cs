@@ -68,7 +68,26 @@ namespace RobotWin.Studio.Pages
                 ApplyGridSettings();
             }
 
-            root.Children.Add(new TextBlock { Text = Lang.T("Izgara ve yakalama"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+            root.Children.Add(new TextBlock { Text = Lang.T("Izgara ve eksen"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+
+            // [b19-yogunluk] where the handles stand and which axes they take: set once in a while, so here and not on the strip
+            void Choice(string name, string group, (string Label, bool On)[] options, Action<int> pick)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+                row.Children.Add(new TextBlock { Text = Lang.T(name), Width = 104, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary") });
+                for (int i = 0; i < options.Length; i++)
+                {
+                    int n = i;
+                    var chip = new RadioButton { Content = Lang.T(options[i].Label), GroupName = group, Style = (Style)FindResource("Chip"), IsChecked = options[i].On };
+                    chip.Click += (_, _) => pick(n);
+                    row.Children.Add(chip);
+                }
+
+                root.Children.Add(row);
+            }
+
+            Choice("Tutamacın yeri", "handleplace", new[] { ("Pivot", !Scene.GizmoCenter), ("Merkez", Scene.GizmoCenter) }, n => SetHandleCentre(n == 1));
+            Choice("Tutamaç eksenleri", "handleaxes", new[] { ("Yerel", Scene.GizmoLocal), ("Dünya", !Scene.GizmoLocal) }, n => SetHandleLocal(n == 0));
 
             var snap = new CheckBox { Content = Lang.T("Izgaraya yakala"), IsChecked = s.WorldSnap, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 0, 0, 6),
                 ToolTip = null };

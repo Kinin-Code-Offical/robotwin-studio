@@ -55,11 +55,10 @@ namespace RobotWin.Studio.Pages
                 BuildLibrary();   // Kartlar and Montajlar are one tab: what it lists follows the document
             }
 
-            // the checks are an assembly's and stand in its bar each as an icon; the bar has the connect tools and the ruler too
-            EvaluateButton.Visibility = Visibility.Collapsed;
+            // the checks are an assembly's and stand in its bar as one group; the bar has the connect tools and the ruler too
             ToolCable.Visibility = montaj ? Visibility.Collapsed : Visibility.Visible;
             ToolMeasure.Visibility = montaj ? Visibility.Collapsed : Visibility.Visible;
-            if (!montaj && MassToggle.IsChecked == true) ClearMeasure();
+            if (!montaj && _massShown) ClearMeasure();
             Theme.ToolFlyout.SetChoices(ToolCable, montaj ? MontajConnect : WorldConnect);
             if (!montaj && Scene.Tool == WorldTool.Mate) SetTool(WorldTool.Select);
         }

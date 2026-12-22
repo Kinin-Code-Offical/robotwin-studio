@@ -33,7 +33,6 @@ namespace RobotWin.Studio.Pages
         private WrapPanel? _sensorCards;
         private readonly Dictionary<string, SensorCard> _cards = new Dictionary<string, SensorCard>(StringComparer.OrdinalIgnoreCase);
         private DateTime _lastSensorPanel = DateTime.MinValue;
-        private ToggleButton? _studioToggle;
         private GameView? _game;
         private Grid? _viewHost;
         private Grid? _viewContent;
@@ -406,18 +405,6 @@ namespace RobotWin.Studio.Pages
             Grid.SetColumn(_game, 2);
             _viewContent.Children.Add(_game);
             BuildStudioBar();
-
-            // Toolbar toggle next to "follow".
-            if (FollowToggle.Parent is Panel right)
-            {
-                _studioToggle = new ToggleButton
-                {
-                    Style = (Style)FindResource("Toggle.Tool"), ToolTip = "Sahne + Oyun görünümü (G)",
-                    Content = new Theme.Icon { Data = (Geometry)FindResource("I.Split"), Size = 16 }
-                };
-                _studioToggle.Click += (_, _) => SetStudio(_studioToggle.IsChecked == true);
-                right.Children.Insert(right.Children.IndexOf(FollowToggle), _studioToggle);
-            }
         }
 
         private void BuildStudioBar()
@@ -470,7 +457,6 @@ namespace RobotWin.Studio.Pages
         {
             if (_viewContent == null || _game == null || on == _studio) return;
             _studio = on;
-            if (_studioToggle != null) _studioToggle.IsChecked = on;
             _studioBar!.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             if (on) _game.RefreshSources();
             ApplyStudioLayout();

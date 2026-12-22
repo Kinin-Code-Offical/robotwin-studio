@@ -426,8 +426,14 @@ namespace RobotWin.Studio.Pages
                 case "frame":
                     Scene.FrameSelected();
                     break;
+                case "rotate":
+                    Rotate(System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? -RotateStepNow : RotateStepNow);
+                    break;
                 case "duplicate":
                     Duplicate();
+                    break;
+                case "pattern":
+                    ShowPatternDialog();
                     break;
                 case "fix":
                     var all = Scene.SelectedAll.Select(id => World!.Find(id)).Where(x => x != null).Select(x => x!).ToList();

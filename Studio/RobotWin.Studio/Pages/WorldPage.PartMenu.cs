@@ -123,27 +123,12 @@ namespace RobotWin.Studio.Pages
 
         // ================================================================ the assembly's bar
 
-        private void OnMontajAction(object sender, RoutedEventArgs e)
-        {
-            switch ((string?)((FrameworkElement)sender).Tag)
-            {
-                case "Pattern":
-                    if (Scene.Selected == null)
-                    {
-                        W.Status = "Seçim yok";
-                        return;
-                    }
-
-                    ShowPatternDialog();
-                    break;
-            }
-        }
-
         private bool _massShown;
 
-        private void OnMassToggle(object sender, RoutedEventArgs e)
+        /// <summary>The assembly's mass and centre of mass shown, or put away.</summary>
+        internal void ToggleMass()
         {
-            if (MassToggle.IsChecked != true)
+            if (_massShown)
             {
                 ClearMeasure();
                 return;
@@ -151,7 +136,6 @@ namespace RobotWin.Studio.Pages
 
             if (Scene.Tool == WorldTool.Measure) SetTool(WorldTool.Select);
             _massShown = true;
-            MassToggle.IsChecked = true;
             ShowMassCard();
         }
 

@@ -46,7 +46,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[yuk-oklari] The study's loads on the part in the view, while its panel is open.</summary>
         private void DrawLoads()
         {
-            var o = StudyToggle.IsChecked == true ? StudyTarget : null;
+            var o = _studyOn ? StudyTarget : null;
             var s = StudyOf(o);
             if (!_loadsWired)
             {
