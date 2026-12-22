@@ -57,7 +57,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.weld-weight-->Kaynağın taşıdığı ağırlık (0,5 kg) | 4,905 N | 4,905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Kaynakta eğilme momenti | 0,1962 N·m | 0,1962 N·m | 0 N·m | ≈0 % | ±5 % |
 | <!--v:mech.weld-group-->Serbest dönen kaynaklı grup, açısal momentum | korunur | ≈0 % | — | ≈0 % | ±1,5 % |
-| <!--v:mech.wire-momentum-->Tel ile blok arasında momentum (etki-tepki) | 0 | 3,4·10⁻⁵ kg·m/s | +3,4·10⁻⁵ kg·m/s | iç alışverişe göre ≈%4,0 | 5·10⁻⁵ |
+| <!--v:mech.wire-momentum-->Tel ile blok arasında momentum (etki-tepki) | 0 | 2,2·10⁻⁵ kg·m/s | +2,2·10⁻⁵ kg·m/s | iç alışverişe göre ≈%2,6 | 5·10⁻⁵ |
 | <!--v:mech.headon-momentum-->Kafa kafaya çarpışma, toplam momentum (çelik, 1 kg ile 3 kg) | korunur | 4·10⁻¹⁶ kg·m/s fark | — | ≈0 | 4·10⁻⁹ |
 | <!--v:mech.headon-restitution-->Ayrılma / yaklaşma hızı (Newton'un çarpışma yasası, e = 0,92) | 0,9200 | 0,9200 | 0 | ≈0 % | ±0,02 |
 | <!--v:mech.restitution-->0,5 m'den bırakılan 20 mm'lik top: geri sekme hızı / çarpma hızı. Çelik bloğa çelik (sertleştirilmiş çelik 0,9–0,95; masa tenisi topu ITTF'nin çelik bloğunda 0,89–0,92), ahşaba ve betona kauçuk (dolu kauçuk top 0,70–0,85), beton zemine çelik (rulman bilyesi: 0,60 ölçülmüş), ahşaba çelik | 0,9–0,95; 0,70–0,85; 0,70–0,85; 0,60; 0,45–0,62 | 0,920; 0,775; 0,791; 0,624; 0,535 | — | — | aralıklar; çiftin e'si −0,02 / +0,01 |
@@ -374,11 +374,11 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:heat.resistor-->10 Ω 2 W direnç (kendi 15 × 5 mm'lik, 2 g'lık gövdesi) 4×AA'da, durgun hava, 600 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W); dünyadaki gövdesi 147,9 °C | 148,2 °C | 148,0 °C | −0,3 K | −0,2 % (artışın) | −5 / +3 % |
 | <!--v:heat.resistor-block-->Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki (15 × 5 mm'lik yüzü bloğun ısısını yavaş alır) | 29,63 °C | 29,62 °C | 0 K | — | ±0,5 K |
 | <!--v:heat.resistor-draught-->Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (55,9 K / 125,1 K); gövdesi durgun havada 1/R_th'nin üçte birini yüzeyinden atar (Churchill ve Chu, 350 mm² üzerinde ışınımla 14 W/m²K), kalanını bacakları; 4 m/s'de yüzeyin h'si 94 W/m²K (Churchill ve Bernstein) | 0,46 | 0,50 | +0,04 | — | 0,35–0,8 |
-| <!--v:heat.resistor-prop-->10 Ω 2 W direnç (kendi AXIAL-800 gövdesi), 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,78…11,6 m/s; 1 | 9,76 m/s; 38,64 / 38,70 K | — | −0,1 % | v_i…2·v_i; ±3 % (durgun hava 73,40 K) |
+| <!--v:heat.resistor-prop-->10 Ω 2 W direnç (kendi AXIAL-800 gövdesi), 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,78…11,6 m/s; 1 | 9,76 m/s; 38,65 / 38,70 K | — | −0,1 % | v_i…2·v_i; ±3 % (durgun hava 73,40 K) |
 | <!--v:heat.cell-resistance-->2 Ω'a bağlı 18650 (lityum iyon, 25 °C'de 50 mΩ): direnci 0 °C'de / −10 °C'de / 45 °C'de, 25 °C'dekine göre (lityum iyon hücrelerin DC direnci: yaklaşık ×2, ×3–4 ve ×0,6–0,8) | ~2; 3–4; 0,6–0,8 | 2,21; 3,26; 0,62 | — | — | 1,8–2,6; 3,0–4,0; 0,55–0,8 |
 | <!--v:heat.cell-warms-->−10 °C'lik odada 7 A çeken 3 Ah'lik lityum iyon hücre, 5 dk: kendi ısınması / direncinin önceye oranı | ısınır; düşer | +15,2 K; 0,57 | — | — | > 5 K; < 0,8 |
 | <!--v:heat.cell-cutoff-->Aynı hücre, yükünün %15'i kalmış, 10 Ω'a: 25 °C'de / −10 °C'de (orada yükünün %82'sini verir, son %18'i tutulur) / yeniden 25 °C'ye ısınınca | verir; keser; verir | 3,587 V; 0,000 V; 3,587 V | — | — | > 3,4 V; < 0,1 V; > 3,4 V |
-| <!--v:heat.resistor-standin-->470 Ω ¼ W direnç 9 V pilde, gövdesi yer tutucu kutu (şekli bilinmiyor), 180 s: parçanın sıcaklığı, 25 °C + P·R_th (340 K/W) / dünyadaki gövdesininki | 90,2 °C; gövdeyle aynı | 89,8 / 89,8 °C | −0,3 K | −0,5 % | −10 / +3 %; gövde en çok 3 K altında |
+| <!--v:heat.resistor-standin-->470 Ω ¼ W direnç 9 V pilde, gövdesi yer tutucu kutu (şekli bilinmiyor), 180 s: parçanın sıcaklığı, 25 °C + P·R_th (340 K/W) / dünyadaki gövdesininki | 90,2 °C; gövdeyle aynı | 90,2 / 90,2 °C | 0 K | ≈0 % | −10 / +3 %; gövde en çok 3 K altında |
 | <!--v:heat.resistor-axial-->9 V pilde 470 Ω ¼ W direnç kendi AXIAL-400 gövdesinde (0,25 g, epoksi altında seramik 850 J/kgK), 180 s: 25 °C + P·R_th artışının payı (1 − e^(−180/72)) / dünyadaki gövdesi ona göre | %92; eşit | %92 (59,9 / 65,2 K); 59,9 K | — | +%0,1 | %88–96; −1 / +0,5 K |
 | <!--v:heat.fin-->Ucundan 100 °C'lik çelik bloğa tutturulan 150 × 3 × 3 mm alüminyum çubuk, durgun 20 °C hava, dengede: dokuz hücresinin taban yükselişine oranı / kanat profili cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 10,81 1/m, Lc = L + A/P | 1,000 … 0,412 | 1,000 … 0,414 | en çok 0,002 | — | ±0,02 |
 | <!--v:heat.8520-winding-->8520 motor itki standında 55 mm pervaneyle (1,51 A, 2,89 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 76,9 °C'de dengede | 28,9 K | 27,7 K | −1,1 K | −4 % | ±%20 |
@@ -424,7 +424,7 @@ Aralarındaki üçüncü plaka hepsini alır (`RadiationTests`). Parçalar aras�
 | <!--v:aero.past-stall-->Aynı tablo, stall'ın hemen ardı (11–25°, Re 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 nokta): kaldırmanın ayrılmış akışa düşüşü | örn. Re 3,6·10⁵: 12° 0,483, 14° 0,289, 20° 0,612 | 0,491 / 0,288 / 0,610 | ortalama sapma 0,022, en çok 0,073 | — | ortalama 0,04, en çok 0,12 |
 | <!--v:aero.fourbar-->Dört çubuk bağlantısı, 45° kol → yüzey | 20,70° | 20,69° | −0,01° | −0,05 % | ±0,5° |
 | <!--v:aero.flex-lift-->Esnek ama sert (12 mm çelik) kanadın kaldırması, aynı rijit kanada göre (15 m/s, 5°) | 6,130 N | 6,131 N | +0,001 N | +0,01 % | ±1 % |
-| <!--v:aero.flex-sag-->10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8,85 mm | 8,81 mm | −0,04 mm | −0,4 % | ±5 % |
+| <!--v:aero.flex-sag-->10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8,85 mm | 8,82 mm | −0,03 mm | −0,4 % | ±5 % |
 | <!--v:aero.rocket-cd-->Model roket Cd (OpenRocket sınıfı) | 0,5–0,7 | 0,64 | — | aralıkta | 0,4–0,8 |
 | <!--v:aero.plate-model-->Düşen plakanın yarı-durağan modeli, kendi katsayılarıyla (2005b: C_T 1,2, C_R π, A 1,4, B 1,0, μ 0,2), sonsuz şerit: I* = 1,1 / 1,4 | çırpınır / takla atar | ±87° / 4 s'de 16 tur | — | — | tanım |
 | <!--v:aero.plate-flutter-->Suda düşen alüminyum levha, 19 cm × 0,81 mm, eni kalınlığının 14 katı (Andersen ve ark. 2005a, tablo 1): ortalama yana / aşağı hız, dönüş | 19,8 / 9,0 cm/s, 6,8 rad/s | 21,1 / 8,0 cm/s, 9,2 rad/s | — | +6 % / −11 %, +35 % | hızlar ±%20, dönüş −%20…+%60 |
@@ -559,7 +559,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liquid.capillary-ptfe-->Aynısı PTFE kollarda | −1,13 mm | −0,52 mm | +0,61 mm | +54 % | ±1,2 mm |
 | <!--v:liquid.drop-swing-->%15 uzatılıp bırakılan 5 mm yarıçaplı ağırlıksız su damlası: salınım süresi (Rayleigh) | 92 ms | 68 ms | −24 ms | −26 % | yuvarlanır; 0,68–0,9 katı |
 | <!--v:liquid.source-flow-->1 L/min musluk: akarken penceresi (on katmanı) boyunca ölçülen debisi | 1,0000 L/min | 1,0001 L/min | +0,0001 L/min | +0,01 % | ±%10 |
-| <!--v:liq.pour-->Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %99 | — | — | > %60 |
+| <!--v:liq.pour-->Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %100 | — | — | > %60 |
 | <!--v:liq.dam-break-->Baraj yıkılması, cephe x/a (Martin ve Moyce 1952), T = 0,84 … 2,98 | 1,22 … 3,67 | 1,27 … 3,84 | — | +3,7 … +8,2 % | ±12 % |
 | <!--v:liq.surface-tension-->Sıcaklıkla yüzey gerilimi: su 0 / 20 / 50 / 80 / 100 °C'de (IAPWS); etil alkol 50 °C'de (Vázquez ve ark. 1995); çözücüde 80 °C'de tutulan su havuzu | 75,65 / 72,74 / 67,94 / 62,67 / 58,91 mN/m; 19,89 mN/m; ×0,8616 | %0,1 içinde; 19,80 mN/m; ×0,8617 | — | ≤ %0,1; −%0,4; +%0,01 | ±%0,2; ±%1; ±%1 |
 | Bardağın dibine bırakılan 20 mm çelik blok, sekiz dürtülmüş koşu: suyun en yükseği / en hızlı parçacık | bardakta (< 120 mm) | 74–99 mm / 2,7–9,8 m/s | — | — | < 120 mm / < 10 m/s |
@@ -697,8 +697,8 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.nucleo-morpho-->Nucleo-64 ST morpho: CN7 ile CN10'un dış sıraları arası (UM1724, Şekil 5) | 63,50 mm | 63,50 mm | 0 | — | birebir |
 | <!--v:el.uno-headers-->Uno R3 başlıkları deliklere göre: güç başlığının 1. pini, SCL ve D0 en yakın deliklerinden (UM1724'ün Uno uyumlu ölçüleri) | 13,97 / 3,56 / 2,54 mm | 13,97 / 3,56 / 2,54 mm | 0 | — | birebir |
 | <!--v:el.lm35-tmp36-->LM35 / TMP36 çıkışı, nesnesi 60 / −10 °C'de (veri sayfaları: 10 mV/°C; 500 mV + 10 mV/°C) | 599,7 / 400,3 mV | 600,0 / 400,0 mV | +0,3 / −0,3 mV | ≈0 | ±10 mV |
-| <!--v:el.ldr-led-->5 mm kırmızı LED (20 mA, 1,5 lm, 60° dağınık mercek) altında 3,6 cm'deki LDR, karanlık oda: I0/d² | 873 lx | 920 lx (zeminden yansıma dahil) | +47 lx | +5 % | ×0,4–×2,5 |
-| <!--v:el.buzzer-->Aktif buzzer'dan 10 cm'de ses basıncı (veri sayfası 85 dB) ve ön yükselteçsiz mikrofon modülünün çıkışı (28 mV/Pa): 2√2·p·S | 85,0 dB, 28,1 mV t-t | 85,0 dB, 28,2 mV t-t | 0 dB; +0,1 mV | ≈0 | 15–40 mV |
+| <!--v:el.ldr-led-->5 mm kırmızı LED (20 mA, 1,5 lm, 60° dağınık mercek) altında 4,3 cm'deki LDR, karanlık oda: I0/d² | 728 lx | 763 lx (zeminden yansıma dahil) | +36 lx | +5 % | ×0,4–×2,5 |
+| <!--v:el.buzzer-->Aktif buzzer'dan 10 cm'de ses basıncı (veri sayfası 85 dB) ve ön yükselteçsiz mikrofon modülünün çıkışı (28 mV/Pa): 2√2·p·S | 85,0 dB, 28,2 mV t-t | 85,0 dB, 28,2 mV t-t | 0 dB; 0 mV | ≈0 | 15–40 mV |
 
 **Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 

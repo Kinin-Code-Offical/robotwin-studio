@@ -98,7 +98,7 @@ namespace RobotTwin.CoreSim.Tests
             // a 32.768 kHz tuning fork at −10 and +60 °C: −0.034 ppm/K²·35² = −41.7 ppm, 3.6 s a day slow
             double day = TemperatureEffects.ClockError(ClockSource.TuningFork, -10) * 86400;
             _out.WriteLine($"tuning fork at −10 °C: {day:F2} s a day; AT-cut worst {worst * 1e6:F1} ppm; resonator at 80 °C {TemperatureEffects.ClockError(ClockSource.CeramicResonator, 80) * 100:F3} %");
-            ValidationRecord.Row("isi.tuning-fork", -0.034e-6 * 35 * 35 * 86400, day, "s/gün", 2, 1);
+            ValidationRecord.Row("isi.tuning-fork", -0.034e-6 * 35 * 35 * 86400, day, "s/gün", 2, 1, "s/day");
             Assert.InRange(day, -3.61, -3.59);
             Assert.Equal(day, TemperatureEffects.ClockError(ClockSource.TuningFork, 60) * 86400, 9);
         }

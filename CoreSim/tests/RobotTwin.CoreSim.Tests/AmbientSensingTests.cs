@@ -224,7 +224,12 @@ namespace RobotTwin.CoreSim.Tests
                 var w = new WorldDocument();
                 var bat = w.AddComponent(Lib, "bat-4aa", new WorldPose { X = -0.3 });
                 var mic = w.AddComponent(Lib, "sound-sensor", new WorldPose());
-                var buzzer = w.AddComponent(Lib, "buzzer-5v", new WorldPose { X = 0.1 });
+                var buzzer = w.AddComponent(Lib, "buzzer-5v", new WorldPose());
+                // 10 cm between the two bodies: a part's place is its first pin's
+                var bodies = new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, Lib);
+                Vec3 Middle(WorldObject o) => (bodies.GeometryOf(o).Min + bodies.GeometryOf(o).Max) * 0.5;
+                var apart = Middle(mic) + Vec3.UnitX * 0.1 - Middle(buzzer);
+                (buzzer.Pose.X, buzzer.Pose.Y, buzzer.Pose.Z) = (apart.X, apart.Y, Math.Max(0, apart.Z));
                 Power(w, bat, mic);
                 if (on) Power(w, bat, buzzer, "+", "-");
                 var r = Build(w);
@@ -236,7 +241,7 @@ namespace RobotTwin.CoreSim.Tests
                     lo = Math.Min(lo, v);
                     hi = Math.Max(hi, v);
                 });
-                double pa = r.Sensing.SoundPressureAt(r.Physics.PoseOf(mic.Id)!.Value.Position);
+                double pa = r.Sensing.SoundPressureAt(r.Physics.Scene.FindBody(mic.Id)!.Position);
                 _out.WriteLine($"buzzer {(on ? "on" : "off")}: {20 * Math.Log10(Math.Max(1e-9, pa) / 20e-6):F1} dB SPL at the mic, OUT {lo:F4}…{hi:F4} V ({(hi - lo) * 1000:F1} mV p-p)");
                 if (on)
                 {

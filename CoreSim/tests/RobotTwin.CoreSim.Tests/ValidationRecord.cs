@@ -57,13 +57,15 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// The usual row: theory, simulation, the absolute error and the relative one (in %), in <paramref name="unit"/> with
-        /// <paramref name="digits"/> decimals (the relative error with <paramref name="relDigits"/>).
+        /// <paramref name="digits"/> decimals (the relative error with <paramref name="relDigits"/>). A unit that is a word is
+        /// given in both languages (<paramref name="english"/>).
         /// </summary>
-        public static void Row(string id, double theory, double simulated, string unit, int digits, int relDigits = 2)
+        public static void Row(string id, double theory, double simulated, string unit, int digits, int relDigits = 2, string? english = null)
         {
             string f = "0." + new string('0', digits), rf = relDigits > 0 ? "+0." + new string('0', relDigits) : "+0";
             if (digits == 0) f = "0";
-            Cells(id, new Cell(theory, f, unit), new Cell(simulated, f, unit), new Cell(simulated - theory, "+" + f, unit),
+            Cell In(double value, string format) => english == null ? new Cell(value, format, unit) : Text("{0} " + unit, "{0} " + english, Num(value, format));
+            Cells(id, In(theory, f), In(simulated, f), In(simulated - theory, "+" + f),
                 new Cell(theory != 0 ? (simulated - theory) / Math.Abs(theory) * 100 : double.NaN, rf, "", true));
         }
 
