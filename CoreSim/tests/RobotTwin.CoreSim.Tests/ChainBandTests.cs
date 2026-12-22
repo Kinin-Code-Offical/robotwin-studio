@@ -89,5 +89,45 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{chains} chains, {asked} units");
             Assert.True(chains > 200 && asked > 3000, $"{chains} chains, {asked} units");
         }
+
+        /// <summary>
+        /// [uzun-kol] A kilogram at the end of a metre's thin rod, on a pin leant 30°. The pull along the pin is nearly all a turn, which the
+        /// pin's turning rows hold: solved one after the other they never settled, and a weight of 1 mm radius flew off, one of 2 mm slid
+        /// 0.3 mm. A joint that alone holds a body by such an arm is solved together, as joints in a chain are.
+        /// </summary>
+        [Theory]
+        [InlineData(0.001)]
+        [InlineData(0.002)]
+        [InlineData(0.01)]
+        [InlineData(0.05)]
+        [InlineData(0.1)]
+        [InlineData(0.3)]
+        public void AWeightOnALongRodStaysOnALeaningPin(double radius)
+        {
+            var scene = new PhysicsScene { GroundEnabled = false, AirDensity = 0 };
+            var pin = new Vec3(0, 0, 2);
+            var axis = new Vec3(0, Math.Cos(Math.PI / 6), Math.Sin(Math.PI / 6));
+            var down = new Vec3(0, 0, -1);
+            down = (down - axis * down.Dot(axis)).Normalized();
+            var hub = scene.AddBody(SceneBody.Box("top", new Vec3(0.02, 0.02, 0.02), 1, pin));
+            hub.IsStatic = true;
+            double lean = 0.3;
+            var rod = down * Math.Cos(lean) + axis.Cross(down) * Math.Sin(lean);
+            var weight = scene.AddBody(SceneBody.Sphere("weight", radius, 1, pin + rod));
+            weight.AngularDrag = 0;
+            scene.NoCollide.Add((hub, weight));
+            scene.AddJoint(JointKind.Hinge, hub, weight, pin, axis, "pin");
+            double off = 0, length = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                scene.Step(1e-3);
+                var at = weight.Position - pin;
+                off = Math.Max(off, Math.Abs(at.Dot(axis)));
+                length = Math.Max(length, Math.Abs(at.Length - 1));
+            }
+
+            _out.WriteLine($"{radius * 1000} mm radius: {off * 1e6:F3} µm along the pin, {length * 1e6:F3} µm in length, in 4 s");
+            Assert.True(off < 2e-6 && length < 1e-7, $"{off * 1e6} µm along, {length * 1e6} µm in length");
+        }
     }
 }

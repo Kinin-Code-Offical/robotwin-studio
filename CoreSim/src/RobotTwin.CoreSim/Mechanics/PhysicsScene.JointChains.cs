@@ -492,7 +492,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (int u in units)
             {
                 UnitBodies(u, out int p, out int c);
-                signature = (signature * 1000003 + u) * 1000003 + ((p + 2) * 65537 + c) * 4 + (Moves(p) ? 2 : 0) + (Moves(c) ? 1 : 0) + (UnderStack(p) || UnderStack(c) ? 131 : 0);
+                signature = (signature * 1000003 + u) * 1000003 + ((p + 2) * 65537 + c) * 4 + (Moves(p) ? 2 : 0) + (Moves(c) ? 1 : 0) + (UnderStack(p) || UnderStack(c) ? 131 : 0) + (LongArmed(u) ? 257 : 0);
             }
 
             if (signature == _jointChainSignature && _jointChainKnown)
@@ -578,7 +578,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     foreach (int k in component)
                     {
                         UnitBodies(units[k], out int p, out int c);
-                        under |= UnderStack(p) || UnderStack(c);
+                        under |= UnderStack(p) || UnderStack(c) || LongArmed(units[k]);
                     }
 
                     if (!under) continue;
@@ -676,6 +676,36 @@ namespace RobotTwin.CoreSim.Mechanics
                 ch.Count = 0;
             }
         }
+
+        /// <summary>
+        /// [uzun-kol] Whether a unit holds a body by an arm far longer than the body's radius of gyration (m·r²/I over
+        /// <see cref="LongArm"/>): a weight at the end of a thin rod. The pull at the anchor is then nearly all a turn, which the joint's
+        /// turning rows hold, and one after the other the two never settle: the joint is solved together though it is alone.
+        /// </summary>
+        private bool LongArmed(int u)
+        {
+            if (u >= 0)
+            {
+                ref var r = ref _rows[u];
+                return (r.LP.X != 0 || r.LP.Y != 0 || r.LP.Z != 0) && (Turns(r.P, r.AP, r.LP.Dot(r.LP)) || Turns(r.C, r.AC, r.LC.Dot(r.LC)));
+            }
+
+            if ((-u - 1) % 3 != 0) return false;   // a point once, not for each of its axes
+            ref var pt = ref _points[(-u - 1) / 3];
+            return Swings(pt.P, pt.RP) || Swings(pt.C, pt.RC);
+
+            bool Turns(int body, Vec3 a, double l) => Moves(body) && a.Dot(_state[body].InvI * a) > LongArm * l * _state[body].InvMass;
+
+            // over the three axes: whichever way the body lies
+            bool Swings(int body, Vec3 arm)
+            {
+                if (!Moves(body)) return false;
+                ref var inv = ref _state[body].InvI;
+                return arm.Dot(arm) * inv.Trace - arm.Dot(inv * arm) > 2 * LongArm * _state[body].InvMass;
+            }
+        }
+
+        private const double LongArm = 100;   // [uzun-kol] ten radii of gyration; under it a lone joint's rows settle to a few µm on their own
 
         private JointChain NextJointChain(int count, int band)
         {
