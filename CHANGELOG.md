@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Fans, pumps, heaters, Peltier modules, valves, solenoids, magnets, coils and speed controllers have their own models.** Each was drawn as a small connector; they are as large as the physics takes them, with their leads where the wires go [eyleyici-model]
+- **Threads and gear teeth are curved surfaces in STEP.** A screw thread, a gear's flank and a drawn curve were written as the flats of the mesh, thousands of faces each. They are found in the mesh, wherever it came from and however it lies, and each is one surface now: a plate with eight M6 threads is 694 faces and 3.6 MB instead of 15,750 and 16.6 MB, a helical gear 1.8 MB instead of 24.8. Measured by two independent kernels, threads come within 3e-6 of their formula's volume and gears within 4e-5; 1200 random parts and 120 plates of threaded holes were each one valid closed solid. Tests: `StepSweepTests`, `RealStepTests` [step-dis]
 - **The realistic picture stands on the world's own ground.** `render.frame` with `style: real` (`render.queue` too) drew a pale tiled floor under every world. The ground is its material now (concrete, boards, asphalt, carpet, tiles, grass, sand, ice, steel …), the same metre the world's scene lays, to the horizon when it is endless, with a track's tape and the patches of another material on it. A world without a floor material keeps the tiles, and flat pictures are as they were [zemin-render]
 
 ### Changed

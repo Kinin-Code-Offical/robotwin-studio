@@ -12,11 +12,13 @@ namespace RobotTwin.CoreSim.Formats
         Cylinder,
         Cone,
         Sphere,
-        Torus
+        Torus,
+        Extrusion,
+        Screw
     }
 
     /// <summary>[api-cad] A true surface under a patch of a mesh's faces: how far a point is off it and which way that grows.</summary>
-    internal sealed class StepSurface
+    internal sealed partial class StepSurface
     {
         public StepSurfaceKind Kind;
 
@@ -46,6 +48,10 @@ namespace RobotTwin.CoreSim.Formats
             var d = x - At;
             switch (Kind)
             {
+                case StepSurfaceKind.Extrusion:
+                case StepSurfaceKind.Screw:
+                    Swing(x, out double off, out _, out _, out _);
+                    return off;
                 case StepSurfaceKind.Plane: return d.Dot(Axis);
                 case StepSurfaceKind.Sphere: return d.Length - Radius;
                 default:
@@ -60,6 +66,10 @@ namespace RobotTwin.CoreSim.Formats
             var d = x - At;
             switch (Kind)
             {
+                case StepSurfaceKind.Extrusion:
+                case StepSurfaceKind.Screw:
+                    Swing(x, out _, out var gradient, out _, out _);
+                    return gradient;
                 case StepSurfaceKind.Plane: return Axis;
                 case StepSurfaceKind.Sphere: return d.Length < 1e-12 ? Vec3.UnitZ : d.Normalized();
                 default:
@@ -79,12 +89,59 @@ namespace RobotTwin.CoreSim.Formats
         public static bool Solve(IReadOnlyList<StepSurface> on, ref Vec3 x, double reach)
         {
             var from = x;
-            for (int pass = 0; pass < 30; pass++)
+            var apart = on.Distinct().ToList();
+            for (int pass = 0; pass < 30 && apart.Count <= 2; pass++)
+            {
+                // one surface or two: straight along their normals
+                double f0 = apart[0].Off(x), f1 = apart.Count > 1 ? apart[1].Off(x) : 0;
+                if (Math.Max(Math.Abs(f0), Math.Abs(f1)) < 1e-11) return true;
+                var g0 = apart[0].Gradient(x);
+                if (apart.Count == 1) x -= g0 * f0;
+                else
+                {
+                    var g1 = apart[1].Gradient(x);
+                    double c = g0.Dot(g1), det = 1 - c * c;
+                    if (det < 1e-10) x -= (g0 * f0 + g1 * f1) * 0.5;
+                    else x -= (g0 * (f0 - c * f1) + g1 * (f1 - c * f0)) * (1 / det);
+                }
+
+                if (!((x - from).Length <= reach)) return false;
+            }
+
+            // three or more with a screw among them: a thread runs out where its chamfer, its root and the end meet, almost along one another
+            for (int pass = 0; pass < 40 && apart.Count > 2 && apart.Any(s => s.Slide > 0); pass++)
+            {
+                double worst = 0, xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+                var b = Vec3.Zero;
+                foreach (var s in apart)
+                {
+                    double f = s.Off(x);
+                    var g = s.Gradient(x);
+                    worst = Math.Max(worst, Math.Abs(f));
+                    (xx, xy, xz) = (xx + g.X * g.X, xy + g.X * g.Y, xz + g.X * g.Z);
+                    (yy, yz, zz) = (yy + g.Y * g.Y, yz + g.Y * g.Z, zz + g.Z * g.Z);
+                    b += g * f;
+                }
+
+                if (worst < 1e-10) return true;
+                double keep = 1e-9 * (xx + yy + zz);
+                (xx, yy, zz) = (xx + keep, yy + keep, zz + keep);
+                double det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
+                var step = new Vec3(
+                    (b.X * (yy * zz - yz * yz) - xy * (b.Y * zz - yz * b.Z) + xz * (b.Y * yz - yy * b.Z)) / det,
+                    (xx * (b.Y * zz - yz * b.Z) - b.X * (xy * zz - yz * xz) + xz * (xy * b.Z - b.Y * xz)) / det,
+                    (xx * (yy * b.Z - b.Y * yz) - xy * (xy * b.Z - b.Y * xz) + b.X * (xy * yz - yy * xz)) / det);
+                x -= step;
+                if (!((x - from).Length <= reach)) return false;
+                if (step.Length < 1e-13) break;
+            }
+
+            for (int pass = 0; pass < 30 && apart.Count > 2; pass++)
             {
                 double worst = 0;
                 double a00 = 1e-13, a01 = 0, a02 = 0, a11 = 1e-13, a12 = 0, a22 = 1e-13;
                 var b = Vec3.Zero;
-                foreach (var s in on)
+                foreach (var s in apart)
                 {
                     double f = s.Off(x);
                     var g = s.Gradient(x);
@@ -116,9 +173,10 @@ namespace RobotTwin.CoreSim.Formats
     /// [api-cad] The true surfaces a mesh stands for. Faces in one plane are one face again; a run of narrow flats whose planes
     /// stand equally far from one axis is the cylinder they were cut from, flats that all pass through one point round an axis a
     /// cone, facets whose corners lie on one ball a sphere, and bands about one axis whose edges lie on a circle beside it a torus
-    /// (a rounded shoulder, a ball race). What fits none of them stays flat, as it is drawn.
+    /// (a rounded shoulder, a ball race). Threads, gears and curves drawn straight out are found in StepSweeps.cs. What fits none of
+    /// them stays flat, as it is drawn.
     /// </summary>
-    internal sealed class StepPatches
+    internal sealed partial class StepPatches
     {
         /// <summary>The widest turn between two flats of a round surface: a regular prism of fewer than sixteen sides is a prism.</summary>
         private const double WidestTurn = 22.6 * Math.PI / 180;
@@ -152,8 +210,13 @@ namespace RobotTwin.CoreSim.Formats
             PatchOf = new int[m.Faces.Count];
             FindPlanes();
             _final = Enumerable.Repeat(-1, _faces.Count).ToArray();
+            FindScrews();
+            FindRamps();
+            FindTwists();
             FindBalls();
             FindRound();
+            TakeSlivers();
+            FindExtrusions();
             for (int i = 0; i < _faces.Count; i++)
                 if (_final[i] < 0) _final[i] = Flat(i);
             Settle();
@@ -263,11 +326,62 @@ namespace RobotTwin.CoreSim.Formats
             FindBands();
             foreach (var (members, surface) in _bands)
                 foreach (int i in members) _final[i] = -1;   // free again: the bands that make a torus are taken as that
+            Rough();
             var used = new bool[_bands.Count];
             for (int i = 0; i < _bands.Count; i++)
                 if (!used[i]) Torus(i, used);
             for (int i = 0; i < _bands.Count; i++)
                 if (!used[i]) Take(_bands[i].Members, _bands[i].Surface);
+            Chords();
+        }
+
+        /// <summary>
+        /// Bands whose few flats are too thin to show their axis well (a chamfer a thread leaves slivers of) given to the one that
+        /// shows it, where they lie on that one.
+        /// </summary>
+        private void Rough()
+        {
+            for (int i = _bands.Count - 1; i >= 0; i--)
+            {
+                var s = _bands[i].Surface;
+                if (s.Kind == StepSurfaceKind.Sphere) continue;
+                int best = -1;
+                var its = new List<int>();
+                for (int j = 0; j < _bands.Count; j++)
+                {
+                    var t = _bands[j].Surface;
+                    double along = Math.Abs(t.Axis.Dot(s.Axis));
+                    if (j == i || t.Kind != s.Kind || t.Outward != s.Outward || _bands[j].Members.Count <= _bands[i].Members.Count || along < 0.99999 || along > 1 - 1e-12) continue;
+                    var on = _bands[i].Members.Where(k => Fits(k, t, 20 * _tol, out _)).ToList();
+                    if (on.Count > its.Count) (best, its) = (j, on);
+                }
+
+                if (2 * its.Count < _bands[i].Members.Count) continue;
+                _bands[best].Members.AddRange(its);   // what is left of it is a sliver of something else
+                _bands.RemoveAt(i);
+            }
+        }
+
+        /// <summary>
+        /// A cylinder cut into stretches of a chord or two (the lands between a pulley's teeth): too few to say what they are by
+        /// themselves, but as deep in the same cylinder as the chords of those that did.
+        /// </summary>
+        private void Chords()
+        {
+            foreach (var s in _made.OrderBy(k => k.Key).Select(k => Surfaces[k.Key]).Where(s => s.Kind == StepSurfaceKind.Cylinder && s.Sagitta > 0).Distinct().ToList())
+            {
+                double deep = s.Radius - s.Sagitta, tol = 20 * _tol;
+                var mine = new List<int>();
+                for (int i = 0; i < _faces.Count; i++)
+                {
+                    if (_final[i] >= 0 || Math.Abs(_normal[i].Dot(s.Axis)) > 1e-6) continue;
+                    double h = _d[i] - _normal[i].Dot(s.At);
+                    if (h > 0 != s.Outward || Math.Abs(Math.Abs(h) - deep) > tol) continue;
+                    if (_faces[i].SelectMany(f => _m.Faces[f]).All(v => s.Off(_m.Vertices[v]) is var off && off < tol && off > -s.Sagitta - tol)) mine.Add(i);
+                }
+
+                if (mine.Count > 0) Put(mine, s);
+            }
         }
 
         /// <summary>The bands beside this one, about the same axis and turning smoothly into it, whose edges all lie on one circle beside the axis.</summary>
@@ -353,7 +467,16 @@ namespace RobotTwin.CoreSim.Formats
                     {
                         if (Round(around[i], f1, around[j]) is not { } s) continue;
                         var members = Grow(f1, s);
-                        if (members.Count < 4 || !Holds(members, s)) continue;
+                        if (members.Count < 4) continue;
+                        if (!Holds(members, s))
+                        {
+                            // on a thread's chamfer a corner may stand a hair outside: the flats at it are taken with the slivers
+                            int all = members.Count;
+                            if (!_helices.Any(x => Math.Abs(Math.Abs(x.Axis.Dot(s.Axis)) - 1) < 1e-9 && Distance(x.At, s.At, s.Axis) < 50 * _tol)) continue;
+                            members.RemoveAll(m => !Holds(new List<int> { m }, s));
+                            if (members.Count < 4 || members.Count < 0.75 * all || !members.Contains(f1)) continue;
+                        }
+
                         foreach (int i1 in members) _final[i1] = 0;
                         _bands.Add((members, s));
                         found = true;
@@ -458,7 +581,18 @@ namespace RobotTwin.CoreSim.Formats
 
             if (widest > WidestTurn * 1.5)
             {
+                if (_helices.Any(x => Math.Abs(Math.Abs(x.Axis.Dot(s.Axis)) - 1) < 1e-9 && Distance(x.At, s.At, s.Axis) < 50 * _tol)) s = Known(s);
                 Put(members, s);
+                return;
+            }
+
+            // wound with a thread: parted where the thread's flanks are
+            if (_helices.FirstOrDefault(x => Math.Abs(Math.Abs(x.Axis.Dot(s.Axis)) - 1) < 1e-9 && Distance(x.At, s.At, s.Axis) < 50 * _tol) is { } h)
+            {
+                s = Known(s);
+                var half = members.ToLookup(i => Half(h, AngleRound(h, i)));
+                Put(half[true].ToList(), s);
+                Put(half[false].ToList(), s);
                 return;
             }
 
@@ -472,13 +606,27 @@ namespace RobotTwin.CoreSim.Formats
             Put(turned.Where(x => x.Angle >= middle).Select(x => x.Flat).ToList(), s);
         }
 
+        /// <summary>The surface itself when it was met before: a thread's crest is found in pieces, and they are one cylinder.</summary>
+        private StepSurface Known(StepSurface s) => _made.Keys.OrderBy(k => k).Select(k => Surfaces[k]).FirstOrDefault(x => x.Kind == s.Kind && x.Outward == s.Outward
+            && Math.Abs(Math.Abs(x.Axis.Dot(s.Axis)) - 1) < 1e-9 && Math.Abs(x.Radius - s.Radius) < 20 * _tol && Math.Abs(x.Half - s.Half) < 1e-5
+            && (s.Kind == StepSurfaceKind.Cylinder ? Distance(x.At, s.At, s.Axis) : (x.At - s.At).Length) < 50 * _tol) ?? s;
+
         private void Put(List<int> members, StepSurface s)
         {
-            if (members.Count == 0) return;
-            Surfaces.Add(s);
-            int id = Surfaces.Count - 1;
-            foreach (int i in members) _final[i] = id;
-            _made[id] = members;
+            // a face is one piece: a crest wound on a bar, or a bore a slot runs through, is as many as it hangs together in
+            var left = new HashSet<int>(members);
+            foreach (int first in members)
+            {
+                if (!left.Remove(first)) continue;
+                var piece = new List<int> { first };
+                for (int k = 0; k < piece.Count; k++)
+                    foreach (int j in _beside[piece[k]].Keys)
+                        if (left.Remove(j)) piece.Add(j);
+                Surfaces.Add(s);
+                int id = Surfaces.Count - 1;
+                foreach (int i in piece) _final[i] = id;
+                _made[id] = piece;
+            }
         }
 
         private void FindBalls()
