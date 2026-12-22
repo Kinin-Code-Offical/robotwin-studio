@@ -14,6 +14,7 @@ RobotWin Studio'yu kaynaktan derleyenler, betikleyenler ya da fiziğini genişle
 | [Derleme ve sürüm](DERLEME.md) | Kurulum paketlerini derlemek, kurulum seçenekleri, sürüm iş akışı |
 | [ESP32'nin iki çalışma modu](ESP32_MODLARI.md) | Hızlı simülasyon ve donanım uyumlu derleme; kendi Xtensa emülatörümüzün planı |
 | [Yol haritası](YOL_HARITASI.md) | Bir sonraki büyük sürüme kadar yapılacakların canlı listesi |
+| [0.15.10 incelemesi](INCELEME_0.15.md) | 0.8.0 bulgularının 0.15.10'da yeniden sınanması, iki arızalı örnek, 4 çekirdekteki hız gerilemesi ve API sağlamlığı |
 | [0.8.0 incelemesi](INCELEME_0.8.0.md) | Başsız testlerle doğrulanan hatalar, kod incelemesi, arayüz değerlendirmesi ve aşamalı yol haritası |
 | [Araçlar](ARACLAR.md) | .NET CLI, uygulamanın komut satırı kipleri, `build-installer.ps1`, dış derleyiciler |
 | [Sorun giderme](SORUN_GIDERME.md) | Kurulum, yazılım derleme, simülasyon ve derlemede sık sorunlar |

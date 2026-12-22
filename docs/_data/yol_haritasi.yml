@@ -14,7 +14,7 @@
 # dis: dış listedeki madde numarası.
 # baglanti: isteğe bağlı başka bir bağlantı (tam adres ya da sitenin içinden bir yol).
 
-guncelleme: 2026-12-14
+guncelleme: 2026-12-22
 asamalar:
 - id: s080
   surum: 0.8.0
@@ -6462,6 +6462,35 @@ asamalar:
     durum: bitti
     tarih: 2026-12-14
     not: '365:1 kütle oranında 3,7 mm ölçüldü (RandomLabArenaTests, uneven).'
+  - id: b1-scara
+    baslik: 'SCARA hücresi örneği her koşuda arızaya düşmesin'
+    ayrinti: 'Yolda çarpışma denetimi varsayılan uyarı kipinde de arıza yazıyor (WorldPhysics.Machines.cs:472), bu yüzden kol failed listesine giriyor ve --run 5 ile bitiyor. Ayrıca tutucunun almaya indiği blok 2–3 mm iç içe geçme olarak çarpışma sayılıyor. Aynı dünya 0.8.0''da arızasız koşuyordu.'
+    alan: PLC ve makineler
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b2-uretim-hatti
+    baslik: 'Üretim hattı örneği açılışta emniyete düşmesin'
+    ayrinti: 't = 0,05 s''de, ışık perdesi kesilmeden, kapı kapalı ve acil durdurmaya basılmadan "emniyet devresi açıldı" arızası; --run 5 ile bitiyor. Röle kapanana kadar kol beklemeli ya da açılıştaki bu durum arıza sayılmamalı.'
+    alan: PLC ve makineler
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b10-ornek-testi
+    baslik: 'Her yerleşik örnek CI''da arızasız koşsun'
+    ayrinti: '51 örneğin her biri birkaç saniye başsız koşup arıza vermediğini sınasın; kızaran tel gibi arızayı göstermek için yapılmış örnekler beklenen arızalarını bildirsin. B1 ve B2''yi gece CI''ı yakalamadı.'
+    alan: Test ve CI
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b9-inceleme-baglantilari
+    baslik: 'Yol haritasındaki inceleme bağlantıları doğru yere gitsin'
+    ayrinti: 'U ve D kimlikleri incelemede yoktu, "16" ve "11" yanlış metne gidiyordu, serbest metin kaynağı bağlantı gibi görünüyordu. Kimlikler incelemeye yazıldı, sayı kaynak başlığı arıyor, inceleme kimliği olmayan kaynak düz metin.'
+    alan: Belgeler
+    oncelik: P3
+    durum: bitti
+    tarih: 2026-12-22
+    baglanti: gelistirici/INCELEME_0.15.md
 - id: s016
   surum: '0.16'
   ad: 'Görüntü, hız ve canlı hasar'
@@ -7006,6 +7035,55 @@ asamalar:
     kim: Fizik oturumu
     durum: yapilacak
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
+  - id: b3-dort-cekirdek
+    baslik: '4 çekirdekteki hız gerilemesi'
+    ayrinti: 'Aynı makinede, sırayla ölçüldü (medyan RTF): araba 4,72 → 2,56, fabrika hücresi 2,98 → 1,71, servo kol 1,04 → 0,76 (0.8.0 → 0.15.10). Tek çekirdekte araba ve servo kol aynı hızda: kayıp çok çekirdekli eşgüdümde. Sürenin %76–79''u katı cisimlerde. Performans sabit bir referansa göre de izlensin.'
+    alan: Performans
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b4-uzun-ad
+    baslik: 'Uzun bir ad API''yi kilitlemesin'
+    ayrinti: '"Bunu mu demek istediniz?" önerisi (Json.cs:113) girdinin tamamıyla tam bir uzaklık matrisi kuruyor: 4 milyon karakterlik bir ad 5 s ve 1,3 GB, validation.list''te 400 bin karakter 24 s. Satır sınırı 32 milyon karakter. Uzunluğu çok farklı adlar karşılaştırılmasın, ad ve geri yazılan değer kısaltılsın.'
+    alan: API ve Headless
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b5-tur-denetimi
+    baslik: 'Kalan tür denetimi boşlukları'
+    ayrinti: 'render.frame, render.record, sensor.read, analysis.run, assembly.bolt ve analysis.trust''ın birkaç parametresi yanlış türü sessizce kabul ediyor; events.subscribe olmayan kodları kabul ediyor; çok uzun yol iç hata (-32603) veriyor; dizi dönen yöntemlerde tanınmayan parametre uyarısız.'
+    alan: API ve Headless
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b6-api-dili
+    baslik: 'API''de bir arıza tek dilde'
+    ayrinti: 'sim.status''un faults iletisi Türkçe, aynı arızanın olayı İngilizce; PLC hataları ve deney doğrulama ayrıntısı yalnız Türkçe. Kalıcı dil İngilizce, Türkçe metin ayrı bir alanda.'
+    alan: API ve Headless
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b7-asama-olcutu
+    baslik: 'Aşamanın durumu bitti ölçütüne bağlansın'
+    ayrinti: '0.13 bütün maddeleri bittiği için Bitti görünüyor, ama ölçütü (4 çekirdekte en az 2,5 kat) karşılanmıyor: araba 1,8, fabrika 1,7, servo kol 1,7 kat. Ölçütü taşıyan per-alt 0.16''ya taşındı. Ölçüt sınanmadan aşama bitti sayılmasın; madde taşınınca ölçüt de taşınsın.'
+    alan: Belgeler
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b8-cekirdek-sayisi
+    baslik: 'Sonuç çekirdek sayısından bağımsız olsun'
+    ayrinti: 'Aynı tohumla fabrika hücresinde vantuzun konumu 1 ve 4 çekirdek arasında 1,5·10⁻¹⁰ m farklı (araba ve servo kol aynı). Tekrarlanabilirlik aynı çekirdek sayısında var, makineler arasında yok. Altın izler tek ve çok işçiyle koşulsun.'
+    alan: Test ve CI
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b11-guncelleme-tarihi
+    baslik: 'Yol haritasının güncelleme tarihi kendiliğinden'
+    ayrinti: 'Sayfa 14 Aralık diyordu, liste 20 Aralık''ta değişti. Tarih listenin son commit''inden alınsın ya da derlemede denetlensin.'
+    alan: Belgeler
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
 - id: s017
   surum: '0.17'
   ad: 'RP2040 yonga emülatörü'

@@ -128,7 +128,15 @@
         s === 'suruyor' ? T.rm_running : s === 'kismen' ? T.rm_part : T.rm_todo) + '</span><span>' + esc(areaName(m.alan)) + '</span>';
       if (m.kim && s !== 'bitti') meta += '<span>' + esc(m.kim) + '</span>';
       if (en) meta += '<a href="' + esc(trpage) + '#madde-' + esc(m.id) + '" hreflang="tr">' + esc(T.rm_tr_details) + '</a>';
-      if (m.kaynak) meta += '<a href="' + esc(review) + '#:~:text=' + encodeURIComponent(String(m.kaynak).split(',')[0].trim()) + '">' + esc(T.rm_review) + ' ' + esc(m.kaynak) + '</a>';
+      if (m.kaynak) {
+        // a review id (H1, K35, U8, L2, D1) or a section (15.1; a bare "16" is its heading, "16.") links into the review;
+        // any other source (another session's finding) is said, not linked
+        var key = String(m.kaynak).split(',')[0].trim();
+        if (/^\d+$/.test(key)) key += '.';
+        if (/^([A-Z]\d+|\d+(\.\d+)*\.?)$/.test(key))
+          meta += '<a href="' + esc(review) + '#:~:text=' + encodeURIComponent(key) + '">' + esc(T.rm_review) + ' ' + esc(m.kaynak) + '</a>';
+        else meta += '<span>' + esc(m.kaynak) + '</span>';
+      }
       if (m.eski) meta += '<a href="' + esc(old) + '#:~:text=' + encodeURIComponent(m.eski).replace(/-/g, '%2D') + '">' + esc(T.rm_old) + '</a>';
       if (m.baglanti) {
         var b = String(m.baglanti);

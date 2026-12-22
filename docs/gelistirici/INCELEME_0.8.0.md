@@ -398,15 +398,15 @@ Ana ilke (ChatGPT'nin değerlendirmesiyle aynı): **RobotWin'in sorunu özellik 
 
 ### 3.1 Genel kabuk ve gezinme
 
-- **Yıkıcı onaylarda Enter "Sil"e basıyor** ✔ (P1). `Dialog.Show`'da ilk düğme her zaman birincil ve varsayılan. Diskten silme, çalışma alanı silme ve montaj kaldırma bu düzenle çağrılıyor. Tek düğmeli pencereler Esc ile kapanmıyor. Yıkıcı işlemlerde tehlike stili kullanılmalı, varsayılan Vazgeç olmalı.
-- **Sol gezinme ve kartlar klavye ve ekran okuyucuyla kullanılamıyor** (P1).
+- **Yıkıcı onaylarda Enter "Sil"e basıyor** ✔ (P1, U1). `Dialog.Show`'da ilk düğme her zaman birincil ve varsayılan. Diskten silme, çalışma alanı silme ve montaj kaldırma bu düzenle çağrılıyor. Tek düğmeli pencereler Esc ile kapanmıyor. Yıkıcı işlemlerde tehlike stili kullanılmalı, varsayılan Vazgeç olmalı.
+- **Sol gezinme ve kartlar klavye ve ekran okuyucuyla kullanılamıyor** (P1, U2).
     - Ray, örnek kartları, şablon satırları ve tema kutuları fareyle tıklanan `Border`/`Grid`'ler; odak alamıyorlar.
     - ~126 yalnız simgeli düğmeye karşılık uygulamada yalnız 2 `AutomationProperties` var.
     - Klavye denetimi (`KeyboardAudit`) bu öğeleri göremiyor.
     - `docs/ACCESSIBILITY.md` eskimiş ("yalnız Türkçe", "her zaman koyu tema").
-- **Otomatik arayüz ölçeği metni okunamaz kılıyor** (P1). Ölçek 1920×1032'ye göre hesaplanıyor ve 0,6'ya kadar iniyor. 1366×768'de ya da %150 Windows ölçeklemesinde gövde metni ~9 px'e düşüyor; pencereyi ekranın yarısına yaslamak her şeyi %60'a küçültüyor. Varsayılan olarak 1'in altına inilmemeli; küçültme isteğe bağlı olmalı.
+- **Otomatik arayüz ölçeği metni okunamaz kılıyor** (P1, U3). Ölçek 1920×1032'ye göre hesaplanıyor ve 0,6'ya kadar iniyor. 1366×768'de ya da %150 Windows ölçeklemesinde gövde metni ~9 px'e düşüyor; pencereyi ekranın yarısına yaslamak her şeyi %60'a küçültüyor. Varsayılan olarak 1'in altına inilmemeli; küçültme isteğe bağlı olmalı.
 - **Kısayol etiketleri dört yerde elle yazılmış** (P2): menü, komut paleti, ray ipuçları ve ana sayfa listesi. Kullanıcı tuşu değiştirince bunlar eski tuşu göstermeye devam ediyor. Etiketler tek kaynaktan (`Shortcuts` kaydı) okunmalı. Aynı tuşun çakıştığı yerler de var: Ctrl+B ray / PCB dolgu kaldırma / Model pah.
-- **Hatalar yalnız gizlenebilen durum çubuğunda** (P2). ~23 hata iletisi (otomatik kayıt dahil) yalnız durum çubuğuna yazılıyor. Durum çubuğu odak kipinde gizleniyor ve gizleme tercihi kaydedilmiyor. Hatalar için bildirim (toast) ve bildirim geçmişi olmalı.
+- **Hatalar yalnız gizlenebilen durum çubuğunda** (P2, U5). ~23 hata iletisi (otomatik kayıt dahil) yalnız durum çubuğuna yazılıyor. Durum çubuğu odak kipinde gizleniyor ve gizleme tercihi kaydedilmiyor. Hatalar için bildirim (toast) ve bildirim geçmişi olmalı.
 - **Ana sayfa** (ekran görüntüsünden):
     - Ana sayfa açıkken bile üstte boş bir "New Circuit" sekmesi duruyor.
     - Durum çubuğu ana sayfada "0 parts · 0 wires" gösteriyor.
@@ -418,7 +418,7 @@ Ana ilke (ChatGPT'nin değerlendirmesiyle aynı): **RobotWin'in sorunu özellik 
 
 ### 3.2 Dünya sayfası
 
-- **Arıza ve durum modeli dağınık** (P1, en önemli UX işi):
+- **Arıza ve durum modeli dağınık** (P1, U8, en önemli UX işi):
     - PLC STOP yalnız uyarı satırı olarak görünüyor. Sahnede işaret yok, duraklatma yok.
     - ESP32 durması, bekçi sıfırlaması ve düşük gerilim (brown-out) bilgi düzeyinde kaydediliyor.
     - Çözücü durunca durum satırı yazılmıyor ve düğme bozuk duruma "Devam" öneriyor.
@@ -426,7 +426,7 @@ Ana ilke (ChatGPT'nin değerlendirmesiyle aynı): **RobotWin'in sorunu özellik 
     - Olaylar listesinde önem rengi, süzgeç ve kendiliğinden kaydırma yok. Ekran görüntüsünde uzun iletiler kesiliyor ve "V+ fell / recovered" satırları listeyi dolduruyor.
 
     Önerilen: Çalıştır düğmesinin yanında kalıcı bir **durum merkezi**. Kaynak başına (kart, PLC, kablo, eklem, çözücü) tek bir arıza modeli, kalıcı rozet ve sayaç, her kaynak için ortak duraklatma politikası. Olay listesinde önem rengi, süzgeç, tekrarlayan olayların gruplanması ("×12") ve iletinin tamamını gösteren satır.
-- **Kart ve firmware durumu görünmüyor** (P1). Kodsuz kart da çalışıyormuş gibi görünüyor; eski derleme yalnız günlükte belirtiliyor. Her kart ve PLC için bir durum çipi olmalı (çalışıyor / kod yok / derleme hatası / durdu / STOP), derleme de Çalıştır'dan önce arka planda ilerleme göstererek yapılmalı.
+- **Kart ve firmware durumu görünmüyor** (P1, U9). Kodsuz kart da çalışıyormuş gibi görünüyor; eski derleme yalnız günlükte belirtiliyor. Her kart ve PLC için bir durum çipi olmalı (çalışıyor / kod yok / derleme hatası / durdu / STOP), derleme de Çalıştır'dan önce arka planda ilerleme göstererek yapılmalı.
 - **Denetçi düzenleme deneyimi** (P1). K16'daki yeniden kurma odağı kaybettiriyor. Ayrıca:
     - Sınırlar sessizce uygulanıyor: boyut en az 1 mm, duvar 0,3 mm, kanat 0,5 mm.
     - Geçersiz değer sessizce yok sayılıyor.
@@ -457,7 +457,7 @@ Ana ilke (ChatGPT'nin değerlendirmesiyle aynı): **RobotWin'in sorunu özellik 
 
 ### 3.3 Editörler (Devre, PCB, Kod, Model)
 
-- **Geri alma ne yaptığını söylemiyor ve Devre ile PCB tek yığını paylaşıyor** (P1). PCB'de Ctrl+Z sessizce bir şema düzenlemesini geri alabiliyor. Her adımın bir etiketi olmalı ("Geri al: R3 taşındı"), bir geçmiş listesi olmalı ve adımın hangi sayfadan geldiği görünmeli.
+- **Geri alma ne yaptığını söylemiyor ve Devre ile PCB tek yığını paylaşıyor** (P1, U13). PCB'de Ctrl+Z sessizce bir şema düzenlemesini geri alabiliyor. Her adımın bir etiketi olmalı ("Geri al: R3 taşındı"), bir geçmiş listesi olmalı ve adımın hangi sayfadan geldiği görünmeli.
 - **Gezinme editörden editöre değişiyor** (P2):
     - Tekerlek yakınlaştırması: Şema, PCB ve ayak izi kaydırma miktarını yok sayıyor (dokunmatik yüzeyde çok hızlı yakınlaşıyor); Model saygı gösteriyor.
     - Kaydırma: Şemada orta tuş ya da Space, PCB'de orta ya da sağ tuş, Modelde orta tuş ya da Alt+sol.
@@ -471,7 +471,7 @@ Ana ilke (ChatGPT'nin değerlendirmesiyle aynı): **RobotWin'in sorunu özellik 
     - "project" firmware'i derlenmemişse ileti teknik: "Could not find file '…\project'". Onun yerine "Bu kartın kodu derlenmemiş" denip "Derle" eylemi sunulmalı.
     - Eski derleme yalnız simülasyon günlüğünde belirtiliyor; Çalıştır düğmesinde rozet olmalı.
     - Derleme için İptal düğmesi yok.
-- **Merdiven (ladder) editörü RUN/STOP/FAULT göstermiyor** (P1, H1 ile bağlantılı). Arızalı PLC'nin kontakları son durumda donup canlıymış gibi görünüyor. Pencerede durum bandı, tarama sayısı ve "Yeniden başlat" düğmesi olmalı; RUN dışında kontaklar griye dönmeli.
+- **Merdiven (ladder) editörü RUN/STOP/FAULT göstermiyor** (P1, U16, H1 ile bağlantılı). Arızalı PLC'nin kontakları son durumda donup canlıymış gibi görünüyor. Pencerede durum bandı, tarama sayısı ve "Yeniden başlat" düğmesi olmalı; RUN dışında kontaklar griye dönmeli.
 
 ### 3.4 Kütüphane ve ayarlar
 
@@ -484,7 +484,7 @@ Ana ilke (ChatGPT'nin değerlendirmesiyle aynı): **RobotWin'in sorunu özellik 
 
 ### 3.5 Belgeler ile arayüz arasındaki farklar
 
-- **Dünya bölümü var olmayan bir düğmeyi anlatıyor.** "Özellik ekle ▾ / Add feature ▾" artık yok; düğmenin adı "Bileşen ekle / Add component" (`Pages/WorldPage.Features.cs:163`). Eski ad şuralarda geçiyor:
+- **Dünya bölümü var olmayan bir düğmeyi anlatıyor (D1).** "Özellik ekle ▾ / Add feature ▾" artık yok; düğmenin adı "Bileşen ekle / Add component" (`Pages/WorldPage.Features.cs:163`). Eski ad şuralarda geçiyor:
     - `docs/kullanim/07-dunya.md` satır 11, 134, 158, 441, 549, 568, 572, 634;
     - `docs/en/guide/07-world.md` aynı satırlar;
     - `11-yenilikler.md:276` ve `11-whats-new.md:273`.
@@ -599,7 +599,7 @@ Emniyet, güvenlik ve veri kaybı:
 - [ ] Erişilebilirlik: ray ve kartların düğmeye dönüşmesi, `AutomationProperties` adları, klavye denetiminin tıklanabilir öğeleri de kapsaması, `ACCESSIBILITY.md`'nin güncellenmesi; otomatik ölçeğin 1'in altına inmemesi.
 - [ ] Bildirim geçmişi (durum çubuğuna bağımlı olmayan hata gösterimi); ana sayfa boş durumları.
 - [ ] Rehberde kaldığı yerden devam, taşınabilir rehber kartı, elle adımların basit denetimi (K28, K29); modelleyicide başarısız/etkisiz özelliklerin işaretlenmesi (K33); açılış hatasında açılış ekranının kapanıp hata göstermesi (K34).
-- [ ] Sabit açıklama metinlerinin kaldırılması ve açıklama kuralı (10. bölüm); Devre, PCB ve Kod sayfalarının sadeleşmesi (11. bölüm).
+- [ ] Sabit açıklama metinlerinin kaldırılması ve açıklama kuralı (10. bölüm); Devre, PCB ve Kod sayfalarının sadeleşmesi (bölüm 11).
 - [ ] Çok kartlı proje: bir şemadan birden çok kart, kartlar arası kablo demeti ve konnektörler (9. bölüm, 2. adım).
 - [ ] Proje klasörü, robotun kendi belgesi, bir dünyada birden çok robot, eklemli parçanın dünyaya gitmesi, kopyalar yerine canlı bağlar, kullanıldığı yerler; sol ray yerine proje gezgini ve proje haritası (12. bölüm: L3–L6, L10, L11).
 - [ ] Büyük sınıfların aşamalı bölünmesi (aşağıda). Bu iş, arayüzü yeniden yazmak yerine yapılmalı.
@@ -783,7 +783,7 @@ Her parçanın bir **"Nerede?"** özelliği olsun:
 
 ## 10. Sabit açıklama metinleri
 
-Arayüzde sabit duran açıklama cümleleri çok. Kaba bir sayım (kaynakta, desenle):
+Arayüzde sabit duran açıklama cümleleri çok (U18). Kaba bir sayım (kaynakta, desenle):
 
 - 70 karakteri aşan 48 sabit metin;
 - 60 karakteri aşan 119 açıklama paragrafı (`Hint`, `Note`, `Help` gibi yardımcılarla), bunların 66'sı Dünya sayfasında.
