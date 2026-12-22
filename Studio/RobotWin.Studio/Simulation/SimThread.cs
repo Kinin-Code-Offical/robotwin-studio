@@ -451,6 +451,7 @@ namespace RobotWin.Studio.Simulation
             using (Hold())
             {
                 if (!Work.Contains(work)) Work.Add(work);
+                RunPriority.Running = true;
                 if (_thread == null)
                 {
                     // Normal priority, like the UI thread: on a computer with few cores a busy simulation must not starve it.
@@ -464,7 +465,11 @@ namespace RobotWin.Studio.Simulation
 
         public static void Remove(ISimThreadWork work)
         {
-            using (Hold()) Work.Remove(work);
+            using (Hold())
+            {
+                Work.Remove(work);
+                RunPriority.Running = Work.Count > 0;
+            }
         }
 
         /// <summary>A frame was drawn, a run resumed: catch up with the clock now rather than at the next timeout.</summary>
@@ -515,6 +520,7 @@ namespace RobotWin.Studio.Simulation
                     }
 
                     foreach (var (work, _) in errors) Work.Remove(work);
+                    if (errors.Count > 0) RunPriority.Running = Work.Count > 0;
                 }
                 finally
                 {

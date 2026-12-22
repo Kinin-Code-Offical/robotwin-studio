@@ -36,6 +36,8 @@ namespace RobotWin.Studio
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            Activated += (_, _) => Simulation.RunPriority.InFront = true;
+            Deactivated += (_, _) => Simulation.RunPriority.InFront = false;
             // [fmu-ayri] The app is its own FMU host: an FMU runs in a copy of it started with --fmu-sandbox, which serves it over
             // its standard streams as RobotWin.Headless does, and exits; no window, no profile, nothing else loaded
             if (e.Args.Contains("--fmu-sandbox") || e.Args.Contains("--script-sandbox"))
@@ -800,6 +802,7 @@ namespace RobotWin.Studio
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             window.Show();
+            Simulation.RunPriority.InFront = true;   // as in use: this window is off the screen
             Perf.Start();
             // [surus-olcum] ROBOTWIN_BENCH_DRIVE=1: the world's controllers driven through a cycle of eight simulated seconds (full
             // throttle, half throttle turning right, then left, then let go), so the running figures are a drive's, not a parked car's
