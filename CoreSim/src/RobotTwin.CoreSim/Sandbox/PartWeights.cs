@@ -33,7 +33,8 @@ namespace RobotTwin.CoreSim.Sandbox
             // radio and buses
             ["hc-05|"] = 3.5, ["can-transceiver|"] = 2, ["mcp2515-module|"] = 6,
             // small parts
-            ["button|"] = 0.3, ["buzzer|"] = 2, ["potentiometer|"] = 1.5, ["potentiometer|trimpot-10k"] = 0.8,
+            ["button|"] = 0.3, ["switch|"] = 5,                                     // (a miniature toggle)
+            ["buzzer|"] = 2, ["potentiometer|"] = 1.5, ["potentiometer|trimpot-10k"] = 0.8,
             ["terminal-2|"] = 1.5, ["terminal-3|"] = 2.2,
             ["header-2|"] = 0.4, ["header-3|"] = 0.6, ["header-4|"] = 0.8, ["header-5|"] = 1.0, ["header-6|"] = 1.2, ["header-8|"] = 1.6,
             ["fuse|polyfuse-500mA"] = 0.3,

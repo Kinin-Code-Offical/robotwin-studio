@@ -65,6 +65,13 @@ namespace RobotTwin.CoreSim.Automation
             return PinPlaces.OfComponent(o, pin, _library, body) ?? new Vec3((body.Min.X + body.Max.X) / 2, (body.Min.Y + body.Max.Y) / 2, body.Max.Z);
         }
 
+        /// <summary>
+        /// [tek-kutle] What an object weighs when it is given no weight of its own (kg): the one rule for a run without a window,
+        /// the app's bodies and its inspector. The app had two copies of it, and both weighed a tube as a full round bar and a
+        /// board as 0.8 g a part.
+        /// </summary>
+        public double MassOf(WorldObject o) => Sandbox.CellGeometry.MassOf(o) ?? GeometryOf(o).MassKg;
+
         public WorldBodyGeometry GeometryOf(WorldObject o)
         {
             if (ReadyParts.Geometry(o) is { } ready) return ready;   // ready props, wheels, casters: same shapes as in the app (a prop is its swept disc)
@@ -92,19 +99,38 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                 case WorldObjectKind.Board:
-                    var board = _world.FindDesign(o.DesignId)?.Package.Schematic.Board;
-                    double w = board != null && board.Width > 0 ? board.Width * 1e-3 : 0.0686;
-                    double h = board != null && board.Height > 0 ? board.Height * 1e-3 : 0.0533;
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-w / 2, -h / 2, 0), Max = new Vec3(w / 2, h / 2, 0.012),
-                        MassKg = w * h * 0.0016 * 1850 + 0.012
-                    };
+                    if (!_boards.TryGetValue(o.Id, out var board)) _boards[o.Id] = board = BoardGeometry(o);
+                    return new WorldBodyGeometry { Min = board.Min, Max = board.Max, MassKg = board.Mass };
                 case WorldObjectKind.Component:
-                    return ComponentGeometry(o);
+                    return WithKnob(o, ComponentGeometry(o));
                 default:
                     return Box(0.02, 0.02, 0.01, 0.01);
             }
+        }
+
+        private readonly Dictionary<string, (Vec3 Min, Vec3 Max, double Mass)> _boards = new Dictionary<string, (Vec3, Vec3, double)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [kart-kutle] A design's board as it is built: its layout's outline (laid out here when it has none yet), as high as its
+        /// tallest part, its laminate and every part on it weighed. It was 12 mm high and 12 g over its laminate whatever it
+        /// carried, and one not laid out had an Uno's outline.
+        /// </summary>
+        private (Vec3 Min, Vec3 Max, double Mass) BoardGeometry(WorldObject o)
+        {
+            var design = _world.FindDesign(o.DesignId)?.Package.Schematic;
+            var board = design == null ? null : PinPlaces.BoardOf(design, _library);
+            double w = board != null && board.Width > 0 ? board.Width * 1e-3 : 0.0686, h = board != null && board.Height > 0 ? board.Height * 1e-3 : 0.0533;
+            const double laminate = PinPlaces.BoardThickness * 1e-3;
+            double mass = w * h * laminate * MaterialDensity.Fr4;
+            foreach (var on in board?.Components ?? new List<Pcb.BoardComponent>())
+            {
+                if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;   // only its wires are on the board (a battery beside it)
+                if (design!.FindPart(on.RefDes) is not { } part) continue;
+                var body = ComponentGeometry(new WorldObject { Kind = WorldObjectKind.Component, PartId = part.PartId, PresetId = part.PresetId, Parameters = new Dictionary<string, string>(part.Parameters) });
+                mass += body.Assumed && !body.Weighed ? 0.0008 : body.MassKg;   // (a part no one has weighed: under a gram, as most on a board)
+            }
+
+            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, PinPlaces.BoardHeight(board) * 1e-3), mass);
         }
 
         /// <summary>
@@ -160,6 +186,10 @@ namespace RobotTwin.CoreSim.Automation
                 case "SOLENOID-B12": return Standing(0.0102, 0.008, 0.016, 8.5, 600);
                 case "ELECTROMAGNET-20": return Standing(0.020, 0.020, 0.015, 30.0, 600);
                 case "ELECTROMAGNET-25": return Standing(0.025, 0.025, 0.020, 60.0, 600);
+                case var _ when fp.StartsWith("ELECTROMAGNET-", StringComparison.Ordinal) && double.TryParse(fp.Substring(14), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double across) && across > 0:
+                    // any other size: its cup four fifths as high as it is wide, a steel and copper body of 6.3 g/cm³ with its potting
+                    across *= 1e-3;
+                    return Standing(across, across, 0.8 * across, Math.PI / 4 * across * across * 0.8 * across * 6.3e6, 600);
                 // [cf-aktuator] a small pump: its motor and impeller in a 40 × 30 × 35 mm plastic housing
                 case "PUMP": return Standing(0.040, 0.030, 0.035, 50.0, 1200);
                 case "FAN-4010": return Standing(0.040, 0.040, 0.010, 9.0, Pbt);
@@ -215,13 +245,11 @@ namespace RobotTwin.CoreSim.Automation
                         Min = new Vec3(-o.SizeX / 2, -o.SizeX / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeX / 2, o.SizeX),
                         Shape = "sphere", MassKg = Math.Max(1e-4, Sandbox.WorldPhysics.BodyVolume(o) * density)
                     };
-                case "wing" when o.Parameters.TryGetValue("symmetric", out var sym) && string.Equals(sym, "false", StringComparison.OrdinalIgnoreCase):
-                    // [gas] a single panel (fin) stands on its root: span along its z, thickness across y.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-o.SizeX / 2, -o.SizeZ / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeZ / 2, o.SizeY),
-                        MassKg = Math.Max(1e-4, o.SizeX * o.SizeY * o.SizeZ * density)
-                    };
+                case "wing":   // [kanat-govde] a wing's own solid: its dihedral, sweep and taper; a fin stands on its root, its span along z
+                {
+                    var bounds = Sandbox.WingShape.Mesh(o).Bounds;
+                    return new WorldBodyGeometry { Min = bounds.Min, Max = bounds.Max, MassKg = Math.Max(1e-4, Sandbox.WingShape.Volume(o) * density) };
+                }
                 default:
                     return new WorldBodyGeometry
                     {
@@ -242,17 +270,7 @@ namespace RobotTwin.CoreSim.Automation
             o.Parameters.TryGetValue("model", out var modelParam);
             string model = ((modelParam ?? string.Empty) + " " + preset).ToUpperInvariant();
             var def = o.PartId != null ? _library.Find(o.PartId) : null;
-            if (part == "coil")
-            {
-                // [em-induksiyon] a winding standing on its end, hollow (Sandbox/WorldPhysics.Induction.cs): its copper and a PLA bobbin
-                var (outer, wall, length, copper) = Sandbox.WorldPhysics.CoilBody(o);
-                double bobbin = Math.PI * outer * 1e-3 * length * 1240;
-                return new WorldBodyGeometry
-                {
-                    Min = new Vec3(-outer / 2, -outer / 2, 0), Max = new Vec3(outer / 2, outer / 2, length),
-                    Shape = "cylinder-z", MassKg = Math.Max(1e-3, copper + bobbin)
-                };
-            }
+            if (part == "coil") return Sandbox.WorldPhysics.CoilGeometry(o);   // [em-induksiyon] hollow, standing on its end
 
             if (part == "dc-motor" || def?.Id == "dc-motor")
             {
@@ -378,13 +396,14 @@ namespace RobotTwin.CoreSim.Automation
             if (part.Contains("servo") || def?.Id == "servo")
             {
                 bool big = model.Contains("MG996") || model.Contains("DS3218");
-                double k = big ? 1.75 : 1.0;
                 return new WorldBodyGeometry
                 {
-                    Min = new Vec3(-0.0114 * k, -0.0061 * k, 0), Max = new Vec3(0.0114 * k, 0.0061 * k, 0.0227 * k), MassKg = big ? 0.055 : 0.009,
+                    // [ekransiz-govde] with its mounting ears and its gear tower, as the app's model has it
+                    Min = big ? new Vec3(-0.027, -0.00985, 0) : new Vec3(-0.0158, -0.006, 0), Max = big ? new Vec3(0.027, 0.00985, 0.0395) : new Vec3(0.0155, 0.006, 0.02718),
+                    MassKg = big ? 0.055 : 0.009,
                     // [kilit] an SG90's horn where the app's model has it (5.3 mm off the middle, 32.58 mm up): 0.1 mm beside it, a
                     // hinge drawn for an arm on the app's horn locked headless where it turned in the app
-                    PortName = "horn", PortPivot = big ? new Vec3(-0.0054 * k, 0, 0.031 * k) : new Vec3(-0.0053, 0, 0.03258), PortAxis = Vec3.UnitZ
+                    PortName = "horn", PortPivot = big ? new Vec3(-0.0104, 0, 0.0455) : new Vec3(-0.0053, 0, 0.03258), PortAxis = Vec3.UnitZ
                 };
             }
 
@@ -404,12 +423,12 @@ namespace RobotTwin.CoreSim.Automation
             if (def != null ? def.Symbol == SymbolKind.Battery : id.Contains("bat"))   // (a BAT54 diode is no battery)
             {
                 if (id.Contains("4aa")) return Box(0.0575, 0.0616, 0.0155, 0.11);
-                if (id.Contains("2s-usbc")) return Box(0.072, 0.039, 0.019, 0.1);   // [usbc] 2×18650 pack with its charge board
-                if (id.Contains("18650")) return Box(0.0704, 0.0186, 0.0186, 0.047);   // lying cell (+ USB-C cap)
+                if (id.Contains("2s-usbc")) return Box(0.0649, 0.0374, 0.0186, 0.1);   // [usbc] 2×18650 pack with its charge board
+                if (id.Contains("18650")) return Box(0.0649, 0.0186, 0.0186, 0.047);   // lying cell
                 if (id.Contains("aa-usbc")) return Box(0.0513, 0.0145, 0.0145, 0.022);
                 if (id.Contains("2aa")) return Box(0.058, 0.031, 0.016, 0.055);
                 if (id.Contains("9v")) return Box(0.0264, 0.0176, 0.0464, 0.045);   // stands on its end, like the 3D model
-                if (id.Contains("1s")) return Box(0.045, 0.02, 0.008, 0.009);
+                if (id.Contains("1s")) return Box(0.040, 0.019, 0.007, 0.009);
                 if (id.Contains("lipo"))
                 {
                     // Same rule as the 3D model: a 2S 2200 mAh pack is 105 × 34 × 16 mm, smaller packs scale with capacity × cells.
@@ -422,7 +441,7 @@ namespace RobotTwin.CoreSim.Automation
                 // [ekransiz-govde] these all were one 50 × 30 × 15 mm, 50 g pack, a 2.4 kg lead-acid battery and a 3 g coin cell
                 // alike; weights from the makers' sheets
                 if (id.Contains("sla")) return Box(0.151, 0.065, 0.089, 2.4);   // 12 V 7 Ah sealed lead-acid
-                if (id.Contains("lifepo4")) return new WorldBodyGeometry { Min = new Vec3(-0.036, -0.0649, -0.0003), Max = new Vec3(0.036, 0.0649, 0.032), MassKg = 0.60 };   // four 32700 cells side by side
+                if (id.Contains("lifepo4")) return new WorldBodyGeometry { Min = new Vec3(-0.03485, -0.0643, 0), Max = new Vec3(0.03485, 0.0643, 0.032), MassKg = 0.60 };   // four 32700 cells side by side
                 if (id.Contains("cr2032")) return new WorldBodyGeometry { Min = new Vec3(-0.010, -0.010, 0), Max = new Vec3(0.010, 0.010, 0.0032), MassKg = 0.003, Shape = "cylinder-z" };
                 if (id.Contains("4nimh")) return Box(0.0575, 0.0616, 0.0155, 0.12);   // four AA cells in their holder
                 if (id == "battery" || id == "bat-aa") return Box(0.0502, 0.0145, 0.0145, 0.023);   // one AA cell lying
@@ -430,6 +449,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (def?.Id == "esc") return Box(0.030, 0.016, 0.006, 0.008);   // [esc] 20 A ESC, shrink-wrapped
+            if (AroundTheDesk(def?.Id, id) is { } desk) return desk;
             if (def?.Symbol == SymbolKind.Board)
             {
                 // Real board outlines, in the 3D model's frame (origin at the pin-1 corner): a Nano is not an Uno.
@@ -462,6 +482,41 @@ namespace RobotTwin.CoreSim.Automation
             standIn.Assumed = true;   // [badges] no package of its own: its size is its model's where the app has one, its heat its datasheet's
             if (Sandbox.PartWeights.Of(o) is double weight) (standIn.MassKg, standIn.Weighed) = (weight, true);
             return standIn;
+        }
+
+        /// <summary>[pot-mil] The shaft, screw or lever a hand turns, where the app's model of the part has it.</summary>
+        private static WorldBodyGeometry WithKnob(WorldObject o, WorldBodyGeometry g)
+        {
+            (string Name, Vec3 At, Vec3 Axis)? turns = o.PartId?.ToLowerInvariant() switch
+            {
+                "potentiometer" when string.Equals(o.PresetId, "trimpot-10k", StringComparison.OrdinalIgnoreCase) => ("screw", new Vec3(-0.51, 0, 10.6), Vec3.UnitZ),
+                "potentiometer" => ("knob", new Vec3(2.5, 4.4, 21.5), Vec3.UnitZ),
+                "sensor-module" when string.Equals(o.PresetId, "joystick-axis", StringComparison.OrdinalIgnoreCase) => ("stick", new Vec3(17.0, -2.5, 13.1), Vec3.UnitY),
+                _ => null
+            };
+            if (turns is { } t && g.PortName == null) (g.PortName, g.PortPivot, g.PortAxis) = (t.Name, t.At * 1e-3, t.Axis);
+            return g;
+        }
+
+        /// <summary>
+        /// [ekransiz-govde] What a board talks to from beside it, as large as the app's models are and with the weight such a thing
+        /// has: a controller, a laptop, a router and a remote were all 30 × 20 × 12 mm and 10 g.
+        /// </summary>
+        private static WorldBodyGeometry? AroundTheDesk(string? part, string id)
+        {
+            static WorldBodyGeometry Around(double x0, double y0, double x1, double y1, double z, double mass) =>
+                new WorldBodyGeometry { Min = new Vec3(x0, y0, 0) * 1e-3, Max = new Vec3(x1, y1, z) * 1e-3, MassKg = mass };
+            return part switch
+            {
+                // a DualSense weighs 280 g, a DualShock 4 210 g, an Xbox controller 287 g with its cells
+                Design.WirelessParts.GamepadId => Around(-75, -52, 75, 32, 38.4, id.Contains("shock") ? 0.210 : id.Contains("xbox") ? 0.287 : 0.280),
+                Design.WirelessParts.UsbHostId => Around(-150, -103, 152, 107, 215, 1.4),   // a 13" laptop, its screen up
+                Design.WirelessParts.RouterId => Around(-90, -60, 90, 65, 180, 0.30),
+                Design.WirelessParts.NetServerId => Around(-110, -82, 110, 82, 48, 1.5),
+                Design.WirelessParts.BeaconId => Around(-15, -15, 15, 15, 7, 0.009),
+                Design.WirelessParts.IrRemoteId => Around(-70, -20, 73, 20, 20, 0.060),
+                _ => null
+            };
         }
 
         /// <summary>

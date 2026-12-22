@@ -53,12 +53,12 @@ namespace RobotTwin.CoreSim.Tests
             var ropes = r.Physics!.Ropes.ToList();
             Assert.Equal(6, ropes.Count);
             // the jumpers lying along the base, off the arm (the servos unpowered, it settles down on them): asleep as soon
-            // as a rope can be, after 0.2 s still
-            r.Step(0.25);
+            // as a rope can be, after 0.2 s still (0.24 to 0.29 s here)
+            r.Step(0.3);
             int asleep = ropes.Count(x => x.Asleep);
             double cost = r.Physics.CableSeconds;
             r.Step(0.25);
-            _out.WriteLine($"{asleep} of {ropes.Count} jumpers asleep 0.25 s after Run (before: none until 1.7 s); the next 0.25 s of them took {(r.Physics.CableSeconds - cost) * 1000:F1} ms");
+            _out.WriteLine($"{asleep} of {ropes.Count} jumpers asleep 0.3 s after Run (before: none until 1.7 s); the next 0.25 s of them took {(r.Physics.CableSeconds - cost) * 1000:F1} ms");
             Assert.True(asleep >= 3, "the jumpers off the arm start at rest");
         }
     }

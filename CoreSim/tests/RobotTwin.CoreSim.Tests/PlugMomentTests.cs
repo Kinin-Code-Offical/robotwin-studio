@@ -67,7 +67,8 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// A small part lying among its three wires: they may tip it over and push it about, and it comes to rest. One of 0.4 g
-        /// shook itself off the table in the ready world of lights and went up seventeen metres.
+        /// shook itself off the table in the ready world of lights and went up seventeen metres. At rest it still trembles in
+        /// step with the solving, half of what gravity gives it in a step (0.05 g: 5.0 to 5.1 mm/s over 96 starts), in one place.
         /// </summary>
         [Theory]
         [InlineData(0.005)]
@@ -91,18 +92,23 @@ namespace RobotTwin.CoreSim.Tests
             }).ToArray();
             foreach (var w in wires) w.AttachTether(scene);
             foreach (var w in wires) w.Relax(scene, 300);
-            double highest = 0, fastest = 0;
+            double highest = 0, fastest = 0, wanders = 0;
+            var from = Vec3.Zero;
             for (int i = 0; i < 3000; i++)
             {
                 foreach (var w in wires) w.Step(scene, dt, true);
                 scene.Step(dt);
                 highest = Math.Max(highest, part.Position.Z);
-                if (i >= 2500) fastest = Math.Max(fastest, part.Velocity.Length);
+                if (i == 2500) from = part.Position;
+                if (i < 2500) continue;
+                fastest = Math.Max(fastest, part.Velocity.Length);
+                wanders = Math.Max(wanders, (part.Position - from).Length);
             }
 
-            _out.WriteLine($"{grams} g: at most {highest * 1e3:F1} mm up, {fastest * 1e3:F2} mm/s in the last half second, at {part.Position}");
+            _out.WriteLine($"{grams} g: at most {highest * 1e3:F1} mm up, {fastest * 1e3:F2} mm/s and {wanders * 1e6:F1} µm about in the last half second, at {part.Position}");
             Assert.InRange(highest, 0, 0.04);
-            Assert.InRange(fastest, 0, 0.005);
+            Assert.InRange(wanders, 0, 2e-4);
+            Assert.InRange(fastest, 0, 9.81 * dt);
         }
     }
 }

@@ -111,6 +111,7 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[cf-parca-boyutu] Its body's specific heat as its package gives it (J/kg·K), NaN for its material's.</summary>
             public double SpecificHeat = double.NaN;
             public SceneJoint? RotorJoint;
+            public KnobShaft? Knob;   // [pot-mil] (Sandbox/WorldPhysics.Knobs.cs)
             public double MotorStood;   // [rotor-satir] where the motor's model stood (rad/s at the shaft) when the bodies' step was set going
             public string? PortName;
             public Servo? Servo;
@@ -310,12 +311,16 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void AddObject(WorldObject o, WorldBodyGeometry g)
         {
+            if (IsCoil(o)) g = CoilGeometry(o);   // [sargi-govde] whatever its model is drawn as, a winding has its bore
             var size = g.Max - g.Min;
             size = new Vec3(Math.Max(size.X, 0.002), Math.Max(size.Y, 0.002), Math.Max(size.Z, 0.001));
             size = SaneSize(o, size);   // [robust] not a number, or larger than a part can be (Sandbox/WorldPhysics.Inputs.cs)
             var centre = (g.Min + g.Max) * 0.5;
             if (!Finite(centre)) centre = Vec3.Zero;
             double mass = SaneMass(o, size, g.MassKg);
+            // a hub heavy enough not to starve the joint solver between a motor and a wheel; [pot-mil] a knob is part of its part
+            double hub = 0.01;
+            if (KnobShaft.Is(g.PortName)) mass -= hub = 0.3 * mass;
             string material = MaterialOf(o).Surface;
             var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
@@ -330,6 +335,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     break;
                 case var _ when IsHinged(o):   // [canli-mentese] pieces joined by living hinges: the first here, the rest below
                     body = HingeRoot(o, size, centre, mass, material, it);
+                    break;
+                case var _ when IsWing(o):   // [kanat-govde] its own solid, a panel each side
+                    body = WingBody(o, mass, material);
+                    it.Centre = body.ModelOffset;
                     break;
                 case "omni-y" or "mecanum-y" or "caster" or "prop-z":   // [objs]
                     body = ReadyBody(o, g, size, mass, it);
@@ -373,7 +382,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             if (CollisionShapeOf(o) == "none") body.Collides = false;   // [carpisma-sekli] it meets nothing: carried by what holds it
             if (g.Shape is "cylinder-z" or "cylinder-x" or "cylinder-y" && Param(o, "tube.wall", 0) > 0) _bores[o.Id] = MakeTube(body, Param(o, "tube.wall", 0), Param(o, "tube.bottom", 0));   // [tube]
-            else if (g.Shape == "cylinder-z" && string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase)) _bores[o.Id] = MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore
+            else if (IsCoil(o)) _bores[o.Id] = MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore
 
             if (g.SensorOrigin is { } so && _circuit?.ComponentRef(o.Id) is { } sref)
             {
@@ -440,8 +449,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var axis = q.Rotate(g.PortAxis).Normalized();
                 var pivot = o.Pose.ToWorld(g.PortPivot);
-                // A hub heavy enough not to starve the joint solver between a motor and a wheel.
-                var rotor = SceneBody.Cylinder(o.Id + ":" + g.PortName, 0.006, 0.006, 0.01, pivot, "abs");
+                var rotor = SceneBody.Cylinder(o.Id + ":" + g.PortName, 0.006, 0.006, hub, pivot, "abs");
                 rotor.Orientation = FromTo(Vec3.UnitZ, axis);
                 Scene.AddBody(rotor);
                 var hinge = Scene.AddJoint(JointKind.Hinge, body, rotor, pivot, axis, o.Id + ":" + g.PortName);
@@ -467,6 +475,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     else if (d is DcMotor m && it.RotorJoint != null)
                     {
                         it.Motor = m;
+                    }
+                    else if (it.RotorJoint != null && KnobShaft.Of(it.PortName, d) is { } knob)
+                    {
+                        it.Knob = knob;   // [pot-mil]
+                        knob.Hold(it.RotorJoint);
                     }
                     else if (d is StepperMotor st && it.RotorJoint != null)
                     {
@@ -953,6 +966,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     it.RotorJoint.MotorTorque = st.Torque + st.DetentAt(it.RotorJoint.Angle);
                     it.RotorJoint.Friction = st.CoulombFriction;
                 }
+                else if (it.Knob != null)
+                {
+                    it.Knob.Hold(it.RotorJoint);   // [pot-mil]
+                }
                 else
                 {
                     it.RotorJoint.Drive = JointDrive.None;
@@ -980,6 +997,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 else if (it.Stepper != null)
                 {
                     it.Stepper.Drive(it.RotorJoint.Angle, it.RotorJoint.Speed);   // [stepper] where the rotor body is now
+                }
+                else
+                {
+                    it.Knob?.Follow(it.RotorJoint);   // [pot-mil] the wiper goes with its shaft
                 }
             }
         }

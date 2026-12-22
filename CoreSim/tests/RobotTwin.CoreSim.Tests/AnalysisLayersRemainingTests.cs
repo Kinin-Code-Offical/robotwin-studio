@@ -143,7 +143,8 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// A straight, untwisted, symmetric wing thrown forward: its centre of lift is on its quarter chord, halfway along its span
-        /// (every strip lifts alike), and the layer draws it as a cross with its lift's arrow.
+        /// (every strip lifts alike), and the layer draws it as a cross with its lift's arrow. Looked at just after the throw:
+        /// on its own its section's moment soon pitches it nose down and over, as a wing without a tail does.
         /// </summary>
         [Fact]
         public void AStraightWingLiftsAtItsQuarterChordMidSpan()
@@ -155,7 +156,7 @@ namespace RobotTwin.CoreSim.Tests
             w.Parameters["launch"] = "12";   // thrown forward along its +x
             string wing = w.Id;
             Ok(s, "world.load", new JsonObject { ["world_json"] = doc.ToJson(), ["firmware"] = false }.ToJsonString());
-            Ok(s, "analysis.run", "{\"seconds\":0.2,\"accuracy\":\"fast\",\"rate\":50}");
+            Ok(s, "analysis.run", "{\"seconds\":0.04,\"accuracy\":\"fast\",\"rate\":50}");
             var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-wing-" + Guid.NewGuid().ToString("N") + ".json");
             Ok(s, "analysis.data", "{\"path\":" + JsonValue.Create(path)!.ToJsonString() + ",\"level\":\"summary\",\"channels\":[\"aero/" + wing + "/col-\",\"aero/" + wing + "/lift\"]}");
             var columns = JsonNode.Parse(System.IO.File.ReadAllText(path))!["columns"]!.AsObject();
@@ -166,7 +167,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0.01 / 2, Final("col-z"), 9);
             Assert.True(Final("lift") > 0, "thrown forward nose up, it lifts");
 
-            var frame = Ok(s, "analysis.frame", "{\"time\":0.2,\"width\":96,\"height\":72,\"overlay\":\"center_of_lift\"}");
+            var frame = Ok(s, "analysis.frame", "{\"time\":0.04,\"width\":96,\"height\":72,\"overlay\":\"center_of_lift\"}");
             var layer = ((JsonArray)frame["legend"]!).First(x => (string)x!["kind"]! == "center_of_lift")!;
             Assert.Equal("N", (string)layer["unit"]!);
             Assert.Equal(5, (int)layer["lines"]!);   // the arrow, its head and the cross

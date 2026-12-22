@@ -162,6 +162,24 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static bool IsWing(WorldObject o) => o.Kind == WorldObjectKind.Body && string.Equals(o.Shape, "wing", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// [kanat-govde] A rigid wing's body: its weight spread through its own solid (<see cref="WingShape"/>), and met as its
+        /// panels, so nothing stands on the air between two panels with dihedral.
+        /// </summary>
+        private static SceneBody WingBody(WorldObject o, double mass, string material)
+        {
+            var body = SceneBody.FromMesh(o.Id, WingShape.Mesh(o), null, mass, material, default, 64);
+            var panels = WingShape.Panels(o);
+            if (panels.Count > 1)
+            {
+                var pieces = new CollisionShape[panels.Count];
+                for (int i = 0; i < pieces.Length; i++) pieces[i] = CollisionShape.ConvexHull(panels[i].ConvertAll(p => p - body.ModelOffset), 64);
+                body.Pieces = CollisionShape.WithShared(pieces);
+            }
+
+            return body;
+        }
+
         // [api-parametre] a yes or no among the numbers ("rb.kinematic") may be written as one: "true" read as no number left the part free
         private static double Param(WorldObject o, string key, double fallback) =>
             !o.Parameters.TryGetValue(key, out var s) ? fallback
@@ -173,7 +191,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [sessiz-sinir] A number of the object's within what its key takes (<see cref="BodyParameters.Ranges"/>): the physics' limits
         /// are the ones the API refuses by and the world's check names, so none changes a value without a word.
         /// </summary>
-        private static double Within(WorldObject o, string key, double fallback)
+        internal static double Within(WorldObject o, string key, double fallback)
         {
             double v = Param(o, key, fallback);
             return BodyParameters.RangeOf(key) is { } range ? Math.Max(range.Min, Math.Min(range.Max, v)) : v;

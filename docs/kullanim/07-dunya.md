@@ -635,7 +635,7 @@ Bir nesne seçiliyken **Bağla** (B) aracıyla başka bir nesneye tıklayın. De
 
 | Seçenek | Ne olur |
 | --- | --- |
-| **Servo kolu / Motor miline sabitle (birlikte döner)** | Nesne servo koluna veya motor miline takılır ve onunla döner. Yalnızca hedefin kolu veya mili varsa çıkar. |
+| **Servo kolu / Motor miline sabitle (birlikte döner)** | Nesne servo koluna veya motor miline takılır ve onunla döner. Yalnızca hedefin kolu veya mili varsa çıkar. Potansiyometrenin düğmesi de böyle bir mildir: ona takılan parça ortadaki ucu döndürür (uçtan uca 280°, ayar direncinin vidası 25 tur), sürtünmesi (6 mN·m) onu bırakıldığı yerde tutar; devre bir kolun açısını böyle okur. |
 | **… gövdesine sabitle (vida / yapıştırıcı)** | İki nesne tek parça gibi hareket eder |
 | **Menteşe ile bağla (serbest döner)** | Bir eksen etrafında serbest döner |
 | **Kızakla bağla (doğrusal kayar)** | Bir doğru boyunca kayar |

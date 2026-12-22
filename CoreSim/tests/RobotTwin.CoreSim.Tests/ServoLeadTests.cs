@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine($"the cable's end on the servo: {reach[0]:F1} mm from its middle as it comes, {reach[1]:F1} mm with the lead at 0");
             Assert.True(reach[1] < reach[0] - 30, "a servo whose lead is 0 has its cables start at its case");
-            Assert.True(reach[1] < 25, "within the servo's own length of its middle");
+            Assert.InRange(reach[1], 26.9, 27.1);   // the app's place for it: its plug against its case, 15.7 mm from its middle
         }
 
         [Fact]

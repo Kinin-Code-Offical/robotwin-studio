@@ -40,6 +40,22 @@ namespace RobotTwin.CoreSim.Sandbox
         public static double BodyHeight(Footprint fp) => Math.Max(1.0, Math.Min(fp.Height, 25));
 
         /// <summary>
+        /// [kart-kutle] How high a board stands (mm): its laminate and its tallest part's body. A toggle's lever or a socketed
+        /// module's pins do not raise the box the whole board collides as, and only the wires of a battery beside it are on it.
+        /// </summary>
+        public static double BoardHeight(BoardDocument? board)
+        {
+            double top = 0;
+            foreach (var on in board?.Components ?? new List<BoardComponent>())
+            {
+                if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;
+                if (FootprintLibrary.Get(on.FootprintId) is { } footprint) top = Math.Max(top, BodyHeight(footprint));
+            }
+
+            return BoardThickness + top;
+        }
+
+        /// <summary>
         /// The board a design shows in the world: its PCB, or when it has none laid out yet, its parts synchronised and placed
         /// as the board models place them.
         /// </summary>

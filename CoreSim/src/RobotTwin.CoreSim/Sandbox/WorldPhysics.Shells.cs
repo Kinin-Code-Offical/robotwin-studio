@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Material volume of a body (m³): a shell is its floor and its walls without their holes, not the solid box.</summary>
         public static double MaterialVolume(WorldObject o)
         {
+            if (IsWing(o)) return WingShape.Volume(o);   // [kanat-govde] its section's area along the span: its box is half as much again
             double solid = o.SizeX * o.SizeY * o.SizeZ;
             var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
             return IsShell(o) && WallBoxes(o, size) is { Count: > 0 } walls ? FloorVolume(o, size) + walls.Sum(w => VolumeOf(w.Size)) : solid;

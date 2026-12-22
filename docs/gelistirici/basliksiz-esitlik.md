@@ -25,7 +25,7 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 |---|---|
 | ESP32'nin kamerası | 22 Aralık: `esp_camera.h` ile kamera okuyan çizim başsız koşumda da karelerini alıyor (ham biçimler ve JPEG); her kare vakti gelince, uygulamadaki poz, gürültü, bulanıklık ve mercekle (`Esp32HeadlessCameraTests`). |
 | Yerdeki bantlar | 22 Aralık: dünyanın çizgi algılayıcılarının izlediği bantlar başsız resimlerde ve API'nin çizgi algılayıcısında da var. |
-| Parça gövdeleri | 22 Aralık: kitaplık parçası, pişirilmiş geometri olmadan da uygulamadaki modelinin boyutunda, yerinde ve ağırlığında; HC-SR04 aynı yöne bakar (`HeadlessBodyTests`). Bacakları ve küçük çıkıntıları dışarıda kalır. |
+| Parça gövdeleri | 22 Aralık: kitaplık parçası, pişirilmiş geometri olmadan da uygulamadaki modelinin boyutunda, yerinde ve ağırlığında; HC-SR04 aynı yöne bakar (`HeadlessBodyTests`). Bacakları ve küçük çıkıntıları dışarıda kalır. 23 Aralık: kanadın iki paneli, tasarımın kartı parçalarıyla (`WingBodyTests`, `BoardWeightTests`), bobinin deliği ve potansiyometrenin düğmesi (`KnobShaftTests`) de öyle. |
 | Radyo ve kızılötesi | 22 Aralık: havada olanlar olay; `radio.list` ağları, bağlantıları ve oyun kollarını verir, `ir.list` ve `ir.send` kızılötesi kumandanın tuşlarına basar (`ApiRadioTests`, `ApiIrTests`). |
 | Kartın hattındaki algılayıcı modülleri | 22 Aralık: pusula ve IMU modülleri başsız koşumda yanıt veriyor; dünyasız devrenin kartları SPI aygıtlarına ve CAN hattına ulaşıyor. |
 | Başlangıç uyarıları | 22 Aralık: iç içe başlayan parçalar, yolundan kısa kablo ve bir parçanın içinden geçen kablo, uygulamanın günlüğündeki gibi başlangıçta olay. |

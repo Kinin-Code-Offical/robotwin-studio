@@ -636,7 +636,7 @@ With an object selected, click another object with the **Attach** (B) tool. A cl
 
 | Option | What happens |
 | --- | --- |
-| **… · fix to Servo horn / Motor shaft where it is (rotates with it)** | The object is fixed to the servo horn or motor shaft and turns with it. Only offered if the target has a horn or shaft. |
+| **… · fix to Servo horn / Motor shaft where it is (rotates with it)** | The object is fixed to the servo horn or motor shaft and turns with it. Only offered if the target has a horn or shaft. A potentiometer's knob is one too: what is fixed to it turns the wiper, 280° from stop to stop (a trimmer's screw 25 turns), and its friction (6 mN·m) holds it where it is left; the circuit reads an arm's angle that way. |
 | **Fix to the body of … (screw / glue)** | The two objects move as one |
 | **Attach with hinge (rotates freely)** | Turns freely about one axis |
 | **Attach with slider (slides linearly)** | Slides along a line |

@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [em-induksiyon] A winding's body: its outer diameter and length (m) and its wall (the winding's layers of enamelled
         /// wire, AWG's bare diameter × 1.07, on a 1 mm bobbin), its copper's mass (kg).
         /// </summary>
-        internal static (double Outer, double Wall, double Length, double CopperKg) CoilBody(WorldObject o)
+        public static (double Outer, double Wall, double Length, double CopperKg) CoilBody(WorldObject o)
         {
             double Get(string key, double fallback) =>
                 o.Parameters.TryGetValue(key, out var v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) ? x : fallback;
@@ -102,6 +102,22 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         private static double CoilWall(WorldObject o) => CoilBody(o).Wall;
+
+        private static bool IsCoil(WorldObject o) => o.Kind == WorldObjectKind.Component && string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [sargi-govde] A winding's body: round, standing on its end and hollow, with its copper's and a PLA bobbin's weight. The
+        /// app handed over the hull round its model, a full one: no magnet went through a coil there.
+        /// </summary>
+        internal static WorldBodyGeometry CoilGeometry(WorldObject o)
+        {
+            var (outer, _, length, copper) = CoilBody(o);
+            double bobbin = Math.PI * outer * 1e-3 * length * 1240;
+            return new WorldBodyGeometry
+            {
+                Min = new Vec3(-outer / 2, -outer / 2, 0), Max = new Vec3(outer / 2, outer / 2, length), Shape = "cylinder-z", MassKg = Math.Max(1e-3, copper + bobbin)
+            };
+        }
 
         private void BuildInduction()
         {
