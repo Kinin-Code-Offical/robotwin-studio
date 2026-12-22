@@ -551,6 +551,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("sim_gamepad", "gamepad.set", "Hold a world's controller: its triggers, sticks and buttons", False),
     ("sim_gamepad_state", "gamepad.get", "A world's controller: its report and what its board shows on it", True),
     ("sim_ir_remote", "ir.send", "Press a key of a world's infrared remote; which receivers see it", False),
+    ("sim_radios", "radio.list", "A world's radios: Wi-Fi, BLE and Bluetooth states, links with their signal, the servers' logs", True),
 ]
 
 

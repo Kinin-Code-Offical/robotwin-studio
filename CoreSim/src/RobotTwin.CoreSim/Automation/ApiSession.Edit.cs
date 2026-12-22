@@ -20,15 +20,15 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddEditMethods()
         {
-            Add("parts.list", "{query?, category?, max=200} → [{id, name, category, part, pins[]}] — the parts a world takes (presets and parts)", p =>
+            Add("parts.list", "{query?, category?, max=200} → [{id, name, category, name_en, category_en, part, pins[]}] — the parts a world takes (presets and parts); query and category are looked for in both languages", p =>
             {
                 string? query = J.Str(p, "query"), category = J.Str(p, "category");
                 int max = J.Int(p, "max") ?? 200;
                 if (max < 1 || max > 5000) throw ApiException.BadParam("max", "must be within 1 … 5000");
+                bool Has(string text) => text.IndexOf(query!, StringComparison.OrdinalIgnoreCase) >= 0 || CatalogueEnglish.Find(text)?.IndexOf(query!, StringComparison.OrdinalIgnoreCase) >= 0;
                 bool Wanted(string id, string name, string cat, string description) =>
-                    (category == null || string.Equals(cat, category, StringComparison.OrdinalIgnoreCase))
-                    && (query == null || id.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                        || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                    (category == null || string.Equals(cat, category, StringComparison.OrdinalIgnoreCase) || string.Equals(CatalogueEnglish.Find(cat), category, StringComparison.OrdinalIgnoreCase))
+                    && (query == null || id.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || Has(name) || Has(description));
                 var lib = _host.Library;
                 // the catalogue's ready parts (a TT motor, a 4×AA pack: a part with its values) first, then the bare parts
                 var rows = lib.Presets.Where(x => Wanted(x.Id, x.Name, x.Category, x.Description))
@@ -38,7 +38,8 @@ namespace RobotTwin.CoreSim.Automation
                     .Take(max);
                 return new JsonArray(rows.Select(x => (JsonNode)new JsonObject
                 {
-                    ["id"] = x.Id, ["name"] = x.Name, ["category"] = x.Category, ["part"] = x.Part,
+                    ["id"] = x.Id, ["name"] = x.Name, ["category"] = x.Category,
+                    ["name_en"] = CatalogueEnglish.Of(x.Name), ["category_en"] = CatalogueEnglish.Of(x.Category), ["part"] = x.Part,
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
@@ -515,7 +516,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is System.Xml.XmlException || ex is FormatException || ex is NotSupportedException)
                     {
-                        throw ApiException.BadParam("path", "the description could not be read: " + ex.Message);
+                        throw ApiException.BadParam("path", "the description could not be read: " + Told.Of(ex).English);
                     }
 
                     if (made.Objects.Count == 0) throw ApiException.BadParam("path", "the description has no link with a shape");

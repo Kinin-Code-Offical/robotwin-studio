@@ -307,11 +307,11 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam("path", ex.Message);
+                throw ApiException.BadParam("path", Told.Of(ex).English);
             }
             catch (KeyNotFoundException ex)
             {
-                throw ApiException.Missing("channel", ex.Message);
+                throw ApiException.Missing("channel", Told.Of(ex).English);
             }
 
             var files = J.Str(p, "out") is { } o ? RecordingComparison.Save(rows, SafePath(o), r.WorldTitle.Length > 0 ? r.WorldTitle : "Recording") : null;

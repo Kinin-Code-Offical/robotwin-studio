@@ -642,7 +642,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Halted = true;
                 HaltReason = ex.Message;
-                AddFault(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + ex.Message }, string.Empty);
+                AddFault(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + Told.Of(ex).English }, string.Empty);
             }
 
             SettleMechanics();   // [yan-yana] what was left beside the last slices: the caller sees a whole step
@@ -923,7 +923,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is FormatException || ex is UnauthorizedAccessException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım yüklenemedi: " + ex.Message) { Code = EventCodes.FirmwareLoadFailed, English = "The firmware could not be loaded: " + ex.Message });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım yüklenemedi: " + ex.Message) { Code = EventCodes.FirmwareLoadFailed, English = "The firmware could not be loaded: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -984,7 +984,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 could not start: " + ex.Message });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1010,7 +1010,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + ex.Message });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1053,7 +1053,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + ex.Message });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1173,7 +1173,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The Pico could not start: " + ex.Message });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The Pico could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1213,7 +1213,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The STM32 could not start: " + ex.Message });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The STM32 could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1255,7 +1255,7 @@ namespace RobotTwin.CoreSim.Automation
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
                     "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index)),
                     "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
-                    SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address) { HardIron = parameters.TryGetValue("hardiron", out var iron) ? iron : null },
+                    SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null },
                     _ => null
                 };
                 if (device == null) continue;

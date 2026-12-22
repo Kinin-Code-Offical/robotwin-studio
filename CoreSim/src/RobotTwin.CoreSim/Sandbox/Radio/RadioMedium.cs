@@ -86,6 +86,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public static string FormatIp(uint ip) =>
             string.Format(CultureInfo.InvariantCulture, "{0}.{1}.{2}.{3}", ip & 0xFF, (ip >> 8) & 0xFF, (ip >> 16) & 0xFF, ip >> 24);
 
+        /// <summary>True when <see cref="DrainEvents"/> has something to give (asked every step without taking the lock).</summary>
+        public bool HasEvents => _events.Count > 0;
+
         /// <summary>Events since the last call (pairing, drops, association).</summary>
         public List<RadioEvent> DrainEvents()
         {
@@ -97,17 +100,17 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
-        private void Raise(double t, RadioNode node, string message, bool warning = false) => Raise(t, node.Id, message, warning);
+        private void Raise(double t, RadioNode node, Told said, string code = EventCodes.RadioInfo, bool warning = false) => Raise(t, node.Id, said, code, warning);
 
         /// <summary>A line in the radio's event log from a device on the medium (an HC-05 going into its AT mode).</summary>
-        public void Note(RadioNode node, double t, string message, bool warning = false)
+        public void Note(RadioNode node, double t, Told said, string code = EventCodes.RadioInfo, bool warning = false)
         {
-            lock (_gate) Raise(t, node, message, warning);
+            lock (_gate) Raise(t, node, said, code, warning);
         }
 
-        private void Raise(double t, string id, string message, bool warning = false)
+        private void Raise(double t, string id, Told said, string code, bool warning = false)
         {
-            var e = new RadioEvent(t, id, message, warning);
+            var e = new RadioEvent(t, id, said, code, warning);
             _events.Add(e);
             if (_events.Count > 500) _events.RemoveAt(0);
             Event?.Invoke(e);
@@ -218,50 +221,53 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     if (!b.IsOn()) continue;
                     Emit(b, RadioTech.Ble, now, Math.Max(0.25, b.AdvIntervalS));
                     b.Channel = 37 + (int)(now / Math.Max(0.02, b.AdvIntervalS)) % 3;
-                    b.Status = "BLE reklam · " + b.AdvName;
+                    b.Tell(("BLE reklam · " + b.AdvName, "BLE advertising · " + b.AdvName));
                 }
 
                 foreach (var ap in _nodes.OfType<AccessPointNode>())
                 {
                     Emit(ap, RadioTech.WiFi, now, 0.3);   // beacon frames every 102.4 ms
                     int n = _nodes.OfType<Esp32RadioNode>().Count(s => s.StaNetwork == ap.Network && s.StaStatus == 3);
-                    ap.Status = $"Wi-Fi AP \"{ap.Network.Ssid}\" · kanal {ap.Network.Channel} · {n} istemci";
+                    ap.Tell(($"Wi-Fi AP \"{ap.Network.Ssid}\" · kanal {ap.Network.Channel} · {n} istemci", $"Wi-Fi AP \"{ap.Network.Ssid}\" · channel {ap.Network.Channel} · {Count(n, "client")}"));
                 }
 
                 SuperviseBle(now);
                 SuperviseSpp(now);   // [spp]
-                foreach (var e in _nodes.OfType<Esp32RadioNode>()) e.Status = DescribeEsp32(e);
+                foreach (var e in _nodes.OfType<Esp32RadioNode>()) e.Tell(DescribeEsp32(e));
             }
         }
 
-        private string DescribeEsp32(Esp32RadioNode e)
+        private static string Count(int n, string of) => n + " " + of + (n == 1 ? "" : "s");
+
+        private Told DescribeEsp32(Esp32RadioNode e)
         {
-            if (!e.IsOn()) return "Kapalı";
-            var parts = new List<string>();
-            if (SerialModules.FirstOrDefault(m => m.Node == e) is { AtMode: true, Connection: 0 }) parts.Add($"AT komut kipi ({BtSerialModule.AtBaud} baud)");   // [hc05-at]
+            if (!e.IsOn()) return ("Kapalı", "Off");
+            var parts = new List<Told>();
+            if (SerialModules.FirstOrDefault(m => m.Node == e) is { AtMode: true, Connection: 0 }) parts.Add(($"AT komut kipi ({BtSerialModule.AtBaud} baud)", $"AT command mode ({BtSerialModule.AtBaud} baud)"));   // [hc05-at]
             else if (DescribeSpp(e) is { } spp) parts.Add(spp);   // [spp]
             if (e.StaSsid != null)
             {
                 parts.Add(e.StaStatus switch
                 {
-                    3 => $"Wi-Fi: {e.StaSsid} ({FormatIp(e.StaIp)})",
-                    1 => $"Wi-Fi: \"{e.StaSsid}\" bulunamadı",
-                    4 => "Wi-Fi: şifre hatalı",
-                    5 => "Wi-Fi: bağlantı koptu",
-                    _ => $"Wi-Fi: {e.StaSsid}'e bağlanıyor…"
+                    3 => ($"Wi-Fi: {e.StaSsid} ({FormatIp(e.StaIp)})", $"Wi-Fi: {e.StaSsid} ({FormatIp(e.StaIp)})"),
+                    1 => ($"Wi-Fi: \"{e.StaSsid}\" bulunamadı", $"Wi-Fi: \"{e.StaSsid}\" not found"),
+                    4 when e.StaFull => ("Wi-Fi: erişim noktası dolu", "Wi-Fi: the access point is full"),
+                    4 => ("Wi-Fi: şifre hatalı", "Wi-Fi: wrong password"),
+                    5 => ("Wi-Fi: bağlantı koptu", "Wi-Fi: connection lost"),
+                    _ => ($"Wi-Fi: {e.StaSsid}'e bağlanıyor…", $"Wi-Fi: connecting to {e.StaSsid}…")
                 });
             }
 
-            if (e.SoftAp != null) parts.Add($"AP \"{e.SoftAp.Ssid}\"");
-            if (e.Advertising) parts.Add("BLE reklam");
-            if (e.Scanning) parts.Add("BLE tarama");
+            if (e.SoftAp != null) parts.Add(($"AP \"{e.SoftAp.Ssid}\"", $"AP \"{e.SoftAp.Ssid}\""));
+            if (e.Advertising) parts.Add(("BLE reklam", "BLE advertising"));
+            if (e.Scanning) parts.Add(("BLE tarama", "BLE scanning"));
             if (e.PadEnabled)
             {
                 int n = e.PadSlots.Count(s => s.Pad != null);
-                parts.Add(n > 0 ? $"Bluepad32: {n} kumanda" : e.PadAllowNew ? "Bluepad32: kumanda aranıyor" : "Bluepad32");
+                parts.Add(n > 0 ? ($"Bluepad32: {n} kumanda", $"Bluepad32: {Count(n, "gamepad")}") : e.PadAllowNew ? ("Bluepad32: kumanda aranıyor", "Bluepad32: looking for a gamepad") : ("Bluepad32", "Bluepad32"));
             }
 
-            return parts.Count == 0 ? "Çalışıyor (radyo kapalı)" : string.Join(" · ", parts);
+            return parts.Count == 0 ? ("Çalışıyor (radyo kapalı)", "Running (radio off)") : (string.Join(" · ", parts.Select(x => x.Turkish)), string.Join(" · ", parts.Select(x => x.English)));
         }
 
         // ================================================================ Wi-Fi
@@ -347,7 +353,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     if (double.IsNaN(e.StaLostSince)) e.StaLostSince = t;
                     if (gone || t - e.StaLostSince >= WifiLossTimeout)
                     {
-                        Raise(t, e, $"Wi-Fi bağlantısı koptu ({e.StaSsid}, {(gone ? "erişim noktası kapandı" : $"sinyal {rssi:0} dBm")})", true);
+                        Raise(t, e, ($"Wi-Fi bağlantısı koptu ({e.StaSsid}, {(gone ? "erişim noktası kapandı" : $"sinyal {rssi:0} dBm")})",
+                            $"Wi-Fi connection lost ({e.StaSsid}, {(gone ? "the access point went off" : $"signal {rssi:0} dBm")})"), EventCodes.RadioLost, true);
                         LeaveStation(e);
                         e.StaStatus = 5;
                         e.StaBeganAt = t;   // auto-reconnect keeps trying
@@ -375,7 +382,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             {
                 if (t - e.StaBeganAt >= 2.5)
                 {
-                    if (e.StaStatus != 1) Raise(t, e, $"Wi-Fi: \"{e.StaSsid}\" ağı bulunamadı (menzil dışı veya yok)", true);
+                    if (e.StaStatus != 1) Raise(t, e, ($"Wi-Fi: \"{e.StaSsid}\" ağı bulunamadı (menzil dışı veya yok)", $"Wi-Fi: the network \"{e.StaSsid}\" was not found (out of range, or there is none)"), EventCodes.RadioFailed, true);
                     e.StaStatus = 1;
                     e.StaBeganAt = t;
                 }
@@ -386,8 +393,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             var net2 = best.Net;
             if (!net2.Implicit && net2.Password.Length > 0 && net2.Password != e.StaPassword)
             {
-                if (e.StaStatus != 4) Raise(t, e, $"Wi-Fi: \"{net2.Ssid}\" şifresi yanlış", true);
+                if (e.StaStatus != 4 || e.StaFull) Raise(t, e, ($"Wi-Fi: \"{net2.Ssid}\" şifresi yanlış", $"Wi-Fi: wrong password for \"{net2.Ssid}\""), EventCodes.RadioFailed, true);
                 e.StaStatus = 4;
+                e.StaFull = false;
                 e.StaBeganAt = t + 1.0;
                 return;
             }
@@ -395,7 +403,10 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             int members = _nodes.OfType<Esp32RadioNode>().Count(s => s.StaNetwork == net2);
             if (members >= net2.MaxStations)
             {
+                if (e.StaStatus != 4 || !e.StaFull)
+                    Raise(t, e, ($"Wi-Fi: \"{net2.Ssid}\" dolu, en çok {net2.MaxStations} cihaz alıyor", $"Wi-Fi: \"{net2.Ssid}\" is full, it takes {Count(net2.MaxStations, "station")} at most"), EventCodes.RadioFailed, true);
                 e.StaStatus = 4;
+                e.StaFull = true;
                 e.StaBeganAt = t;
                 return;
             }
@@ -406,7 +417,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             e.StaLostSince = double.NaN;
             e.Channel = net2.Channel;
             Emit(e, RadioTech.WiFi, t, 0);
-            Raise(t, e, $"Wi-Fi bağlandı: \"{net2.Ssid}\" · IP {FormatIp(e.StaIp)} · {best.Rssi:0} dBm");
+            Raise(t, e, ($"Wi-Fi bağlandı: \"{net2.Ssid}\" · IP {FormatIp(e.StaIp)} · {best.Rssi:0} dBm", $"Wi-Fi connected: \"{net2.Ssid}\" · IP {FormatIp(e.StaIp)} · {best.Rssi:0} dBm"), EventCodes.RadioConnected);
+        }
+
+        /// <summary>[api-radyo] A connected station's signal as it is now (dBm; NaN when it is on no network), without moving its state on.</summary>
+        public double StationRssi(Esp32RadioNode e)
+        {
+            lock (_gate) return e.StaNetwork == null ? double.NaN : NetworkRssi(e.StaNetwork, e, Time);
         }
 
         /// <summary>wl_status_t, RSSI, IP and channel of a station.</summary>
@@ -459,7 +476,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     MaxStations = maxStations <= 0 ? 4 : maxStations
                 };
                 if (e.StaNetwork == null) e.Channel = e.SoftAp.Channel;
-                Raise(Time, e, $"Wi-Fi erişim noktası açıldı: \"{ssid}\" (kanal {e.SoftAp.Channel}, 192.168.4.1)");
+                Raise(Time, e, ($"Wi-Fi erişim noktası açıldı: \"{ssid}\" (kanal {e.SoftAp.Channel}, 192.168.4.1)", $"Wi-Fi access point opened: \"{ssid}\" (channel {e.SoftAp.Channel}, 192.168.4.1)"));
                 return true;
             }
         }
@@ -940,7 +957,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 client.BleOn = true;
                 server.Advertising = false;   // a peripheral stops advertising when connected (like the ESP32 stack)
                 server.BleEvents.Add(new BleEvent { Kind = BleEvent.Connect, Connection = c.Id, Peer = client.BluetoothMac, At = t + 0.03 });
-                Raise(t, client, $"BLE bağlandı: {server.Name} ({rssi:0} dBm)");
+                Raise(t, client, ($"BLE bağlandı: {server.Name} ({rssi:0} dBm)", $"BLE connected: {server.Name} ({rssi:0} dBm)"), EventCodes.RadioConnected);
                 return c.Id;
             }
         }
@@ -1045,13 +1062,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             lock (_gate) CloseBle(connection, t, null);
         }
 
-        private void CloseBle(int connection, double t, string? reason)
+        private void CloseBle(int connection, double t, Told? reason)
         {
             if (!_ble.TryGetValue(connection, out var c) || !c.Open) return;
             c.Open = false;
             c.Client.BleEvents.Add(new BleEvent { Kind = BleEvent.Disconnect, Connection = c.Id, At = t, Peer = c.Server.BluetoothMac });
             if (c.Server is Esp32RadioNode s) s.BleEvents.Add(new BleEvent { Kind = BleEvent.Disconnect, Connection = c.Id, At = t, Peer = c.Client.BluetoothMac });
-            if (reason != null) Raise(t, c.Client, $"BLE bağlantısı koptu: {c.Server.Name} ({reason})", true);
+            if (reason is { } why) Raise(t, c.Client, ($"BLE bağlantısı koptu: {c.Server.Name} ({why.Turkish})", $"BLE connection lost: {c.Server.Name} ({why.English})"), EventCodes.RadioLost, true);
         }
 
         /// <summary>Next due BLE stack event of a node, or null.</summary>
@@ -1082,7 +1099,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 if (off || rssi < RadioPropagation.SensitivityDbm(RadioTech.Ble))
                 {
                     if (double.IsNaN(c.BadSince)) c.BadSince = t;
-                    if (t - c.BadSince >= SupervisionTimeout) CloseBle(c.Id, t, off ? "karşı taraf kapandı" : $"sinyal {rssi:0} dBm, denetim zaman aşımı");
+                    if (t - c.BadSince >= SupervisionTimeout) CloseBle(c.Id, t, Silent(off, rssi));
                 }
                 else
                 {
@@ -1091,18 +1108,23 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
+        private static Told Silent(bool off, double rssi) => off ? ("karşı taraf kapandı", "the other side went off")
+            : ($"sinyal {rssi:0} dBm, denetim zaman aşımı", $"signal {rssi:0} dBm, supervision timeout");
+
+        private static readonly Told Restarted = ("yeniden başladı", "it restarted");
+
         /// <summary>Called when an ESP32 (re)boots: its radio state is gone, its links drop.</summary>
         public void ResetNode(Esp32RadioNode e, double t)
         {
             lock (_gate)
             {
-                foreach (var c in _ble.Values.Where(c => c.Open && (c.Client == e || c.Server == e)).ToList()) CloseBle(c.Id, t, "yeniden başladı");
+                foreach (var c in _ble.Values.Where(c => c.Open && (c.Client == e || c.Server == e)).ToList()) CloseBle(c.Id, t, Restarted);
                 ResetSpp(e, t);   // [spp]
                 _mdnsLearned.Remove(e);   // [mdns] its responder starts over
                 foreach (var s in _streams.Values.Where(s => s.A == e || s.B == e)) s.Open = false;
                 foreach (var p in _nodes.OfType<GamepadNode>().Where(p => p.Host == e || p.Connecting == e).ToList())
                 {
-                    if (p.Host == e) DropPad(p, t, "ESP32 yeniden başladı");
+                    if (p.Host == e) DropPad(p, t, ("ESP32 yeniden başladı", "the ESP32 restarted"));
                     p.Connecting = null;
                 }
 
@@ -1135,9 +1157,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 pad.Channel = (int)(t * 1600) % 79;
                 if (!pad.PoweredOn)
                 {
-                    if (pad.Host != null) DropPad(pad, t, "kumanda kapatıldı");
+                    if (pad.Host != null) DropPad(pad, t, ("kumanda kapatıldı", "the gamepad was turned off"));
                     pad.Connecting = null;
-                    pad.Status = "Kapalı";
+                    pad.Tell(("Kapalı", "Off"));
                     continue;
                 }
 
@@ -1146,7 +1168,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     var host = pad.Host;
                     if (!host.PadSlots.Any(s => s.Pad == pad))
                     {
-                        DropPad(pad, t, "ESP32 bağlantıyı bıraktı");
+                        DropPad(pad, t, ("ESP32 bağlantıyı bıraktı", "the ESP32 dropped the link"));
                         continue;
                     }
 
@@ -1157,7 +1179,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         if (double.IsNaN(pad.BadSince)) pad.BadSince = t;
                         if (t - pad.BadSince >= SupervisionTimeout)
                         {
-                            DropPad(pad, t, host.IsOn() ? $"menzil dışı ({rssi:0} dBm), bağlantı denetimi zaman aşımı" : "ESP32 kapandı");
+                            DropPad(pad, t, host.IsOn() ? ($"menzil dışı ({rssi:0} dBm), bağlantı denetimi zaman aşımı", $"out of range ({rssi:0} dBm), supervision timeout") : ("ESP32 kapandı", "the ESP32 went off"));
                             continue;
                         }
                     }
@@ -1167,7 +1189,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     }
 
                     AccountReports(pad, host, t);
-                    pad.Status = $"Bağlı: {host.Name} · {rssi:0} dBm";
+                    pad.Tell(($"Bağlı: {host.Name} · {rssi:0} dBm", $"Connected: {host.Name} · {rssi:0} dBm"));
                     continue;
                 }
 
@@ -1191,13 +1213,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     {
                         pad.BadSince = double.NaN;
                         pad.Connecting = null;
-                        pad.Status = pad.PairingMode ? "Eşleştirme modunda (ESP32 bulunamadı)" : "Bağlanamadı";
+                        pad.Tell(pad.PairingMode ? ("Eşleştirme modunda (ESP32 bulunamadı)", "Pairing mode (no ESP32 found)") : ("Bağlanamadı", "Could not connect"));
                         continue;
                     }
 
                     if (t < pad.ConnectDoneAt)
                     {
-                        pad.Status = pad.ConnectIsPairing ? $"Eşleşiyor: {h.Name}…" : $"Bağlanıyor: {h.Name}…";
+                        pad.Tell(pad.ConnectIsPairing ? ($"Eşleşiyor: {h.Name}…", $"Pairing with {h.Name}…") : ($"Bağlanıyor: {h.Name}…", $"Connecting to {h.Name}…"));
                         continue;
                     }
 
@@ -1205,7 +1227,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     pad.Connecting = null;
                     if (slot == null)
                     {
-                        pad.Status = "ESP32'de boş kumanda yuvası yok";
+                        pad.Tell(("ESP32'de boş kumanda yuvası yok", "The ESP32 has no free gamepad slot"));
                         continue;
                     }
 
@@ -1219,11 +1241,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     {
                         pad.BondedHost = h.BluetoothMacText;
                         pad.PairingMode = false;
-                        Raise(t, pad, $"Eşleştirildi: {pad.Name} ⇄ {h.Name} (BT {h.BluetoothMacText}, kumanda {pad.MacText}, {rssi:0} dBm)");
+                        Raise(t, pad, PadPaired(pad, h, rssi), EventCodes.RadioConnected);
                     }
                     else
                     {
-                        Raise(t, pad, $"Kumanda bağlandı: {pad.Name} ⇄ {h.Name} ({rssi:0} dBm)");
+                        Raise(t, pad, PadConnected(pad, h, rssi), EventCodes.RadioConnected);
                     }
 
                     Emit(pad, RadioTech.Bluetooth, t, 0);
@@ -1257,12 +1279,22 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 }
                 else
                 {
-                    pad.Status = pad.PairingMode ? "Eşleştirme modunda: Bluepad32 çalıştıran ESP32 aranıyor…"
-                        : pad.BondedHost != null ? $"Eşli ESP32'ye ({pad.BondedHost}) ulaşılamıyor" : "Eşleşmemiş (Eşleştirme modu ile eşleştirin)";
+                    pad.Tell(pad.PairingMode ? SeekingHost
+                        : pad.BondedHost != null ? ($"Eşli ESP32'ye ({pad.BondedHost}) ulaşılamıyor", $"The paired ESP32 ({pad.BondedHost}) is out of reach")
+                        : ("Eşleşmemiş (Eşleştirme modu ile eşleştirin)", "Not paired (put it into pairing mode)"));
                     if (pad.PairingMode) Emit(pad, RadioTech.Bluetooth, t, 0.5);
                 }
             }
         }
+
+        private static readonly Told SeekingHost = ("Eşleştirme modunda: Bluepad32 çalıştıran ESP32 aranıyor…", "Pairing mode: looking for an ESP32 that runs Bluepad32…");
+
+        private static Told PadPaired(GamepadNode pad, Esp32RadioNode h, double rssi) =>
+            ($"Eşleştirildi: {pad.Name} ⇄ {h.Name} (BT {h.BluetoothMacText}, kumanda {pad.MacText}, {rssi:0} dBm)",
+             $"Paired: {pad.Name} ⇄ {h.Name} (BT {h.BluetoothMacText}, gamepad {pad.MacText}, {rssi:0} dBm)");
+
+        private static Told PadConnected(GamepadNode pad, Esp32RadioNode h, double rssi) =>
+            ($"Kumanda bağlandı: {pad.Name} ⇄ {h.Name} ({rssi:0} dBm)", $"Gamepad connected: {pad.Name} ⇄ {h.Name} ({rssi:0} dBm)");
 
         private void AccountReports(GamepadNode pad, Esp32RadioNode host, double t)
         {
@@ -1297,7 +1329,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             Emit(pad, RadioTech.Bluetooth, t, 0.35);
         }
 
-        private void DropPad(GamepadNode pad, double t, string reason)
+        private void DropPad(GamepadNode pad, double t, Told reason)
         {
             var host = pad.Host;
             pad.Host = null;
@@ -1312,9 +1344,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 }
             }
 
-            Raise(t, pad, $"Kumanda bağlantısı koptu: {pad.Name} ({reason})", true);
-            pad.Status = "Bağlantı koptu: " + reason;
+            Raise(t, pad, ($"Kumanda bağlantısı koptu: {pad.Name} ({reason.Turkish})", $"Gamepad connection lost: {pad.Name} ({reason.English})"), EventCodes.RadioLost, true);
+            pad.Tell(reason.Under("Bağlantı koptu: ", "Connection lost: "));
         }
+
+        private static readonly Told HostHungUp = ("ESP32 bağlantıyı kesti", "the ESP32 disconnected it");
 
         /// <summary>Controller slots of a Bluepad32 host after bringing the links up to date (BP32.update()).</summary>
         public PadSlot[] PadPoll(Esp32RadioNode host, double t)
@@ -1342,7 +1376,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             lock (_gate)
             {
                 if (index < 0 || index >= host.PadSlots.Length || host.PadSlots[index].Pad is not { } pad) return;
-                DropPad(pad, t, "ESP32 bağlantıyı kesti");
+                DropPad(pad, t, HostHungUp);
             }
         }
 
@@ -1353,7 +1387,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             {
                 foreach (var p in _nodes.OfType<GamepadNode>().Where(p => p.BondedHost == host.BluetoothMacText).ToList())
                 {
-                    if (p.Host == host) DropPad(p, t, "eşleşme anahtarları silindi");
+                    if (p.Host == host) DropPad(p, t, ("eşleşme anahtarları silindi", "its pairing keys were erased"));
                     p.BondedHost = null;
                 }
             }
@@ -1364,11 +1398,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             lock (_gate)
             {
-                if (pad.Host != null) DropPad(pad, Time, "eşleştirme moduna geçildi");
+                if (pad.Host != null) DropPad(pad, Time, ("eşleştirme moduna geçildi", "it went into pairing mode"));
                 pad.Connecting = null;
                 pad.PoweredOn = true;
                 pad.PairingMode = true;
-                pad.Status = "Eşleştirme modunda: Bluepad32 çalıştıran ESP32 aranıyor…";
+                pad.Tell(SeekingHost);
             }
         }
 

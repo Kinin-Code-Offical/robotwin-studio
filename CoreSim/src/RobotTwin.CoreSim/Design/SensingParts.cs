@@ -28,6 +28,9 @@ namespace RobotTwin.CoreSim.Design
         public const string LidarId = "lidar";
         public const string GpsId = "gps";
         public const string CompassId = "hmc5883l";
+
+        /// <summary>The compass' hard-iron offset, X,Y,Z in mG.</summary>
+        public const string HardIronKey = "hardiron";
         public const string EncoderMotorId = "motor-encoder";
 
         public static bool IsLineSensor(string? id) => id == Tcrt5000Id || id == Line5Id || id == Qtr8aId || id == Qtr8rcId;
@@ -159,7 +162,7 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(new Resistor(c.Sub("RSCL"), c.Pin("SCL"), vcc, 4.7e3));
                 },
                 P("model", "Model", "GY-271 HMC5883L"), P("address", "I²C adresi", "0x1E"),
-                P("hardiron", "Sert-demir sapması X,Y,Z", "0,0,0", "mG"));
+                P(HardIronKey, "Sert-demir sapması X,Y,Z", "0,0,0", "mG"));
             mag.Pin("VCC", "1", -4, -4).Pin("GND", "2", -4, -2).Pin("SCL", "3", -4, 0).Pin("SDA", "4", -4, 2).Pin("DRDY", "5", -4, 4).Size(3, 5);
             Preset(lib, "gy-271", "GY-271 HMC5883L Pusula Modülü", CompassId, NavCategory, "3 eksen manyetometre, ±1.3 Ga varsayılan, 15 Hz");
 

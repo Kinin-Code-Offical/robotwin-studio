@@ -65,10 +65,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 e.SppMaster = master;
                 e.SppName = name ?? string.Empty;
                 e.SppInquiryFrom = double.NaN;
-                Raise(t, e, master ? $"Bluetooth seri: ana cihaz ({e.SppName})" : $"Bluetooth seri: \"{e.SppName}\" görünür, bağlantı bekliyor");
+                Raise(t, e, master ? ($"Bluetooth seri: ana cihaz ({e.SppName})", $"Bluetooth serial: master ({e.SppName})") : SppWaits(e));
                 return e.BluetoothMac;
             }
         }
+
+        private static Told SppWaits(Esp32RadioNode e) =>
+            ($"Bluetooth seri: \"{e.SppName}\" görünür, bağlantı bekliyor", $"Bluetooth serial: \"{e.SppName}\" is discoverable and waits for a connection");
 
         public void SppEnd(Esp32RadioNode e, double t)
         {
@@ -106,7 +109,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 {
                     if (waited < giveUp) return -2;
                     client.SppInquiryFrom = double.NaN;
-                    Raise(t, client, any ? "Bluetooth seri: menzilde bağlanılacak köle bulunamadı" : name != null ? $"Bluetooth seri: \"{name}\" bulunamadı" : "Bluetooth seri: adresteki cihaz yanıt vermedi", true);
+                    Raise(t, client, any ? ("Bluetooth seri: menzilde bağlanılacak köle bulunamadı", "Bluetooth serial: no slave to connect to is in range")
+                        : name != null ? ($"Bluetooth seri: \"{name}\" bulunamadı", $"Bluetooth serial: \"{name}\" was not found")
+                        : ("Bluetooth seri: adresteki cihaz yanıt vermedi", "Bluetooth serial: the device at the address did not answer"), EventCodes.RadioFailed, true);
                     return -1;
                 }
 
@@ -125,8 +130,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     if (answered.Length == 0 && waited < BluedroidGiveUp) return -2;   // the PIN request waits for an answer that never comes
                     client.SppInquiryFrom = double.NaN;
                     Raise(t, client, answered.Length == 0
-                        ? $"Bluetooth seri: {server.Name} PIN istedi, yanıt verilmedi (setPin yok)"
-                        : $"Bluetooth seri: {server.Name} eşleşmeyi reddetti (PIN uyuşmuyor)", true);
+                        ? ($"Bluetooth seri: {server.Name} PIN istedi, yanıt verilmedi (setPin yok)", $"Bluetooth serial: {server.Name} asked for a PIN and got no answer (no setPin)")
+                        : ($"Bluetooth seri: {server.Name} eşleşmeyi reddetti (PIN uyuşmuyor)", $"Bluetooth serial: {server.Name} refused the pairing (the PINs differ)"), EventCodes.RadioFailed, true);
                     return -1;
                 }
 
@@ -135,7 +140,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var c = new SppConnection { Id = _nextConnection++, Client = client, Server = server };
                 _spp[c.Id] = c;
                 server.SppEvents.Add(new SppEvent { Kind = SppEvent.Opened, Connection = c.Id, Peer = client.BluetoothMac, At = t });
-                Raise(t, client, $"Bluetooth seri bağlandı: {server.Name} ({rssi:0} dBm)");
+                Raise(t, client, ($"Bluetooth seri bağlandı: {server.Name} ({rssi:0} dBm)", $"Bluetooth serial connected: {server.Name} ({rssi:0} dBm)"), EventCodes.RadioConnected);
                 return c.Id;
             }
         }
@@ -174,7 +179,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                     e.SppOn = true;
                     e.SppMaster = false;
                     e.SppName = name ?? string.Empty;
-                    if (!was || before != e.SppName) Raise(t, e, $"Bluetooth seri: \"{e.SppName}\" görünür, bağlantı bekliyor");
+                    if (!was || before != e.SppName) Raise(t, e, SppWaits(e));
                 }
                 else if (e.SppOn || paging)
                 {
@@ -272,12 +277,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
         }
 
-        private void CloseSpp(SppConnection c, double t, string? reason)
+        private void CloseSpp(SppConnection c, double t, Told? reason)
         {
             c.Open = false;
             c.Client.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Server.BluetoothMac, At = t, Lost = reason != null });
             c.Server.SppEvents.Add(new SppEvent { Kind = SppEvent.Closed, Connection = c.Id, Peer = c.Client.BluetoothMac, At = t, Lost = reason != null });
-            if (reason != null) Raise(t, c.Client, $"Bluetooth seri bağlantısı koptu: {c.Server.Name} ({reason})", true);
+            if (reason is { } why)
+                Raise(t, c.Client, ($"Bluetooth seri bağlantısı koptu: {c.Server.Name} ({why.Turkish})", $"Bluetooth serial connection lost: {c.Server.Name} ({why.English})"), EventCodes.RadioLost, true);
         }
 
         /// <summary>[spp] The open links, for the radio panel and the overlay.</summary>
@@ -285,13 +291,18 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             _spp.Values.Where(c => c.Open).Select(c => new RadioLink(c.Server, c.Client, RadioTech.Bluetooth, Rssi(c.Server, c.Client, RadioTech.Bluetooth, t), "BT seri (SPP)"));
 
         /// <summary>[spp] What a node's serial Bluetooth is doing, for its status line.</summary>
-        private string? DescribeSpp(Esp32RadioNode e)
+        private Told? DescribeSpp(Esp32RadioNode e)
         {
             if (!e.SppOn) return null;
             var c = _spp.Values.FirstOrDefault(x => x.Open && (x.Client == e || x.Server == e));
-            if (c != null) return $"BT seri: {(c.Client == e ? c.Server.Name : c.Client.Name)} ile bağlı";
-            if (e.SppMaster) return double.IsNaN(e.SppInquiryFrom) ? "BT seri: ana cihaz" : "BT seri: aranıyor…";
-            return $"BT seri \"{e.SppName}\": bağlantı bekliyor";
+            if (c != null)
+            {
+                string other = c.Client == e ? c.Server.Name : c.Client.Name;
+                return ($"BT seri: {other} ile bağlı", $"BT serial: connected to {other}");
+            }
+
+            if (e.SppMaster) return double.IsNaN(e.SppInquiryFrom) ? ("BT seri: ana cihaz", "BT serial: master") : ("BT seri: aranıyor…", "BT serial: searching…");
+            return ($"BT seri \"{e.SppName}\": bağlantı bekliyor", $"BT serial \"{e.SppName}\": waiting for a connection");
         }
 
         /// <summary>A link out of range, or with a side off, for the supervision timeout drops.</summary>
@@ -304,7 +315,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 if (off || rssi < RadioPropagation.SensitivityDbm(RadioTech.Bluetooth))
                 {
                     if (double.IsNaN(c.BadSince)) c.BadSince = t;
-                    if (t - c.BadSince >= SupervisionTimeout) CloseSpp(c, t, off ? "karşı taraf kapandı" : $"sinyal {rssi:0} dBm, denetim zaman aşımı");
+                    if (t - c.BadSince >= SupervisionTimeout) CloseSpp(c, t, Silent(off, rssi));
                 }
                 else
                 {
@@ -315,7 +326,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         private void ResetSpp(Esp32RadioNode e, double t)
         {
-            foreach (var c in _spp.Values.Where(c => c.Open && (c.Client == e || c.Server == e)).ToList()) CloseSpp(c, t, "yeniden başladı");
+            foreach (var c in _spp.Values.Where(c => c.Open && (c.Client == e || c.Server == e)).ToList()) CloseSpp(c, t, Restarted);
         }
     }
 }

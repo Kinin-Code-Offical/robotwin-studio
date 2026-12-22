@@ -241,7 +241,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (InvalidOperationException ex)
             {
-                throw ApiException.BadParam("element_size", ex.Message);
+                throw ApiException.BadParam("element_size", Told.Of(ex).English);
             }
         }
 

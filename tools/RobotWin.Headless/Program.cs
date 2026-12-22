@@ -144,9 +144,11 @@ The API reads and writes files only inside --workdir (default: the current folde
             {
                 if (preload) session.Call("world.load", load);
             }
-            catch (ApiException ex)
+            catch (Exception ex) when (ex is ApiException || ex is IOException || ex is InvalidDataException || ex is JsonException || ex is FormatException
+                || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is ArgumentException)
             {
-                Console.Error.WriteLine("Yüklenemedi: " + ex.Message);
+                // [hata-dili] a file that does not read is an answer, not a crash with its stack
+                Console.Error.WriteLine("Could not load: " + RobotTwin.CoreSim.Told.Of(ex).English);
                 return 2;
             }
 
@@ -154,7 +156,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             {
                 if (!preload)
                 {
-                    Console.Error.WriteLine("--run için --world / --project / --example gerekli.");
+                    Console.Error.WriteLine("--run needs --world, --project or --example.");
                     return 2;
                 }
 
@@ -194,7 +196,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             }
             catch (System.Net.Sockets.SocketException ex)
             {
-                Console.Error.WriteLine("Port açılamadı: " + ex.Message);
+                Console.Error.WriteLine("The port could not be opened: " + ex.Message);
                 return 3;
             }
 
@@ -250,7 +252,7 @@ The API reads and writes files only inside --workdir (default: the current folde
                 string? world = worldPath ?? (spec.WorldFile is { Length: > 0 } wf ? (Path.IsPathRooted(wf) ? wf : Path.Combine(specDir, wf)) : null);
                 if (world == null || !File.Exists(world))
                 {
-                    Console.Error.WriteLine("Dünya dosyası yok / no world file: --world or the spec's worldFile.");
+                    Console.Error.WriteLine("No world file: give --world or the spec's worldFile.");
                     return 2;
                 }
 
@@ -270,7 +272,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is JsonException || ex is InvalidDataException)
             {
-                Console.Error.WriteLine("Deney çalıştırılamadı / experiment failed to start: " + ex.Message);
+                Console.Error.WriteLine("The experiment could not start: " + RobotTwin.CoreSim.Told.Of(ex).English);
                 return 2;
             }
         }

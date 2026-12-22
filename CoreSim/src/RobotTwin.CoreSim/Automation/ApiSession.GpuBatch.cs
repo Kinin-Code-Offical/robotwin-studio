@@ -119,7 +119,7 @@ namespace RobotTwin.CoreSim.Automation
                 catch (GpuException ex) when (preference != ComputeDevice.Gpu)
                 {
                     res = world.RunCpu(start, runs, steps);   // the GPU failed: the CPU answers the same
-                    res.Device = "cpu (the GPU failed: " + ex.Message + ")";
+                    res.Device = "cpu (the GPU failed: " + Told.Of(ex).English + ")";
                 }
             }
 

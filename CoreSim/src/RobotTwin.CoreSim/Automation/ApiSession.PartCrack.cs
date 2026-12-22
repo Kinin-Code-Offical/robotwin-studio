@@ -75,11 +75,11 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ArgumentException ex)
                 {
-                    throw ApiException.BadParam("crack", ex.Message);
+                    throw ApiException.BadParam("crack", Told.Of(ex).English);
                 }
                 catch (InvalidOperationException ex)
                 {
-                    throw ApiException.BadParam("element_size", ex.Message);
+                    throw ApiException.BadParam("element_size", Told.Of(ex).English);
                 }
 
                 static JsonNode? M(double v) => double.IsFinite(v) ? JsonValue.Create(v / 1e6) : null;

@@ -283,7 +283,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             if (AtMode)
             {
                 _sppStarted = false;
-                m.Note(Node, now, $"{Node.Name}: AT komut kipi ({AtBaud} baud)");
+                m.Note(Node, now, ($"{Node.Name}: AT komut kipi ({AtBaud} baud)", $"{Node.Name}: AT command mode ({AtBaud} baud)"));
             }
             else
             {

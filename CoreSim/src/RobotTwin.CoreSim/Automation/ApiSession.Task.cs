@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (TaskException ex)
             {
-                throw new ApiException(ApiException.InvalidParams, "The task cannot be used: " + ex.Message, "bad_task", "task");
+                throw new ApiException(ApiException.InvalidParams, "The task cannot be used: " + Told.Of(ex).English, "bad_task", "task");
             }
 
             Call("world.load", spec.LoadParameters());

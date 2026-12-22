@@ -225,7 +225,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     catch (LoadSeriesException ex)
                     {
-                        throw ApiException.BadParam("file", ex.Message);
+                        throw ApiException.BadParam("file", Told.Of(ex).English);
                     }
                 }
                 else

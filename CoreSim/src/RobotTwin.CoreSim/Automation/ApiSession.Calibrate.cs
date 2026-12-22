@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam("recording.path", ex.Message);
+                throw ApiException.BadParam("recording.path", Told.Of(ex).English);
             }
 
             string timeCol = J.Str(rec, "time") ?? "time";
@@ -108,7 +108,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam("recording", ex.Message);
+                throw ApiException.BadParam("recording", Told.Of(ex).English);
             }
 
             Residuals(fit.X);   // the channels' RMS at the result

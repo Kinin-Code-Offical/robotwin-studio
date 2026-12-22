@@ -625,6 +625,10 @@ class RobotWinClient:
         """Presses an infrared remote's key ("play", "vol+", "5" …) or sends a NEC command; tells which receivers see it."""
         return self.call("ir.send", id=id, key=key, command=command)
 
+    def radios(self) -> dict:
+        """The world's radios with their state, the links that are up and the servers behind the router (see docs/API.md)."""
+        return self.call("radio.list")
+
     def pin_write(self, pin: str, mode: str, board: Optional[str] = None, **kw: Any) -> dict:
         """mode: high | low | input | pullup | pwm (duty, frequency) | servo (angle) | release."""
         return self.call("pin.write", pin=pin, mode=mode, board=board, **kw)

@@ -1759,6 +1759,27 @@
    "type": "object"
   }
  },
+ "ir.send": {
+  "help": "{id?, key? (a name of ir.list's keys: play, vol+, 5 …), command? (0…255, instead of key)} → {id, address, command, start_s, end_s, seen_by[{id, name, signal, powered}]} — presses a remote's key: its NEC frame goes out in the coming steps, after the remote's last one (a frame every 108 ms); seen_by: the receivers it reaches as they stand now (signal 1: just readable)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "command": {
+     "description": "command? (0…255, instead of key)",
+     "type": "integer"
+    },
+    "id": {
+     "description": "id?",
+     "type": "string"
+    },
+    "key": {
+     "description": "key? (a name of ir.list's keys: play, vol+, 5 …)",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
  "material.calibrate": {
   "help": "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa|kPa|GPa|psi|ksi, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
   "params": {
@@ -1952,7 +1973,7 @@
   }
  },
  "model.get": {
-  "help": "→ {title, parameters[], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}",
+  "help": "→ {title, parameters[{name, expression, value, error?}], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -2048,6 +2069,14 @@
    "required": [
     "path"
    ],
+   "type": "object"
+  }
+ },
+ "radio.list": {
+  "help": "{} → {nodes[{id, name, kind: esp32|pico_w|gamepad|access_point|beacon|bt_module, on, state, mac, channel, sent_per_s, received_per_s, lost, network? {ssid, status: connecting|connected|not_found|refused|lost, ip, rssi_dbm}}], links[{a, b, tech: wifi|ble|bluetooth, rssi_dbm, distance_m}], servers[{id, name, ip, mqtt_clients, mqtt_published, http_requests, ntp_requests, log[]}]} — the radios of the world, the links that are up and the servers behind the router (log: the last 20 lines); what changes comes as the events radio_connected, radio_lost, radio_failed and radio_info",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
    "type": "object"
   }
  },

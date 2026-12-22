@@ -125,7 +125,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ArgumentException ex)
                 {
-                    throw ApiException.BadParam("measured.path", ex.Message);
+                    throw ApiException.BadParam("measured.path", Told.Of(ex).English);
                 }
 
                 string timeCol = J.Str(m, "time") ?? "time", col = J.ReqStr(m, "column");

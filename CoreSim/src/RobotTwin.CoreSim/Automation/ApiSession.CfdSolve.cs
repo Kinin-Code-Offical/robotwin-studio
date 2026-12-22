@@ -114,7 +114,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam(J.Get(p, "box") == null && cfd.Faces.Count > 0 ? "box" : "cell_mm", ex.Message);
+                throw ApiException.BadParam(J.Get(p, "box") == null && cfd.Faces.Count > 0 ? "box" : "cell_mm", Told.Of(ex).English);
             }
 
             var faceJson = new JsonObject();

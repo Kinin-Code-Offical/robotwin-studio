@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam(inputs.Any(x => ex.Message.StartsWith(x + ":", StringComparison.Ordinal)) ? "inputs" : "outputs", ex.Message);
+                throw ApiException.BadParam(inputs.Any(x => ex.Message.StartsWith(x + ":", StringComparison.Ordinal)) ? "inputs" : "outputs", Told.Of(ex).English);
             }
 
             string json = Design(w, sensors: true).ToJson();
@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Automation
                 catch (InvalidOperationException ex)
                 {
                     bool input = ex.Message.StartsWith("actuator.set", StringComparison.Ordinal) || ex.Message.StartsWith("pin.write", StringComparison.Ordinal);
-                    throw ApiException.BadParam(input ? "inputs" : "outputs", "the exported world cannot " + (input ? "take" : "give") + " it: " + ex.Message);
+                    throw ApiException.BadParam(input ? "inputs" : "outputs", "the exported world cannot " + (input ? "take" : "give") + " it: " + Told.Of(ex).English);
                 }
             }
 

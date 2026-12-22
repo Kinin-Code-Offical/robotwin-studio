@@ -139,7 +139,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is ExpressionException || ex is FormatException || ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
             {
-                throw new ApiException(ApiException.InvalidParams, "'" + at + ".expr': " + ex.Message, "invalid_param", at + ".expr") { Received = expr };
+                throw new ApiException(ApiException.InvalidParams, "'" + at + ".expr': " + Told.Of(ex).English, "invalid_param", at + ".expr") { Received = expr };
             }
 
             var slots = scope.NewSlots();

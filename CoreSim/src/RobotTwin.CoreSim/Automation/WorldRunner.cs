@@ -156,7 +156,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
                 Physics = null;
-                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + ex.Message) { Code = EventCodes.PhysicsSetupFailed, English = "The physics scene could not be built: " + ex.Message });
+                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + ex.Message) { Code = EventCodes.PhysicsSetupFailed, English = "The physics scene could not be built: " + Told.Of(ex).English });
             }
 
             StartRadio();
@@ -186,7 +186,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
             {
-                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + ex.Message) { Code = EventCodes.SensorsSetupFailed, English = "The sensors could not be built: " + ex.Message });
+                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + ex.Message) { Code = EventCodes.SensorsSetupFailed, English = "The sensors could not be built: " + Told.Of(ex).English });
                 return;
             }
 
@@ -203,7 +203,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + ex.Message) { Code = EventCodes.RadioSetupFailed, English = "The radio medium could not be built: " + ex.Message });
+                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + ex.Message) { Code = EventCodes.RadioSetupFailed, English = "The radio medium could not be built: " + Told.Of(ex).English });
                 return;
             }
 
@@ -537,6 +537,15 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void DrainMechanicsEvents()
         {
+            // [ekransiz-telsiz] what happens on the air, as the app's log shows it: a run without a window never heard that a
+            // board was refused by its network, or that a link broke
+            if (Radio is { HasEvents: true } radio)
+                foreach (var said in radio.DrainEvents())
+                    AddEvent(new RunnerEvent(said.Time, World.Find(said.NodeId)?.Name ?? radio.Find(said.NodeId)?.Name ?? said.NodeId, said.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, said.Message)
+                    {
+                        Code = said.Code, English = said.English
+                    });
+
             if (Physics == null || Physics.BodiesRunning) return;   // [yan-yana] a step under way says what it has to say when it ends
             // [machine-events] What the machines say (a PLC in STOP, a compile error, an injected fault, a cylinder with no
             // unit), as the app's run log shows it: a fault is a failure event and its object is failed. They stayed in the

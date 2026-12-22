@@ -164,7 +164,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (InvalidOperationException ex)
             {
-                throw ApiException.BadParam("fixed", ex.Message);
+                throw ApiException.BadParam("fixed", Told.Of(ex).English);
             }
 
             // the read point: the one given, the loaded faces' middle, or (loads through the whole part) where it gives most

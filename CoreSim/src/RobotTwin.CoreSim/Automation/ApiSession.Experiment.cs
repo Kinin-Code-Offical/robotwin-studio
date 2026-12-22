@@ -37,7 +37,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ArgumentException ex)
                 {
-                    throw ApiException.BadParam("b", ex.Message);
+                    throw ApiException.BadParam("b", Told.Of(ex).English);
                 }
 
                 return new JsonObject
@@ -75,7 +75,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (JsonException ex)
             {
-                throw ApiException.BadParam("spec", "not an optimization: " + ex.Message);
+                throw ApiException.BadParam("spec", "not an optimization: " + Told.Of(ex).English);
             }
 
             var world = ExperimentWorld(spec.WorldFile, specDir, "experiment.optimize", out string? worldPath);
@@ -194,7 +194,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (JsonException ex)
                 {
-                    throw ApiException.BadParam("file", "not an experiment: " + ex.Message);
+                    throw ApiException.BadParam("file", "not an experiment: " + Told.Of(ex).English);
                 }
 
                 specDir = Path.GetDirectoryName(full);

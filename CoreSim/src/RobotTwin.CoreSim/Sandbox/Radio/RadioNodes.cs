@@ -110,6 +110,15 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         /// <summary>Human readable state for the RF panel ("Reklam yayını", "Bağlı: Router" …).</summary>
         public string Status { get; set; } = string.Empty;
+
+        /// <summary>[api-dil] The same in English, as the API gives it.</summary>
+        public string? StatusEnglish { get; private set; }
+
+        internal void Tell(Told state)
+        {
+            Status = state.Turkish;
+            StatusEnglish = state.English;
+        }
     }
 
     /// <summary>A UDP datagram or a chunk of a stream in flight.</summary>
@@ -261,6 +270,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         public WifiNetwork? StaNetwork;
         public uint StaIp;
         public int StaStatus = 0;            // wl_status_t
+        public bool StaFull;                 // refused (4) because the access point takes no more stations, not for its password
         public double StaLostSince = double.NaN;
 
         // ---- Wi-Fi soft-AP
@@ -499,17 +509,24 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
     /// <summary>Something worth telling the user (pairing, connection drops, association).</summary>
     public sealed class RadioEvent
     {
-        public RadioEvent(double time, string nodeId, string message, bool warning = false)
+        public RadioEvent(double time, string nodeId, Told said, string code, bool warning = false)
         {
             Time = time;
             NodeId = nodeId;
-            Message = message;
+            Message = said.Turkish;
+            English = said.English;
+            Code = code;
             Warning = warning;
         }
 
         public double Time { get; }
         public string NodeId { get; }
         public string Message { get; }
+        public string English { get; }
+
+        /// <summary>One of <see cref="EventCodes"/>' radio_ codes.</summary>
+        public string Code { get; }
+
         public bool Warning { get; }
     }
 }

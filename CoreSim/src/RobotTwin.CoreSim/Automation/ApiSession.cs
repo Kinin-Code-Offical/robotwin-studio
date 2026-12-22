@@ -279,7 +279,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [api-safe] a file or a value that is not what it was said to be (a world, a geometry, a number): the
                 // client's mistake, answered as such
-                return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + ex.Message, "invalid_data");
+                return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + Told.Of(ex).English, "invalid_data");
             }
             catch (PathTooLongException)
             {
@@ -289,7 +289,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [api-safe] Whatever a method throws is an answer, never the server's end: one client's bad request took the
                 // whole process down (a non-world file given to world.load, H5 of the 0.8.0 review).
-                return notification ? null : Error(id, ApiException.InternalError, ex.GetType().Name + ": " + ex.Message);
+                return notification ? null : Error(id, ApiException.InternalError, ex.GetType().Name + ": " + Told.Of(ex).English);
             }
         }
 
@@ -514,6 +514,7 @@ namespace RobotTwin.CoreSim.Automation
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
             AddGamepadMethods();   // [api-kumanda] gamepad.* (Automation/ApiSession.Gamepad.cs)
             AddIrMethods();   // [api-ir] ir.* (Automation/ApiSession.Ir.cs)
+            AddRadioMethods();   // [api-radyo] radio.list (Automation/ApiSession.Radio.cs)
             AddTwinMethods();   // [ikiz-ros-canli] twin.* (Automation/ApiSession.Twin.cs)
             AddLifeMethods();   // [rulman-asinma] world.life (Automation/ApiSession.Life.cs)
             AddPhaseMethods();   // [faz-degisim-izleme] world.phase, world.vessel (Automation/ApiSession.Phase.cs)
@@ -582,7 +583,7 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var g in Machines().GroupBy(q => q.Object))
                 {
                     var qs = new JsonArray();
-                    foreach (var q in g) qs.Add(new JsonObject { ["key"] = q.Key, ["label"] = q.Label, ["unit"] = q.Unit });
+                    foreach (var q in g) qs.Add(new JsonObject { ["key"] = q.Key, ["label"] = CatalogueEnglish.Of(q.Label), ["unit"] = CatalogueEnglish.Of(q.Unit) });
                     a.Add(new JsonObject { ["id"] = g.Key.Id, ["name"] = g.Key.Name, ["part"] = g.Key.PartId, ["quantities"] = qs });
                 }
 
@@ -1003,7 +1004,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is JsonException || ex is IOException)
                 {
-                    throw new ApiException(ApiException.InvalidParams, "'project_data': " + ex.Message, "invalid_project", "project_data");
+                    throw new ApiException(ApiException.InvalidParams, "'project_data': " + Told.Of(ex).English, "invalid_project", "project_data");
                 }
 
                 runner = ProjectRunner(pkg, options, p);
@@ -1019,7 +1020,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is JsonException || ex is IOException)
                 {
-                    throw new ApiException(ApiException.InvalidParams, "'world_data': " + ex.Message, "invalid_world", "world_data");
+                    throw new ApiException(ApiException.InvalidParams, "'world_data': " + Told.Of(ex).English, "invalid_world", "world_data");
                 }
 
                 ApplyEnvironment(world, p);
@@ -1034,7 +1035,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is JsonException || ex is InvalidDataException)
                 {
-                    throw new ApiException(ApiException.InvalidParams, "'world_json': " + ex.Message, "invalid_world", "world_json");
+                    throw new ApiException(ApiException.InvalidParams, "'world_json': " + Told.Of(ex).English, "invalid_world", "world_json");
                 }
 
                 ApplyEnvironment(world, p);
@@ -1747,8 +1748,10 @@ namespace RobotTwin.CoreSim.Automation
             ["makara çekişi"] = "roller traction", ["makineler"] = "machines", ["betik"] = "script", ["fırlatma"] = "launch",
             ["kanatlar"] = "wings", ["gaz"] = "gas", ["paraşüt"] = "parachute", ["sabit kuvvet"] = "constant force", ["zamanlı yük"] = "timed load",
             ["esnek gövdeler"] = "flexible bodies", ["sıvı itişi"] = "liquid push", ["kablo çekişi"] = "cable pull",
-            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop"
+            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop", ["pil yaşlanması"] = "battery aging"
         };
+
+        private static string SiteEnglish(string site) => EnergySiteEnglish.TryGetValue(site, out var english) ? english : CatalogueEnglish.Of(site);
 
         private static string AccountName(EnergyAccount a) => a.ToString().ToLowerInvariant();
 
@@ -1795,7 +1798,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var (site, from, to, joules) in ledger.Sites)
                 sites.Add(new JsonObject
                 {
-                    ["site"] = EnergySiteEnglish.TryGetValue(site, out var en) ? en : site, ["site_tr"] = site,
+                    ["site"] = SiteEnglish(site), ["site_tr"] = site,
                     ["from"] = AccountName(from), ["to"] = AccountName(to), ["joules"] = J.N(joules)
                 });
             double total = ledger.TotalFlow;
@@ -1804,7 +1807,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["accounts"] = accounts, ["flows"] = flows, ["sites"] = sites, ["total_flow_j"] = J.N(total),
                 // a world where next to nothing moves (a box at rest: 16 mJ) reads its millijoule as a share of at least 10 mJ
                 ["unaccounted_share"] = J.N(worst / Math.Max(total, 0.01)),
-                ["muted"] = J.Strs(ledger.Muted.Select(s => EnergySiteEnglish.TryGetValue(s, out var en) ? en : s))
+                ["muted"] = J.Strs(ledger.Muted.Select(SiteEnglish))
             };
         }
 

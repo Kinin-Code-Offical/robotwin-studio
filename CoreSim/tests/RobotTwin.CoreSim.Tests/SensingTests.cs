@@ -451,7 +451,7 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     var uno = w.AddComponent(Lib, "arduino-uno", new WorldPose { Z = 0.1 });
                     uno.IsStatic = true;
-                    uno.Firmware = new RobotTwin.CoreSim.Formats.FirmwareSource { FileName = "empty.hex", Hex = ":00000001FF\n" };
+                    uno.Firmware = new RobotTwin.CoreSim.Formats.FirmwareSource { FileName = "I2cMpu6050.ino.hex", Hex = System.IO.File.ReadAllText(System.IO.Path.Combine(System.AppContext.BaseDirectory, "Fixtures", "I2cMpu6050.ino.hex")) };
                     foreach (var (a, b) in new[] { ("5V", "VCC"), ("GND1", "GND"), ("A4", "SDA"), ("A5", "SCL") })
                         w.Connect(new CableEnd { ObjectId = uno.Id, Pin = a }, new CableEnd { ObjectId = mag.Id, Pin = b });
                 }

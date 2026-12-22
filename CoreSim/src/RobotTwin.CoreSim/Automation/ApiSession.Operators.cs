@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Automation
                 ops.Add(new JsonObject
                 {
                     ["id"] = op.Id,
-                    ["name"] = op.Name,
+                    ["name"] = op.Id.Replace('-', ' '),   // [api-dil] in English, out of the id (its own name is Turkish)
                     ["kind"] = Snake(op.Kind.ToString()),
                     ["time_scale"] = Snake(op.TimeScale.ToString()),
                     ["every"] = op.Every,
@@ -54,7 +54,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["mean_power_w"] = sim > 0 ? J.N(energy / sim) : null,
                     ["ledger"] = new JsonArray((ph?.LedgerOf(op) ?? Array.Empty<(string, EnergyAccount, EnergyAccount, double)>()).Select(s => (JsonNode)new JsonObject
                     {
-                        ["site"] = s.Site, ["from"] = Snake(s.From.ToString()), ["to"] = Snake(s.To.ToString()), ["joules"] = J.N(s.Joules)
+                        ["site"] = SiteEnglish(s.Site), ["from"] = Snake(s.From.ToString()), ["to"] = Snake(s.To.ToString()), ["joules"] = J.N(s.Joules)
                     }).ToArray())
                 });
             }
@@ -69,10 +69,10 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray()),
                 ["shared_sites"] = new JsonArray(PhysicsOperator.SharedSites.Select(s => (JsonNode)new JsonObject
                 {
-                    ["site"] = s.Site, ["operators"] = new JsonArray(s.Operators.Select(o => (JsonNode)o!).ToArray())
+                    ["site"] = SiteEnglish(s.Site), ["operators"] = new JsonArray(s.Operators.Select(o => (JsonNode)o!).ToArray())
                 }).ToArray()),
                 ["external"] = Names(PhysicsOperator.External),
-                ["external_sites"] = new JsonArray(PhysicsOperator.ExternalSites.Select(s => (JsonNode)s!).ToArray())
+                ["external_sites"] = new JsonArray(PhysicsOperator.ExternalSites.Select(s => (JsonNode)SiteEnglish(s)!).ToArray())
             };
         }
 

@@ -226,7 +226,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             {
                 if (o.Kind != WorldObjectKind.Component) continue;
                 if (o.PartId == "mpu6050" && bound.Add(o.Id + ":imu")) BindMpu6050(o.Id, new Mpu6050());
-                if (o.PartId == Design.SensingParts.CompassId && bound.Add(o.Id + ":mag")) BindCompass(o.Id, new Hmc5883l(), o.Parameters.TryGetValue("hardiron", out var iron) ? iron : null);
+                if (o.PartId == Design.SensingParts.CompassId && bound.Add(o.Id + ":mag")) BindCompass(o.Id, new Hmc5883l(), o.Parameters.TryGetValue(Design.SensingParts.HardIronKey, out var iron) ? iron : null);
             }
         }
 

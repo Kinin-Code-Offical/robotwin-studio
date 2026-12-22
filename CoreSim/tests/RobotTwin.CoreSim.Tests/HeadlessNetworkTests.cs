@@ -56,7 +56,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"network\":true}");
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"modbus-io-8di8do\",\"name\":\"IO1\",\"params\":{\"port\":0}}," +
-                                "{\"op\":\"add_part\",\"part\":\"modbus-io-8di8do\",\"name\":\"IO2\",\"x\":1,\"params\":{\"port\":0}}]}");
+                                "{\"op\":\"add_part\",\"part\":\"modbus-io-8di8do\",\"name\":\"IO2\",\"position\":[1,0,0],\"params\":{\"port\":0}}]}");
             Assert.Equal("IO2: unit ID 1 is used twice on port 0.", Events(s).Last(e => e.Code == EventCodes.ModbusProblem).Message);
         }
 

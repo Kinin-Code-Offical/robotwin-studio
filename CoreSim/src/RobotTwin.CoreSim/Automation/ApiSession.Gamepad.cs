@@ -183,7 +183,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["powered"] = pad.PoweredOn,
                 ["pairing"] = pad.PairingMode,
                 ["paired_with"] = pad.Host?.Id,
-                ["status"] = pad.Status,
+                ["status"] = pad.StatusEnglish ?? pad.Status,
                 ["throttle"] = J.N(s.Throttle / 1023.0),
                 ["brake"] = J.N(s.Brake / 1023.0),
                 ["left"] = new JsonArray(J.N(StickValue(s.AxisX)), J.N(StickValue(s.AxisY))),

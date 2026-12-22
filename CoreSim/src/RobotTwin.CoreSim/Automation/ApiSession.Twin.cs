@@ -59,7 +59,7 @@ namespace RobotTwin.CoreSim.Automation
                 catch (Exception ex) when (ex is not ApiException)
                 {
                     ros.Dispose();
-                    throw new ApiException(ApiException.NotFound, url + " did not answer: " + ex.Message, "connect_failed", "url");
+                    throw new ApiException(ApiException.NotFound, url + " did not answer: " + Told.Of(ex).English, "connect_failed", "url");
                 }
             }
 
@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (ArgumentException ex)
             {
                 ros?.Dispose();
-                throw new ApiException(ApiException.NotFound, ex.Message, "not_found", "object");
+                throw new ApiException(ApiException.NotFound, Told.Of(ex).English, "not_found", "object");
             }
 
             var twin = _twin;

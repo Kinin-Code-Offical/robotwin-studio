@@ -164,6 +164,11 @@ namespace RobotTwin.CoreSim
         public const string DeviceAttached = "device_attached";
         public const string DeviceWarning = "device_warning";
         public const string LedStripAttached = "led_strip_attached";
+        /// <summary>[ekransiz-telsiz] What happens on the air: Wi-Fi, BLE, Bluetooth serial and the gamepads.</summary>
+        public const string RadioConnected = "radio_connected";
+        public const string RadioLost = "radio_lost";
+        public const string RadioFailed = "radio_failed";
+        public const string RadioInfo = "radio_info";
         public const string ModbusListening = "modbus_listening";
         public const string ModbusProblem = "modbus_problem";
         public const string OpcUaListening = "opcua_listening";
@@ -373,6 +378,10 @@ namespace RobotTwin.CoreSim
             [DeviceAttached] = "A device was attached to a board (a bus, a pin).",
             [DeviceWarning] = "A device on a board warned (a WS2812B strip whose data level is too low).",
             [LedStripAttached] = "An LED strip was attached to a board's pin.",
+            [RadioConnected] = "A radio link came up: a board on a Wi-Fi network, a BLE or Bluetooth serial connection, a gamepad.",
+            [RadioLost] = "A radio link broke: out of range, the other side went off or restarted.",
+            [RadioFailed] = "A radio link could not be made: the network or the device was not found, the password or the PIN is wrong.",
+            [RadioInfo] = "Something else on the air: an access point opened, a module waits for a connection or is in its AT mode, a client came to or left a server.",
             [ModbusListening] = "A remote I/O module's Modbus TCP server is listening.",
             [ModbusProblem] = "A Modbus TCP server could not be opened.",
             [OpcUaListening] = "A PLC's OPC UA server is listening.",

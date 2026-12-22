@@ -748,7 +748,7 @@ Electrical parts run at their own temperature: an LED's light and forward voltag
 | <!--v:isi.led-vf-alingap-->A 2.0 V LED's forward voltage drift, 20 mA, in a circuit from 25 to 75 °C | −1.80 mV/K | −1.81 mV/K | −0.01 mV/K | −0.4 % | ±15 % |
 | <!--v:isi.led-vf-ingan-->A 3.2 V (InGaN) LED, the same | −2.00 mV/K | −2.01 mV/K | −0.01 mV/K | −0.4 % | ±15 % |
 | <!--v:isi.electrolytic-cold-->A 100 µF electrolytic at −40 °C: its RC time constant with 1 kΩ (its value there) | 82.00 ms | 82.00 ms | 0 ms | ≈0 % | ±2 % |
-| <!--v:isi.tuning-fork-->A 32.768 kHz tuning-fork crystal at −10 °C: its day's drift (−0.034 ppm/K²) | −3.60 s/gün | −3.60 s/gün | 0 s/gün | ≈0 % | ±0.5 % |
+| <!--v:isi.tuning-fork-->A 32.768 kHz tuning-fork crystal at −10 °C: its day's drift (−0.034 ppm/K²) | −3.60 s/day | −3.60 s/day | 0 s/day | ≈0 % | ±0.5 % |
 
 **Test and limits:** `PartTemperatureTests`. X7R and X5R within ±15 %, Y5V within +22/−82 %; the electrolytic's Z(−25)/Z(20) ≤ 4, Z(−40)/Z(20) ≤ 8; a ceramic resonator within ±0.2 % (−20…80 °C), an AT-cut crystal within ±10 ppm (−20…70 °C). The capacitor curves are their classes' typical ones, not a given maker's; a resonator's drift is taken as a straight slope to its datasheet's limit.
 

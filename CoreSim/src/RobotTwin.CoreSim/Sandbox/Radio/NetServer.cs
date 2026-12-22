@@ -97,8 +97,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// <summary>What happened on it, newest last (the last 200 lines): connections, publishes, requests.</summary>
         public List<string> Log { get; } = new List<string>();
 
+        /// <summary>[api-dil] The same lines in English, as the API gives them.</summary>
+        private readonly List<string> _logEnglish = new List<string>();
+
         /// <summary>[netsrv] Connections and disconnections go to the world's events too (the medium's event list).</summary>
-        internal Action<double, string>? Say;
+        internal Action<double, Told>? Say;
 
         private readonly object _logGate = new object();
 
@@ -107,21 +110,24 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         public long NtpRequests { get; private set; }
 
-        internal void Note(double t, string line, bool raise = false)
+        internal void Note(double t, Told said, bool raise = false)
         {
             lock (_logGate)
             {
-                Log.Add(string.Format(CultureInfo.InvariantCulture, "[{0:0.000} s] {1}", t, line));
+                Log.Add(string.Format(CultureInfo.InvariantCulture, "[{0:0.000} s] {1}", t, said.Turkish));
+                _logEnglish.Add(string.Format(CultureInfo.InvariantCulture, "[{0:0.000} s] {1}", t, said.English));
                 if (Log.Count > 200) Log.RemoveAt(0);
+                if (_logEnglish.Count > 200) _logEnglish.RemoveAt(0);
             }
 
-            if (raise) Say?.Invoke(t, line);
+            if (raise) Say?.Invoke(t, said);
         }
 
         /// <summary>The last <paramref name="count"/> log lines, copied (the simulation writes the log on its own thread).</summary>
-        public IReadOnlyList<string> LogTail(int count)
+        public IReadOnlyList<string> LogTail(int count, bool english = false)
         {
-            lock (_logGate) return Log.Skip(Math.Max(0, Log.Count - count)).ToList();
+            var log = english ? _logEnglish : Log;
+            lock (_logGate) return log.Skip(Math.Max(0, log.Count - count)).ToList();
         }
 
         public bool Resolves(string host) =>
@@ -246,7 +252,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             _sessions.Remove(s);
             Refresh();
-            if (s.Connected) _server.Note(t, clean ? $"MQTT: {s.ClientId} ayrıldı" : $"MQTT: {s.ClientId} bağlantısı koptu", raise: true);
+            if (s.Connected) _server.Note(t, clean ? ($"MQTT: {s.ClientId} ayrıldı", $"MQTT: {s.ClientId} left") : ($"MQTT: {s.ClientId} bağlantısı koptu", $"MQTT: {s.ClientId} lost its connection"), raise: true);
             if (!clean && s.Will is { } will) Publish(will.Topic, will.Payload, will.Qos, will.Retain, t, null);
         }
 
@@ -260,7 +266,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 RetainedCount = Retained.Count;
             }
 
-            _server.Note(t, from != null ? $"MQTT yayın {topic} = {Preview(payload)} ({from.ClientId})" : $"MQTT yayın {topic} = {Preview(payload)} (vasiyet)");
+            _server.Note(t, from != null ? ($"MQTT yayın {topic} = {Preview(payload)} ({from.ClientId})", $"MQTT publish {topic} = {Preview(payload)} ({from.ClientId})")
+                : ($"MQTT yayın {topic} = {Preview(payload)} (vasiyet)", $"MQTT publish {topic} = {Preview(payload)} (last will)"));
             foreach (var s in _sessions.ToList())
             {
                 int granted = -1;
@@ -273,7 +280,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         internal void Subscribed(MqttSession s, string filter, double t)
         {
-            _server.Note(t, $"MQTT: {s.ClientId} abone oldu {filter}");
+            _server.Note(t, ($"MQTT: {s.ClientId} abone oldu {filter}", $"MQTT: {s.ClientId} subscribed to {filter}"));
             foreach (var kv in Retained)
                 if (Matches(filter, kv.Key)) s.Deliver(kv.Key, kv.Value, 0, true, t + _server.Latency);
         }
@@ -281,7 +288,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         internal void Connected(MqttSession s, double t)
         {
             Refresh();
-            _server.Note(t, $"MQTT: {s.ClientId} bağlandı", raise: true);
+            _server.Note(t, ($"MQTT: {s.ClientId} bağlandı", $"MQTT: {s.ClientId} connected"), raise: true);
         }
 
         internal double Latency => _server.Latency;
@@ -625,7 +632,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             }
 
             _server.HttpRequests++;
-            _server.Note(t, $"HTTP {method} {path} → {status} ({_client})");
+            _server.Note(t, ($"HTTP {method} {path} → {status} ({_client})", $"HTTP {method} {path} → {status} ({_client})"));
             var bytes = Encoding.UTF8.GetBytes(content);
             var head = $"HTTP/1.1 {status} {(status == 200 ? "OK" : "Method Not Allowed")}\r\nContent-Type: {type}\r\nContent-Length: {bytes.Length}\r\nServer: RobotWin\r\nConnection: {(close ? "close" : "keep-alive")}\r\n\r\n";
             var all = Encoding.ASCII.GetBytes(head).Concat(method == "HEAD" ? Array.Empty<byte>() : bytes).ToArray();
