@@ -8,6 +8,9 @@
 #   commit: abc1234       (isteğe bağlı; sayfada commit'e bağlanır)
 # yazın. main dalına birleşince sitede tik görünür ve aşamanın sayacı ilerler.
 #
+# Bir aşama maddeleri bitince değil, bitti_olcutu tutunca biter: ölçülüp tutmayan kısmı aşamanın olcut_acik alanına yazılır
+# (sayfada 'Ölçütü açık' görünür), tutunca o satır silinir.
+#
 # oncelik: P0–P3 (açık işler için; biten eski maddelerde yok).
 # kaynak: incelemedeki madde kimliği (docs/gelistirici/INCELEME_0.8.0.md), sayfa oraya bağlanır.
 # eski: eski yol haritasındaki satırdan bir parça; sayfa o satıra bağlanır (metin parçası bağlantısı).
@@ -2422,6 +2425,7 @@ asamalar:
   ad: Proje yapısı ve arayüz
   hedef: Kopyalar yerine bağlantılar, boru hattı yerine proje haritası, düğme kalabalığı yerine bileşen kartları.
   bitti_olcutu: Yeni bir kullanıcı ilk robot senaryosunu kılavuza bakmadan bitiriyor (en az 5 kişiyle kullanılabilirlik testi).
+  olcut_acik: 'En az 5 kişiyle kullanılabilirlik testi yapılmadı.'
   maddeler:
   - id: l3
     baslik: Bir dünyada birden çok robot
@@ -3822,6 +3826,7 @@ asamalar:
   ad: Performans, güvenilirlik ve bütünleşme
   hedef: 'Bilgisayarın bütün çekirdeklerini, vektör komutlarını ve GPU''yu kullanmak; dış incelemelerin bulduğu hataları kapatmak; başsız API''yi güvenilir, keşfedilebilir ve atomik yapmak; çalışma alanlarını birbirine bağlamak; bir ajanın simülasyonda tasarımı iyileştirmesi (optimizasyon, pekiştirmeli öğrenme, yazılımı sınayan döngüler; 0.16 5 Aralık''ta bu aşamaya alındı).'
   bitti_olcutu: 'Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor; arayüz simülasyonu hiç bekletmiyor; 0.12 dış incelemesinin P0 ve P1 hatalarının hepsi testiyle kapalı; her yeni özelliğin onaylı tasarımı var.'
+  olcut_acik: '4 çekirdekte en az 2,5 kat: ölçülen araba 2,1, fabrika hücresi 2,3, servo kol 2,0 kat (22 Aralık 2026). Kalan iş 0.16''da (per-alt).'
   maddeler:
   - id: render-panel
     baslik: Render penceresi ortak panel sisteminde
@@ -7067,7 +7072,7 @@ asamalar:
     alan: Performans
     oncelik: P1
     durum: kismen
-    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Kalan: 0.12''nin eklemelerini profille ölçmek ve sabit bir referansa göre izleme.'
+    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Performans artık sabit bir referansa göre izleniyor (tools/perf/reference.json: her şablonun sürüm bilgisayarındaki en iyi düzeyi, yalnız gerekçesiyle yükselir) ve on dokuz sürümün hepsi grafikte (PERFORMANS.md). Referansın en çok üstünde kalan SCARA hücresinde birbirine yaslanan parçaların temas çözümü adımın üçte birinden çoğuydu; şimdi %28 daha hızlı koşuyor, sonuçları yuvarlamaya kadar aynı. Kalan: 0.12''nin eklemelerini profille ölçmek.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b4-uzun-ad
     baslik: 'Uzun bir ad API''yi kilitlemesin'
@@ -7095,14 +7100,16 @@ asamalar:
     alan: API ve Headless
     oncelik: P3
     durum: kismen
-    not: '22 Aralık: sim.status arızaları code, İngilizce message ve message_tr ile. Kalan: PLC''nin derleme ve çalışma iletileri (yaklaşık 130 metin) ve deney doğrulama ayrıntısı.'
+    not: '22 Aralık: sim.status arızaları code, İngilizce message ve message_tr ile. PLC''nin derleme ve çalışma iletileri API''de İngilizce, uygulamada seçilen dilde. Kalan: deney doğrulama ayrıntısı.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b7-asama-olcutu
     baslik: 'Aşamanın durumu bitti ölçütüne bağlansın'
     ayrinti: '0.13 bütün maddeleri bittiği için Bitti görünüyor, ama ölçütü (4 çekirdekte en az 2,5 kat) karşılanmıyor: araba 2,1, fabrika 2,3, servo kol 2,0 kat (0.8.0''da 3,6, 2,8, 3,2). Ölçütü taşıyan per-alt 0.16''ya taşındı. Ölçüt sınanmadan aşama bitti sayılmasın; madde taşınınca ölçüt de taşınsın.'
     alan: Belgeler
     oncelik: P2
-    durum: yapilacak
+    tarih: 2026-12-22
+    kanit: 'Aşamanın olcut_acik alanı ölçütün tutmayan kısmını söyler; maddeleri biten bir aşama o alan doluyken ''Ölçütü açık'' görünür. 0.13 (4 çekirdekte 2,5 kat) ve 0.11 (en az 5 kişiyle kullanılabilirlik testi) öyle.'
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b8-cekirdek-sayisi
     baslik: 'Sonuç çekirdek sayısından bağımsız olsun'
@@ -7116,7 +7123,9 @@ asamalar:
     ayrinti: 'Sayfa 14 Aralık diyordu, liste 20 Aralık''ta değişti. Tarih listenin son commit''inden alınsın ya da derlemede denetlensin.'
     alan: Belgeler
     oncelik: P3
-    durum: yapilacak
+    tarih: 2026-12-22
+    kanit: 'Sayfa tarihi listedeki en yeni maddenin tarihinden alır.'
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b12-onay-kutusu
     baslik: 'Onay kutusu, radyo düğmesi ve açılır başlık temayı izlesin'
@@ -7177,7 +7186,9 @@ asamalar:
     ayrinti: '81 görüntünün 70''i 5 Aralık''taki arayüz değişikliğinden önce çekilmiş, 36''sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. doc_images.py her sürümden önce koşulsun; eski kalan görüntü uyarı versin. İki küçük kalıntı da temizlensin: PLC kütüphanesindeki sabit yönerge ve Devre''de F1 diyen kısayol ipucu (F1 kılavuzu açıyor).'
     alan: Belgeler
     oncelik: P2
-    durum: yapilacak
+    tarih: 2026-12-22
+    kanit: 'Bütün görüntüler iki dilde bugünkü arayüzle; doc_images.py boş bir profille çalışır ve dünyanın render''ının bitmesini bekler, doc_check.py sürüm değiştikten sonra bakılmayan görüntüyü uyarır. PLC kütüphanesindeki yönerge ve Devre''deki F1 ipucu da düzeldi.'
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b19-yogunluk
     baslik: 'Araç çubukları ve alt sekmeler sadeleşsin'
@@ -7188,6 +7199,114 @@ asamalar:
     kanit: 'layout_check.py her sayfanın düğmelerini sayar, sınırı aşan sayfada kalır; bu denetim CI''da koşar.'
     durum: bitti
     baglanti: gelistirici/tasarim/arayuz-yogunluk.md
+  - id: b20-malzeme-kayip
+    baslik: 'Malzeme düzenleyicisi kaydedilmemiş işi sorsun'
+    ayrinti: 'Kapatmak, Esc ya da başka bir malzeme seçmek değişiklikleri sormadan siliyor; geri alma da yok. Öteki düzenleyicilerin ortak geçmişi (Shell/SnapshotUndo) hem soruyu hem Ctrl+Z''yi getirir.'
+    alan: Arayüz
+    oncelik: P2
+    tarih: 2026-12-22
+    kanit: 'Ctrl+Z ve Ctrl+Y, kapatırken ve başka malzeme seçerken soru (EditorUndoTests).'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b21-deney-durdur
+    baslik: 'Deney: biten koşular kalsın, Duraklat olsun'
+    ayrinti: 'Durdur biten koşuları da atıyor; kapatmak koşuyu durdurmuyor, arkada sürüyor; kaydedilmemiş deney tanımı sormadan gidiyor. Çekirdekte duraklatma ve kaldığı yerden devam var (ExperimentControl), pencere onu kullansın.'
+    alan: Arayüz
+    oncelik: P2
+    tarih: 2026-12-22
+    kanit: 'Durdur biten koşuları sonuç olarak bırakır, Duraklat ve Sürdür vardır, koşarken ya da kaydedilmemiş tanımla kapatmak sorar; API experiment.cancel de biten koşuları verir (ExperimentPoolTests).'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b22-hmi-geri-al
+    baslik: 'HMI tasarımcısında Ctrl+Z'
+    ayrinti: 'Değişiklikler dünyanın geçmişinde ama tasarımcıda Ctrl+Z ve Ctrl+Y tuşu yok; silinen öğe ancak ana pencereden geri geliyor.'
+    alan: Arayüz
+    oncelik: P2
+    tarih: 2026-12-22
+    kanit: 'Tasarımcıda Ctrl+Z, Ctrl+Y ve Ctrl+Shift+Z dünyanın geçmişinde.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b23-pencere-boyutu
+    baslik: 'Pencereler ekrana sığsın, yerini hatırlasın'
+    ayrinti: '14 pencerenin sabit yüksekliği %150 ölçekli 1080p ekrana sığmıyor; deneyin Çalıştır satırı ekranın altında kalıyor. Boyut ekrana göre kısılsın, yer ve boyut hatırlansın, CI''daki yerleşim ve klavye denetimi pencerelere de baksın.'
+    alan: Arayüz
+    oncelik: P2
+    tarih: 2026-12-22
+    kanit: 'Pencereler açılırken ekrana göre kısılır, yerleri ve boyutları hatırlanır (Shell/WindowPlace.cs). layout_check.py ve keyboard_check.py 20 pencereyi %150 ölçekli 1080p ekranda açar; buldukları iki pencere (render, parça oluşturucu) düzeltildi. CI''da koşar.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b24-kisayol-ipucu
+    baslik: 'İpuçları ve menüler güncel kısayolu göstersin'
+    ayrinti: 'Ayarlar''da değiştirilen tuş çalışıyor ama ipuçlarında, sağ tık menülerinde ve komut paletinde eskisi yazıyor. Hepsi tuşu kısayol listesinden alsın.'
+    alan: Arayüz
+    oncelik: P3
+    tarih: 2026-12-22
+    kanit: 'İpuçları, sağ tık menüleri ve komut paleti tuşu kısayol listesinden alır (Shell/ShownKeys.cs); --fault keys denetimi değiştirilen tuşla 31 yeri sınar.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b25-ortak-tuslar
+    baslik: 'Ortak işlerin tuşu her sayfada aynı'
+    ayrinti: 'Bugünkü tuşlar kalır; eksik yerlere ortak tuş eklenir: Dünya''da Home (sığdır), Parça''da Ctrl+D (çoğalt), Dünya ve Parça''da Ctrl+F (bul).'
+    alan: Arayüz
+    oncelik: P3
+    tarih: 2026-12-22
+    kanit: 'Dünya ve Montaj''da Home ve Ctrl+F, Parça''da Ctrl+D, Home ve Ctrl+F; Parça''nın ağacına arama kutusu geldi.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b26-ad-arama
+    baslik: 'Nesne ekleme ve desen büyük dünyada da hızlı'
+    ayrinti: 'Boş ad her eklemede baştan aranıyor: 1000 nesne 2,1 s, 800 kopyalık desen 1,7 s. Adlar kümede, son numara sayaçta tutulsun; denemede aynı sonuç 0,5 ms sürdü.'
+    alan: Performans
+    oncelik: P1
+    tarih: 2026-12-22
+    kanit: 'Adlar bir ekleme işi boyunca bir kez okunur (Sandbox/FreeNames.cs): 2000 nesne 7,0 → 0,03 s, 800 kopyalık desen 0,53 → 0,009 s, adlar aynı.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b27-drc-serigrafi
+    baslik: 'DRC''nin serigrafi denetimi yakın pedlere baksın'
+    ayrinti: 'Her yazı çizgisi karttaki her pedle karşılaştırılıyor ve sürenin çoğunu alıyor. 800 parçalı kart 3,5 s. Önce çevreleyen kutuya bakmak denemede 127 kat hızlandırdı, bulgular aynı.'
+    alan: Performans
+    oncelik: P1
+    tarih: 2026-12-22
+    kanit: 'Bütün çift denetimleri yalnız yakındakilere bakar (Pcb/NearGrid.cs): 800 parça 5,7 → 0,12 s, 3200 parça 0,35 s, bulgular aynı.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b28-yerlesim-arka
+    baslik: 'Otomatik yerleşim arka planda'
+    ayrinti: '384 parçalı kartta pencere yaklaşık 7 s donuyor. Yollandırma ve DRC gibi arka planda çalışsın, çakışmaya yalnız yakındaki parçalarla baksın.'
+    alan: Performans
+    oncelik: P2
+    tarih: 2026-12-22
+    kanit: 'Kartın bir kopyasında arka planda çalışır; 384 parça 7,9 → 0,5 s, yerleşim aynı.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b29-tarama-ekseni
+    baslik: 'Çarpışma taraması en geniş eksende'
+    ayrinti: 'Tarama yalnız X''e bakıyor: aynı 3200 cisim X boyunca 4,3 ms, Y boyunca 69 ms. Sıralama en çok yayılan eksende yapılsın, sonuç aynı kalsın.'
+    alan: Performans
+    oncelik: P2
+    tarih: 2026-12-22
+    kanit: 'Cisimler Y''ye göre de şeritlere ayrılır (PhysicsScene.Sweep.cs): Y boyunca 3200 cisim X boyuncakiyle aynı sürer, hareket bit bit aynı.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b30-govde-karsilastirma
+    baslik: 'Gövde karşılaştırması tek katı işlemle'
+    ayrinti: 'Üç katı işlemi yapılıyor, ikisinin sonucu birincisinden hesaplanabiliyor. Süre üçte bire iner; iş arayüzü bekletmesin.'
+    alan: Performans
+    oncelik: P2
+    tarih: 2026-12-22
+    kanit: 'Kapalı gövdelerde tek işlem, arka planda. Dışbükey gövdelerde katı işlemin kendi büyümesi açık.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b31-buyume-testi
+    baslik: 'Büyüme testi ve küçük kareler'
+    ayrinti: 'Şema düzenleme, damlalar ve ekleme işlemleri listeyi her seferinde baştan geziyor. CI bu işleri N ve 2N boyutunda koşup oranı sınasın; oran makinenin hızından bağımsız.'
+    alan: Performans
+    oncelik: P3
+    tarih: 2026-12-22
+    kanit: 'GrowthTests bu işleri N ve 2N boyutunda koşup oranını sınar. Şema düzenleme, devre listesi, damlalar ve cisim ekleme yalnız yakındakilere bakar.'
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'
     ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'

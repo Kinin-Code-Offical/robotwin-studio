@@ -64,6 +64,7 @@ tr:
   rm_part: Kısmen
   rm_running: Sürüyor
   rm_done: Bitti
+  rm_unmet: Ölçütü açık
   rm_now: Şu an
   rm_planned: Planlandı
   rm_later: Ertelendi
@@ -166,6 +167,7 @@ en:
   rm_part: Partly
   rm_running: Under way
   rm_done: Done
+  rm_unmet: Criterion open
   rm_now: Now
   rm_planned: Planned
   rm_later: Deferred
