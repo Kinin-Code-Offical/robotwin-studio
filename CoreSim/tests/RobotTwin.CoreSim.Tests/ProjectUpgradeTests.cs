@@ -59,6 +59,41 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>An older version's file that this one writes the same way is not converted: no notice, no change mark, no copy aside.</summary>
+        [Fact]
+        public void An_older_file_in_the_same_form_is_not_a_conversion()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "rw-upgrade-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string world = Path.Combine(dir, "aynı" + WorldDocument.Extension);
+                var w = new WorldDocument { Title = "Aynı" };
+                w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose { Z = 0.05 });
+                w.Save(world);
+                string project = Path.Combine(dir, "aynı" + RobotWinFormats.ProjectExtension);
+                var package = new ProjectPackage();
+                package.Schematic.AddPart(RobotTwin.CoreSim.Design.PartLibrary.Default, "res-470", new RobotTwin.CoreSim.Design.GridPoint(10, 10));
+                package.Save(project);
+                foreach (string path in new[] { world, project })
+                {
+                    using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+                    {
+                        var manifest = JsonNode.Parse(Read(zip, "manifest.json"))!;
+                        manifest["appVersion"] = "0.10.0";
+                        Write(zip, "manifest.json", manifest.ToJsonString());
+                    }
+
+                    Assert.Equal("0.10.0", ProjectUpgrade.SavedWith(path));
+                    Assert.Null(ProjectUpgrade.Check(path, RobotWinFormats.AppVersion));
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
         private static string Read(ZipArchive zip, string name)
         {
             using var r = new StreamReader(zip.GetEntry(name)!.Open());

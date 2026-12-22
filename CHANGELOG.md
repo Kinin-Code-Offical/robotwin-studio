@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An older file this version writes the same way opens without a word.** It was called converted (“0 fields added, 0 dropped, 0 values changed”), marked as changed and copied aside [proje-donusturme]
 - **The Circuit page's boards reach their SPI devices and their CAN bus.** Nothing was put there, so an MCP3008, a BMP280 or a CAN module read 0xFF on every board; a BMP280 and a compass on the I²C bus were missing too. They are wired as in a world. What a fast-mode board has to say of a sketch (an SPI clock its device cannot follow, memory the chip does not have, a crash) is in the log of both pages [devre-spi]
 - **A part weighs the same wherever its weight is asked.** The panels had a rule of their own: a hollow body and a board could weigh something else there than in the run. There is one rule now, and a gram's fraction is shown [tek-kutle]
 - **An AA-size lithium cell is drawn as large as it is**, not as an 18650; a gamepad stands on its grips, not 8 mm in the table; a joystick's stick leans about its foot; two infrared keys pressed quickly are two frames in the app too, and a world file that does not read ends `--api` with a line, not with its stack [eyleyici-model]

@@ -71,7 +71,8 @@ namespace RobotTwin.CoreSim.Formats
 
         /// <summary>
         /// The conversion of a document saved by an older version than <paramref name="current"/>; null when it is not older,
-        /// is not a project, world or part, or cannot be read.
+        /// is not a project, world or part, or this version would write it just as it is (nothing is converted then: the file
+        /// is not kept aside, marked changed or spoken of). One that cannot be read comes back with no counts.
         /// </summary>
         public static Report? Check(string path, string current)
         {
@@ -89,7 +90,7 @@ namespace RobotTwin.CoreSim.Formats
             string tmp = Path.Combine(Path.GetTempPath(), "robotwin-upgrade-" + Guid.NewGuid().ToString("N") + ext);
             try
             {
-                string? before = RobotWinFormats.IsZip(path) ? Read(path, entry) : File.ReadAllText(path);
+                var old = RobotWinFormats.IsZip(path) ? Leaves(path, entry) : Flatten(JsonNode.Parse(File.ReadAllText(path)));
                 switch (entry)
                 {
                     case "schematic.json":
@@ -103,11 +104,8 @@ namespace RobotTwin.CoreSim.Formats
                         break;
                 }
 
-                string? after = Read(tmp, entry);
                 var report = new Report { SavedWith = saved, Current = current };
-                if (before == null || after == null) return report;
-                var old = Flatten(JsonNode.Parse(before));
-                var now = Flatten(JsonNode.Parse(after));
+                var now = Leaves(tmp, entry);
                 foreach (var kv in now)
                 {
                     if (!old.TryGetValue(kv.Key, out var was)) report.Added++;
@@ -117,6 +115,7 @@ namespace RobotTwin.CoreSim.Formats
                 foreach (var key in old.Keys)
                     if (!now.ContainsKey(key))
                         report.Dropped++;
+                if (report.Added + report.Dropped + report.Changed == 0) return null;
                 report.AddedFields.AddRange(Names(now.Keys.Where(k => !old.ContainsKey(k))));
                 report.DroppedFields.AddRange(Names(old.Keys.Where(k => !now.ContainsKey(k))));
                 return report;
@@ -137,10 +136,20 @@ namespace RobotTwin.CoreSim.Formats
             }
         }
 
-        private static string? Read(string path, string entry)
+        /// <summary>The leaves of every JSON document in a package but its manifest: the main one's by their own path, another's after its name.</summary>
+        private static Dictionary<string, string> Leaves(string path, string main)
         {
+            var all = new Dictionary<string, string>(StringComparer.Ordinal);
             using var zip = ZipFile.OpenRead(path);
-            return RobotWinFormats.ReadText(zip, entry);
+            foreach (var e in zip.Entries)
+            {
+                if (!e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || e.FullName == "manifest.json") continue;
+                if (RobotWinFormats.ReadText(zip, e.FullName) is not { } text) continue;
+                string before = e.FullName == main ? string.Empty : e.FullName + ".";
+                foreach (var kv in Flatten(JsonNode.Parse(text))) all[before + kv.Key] = kv.Value;
+            }
+
+            return all;
         }
 
         /// <summary>Every leaf of a JSON tree by its path ("objects[3].pose.x"), its value as JSON text; at most 400 000 leaves.</summary>
