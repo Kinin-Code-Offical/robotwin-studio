@@ -16,25 +16,31 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Evaluates <paramref name="text"/>; names are looked up with <paramref name="lookup"/> (null when unknown).</summary>
         public static bool TryEvaluate(string text, Func<string, double?>? lookup, out double value, out string? error)
         {
+            var why = Evaluate(text, lookup, out value);
+            error = why?.Turkish;
+            return why == null;
+        }
+
+        /// <summary>[api-dil] As <see cref="TryEvaluate"/>; returns why it has no value, in both languages, or null.</summary>
+        public static Told? Evaluate(string text, Func<string, double?>? lookup, out double value)
+        {
             value = 0;
-            error = null;
             try
             {
-                var p = new Parser(text, lookup);
-                value = p.Run();
-                if (double.IsNaN(value) || double.IsInfinity(value))
-                {
-                    error = "sonuç sayı değil";
-                    return false;
-                }
-
-                return true;
+                value = new Parser(text, lookup).Run();
+                return double.IsNaN(value) || double.IsInfinity(value) ? new Told("sonuç sayı değil", "result is not a number") : null;
             }
-            catch (FormatException ex)
+            catch (Fault ex)
             {
-                error = ex.Message;
-                return false;
+                return new Told(ex.Message, ex.English);
             }
+        }
+
+        private sealed class Fault : FormatException
+        {
+            public Fault(string turkish, string english) : base(turkish) => English = english;
+
+            public string English { get; }
         }
 
         /// <summary>The names a formula uses (its parameters, without functions and pi).</summary>
@@ -89,7 +95,7 @@ namespace RobotTwin.CoreSim.Modeling
                 if (_i < _s.Length && _s[_i] == '=') _i++;   // "=a/2" as typed into a field
                 double v = Sum();
                 Skip();
-                if (_i < _s.Length) throw new FormatException($"beklenmeyen '{_s[_i]}'");
+                if (_i < _s.Length) throw new Fault($"beklenmeyen '{_s[_i]}'", $"unexpected '{_s[_i]}'");
                 return v;
             }
 
@@ -130,7 +136,7 @@ namespace RobotTwin.CoreSim.Modeling
                     else if (Eat('/'))
                     {
                         double d = Unary();
-                        if (d == 0) throw new FormatException("sıfıra bölme");
+                        if (d == 0) throw new Fault("sıfıra bölme", "division by zero");
                         v /= d;
                     }
                     else if (Eat('%')) v %= Unary();
@@ -150,12 +156,12 @@ namespace RobotTwin.CoreSim.Modeling
             private double Primary()
             {
                 Skip();
-                if (_i >= _s.Length) throw new FormatException("formül eksik");
+                if (_i >= _s.Length) throw new Fault("formül eksik", "the formula is incomplete");
                 char c = _s[_i];
                 if (Eat('('))
                 {
                     double v = Sum();
-                    if (!Eat(')')) throw new FormatException("')' eksik");
+                    if (!Eat(')')) throw new Fault("')' eksik", "')' is missing");
                     return v;
                 }
 
@@ -175,24 +181,24 @@ namespace RobotTwin.CoreSim.Modeling
                     if (lower == "pi") return Math.PI;
                     if (Functions.Contains(lower))
                     {
-                        if (!Eat('(')) throw new FormatException($"{name}(…) bekleniyor");
+                        if (!Eat('(')) throw new Fault($"{name}(…) bekleniyor", $"{name}(…) expected");
                         var args = new List<double>();
                         if (!Eat(')'))
                         {
                             do args.Add(Sum());
                             while (Separator());
-                            if (!Eat(')')) throw new FormatException("')' eksik");
+                            if (!Eat(')')) throw new Fault("')' eksik", "')' is missing");
                         }
 
                         return Call(lower, args);
                     }
 
                     double? v = _lookup?.Invoke(name);
-                    if (v == null) throw new FormatException($"'{name}' tanımlı değil");
+                    if (v == null) throw new Fault($"'{name}' tanımlı değil", $"'{name}' is not defined");
                     return v.Value;
                 }
 
-                throw new FormatException($"beklenmeyen '{c}'");
+                throw new Fault($"beklenmeyen '{c}'", $"unexpected '{c}'");
             }
 
             /// <summary>An argument separator: ";" or a comma (a comma inside a number was taken by the number).</summary>
@@ -219,7 +225,7 @@ namespace RobotTwin.CoreSim.Modeling
                     while (_i < _s.Length && char.IsDigit(_s[_i])) sb.Append(_s[_i++]);
                 }
 
-                if (!double.TryParse(sb.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) throw new FormatException("sayı okunamadı");
+                if (!double.TryParse(sb.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) throw new Fault("sayı okunamadı", "the number could not be read");
                 return v;
             }
 
@@ -228,7 +234,7 @@ namespace RobotTwin.CoreSim.Modeling
                 const double deg = Math.PI / 180;
                 void Need(int n)
                 {
-                    if (a.Count != n) throw new FormatException($"{f} {n} değer alır");
+                    if (a.Count != n) throw new Fault($"{f} {n} değer alır", $"{f} takes {n} values");
                 }
 
                 switch (f)
@@ -252,13 +258,13 @@ namespace RobotTwin.CoreSim.Modeling
                     case "min":
                     case "max":
                     {
-                        if (a.Count == 0) throw new FormatException($"{f} en az bir değer alır");
+                        if (a.Count == 0) throw new Fault($"{f} en az bir değer alır", $"{f} takes at least one value");
                         double r = a[0];
                         foreach (double x in a) r = f == "min" ? Math.Min(r, x) : Math.Max(r, x);
                         return r;
                     }
 
-                    default: throw new FormatException($"'{f}' bilinmiyor");
+                    default: throw new Fault($"'{f}' bilinmiyor", $"'{f}' is unknown");
                 }
             }
         }

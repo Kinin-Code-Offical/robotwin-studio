@@ -186,5 +186,35 @@ IF R.ERROR THEN Status := R.STATUS; END_IF;
             Assert.Equal(("plc.local", 4840), UaClient.Endpoint("opc.tcp://plc.local"));
             Assert.Equal(("10.0.0.5", 4841), UaClient.Endpoint("opc.tcp://10.0.0.5:4841/UA/Server"));
         }
+
+        /// <summary>[opcua-sec] A run without a window tells who its server turned away, as the app's log does: it was never read there.</summary>
+        [Fact]
+        public void AHeadlessRunTellsWhoWasTurnedAway()
+        {
+            string pki = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-opcua-pki-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            UaPki.DefaultFolderOverride = pki;
+            try
+            {
+                var w = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+                var plc = w.AddComponent(RobotTwin.CoreSim.Design.PartLibrary.Default, "plc-st-8di8do", new RobotTwin.CoreSim.Sandbox.WorldPose());
+                plc.Name = "Line1";
+                plc.Parameters["opcua"] = "açık";
+                plc.Parameters["opcua_port"] = "0";
+                plc.Parameters["opcua_users"] = "op:pw";
+                plc.Parameters["program"] = "VAR" + Environment.NewLine + "    Speed : INT := 10;" + Environment.NewLine + "END_VAR" + Environment.NewLine;
+                using var runner = new RobotTwin.CoreSim.Automation.WorldRunner(w, new RobotTwin.CoreSim.Automation.RunnerOptions { Firmware = false, Network = true });
+                string url = runner.OpcUa!.Servers[0].EndpointUrl;
+                Assert.Throws<UaServiceException>(() => UaClient.Connect(url, 5000, new UaClientSecurity { User = "op", Password = "wrong" }));
+                runner.Step(0.05);
+                var refused = runner.DrainEvents().Single(e => e.Code == EventCodes.OpcUaRefused).ToJson();
+                Assert.Equal("OPC UA: user 'op' was refused (wrong name or password)", (string)refused["message"]!);
+                Assert.Contains("reddedildi", (string)refused["message_tr"]!);
+            }
+            finally
+            {
+                UaPki.DefaultFolderOverride = null;
+                if (System.IO.Directory.Exists(pki)) System.IO.Directory.Delete(pki, true);
+            }
+        }
     }
 }

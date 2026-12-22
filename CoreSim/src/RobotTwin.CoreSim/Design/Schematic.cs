@@ -440,7 +440,11 @@ namespace RobotTwin.CoreSim.Design
     public sealed class Netlist
     {
         public List<Net> Nets { get; } = new List<Net>();
-        public List<string> Warnings { get; } = new List<string>();
+
+        /// <summary>[api-dil] What it warns of, in both languages: the API gives the English, the app translates the Turkish of <see cref="Warnings"/>.</summary>
+        public List<Told> WarningsTold { get; } = new List<Told>();
+
+        public IReadOnlyList<string> Warnings => WarningsTold.ConvertAll(w => w.Turkish);
 
         /// <summary>Net name of each wire (index-aligned with <see cref="Schematic.Wires"/>); null if it touches nothing named.</summary>
         public List<string?> WireNets { get; } = new List<string?>();
@@ -792,7 +796,7 @@ namespace RobotTwin.CoreSim.Design
                 var def = library.Find(part.PartId);
                 if (def == null)
                 {
-                    netlist.Warnings.Add($"{part.RefDes}: bilinmeyen parça '{part.PartId}'.");
+                    netlist.WarningsTold.Add(($"{part.RefDes}: bilinmeyen parça '{part.PartId}'.", $"{part.RefDes}: unknown part '{part.PartId}'."));
                     continue;
                 }
 
@@ -866,7 +870,7 @@ namespace RobotTwin.CoreSim.Design
                                    NoConnects.Any(nc => SameSheet(nc.Sheet, owner.Sheet) && nc.Position.Equals(owner.Transform(pinDef.X, pinDef.Y)));
                     if (ownerDef != null && ownerDef.Pins.Count <= 3 && !flagged)
                     {
-                        netlist.Warnings.Add($"{only.RefDes}.{only.Pin} hiçbir yere bağlı değil.");
+                        netlist.WarningsTold.Add(($"{only.RefDes}.{only.Pin} hiçbir yere bağlı değil.", $"{only.RefDes}.{only.Pin} isn't connected anywhere."));
                     }
                 }
             }

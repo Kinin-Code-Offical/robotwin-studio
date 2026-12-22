@@ -81,12 +81,12 @@ namespace RobotTwin.CoreSim.Automation
             string rest = source.Trim();
             if (rest.StartsWith("latency:", StringComparison.OrdinalIgnoreCase)) rest = rest.Substring(8);
             var parts = rest.Split(new[] { "->", "→" }, StringSplitOptions.None);
-            if (parts.Length != 2) throw new ArgumentException($"'{source}' bir gecikme ölçütü değil: latency:kaynak@eşik -> kaynak@eşik yazın.");
+            if (parts.Length != 2) throw new ToldException($"'{source}' bir gecikme ölçütü değil: latency:kaynak@eşik -> kaynak@eşik yazın.", $"'{source}' is not a latency metric: write latency:source@level -> source@level.");
             (string, double) Side(string s)
             {
                 int at = s.LastIndexOf('@');
                 if (at <= 0 || !double.TryParse(s.Substring(at + 1).Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double level))
-                    throw new ArgumentException($"'{s.Trim()}': gecikmenin iki ucu da bir eşik ister (kaynak@eşik).");
+                    throw new ToldException($"'{s.Trim()}': gecikmenin iki ucu da bir eşik ister (kaynak@eşik).", $"'{s.Trim()}': both ends of a latency need a level (source@level).");
                 return (s.Substring(0, at).Trim(), level);
             }
 

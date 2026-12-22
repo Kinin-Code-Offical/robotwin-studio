@@ -135,7 +135,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             Compiled = Circuit.Compiled;
-            foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w) { Code = EventCodes.CompilerWarning });
+            foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, World.Environment.AmbientC, split: true);   // [split] as the app's world
             AttachFirmware();
             try
@@ -283,14 +283,14 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics.OpcUaImages.Count > 0)
             {
                 OpcUa = new Industrial.OpcUa.OpcUaHost(Physics.OpcUaImages);
-                foreach (string where in OpcUa.Listening) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Info, "OPC UA dinleniyor: " + where) { Code = EventCodes.OpcUaListening, English = "OPC UA listening: " + where });
-                foreach (string problem in OpcUa.Problems) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Warning, problem) { Code = EventCodes.OpcUaProblem });
+                foreach (var where in OpcUa.ListeningTold) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Info, "OPC UA dinleniyor: " + where.Turkish) { Code = EventCodes.OpcUaListening, English = "OPC UA listening: " + where.English });
+                foreach (var problem in OpcUa.ProblemsTold) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Warning, problem.Turkish) { Code = EventCodes.OpcUaProblem, English = problem.English });
             }
 
             if (Physics.ModbusDevices.Count == 0) return;
             Modbus = new Industrial.ModbusHost(Physics.ModbusDevices);
             foreach (string where in Modbus.Listening) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Info, "Modbus TCP dinleniyor: " + where) { Code = EventCodes.ModbusListening, English = "Modbus TCP listening: " + where });
-            foreach (string problem in Modbus.Problems) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Warning, problem) { Code = EventCodes.ModbusProblem });
+            foreach (var problem in Modbus.ProblemsTold) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Warning, problem.Turkish) { Code = EventCodes.ModbusProblem, English = problem.English });
         }
 
         private void StopNetwork()
@@ -333,7 +333,7 @@ namespace RobotTwin.CoreSim.Automation
                 Boards.Add(board);
                 if (!Options.Firmware)
                 {
-                    board.Firmware = "(kapalı)";
+                    board.Firmware = "(off)";
                     continue;
                 }
 
@@ -549,6 +549,11 @@ namespace RobotTwin.CoreSim.Automation
                 if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
                 else AddEvent(new RunnerEvent(m.Time, m.ObjectId, m.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English });
             }
+
+            // [opcua-sec] a client the servers turned away: the app's log had it, a run without a window never said it
+            if (OpcUa != null)
+                foreach (var said in OpcUa.TakeNoticesTold())
+                    AddEvent(new RunnerEvent(Physics.Scene.Time, "OPC UA", RunnerEventKind.Warning, said.Turkish) { Code = EventCodes.OpcUaRefused, English = said.English });
 
             // [e-ayri-surec] the behaviours' events that carry a code (the scripts' process that could not be had)
             if (Physics.Sdk is { } sdk && sdk.HasCodedEvents)

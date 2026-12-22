@@ -169,6 +169,18 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("u2-uid", u2.BoardUid);
         }
 
+        /// <summary>[api-dil] circuit.netlist gave its warnings in Turkish.</summary>
+        [Fact]
+        public void TheNetlistsWarningsAreInEnglish()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new");
+            Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"resistor\",\"ref\":\"R1\"}]}");
+            var warnings = ((JsonArray)Ok(s, "circuit.netlist")["warnings"]!).Select(x => (string)x!).ToList();
+            Assert.Contains("R1.A isn't connected anywhere.", warnings);
+            Assert.All(warnings, m => Assert.DoesNotMatch("[çğıöşüÇĞİÖŞÜ]", m));
+        }
+
         [Fact]
         public void EditsAreAllOrNoneAndChecked()
         {

@@ -532,14 +532,18 @@ namespace RobotTwin.CoreSim.Modeling
         private string? _cacheKey;
 
         [JsonIgnore]
-        private List<string?> _featureNotes = new List<string?>();
+        private List<Told?> _featureNotes = new List<Told?>();
 
         /// <summary>
         /// [d10-7] For each feature, why it did nothing or failed when the part was last built (null where it did its work):
         /// the history marks it, as a CAD program marks a feature that fails.
         /// </summary>
         [JsonIgnore]
-        public IReadOnlyList<string?> FeatureNotes
+        public IReadOnlyList<string?> FeatureNotes => FeatureNotesTold.Select(n => n?.Turkish).ToList();
+
+        /// <summary>[api-dil] <see cref="FeatureNotes"/> in both languages.</summary>
+        [JsonIgnore]
+        public IReadOnlyList<Told?> FeatureNotesTold
         {
             get
             {
@@ -557,7 +561,7 @@ namespace RobotTwin.CoreSim.Modeling
             if (features.Count > 0) key += "|" + ModelFeatures.Stamp(features);   // [history] the features rebuild with their base
             if (_cache != null && _cacheKey == key) return _cache;
             var mesh = Primitive != null ? PrimitiveBuilder.Build(Primitive) : Mesh!.ToPolyMesh();
-            var notes = new List<string?>();
+            var notes = new List<Told?>();
             if (features.Count > 0) mesh = ModelFeatures.Apply(mesh, features, notes);
             _featureNotes = notes;
             _cache = mesh;

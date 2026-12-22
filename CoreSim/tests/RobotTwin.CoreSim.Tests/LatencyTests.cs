@@ -131,7 +131,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(2.5, fl);
             Assert.Equal("Motor.speed", to);
             Assert.Equal(0.1, tl);
-            Assert.Throws<ArgumentException>(() => LatencyMeter.Parse("latency:node:A -> node:B"));
+            Assert.Contains("both ends", Assert.Throws<ToldException>(() => LatencyMeter.Parse("latency:node:A -> node:B")).English);
             // a step up at t = 1, its effect a ramp crossing 0.5 at t = 1.25: one delay of 0.25 s
             double t = 0;
             var meter = new LatencyMeter(() => t >= 1 ? 1 : 0, 0.5, () => Math.Max(0, Math.Min(1, (t - 1) * 2)), 0.5);

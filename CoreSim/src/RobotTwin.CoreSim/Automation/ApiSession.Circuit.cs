@@ -600,7 +600,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["parts"] = parts,
                 ["nets"] = nets,
                 ["unconnected"] = J.Strs(unconnected),
-                ["warnings"] = J.Strs(netlist.Warnings),
+                ["warnings"] = J.Strs(netlist.WarningsTold.Select(w => w.English)),
                 ["erc"] = erc,
                 ["firmware"] = firmware,
             };

@@ -22,14 +22,16 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 if (!IPAddress.TryParse(group.Key.Bind, out var address))
                 {
-                    Problems.Add($"{group.Key.Bind}: geçerli bir IP adresi değil.");
+                    ProblemsTold.Add(($"{group.Key.Bind}: geçerli bir IP adresi değil.", $"{group.Key.Bind}: not a valid IP address."));
                     continue;
                 }
 
                 var server = new ModbusTcpServer(address, group.Key.Port);
                 foreach (var d in group)
                 {
-                    if (server.Units.ContainsKey(d.Unit)) Problems.Add($"{d.Object.Name}: {group.Key.Port} portunda {d.Unit} birim kimliği iki kez kullanılmış.");
+                    if (server.Units.ContainsKey(d.Unit))
+                        ProblemsTold.Add(($"{d.Object.Name}: {group.Key.Port} portunda {d.Unit} birim kimliği iki kez kullanılmış.",
+                            $"{d.Object.Name}: unit ID {d.Unit} is used twice on port {group.Key.Port}."));
                     else server.Units[d.Unit] = d.Image;
                 }
 
@@ -42,7 +44,7 @@ namespace RobotTwin.CoreSim.Industrial
                 catch (SocketException ex)
                 {
                     server.Dispose();
-                    Problems.Add($"{group.Key.Bind}:{group.Key.Port} açılamadı: {ex.Message}");
+                    ProblemsTold.Add(($"{group.Key.Bind}:{group.Key.Port} açılamadı: {ex.Message}", $"{group.Key.Bind}:{group.Key.Port} could not be opened: {ex.Message}"));
                 }
             }
         }
@@ -50,7 +52,10 @@ namespace RobotTwin.CoreSim.Industrial
         /// <summary>Where it listens ("127.0.0.1:5020 (IO1 #1)") and what could not be opened.</summary>
         public List<string> Listening { get; } = new List<string>();
 
-        public List<string> Problems { get; } = new List<string>();
+        /// <summary>[api-dil] <see cref="Problems"/> in both languages.</summary>
+        public List<Told> ProblemsTold { get; } = new List<Told>();
+
+        public IReadOnlyList<string> Problems => ProblemsTold.ConvertAll(p => p.Turkish);
 
         public IReadOnlyList<ModbusTcpServer> Servers => _servers;
 

@@ -984,7 +984,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[d8-3] An ESP32 running a program built outside (ESP-IDF's ELF and its merged flash image) on the Xtensa emulator.</summary>
         private IEsp32Board? AttachEsp32Elf(BoardInfo board, string elf, string? image)
         {
-            board.Mcu = "esp32 (emülatör)";
+            board.Mcu = "esp32 (emulator)";
             try
             {
                 var emulated = new Esp32EmulatedBoard(System.IO.File.ReadAllBytes(elf), image != null ? System.IO.File.ReadAllBytes(image) : null, Compiled!, board.RefDes);
@@ -1039,7 +1039,7 @@ namespace RobotTwin.CoreSim.Automation
                 ObserveBoard(emulated);
                 board.Esp32 = emulated;
                 board.Running = true;
-                board.Mcu = "esp32 (emülatör)";
+                board.Mcu = "esp32 (emulator)";
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (the real chip's build on the RobotWin Xtensa emulator)" });
                 return emulated;
             }
@@ -1331,7 +1331,7 @@ namespace RobotTwin.CoreSim.Automation
                 Boards.Add(board);
                 if (!Options.Firmware)
                 {
-                    board.Firmware = "(kapalı)";
+                    board.Firmware = "(off)";
                     continue;
                 }
 

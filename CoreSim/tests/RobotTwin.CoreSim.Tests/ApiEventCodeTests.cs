@@ -72,6 +72,29 @@ namespace RobotTwin.CoreSim.Tests
             Assert.DoesNotContain(events, e => (string)e["code"]! == EventCodes.MachineMessage);
         }
 
+        /// <summary>[api-dil] What the world's compiler warns of was given to the API in Turkish alone.</summary>
+        [Fact]
+        public void TheCompilersWarningsAreInEnglish()
+        {
+            var w = new WorldDocument();
+            var r1 = w.AddComponent(PartLibrary.Default, "resistor", new WorldPose { X = 0.3 });
+            r1.Name = "Shunt";
+            r1.Parameters["resistance"] = "abc";
+            var r2 = w.AddComponent(PartLibrary.Default, "resistor", new WorldPose { X = 0.6 });
+            r2.Name = "Load";
+            w.Connect(new CableEnd { ObjectId = r1.Id, Pin = "A" }, new CableEnd { ObjectId = r2.Id, Pin = "Z9" });
+            w.Cables[0].Name = "W1";
+            w.Objects.Add(new WorldObject { Id = w.NextId("O"), Name = "Main", Kind = WorldObjectKind.Board, DesignId = "gone" });
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var said = r.DrainEvents().Select(e => e.ToJson()).Where(e => (string)e["code"]! == EventCodes.CompilerWarning).ToList();
+            var english = said.Select(e => (string)e["message"]!).ToList();
+            Assert.Contains("Shunt: 'abc' can't be read for 'resistance'; the simulation uses its default.", english);
+            Assert.Contains("Main: board design not found.", english);
+            Assert.Contains("Cable W1: an end couldn't find the pin it is connected to.", english);
+            Assert.Contains(said, e => (string)e["message_tr"]! == "Main: kart tasarımı bulunamadı.");
+            Assert.All(english, m => Assert.DoesNotMatch("[çğıöşüÇĞİÖŞÜ]", m));
+        }
+
         [Fact]
         public void TheCodesAreListedWithWhatTheyMean()
         {

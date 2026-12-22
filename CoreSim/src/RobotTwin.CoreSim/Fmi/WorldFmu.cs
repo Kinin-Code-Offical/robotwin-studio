@@ -85,13 +85,13 @@ namespace RobotTwin.CoreSim.Fmi
         {
             string ifaceJson = File.ReadAllText(Path.Combine(resources, "interface.json"));
             var iface = (interfaceInfo != null ? JsonSerializer.Deserialize(ifaceJson, interfaceInfo) : JsonSerializer.Deserialize<WorldFmuInterface>(ifaceJson))
-                        ?? throw new InvalidDataException("interface.json okunamadı");
+                        ?? throw new InvalidDataException("interface.json could not be read");
             return new WorldFmuModel(iface, File.ReadAllText(Path.Combine(resources, "world.json")));
         }
 
         private JsonNode Call(string method, JsonObject p)
         {
-            var s = _session ?? throw new InvalidOperationException("FMU başlatılmadı");
+            var s = _session ?? throw new InvalidOperationException("the FMU was not initialised");
             var line = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = p }.ToJsonString();
             var answer = JsonNode.Parse(s.Handle(line)!)!;
             if (answer["error"] is JsonNode e) throw new InvalidOperationException(method + ": " + (string?)e["message"]);

@@ -373,7 +373,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["commit"] = BuildInfo.Commit,
                     ["platform"] = BuildInfo.Platform,
                     ["runtime"] = BuildInfo.Runtime,
-                    ["protocol"] = "JSON-RPC 2.0, satır başına bir JSON nesnesi (UTF-8, \\n)",
+                    ["protocol"] = "JSON-RPC 2.0, one JSON object a line (UTF-8, \\n)",
                     ["backend"] = _host.Backend,
                     ["loaded"] = Runner != null,
                     ["sensor_types"] = J.Strs(SensorRegistry.Types),

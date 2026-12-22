@@ -120,8 +120,8 @@ namespace RobotTwin.CoreSim.Automation
 
             part!.Invalidate();
             if (part.LocalMesh().IsEmpty) throw ApiException.BadParam("entities", "the sketch makes no solid");
-            if (feature != null && part.Features!.IndexOf(feature) is var at && at >= 0 && at < part.FeatureNotes.Count && part.FeatureNotes[at] is { } note && note.StartsWith("Uygulanamadı", StringComparison.Ordinal))
-                throw ApiException.BadParam("entities", note);
+            if (feature != null && part.Features!.IndexOf(feature) is var at && at >= 0 && at < part.FeatureNotesTold.Count && part.FeatureNotesTold[at] is { } note && ModelFeatures.SaysFailed(note))
+                throw ApiException.BadParam("entities", note.English);
             return SketchJson(part, feature, sketch, solved);
         }
 

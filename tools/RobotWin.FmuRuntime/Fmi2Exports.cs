@@ -99,11 +99,11 @@ namespace RobotWin.FmuRuntime
 
             try
             {
-                if (fmuType != 1) throw new InvalidOperationException("bu FMU yalnız ortak benzetimdir (fmi2CoSimulation)");
+                if (fmuType != 1) throw new InvalidOperationException("this FMU is for co-simulation only (fmi2CoSimulation)");
                 inst.Resources = ResourcePath(Utf8(resourceUri));
                 inst.Model = LoadModel(inst.Resources);
                 if (!string.Equals(inst.Model.Guid, Utf8(guid), StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("GUID modelDescription ile uyuşmuyor");
+                    throw new InvalidOperationException("the GUID does not match the modelDescription");
                 return GCHandle.ToIntPtr(GCHandle.Alloc(inst));
             }
             catch (Exception ex)
@@ -158,7 +158,7 @@ namespace RobotWin.FmuRuntime
             if (!i.Initialised && (ulong)nvr > 0) i.Model.Initialise(i.Start);   // an output asked in initialisation mode
             for (ulong k = 0; k < (ulong)nvr; k++)
             {
-                if (!i.Model.Get(vr[k], out double v)) throw new ArgumentException($"değer başvurusu {vr[k]} yok");
+                if (!i.Model.Get(vr[k], out double v)) throw new ArgumentException($"there is no value reference {vr[k]}");
                 value[k] = v;
             }
 
@@ -169,7 +169,7 @@ namespace RobotWin.FmuRuntime
         public static int SetReal(IntPtr c, uint* vr, UIntPtr nvr, double* value) => Guard(c, "fmi2SetReal", i =>
         {
             for (ulong k = 0; k < (ulong)nvr; k++)
-                if (!i.Model.Set(vr[k], value[k])) throw new ArgumentException($"değer başvurusu {vr[k]} bir giriş değil");
+                if (!i.Model.Set(vr[k], value[k])) throw new ArgumentException($"value reference {vr[k]} is not an input");
             return Ok;
         });
 
@@ -195,7 +195,7 @@ namespace RobotWin.FmuRuntime
         public static int DoStep(IntPtr c, double currentCommunicationPoint, double communicationStepSize, int noSetFmuStatePriorToCurrentPoint) =>
             Guard(c, "fmi2DoStep", i =>
             {
-                if (!i.Initialised) throw new InvalidOperationException("başlatılmadan adım istendi");
+                if (!i.Initialised) throw new InvalidOperationException("a step was asked before the initialisation");
                 i.Model.DoStep(communicationStepSize);
                 return Ok;
             });

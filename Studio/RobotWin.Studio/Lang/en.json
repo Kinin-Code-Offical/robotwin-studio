@@ -16954,6 +16954,8 @@
   "{…}: OPC UA ağa güvenliksiz ve kullanıcısız açık; ağdaki herkes PLC'yi okuyup yazabilir. PLC'nin 'OPC UA güvenliği' ayarını 'imza ve şifre' yapın ve kullanıcı tanımlayın.": "{0}: OPC UA is open to the network without security or users; anyone on the network can read and write the PLC. Set the PLC's 'OPC UA security' to 'signed and encrypted' and add users.",
   "OPC UA: '{…}' istemcisinin sertifikası güvenilir değil, bağlantı reddedildi; güvenmek için sertifikayı {…} klasöründen {…} klasörüne taşıyın": "OPC UA: the certificate of client '{0}' is not trusted, the connection was refused; to trust it, move the certificate from {1} to {2}",
   "OPC UA: '{…}' kullanıcısı reddedildi (adı ya da parolası yanlış)": "OPC UA: user '{0}' was refused (wrong name or password)",
+  "{…} portunda bu adla iki PLC var; biri görünmez.": "port {0} has two PLCs of this name; one of them is not seen.",
+  "{…}:{…} açılamadı: {…}": "{0}:{1} could not be opened: {2}",
   "{…} kart": "{0} boards",
   "{…} serbestlik": "{0} degrees of freedom",
   "{…} gövde": "{0} bodies",

@@ -19,7 +19,11 @@ namespace RobotTwin.CoreSim.Design
         public Dictionary<string, List<AnalogDevice>> DevicesByPart { get; } =
             new Dictionary<string, List<AnalogDevice>>(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, int> NodeByNet { get; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        public List<string> Warnings { get; } = new List<string>();
+
+        /// <summary>[api-dil] What it warns of, in both languages: the API gives the English, the app translates the Turkish of <see cref="Warnings"/>.</summary>
+        public List<Told> WarningsTold { get; } = new List<Told>();
+
+        public IReadOnlyList<string> Warnings => WarningsTold.ConvertAll(w => w.Turkish);
 
         /// <summary>"R1.A" -> node index (also for pins that are not wired anywhere).</summary>
         public Dictionary<string, int> NodeByPin { get; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -73,7 +77,7 @@ namespace RobotTwin.CoreSim.Design
             var netlist = schematic.BuildNetlist(library);
             var circuit = new AnalogCircuit();
             var compiled = new CompiledCircuit(circuit, netlist);
-            compiled.Warnings.AddRange(netlist.Warnings);
+            compiled.WarningsTold.AddRange(netlist.WarningsTold);
 
             var netOfPin = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var net in netlist.Nets)
@@ -84,7 +88,7 @@ namespace RobotTwin.CoreSim.Design
             // Every electrically separate island needs its own 0 V reference, otherwise its
             // node voltages are undefined. Islands touching a GND net use it; the others get
             // the most ground-like terminal they contain.
-            foreach (var reference in ChooseReferences(schematic, library, netlist, netOfPin, compiled.Warnings))
+            foreach (var reference in ChooseReferences(schematic, library, netlist, netOfPin, compiled.WarningsTold))
             {
                 circuit.AliasGround(reference);
             }
@@ -132,7 +136,7 @@ namespace RobotTwin.CoreSim.Design
                 }
                 catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                 {
-                    compiled.Warnings.Add($"{refDes}: modellenemedi ({ex.Message}).");
+                    compiled.WarningsTold.Add(($"{refDes}: modellenemedi ({ex.Message}).", $"{refDes}: couldn't be modelled ({Told.Of(ex).English})."));
                 }
 
                 foreach (var d in devices) d.Group = refDes;   // [split] one component, one part of the circuit
@@ -145,7 +149,7 @@ namespace RobotTwin.CoreSim.Design
         private static string OpenNode(string refDes, string pin) => refDes + "." + pin + "#open";
 
         private static List<string> ChooseReferences(Schematic schematic, PartLibrary library, Netlist netlist,
-            Dictionary<string, string> netOfPin, List<string> warnings)
+            Dictionary<string, string> netOfPin, List<Told> warnings)
         {
             var index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var keys = new List<string>();
@@ -212,7 +216,8 @@ namespace RobotTwin.CoreSim.Design
                     .First();
                 result.Add(reference);
                 string shown = reference.EndsWith("#open", StringComparison.Ordinal) ? reference.Substring(0, reference.Length - 5) : reference;
-                warnings.Add($"'{shown}' içeren devre parçası GND'ye bağlı değil; bu nokta 0 V referansı kabul edildi.");
+                warnings.Add(($"'{shown}' içeren devre parçası GND'ye bağlı değil; bu nokta 0 V referansı kabul edildi.",
+                    $"The part of the circuit containing '{shown}' isn't connected to GND; this point was taken as the 0 V reference."));
             }
 
             return result;

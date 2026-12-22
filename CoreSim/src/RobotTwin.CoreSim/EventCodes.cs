@@ -166,6 +166,7 @@ namespace RobotTwin.CoreSim
         public const string ModbusProblem = "modbus_problem";
         public const string OpcUaListening = "opcua_listening";
         public const string OpcUaProblem = "opcua_problem";
+        public const string OpcUaRefused = "opcua_refused";
         public const string MachineMessage = "machine_message";
         public const string MachineFault = "machine_fault";
 
@@ -372,6 +373,7 @@ namespace RobotTwin.CoreSim
             [ModbusProblem] = "A Modbus TCP server could not be opened.",
             [OpcUaListening] = "A PLC's OPC UA server is listening.",
             [OpcUaProblem] = "An OPC UA server could not be opened.",
+            [OpcUaRefused] = "An OPC UA server turned a client away: its certificate is not trusted, or its user name or password is wrong.",
             [MachineMessage] = "A machine said something about its state (a cylinder at its end, a compressor started).",
             [MachineFault] = "A machine faulted (a PLC in STOP, an injected fault, a safety circuit open).",
             [CylinderExtended] = "A pneumatic or hydraulic cylinder reached its extended end.",

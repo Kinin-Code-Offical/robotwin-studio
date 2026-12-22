@@ -232,7 +232,7 @@ namespace RobotTwin.CoreSim.Fmi
         {
             string ifaceJson = File.ReadAllText(Path.Combine(resources, "interface.json"));
             var iface = (interfaceInfo != null ? JsonSerializer.Deserialize(ifaceJson, interfaceInfo) : JsonSerializer.Deserialize<CircuitFmuInterface>(ifaceJson))
-                        ?? throw new InvalidDataException("interface.json okunamadı");
+                        ?? throw new InvalidDataException("interface.json could not be read");
             string circuit = File.ReadAllText(Path.Combine(resources, "circuit.json"));
             return new CircuitFmuModel(iface, schematicInfo != null ? Schematic.FromJson(circuit, schematicInfo) : Schematic.FromJson(circuit));
         }
@@ -247,11 +247,11 @@ namespace RobotTwin.CoreSim.Fmi
             var circuit = _compiled.Circuit;
             // a pin alone on an input port's net is not left open: the port's source drives that net
             var portNodes = new HashSet<int>(Interface.Ports.Where(p => p.Input).Select(p => _compiled.NodeByNet.TryGetValue(p.Name, out int n) ? n : -1));
-            foreach (string w in _compiled.Warnings)
+            foreach (var w in _compiled.WarningsTold)
             {
-                var open = System.Text.RegularExpressions.Regex.Match(w, @"^(\S+) hiçbir yere bağlı değil\.$");
+                var open = System.Text.RegularExpressions.Regex.Match(w.Turkish, @"^(\S+) hiçbir yere bağlı değil\.$");
                 if (open.Success && _compiled.NodeByPin.TryGetValue(open.Groups[1].Value, out int pinNode) && portNodes.Contains(pinNode)) continue;
-                Warnings.Add(w);
+                Warnings.Add(w.English);   // [api-dil] the log of the tool that runs the FMU
             }
             foreach (var p in Interface.Ports)
             {
@@ -306,7 +306,7 @@ namespace RobotTwin.CoreSim.Fmi
         /// <summary>One communication step: the solver runs from the current time over <paramref name="h"/>.</summary>
         public void DoStep(double h)
         {
-            var sim = _sim ?? throw new InvalidOperationException("FMU başlatılmadı");
+            var sim = _sim ?? throw new InvalidOperationException("the FMU was not initialised");
             double done = 0;
             while (done < h - 1e-15)
             {

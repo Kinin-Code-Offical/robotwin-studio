@@ -21,9 +21,13 @@ namespace RobotTwin.CoreSim.Modeling
 
         /// <summary>Why it could not be worked out, if it could not.</summary>
         [JsonIgnore]
-        public string? Error { get; internal set; }
+        public string? Error => ErrorTold?.Turkish;
 
-        public ModelParameter Clone() => new ModelParameter { Name = Name, Expression = Expression, Comment = Comment, Value = Value, Error = Error };
+        /// <summary>[api-dil] <see cref="Error"/> in both languages.</summary>
+        [JsonIgnore]
+        public Told? ErrorTold { get; internal set; }
+
+        public ModelParameter Clone() => new ModelParameter { Name = Name, Expression = Expression, Comment = Comment, Value = Value, ErrorTold = ErrorTold };
     }
 
     /// <summary>
@@ -35,16 +39,19 @@ namespace RobotTwin.CoreSim.Modeling
     public static class ModelParameters
     {
         /// <summary>Works every parameter out; returns the problems (unknown names, loops, bad formulas), empty when none.</summary>
-        public static List<string> Evaluate(ModelDocument doc)
+        public static List<string> Evaluate(ModelDocument doc) => EvaluateTold(doc).ConvertAll(p => p.Turkish);
+
+        /// <summary>[api-dil] <see cref="Evaluate"/>, its problems in both languages.</summary>
+        public static List<Told> EvaluateTold(ModelDocument doc)
         {
-            var problems = new List<string>();
+            var problems = new List<Told>();
             var list = doc.Parameters ?? new List<ModelParameter>();
             var byName = new Dictionary<string, ModelParameter>(StringComparer.Ordinal);
             foreach (var p in list)
             {
-                p.Error = null;
-                if (!Expression.IsName(p.Name)) p.Error = $"'{p.Name}' ad olamaz";
-                else if (byName.ContainsKey(p.Name)) p.Error = $"'{p.Name}' iki kez tanımlı";
+                p.ErrorTold = null;
+                if (!Expression.IsName(p.Name)) p.ErrorTold = ($"'{p.Name}' ad olamaz", $"'{p.Name}' cannot be a name");
+                else if (byName.ContainsKey(p.Name)) p.ErrorTold = ($"'{p.Name}' iki kez tanımlı", $"'{p.Name}' is defined twice");
                 else byName[p.Name] = p;
             }
 
@@ -55,25 +62,27 @@ namespace RobotTwin.CoreSim.Modeling
                 if (state.TryGetValue(name, out int s))
                 {
                     if (s == 2) return p.Error == null ? p.Value : (double?)null;
-                    p.Error = "döngü: " + string.Join(" → ", path.Concat(new[] { name }));
+                    string round = string.Join(" → ", path.Concat(new[] { name }));
+                    p.ErrorTold = ("döngü: " + round, "loop: " + round);
                     return null;
                 }
 
                 state[name] = 1;
                 path.Add(name);
-                string? inner = null;
-                bool ok = Expression.TryEvaluate(p.Expression, n =>
+                Told? inner = null;
+                var error = Expression.Evaluate(p.Expression, n =>
                 {
                     double? v = Value(n, path);
-                    if (v == null && inner == null) inner = byName.TryGetValue(n, out var q) && q.Error != null ? $"'{n}' çözülemedi" : $"'{n}' tanımlı değil";
+                    if (v == null && inner == null)
+                        inner = byName.TryGetValue(n, out var q) && q.Error != null ? ($"'{n}' çözülemedi", $"'{n}' could not be worked out") : ($"'{n}' tanımlı değil", $"'{n}' is not defined");
                     return v;
-                }, out double value, out string? error);
+                }, out double value);
                 path.RemoveAt(path.Count - 1);
                 state[name] = 2;
                 if (p.Error != null) return null;   // a loop through it
-                if (!ok)
+                if (error != null)
                 {
-                    p.Error = inner ?? error;
+                    p.ErrorTold = inner ?? error;
                     return null;
                 }
 
@@ -85,25 +94,37 @@ namespace RobotTwin.CoreSim.Modeling
                 if (p.Error == null && byName.TryGetValue(p.Name, out var same) && ReferenceEquals(same, p))
                     Value(p.Name, new List<string>());
             foreach (var p in list)
-                if (p.Error != null) problems.Add($"{p.Name}: {p.Error}");
+                if (p.ErrorTold is { } why) problems.Add(why.Under(p.Name + ": ", p.Name + ": "));
             return problems;
         }
 
         /// <summary>The value of a formula with the model's parameters (as last worked out).</summary>
         public static bool TryValue(ModelDocument doc, string formula, out double value, out string? error)
         {
+            var why = ValueOf(doc, formula, out value);
+            error = why?.Turkish;
+            return why == null;
+        }
+
+        /// <summary>[api-dil] As <see cref="TryValue"/>; returns why it has no value, in both languages, or null.</summary>
+        public static Told? ValueOf(ModelDocument doc, string formula, out double value)
+        {
             var map = (doc.Parameters ?? new List<ModelParameter>()).Where(p => p.Error == null)
                 .GroupBy(p => p.Name, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.Ordinal);
-            return Expression.TryEvaluate(formula, n => map.TryGetValue(n, out double v) ? v : (double?)null, out value, out error);
+            return Expression.Evaluate(formula, n => map.TryGetValue(n, out double v) ? v : (double?)null, out value);
         }
 
         /// <summary>
         /// Works the parameters out and sets every bound dimension; sketches with bound dimensions are solved again (a
         /// sketch the new values make contradict itself keeps its old values). Returns the problems.
         /// </summary>
-        public static List<string> Apply(ModelDocument doc)
+        public static List<string> Apply(ModelDocument doc) => ApplyTold(doc).ConvertAll(p => p.Turkish);
+
+        /// <summary>[api-dil] <see cref="Apply"/>, its problems in both languages.</summary>
+        public static List<Told> ApplyTold(ModelDocument doc)
         {
-            var problems = Evaluate(doc);
+            var problems = EvaluateTold(doc);
+            void Problem(string where, Told why) => problems.Add(why.Under(where + ": ", where + ": "));
             foreach (var o in doc.Objects)
             {
                 if (o.Primitive is { } spec)
@@ -112,8 +133,8 @@ namespace RobotTwin.CoreSim.Modeling
                     var values = new List<(string Key, double Value)>();
                     foreach (var kv in spec.Expressions ?? new Dictionary<string, string>())
                     {
-                        if (TryValue(doc, kv.Value, out double v, out string? error)) values.Add((kv.Key, v));
-                        else problems.Add($"{o.Name} · {kv.Key}: {error}");
+                        if (ValueOf(doc, kv.Value, out double v) is { } error) Problem($"{o.Name} · {kv.Key}", error);
+                        else values.Add((kv.Key, v));
                     }
 
                     if (values.Any(x => spec.Get(x.Key) != x.Value))
@@ -130,8 +151,7 @@ namespace RobotTwin.CoreSim.Modeling
                     foreach (var kv in f.Expressions ?? new Dictionary<string, string>())
                     {
                         string where = $"{o.Name} · {f.Name} · {kv.Key}";
-                        if (!TryValue(doc, kv.Value, out double v, out string? error)) problems.Add($"{where}: {error}");
-                        else if (ModelFeatures.SetDimension(doc, o, f, kv.Key, v) is { } why) problems.Add($"{where}: {why}");
+                        if ((ValueOf(doc, kv.Value, out double v) ?? ModelFeatures.SetDimensionTold(doc, o, f, kv.Key, v)) is { } why) Problem(where, why);
                     }
 
                     if (f.Primitive != null)
@@ -147,7 +167,7 @@ namespace RobotTwin.CoreSim.Modeling
             new[] { spec.Sketch, spec.Sketch2 }.Concat(spec.Sections ?? new List<Sketch2D>()).Where(x => x != null).Select(x => x!);
 
         /// <summary>A dimensioned sketch's formulas put into its dimensions and the sketch solved again; one they contradict stays as it was.</summary>
-        private static void Solve(ModelDocument doc, ModelObject o, string name, Sketch2D profile, List<string> problems)
+        private static void Solve(ModelDocument doc, ModelObject o, string name, Sketch2D profile, List<Told> problems)
         {
             var sketch = profile.Constrained;
             if (sketch == null || sketch.Constraints.All(c => string.IsNullOrWhiteSpace(c.Expression))) return;
@@ -155,13 +175,13 @@ namespace RobotTwin.CoreSim.Modeling
             foreach (var c in trial.Constraints)
             {
                 if (string.IsNullOrWhiteSpace(c.Expression)) continue;
-                if (TryValue(doc, c.Expression!, out double v, out string? error)) c.Value = v;
-                else problems.Add($"{name} · {c.Id}: {error}");
+                if (ValueOf(doc, c.Expression!, out double v) is { } error) problems.Add(error.Under($"{name} · {c.Id}: ", $"{name} · {c.Id}: "));
+                else c.Value = v;
             }
 
             if (trial.Solve(explain: false).State == SketchState.Conflicting)
             {
-                problems.Add($"{name}: eskiz bu değerlerle çelişiyor, eski hâlinde kaldı");
+                problems.Add(($"{name}: eskiz bu değerlerle çelişiyor, eski hâlinde kaldı", $"{name}: the sketch contradicts these values; it stayed as it was"));
                 return;
             }
 

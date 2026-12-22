@@ -49,6 +49,17 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(1, reply[8]);   // one byte of coils
         }
 
+        /// <summary>[api-dil] What a server could not do was given to the API in Turkish alone.</summary>
+        [Fact]
+        public void AServersProblemIsToldInEnglish()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"network\":true}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"modbus-io-8di8do\",\"name\":\"IO1\",\"params\":{\"port\":0}}," +
+                                "{\"op\":\"add_part\",\"part\":\"modbus-io-8di8do\",\"name\":\"IO2\",\"x\":1,\"params\":{\"port\":0}}]}");
+            Assert.Equal("IO2: unit ID 1 is used twice on port 0.", Events(s).Last(e => e.Code == EventCodes.ModbusProblem).Message);
+        }
+
         [Fact]
         public void NoPortOpensUnlessAsked()
         {

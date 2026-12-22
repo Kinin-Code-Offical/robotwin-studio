@@ -164,11 +164,11 @@ namespace RobotTwin.CoreSim.Modeling
         /// failed (null where it did its work): an empty tool, a cut or a hole that misses the part, a join that leaves it as it
         /// was, a cut that takes all of it, an operation that failed (the part is kept as it was before that feature).
         /// </summary>
-        public static PolyMesh Apply(PolyMesh mesh, IReadOnlyList<ModelFeature> features, IList<string?>? notes)
+        public static PolyMesh Apply(PolyMesh mesh, IReadOnlyList<ModelFeature> features, IList<Told?>? notes)
         {
             foreach (var f in features)
             {
-                string? note = null;
+                Told? note = null;
                 if (f.Suppressed)
                 {
                     notes?.Add(null);
@@ -184,7 +184,7 @@ namespace RobotTwin.CoreSim.Modeling
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IndexOutOfRangeException)
                 {
                     mesh = before;
-                    note = "Uygulanamadı: " + ex.Message;
+                    note = Told.Of(ex).Under(Failed, "Could not be applied: ");
                 }
 
                 notes?.Add(note);
@@ -193,8 +193,13 @@ namespace RobotTwin.CoreSim.Modeling
             return mesh;
         }
 
+        private const string Failed = "Uygulanamadı: ";
+
+        /// <summary>Whether a feature's note says it failed, rather than that it did nothing.</summary>
+        public static bool SaysFailed(Told? note) => note is { } n && n.Turkish.StartsWith(Failed, StringComparison.Ordinal);
+
         /// <summary>One feature that works on the part itself (every kind but a pattern).</summary>
-        private static PolyMesh ApplyOne(PolyMesh mesh, ModelFeature f, out string? note)
+        private static PolyMesh ApplyOne(PolyMesh mesh, ModelFeature f, out Told? note)
         {
             note = null;
             if (f.Kind == FeatureKind.Hole)
@@ -212,7 +217,7 @@ namespace RobotTwin.CoreSim.Modeling
                 var wb = cut.Bounds;
                 cut.Weld(Math.Max(1e-9, 1e-9 * (wb.Max - wb.Min).Length));
                 var edges = f.EdgeRule != null ? SharpEdges(cut, f.EdgeRule) : FindEdges(cut, f.Edges);
-                if (edges.Count == 0) note = "Kenar bulunamadı: önceki bir adım onu değiştirmiş.";
+                if (edges.Count == 0) note = new Told("Kenar bulunamadı: önceki bir adım onu değiştirmiş.", "Edge not found: a step before it changed it.");
                 else
                 {
                     MeshCut.Bevel(cut, edges, f.Width, Math.Max(1, f.Segments));
@@ -224,7 +229,7 @@ namespace RobotTwin.CoreSim.Modeling
                 var tool = ToolMesh(f, mesh);
                 if (tool.IsEmpty)
                 {
-                    note = "Araç boş: parçaya bir şey yapmıyor.";
+                    note = new Told("Araç boş: parçaya bir şey yapmıyor.", "The tool is empty: it does nothing to the part.");
                 }
                 else
                 {
@@ -395,20 +400,21 @@ namespace RobotTwin.CoreSim.Modeling
             string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:0.###} mm · {2} kenar", segments > 1 ? "Yuvarlatma" : "Pah", width, edges);
 
         /// <summary>[d10-7] Why a feature that ran left no mark: the part's volume and faces as they were, or nothing left.</summary>
-        private static string? Effect(PolyMesh before, PolyMesh after, ModelFeature f)
+        private static Told? Effect(PolyMesh before, PolyMesh after, ModelFeature f)
         {
-            if (after.IsEmpty && !before.IsEmpty) return f.Kind == FeatureKind.Intersect ? "Kesişim boş: araç parçayla örtüşmüyor." : "Parçanın hepsini kaldırıyor: geriye bir şey kalmadı.";
+            if (after.IsEmpty && !before.IsEmpty) return f.Kind == FeatureKind.Intersect ? new Told("Kesişim boş: araç parçayla örtüşmüyor.", "The intersection is empty: the tool does not overlap the part.")
+                : new Told("Parçanın hepsini kaldırıyor: geriye bir şey kalmadı.", "It removes the whole part: nothing is left.");
             double v0 = Math.Abs(before.Volume()), v1 = Math.Abs(after.Volume());
             bool same = Math.Abs(v1 - v0) <= Math.Max(1e-6, v0 * 1e-7) && after.Faces.Count == before.Faces.Count;
             if (!same) return null;
             return f.Kind switch
             {
-                FeatureKind.Hole => "Etkisiz: delik parçaya değmiyor.",
-                FeatureKind.Rib => "Etkisiz: nervür parçaya değmiyor.",
-                FeatureKind.Pattern => "Etkisiz: kopyalar parçaya değmiyor.",
-                FeatureKind.Join => "Etkisiz: araç parçanın içinde kalıyor.",
-                FeatureKind.Intersect => "Etkisiz: parça aracın içinde kalıyor.",
-                _ => "Etkisiz: araç parçaya değmiyor."
+                FeatureKind.Hole => new Told("Etkisiz: delik parçaya değmiyor.", "No effect: the hole does not touch the part."),
+                FeatureKind.Rib => new Told("Etkisiz: nervür parçaya değmiyor.", "No effect: the rib does not touch the part."),
+                FeatureKind.Pattern => new Told("Etkisiz: kopyalar parçaya değmiyor.", "No effect: the copies do not touch the part."),
+                FeatureKind.Join => new Told("Etkisiz: araç parçanın içinde kalıyor.", "No effect: the tool stays inside the part."),
+                FeatureKind.Intersect => new Told("Etkisiz: parça aracın içinde kalıyor.", "No effect: the part stays inside the tool."),
+                _ => new Told("Etkisiz: araç parçaya değmiyor.", "No effect: the tool does not touch the part.")
             };
         }
 
