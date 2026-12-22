@@ -547,7 +547,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var m in Physics.DrainMachineMessages())
             {
                 if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
-                else AddEvent(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English });
+                else AddEvent(new RunnerEvent(m.Time, m.ObjectId, m.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English });
             }
 
             // [e-ayri-surec] the behaviours' events that carry a code (the scripts' process that could not be had)

@@ -281,6 +281,10 @@ namespace RobotTwin.CoreSim.Automation
                 // client's mistake, answered as such
                 return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + ex.Message, "invalid_data");
             }
+            catch (PathTooLongException)
+            {
+                return notification ? null : Error(id, ApiException.InvalidParams, "The file's path is too long", "invalid_param", "path");
+            }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // [api-safe] Whatever a method throws is an answer, never the server's end: one client's bad request took the
@@ -302,7 +306,9 @@ namespace RobotTwin.CoreSim.Automation
             if (time is { } t) data["time"] = J.N(t);
             // [api-hata] what was sent, what was likely meant, whether the world changed before the error (only when the
             // request had already moved the simulation: data.time), and whether the session goes on as it was
-            if (received != null) data["received"] = received;
+            if (received != null) data["received"] = ApiException.Shown(received);
+            // [uzun-ad] a message repeats what was sent; the start and the end say what is wrong
+            if (message.Length > 8000) message = message.Substring(0, 4000) + FormattableString.Invariant($" … ({message.Length - 6000} characters left out) … ") + message.Substring(message.Length - 2000);
             if (suggestions is { Count: > 0 }) data["suggestions"] = J.Strs(suggestions);
             if (expected != null) data["expected"] = expected.DeepClone();
             data["world_modified"] = time != null;
@@ -439,7 +445,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -447,7 +453,10 @@ namespace RobotTwin.CoreSim.Automation
                 _redo.Clear();
                 ForgetResults();   // [api-yeni-proje] a new world starts without the last one's analysis and experiment
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
-                return R.Describe();
+                var described = R.Describe();
+                // [ornek-arizasiz] what the example is built to show failing, so a client can tell it from a broken one
+                if (ExpectedFaults is { Count: > 0 } expected) described["expected_faults"] = J.Strs(expected);
+                return described;
             });
             Add("world.reset", "{seed?, randomize?: {position=0.02 m, yaw_deg=5, mass=0 (0.2: 20 % to either side), friction=0, sensor_noise=0, action_latency_ms?: number | [least, most]}, observe?[]} → {time, seed, randomized?, observation}", Reset);
             Add("world.describe", "→ {title, kind, description, environment, objects[], joints[], couplings[], mechanism, cables[], boards[], actuators[], sensors[]}", p => R.Describe());
@@ -1136,6 +1145,9 @@ namespace RobotTwin.CoreSim.Automation
             return n;
         }
 
+        /// <summary>[ornek-arizasiz] The event codes of the failures the loaded example is built to show (none for the rest).</summary>
+        public IReadOnlyList<string> ExpectedFaults => Runner is WorldRunner && J.Str(_loadParams, "example") is { } example ? WorldCatalog.ExpectedFaults(example) : Array.Empty<string>();
+
         /// <summary>world.load "environment": {track, track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}.</summary>
         /// <summary>
         /// [api-safe] A path a client named, as a full path inside the host's workspace with one of the allowed extensions.
@@ -1144,6 +1156,8 @@ namespace RobotTwin.CoreSim.Automation
         private string SafePath(string path, params string[] extensions)
         {
             string full;
+            // [uzun-ad] a name no disk takes is the client's slip, said before the file system throws it back as an error of its own
+            if (path.Length > 4096 || path.Split('/', '\\').Any(piece => piece.Length > 255)) throw ApiException.BadParam("path", "the path or a name in it is too long");
             try
             {
                 full = Path.GetFullPath(_host.Workspace != null && !Path.IsPathRooted(path) ? Path.Combine(_host.Workspace, path) : path);
