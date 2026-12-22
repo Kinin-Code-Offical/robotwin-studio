@@ -473,6 +473,7 @@ namespace RobotTwin.CoreSim.Automation
             "RunnerBase.Ticks", "WorldPhysics._lapBytes", "WorldPhysics._lapStamp", "MachinePlc.ScanMicros",
             "PhysicsScene.NarrowSideBySide", "PhysicsScene.IslandsSideBySide",
             "PhysicsScene._narrowOps", "PhysicsScene._narrowOpCount",   // the side-by-side narrow phase's work list, gathered again before each use
+            "LiquidBody._seen", "LiquidBody._pushes", "LiquidBody._seenIn", "LiquidBody._seenFrom", "LiquidBody._seenUsed",   // the walls' images each particle sees, found again each substep into lists by the thread that came to it
         };
 
         /// <summary>
