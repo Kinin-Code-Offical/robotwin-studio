@@ -22,29 +22,29 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddModelMethods()
         {
-            Add("model.new", "{title?} → model — boş bir parça taslağı", p =>
+            Add("model.new", "{title?} → model — an empty part draft", p =>
             {
                 _model = new ModelDocument();
                 if (J.Str(p, "title") is { } t && t.Trim().Length > 0) _model.Title = t.Trim();
                 return ModelJson(_model);
             });
-            Add("model.open", "{path} → model — bir .rwmodel'i taslak olarak açar", p =>
+            Add("model.open", "{path} → model — opens a .rwmodel as the draft", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ModelDocument.Extension);
                 if (!File.Exists(path)) throw ApiException.Missing("file", path);
                 _model = ModelDocument.Load(path);
                 return ModelJson(_model);
             });
-            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — hep ya da hiç", ModelEdit);
+            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — all or nothing", ModelEdit);
             Add("model.get", "→ {title, parameters[], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}", p => ModelJson(ModelDraft));
-            Add("model.save", "{path} → path — taslağı .rwmodel olarak kaydeder (Parça sayfasında açılır)", p =>
+            Add("model.save", "{path} → path — saves the draft as a .rwmodel (the Part page opens it)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ModelDocument.Extension);
                 ModelDraft.Save(path);
                 return path;
             });
             AddModelLibraryMethods();   // [api-cad] model.library, model.import (Automation/ApiSession.ModelLibrary.cs)
-            Add("model.export", "{path, objects?[]} → {path, triangles, faces?, solids?} — ağ (.stl, .obj, .ply) ya da katı (.step, .stp) olarak dışa aktarır; mm", p =>
+            Add("model.export", "{path, objects?[]} → {path, triangles, faces?, solids?} — exports it as a mesh (.stl, .obj, .ply) or a solid (.step, .stp); mm", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ".stl", ".obj", ".ply", ".step", ".stp");
                 var doc = ModelDraft;
@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private void AddAssemblyMethods()
         {
-            Add("assembly.open", "→ describe — taslağın montajını (yoksa boş bir montajı) oturumun dünyası olarak açar; world.edit ile kurulur", p =>
+            Add("assembly.open", "→ describe — opens the draft's assembly (an empty one when it has none) as the session's world; world.edit builds it", p =>
             {
                 var draft = Draft;
                 var world = draft.Montaj != null ? Sandbox.WorldDocument.FromBytes(draft.Montaj)
@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
                 Load(new JsonObject { ["world_json"] = world.ToJson(), ["firmware"] = false });
                 return R.Describe();
             });
-            Add("assembly.save", "→ {objects, joints} — oturumdaki dünyayı taslağın montajı olarak yazar (circuit.save onu .rwproj'a koyar)", p =>
+            Add("assembly.save", "→ {objects, joints} — writes the session's world as the draft's assembly (circuit.save puts it in the .rwproj)", p =>
             {
                 var world = WorldOnly("assembly.save").World;
                 Draft.Montaj = world.ToBytes();

@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRunUntilMethods()
         {
-            Add("sim.run_until", "{until: {expr} | {event: {code, source?}} | {any: [...]} | {all: [...]}, timeout_s=10, check_every_s=0.01} → {met, reason: condition|event|timeout, time, values{}, event?} — runs until the condition holds (an expression of x, y, z, vx, vy, vz, speed, w, temperature of objects by id, and t), an event comes, or the time is up", RunUntil);
+            Add("sim.run_until", "{until: {expr} | {event: {code, source?}} | {any: [...]} | {all: [...]}, timeout_s=10, check_every_s=0.01} → {met, reason: condition|event|timeout, time, values{}, event?, took_s} — runs until the condition holds (an expression of x, y, z, vx, vy, vz, speed, w, temperature of objects by id, and t), an event comes, or the time is up", RunUntil);
         }
 
         private JsonNode RunUntil(JsonObject? p)

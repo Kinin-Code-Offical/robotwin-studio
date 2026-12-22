@@ -1,6 +1,6 @@
 {
  "analysis.calibrate": {
-  "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {column: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min, max, start?}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
+  "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {<column>: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min, max, start?}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -10,7 +10,7 @@
      "type": "number"
     },
     "channels": {
-     "description": "channels: {column: channel}",
+     "description": "channels: {<column>: channel}",
      "type": "object"
     },
     "out": {
@@ -18,10 +18,51 @@
     },
     "params": {
      "description": "params: [{target (object.setting | environment.setting, as experiment factors), min, max, start?}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "max": {
+        "description": "max"
+       },
+       "min": {
+        "description": "min"
+       },
+       "start": {
+        "description": "start?"
+       },
+       "target": {
+        "description": "target (object.setting | environment.setting, as experiment factors)"
+       }
+      },
+      "type": "object"
+     },
      "type": "array"
     },
     "recording": {
+     "additionalProperties": false,
      "description": "recording: {path, format?, topics?[], time=time, offset_s=0}",
+     "properties": {
+      "format": {
+       "description": "format?"
+      },
+      "offset_s": {
+       "default": 0,
+       "description": "offset_s=0",
+       "type": "number"
+      },
+      "path": {
+       "description": "path"
+      },
+      "time": {
+       "default": "time",
+       "description": "time=time",
+       "type": "string"
+      },
+      "topics": {
+       "description": "topics?[]",
+       "type": "array"
+      }
+     },
      "type": "object"
     },
     "seconds": {
@@ -90,7 +131,28 @@
    "additionalProperties": false,
    "properties": {
     "at": {
-     "description": "at: [x,y,z]"
+     "additionalProperties": false,
+     "description": "at: [x,y,z]",
+     "properties": {
+      "from": {
+       "description": "from"
+      },
+      "n": {
+       "description": "n"
+      },
+      "normal": {
+       "description": "normal"
+      },
+      "origin": {
+       "description": "origin"
+      },
+      "size": {
+       "description": "size"
+      },
+      "to": {
+       "description": "to"
+      }
+     }
     },
     "kind": {
      "description": "kind: temperature",
@@ -140,7 +202,7 @@
   }
  },
  "analysis.overlay": {
-  "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula? (in t: 0.8 - 0.5*g0*t^2), vars?: {name: value}, runs? (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
+  "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula? (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs? (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -151,7 +213,26 @@
      "description": "formula? (in t: 0.8 - 0.5*g0*t^2)"
     },
     "measured": {
+     "additionalProperties": false,
      "description": "measured?: {path, column, time=time, offset_s=0}",
+     "properties": {
+      "column": {
+       "description": "column"
+      },
+      "offset_s": {
+       "default": 0,
+       "description": "offset_s=0",
+       "type": "number"
+      },
+      "path": {
+       "description": "path"
+      },
+      "time": {
+       "default": "time",
+       "description": "time=time",
+       "type": "string"
+      }
+     },
      "type": "object"
     },
     "path": {
@@ -161,7 +242,7 @@
      "description": "runs? (2–50: the band of runs with other seeds)"
     },
     "vars": {
-     "description": "vars?: {name: value}",
+     "description": "vars?: {<name>: value}",
      "type": "object"
     }
    },
@@ -417,7 +498,7 @@
   }
  },
  "assembly.open": {
-  "help": "→ describe — taslağın montajını (yoksa boş bir montajı) oturumun dünyası olarak açar; world.edit ile kurulur",
+  "help": "→ describe — opens the draft's assembly (an empty one when it has none) as the session's world; world.edit builds it",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -425,7 +506,7 @@
   }
  },
  "assembly.save": {
-  "help": "→ {objects, joints} — oturumdaki dünyayı taslağın montajı olarak yazar (circuit.save onu .rwproj'a koyar)",
+  "help": "→ {objects, joints} — writes the session's world as the draft's assembly (circuit.save puts it in the .rwproj)",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -433,12 +514,65 @@
   }
  },
  "assembly.tolerance": {
-  "help": "{dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C",
+  "help": "{dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C",
   "params": {
    "additionalProperties": false,
    "properties": {
     "dims": {
-     "description": "dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}]",
+     "description": "dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "class": {
+        "description": "class (an ISO 286 class at the nominal: g6, H7)",
+        "x-instead-of": [
+         "lower_mm",
+         "upper_mm"
+        ]
+       },
+       "direction": {
+        "default": 1,
+        "description": "direction=1 (−1 takes from the gap)",
+        "type": "number"
+       },
+       "distribution": {
+        "default": "normal",
+        "description": "distribution: normal",
+        "enum": [
+         "normal",
+         "uniform"
+        ],
+        "type": "string"
+       },
+       "lower_mm": {
+        "description": "lower_mm",
+        "x-instead-of": [
+         "class"
+        ]
+       },
+       "material": {
+        "description": "material?"
+       },
+       "name": {
+        "description": "name?"
+       },
+       "nominal_mm": {
+        "description": "nominal_mm"
+       },
+       "temperature_c": {
+        "default": 20,
+        "description": "temperature_c=20",
+        "type": "number"
+       },
+       "upper_mm": {
+        "description": "upper_mm",
+        "x-instead-of": [
+         "class"
+        ]
+       }
+      },
+      "type": "object"
+     },
      "type": "array"
     },
     "limit_mm": {
@@ -597,12 +731,12 @@
   }
  },
  "circuit.voltage": {
-  "help": "{node: net adı | \"nesne:pin\"} → number (V)",
+  "help": "{node: a net's name | \"object:pin\"} → number (V)",
   "params": {
    "additionalProperties": false,
    "properties": {
     "node": {
-     "description": "node: net adı"
+     "description": "node: a net's name"
     }
    },
    "required": [
@@ -612,7 +746,7 @@
   }
  },
  "dataset.generate": {
-  "help": "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | view?, fov_deg?, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default), format: coco|yolo|numpy|hdf5|parquet|rosbag = coco, grasp_max_m=0.085, predict_s=1, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, objects[], files[]} — labelled pictures of the world for training (the world is not changed)",
+  "help": "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, view?, fov_deg?, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default), format: coco|yolo|numpy|hdf5|parquet|rosbag = coco, grasp_max_m=0.085, predict_s=1, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, objects[], files[]} — labelled pictures of the world for training (the world is not changed)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -656,6 +790,12 @@
      "description": "min_area_px=20",
      "type": "number"
     },
+    "object": {
+     "description": "object?",
+     "x-instead-of": [
+      "target"
+     ]
+    },
     "outputs": {
      "description": "outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default)",
      "type": "array"
@@ -669,7 +809,30 @@
      "type": "number"
     },
     "randomize": {
+     "additionalProperties": false,
      "description": "randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}",
+     "properties": {
+      "camera_m": {
+       "default": 0.05,
+       "description": "camera_m=0.05",
+       "type": "number"
+      },
+      "colours": {
+       "default": true,
+       "description": "colours=true",
+       "type": "boolean"
+      },
+      "light": {
+       "default": true,
+       "description": "light=true",
+       "type": "boolean"
+      },
+      "noise": {
+       "default": 0.02,
+       "description": "noise=0.02",
+       "type": "number"
+      }
+     },
      "type": "object"
     },
     "seed": {
@@ -681,14 +844,11 @@
      "description": "target?[x,y,z]",
      "type": "array",
      "x-instead-of": [
-      "view"
+      "object"
      ]
     },
     "view": {
-     "description": "view?",
-     "x-instead-of": [
-      "target"
-     ]
+     "description": "view?"
     },
     "width": {
      "default": 320,
@@ -703,7 +863,7 @@
   }
  },
  "doc.render": {
-  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}",
+  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?, fov_deg?, projection?: perspective|orthographic, ortho_height_m?, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -711,8 +871,15 @@
      "description": "channels?[] (scope: the last analysis's)",
      "type": "array"
     },
+    "distance": {
+     "description": "distance?"
+    },
     "exploded": {
      "description": "exploded? 0…1 (assembly)"
+    },
+    "eye": {
+     "description": "eye?[x,y,z]",
+     "type": "array"
     },
     "format": {
      "description": "format?: svg",
@@ -723,11 +890,18 @@
      ],
      "type": "string"
     },
+    "fov_deg": {
+     "description": "fov_deg?"
+    },
     "height": {
      "description": "height?"
     },
     "hidden": {
      "description": "hidden? (drawing, assembly)"
+    },
+    "hide": {
+     "description": "hide?[objects] (pcb3d, model: as render.frame)",
+     "type": "array"
     },
     "kind": {
      "description": "kind: schematic",
@@ -765,6 +939,9 @@
      "description": "objects?[] (assembly)",
      "type": "array"
     },
+    "ortho_height_m": {
+     "description": "ortho_height_m?"
+    },
     "page": {
      "description": "page?"
     },
@@ -774,6 +951,14 @@
     "path": {
      "description": "path?"
     },
+    "projection": {
+     "description": "projection?: perspective",
+     "enum": [
+      "perspective",
+      "orthographic"
+     ],
+     "type": "string"
+    },
     "side": {
      "description": "side?: top",
      "enum": [
@@ -781,6 +966,10 @@
       "bottom"
      ],
      "type": "string"
+    },
+    "target": {
+     "description": "target?[x,y,z]",
+     "type": "array"
     },
     "title": {
      "description": "title? (assembly)"
@@ -870,7 +1059,32 @@
      "description": "a (a run id)"
     },
     "at": {
+     "additionalProperties": false,
      "description": "at: {time}",
+     "properties": {
+      "by": {
+       "description": "by?: turn",
+       "enum": [
+        "turn",
+        "scan"
+       ],
+       "type": "string"
+      },
+      "cycle": {
+       "description": "cycle: n",
+       "type": "string"
+      },
+      "event": {
+       "description": "event: code",
+       "type": "string"
+      },
+      "object": {
+       "description": "object"
+      },
+      "time": {
+       "description": "time"
+      }
+     },
      "type": "object"
     },
     "b": {
@@ -1008,7 +1222,19 @@
    "additionalProperties": false,
    "properties": {
     "budget": {
+     "additionalProperties": false,
      "description": "budget?: {cores, memory_mb, seconds}",
+     "properties": {
+      "cores": {
+       "description": "cores"
+      },
+      "memory_mb": {
+       "description": "memory_mb"
+      },
+      "seconds": {
+       "description": "seconds"
+      }
+     },
      "type": "object"
     },
     "cache": {
@@ -1129,7 +1355,19 @@
      "type": "number"
     },
     "drive": {
+     "additionalProperties": false,
      "description": "drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s)",
+     "properties": {
+      "path": {
+       "description": "path: [[x, y], …]",
+       "type": "array"
+      },
+      "speed": {
+       "default": 0.3,
+       "description": "speed=0.3",
+       "type": "number"
+      }
+     },
      "type": "object"
     },
     "duration_s": {
@@ -1385,7 +1623,7 @@
   }
  },
  "material.calibrate": {
-  "help": "{test: tensile|heating|damping, data: {path, x, y} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
+  "help": "{test: tensile|heating|damping, data: {path, x, y, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1393,7 +1631,22 @@
      "description": "area_m2?"
     },
     "data": {
-     "description": "data: {path, x, y} (tensile: strain, stress; heating: time, temperature; damping: time, displacement)",
+     "additionalProperties": false,
+     "description": "data: {path, x, y, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement)",
+     "properties": {
+      "format": {
+       "description": "format?"
+      },
+      "path": {
+       "description": "path"
+      },
+      "x": {
+       "description": "x"
+      },
+      "y": {
+       "description": "y"
+      }
+     },
      "type": "object"
     },
     "mass_kg": {
@@ -1507,7 +1760,7 @@
   }
  },
  "model.edit": {
-  "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — hep ya da hiç",
+  "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — all or nothing",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1526,7 +1779,7 @@
   }
  },
  "model.export": {
-  "help": "{path, objects?[]} → {path, triangles, faces?, solids?} — ağ (.stl, .obj, .ply) ya da katı (.step, .stp) olarak dışa aktarır; mm",
+  "help": "{path, objects?[]} → {path, triangles, faces?, solids?} — exports it as a mesh (.stl, .obj, .ply) or a solid (.step, .stp); mm",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1553,7 +1806,7 @@
   }
  },
  "pcb.drc": {
-  "help": "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — kartın tasarım kuralı denetimi",
+  "help": "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -1561,7 +1814,7 @@
   }
  },
  "pcb.gerber": {
-  "help": "{path} → {path, files[]} — Gerber, delik ve dizgi dosyalarını .zip olarak yazar",
+  "help": "{path} → {path, files[]} — writes the Gerber, drill and placement files as a .zip",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1576,7 +1829,7 @@
   }
  },
  "pcb.layout": {
-  "help": "{width?, height?, layers?, place?=true} → pcb.get — kartı şemayla eşitler, yeni parçaları yerleştirir",
+  "help": "{width?, height?, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1599,7 +1852,7 @@
   }
  },
  "project.map": {
-  "help": "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi",
+  "help": "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — the folder's documents; which world uses which project as a robot or a board, and whether it is up to date",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1639,12 +1892,29 @@
   }
  },
  "render.pick": {
-  "help": "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event?{as analysis.frame} | peak?{as analysis.frame}, offset_s?, overlay?: stress|safety_factor|displacement|fatigue|temperature|speed|velocity|strain|principal_stress|mode_shape|heat_flux|pressure, range_max?} → {hit, object, name, class, point, normal, distance, value?} — what a picture's pixel sees: the live world, or the last analysis' replay at time",
+  "help": "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, overlay?: stress|safety_factor|displacement|fatigue|temperature|speed|velocity|strain|principal_stress|mode_shape|heat_flux|pressure, range_max?} → {hit, object, name, class, point, normal, distance, ray, value?, unit?} — what a picture's pixel sees: the live world, or the last analysis' replay at time",
   "params": {
    "additionalProperties": false,
    "properties": {
     "event": {
-     "description": "event?{as analysis.frame}",
+     "additionalProperties": false,
+     "description": "event: {code?, source?, index=0, offset_s?}",
+     "properties": {
+      "code": {
+       "description": "code?"
+      },
+      "index": {
+       "default": 0,
+       "description": "index=0",
+       "type": "number"
+      },
+      "offset_s": {
+       "description": "offset_s?"
+      },
+      "source": {
+       "description": "source?"
+      }
+     },
      "type": "object",
      "x-instead-of": [
       "time",
@@ -1687,7 +1957,24 @@
      "type": "string"
     },
     "peak": {
-     "description": "peak?{as analysis.frame}",
+     "additionalProperties": false,
+     "description": "peak: {channel, of: max|min, offset_s?}",
+     "properties": {
+      "channel": {
+       "description": "channel"
+      },
+      "of": {
+       "description": "of: max",
+       "enum": [
+        "max",
+        "min"
+       ],
+       "type": "string"
+      },
+      "offset_s": {
+       "description": "offset_s?"
+      }
+     },
      "type": "object",
      "x-instead-of": [
       "time",
@@ -1857,7 +2144,7 @@
   }
  },
  "sim.run_until": {
-  "help": "{until: {expr} | {event: {code, source?}} | {any: [...]} | {all: [...]}, timeout_s=10, check_every_s=0.01} → {met, reason: condition|event|timeout, time, values{}, event?} — runs until the condition holds (an expression of x, y, z, vx, vy, vz, speed, w, temperature of objects by id, and t), an event comes, or the time is up",
+  "help": "{until: {expr} | {event: {code, source?}} | {any: [...]} | {all: [...]}, timeout_s=10, check_every_s=0.01} → {met, reason: condition|event|timeout, time, values{}, event?, took_s} — runs until the condition holds (an expression of x, y, z, vx, vy, vz, speed, w, temperature of objects by id, and t), an event comes, or the time is up",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1872,7 +2159,34 @@
      "type": "number"
     },
     "until": {
+     "additionalProperties": false,
      "description": "until: {expr}",
+     "properties": {
+      "all": {
+       "description": "all: [...]",
+       "type": "array"
+      },
+      "any": {
+       "description": "any: [...]",
+       "type": "array"
+      },
+      "event": {
+       "additionalProperties": false,
+       "description": "event: {code, source?}",
+       "properties": {
+        "code": {
+         "description": "code"
+        },
+        "source": {
+         "description": "source?"
+        }
+       },
+       "type": "object"
+      },
+      "expr": {
+       "description": "expr"
+      }
+     },
      "type": "object"
     }
    },
@@ -2076,7 +2390,7 @@
   }
  },
  "world.save": {
-  "help": "{path} → path — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)",
+  "help": "{path} → path — saves the loaded world as a .rwworld (the app opens it)",
   "params": {
    "additionalProperties": false,
    "properties": {

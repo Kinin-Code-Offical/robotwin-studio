@@ -22,6 +22,8 @@ namespace RobotTwin.CoreSim.Automation
             "load_options", "drive_options", "terminate_on_failure",
         };
 
+        private static readonly HashSet<string> ValueKeys = new HashSet<string>(StringComparer.Ordinal) { "sensor", "pose", "pin", "board", "field", "index", "slice", "reduce" };
+
         private static readonly Regex PathPattern = new Regex(@"^(pose:[^.\[]+|[^.\[:]+)\.(\w+)(?:\[(-?\d+)(?::(-?\d+))?\])?$", RegexOptions.CultureInvariant);
         private static readonly Regex NamePattern = new Regex(@"^[A-Za-z_]\w*$", RegexOptions.CultureInvariant);
 
@@ -159,6 +161,8 @@ namespace RobotTwin.CoreSim.Automation
                     Reduce = Str(o["reduce"]),
                 };
                 if (item.Sensor == null && item.Pose == null && item.Pin == null) throw new TaskException("value '" + name + "': give sensor, pose or pin");
+                var unknown = o.Select(kv => kv.Key).Where(k => !ValueKeys.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+                if (unknown.Count > 0) throw new TaskException("value '" + name + "': unknown keys: " + string.Join(", ", unknown));   // [api-ic-ad] "feild" read "value", which was no number
                 if (o["index"] is JsonArray idx) item.Index = idx.Select(x => (int)Num(x, 0)).ToArray();
                 if (o["slice"] is JsonArray sl && sl.Count == 2) item.Slice = ((int)Num(sl[0], 0), (int)Num(sl[1], 0));
                 if (item.Reduce != null && !(item.Reduce is "min" or "max" or "sum" or "mean"))

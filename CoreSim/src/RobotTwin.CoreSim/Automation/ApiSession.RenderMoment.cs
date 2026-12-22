@@ -32,7 +32,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRenderMomentMethods()
         {
-            Add("render.pick", "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event?{as analysis.frame} | peak?{as analysis.frame}, offset_s?, overlay?: " + string.Join("|", TintKinds) + ", range_max?} → {hit, object, name, class, point, normal, distance, value?} — what a picture's pixel sees: the live world, or the last analysis' replay at time", RenderPick);
+            Add("render.pick", "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, overlay?: " + string.Join("|", TintKinds) + ", range_max?} → {hit, object, name, class, point, normal, distance, ray, value?, unit?} — what a picture's pixel sees: the live world, or the last analysis' replay at time", RenderPick);
         }
 
         /// <summary>The time a frame is asked for: time, an event of the recording (+ offset_s) or a channel's peak; and what it was.</summary>

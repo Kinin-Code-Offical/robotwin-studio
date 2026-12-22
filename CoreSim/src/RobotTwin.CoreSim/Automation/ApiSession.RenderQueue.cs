@@ -66,9 +66,10 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!(J.Get(p, "jobs") is JsonArray jobs) || jobs.Count == 0) throw ApiException.BadParam("jobs", "a list of pictures: [{path, …render.frame's parameters}]");
             var list = new List<(string Path, JsonObject Frame, PhysicsLayers? Layers)>();
-            foreach (var j in jobs)
+            for (int i = 0; i < jobs.Count; i++)
             {
-                if (!(j is JsonObject o)) throw ApiException.BadParam("jobs", "each job an object {path, …}");
+                if (!(jobs[i] is JsonObject o)) throw ApiException.BadParam("jobs", "each job an object {path, …}");
+                CheckAction("render.frame", "jobs[" + i + "]", o, "path");   // [api-ic-ad]
                 string path = SafePath(J.ReqStr(o, "path"), ".png");
                 if ((J.Str(o, "output") ?? "rgb") != "rgb") throw ApiException.BadParam("jobs", "the queue draws colour pictures (output rgb)");
                 var frame = (JsonObject)o.DeepClone();

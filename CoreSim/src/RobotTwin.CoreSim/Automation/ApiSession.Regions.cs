@@ -17,13 +17,13 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRegionMethods()
         {
-            Add("region.list", "{id} → {id, name, triangles, regions:[{name, faces[], flexible, material, thickness_m, damping}], pieces:[{triangles, volume_m3}], bands:[{region, triangles, thickness_m, length_m, width_m, axis, pivot_m, material, stiffness_nm_per_rad, yield_fold_deg, tear_fold_deg}], problems[]} — bir modelin bölgeleri ve fiziğin onları nasıl kurduğu", p =>
+            Add("region.list", "{id} → {id, name, triangles, regions:[{name, faces[], flexible, material, thickness_m, damping}], pieces:[{triangles, volume_m3}], bands:[{region, triangles, thickness_m, length_m, width_m, axis, pivot_m, material, stiffness_nm_per_rad, yield_fold_deg, tear_fold_deg}], problems[]} — a model's regions and how the physics built them", p =>
             {
                 var w = WorldOnly("region.list");
                 var (o, mesh) = RegionModel(w.World, J.ReqStr(p, "id"));
                 return Regions(o, mesh);
             });
-            Add("region.set", "{id, regions:[{name?, faces:[triangle], flexible?, material?, thickness_m?, damping?}]} → region.list'in yanıtı — modelin bölgelerini değiştirir (boş liste siler); dünya baştan kurulur", p =>
+            Add("region.set", "{id, regions:[{name?, faces:[triangle], flexible?, material?, thickness_m?, damping?}]} → region.list's answer — replaces the model's regions (an empty list removes them); the world is built again from its start", p =>
             {
                 if (!(R is WorldRunner)) throw new ApiException(ApiException.Unsupported, "region.set needs a world (load one first)", "unsupported", null);
                 var w = (WorldRunner)R;

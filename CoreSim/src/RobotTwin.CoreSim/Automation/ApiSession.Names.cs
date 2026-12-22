@@ -40,7 +40,11 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private static List<string>? CheckNames(string method, ApiMethodSchema schema, JsonObject? p, bool replaying)
         {
-            if (p == null || p.Count == 0 || schema.Open) return null;
+            if (p == null || p.Count == 0) return null;
+            if (!replaying)
+                foreach (var x in schema.Params)
+                    if (x.Fields != null && p.TryGetPropertyValue(x.Name, out var value) && value != null) CheckFields(x, value, x.Name);
+            if (schema.Open) return null;
             List<string>? warnings = null;
             foreach (var kv in p)
             {
@@ -62,6 +66,43 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             return warnings;
+        }
+
+        /// <summary>
+        /// [api-ic-ad] The names inside an object a parameter is given, against the fields its signature tells: one that is not among them
+        /// is refused, as it is in an operation of world.edit (world.reset {randomize: {masss: 5}} drew nothing at random, and
+        /// experiment.start {budget: {second: 1}} ran without a limit, neither saying so).
+        /// </summary>
+        private static void CheckFields(ApiParam param, JsonNode value, string at)
+        {
+            if (param.Each)
+            {
+                if (value is JsonArray list)
+                    for (int i = 0; i < list.Count; i++)
+                        if (list[i] is JsonObject one) CheckObject(param.Fields!, one, at + "[" + i + "]");
+            }
+            else if (value is JsonObject o) CheckObject(param.Fields!, o, at);
+        }
+
+        private static void CheckObject(ApiMethodSchema fields, JsonObject o, string at)
+        {
+            foreach (var kv in o)
+            {
+                if (fields.Params.FirstOrDefault(x => x.Name == kv.Key) is { } field)
+                {
+                    if (field.Fields != null && kv.Value != null) CheckFields(field, kv.Value, at + "." + kv.Key);
+                    continue;
+                }
+
+                var names = fields.Params.Select(x => x.Name).ToList();
+                var meant = Meant(kv.Key, names, o);
+                if (meant.Count == 0 && ApiException.Closest(kv.Key, names) is { } close) meant.Add(close);
+                var e = ApiException.BadParam(at + "." + kv.Key, "not a field of " + at + (meant.Count > 0 ? " — did you mean '" + string.Join("' or '", meant) + "'?" : string.Empty)
+                                                                 + " (its fields: " + string.Join(", ", names) + ")");
+                e.Received = kv.Key;
+                e.Suggestions.AddRange(meant);
+                throw e;
+            }
         }
 
         private static ApiException NotAParameter(string method, ApiMethodSchema schema, string sent, List<string> meant)
@@ -91,7 +132,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>
-        /// [api-ad-anlam] An action of sim.step by its fields: they are its method's parameters, and one it does not take is refused
+        /// [api-ad-anlam] An action of sim.step (a picture of render.queue, a camera of analysis.video) by its fields: they are its method's parameters, and one it does not take is refused
         /// ({"drive": {"v": 0.2, "omega": 1}} drove straight on, and said nothing).
         /// </summary>
         private void CheckAction(string method, string what, JsonObject fields, params string[] also)
@@ -102,6 +143,8 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var kv in fields)
                 if (Array.IndexOf(known, kv.Key) < 0 && Meant(kv.Key, schema.Params.Select(x => x.Name), fields) is { Count: > 0 } meant) throw NotAParameter(what, schema, kv.Key, meant);
             ApiException.OnlyFields(fields, what, known);
+            foreach (var x in schema.Params)
+                if (x.Fields != null && fields.TryGetPropertyValue(x.Name, out var value) && value != null) CheckFields(x, value, what + "." + x.Name);
         }
 
         /// <summary>

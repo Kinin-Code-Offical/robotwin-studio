@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddCfdSolveMethods()
         {
-            Add("cfd.solve", "{box: [[x,y,z],[x,y,z]] m, cell_mm?, fluid?: air|water|{density, viscosity}, faces: {x_min|x_max|y_min|y_max|z_min|z_max: wall | {pressure_pa} | {velocity_m_s: [x,y,z]}} (wall where not given), regions?: [{box, kind: solid|porous, resistance? Pa·s/m² (μ/K)}], world_solids?=true, max_steps?, seconds? (followed in time: the shedding), probe?[x,y,z] m, length_m?; z faces may both be periodic} → {faces{name: {kind, flow_m3_s (into the box), pressure_pa}}, pressure_drop_pa?, steps, converged, max_speed_m_s, reynolds, time_step_s, notes, unsteady?{shedding_hz, strouhal, length_m, speed_m_s, reynolds, probe, drop_mean_pa, drop_swing_pa, times, cross_m_s}}", CfdSolve);
+            Add("cfd.solve", "{box: [[x,y,z],[x,y,z]] m, cell_mm?, fluid?: air|water|{density, viscosity}, faces?: {<x_min, x_max, y_min, y_max, z_min or z_max>: wall | periodic | {pressure_pa} | {velocity_m_s: [x,y,z]}} (wall where not given), regions?: [{box, kind: solid|porous, resistance? Pa·s/m² (μ/K)}], world_solids?=true, max_steps?, seconds? (followed in time: the shedding), probe?[x,y,z] m, length_m?; z faces may both be periodic} → {faces{name: {kind, flow_m3_s (into the box), pressure_pa}}, pressure_drop_pa?, steps, converged, max_speed_m_s, reynolds, time_step_s, notes, unsteady?{shedding_hz, strouhal, length_m, speed_m_s, reynolds, probe, drop_mean_pa, drop_swing_pa, times, cross_m_s}}", CfdSolve);
         }
 
         private static (Vec3 Min, Vec3 Max) BoxOf(JsonNode? node, string at)

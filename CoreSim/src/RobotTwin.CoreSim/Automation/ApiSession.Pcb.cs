@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPcbMethods()
         {
-            Add("pcb.layout", "{width?, height?, layers?, place?=true} → pcb.get — kartı şemayla eşitler, yeni parçaları yerleştirir", p =>
+            Add("pcb.layout", "{width?, height?, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts", p =>
             {
                 var sch = Draft.Schematic;
                 bool fresh = sch.Board == null;
@@ -46,9 +46,9 @@ namespace RobotTwin.CoreSim.Automation
                 sch.Board = board;
                 return PcbJson(board);
             });
-            Add("pcb.edit", "{ops:[{op: place|track|via|board|route|clear, …}], dry_run?} → pcb.get — hep ya da hiç", PcbEdit);
+            Add("pcb.edit", "{ops:[{op: place|track|via|board|route|clear, …}], dry_run?} → pcb.get — all or nothing", PcbEdit);
             Add("pcb.get", "→ {width, height, layers, components[{ref, footprint, x, y, rotation, side}], nets[{name, pads, routed}], tracks, vias, unrouted[]}", p => PcbJson(DraftBoard()));
-            Add("pcb.drc", "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — kartın tasarım kuralı denetimi", p =>
+            Add("pcb.drc", "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check", p =>
             {
                 var v = DesignRuleChecker.Check(DraftBoard());
                 return new JsonObject
@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Automation
                     }).ToArray())
                 };
             });
-            Add("pcb.gerber", "{path} → {path, files[]} — Gerber, delik ve dizgi dosyalarını .zip olarak yazar", p =>
+            Add("pcb.gerber", "{path} → {path, files[]} — writes the Gerber, drill and placement files as a .zip", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ".zip");
                 var board = DraftBoard();

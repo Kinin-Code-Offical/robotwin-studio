@@ -19,8 +19,8 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddModelLibraryMethods()
         {
-            Add("model.library", "{search?} → {shapes[{kind, name, params[{key, name, unit, default, min, max, choices?}], sketch?}], parts[{template, name, category, about, material, params[]}], holes[{size, clearance, tap_drill, counterbore, countersink, insert}], relations[]} — model.edit, model.feature ve model.sketch'in aldığı şekiller, parçalar ve ölçüler", ModelLibrary);
-            Add("model.import", "{path, name?, at? [x,y,z], units?: mm|cm|m|inch, deflection_mm?} → {id, faces, closed, size, volume_mm3, repaired} — ağ (.stl, .obj, .ply, .dae) ya da CAD (.step, .stp, .iges, .igs, .brep) dosyasını taslağa nesne olarak alır", ModelImport);
+            Add("model.library", "{search?} → {shapes[{kind, name, params[{key, name, unit, default, min, max, choices?}], sketch?}], parts[{template, name, category, about, material, params[]}], holes[{size, clearance, tap_drill, counterbore, countersink, insert}], relations[]} — the shapes, parts and dimensions model.edit, model.feature and model.sketch take", ModelLibrary);
+            Add("model.import", "{path, name?, at? [x,y,z], units?: mm|cm|m|inch, deflection_mm?} → {id, faces, closed, size, volume_mm3, repaired} — brings a mesh (.stl, .obj, .ply, .dae) or CAD file (.step, .stp, .iges, .igs, .brep) into the draft as an object", ModelImport);
         }
 
         private static JsonArray ParamsJson(IEnumerable<ParamSpec> specs) => new JsonArray(specs.Select(s =>

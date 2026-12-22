@@ -22,6 +22,51 @@ namespace RobotTwin.CoreSim.Automation
 
         public string Text { get; set; } = string.Empty;
 
+        /// <summary>
+        /// [api-ic-ad] The fields of the object it is ("event?: {code?, source?}"), or of each object of its list ("[{kind, alpha}]",
+        /// <see cref="Each"/>); null when its signature does not tell them all (an open end, or a map: "{&lt;column&gt;: channel}").
+        /// </summary>
+        public ApiMethodSchema? Fields { get; private set; }
+
+        public bool Each { get; private set; }
+
+        private bool _untold;
+
+        /// <summary>One more shape its value takes, its fields read when it is an object's or a list of objects'.</summary>
+        internal void Shape(string value)
+        {
+            string v = value.Trim();
+            bool each = v.StartsWith("[", StringComparison.Ordinal);
+            if (each)
+            {
+                int close = ApiMethodSchema.Match(v, 0);
+                if (close < 0) return;
+                v = v.Substring(1, close - 1).Trim();
+            }
+
+            foreach (string one in ApiMethodSchema.SplitTop(v, '|').Select(x => x.Trim()))
+            {
+                if (!one.StartsWith("{", StringComparison.Ordinal)) continue;
+                var told = ApiMethodSchema.Parse(Name, one);
+                if (told.Open || told.Params.Count == 0 || (Fields != null && Each != each)) _untold = true;
+                else if (Fields == null) (Fields, Each) = (told, each);
+                else
+                    foreach (var x in told.Params)
+                        if (Fields.Params.FirstOrDefault(y => y.Name == x.Name) is { } same) same.Join(x);
+                        else Fields.Params.Add(x);
+            }
+
+            if (_untold) Fields = null;
+        }
+
+        /// <summary>The same field in another shape of its object ("{kind: force|torque, …} | {kind: bolt, …}"): the choices of both.</summary>
+        private void Join(ApiParam other)
+        {
+            if (Type == other.Type && OneOf.Count > 0 && other.OneOf.Count > 0) OneOf.AddRange(other.OneOf.Where(x => !OneOf.Contains(x)));
+            else OneOf.Clear();
+            if (Type != other.Type) Type = null;
+        }
+
         /// <summary>[api-imza] Its value is told in words after a colon ("side?: top|bottom"): the words after a "|" are its choices, not names.</summary>
         internal bool Worded { get; set; }
 
@@ -36,6 +81,7 @@ namespace RobotTwin.CoreSim.Automation
             string? kind = value.StartsWith("[", StringComparison.Ordinal) ? "array" : value.StartsWith("{", StringComparison.Ordinal) ? "object"
                 : KindOf(value) ?? (IsNumber(value, out _) ? Type is "integer" ? "integer" : "number" : "string");
             if (kind != Type) Type = null;
+            Shape(value);
         }
 
         /// <summary>The type a word of a signature stands for ("bool", "path"), or null when the word is a value itself.</summary>
@@ -122,6 +168,7 @@ namespace RobotTwin.CoreSim.Automation
                         // "[id]", "{…}" or "4": a choice of the previous parameter's value, not a name
                         if (prev != null) prev.Choice(Untold(alt));
                         else if (alt.StartsWith("…", StringComparison.Ordinal) || alt.StartsWith("...", StringComparison.Ordinal)) s.Open = true;
+                        else if (alt.StartsWith("<", StringComparison.Ordinal)) s.Open = true;   // [api-ic-ad] a map: its keys are the caller's
                         continue;
                     }
 
@@ -153,13 +200,19 @@ namespace RobotTwin.CoreSim.Automation
                         p.Default = DefaultOf(rest);
                         p.Type = ApiParam.IsNumber(p.Default, out _) ? "number" : p.Default is "true" or "false" ? "boolean" : "string";
                     }
-                    else if (rest.StartsWith("[", StringComparison.Ordinal)) p.Type = "array";
-                    else if (rest.StartsWith("{", StringComparison.Ordinal)) p.Type = "object";
+                    else if (rest.StartsWith("[", StringComparison.Ordinal) || rest.StartsWith("{", StringComparison.Ordinal))
+                    {
+                        p.Type = rest[0] == '[' ? "array" : "object";
+                        p.Shape(rest);
+                    }
                     else if (rest.StartsWith(":", StringComparison.Ordinal))
                     {
                         string v = rest.Substring(1).Trim();
-                        if (v.StartsWith("[", StringComparison.Ordinal)) p.Type = "array";
-                        else if (v.StartsWith("{", StringComparison.Ordinal)) p.Type = "object";
+                        if (v.StartsWith("[", StringComparison.Ordinal) || v.StartsWith("{", StringComparison.Ordinal))
+                        {
+                            p.Type = v[0] == '[' ? "array" : "object";
+                            p.Shape(v);
+                        }
                         else
                         {
                             p.Worded = true;
@@ -235,7 +288,7 @@ namespace RobotTwin.CoreSim.Automation
             return worded || (byDefault && rest.Length == 0);
         }
 
-        private static int Match(string s, int open)
+        internal static int Match(string s, int open)
         {
             int depth = 0;
             for (int i = open; i < s.Length; i++)
@@ -247,7 +300,7 @@ namespace RobotTwin.CoreSim.Automation
             return -1;
         }
 
-        private static List<string> SplitTop(string s, char sep)
+        internal static List<string> SplitTop(string s, char sep)
         {
             var list = new List<string>();
             int depth = 0, start = 0;
@@ -280,6 +333,17 @@ namespace RobotTwin.CoreSim.Automation
                 if (p.Default != null)
                     o["default"] = p.Type == "boolean" ? p.Default == "true" : p.Type is "number" or "integer" && ApiParam.IsNumber(p.Default, out double number) ? number : (JsonNode)p.Default;
                 if (p.Instead.Count > 0) o["x-instead-of"] = new JsonArray(p.Instead.Select(x => (JsonNode)x).ToArray());
+                if (p.Fields != null)
+                {
+                    // its fields, without which it cannot do without: the signatures do not mark them all
+                    var inner = p.Fields.ParamsSchema();
+                    inner.Remove("required");
+                    if (p.Each) o["items"] = inner;
+                    else
+                        foreach (string key in new[] { "properties", "additionalProperties" })
+                            if (inner[key] is { } told) o[key] = told.DeepClone();
+                }
+
                 props[p.Name] = o;
                 if (!p.Optional) required.Add(p.Name);
             }

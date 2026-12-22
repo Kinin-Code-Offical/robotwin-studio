@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using RobotTwin.CoreSim.Automation;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace RobotTwin.CoreSim.Tests
 {
@@ -16,6 +17,10 @@ namespace RobotTwin.CoreSim.Tests
     /// </summary>
     public class ApiSignatureTests
     {
+        private readonly ITestOutputHelper _out;
+
+        public ApiSignatureTests(ITestOutputHelper output) => _out = output;
+
         private static JsonObject Send(ApiSession s, string method, string args = "{}")
         {
             string line = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = JsonNode.Parse(args) }.ToJsonString();
@@ -58,6 +63,68 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(missing.Count == 0, "read by the body, not in the signature:\n" + string.Join("\n", missing));
         }
 
+        /// <summary>
+        /// [api-ic-ad] The same inside the objects a method takes: a field its body reads is in the signature, unless the signature leaves
+        /// that object open ("…", a map); else the field would be refused as a slip.
+        /// </summary>
+        [Fact]
+        public void TheSignaturesNameTheFieldsOfTheirObjects()
+        {
+            var source = new Source(string.Join("\n", Directory.GetFiles(Folder(), "*.cs").OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText)));
+            using var s = new ApiSession();
+            var missing = new List<string>();
+            var untold = new List<string>();
+            int seen = 0;
+            foreach (var (method, help) in ((JsonObject)Ok(s, "methods")).Select(kv => (kv.Key, (string)kv.Value!)))
+                foreach (string path in source.FieldsReadBy(method).OrderBy(x => x, StringComparer.Ordinal))
+                {
+                    var fields = ApiSession.SchemaOf(method, help);
+                    var names = path.Split('.');
+                    seen++;
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        if (fields.Params.FirstOrDefault(x => x.Name == names[i]) is not { } param)
+                        {
+                            if (i > 0) missing.Add(method + ": " + path);   // the parameters themselves: the test above
+                            break;
+                        }
+
+                        if (i == names.Length - 1) break;
+                        if (param.Fields == null)
+                        {
+                            untold.Add(method + ": " + path);
+                            break;
+                        }
+
+                        fields = param.Fields;
+                    }
+                }
+
+            var idle = new List<string>();
+            foreach (var (method, help) in ((JsonObject)Ok(s, "methods")).Select(kv => (kv.Key, (string)kv.Value!)))
+            {
+                var read = source.FieldsReadBy(method);
+                void Told(ApiMethodSchema fields, string at)
+                {
+                    foreach (var x in fields.Params)
+                    {
+                        if (at.Length > 0 && !read.Contains(at + x.Name)) idle.Add(method + ": " + at + x.Name);
+                        if (x.Fields != null) Told(x.Fields, at + x.Name + ".");
+                    }
+                }
+
+                Told(ApiSession.SchemaOf(method, help), string.Empty);
+            }
+
+            _out.WriteLine("told, not seen read:\n" + string.Join("\n", idle));
+            _out.WriteLine(seen + " fields read; in objects not told:\n" + string.Join("\n", untold));
+            Assert.True(missing.Count == 0, "read by the body, not among the object's fields in the signature:\n" + string.Join("\n", missing));
+            Assert.Contains("randomize.sensor_noise", source.FieldsReadBy("world.reset"));
+            Assert.Contains("params.target", source.FieldsReadBy("analysis.calibrate"));   // of each object of a list
+            Assert.Contains("panel.edges.left", source.FieldsReadBy("part.laminate"));
+            Assert.True(seen > 150, "only " + seen + " fields read: the source was not understood");
+        }
+
         [Fact]
         public void TheSignaturesNameNothingElse()
         {
@@ -65,6 +132,15 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             var words = ((JsonObject)Ok(s, "methods")).SelectMany(kv => ApiSession.SchemaOf(kv.Key, (string)kv.Value!).Params.Where(x => !known.Contains(x.Name)).Select(x => kv.Key + ": " + x.Name)).ToList();
             Assert.True(words.Count == 0, "in a signature, read by no method (a word of its text taken for a name?):\n" + string.Join("\n", words));
+        }
+
+        /// <summary>[api-ingilizce] What a method says of itself goes out with the English schema (api.openrpc, the MCP server's tools).</summary>
+        [Fact]
+        public void TheMethodsAreDescribedInEnglish()
+        {
+            using var s = new ApiSession();
+            var left = ((JsonObject)Ok(s, "methods")).Where(kv => Regex.IsMatch((string)kv.Value!, "[çğıöşüÇĞİÖŞÜ]|\\b(ve|nesneler|ya da|bir|olarak|için|ile|hep|yalnız|taslak|okuma)\\b")).Select(kv => kv.Key).ToList();
+            Assert.True(left.Count == 0, "described in Turkish: " + string.Join(", ", left));
         }
 
         [Fact]
@@ -157,6 +233,58 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(meant, (string)e["data"]!["suggestions"]![0]!);
         }
 
+        /// <summary>[api-ic-ad] A field inside an object is checked as a parameter is: it was left out, and nothing said so.</summary>
+        [Theory]
+        [InlineData("world.reset", "{\"randomize\":{\"masss\":0.5}}", "randomize.masss", "mass")]
+        [InlineData("world.reset", "{\"randomize\":{\"yaw\":5}}", "randomize.yaw", "yaw_deg")]
+        [InlineData("experiment.start", "{\"spec\":{\"duration\":0.1},\"budget\":{\"second\":1}}", "budget.second", "seconds")]
+        [InlineData("sim.run_until", "{\"until\":{\"exprs\":\"t > 5\"},\"timeout_s\":0.1}", "until.exprs", "expr")]
+        [InlineData("sim.run_until", "{\"until\":{\"event\":{\"cod\":\"world.contact\"}},\"timeout_s\":0.1}", "until.event.cod", "code")]
+        [InlineData("experiment.gpu_batch", "{\"boxes\":[{\"size\":[1,1,1],\"position\":[0,0,1],\"mass_kg\":2}],\"seconds\":0.1}", "boxes[0].mass_kg", "mass")]
+        [InlineData("render.queue", "{\"jobs\":[{\"path\":\"a.png\",\"eye\":[1,1,1],\"fov\":40}]}", "fov", "fov_deg")]
+        public void AFieldInsideAnObjectIsCheckedToo(string method, string args, string sent, string meant)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
+            var e = Send(s, method, args)["error"]!["data"]!;
+            Assert.Equal("invalid_param", (string)e["reason"]!);
+            Assert.Equal(sent, (string)e["param"]!);
+            Assert.Equal(meant, (string)e["suggestions"]![0]!);
+            Assert.False((bool)e["world_modified"]!);
+        }
+
+        [Fact]
+        public void AFilmsCamerasAndAnExportsFilmTakeAFilmsParametersOnly()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
+            Ok(s, "analysis.run", "{\"seconds\":0.1}");
+            string At(string name) => Path.Combine(Path.GetTempPath(), "rw-ic-ad-" + Guid.NewGuid().ToString("N") + name).Replace('\\', '/');
+            var e = Send(s, "analysis.video", "{\"path\":\"" + At(".gif") + "\",\"cameras\":[{\"name\":\"a\",\"fov\":40}]}")["error"]!["data"]!;
+            Assert.Equal("fov_deg", (string)e["suggestions"]![0]!);
+            e = Send(s, "analysis.export", "{\"path\":\"" + At(".json") + "\",\"video\":{\"around\":{\"time\":0.05,\"before\":0.1}}}")["error"]!["data"]!;
+            Assert.Equal("video.around.before", (string)e["param"]!);
+            Assert.Equal("before_s", (string)e["suggestions"]![0]!);
+        }
+
+        [Fact]
+        public void TheSchemaTellsTheFieldsOfItsObjects()
+        {
+            using var s = new ApiSession();
+            JsonObject P(string method, string name) => (JsonObject)Ok(s, "api.schema", "{\"method\":\"" + method + "\"}")["params"]!["properties"]![name]!;
+            var randomize = P("world.reset", "randomize");
+            Assert.Equal("object", (string)randomize["type"]!);
+            Assert.False((bool)randomize["additionalProperties"]!);
+            Assert.Equal(0.02, (double)randomize["properties"]!["position"]!["default"]!);
+            Assert.Equal("[\"heat\",\"viridis\",\"inferno\",\"coolwarm\",\"grey\"]", P("analysis.frame", "scale")["properties"]!["palette"]!["enum"]!.ToJsonString());
+            var load = P("part.stress", "loads")["items"]!["properties"]!;   // the kinds of its three shapes together
+            Assert.Equal(new[] { "force", "pressure", "torque", "remote", "point", "bearing", "acceleration", "spin", "bolt", "world" }, ((JsonArray)load["kind"]!["enum"]!).Select(x => (string)x!));
+            Assert.NotNull(load["preload"]);
+            // a map's keys are the caller's, and an open end stays open
+            Assert.Null(P("model.sketch", "set")["additionalProperties"]);
+            Assert.Null(P("render.queue", "jobs")["items"]);
+        }
+
         /// <summary>[sensor-ad] The settings sensor.add tells of each type are the ones its class reads.</summary>
         [Fact]
         public void ASensorsSettingsAreTheOnesItReads()
@@ -213,12 +341,12 @@ namespace RobotTwin.CoreSim.Tests
                 _text = text;
                 _code = Blank(text);
                 // the methods given a JsonObject: which argument it is, what it is called, and the body
-                foreach (Match m in Regex.Matches(_code, @"\b(?:private|internal|public|protected)[\w\s<>\[\]?,.()]*?\s(\w+)\(([^()]*\bJsonObject\??\s+\w+[^()]*)\)\s*(\{|=>)"))
+                foreach (Match m in Regex.Matches(_code, @"\b(?:private|internal|public|protected)[\w\s<>\[\]?,.()]*?\s(\w+)\(([^()]*\bJson(?:Object|Array|Node)\??\s+\w+[^()]*)\)\s*(\{|=>)"))
                 {
                     int from = m.Groups[3].Index, k = 0;
                     foreach (string a in m.Groups[2].Value.Split(','))
                     {
-                        if (Regex.Match(a, @"\bJsonObject\??\s+(\w+)") is { Success: true } p)
+                        if (Regex.Match(a, @"\bJson(?:Object|Array|Node)\??\s+(\w+)") is { Success: true } p)
                         {
                             if (!_taking.TryGetValue(m.Groups[1].Value, out var list)) _taking[m.Groups[1].Value] = list = new List<(int, string, int, int)>();
                             list.Add((k, p.Groups[1].Value, from, End(from)));
@@ -243,13 +371,63 @@ namespace RobotTwin.CoreSim.Tests
                 }
             }
 
-            public IReadOnlyCollection<string> ReadBy(string method) => _read.TryGetValue(method, out var names) ? names : throw new KeyNotFoundException("no Add(\"" + method + "\", …) in the source");
+            /// <summary>The parameters a method's body reads.</summary>
+            public IReadOnlyCollection<string> ReadBy(string method) => Of(method).Where(x => !x.Contains('.')).ToList();
 
-            private void Read(int from, int to, string p, HashSet<string> names, HashSet<string> been)
+            /// <summary>The fields it reads inside them, as paths ("randomize.mass"; of a list's objects the same way).</summary>
+            public IReadOnlyCollection<string> FieldsReadBy(string method) => Of(method).Where(x => x.Contains('.')).ToList();
+
+            private HashSet<string> Of(string method) => _read.TryGetValue(method, out var names) ? names : throw new KeyNotFoundException("no Add(\"" + method + "\", …) in the source");
+
+            /// <summary>
+            /// The names read from p in a stretch of code, under <paramref name="path"/> ("" for the parameters themselves), and those read
+            /// from what p holds: a field given to another method, or a variable that stands for a field, a list, or one of its objects.
+            /// </summary>
+            private void Read(int from, int to, string p, HashSet<string> names, HashSet<string> been, string path = "")
             {
                 string text = _text.Substring(from, to - from), code = _code.Substring(from, to - from);
                 foreach (Match m in Regex.Matches(text, @"\(\s*" + p + @"!?\s*,\s*""(\w+)""|\b" + p + @"[!?]?\s*\[\s*""(\w+)""\s*\]|\b" + p + @"[!?]?\.(?:TryGetPropertyValue|ContainsKey)\(\s*""(\w+)"""))
-                    if (code[m.Index] == text[m.Index]) names.Add(m.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value);
+                {
+                    string name = m.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value;
+                    if (code[m.Index] == text[m.Index] && !("." + path).EndsWith("." + name + ".", StringComparison.Ordinal)) names.Add(path + name);   // "loads" beside a load is a message's word
+                }
+
+                // foreach (string key in new[] { "eye", "target" }) … J.Get(p, key)
+                foreach (Match m in Regex.Matches(text, @"\bforeach\s*\((?:string|var)\s+(?<k>\w+)\s+in\s+new\[\]\s*\{(?:\s*""(?<x>\w+)""\s*,?)+\s*\}\s*\)", RegexOptions.ExplicitCapture))
+                {
+                    int start = from + m.Index + m.Length;
+                    if (code[m.Index] == text[m.Index] && Regex.IsMatch(_code.Substring(start, Math.Max(0, Statement(start) - start)), @"\(\s*" + p + @"!?\s*,\s*" + m.Groups["k"].Value + @"\b|\b" + p + @"!?\[\s*" + m.Groups["k"].Value + @"\s*\]"))
+                        foreach (Capture x in m.Groups["x"].Captures) names.Add(path + x.Value);
+                }
+
+                // Items(p, "loads").Select(x => LoadOf(x.Item, …))
+                foreach (Match m in Regex.Matches(text, @"\bItems\(\s*" + p + @"\s*,\s*""(\w+)""\s*\)\.Select\(\s*(\w+)\s*=>"))
+                    Read(from + m.Index + m.Length, Statement(from + m.Index + m.Length), m.Groups[2].Value + ".Item", names, been, path + m.Groups[1].Value + ".");
+
+                // what p holds, by the expression it is read with: p itself (a node, a list's object), or one of its fields
+                string field = @"(?:(?:J\.Get|Options)\(\s*" + p + @"!?\s*,\s*""(?<x>\w+)""(?:\s*,\s*""(?<told>\w+)"")*\s*\)|\b" + p + @"[!?]?\[\s*""(?<x>\w+)""\s*\])", itself = @"\b" + p + @"(?:!?\[\s*\w+\s*\])?";
+                string held = @"\(?(?:\(Json\w+\??\))?(?:" + field + "|" + itself + ")";
+                foreach (Match m in Regex.Matches(text, held + @"\s+is\s+(?:not\s+)?(?:Json(?:Object|Array|Node)(?:\s*\{[^{}]*\})?|\{\s*\})\s+(?<v>\w+)"
+                                                        + @"|\b(?:var|Json(?:Object|Array|Node)\??)\s+(?<v>\w+)\s*=\s*" + held + @"(?=\s*(?:;|!|\?\?|as\b|\)))"
+                                                        + @"|\bforeach\s*\((?:var|JsonNode\??)\s+(?<v>\w+)\s+in\s+" + held + @"(?<each>)(?:!?\.OfType<JsonObject>\(\))?\s*\)"
+                                                        + @"|\bforeach\s*\(var\s+\((?<v>\w+),\s*\w+\)\s+in\s+Items\(\s*" + p + @"\s*,\s*""(?<x>\w+)""\s*\)\s*\)(?<each>)", RegexOptions.ExplicitCapture))
+                {
+                    if (code[m.Index] != text[m.Index]) continue;
+                    string v = m.Groups["v"].Value, inside = m.Groups["x"].Success ? path + m.Groups["x"].Value + "." : path;
+                    foreach (Capture told in m.Groups["told"].Captures) names.Add(inside + told.Value);   // Options(p, "fem", its fields…)
+                    if (v == p) continue;
+                    int start = from + m.Index + m.Length;
+                    Read(start, m.Groups["each"].Success ? Statement(start) : Block(start), v, names, been, inside);
+                }
+
+                // switch (J.Get(p, "fluid")) { … case JsonObject o: … }
+                foreach (Match m in Regex.Matches(text, @"\bswitch\s*\(" + field + @"\)\s*\{", RegexOptions.ExplicitCapture))
+                {
+                    int start = from + m.Index + m.Length, end = Block(start);
+                    foreach (Match one in Regex.Matches(_code.Substring(start, end - start), @"\bcase\s+Json\w+\s+(\w+)"))
+                        Read(start + one.Index + one.Length, end, one.Groups[1].Value, names, been, path + m.Groups["x"].Value + ".");
+                }
+
                 foreach (Match m in Regex.Matches(code, @"\b(\w+)\("))
                 {
                     if (!_taking.TryGetValue(m.Groups[1].Value, out var bodies)) continue;
@@ -258,11 +436,37 @@ namespace RobotTwin.CoreSim.Tests
                     foreach (var same in bodies.Where(b => b.Argument < args.Count).GroupBy(b => b.Argument))
                     {
                         var (a, z) = args[same.Key];
-                        string given = _code.Substring(a, z - a).Split(new[] { "??" }, StringSplitOptions.None)[0].Trim().TrimEnd('!');
-                        if (given != p || !been.Add(m.Groups[1].Value + same.Key)) continue;
-                        foreach (var b in same) Read(b.From, b.To, b.Name, names, been);
+                        string given = _text.Substring(a, z - a).Split(new[] { "??", " as " }, StringSplitOptions.None)[0].Trim().TrimEnd('!');
+                        string? inside = given == p ? path : Regex.Match(given, "^" + field + "$") is { Success: true } f ? path + f.Groups["x"].Value + "." : null;
+                        if (inside == null || !been.Add(m.Groups[1].Value + same.Key + " " + inside)) continue;
+                        foreach (var b in same) Read(b.From, b.To, b.Name, names, been, inside);
                     }
                 }
+            }
+
+            /// <summary>The end of the block a place stands in: how far a variable declared there is known.</summary>
+            private int Block(int from)
+            {
+                int depth = 0;
+                for (int i = from; i < _code.Length; i++)
+                    if (_code[i] == '{') depth++;
+                    else if (_code[i] == '}' && --depth < 0) return i;
+                return _code.Length;
+            }
+
+            /// <summary>The end of the statement that begins here: a loop's body.</summary>
+            private int Statement(int from)
+            {
+                int depth = 0;
+                for (int i = from; i < _code.Length; i++)
+                {
+                    char c = _code[i];
+                    if (c is '(' or '[' or '{') depth++;
+                    else if (c is ')' or ']' or '}') depth--;
+                    if (depth < 0 || depth == 0 && c is ';' or '}') return i;
+                }
+
+                return _code.Length;
             }
 
             /// <summary>A call's arguments, from just past its bracket.</summary>
