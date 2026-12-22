@@ -108,10 +108,26 @@ namespace RobotTwin.CoreSim.Pcb
             g.Parent = Enumerable.Range(0, g.Count).ToArray();
             var pads = g.Pads;
 
+            // [drc-hiz] each piece of copper with what lies on it, in the lists' order; a net of thousands (a ground) was compared piece by piece
+            var nearPads = new NearGrid(pads.Count, i => (pads[i].X - pads[i].Width / 2, pads[i].Y - pads[i].Height / 2, pads[i].X + pads[i].Width / 2, pads[i].Y + pads[i].Height / 2));
+            var nearTracks = new NearGrid(g.Tracks.Count, i => (Math.Min(g.Tracks[i].X1, g.Tracks[i].X2), Math.Min(g.Tracks[i].Y1, g.Tracks[i].Y2), Math.Max(g.Tracks[i].X1, g.Tracks[i].X2), Math.Max(g.Tracks[i].Y1, g.Tracks[i].Y2)));
+            var nearVias = new NearGrid(g.Vias.Count, i => (g.Vias[i].X - g.Vias[i].Diameter / 2, g.Vias[i].Y - g.Vias[i].Diameter / 2, g.Vias[i].X + g.Vias[i].Diameter / 2, g.Vias[i].Y + g.Vias[i].Diameter / 2));
+            double widest = g.Tracks.Count == 0 ? 0 : g.Tracks.Max(t => t.Width);
+            const double Slack = 1e-5;   // more than the tests' own allowances
+
             // Pads joined inside a part (two-pad buttons, multiple GND pins) and touching pads.
+            var partPads = new Dictionary<BoardComponent, List<int>>();
             for (int p = 0; p < pads.Count; p++)
             {
-                for (int q = p + 1; q < pads.Count; q++)
+                if (!partPads.TryGetValue(pads[p].Component, out var own)) partPads[pads[p].Component] = own = new List<int>();
+                own.Add(p);
+            }
+
+            for (int p = 0; p < pads.Count; p++)
+            {
+                double hx = pads[p].Width / 2 + Slack, hy = pads[p].Height / 2 + Slack;
+                foreach (int q in nearPads.Near(pads[p].X - hx, pads[p].Y - hy, pads[p].X + hx, pads[p].Y + hy, p)
+                             .Concat(partPads[pads[p].Component].Where(q => q > p)).Distinct().OrderBy(q => q))
                 {
                     if (ReferenceEquals(pads[p].Component, pads[q].Component) ||
                         SharesLayer(pads[p], pads[q], layers) &&
@@ -126,21 +142,23 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 var t = g.Tracks[i];
                 int ti = g.TrackBase + i;
-                for (int p = 0; p < pads.Count; p++)
+                double x0 = Math.Min(t.X1, t.X2) - Slack, y0 = Math.Min(t.Y1, t.Y2) - Slack, x1 = Math.Max(t.X1, t.X2) + Slack, y1 = Math.Max(t.Y1, t.Y2) + Slack;
+                double half = t.Width / 2, both = (t.Width + widest) / 2;
+                foreach (int p in nearPads.Near(x0 - half, y0 - half, x1 + half, y1 + half))
                 {
                     var pad = pads[p];
                     if (!pad.OnLayer(t.Layer)) continue;
                     if (Geometry.SegmentRectDistance(t.X1, t.Y1, t.X2, t.Y2, pad.X, pad.Y, pad.Width / 2, pad.Height / 2) <= t.Width / 2 + 1e-6) g.Union(ti, p);
                 }
 
-                for (int j = i + 1; j < g.Tracks.Count; j++)
+                foreach (int j in nearTracks.Near(x0 - both, y0 - both, x1 + both, y1 + both, i))
                 {
                     var u = g.Tracks[j];
                     if (u.Layer != t.Layer) continue;
                     if (Geometry.SegmentSegmentDistance(t.X1, t.Y1, t.X2, t.Y2, u.X1, u.Y1, u.X2, u.Y2) <= (t.Width + u.Width) / 2 * 0.5 + 1e-6) g.Union(ti, g.TrackBase + j);
                 }
 
-                for (int k = 0; k < g.Vias.Count; k++)
+                foreach (int k in nearVias.Near(x0, y0, x1, y1))
                 {
                     var v = g.Vias[k];
                     if (!v.Spans(t.Layer, layers)) continue;
@@ -157,7 +175,8 @@ namespace RobotTwin.CoreSim.Pcb
             for (int k = 0; k < g.Vias.Count; k++)
             {
                 var v = g.Vias[k];
-                for (int p = 0; p < pads.Count; p++)
+                double r = v.Diameter / 2 + Slack;
+                foreach (int p in nearPads.Near(v.X - r, v.Y - r, v.X + r, v.Y + r))
                 {
                     var pad = pads[p];
                     bool shared = _board.CopperLayers().Any(l => pad.OnLayer(l) && v.Spans(l, layers));
@@ -166,7 +185,7 @@ namespace RobotTwin.CoreSim.Pcb
                     if (Math.Sqrt(dx * dx + dy * dy) <= v.Diameter / 2) g.Union(g.ViaBase + k, p);
                 }
 
-                for (int m = k + 1; m < g.Vias.Count; m++)
+                foreach (int m in nearVias.Near(v.X - r, v.Y - r, v.X + r, v.Y + r, k))
                 {
                     var w = g.Vias[m];
                     bool shared = _board.CopperLayers().Any(l => v.Spans(l, layers) && w.Spans(l, layers));

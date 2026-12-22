@@ -850,9 +850,16 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public SceneBody AddBody(SceneBody body)
         {
-            if (!Bodies.Contains(body)) Bodies.Add(body);
+            // [ad-hiz] one that was never given to a scene is not in this one, unless the list itself was added to: a world of
+            // thousands of bodies was looked through for each it was given
+            if ((body.BeenInScene || Bodies.Count != _given) && Bodies.Contains(body)) return body;
+            if (Bodies.Count == _given) _given++;
+            Bodies.Add(body);
+            body.BeenInScene = true;
             return body;
         }
+
+        private int _given;   // how many bodies the list holds while it is only changed here
 
         public bool RemoveBody(SceneBody body)
         {
@@ -860,7 +867,9 @@ namespace RobotTwin.CoreSim.Mechanics
             Tethers.RemoveAll(t => t.A == body || t.B == body);   // [d20-8]
             Holds.RemoveAll(o => o.Body == body);   // [yuk-cizelgesi]
             Couplings.RemoveAll(c => !Joints.Contains(c.A) || !Joints.Contains(c.B));   // [couple] a gear whose shaft is gone
-            return Bodies.Remove(body);
+            bool asGiven = Bodies.Count == _given, removed = Bodies.Remove(body);
+            if (asGiven && removed) _given--;
+            return removed;
         }
 
         public SceneJoint AddJoint(SceneJoint joint)
@@ -1558,28 +1567,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int count = Bodies.Count;
             // Sweep and prune along x on the bounding boxes.
-            int m = 0;
-            for (int i = 0; i < count; i++)
-            {
-                if (_shapes[i] == null) continue;
-                _order[m++] = i;
-                _minX[i] = _lo[i].X;
-                _still[i] = Bodies[i].IsStatic || Asleep(i);
-            }
-
-            for (int i = 1; i < m; i++)
-            {
-                int key = _order[i];
-                double kx = _minX[key];
-                int j = i - 1;
-                while (j >= 0 && _minX[_order[j]] > kx)
-                {
-                    _order[j + 1] = _order[j];
-                    j--;
-                }
-
-                _order[j + 1] = key;
-            }
+            int m = SortAlongX(count);   // (PhysicsScene.Sweep.cs)
+            ChooseBands(m);
 
             // [perf] a body that does not move meets only those that do: it skips the others in one step
             _nextMoving[m] = m;
@@ -1615,6 +1604,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void SweepFrom(int ii, int m, double h, NarrowWork? into)
         {
+            if (_banded)
+            {
+                SweepBands(ii, h, into);
+                return;
+            }
+
             int a = _order[ii];
             var ba = Bodies[a];
             if (!ba.IsStatic && GroundEnabled && !Asleep(a)) // [phys] [terrain] soil state of the body
@@ -1639,8 +1634,10 @@ namespace RobotTwin.CoreSim.Mechanics
             // parts has 66 000 such pairs, every one of them overlapping
             var groups = _groupOf;
             var groupA = a < groups.Length ? groups[a] : null;
+            int looked = 0;
             for (int jj = stillA ? next[ii + 1] : ii + 1; jj < m; jj = stillA ? next[jj + 1] : jj + 1)
             {
+                looked++;
                 int b = order[jj];
                 if (minX[b] > maxX) break;   // (a still body passes the moving ones only; those past its reach end it too)
                 if (groupA != null && b < groups.Length && ReferenceEquals(groups[b], groupA)) continue;
@@ -1650,6 +1647,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if ((lb.Y > hiA.Y) | (hb.Y < loA.Y) | (lb.Z > hiA.Z) | (hb.Z < loA.Z)) continue;
                 TryPair(a, ba, b, h, into);
             }
+
+            (into ?? _narrowMain).Looked += looked;
         }
 
         /// <summary>A pair whose boxes overlap: tested (or listed) unless the filters keep it apart.</summary>

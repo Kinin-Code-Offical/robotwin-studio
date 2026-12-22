@@ -38,9 +38,10 @@ namespace RobotTwin.CoreSim.Modeling
         public static BodyComparison Compare(PolyMesh a, PolyMesh b)
         {
             double va = Math.Abs(a.Volume()), vb = Math.Abs(b.Volume());
-            var common = Csg.Apply(a, b, BooleanOp.Intersection);
-            var onlyA = Csg.Apply(a, b, BooleanOp.Difference);
-            var onlyB = Csg.Apply(b, a, BooleanOp.Difference);
+            var both = Csg.Apply(a, b, BooleanOp.Intersection);
+            double common = both.IsEmpty ? 0 : Math.Abs(both.Volume());
+            // [karsilastir-hiz] of two closed bodies what only one has is its volume less the shared one: one solid operation, not three
+            bool closed = a.IsClosed && b.IsClosed;
             return new BodyComparison
             {
                 VolumeA = va,
@@ -49,10 +50,19 @@ namespace RobotTwin.CoreSim.Modeling
                 AreaB = b.SurfaceArea(),
                 SizeA = a.IsEmpty ? Vec3.Zero : a.Bounds.Size,
                 SizeB = b.IsEmpty ? Vec3.Zero : b.Bounds.Size,
-                Common = common.IsEmpty ? 0 : Math.Abs(common.Volume()),
-                OnlyA = onlyA.IsEmpty ? 0 : Math.Abs(onlyA.Volume()),
-                OnlyB = onlyB.IsEmpty ? 0 : Math.Abs(onlyB.Volume())
+                Common = common,
+                OnlyA = closed ? Left(va, common) : Cut(a, b),
+                OnlyB = closed ? Left(vb, common) : Cut(b, a)
             };
+        }
+
+        /// <summary>Nothing, where only the last digits of the two volumes differ.</summary>
+        private static double Left(double volume, double common) => volume - common > 1e-10 * volume ? volume - common : 0;
+
+        private static double Cut(PolyMesh from, PolyMesh tool)
+        {
+            var left = Csg.Apply(from, tool, BooleanOp.Difference);
+            return left.IsEmpty ? 0 : Math.Abs(left.Volume());
         }
 
         /// <summary>Two objects of a model compared where they stand in it.</summary>

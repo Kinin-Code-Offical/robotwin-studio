@@ -688,12 +688,7 @@ namespace RobotTwin.CoreSim.Modeling
 
         public string UniqueName(string baseName)
         {
-            if (Objects.All(o => !string.Equals(o.Name, baseName, StringComparison.OrdinalIgnoreCase))) return baseName;
-            for (int i = 2; ; i++)
-            {
-                string n = baseName + "." + i.ToString("000", CultureInfo.InvariantCulture);
-                if (Objects.All(o => !string.Equals(o.Name, n, StringComparison.OrdinalIgnoreCase))) return n;
-            }
+            return Sandbox.FreeNames.First(baseName, ".", "000", Objects, o => o.Name);
         }
 
         /// <summary>Adds an object with a fresh id and unique name.</summary>

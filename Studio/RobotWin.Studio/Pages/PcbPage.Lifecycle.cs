@@ -646,15 +646,37 @@ namespace RobotWin.Studio.Pages
             W.MarkBoardChanged("Şematik karta aktarıldı");
         }
 
-        private void OnPlace(object sender, RoutedEventArgs e)
+        private async void OnPlace(object sender, RoutedEventArgs e)
         {
+            if (_working) return;
             var board = Board;
-            PlacementResult result = new PlacementResult();
+            var copy = board.Clone();
+            Working(true);
+            W.Status = "Otomatik yerleşim yapılıyor…";
+            PlacementResult result;
+            try
+            {
+                result = await System.Threading.Tasks.Task.Run(() => AutoPlacer.Place(copy));
+            }
+            finally
+            {
+                Working(false);
+            }
+
+            if (Board != board) return;
             Edit("Otomatik yerleşim", () =>
             {
                 board.Tracks.Clear();
                 board.Vias.Clear();
-                result = AutoPlacer.Place(board);
+                board.Width = copy.Width;
+                board.Height = copy.Height;
+                foreach (var placed in copy.Components)
+                {
+                    if (board.Find(placed.RefDes) is not { } c) continue;
+                    c.X = placed.X;
+                    c.Y = placed.Y;
+                    c.Rotation = placed.Rotation;
+                }
             });
             W.Status = result.BoardResized
                 ? $"{result.Placed} bileşen yerleştirildi; sığmadığı için kart {board.Width}×{board.Height} mm'ye büyütüldü"
@@ -662,7 +684,7 @@ namespace RobotWin.Studio.Pages
             Canvas.Fit();
         }
 
-        // [perf] Routing and DRC run on a worker, on a copy of the board: the board's editing waits for them (the canvas and
+        // [perf] Placement, routing and DRC run on a worker, on a copy of the board: the board's editing waits for them (the canvas and
         // these buttons are off meanwhile), the rest of the app does not.
         private bool _working;
 

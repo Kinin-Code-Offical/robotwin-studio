@@ -34,6 +34,9 @@ namespace RobotTwin.CoreSim.Mechanics
             internal NarrowOp[] Ops = new NarrowOp[16];
             internal int OpCount;
 
+            internal long Looked;               // [tarama] the candidates its part of the sweep looked at
+            internal int[] Hits = new int[16];   // [tarama] what a body meets in its bands
+
             internal void AddOp(int a, int b, byte kind)
             {
                 if (OpCount == Ops.Length) Array.Resize(ref Ops, Ops.Length * 2);

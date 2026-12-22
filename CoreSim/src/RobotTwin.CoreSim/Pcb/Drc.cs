@@ -120,6 +120,8 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             // ---------------------------------------------------------- copper clearances per layer
+            double reach = board.MaxClearance() + 1e-6;   // two things farther apart than this break no clearance
+            var copperOf = new Dictionary<CopperLayer, (List<Track> Tracks, List<PlacedPad> Pads, NearGrid NearTracks, NearGrid NearPads)>();
             foreach (var l in layers)
             {
                 var tracks = board.Tracks.Where(t => t.Layer == l).ToList();
@@ -127,10 +129,18 @@ namespace RobotTwin.CoreSim.Pcb
                 var vias = board.Vias.Where(x => x.Spans(l, layerCount)).ToList();
                 var holes = board.MountingHoles.Where(h => h.Plated).ToList();
 
+                // [drc-hiz] only what is within the largest clearance of the board is looked at, in the lists' order
+                var nearTracks = new NearGrid(tracks.Count, i => BoxOf(tracks[i]));
+                var nearPads = new NearGrid(layerPads.Count, i => BoxOf(layerPads[i]));
+                var nearVias = new NearGrid(vias.Count, i => (vias[i].X - vias[i].Diameter / 2, vias[i].Y - vias[i].Diameter / 2, vias[i].X + vias[i].Diameter / 2, vias[i].Y + vias[i].Diameter / 2));
+
+                copperOf[l] = (tracks, layerPads, nearTracks, nearPads);
+
                 for (int i = 0; i < tracks.Count; i++)
                 {
                     var a = tracks[i];
-                    for (int j = i + 1; j < tracks.Count; j++)
+                    var box = Grown(BoxOf(a), reach);
+                    foreach (int j in nearTracks.Near(box.MinX, box.MinY, box.MaxX, box.MaxY, i))
                     {
                         var b = tracks[j];
                         if (SameNet(a.Net, b.Net)) continue;
@@ -143,8 +153,9 @@ namespace RobotTwin.CoreSim.Pcb
                         }
                     }
 
-                    foreach (var p in layerPads)
+                    foreach (int j in nearPads.Near(box.MinX, box.MinY, box.MaxX, box.MaxY))
                     {
+                        var p = layerPads[j];
                         if (SameNet(a.Net, p.Net)) continue;
                         double need = board.ClearanceBetween(a.Net, p.Net);
                         double d = PadSegmentDistance(p, a.X1, a.Y1, a.X2, a.Y2) - a.Width / 2;
@@ -165,9 +176,10 @@ namespace RobotTwin.CoreSim.Pcb
 
                 for (int i = 0; i < layerPads.Count; i++)
                 {
-                    for (int j = i + 1; j < layerPads.Count; j++)
+                    var a = layerPads[i];
+                    var box = Grown(BoxOf(a), reach);
+                    foreach (int j in nearPads.Near(box.MinX, box.MinY, box.MaxX, box.MaxY, i))
                     {
-                        var a = layerPads[i];
                         var b = layerPads[j];
                         if (ReferenceEquals(a.Component, b.Component)) continue;
                         if (!string.IsNullOrEmpty(a.Net) && SameNet(a.Net, b.Net)) continue;
@@ -184,16 +196,19 @@ namespace RobotTwin.CoreSim.Pcb
                 for (int i = 0; i < vias.Count; i++)
                 {
                     var via = vias[i];
-                    foreach (var t in tracks)
+                    double r = via.Diameter / 2 + reach;
+                    foreach (int j in nearTracks.Near(via.X - r, via.Y - r, via.X + r, via.Y + r))
                     {
+                        var t = tracks[j];
                         if (SameNet(via.Net, t.Net)) continue;
                         double need = board.ClearanceBetween(via.Net, t.Net);
                         double d = Geometry.PointSegmentDistance(via.X, via.Y, t.X1, t.Y1, t.X2, t.Y2) - via.Diameter / 2 - t.Width / 2;
                         if (d < need - Eps) v.Add(Clearance(d < 0 ? "Kısa devre" : "Via-yol aralığı", via.Net, t.Net, d, need, via.X, via.Y, l));
                     }
 
-                    foreach (var p in layerPads)
+                    foreach (int j in nearPads.Near(via.X - r, via.Y - r, via.X + r, via.Y + r))
                     {
+                        var p = layerPads[j];
                         if (SameNet(via.Net, p.Net)) continue;
                         double need = board.ClearanceBetween(via.Net, p.Net);
                         double d = PadSegmentDistance(p, via.X, via.Y, via.X, via.Y) - via.Diameter / 2;
@@ -203,7 +218,7 @@ namespace RobotTwin.CoreSim.Pcb
                         }
                     }
 
-                    for (int j = i + 1; j < vias.Count; j++)
+                    foreach (int j in nearVias.Near(via.X - r, via.Y - r, via.X + r, via.Y + r, i))
                     {
                         var w = vias[j];
                         if (SameNet(via.Net, w.Net)) continue;
@@ -229,11 +244,14 @@ namespace RobotTwin.CoreSim.Pcb
 
             foreach (var h in board.MountingHoles) drills.Add((h.X, h.Y, h.Drill / 2, $"montaj deliği Ø{h.Drill}", CopperLayer.Top, CopperLayer.Bottom, false));
 
+            double widestGap = Math.Max(rules.ViaHoleToHole, rules.MinHoleToHole) + 1e-6;
+            var nearDrills = new NearGrid(drills.Count, i => (drills[i].X - drills[i].R, drills[i].Y - drills[i].R, drills[i].X + drills[i].R, drills[i].Y + drills[i].R));
             for (int i = 0; i < drills.Count; i++)
             {
-                for (int j = i + 1; j < drills.Count; j++)
+                var a = drills[i];
+                double r = a.R + widestGap;
+                foreach (int j in nearDrills.Near(a.X - r, a.Y - r, a.X + r, a.Y + r, i))
                 {
-                    var a = drills[i];
                     var b = drills[j];
                     double holeGap = a.Via && b.Via ? rules.ViaHoleToHole : rules.MinHoleToHole;   // [fab-rules] vias may sit closer
                     if (Math.Abs(a.X - b.X) > a.R + b.R + holeGap + 1 || Math.Abs(a.Y - b.Y) > a.R + b.R + holeGap + 1) continue;
@@ -344,9 +362,10 @@ namespace RobotTwin.CoreSim.Pcb
                 if (fp != null) boxes.Add((c, c.Courtyard(fp)));
             }
 
+            var nearBodies = new NearGrid(boxes.Count, i => boxes[i].B);
             for (int i = 0; i < boxes.Count; i++)
             {
-                for (int j = i + 1; j < boxes.Count; j++)
+                foreach (int j in nearBodies.Near(boxes[i].B.MinX, boxes[i].B.MinY, boxes[i].B.MaxX, boxes[i].B.MaxY, i))
                 {
                     var a = boxes[i].B;
                     var b = boxes[j].B;
@@ -412,8 +431,10 @@ namespace RobotTwin.CoreSim.Pcb
                 foreach (var l in layers)
                 {
                     if (!via.Spans(l, layerCount)) continue;
-                    bool any = board.Tracks.Any(t => t.Layer == l && SameNet(t.Net, via.Net) && Geometry.PointSegmentDistance(via.X, via.Y, t.X1, t.Y1, t.X2, t.Y2) <= via.Diameter / 2 + 1e-6) ||
-                               pads.Any(p => p.OnLayer(l) && SameNet(p.Net, via.Net) && PadSegmentDistance(p, via.X, via.Y, via.X, via.Y) <= via.Diameter / 2) ||
+                    var on = copperOf[l];
+                    double r = via.Diameter / 2 + 1e-5;
+                    bool any = on.NearTracks.Near(via.X - r, via.Y - r, via.X + r, via.Y + r).Any(i => on.Tracks[i] is var t && SameNet(t.Net, via.Net) && Geometry.PointSegmentDistance(via.X, via.Y, t.X1, t.Y1, t.X2, t.Y2) <= via.Diameter / 2 + 1e-6) ||
+                               on.NearPads.Near(via.X - r, via.Y - r, via.X + r, via.Y + r).Any(i => on.Pads[i] is var p && SameNet(p.Net, via.Net) && PadSegmentDistance(p, via.X, via.Y, via.X, via.Y) <= via.Diameter / 2) ||
                                board.Zones.Any(z => z.Layer == l && SameNet(z.Net, via.Net) && z.IsFilled &&
                                                     z.FilledRegions.Any(r => BoardConnectivity.RegionTouchesSegment(r, via.X, via.Y, via.X, via.Y, via.Diameter / 2)));
                     if (any) touches++;
@@ -482,6 +503,35 @@ namespace RobotTwin.CoreSim.Pcb
             return Math.Max(Math.Min(ia0, ia1), Math.Min(ib0, ib1)) <= Math.Min(Math.Max(ia0, ia1), Math.Max(ib0, ib1));
         }
 
+        /// <summary>[drc-hiz] The box of a track's copper, and of a pad's (a round pad's own circle).</summary>
+        private static (double MinX, double MinY, double MaxX, double MaxY) BoxOf(Track t) =>
+            (Math.Min(t.X1, t.X2) - t.Width / 2, Math.Min(t.Y1, t.Y2) - t.Width / 2, Math.Max(t.X1, t.X2) + t.Width / 2, Math.Max(t.Y1, t.Y2) + t.Width / 2);
+
+        private static (double MinX, double MinY, double MaxX, double MaxY) BoxOf(PlacedPad p)
+        {
+            double round = p.Pad.Shape == PadShape.Circle ? Math.Max(p.Width, p.Height) / 2 : 0;
+            double hx = Math.Max(p.Width / 2, round), hy = Math.Max(p.Height / 2, round);
+            return (p.X - hx, p.Y - hy, p.X + hx, p.Y + hy);
+        }
+
+        private static (double MinX, double MinY, double MaxX, double MaxY) Grown((double MinX, double MinY, double MaxX, double MaxY) b, double by) =>
+            (b.MinX - by, b.MinY - by, b.MaxX + by, b.MaxY + by);
+
+        /// <summary>The box of a legend's strokes.</summary>
+        private static (double MinX, double MinY, double MaxX, double MaxY) BoxOf(IReadOnlyList<Segment2> strokes)
+        {
+            double x0 = double.PositiveInfinity, y0 = double.PositiveInfinity, x1 = double.NegativeInfinity, y1 = double.NegativeInfinity;
+            foreach (var s in strokes)
+            {
+                x0 = Math.Min(x0, Math.Min(s.X1, s.X2));
+                y0 = Math.Min(y0, Math.Min(s.Y1, s.Y2));
+                x1 = Math.Max(x1, Math.Max(s.X1, s.X2));
+                y1 = Math.Max(y1, Math.Max(s.Y1, s.Y2));
+            }
+
+            return (x0, y0, x1, y1);
+        }
+
         private static bool BoxesNear(Track a, Track b, double need)
         {
             double grow = (a.Width + b.Width) / 2 + need;
@@ -530,11 +580,12 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             var result = new List<(BoardComponent, BoardComponent)>();
+            var near = new NearGrid(parts.Count, i => (parts[i].MinX, parts[i].MinY, parts[i].MaxX, parts[i].MaxY));
             for (int i = 0; i < parts.Count; i++)
             {
-                for (int j = i + 1; j < parts.Count; j++)
+                var a = parts[i];
+                foreach (int j in near.Near(a.MinX, a.MinY, a.MaxX, a.MaxY, i))
                 {
-                    var a = parts[i];
                     var b = parts[j];
                     if (a.C.Side != b.C.Side || a.MinX > b.MaxX || b.MinX > a.MaxX || a.MinY > b.MaxY || b.MinY > a.MaxY) continue;
                     bool hit = a.S.Any(p => b.S.Any(q => Geometry.SegmentSegmentDistance(p.X1, p.Y1, p.X2, p.Y2, q.X1, q.Y1, q.X2, q.Y2) < w - 1e-6));
@@ -551,21 +602,27 @@ namespace RobotTwin.CoreSim.Pcb
             pads ??= board.Pads().ToList();
             var result = new List<(string, double, double)>();
             double half = board.Rules.SilkWidth / 2;
+            var all = pads;
+            var near = new NearGrid(all.Count, i => BoxOf(all[i]));   // [drc-hiz] a legend is compared with the pads it reaches, not with the board's
             foreach (var comp in board.Components)
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);
                 if (fp == null) continue;
                 var side = comp.Side;
                 // [kicad-drc] its reference too: the Gerber clips that over a pad just the same
-                var strokes = Silk.FootprintStrokes(comp, fp).Concat(Silk.RefDesStrokes(comp, fp)).Select(s => (s.X1, s.Y1, s.X2, s.Y2)).ToList();
+                var strokes = Silk.FootprintStrokes(comp, fp).Concat(Silk.RefDesStrokes(comp, fp)).ToList();
                 if (strokes.Count == 0) continue;
                 int hits = 0;
                 double hx = 0, hy = 0;
-                foreach (var p in pads)
+                var box = Grown(BoxOf(strokes), half);
+                foreach (int i in near.Near(box.MinX, box.MinY, box.MaxX, box.MaxY))
                 {
+                    var p = all[i];
                     if (!(p.Pad.IsThroughHole || p.SmdLayer == side)) continue;
+                    var pb = Grown(BoxOf(p), half);
                     foreach (var s in strokes)
                     {
+                        if (Math.Max(s.X1, s.X2) < pb.MinX || Math.Min(s.X1, s.X2) > pb.MaxX || Math.Max(s.Y1, s.Y2) < pb.MinY || Math.Min(s.Y1, s.Y2) > pb.MaxY) continue;
                         if (PadSegmentDistance(p, s.X1, s.Y1, s.X2, s.Y2) < half - 1e-6)
                         {
                             if (hits == 0)
@@ -587,9 +644,12 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 if (g.Layer != GraphicLayer.SilkTop && g.Layer != GraphicLayer.SilkBottom) continue;
                 var side = g.Layer == GraphicLayer.SilkTop ? CopperLayer.Top : CopperLayer.Bottom;
-                var strokes = Silk.GraphicStrokes(g);
-                foreach (var p in pads)
+                var strokes = Silk.GraphicStrokes(g).ToList();
+                if (strokes.Count == 0) continue;
+                var box = Grown(BoxOf(strokes), g.Width / 2);
+                foreach (int i in near.Near(box.MinX, box.MinY, box.MaxX, box.MaxY))
                 {
+                    var p = all[i];
                     if (!(p.Pad.IsThroughHole || p.SmdLayer == side)) continue;
                     if (strokes.Any(s => PadSegmentDistance(p, s.X1, s.Y1, s.X2, s.Y2) < g.Width / 2))
                     {
@@ -603,9 +663,12 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 if (text.Layer != GraphicLayer.SilkTop && text.Layer != GraphicLayer.SilkBottom) continue;
                 var side = text.Layer == GraphicLayer.SilkTop ? CopperLayer.Top : CopperLayer.Bottom;
-                var strokes = Silk.TextStrokes(text);
-                foreach (var p in pads)
+                var strokes = Silk.TextStrokes(text).ToList();
+                if (strokes.Count == 0) continue;
+                var box = Grown(BoxOf(strokes), text.Thickness / 2);
+                foreach (int i in near.Near(box.MinX, box.MinY, box.MaxX, box.MaxY))
                 {
+                    var p = all[i];
                     if (!(p.Pad.IsThroughHole || p.SmdLayer == side)) continue;
                     if (strokes.Any(s => PadSegmentDistance(p, s.X1, s.Y1, s.X2, s.Y2) < text.Thickness / 2))
                     {

@@ -577,7 +577,7 @@ namespace RobotTwin.CoreSim.Design
             foreach (var part in Parts)
             {
                 if (!part.RefDes.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-                if (int.TryParse(part.RefDes.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
+                if (int.TryParse(part.RefDes.AsSpan(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
                 {
                     max = Math.Max(max, n);
                 }
@@ -698,14 +698,11 @@ namespace RobotTwin.CoreSim.Design
                     Id(symbol.Sheet, pin.Position);
 
             // T-junctions: any point that lies on the interior of a segment on its sheet joins it.
-            var bySheet = segments.GroupBy(x => x.Sheet).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+            var wires = new WiresNear(segments);
             foreach (var point in pointIds.Keys.ToList())
             {
-                if (!bySheet.TryGetValue(point.Sheet, out var onSheet)) continue;
-                foreach (var (_, a, b) in onSheet)
-                {
+                foreach (var (a, b) in wires.At(point.Sheet, point.P))
                     if (OnSegment(point.P, a, b)) uf.Union(pointIds[point], pointIds[(point.Sheet, a)]);
-                }
             }
 
             // Labels with the same name (per scope), ground/power symbols, sheet pins and internal part connections.
@@ -903,11 +900,8 @@ namespace RobotTwin.CoreSim.Design
 
             foreach (var point in degree.Keys.ToList())
             {
-                if (!bySheet.TryGetValue(point.Sheet, out var onSheet)) continue;
-                foreach (var (_, a, b) in onSheet)
-                {
+                foreach (var (a, b) in wires.At(point.Sheet, point.P))
                     if (OnSegment(point.P, a, b)) Bump(point, 2);
-                }
             }
 
             foreach (var (part, _, pos) in pins)
@@ -929,6 +923,27 @@ namespace RobotTwin.CoreSim.Design
         private static bool IsGroundName(string name) =>
             string.Equals(name.Trim(), "GND", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(name.Trim(), "0", StringComparison.Ordinal);
+
+        /// <summary>[ad-hiz] The wire segments of each sheet by where they lie: every point was asked of every segment, the square of the drawing's size.</summary>
+        private sealed class WiresNear
+        {
+            private const double Reach = 10 * GridPoint.Tolerance;   // more than OnSegment's own allowance
+            private readonly Dictionary<string, (List<(string Sheet, GridPoint A, GridPoint B)> On, Pcb.NearGrid Grid)> _sheets;
+
+            public WiresNear(IEnumerable<(string Sheet, GridPoint A, GridPoint B)> segments) =>
+                _sheets = segments.GroupBy(x => x.Sheet).ToDictionary(g => g.Key, g =>
+                {
+                    var on = g.ToList();
+                    return (on, new Pcb.NearGrid(on.Count, i => (Math.Min(on[i].A.X, on[i].B.X), Math.Min(on[i].A.Y, on[i].B.Y), Math.Max(on[i].A.X, on[i].B.X), Math.Max(on[i].A.Y, on[i].B.Y))));
+                }, StringComparer.Ordinal);
+
+            /// <summary>The segments that may pass through a point, in the order they were drawn.</summary>
+            public IEnumerable<(GridPoint A, GridPoint B)> At(string sheet, GridPoint p)
+            {
+                if (!_sheets.TryGetValue(sheet, out var s)) yield break;
+                foreach (int i in s.Grid.Near(p.X - Reach, p.Y - Reach, p.X + Reach, p.Y + Reach)) yield return (s.On[i].A, s.On[i].B);
+            }
+        }
 
         private static bool OnSegment(GridPoint p, GridPoint a, GridPoint b)
         {

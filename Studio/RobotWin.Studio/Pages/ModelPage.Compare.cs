@@ -10,7 +10,9 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class ModelPage
     {
-        private void CompareBodies()
+        private bool _comparing;
+
+        private async void CompareBodies()
         {
             var two = _ed.SelectedObjects.Where(o => !o.IsReference).ToList();
             if (two.Count != 2)
@@ -19,8 +21,20 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            if (_comparing) return;
             var (a, b) = (two[0], two[1]);
-            var c = ModelCompare.Compare(_ed.Doc, a, b);
+            var (meshA, meshB) = (_ed.Doc.WorldMesh(a), _ed.Doc.WorldMesh(b));
+            _comparing = true;
+            BodyComparison c;
+            try
+            {
+                c = await System.Threading.Tasks.Task.Run(() => ModelCompare.Compare(meshA, meshB));   // [karsilastir-hiz] bodies of thousands of faces take seconds
+            }
+            finally
+            {
+                _comparing = false;
+            }
+
             string F(double v) => v.ToString("0.##", CultureInfo.CurrentCulture);
             string Size(RobotTwin.CoreSim.Mechanics.Vec3 s) => $"{F(s.X)} × {F(s.Y)} × {F(s.Z)} mm";
             string verdict = c.Same()

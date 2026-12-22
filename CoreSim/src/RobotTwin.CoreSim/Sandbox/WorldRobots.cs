@@ -564,6 +564,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The Montaj's objects, boards, parts, joints, cables, couplings and mates into the world through T(p) = q·p + t; its ids → the new ones.</summary>
         private static Dictionary<string, string> CopyIn(WorldDocument world, WorldDocument montaj, WorldRobot robot, Vec3 t, Quat q)
         {
+            using var names = world.BeginAdding();
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var designs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var part in montaj.Parts)

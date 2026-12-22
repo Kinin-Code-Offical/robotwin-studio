@@ -80,6 +80,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public List<WorldObject> PasteInto(WorldDocument world, Vec3 offset)
         {
+            using var names = world.BeginAdding();
             var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var made = new List<WorldObject>();
             foreach (var src in Objects)

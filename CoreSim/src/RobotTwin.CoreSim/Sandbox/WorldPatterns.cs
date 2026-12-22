@@ -36,8 +36,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (count < 2 || ids.Count == 0) return made;
             // the chosen parts not mounted on another chosen one: each carries its own riders
             var chosen = ids.Where(id => world.Find(id) != null).ToList();
-            var roots = chosen.Where(id => !chosen.Any(other => !string.Equals(other, id, StringComparison.OrdinalIgnoreCase)
-                                                                && world.MountedOn(other).Any(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)))).ToList();
+            var ridden = new HashSet<string>(chosen.SelectMany(id => world.MountedOn(id)).Select(m => m.Id), StringComparer.OrdinalIgnoreCase);
+            var roots = chosen.Where(id => !ridden.Contains(id)).ToList();
             var fragment = WorldFragment.Take(world, roots);
             var inside = new HashSet<string>(fragment.Objects.Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
             // where each root is fixed outside the pattern (a plate, the ground): its copies are fixed there too
@@ -48,11 +48,12 @@ namespace RobotTwin.CoreSim.Sandbox
                        .Where(x => x.Joint != null).ToDictionary(x => x.Root, x => x.Joint!, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, WorldJoint>(StringComparer.OrdinalIgnoreCase);
 
+            using var names = world.BeginAdding();
             for (int i = 1; i < count; i++)
             {
                 int before = world.Objects.Count;
                 fragment.PasteInto(world, offset(i));
-                var copies = world.Objects.Skip(before).ToList();   // every copy, in the fragment's order (the paste returns only roots)
+                var copies = world.Objects.GetRange(before, world.Objects.Count - before);   // every copy, in the fragment's order (the paste returns only roots)
                 made.AddRange(copies);
                 for (int k = 0; k < fragment.Objects.Count && k < copies.Count; k++)
                 {
