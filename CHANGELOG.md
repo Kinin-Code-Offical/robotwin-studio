@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Servos have their ears and their gear tower, and controllers, laptops, routers and remotes their size and weight** in a run without a window. A DualSense was a 30 × 20 mm block of 10 g, an MG996R's horn stood 9 mm too high. Test: `BoardWeightTests` [ekransiz-govde]
 - **A coil is hollow whatever it is drawn as.** In the app a winding collided as the block of its drawing and a magnet came to rest on top of it; it falls through the bore and drives its current there too. Test: `InductionTests` [sargi-govde]
 - **A potentiometer's shaft turned in the world turns its wiper.** The shaft was a hub of ten grams that turned round and round on a part of a gram and a half, and the circuit never knew. It holds by its friction, stops at the ends of its 280° (a trimmer's screw after 25 turns), starts where the part's value says and takes the wiper along, so an arm on it is read as an arm on a real one is; a joystick's lever leans on its springs and its output follows. Test: `KnobShaftTests` [pot-mil]
+- **A checkpoint is taken while another session of the same server runs.** `sim.checkpoint` failed now and then with "Collection was modified" when the other run asked at that moment for a table both use (a vapour's numbers, an open model's surface). Test: `ApiCheckpointTests` [ortak-tablo]
+- **A part hangs on the wire that goes through it.** The wire carries a part at its hole's rim, and a light one gives to it: a washer on a wire swings there and keeps the energy it has. Test: `OpenModelWireTests` [gecit]
 
 ## [0.15.11] - 2026-12-22 (Early access)
 

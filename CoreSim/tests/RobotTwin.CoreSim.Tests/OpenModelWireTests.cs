@@ -217,6 +217,46 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 1.5 * free, $"nothing throws the wire but its weight (at most {worst:F1} m/s, {free:F1} falling its length)");
         }
 
+        /// <summary>
+        /// [gecit] A washer hung on a wire through its hole swings on it and gains nothing: the wire's push on it acts where the
+        /// rim is, and a light one gives to it. Pushed at the middle of the wire's piece instead, a washer of 20 g was thrown off
+        /// at 17 m/s, and one of 0.3 g, held in the wire's solution as if it could not move, at a thousand.
+        /// </summary>
+        [Theory]
+        [InlineData(26, 0.1)]
+        [InlineData(26, 5)]
+        [InlineData(26, 20)]
+        [InlineData(18, 0.3)]
+        [InlineData(18, 5)]
+        [InlineData(18, 20)]
+        [InlineData(12, 5)]
+        public void AWasherOnAWireSwingsWithoutGainingEnergy(double gauge, double grams)
+        {
+            double gained = double.NegativeInfinity, off = 0;
+            for (int n = 0; n < 8; n++)   // the least things apart: where it hangs is a matter of chance, that it hangs is not
+            {
+                var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                var washer = s.AddBody(SceneBody.Box("washer", new Vec3(0.012, 0.0015, 0.02), grams * 1e-3, new Vec3(n * 1e-6, n * 3e-4, 0.05), "steel"));
+                var rope = new CableRope("w", new RopeEnd { Local = new Vec3(0, -0.06, 0.05), Exit = Vec3.UnitY },
+                    new RopeEnd { Local = new Vec3(0, 0.06, 0.05), Exit = -Vec3.UnitY }, 0.1203, gauge);
+                rope.OpenPassages(s);
+                Assert.Equal(1, rope.Passages);
+                for (int i = 0; i < 2000; i++)
+                {
+                    rope.Step(s, 1e-3, true);
+                    s.Step(1e-3);
+                    var w = washer.Orientation.InverseRotate(washer.AngularVelocity);
+                    double turning = washer.Inertia.X * w.X * w.X + washer.Inertia.Y * w.Y * w.Y + washer.Inertia.Z * w.Z * w.Z;
+                    gained = Math.Max(gained, 0.5 * (washer.Velocity.LengthSquared + turning / washer.Mass) / 9.80665 + washer.Position.Z - 0.05);
+                    off = Math.Max(off, rope.Points.Min(q => (q - washer.Position).Length));
+                }
+            }
+
+            _out.WriteLine($"{gauge} AWG, {grams} g: its energy would lift it {gained * 1000:F1} mm over where it began at the most; the wire at most {off * 1000:F1} mm from its middle");
+            Assert.True(gained < 0.02, $"what it has would lift it {gained * 1000:F1} mm over where it began");
+            Assert.True(off < 0.016, $"the wire is still in its hole ({off * 1000:F1} mm)");
+        }
+
         /// <summary>[gecit] A wire whose plug is out, drawn away by its other plug, comes out of the opening and hangs free of the wall.</summary>
         [Fact]
         public void AWirePulledOutLeavesItsOpening()

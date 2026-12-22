@@ -551,7 +551,7 @@ namespace RobotTwin.CoreSim.Automation
             if (index == -2) return v.GetType().GetProperty("Value")!.GetValue(v) ?? throw new InvalidDataException(t.FullName + "." + field + " made nothing");
             if (index < 0) return v;
             var many = StateCopy.Many(v, f) ?? throw new InvalidDataException(t.FullName + "." + field + " is not a list");
-            return many.Cast<object>().ElementAt(index);
+            return StateCopy.Now(v, many)[index]!;
         }
 
         private static void ReadItems(Array a, Type e, BinaryReader r, object?[] objects)

@@ -331,7 +331,7 @@ namespace RobotTwin.CoreSim.Automation
 
                     if (Many(v, f) is not { } many) continue;
                     int i = 0;
-                    foreach (var item in many)
+                    foreach (var item in Now(v, many))
                     {
                         if (item != null && x.IsInstanceOfType(item) && !found.ContainsKey(item)) found[item] = (f, i);
                         i++;
@@ -366,6 +366,26 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>A static field's list of instances: a dictionary's values, an array, a generic list.</summary>
         internal static IEnumerable? Many(object v, FieldInfo f) =>
             v is IDictionary map ? map.Values : v is Array || v is IEnumerable && !(v is string) && f.FieldType.IsGenericType ? (IEnumerable)v : null;
+
+        /// <summary>
+        /// [ortak-tablo] What a static list holds at this moment. Another session in the process may be filling it (a vapour's
+        /// table, an open model's surface, each made the first time it is asked for): its owner locks the list to do so, and one
+        /// that does not is read again. A checkpoint of one session failed while another's kettle came to the boil.
+        /// </summary>
+        internal static List<object?> Now(object list, IEnumerable items)
+        {
+            for (int tries = 0; ; tries++)
+            {
+                try
+                {
+                    lock (list) return items.Cast<object?>().ToList();
+                }
+                catch (InvalidOperationException) when (tries < 100)
+                {
+                    System.Threading.Thread.Yield();
+                }
+            }
+        }
 
         private static Plan MakePlan(Type t)
         {

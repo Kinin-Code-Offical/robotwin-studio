@@ -2014,7 +2014,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 // The rim gives a little, as XPBD's constraints do: a crossing right at a plugged end leaves the free end no lever
                 // on it (moved the whole way to bring it back it was thrown a metre), and two openings a wire's piece goes
                 // through may ask for more than it can do.
-                double dl = Math.Max(-hole.Lambda, (far - RimPlay - RimGive * hole.Lambda) / (sum + RimGive));
+                // The part gives too, by what it weighs against the wire: held as if the world held it, a washer lighter than the
+                // wire's own piece took on a push meant for something heavy and was thrown off.
+                var at = _x[i] * (1 - f) + _x[j] * f;
+                double give = RimGive + GiveUnder(body, at, body.Orientation.Rotate(off * (1 / far)));
+                double dl = Math.Max(-hole.Lambda, (far - RimPlay - give * hole.Lambda) / (sum + give));
                 hole.Lambda += dl;
                 var push = body.Orientation.Rotate(off * (-dl / far));
                 var moved = Vec3.Zero;
@@ -2034,8 +2038,16 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 BookContact(body, moved);   // [enerji-momentum]
                 if (_coupleDt > 0 && !body.IsStatic && !Inside(body))
-                    Push(body, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);
+                    Push(body, moved * (-1.0 / (h * h) * (h / _coupleDt)), at);   // where the rim is, or the part is turned by a push it never had
             }
+        }
+
+        /// <summary>[gecit] How far a part goes along <paramref name="n"/> at a place under a push that moves a piece's end by one; 0 for one that does not move.</summary>
+        private double GiveUnder(SceneBody body, Vec3 at, Vec3 n)
+        {
+            if (_coupleDt <= 0 || body.IsStatic || body.IsKinematic || Inside(body)) return 0;
+            var turn = (at - body.Position).Cross(n);
+            return (1 / body.Mass + turn.Dot(body.InverseInertiaWorld() * turn)) * LinearDensity * SegmentLength;
         }
 
         /// <summary>[gecit] Where piece <paramref name="k"/> comes nearest an opening's middle (0…1 along it), and from the middle to there, in the part's frame.</summary>
