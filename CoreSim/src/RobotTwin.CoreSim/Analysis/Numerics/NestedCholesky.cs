@@ -42,12 +42,11 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         private readonly Front[] _fronts;   // each after its halves
         private readonly int[] _order;      // the new position's original unknown
         private readonly int _size;
-        private readonly double[] _work;
+        private double[]? _work;   // made by the first solve
 
         private NestedCholesky(Front[] fronts, int[] order, int size)
         {
             (_fronts, _order, _size) = (fronts, order, size);
-            _work = new double[order.Length];
         }
 
         public override int Count => _order.Length;
@@ -280,7 +279,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
         public override void Solve(double[] b, double[] x)
         {
-            var y = _work;
+            var y = _work ??= new double[_order.Length];
             for (int i = 0; i < y.Length; i++) y[i] = b[_order[i]];
             foreach (var f in _fronts)
             {

@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         private readonly long[] _start;    // where each row's envelope begins in _l (its first column's entry)
         private readonly double[] _l;
         private readonly int _n, _size;
-        private readonly double[] _work, _work2;
+        private double[]? _work, _work2;   // made by the first solve: a render's threads take a factor beside theirs for loads alone too
 
         private SkylineCholesky(int size, int[] order, int[] first, long[] start, double[] l)
         {
@@ -39,8 +39,6 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             _first = first;
             _start = start;
             _l = l;
-            _work = new double[_n];
-            _work2 = new double[_n];
         }
 
         /// <summary>[hf-render] The same factor for another thread: what is stored is shared, a solve's own room is not.</summary>
@@ -233,7 +231,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// <summary>x = A⁻¹·b over the free unknowns (held ones set to zero).</summary>
         public override void Solve(double[] b, double[] x)
         {
-            var y = _work;
+            var y = _work ??= new double[_n];
             for (int i = 0; i < _n; i++) y[i] = b[_order[i]];
             // L y = b, row by row
             for (int i = 0; i < _n; i++)
@@ -244,7 +242,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             }
 
             // Lᵀ x = y, by columns from the last
-            var z = _work2;
+            var z = _work2 ??= new double[_n];
             Array.Copy(y, z, _n);
             for (int i = _n - 1; i >= 0; i--)
             {

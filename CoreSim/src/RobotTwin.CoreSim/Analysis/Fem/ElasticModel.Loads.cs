@@ -56,7 +56,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>The patch of the surface triangles <paramref name="faces"/> (of <see cref="TetMesh.Surface"/>), each place weighed by <paramref name="weight"/> (its position and the outward normal; null: evenly).</summary>
         public static SurfacePatch Patch(TetMesh mesh, IEnumerable<int[]> faces, Func<Vec3, Vec3, double>? weight = null)
         {
-            var patch = new SurfacePatch();
+            var patch = SurfacePatch.Take(mesh);
             foreach (var face in faces) AddFace(patch, mesh, face, weight, 1);
             return patch;
         }
@@ -69,8 +69,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             double area = cross.Length / 2 / (parts * parts);
             if (!(area > 0)) return;
             var normal = cross.Normalized();   // the faces are ordered outward
-            var shape = new double[6];
-            var l = new double[3];
+            double[] shape = patch.Shape, l = patch.L;
             for (int i = 0; i < parts; i++)
                 for (int j = 0; j < 2 * (parts - i) - 1; j++)
                 {
@@ -120,10 +119,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     double d = (p - place).Length / reach;
                     return d < 1 ? 1 - d * d : 0;
                 });
-                var put = new double[f.Length];
-                if (patch.Count == 0 || !patch.Spread(put, force, moment, place)) continue;
-                for (int i = 0; i < f.Length; i++) f[i] += put[i];
-                return true;
+                bool on = patch.Count > 0 && patch.Put(f, force, moment, place);
+                patch.Return(mesh);
+                if (on) return true;
             }
 
             return false;
@@ -150,7 +148,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             private readonly List<Place> _places = new List<Place>();
-            private readonly double[] _l = new double[3], _shape = new double[6];
+            internal readonly double[] L = new double[3], Shape = new double[6];
+
+            private double[]? _own;   // a load's own nodal forces before they are added: nothing between two of them
+
+            /// <summary>An empty one, of the mesh's rooms where one is free; <see cref="Return"/> it.</summary>
+            internal static SurfacePatch Take(TetMesh mesh) => mesh.Rooms.TryTake(out var patch) ? patch : new SurfacePatch();
+
+            internal void Return(TetMesh mesh)
+            {
+                _places.Clear();
+                mesh.Rooms.Add(this);
+            }
 
             public int Count => _places.Count;
 
@@ -178,14 +187,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             private void Put(double[] f, in Place p, Vec3 force)
             {
-                (_l[0], _l[1], _l[2]) = (p.La, p.Lb, p.Lc);
-                int count = FaceShape(p.Face, _l, _shape);
+                (L[0], L[1], L[2]) = (p.La, p.Lb, p.Lc);
+                int count = FaceShape(p.Face, L, Shape);
                 for (int a = 0; a < count; a++)
                 {
                     int o = 3 * p.Face[a];
-                    f[o] += _shape[a] * force.X;
-                    f[o + 1] += _shape[a] * force.Y;
-                    f[o + 2] += _shape[a] * force.Z;
+                    f[o] += Shape[a] * force.X;
+                    f[o + 1] += Shape[a] * force.Y;
+                    f[o + 2] += Shape[a] * force.Z;
                 }
             }
 
@@ -202,6 +211,26 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
 
                 return (total, turn);
+            }
+
+            /// <summary>Adds what <see cref="Spread"/> gives to <paramref name="f"/>, or nothing where the patch cannot carry it.</summary>
+            internal bool Put(double[] f, Vec3 force, Vec3 moment, Vec3 point)
+            {
+                if (_own == null || _own.Length < f.Length) _own = new double[f.Length];
+                var own = _own;
+                bool carried = Spread(own, force, moment, point);
+                foreach (var p in _places)
+                    foreach (int node in p.Face)
+                    {
+                        if (node < 0) continue;
+                        for (int o = 3 * node; o < 3 * node + 3; o++)
+                        {
+                            if (carried) f[o] += own[o];
+                            own[o] = 0;
+                        }
+                    }
+
+                return carried;
             }
 
             /// <summary>

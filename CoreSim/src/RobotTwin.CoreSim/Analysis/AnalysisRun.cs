@@ -75,6 +75,20 @@ namespace RobotTwin.CoreSim.Analysis
             return Run(world, part.Settings, geometry, cancel, progress, checkpoint, part);
         }
 
+        /// <summary>
+        /// [render-bellek] Gives the solves' room back to the system once a run is over: its large arrays are garbage then, and the collector
+        /// keeps the room they had (a drone's stress render left 4.9 GB with 67 MB of it alive).
+        /// </summary>
+        public static void ReturnMemory()
+        {
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+#if NET7_0_OR_GREATER
+            GC.Collect(2, GCCollectionMode.Aggressive, true, true);   // it refuses to go on beside the threads
+#else
+            GC.Collect(2, GCCollectionMode.Forced, true, true);
+#endif
+        }
+
         public static AnalysisResult Run(WorldDocument world, AnalysisSettings settings, IWorldGeometry? geometry = null,
             CancellationToken cancel = default, Action<string, double>? progress = null, string? checkpoint = null, AnalysisResult? resume = null) =>
             settings.Accuracy == AccuracyPreset.Auto && resume == null

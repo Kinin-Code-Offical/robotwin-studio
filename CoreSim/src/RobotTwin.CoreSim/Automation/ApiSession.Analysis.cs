@@ -416,6 +416,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var r = _analysis;
+            if (r.Settings.Stress) AnalysisRun.ReturnMemory();
             provenance["took_s"] = J.N(r.WallSeconds);
             provenance["compute_device"] = r.ComputeDevice;   // [per-gpu]
             provenance["results_sha256"] = ChannelsHash(r.Channels);

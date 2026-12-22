@@ -30,6 +30,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private MeshSkin? _skin;
 
         /// <summary>[hf-render] The finished mesh's surface as loads are put on it (made once, then shared).</summary>
+        /// <summary>[render-bellek] Room for a load put on its surface, for the next one: a render puts tens of thousands, on every core.</summary>
+        internal System.Collections.Concurrent.ConcurrentBag<ElasticModel.SurfacePatch> Rooms { get; } = new System.Collections.Concurrent.ConcurrentBag<ElasticModel.SurfacePatch>();
+
         internal MeshSkin Skin => System.Threading.LazyInitializer.EnsureInitialized(ref _skin, () => new MeshSkin(this))!;
 
         /// <summary>Nominal element (grid cell) size (m).</summary>
