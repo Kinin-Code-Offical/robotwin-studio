@@ -148,6 +148,8 @@ namespace RobotTwin.CoreSim
         public const string InvalidState = "invalid_state";   // [dr-gecersiz-durum]
         public const string GeometryStale = "geometry_stale";
         public const string JointsLocked = "joints_locked";   // [kilit]
+        public const string PartsOverlap = "parts_overlap";   // [baslangic-denetimi]
+        public const string CableMisfit = "cable_misfit";     // [baslangic-denetimi]
         public const string FirmwareRunning = "firmware_running";
         public const string FirmwareLoadFailed = "firmware_load_failed";
         public const string FirmwareMissing = "firmware_missing";
@@ -355,6 +357,8 @@ namespace RobotTwin.CoreSim
             [InvalidState] = "A step left a body's position, turn or speed not a finite number (NaN or infinite): every body was put back where the last good step left it and the run stopped; the event names the body, the deepest contact and the most open joint of that moment.",
             [GeometryStale] = "The baked geometry was made from another state of the world.",
             [JointsLocked] = "Two hinges or sliders hold the same two rigid sets of parts on axes that are not one line: the mechanism cannot move.",
+            [PartsOverlap] = "Two parts start inside each other by over a millimetre: free ones are pushed apart at once, parts fixed to each other stay so (value: how deep, m).",
+            [CableMisfit] = "A cable could not be plugged in as it stands: shorter than its way, through a solid part, or with no way round one (value: how much, m).",
             [FirmwareRunning] = "A board's program started.",
             [FirmwareLoadFailed] = "A board's program could not be loaded.",
             [FirmwareMissing] = "A board has no program (or its file was not found); it idles.",

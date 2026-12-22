@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public const double MaxReach = 1e6;
 
         private readonly List<string> _issues = new List<string>();
+        private readonly List<Told> _issuesTold = new List<Told>();
 
         /// <summary>
         /// [robust] The values the build had to replace, each once, in the source language: "O2: kütlesi geçersiz (NaN);
@@ -31,9 +32,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public IReadOnlyList<string> InputIssues => _issues;
 
-        private void Issue(string text)
+        /// <summary><see cref="InputIssues"/> in both languages, in the same order.</summary>
+        public IReadOnlyList<Told> InputIssuesTold => _issuesTold;
+
+        private void Issue(string text, string english)
         {
-            if (!_issues.Contains(text)) _issues.Add(text);
+            if (_issues.Contains(text)) return;
+            _issues.Add(text);
+            _issuesTold.Add(new Told(text, english));
         }
 
         private static string Shown(double v) => double.IsNaN(v) ? "NaN" : double.IsInfinity(v) ? (v > 0 ? "∞" : "−∞")
@@ -47,7 +53,8 @@ namespace RobotTwin.CoreSim.Sandbox
             double Side(double v, double least) => double.IsNaN(v) ? least : Math.Min(v, MaxPartSize);
             var sane = new Vec3(Side(size.X, 0.002), Side(size.Y, 0.002), Side(size.Z, 0.001));
             if (!sane.Equals(size))
-                Issue($"{NameOf(o)}: boyutu geçersiz ({Shown(size.X)} × {Shown(size.Y)} × {Shown(size.Z)} m); {Shown(sane.X)} × {Shown(sane.Y)} × {Shown(sane.Z)} m alındı.");
+                Issue($"{NameOf(o)}: boyutu geçersiz ({Shown(size.X)} × {Shown(size.Y)} × {Shown(size.Z)} m); {Shown(sane.X)} × {Shown(sane.Y)} × {Shown(sane.Z)} m alındı.",
+                    $"{NameOf(o)}: its size is not valid ({Shown(size.X)} x {Shown(size.Y)} x {Shown(size.Z)} m); {Shown(sane.X)} x {Shown(sane.Y)} x {Shown(sane.Z)} m is used");
             return sane;
         }
 
@@ -62,7 +69,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!(m > 0) || !double.IsFinite(m)) m = 1000 * size.X * size.Y * size.Z;
             double sane = Math.Max(1e-4, Math.Min(MaxPartMass, m));
             if (own is double given && given != 0 && (!double.IsFinite(given) || given < 0 || given > MaxPartMass))
-                Issue($"{NameOf(o)}: kütlesi geçersiz ({Shown(given)} kg); {Shown(sane)} kg alındı.");
+                Issue($"{NameOf(o)}: kütlesi geçersiz ({Shown(given)} kg); {Shown(sane)} kg alındı.",
+                    $"{NameOf(o)}: its mass is not valid ({Shown(given)} kg); {Shown(sane)} kg is used");
             return sane;
         }
 
@@ -72,7 +80,9 @@ namespace RobotTwin.CoreSim.Sandbox
             var p = o.Pose.Position;
             double At(double v) => double.IsNaN(v) ? 0 : Math.Max(-MaxReach, Math.Min(MaxReach, v));
             var sane = new Vec3(At(p.X), At(p.Y), At(p.Z));
-            if (!sane.Equals(p)) Issue($"{NameOf(o)}: konumu geçersiz ({Shown(p.X)}, {Shown(p.Y)}, {Shown(p.Z)} m); ({Shown(sane.X)}, {Shown(sane.Y)}, {Shown(sane.Z)}) m alındı.");
+            if (!sane.Equals(p))
+                Issue($"{NameOf(o)}: konumu geçersiz ({Shown(p.X)}, {Shown(p.Y)}, {Shown(p.Z)} m); ({Shown(sane.X)}, {Shown(sane.Y)}, {Shown(sane.Z)}) m alındı.",
+                    $"{NameOf(o)}: its place is not valid ({Shown(p.X)}, {Shown(p.Y)}, {Shown(p.Z)} m); ({Shown(sane.X)}, {Shown(sane.Y)}, {Shown(sane.Z)}) m is used");
             return sane;
         }
 
@@ -81,7 +91,8 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var q = o.Pose.Orientation;
             if (double.IsFinite(q.W) && double.IsFinite(q.X) && double.IsFinite(q.Y) && double.IsFinite(q.Z)) return q;
-            Issue($"{NameOf(o)}: yönü geçersiz (açılar sayı değil); döndürülmemiş alındı.");
+            Issue($"{NameOf(o)}: yönü geçersiz (açılar sayı değil); döndürülmemiş alındı.",
+                $"{NameOf(o)}: its turn is not valid (the angles are not numbers); it stands unturned");
             return Quat.Identity;
         }
     }

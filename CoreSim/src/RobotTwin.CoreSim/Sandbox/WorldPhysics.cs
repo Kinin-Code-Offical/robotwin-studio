@@ -176,7 +176,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var p = new WorldPhysics(circuit) { _world = world };
             var env = world.Environment;
             p.Scene.Gravity = new Vec3(0, 0, -env.RunGravity);   // [robust] Sandbox/WorldPhysics.Inputs.cs
-            if (env.RunGravity != env.Gravity) p.Issue($"Yerçekimi geçersiz ({Shown(env.Gravity)} m/s²); {Shown(env.RunGravity)} m/s² alındı.");
+            if (env.RunGravity != env.Gravity) p.Issue($"Yerçekimi geçersiz ({Shown(env.Gravity)} m/s²); {Shown(env.RunGravity)} m/s² alındı.",
+                $"The gravity is not valid ({Shown(env.Gravity)} m/s²); {Shown(env.RunGravity)} m/s² is used");
             p.Scene.GroundEnabled = true;
             // Assemblies are chains of welded parts: more solver passes keep them rigid.
             p.Scene.Iterations = 16;
@@ -558,7 +559,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!Finite(anchor))
             {
                 // [robust] a NaN anchor made both parts' motion NaN, and everything joined to them
-                Issue($"{j.Id}: eklemin noktası geçersiz; parçanın merkezi alındı.");
+                Issue($"{j.Id}: eklemin noktası geçersiz; parçanın merkezi alındı.",
+                    $"{j.Id}: the joint's point is not valid; the part's centre is used");
                 anchor = child.Body.Position;
             }
 
@@ -568,7 +570,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var axis = new Vec3(j.AxisX, j.AxisY, j.AxisZ);
             if (!Finite(axis))
             {
-                Issue($"{j.Id}: eklemin ekseni geçersiz; düşey eksen alındı.");
+                Issue($"{j.Id}: eklemin ekseni geçersiz; düşey eksen alındı.",
+                    $"{j.Id}: the joint's axis is not valid; the vertical is used");
                 axis = Vec3.UnitZ;
             }
 

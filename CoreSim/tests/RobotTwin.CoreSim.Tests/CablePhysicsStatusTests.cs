@@ -164,6 +164,35 @@ namespace RobotTwin.CoreSim.Tests
         }
     
 
+        /// <summary>
+        /// [baslangic-denetimi] A cable shorter than the way between its plugs starts taut and pulls: the app said so, a
+        /// headless run did not. One left to find its own length says nothing.
+        /// </summary>
+        [Theory]
+        [InlineData(0.05, true)]
+        [InlineData(0, false)]
+        public void ACableShorterThanItsWayIsToldAtTheStart(double length, bool told)
+        {
+            var w = new WorldDocument();
+            var a = w.AddComponent(PartLibrary.Default, "psu-12v", new WorldPose());
+            var b = w.AddComponent(PartLibrary.Default, "heater-12v-40w", new WorldPose { X = 0.3 });
+            var cable = w.Connect(new CableEnd { ObjectId = a.Id, Pin = "+" }, new CableEnd { ObjectId = b.Id, Pin = "A" });
+            cable.Length = length;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true });
+            Assert.Equal("on", (string)r.Status()["cable_physics"]!);
+            var events = r.DrainEvents().Where(e => e.Code == EventCodes.CableMisfit).ToList();
+            if (!told)
+            {
+                Assert.Empty(events);
+                return;
+            }
+
+            var one = Assert.Single(events);
+            Assert.Contains("50 mm long", one.English);
+            Assert.Contains("Kablo kısa", one.Message);
+            Assert.InRange(one.Value, 0.1, 0.4);   // the way between two parts 0.3 m apart, less the cable
+        }
+
         /// <summary>[d19-9] A value no part can have is replaced by the physics and said by the runner: in its status and as a warning.</summary>
         [Fact]
         public void ReplacedInputsAreInTheStatusAndTheEvents()
@@ -175,8 +204,10 @@ namespace RobotTwin.CoreSim.Tests
             using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
             var issues = r.Status()["input_issues"] as JsonArray;
             Assert.NotNull(issues);
-            Assert.Contains("Kutu", (string)issues![0]!);
-            Assert.Contains(r.DrainEvents(), e => e.Source == "inputs" && e.Kind == RunnerEventKind.Warning);
+            Assert.Contains("Kutu: its size is not valid", (string)issues![0]!);
+            var told = Assert.Single(r.DrainEvents(), e => e.Source == "inputs" && e.Kind == RunnerEventKind.Warning);
+            Assert.Equal((string)issues[0]!, told.English);
+            Assert.Contains("boyutu geçersiz", told.Message);
 
             var fine = new WorldDocument();
             fine.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { Z = 0.1 }, "PLA");

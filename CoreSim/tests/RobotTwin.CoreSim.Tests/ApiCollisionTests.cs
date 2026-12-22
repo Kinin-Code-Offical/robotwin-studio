@@ -160,6 +160,15 @@ namespace RobotTwin.CoreSim.Tests
             var gap = r["gaps"]!.AsArray().Single()!;
             Assert.Equal(new[] { c.Id, d.Id }.OrderBy(x => x), new[] { (string)gap["a"]!, (string)gap["b"]! }.OrderBy(x => x));
             Assert.InRange((double)gap["gap_m"]! * 1000, 3.99, 4.01);
+
+            // [baslangic-denetimi] and the run says so at its start, as the app does: both pairs, by name and depth
+            using var run = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var told = run.DrainEvents().Where(x => x.Code == EventCodes.PartsOverlap).ToList();
+            Assert.Equal(2, told.Count);
+            Assert.All(told, x => Assert.Equal((RunnerEventKind.Warning, 0.0), (x.Kind, x.Time)));
+            Assert.Contains("a and b start 5.0 mm inside each other", told[0].English);
+            Assert.Contains("inside each other (joined parts", told[1].English);
+            Assert.InRange(told[1].Value * 1000, 2.99, 3.01);
         }
     }
 }

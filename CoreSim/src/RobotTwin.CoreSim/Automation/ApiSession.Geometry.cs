@@ -131,7 +131,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 return rows;
             });
-            Add("world.check", "{min_m=0.001, holes=true} → {ok, overlaps[{a, b, depth_m, joined}], gaps[{a, b, gap_m, point_a, point_b}], holes[{object, diameter_m, depth_m, clear_m, point, axis, blocked}], cables[{cable, object?, kind, message}]} — what could not be built as it stands, before it runs: parts inside each other (joined: parts fixed to each other, which do not collide and so never show it), parts fixed to each other across the air, holes the collision shape closes to a pin that fits the model's, cables through a solid", p =>
+            Add("world.check", "{min_m=0.001, holes=true} → {ok, overlaps[{a, b, depth_m, joined}], gaps[{a, b, gap_m, point_a, point_b}], holes[{object, diameter_m, depth_m, clear_m, point, axis, blocked}], cables[{cable, object?, kind: no_way|through|short, message}]} — what could not be built as it stands, before it runs: parts inside each other (joined: parts fixed to each other, which do not collide and so never show it), parts fixed to each other across the air, holes the collision shape closes to a pin that fits the model's, cables through a solid or shorter than their way", p =>
             {
                 var w = WorldOnly("world.check");
                 var ph = w.Physics ?? throw new ApiException(ApiException.Unsupported, "This world has no physics", "unsupported", null);
@@ -150,16 +150,19 @@ namespace RobotTwin.CoreSim.Automation
                         }
 
                 var cables = ph.CableCrossings();
+                var ropes = new JsonArray(cables.Select(c => (JsonNode)new JsonObject
+                {
+                    ["cable"] = c.A, ["object"] = c.B.Length > 0 ? c.B : null, ["kind"] = c.Kind == "yol yok" ? "no_way" : "through", ["message"] = c.English ?? c.Message,
+                }).ToArray());
+                foreach (var (id, way, length) in ph.ShortCables)
+                    ropes.Add(new JsonObject { ["cable"] = id, ["object"] = null, ["kind"] = "short", ["message"] = w.ShortCable(id, way, length).English });
                 return new JsonObject
                 {
-                    ["ok"] = overlaps.Count + gaps.Count + holes.Count + cables.Count == 0,
+                    ["ok"] = overlaps.Count + gaps.Count + holes.Count + ropes.Count == 0,
                     ["overlaps"] = new JsonArray(overlaps.Select(o => (JsonNode)o).ToArray()),
                     ["gaps"] = new JsonArray(gaps.Select(g => (JsonNode)new JsonObject { ["a"] = g.A, ["b"] = g.B, ["gap_m"] = J.N(g.Gap), ["point_a"] = J.V(g.PointA), ["point_b"] = J.V(g.PointB) }).ToArray()),
                     ["holes"] = holes,
-                    ["cables"] = new JsonArray(cables.Select(c => (JsonNode)new JsonObject
-                    {
-                        ["cable"] = c.A, ["object"] = c.B.Length > 0 ? c.B : null, ["kind"] = c.Kind == "yol yok" ? "no_way" : "through", ["message"] = c.Message,
-                    }).ToArray()),
+                    ["cables"] = ropes,
                 };
             });
             Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet|liquid|gas|induction|light, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked, magnetically pulled, pressed by a liquid or a vessel's gas, coupled through a field and lit, \"world\" for the floor and the room", p =>

@@ -58,7 +58,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (depth <= tolerance) continue;
                 var key = string.CompareOrdinal(oa.Id, ob.Id) < 0 ? (oa.Id, ob.Id) : (ob.Id, oa.Id);
                 if (!seen.Add(key)) continue;
-                result.Add(new ConsistencyIssue("gömülü", oa.Id, ob.Id, depth, $"{NameOf(oa)} ile {NameOf(ob)} birbirine {depth * 1000:0.0} mm gömülü (bağlı parçalar yalnızca yüzeyde değmeli)"));
+                result.Add(new ConsistencyIssue("gömülü", oa.Id, ob.Id, depth, $"{NameOf(oa)} ile {NameOf(ob)} birbirine {depth * 1000:0.0} mm gömülü (bağlı parçalar yalnızca yüzeyde değmeli)",
+                    FormattableString.Invariant($"{NameOf(oa)} and {NameOf(ob)}, fixed to each other, are {depth * 1000:0.0} mm inside each other (joined parts should meet at their faces only)")));
             }
 
             return result;
@@ -149,7 +150,8 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 string label = string.IsNullOrEmpty(c.Cable.Name) ? c.Cable.Id : c.Cable.Name;
                 if (BlockedCables.Contains(c.Cable.Id))
-                    result.Add(new ConsistencyIssue("yol yok", c.Cable.Id, string.Empty, 0, $"kablo {label}: uçları arasında katı bir parçanın içinden geçmeyen yol yok (kapalı kutuya kablo deliği ekleyin)"));
+                    result.Add(new ConsistencyIssue("yol yok", c.Cable.Id, string.Empty, 0, $"kablo {label}: uçları arasında katı bir parçanın içinden geçmeyen yol yok (kapalı kutuya kablo deliği ekleyin)",
+                        $"cable {label}: no way between its ends that does not run through a solid part (give the closed box a cable hole)"));
                 foreach (var end in new[] { c.Rope.A, c.Rope.B })
                 {
                     if (!end.Attached) continue;
@@ -161,14 +163,16 @@ namespace RobotTwin.CoreSim.Sandbox
                         if ((at - b.Position).Length > shape.BoundingRadius + 0.001) continue;
                         if (!b.SignedDistanceSolid(shape, b.Orientation.InverseRotate(at - b.Position), 0, out double d, out _) || d > -c.Rope.Radius) continue;
                         string where = b.Tag is WorldObject wo ? NameOf(wo) : b.Id;
-                        result.Add(new ConsistencyIssue("kablo", c.Cable.Id, b.Tag is WorldObject wb ? wb.Id : b.Id, -d, $"kablo {label}: {(ReferenceEquals(end, c.Rope.A) ? "A" : "B")} ucunun fişi {where} içinde kalıyor ({-d * 1000:0.0} mm); parçaları ayırın"));
+                        result.Add(new ConsistencyIssue("kablo", c.Cable.Id, b.Tag is WorldObject wb ? wb.Id : b.Id, -d, $"kablo {label}: {(ReferenceEquals(end, c.Rope.A) ? "A" : "B")} ucunun fişi {where} içinde kalıyor ({-d * 1000:0.0} mm); parçaları ayırın",
+                            FormattableString.Invariant($"cable {label}: the plug at its {(ReferenceEquals(end, c.Rope.A) ? "A" : "B")} end stands inside {where} ({-d * 1000:0.0} mm): move the parts apart")));
                     }
                 }
 
                 foreach (var (body, inside) in c.Rope.Crossings(Scene))
                 {
                     string part = body.Tag is WorldObject o ? NameOf(o) : body.Id;
-                    result.Add(new ConsistencyIssue("kablo", c.Cable.Id, body.Tag is WorldObject ow ? ow.Id : body.Id, inside, $"kablo {label} {part} içinden geçiyor ({inside * 1000:0} mm)"));
+                    result.Add(new ConsistencyIssue("kablo", c.Cable.Id, body.Tag is WorldObject ow ? ow.Id : body.Id, inside, $"kablo {label} {part} içinden geçiyor ({inside * 1000:0} mm)",
+                        FormattableString.Invariant($"cable {label} runs through {part} ({inside * 1000:0} mm)")));
                 }
             }
 

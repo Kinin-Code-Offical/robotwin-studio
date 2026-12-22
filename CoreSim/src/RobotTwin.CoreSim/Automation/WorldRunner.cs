@@ -149,6 +149,7 @@ namespace RobotTwin.CoreSim.Automation
                 // the app: routed, laid, settled, colliding and pulling on their plugs.
                 if (World.Cables.Any(c => Geometry.PinsOf(c) != null)) Physics.AttachCables(World, Geometry.PinsOf, WorldPhysics.StartRelaxSteps);
                 NoteCables();
+                NoteFit();
                 Physics.DriveOverride = DrivePort;
                 BindMotionSensors();
             }
@@ -1514,8 +1515,8 @@ namespace RobotTwin.CoreSim.Automation
                     $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
                     "bake the world's geometry in the app (--bake-geometry) to give them their places, or plug them in at the core's pin places (cable_ropes)") { Code = EventCodes.CablesWithoutPhysics });
             // [d19-9] the values the physics had to replace (a NaN or absurd size, mass, place, joint), said once at the start
-            foreach (var issue in Physics?.InputIssues ?? (IReadOnlyList<string>)Array.Empty<string>())
-                AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue) { Code = EventCodes.InputReplaced });
+            foreach (var issue in Physics?.InputIssuesTold ?? (IReadOnlyList<Told>)Array.Empty<Told>())
+                AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue.Turkish) { Code = EventCodes.InputReplaced, English = issue.English });
             // [kilit] hinges holding the same two parts on axes off each other's line: the mechanism cannot move
             foreach (var locked in Physics?.LockedJoints() ?? (IReadOnlyList<ConsistencyIssue>)Array.Empty<ConsistencyIssue>())
                 AddEvent(new RunnerEvent(0, "joints", RunnerEventKind.Warning, locked.English ?? locked.Message, locked.Amount) { Code = EventCodes.JointsLocked });
@@ -1524,12 +1525,49 @@ namespace RobotTwin.CoreSim.Automation
                     "The baked geometry was made from another state of this world (objects or cables changed since): bake it again") { Code = EventCodes.GeometryStale });
         }
 
+        /// <summary>
+        /// [baslangic-denetimi] What could not be built as it stands, said once at the start as the app says it: parts that
+        /// start inside each other (free ones fly apart in the first step, and a program saw only that), cables shorter than
+        /// their way or run through a part. The deepest twenty of a kind; world.check lists them all.
+        /// </summary>
+        private void NoteFit()
+        {
+            if (Physics == null) return;
+            string Named(string id) => World.Find(id)?.Name is { Length: > 0 } name ? name : id;
+            void Tell(string source, string code, List<(Told Text, double Amount)> found)
+            {
+                foreach (var (text, amount) in found.OrderByDescending(x => x.Amount).Take(20))
+                    AddEvent(new RunnerEvent(0, source, RunnerEventKind.Warning, text.Turkish, amount) { Code = code, English = text.English });
+                if (found.Count > 20)
+                    AddEvent(new RunnerEvent(0, source, RunnerEventKind.Warning, $"… ve {found.Count - 20} tane daha", found.Count - 20) { Code = code, English = $"... and {found.Count - 20} more (world.check lists them all)" });
+            }
+
+            var parts = Physics.FindInterpenetrations(0.001).Select(o => (new Told(
+                $"{Named(o.A)} ile {Named(o.B)} iç içe başlıyor ({o.Depth * 1000:F1} mm); konumlarını ayırın.",
+                FormattableString.Invariant($"{Named(o.A)} and {Named(o.B)} start {o.Depth * 1000:F1} mm inside each other and are pushed apart: move them apart")), o.Depth)).ToList();
+            foreach (var i in Physics.JoinedOverlaps()) parts.Add((new Told(i.Message, i.English ?? i.Message), i.Amount));
+            Tell("fizik", EventCodes.PartsOverlap, parts);
+            var cables = Physics.ShortCables.Select(c => (ShortCable(c.CableId, c.Span, c.Length), c.Span - c.Length)).ToList();
+            foreach (var i in Physics.CableCrossings()) cables.Add((new Told(i.Message, i.English ?? i.Message), i.Amount));
+            Tell("cables", EventCodes.CableMisfit, cables);
+        }
+
+        /// <summary>A cable shorter than its way between its plugs, in words.</summary>
+        internal Told ShortCable(string cableId, double way, double length)
+        {
+            var c = World.Cables.FirstOrDefault(x => x.Id == cableId);
+            string End(CableEnd e) => $"{World.Find(e.ObjectId)?.Name ?? e.ObjectId} {e.Pin}";
+            string ends = c == null ? cableId : $"{End(c.A)} – {End(c.B)}";
+            return new Told($"Kablo kısa: {ends} {length * 1000:F0} mm, parçaların arasından geçen yolu {way * 1000:F0} mm. Gerçekte takılamaz; gergin başlar ve parçaları çeker. Uzunluğu artırın ya da boş bırakın (otomatik).",
+                FormattableString.Invariant($"cable {ends} is {length * 1000:F0} mm long and its way between the parts is {way * 1000:F0} mm: it could not be plugged in, so it starts taut and pulls on the parts; make it longer or leave its length out"));
+        }
+
         protected override void StatusMore(JsonObject status)
         {
             status["cable_physics"] = CablePhysics;
             if (CablesWithoutPhysics > 0) status["cables_without_physics"] = CablesWithoutPhysics;
             status["geometry"] = GeometrySource;
-            if (Physics?.InputIssues is { Count: > 0 } issues) status["input_issues"] = J.Strs(issues);   // [d19-9]
+            if (Physics?.InputIssuesTold is { Count: > 0 } issues) status["input_issues"] = J.Strs(issues.Select(i => i.English));   // [d19-9]
             if (Physics?.ModelLimits is { Count: > 0 } limits) status["model_limits"] = J.Strs(limits);   // [gecerlilik]
             // [d1-4] the poses are the mechanics' last whole 1 ms step: the rest of a call's dt waits for the next call
             status["mechanics_time"] = J.N(Physics?.Scene.Time ?? double.NaN);
