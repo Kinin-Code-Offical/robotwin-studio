@@ -277,7 +277,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 Scene.NoCollide.Add((it.Body, table));
                 var hinge = Scene.AddJoint(JointKind.Hinge, it.Body, table, centre, frame.ApplyVector(Vec3.UnitZ), o.Id + ":turn");
                 hinge.Lower = 0;
-                hinge.HardLimit = true;
                 hinge.Upper = cy.Stroke / cy.Radius;
                 cy.Rod = table;
                 cy.Slide = hinge;
@@ -294,8 +293,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.AddBody(rod);
             Scene.NoCollide.Add((it.Body, rod));
             var slide = Scene.AddJoint(JointKind.Slider, it.Body, rod, rodCentre, frame.ApplyVector(Vec3.UnitX), o.Id + ":slide");
-            slide.Lower = 0;
-            slide.HardLimit = true;   // [machines] its end caps do not give
+            slide.Lower = 0;   // [machines] its end caps do not give
             slide.Upper = cy.Stroke;
             cy.Rod = rod;
             cy.Slide = slide;

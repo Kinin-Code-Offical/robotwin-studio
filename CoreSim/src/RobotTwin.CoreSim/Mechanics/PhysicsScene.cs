@@ -430,12 +430,10 @@ namespace RobotTwin.CoreSim.Mechanics
         public bool HardPoint { get; set; }
 
         /// <summary>
-        /// [machines] Its limits are an end stop that does not give: a cylinder's end cap carries the piston's push. Soft, as a
-        /// joint's limits are, a 200 mm hydraulic cylinder's 100 bar pressed its rod 6.4 mm past its stroke.
+        /// Lower/upper limit of the angle (rad) or position (m); null = free. [machines] It is an end stop that does not give, whatever
+        /// pushes: as a spring on the mass that turns, a 200 mm hydraulic cylinder's 100 bar pressed its rod 6.4 mm past its stroke, and a
+        /// gear motor its 5 g wheel 12.6° past its stop.
         /// </summary>
-        public bool HardLimit { get; set; }
-
-        /// <summary>Lower/upper limit of the angle (rad) or position (m); null = free.</summary>
         public double? Lower { get; set; }
 
         public double? Upper { get; set; }
@@ -639,7 +637,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Mass, Err, Target, Lo, Hi, Gamma, BiasCoef;
             public RowType Type;
             public bool Angular;
-            public bool Hard;   // [machines] a limit row of a hard end stop: solved without softness
+
+            /// <summary>[dayama-rotor] A stop's: the row (index + 1) of the drive that pushes its joint, solved with it.</summary>
+            public int DrivePlus1;
 
             /// <summary>Point block (index + 1) this hinge-axis row is solved together with, and the coupling.</summary>
             public int PointPlus1;
@@ -3414,7 +3414,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleLower, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Err = value - j.Lower.Value,
-                        Type = RowType.Limit, Angular = angular, Hard = j.HardLimit
+                        Type = RowType.Limit, Angular = angular
                     });
                 }
                 else j.Impulse[RoleLower] = 0;
@@ -3424,7 +3424,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleUpper, LP = -lp, AP = -ap, LC = -lc, AC = -ac, Mass = mass, Err = j.Upper.Value - value,
-                        Type = RowType.Limit, Angular = angular, Hard = j.HardLimit
+                        Type = RowType.Limit, Angular = angular
                     });
                 }
                 else j.Impulse[RoleUpper] = 0;
@@ -3510,6 +3510,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else j.Impulse[RoleSpring] = 0;
 
+                int drive = 0;
+                for (int k = lastRow; k < _rowCount; k++) if (_rows[k].Slot == RoleDrive) drive = k + 1;
+                for (int k = lastRow; drive > 0 && k < _rowCount; k++) if (_rows[k].Type == RowType.Limit) _rows[k].DrivePlus1 = drive;
+
                 // Hinge axis rows are solved on the point-constraint manifold: Schur-complement
                 // mass and a compensating point impulse, so limits and drives on slender links
                 // converge in a few iterations instead of fighting the pivot.
@@ -3580,6 +3584,38 @@ namespace RobotTwin.CoreSim.Mechanics
             else if (sc.InvMass == 0) FromGround(r.P, r.LP * imp, r.AP * imp);
         }
 
+        /// <summary>An impulse along a row, with what holds its joint's point meanwhile.</summary>
+        private void PushRow(ref Row r, double delta)
+        {
+            ApplyRow(ref r, delta);
+            if (r.PointPlus1 <= 0) return;
+            ref var pr = ref _points[r.PointPlus1 - 1];
+            var dp = -(pr.Mass * r.U) * delta;
+            Joints[r.Joint].PointImpulse += dp;
+            Joints[r.Joint].PointCoupled += dp;
+            ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, dp);
+        }
+
+        /// <summary>
+        /// [dayama-rotor] An end stop and the drive that pushes against it, solved together: the drive gives at once what it gives with
+        /// its joint standing at the stop, and the stop takes that too. One after the other, each pass took from the rotor behind a motor
+        /// only its shaft's own share of its momentum: a 5 g ball on a gear motor, whose rotor weighs 500 of it at the shaft, went on
+        /// knocking at its stop at 2 rad/s.
+        /// </summary>
+        /// <returns>What the drive gave toward the stop, for the stop to take; nothing when the joint leaves its stop.</returns>
+        private double StopWithDrive(ref Row stop, double bias, double alone)
+        {
+            ref var d = ref _rows[stop.DrivePlus1 - 1];
+            double side = stop.LC.Dot(d.LC) + stop.AC.Dot(d.AC) > 0 ? 1 : -1;
+            double at = -side * bias, asks = d.Target - d.BiasCoef * d.Err - at;   // the joint's speed at the stop, and what the drive still lacks there
+            double gives = d.Type == RowType.Spring ? asks / d.Gamma : asks == 0 ? d.Acc : asks > 0 ? d.Hi : d.Lo;
+            gives = Math.Max(d.Lo, Math.Min(d.Hi, gives)) - d.Acc;
+            if (gives == 0 || alone - side * gives < 0) return 0;
+            d.Acc += gives;
+            PushRow(ref d, gives);
+            return side * gives;
+        }
+
         private void ApplyJointImpulse(int p, int c, Vec3 rP, Vec3 rC, Vec3 imp)
         {
             ref var sc = ref _state[c];
@@ -3639,19 +3675,10 @@ namespace RobotTwin.CoreSim.Mechanics
                         break;
                     case RowType.Limit:
                     {
-                        double bias = 0, ms = 1, isc = 0;
-                        if (r.Err > 0) bias = r.Err * invH;
-                        else if (useBias)
-                        {
-                            bias = biasRate * r.Err;
-                            if (!r.Hard)   // [machines] a hard end stop is pushed back out at full strength
-                            {
-                                ms = massScale;
-                                isc = impulseScale;
-                            }
-                        }
-
-                        lambda = -r.Mass * ms * (cdot + bias) - isc * acc;
+                        // [machines] an end stop does not give: what is past it is pushed back out at full strength
+                        double bias = r.Err > 0 ? r.Err * invH : useBias ? biasRate * r.Err : 0;
+                        lambda = -r.Mass * (cdot + bias);
+                        if (r.DrivePlus1 > 0) lambda -= StopWithDrive(ref r, bias, acc + lambda);
                         next = Math.Max(acc + lambda, 0);
                         break;
                     }
@@ -3671,18 +3698,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 double delta = next - acc;
                 r.Acc = next;
-                if (delta != 0)
-                {
-                    ApplyRow(ref r, delta);
-                    if (r.PointPlus1 > 0)
-                    {
-                        ref var pr = ref _points[r.PointPlus1 - 1];
-                        var dp = -(pr.Mass * r.U) * delta;
-                        Joints[r.Joint].PointImpulse += dp;
-                        Joints[r.Joint].PointCoupled += dp;
-                        ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, dp);
-                    }
-                }
+                if (delta != 0) PushRow(ref r, delta);
             }
 
             var (pf, pt, pi) = IslandRange(island, _pointCount, _islPointStart, _islPointIndex);
