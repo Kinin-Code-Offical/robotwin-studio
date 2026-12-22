@@ -75,6 +75,38 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Load { get; internal set; }
 
         internal double StepImpulse;
+
+        /// <summary>[bag-defteri] The work it has done on the bodies since last taken (J), and what it was stretched by then; as the step began, for one taken back.</summary>
+        private double _work, _stretched, _stepWork;
+
+        internal void AddWork(double work) => _work += work;
+
+        internal void KeepBooks() => _stepWork = _work;
+
+        internal void TakeBackBooks() => _work = _stepWork;
+
+        /// <summary>[bag-defteri] The energy its stretch holds (J): ½·k·x² of what it is past its play.</summary>
+        public double StretchEnergy
+        {
+            get
+            {
+                if (Stiffness <= 0) return 0;
+                double past = Math.Max(0, Math.Abs(Ratio * A.Angle - B.Angle - Offset) - Math.Max(0, Backlash) / 2);
+                return 0.5 * Stiffness * past * past;
+            }
+        }
+
+        /// <summary>
+        /// [bag-defteri] Since this was last called (J): what its stretch gave back (negative: took in), and the heat it made of the bodies'
+        /// motion, a belt's own damping and teeth meeting across their play.
+        /// </summary>
+        public (double Stretch, double Heat) TakeWork()
+        {
+            double now = StretchEnergy, given = _stretched - now, heat = given - _work;
+            _stretched = now;
+            _work = 0;
+            return (given, heat);
+        }
     }
 
     public sealed partial class PhysicsScene
@@ -305,8 +337,29 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_throughAny) HandOnDone();
         }
 
+        /// <summary>A coupling's speed (what its two joints differ by), as the substep started or now.</summary>
+        private double RowSpeed(ref CouplingRow r, bool start)
+        {
+            double u = 0;
+            if (r.Count > 0) u += Of(r.B0, r.L0, r.A0);
+            if (r.Count > 1) u += Of(r.B1, r.L1, r.A1);
+            if (r.Count > 2) u += Of(r.B2, r.L2, r.A2);
+            if (r.Count > 3) u += Of(r.B3, r.L3, r.A3);
+            return u;
+
+            double Of(int i, Vec3 l, Vec3 a) => start ? _state[i].V0.Dot(l) + _state[i].W0.Dot(a) : _state[i].V.Dot(l) + _state[i].W.Dot(a);
+        }
+
         private void FinishCouplings(double h)
         {
+            for (int k = 0; k < _couplingCount; k++)
+            {
+                // [bag-defteri] what the bodies' motion changed by with it: its impulse over the mean of its speed before and after
+                ref var r = ref _couplingRows[k];
+                double impulse = r.Coupling.Impulse - r.Coupling.ImpulseHi;
+                if (impulse != 0) r.Coupling.AddWork(0.5 * impulse * (RowSpeed(ref r, true) + RowSpeed(ref r, false)));
+            }
+
             foreach (var c in Couplings) c.A.MeshFriction = 0;
             foreach (var c in Couplings)
             {

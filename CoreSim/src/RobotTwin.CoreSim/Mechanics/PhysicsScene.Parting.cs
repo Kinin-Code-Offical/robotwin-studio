@@ -119,6 +119,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             foreach (var j in Joints)
                 if (Reached(j.ChildBody) || Reached(j.ParentBody)) j.TakeBackBooks();
+            foreach (var c in Couplings)
+                if (Reached(c.A.ChildBody) || Reached(c.A.ParentBody) || Reached(c.B.ChildBody) || Reached(c.B.ParentBody)) c.TakeBackBooks();
         }
 
         /// <summary>

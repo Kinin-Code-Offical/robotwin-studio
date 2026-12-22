@@ -268,6 +268,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, hold, "eklem kısıtı");
             }
 
+            foreach (var c in Scene.Couplings)
+            {
+                var (stretch, heat) = c.TakeWork();   // [bag-defteri]
+                Energy.Book(EnergyAccount.Elastic, EnergyAccount.Mechanical, stretch, "kayış esnemesi");
+                Energy.Book(EnergyAccount.Mechanical, EnergyAccount.Room, heat, "dişli ve kayış");
+            }
+
             // a world without a heat network: the joints' friction warms the room (with one, the parts it joins: "yatak")
             if (_thermal.Count == 0)
                 foreach (var j in Scene.Joints)

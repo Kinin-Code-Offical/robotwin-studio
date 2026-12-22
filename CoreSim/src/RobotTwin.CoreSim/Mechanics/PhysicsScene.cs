@@ -1014,6 +1014,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 apart = unchecked(apart * 1000003 + (KeepsApart(j, out int beside) ? PairKey(beside, j.ChildSlot) + 1 : 0));
             }
 
+            if (_stepContacts != null)
+                foreach (var c in Couplings) c.KeepBooks();   // [bag-defteri]
+
             foreach (var t in Tethers) t.StepImpulse = 0;   // [d20-8]
             BeginHolds();   // [yuk-cizelgesi] Mechanics/PhysicsScene.Holds.cs
             if (moved || apart != _apartKey || NoCollide.Version != _apartVersion || !_apartKeyed) KeyApart(apart);
