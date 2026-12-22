@@ -39,5 +39,28 @@ namespace RobotTwin.CoreSim.Tests
             var (lo, hi) = SectionView.Range(doc, SectionAxis.X);
             Assert.True(hi > lo);
         }
+
+        [Theory]
+        [InlineData(45)]
+        [InlineData(135)]
+        [InlineData(0)]
+        public void ACutsHatchingCoversItAndLeavesTheHoleFree(double angle)
+        {
+            // a tube cut across: the lines run over the ring only, as long together as its area over their distance
+            var tube = PrimitiveBuilder.Tube(15, 11, 12, 96);
+            var world = Affine.Translate(new Vec3(3, -2, 40));
+            var plane = new SectionPlane { Axis = SectionAxis.Z, Offset = 41 };
+            var (mesh, caps) = SectionView.Cut(tube, world, plane);
+            var lines = SectionView.Hatch(mesh, caps, world, plane, 0.25, angle);
+            double area = caps.Sum(f => mesh.FaceNormalRaw(f).Length / 2);
+            Assert.InRange(lines.Sum(l => (l.B - l.A).Length) * 0.25 / area, 0.99, 1.01);
+            Assert.All(lines, l =>
+            {
+                Vec3 a = world.Apply(l.A), b = world.Apply(l.B), middle = (a + b) * 0.5 - new Vec3(3, -2, 0);
+                Assert.Equal(41, a.Z, 9);
+                Assert.Equal(41, b.Z, 9);
+                Assert.InRange(Math.Sqrt(middle.X * middle.X + middle.Y * middle.Y), 10.9, 15.001);
+            });
+        }
     }
 }

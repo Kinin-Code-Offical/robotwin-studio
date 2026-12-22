@@ -54,8 +54,15 @@ namespace RobotWin.Studio.Modeling
             public ModelVisual3D Visual = null!;
             public bool IsEdit;
 
-            /// <summary>[section] The faces the section view's plane made (drawn in the cut colour); null when not cut.</summary>
+            /// <summary>[section] The faces the section view's plane made (flat and hatched); null when not cut.</summary>
             public HashSet<int>? Caps;
+
+            /// <summary>[section] Their hatching, in the object's own coordinates, and its lines on the GPU.</summary>
+            public List<(Vec3 A, Vec3 B)>? Hatch;
+            public Render.LineSet? HatchLines;
+
+            /// <summary>[section] How far its cut faces are drawn before the plane (mm): where two parts are in the same place, one is seen and both are hatched.</summary>
+            public double CapLift;
 
             // world-space caches for outlines
             public Vec3[]? WV;
@@ -362,9 +369,6 @@ namespace RobotWin.Studio.Modeling
         /// </summary>
         public Func<ModelObject, Model3D?>? ResultModel { get; set; }
 
-        /// <summary>[section] The colour of the cut faces: flat, apart from every body colour.</summary>
-        internal static readonly Color CapColor = Color.FromRgb(0xE2, 0x6D, 0x5A);
-
         /// <summary>Re-creates the object visuals from the document.</summary>
         public void Rebuild()
         {
@@ -386,13 +390,47 @@ namespace RobotWin.Studio.Modeling
                     e.Caps = caps.Count > 0 ? caps : null;
                 }
 
-                BuildEntry(e);
                 _entries[o.Id] = e;
+            }
+
+            HatchCuts();
+            foreach (var e in _entries.Values)
+            {
+                BuildEntry(e);
                 _objects.Children.Add(e.Visual);
             }
 
             RefreshOverlays();
         }
+
+        /// <summary>[section] The cut faces' hatching: as many lines over the whole cut whatever its size, each part's at an angle or a distance of its own.</summary>
+        private void HatchCuts()
+        {
+            if (Section == null) return;
+            var cut = _entries.Values.Where(e => e.Caps != null).ToList();
+            foreach (var e in cut) e.World = _ed.Doc.WorldMatrix(e.Obj);
+            Vec3 lo = new Vec3(double.MaxValue, double.MaxValue, double.MaxValue), hi = -lo;
+            foreach (var v in cut.SelectMany(e => e.Caps!.SelectMany(f => e.Mesh.Faces[f]).Select(i => e.World.Apply(e.Mesh.Vertices[i]))))
+                (lo, hi) = (new Vec3(Math.Min(lo.X, v.X), Math.Min(lo.Y, v.Y), Math.Min(lo.Z, v.Z)), new Vec3(Math.Max(hi.X, v.X), Math.Max(hi.Y, v.Y), Math.Max(hi.Z, v.Z)));
+            for (int k = 0; k < cut.Count; k++)
+            {
+                cut[k].Hatch = SectionView.Hatch(cut[k].Mesh, cut[k].Caps!, cut[k].World, Section, (hi - lo).Length / HatchCount * (1 + k / 2 % 3 * 0.35), k % 2 == 0 ? 45 : 135);
+                cut[k].CapLift = (hi - lo).Length * 1e-4 * k / cut.Count;
+            }
+        }
+
+        private const int HatchCount = 70;
+
+        /// <summary>[section] The hatching's colour: darker than the part's, or lighter than a dark one's.</summary>
+        private static Color HatchColor(Entry e)
+        {
+            var c = PartColor(e.Obj);
+            bool dark = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B < 70;
+            byte Of(byte v) => (byte)(dark ? v + (255 - v) * 0.45 : v * 0.45);
+            return Color.FromRgb(Of(c.R), Of(c.G), Of(c.B));
+        }
+
+        private static Color PartColor(ModelObject o) => ModelGeometry.ParseColor(o.Color, Color.FromRgb(0xB9, 0xBF, 0xC9));
 
         private void BuildEntry(Entry e, bool shape = true)
         {
@@ -441,7 +479,7 @@ namespace RobotWin.Studio.Modeling
             }
 
             if (ResultModel?.Invoke(o) is { } result) return result;   // [part-study] the result's colours on the (deformed) part
-            var color = ModelGeometry.ParseColor(o.Color, Color.FromRgb(0xB9, 0xBF, 0xC9));
+            var color = PartColor(o);
             var caps = e.Caps;
             var mat = ModelGeometry.Solid(color, xray);
             var back = xray ? mat : ModelGeometry.Solid(Color.FromRgb(0x60, 0x30, 0x30), false);
@@ -479,11 +517,12 @@ namespace RobotWin.Studio.Modeling
             }
 
             if (caps == null) return body;
-            // [section] the cut faces in their own flat colour, lit from both sides
-            var capMat = ModelGeometry.Solid(CapColor, xray);
+            // [section] the cut faces in the part's colour, unlit: flat beside its shaded surfaces
+            var capMat = xray ? mat : ModelGeometry.Unlit(color);
             var group = new Model3DGroup();
             group.Children.Add(body);
-            group.Children.Add(new GeometryModel3D(ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, false, 0, caps.Contains), capMat) { BackMaterial = capMat });
+            var lift = e.Inverse.ApplyVector((Section?.Normal ?? Vec3.Zero) * e.CapLift);
+            group.Children.Add(new GeometryModel3D(ModelGeometry.BuildSolid(e.Mesh, e.Tri, e.TriFace, false, 0, caps.Contains), capMat) { BackMaterial = capMat, Transform = new TranslateTransform3D(lift.X, lift.Y, lift.Z) });
             return group;
         }
 
@@ -535,6 +574,7 @@ namespace RobotWin.Studio.Modeling
                 bool selected = sel.Contains(e.Obj.Id);
                 bool active = e.Obj.Id == _ed.ActiveId;
                 if (onGpu) continue;
+                foreach (var (a, b) in e.Hatch ?? new List<(Vec3 A, Vec3 B)>()) rb.Line(e.World.Apply(a), e.World.Apply(b), HatchColor(e), 1.0);
                 if (showAllWire && _ed.Shading == ShadingMode.Solid)
                 {
                     // CAD-style edge overlay: sharp (feature) edges and open borders only
@@ -703,6 +743,7 @@ namespace RobotWin.Studio.Modeling
                 }
                 else
                 {
+                    if (e.Hatch?.Count > 0) own.Children.Add((e.HatchLines ??= HatchOf(e)).Draw(HatchColor(e), 1.0, Render.LineSet.Which.All));
                     if (!solid) own.Children.Add((e.AllLines ??= LinesOf(e, null)).Draw(selected ? active ? ActiveColor : SelectColor : WireLight, selected ? 1.4 : 1.0, Render.LineSet.Which.All));
                     else if (_ed.WireOverlay) own.Children.Add((e.SharpLines ??= LinesOf(e, i => e.Edges![i] is var (_, _, one, two) && (two < 0 || e.WN![one].Dot(e.WN[two]) < FeatureCos))).Draw(SharpColor, 1.3, Render.LineSet.Which.All));
                     if (selected && !editing && solid) own.Children.Add((e.AllLines ??= LinesOf(e, null)).Draw(active ? ActiveColor : SelectColor, 3.0, Render.LineSet.Which.Outline));
@@ -756,6 +797,15 @@ namespace RobotWin.Studio.Modeling
             }
 
             return Render.LineSet.Dots(near.Select((d, v) => (F(e.Mesh.Vertices[v]), d)).ToList());
+        }
+
+        /// <summary>[section] The cut's hatching, in the object's own frame.</summary>
+        private static Render.LineSet HatchOf(Entry e)
+        {
+            static System.Numerics.Vector3 F(Vec3 v) => new System.Numerics.Vector3((float)v.X, (float)v.Y, (float)v.Z);
+            var none = new System.Numerics.Vector3(float.NaN);
+            var normal = F(PolyMesh.NewellNormal(e.Mesh.Faces[e.Caps!.First()], e.Mesh.Vertices).Normalized());
+            return Render.LineSet.From(e.Hatch!.Select(l => (F(l.A), F(l.B), normal, none)).ToList());
         }
 
         /// <summary>A mesh's edges, or those of them asked for, in its own frame.</summary>
