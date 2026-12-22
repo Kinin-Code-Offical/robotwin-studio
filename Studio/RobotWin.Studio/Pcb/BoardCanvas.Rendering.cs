@@ -292,22 +292,32 @@ namespace RobotWin.Studio.Pcb
                 if (size < 6) continue;
                 size = Math.Min(size, 13);
                 var c = S(p.X, p.Y);
-                // [theme] each label on what lies under its middle: the drill hole (the page's own colour, dark in the dark
-                // themes) or the copper; dark letters on a light ground, light ones on a dark ground
+                // [ayak-adi] each line on what lies under it: the drill hole (the page's own colour, dark in the dark themes) or
+                // the copper. One that runs over the hole's edge would need both a light and a dark ink there: a plate of the
+                // hole's colour goes under it.
                 double hole = p.Pad.IsThroughHole ? p.Pad.Drill / 2 * _scale : 0;
-                (Color Strong, Color Soft) Ink(double offset) => LabelOn(Math.Abs(offset) < hole * 0.8 ? Back : PadGold);
                 double probe = Text(p.Pad.Name, size, PadGold).Height;
                 double dy = string.IsNullOrEmpty(p.Net) || size < 8 ? 0 : -probe * 0.45;
-                var name = Text(p.Pad.Name, size, Ink(dy).Strong);
-                dc.DrawText(name, new Point(c.X - name.Width / 2, c.Y - name.Height / 2 + dy));
-                if (dy != 0)
-                {
-                    string netText = p.Net.Length > 8 ? p.Net.Substring(0, 8) : p.Net;
-                    double netMid = name.Height * 0.05 + Text(netText, size * 0.75, PadGold).Height / 2;
-                    var net = Text(netText, size * 0.75, Ink(netMid).Soft);
-                    if (net.Width < p.Width * _scale * 1.1) dc.DrawText(net, new Point(c.X - net.Width / 2, c.Y + name.Height * 0.05));
-                }
+                DrawOnPad(dc, p.Pad.Name, size, true, c, dy - probe / 2, hole);
+                if (dy == 0) continue;
+                string netText = p.Net.Length > 8 ? p.Net.Substring(0, 8) : p.Net;
+                if (Text(netText, size * 0.75, PadGold).Width < p.Width * _scale * 1.1) DrawOnPad(dc, netText, size * 0.75, false, c, probe * 0.05, hole);
             }
+        }
+
+        /// <summary>One line of a pad's label, centred on the pad <paramref name="c"/>, its top <paramref name="top"/> from the pad's middle.</summary>
+        private void DrawOnPad(DrawingContext dc, string s, double size, bool strong, Point c, double top, double hole)
+        {
+            var probe = Text(s, size, PadGold);
+            // the letters' own box (the line's is taller)
+            double low = top + probe.Height + probe.OverhangAfter, high = low - probe.Extent, half = probe.Width / 2;
+            double near = high <= 0 && low >= 0 ? 0 : Math.Min(Math.Abs(high), Math.Abs(low));
+            double far = Math.Sqrt(half * half + Math.Max(high * high, low * low));
+            var onHole = LabelOn(Back);
+            var ink = near < hole ? onHole : LabelOn(PadGold);
+            if (near < hole && far > hole && onHole != LabelOn(PadGold))
+                dc.DrawRoundedRectangle(SymbolRenderer.Brush(Back), null, new Rect(c.X - half - 1, c.Y + high - 1, probe.Width + 2, probe.Extent + 2), 2, 2);
+            dc.DrawText(Text(s, size, strong ? ink.Strong : ink.Soft), new Point(c.X - half, c.Y + top));
         }
 
         private void DrawSilk(DrawingContext dc, BoardDocument board)
