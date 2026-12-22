@@ -169,9 +169,10 @@ namespace RobotWin.Studio.Shell
                 }
 
                 row.Children.Add(left);
-                if (c.Shortcut.Length > 0)
+                string keys = Shortcuts.Shown(PageShortcuts.Of(c.Context), c.Shortcut);   // [tus-ipucu]
+                if (keys.Length > 0)
                 {
-                    var sc = new TextBlock { Text = c.Shortcut, FontSize = 12 };
+                    var sc = new TextBlock { Text = keys, FontSize = 12 };
                     sc.SetResourceReference(TextBlock.FontFamilyProperty, "F.Mono");
                     sc.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
                     Grid.SetColumn(sc, 1);

@@ -146,6 +146,47 @@ namespace RobotWin.Studio.Shell
             return Commands.Where(o => o != c && o.Page == c.Page && Gestures(o.Keys).Any(g => mine.Contains(Format(g.Key, g.Modifiers))));
         }
 
+        /// <summary>
+        /// [tus-ipucu] Keys written with the defaults ("W", "Ctrl+Y · Ctrl+Shift+Z") as they are in use: a chord that is the
+        /// default of a command the user moved becomes its new keys, or nothing when it has none. The page's own commands
+        /// come before the window's; anything else stays as it is.
+        /// </summary>
+        public static string Shown(string? page, string keys)
+        {
+            if (keys.Length == 0 || AppSettings.Current.KeyBindings.Count == 0) return keys;
+            var shown = new List<string>();
+            bool moved = false;
+            foreach (var part in keys.Split(new[] { " · " }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (TryParse(part, out var key, out var mods) && Moved(page, Format(key, mods)) is { } c)
+                {
+                    moved = true;
+                    if (Gestures(c.Keys).FirstOrDefault() is var g && g.Key != Key.None) shown.Add(Format(g.Key, g.Modifiers));
+                }
+                else shown.Add(part);
+            }
+
+            return moved ? string.Join(" · ", shown.Distinct(StringComparer.OrdinalIgnoreCase)) : keys;
+        }
+
+        /// <summary>[tus-ipucu] A tooltip with its keys in brackets ("Yol (X)") with the keys in use; the brackets go with the last key.</summary>
+        public static string ShownTip(string? page, string tip)
+        {
+            if (AppSettings.Current.KeyBindings.Count == 0 || tip.IndexOf('(') < 0) return tip;
+            return System.Text.RegularExpressions.Regex.Replace(tip, @"( *)\(([^()\n]{1,40})\)", m =>
+            {
+                string keys = m.Groups[2].Value;
+                if (!keys.Split(new[] { " · " }, StringSplitOptions.None).All(k => TryParse(k, out _, out _))) return m.Value;
+                string now = Shown(page, keys);
+                return now == keys ? m.Value : now.Length == 0 ? string.Empty : m.Groups[1].Value + "(" + now + ")";
+            });
+        }
+
+        /// <summary>The command the user moved off this default chord: the page's, else the window's.</summary>
+        private static ShortcutCommand? Moved(string? page, string chord) => Commands
+            .Where(c => c.IsChanged && (c.Page == null || c.Page == page) && Gestures(c.Defaults).Any(g => string.Equals(Format(g.Key, g.Modifiers), chord, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(c => c.Page == null).FirstOrDefault();
+
         /// <summary>The key chords of a keys text ("Ctrl+K, Ctrl+Shift+P"); unreadable parts are skipped.</summary>
         public static List<(Key Key, ModifierKeys Modifiers)> Gestures(string keys)
         {

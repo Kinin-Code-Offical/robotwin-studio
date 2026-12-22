@@ -178,7 +178,11 @@
 
             <!-- [dock] the panels' content: the dock manager frames them where they stand -->
             <DockPanel x:Name="OutlinerPane" Grid.Column="4">
-                <Grid DockPanel.Dock="Top" Margin="14,6,10,4">
+                <Grid DockPanel.Dock="Top" Margin="6,6,6,2">
+                    <TextBox x:Name="OutlinerSearch" Tag="Parçalarda ara" Padding="28,4,8,4" TextChanged="OnOutlinerSearch"/>
+                    <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                </Grid>
+                <Grid DockPanel.Dock="Top" Margin="14,2,10,4">
                     <TextBlock x:Name="OutlinerCount" Style="{StaticResource Text.Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

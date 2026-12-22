@@ -329,6 +329,17 @@ namespace RobotWin.Studio.Pages
                     Scene.CancelTool();
                     SetTool(WorldTool.Select);
                     break;
+                case Key.F when mods == ModifierKeys.Control:   // [ortak-tus]
+                    _dock?.Reveal("palette");
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        TreeSearch.Focus();
+                        TreeSearch.SelectAll();
+                    }), System.Windows.Threading.DispatcherPriority.Loaded);
+                    break;
+                case Key.Home:   // [ortak-tus]
+                    Scene.FrameAll();
+                    break;
                 case Key.F when !ctrl:
                     if (Scene.Selected != null) Scene.FrameSelected();
                     else Scene.FrameAll();

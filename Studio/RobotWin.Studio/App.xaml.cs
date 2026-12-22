@@ -21,6 +21,9 @@ namespace RobotWin.Studio
         /// <summary>Set by a snapshot preparation step to render something other than the main window (a dialog).</summary>
         internal static FrameworkElement? SnapshotTarget { get; set; }
 
+        /// <summary>[goruntu-bekle] What the picture waits for besides --wait (a render of the world): taken a moment after it is done, however fast the machine is.</summary>
+        internal static System.Threading.Tasks.Task? SnapshotHold { get; set; }
+
         /// <summary>A --snapshot (or other unattended) run: nothing may wait for an answer.</summary>
         internal static bool IsSnapshot { get; private set; }
 
@@ -600,6 +603,18 @@ namespace RobotWin.Studio
 
                 if (gif && phase == 2 && page == "world") window.SnapshotAdvance(0);   // [gif] a frame's settings (…:clean) drawn before the first frame
                 int extra = wait != null ? (int)(double.Parse(wait, CultureInfo.InvariantCulture) / 0.4) : 0;
+                if (phase >= 4 + extra && SnapshotHold is { } hold)
+                {
+                    phase = 4 + extra - 1;
+                    if (hold.IsCompleted)
+                    {
+                        SnapshotHold = null;
+                        phase = 1;   // the result drawn: the wait once more, from its start
+                    }
+
+                    return;
+                }
+
                 if (phase == 4 + extra && SnapshotPress is { } pressed) PressForSnapshot(window, pressed);
                 if (phase < 4 + extra + (SnapshotPress != null ? 2 : 0)) return;
                 if (gif && gifFrames.Count < gifCount)
@@ -674,8 +689,10 @@ namespace RobotWin.Studio
                 // [theme] --contrast-report file: text that cannot be read on this page in this theme (every window and open
                 // popup), added to the file (one per line).
                 // [a11y] --keyboard-report file: the controls a mouse can use that the Tab order of the window never reaches
+                // [pencere-denetim] a window the state opened beside the main one is what these two look at
+                var audited = SnapshotTarget is { } target && Window.GetWindow(target) is { } beside && !ReferenceEquals(beside, window) ? beside : (Window)window;
                 if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--keyboard-report").Skip(1).FirstOrDefault() is { } keyboardPath)
-                    File.AppendAllLines(keyboardPath, Shell.KeyboardAudit.Find(window).Select(f => Shell.KeyboardAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty))).Distinct());
+                    File.AppendAllLines(keyboardPath, Shell.KeyboardAudit.Find(audited).Select(f => Shell.KeyboardAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty))).Distinct());
 
                 if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--contrast-report").Skip(1).FirstOrDefault() is { } contrastPath)
                 {
@@ -698,10 +715,12 @@ namespace RobotWin.Studio
                 if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--layout-report").Skip(1).FirstOrDefault() is { } layoutPath)
                 {
                     var lines = new System.Collections.Generic.List<string>();
-                    string size = $"{window.ActualWidth:0}x{window.ActualHeight:0}";
-                    if (window.Content is Visual content)
+                    string size = $"{audited.ActualWidth:0}x{audited.ActualHeight:0}";
+                    if (audited.Content is Visual content)
                         lines.AddRange(Shell.LayoutAudit.Find(content).Select(f => Shell.LayoutAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty), size)));
-                    if (window.PageHost.Content is DependencyObject onPage && Shell.ButtonCount.Of(onPage) is { Count: > 0 } buttons)
+                    if (Shell.WindowBehavior.AskedScreen is { } room && !ReferenceEquals(audited, window) && (audited.ActualWidth > room.Width + 1 || audited.ActualHeight > room.Height + 1))
+                        lines.Add($"{page}{(fault != null ? ":" + fault : string.Empty)}\t{size}\tekrandan büyük\t{audited.GetType().Name}\t{audited.Title}\tekran {room.Width:0} × {room.Height:0}");
+                    if (ReferenceEquals(audited, window) && window.PageHost.Content is DependencyObject onPage && Shell.ButtonCount.Of(onPage) is { Count: > 0 } buttons)
                         lines.Add($"{page}\t{size}\tdüğme sayısı\t{buttons.Count}\t{string.Join(" | ", buttons)}\t");
                     File.AppendAllLines(layoutPath, lines.Distinct());
                 }

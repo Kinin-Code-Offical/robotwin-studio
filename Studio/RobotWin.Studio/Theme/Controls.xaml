@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:t="clr-namespace:RobotWin.Studio.Theme">
+                    xmlns:t="clr-namespace:RobotWin.Studio.Theme"
+                    xmlns:sh="clr-namespace:RobotWin.Studio.Shell">
 
     <!-- ===================== Windows ===================== -->
     <!-- [theme] A window opened in code (a dialog, a tool window) takes the theme's text colour as the main window does:
@@ -838,7 +839,16 @@
                 <ControlTemplate TargetType="ToolTip">
                     <Border Background="{DynamicResource B.Overlay}" BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1"
                             CornerRadius="5" Padding="8,4" Margin="6">
-                        <ContentPresenter/>
+                        <!-- [tus-ipucu] a button's tip names the key in use, not its default (Shell/ShownKeys.cs) -->
+                        <ContentPresenter ContentTemplate="{TemplateBinding ContentTemplate}" ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
+                                          ContentStringFormat="{TemplateBinding ContentStringFormat}">
+                            <ContentPresenter.Content>
+                                <MultiBinding Converter="{x:Static sh:ShownKeys.Tip}">
+                                    <Binding Path="Content" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                    <Binding Path="PlacementTarget" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                </MultiBinding>
+                            </ContentPresenter.Content>
+                        </ContentPresenter>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -962,8 +972,17 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="Check" Text="✓" Foreground="{DynamicResource B.Accent}" Visibility="Collapsed" VerticalAlignment="Center"/>
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource B.TextMuted}"
-                                           FontFamily="{StaticResource F.Mono}" FontSize="12" Margin="24,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Foreground="{DynamicResource B.TextMuted}"
+                                           FontFamily="{StaticResource F.Mono}" FontSize="12" Margin="24,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock.Text>
+                                        <!-- [tus-ipucu] the key in use, not the default the menu was written with -->
+                                        <MultiBinding Converter="{x:Static sh:ShownKeys.Gesture}">
+                                            <Binding Path="InputGestureText" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                            <Binding RelativeSource="{RelativeSource TemplatedParent}"/>
+                                            <Binding Path="(sh:ShownKeys.Stamp)"/>
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
                                 <Path x:Name="Arrow" Grid.Column="3" Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource B.TextMuted}" StrokeThickness="1.3"
                                       Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                             </Grid>

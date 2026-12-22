@@ -63,7 +63,7 @@ namespace RobotWin.Studio.Libraries
         public ImportWindow(Window? owner, ImportAdapter adapter)
         {
             _a = adapter;
-            _w = LibUi.Window(owner, adapter.Title, 1240, 780);
+            _w = LibUi.Window(owner, adapter.Title, 1240, 780, "import");
             _commit = Primary(adapter.CommitText, Commit);
             var root = new DockPanel();
 

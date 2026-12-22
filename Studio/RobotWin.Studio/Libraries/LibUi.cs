@@ -129,7 +129,7 @@ namespace RobotWin.Studio.Libraries
         }
 
         /// <summary>A themed window with a title bar row and a body.</summary>
-        public static Window Window(Window? owner, string title, double width, double height)
+        public static Window Window(Window? owner, string title, double width, double height, string? place = null)
         {
             var w = new Window
             {
@@ -144,6 +144,8 @@ namespace RobotWin.Studio.Libraries
                 Foreground = B("B.Text"),
                 ShowInTaskbar = false
             };
+            if (place != null) Shell.WindowPlace.Keep(w, place);
+            else Shell.WindowPlace.FitToScreen(w);
             return w;
         }
 

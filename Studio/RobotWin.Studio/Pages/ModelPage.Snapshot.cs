@@ -489,7 +489,7 @@ namespace RobotWin.Studio.Pages
                     plate.Primitive.Set("fillet", 2);
                     plate.Color = "#3B82C4";
                     var cut = ModelOps.AddPrimitive(doc, PrimitiveKind.Cylinder);
-                    cut.Primitive!.Set("d", 22);
+                    cut.Primitive!.Set("d", 30);   // the bearing seat goes in it
                     cut.Primitive.Set("h", 20);
                     cut.Transform.Position = new Vec3(0, 0, 3);
                     var tools = new[] { cut }.ToList();

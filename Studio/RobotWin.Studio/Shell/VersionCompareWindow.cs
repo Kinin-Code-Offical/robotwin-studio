@@ -39,6 +39,7 @@ namespace RobotWin.Studio.Shell
             MinWidth = 640;
             MinHeight = 400;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            WindowPlace.Keep(this, "version-compare");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(BackgroundProperty, "B.Surface");

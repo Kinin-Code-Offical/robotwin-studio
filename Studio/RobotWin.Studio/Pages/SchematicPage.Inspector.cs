@@ -559,7 +559,7 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            // [ui-sade] the keys are in the shortcut sheet (F1), not listed here for every empty selection
+            // [ui-sade] the keys are in the shortcut sheet (?), not listed here for every empty selection
             Inspector.Children.Add(ShortcutLink());
         }
             // ================================================================ simulation settings: tolerances

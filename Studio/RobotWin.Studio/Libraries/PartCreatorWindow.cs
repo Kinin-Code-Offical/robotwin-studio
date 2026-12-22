@@ -83,7 +83,7 @@ namespace RobotWin.Studio.Libraries
         public PartCreatorWindow(Window? owner, PartLibrary library, CustomPart? existing = null, PartPreset? basis = null)
         {
             _lib = library;
-            _w = LibUi.Window(owner, existing != null ? "Parça düzenle · " + existing.Name : "Parça oluşturucu", 1320, 820);
+            _w = LibUi.Window(owner, existing != null ? "Parça düzenle · " + existing.Name : "Parça oluşturucu", 1320, 820, "part-creator");
             _debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             _debounce.Tick += (_, _) =>
             {
@@ -387,7 +387,7 @@ namespace RobotWin.Studio.Libraries
         private void Pins(StackPanel p)
         {
             var table = new Grid { Margin = new Thickness(0, 10, 0, 0) };
-            foreach (var w in new[] { 70.0, 160, 150, 90, 0, 34 })
+            foreach (var w in new[] { 70.0, 160, 150, 100, 0, 34 })
             {
                 table.ColumnDefinitions.Add(w > 0 ? new ColumnDefinition { Width = new GridLength(w) } : new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             }
@@ -437,6 +437,7 @@ namespace RobotWin.Studio.Libraries
                     Changed();
                 });
                 side.Margin = new Thickness(0, 2, 6, 2);
+                side.MinWidth = 0;   // as wide as its column: its arrow lay under the description
                 var desc = new TextBox { Text = pin.Description, Margin = new Thickness(0, 2, 6, 2) };
                 desc.TextChanged += (_, _) => pin.Description = desc.Text;
                 var del = new Button { Content = "✕", Style = S("Btn.Ghost"), ToolTip = "Bacağı sil", Padding = new Thickness(4, 0, 4, 0) };

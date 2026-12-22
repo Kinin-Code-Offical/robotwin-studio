@@ -120,8 +120,8 @@ namespace RobotWin.Studio.Pages
         /// <summary>[experiment] Simülasyon › Deney: the experiment designer on the open world (World/ExperimentWindow.cs).</summary>
         public Window? OpenExperiment()
         {
-            if (World == null || Window.GetWindow(this) is not { } owner) return null;
-            var w = new RobotWin.Studio.World.ExperimentWindow(owner, World);
+            if (World is not { } world || W.ActiveDocument is not { } doc || Window.GetWindow(this) is not { } owner) return null;
+            var w = new RobotWin.Studio.World.ExperimentWindow(owner, () => doc.World ?? world);
             w.Show();
             return w;
         }
@@ -273,7 +273,7 @@ namespace RobotWin.Studio.Pages
             }
 
             int si = Array.IndexOf(args, "--render-save");
-            w.RenderNow().ContinueWith(_ =>
+            App.SnapshotHold = w.RenderNow().ContinueWith(_ =>
             {
                 w.SetColourMode(mode);
                 if (_snapshotModes.Contains("vapour")) w.ShowVapourDensity(true);   // [vapour] "…:vapour": the render's density view

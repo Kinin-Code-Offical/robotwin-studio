@@ -34,7 +34,9 @@ namespace RobotWin.Studio.Input
         private volatile bool _disposed;
         private bool _hasReport;
         private byte _seq;
-        private (byte R, byte G, byte B, byte Weak, byte Strong, byte Leds) _lastOut = (1, 1, 1, 1, 1, 1);
+        private readonly object _outGate = new object();
+        private (byte R, byte G, byte B, byte Weak, byte Strong, byte Leds) _wantOut = (1, 1, 1, 1, 1, 1);
+        private bool _writing;
 
         private SonyHidGamepad(string path, ushort productId, SafeFileHandle read, SafeFileHandle? write, int inputLength, int outputLength)
         {
@@ -316,20 +318,48 @@ namespace RobotWin.Studio.Input
             bool rumble = f.Rumbling(simulationTime);
             var want = (f.ColorSet ? f.Red : (byte)0, f.ColorSet ? f.Green : (byte)0, f.ColorSet ? f.Blue : (byte)64,
                 rumble ? f.WeakMotor : (byte)0, rumble ? f.StrongMotor : (byte)0, f.PlayerLeds);
-            if (want == _lastOut) return;
-            _lastOut = want;
-            byte[] report = IsDualSense ? DualSenseOutput(want.Item1, want.Item2, want.Item3, want.Item4, want.Item5, want.Item6)
-                : DualShock4Output(want.Item1, want.Item2, want.Item3, want.Item4, want.Item5);
-            try
+            lock (_outGate)
             {
-                int len = Math.Max(report.Length, _outputLength);
-                if (len != report.Length) Array.Resize(ref report, len);
-                _writeStream.Write(report, 0, report.Length);
-                _writeStream.Flush();
+                if (want == _wantOut) return;
+                _wantOut = want;
+                if (_writing) return;   // the write under way takes the newest when it is done
+                _writing = true;
             }
-            catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is UnauthorizedAccessException)
+
+            ThreadPool.UnsafeQueueUserWorkItem(_ => WriteOut(), null);   // a write over Bluetooth waits for the radio, a frame does not
+        }
+
+        /// <summary>Writes the newest feedback, and again while a newer one came meanwhile.</summary>
+        private void WriteOut()
+        {
+            (byte R, byte G, byte B, byte Weak, byte Strong, byte Leds)? sent = null;
+            while (true)
             {
-                // Output is best effort; some Bluetooth stacks reject writes from a second handle.
+                (byte R, byte G, byte B, byte Weak, byte Strong, byte Leds) want;
+                lock (_outGate)
+                {
+                    want = _wantOut;
+                    if (want == sent || _disposed)
+                    {
+                        _writing = false;
+                        return;
+                    }
+                }
+
+                sent = want;
+                byte[] report = IsDualSense ? DualSenseOutput(want.R, want.G, want.B, want.Weak, want.Strong, want.Leds)
+                    : DualShock4Output(want.R, want.G, want.B, want.Weak, want.Strong);
+                try
+                {
+                    int len = Math.Max(report.Length, _outputLength);
+                    if (len != report.Length) Array.Resize(ref report, len);
+                    _writeStream!.Write(report, 0, report.Length);
+                    _writeStream.Flush();
+                }
+                catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is UnauthorizedAccessException || ex is OperationCanceledException)
+                {
+                    // Output is best effort; some Bluetooth stacks reject writes from a second handle.
+                }
             }
         }
 

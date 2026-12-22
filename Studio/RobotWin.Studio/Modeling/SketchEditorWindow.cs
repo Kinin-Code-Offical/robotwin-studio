@@ -112,6 +112,7 @@ namespace RobotWin.Studio.Modeling
             Width = 1120;
             Height = 720;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "sketch");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");

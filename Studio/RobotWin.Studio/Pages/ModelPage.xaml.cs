@@ -314,7 +314,7 @@ namespace RobotWin.Studio.Pages
                 case Key.I when edit:
                     _vp.StartModal(ModalKind.Inset);
                     break;
-                case Key.D when shift && !edit:
+                case Key.D when (shift || ctrl) && !edit:   // [ortak-tus] Ctrl+D as on the other pages
                     DuplicateAndMove();
                     break;
                 case Key.J when ctrl:
@@ -345,6 +345,14 @@ namespace RobotWin.Studio.Pages
                     break;
                 case Key.M when edit:
                     _ed.MergeAtCenter();
+                    break;
+                case Key.F when ctrl:   // [ortak-tus]
+                    _dock?.Reveal("outliner");
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        OutlinerSearch.Focus();
+                        OutlinerSearch.SelectAll();
+                    }), System.Windows.Threading.DispatcherPriority.Loaded);
                     break;
                 case Key.F when edit:
                     _ed.Fill();

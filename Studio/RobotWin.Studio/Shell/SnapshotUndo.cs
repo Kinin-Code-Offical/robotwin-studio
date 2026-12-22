@@ -59,6 +59,18 @@ namespace RobotWin.Studio.Shell
             StateChanged?.Invoke();
         }
 
+        /// <summary>[malzeme-sor] Another document took its place: it starts unchanged, with nothing to undo.</summary>
+        public void Reset()
+        {
+            _undo.Clear();
+            _redo.Clear();
+            _pending = false;
+            _latest = null;
+            _now = (_copy(), _next++);
+            _saved = _now.Id;
+            StateChanged?.Invoke();
+        }
+
         /// <summary>The document as it is now is the saved one.</summary>
         public void MarkSaved()
         {

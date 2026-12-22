@@ -263,6 +263,9 @@ namespace RobotWin.Studio
             }
         }
 
+        /// <summary>[tus-ipucu] The page in front as the page keys know it.</summary>
+        internal string? ShortcutPage => PageShortcuts.Of(_current);
+
         /// <summary>[uiscale] The scale the interface is drawn at now.</summary>
         public double UiScaleNow => _uiScale;
     }

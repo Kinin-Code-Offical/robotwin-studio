@@ -22,9 +22,9 @@ namespace RobotWin.Studio.Theme
 
         /// <summary>
         /// The text kept for a typed quantity: as typed when the circuit's reader takes it the same way ("4k7", "10 kΩ"),
-        /// else the number it came to ("1000/3" → "333.333333").
+        /// else the number it came to ("1000/3" → "333.333333"). A tolerance with two sides is no sum: "-10/+50" stays as it is.
         /// </summary>
-        public static string Quantity(string typed, double value) =>
+        public static string Quantity(string typed, double value) => PartValues.IsBand(typed) ? Stored(typed) :
             SiValue.TryParse(typed, out double v) && System.Math.Abs(v - value) <= 1e-9 * System.Math.Max(1, System.Math.Abs(value)) ? Stored(typed) : NumberInput.Show(value);
 
         private static readonly Regex Plain = new Regex(@"^[-+]?\d+[.,]\d+$", RegexOptions.CultureInvariant);

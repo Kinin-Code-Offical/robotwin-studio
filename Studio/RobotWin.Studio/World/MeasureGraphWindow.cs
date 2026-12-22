@@ -121,6 +121,7 @@ namespace RobotWin.Studio.World
             MinWidth = 760;
             MinHeight = 460;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "measure-graph");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(BackgroundProperty, "B.Surface");
