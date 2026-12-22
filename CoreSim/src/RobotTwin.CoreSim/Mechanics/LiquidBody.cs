@@ -179,14 +179,23 @@ namespace RobotTwin.CoreSim.Mechanics
         private double Sigma => Kind.SurfaceTension * SurfaceTensionFactor;
 
         /// <summary>
-        /// [kilcal] The longest substep it may take: what it was given, or a fifth of a capillary wave's on one particle where its surface tension is solved.
-        /// At two fifths a puddle on PLA stood a third too high, at a fifth 7 %, at a tenth 1 %; but at a tenth the water between plates swayed.
+        /// The longest substep it may take: what it was given, or what its surface tension bears (<see cref="WaveStep"/>). [kilcal] Where that is solved, a fifth of a
+        /// wave's: at two fifths a puddle on PLA stood a third too high, at a fifth 7 %, at a tenth 1 %; but at a tenth the water between plates swayed.
         /// </summary>
         private double LongestStep()
         {
             _capillary = Capillary;
-            return _capillary ? Math.Min(MaxStep, 0.2 * Math.Sqrt(RestDensity * _s3 / (2 * Math.PI * Sigma))) : MaxStep;
+            return Math.Min(MaxStep, (_capillary ? 0.2 : Bears) * WaveStep());
         }
+
+        /// <summary>
+        /// [sivi-ince-adim] The time of a capillary wave on one particle, √(ρs³/2πσ) (s): the pulls are stepped explicitly, and past it they boil the liquid. Water:
+        /// 4.2 ms at 2 mm, 1.5 at 1 mm, 0.52 at 0.5 mm.
+        /// </summary>
+        private double WaveStep() => Sigma > 0 ? Math.Sqrt(RestDensity * _s3 / (2 * Math.PI * Sigma)) : double.PositiveInfinity;
+
+        /// <summary>The share of that wave a step may last: up to 0.6 of it still water goes at about 1 mm/s, at 0.7–0.9 at 10 to 40, and at twice it, it leaves its vessel. (1 ms in particles of 1.15 mm.)</summary>
+        private const double Bears = 0.55;
 
         /// <summary>
         /// [kilcal] The pull's stress made what a liquid without an arrangement has. A pair pulls along its own line, so the pulls round a particle pass
@@ -1631,17 +1640,17 @@ namespace RobotTwin.CoreSim.Mechanics
             _poolBuilt = -1;   // [per-takim] they move: the pools are found again
             if (Count == 0) return;
             // At the step it will run with: the resting state of a 0.1 ms liquid is not that of a 1 ms one. [perf] A finer
-            // step first comes to rest at 1 ms (a tenth of the substeps), then settles at its own until it rests there too
+            // step first comes to rest at 1 ms (a tenth of the substeps; less where its surface tension asks), then settles at its own until it rests there too
             // (at least 30 ms of it): the 41 000 particles of the boiling-water example took 52 s to settle at 0.1 ms.
-            double h = Math.Min(1e-3, LongestStep());
-            if (h < 0.999e-3)
+            double h = Math.Min(1e-3, LongestStep()), coarse = Math.Min(1e-3, Bears * WaveStep());   // [sivi-ince-adim] laid down in steps its surface tension bears
+            if (h < 0.999 * coarse)
             {
                 // [sivi-hiz] There it only has to lie down: to a per cent of compression (forty rounds a step took its pressure to the tolerance, for
                 // half of a render's time), and until what still moves is the quivering that never ends. A glass of water left so stirs no more
                 // when the world starts, its middle within 0.02 mm of where it stands after 0.16 s.
                 double tolerance = CompressionTolerance;
                 if (tolerance > 0) CompressionTolerance = Math.Max(tolerance, LayTo);
-                double lay = SettleAt(scene, 1e-3, maxTime, true);
+                double lay = SettleAt(scene, coarse, maxTime, true);
                 CompressionTolerance = tolerance;
                 LastSettleSeconds = lay + SettleAt(scene, h, Math.Max(0.03, maxTime - lay), true);
             }

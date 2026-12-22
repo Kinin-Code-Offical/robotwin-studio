@@ -53,6 +53,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ["cloth.cells"] = (2, 80),
             ["flex.segments"] = (2, 40),
             ["liquid.spacing"] = (1e-4, 0.1),
+            ["liquid.iterations"] = (1, 20),
             ["wall"] = (1e-5, 1),
             ["hole"] = (1e-4, 10),
             ["tube.wall"] = (1e-5, 1),

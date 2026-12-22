@@ -101,6 +101,56 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(asleep > 0, "still water went on moving for two seconds");
         }
 
+        /// <summary>
+        /// [sivi-ince-adim] Water of fine particles stays in a small tank. Its surface tension is stepped explicitly, and a step longer than a
+        /// wave of one particle, √(ρs³/2πσ) (0.52 ms at 0.5 mm), boils it: laid down in steps of 1 ms the water was let go crushed and left
+        /// the tank at 2 m/s. It was so as well where a render then steps it a tenth as long.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WaterOfFineParticlesStaysInASmallTank(bool solved)
+        {
+            const double length = 0.014, width = 0.005, depth = 0.006, s = 0.0005, wall = 0.004, top = 0.012;
+            var scene = new PhysicsScene { GroundEnabled = false, Gravity = new Vec3(0, 0, -9.81) };
+            void Wall(double x, double y, double z, double cx, double cy, double cz) =>
+                scene.AddBody(new SceneBody { Shape = CollisionShape.Box(new Vec3(x, y, z)), Position = new Vec3(cx, cy, cz), IsStatic = true, Material = "PLA" });
+            Wall(length + 2 * wall, width + 2 * wall, wall, length / 2, width / 2, -wall / 2);
+            Wall(wall, width + 2 * wall, top, -wall / 2, width / 2, top / 2);
+            Wall(wall, width + 2 * wall, top, length + wall / 2, width / 2, top / 2);
+            Wall(length, wall, top, length / 2, -wall / 2, top / 2);
+            Wall(length, wall, top, length / 2, width + wall / 2, top / 2);
+            var water = new LiquidBody("w", LiquidKind.Water, s) { SleepEnabled = false, CompressionTolerance = solved ? 0.005 : 0 };
+            water.Add(LiquidBody.Lattice(Vec3.Zero, new Vec3(length, width, depth), s, _ => true));
+            water.Settle(scene);
+            double high = 0, went = 0;
+            int outside = 0, steps = solved ? 20 : 60;
+            var before = new Vec3[water.Count];   // by lasting number, 10 ms before the end: how far they really go (their speeds hold the solver's quiver)
+            for (int i = 1; i <= steps; i++)
+            {
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                for (int j = 0; j < water.Count; j++)
+                {
+                    high = Math.Max(high, water.Position(j).Z);
+                    if (i == steps - 10) before[water.ParticleId(j)] = water.Position(j);
+                }
+            }
+
+            for (int j = 0; j < water.Count; j++)
+            {
+                var p = water.Position(j);
+                if (p.X < 0 || p.X > length || p.Y < 0 || p.Y > width || p.Z < 0) outside++;
+                went += (p - before[water.ParticleId(j)]).LengthSquared / water.Count;
+            }
+
+            _out.WriteLine($"{water.Count} particles, {(solved ? "solved" : "live")}: highest {high * 1000:F1} mm of {depth * 1000:F0} deep, {outside} outside, going {Math.Sqrt(went) / 0.01 * 1000:F1} mm/s");
+            Assert.Equal(0, outside);
+            Assert.True(high < top, $"the water rose to {high * 1000:F1} mm");
+            Assert.True(Math.Sqrt(went) / 0.01 < 0.02, $"still water goes at {Math.Sqrt(went) / 0.01 * 1000:F0} mm/s");
+        }
+
         /// <summary>The damped swing e^(−γt)·(a·cos ωt + b·sin ωt) + c nearest the points: ω, γ (searched on a grid made finer four times) and what is left over against its size.</summary>
         private static (double W, double Decay, double Off) Damped(List<(double T, double X)> points, double about)
         {

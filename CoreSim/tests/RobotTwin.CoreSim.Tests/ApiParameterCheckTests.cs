@@ -89,6 +89,10 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("cloth.cellz", (string)d["received"]!);
             d = Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.5,0.5,0.001],\"params\":{\"cloth\":true,\"cloth.cells\":500}}", "out_of_range");
             Assert.Equal(500, (double)d["received"]!);
+            // [sivi-ince-aralik] what the physics would take as another number without a word
+            d = Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"params\":{\"liquid\":\"water\",\"liquid.iterations\":50}}", "out_of_range");
+            Assert.Equal(50, (double)d["received"]!);
+            Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"params\":{\"liquid\":\"water\",\"liquid.spacing\":0.00005}}", "out_of_range");
             d = Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.1,0.1,0.1],\"mass_g\":-5}", "invalid_param");
             Assert.Equal("mass_g", (string)d["param"]!);
 

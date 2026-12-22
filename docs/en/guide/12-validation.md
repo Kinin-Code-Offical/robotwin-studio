@@ -561,7 +561,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liquid.capillary-ptfe-->The same in PTFE legs | −1.13 mm | −0.22 mm | +0.92 mm | +81 % | ±1.2 mm |
 | <!--v:liquid.drop-swing-->A weightless water drop 5 mm in radius let go 15 % stretched: its swing's period (Rayleigh) | 92 ms | 71 ms | −21 ms | −23 % | goes round; 0.68–0.9 of it |
 | <!--v:liquid.source-flow-->A 1 L/min tap: its flow as measured over its window (ten of its layers) while it pours | 1.0000 L/min | 1.0000 L/min | 0 L/min | ≈0 % | ±10 % |
-| <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 99 % | — | — | > 60 % |
+| <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 100 % | — | — | > 60 % |
 | <!--v:liq.dam-break-->Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.24 … 3.84 | — | +2.0 … +8.7 % | ±12 % |
 | <!--v:liq.surface-tension-->Surface tension with temperature: water at 0 / 20 / 50 / 80 / 100 °C (IAPWS); ethanol at 50 °C (Vázquez et al. 1995); a pool of water kept at 80 °C in the solver | 75.65 / 72.74 / 67.94 / 62.67 / 58.91 mN/m; 19.89 mN/m; ×0.8616 | within 0.1 %; 19.80 mN/m; ×0.8617 | — | ≤ 0.1 %; −0.4 %; +0.01 % | ±0.2 %; ±1 %; ±1 % |
 | A 20 mm steel block let go into a glass of water, eight nudged runs: the water's highest / the fastest particle | in the glass (< 120 mm) | 74–99 mm / 2.7–9.8 m/s | — | — | < 120 mm / < 10 m/s |

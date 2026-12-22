@@ -122,6 +122,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public LiquidQuality Liquid { get; set; } = new LiquidQuality();
 
+        /// <summary>[sivi-ince-aralik] The most particles a liquid is made of, however fine they are asked: a litre at 1 mm.</summary>
+        private const double MostParticles = 1e6;
+
         /// <summary>Particles a liquid is made of when its spacing is not set (more = finer surface, slower).</summary>
         public int LiquidParticles { get => Liquid.Particles; set => Liquid.Particles = value; }
 
@@ -152,9 +155,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 double volume = LiquidVolume(o);
                 if (volume <= 0) continue;
                 double spacing = o.Parameters.TryGetValue("liquid.spacing", out var sp) && double.TryParse(sp, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv) && sv > 0
-                    ? sv
-                    : Math.Pow(volume / Math.Max(100, LiquidParticles), 1.0 / 3);
-                spacing = Math.Max(0.0012, Math.Min(0.03, spacing));
+                    ? Math.Max(Math.Max(1e-4, Math.Pow(volume / MostParticles, 1.0 / 3)), Math.Min(0.1, sv))   // [sivi-ince-aralik] as asked
+                    : Math.Max(0.0012, Math.Min(0.03, Math.Pow(volume / Math.Max(100, LiquidParticles), 1.0 / 3)));
                 // A whole number of layers fills an upright volume to its top: the lattice holds the whole height, so the
                 // liquid has its full mass (a floored count lost up to half a layer at each end).
                 if (Math.Abs(o.Pose.Orientation.Rotate(Vec3.UnitZ).Z) > 0.999) spacing = o.SizeZ / Math.Max(1, Math.Round(o.SizeZ / spacing));
