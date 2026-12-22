@@ -80,6 +80,9 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B12–B18 | Arayüzün durumu, ana sayfalar (aşağıda) | P2–P3 | **düzeltildi** |
 | B20–B25 | Ayrı pencereler ve kısayollar (aşağıda) | P2–P3 | Kodda; **düzeltildi** |
 | B26–B31 | İş büyüdükçe aşırı yavaşlayan yerler (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
+| B32 | Kopyalanan kutunun kapağı asıl kutuya vidalanıyor | P1 | Doğrulandı; **düzeltildi** |
+| B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; açık |
+| B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; açık |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -358,6 +361,8 @@ Hazır dünyaların adım profilinde de tek bir suçlu yok; en büyük pay eklem
 
 `WorldDocument.UniqueName` (`Sandbox/WorldDocument.cs:881`) boş ad ararken "Kutu 2", "Kutu 3"… diye her adayı bütün nesnelerle baştan karşılaştırıyor. Bir ekleme N² iş, N ekleme N³. `NextId` (satır 865) de her eklemede bütün nesne, kablo, eklem ve yük listesini geziyor. Desenle çoğaltma, yapıştırma, serpme ve robot ekleme bu ikisini her kopya için çağırıyor. Desen penceresi 500 kopyaya izin veriyor ve iş arayüzü bekletiyor.
 
+Parça düzenleyicide aynı arama bir kez daha yazılmış (`Modeling/ModelDocument.cs:678` ve `:689`): aynı adlı 400 nesne 0,2 s, 800 nesne 1,5 s. Serpme de (`Sandbox/WorldScatter.cs:48`) 800 nesnede 1,3 s sürüyor. İkisi de aynı düzeltmeyle kapanır.
+
 Denendi: adlar bir kümede, son numara bir sayaçta tutulunca 1000 nesne 3515 ms yerine 0,5 ms sürdü; kimlikler ve adlar birebir aynı.
 
 **Düzeltildi (22 Aralık).** Adlar ve en büyük numara bir ekleme işi boyunca bir kez okunuyor. Aynı makinede 2000 nesne 7,0 s → 0,03 s, 800 kopyalık desen 0,53 s → 0,009 s; adlar ve kimlikler aynı.
@@ -401,6 +406,86 @@ Katı işlemlerin kendisi de yüz sayısıyla 1,5–2 üssüyle büyüyor (6400 
 **Tekrarını önlemek için:** CI'daki performans testleri sabit bir boyutun süresine bakıyor, büyümeyi görmüyor. Bu işler N ve 2N boyutunda koşulup oranı sınanmalı; oran makinenin hızından bağımsızdır.
 
 **Düzeltildi (22 Aralık).** Şema düzenleme değişiklikleri toplu deniyor, uymayanları ikiye bölüyor. Ölçülürken devre listesinin de telli şemada boyutun karesiyle büyüdüğü çıktı: her nokta her telle karşılaştırılıyordu, şimdi yalnız yakındakilerle. 384 parça 40 s → 0,005 s. Damlalar yakına bakıyor (800 parça 0,37 → 0,14 s), cisim eklemek listeyi gezmiyor. `GrowthTests` bu işleri N ve 2N boyutunda koşup oranını sınıyor.
+
+### Büyüme taramasının ikinci turu (B32–B39)
+
+22 Aralık'ta `main` 8c83c3bb üzerinde, aynı makine ve yöntemle yaklaşık 70 iş daha ölçüldü. Hazır dünyalar 1'den 32'ye kadar kopyalanarak da koşuldu; B32 ve B33 böyle çıktı. "Denendi" yazan düzeltmeler uygulamada değil, ayrı bir deneme programında sınandı. Studio yalnız okundu.
+
+| # | İş | Ölçülen süre | Üs | Beklenen |
+| --- | --- | --- | --- | --- |
+| B34 | Bağlı parçayı sürüklemek, fare hareketi başına | 20 parça: 68 ms, 40: 0,6 s, 60: 3,8 s | 3–4,5 | 1–2 |
+| B34 | Çelişen montaj bağlarını bulmak | 19 bağ: 0,15 s, 39 bağ: 5,7 s | ~5 | 2–3 |
+| B35 | PCB'de yol önizlemesi, hedef kapalıyken | ortanca 33–338 ms, en çok 1,1 s | – | birkaç ms |
+| B36 | Eskizde nokta sürüklemek, fare hareketi başına | 40 çizgi: 6 ms, 80: 27 ms, 160: 68 ms, 320: 0,5 s | 2–2,6 | 1–1,5 |
+| B37 | Geri alma geçmişinin belleği, 100 adım | 100 parça: 117 MB, 400 parça: 366 MB | – | birkaç MB |
+| B38 | Şemayı çizmek, boşta uç araması | 200 parça: 9 ms, 400: 16 ms, 800: 64 ms | 1–2 | 1 |
+
+**Sorun çıkmayan yerler.** STL, OBJ, PLY, STEP, PDF, PNG ve Gerber okuma-yazma, PLC taraması, sıvı, ısı ağı, SLAM, delik bulma, kesit, gizli çizgiler, SPICE dışa aktarma ve netlist boyutla orantılı büyüyor. Hazır dünyalar 32 kopyaya kadar orantılı; PS5 uçağı B32 giderilince (8 kopyaya kadar ölçüldü).
+
+### B32. Kopyalanan kutunun kapağı asıl kutuya vidalanıyor (P1, Doğrulandı)
+
+Vidalı kapak hangi kutunun kapağı olduğunu `lid.of` alanında tutuyor. `WorldFragment.PasteInto` (`Sandbox/WorldFragment.cs:81`) kopyada eklem, kablo, bağ ve kısıt kimliklerini yeniliyor, bunu yenilemiyor. Kopyanın kapağı böylece asıl kutuyu gösteriyor ve çalışma başlayınca ona vidalanıyor. Kopyala-yapıştır, Çoğalt ve Desen aynı yoldan geçiyor.
+
+Yarım metre arayla kopyalanan boş bir kutuda denendi. Asıl kutu kaldırılınca kopyanın kapağı 742 mm gitti, kendi kutusu yerinde kaldı. Kopya itilince kutusu 1,9 m gitti, kapağı geride kaldı. `lid.of` elle düzeltilince iki kapak da kendi kutusuyla hareket etti.
+
+Yavaşlığa da yol açıyor. PS5 uçağının iki kopyasında kapak gövde duvarlarına sıkışıyor, benzetimin bir saniyesi 51–54 s sürüyor; bağ düzeltilince 7 s. Sekiz uçakta 121 s yerine 12 s.
+
+Yapılacak: yapıştırma `lid.of` alanını da yenilesin; nesne kimliği taşıyan alanların tek bir listesi olsun, yeni bir alan unutulmasın. `ScrewLids` (`Sandbox/WorldPhysics.Shells.cs:262`) yalnız yüksekliğe bakıyor; kapak yanlamasına da kutunun üstünde değilse vidalamasın.
+
+**Düzeltildi (22 Aralık).** Sorun kapaktan genişti. Kopyada servonun kanadı, kuyruğun arkasında uçtuğu kanat, motorun ateşleyicisi, kumandanın kartı, silindirin hidrolik ünitesi ve birlikte hareket eden eklemler de asıl parçaları gösteriyordu, kopyalanan grup asılla tek grup sayılıyordu; bir projenin dünyaya yerleştirilen ve yenilenen robotunda da öyle. İpler ve sensörler hiç kopyalanmıyordu, başka bir dünyaya yapıştırılan kart devresiz kalıyordu. Nesne gösteren ayarlar artık tek listede (`Sandbox/WorldReferences.cs`); yapıştırma, çoğaltma, desen ve robot yerleştirme oradan geçiyor. Vida kapağın üstünde durduğu kutuya giriyor, yanındakine değil; eski dosyalardaki yanlış bağlar da böylece doğru kutuyu tutuyor. `WorldReferencesTests` her hazır dünyayı kopyalayıp asıla bağlı kalan ayar arıyor.
+
+### B33. Kazılan toprak ızgaraya bağlı, topaklar aynı noktada doğuyor (P1, Doğrulandı)
+
+Zemine taşıyabileceğinden fazla basan cisim toprağı kazıyor ve kazılan toprak topaklar olarak çıkıyor. Burada iki hata var.
+
+**Miktar.** `TerrainRun.Dig` (`Mechanics/Landscape/TerrainRun.cs:80`) iz ne kadar küçük olursa olsun en az bir ızgara hücresinin tamamını kazıyor. 100 × 5 mm'lik aynı bıçak, 40 N ile 0,3 s bastırılınca:
+
+| Izgara | 10 mm | 20 mm | 50 mm | 100 mm | 250 mm | 500 mm |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kazılan (cm³) | 21 | 101 | 178 | 457 | 1439 | 1438 |
+| Topak | 5 | 28 | 49 | 127 | 400 | 400 |
+
+Son iki sütun 400 topak sınırına dayanıyor. PS5 uçağının çim sahası 500 mm ızgarada.
+
+**Yer.** Cisim yanlamasına 2 cm/s'den hızlıysa `DigUnder` (`Mechanics/PhysicsScene.Soil.cs:80`) bir adımda çıkan bütün topakları aynı noktaya koyuyor. Uçak çimin üstüne kaydırılınca bir adımda yaklaşık 100 topak iç içe doğdu ve temas sayısı 52'den 4954'e çıktı. Benzetimin bir saniyesi 197–212 s sürdü; pist üstünde 1–5 s.
+
+Denendi: kazılan hacim izin kendi alanıyla sınırlanıp topaklar yan yana konunca bıçak her ızgarada 14–31 cm³ kazdı, uçağın aynı yerdeki süresi 7–16 s'ye indi. Deneme hacmi düzeltiyor, batma derinliğini düzeltmiyor: bıçak kaba ızgarada 2 mm, ince ızgarada 32 mm batıyor. Hücreden küçük izin derinliği ayrıca ele alınmalı. Toprak testleri yalnız 10 mm ızgarayla koşuyor; aynı deney birkaç ızgarada sınanmalı.
+
+### B34. Montajda bağlı parça sürüklenirken bütün serbestlikler yeniden hesaplanıyor (P1, Doğrulandı + Kodda)
+
+Bağlı bir parça sürüklenirken her fare hareketinde `WorldMates.Drag` (`Sandbox/WorldMates.cs:920`) çalışıyor. Bu yöntem en çok 12 adım atıyor ve her adımda `NullSpace` (satır 807) ile bütün montajın serbest yönlerini baştan çıkarıyor. Bunun için parça başına altı bilinmeyenli bir matrisin tam özdeğer çözümü yapılıyor (satır 836). 40 parçada sürenin yaklaşık %79'u orada.
+
+Denendi: serbest yönler, bağların satırlarını sırayla dikleştirerek bulununca (Gram–Schmidt) 40 parçada 21–65 kat, 60 parçada 35–77 kat hızlandı. Bulunan yönler aynı: fark en çok 2×10⁻¹³, serbestlik sayısı eşit. Kazanç yalnız bu hesap için; sürüklemenin tamamı daha az hızlanır.
+
+Bağlar çeliştiğinde suçlu, her bağ tek tek çıkarılıp bütün montaj yeniden çözülerek aranıyor. 39 bağda 5,7 s; 40 bağın üstünde hiç aranmıyor. Bu iş arka planda yapılmalı.
+
+### B35. PCB yol önizlemesi ulaşılamayan hedefi sonuna kadar arıyor (P2, Doğrulandı + Kodda)
+
+Yol çizerken her fare hareketinde `InteractiveRouter.Walkaround` (`Pcb/InteractiveRouter.cs:228`) çalışıyor. İmleç başka bir netin bakırının üstündeyse yöntem hedefin kapalı olduğunu biliyor (satır 236), ama arama yine o hedefi arıyor ve pencere ya da 120.000 adım bitene kadar sürüyor. Denenen noktaların yaklaşık %20'si böyleydi. Açık hedefler ortanca 1–31 ms.
+
+Denendi: hedef kapalıyken ona en yakın boş nokta aranınca kısa yollarda ortanca 55–64 ms yerine 4 ms, 30 mm'lik yollarda 126–141 ms yerine 15–23 ms oldu. 360 denemenin 353'ünde yol aynı noktada bitti, kalanında en çok 0,4 mm uzakta. En yakın boş noktaya da ulaşılamıyorsa deneme yavaşladı (30 mm'de 230–396 ms); arama bu durumda bir kez yapılıp bırakılmalı.
+
+### B36. Eskiz çözücüsü sürüklerken gereksiz iş yapıyor (P2, Doğrulandı + Kodda)
+
+Eskizde nokta sürüklenirken her fare hareketinde bütün eskiz çözülüyor (`Modeling/SketchEditorWindow.cs:767`). Türev tablosu tek tek oynatılarak ve bütün noktalar için dolduruluyor, oysa her kısıt birkaç noktaya bağlı. Ardından gereksiz kısıtlar aranıyor (`Modeling/SketchConstraints.cs:871`); sürüklerken bu sonuca bakılmıyor. 320 çizgide bu parça sürenin üçte biri.
+
+Yapılacak: sürüklerken gereksiz kısıt araması atlansın, türevler yalnız ilgili noktalar için hesaplansın. Çelişki açıklaması 74 kısıtta 0,9 s sürüyor; arka planda yapılmalı.
+
+### B37. Geri alma her adımda bütün projeyi iki kez yazıya çeviriyor (P2, Doğrulandı + Kodda)
+
+`Workspace.Edit` (`Shell/Workspace.cs:731`) ve `BeginChange` (satır 661) aynı değişiklikte bütün projeyi ayrı ayrı JSON'a çeviriyor. Geçmiş 200 adıma kadar bu yazıların tamamını tutuyor (`Shell/ChangeHistory.cs:13`). Dolgulu 400 parçalık kartta bir adım 4,7 MB, 100 adım 366 MB. Bunun çoğu hesaplanan bakır dolgusu; dolgu olmadan adım 0,7 MB.
+
+Yapılacak: yazı bir kez üretilsin, dolgu geçmişe yazılmasın. Yetmezse sıkıştırılsın: aynı adım 6 ms'de 0,2 MB'a iniyor.
+
+### B38. Her çizimde baştan yapılan işler (P2, Doğrulandı + Kodda)
+
+- **Şema:** `IsConnectionPointCached` (`Editor/SchematicCanvas.cs:793`) adına rağmen sonucu saklamıyor. Her uç için bütün kablo, etiket ve parçalar geziliyor. Noktalar bir kez toplanınca 800 parçada 47–64 ms yerine 0,9 ms sürdü, boşta uç sayısı aynı.
+- **PCB:** bağlanmamış ağ çizgileri her çizimde baştan hesaplanıyor (`Pcb/BoardCanvas.Rendering.cs:377`). 1600 parçada 10 ms; kart değişmediyse saklanan sonuç yeter.
+
+### B39. Kalan küçük işler (P3, Doğrulandı)
+
+- **AC analizi** her frekansta dolu matris çözüyor; geçici analizde seyrek çözücü zaten var. 800 düğüm: 0,3–0,4 s.
+- **Yumuşak taşıma** (16.000 nokta: 0,33 s), **nokta birleştirme** (32.000 yüz: 77 ms), **FBD** (1600 blok: 0,18 s) ve **kart karşılaştırma** (3200 parça: 0,2 s) kareye yakın büyüyor. Bugünkü boyutlarda acil değil; B31'deki büyüme testine eklenmeli.
 
 ## 3. Yerleşik örnekler
 
@@ -469,10 +554,12 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B31) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B39) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B31. Kalanlar, önerilen sırayla:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32. Kalanlar, önerilen sırayla:
 
-1. B3: 0.8.0'a göre kalan yavaşlık.
-2. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
-3. B30'un geri kalanı: dışbükey gövdelerde katı işlemlerin kendi büyümesi.
+1. B33: kazılan toprağın miktarı ve yeri.
+2. B34: bağlı parçaların sürüklenmesi; sonra B35, B38, B37, B36 ve B39.
+3. B3: 0.8.0'a göre kalan yavaşlık.
+4. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+5. B30'un geri kalanı: dışbükey gövdelerde katı işlemlerin kendi büyümesi.

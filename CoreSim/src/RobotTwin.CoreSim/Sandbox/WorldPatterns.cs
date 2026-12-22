@@ -27,10 +27,10 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var turn = Quat.FromAxisAngle(unit, each * i * Math.PI / 180);
                 world.RotateAssembly(root, turn, pivot);
-            }, _ => Vec3.Zero, keepMount);
+            }, _ => Vec3.Zero, keepMount, (i, p) => pivot + Quat.FromAxisAngle(unit, each * i * Math.PI / 180).Rotate(p - pivot));
         }
 
-        private static List<WorldObject> Make(WorldDocument world, IReadOnlyList<string> ids, int count, Action<WorldObject, int> place, Func<int, Vec3> offset, bool keepMount)
+        private static List<WorldObject> Make(WorldDocument world, IReadOnlyList<string> ids, int count, Action<WorldObject, int> place, Func<int, Vec3> offset, bool keepMount, Func<int, Vec3, Vec3>? turned = null)
         {
             var made = new List<WorldObject>();
             if (count < 2 || ids.Count == 0) return made;
@@ -51,8 +51,20 @@ namespace RobotTwin.CoreSim.Sandbox
             using var names = world.BeginAdding();
             for (int i = 1; i < count; i++)
             {
-                int before = world.Objects.Count;
+                int before = world.Objects.Count, ropes = world.Ropes?.Count ?? 0;
                 fragment.PasteInto(world, offset(i));
+                if (turned != null)
+                {
+                    // [kopya-baglar] what is placed in the world itself goes round with its copy: a rope's end, a pump's hose
+                    foreach (var end in (world.Ropes ?? new List<WorldRope>()).Skip(ropes).SelectMany(r => new[] { r.A, r.B }).Where(e => string.IsNullOrEmpty(e.ObjectId)))
+                    {
+                        var p = turned(i, new Vec3(end.X, end.Y, end.Z));
+                        (end.X, end.Y, end.Z) = (p.X, p.Y, p.Z);
+                    }
+
+                    foreach (var o in world.Objects.Skip(before)) WorldReferences.Move(o, p => turned(i, p));
+                }
+
                 var copies = world.Objects.GetRange(before, world.Objects.Count - before);   // every copy, in the fragment's order (the paste returns only roots)
                 made.AddRange(copies);
                 for (int k = 0; k < fragment.Objects.Count && k < copies.Count; k++)

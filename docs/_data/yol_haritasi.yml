@@ -7308,6 +7308,62 @@ asamalar:
     kanit: 'GrowthTests bu işleri N ve 2N boyutunda koşup oranını sınar. Şema düzenleme, devre listesi, damlalar ve cisim ekleme yalnız yakındakilere bakar.'
     durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
+  - id: b32-kopya-kapak
+    baslik: 'Kopyalanan kapak kendi kutusuna vidalansın'
+    ayrinti: 'Yapıştırma, çoğaltma, desen ve robot yerleştirme bir parçanın gösterdiği öteki parçayı da kopyasıyla yeniliyor: kapak kendi kutusuna vidalı, kanat kendi servosuna bağlı. İpler ve sensörler de kopyalanıyor.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b33-toprak-izgara
+    baslik: 'Kazılan toprak zeminin ızgarasından bağımsız'
+    ayrinti: 'Aynı bıçak 10 mm ızgarada 21 cm³, 500 mm ızgarada 1438 cm³ kazıyor ve topaklar aynı noktada doğuyor; uçak çimde 20 kat yavaşlıyor. Kazı izin kendi alanıyla sınırlansın, topaklar yan yana çıksın, deney birkaç ızgarada sınansın.'
+    alan: Fizik
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b34-montaj-surukleme
+    baslik: 'Bağlı parçalar takılmadan sürüklensin'
+    ayrinti: 'Her fare hareketinde bütün montajın serbestlikleri yeniden hesaplanıyor: 40 parçada 0,6 s, 60 parçada 3,8 s. Denemede bu hesap 21–77 kat hızlandı. Çelişki açıklaması arka planda yapılsın.'
+    alan: Performans
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b35-yol-onizleme
+    baslik: 'PCB yol önizlemesi kapalı hedefte beklemesin'
+    ayrinti: 'İmleç başka bir netin üstündeyken arama sonuna kadar sürüyor: ortanca 33–338 ms, en çok 1,1 s. Kapalı hedefte en yakın boş nokta aransın.'
+    alan: Performans
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b36-eskiz-surukleme
+    baslik: 'Eskiz sürüklerken yalnız gerekeni çözsün'
+    ayrinti: '160 çizgide fare hareketi başına 68 ms, 320 çizgide 0,5 s. Gereksiz kısıt araması sürüklerken atlansın, türevler yalnız ilgili noktalar için hesaplansın.'
+    alan: Performans
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b37-geri-alma-bellek
+    baslik: 'Geri alma geçmişi az yer tutsun'
+    ayrinti: 'Dolgulu 400 parçalık kartta 100 adım 366 MB ve her adımda proje iki kez yazıya çevriliyor. Bakır dolgusu geçmişe yazılmasın, yazı bir kez üretilsin.'
+    alan: Performans
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b38-cizim-tekrar
+    baslik: 'Şema ve kart çizimi sonucu saklasın'
+    ayrinti: '800 parçalı şemada boşta uç araması her çizimde 47–64 ms; noktalar bir kez toplanınca 0,9 ms. Bağlanmamış ağ çizgileri de yalnız kart değişince hesaplansın.'
+    alan: Performans
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b39-kucuk-kareler
+    baslik: 'Seyrek AC analizi ve kalan küçük kareler'
+    ayrinti: 'AC analizi 800 düğümde 0,3–0,4 s; seyrek çözücü kullanılsın. Yumuşak taşıma, nokta birleştirme, FBD ve kart karşılaştırma büyüme testine eklensin.'
+    alan: Performans
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'
     ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'

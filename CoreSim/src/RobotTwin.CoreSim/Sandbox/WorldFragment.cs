@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -10,8 +12,10 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [clipboard] A piece of a world to copy, cut, paste or duplicate, as Unity's hierarchy does with an object and its
     /// children: the chosen objects with everything mounted on them, the joints among them (a joint to something left out
-    /// is dropped: the copy stands free), the cables whose both ends are inside, and the mates and couplings that only
-    /// involve them. Pasting gives every object, joint and cable a new id and a unique name, and moves it by an offset.
+    /// is dropped: the copy stands free), the cables whose both ends are inside, and the mates, couplings, ropes and sensors that
+    /// only involve them. Pasting gives every object, joint and cable a new id and a unique name, points what they say of each
+    /// other at the copies (WorldReferences), and moves it by an offset. Into another world it brings the boards' designs, the
+    /// parts and the materials that are the first world's own.
     /// </summary>
     public sealed class WorldFragment
     {
@@ -23,6 +27,19 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[yuk-cizelgesi] What the timeline puts on its parts.</summary>
         public List<TimedLoad> Loads { get; set; } = new List<TimedLoad>();
+
+        /// <summary>[kopya-baglar] The ropes tied to its parts alone, and the sensors asked for on them.</summary>
+        public List<WorldRope> Ropes { get; set; } = new List<WorldRope>();
+        public List<JsonObject> Sensors { get; set; } = new List<JsonObject>();
+
+        /// <summary>The robots that are in it whole: a copy is a robot of its own from the same project. A part of one is the world's own.</summary>
+        public List<WorldRobot> Robots { get; set; } = new List<WorldRobot>();
+
+        /// <summary>What its objects need of the world they come from.</summary>
+        [JsonIgnore]
+        public List<WorldDesign> Designs { get; } = new List<WorldDesign>();
+        public List<CustomPart> Parts { get; set; } = new List<CustomPart>();
+        public List<Analysis.Fem.ProjectMaterial> Materials { get; set; } = new List<Analysis.Fem.ProjectMaterial>();
 
         public bool IsEmpty => Objects.Count == 0;
 
@@ -57,6 +74,23 @@ namespace RobotTwin.CoreSim.Sandbox
             if (world.Couplings != null)
                 f.Couplings.AddRange(world.Couplings.Where(c => jointIds.Contains(c.JointA) && jointIds.Contains(c.JointB)).Select(Copy));
             if (world.Loads != null) f.Loads.AddRange(world.Loads.Where(l => l.OfJoint ? jointIds.Contains(l.Target) : set.Contains(l.Target)).Select(l => l.Clone()));
+            if (world.Ropes != null) f.Ropes.AddRange(world.Ropes.Where(r => WorldReferences.Among(r, set.Contains)).Select(r => r.Clone()));
+            foreach (var asked in world.Sensors ?? new List<JsonObject>())
+            {
+                // a sensor names its part by the id or by the name
+                string? on = (string?)asked["object"];
+                var o = on == null ? null : order.FirstOrDefault(x => string.Equals(x.Id, on, StringComparison.OrdinalIgnoreCase)) ?? order.FirstOrDefault(x => x.Name == on);
+                if (o == null) continue;
+                var s = (JsonObject)asked.DeepClone();
+                s["object"] = o.Id;
+                f.Sensors.Add(s);
+            }
+
+            foreach (var r in WorldRobots.Of(world))
+                if (WorldRobots.ObjectsOf(world, r.Id) is { Count: > 0 } whole && whole.All(o => set.Contains(o.Id))) f.Robots.Add(Copy(r));
+            f.Designs.AddRange(order.Select(o => world.FindDesign(o.DesignId)).OfType<WorldDesign>().Distinct());
+            f.Parts.AddRange(world.Parts.Where(p => order.Any(o => string.Equals(o.PartId, p.Id, StringComparison.OrdinalIgnoreCase))));
+            if (world.Materials != null) f.Materials.AddRange(world.Materials.Where(m => order.Any(o => string.Equals(o.Material, m.Name, StringComparison.OrdinalIgnoreCase))));
             return f;
         }
 
@@ -81,6 +115,15 @@ namespace RobotTwin.CoreSim.Sandbox
         public List<WorldObject> PasteInto(WorldDocument world, Vec3 offset)
         {
             using var names = world.BeginAdding();
+            foreach (var part in Parts)
+                if (world.Parts.All(p => !string.Equals(p.Id, part.Id, StringComparison.OrdinalIgnoreCase))) world.Parts.Add(part);
+            var materials = Materials.Where(m => world.Materials == null || world.Materials.All(x => !string.Equals(x.Name, m.Name, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (materials.Count > 0) world.Materials = (world.Materials ?? new List<Analysis.Fem.ProjectMaterial>()).Concat(materials.Select(Copy)).ToList();
+            var designs = Designs.ToDictionary(d => d.Id, d => DesignIn(world, d), StringComparer.OrdinalIgnoreCase);
+            var robots = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in Robots) robots[r.Id] = WorldRobots.AddCopy(world, r, offset);
+            string? RobotOf(string? id) => id != null && robots.TryGetValue(id, out var copy) ? copy : null;
+
             var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var made = new List<WorldObject>();
             foreach (var src in Objects)
@@ -91,22 +134,31 @@ namespace RobotTwin.CoreSim.Sandbox
                 o.Pose.X += offset.X;
                 o.Pose.Y += offset.Y;
                 o.Pose.Z += offset.Z;
+                o.Robot = RobotOf(src.Robot);
+                if (o.Robot == null) (o.RobotPart, o.RobotBase) = (null, null);
+                if (o.DesignId != null && designs.TryGetValue(o.DesignId, out var design)) o.DesignId = design;
                 ids[src.Id] = o.Id;
                 world.Objects.Add(o);
                 made.Add(o);
             }
 
-            // [constraints] a constraint whose source was copied too points at the source's copy
-            foreach (var o in made)
-                foreach (var key in WorldConstraints.Keys)
-                    foreach (var k in new[] { key, key + WorldComponents.OffSuffix })
-                        if (o.Parameters.TryGetValue(k, out var src) && ids.TryGetValue(src, out var copy)) o.Parameters[k] = copy;
+            var renamed = Named(Objects, made);
+            WorldReferences.RenewGroups(world, made);
+
+            // [kopya-baglar] a lid, a servo's rudder, a constraint whose other part was copied too points at that part's copy
+            for (int i = 0; i < made.Count; i++)
+            {
+                WorldReferences.Renew(made[i], ids, renamed);
+                WorldReferences.Move(made[i], p => p + offset);
+                if (made[i].Robot != null) WorldRobots.KeepBase(made[i], Objects[i], ids);
+            }
 
             var jointIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var src in Joints)
             {
                 var j = Copy(src);
                 j.Id = world.NextId("J");
+                j.Robot = RobotOf(src.Robot);
                 jointIds[src.Id] = j.Id;
                 j.ObjectA = ids[src.ObjectA];
                 if (!string.IsNullOrEmpty(src.ObjectB)) j.ObjectB = ids[src.ObjectB!];
@@ -120,10 +172,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 world.Joints.Add(j);
             }
 
+            foreach (var j in world.Joints.Skip(world.Joints.Count - Joints.Count))
+                if (j.MimicOf != null && jointIds.TryGetValue(j.MimicOf, out var lead)) j.MimicOf = lead;   // [urdf] a gripper's second finger follows its own first
+
             foreach (var src in Cables)
             {
                 var c = Copy(src);
                 c.Id = world.NextId("C");
+                c.Robot = RobotOf(src.Robot);
                 c.A.ObjectId = ids[src.A.ObjectId];
                 c.B.ObjectId = ids[src.B.ObjectId];
                 world.Cables.Add(c);
@@ -139,6 +195,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var m = src.Clone();
                     while (used.Contains("MT" + n)) n++;
                     m.Id = "MT" + n;
+                    m.Robot = RobotOf(src.Robot);
                     used.Add(m.Id);
                     m.A.Object = ids[src.A.Object];
                     m.B.Object = ids[src.B.Object];
@@ -174,8 +231,45 @@ namespace RobotTwin.CoreSim.Sandbox
                 (world.Loads ??= new List<TimedLoad>()).Add(l);
             }
 
+            foreach (var src in Ropes)
+            {
+                if (WorldReferences.Renew(src, ids, p => p + offset) is not { } r) continue;
+                r.Id = world.NextId("R");
+                r.Name = FreeNames.First(src.Name, " ", null, world.Ropes ?? new List<WorldRope>(), x => x.Name);
+                r.Robot = RobotOf(src.Robot);
+                (world.Ropes ??= new List<WorldRope>()).Add(r);
+            }
+
+            foreach (var src in Sensors)
+            {
+                if ((string?)src["object"] is not { } on || !ids.TryGetValue(on, out var copy)) continue;
+                var s = (JsonObject)src.DeepClone();
+                s["object"] = copy;
+                if ((string?)s["name"] is { Length: > 0 } name) s["name"] = FreeNames.First(name, " ", null, world.Sensors ?? new List<JsonObject>(), x => (string?)x["name"] ?? string.Empty);
+                (world.Sensors ??= new List<JsonObject>()).Add(s);
+            }
+
             var mounted = new HashSet<string>(Joints.Where(j => !string.IsNullOrEmpty(j.ObjectB)).Select(j => ids[j.ObjectA]), StringComparer.OrdinalIgnoreCase);
             return made.Where(o => !mounted.Contains(o.Id)).ToList();
+        }
+
+        /// <summary>The copied objects' new names by their old ones.</summary>
+        internal static Dictionary<string, string> Named(IReadOnlyList<WorldObject> from, IReadOnlyList<WorldObject> to)
+        {
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < from.Count; i++)
+                if (from[i].Name.Length > 0) names.TryAdd(from[i].Name, to[i].Name);
+            return names;
+        }
+
+        /// <summary>The design's id in a world: its own when it is there already (also after an undo, which keeps its name and file), else brought in.</summary>
+        private static string DesignIn(WorldDocument world, WorldDesign design)
+        {
+            bool Same(WorldDesign d) => ReferenceEquals(d.Package, design.Package) || (d.Id == design.Id && d.Name == design.Name && d.SourcePath == design.SourcePath);
+            if (world.Designs.FirstOrDefault(Same) is { } here) return here.Id;
+            var brought = new WorldDesign { Id = world.NextId("D"), Name = design.Name, SourcePath = design.SourcePath, Package = design.Package };
+            world.Designs.Add(brought);
+            return brought.Id;
         }
 
         /// <summary>Removes the chosen objects and everything mounted on them (a cut, a delete with the children).</summary>

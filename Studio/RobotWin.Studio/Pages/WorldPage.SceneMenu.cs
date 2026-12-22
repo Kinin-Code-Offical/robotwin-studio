@@ -255,7 +255,7 @@ namespace RobotWin.Studio.Pages
             System.Collections.Generic.List<WorldObject> roots = new System.Collections.Generic.List<WorldObject>();
             Edit(Shell.Lang.T($"Yapıştırıldı: {string.Join(", ", fragment.Objects.Select(x => x.Name))}"), () =>
             {
-                roots = WorldFragment.FromJson(fragment.ToJson())!.PasteInto(world, offset);
+                roots = fragment.PasteInto(world, offset);
                 if (host == null) return;
                 foreach (var r in roots)
                     world.Joints.Add(new WorldJoint { Id = world.NextId("J"), ObjectA = r.Id, ObjectB = host.Id, Kind = WorldJointKind.Fixed });
