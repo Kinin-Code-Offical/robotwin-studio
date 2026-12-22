@@ -173,6 +173,28 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotEqual("ivme", (string)w.Sensors[1]["name"]!);
         }
 
+        /// <summary>A load that waits for a joint to break waits in the copy for the copy's own joint: the ids of the parts alone were renewed.</summary>
+        [Fact]
+        public void ACopiedLoadWaitsForItsOwnJointToBreak()
+        {
+            var w = new WorldDocument();
+            var shelf = w.AddBody("box", 0.2, 0.2, 0.02, new WorldPose { Z = 1 }, "PLA");
+            var hook = w.AddBody("box", 0.02, 0.02, 0.05, new WorldPose { Z = 0.96 }, "PLA");
+            var pin = new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Hinge, ObjectA = hook.Id, ObjectB = shelf.Id };
+            w.Joints.Add(pin);
+            w.Loads = new List<TimedLoad>
+            {
+                new TimedLoad { Id = w.NextId("L"), Target = shelf.Id, Z = 5, When = new LoadTrigger { Event = LoadEvent.Break, Of = pin.Id } },
+                new TimedLoad { Id = w.NextId("L"), Target = shelf.Id, Z = 5, When = new LoadTrigger { Event = LoadEvent.Break, Of = hook.Id } }
+            };
+
+            WorldFragment.FromJson(WorldFragment.Take(w, new[] { shelf.Id, hook.Id }).ToJson())!.PasteInto(w, new Vec3(0, 3, 0));
+            Assert.Equal(4, w.Loads.Count);
+            Assert.Equal(w.Joints[1].Id, w.Loads[2].When!.Of);
+            Assert.Equal(w.Objects[3].Id, w.Loads[3].When!.Of);
+            Assert.Equal(pin.Id, w.Loads[0].When!.Of);
+        }
+
         [Fact]
         public void ACopiedGroupIsAGroupOfItsOwn()
         {

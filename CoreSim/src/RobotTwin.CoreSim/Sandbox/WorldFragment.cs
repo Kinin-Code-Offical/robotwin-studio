@@ -227,7 +227,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var l = src.Clone();
                 l.Id = world.NextId("L");
                 l.Target = src.OfJoint ? jointIds[src.Target] : ids[src.Target];
-                l.When?.Rename(id => ids.TryGetValue(id, out var copy) ? copy : null);   // [yuk-tetik]
+                l.When?.Rename(id => ids.TryGetValue(id, out var copy) || jointIds.TryGetValue(id, out copy) ? copy : null);   // [yuk-tetik] a part, or the joint it waits for to break
                 (world.Loads ??= new List<TimedLoad>()).Add(l);
             }
 
