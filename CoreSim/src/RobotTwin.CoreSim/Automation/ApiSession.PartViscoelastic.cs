@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartViscoelasticMethods()
         {
-            Add("part.viscoelastic", "{object?, fixed? | fixtures: [{faces, axes?=xyz, move?[x,y,z] mm}], supports?: [{faces, stiffness N/mm³, axis?}], load & force[x,y,z] N | loads: [as part.stress], gravity?=false, material? (its Poisson's ratio), element_size?, prony: {e_inf_mpa, arms: [[e_mpa, tau_s]…]}, seconds | hours, frames?=20, probe?[x,y,z] mm} → {times s, probe mm, displacement mm, compliance 1/MPa, relaxation MPa, instant_mpa, long_term_mpa, notes}", p =>
+            Add("part.viscoelastic", "{object?, fixed?: string or array (a side: \"-x\", \"+y\" …; or its faces' numbers) | fixtures: [{faces: string or array, axes?=xyz, move?[x,y,z] mm}], supports?: [{faces: string or array, stiffness N/mm³, axis?}], load: string or array & force[x,y,z] N | loads: [as part.stress], gravity?=false, material?: name (its Poisson's ratio), element_size?, prony: {e_inf_mpa, arms: [[e_mpa, tau_s]…]}, seconds | hours, frames: integer = 20, probe?[x,y,z] mm} → {times s, probe mm, displacement mm, compliance 1/MPa, relaxation MPa, instant_mpa, long_term_mpa, notes}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)

@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddExperimentDiffMethods()
         {
-            Add("experiment.diff", "{a (a run id), b (a run id), run_a=1, run_b=1, at: {time} | {event: code} | {cycle: n, object, by?: turn|scan}, quantity: position|speed|temperature|stress|geometry = position, object? (stress, geometry: the part), width=320, height=240, view?=iso, palette?=heat} → {a{time, run}, b{time, run}, objects[{object, name, position_m, speed_m_s, temperature_c}], largest{object, value}, part?{object, unit, max, a{frame_time, nodes}, b{frame_time, nodes}}, picture{width, height, data (rgb8), png, scale{min, max, unit}}} — two experiments' runs compared at the same moment, event or cycle, the difference drawn on the first one's scene (inside the part for stress and geometry)", ExperimentDiff);
+            Add("experiment.diff", "{a (a run id), b (a run id), run_a=1, run_b=1, at: {time} | {event: code} | {cycle: integer, object, by?: turn|scan}, quantity: position|speed|temperature|stress|geometry = position, object? (stress, geometry: the part), width=320, height=240, view?=iso, palette?=heat} → {a{time, run}, b{time, run}, objects[{object, name, position_m, speed_m_s, temperature_c}], largest{object, value}, part?{object, unit, max, a{frame_time, nodes}, b{frame_time, nodes}}, picture{width, height, data (rgb8), png, scale{min, max, unit}}} — two experiments' runs compared at the same moment, event or cycle, the difference drawn on the first one's scene (inside the part for stress and geometry)", ExperimentDiff);
         }
 
         private JsonNode ExperimentDiff(JsonObject? p)

@@ -12,8 +12,44 @@ namespace RobotTwin.CoreSim.Automation
         public bool Optional { get; set; }
         public string? Default { get; set; }
 
-        /// <summary>number, integer, string, boolean, array, object, or null when the signature does not say.</summary>
+        /// <summary>number, integer, string, boolean, array, object, or null when it may be of more than one.</summary>
         public string? Type { get; set; }
+
+        /// <summary>
+        /// [api-tur] The kinds it may be of, one or more ("bool | [id]", "string or array"); none when its signature tells a part of them only,
+        /// or nothing.
+        /// </summary>
+        public IReadOnlyList<string> Kinds => Type != null ? new[] { Type } : _vague ? Array.Empty<string>() : (IReadOnlyList<string>)_kinds;
+
+        private readonly List<string> _kinds = new List<string>();
+        private bool _vague;
+
+        /// <summary>It may be of this kind too: of no one type from the second one on.</summary>
+        internal void MayBe(string kind)
+        {
+            if (Type == null && _kinds.Count == 0) _vague = true;   // what stood before told no kind
+            if (kind == Type || _kinds.Contains(kind)) return;
+            if (Type != null) _kinds.Add(Type);
+            _kinds.Add(kind);
+            Type = null;
+        }
+
+        /// <summary>The kinds words of a signature stand for: "number", "string or array"; null for words that tell none.</summary>
+        internal static List<string>? KindsOf(string words)
+        {
+            var kinds = words.Split(new[] { " or " }, StringSplitOptions.None).Select(x => KindOf(x.Trim())).ToList();
+            return kinds.Contains(null) ? null : kinds.Select(k => k!).Distinct().ToList();
+        }
+
+        /// <summary>[api-tur] Its signature only names it: its type is the one the name usually stands for (<see cref="ApiParamKinds"/>).</summary>
+        public bool Usual { get; private set; }
+
+        /// <summary>The type its name usually stands for when nothing is told of it, and a whole number's when its default does not show it.</summary>
+        internal void Settle()
+        {
+            if (Type == null && OneOf.Count == 0 && _kinds.Count == 0 && !_untold && ApiParamKinds.Of(Name) is { } usual) (Type, Usual) = (usual, true);
+            else if (Type == "number" && Default != null && !Worded && ApiParamKinds.Of(Name) == "integer" && OneOf.Append(Default).All(x => IsNumber(x, out double v) && v == Math.Floor(v))) Type = "integer";
+        }
 
         public List<string> OneOf { get; } = new List<string>();
 
@@ -64,7 +100,9 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Type == other.Type && OneOf.Count > 0 && other.OneOf.Count > 0) OneOf.AddRange(other.OneOf.Where(x => !OneOf.Contains(x)));
             else OneOf.Clear();
-            if (Type != other.Type) Type = null;
+            if (Kinds.Count == 0 || other.Kinds.Count == 0) (Type, _vague) = (null, true);
+            else
+                foreach (string kind in other.Kinds) MayBe(kind);
         }
 
         /// <summary>[api-imza] Its value is told in words after a colon ("side?: top|bottom"): the words after a "|" are its choices, not names.</summary>
@@ -77,10 +115,13 @@ namespace RobotTwin.CoreSim.Automation
         internal void Choice(string value)
         {
             if (OneOf.Count == 0 && Default != null) OneOf.Add(Default);
+            if (Type == null && _kinds.Count == 0 && OneOf.Count == 0 && !Worded) Type = ApiParamKinds.Of(Name);   // "a | [a]": what its name stands for, or a list
+            bool literal = value.Length > 1 && value[0] == '"' && value[value.Length - 1] == '"';   // a value that is also a kind's name: "boolean"
+            if (literal) value = value.Substring(1, value.Length - 2);
             if (!OneOf.Contains(value)) OneOf.Add(value);
-            string? kind = value.StartsWith("[", StringComparison.Ordinal) ? "array" : value.StartsWith("{", StringComparison.Ordinal) ? "object"
+            string? kind = literal ? "string" : value.StartsWith("[", StringComparison.Ordinal) ? "array" : value.StartsWith("{", StringComparison.Ordinal) ? "object"
                 : KindOf(value) ?? (IsNumber(value, out _) ? Type is "integer" ? "integer" : "number" : "string");
-            if (kind != Type) Type = null;
+            MayBe(kind);
             Shape(value);
         }
 
@@ -88,6 +129,7 @@ namespace RobotTwin.CoreSim.Automation
         internal static string? KindOf(string word) => word switch
         {
             "number" => "number", "integer" => "integer", "bool" or "boolean" or "true" or "false" => "boolean",
+            "array" => "array",
             "string" or "text" or "name" or "path" or "id" or "object" or "part" or "formula" => "string",
             _ => null
         };
@@ -224,7 +266,11 @@ namespace RobotTwin.CoreSim.Automation
                                 p.Default = DefaultOf(v.Substring(eq));
                             }
 
-                            if (ApiParam.KindOf(choice) is { } kind) p.Type = kind;
+                            if (ApiParam.KindsOf(choice) is { } kinds)
+                            {
+                                p.Type = kinds[0];
+                                foreach (string kind in kinds.Skip(1)) p.MayBe(kind);
+                            }
                             else if (choice.StartsWith("\"", StringComparison.Ordinal)
                                      || choice.Length > 0 && choice.All(ch => char.IsLetterOrDigit(ch) || ch == '_' || ch == '-' || ch == '+'))   // a quoted one is an example, not one of a list
                             {
@@ -233,6 +279,7 @@ namespace RobotTwin.CoreSim.Automation
                             }
                         }
                     }
+                    else if (rest.Length > 0) p.Type = "number";   // [api-tur] a unit or a range: "preload N", "exploded? 0…1"
 
                     named.Add((p, group));
                 }
@@ -245,6 +292,7 @@ namespace RobotTwin.CoreSim.Automation
                     p.Instead.AddRange(others);
                 }
 
+                foreach (var (p, _) in named) p.Settle();
                 s.Params.AddRange(named.Select(x => x.Param));
             }
 
@@ -328,7 +376,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var p in Params)
             {
                 var o = new JsonObject { ["description"] = p.Text };
-                if (p.Type != null) o["type"] = p.Type;
+                if (p.Kinds.Count > 0) o["type"] = p.Kinds.Count == 1 ? (JsonNode)p.Kinds[0] : new JsonArray(p.Kinds.Select(k => (JsonNode)k).ToArray());
                 if (p.Values() is { } values) o["enum"] = values;
                 if (p.Default != null)
                     o["default"] = p.Type == "boolean" ? p.Default == "true" : p.Type is "number" or "integer" && ApiParam.IsNumber(p.Default, out double number) ? number : (JsonNode)p.Default;

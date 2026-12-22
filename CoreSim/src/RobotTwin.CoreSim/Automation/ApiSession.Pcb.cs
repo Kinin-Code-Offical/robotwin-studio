@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPcbMethods()
         {
-            Add("pcb.layout", "{width?, height?, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts", p =>
+            Add("pcb.layout", "{width? mm, height? mm, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts", p =>
             {
                 var sch = Draft.Schematic;
                 bool fresh = sch.Board == null;

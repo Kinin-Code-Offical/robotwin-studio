@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddGpuBatchMethods()
         {
-            Add("experiment.gpu_batch", "{boxes: [{name?, size [x,y,z] m, mass kg, friction?=0.5, fixed?=false, position [x,y,z] m, turn? [w,x,y,z], velocity? [x,y,z] m/s, spin? [x,y,z] rad/s}], runs=1000 (≤ 1 000 000), seconds | steps, step?=1/60 s, substeps?=8, passes?=4, gravity?=9.80665, vary?: {position_m (σ), velocity_m_s (σ), turn_deg (σ, about a random axis), friction (± share)}, seed?=1, device?: auto|cpu|gpu, ends?=false (every run's end, ≤ 20000 runs)} → {device, runs, steps, seconds, runs_per_s, boxes: [{name, mean [x,y,z], spread [x,y,z], lowest, highest, moving}], ends?: [[[x,y,z,qw,qx,qy,qz]…]…]}", GpuBatch);
+            Add("experiment.gpu_batch", "{boxes: [{name?, size [x,y,z] m, mass kg, friction?=0.5, fixed?=false, position [x,y,z] m, turn? [w,x,y,z], velocity? [x,y,z] m/s, spin? [x,y,z] rad/s}], runs=1000 (≤ 1 000 000), seconds | steps, step?=1/60 s, substeps?=8, passes: integer = 4, gravity?=9.80665, vary?: {position_m (σ), velocity_m_s (σ), turn_deg (σ, about a random axis), friction (± share)}, seed?=1, device?: auto|cpu|gpu, ends?=false (every run's end, ≤ 20000 runs)} → {device, runs, steps, seconds, runs_per_s, boxes: [{name, mean [x,y,z], spread [x,y,z], lowest, highest, moving}], ends?: [[[x,y,z,qw,qx,qy,qz]…]…]}", GpuBatch);
         }
 
         private static double Normal(Random r)

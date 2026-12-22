@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddTwinMethods()
         {
             Add("twin.shadow", "{object (the robot, or one of its parts), url? (rosbridge, ws://host:9090; without it the messages come by twin.feed), timeout_s=10 (the connection's), joints_topic=/joint_states, pose_topic? (PoseStamped, or Odometry when the name has odom), threshold_rad=0.05, threshold_m=0.05} → twin.status — the real robot's joint states and base pose pose a see-through copy of the world's robot (no physics, it touches nothing); render.frame draws it with shadow: true; a parting past the thresholds is the event twin_diverged, twin_back when they meet again (errors: connect_failed, not_found)", TwinStart);
-            Add("twin.feed", "{message (a sensor_msgs/JointState, or a pose message), topic?=the joints topic} → twin.status — a message from the real robot given directly (a recording, or a robot without ROS)", TwinFeed);
+            Add("twin.feed", "{message: {…} (a sensor_msgs/JointState, or a pose message), topic?=the joints topic} → twin.status — a message from the real robot given directly (a recording, or a robot without ROS)", TwinFeed);
             Add("twin.status", "{} → {robot, source, connected, joints_topic, pose_topic, messages, joints[{name, kind, real, sim, diff}], pose_diff_m, age_ms, diverged, threshold_rad, threshold_m, unknown[]} — the real robot beside the simulated one", _ => (Twin ?? throw NoTwin()).Status());
             Add("twin.stop", "{} → {stopped} — the shadow ends and its ROS link closes", _ => new JsonObject { ["stopped"] = StopTwin() });
         }

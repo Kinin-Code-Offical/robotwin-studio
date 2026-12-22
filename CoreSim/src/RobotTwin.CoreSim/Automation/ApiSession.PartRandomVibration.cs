@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartRandomVibrationMethods()
         {
-            Add("part.random_vibration", "{object?, fixed, psd: [[hz, g2_per_hz]…], axis: x|y|z|[x,y,z], material?, modes?=20, damping?=0.02, element_size?, field?: rms|life} → {grms, frequencies Hz, mass_shares, rms_mpa, sigma3_mpa, life_h, worst{point mm, life_h, rms_mpa}, highest{point mm, rms_mpa}, material, notes, field?{name, nodes mm, values}}", p =>
+            Add("part.random_vibration", "{object?, fixed: string or array (a side: \"-x\", \"+y\" …; or its faces' numbers), psd: [[hz, g2_per_hz]…], axis: x|y|z|[x,y,z], material?: name, modes?=20, damping?=0.02, element_size?, field?: rms|life} → {grms, frequencies Hz, mass_shares, rms_mpa, sigma3_mpa, life_h, worst{point mm, life_h, rms_mpa}, highest{point mm, rms_mpa}, material, notes, field?{name, nodes mm, values}}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)

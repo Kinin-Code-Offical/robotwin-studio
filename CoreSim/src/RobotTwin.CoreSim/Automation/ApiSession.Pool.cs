@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddPoolMethods()
         {
-            Add("experiment.start", "{spec (as experiment.run), budget?: {cores, memory_mb, seconds}, cache?=false, checkpoint?: path, resume?: path} → {experiment_id, total, state, resumed} — an experiment in the background: experiment.status follows it, pause / resume / cancel steer it; cache gives a run done before with the same world, definition, levels and seed again; checkpoint writes each run as it ends, resume skips the runs a checkpoint has", ExperimentStart);
+            Add("experiment.start", "{spec: {…} (as experiment.run), budget?: {cores, memory_mb, seconds}, cache?=false, checkpoint?: path, resume?: path} → {experiment_id, total, state, resumed} — an experiment in the background: experiment.status follows it, pause / resume / cancel steer it; cache gives a run done before with the same world, definition, levels and seed again; checkpoint writes each run as it ends, resume skips the runs a checkpoint has", ExperimentStart);
             Add("experiment.status", "{experiment_id?, wait_s? (waits up to so long for its end)} → {experiment_id, state: running|paused|done|cancelled|failed|over_budget, done, total, passed, failed, elapsed_s, eta_s, result?} | [every background experiment] (no id)", ExperimentStatus);
             Add("experiment.pause", "{experiment_id} → status — no new run starts until resumed", p => Steer(p, e => e.Control.Pause(), "paused"));
             Add("experiment.resume", "{experiment_id} → status", p => Steer(p, e => e.Control.Resume(), "running"));
@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Automation
                 e.Cancel.Cancel();
                 e.Control.Resume();
             }, "cancelled"));
-            Add("experiment.estimate", "{spec} → {runs, seconds_per_run, cores, estimate_s, memory_mb_per_run} — how long an experiment will take, from one run of it", ExperimentEstimate);
+            Add("experiment.estimate", "{spec: {…} (as experiment.run)} → {runs, seconds_per_run, cores, estimate_s, memory_mb_per_run} — how long an experiment will take, from one run of it", ExperimentEstimate);
         }
 
         private JsonNode ExperimentStart(JsonObject? p)

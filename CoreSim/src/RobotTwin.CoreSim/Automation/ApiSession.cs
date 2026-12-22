@@ -351,7 +351,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void Register()
         {
-            Add("hello", "{token?, schema_version?} → {name, version, commit, protocol, api_version, schema_version, backend, runtime, platform, loaded, examples[], sensor_types[]}", p =>
+            Add("hello", "{token?: text, schema_version?} → {name, version, commit, protocol, api_version, schema_version, backend, runtime, platform, loaded, examples[], sensor_types[]}", p =>
             {
                 var o = new JsonObject
                 {
@@ -439,7 +439,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?, isolate_scripts?, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -449,7 +449,7 @@ namespace RobotTwin.CoreSim.Automation
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 return R.Describe();
             });
-            Add("world.reset", "{seed?, randomize?: {position=0.02 m, yaw_deg=5, mass=0 (0.2: 20 % to either side), friction=0, sensor_noise=0, action_latency_ms? (a number, or [least, most])}, observe?[]} → {time, seed, randomized?, observation}", Reset);
+            Add("world.reset", "{seed?, randomize?: {position=0.02 m, yaw_deg=5, mass=0 (0.2: 20 % to either side), friction=0, sensor_noise=0, action_latency_ms?: number | [least, most]}, observe?[]} → {time, seed, randomized?, observation}", Reset);
             Add("world.describe", "→ {title, kind, description, environment, objects[], joints[], couplings[], mechanism, cables[], boards[], actuators[], sensors[]}", p => R.Describe());
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
@@ -535,7 +535,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- stepping
             Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, state_time, rtf, observation, ...}", Step);
             Add("sim.status", "→ the time, the real-time factor, the faults", p => R.Status());
-            Add("sim.mode", "{mode?: fast|accurate, side_by_side?, ropes_beside?} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies beside the circuit; ropes_beside: the cables' ropes alone beside it", SimMode);
+            Add("sim.mode", "{mode?: fast|accurate, side_by_side?: bool, ropes_beside?: bool} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies beside the circuit; ropes_beside: the cables' ropes alone beside it", SimMode);
             Add("sim.cancel", "→ bool — stops the running step after its current slice (from another connection)", p => Cancel());
             Add("events.codes", "→ [{code, description}] — the events' lasting codes", p =>
                 new JsonArray(EventCodes.Descriptions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (JsonNode)new JsonObject { ["code"] = kv.Key, ["description"] = kv.Value }).ToArray()));
@@ -574,7 +574,7 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("machine.get", "{id} → {key: value} — the machine's state now (pressure bar, position m, flow L/min …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
             // [d9-6] a world's button, switch or emergency stop worked by hand, as a click in the world does (and kept so)
-            Add("switch.set", "{id, closed} → {id, closed} — a button, switch or emergency stop of the world (an emergency stop pressed: closed=false)", p =>
+            Add("switch.set", "{id, closed: bool} → {id, closed} — a button, switch or emergency stop of the world (an emergency stop pressed: closed=false)", p =>
             {
                 var w = WorldOnly("switch.set");
                 string id = ObjectId(J.ReqStr(p, "id"));
@@ -764,7 +764,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["id"] = m.Object.Id, ["name"] = m.Object.Name, ["running"] = m.Running, ["fault"] = PlcFault(m)
             }).ToArray()));
             Add("plc.get", "{id} → {running, fault, scans, scan_us, clock_ms, inputs[], outputs[], variables{}, step?}", p => Plc(PlcFor(J.ReqStr(p, "id"))));
-            Add("plc.set", "{id, name, value} — writes a variable as the HMI does (held until the program changes it) → plc.get", p =>
+            Add("plc.set", "{id, name, value: number | bool | text} — writes a variable as the HMI does (held until the program changes it) → plc.get", p =>
             {
                 var m = PlcFor(J.ReqStr(p, "id"));
                 string name = J.ReqStr(p, "name");
@@ -813,7 +813,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 return o;
             });
-            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y] | rotation?[x,y,z,w], temporary?, params?{}, ...params (" + SensorRegistry.SettingsText() + ")} → {name, type, object, offset, rotation, params}", p => AddSensor(R, p));
+            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y] | rotation?[x,y,z,w], temporary?: bool, params?{}, ...params (" + SensorRegistry.SettingsText() + ")} → {name, type, object, offset, rotation, params}", p => AddSensor(R, p));
             Add("sensor.remove", "{name} → bool", p => R.Sensors.Remove(J.ReqStr(p, "name")));
 
             // ---------------------------------------------------------------- actuators
@@ -831,7 +831,7 @@ namespace RobotTwin.CoreSim.Automation
                 return R.ReadPin(J.Str(p, "board"), J.ReqStr(p, "pin"));
             });
             Add("pin.read", "{board?, pin} → {voltage, level, mode, pwm_duty}", p => R.ReadPin(J.Str(p, "board"), J.ReqStr(p, "pin")));
-            Add("drive.differential", "{v (m/s), w=0 (rad/s), left?[], right?[], base? (the body they carry), wheel_radius?, track?, mode?: speed|voltage, max_speed?, max_torque?, supply? (V)}", p =>
+            Add("drive.differential", "{v: number (m/s), w=0 (rad/s), left?[], right?[], base? (the body they carry), wheel_radius?, track?, mode?: speed|voltage, max_speed?, max_torque?, supply? (V)}", p =>
                 R.DriveDifferential(J.ReqNum(p, "v"), J.Num(p, "w", 0), p ?? new JsonObject()));
             Add("drive.stop", "→ true — lets the wheels go", p =>
             {
@@ -900,7 +900,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- circuit
-            Add("circuit.voltage", "{node: a net's name | \"object:pin\"} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
+            Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
             Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → its current, temperature and faults", p =>
                 R.PartState(R is WorldRunner wr ? wr.PartRef(J.ReqStr(p, "ref")) : J.ReqStr(p, "ref")));
             Add("circuit.signals", "{prefix, max=500} → the solver's signals", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, Count(p, "max", 500)));

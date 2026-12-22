@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["current"] = J.Arr(sweep.PartCurrent), ["failed"] = sweep.Failed
                 };
             });
-            Add("circuit.run", "{seed?, firmware?, start?: rest|steady, ambient?, max_step?, rel_tol?, damage?, sensors?[]} → describe — loads the draft as the session's simulation", p =>
+            Add("circuit.run", "{seed?: integer, firmware?: bool, start?: rest|steady, ambient?: number, max_step?: number, rel_tol?: number, damage?: bool, sensors?[]} → describe — loads the draft as the session's simulation", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken
                 // from here on restores this circuit, not the draft as it is later

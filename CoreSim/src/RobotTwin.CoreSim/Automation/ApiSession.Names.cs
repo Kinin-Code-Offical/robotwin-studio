@@ -75,24 +75,27 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private static void CheckValue(ApiParam param, JsonNode value, string at)
         {
-            string? wanted = param.Type switch
+            if (param.Kinds.Count > 0 && param.Kinds.Select(kind => Misfit(param, kind, value)).ToList() is var wanted && wanted.All(x => x != null))
             {
-                "number" or "integer" when !J.TryNumber(value, out _) => "a finite number",
-                "boolean" when !(value is JsonValue b && b.TryGetValue(out bool _)) => "true or false",
-                "object" when !(value is JsonObject) => param.Fields != null ? "{" + string.Join(", ", param.Fields.Params.Select(x => x.Name)) + "}" : "an object",
-                "array" when !(value is JsonArray) && !(value is JsonValue s && s.TryGetValue(out string? _)) => "a list (" + param.Text + ")",
-                "string" when value is JsonObject || value is JsonArray => "a text (" + param.Text + ")",
-                _ => null
-            };
-            if (wanted != null)
-            {
-                var e = ApiException.BadParam(at, "expected " + wanted);
-                e.Expected = new JsonObject { ["type"] = param.Type };
+                var e = ApiException.BadParam(at, "expected " + string.Join(" or ", wanted));
+                e.Expected = new JsonObject { ["type"] = wanted.Count == 1 ? (JsonNode)param.Kinds[0] : new JsonArray(param.Kinds.Select(k => (JsonNode)k).ToArray()) };
                 throw e;
             }
 
             if (param.Fields != null) CheckFields(param, value, at);
         }
+
+        /// <summary>What a parameter of a kind takes, when the value is not that; null when it is.</summary>
+        private static string? Misfit(ApiParam param, string kind, JsonNode value) => kind switch
+        {
+            "number" or "integer" when !J.TryNumber(value, out _) => "a finite number",
+            "integer" when J.TryNumber(value, out double d) && d != Math.Floor(d) => "a whole number",
+            "boolean" when !(value is JsonValue b && b.TryGetValue(out bool _)) => "true or false",
+            "object" when !(value is JsonObject) => param.Fields != null ? "{" + string.Join(", ", param.Fields.Params.Select(x => x.Name)) + "}" : "an object",
+            "array" when !(value is JsonArray) && !(value is JsonValue s && s.TryGetValue(out string? _)) => "a list (" + param.Text + ")",
+            "string" when value is JsonObject || value is JsonArray => "a text (" + param.Text + ")",
+            _ => null
+        };
 
         /// <summary>
         /// [api-ic-ad] The names inside an object a parameter is given, against the fields its signature tells: one that is not among them

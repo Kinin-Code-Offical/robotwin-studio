@@ -125,6 +125,53 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(seen > 150, "only " + seen + " fields read: the source was not understood");
         }
 
+        /// <summary>
+        /// [api-tur] The type each parameter is told with is the one its body reads it as, and none is left without one unless it takes more
+        /// than one: half of them had none. A type that comes from the name alone (ApiParamKinds) has to be seen read so; one read as a
+        /// node, or handed on whole, is said in the signature.
+        /// </summary>
+        [Fact]
+        public void TheTypesAreWhatTheBodiesRead()
+        {
+            var source = new Source(string.Join("\n", Directory.GetFiles(Folder(), "*.cs").OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText)));
+            using var s = new ApiSession();
+            var wrong = new List<string>();
+            int seen = 0;
+            foreach (var (method, help) in ((JsonObject)Ok(s, "methods")).Select(kv => (kv.Key, (string)kv.Value!)))
+            {
+                var with = source.ReadWith(method);
+                void Check(ApiMethodSchema schema, string at)
+                {
+                    foreach (var x in schema.Params)
+                    {
+                        var kinds = with[at + x.Name].Where(r => !r.EndsWith("?", StringComparison.Ordinal) && !r.EndsWith("Has", StringComparison.Ordinal)).Select(KindRead).Distinct().ToList();
+                        if (kinds.Any(k => k != null)) seen++;
+                        // a whole number told where any number is read: a count, refused with a fraction
+                        if (x.Usual ? kinds.Count != 1 || kinds[0] != x.Type : x.Kinds.Count == 0 || kinds.Any(k => k != null && !x.Kinds.Contains(k) && !(k == "number" && x.Kinds.Contains("integer"))))
+                            wrong.Add($"{method}: {at}{x.Name} is told {(x.Kinds.Count == 0 ? "nothing" : string.Join(" or ", x.Kinds))}{(x.Usual ? " by its name" : string.Empty)}, read {(kinds.Count == 0 ? "nowhere seen" : string.Join(" and ", kinds.Select(k => k ?? "as a node")))}");
+                        if (x.Fields != null) Check(x.Fields, at + x.Name + ".");
+                    }
+                }
+
+                Check(ApiSession.SchemaOf(method, help), string.Empty);
+            }
+
+            Assert.True(wrong.Count == 0, wrong.Count + " told as another kind than they are read:\n" + string.Join("\n", wrong));
+            Assert.True(seen > 800, "only " + seen + " readings understood");
+        }
+
+        /// <summary>The kind of value a reader of the bodies takes ("J.Num", "Point"), null for one that takes the node as it is.</summary>
+        private static string? KindRead(string reader) => reader.Substring(reader.LastIndexOf('.') + 1) switch
+        {
+            "Num" or "ReqNum" => "number",
+            "Int" or "Count" => "integer",
+            "Str" or "ReqStr" or "NetName" or "MaterialOf" or "Solids" => "string",
+            "Bool" => "boolean",
+            "StrList" or "Vec" or "Quat" or "Point" or "Points" or "Dir" or "Numbers" or "Three" or "Items" or "Stick" => "array",
+            "Options" => "object",
+            _ => null
+        };
+
         [Fact]
         public void TheSignaturesNameNothingElse()
         {
@@ -150,13 +197,16 @@ namespace RobotTwin.CoreSim.Tests
             JsonObject P(string method, string name) => (JsonObject)Ok(s, "api.schema", "{\"method\":\"" + method + "\"}")["params"]!["properties"]![name]!;
             string Choices(string method, string name) => P(method, name)["enum"]!.ToJsonString();
 
-            Assert.Equal("number", (string)P("render.frame", "height")["type"]!);   // "height=240 (≤ 4096)" was a string
+            Assert.Equal("integer", (string)P("render.frame", "height")["type"]!);   // "height=240 (≤ 4096)" was a string
             Assert.Equal(240, (double)P("render.frame", "height")["default"]!);
             Assert.Equal("[1,4,16]", Choices("render.frame", "samples"));   // had no 1, and the others as strings
             Assert.Equal("[\"flat\",\"real\"]", Choices("render.frame", "style"));
             Assert.Contains("center_of_lift", Choices("analysis.frame", "overlay"));   // named 4 of its 17 as all
             Assert.Null(P("render.frame", "camera")["enum"]);   // "camera?: name" is any name
-            Assert.Null(P("analysis.run", "stress")["type"]);   // a bool, or a list of ids
+            Assert.Equal("[\"boolean\",\"array\"]", P("analysis.run", "stress")["type"]!.ToJsonString());   // a bool, or a list of ids
+            Assert.Equal("[\"number\",\"string\"]", P("model.feature", "depth")["type"]!.ToJsonString());   // a formula of the model's too
+            Assert.Equal("integer", (string)P("render.frame", "width")["type"]!);
+            Assert.Equal("boolean", (string)P("switch.set", "closed")["type"]!);   // half of the parameters told none
             Assert.Equal("[\"auto\",\"fast\",\"standard\",\"fine\",\"reference\"]", Choices("analysis.run", "accuracy"));
             Assert.Equal("standard", (string)P("analysis.run", "accuracy")["default"]!);
             Assert.Equal("[\"data\",\"flash\",\"eeprom\"]", Choices("firmware.memory", "space"));
@@ -382,6 +432,11 @@ namespace RobotTwin.CoreSim.Tests
             private readonly Dictionary<string, List<(int Argument, string Name, int From, int To)>> _taking = new Dictionary<string, List<(int, string, int, int)>>(StringComparer.Ordinal);
             private readonly Dictionary<string, HashSet<string>> _read = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
 
+            /// <summary>[api-tur] By method, a name's path and what it is read with ("J.Num", "" for a node): the kind it takes.</summary>
+            private readonly Dictionary<string, HashSet<(string Path, string With)>> _with = new Dictionary<string, HashSet<(string, string)>>(StringComparer.Ordinal);
+
+            private HashSet<(string Path, string With)> _now = new HashSet<(string, string)>();
+
             public Source(string text)
             {
                 _text = text;
@@ -410,10 +465,12 @@ namespace RobotTwin.CoreSim.Tests
                     var (from, to) = args[args.Count - 1];
                     string code = _code.Substring(from, to - from);
                     var names = new HashSet<string>(StringComparer.Ordinal);
+                    _now = new HashSet<(string, string)>();
                     if (Regex.Match(code, @"^\s*(\w+)\s*=>") is { Success: true } lambda) Read(from + lambda.Length, to, lambda.Groups[1].Value, names, new HashSet<string>());
                     else if (_taking.TryGetValue(code.Trim(), out var bodies))
                         foreach (var b in bodies) Read(b.From, b.To, b.Name, names, new HashSet<string> { code.Trim() + b.Argument });
                     _read[name.Groups[1].Value] = names;
+                    _with[name.Groups[1].Value] = _now;
                 }
             }
 
@@ -422,6 +479,9 @@ namespace RobotTwin.CoreSim.Tests
 
             /// <summary>The fields it reads inside them, as paths ("randomize.mass"; of a list's objects the same way).</summary>
             public IReadOnlyCollection<string> FieldsReadBy(string method) => Of(method).Where(x => x.Contains('.')).ToList();
+
+            /// <summary>What each name is read with, by its path.</summary>
+            public ILookup<string, string> ReadWith(string method) => _with[method].ToLookup(x => x.Path, x => x.With);
 
             private HashSet<string> Of(string method) => _read.TryGetValue(method, out var names) ? names : throw new KeyNotFoundException("no Add(\"" + method + "\", …) in the source");
 
@@ -435,7 +495,12 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (Match m in Regex.Matches(text, @"\(\s*" + p + @"!?\s*,\s*""(\w+)""|\b" + p + @"[!?]?\s*\[\s*""(\w+)""\s*\]|\b" + p + @"[!?]?\.(?:TryGetPropertyValue|ContainsKey)\(\s*""(\w+)"""))
                 {
                     string name = m.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value;
-                    if (code[m.Index] == text[m.Index] && !("." + path).EndsWith("." + name + ".", StringComparison.Ordinal)) names.Add(path + name);   // "loads" beside a load is a message's word
+                    if (code[m.Index] == text[m.Index] && !("." + path).EndsWith("." + name + ".", StringComparison.Ordinal))
+                    {
+                        names.Add(path + name);   // "loads" beside a load is a message's word
+                        _now.Add((path + name, Regex.Match(text.Substring(Math.Max(0, m.Index - 40), Math.Min(40, m.Index)), @"[\w.]+$").Value + (m.Value[0] == '(' ? string.Empty : "[]")
+                            + (Regex.IsMatch(text.Substring(m.Index + m.Length), @"^\s*\)?\s*(?:[=!]=\s*null\b|is\s+(?:not\s+)?(?:null\b|\{\s*\}\s*[)&|]))") ? "?" : string.Empty)));   // only whether it is given
+                    }
                 }
 
                 // foreach (string key in new[] { "eye", "target" }) … J.Get(p, key)

@@ -31,7 +31,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (id == null) throw new ApiException(ApiException.NotLoaded, "no run yet: analysis.run or experiment.run first", "no_run");
                 return _runs.TryGetValue(id, out var o) ? o.DeepClone() : throw ApiException.Missing("run", id, _runs.Keys);
             });
-            Add("experiment.replay", "{path (an experiment.json written with out) | run_id (an experiment of this session), out?} → the experiment's result with replay_of and same_results — runs it again on the recorded world", ReplayExperiment);
+            Add("experiment.replay", "{path (an experiment.json written with out) | run_id: text (an experiment of this session), out?} → the experiment's result with replay_of and same_results — runs it again on the recorded world", ReplayExperiment);
         }
 
         private JsonObject Remember(JsonObject provenance)

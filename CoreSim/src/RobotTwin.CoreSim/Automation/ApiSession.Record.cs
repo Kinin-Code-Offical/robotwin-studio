@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRecordMethods()
         {
-            Add("render.record", "{path? (.mp4 | .webm: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?, fov_deg=60, style?: flat|real, samples?, shadows?, layers?, layer_objects?, arrow_scale?, labels?, quality=70, max_frames=600 (a film: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
+            Add("render.record", "{path? (.mp4 | .webm: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?: id, fov_deg=60, style?: flat|real, samples?: integer, shadows?: bool, layers?[], layer_objects?[], arrow_scale?: number, labels?: bool, quality=70, max_frames=600 (a film: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
             Add("render.record_stop", "{path? (.gif | .mp4 | .webm), quality=70} → {frames, seconds, bytes, path | data (GIF, base64)} — the pictures since render.record as a GIF, an MP4 (H.264) or a WebM (VP8); one begun with a film's path is closed", RecordStop);
         }
 

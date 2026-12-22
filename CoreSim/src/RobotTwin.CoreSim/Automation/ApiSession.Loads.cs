@@ -41,9 +41,9 @@ namespace RobotTwin.CoreSim.Automation
         private void AddLoadMethods()
         {
             const string fields = "vector?[x,y,z] (each a number or a function (\"5*sin(2*pi*t)\") of t (s since it started), T (its duration), time (the run's), x y z (its place, m), vx vy vz (that place's speed)), "
-                + "value? (joint_…: a number or a function of the same, in place of vector), size? (a function of the same: the vector's length over time, its direction kept; null: the vector's own), "
+                + "value?: number | formula (joint_…: a number or a function of the same, in place of vector), size?: formula (a function of the same: the vector's length over time, its direction kept; null: the vector's own), "
                 + "series?: [{name, t: [s], v: [SI]} | {file (a .csv or .txt, its first column the time)}] (curves the functions call by name (\"2*Fx(t)\"), straight between samples, 0 outside them; an add without a duration lasts as long as they do; null: none), frame?: world|part = world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
-                + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit? (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?, "
+                + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit?: number (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?: text, "
                 + "when?: {event: contact|enter|exit|above|below|break, of?: part (contact, break: none is the target, a break also takes a joint; enter, exit: none is any part), with?: part|\"world\" (contact: none is anything), "
                 + "zone? (enter, exit: a trigger zone), node? (above, below: \"object:pin\" or a net), level?=0 V (contact: least force N), again?=false} (start is counted from this event (add: 0); null: from the run's start)";
             Add("load.list", "→ [load: the fields of load.add, unit, now?{level, value (in its unit), force, torque, point}] — the world's timed loads", p =>

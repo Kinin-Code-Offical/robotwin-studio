@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddOverlayMethods()
         {
-            Add("analysis.overlay", "{channel, measured?: {path, column, time=time, offset_s=0}, formula? (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs? (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)", AnalysisOverlay);
+            Add("analysis.overlay", "{channel, measured?: {path, column, time=time, offset_s=0}, formula?: text (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs?: integer (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)", AnalysisOverlay);
         }
 
         private JsonNode AnalysisOverlay(JsonObject? p)
