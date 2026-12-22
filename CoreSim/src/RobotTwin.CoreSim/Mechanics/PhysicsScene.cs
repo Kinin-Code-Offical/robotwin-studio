@@ -3032,6 +3032,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public Func<SceneBody, SceneBody?, double>? ContactHeatShare { get; set; }
 
+        /// <summary>[temas-isisi-yeri] The cell of a body a world point is on, for one that keeps its contacts' heat by cells.</summary>
+        internal Func<SceneBody, Vec3, int>? ContactHeatCell { get; set; }
+
+        /// <summary>[temas-isisi-yeri] Contact heat (J) into a body, at a world point on it as it stands now.</summary>
+        private void Warm(SceneBody body, double heat, Vec3 at)
+        {
+            body.ContactHeat += heat;
+            if (body.ContactHeatCells is not { } cells || ContactHeatCell is not { } cellOf) return;
+            int c = cellOf(body, at);
+            if (c >= 0 && c < cells.Length) cells[c] += heat;
+        }
+
         /// <summary>[contact-heat] All the heat contacts have made (J), the ground's share included.</summary>
         public double ContactHeatTotal { get; private set; }
 
@@ -3068,14 +3080,9 @@ namespace RobotTwin.CoreSim.Mechanics
             var a = Bodies[c.A];
             var b = c.B >= 0 ? Bodies[c.B] : null;
             double share = Math.Max(0, Math.Min(1, ContactHeatShare!(a, b)));
-            double qa = q * share, qb = q - qa;
-            a.ContactHeat += qa;
-            a.ContactHeatAt += at * Math.Abs(qa);
-            a.ContactHeatWeight += Math.Abs(qa);
-            if (b == null) return;
-            b.ContactHeat += qb;
-            b.ContactHeatAt += at * Math.Abs(qb);
-            b.ContactHeatWeight += Math.Abs(qb);
+            double qa = q * share;
+            Warm(a, qa, at);
+            if (b != null) Warm(b, q - qa, at);
         }
 
         private void StoreAndReport(double h)

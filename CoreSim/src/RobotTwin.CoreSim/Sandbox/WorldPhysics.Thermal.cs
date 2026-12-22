@@ -278,6 +278,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!double.IsInfinity(sj.BreakForce)) _baseBreak[sj] = sj.BreakForce;
 
             Scene.ContactHeatShare = _thermalNodes.Count > 0 ? ContactHeatSplit : null;   // [contact-heat]
+            Scene.ContactHeatCell = ContactHeatCellOf;
+            foreach (var (b, n) in _thermalByBody) KeepContactHeatByCells(n, b);   // [temas-isisi-yeri]
 
             BuildRadiation();   // [d4-11] parts that see each other (Sandbox/WorldPhysics.Radiation.cs)
 
@@ -909,13 +911,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!(b.ContactHeat > 0)) continue;   // a soft contact's give-back still to net against its heat
                 if (_thermalByBody.TryGetValue(b, out var n))
                 {
-                    HeatAt(n, b, b.ContactHeatAt / b.ContactHeatWeight, b.ContactHeat / h);
+                    TakeContactHeat(n, b, h);
                     intoBodies += b.ContactHeat;
                 }
 
                 b.ContactHeat = 0;
-                b.ContactHeatAt = Vec3.Zero;
-                b.ContactHeatWeight = 0;
+                if (b.ContactHeatCells != null) Array.Clear(b.ContactHeatCells, 0, b.ContactHeatCells.Length);
             }
 
             BookContacts(intoBodies);   // [cf-enerji-defteri]

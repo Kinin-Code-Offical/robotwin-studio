@@ -125,6 +125,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 n.T0 = n.T;
                 given += n.Capacity * n.T;
                 _thermalByBody[b] = n;
+                KeepContactHeatByCells(n, b);   // [temas-isisi-yeri]
                 nodes.Add(n);
                 if (i > 0) _thermalNodes.Add(n);
                 // its shape is the one it has at this temperature: it grows and shrinks from there
