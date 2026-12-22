@@ -617,6 +617,14 @@ class RobotWinClient:
         release, power, pairing (see docs/API.md)."""
         return self.call("gamepad.set", id=id, **report)
 
+    def ir_remotes(self) -> dict:
+        """The world's infrared remotes and receivers, and the remote's keys with their NEC commands."""
+        return self.call("ir.list")
+
+    def press_ir(self, key: Optional[str] = None, id: Optional[str] = None, command: Optional[int] = None) -> dict:
+        """Presses an infrared remote's key ("play", "vol+", "5" …) or sends a NEC command; tells which receivers see it."""
+        return self.call("ir.send", id=id, key=key, command=command)
+
     def pin_write(self, pin: str, mode: str, board: Optional[str] = None, **kw: Any) -> dict:
         """mode: high | low | input | pullup | pwm (duty, frequency) | servo (angle) | release."""
         return self.call("pin.write", pin=pin, mode=mode, board=board, **kw)

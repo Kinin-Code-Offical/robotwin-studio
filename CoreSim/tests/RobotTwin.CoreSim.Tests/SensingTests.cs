@@ -452,12 +452,13 @@ namespace RobotTwin.CoreSim.Tests
                     var uno = w.AddComponent(Lib, "arduino-uno", new WorldPose { Z = 0.1 });
                     uno.IsStatic = true;
                     uno.Firmware = new RobotTwin.CoreSim.Formats.FirmwareSource { FileName = "empty.hex", Hex = ":00000001FF\n" };
-                    foreach (var (a, b) in new[] { ("5V", "VCC"), ("GND", "GND"), ("A4", "SDA"), ("A5", "SCL") })
+                    foreach (var (a, b) in new[] { ("5V", "VCC"), ("GND1", "GND"), ("A4", "SDA"), ("A5", "SCL") })
                         w.Connect(new CableEnd { ObjectId = uno.Id, Pin = a }, new CableEnd { ObjectId = mag.Id, Pin = b });
                 }
 
                 using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w);
                 r.Step(0.2);
+                foreach (var e in r.DrainEvents()) _out.WriteLine(e.Source + ": " + (e.English ?? e.Message));
                 var reading = Assert.Single(r.Sensing!.Sensors.OfKind<CompassReading>());
                 return (r.I2cDeviceMap.Values.OfType<Hmc5883l>().SingleOrDefault(), reading.Field);
             }

@@ -202,10 +202,9 @@ void loop() { delay(10); }
                     Assert.Contains("12 OK|", text);
                     Assert.Contains("13 +PSWD:4321|OK|", text);
                     Assert.StartsWith("98d3:31:", mac);
-                    // its flash goes back into the world object, as through a power cut
-                    Assert.True(RobotTwin.CoreSim.Sandbox.Radio.WorldRadio.KeepModuleSettings(runner.Radio, w));
                 }
 
+                // at the run's end its flash goes back into the world object, as through a power cut
                 Assert.Equal("ROBOT", hc.Parameters["name"]);
                 Assert.Equal("115200", hc.Parameters["baud"]);
                 Assert.Equal("4321", hc.Parameters["pin"]);

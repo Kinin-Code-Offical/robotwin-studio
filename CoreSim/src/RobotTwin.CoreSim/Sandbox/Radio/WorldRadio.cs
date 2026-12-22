@@ -263,7 +263,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         /// <summary>
         /// [hc05-at] At the end of a run each HC-05's settings (its flash: what AT commands changed) go back into its world
-        /// object's parameters, as a module keeps them through a power cut. True when one changed.
+        /// object's parameters, as a module keeps them through a power cut. True when one changed. A setting no AT command
+        /// touched stays as the object has it: one changed by hand while the run went on was put back to the old one.
         /// </summary>
         public static bool KeepModuleSettings(RadioMedium m, WorldDocument world)
         {
@@ -271,11 +272,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             foreach (var module in m.SerialModules)
             {
                 if (module.ObjectId == null || world.Find(module.ObjectId) is not { } o) continue;
-                var before = Hc05Settings.FromParameters(o.Parameters);
+                var started = module.AtPowerUp.ToParameters().ToDictionary(p => p.Key, p => p.Value);
+                var held = Hc05Settings.FromParameters(o.Parameters).ToParameters().ToDictionary(p => p.Key, p => p.Value);
                 foreach (var (key, value) in module.Settings.ToParameters())
                 {
-                    string old = before.ToParameters().First(p => p.Key == key).Value;
-                    if (old == value) continue;
+                    if (started[key] == value || held[key] == value) continue;
                     o.Parameters[key] = value;
                     changed = true;
                 }

@@ -41,6 +41,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         internal IReadOnlyList<(double Start, double End)> Marks => _marks;
 
+        /// <summary>[api-ir] When the next key's frame may start (s): a remote sends one frame at a time.</summary>
+        internal double NextFrame { get; set; } = double.NegativeInfinity;
+
         internal void AddMark(double start, double end)
         {
             if (end <= start) return;
@@ -83,7 +86,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// <summary>Open-collector output with the module's 30 kΩ pull-up (null in tests without a circuit).</summary>
         public DigitalPin? Output { get; set; }
 
-        /// <summary>Circuit nodes of VS and GND (−1 = none); the session sets <see cref="IsPowered"/> from them.</summary>
+        /// <summary>Circuit nodes of VS and GND (−1 = none); <see cref="IrChannel.PowerFrom"/> sets <see cref="IsPowered"/> from them.</summary>
         public int SupplyNode { get; set; } = -1;
         public int GroundNode { get; set; } = -1;
 
@@ -173,6 +176,34 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
             e.AddMark(t, t + unit);
             return t + unit;
+        }
+
+        /// <summary>From one NEC frame's start to the next one's, the least a remote leaves (s).</summary>
+        public const double NecPeriod = 0.108;
+
+        /// <summary>
+        /// [api-ir] A remote's key pressed at <paramref name="now"/>: its NEC frame goes out at once, or once the frame before
+        /// it has had its 108 ms. (Two keys pressed within one frame's time ran their marks into each other, and neither was
+        /// read.) Returns when the frame starts and ends.
+        /// </summary>
+        public (double Start, double End) PressKey(IrEmitter e, double now, byte address, byte command)
+        {
+            double start = Math.Max(now + 1e-4, e.NextFrame);
+            e.NextFrame = start + NecPeriod;
+            return (start, SendNec(e, start, address, command));
+        }
+
+        /// <summary>
+        /// The receivers work from their supply: <paramref name="volts"/> gives a circuit node's voltage, and a module under
+        /// 2.5 V holds no output (a TSOP382xx's least). A receiver outside a circuit counts as fed.
+        /// </summary>
+        public void PowerFrom(Func<int, double> volts)
+        {
+            foreach (var r in Receivers)
+            {
+                int vs = r.SupplyNode, gnd = r.GroundNode;
+                if (vs >= 0) r.IsPowered = () => volts(vs) - (gnd > 0 ? volts(gnd) : 0) > 2.5;
+            }
         }
 
         /// <summary>Sets every receiver output for the slice [now, now + dt], scheduling exact edges on its pin.</summary>

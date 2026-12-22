@@ -139,6 +139,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             Node = node;
             Line = line;
             Settings = settings;
+            AtPowerUp = settings.Clone();
             Node.IsOn = () => Powered;
         }
 
@@ -151,6 +152,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         /// <summary>Its flash: what AT commands changed stays here for the rest of the run (and goes back to the world after it).</summary>
         public Hc05Settings Settings { get; }
+
+        /// <summary>[hc05-at] What its flash held as the run began: a setting that differs from it now, an AT command changed.</summary>
+        public Hc05Settings AtPowerUp { get; }
 
         public string Name => Settings.Name;
         public DigitalPin? State { get; set; }

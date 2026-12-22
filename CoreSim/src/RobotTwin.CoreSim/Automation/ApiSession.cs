@@ -513,6 +513,7 @@ namespace RobotTwin.CoreSim.Automation
             AddOverlayMethods();   // [deney-csv-karsilastirma] analysis.overlay (Automation/ApiSession.Overlay.cs)
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
             AddGamepadMethods();   // [api-kumanda] gamepad.* (Automation/ApiSession.Gamepad.cs)
+            AddIrMethods();   // [api-ir] ir.* (Automation/ApiSession.Ir.cs)
             AddTwinMethods();   // [ikiz-ros-canli] twin.* (Automation/ApiSession.Twin.cs)
             AddLifeMethods();   // [rulman-asinma] world.life (Automation/ApiSession.Life.cs)
             AddPhaseMethods();   // [faz-degisim-izleme] world.phase, world.vessel (Automation/ApiSession.Phase.cs)

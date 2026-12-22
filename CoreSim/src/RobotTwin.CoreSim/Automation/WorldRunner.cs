@@ -29,8 +29,8 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>
     /// Headless run of a <see cref="WorldDocument"/> (.rwworld): the same compiled circuit, ATmega328P /
     /// ESP32 firmware co-simulation, I²C modules and <see cref="WorldPhysics"/> the app's world page runs,
-    /// stepped deterministically. Radio links (IR/RF/Wi-Fi between boards), sounds and the USB-cable
-    /// serial gating of the app are not part of the headless run.
+    /// stepped deterministically, its radio (Wi-Fi, Bluetooth, controllers) and infrared links with them. Sounds and the
+    /// USB-cable serial gating of the app are not part of the headless run.
     /// </summary>
     public sealed class WorldRunner : SimRunner, RobotTwin.CoreSim.Analysis.Recording.IProbeSource, RobotTwin.CoreSim.Ros.ITwinHost   // [ikiz-golge]
     {
@@ -207,6 +207,7 @@ namespace RobotTwin.CoreSim.Automation
                 return;
             }
 
+            Radio.Ir.PowerFrom(node => Simulator?.NodeVoltage(node) ?? 0);   // [api-ir] as in the app: a receiver without its supply sees nothing
             foreach (var prog in Circuit!.Programmables)
             {
                 var board = Boards.FirstOrDefault(b => b.ObjectId == prog.ObjectId && b.RefDes == prog.RefDes);
@@ -300,6 +301,7 @@ namespace RobotTwin.CoreSim.Automation
         protected override void Teardown()
         {
             KeepFlash();   // [nvs] before the boards are disposed
+            if (Radio != null) WorldRadio.KeepModuleSettings(Radio, World);   // [hc05-at] what AT commands set in an HC-05's flash, as in the app
             StopNetwork();   // [e-modbus-basliksiz] the ports close with the run
             base.Teardown();
             Radio = null;

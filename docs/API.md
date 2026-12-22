@@ -302,6 +302,8 @@ In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=[
 | `gamepad.list` | – | the world's wireless controllers: `[{id, name, model, powered, pairing, paired_with, status}]` (`paired_with`: the board it is connected to) |
 | `gamepad.get` | `id?` (needed when the world has more than one) | `{id, name, model, powered, pairing, paired_with, status, throttle, brake, left, right, buttons, lightbar, player_leds, rumble{weak, strong, on}}`: its report now and what its board shows on it |
 | `gamepad.set` | `id?`, `throttle?` (R2) and `brake?` (L2) 0 … 1, `left?` and `right?` `[x, y]` −1 … 1 (left and up −1), `buttons?` (the held ones: `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `ps`, `create`, `options`, `touchpad`; `a`, `b`, `x`, `y`, `home`, `select`, `start` too), `release?` (all let go first), `power?`, `pairing?` | holds the controller as a hand holds it in the app: the radio carries its report to the board it is paired with at its report rate, and the report stays until the next call (what is not given stays; a trigger counts as pressed past 10 % of its travel, one named in `buttons` without a travel is pressed all the way); `unknown_button` names the likely one; the reply as `gamepad.get`. `analysis.run` with `inputs`: `"session"` replays them at the instants they went in at |
+| `ir.list` | – | the world's infrared remotes and receivers: `{remotes[{id, name, address}], receivers[{id, name, powered, active}], keys{name: command}}` (`active`: the module sees a carrier now; `keys`: the 21 keys of the remote with their NEC commands) |
+| `ir.send` | `id?` (needed when the world has more than one remote), `key?` (`play`, `vol+`, `5` …) or `command?` 0 … 255 | presses the key: its NEC frame goes out in the coming steps, after the remote's last one (a frame every 108 ms) and the receivers that see the remote put it on their pin. `{id, address, command, start_s, end_s, seen_by[{id, name, signal, powered}]}` (`signal` 1: just readable, as they stand now) |
 
 ### PLCs
 
@@ -826,8 +828,8 @@ The tools:
 ## Fidelity notes (what is not identical to the app)
 
 * Wi-Fi, BLE and Bluetooth links between ESP32 boards and game controllers run headless too (`WorldRunner.Radio`:
-  set a controller's `Input` to drive it). IR remotes, sounds and the USB-cable gating of the serial monitor are
-  not part of headless runs.
+  set a controller's `Input` to drive it), and so do infrared remotes (`ir.send`). Sounds and the USB-cable gating of the
+  serial monitor are not part of headless runs.
 * `RobotWin.Headless` approximates body geometry from datasheet sizes when no baked geometry exists (TT motor, ESP32, Nano, Uno
   and 4×AA pack match the app; other parts are boxes). `RobotWinStudio.exe --api` or `--bake-geometry` give the
   app's exact bodies. Cables are ropes (sag, pull, snag) with their plugs' places, which come from the app's models in a
