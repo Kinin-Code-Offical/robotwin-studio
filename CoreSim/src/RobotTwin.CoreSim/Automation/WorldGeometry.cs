@@ -390,15 +390,18 @@ namespace RobotTwin.CoreSim.Automation
 
             if (part.Contains("sr04") || part.Contains("ultrasonic") || preset.Contains("SR04"))
             {
+                // [ekransiz-govde] where the app's model stands and looks: its pin header's first pin at the origin, the two
+                // transducers looking along -x. It used to stand turned a quarter here, so a sonar that saw the wall in the
+                // app looked past it headless, and an assembled robot's was fixed facing sideways.
                 return new WorldBodyGeometry
                 {
-                    Min = new Vec3(-0.0225, -0.008, 0), Max = new Vec3(0.0225, 0.004, 0.023), MassKg = 0.009,
-                    SensorOrigin = new Vec3(0, -0.008, 0.014), SensorAxis = new Vec3(0, -1, 0)
+                    Min = new Vec3(-0.0149, -0.02491, -0.0029), Max = new Vec3(-0.00378, 0.01719, 0.0219), MassKg = 0.009,
+                    SensorOrigin = new Vec3(-0.0149, -0.00381, 0.01015), SensorAxis = new Vec3(-1, 0, 0)
                 };
             }
 
             string id = (o.PresetId ?? o.PartId ?? string.Empty).ToLowerInvariant();
-            if (id.Contains("bat"))
+            if (def != null ? def.Symbol == SymbolKind.Battery : id.Contains("bat"))   // (a BAT54 diode is no battery)
             {
                 if (id.Contains("4aa")) return Box(0.0575, 0.0616, 0.0155, 0.11);
                 if (id.Contains("2s-usbc")) return Box(0.072, 0.039, 0.019, 0.1);   // [usbc] 2×18650 pack with its charge board
@@ -416,6 +419,13 @@ namespace RobotTwin.CoreSim.Automation
                     return Box(0.105 * k, 0.034 * k, (0.0068 * cells + 0.0026) * k, 0.1 * k * k * k);
                 }
 
+                // [ekransiz-govde] these all were one 50 × 30 × 15 mm, 50 g pack, a 2.4 kg lead-acid battery and a 3 g coin cell
+                // alike; weights from the makers' sheets
+                if (id.Contains("sla")) return Box(0.151, 0.065, 0.089, 2.4);   // 12 V 7 Ah sealed lead-acid
+                if (id.Contains("lifepo4")) return new WorldBodyGeometry { Min = new Vec3(-0.036, -0.0649, -0.0003), Max = new Vec3(0.036, 0.0649, 0.032), MassKg = 0.60 };   // four 32700 cells side by side
+                if (id.Contains("cr2032")) return new WorldBodyGeometry { Min = new Vec3(-0.010, -0.010, 0), Max = new Vec3(0.010, 0.010, 0.0032), MassKg = 0.003, Shape = "cylinder-z" };
+                if (id.Contains("4nimh")) return Box(0.0575, 0.0616, 0.0155, 0.12);   // four AA cells in their holder
+                if (id == "battery" || id == "bat-aa") return Box(0.0502, 0.0145, 0.0145, 0.023);   // one AA cell lying
                 return Box(0.05, 0.03, 0.015, 0.05);
             }
 
@@ -427,10 +437,10 @@ namespace RobotTwin.CoreSim.Automation
                 if (id.Contains("uno")) return new WorldBodyGeometry { Min = new Vec3(-0.0064, -0.0533, -0.0029), Max = new Vec3(0.0686, 0, 0.0084), MassKg = 0.025 };
                 if (id.Contains("mini")) return Box(0.033, 0.018, 0.006, 0.004);
                 if (id.Contains("mega")) return Box(0.1016, 0.0533, 0.012, 0.037);
-                if (id.Contains("esp32")) return new WorldBodyGeometry { Min = new Vec3(-0.0014, -0.0396, -0.0029), Max = new Vec3(0.0269, 0.0127, 0.0072), MassKg = 0.01 };   // DevKit V1, long side along Y
+                if (id.Contains("esp32")) return AsDrawn(o, new WorldBodyGeometry { Min = new Vec3(-0.0014, -0.0396, -0.0029), Max = new Vec3(0.0269, 0.0127, 0.0072), MassKg = 0.01 });   // DevKit V1, long side along Y (a DevKitC its own)
                 if (id.Contains("esp8266") || id.Contains("nodemcu")) return Box(0.049, 0.026, 0.009, 0.009);
-                if (id.Contains("pico")) return Box(0.051, 0.021, 0.004, 0.003);
-                return Box(0.0686, 0.0533, 0.012, 0.025);
+                if (id.Contains("pico")) return AsDrawn(o, Box(0.051, 0.021, 0.004, 0.003));
+                return AsDrawn(o, Box(0.0686, 0.0533, 0.012, 0.025));
             }
             // [cf-parca-boyutu] a part with a known package gets that package's body and mass, not the 30 × 20 × 12 mm stand-in
             if (def != null)
@@ -445,12 +455,43 @@ namespace RobotTwin.CoreSim.Automation
                     : def.Id == "solenoid" ? "SOLENOID-B12"
                     : def.Id == "electromagnet" ? "ELECTROMAGNET-" + (resolved.TryGetValue("diameter", out var ed) ? ed : "20")
                     : def.Id == "pump" ? "PUMP" : footprint;
-                if (PackageBody(body, def.Id) is { } package) return package;
+                if (PackageBody(body, def.Id) is { } package) return ReferenceEquals(body, footprint) ? OnItsPads(o, package) : package;
             }
 
-            var standIn = Box(0.03, 0.02, 0.012, 0.01);
-            standIn.Assumed = true;   // [badges] nothing known of this part's body
+            var standIn = AsDrawn(o, Box(0.03, 0.02, 0.012, 0.01));
+            standIn.Assumed = true;   // [badges] no package of its own: its size is its model's where the app has one, its heat its datasheet's
+            if (Sandbox.PartWeights.Of(o) is double weight) (standIn.MassKg, standIn.Weighed) = (weight, true);
             return standIn;
+        }
+
+        /// <summary>
+        /// [ekransiz-govde] A part's body where the app's model has it (<see cref="PinTable"/>: the box the app hands the
+        /// physics), with the mass known here; the given box for a part the table has no line of. Without it 93 of the
+        /// library's parts were the same 30 × 20 × 12 mm box about their origin headless: a display, a lidar and a motor
+        /// driver stood in and beside other parts than they do in the app.
+        /// </summary>
+        private static WorldBodyGeometry AsDrawn(WorldObject o, WorldBodyGeometry box)
+        {
+            if (Sandbox.PinTable.Find(o) is not { } app) return box;
+            box.Min = app.Min;
+            box.Max = app.Max;
+            return box;
+        }
+
+        /// <summary>
+        /// [ekransiz-govde] A leaded part's package over its pads as the app's model stands on them (its origin is its first
+        /// pin, not its middle), turned the way its model lies; its size and mass stay its package's.
+        /// </summary>
+        private static WorldBodyGeometry OnItsPads(WorldObject o, WorldBodyGeometry package)
+        {
+            if (Sandbox.PinTable.Find(o) is not { } app) return package;
+            var size = package.Max - package.Min;
+            double ax = app.Max.X - app.Min.X, ay = app.Max.Y - app.Min.Y;
+            if ((ax - ay) * (size.X - size.Y) < 0) size = new Vec3(size.Y, size.X, size.Z);
+            double cx = (app.Min.X + app.Max.X) / 2, cy = (app.Min.Y + app.Max.Y) / 2;
+            package.Min = new Vec3(cx - size.X / 2, cy - size.Y / 2, package.Min.Z);
+            package.Max = new Vec3(cx + size.X / 2, cy + size.Y / 2, package.Max.Z);
+            return package;
         }
 
         /// <summary>

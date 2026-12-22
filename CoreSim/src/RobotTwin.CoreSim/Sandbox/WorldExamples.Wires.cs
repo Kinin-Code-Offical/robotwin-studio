@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var b2 = w.AddComponent(lib, "bat-12v-sla", new WorldPose { X = -0.13, Y = -0.05, Z = 0.018 });
             b2.Name = "Akü 2";
             b2.IsStatic = true;
-            var load = w.AddComponent(lib, "res-10R-2W", new WorldPose { X = 0.13, Z = 0.018 });
+            var load = w.AddComponent(lib, "res-10R-2W", new WorldPose { X = 0.13, Z = OnPins(0.018) });   // standing on its leads
             load.Name = "Yük";
             load.IsStatic = true;
             load.Parameters["resistance"] = "2.2";

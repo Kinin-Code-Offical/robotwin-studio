@@ -237,7 +237,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = m.Id, ObjectB = c.Arm.Id });
                 var prop = ReadyParts.Add(w, c.Ccw ? "prop-5045-ccw" : "prop-5045-cw", new WorldPose());
                 ReadyParts.AttachToPort(w, prop, m, "shaft", new Vec3(0, 0, 0.026), Vec3.UnitZ);
-                var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = c.X * 0.62, Y = c.Y * 0.62, Z = th, Yaw = yaw });
+                var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = c.X * 0.64, Y = c.Y * 0.64, Z = th, Yaw = yaw });   // clear of the top plate's corner
                 esc.Name = "ESC " + c.Name.Substring(0, 2);
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = esc.Id, ObjectB = c.Arm.Id });
                 firstEsc ??= esc;
@@ -451,7 +451,7 @@ void loop() {
             motor.Name = "Motor 2212 1000KV";
             var prop = ReadyParts.Add(w, "prop-8045-ccw", new WorldPose());
             ReadyParts.AttachToPort(w, prop, motor, "shaft", new Vec3(0, 0, 0.040), Vec3.UnitZ);
-            var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = 0.180, Z = OnPins(z0 + 0.002) });
+            var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = 0.180, Z = OnPins(z0 + 0.002), Yaw = 90 });   // across the pod, in front of the flight board
             esc.Name = "ESC 20 A";
             var bat = w.AddComponent(lib, "bat-3s-lipo", new WorldPose { X = batteryX, Y = 0.006, Z = z0 + 0.002, Yaw = 180 });   // leads aft, ending between the tail servos
             bat.Name = "LiPo 3S 850 mAh";

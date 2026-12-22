@@ -19,6 +19,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[badges] A stand-in: the part's own size and mass are not known, a generic box is used.</summary>
         public bool Assumed { get; set; }
 
+        /// <summary>[parca-kutle] Its mass is known all the same (Sandbox/PartWeights); an assumed mass is a stand-in without it.</summary>
+        public bool Weighed { get; set; }
+
         /// <summary>
         /// [cf-parca-boyutu] The body's own specific heat (J/kg·K) when its package says what it is made of (a resistor's
         /// ceramic under epoxy, a moulded IC, an aluminium can); NaN: its material's. The heat network takes it for a part

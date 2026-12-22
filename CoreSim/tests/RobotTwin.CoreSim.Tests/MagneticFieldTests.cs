@@ -251,7 +251,9 @@ namespace RobotTwin.CoreSim.Tests
             const double R = 0.005, L = 0.004, Gap = 0.01;   // a 10 × 4 mm N42 disc, 10 mm below the sensor
             var lib = PartLibrary.Default;
             var w = new WorldDocument();
-            var hall = w.AddComponent(lib, "ss49e", new WorldPose { Z = 0.05 });
+            // lying on its back, its branded face up, its element at 50 mm over the disc's axis
+            var e = WorldSensing.HallElement;
+            var hall = w.AddComponent(lib, "ss49e", new WorldPose { X = -e.X, Y = e.Z, Z = 0.05 - e.Y, Roll = 90 });
             var bat = w.AddComponent(lib, "bat-4nimh", new WorldPose { X = -0.5 });
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = hall.Id, Pin = "VCC" });
             w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = hall.Id, Pin = "GND" });
@@ -273,7 +275,7 @@ namespace RobotTwin.CoreSim.Tests
             var source = wc.Compiled.DevicesOf(wc.ComponentRef(hall.Id)!).OfType<RobotTwin.CoreSim.Analog.Devices.ControlledSource>().Single();
             double gauss = Br / 2 * ((Gap + L) / Math.Sqrt((Gap + L) * (Gap + L) + R * R) - Gap / Math.Sqrt(Gap * Gap + R * R)) * 1e4 + p.EarthField.Z * 1e4;
             double expected = WorldSensing.HallRatio(gauss);
-            _out.WriteLine($"{gauss:F1} G along its axis: output {source.Level:F5} of its supply (0.5 + 1.4 mV/G at 5 V: {expected:F5}), {(source.Level - 0.5) * 5000:F1} mV at 5 V");
+            _out.WriteLine($"{gauss:F1} G through its face: output {source.Level:F5} of its supply (0.5 + 1.4 mV/G at 5 V: {expected:F5}), {(source.Level - 0.5) * 5000:F1} mV at 5 V");
             ValidationRecord.Row("em.hall", expected * 5000, source.Level * 5000, "mV", 1, 3);
             Assert.InRange(source.Level, expected - 1e-5, expected + 1e-5);
             Assert.Equal(0.5, WorldSensing.HallRatio(0));

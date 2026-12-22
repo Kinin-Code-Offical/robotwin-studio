@@ -150,12 +150,18 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// </summary>
         public static double HallRatio(double gauss) => Math.Max(0.172, Math.Min(0.842, 0.5 + 2.8e-4 * gauss));
 
-        /// <summary>The field where it sits along its own Z axis: the world's cables, coils and magnets and the Earth's.</summary>
+        /// <summary>[modul-yonu] Where the Hall element sits in the standing TO-92 (m): half a millimetre behind the middle of its branded flat face.</summary>
+        public static readonly Vec3 HallElement = new Vec3(0.00254, 0.0011, 0.0056);
+
+        /// <summary>
+        /// The field at its element through its branded flat face (+Y): the world's cables, coils and magnets and the Earth's.
+        /// [modul-yonu] It was taken along its legs (Z) at its first pin, so a magnet held to its face read almost nothing.
+        /// </summary>
         private void SampleHall(HallUnit u)
         {
             var (at, q) = PoseOf(u.Object);
-            var b = _physics!.MagneticFieldAt(at);
-            double gauss = b.Dot(q.Rotate(new Vec3(0, 0, 1))) * 1e4;
+            var b = _physics!.MagneticFieldAt(at + q.Rotate(HallElement));
+            double gauss = b.Dot(q.Rotate(Vec3.UnitY)) * 1e4;
             double level = HallRatio(gauss);
             if (Math.Abs(u.Source.Level - level) > 1e-5) u.Source.Level = level;   // 0.036 G: every new level is a step edge
         }
@@ -498,6 +504,15 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return box.Center + dir * (reach + gap);
         }
 
+        /// <summary>How far an object's own body reaches from its centre along <paramref name="dir"/> (m), turned as it is.</summary>
+        private double Reach(WorldObject o, Vec3 dir)
+        {
+            if (BodyOf(o) is not { EffectiveShape: { Vertices: { Count: > 0 } points } } body) return 0.005;
+            double far = double.NegativeInfinity;
+            foreach (var v in points) far = Math.Max(far, (body.ToWorld(v) - body.Position).Dot(dir));
+            return far;
+        }
+
         // ================================================================ PIR (HC-SR501)
 
         /// <summary>
@@ -670,7 +685,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private void SampleObstacle(ModuleUnit u)
         {
             var (_, q) = PoseOf(u.Object);
-            var dir = q.Rotate(-Vec3.UnitY);
+            var dir = q.Rotate(Vec3.UnitX);   // [modul-yonu] away from its pins, the way its two LEDs point (it looked out of its long side)
             var (d, refl) = Cast(u.Object.Id, FacePoint(u.Object, dir, 1e-3), dir, 0.6);
             double seen = double.IsInfinity(d) ? 0 : refl / Math.Max(1e-4, d * d);
             double threshold = 0.85 / (ObstacleWhiteRange * ObstacleWhiteRange);
@@ -681,10 +696,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private void SampleReflectance(ModuleUnit u)
         {
-            // The vehicle's rule for the same module: the reflectance under its spot, fading over 1–3 cm of height.
+            // The vehicle's rule for the same module: the reflectance in front of its eye, fading over 1–3 cm.
+            // [modul-yonu] The eye stands on the board's component side, 2.9 mm from the end away from its pins; it was the
+            // middle of the solder side, so a module hung over the line as it is in a real car read nothing.
             var (_, q) = PoseOf(u.Object);
-            var down = q.Rotate(-Vec3.UnitZ);
-            var (d, refl) = Cast(u.Object.Id, FacePoint(u.Object, down, 1e-3), down, 0.05);
+            Vec3 look = q.Rotate(Vec3.UnitZ), far = q.Rotate(Vec3.UnitX);
+            var eye = CentreOf(u.Object, PoseOf(u.Object).Item1) + look * (Reach(u.Object, look) + 1e-3) + far * (Reach(u.Object, far) - 0.0029);
+            var (d, refl) = Cast(u.Object.Id, eye, look, 0.05);
             double seen = double.IsInfinity(d) ? 0 : refl * Math.Max(0, Math.Min(1, (0.03 - d) / 0.02));
             double level = Math.Max(0.02, Math.Min(0.97, 0.97 - seen));
             if (Math.Abs(level - u.Source.Level) > 0.004) u.Source.Level = level;
@@ -705,18 +723,25 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private void SampleProbe(ModuleUnit u)
         {
             if (_physics == null) return;
-            // The prongs: 6 cm down the module's −Z from its body, sampled every centimetre.
+            // [modul-yonu] The blade: the last 6 cm of the module along +X, from its tip back to the "max depth" line, sampled
+            // every centimetre. (It was felt for under the board's flat side: the blade pushed into the ground read dry.)
             var (_, q) = PoseOf(u.Object);
-            var down = q.Rotate(-Vec3.UnitZ);
-            var start = FacePoint(u.Object, down, 0);
-            double conductance = 0;
+            Vec3 up = q.Rotate(-Vec3.UnitX), flat = q.Rotate(Vec3.UnitZ), centre = CentreOf(u.Object, PoseOf(u.Object).Item1);
+            var tip = centre - up * Reach(u.Object, -up);
+            double front = Reach(u.Object, flat), back = Reach(u.Object, -flat), conductance = 0;
             foreach (var l in _physics.Liquids)
             {
                 // [prob-su] in it by the rule every model asks by: within three quarters of a spacing of a particle, a point between
                 // the water's particles (0.87 of one from each) read dry
-                int wet = 0;
+                // either side of the blade: the liquid stands against its faces, half a spacing off, not inside it
+                double wet = 0, off = l.Body.Spacing / 2;
                 for (int k = 0; k < 6; k++)
-                    if (l.Body.Surrounds(start + down * (0.005 + 0.01 * k))) wet++;
+                {
+                    var at = tip + up * (0.005 + 0.01 * k);
+                    if (l.Body.Surrounds(at + flat * (front + off))) wet += 0.5;
+                    if (l.Body.Surrounds(at - flat * (back + off))) wet += 0.5;
+                }
+
                 conductance += Conductivity(l.Body.Kind.Id) * wet / 6.0 / ProbeCellConstant;
             }
 
@@ -728,7 +753,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 double water = Conductivity("water");
                 for (int k = 0; k < 6; k++)
                 {
-                    var p = start + down * (0.005 + 0.01 * k);
+                    var p = tip + up * (0.005 + 0.01 * k);
                     if (!m.Contains(p.X, p.Y) || p.Z > _physics.Scene.GroundHeight(p.X, p.Y) || !m.LayerAt(p.X, p.Y).IsLoose) continue;
                     double theta = run.MoistureAt(p.X, p.Y);
                     conductance += water * theta * theta / 6.0 / ProbeCellConstant;

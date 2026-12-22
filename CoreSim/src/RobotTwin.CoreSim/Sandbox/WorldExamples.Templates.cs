@@ -393,7 +393,7 @@ namespace RobotTwin.CoreSim.Sandbox
             uno.Name = "Arduino Uno";
             uno.Parameters["firmware"] = "builtin:line-follower.hex";
             uno.Parameters["usb"] = "false";
-            var drv = w.AddComponent(lib, "drv8833", new WorldPose { X = x0 + 0.045, Y = y0 + 0.035, Z = plateZ + 0.003 });
+            var drv = w.AddComponent(lib, "drv8833", new WorldPose { X = x0 + 0.045, Y = y0 + 0.035, Z = OnPins(plateZ + 0.003) });
             // Ahead of the Uno (not on top of it), between the wheels' tracks: the pack's weight rides on the caster.
             var bat = w.AddComponent(lib, "bat-2s-lipo", new WorldPose { X = x0 + 0.0575, Y = y0 - 0.012, Z = plateZ + 0.003 });
             bat.Name = "LiPo 2S";
@@ -423,6 +423,15 @@ namespace RobotTwin.CoreSim.Sandbox
             w.Connect(new CableEnd { ObjectId = uno.Id, Pin = "GND2" }, new CableEnd { ObjectId = bar.Id, Pin = "GND" }, 26, "#1F1F23");
             for (int i = 1; i <= 5; i++)
                 w.Connect(new CableEnd { ObjectId = bar.Id, Pin = "OUT" + i }, new CableEnd { ObjectId = uno.Id, Pin = "A" + (i - 1) }, 26, "#F2A33B");
+            // The bar hangs on two posts under the plate (it stood in the air, fixed to nothing that touched it).
+            const double barTop = 0.006 + 0.0086;
+            foreach (double side in new[] { 0.030, -0.030 })
+            {
+                var leg = w.AddBody("box", 0.006, 0.006, plateZ - barTop, new WorldPose { X = x0 + 0.085, Y = y0 + side, Z = barTop }, "PLA");
+                leg.Name = side > 0 ? "Sensör ayağı (sol)" : "Sensör ayağı (sağ)";
+                w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = leg.Id, ObjectB = plate.Id });
+            }
+
             return w;
         }
 

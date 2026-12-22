@@ -95,20 +95,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(vTmp, 0.5 + 0.01 * tTmp - 0.01, 0.5 + 0.01 * tTmp + 0.01);   // 500 mV at 0 °C, below zero too
             Assert.InRange(thermistor.SensedTempC, air - 0.01, air + 0.01);   // no longer its parameter's 25 °C: the air it sits in
 
-            // an NTC screwed to a hot steel block warms with it
+            // an NTC glued to a hot steel block reads it, some kelvin low: its bead holds little heat and sheds 2 mW/K to the air
             var w2 = new WorldDocument();
             var block = w2.AddBody("box", 0.05, 0.05, 0.03, new WorldPose(), "ÇELİK");
             block.IsStatic = true;
             block.Parameters["temperature"] = "90";
             var ntc2 = w2.AddComponent(Lib, "ntc", new WorldPose { Z = 0.03 });
-            w2.Joints.Add(new WorldJoint { Id = "J1", ObjectA = ntc2.Id, ObjectB = block.Id });
+            w2.Joints.Add(new WorldJoint { Id = "J1", ObjectA = ntc2.Id, ObjectB = block.Id, Fastening = "epoksi" });
             var r2 = Build(w2);
             var t2 = r2.Device<Thermistor>(ntc2);
             r2.Run(0.01);
             double start = t2.SensedTempC;
             r2.Run(20, 2e-3);
             _out.WriteLine($"NTC on a 90 °C block: {start:F2} °C → {t2.SensedTempC:F2} °C after 20 s (node {r2.Physics.TemperatureOf(ntc2.Id):F2} °C)");
-            Assert.True(t2.SensedTempC > start + 1, "the thermistor warms through the joint and reads it");
+            Assert.True(start < 30, "it starts at the room's");
+            Assert.InRange(t2.SensedTempC, 84, 90);
             Assert.InRange(t2.SensedTempC, r2.Physics.TemperatureOf(ntc2.Id) - 0.05, r2.Physics.TemperatureOf(ntc2.Id) + 0.05);
         }
 
@@ -253,6 +254,27 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[modul-yonu] Turned over with its eye 5 mm over the ground, it reads the tape under the eye, not what is under the board's middle.</summary>
+        [Fact]
+        public void LineModuleReadsWhatItsEyeIsOver()
+        {
+            foreach (var (under, beside, lo, hi) in new[] { ("KAĞIT", "KAUÇUK", 0.0, 0.35), ("KAUÇUK", "KAĞIT", 0.8, 1.0) })
+            {
+                var w = new WorldDocument();
+                var bat = w.AddComponent(Lib, "bat-4aa", new WorldPose { X = -0.3 });
+                var line = w.AddComponent(Lib, "tcrt5000", new WorldPose { Z = 0.010 + 0.005 + 0.0111, Roll = 180 });
+                line.IsStatic = true;
+                w.AddBody("box", 0.012, 0.05, 0.010, new WorldPose { X = 0.0269 }, under).IsStatic = true;
+                w.AddBody("box", 0.028, 0.05, 0.010, new WorldPose { X = 0.0055 }, beside).IsStatic = true;
+                Power(w, bat, line);
+                var r = Build(w);
+                r.Run(0.05);
+                double share = r.Volts(line, "OUT") / r.Volts(line, "VCC");
+                _out.WriteLine($"{under} under the eye, {beside} beside it: OUT {share:F3} of the supply");
+                Assert.InRange(share, lo, hi);
+            }
+        }
+
         [Fact]
         public void IrObstacleModuleSeesWhiteFartherThanBlack()
         {
@@ -266,7 +288,7 @@ namespace RobotTwin.CoreSim.Tests
                 var r0 = Build(w);
                 var box = r0.Physics.Scene.FindBody(ir.Id)!;
                 var bounds = box.Shape!.WorldBounds(box.Position, box.Orientation);
-                var target = w.AddBody("box", 0.1, 0.01, 0.1, new WorldPose { Y = bounds.Min.Y - distance - 0.01 }, material);
+                var target = w.AddBody("box", 0.01, 0.1, 0.1, new WorldPose { X = bounds.Max.X + distance + 0.005 }, material);   // before its LEDs, which point away from its pins
                 target.IsStatic = true;
                 var r = Build(w);
                 r.Run(0.05);
@@ -290,7 +312,7 @@ namespace RobotTwin.CoreSim.Tests
                     pool.Parameters["liquid"] = liquid;
                 }
 
-                var probe = w.AddComponent(Lib, "soil-moisture", new WorldPose { Z = 0.27 });
+                var probe = w.AddComponent(Lib, "soil-moisture", new WorldPose { Z = 0.302, Pitch = 90 });   // its blade down, the tip 5 mm off the bottom
                 probe.IsStatic = true;
                 Power(w, bat, probe);
                 var r = Build(w);
@@ -310,8 +332,8 @@ namespace RobotTwin.CoreSim.Tests
             {
                 var w = new WorldDocument { Terrain = new TerrainMap(1, 1, 0.01, 0, 0, "sand") };
                 var bat = w.AddComponent(Lib, "bat-4aa", new WorldPose { X = -0.3, Z = 0.02 });
-                var probe = w.AddComponent(Lib, "soil-moisture", new WorldPose { Z = 0.03 });
-                probe.IsStatic = true;   // pushed into the sand: its prongs 6 cm down from its board
+                var probe = w.AddComponent(Lib, "soil-moisture", new WorldPose { Z = 0.037, Pitch = 90 });
+                probe.IsStatic = true;   // its blade pushed 6 cm into the sand
                 Power(w, bat, probe);
                 var r = Build(w);
                 r.Physics.TerrainRun!.Wet(0, 0, 0.2, theta);

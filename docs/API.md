@@ -831,8 +831,9 @@ The tools:
 * Wi-Fi, BLE and Bluetooth links between ESP32 boards and game controllers run headless too (`WorldRunner.Radio`:
   set a controller's `Input` to drive it), and so do infrared remotes (`ir.send`). Sounds and the USB-cable gating of the
   serial monitor are not part of headless runs.
-* `RobotWin.Headless` approximates body geometry from datasheet sizes when no baked geometry exists (TT motor, ESP32, Nano, Uno
-  and 4×AA pack match the app; other parts are boxes). `RobotWinStudio.exe --api` or `--bake-geometry` give the
+* `RobotWin.Headless` approximates body geometry when no baked geometry exists: a library part is a box or a round of its
+  package's size, at the place and of the size the app's model has (`PinTable`), and weighs what its datasheet says
+  (`PartWeights`); its legs, a servo's ears and the like are left out. `RobotWinStudio.exe --api` or `--bake-geometry` give the
   app's exact bodies. Cables are ropes (sag, pull, snag) with their plugs' places, which come from the app's models in a
   baked file; without one a cable carries its current but no physics, unless `world.load`'s `cable_ropes` asks for the
   core's pin places: a design board's headers and connectors exactly where the app's board model has them (`PinPlaces`), a
