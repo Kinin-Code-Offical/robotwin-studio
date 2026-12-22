@@ -12,7 +12,7 @@ Yöntem:
 - API'nin 250 yönteminin her biri parametresiz, yanlış türde ve uç değerlerle çağrıldı: 7886 çağrı.
 - 51 yerleşik örneğin her biri `--run 5` ile koşuldu.
 - CI'ın gece koşularına bakıldı. 0.8.0'da Linux'ta kırık olan testler (OCCT köprüsü, buhar) burada da koşuldu.
-- Studio yalnız Windows'ta çalıştığı için arayüz maddeleri çalıştırılarak denenmedi. Arayüz bölümü (B12–B18) kaynağın 0.8.0 ile karşılaştırılmasına ve depodaki ekran görüntülerine dayanıyor; görüntülerin tarihi her bulguda yazılı.
+- Studio yalnız Windows'ta çalıştığı için arayüz maddeleri çalıştırılarak denenmedi. Arayüz bölümleri (B12–B25) kaynağın 0.8.0 ile karşılaştırılmasına ve depodaki ekran görüntülerine dayanıyor; görüntülerin tarihi her bulguda yazılı.
 
 İşaretler ve öncelikler 0.8.0 incelemesindekiyle aynı: **Doğrulandı** (başsız deneyle yeniden üretildi), **Kodda** (kök neden kaynakta gösterildi); **P0** emniyet ve güvenlik, **P1** yanlış sonuç ya da ciddi sorun, **P2** belirgin sorun, **P3** iyileştirme. Bu sayfa da kod içermez.
 
@@ -22,13 +22,13 @@ Yöntem:
 - **Fizik sağlamlaştı.** 1:1000 kütle oranlı eklem zinciri 0.8.0'da 3 s'de 8,6 mm uzuyordu, şimdi hiç uzamıyor. 12 kutuluk yığın 60 s'de kaymıyor. Ertelenen buhar işleri yapılmış: oda neminden çiy, eğik yüzeyde akan film, kapalı kapta doyma.
 - **İki yerleşik örnek her koşuda arızaya düşüyordu:** SCARA hücresi ve üretim hattı (B1, B2). 22 Aralık'ta düzeltildi; `main` c4e2366c'de ikisi de arızasız koşuyor.
 - **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Kayıp iki basamakta gelmiş: 0.11'de eklem zincirlerinin doğru çözülmesi, 0.12'de tek bir commit'e bağlanamayan küçük eklemeler. 22 Aralık'taki ilk düzeltmeden sonra da yaklaşık üçte bir duruyor. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
-- **Arayüz düzenlendi ama sadeleşmedi:** tikli maddelerin çoğu kodda gerçek, ancak PCB dışındaki sayfalarda simge sayısı azalmamış. Sayfa sayfa öneri 4. bölümde. Koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13).
+- **Ana sayfalar sadeleşti:** araç çubukları 22 Aralık'ta 4. bölümdeki öneriye göre azaltıldı, koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13). **Zayıf kalan yan ayrı pencereler:** ikisi yapılan işi sormadan atabiliyor, 14'ü küçük ekrana göre ayarlanmıyor (B20–B25).
 - **API'de tek bir uzun ad sunucuyu kilitleyip GB'larca bellek ayırtabiliyordu** (B4). Düzeltildi: 100 bin karakterlik ad artık 0,04 s'de yanıtlanıyor.
 
 Kalan en önemli üç iş:
 
 1. 4 çekirdekteki gerilemenin kapatılması; performansın sabit bir referansa göre izlenmesi (B3).
-2. Araç çubuklarının sadeleşmesi (4. bölüm).
+2. İş kaybettiren pencereler: malzeme düzenleyicisi ve deney (B20, B21).
 3. Aşama durumunun bitti ölçütüne bağlanması (B7).
 
 ## 1. 0.8.0 bulgularının durumu
@@ -77,6 +77,8 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B9 | Yol haritasındaki inceleme bağlantılarının bir kısmı yanlış yere gidiyordu | P3 | Bu dalda düzeltildi |
 | B10 | Yerleşik örneklerin arızasız koştuğunu sınayan test yok | P2 | Doğrulandı; **düzeltildi** |
 | B11 | Yol haritasının "güncelleme" tarihi eskide kalıyor | P3 | Doğrulandı |
+| B12–B18 | Arayüzün durumu, ana sayfalar (aşağıda) | P2–P3 | B12–B17 **düzeltildi**, B18 açık |
+| B20–B25 | Ayrı pencereler ve kısayollar (aşağıda) | P2–P3 | Kodda; açık |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -208,9 +210,9 @@ Yol haritasındaki arayüz maddelerinin biri dışında hepsi tikli. Kaynağa g�
 - Yalnız simgesi olan düğmelerin ekran okuyucu adı ipucundan geliyor (`Shell/ReaderNames.cs`); öncesinde Dünya sayfasındaki 80 düğmenin 57'sinin adı yoktu.
 - Yük zaman çizelgesi, aramalı menüler, halka menü, FBD düzenleyicisi ve ölçüm grafiği eklendi.
 
-Zayıf kalan yan **yoğunluk**. Geniş bir pencerede aynı anda görünen, yalnız simgesi olan düğmeler ve alt panel sekmeleri:
+Zayıf kalan yan **yoğunluktu**. Geniş bir pencerede aynı anda görünen, yalnız simgesi olan düğmeler ve alt panel sekmeleri:
 
-| Sayfa | Simge düğmesi, 0.8.0 | Bugün | Alt sekme, 0.8.0 | Bugün |
+| Sayfa | Simge düğmesi, 0.8.0 | 0.15.10 | Alt sekme, 0.8.0 | 0.15.10 |
 | --- | --- | --- | --- | --- |
 | PCB | 40 | 33 | – | – |
 | Devre | 30 | 30 | 9 | 10 |
@@ -219,7 +221,9 @@ Zayıf kalan yan **yoğunluk**. Geniş bir pencerede aynı anda görünen, yaln�
 | Parça (nesne modu) | 26 | 26 | – | – |
 | Kod | 7 | 7 | – | – |
 
-Sayım XAML'dan yapıldı; gizli duranlar ve yalnız başka bir kipte çıkanlar sayılmadı, kodla eklenen birkaç düğme de dışarıda. PCB sadeleşmiş, öteki sayfalar 0.8.0'daki kadar kalabalık. Sıradaki arayüz işi yeni öğe eklemek değil, bunları azaltmak olmalı; sayfa sayfa öneri 4. bölümde.
+Sayım XAML'dan yapıldı; gizli duranlar ve yalnız başka bir kipte çıkanlar sayılmadı, kodla eklenen birkaç düğme de dışarıda. İnceleme sırasında PCB sadeleşmiş, öteki sayfalar 0.8.0'daki kadar kalabalıktı.
+
+**Düzeltildi (22 Aralık).** Araç çubukları 4. bölümdeki öneriye göre azaltıldı. CI'ın Windows'ta saydığı: Devre 18, PCB 19, Dünya 22, Montaj 22, Parça 15.
 
 ### B12. Onay kutuları, radyo düğmeleri ve açılır başlıklar temayı izlemiyor (P2, Kodda + 14 Aralık görüntüsü)
 
@@ -266,6 +270,53 @@ Türkçe kılavuzdaki 81 görüntünün 70'i, sabit açıklama satırlarının k
 - PLC çalışma alanının kütüphanesinde hâlâ "Tıklayın: çağrı imlecin yerine yazılır…" yönergesi duruyor (`World/PlcWorkspace.cs:338`).
 - Devre'deki "Kısayollar (F1 · ?)" ipucu yanlış: F1 kılavuzu açıyor, kısayol listesini yalnız ? açıyor (`Pages/SchematicPage.xaml`, `MainWindow.Menu.cs:392`).
 
+### Pencereler ve iletişim kutuları (B20–B25)
+
+Buraya kadarki arayüz bulguları ana sayfalardandı. Bu bölüm onların dışında açılan yaklaşık 40 pencereye bakıyor (22 Aralık, `main` 7109d727); hepsi kaynaktan okundu, Studio çalıştırılmadı.
+
+İyi durumda olanlar: silen ya da üzerine yazan sorularda Enter artık silmiyor. Eskiz, footprint, parça, merdiven, FBD, PLC ve ölçüm grafiği düzenleyicileri kaydedilmemiş işi soruyor. Ekranda sürekli duran uzun yazı 0.8.0'da 216 yerdeydi, bugün 40; kalanların çoğu açıklama değil, canlı değer.
+
+### B20. Malzeme düzenleyicisi kaydedilmemiş değişikliği sormadan atıyor (P2, Kodda)
+
+Değerler ve eğri noktaları bir kopyada düzenleniyor, "Projeye kaydet" ile yazılıyor. Pencereyi kapatmak, Esc'e basmak ya da listeden başka bir malzeme seçmek bu kopyayı sormadan siliyor (`Pages/MaterialEditorWindow.cs`, `Choose` ve kapatma düğmesi). Bu pencerede geri alma da yok. Öteki düzenleyicilerin kullandığı ortak geçmiş (`Shell/SnapshotUndo`) hem soruyu hem Ctrl+Z'yi getirir.
+
+### B21. Deney penceresinde Durdur biten koşuları da atıyor (P2, Kodda)
+
+- **Durdur:** 200 koşunun 190'ı bitmişken durdurulan deneyden hiçbir sonuç kalmıyor; sonuç yalnız bütün koşular bitince yazılıyor (`World/ExperimentWindow.cs`, `RunOrCancel`).
+- **Kapat ya da Esc:** koşuyu durdurmuyor. Deney arkada sürüyor, durduracak düğmesi kalmıyor; biterse sonucunu haber vermeden klasöre yazıyor.
+- **Deneyin tanımı** (etkenler, ölçüler, ölçüm grafiği) "Deneyi kaydet…" denmeden kapatılınca sormadan gidiyor.
+
+Çekirdekte duraklatma, sürdürme ve kaldığı yerden devam zaten var (`ExperimentControl`, `kaynak-yonetimi`), ama Studio onu kullanmıyor. Pencere bunu kullanmalı: Duraklat ve Durdur, biten koşular saklansın, kapatırken sürüyorsa sorsun.
+
+### B22. HMI tasarımcısında Ctrl+Z çalışmıyor (P2, Kodda)
+
+Her değişiklik dünyanın geri alınabilir bir adımı, ama tasarımcının kendi tuşları yalnız oklar, Delete ve Ctrl+D (`World/HmiDesigner.cs`, `OnKey`). Yanlışlıkla silinen bir öğeyi geri getirmek için ana pencereye geçmek gerekiyor. Ctrl+Z ve Ctrl+Y dünyanın geçmişine bağlanmalı.
+
+### B23. Büyük pencereler küçük ekrana göre ayarlanmıyor (P2, Kodda)
+
+1920 × 1080 ekranda %150 ölçekte kullanılabilir yükseklik yaklaşık 680 birim. 14 pencerenin sabit yüksekliği bundan büyük: render (900), PID ayarı, merdiven, parça oluşturucu (820), kütüphane yöneticisi (800), FBD, içe aktarma (780), footprint, deney, sürüm karşılaştırma (760), eskiz (720), parça listesi, malzemeler, ölçüm grafiği (700).
+
+- Deney, eskiz, parça listesi ve malzemeler çerçevesiz: ekranı kaplatma düğmeleri yok, boyutları yalnız sağ alttaki tutamaçtan değişiyor. Hesaba göre deneyin Çalıştır satırı ekranın altında kalıyor, eskizin Uygula satırı kısmen kesiliyor.
+- HMI tasarımcısı ve PLC çalışma alanı boyutunu ekrana göre kısıyor; aynı kural ortak bir yerde olup hepsine uygulanmalı.
+- Ana pencereden başka hiçbir pencere yerini ve boyutunu hatırlamıyor; render ya da merdiven her açılışta ortada ve ilk boyutunda.
+- CI'daki yerleşim ve klavye denetimleri yalnız ana sayfalara bakıyor; pencereler de listeye girmeli.
+
+### B24. Değiştirilen kısayol ipuçlarında eski tuşla görünüyor (P3, Kodda)
+
+Ayarlar'da bir kısayol değiştirilince tuş çalışıyor, ama araç ipuçları, sağ tık menüleri ve komut paletindeki sayfa komutları tuşu sabit yazıdan gösteriyor. Örneğin kablo aracı K'ye taşınınca ipucunda W kalıyor. Hepsi tuşu kısayol listesinden (`Shell/Shortcuts`) almalı.
+
+### B25. Ortak işlerin tuşu sayfaya göre değişiyor (P3, Kodda)
+
+Sayfaların araç tuşları bilerek KiCad, Unity ve Blender'a benziyor; bunlar kalmalı. Ama her yerde aynı olan işlerin ortak tuşunda birkaç boşluk var:
+
+| İş | Devre | PCB | Dünya, Montaj | Parça |
+| --- | --- | --- | --- | --- |
+| Sığdır | F, Home | Home | F (**Home yok**) | Home |
+| Çoğalt | Ctrl+D | Ctrl+D | Ctrl+D | Shift+D (**Ctrl+D yok**) |
+| Bul | Ctrl+F | Ctrl+F | **yok** (sahne ağacında arama kutusu var) | **yok** |
+
+Bugünkü tuşlar kalsın; eksik üç yere ortak tuş eklensin.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -273,7 +324,9 @@ Türkçe kılavuzdaki 81 görüntünün 70'i, sabit açıklama satırlarının k
 - SCARA hücresi ve üretim hattı: hata (B1, B2); 22 Aralık'ta düzeltildi, ikisi de artık çıkış kodu 0.
 - Kızaran tel: ince kablonun 4,88 A'de erimesi örneğin kendisi, yani beklenen arıza. Örnek artık beklenen arızasını bildiriyor (`expected_faults`, B10).
 
-## 4. Araç çubukları: sayfa sayfa öneri
+## 4. Araç çubukları: sayfa sayfa öneri (uygulandı)
+
+**22 Aralık'ta uygulandı** (`65b67aef`, `1c696c81`): Devre 18, PCB 19, Dünya 22, Montaj 22, Parça 15 düğme. CI her sayfayı sayıyor ve sınırı aşan sayfada kalıyor. Dünya ve Montaj öneriden üç ve bir düğme fazla; bu makul. Son düzen [tasarım notunda](tasarim/arayuz-yogunluk.md). Aşağıdaki tablolar önerinin ilk hâli.
 
 Üç kural: düğmeler simge olarak kalır, araç şeritlerinin yeri değişmez, hiçbir iş kaybolmaz. Tabloda yalnız değişen düğmeler var. "Bugünkü öbür yolu", işe düğme olmadan nereden ulaşıldığını gösterir (kodda denetlendi).
 
@@ -331,12 +384,13 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B18 ve arayüzün yoğunluğu) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B25) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4, B5, B10, B12–B17. Kalanlar, önerilen sırayla:
+22 Aralık'ta düzeltilenler: B1, B2, B4, B5, B10, B12–B17 ve araç çubukları (B19). Kalanlar, önerilen sırayla:
 
-1. B3: 0.8.0'a göre kalan yavaşlık ve sabit referansa karşı performans izlemesi.
-2. Arayüz: araç çubuklarının ve alt sekmelerin 4. bölümdeki gibi sadeleşmesi, sonra kılavuz görüntülerinin yenilenmesi (B18).
-3. B7: aşama durumu bitti ölçütüne bağlansın; B11: güncelleme tarihi.
-4. B6: PLC iletilerinin dili.
-5. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+1. B20 ve B21: iş kaybettiren iki pencere. B22 aynı elden çıkar.
+2. B3: 0.8.0'a göre kalan yavaşlık ve sabit referansa karşı performans izlemesi.
+3. B23: pencerelerin boyutu ve CI denetimi; sonra B24, B25 ve kılavuz görüntüleri (B18).
+4. B7: aşama durumu bitti ölçütüne bağlansın; B11: güncelleme tarihi.
+5. B6: PLC iletilerinin dili.
+6. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.

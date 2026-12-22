@@ -7188,6 +7188,48 @@ asamalar:
     kanit: 'layout_check.py her sayfanın düğmelerini sayar, sınırı aşan sayfada kalır; bu denetim CI''da koşar.'
     durum: bitti
     baglanti: gelistirici/tasarim/arayuz-yogunluk.md
+  - id: b20-malzeme-kayip
+    baslik: 'Malzeme düzenleyicisi kaydedilmemiş işi sorsun'
+    ayrinti: 'Kapatmak, Esc ya da başka bir malzeme seçmek değişiklikleri sormadan siliyor; geri alma da yok. Öteki düzenleyicilerin ortak geçmişi (Shell/SnapshotUndo) hem soruyu hem Ctrl+Z''yi getirir.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b21-deney-durdur
+    baslik: 'Deney: biten koşular kalsın, Duraklat olsun'
+    ayrinti: 'Durdur biten koşuları da atıyor; kapatmak koşuyu durdurmuyor, arkada sürüyor; kaydedilmemiş deney tanımı sormadan gidiyor. Çekirdekte duraklatma ve kaldığı yerden devam var (ExperimentControl), pencere onu kullansın.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b22-hmi-geri-al
+    baslik: 'HMI tasarımcısında Ctrl+Z'
+    ayrinti: 'Değişiklikler dünyanın geçmişinde ama tasarımcıda Ctrl+Z ve Ctrl+Y tuşu yok; silinen öğe ancak ana pencereden geri geliyor.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b23-pencere-boyutu
+    baslik: 'Pencereler ekrana sığsın, yerini hatırlasın'
+    ayrinti: '14 pencerenin sabit yüksekliği %150 ölçekli 1080p ekrana sığmıyor; deneyin Çalıştır satırı ekranın altında kalıyor. Boyut ekrana göre kısılsın, yer ve boyut hatırlansın, CI''daki yerleşim ve klavye denetimi pencerelere de baksın.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b24-kisayol-ipucu
+    baslik: 'İpuçları ve menüler güncel kısayolu göstersin'
+    ayrinti: 'Ayarlar''da değiştirilen tuş çalışıyor ama ipuçlarında, sağ tık menülerinde ve komut paletinde eskisi yazıyor. Hepsi tuşu kısayol listesinden alsın.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b25-ortak-tuslar
+    baslik: 'Ortak işlerin tuşu her sayfada aynı'
+    ayrinti: 'Bugünkü tuşlar kalır; eksik yerlere ortak tuş eklenir: Dünya''da Home (sığdır), Parça''da Ctrl+D (çoğalt), Dünya ve Parça''da Ctrl+F (bul).'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'
     ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'
