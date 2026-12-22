@@ -64,6 +64,7 @@ tr:
   - title: İncelemeler ve kayıtlar
     only: tr
     items:
+      - { path: gelistirici/INCELEME_0.15.md, title: 0.15.10 incelemesi }
       - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 incelemesi }
       - { path: gelistirici/YOL_HARITASI.md, title: Eski yol haritası }
       - { path: gelistirici/ARAC_ENVANTERI.md, title: Araç envanteri }
@@ -127,6 +128,7 @@ en:
   - title: Reviews and records
     only: tr
     items:
+      - { path: gelistirici/INCELEME_0.15.md, title: 0.15.10 review }
       - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 review }
       - { path: gelistirici/YOL_HARITASI.md, title: Old roadmap }
       - { path: gelistirici/ARAC_ENVANTERI.md, title: Tool inventory }
