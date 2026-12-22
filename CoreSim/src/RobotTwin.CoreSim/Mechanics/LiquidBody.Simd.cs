@@ -54,6 +54,21 @@ namespace RobotTwin.CoreSim.Mechanics
             return sum + Vector256.Create(ab1.GetUpper(), cd1.GetUpper());
         }
 
+        /// <summary>Four pairs' lines from where they stood apart (e) to as long as they are now (d): <see cref="Line"/>.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void Line4(Vector256<double> ex, Vector256<double> ey, Vector256<double> ez, ref Vector256<double> dx, ref Vector256<double> dy, ref Vector256<double> dz)
+        {
+            var e2 = ex * ex + ey * ey + ez * ez;
+            var d2 = dx * dx + dy * dy + dz * dz;
+            var dot = ex * dx + ey * dy + ez * dz;
+            var old = Vector256.GreaterThan(e2, Vector256.Create(1e-24)) & Vector256.GreaterThan(dot, Vector256<double>.Zero)
+                      & Vector256.GreaterThan(dot * dot, Vector256.Create(0.9025) * e2 * d2);   // within 18°
+            var scale = Vector256.Sqrt(d2 / e2);
+            dx = Vector256.ConditionalSelect(old, ex * scale, dx);
+            dy = Vector256.ConditionalSelect(old, ey * scale, dy);
+            dz = Vector256.ConditionalSelect(old, ez * scale, dz);
+        }
+
         /// <summary>A particle's sums over its neighbours for its density and its constraint's gradient.</summary>
         private struct Around
         {
@@ -66,11 +81,15 @@ namespace RobotTwin.CoreSim.Mechanics
             int b0 = i * MaxNeighbours, whole = count & ~3;
             if (whole == 0) return 0;
             ref double p = ref MemoryMarshal.GetArrayDataReference(_p);
+            ref double x = ref MemoryMarshal.GetArrayDataReference(_x);
             ref int nb = ref _nb[b0];
             ref double nbw = ref _nbw[b0];
             var px = Vector256.Create(_p[3 * i]);
             var py = Vector256.Create(_p[3 * i + 1]);
             var pz = Vector256.Create(_p[3 * i + 2]);
+            var xx = Vector256.Create(_x[3 * i]);
+            var xy = Vector256.Create(_x[3 * i + 1]);
+            var xz = Vector256.Create(_x[3 * i + 2]);
             var reach = Vector256.Create(_h);
             var l = Vector256.Create(_l);
             var one = Vector256<double>.One;
@@ -106,8 +125,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 var ey = f * dy;
                 var ez = f * dz;
                 s1 = Add4(s1, w, ex, ey, ez);
-                s2 = Add4(s2, ex * ex + ey * ey + ez * ez, -(ex * dx), -(ey * dy), -(ez * dz));
-                s3 = Add4(s3, -(ex * dy), -(ey * dz), -(ez * dx), Vector256<double>.Zero);
+                var g2 = ex * ex + ey * ey + ez * ez;
+                Places(ref x, ref Unsafe.Add(ref nb, a), out qx, out qy, out qz);
+                Line4(xx - qx, xy - qy, xz - qz, ref dx, ref dy, ref dz);
+                s2 = Add4(s2, g2, -(f * dx * dx), -(f * dy * dy), -(f * dz * dz));
+                s3 = Add4(s3, -(f * dx * dy), -(f * dy * dz), -(f * dz * dx), Vector256<double>.Zero);
             }
 
             (to.Sum, to.Gx, to.Gy, to.Gz) = (s1[0], s1[1], s1[2], s1[3]);
@@ -141,8 +163,6 @@ namespace RobotTwin.CoreSim.Mechanics
             var ixy = Vector256.Create(_even[e6 + 3]);
             var iyz = Vector256.Create(_even[e6 + 4]);
             var izx = Vector256.Create(_even[e6 + 5]);
-            var least = Vector256.Create(1e-24);
-            var within = Vector256.Create(0.9025);
             var zero = Vector256<double>.Zero;
             var u = Vector256.Create(ux, uy, uz, 0);
             for (int a = 0; a < whole; a += 4)
@@ -157,17 +177,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var dy = py - qy;
                 var dz = pz - qz;
                 Places(ref x, ref j, out qx, out qy, out qz);
-                var ex = xx - qx;
-                var ey = xy - qy;
-                var ez = xz - qz;
-                var e2 = ex * ex + ey * ey + ez * ez;
-                var d2 = dx * dx + dy * dy + dz * dz;
-                var dot = ex * dx + ey * dy + ez * dz;
-                var old = Vector256.GreaterThan(e2, least) & Vector256.GreaterThan(dot, zero) & Vector256.GreaterThan(dot * dot, within * e2 * d2);   // within 18°
-                var scale = Vector256.Sqrt(d2 / e2);
-                dx = Vector256.ConditionalSelect(old, ex * scale, dx);
-                dy = Vector256.ConditionalSelect(old, ey * scale, dy);
-                dz = Vector256.ConditionalSelect(old, ez * scale, dz);
+                Line4(xx - qx, xy - qy, xz - qz, ref dx, ref dy, ref dz);
 
                 ref double c0 = ref Unsafe.Add(ref even, 6 * j0);
                 ref double c1 = ref Unsafe.Add(ref even, 6 * j1);

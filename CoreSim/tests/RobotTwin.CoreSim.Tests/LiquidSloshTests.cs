@@ -34,7 +34,7 @@ namespace RobotTwin.CoreSim.Tests
             Wall(length, wall, top, length / 2, -wall / 2, top / 2);
             Wall(length, wall, top, length / 2, width + wall / 2, top / 2);
             var water = new LiquidBody("w", LiquidKind.Water, s) { SleepEnabled = false };
-            water.Add(LiquidBody.Lattice(new Vec3(s / 2, s / 2, s / 2), new Vec3(length - s / 2 + 1e-9, width - s / 2 + 1e-9, depth - s / 2 + 1e-9), s, _ => true));
+            water.Add(LiquidBody.Lattice(Vec3.Zero, new Vec3(length, width, depth), s, _ => true));
             water.Settle(scene);
 
             double k = Math.PI / length, omega = Math.Sqrt(9.81 * k * Math.Tanh(k * depth));
@@ -64,7 +64,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(off < 0.05, $"not one damped swing: {off:P0}");
             // eight runs nudged by up to a micrometre: 1.004 to 1.010 of the frequency, 10.8 to 11.4 % of critical (before: 1.11, 13.7 %)
             Assert.InRange(w / omega, 0.96, 1.04);
-            Assert.InRange(damping, real, 0.13);
+            Assert.InRange(damping, real, 0.08);
         }
 
         /// <summary>

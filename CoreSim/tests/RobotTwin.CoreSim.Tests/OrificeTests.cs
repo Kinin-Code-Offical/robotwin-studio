@@ -80,11 +80,26 @@ namespace RobotTwin.CoreSim.Tests
             return cd;
         }
 
+        /// <summary>
+        /// Under 4 mm particles a gap of half a particle holds the water. One of three quarters lets it through as a real one would, though less of it:
+        /// never more than Torricelli's jet.
+        /// </summary>
         [Fact]
-        public void AGapNarrowerThanAParticleHoldsTheWater()
+        public void AGapNarrowerThanAParticleHoldsTheWaterOrLetsLessThrough()
         {
-            const double s = 0.004, L = 0.08;
-            var (scene, water) = Tank(0.003, s);
+            const double s = 0.004;
+            int held = Out(0.002, s, out int all), let = Out(0.003, s, out _);
+            double jet = 0.61 * 0.003 * 0.03 * Math.Sqrt(2 * 9.81 * 0.118) * 0.5 / (s * s * s);
+            _out.WriteLine($"under 4 mm particles, out in 0.5 s of {all}: {held} through a 2 mm gap, {let} through a 3 mm one (Torricelli {jet:F0})");
+            ValidationRecord.Cells("liq.gap", ValidationRecord.Text("tutar; ≤ {0}", "holds; ≤ {0}", ValidationRecord.Num(jet, "0")),   // [d21-1b]
+                ValidationRecord.Text("{0}; {1} / {2} dışarıda", "{0}; {1} of {2} out", ValidationRecord.Num(held, "0"), ValidationRecord.Num(let, "0"), ValidationRecord.Num(all, "0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            Assert.True(held <= all / 100, "nothing passes a gap of half a particle");
+            Assert.True(let < jet, "a gap narrower than a particle lets no more through than the real one");
+        }
+
+        private static int Out(double gap, double s, out int all)
+        {
+            var (scene, water) = Tank(gap, s);
             for (int i = 0; i < 500; i++)
             {
                 scene.Step(1e-3);
@@ -92,11 +107,8 @@ namespace RobotTwin.CoreSim.Tests
                 water.ApplyForces();
             }
 
-            int out_ = Enumerable.Range(0, water.Count).Count(k => water.Position(k).X > L + 0.01);
-            _out.WriteLine($"a 3 mm gap under 4 mm particles: {out_} of {water.Count} particles out in 0.5 s");
-            ValidationRecord.Cells("liq.gap", ValidationRecord.Cell.Of("tutar", "holds"),   // [d21-1b]
-                ValidationRecord.Text("{0} / {1} dışarıda", "{0} of {1} out", ValidationRecord.Num(out_, "0"), ValidationRecord.Num(water.Count, "0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
-            Assert.True(out_ <= water.Count / 100, "the solved liquid cannot pass a gap under its spacing");
+            all = water.Count;
+            return Enumerable.Range(0, water.Count).Count(k => water.Position(k).X > 0.09);
         }
     }
 }

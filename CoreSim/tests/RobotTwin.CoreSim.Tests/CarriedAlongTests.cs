@@ -119,6 +119,33 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(goes / speed, 0.98, 1.02);
         }
 
+        /// <summary>Water asleep in a glass wakes as the glass sets off and goes along: it slept on in the air, the glass gone from about it.</summary>
+        [Theory]
+        [InlineData(0.1, 0)]
+        [InlineData(0, 0.1)]
+        [InlineData(0, -0.1)]
+        public void SleepingWaterWakesAsItsGlassSetsOff(double along, double up)
+        {
+            var w = new WorldDocument();
+            var glass = w.AddBody("cylinder", 0.07, 0.07, 0.1, new WorldPose { Z = 1 }, "CAM");
+            glass.Parameters["tube.wall"] = "0.003";
+            glass.Parameters["tube.bottom"] = "0.003";
+            glass.Parameters[WorldPhysics.KinematicKey] = "1";
+            var fill = w.AddBody("cylinder", 0.064, 0.064, 0.04, new WorldPose { Z = 1.003 });
+            fill.Parameters["liquid"] = "water";
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            var body = p.Scene.Bodies.First(b => b.Tag == glass);
+            var water = p.Liquids[0].Body;
+            for (int i = 0; i < 4000 && !water.Asleep; i++) p.Advance(1e-3, null);
+            Assert.True(water.Asleep);
+            var off = water.CentreOfMass() - body.Position;
+            body.Velocity = new Vec3(along, 0, up);
+            for (int i = 0; i < 1000; i++) p.Advance(1e-3, null);
+            double behind = (water.CentreOfMass() - body.Position - off).Length;
+            _out.WriteLine($"({along}, {up}) m/s: the water {behind * 1e3:F2} mm behind its glass after 100");
+            Assert.InRange(behind, 0, 1e-3);
+        }
+
         /// <summary>A hot plate moved through still air cools as one standing in that wind: it met no air at all.</summary>
         [Fact]
         public void APlateMovedByHandMeetsTheAir()

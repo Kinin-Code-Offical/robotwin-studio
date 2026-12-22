@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Mechanics
     public sealed partial class LiquidBody
     {
         private const int MaxNeighbours = 64;
-        private const int Slots = 3;   // wall slots per particle: ground + the two nearest bodies
+        private const int Slots = 5;   // wall slots per particle: ground + the nearest faces (_faces of them in use)
 
         private readonly double _l, _h, _sigma, _s3;
         private readonly double[] _phi, _area;   // half-space kernel integrals, tabulated over [0, h]
@@ -58,6 +58,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private int[] _pushWet = Array.Empty<int>();
         private readonly Dictionary<SceneBody, (Vec3 X, Quat Q)> _poses = new Dictionary<SceneBody, (Vec3, Quat)>();
         private (Vec3 X, Quat Q)[] _start = Array.Empty<(Vec3, Quat)>();
+        // [sivi-duvar-yolu] where each near body stood at the last step's end, and where it stands at this substep's
+        private (Vec3 X, Quat Q)[] _was = Array.Empty<(Vec3, Quat)>(), _now = Array.Empty<(Vec3, Quat)>();
         private int _substeps;
 
         public LiquidBody(string id, LiquidKind kind, double spacing)
@@ -216,12 +218,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 gz += f * dz;
             }
 
+            if (_mirrored && _seenCount[i] > 0) AddImages(i, ref xx, ref yy, ref zz, ref xy, ref yz, ref zx, ref gx, ref gy, ref gz);
             double s = 1 / _pullAtRest, nd = RestDensity / Mass;
             (xx, yy, zz, xy, yz, zx) = (xx * s - 1, yy * s - 1, zz * s - 1, xy * s, yz * s, zx * s);
             for (int w = 0; w < Slots; w++)
             {
                 int ws = i * Slots + w;
-                if (_wb[ws] == -1 || _wd[ws] >= _h) continue;
+                if (_wb[ws] == -1 || _wd[ws] >= _h || Mirrors(ws)) continue;
                 double u = Math.Max(0, _wd[ws]) / _h * Table;
                 int t = Math.Min(Table - 1, (int)u);
                 double across = _lackAcross[t] + (_lackAcross[t + 1] - _lackAcross[t]) * (u - t), along = _lackAlong[t] + (_lackAlong[t + 1] - _lackAlong[t]) * (u - t);
@@ -315,7 +318,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int s = 0; s < Slots; s++)
             {
                 int ws = i * Slots + s;
-                if (_wb[ws] == -1 || _wphi[ws] <= 0) continue;
+                if (_wb[ws] == -1 && s > 0) break;
+                if (_wb[ws] == -1 || _wphi[ws] <= 0 || Mirrors(ws)) continue;
                 double nx = _wn[3 * ws], ny = _wn[3 * ws + 1], nz = _wn[3 * ws + 2], across = wall * WallAcross(_wd[ws]);
                 full += across + 2 * wall * _wphi[ws];
                 sxx += across * nx * nx;
@@ -411,7 +415,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double TotalMass => Count * Mass;
 
-        /// <summary>[enerji-momentum] What the liquid holds now: Σ m·v (N·s).</summary>
+        /// <summary>
+        /// [enerji-momentum] What the liquid holds now: Σ m·v (N·s). Asleep, what it fell asleep with: its walls pulled it in its last step
+        /// and have not pushed it back yet, which they do in its first step awake.
+        /// </summary>
         public Vec3 Momentum()
         {
             double x = 0, y = 0, z = 0;
@@ -510,7 +517,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public Vec3 Local, Normal, Force;
             public int Touches;
-            public int Wet;   // first-layer particles at it, summed over the substeps: each wets a spacing² of the face
+            public double Wet;   // what its first-layer particles wet of the face (in spacings²), summed over the substeps
         }
 
         private readonly Dictionary<SceneBody, Dictionary<long, PressureCell>> _pressure = new Dictionary<SceneBody, Dictionary<long, PressureCell>>();
@@ -531,7 +538,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [render] How the liquid presses on a body's surface over its last step, cell by cell (two spacings wide): each
         /// cell's place (world, the mean of the particles' points on the surface there), the direction it is pressed from (its
         /// outward normal as the liquid pushes it: against the cell's force), its pressure (Pa: that force over the face it
-        /// wets) and that wetted area (m²: the particles lying against the face there, a spacing² each, at least one). The
+        /// wets) and that wetted area (m²: the particles lying against the face there, about a spacing² each, at least one). The
         /// cells' pressure × area × normal add up to the liquid's whole force on the body: in a glass's floor-to-wall corner
         /// a particle nearest the wall pushes up and out at once, and with only the part along the wall's normal kept, the
         /// cells carried 97–98 % of the water's weight (96.98 % on Linux, under its test's 97 %). A cell a curved wall only
@@ -550,7 +557,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var local = c.Local / c.Touches;
                 double push = c.Force.Length;
                 var n = push > 1e-15 ? c.Force / -push : c.Normal.LengthSquared > 0 ? c.Normal / c.Normal.Length : Vec3.UnitZ;
-                double area = Math.Max(1, (double)c.Wet / subs) * share;
+                double area = Math.Max(1, c.Wet / subs) * share;
                 list.Add((body.Position + body.Orientation.Rotate(local), body.Orientation.Rotate(n), push / area, area));
             }
 
@@ -558,7 +565,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         public Vec3 Position(int i) => new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]);
-        public Vec3 Velocity(int i) => new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]);
+        public Vec3 Velocity(int i) => Asleep ? Vec3.Zero : new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]);
 
         /// <summary>Sets a particle's velocity (m/s): a flow given to the liquid as it stands (a mode to ring, a stirred start).</summary>
         public void SetVelocity(int i, Vec3 v)
@@ -696,6 +703,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public float[] VelocitySnapshot()
         {
             var a = new float[3 * Count];
+            if (Asleep) return a;
             for (int i = 0; i < Count; i++)
             {
                 int j = 3 * _id[i];
@@ -748,6 +756,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public double KineticEnergy()
         {
             double e = 0;
+            if (Asleep) return e;
             for (int i = 0; i < 3 * Count; i++) e += _v[i] * _v[i];
             return 0.5 * Mass * e;
         }
@@ -826,6 +835,9 @@ namespace RobotTwin.CoreSim.Mechanics
             _wb = new int[cap * Slots];
             _wd = new double[cap * Slots];
             _wn = new double[3 * cap * Slots];
+            _wnWas = new double[3 * cap * Slots];
+            _wdWas = new double[cap * Slots];
+            _early = new double[3 * cap * Slots];
             _wv = new double[3 * cap * Slots];
             _wphi = new double[cap * Slots];
             _wg = new double[3 * cap * Slots];
@@ -945,7 +957,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (Count == 0 || dt <= 0) return;
             Gather(scene, dt);
             double vmax = 0;
-            for (int i = 0; i < Count; i++)
+            for (int i = 0; i < Count && !Asleep; i++)
             {
                 double v2 = _v[3 * i] * _v[3 * i] + _v[3 * i + 1] * _v[3 * i + 1] + _v[3 * i + 2] * _v[3 * i + 2];
                 if (v2 > vmax) vmax = v2;
@@ -957,7 +969,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double bodyMove = 0;
             foreach (var b in _near)
             {
-                if (b.IsStatic) continue;
+                if (!b.Goes) continue;   // [hareketli-yuz]
                 double r = b.EffectiveShape?.BoundingRadius ?? 0;
                 bodyMove = Math.Max(bodyMove, b.Velocity.Length + b.AngularVelocity.Length * r);
                 if (_poses.TryGetValue(b, out var pose)) bodyMove = Math.Max(bodyMove, Moved(pose, b) / dt);
@@ -976,19 +988,21 @@ namespace RobotTwin.CoreSim.Mechanics
             _torques.Clear();
             foreach (var cells in _pressure.Values) cells.Clear();   // [render]
             _pressSubsteps = 0;
-            double speed = vmax + bodyMove;
+            double speed = Pace(scene, dt);
             // Substeps: no particle moves more than 0.3 spacing (CFL), and none is longer than MaxStep (a render's 0.1 ms
             // accuracy means the liquid too is solved every 0.1 ms).
             double longest = LongestStep();
             int sub = Math.Max(1, Math.Min(64, Math.Max((int)Math.Ceiling(speed * dt / (0.3 * Spacing)), (int)Math.Ceiling(dt / longest - 1e-9))));
             LastSubsteps = sub;
             double h = dt / sub;
+            // [sivi-duvar-yolu] a wall goes its way evenly over the substeps
+            for (int b = 0; b < _near.Count; b++) _now[b] = _was[b] = _poses.TryGetValue(_near[b], out var pose) ? pose : (_near[b].Position, _near[b].Orientation);
             for (int k = 0; k < sub; k++)
             {
                 for (int b = 0; b < _near.Count; b++)
                 {
-                    var body = _near[b];
-                    _start[b] = k == 0 && _poses.TryGetValue(body, out var pose) ? pose : (body.Position, body.Orientation);
+                    _start[b] = _now[b];
+                    _now[b] = Between(_was[b], (_near[b].Position, _near[b].Orientation), k + 1, sub);
                 }
 
                 Substep(scene, h, dt);
@@ -997,6 +1011,48 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in _near) _poses[b] = (b.Position, b.Orientation);
             double cfl = 0.3 * Spacing / Math.Max(speed, 1e-9);
             SuggestedStep = Math.Max(1e-4, Math.Min(longest, 4 * cfl));
+        }
+
+        /// <summary>
+        /// [sivi-duvar-yolu] How fast its parts go against each other and against what is near it (m/s): what its substeps are counted by.
+        /// Water riding in a tank stands still in it: counted by its own speed, a tank at 5 m/s took twelve substeps for one.
+        /// </summary>
+        private double Pace(PhysicsScene scene, double dt)
+        {
+            var mean = Momentum() / TotalMass;
+            double own = 0, against = scene.GroundEnabled ? mean.Length : 0;
+            for (int i = 0; i < Count; i++) own = Math.Max(own, (Velocity(i) - mean).LengthSquared);
+            foreach (var b in _near)
+            {
+                if (!b.Goes)
+                {
+                    against = Math.Max(against, mean.Length);
+                    continue;
+                }
+
+                // a body moved by hand has no speed of its own: how far it went since the last step
+                double goes = (b.Velocity - mean).Length + b.AngularVelocity.Length * (b.EffectiveShape?.BoundingRadius ?? 0);
+                if (_poses.TryGetValue(b, out var pose)) goes = Math.Max(goes, Moved((pose.X + mean * dt, pose.Q), b) / dt);
+                against = Math.Max(against, goes);
+            }
+
+            return Math.Sqrt(own) + against;
+        }
+
+        /// <summary>[sivi-duvar-yolu] The pose k of n parts of the way from one to another.</summary>
+        private static (Vec3 X, Quat Q) Between((Vec3 X, Quat Q) a, (Vec3 X, Quat Q) b, int k, int n)
+        {
+            if (k >= n) return b;
+            double u = (double)k / n, v = a.Q.W * b.Q.W + a.Q.X * b.Q.X + a.Q.Y * b.Q.Y + a.Q.Z * b.Q.Z < 0 ? -u : u;
+            var q = new Quat(a.Q.W * (1 - u) + b.Q.W * v, a.Q.X * (1 - u) + b.Q.X * v, a.Q.Y * (1 - u) + b.Q.Y * v, a.Q.Z * (1 - u) + b.Q.Z * v);
+            return (a.X + (b.X - a.X) * u, q.Normalized());
+        }
+
+        /// <summary>[sivi-duvar-yolu] The speed of a body's surface at a point (m/s): one that is moved, standing for no force, moves its water all the same.</summary>
+        private Vec3 SurfaceSpeed(int b, Vec3 at)
+        {
+            var body = _near[b];
+            return !body.Goes ? body.SurfaceVelocity : body.Velocity + body.AngularVelocity.Cross(at - _now[b].X);
         }
 
         /// <summary>How far a body's surface went from a pose: its centre's move plus the turn at its bounding radius.</summary>
@@ -1078,8 +1134,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (worst < 0.5 * Spacing && sum / Count < 0.1 * Spacing)
             {
-                Asleep = true;
-                Array.Clear(_v, 0, 3 * Count);   // at rest: the quiver is not motion
+                Asleep = true;   // (its particles keep their speeds for when it wakes, and show none: the quiver is not motion)
                 SuggestedStep = MaxStep;
                 return true;
             }
@@ -1103,7 +1158,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             _restPoses.Clear();
             foreach (var b in _near)
-                if (!b.IsStatic)
+                if (b.Goes)
                     _restPoses[b] = (b.Position, b.Orientation);
         }
 
@@ -1112,7 +1167,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int moving = 0;
             foreach (var b in _near)
             {
-                if (b.IsStatic) continue;
+                if (!b.Goes) continue;   // [hareketli-yuz]
                 moving++;
                 if (!_restPoses.TryGetValue(b, out var pose) || Moved(pose, b) > 0.02 * Spacing) return true;
             }
@@ -1156,8 +1211,11 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_start.Length < nn)
             {
                 _start = new (Vec3, Quat)[nn];
+                _was = new (Vec3, Quat)[nn];
+                _now = new (Vec3, Quat)[nn];
                 _nearShape = new CollisionShape[nn];
                 _nearField = new Field?[nn];
+                _nearCurved = new bool[nn];
                 _nearLo = new Vec3[nn];
                 _nearHi = new Vec3[nn];
             }
@@ -1169,6 +1227,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var field = FieldOf(_near[b]);
                 _nearShape[b] = shape;
                 _nearField[b] = field;
+                _nearCurved[b] = Curved(shape) || _near[b].Pieces is { } pieces && Array.Exists(System.Linq.Enumerable.ToArray(pieces), Curved);
                 (_nearLo[b], _nearHi[b]) = LocalBounds(shape, field);
             }
 
@@ -1181,6 +1240,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private CollisionShape[] _nearShape = Array.Empty<CollisionShape>();
         private Field?[] _nearField = Array.Empty<Field?>();
         private Vec3[] _nearLo = Array.Empty<Vec3>(), _nearHi = Array.Empty<Vec3>();
+
+        private static bool Curved(CollisionShape s) => s.Kind != ShapeKind.Box && s.Kind != ShapeKind.ConvexHull && s.Kind != ShapeKind.Points;
 
         private static (Vec3 Lo, Vec3 Hi) LocalBounds(CollisionShape s, Field? f)
         {
@@ -1214,6 +1275,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var g = scene.Gravity;
             _spilled.Clear();
             _substep = h;
+            ChooseWalls();
             if (DivergenceFree)
             {
                 if (++_substeps % 16 == 1) Reorder(scene);
@@ -1271,6 +1333,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     _v[k + 1] = (_p[k + 1] - _x[k + 1] - _corr[k + 1]) / h;
                     _v[k + 2] = (_p[k + 2] - _x[k + 2] - _corr[k + 2]) / h;
                 }
+
+                Array.Copy(_imp, 3 * Slots * from, _early, 3 * Slots * from, 3 * Slots * (to - from));
             });
 
             Lap(0);
@@ -1293,6 +1357,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             MaxCompression = maxComp;
             MeanInteriorDensity = interior > 0 ? sumRho / interior : rho0;
+            (_x, _q) = (_q, _x);   // where they stood, for the pushes' arms
             Array.Copy(_p, _x, 3 * n);
             Couple(h, stepDt);
             BookWalls(h);
@@ -1300,6 +1365,28 @@ namespace RobotTwin.CoreSim.Mechanics
             Cull(scene);
             _dropReason = "";
             Lap(5);
+        }
+
+        /// <summary>
+        /// [yuzey-gerilim-dogrulama] The line two particles push each other along: between where they stood at the step's start, as long as their
+        /// separation now: central about those places, so the pushes turn the liquid no more than they move it. Along the predicted line
+        /// (p_i − p_j) the velocity from the move, (p − x)/h, gained h·Σ v × Δ of spin each substep: a spinning drop compressed by its own cohesion spun
+        /// faster and faster until it flew apart. Where the pair turned sharply in the substep (squeezed out under a landing part) its predicted
+        /// line is kept: the old one would push across the film and let the part bounce.
+        /// [sivi-basinc-surtunme] The arrangement a particle's pushes are evened by is taken along the same lines: along the predicted ones it was off
+        /// by how far the flow had sheared them in the step, and the pressure times that is a shear stress: water under 50 mm of it was as if
+        /// 500 times as viscous (p·h/ρ).
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private void Line(int k, int kj, ref double dx, ref double dy, ref double dz)
+        {
+            double ex = _x[k] - _x[kj], ey = _x[k + 1] - _x[kj + 1], ez = _x[k + 2] - _x[kj + 2];
+            double e2 = ex * ex + ey * ey + ez * ez, d2 = dx * dx + dy * dy + dz * dz, dot = ex * dx + ey * dy + ez * dz;
+            if (!(e2 > 1e-24 && dot > 0 && dot * dot > 0.9025 * e2 * d2)) return;   // within 18°
+            double scale = Math.Sqrt(d2 / e2);
+            dx = ex * scale;
+            dy = ey * scale;
+            dz = ez * scale;
         }
 
         /// <summary>The density constraint, solved <paramref name="iterations"/> times on the predicted positions (Jacobi).</summary>
@@ -1325,6 +1412,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_sumLam.Length < n) _sumLam = new double[_x.Length / 3];
             }
 
+            if (_mirrored) MirrorsFor(n);
             double begin = _lastLamStep > 0 ? BeginWith * _substep * _substep / (_lastLamStep * _lastLamStep) : 0;
             _lastLamStep = _substep;
 #if NET7_0_OR_GREATER
@@ -1333,8 +1421,10 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int it = 0; it < cap; it++)
             {
                 bool last = it == cap - 1, first = it == 0;
+                _wdAt = _wd;
                 For(n, (from, to) =>
                 {
+                    if (first && _mirrored) Look(from, to);
                     for (int i = from; i < to; i++)
                     {
                         int k = 3 * i;
@@ -1364,23 +1454,26 @@ namespace RobotTwin.CoreSim.Mechanics
                             double f = wdr / r * m / rho0;
                             _nbw[b0 + a] = f;   // the correction below is at the same positions
                             double ex = f * dx, ey = f * dy, ez = f * dz;
-                            sxx -= ex * dx;
-                            syy -= ey * dy;
-                            szz -= ez * dz;
-                            sxy -= ex * dy;
-                            syz -= ey * dz;
-                            szx -= ez * dx;
+                            Line(k, kj, ref dx, ref dy, ref dz);
+                            sxx -= f * dx * dx;
+                            syy -= f * dy * dy;
+                            szz -= f * dz * dz;
+                            sxy -= f * dx * dy;
+                            syz -= f * dy * dz;
+                            szx -= f * dz * dx;
                             gx += ex;
                             gy += ey;
                             gz += ez;
                             g2 += ex * ex + ey * ey + ez * ez;
                         }
 
+                        if (_mirrored && _seenCount[i] > 0) AddImages(i, m, rho0, ref sum, ref gx, ref gy, ref gz, ref g2, ref sxx, ref syy, ref szz, ref sxy, ref syz, ref szx);   // [sivi-ayna-duvar]
                         double rho = m * sum;
                         for (int s = 0; s < Slots; s++)
                         {
                             int ws = i * Slots + s;
-                            if (_wb[ws] == -1) continue;
+                            if (_wb[ws] == -1 && s > 0) break;   // (the bodies' slots fill in turn)
+                            if (_wb[ws] == -1 || Mirrors(ws)) continue;
                             rho += m / _s3 * _wphi[ws];
                             gx += wallScale * _wg[3 * ws];
                             gy += wallScale * _wg[3 * ws + 1];
@@ -1391,7 +1484,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         double c = rho / rho0 - 1, soft = g2 + gx * gx + gy * gy + gz * gz + eps;
                         if (gathered)
                         {
-                            double had = first ? 0 : _sumLam[i], now = Math.Min(0, first ? begin * _lastLam[_id[i]] : had - Eased * c / soft);
+                            double had = first ? 0 : _sumLam[i], now = Math.Min(0, first ? begin * _lastLam[_id[i]] : had - Eased[(it - 1) % Eased.Length] * c / soft);
                             _lam[i] = now - had;
                             _sumLam[i] = now;
                         }
@@ -1414,13 +1507,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 // The correction, applied to a second copy of the positions (every particle's is computed from where the
                 // others stood), so the walls are kept up in the same pass.
+                if (_mirrored) TurnDistances();
                 For(n, (from, to) =>
                 {
                     for (int i = from; i < to; i++)
                     {
                         int k = 3 * i;
                         double px = _p[k], py = _p[k + 1], pz = _p[k + 2], li = _lam[i];
-                        double xx = _x[k], xy = _x[k + 1], xz = _x[k + 2];
                         double ux = 0, uy = 0, uz = 0;
                         int cnt = _nbCount[i], b0 = i * MaxNeighbours, done = 0;
 #if NET7_0_OR_GREATER
@@ -1433,23 +1526,7 @@ namespace RobotTwin.CoreSim.Mechanics
                             int j = _nb[b0 + a], kj = 3 * j;
                             double f = (li + _lam[j]) * w;
                             double dx = px - _p[kj], dy = py - _p[kj + 1], dz = pz - _p[kj + 2];
-                            // [yuzey-gerilim-dogrulama] the pair's push along the line between where the two stood at the
-                            // step's start, as long as their separation now: central about those places, so the pushes
-                            // turn the liquid no more than they move it. Along the predicted line (p_i − p_j) the velocity
-                            // from the move, (p − x)/h, gained h·Σ v × Δ of spin each substep: a spinning drop compressed by
-                            // its own cohesion spun faster and faster until it flew apart. Where the pair turned sharply in
-                            // the substep (squeezed out under a landing part) its predicted line is kept: the old one would
-                            // push across the film and let the part bounce.
-                            double ex = xx - _x[kj], ey = xy - _x[kj + 1], ez = xz - _x[kj + 2];
-                            double e2 = ex * ex + ey * ey + ez * ez, d2 = dx * dx + dy * dy + dz * dz, dot = ex * dx + ey * dy + ez * dz;
-                            if (e2 > 1e-24 && dot > 0 && dot * dot > 0.9025 * e2 * d2)   // within 18°
-                            {
-                                double scale = Math.Sqrt(d2 / e2);
-                                dx = ex * scale;
-                                dy = ey * scale;
-                                dz = ez * scale;
-                            }
-
+                            Line(k, kj, ref dx, ref dy, ref dz);
                             int p6 = 6 * i, q6 = 6 * j;
                             double cxx = _even[p6] + _even[q6], cyy = _even[p6 + 1] + _even[q6 + 1], czz = _even[p6 + 2] + _even[q6 + 2];
                             double cxy = _even[p6 + 3] + _even[q6 + 3], cyz = _even[p6 + 4] + _even[q6 + 4], czx = _even[p6 + 5] + _even[q6 + 5];
@@ -1458,12 +1535,15 @@ namespace RobotTwin.CoreSim.Mechanics
                             uz += f * dz + w * (czx * dx + cyz * dy + czz * dz);
                         }
 
+                        if (_mirrored && _seenCount[i] > 0) PushImages(i, li, ref ux, ref uy, ref uz);
                         for (int s = 0; s < Slots; s++)
                         {
                             int ws = i * Slots + s;
-                            if (_wb[ws] == -1 || li == 0) continue;
+                            if (_wb[ws] == -1 && s > 0) break;
+                            if (_wb[ws] == -1 || li == 0 || Mirrors(ws)) continue;
                             // Δx = λ ∇C with ∇C = (m / (s³ρ0)) ∇Φ: away from the solid (λ < 0).
                             double px2 = li * wallScale * _wg[3 * ws], py2 = li * wallScale * _wg[3 * ws + 1], pz2 = li * wallScale * _wg[3 * ws + 2];
+                            AsItStood(ws, ref px2, ref py2, ref pz2);
                             ux += px2;
                             uy += py2;
                             uz += pz2;
@@ -1477,23 +1557,24 @@ namespace RobotTwin.CoreSim.Mechanics
                         for (int s = 0; s < Slots; s++)
                         {
                             int ws = i * Slots + s;
+                            if (_wb[ws] == -1 && s > 0) break;
                             if (_wb[ws] == -1) continue;
                             double nx = _wn[3 * ws], ny = _wn[3 * ws + 1], nz = _wn[3 * ws + 2];
                             double along = nx * ux + ny * uy + nz * uz;
-                            double d = _wd[ws] + along;
-                            if (d < Radius)
+                            double d = _wdAt[ws] + along;
+                            if (d < _touch)
                             {
-                                double push = Radius - d;
-                                qx += nx * push;
-                                qy += ny * push;
-                                qz += nz * push;
-                                _imp[3 * ws] += nx * push;
-                                _imp[3 * ws + 1] += ny * push;
-                                _imp[3 * ws + 2] += nz * push;
-                                d = Radius;
+                                double push = _touch - d, ax = _wnWas[3 * ws] * push, ay = _wnWas[3 * ws + 1] * push, az = _wnWas[3 * ws + 2] * push;
+                                qx += ax;
+                                qy += ay;
+                                qz += az;
+                                _imp[3 * ws] += ax;
+                                _imp[3 * ws + 1] += ay;
+                                _imp[3 * ws + 2] += az;
+                                d = _touch;
                             }
 
-                            double moved = d - _wd[ws];
+                            double moved = d - _wdAt[ws];
                             _wd[ws] = d;
                             if (_wfield[ws])
                             {
@@ -1505,7 +1586,7 @@ namespace RobotTwin.CoreSim.Mechanics
                             else PlanarSlot(ws);
                         }
 
-                        Corner(i * Slots);
+                        if (!_mirrored) Corner(i * Slots);
                         _q[k] = qx;
                         _q[k + 1] = qy;
                         _q[k + 2] = qz;
@@ -1522,8 +1603,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [sivi-ilik-basinc] The share of the last substep's pressure the next begins with, and of a round's correction that is taken. Measured on a
         /// sloshing tank, a still one and a weightless block together: all three hold from 0.3 to 0.5 and from 0.35 to 0.5; the
         /// quiver grows from a share of 0.6 on (the pressure lags behind the flow and feeds it), and the rounds run away at 0.7.
+        /// [sivi-sikisma] What it does not begin with is found anew each substep, from how far the water stands pressed together: the more its rounds take, the
+        /// less that is. A larger share, then a small one and a middling one (as Chebyshev's steps: each quiets what the one before stirred) leave 50 mm of
+        /// water in 2 mm particles 1.6 % too dense for 2.0. With 1, 0.4 and 0.7 it is 1.2 %, but a puddle of 1.7 mL quivers for a second and a half.
         /// </summary>
-        private const double BeginWith = 0.4, Eased = 0.4;
+        private const double BeginWith = 0.4;
+
+        private static readonly double[] Eased = { 0.7, 0.4, 0.5 };
 
         private double[] _lastLam = Array.Empty<double>(), _sumLam = Array.Empty<double>();   // by lasting number; by place
         private double _substep, _lastLamStep;
@@ -1612,7 +1698,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int steps = 0;
             for (int k = 0; k < maxSteps; k++)
             {
-                for (int b = 0; b < _near.Count; b++) _start[b] = (_near[b].Position, _near[b].Orientation);
+                for (int b = 0; b < _near.Count; b++) _start[b] = _now[b] = (_near[b].Position, _near[b].Orientation);
                 Substep(scene, h, h);
                 steps = k + 1;
                 for (int i = 0; i < 3 * Count; i++) _v[i] *= keep;   // quasi-static: the pour's sloshing is gone by the time the world starts
@@ -1652,7 +1738,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
-        /// The walls near particle i: ground, and the nearest two bodies within the kernel's reach, each with its distance,
+        /// The walls near particle i: ground, and the nearest bodies within the kernel's reach, each with its distance,
         /// outward normal and surface velocity. With <paramref name="sweep"/>, the move from the last position may not cross
         /// a solid (continuous collision in the body's frame).
         /// </summary>
@@ -1665,7 +1751,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int s = 0; s < Slots; s++) _wb[s0 + s] = -1;
             double reach = _h;
             var from = new Vec3(_x[k], _x[k + 1], _x[k + 2]);
-            // [liquid] Of a push-out of Radius − d along a wall's normal n, the part that stops the particle against the wall
+            // [liquid] Of a push-out of touch − d along a wall's normal n, the part that stops the particle against the wall
             // (its speed along n brought to the wall's, u·n: an inelastic contact) is a push, the rest only frees it from an
             // overlap: a particle a wall moved into, one caught between a sinking block and the floor of its glass. As a push
             // that rest became speed and a push back on the wall each substep: a steel block sinking onto the floor of a glass
@@ -1686,20 +1772,21 @@ namespace RobotTwin.CoreSim.Mechanics
                 double gz = scene.GroundHeight(p.X, p.Y);
                 var gn = scene.GroundNormal(p.X, p.Y);
                 double d = (p.Z - gz) * gn.Z;
-                if (d < Radius)
+                if (d < _touch)
                 {
-                    double push = Radius - d;
+                    double push = _touch - d;
                     double stop = push - Freed(p, gn, Vec3.Zero, push);
                     _gstop[k] += gn.X * stop;   // [enerji-momentum] what stops it is the ground's push
                     _gstop[k + 1] += gn.Y * stop;
                     _gstop[k + 2] += gn.Z * stop;
                     p += gn * push;
-                    d = Radius;
+                    d = _touch;
                 }
 
                 if (sweep && d < reach)
                 {
                     SetSlot(s0, -2, d, gn, Vec3.Zero);
+                    _wdWas[s0] = Math.Max(0, d - (p - from).Dot(gn));
                     PlanarSlot(s0);
                 }
             }
@@ -1710,9 +1797,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 var body = _near[b];
                 var shape = _nearShape[b];
                 var field = _nearField[b];
+                var (bx, bq) = _now[b];
                 // Far from this body (the box of its solid in its own frame, plus the kernel's reach and this move):
                 // nothing to do.
-                var le = body.Orientation.InverseRotate(p - body.Position);
+                var le = bq.InverseRotate(p - bx);
                 double m = reach + moved;
                 Vec3 blo = _nearLo[b], bhi = _nearHi[b];
                 if (le.X < blo.X - m || le.Y < blo.Y - m || le.Z < blo.Z - m || le.X > bhi.X + m || le.Y > bhi.Y + m || le.Z > bhi.Z + m)
@@ -1728,10 +1816,10 @@ namespace RobotTwin.CoreSim.Mechanics
                     double len = dl.Length;
                     // A solid can only be crossed when the clearances at both ends together are shorter than the move (the
                     // distance changes by at most the distance moved): most particles skip the exact ray.
-                    bool maybe = len > 1e-9 && (shape.Kind == ShapeKind.Mesh || ClosestOnSegment(ls, dl, len) < shape.BoundingRadius + Radius);
+                    bool maybe = len > 1e-9 && (shape.Kind == ShapeKind.Mesh || ClosestOnSegment(ls, dl, len) < shape.BoundingRadius + _touch);
                     if (maybe)
                     {
-                        double slack = 2 * Radius + 4 * (field?.Cell ?? 0);
+                        double slack = 2 * _touch + 4 * (field?.Cell ?? 0);
                         double ds = Distance(field, body, shape, ls, double.MaxValue, out double dsv, out _) ? dsv : double.MaxValue;
                         double de = Distance(field, body, shape, le, double.MaxValue, out double dev, out _) ? dev : double.MaxValue;
                         // Started inside: the push-out below frees it by the nearest face instead.
@@ -1744,14 +1832,14 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (body.RaycastSolid(shape, ls, dir, len, out double t, out var nl))
                         {
                             var hit = ls + dir * t;
-                            var stopped = le + nl * ((hit - le).Dot(nl) + Radius);
-                            var np = body.Position + body.Orientation.Rotate(stopped);
+                            var stopped = le + nl * ((hit - le).Dot(nl) + _touch);
+                            var np = bx + bq.Rotate(stopped);
                             // [malzeme-sicaklik] Of the move back in front of the face, only what stops the particle against
                             // it is a push; the rest frees it, as the push-out below. Booked whole, a particle caught under a
                             // block landing on a glass's floor was put back under the face every substep and its whole
                             // move pushed the block: 70 N on a 62 g block that came down at 0.5 m/s, sent back up at 1 m/s.
-                            var sn = body.Orientation.Rotate(nl);
-                            var wall = body.IsStatic ? Vec3.Zero : body.PointVelocity(body.Position + body.Orientation.Rotate(hit));
+                            var sn = bq.Rotate(nl);
+                            var wall = SurfaceSpeed(b, bx + bq.Rotate(hit));
                             push += np - p - sn * Freed(p, sn, wall, (np - p).Dot(sn));
                             p = np;
                         }
@@ -1760,17 +1848,17 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 double dist = double.PositiveInfinity;
                 var nw = Vec3.UnitZ;
-                bool near = shape.Kind == ShapeKind.Mesh || (p - body.Position).LengthSquared <= (shape.BoundingRadius + reach) * (shape.BoundingRadius + reach);
+                bool near = shape.Kind == ShapeKind.Mesh || (p - bx).LengthSquared <= (shape.BoundingRadius + reach) * (shape.BoundingRadius + reach);
                 if (near)
                 {
-                    var local = body.Orientation.InverseRotate(p - body.Position);
+                    var local = bq.InverseRotate(p - bx);
                     if (Distance(field, body, shape, local, reach, out double sd, out var nlocal) && sd < reach)
                     {
                         // [liquid] The contact itself is with the true solid. A field's interpolated distance runs short in
                         // a concave corner (a tank's floor meeting its walls) and its gradient turns from cell to cell
                         // there, so a particle resting in the corner was pushed off a wall it did not touch, a different
                         // way every step: the liquid never came to rest. The field still gives the pressure (Φ).
-                        bool exact = field != null && sd < Radius + 2 * field.Cell;
+                        bool exact = field != null && sd < _touch + 2 * field.Cell;
                         if (exact)
                         {
                             if (body.SignedDistanceSolid(shape, local, reach, out double ed, out var en) && ed < reach)
@@ -1782,40 +1870,40 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
 
                         dist = sd;
-                        nw = body.Orientation.Rotate(nlocal);
+                        nw = bq.Rotate(nlocal);
                         // A corner touches on two or three faces: each push frees it from the nearest one in turn.
-                        for (int pass = 0; dist < Radius && pass < 3; pass++)
+                        for (int pass = 0; dist < _touch && pass < 3; pass++)
                         {
-                            var np = p + nw * (Radius - dist);
-                            var wall = body.IsStatic ? Vec3.Zero : body.PointVelocity(p - nw * dist);
-                            push += np - p - nw * Freed(p, nw, wall, Radius - dist);
+                            var np = p + nw * (_touch - dist);
+                            var wall = SurfaceSpeed(b, p - nw * dist);
+                            push += np - p - nw * Freed(p, nw, wall, _touch - dist);
                             p = np;
-                            dist = Radius;
+                            dist = _touch;
                             if (!exact) break;
-                            local = body.Orientation.InverseRotate(p - body.Position);
-                            if (!body.SignedDistanceSolid(shape, local, reach, out double ed, out var en) || ed >= Radius) break;
+                            local = bq.InverseRotate(p - bx);
+                            if (!body.SignedDistanceSolid(shape, local, reach, out double ed, out var en) || ed >= _touch) break;
                             dist = ed;
-                            nw = body.Orientation.Rotate(en);
+                            nw = bq.Rotate(en);
                         }
 
-                        dist = Math.Max(dist, Radius);
+                        dist = Math.Max(dist, _touch);
                     }
                 }
 
                 if (dist >= reach && push.LengthSquared == 0) continue;
                 if (!sweep)
                 {
-                    BookPush(i, b, push);
+                    p += BookPush(i, b, push);
                     continue;
                 }
 
-                // The two nearest bodies keep a slot (pressure, viscosity and the reaction of their pushes).
-                int slot = -1;
-                if (_wb[s0 + 1] == -1) slot = s0 + 1;
-                else if (_wb[s0 + 2] == -1) slot = s0 + 2;
-                else
+                // The nearest bodies keep a slot (pressure, viscosity and the reaction of their pushes).
+                int slot = FreeSlot(s0);
+                if (slot < 0)
                 {
-                    int far = _wd[s0 + 1] > _wd[s0 + 2] ? s0 + 1 : s0 + 2;
+                    int far = s0 + 1;
+                    for (int s = s0 + 2; s < s0 + _faces; s++)
+                        if (_wd[s] >= _wd[far]) far = s;
                     if (Math.Min(dist, reach) < _wd[far])
                     {
                         slot = far;
@@ -1829,11 +1917,17 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
-                var surface = body.IsStatic || dist >= reach ? Vec3.Zero : body.PointVelocity(p - nw * dist);
+                var surface = dist >= reach ? Vec3.Zero : SurfaceSpeed(b, p - nw * dist);
                 SetSlot(slot, b, Math.Min(dist, reach), nw, surface);
-                if (field != null && !field.TwoSided && SamplePhi(field, body.Orientation.InverseRotate(p - body.Position), out double fphi, out var fg))
+                Stood(slot, b, from, p, Vec3.Zero);
+                if (_mirrored)
                 {
-                    var gw = body.Orientation.Rotate(fg);
+                    PlanarSlot(slot);
+                    if (field != null && dist < reach) MoreFaces(s0, b, field, from, p, dist, nw);
+                }
+                else if (field != null && !field.TwoSided && SamplePhi(field, bq.InverseRotate(p - bx), out double fphi, out var fg))
+                {
+                    var gw = bq.Rotate(fg);
                     _wfield[slot] = true;
                     _wphi[slot] = fphi;
                     _wg[3 * slot] = gw.X;
@@ -1841,9 +1935,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     _wg[3 * slot + 2] = gw.Z;
                 }
                 else PlanarSlot(slot);
-                _imp[3 * slot] = push.X;
-                _imp[3 * slot + 1] = push.Y;
-                _imp[3 * slot + 2] = push.Z;
+                double ix = push.X, iy = push.Y, iz = push.Z;
+                AsItStood(slot, ref ix, ref iy, ref iz);
+                p += new Vec3(ix, iy, iz) - push;
+                _imp[3 * slot] = ix;
+                _imp[3 * slot + 1] = iy;
+                _imp[3 * slot + 2] = iz;
             }
 
             _p[k] = p.X;
@@ -1852,7 +1949,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (sweep)
             {
                 Shadow(s0);
-                Corner(s0);
+                if (!_mirrored) Corner(s0);
             }
         }
 
@@ -1964,6 +2061,56 @@ namespace RobotTwin.CoreSim.Mechanics
             _wv[3 * ws] = v.X;
             _wv[3 * ws + 1] = v.Y;
             _wv[3 * ws + 2] = v.Z;
+            _wdWas[ws] = d;
+            _wnWas[3 * ws] = n.X;
+            _wnWas[3 * ws + 1] = n.Y;
+            _wnWas[3 * ws + 2] = n.Z;
+        }
+
+        // [sivi-basinc-surtunme] each slot's distance and normal as they stood at the substep's start, the particle where it was and the wall too
+        private double[] _wdWas = Array.Empty<double>(), _wnWas = Array.Empty<double>();
+        private double[] _early = Array.Empty<double>();   // the pushes given at the start's places (the rest: the pulls and the drag at the end's)
+        private bool[] _nearCurved = Array.Empty<bool>();
+
+        /// <summary>
+        /// [sivi-basinc-surtunme] How far a slot's wall was and which way it faced when the substep began. A wall pushes along that, as two particles
+        /// push along the line between where they stood: along its normal at the end, met by a particle still at the start, the pressure of water going
+        /// round with its vessel braked it by the turn of a step (210 µN·m on 190 ml at 4 rad/s), and so it did water going round in a still glass.
+        /// </summary>
+        private void Stood(int ws, int b, Vec3 from, Vec3 p, Vec3 off)
+        {
+            var (sx, sq) = _start[b];
+            var (bx, bq) = _now[b];
+            int t = 3 * ws;
+            Vec3 was = sq.InverseRotate(from - sx), at = bq.InverseRotate(p - bx), n = bq.InverseRotate(new Vec3(_wn[t], _wn[t + 1], _wn[t + 2]));
+            double d = _wd[ws];
+            // a curved wall's own change over the way, by the same measure at both ends (off: the point a further face is seen from)
+            if (_nearCurved[b] && Distance(_nearField[b], _near[b], _nearShape[b], at + off, _h, out double d1, out var n1)
+                && Distance(_nearField[b], _near[b], _nearShape[b], was + off, _h, out double d0, out var n0) && n0.Dot(n1) > 0.95)
+            {
+                d += d0 - off.Dot(n0) - (d1 - off.Dot(n1));
+                n = (n + n0 - n1).Normalized();
+            }
+            else d -= (at - was).Dot(n);
+
+            _wdWas[ws] = Math.Max(0, d);
+            n = sq.Rotate(n);
+            _wnWas[t] = n.X;
+            _wnWas[t + 1] = n.Y;
+            _wnWas[t + 2] = n.Z;
+        }
+
+        /// <summary>A push of a slot's wall turned as its normal turns back to where it stood at the substep's start.</summary>
+        private void AsItStood(int ws, ref double x, ref double y, ref double z)
+        {
+            int t = 3 * ws;
+            double nx = _wn[t], ny = _wn[t + 1], nz = _wn[t + 2], mx = _wnWas[t], my = _wnWas[t + 1], mz = _wnWas[t + 2];
+            double wx = ny * mz - nz * my, wy = nz * mx - nx * mz, wz = nx * my - ny * mx;
+            if (wx == 0 && wy == 0 && wz == 0) return;
+            double ax = wy * z - wz * y, ay = wz * x - wx * z, az = wx * y - wy * x;
+            x += ax;
+            y += ay;
+            z += az;
         }
 
         // [sivi-kose-itis] this substep's pushes of the walls a particle has no slot for: in a tank's corner it touches three bodies and has
@@ -1976,31 +2123,33 @@ namespace RobotTwin.CoreSim.Mechanics
             lock (_spilled) _spilled.Add((i, b, push));
         }
 
-        /// <summary>A push from body b in the final contact pass: booked on that body's slot (or a free one) for the reaction.</summary>
-        private void BookPush(int i, int b, Vec3 push)
+        /// <summary>A push from body b in the final contact pass: booked on that body's slot (or a free one) for the reaction. What turning it as the wall stood adds.</summary>
+        private Vec3 BookPush(int i, int b, Vec3 push)
         {
-            if (push.LengthSquared == 0) return;
+            if (push.LengthSquared == 0) return Vec3.Zero;
             int s0 = i * Slots;
-            for (int s = 1; s < Slots; s++)
+            for (int s = 1; s < _faces; s++)
             {
                 int ws = s0 + s;
                 if (_wb[ws] != b && _wb[ws] != -1) continue;
                 if (_wb[ws] == -1)
                 {
-                    _wb[ws] = b;
-                    _wd[ws] = _h;   // no pressure from it: it was not within reach when the pressure was solved
+                    SetSlot(ws, b, _h, push / push.Length, Vec3.Zero);   // no pressure from it: it was not within reach when the pressure was solved
                     _wfield[ws] = false;
                     _wphi[ws] = 0;
                     _wg[3 * ws] = _wg[3 * ws + 1] = _wg[3 * ws + 2] = 0;
                 }
 
-                _imp[3 * ws] += push.X;
-                _imp[3 * ws + 1] += push.Y;
-                _imp[3 * ws + 2] += push.Z;
-                return;
+                double x = push.X, y = push.Y, z = push.Z;
+                AsItStood(ws, ref x, ref y, ref z);
+                _imp[3 * ws] += x;
+                _imp[3 * ws + 1] += y;
+                _imp[3 * ws + 2] += z;
+                return new Vec3(x, y, z) - push;
             }
 
             Spill(i, b, push);
+            return Vec3.Zero;
         }
 
         /// <summary>
@@ -2025,7 +2174,10 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < Count; i++)
                 for (int s = 1; s < Slots; s++)
                     if (i * Slots + s < _wb.Length && _wb[i * Slots + s] == b)
+                    {
                         into.Add(new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]));
+                        break;
+                    }
         }
 
         private void Couple(double h, double stepDt)
@@ -2058,7 +2210,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int ws = i * Slots + s, b = _wb[ws];
                     if (b < 0) continue;
-                    wet[b]++;
+                    bool again = false;
+                    for (int t = 1; t < s; t++) again |= _wb[i * Slots + t] == b;
+                    if (!again) wet[b]++;   // a body it is by on two faces it wets once
                     var imp = new Vec3(_imp[3 * ws], _imp[3 * ws + 1], _imp[3 * ws + 2]);
                     bool first = _wd[ws] < Spacing;   // [render] lying against the face (the first layer, at about half a spacing)
                     if (imp.LengthSquared == 0 && !first) continue;
@@ -2066,15 +2220,22 @@ namespace RobotTwin.CoreSim.Mechanics
                     var n = new Vec3(_wn[3 * ws], _wn[3 * ws + 1], _wn[3 * ws + 2]);
                     if (imp.LengthSquared == 0)
                     {
-                        Press(_near[b], at, n, _wd[ws], Vec3.Zero, true);
+                        Press(b, at, n, _wd[ws], Vec3.Zero, true);
                         continue;
                     }
 
                     var f = imp * -scale;
                     force[b] += f;
-                    moment[b] += (at - _near[b].Position).Cross(f);
+                    if (DivergenceFree) moment[b] += (at - _now[b].X).Cross(f);
+                    else
+                    {
+                        // what each turned the liquid by: a push where the particle stood at the start, a pull or a drag where it is
+                        var early = new Vec3(_early[3 * ws], _early[3 * ws + 1], _early[3 * ws + 2]) * -scale;
+                        moment[b] += (new Vec3(_q[3 * i], _q[3 * i + 1], _q[3 * i + 2]) - _start[b].X).Cross(early) + (at - _now[b].X).Cross(f - early);
+                    }
+
                     touched[b] = true;
-                    Press(_near[b], at, n, _wd[ws], f, first);
+                    Press(b, at, n, _wd[ws], f, first);
                 }
             }
 
@@ -2085,7 +2246,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (b < 0) continue;
                 var f = push * -scale;
                 force[b] += f;
-                moment[b] += (new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]) - _near[b].Position).Cross(f);
+                moment[b] += (new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]) - _now[b].X).Cross(f);
                 touched[b] = true;
             }
 
@@ -2137,21 +2298,27 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>[render] Books a particle's push on a body at the cell of the body's surface under it.</summary>
-        private void Press(SceneBody body, Vec3 at, Vec3 n, double d, Vec3 force, bool first)
+        private void Press(int b, Vec3 at, Vec3 n, double d, Vec3 force, bool first)
         {
+            var body = _near[b];
+            var (bx, bq) = _now[b];
             if (!_pressure.TryGetValue(body, out var cells)) _pressure[body] = cells = new Dictionary<long, PressureCell>();
             var surface = at - n * d;
-            var local = body.Orientation.InverseRotate(surface - body.Position);
-            var nl = body.Orientation.InverseRotate(n);
+            var local = bq.InverseRotate(surface - bx);
+            var nl = bq.InverseRotate(n);
             double inv = 1 / (2 * Spacing);
             long ix = (long)Math.Floor(local.X * inv), iy = (long)Math.Floor(local.Y * inv), iz = (long)Math.Floor(local.Z * inv);
-            long key = CellKey(ix, iy, iz);
+            // a floor and the wall that rises from it are two faces, each with its own push over its own area: as one cell their pushes went up and out
+            // at once over both areas, and the rim of a glass's floor read 0.7 of ρ·g·H
+            double ax = Math.Abs(nl.X), ay = Math.Abs(nl.Y), az = Math.Abs(nl.Z);
+            int faces = az >= ax && az >= ay ? nl.Z > 0 ? 0 : 1 : ax >= ay ? nl.X > 0 ? 2 : 3 : nl.Y > 0 ? 4 : 5;
+            long key = CellKey(ix, iy, iz, faces);
             cells.TryGetValue(key, out var c);
             c.Local += local;
             c.Normal += nl;
             c.Touches++;
-            if (first) c.Wet++;
-            c.Force += body.Orientation.InverseRotate(force);   // the whole push, into the body
+            if (first) c.Wet += Spacing / (d + Spacing / 2);   // its volume over the slab it fills, from the face to half a spacing past it
+            c.Force += bq.InverseRotate(force);   // the whole push, into the body
             cells[key] = c;
         }
 
@@ -2275,6 +2442,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// the middle of the floor. It read 480–520 Pa for ρ·g·H's 294.
         /// </summary>
         internal static long CellKey(long x, long y, long z) => ((x & 0x1FFFFF) << 42) | ((y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
+
+        /// <summary>[render] A cell's own key for each of the six ways a face in it may look (20 bits an index).</summary>
+        private static long CellKey(long x, long y, long z, int faces) => ((x & 0xFFFFF) << 43) | ((y & 0xFFFFF) << 23) | ((z & 0xFFFFF) << 3) | (long)faces;
 
         /// <summary>
         /// Puts particles that are close in space close in memory (every 16 substeps), for the caches. [per-takim] Into spare
@@ -2403,7 +2573,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// sheet and along a stream they hold the liquid together, at any resolution: a film spreading over a floor stays a
         /// film and a falling stream stays a stream.
         /// Wetting: each wall pulls like a liquid-filled half-space scaled by (1 + cos θ)/2, which gives the work of
-        /// adhesion σ(1 + cos θ) of Young–Dupré with θ the contact angle on that body's material: water spreads over glass
+        /// adhesion σ(1 + cos θ) of Young–Dupré with θ the contact angle on that body's material; a mirror's images already pull
+        /// with <see cref="ImageAdhesion"/> σ of it, and its half-space gives what is left: water spreads over glass
         /// (25°), less over PLA (75°), beads on PTFE (110°).
         /// </remarks>
         /// <summary>
@@ -2536,6 +2707,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
+            if (a0 > 0 && _mirrored && _seenCount[i] > 0) PullImages(i, a0, h, ref ax, ref ay, ref az);
             for (int s = 0; s < Slots; s++)
             {
                 int ws = i * Slots + s;
@@ -2553,7 +2725,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if ((a0 > 0 || gamma > 0) && _wd[ws] < _h)
                 {
-                    double wet = (1 + Math.Cos(_wangle[ws] * Math.PI / 180)) / 2;
+                    double wet = ((Mirrors(ws) ? 1 - ImageAdhesion : 1) + Math.Cos(_wangle[ws] * Math.PI / 180)) / 2;
                     double pull = wallA * wet * WallAdhesion(_wd[ws]);   // towards the wall: −n
                     ax -= pull * _wn[3 * ws];
                     ay -= pull * _wn[3 * ws + 1];

@@ -91,8 +91,8 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back, its swing dies away and it stays round; with the pulls as
-        /// they lay it stayed at 21 %. It rings a third faster than Rayleigh's √(8σ/ρR³) at a render's substep, 68 ms for 92 (3 and 7 mm drops 0.79 and
-        /// 0.73 of theirs), nearer the finer the step (at 16 µs 0.84, a 3 mm drop at its own): a known limit. While its surface's skin held its own shear
+        /// they lay it stayed at 21 %. It rings a third faster than Rayleigh's √(8σ/ρR³) at a render's substep, 71 ms for 92 (3 and 7 mm drops 0.78 and
+        /// 0.76 of theirs), nearer the finer the step (at 16 µs 0.84, a 3 mm drop at its own): a known limit. While its surface's skin held its own shear
         /// ([sivi-deri]) it rang at 60 ms and a 3 mm drop kept 1 % of its stretch; without the pressure's evening its packing holds shear like a soft
         /// solid (it stays 17 % long and shakes at 60 ms, G ≈ 39 Pa).
         /// </summary>
@@ -127,7 +127,7 @@ namespace RobotTwin.CoreSim.Tests
                            $"swings {s.Take(100).Max(Math.Abs):P1} in its first 100 ms, {s.Skip(200).Max(Math.Abs):P1} in its last; {s.Skip(200).Average():P2} long on average in its last 100 ms");
             ValidationRecord.Row("liquid.drop-swing", rayleigh, period, "ms", 0, 0);
             Assert.True(s[least] < -0.05, "it goes past round");
-            Assert.InRange(s.Skip(280).Average(), -0.015, 0.015);
+            Assert.InRange(s.Skip(s.Length - (int)period).Average(), -0.015, 0.015);   // over its last whole swing: it still rings
             Assert.InRange(period / rayleigh, 0.68, 0.9);
         }
     }

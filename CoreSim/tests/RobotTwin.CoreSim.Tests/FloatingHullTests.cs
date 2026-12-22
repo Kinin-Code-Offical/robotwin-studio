@@ -53,9 +53,20 @@ namespace RobotTwin.CoreSim.Tests
             double mass = p.Scene.FindBody(hull.Id)!.Mass;
             var watch = Stopwatch.StartNew();
             var trace = new System.Text.StringBuilder();
-            for (int i = 0; i < (int)(seconds / 1e-3); i++)
+            int steps = (int)(seconds / 1e-3), samples = 0;
+            double level = 0, bottom = 0;
+            for (int i = 0; i < steps; i++)
             {
                 p.Advance(1e-3, null);
+                if (i >= steps - 500 && i % 10 == 9)   // over its last heave (about half a second): it still goes up and down
+                {
+                    // the water's level away from the hull, past 80 mm from the middle: as far over its middle as the tank's floor is under it (its top
+                    // particles alone tell the surface to a fifth of a spacing); a body's origin is its bottom centre
+                    level += 2 * Enumerable.Range(0, water.Count).Select(water.Position).Where(x => Math.Abs(x.X) > 0.08 || Math.Abs(x.Y) > 0.08).Average(x => x.Z) - 0.005;
+                    bottom += p.PoseOf(hull.Id)!.Value.Position.Z;
+                    samples++;
+                }
+
                 if (i % 100 == 99)
                 {
                     var q = p.PoseOf(hull.Id)!.Value;
@@ -66,12 +77,9 @@ namespace RobotTwin.CoreSim.Tests
 
             _out.WriteLine("roll/pitch: " + trace);
             var pose = p.PoseOf(hull.Id)!.Value;
-            // the water's level away from the hull: its top particles past 80 mm from the middle, plus half a spacing
-            var far = Enumerable.Range(0, water.Count).Select(water.Position).Where(x => Math.Abs(x.X) > 0.08 || Math.Abs(x.Y) > 0.08).ToList();
-            double top = far.Max(x => x.Z), level = far.Where(x => x.Z > top - 0.6 * water.Spacing).Average(x => x.Z) + water.Spacing / 2;
+            (level, bottom) = (level / samples, bottom / samples);
             var up = pose.Orientation.Rotate(Vec3.UnitZ);
             double angle = Math.Acos(Math.Min(1, up.Z)) * 180 / Math.PI;
-            double bottom = pose.Position.Z;   // a body's origin is its bottom centre
             _out.WriteLine($"{water.Count} particles, {seconds} s in {watch.Elapsed.TotalSeconds:F1} s: the water at {level * 1000:F1} mm, the hull's bottom at {bottom * 1000:F1} mm, tilted {angle:F1}°");
             return (level - bottom, angle, mass);
         }
@@ -79,13 +87,13 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void AHullCarryingALoadFloatsAsDeepAsArchimedesSays()
         {
-            var (draft, angle, _) = Float(0, 0, 1.5);
+            var (draft, angle, _) = Float(0, 0, 2);
             double hullMass = 1240 * (L * B * H - (L - 2 * Wall) * (B - 2 * Wall) * (H - Wall)), total = hullMass + Load;
             double theory = total / (998.2 * L * B);
             _out.WriteLine($"draft {draft * 1000:F2} mm, Archimedes {theory * 1000:F2} mm ({(draft / theory - 1) * 100:+0.0;-0.0} %) for {total * 1000:F0} g");
             ValidationRecord.Cells("liq.hull-draft", new ValidationRecord.Cell(theory * 1000, "0.00", "mm"), new ValidationRecord.Cell(draft * 1000, "0.00", "mm"),   // [d21-1b]
                 new ValidationRecord.Cell((draft - theory) * 1000, "+0.0", "mm"), new ValidationRecord.Cell((draft / theory - 1) * 100, "+0.0", "", true));
-            Assert.InRange(draft, theory - 0.003, theory + 0.003);   // within ±3 mm: under a particle spacing (5 mm)
+            Assert.InRange(draft, theory - 0.001, theory + 0.001);   // a fifth of a particle's spacing
             Assert.True(angle < 3, "it floats level");
         }
 

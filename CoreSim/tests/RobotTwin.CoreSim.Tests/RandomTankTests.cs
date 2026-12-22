@@ -105,7 +105,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(onSides / sides, 0.95, 1.05);
         }
 
-        /// <summary>Gravity leaning by up to half: the water's middle goes where a surface square to it puts it, tan·L²/12H along and tan²·L²/24H up.</summary>
+        /// <summary>Gravity leaning by up to half: the water's middle comes to where a surface square to it puts it, tan·L²/12H along and tan²·L²/24H up. It sloshes there and back for seconds yet: its mean over two of its periods counts.</summary>
         [Theory]
         [InlineData(0.1)]
         [InlineData(0.15)]
@@ -121,14 +121,17 @@ namespace RobotTwin.CoreSim.Tests
             var water = new LiquidBody("w", LiquidKind.Water, s);
             water.Add(LiquidBody.Lattice(new Vec3(-1e-9, -1e-9, -1e-9), new Vec3(length + 1e-9, width + 1e-9, depth + 1e-9), s, _ => true));
             water.Settle(scene);
-            for (int i = 0; i < 2000 && !water.Asleep; i++)
+            double k = Math.PI / length;
+            int last = (int)Math.Round(2 * 2 * Math.PI / Math.Sqrt(9.81 * Math.Sqrt(1 + lean * lean) * k * Math.Tanh(k * depth)) * 1000);
+            var middle = Vec3.Zero;
+            for (int i = 1; i <= 2000; i++)
             {
                 scene.Step(1e-3);
                 water.Step(scene, 1e-3);
                 water.ApplyForces();
+                if (i > 2000 - last) middle += water.CentreOfMass() / last;
             }
 
-            var middle = water.CentreOfMass();
             double along = lean * length * length / (12 * depth), up = depth / 2 + lean * lean * length * length / (24 * depth);
             _out.WriteLine($"gravity leaning by {lean:F2}: the middle {(middle.X - length / 2) * 1e3:F2} mm along against {along * 1e3:F2}, {middle.Z * 1e3:F2} mm up against {up * 1e3:F2}");
             Assert.InRange((middle.X - length / 2 - along) / s, -0.1, 0.1);   // the surface is a particle deep: 0.05 of one off at the most of six leans
