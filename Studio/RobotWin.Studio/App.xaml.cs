@@ -1286,6 +1286,51 @@ namespace RobotWin.Studio
                 if (!measure || !blocks) failures++;
             }
 
+            // [kare-saati] the window's timer that holds a frame back comes when it is due, never before, and hurries no other timer
+            {
+                bool found = Render.FrameClock.RefreshTimer() != null;
+                var timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(3) };
+                var other = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(100) };
+                var took = new System.Collections.Generic.List<double>();
+                double otherTook = -1;
+                var started = System.Diagnostics.Stopwatch.StartNew();
+                var otherStarted = System.Diagnostics.Stopwatch.StartNew();
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                timer.Tick += (_, _) =>
+                {
+                    took.Add(started.Elapsed.TotalMilliseconds);
+                    timer.Stop();
+                    if (took.Count >= 40 && otherTook >= 0)
+                    {
+                        frame.Continue = false;
+                        return;
+                    }
+
+                    started.Restart();
+                    timer.Start();
+                    if (took.Count != 5) return;
+                    otherStarted.Restart();
+                    other.Start();   // while the first one waits
+                };
+                other.Tick += (_, _) =>
+                {
+                    otherTook = otherStarted.Elapsed.TotalMilliseconds;
+                    other.Stop();
+                };
+                using (var clock = Render.FrameClock.Keep(timer))
+                {
+                    timer.Start();
+                    if (clock != null) System.Windows.Threading.Dispatcher.PushFrame(frame);
+                    else timer.Stop();
+                    took.Sort();
+                    bool early = took.Count > 0 && (took[0] < 2.9 || otherTook < 95);
+                    double usual = took.Count > 0 ? took[took.Count / 2] : double.NaN;
+                    bool good = found && clock != null && !early && usual < 10;
+                    log.AppendLine($"frame-clock     WPF's timer {(found ? "found" : "NOT FOUND")}, 3 ms asked: {usual:F1} ms usual, {(took.Count > 0 ? took[0] : double.NaN):F1} at least; another of 100 ms: {otherTook:F0} ms {(good ? "OK" : "FAIL")}");
+                    if (!good) failures++;
+                }
+            }
+
             // [servo-kablo] a servo's own lead set on an object: the app's model and the core's rule put its plug at the same
             // place (the table above holds the parts only as they come)
             {

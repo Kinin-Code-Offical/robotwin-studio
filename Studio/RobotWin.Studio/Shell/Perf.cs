@@ -31,6 +31,7 @@ namespace RobotWin.Studio.Shell
         private static double _lastFrame = -1;
         private static double _windowStart;
         private static bool _hooked;
+        private static Render.FrameClock? _clockOfFrames;
 
         /// <summary>Frames per second over the last second.</summary>
         public static double Fps { get; private set; }
@@ -49,6 +50,7 @@ namespace RobotWin.Studio.Shell
         {
             if (_hooked) return;
             _hooked = true;
+            _clockOfFrames = Render.FrameClock.Start();   // [kare-saati]
             CompositionTarget.Rendering += OnRendering;
         }
 
