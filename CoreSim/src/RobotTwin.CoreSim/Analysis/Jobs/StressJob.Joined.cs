@@ -27,6 +27,10 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             /// <summary>A push under this share of the run's hardest does not say how short a blow the parts are asked about.</summary>
             private const double Counts = 0.2;
 
+            // [render-bellek] what is worked out stays with the blows until the last part is solved, and each part's own fields until it is
+            private readonly List<JoinedBlow> _worked = new List<JoinedBlow>();
+            private readonly HashSet<string> _done = new HashSet<string>(StringComparer.Ordinal);
+
             private readonly Func<PartGeometry, PartGeometry> _kind;
 
             public JoinedParts(IReadOnlyDictionary<string, PartGeometry> parts, IEnumerable<JoinedBlow> blows, Func<PartGeometry, BlowResponse?> response, Func<PartGeometry, PartGeometry> kind, CancellationToken cancel)
@@ -66,6 +70,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 if (blow.Solved is JoinedSolution done) return done;
                 var solution = new JoinedSolution();
                 blow.Solved = solution;
+                _worked.Add(blow);
                 var hits = blow.Hits.Where(h => h.Force > 0 && h.Mass > 0 && h.Speed > 0).ToArray();
                 if (hits.Length == 0) return solution;
                 double top = 2 * Math.PI * BlowResponse.Slow / _shortest;
@@ -89,10 +94,33 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 foreach (var hit in hits)
                 {
                     _cancel.ThrowIfCancellationRequested();
-                    solution.Pressed.Add(Press(hit, index[hit.Body], blow.Bodies[index[hit.Body]], shares[index[hit.Body]], all, ties.Length, members.Length));
+                    var pressed = Press(hit, index[hit.Body], blow.Bodies[index[hit.Body]], shares[index[hit.Body]], all, ties.Length, members.Length);
+                    // the part it struck asks what its modes take of it and how it is strained, no other part does, and no one how it moves
+                    if (pressed.Held is { } held) pressed.Held = _done.Contains(hit.Body) ? null : new HeldLoad { Taken = held.Taken, Stress = held.Stress };
+                    solution.Pressed.Add(pressed);
                 }
 
                 return solution;
+            }
+
+            /// <summary>[render-bellek] The part's stress is worked out: what the blows on it gave for itself alone is let go.</summary>
+            public void Done(string id)
+            {
+                _done.Add(id);
+                foreach (var blow in _worked)
+                    foreach (var pressed in ((JoinedSolution)blow.Solved!).Pressed)
+                        if (pressed.Hit.Body == id) pressed.Held = null;
+            }
+
+            /// <summary>
+            /// [render-bellek] Every part is solved: the blows, which the run's loads keep, hold what was worked out from them no longer (with it the
+            /// parts' meshes, stiffnesses and factors: 1.2 GB for a drone's thirteen parts, kept as long as its render was shown).
+            /// </summary>
+            public void LetGo()
+            {
+                foreach (var blow in _worked) blow.Solved = null;
+                _worked.Clear();
+                _made.Clear();
             }
 
             private (PartAssembly.Member, PartShare) MemberOf(JoinedBlow.Body b, int m, PartAssembly.Tie[] ties)
@@ -106,11 +134,14 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var share = new PartShare { Ties = own, Places = own.Select(t => b.Orientation.InverseRotate(ties[t].At - b.Position)).ToArray() };
                 if (PartOf(b.Id) is not { } part) return (member, share);
                 var anchored = share.Anchored = part.Response.Anchored(share.Places, part.Modes);
+                share.Off = share.Places.Select((p, t) => p - anchored.Places[t].Place).ToArray();
+                share.Places = anchored.Places.Select(p => p.Place).ToArray();
                 if (part.Modes == null) return (member, share);
                 member.Own = anchored.Own;
-                var r = Turn(b.Orientation);
+                var turns = share.Off.Select(d => Turn(b.Orientation, d)).ToArray();
                 for (int t = 0; t < own.Length; t++)
                 {
+                    var r = turns[t];
                     var taken = new double[6][];
                     for (int c = 0; c < 6; c++)
                     {
@@ -129,7 +160,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         for (int i = 0; i < 6; i++)
                             for (int j = 0; j < 6; j++)
                                 for (int k = 0; k < 6; k++)
-                                    for (int l = 0; l < 6; l++) give[i, j] += r[i, k] * rest[k, l] * r[j, l];
+                                    for (int l = 0; l < 6; l++) give[i, j] += r[i, k] * rest[k, l] * turns[u][j, l];
                         member.Give[(own[t], own[u])] = give;
                     }
                 }
@@ -163,9 +194,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     var held = pressed.Held = anchored.Response.HeldBy(touch, hit.Force, anchored.Modes);
                     struck.Taken = held.Taken[0];
                     if (anchored.Modes != null) struck.Own = held.Give(held, 0, 0, anchored.Own);
-                    var r = Turn(b.Orientation);
                     for (int t = 0; t < share.Ties.Length && anchored.Modes != null; t++)
                     {
+                        var r = Turn(b.Orientation, share.Off[t]);
                         var there = new double[6];
                         for (int k = 0; k < 6; k++)
                         {
@@ -187,8 +218,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 return pressed;
             }
 
-            /// <summary>World from the part's frame, for a force and a moment.</summary>
-            private static double[,] Turn(Quat q)
+            /// <summary>World from the part's frame, for a force and a moment; the part's are at a place, the world's <paramref name="off"/> from it.</summary>
+            private static double[,] Turn(Quat q, Vec3 off)
             {
                 var r = new double[6, 6];
                 for (int k = 0; k < 3; k++)
@@ -196,6 +227,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     var v = q.Rotate(k == 0 ? Vec3.UnitX : k == 1 ? Vec3.UnitY : Vec3.UnitZ);
                     (r[0, k], r[1, k], r[2, k]) = (v.X, v.Y, v.Z);
                     (r[3, 3 + k], r[4, 3 + k], r[5, 3 + k]) = (v.X, v.Y, v.Z);
+                }
+
+                for (int c = 0; c < 3; c++)
+                {
+                    // a newton there along c is one here and the moment it has about here
+                    var n = off.Cross(new Vec3(r[c, 0], r[c, 1], r[c, 2]));
+                    (r[c, 3], r[c, 4], r[c, 5]) = (n.X, n.Y, n.Z);
                 }
 
                 return r;
@@ -206,7 +244,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         internal sealed class PartShare
         {
             public int[] Ties = Array.Empty<int>();
-            public Vec3[] Places = Array.Empty<Vec3>();   // in its frame
+            public Vec3[] Places = Array.Empty<Vec3>();   // in its frame, where its loads there were solved
+            public Vec3[] Off = Array.Empty<Vec3>();      // [render-bellek] how far from there the joint stood
             public Anchored? Anchored;
         }
 
@@ -270,6 +309,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 {
                     var f = orientation.InverseRotate(new Vec3(joints[t][0], joints[t][1], joints[t][2]));
                     var n = orientation.InverseRotate(new Vec3(joints[t][3], joints[t][4], joints[t][5]));
+                    n += share.Off[t].Cross(f);
                     joints[t] = new[] { f.X, f.Y, f.Z, n.X, n.Y, n.Z };
                     for (int c = 0; c < 6; c++)
                         for (int i = 0; i < own.Length; i++) own[i] -= anchored.Places[t].Taken[c][i] * joints[t][c] / (anchored.Own[i] * anchored.Own[i]);
@@ -282,6 +322,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// <summary>Loads of a newton (or a newton metre) each on a part, held still: what its modes take of them, how it moves, how it is strained.</summary>
         internal sealed class HeldLoad
         {
+            public Vec3 Place;   // a joint's, in the part's frame
             public double[][] Force = Array.Empty<double[]>(), Moved = Array.Empty<double[]>(), Taken = Array.Empty<double[]>(), Stress = Array.Empty<double[]>();
 
             /// <summary>How far load <paramref name="a"/>'s place goes, besides the modes, under load <paramref name="b"/> of <paramref name="other"/>.</summary>
@@ -327,7 +368,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var own = new int[share.Places.Length];
                 for (int t = 0; t < own.Length; t++)
                 {
-                    int there = places.FindIndex(p => (p.At - share.Places[t]).Length < 1e-5);
+                    int there = places.FindIndex(p => (p.At - share.Places[t]).Length < BlowResponse.SamePlace);
                     if (there < 0)
                     {
                         there = places.Count;

@@ -305,6 +305,22 @@ seçilir: iki eleman katı arasından geçen kesit tek düğüm yüzeyidir, elem
   daha incesi bulunuyor, uçağın kuyruğunda hücre 0,03 mm'ye, ağ 70 bin ögeye iniyordu (şimdi 23 bin); 304 bin bilinmeyenin çarpanı sığmadığı için render orada kalıyordu.
 - Birbirine bağlı parçaların çarpanları aynı anda bellekte durur: orada geniş çarpana da 40 milyon girdi sınırı geçer, sığmayan parçanın kipleri daha kaba ağdan alınır.
 
+**Bellek (`render-bellek`).** Darbelerin çözümü yük kaydının üstünde duruyor (`JoinedBlow.Solved`), parçaların ağı, katılığı ve çarpanı da onunla kalıyordu. Basamağın
+üstüne 5 cm'den düşen mini drone'da (13 parça, 6 darbe, 24 an) ölçülen:
+
+| | Önce | Sonra |
+| --- | --- | --- |
+| Render bitince kalan | 1,45 GB | 0,13 GB (sonucun kendisi) |
+| Tepe | 5,9 GB | 4,1 GB |
+| Süre | 63 s | 54 s |
+
+- **Eklemin yeri bir kez çözülür.** Eklem darbede birkaç mikrometre esner; her darbenin yeri ayrı yer sayılıyor, altı birim yükü yeniden çözülüp saklanıyordu (altı darbede motorların yerleri 22 kez,
+  her biri 4 MB): bellek darbe sayısıyla büyüyordu. 10 µm içindeki yer aynı yerdir; kayıklık atılmaz, yükün o yere göre momentine girer (`Turn`, `PartShare.Off`). En büyük gerilmeler %0,004 içinde aynı.
+- **Parça çözülünce kendine ait alanlar bırakılır** (`JoinedParts.Done`): vurulan yüzün gerilmesini yalnız o parça sorar; yer değiştirmesini çözümden sonra kimse sormaz.
+- **Son parçayla hepsi bırakılır** (`JoinedParts.LetGo`).
+- **Bağlı parçanın katılığı bir kez çarpanlarına ayrılır:** kendi anları darbeleri için ayrılmış olanla çözülür (`BlowResponse.Factored`).
+- Kalan tepe pervanelerin çözümünde oluşur: her birinde 3 GB'lık bir sıçrama.
+
 ## Altıncı dilim: yorulma ve titreşim
 
 - **Yorulmanın çevrimleri** gerilmenin çizildiği 30 andan sayılıyordu. Saniyede 50 tur dönen mil bir çevrim bile görmüyordu (ömrü yüz kat uzun), sabit 40 MPa'nın üstündeki

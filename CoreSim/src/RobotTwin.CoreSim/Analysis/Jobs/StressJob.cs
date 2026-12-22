@@ -459,9 +459,15 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             void Blows()
             {
                 if (!asked.Any(a => a.Loads.Struck)) return;
-                model.PrepareDirect(relief, cancel, s.Cores);   // [genis-carpan] factored here, once: the blows' own and every instant after go by it
-                BlowResponse Make() => new BlowResponse(part.Solid, mesh, model.Beside(), relief, On, baseYield, s, cancel);
+                BlowResponse Make()
+                {
+                    model.PrepareDirect(relief, cancel, s.Cores);   // [genis-carpan] factored here, once: the blows' own and every instant after go by it
+                    return new BlowResponse(part.Solid, mesh, model.Beside(), relief, On, baseYield, s, cancel);
+                }
+
                 var blow = models?.Once(part, Make) ?? Make();
+                if (blow.Factored(mesh, relief) is { } ready) model = ready;   // [render-bellek] a joined part's was factored for its blows: not again, and not twice in memory
+                else model.PrepareDirect(relief, cancel, s.Cores);
                 Tell(meshed + 0.3 * (swung - meshed));
                 blow.Progress = at => Tell(meshed + (0.3 + 0.6 * at) * (swung - meshed));
                 // [montaj-kipleri] the blows on what it is joined to, each worked out once for every part, before the cores share the moments

@@ -286,6 +286,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
             public ElasticModel Beside() => _model.Beside();
 
+            /// <summary>[render-bellek] Its model with the factor it has, where that is of <paramref name="mesh"/> and held the same way (null: another).</summary>
+            public ElasticModel? Factored(TetMesh mesh, bool relief) => ReferenceEquals(_mesh, mesh) && _free == (relief && !_model.HasUserSupports) ? _model.Beside() : null;
+
             /// <summary>
             /// [montaj-kipleri] The part with its modes (null: rigid to the blow, though strained by what its joints pass), and a newton and a
             /// newton metre along each axis at each of its joints.
@@ -296,13 +299,21 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             /// <summary>The modes a push that long may find still swinging (null: it finds the part rigid).</summary>
             public ModalResult? ModesFor(double lasts) => Modes(lasts).Modes;
 
-            private readonly Dictionary<(long, long, long, int), HeldLoad> _at = new Dictionary<(long, long, long, int), HeldLoad>();
+            /// <summary>Places nearer than this are one to a joint's load (m): what it is off by goes into the load's moment.</summary>
+            internal const double SamePlace = 1e-5;
 
+            private readonly List<(Vec3 Place, int Modes, HeldLoad Held)> _at = new List<(Vec3, int, HeldLoad)>();
+
+            /// <summary>
+            /// [render-bellek] A newton and a newton metre along each axis at a joint's place. A joint gives a few micrometres under a blow, and each
+            /// blow's place was solved and kept as another: six fields the size of the part, every time (a drone's motors had 22 of them for their two).
+            /// </summary>
             private HeldLoad At(Vec3 place, ModalResult? modes)
             {
-                var key = ((long)Math.Round(place.X * 1e6), (long)Math.Round(place.Y * 1e6), (long)Math.Round(place.Z * 1e6), modes?.Frequencies.Count ?? 0);
+                int count = modes?.Frequencies.Count ?? 0;
                 lock (_at)
-                    if (_at.TryGetValue(key, out var made)) return made;
+                    foreach (var (there, its, made) in _at)
+                        if (its == count && (there - place).Length < SamePlace) return made;
                 var cases = new FemLoadCase[6];
                 for (int c = 0; c < 6; c++)
                 {
@@ -312,7 +323,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 }
 
                 var held = Held(cases, modes);
-                lock (_at) _at[key] = held;
+                held.Place = place;
+                lock (_at) _at.Add((place, count, held));
                 return held;
             }
 

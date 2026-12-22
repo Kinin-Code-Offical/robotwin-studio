@@ -146,6 +146,46 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         }
 
         /// <summary>
+        /// [render-bellek] A joint gives a few micrometres under each blow. Its loads are solved once for the place, not once a blow: a newton a
+        /// few micrometres off strains the part as one there with its moment does, to 0.3 % at the very node it is on.
+        /// </summary>
+        [Fact]
+        public void AJointsPlaceIsSolvedOnceHoweverItGives()
+        {
+            StressJob.BlowResponse Response()
+            {
+                var part = Part("A", L);
+                var mesh = TetMesh.FromSolid(part.Solid, 0.004, 2);
+                ElasticModel On(TetMesh its)
+                {
+                    var m = new ElasticModel(its, StructuralMaterial.For(part.MaterialName).Clone());
+                    m.Assemble();
+                    return m;
+                }
+
+                return new StressJob.BlowResponse(part.Solid, mesh, On(mesh), true, On, StructuralMaterial.For(part.MaterialName).Yield, new AnalysisSettings(), default);
+            }
+
+            var there = new Vec3(L / 2, 0, 0);
+            var response = Response();
+            var first = response.Anchored(new[] { there }, null).Places[0];
+            for (int k = 1; k <= 6; k++) Assert.Same(first, response.Anchored(new[] { there + new Vec3(0, 0, k * 1.5e-6) }, null).Places[0]);
+            Assert.NotSame(first, response.Anchored(new[] { there + new Vec3(0, 0, 1e-3) }, null).Places[0]);
+
+            var by = new Vec3(3e-6, 5e-6, 7e-6);
+            var off = Response().Anchored(new[] { there + by }, null).Places[0];
+            for (int c = 0; c < 6; c++)
+            {
+                var n = c < 3 ? by.Cross(c == 0 ? Vec3.UnitX : c == 1 ? Vec3.UnitY : Vec3.UnitZ) : Vec3.Zero;
+                double most = first.Stress[c].Max(Math.Abs), apart = 0;
+                for (int i = 0; i < off.Stress[c].Length; i++)
+                    apart = Math.Max(apart, Math.Abs(off.Stress[c][i] - first.Stress[c][i] - n.X * first.Stress[3][i] - n.Y * first.Stress[4][i] - n.Z * first.Stress[5][i]));
+                _out.WriteLine(FormattableString.Invariant($"load {c}: {apart / most:E1} of the greatest stress"));
+                Assert.True(apart < 3e-3 * most);
+            }
+        }
+
+        /// <summary>
         /// A hard ball under the end of a thin plate, dropped: the plate gives way to the ball's landing, so the ball is pressed less than a
         /// rigid pair's weight would press it; and the stress on both is the same at every step.
         /// </summary>
@@ -169,6 +209,11 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 stress.Add((b.Critical!.MaxVonMises, p.Critical!.MaxVonMises));
                 _out.WriteLine($"{accuracy}: ball {stress[^1].Ball / 1e6:0.0} MPa, plate {stress[^1].Plate / 1e6:0.0}; {p.Notes.FirstOrDefault(n => n.StartsWith("Darbe"))}");
                 Assert.Contains("esnemese", p.Notes.First(n => n.StartsWith("Darbe")));
+
+                // [render-bellek] the loads are kept with the result: what was worked out from their blows is not
+                var blows = r.Loads.Values.SelectMany(l => l).SelectMany(l => l.Joined).Select(j => j.Blow).ToArray();
+                Assert.NotEmpty(blows);
+                Assert.All(blows, b => Assert.Null(b.Solved));
             }
 
             Assert.InRange(stress[0].Ball / stress[1].Ball, 0.93, 1.07);

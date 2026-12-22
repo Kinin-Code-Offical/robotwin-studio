@@ -497,8 +497,10 @@ namespace RobotTwin.CoreSim.Analysis
                     if (result.Breaks?.BrokeAt(id) is { } broke) solved[id].Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden, sonrası parçalarında.");   // [kirilma-render]
                     else if (result.Breaks?.ChangedAt(id) is { } bent) solved[id].Notes.Insert(0, $"t = {bent:0.000} s'de eğildi: gerilme o ana kadarki yüklerden, sonrası eğik hâlinde.");   // [canli-hasar]
                     models.Done(part);
+                    models.Joined?.Done(id);
                 }
 
+                models.Joined?.LetGo();
                 foreach (var id in stressIds)
                     if (solved.TryGetValue(id, out var stress)) result.Stress.Add(stress);
                 SolvePieces(world, result, s, cancel, progress);   // [parca-gerilme]
