@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -29,6 +30,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3[] _spinTurned = new Vec3[16];   // the spin after the positions (X NaN: not followed)
         private Mat3[] _inertiaStart = new Mat3[16];
 
+        /// <summary>[firil-kiymik] How far (rad) a body turns in a substep to be pushed by its new inertia, and to be nothing like where its contacts were found.</summary>
+        private const double SomeTurn = 0.02, FarTurn = 0.5;
+
+        private bool[] _far = new bool[16], _anew = new bool[16];
+        private Vec3[] _solvedSpin = new Vec3[16];   // the spin the solve left it, before it turned
+        private readonly List<(int Contact, double Sep, double Pt1, double Pt2, double Pr1, double Pr2, double Ps)> _farContacts = new List<(int, double, double, double, double, double, double)>();
+
         private void BeginFreeSpins(int count)
         {
             if (_freeSpin.Length < count)
@@ -38,10 +46,38 @@ namespace RobotTwin.CoreSim.Mechanics
                 _spinGiven = new Vec3[n];
                 _spinTurned = new Vec3[n];
                 _inertiaStart = new Mat3[n];
+                _far = new bool[n];
+                _anew = new bool[n];
+                _solvedSpin = new Vec3[n];
             }
 
             var none = new Vec3(double.NaN, 0, 0);
             for (int i = 0; i < count; i++) _freeSpin[i] = _spinTurned[i] = none;
+        }
+
+        /// <summary>
+        /// [firil-kiymik] Before the solve: a body that will turn far, and that no joint holds, is pushed at the spin it has. The solver's own, turned on by the
+        /// gyroscopic term, points anywhere after a radian, and a push that slowed the one sped up the other.
+        /// </summary>
+        private void GiveFarSpins(int count, double h)
+        {
+            bool any = false;
+            for (int i = 0; i < count; i++)
+            {
+                _far[i] = !double.IsNaN(_freeSpin[i].X) && !InWeldGroup(i) && _freeSpin[i].Length * h > FarTurn;
+                any |= _far[i];
+            }
+
+            if (!any) return;
+            foreach (var j in Joints)
+            {
+                if (!j.Enabled || j.Broken) continue;
+                if (j.ParentSlot >= 0) _far[j.ParentSlot] = false;
+                if (j.ChildSlot >= 0) _far[j.ChildSlot] = false;
+            }
+
+            for (int i = 0; i < count; i++)
+                if (_far[i]) Bodies[i].AngularVelocity = _spinGiven[i] = _freeSpin[i];
         }
 
         /// <summary>After the solve, before the positions: the bodies turn by the midpoint of their spin, with what pushed them.</summary>
@@ -58,6 +94,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool free = pushed.X == 0 && pushed.Y == 0 && pushed.Z == 0;
                 if (!(st.W.Length * h > 1e-6)) continue;
                 var inertia = InertiaOf(i);
+                _solvedSpin[i] = st.W;
                 if (FreeTurn(inertia, free ? w0 : w0 + pushed, h, out var mid, out var w1, CarriedSpin(i)))
                 {
                     _mid[i] = true;
@@ -68,6 +105,122 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 _spinTurned[i] = st.W;
                 _inertiaStart[i] = inertia;
+            }
+        }
+
+        /// <summary>
+        /// [firil-kiymik] After the positions: a body no joint holds takes the relaxation and the bounce by the inertia it has now. By the
+        /// one it began with, and taken over to this one at the end, a splinter's push about its thick side became one about its thin side:
+        /// struck glass threw a 25 mg splinter at 3·10⁵ rad/s, and 1 ms later its contacts had made 180 kJ out of 30 J.
+        /// </summary>
+        private bool FindTurned(int count, double h)
+        {
+            bool any = false;
+            for (int i = 0; i < count; i++)
+            {
+                _far[i] = false;
+                if (double.IsNaN(_spinTurned[i].X)) _solvedSpin[i] = _state[i].W;
+                _anew[i] = !double.IsNaN(_spinTurned[i].X) && _solvedSpin[i].Length * h > SomeTurn;
+                any |= _anew[i];
+            }
+
+            if (!any) return false;
+            void Held(int i)
+            {
+                if (i >= 0) _anew[i] = false;
+            }
+
+            for (int k = 0; k < _pointCount; k++)
+            {
+                Held(_points[k].C);
+                Held(_points[k].P);
+            }
+
+            for (int k = 0; k < _rowCount; k++)
+            {
+                Held(_rows[k].C);
+                Held(_rows[k].P);
+            }
+
+            for (int k = 0; k < _couplingCount; k++)
+            {
+                Held(_couplingRows[k].B0);
+                Held(_couplingRows[k].B1);
+                if (_couplingRows[k].Count > 2) Held(_couplingRows[k].B2);
+                if (_couplingRows[k].Count > 3) Held(_couplingRows[k].B3);
+            }
+
+            any = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (!_anew[i]) continue;
+                any = true;
+                _far[i] = _solvedSpin[i].Length * h > FarTurn;
+                _inertiaStart[i] = InertiaOf(i);
+                _state[i].InvI = _inertiaStart[i].Inverse();
+            }
+
+            return any;
+        }
+
+        /// <summary>
+        /// [firil-kiymik] And its contacts push by the masses their points have now. Of one that turned far the rest is a push of its
+        /// own: its gap is the one the solve left (the turn's would be an arm's length off), its friction starts anew (what the solve's rubbed off is not
+        /// given back at another place), and it is thrown back with no more than it took.
+        /// </summary>
+        private void MeetTurnedContacts(double h)
+        {
+            _farContacts.Clear();
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref var c = ref _contacts[i];
+                bool two = c.SB >= 0;
+                if (!_anew[c.SA] && !(two && _anew[c.SB])) continue;
+                bool fa = _far[c.SA], fb = two && _far[c.SB];
+                ref var a = ref _state[c.SA];
+                var (invM, invI) = two ? (_state[c.SB].InvMass, _state[c.SB].InvI) : (0, Mat3.Zero);
+                double took = 0;
+                if (fa || fb)
+                {
+                    _farContacts.Add((i, c.Sep, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps));
+                    var solved = a.V + _solvedSpin[c.SA].Cross(c.RA);
+                    Vec3 went = a.DX, turned = a.DTheta.Cross(c.RA), swept = fa ? (_solvedSpin[c.SA] * h).Cross(c.RA) : turned;
+                    if (two)
+                    {
+                        ref var b = ref _state[c.SB];
+                        var turnedB = b.DTheta.Cross(c.RB);
+                        solved -= b.V + _solvedSpin[c.SB].Cross(c.RB);
+                        went -= b.DX;
+                        turned -= turnedB;
+                        swept -= fb ? (_solvedSpin[c.SB] * h).Cross(c.RB) : turnedB;
+                        if (a.InvMass > 0 && b.InvMass > 0)
+                        {
+                            var apart = (a.X + a.DX + c.RA - b.X - b.DX - c.RB) * 0.5;
+                            c.RA -= apart;
+                            c.RB += apart;
+                            turned = a.DTheta.Cross(c.RA) - b.DTheta.Cross(c.RB);
+                        }
+                    }
+
+                    double gap = c.Sep + (went + swept).Dot(c.N);
+                    c.Sep = (c.Pn > 0 ? Math.Min(0, gap) : gap) - (went + turned).Dot(c.N);
+                    took = Math.Max(0, -0.5 * c.Pn * (c.Dv0 + solved).Dot(c.N));
+                    c.Pt1 = c.Pt2 = c.Pr1 = c.Pr2 = c.Ps = 0;
+                }
+
+                c.MassN = TangentMass(a.InvMass, a.InvI, c.RA, invM, invI, c.RB, c.N, two);
+                c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T1, two);
+                c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T2, two);
+                if (fa || fb) c.VnMet = -Math.Min(Math.Max(0, -c.Vn0), Math.Sqrt(2 * took / c.MassN));
+                invI = invI + a.InvI;
+                if (c.Rolling) (c.MassR1, c.MassR2) = (1 / c.T1.Dot(invI * c.T1), 1 / c.T2.Dot(invI * c.T2));
+                if (c.MassS > 0) c.MassS = 1 / c.N.Dot(invI * c.N);
+                if (_patchOf[i] >= 0) _patchPool[_patchOf[i]].Ready = false;
+                if (_stackCount > 0 && _stackOf[i] >= 0)
+                {
+                    var st = _stackPool[_stackOf[i]];
+                    for (int q = 0; q < st.N; q++) _stackOf[st.Contacts[q]] = -1;   // point by point
+                }
             }
         }
 
@@ -84,7 +237,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (c.SB < 0) continue;
                 ref var a = ref _state[c.SA];
                 ref var b = ref _state[c.SB];
-                if (a.InvMass == 0 || b.InvMass == 0) continue;
+                if (a.InvMass == 0 || b.InvMass == 0 || _far[c.SA] || _far[c.SB]) continue;
                 var apart = (a.X + a.DX + c.RA - b.X - b.DX - c.RB) * 0.5;
                 if (apart.LengthSquared == 0) continue;
                 c.RA -= apart;
@@ -104,6 +257,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void SettleFreeSpins(int count)
         {
+            foreach (var f in _farContacts)
+            {
+                ref var c = ref _contacts[f.Contact];
+                c.Sep = f.Sep;
+                (c.Pt1, c.Pt2) = (c.Pt1 + f.Pt1, c.Pt2 + f.Pt2);
+                (c.Pr1, c.Pr2, c.Ps) = (c.Pr1 + f.Pr1, c.Pr2 + f.Pr2, c.Ps + f.Ps);
+            }
+
+            _farContacts.Clear();
             for (int i = 0; i < count; i++)
             {
                 var turned = _spinTurned[i];

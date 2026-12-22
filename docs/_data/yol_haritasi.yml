@@ -7405,6 +7405,12 @@ asamalar:
     oncelik: P1
     durum: bitti
     baglanti: kullanim/05-modelle.md
+  - id: firil-kiymik
+    baslik: 'Kırılan camda enerji korunumu'
+    ayrinti: 'Bir adımda yarım radyandan çok dönen kıymıklar adım başındaki eylemsizlik ve temas kollarıyla çözülüyor, temastan enerji kazanıyordu. Artık döndükleri yerde çözülüyorlar; çelik bilyenin 15 ve 25 m/s ile kırdığı 64 cam şeritte enerji korunuyor, 1200 rastgele kıymıkta enerji kazanan 79 yerine 1 (%0,03).'
+    alan: Fizik
+    oncelik: P1
+    durum: bitti
 - id: s017
   surum: '0.17'
   ad: 'RP2040 yonga emülatörü'

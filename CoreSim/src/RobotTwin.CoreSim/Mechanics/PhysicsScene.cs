@@ -1299,6 +1299,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             FlySheets(count, air, g, h);   // [d20-1] a flexible sheet flies as one plate (Mechanics/PlateSheet.cs)
             IntegrateWeldVelocities(h);   // [weld]
+            GiveFarSpins(count, h);   // [firil-kiymik] Mechanics/PhysicsScene.FreeSpin.cs
 
             // ---------------------------------------------------------- state
             for (int i = 0; i < count; i++)
@@ -1427,8 +1428,10 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_pairPushes.Count + _pairFields.Count > 0) MeterPairPushes();   // [cift-itis]
             PhaseTimes.Integrate += Lap();
 
+            bool turned = FindTurned(count, h);   // [firil-kiymik]
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
             MeetContactArms();   // [acisal-momentum] and each contact between moving bodies at one point
+            if (turned) MeetTurnedContacts(h);
             BeginSecondHalves(count);   // [darbe-defteri] and what the rest is given from
             NoteContactsAhead();
             RefactorJointChains();   // [d2-1] with the arms turned
