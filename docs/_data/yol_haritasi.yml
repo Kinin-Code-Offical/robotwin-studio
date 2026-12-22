@@ -6360,6 +6360,15 @@ asamalar:
     tarih: 2026-12-22
     not: '19 Aralık: parçanın ışınları atıldığı andaki büyümesi (ölçeğinin karesi) A·F''sine katıldı (`PartRays.Grown`), 100 mm aralıklı levhalar −%1,6 yerine −%0,3. 20 Aralık: 0.15.9''dan geri alındı; sıcak sabit bir parçayla zemin arasında sıkışan serbest parça yazılış sırasına göre (yuvarlama hatasıyla) yatabiliyor ve bu çarpan bu durumu bir rastgele odada tetikledi (RandomLabHeatTests, tohum 18). Sıkışma düzelince yeniden gelir. 22 Aralık: geri geldi. Sıkışmanın kökü temas tarafında bulundu (yüzün köşeleri tam ±π''deki köşede sıraya göre başka sıralanıyordu, `kose-sirasi`); A·F''nin büyümesi ışınların atıldığı biçimden (atış başlarken kaydedilir), görüşler ısı akarken binde bir büyüyen parçayla yeniden atılır, çiftler kimlik sırasıyla toplanır. Oda sıcaklığından 120 °C''ye ısıtılan levha %0,9 yerine tam; doğrulama sayfasında 100 mm aralık −%0,3.'
 
+  - id: sivi-ilik-basinc
+    baslik: 'Kaptaki su gerçek su gibi çalkalanır'
+    ayrinti: 'Canlı sıvıda 100 mm''lik kaptaki su %11 hızlı çalkalanıyor ve kritik sönümün %13,7''siyle duruyor (gerçekte %0,9). Basınç geçen adımın değerinden başlar (ılık başlangıç), yüzey gerilimi sıkışan suyun içinde yay gibi etkimez, uyku suyun toplu akışından okunur.'
+    alan: Sıvı ve ısı
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: '22 Aralık: kayıplar terim terim ölçüldü, ilk ılık başlangıç denemesi sönümü %1,5''e indirdi ama duran su iki kat titriyor; ölçütler tasarim/fizik-0.14.md''de (Canlı sıvının basıncı).'
+
   - id: sivi-kose-itis
     baslik: 'Sıvı köşedeki üç duvarı da iter'
     ayrinti: 'Parçacık iki gövdenin itişini tutabiliyordu; kutunun köşesinde üç duvara değer, üçüncünün itişi ne duvara ne momentum defterine yazılıyordu.'
