@@ -1036,22 +1036,5 @@ namespace RobotWin.Studio.Pages
             HmiSnapshotFinish();   // [hmi-designer]
         }
     }
-
-    /// <summary>Rough masses of free-standing catalogue parts.</summary>
-    internal static class AssemblyEstimates
-    {
-        private static readonly RobotTwin.CoreSim.Automation.ApproximateGeometry Datasheet =
-            new RobotTwin.CoreSim.Automation.ApproximateGeometry(new WorldDocument(), RobotTwin.CoreSim.Design.PartLibrary.Default);
-
-        /// <summary>
-        /// Mass of a free-standing part (kg). One source for the app and the headless runner: the datasheet geometry in
-        /// CoreSim (a 2212 outrunner is 50 g, a 20 A ESC 8 g), so an aircraft balances the same in both.
-        /// </summary>
-        public static double ComponentMass(WorldObject o)
-        {
-            if (RobotTwin.CoreSim.Sandbox.CellGeometry.MassOf(o) is double cell) return cell;   // [arm]
-            return Datasheet.GeometryOf(o).MassKg;
-        }
-    }
 }
 

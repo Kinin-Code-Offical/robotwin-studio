@@ -96,8 +96,8 @@ namespace RobotWin.Studio.World
                 m.FlapSign = symmetric ? 1 : -1;
             }
 
-            m.Bounds = new Rect3D(-root / 2 - Math.Abs(Math.Tan(sweep)) * half, -(symmetric ? span / 2 : thick), 0,
-                root + 2 * Math.Abs(Math.Tan(sweep)) * half, symmetric ? span : thick * 2, symmetric ? thick + Math.Abs(Math.Sin(dihedral)) * half : span);
+            var box = WingShape.Mesh(o).Bounds;   // [kanat-govde] the core's own solid of it: what the physics meets
+            m.Bounds = new Rect3D(box.Min.X, box.Min.Y, box.Min.Z, box.Max.X - box.Min.X, box.Max.Y - box.Min.Y, box.Max.Z - box.Min.Z);
             return m;
         }
 

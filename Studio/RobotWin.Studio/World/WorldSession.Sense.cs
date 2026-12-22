@@ -20,7 +20,6 @@ namespace RobotWin.Studio.World
     /// </summary>
     public sealed partial class WorldSession
     {
-        private readonly List<(string FullRef, Hmc5883l Device, string? HardIron)> _compassDevices = new List<(string, Hmc5883l, string?)>();
         private readonly System.Collections.Concurrent.ConcurrentQueue<string> _senseNotes = new System.Collections.Concurrent.ConcurrentQueue<string>();
 
         /// <summary>Sensor sampling of the running world (null when stopped). <c>Sensing.Sensors</c> is the read API for bridges.</summary>
@@ -85,26 +84,7 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            // IMUs and compasses that a board talks to over I²C get the real motion and field of their object.
-            var bound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var kv in _i2c)
-            {
-                string objectId = kv.Key.Split('/')[0];
-                if (kv.Value is Mpu6050 mpu && bound.Add(objectId + ":imu")) Sensing.BindMpu6050(objectId, mpu);
-            }
-
-            foreach (var (fullRef, dev, hi) in _compassDevices)
-            {
-                string objectId = fullRef.Split('/')[0];
-                if (bound.Add(objectId + ":mag")) Sensing.BindCompass(objectId, dev, hi);
-            }
-
-            // Stand-alone modules nobody reads still report their values (sensor panel, external bridges).
-            foreach (var o in World.Objects.Where(o => o.Kind == WorldObjectKind.Component))
-            {
-                if (o.PartId == "mpu6050" && bound.Add(o.Id + ":imu")) Sensing.BindMpu6050(o.Id, new Mpu6050());
-                if (o.PartId == SensingParts.CompassId && bound.Add(o.Id + ":mag")) Sensing.BindCompass(o.Id, new Hmc5883l(), o.Parameters.TryGetValue("hardiron", out var h) ? h : null);
-            }
+            Sensing.BindModules(_i2c);   // the IMUs and compasses, on a board's I²C bus or read by nobody
 
             // [uart-pins] a GPS's NMEA goes out on its TX pin bit by bit: the UART RX it is wired to reads it from the wire
             int n = Sensing.Cameras.Count;
@@ -126,18 +106,9 @@ namespace RobotWin.Studio.World
         private void StopSense()
         {
             Sensing = null;
-            _compassDevices.Clear();
         }
 
         /// <summary>I²C protocol models of the sensing parts (called from AttachI2c for parts it does not know).</summary>
-        private II2cDevice? SenseI2c(string partId, IReadOnlyDictionary<string, string> parameters, byte address, string fullRef)
-        {
-            if (partId != SensingParts.CompassId) return null;
-            var dev = new Hmc5883l(address == 0 ? (byte)0x1E : address);
-            _compassDevices.Add((fullRef, dev, parameters.TryGetValue("hardiron", out var h) ? h : null));
-            return dev;
-        }
-
         /// <summary>ESP32 camera requests (esp_camera.h) go to the camera whose "host" is this board, or the first free one.</summary>
         private void AttachCamera(Esp32CoSimulation cosim, WorldProgrammable prog)
         {

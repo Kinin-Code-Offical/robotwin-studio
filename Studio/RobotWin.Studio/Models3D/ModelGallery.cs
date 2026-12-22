@@ -246,6 +246,17 @@ namespace RobotWin.Studio.Models3D
                 return i;
             }, false);
             yield return new Item(G, "Bench supply", () => Part("dc-source"), false);
+            yield return new Item(G, "Fan 40 × 10", () => Part("fan", "fan-4010-5v"), false);   // [eyleyici-model]
+            yield return new Item(G, "Fan 120 × 25", () => Part("fan", "fan-12025-12v"), false);
+            yield return new Item(G, "Heater cartridge", () => Part("heater", "heater-12v-40w"), false);
+            yield return new Item(G, "Peltier TEC1-12706", () => Part("peltier", "tec1-12706"), false);
+            yield return new Item(G, "Liquid pump", () => Part("pump", "pump-12v-240lh"), false);
+            yield return new Item(G, "Solenoid valve", () => Part("solenoid-valve", "solenoid-valve-12v"), false);
+            yield return new Item(G, "Solenoid", () => Part("solenoid", "solenoid-b12-12v"), false);
+            yield return new Item(G, "Holding magnet Ø20", () => Part("electromagnet", "electromagnet-p20-12v"), false);
+            yield return new Item(G, "Coil, 500 turns", () => Part("coil", "coil-500"), false);
+            yield return new Item(G, "ESC 20 A", () => Part("esc", "esc-20a"), false);
+            yield return new Item(G, "Heater pad 50 × 50", () => Part("heater", null, "body=pad-50"), false);
             foreach (var ready in ReadyItems()) yield return ready;   // [objs]
         }
 

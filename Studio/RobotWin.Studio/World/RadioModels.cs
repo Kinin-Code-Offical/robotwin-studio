@@ -112,7 +112,12 @@ namespace RobotWin.Studio.World
             Box(m.Body, -52, 0, 22.5, 5, 18, 3, black, 0.3);
             Box(m.Body, -44, 26, 22, 22, 8, 6, black, 0.3);                           // L1 / R1
             Box(m.Body, 44, 26, 22, 22, 8, 6, black, 0.3);
-            m.Bounds = new Rect3D(-75 * Mm, -52 * Mm, 0, 150 * Mm, 84 * Mm, 30 * Mm);
+            // its grips hang 8 mm under its middle's underside: it stands on them, not in the table
+            var standing = new Model3DGroup { Transform = new TranslateTransform3D(0, 0, 8 * Mm) };
+            foreach (var part in m.Body.Children) standing.Children.Add(part);
+            m.Body.Children.Clear();
+            m.Body.Children.Add(standing);
+            m.Bounds = new Rect3D(-75 * Mm, -52 * Mm, 0, 150 * Mm, 84 * Mm, 38.4 * Mm);
             ExtraTable.AddOrUpdate(m, new Extras { Lightbar = glow });
         }
 

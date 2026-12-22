@@ -448,7 +448,7 @@ namespace RobotWin.Studio.World
                 {
                     // The port sits where things attach (horn top, shaft end) and points out of the part.
                     var axis = spin.Axis;
-                    var tip = spin.Tip;
+                    var tip = spin.Name == "stick" ? spin.Pivot : spin.Tip;   // [pot-mil] a lever leans about its foot
                     double sign = 1;
                     if (Math.Abs(axis.Y) > 0.9 && axis.Y < 0)
                     {
@@ -531,7 +531,7 @@ namespace RobotWin.Studio.World
                 var b = scene.Root.Bounds;
                 double w = board.Width, h = board.Height;
                 m.Bounds = b.IsEmpty ? new Rect3D(-w / 2 * Mm, -h / 2 * Mm, 0, w * Mm, h * Mm, 13 * Mm) : Scale(b);
-                double top = b.IsEmpty ? 12 : Math.Max(1.6, Math.Min(b.Z + b.SizeZ, 25));
+                double top = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardHeight(board);   // [kart-kutle] as headless has it
                 m.CollisionBounds = new Rect3D(-w / 2 * Mm, -h / 2 * Mm, 0, w * Mm, h * Mm, top * Mm);
                 return m;
             }

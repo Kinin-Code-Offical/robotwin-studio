@@ -230,6 +230,7 @@ namespace RobotWin.Studio.Models3D
 
             if (r.Standalone)
             {
+                if (Gen.TryActuator(b, r)) return;   // [eyleyici-model] fans, heaters, pumps, valves, magnets, coils, ESCs (Models3D/GenActuators.cs)
                 switch (id)
                 {
                     case "servo": Gen.Servo(b, r); return;

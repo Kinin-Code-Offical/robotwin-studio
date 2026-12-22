@@ -623,17 +623,17 @@ namespace RobotWin.Studio.Models3D
                 return;
             }
 
-            if (chem == "LithiumIon" || model.Contains("18650") || chem == "LiFePO4")
+            if ((chem == "LithiumIon" && !aaFormat) || model.Contains("18650") || chem == "LiFePO4")   // AA-size lithium cells are drawn below
             {
                 bool big = chem == "LiFePO4";
                 double dia = big ? 32.0 : 18.6, len = big ? 70.0 : 65.2;
                 string text = big ? "LiFePO4 32700\n3.2V 6000mAh" : usbc ? $"18650 Li-ion USB-C\n3.7V {cap * 1000:0}mAh" : "18650 Li-ion\n3.7V 3000mAh";
                 int n = Math.Max(1, big || model.Contains("18650") ? cells : 1);
                 for (int i = 0; i < n; i++)
-                    Cell(b, 0, (i - (n - 1) / 2.0) * (dia + 0.2), dia, len, big ? 0x2F8F5Au : 0x2D6FB0u, 0xF0F0F0u, text, i == 0, n == 1 ? plus : null, n == 1 ? minus : null, double.NaN, i % 2 == 1);
+                    Cell(b, 0, (i - (n - 1) / 2.0) * (dia + 0.2), dia, len, big ? 0x2F8F5Au : 0x2D6FB0u, 0xF0F0F0u, text, true, n == 1 ? plus : null, n == 1 ? minus : null, double.NaN, i % 2 == 1);
                 if (n > 1)
                 {
-                    b[Mat.Clear(0x2F6CF2u, 70, 0.6)].RoundedBox(0, 0, -0.3, len + 2.0, n * (dia + 0.2) + 1.0, dia + 0.6, dia / 2, 4);
+                    b[Mat.Clear(0x2F6CF2u, 70, 0.6)].RoundedBox(0, 0, 0, len + 2.0, n * (dia + 0.2) + 1.0, dia + 0.3, dia / 2, 4);
                     Leads(b, P(len / 2 + 1, 0, dia / 2), V(1, 0, 0), 35, plus, minus, 1.0, 3.0);
                     if (usbc)
                     {

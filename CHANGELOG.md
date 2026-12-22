@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Fans, pumps, heaters, Peltier modules, valves, solenoids, magnets, coils and speed controllers have their own models.** Each was drawn as a small connector; they are as large as the physics takes them, with their leads where the wires go [eyleyici-model]
 - **The realistic picture stands on the world's own ground.** `render.frame` with `style: real` (`render.queue` too) drew a pale tiled floor under every world. The ground is its material now (concrete, boards, asphalt, carpet, tiles, grass, sand, ice, steel …), the same metre the world's scene lays, to the horizon when it is endless, with a track's tape and the patches of another material on it. A world without a floor material keeps the tiles, and flat pictures are as they were [zemin-render]
 
 ### Changed
@@ -19,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The Circuit page's boards reach their SPI devices and their CAN bus.** Nothing was put there, so an MCP3008, a BMP280 or a CAN module read 0xFF on every board; a BMP280 and a compass on the I²C bus were missing too. They are wired as in a world. What a fast-mode board has to say of a sketch (an SPI clock its device cannot follow, memory the chip does not have, a crash) is in the log of both pages [devre-spi]
+- **A part weighs the same wherever its weight is asked.** The panels had a rule of their own: a hollow body and a board could weigh something else there than in the run. There is one rule now, and a gram's fraction is shown [tek-kutle]
+- **An AA-size lithium cell is drawn as large as it is**, not as an 18650; a gamepad stands on its grips, not 8 mm in the table; a joystick's stick leans about its foot; two infrared keys pressed quickly are two frames in the app too, and a world file that does not read ends `--api` with a line, not with its stack [eyleyici-model]
 - **Rubbing and blows warm a turning part where they touch it.** The heat its contacts made in a twentieth of a second went to one spot, where their mean place happened to be as that time ended: the ready underwater robot's propeller, struck against its tank at 19 000 rpm, was a hundred kelvin hotter in one corner of a blade and reported as softened. Each place takes the heat of its own contacts now: a disc that rubs the floor as it spins warms all round its rim. Test: `ContactHeatTests` [temas-isisi-yeri]
 - **A list from the API is whole.** `parts.list` answered with 200 of its 494 parts, `circuit.signals` with 500, `analysis.events` with 1000 and `analysis.channels` with 2000, and nothing said that there were more. They give all of them, and the first `max` when it is asked; the MCP tool `world_parts` answers `{total, parts}`. `sim.status` gives the run's first 1000 faults, not 200. Tests: `ApiNumberBoundTests`, `test_mcp` [kesik-liste]
 - **A body's numbers are the ones it runs with.** A shell's wall under 0.5 mm was built 0.5 mm (a 0.1 mm drink can weighed five times as much), a cable hole under 2 mm was 2 mm, a servo's arm and rod had such limits too, and neither the panels nor `world.edit` said so. The number given is used now, down to walls of 0.01 mm; one table of ranges stands behind the physics, the panels and the API, and a number outside it in an older file is named in the world's warnings. [sessiz-sinir]

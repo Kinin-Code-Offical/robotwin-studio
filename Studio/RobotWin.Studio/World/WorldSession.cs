@@ -1395,6 +1395,7 @@ namespace RobotWin.Studio.World
                 AttachCamera(cosim, prog);   // [sense] esp_camera bridge
                 SetBoardState(prog.ObjectId, "çalışıyor", "run");   // [u9]
                 AddLog(new SimLogEntry(0, where, stm32 ? "Yazılım çalışıyor (" + stmBoard!.Mcu.ToUpperInvariant() + ", Arduino modeli)" : rp2040 ? "Yazılım çalışıyor (RP2040, Arduino modeli)" : "Yazılım çalışıyor (ESP32 HAL modeli)", AnalogEventKind.StateChange));
+                TellNotes(cosim, where);
                 AttachI2c(cosim.I2c, prog);
                 AttachSpi(cosim, prog);
             }
@@ -1477,7 +1478,7 @@ namespace RobotWin.Studio.World
                 {
                     if (SerialRouted(board)) AppendSerial(where, text);   // [radio] only while the USB cable is plugged
                 };
-                board.Log += m => AddLog(new SimLogEntry(Simulator?.Time ?? 0, where, m, AnalogEventKind.StateChange));
+                TellNotes(board, where);
                 _esp.Add(board);
                 Firmware.FirmwareDebugger.RegisterChip(this, DebugKeyOf(prog), where, board, () => Time, Resume);   // [d8-9]
                 TrackBoard(board, prog);
@@ -1575,6 +1576,13 @@ namespace RobotWin.Studio.World
             Seed = 17
         };
 
+        /// <summary>
+        /// What a board's chip model says (a crash, a dropped supply, memory the real chip does not have, a line wired wrong)
+        /// in the log. The fast mode's were heard by nobody.
+        /// </summary>
+        private void TellNotes(IEsp32Board esp, string where) =>
+            esp.Noted += (m, warning) => AddLog(new SimLogEntry(Simulator?.Time ?? 0, where, m.Turkish, warning ? AnalogEventKind.Warning : AnalogEventKind.StateChange));
+
         /// <summary>SPI devices (MCP3008, BMP280 in SPI mode …) wired to an ESP32's GPIOs.</summary>
         private void AttachSpi(IEsp32Board esp, WorldProgrammable prog)
         {
@@ -1662,7 +1670,8 @@ namespace RobotWin.Studio.World
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
                     "mpu6050" => new RobotTwin.CoreSim.Firmware.Devices.Mpu6050(address == 0 ? (byte)0x68 : address) { AccelNoise = 0.02, GyroNoise = 0.002, AccelZ = World!.Environment.Gravity },
                     "bmp280" => RobotTwin.CoreSim.Firmware.SpiWiring.Barometer(fullRef, parameters, SensorContext()),
-                    _ => SenseI2c(def.Id, parameters, address, fullRef)   // [sense] HMC5883L compass
+                    SensingParts.CompassId => new RobotTwin.CoreSim.Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address) { HardIron = parameters.TryGetValue("hardiron", out var iron) ? iron : null },
+                    _ => null
                 };
                 if (device == null) continue;
                 string r = fullRef;

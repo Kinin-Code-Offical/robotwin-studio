@@ -49,11 +49,7 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            foreach (var r in Radio.Ir.Receivers)
-            {
-                int vs = r.SupplyNode, gnd = r.GroundNode;
-                if (vs >= 0) r.IsPowered = () => Simulator != null && Simulator.NodeVoltage(vs) - (gnd > 0 ? Simulator.NodeVoltage(gnd) : 0) > 2.5;
-            }
+            Radio.Ir.PowerFrom(node => Simulator?.NodeVoltage(node) ?? 0);
 
             int pads = Radio.Nodes.OfType<GamepadNode>().Count();
             if (Radio.Nodes.Count + Radio.Ir.Emitters.Count + Radio.Ir.Receivers.Count > 0)
@@ -292,7 +288,7 @@ namespace RobotWin.Studio.World
             var e = Radio.Ir.Emitters.FirstOrDefault(x => x.Id == objectId);
             if (e == null) return false;
             byte address = WorldRadio.ParseByte(o.Parameters.TryGetValue("address", out var a) ? a : null);
-            Radio.Ir.SendNec(e, Time + 1e-4, address, command);
+            Radio.Ir.PressKey(e, Time, address, command);   // [api-ir] a frame every 108 ms: two quick presses ran into each other
             Note(RobotTwin.CoreSim.Automation.InputEvent.Ir, objectId, command);
             int seen = Radio.Ir.Receivers.Count(r => Radio.Ir.LineOfSight(e, r));
             AddLog(new SimLogEntry(Time, o.Name, $"IR NEC adres 0x{address:X2} komut 0x{command:X2} gönderildi · görüş hattındaki alıcı: {seen}", AnalogEventKind.StateChange));
