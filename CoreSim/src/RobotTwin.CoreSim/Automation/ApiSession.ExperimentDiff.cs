@@ -42,8 +42,11 @@ namespace RobotTwin.CoreSim.Automation
             string? cycleOf = J.Str(at, "object");
             string by = (J.Str(at, "by") ?? "").ToLowerInvariant();
             if (cycle != null && (cycle < 1 || cycleOf == null)) throw ApiException.BadParam("at", "{cycle: n ≥ 1, object}");
-            if (cycle != null && by is not ("" or "turn" or "scan")) throw ApiException.BadParam("at", "by: turn | scan");
+            if (by is not ("" or "turn" or "scan")) throw ApiException.BadParam("at", "by: turn | scan");
             if (time == null && code == null && cycle == null) throw ApiException.BadParam("at", "{time}, {event: code} or {cycle: n, object}");
+            if (code != null) KnownCode(code.ToLowerInvariant(), "at.event");   // [api-secenek] before both runs are played to their ends for it
+            string palette = J.Str(p, "palette") ?? "heat";
+            if (!Palettes.Contains(palette)) throw ApiException.UnknownName("palette", palette, Palettes, "palette", "invalid_param");
 
             WorldRunner Replay((ExperimentResult R, WorldDocument World, ExperimentSpec Spec) e, int number, out double when)
             {
@@ -124,7 +127,6 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             double hi = Math.Max(1e-12, diff.Values.Where(double.IsFinite).DefaultIfEmpty(0).Max());
-            string palette = J.Str(p, "palette") ?? "heat";
             int w = (int)(J.Num(p, "width", 8, 2048) ?? 320), h = (int)(J.Num(p, "height", 8, 2048) ?? 240);
             var (centre, radius) = SceneBounds(wa);
             var eye = centre + new Vec3(-0.62, -0.55, 0.56).Normalized() * Math.Max(0.3, radius * 2.6);

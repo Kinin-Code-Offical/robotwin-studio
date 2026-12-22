@@ -121,11 +121,8 @@ namespace RobotTwin.CoreSim.Automation
                 var codes = J.StrList(p, "codes");
                 var kinds = J.StrList(p, "kinds");
                 // [uzun-ad] a code or a kind nothing ever has is refused, not listened for in silence
-                foreach (string code in codes)
-                    if (!EventCodes.Descriptions.ContainsKey(code)) throw ApiException.UnknownName("event code", code, EventCodes.Descriptions.Keys, "codes", "unknown_event");
-                foreach (string kind in kinds)
-                    if (!Enum.GetNames(typeof(RunnerEventKind)).Contains(kind, StringComparer.OrdinalIgnoreCase))
-                        throw ApiException.UnknownName("event kind", kind, Enum.GetNames(typeof(RunnerEventKind)).Select(k => k.ToLowerInvariant()), "kinds", "unknown_event");
+                foreach (string code in codes) KnownCode(code, "codes");
+                foreach (string kind in kinds) KnownKind(kind, "kinds");
                 push.Codes = codes.Count > 0 ? new HashSet<string>(codes, StringComparer.Ordinal) : null;
                 push.Kinds = kinds.Count > 0 ? new HashSet<string>(kinds.Select(k => k.ToLowerInvariant()), StringComparer.Ordinal) : null;
                 lock (_subscribers)

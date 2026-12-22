@@ -327,7 +327,12 @@ namespace RobotTwin.CoreSim.Automation
             if (!_methods.TryGetValue(method, out var m)) throw ApiException.Missing("method", method, _methods.Keys).With(ApiException.MethodNotFound);
             var warnings = CheckNames(method, SchemaOf(method, m.Help), p, _replaying);
             var result = m.Run(p);
-            if (warnings != null && result is JsonObject o && !o.ContainsKey("warnings")) o["warnings"] = J.Strs(warnings);
+            if (warnings != null && result is JsonObject o)
+            {
+                if (o["warnings"] is JsonArray said) foreach (string w in warnings) said.Add(w);   // beside the method's own
+                else if (!o.ContainsKey("warnings")) o["warnings"] = J.Strs(warnings);
+            }
+
             return result;
         }
 
@@ -456,6 +461,7 @@ namespace RobotTwin.CoreSim.Automation
                 var described = R.Describe();
                 // [ornek-arizasiz] what the example is built to show failing, so a client can tell it from a broken one
                 if (ExpectedFaults is { Count: > 0 } expected) described["expected_faults"] = J.Strs(expected);
+                if (_loadNotes is { Count: > 0 } notes) described["warnings"] = J.Strs(notes);   // [api-ortam]
                 return described;
             });
             Add("world.reset", "{seed?, randomize?: {position=0.02 m, yaw_deg=5, mass=0 (0.2: 20 % to either side), friction=0, sensor_noise=0, action_latency_ms?: number | [least, most]}, observe?[]} → {time, seed, randomized?, observation}", Reset);
@@ -942,6 +948,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void Load(JsonObject p, byte[]? file = null)
         {
+            _loadNotes = null;
             // [rest-start] "rest": the circuit powered up at t = 0 (every capacitor empty, every inductor still), as a real one;
             // "steady" (the default): from its DC operating point, as if it had been on for ever
             string start = J.Str(p, "start") ?? "steady";
@@ -1085,6 +1092,7 @@ namespace RobotTwin.CoreSim.Automation
                 throw;
             }
 
+            NoteUnused(runner, p);
             Runner?.Dispose();
             Runner = runner;
             _inputs = new InputJournal();   // [api-girdi-oynat] another run: nothing given to it yet
@@ -1148,7 +1156,6 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[ornek-arizasiz] The event codes of the failures the loaded example is built to show (none for the rest).</summary>
         public IReadOnlyList<string> ExpectedFaults => Runner is WorldRunner && J.Str(_loadParams, "example") is { } example ? WorldCatalog.ExpectedFaults(example) : Array.Empty<string>();
 
-        /// <summary>world.load "environment": {track, track_scale, friction, gravity, ambient_c, obstacles: [{x, y, size_x, size_y, height}], clear_obstacles}.</summary>
         /// <summary>
         /// [api-safe] A path a client named, as a full path inside the host's workspace with one of the allowed extensions.
         /// Outside it the answer says so before anything looks at the file, so it does not tell what exists elsewhere.
@@ -1190,59 +1197,6 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var o in world.Objects)
                 if (o.Parameters.TryGetValue("bind", out var bind) && !string.IsNullOrWhiteSpace(bind) && bind.Trim() != "127.0.0.1" && !bind.Trim().Equals("localhost", StringComparison.OrdinalIgnoreCase))
                     o.Parameters["bind"] = "127.0.0.1";
-        }
-
-        private void ApplyEnvironment(WorldDocument world, JsonObject p)
-        {
-            LocalServersOnly(world);
-            if (!(J.Get(p, "environment") is JsonObject e)) return;
-            // [api-fields] a mistyped field ("ambient") was left out and the world ran at its own; any other of the world's
-            // settings an experiment can vary (air_density, wind_x … or their names as written, AirDensity) is taken too,
-            // where it was left out silently before
-            var named = new[] { "track", "track_scale", "friction", "gravity", "ambient_c", "humidity", "clear_obstacles", "obstacles" };
-            var settable = typeof(WorldSpec).GetProperties()
-                .Where(pr => pr.CanWrite && (pr.PropertyType == typeof(double) || pr.PropertyType == typeof(double?) || pr.PropertyType == typeof(bool) || pr.PropertyType == typeof(string)))
-                .ToDictionary(pr => SnakeCase(pr.Name), pr => pr, StringComparer.Ordinal);
-            var asWritten = new JsonObject();
-            foreach (var kv in e) asWritten[named.Contains(kv.Key) ? kv.Key : SnakeCase(kv.Key)] = kv.Value?.DeepClone();
-            ApiException.OnlyFields(asWritten, "'environment'", named.Concat(settable.Keys.Where(k => !named.Contains(k))).ToArray());
-            foreach (var kv in asWritten)
-            {
-                if (named.Contains(kv.Key) || !settable.TryGetValue(kv.Key, out var prop)) continue;
-                object? value = prop.PropertyType == typeof(double?) ? J.Num(asWritten, kv.Key)   // null: the world works it out
-                    : prop.PropertyType == typeof(double) ? (object)(J.Num(asWritten, kv.Key) ?? throw ApiException.BadParam(kv.Key, "a number"))
-                    : prop.PropertyType == typeof(bool) ? J.Bool(asWritten, kv.Key, false)
-                    : (object)(J.Str(asWritten, kv.Key) ?? string.Empty);
-                prop.SetValue(world.Environment, value);
-            }
-
-            var env = world.Environment;
-            // [vapour] the room's relative humidity (0 … 1): evaporation, dew and mist follow it; a world built here had none (0)
-            if (J.Num(e, "humidity", 0, 1) is { } rh) world.Sdk.Atmosphere.Humidity = rh;
-            if (J.Str(e, "track") is { } track) env.Track = track;
-            if (J.Num(e, "track_scale") is { } scale) env.TrackScale = scale;
-            if (J.Num(e, "friction") is { } fr) env.Friction = fr;
-            if (J.Num(e, "gravity") is { } g) env.Gravity = g;
-            if (J.Num(e, "ambient_c") is { } t) env.AmbientC = t;
-            if (J.Bool(e, "clear_obstacles", false)) env.Obstacles.Clear();
-            if (J.Get(e, "obstacles") is JsonArray obstacles)
-            {
-                foreach (var n in obstacles)
-                {
-                    if (!(n is JsonObject o)) continue;
-                    env.Obstacles.Add(new WorldObstacle
-                    {
-                        X = J.Num(o, "x", 0), Y = J.Num(o, "y", 0),
-                        SizeX = J.Num(o, "size_x", 0.2), SizeY = J.Num(o, "size_y", 0.2), Height = J.Num(o, "height", 0.15)
-                    });
-                }
-            }
-        }
-
-        /// <summary>world.load "arena" for vehicles: oval, eight, obstacles, empty … (the Montaj page's arenas).</summary>
-        private static void ApplyArena(Schematic sch, JsonObject p)
-        {
-            if (J.Str(p, "arena") is { } arena && sch.Assembly != null) sch.Assembly.Arena = arena;
         }
 
         private IWorldGeometry GeometryFor(WorldDocument world, string? path, string? bakedPath)

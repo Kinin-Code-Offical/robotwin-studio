@@ -68,7 +68,8 @@ class EnvSpec:
         or ``{"pin": "D2", "board": "U1"?, "field": "voltage"}``.
         Missing / null values (no LiDAR return) read as ``high``.
     actions: list of items, each one action dimension
-        ``{"actuator": name, "mode": "voltage"|"duty"|"speed"|"torque"|"angle", "low": a, "high": b}``,
+        ``{"actuator": name, "mode": "voltage"|"duty"|"speed"|"torque"|"angle", "low": a, "high": b}`` (without a mode: a motor's
+        voltage, a servo's angle, a driver channel's duty),
         ``{"drive": "v"|"w", "low", "high"}`` (differential drive), ``{"flight": "throttle"|"roll"|"pitch"|"yaw"|"target_altitude"}``,
         ``{"pin": "D5", "mode": "pwm"|"servo", "board"?}`` (duty 0..1 or angle 0..180).
     load_options go to world.load (e.g. environment={"obstacles": [...]}); drive_options to drive.differential.
@@ -200,8 +201,9 @@ class RobotWinEnv(_BaseEnv):
                 a["angle" if a["mode"] == "servo" else "duty"] = v
                 acts.append({k: x for k, x in a.items() if x is not None})
             else:
-                acts.append({"actuator": item["actuator"], "mode": item.get("mode", "voltage"), "value": v,
-                             **{k: item[k] for k in ("max_torque", "supply") if k in item}})
+                # no mode told: the server's own for what is named (a motor's voltage, a servo's angle, a driver channel's duty)
+                acts.append({"actuator": item["actuator"], "value": v,
+                             **{k: item[k] for k in ("mode", "max_torque", "supply") if k in item}})
         if drive:
             opts = dict(self.spec_.drive_options)
             acts.append({"drive": {**opts, "v": drive.get("v", opts.get("v", 0.0)), "w": drive.get("w", opts.get("w", 0.0))}})

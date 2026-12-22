@@ -16796,6 +16796,8 @@
   "'{0}' bir hedef değil: nesne.ayar ya da environment.ayar yazın.": "'{0}' is not a target: write object.setting or environment.setting.",
   "Ortamda '{0}' ayarı yok.": "The environment has no '{0}' setting.",
   "Ortamın '{0}' ayarı deneyle değiştirilemez.": "The environment's '{0}' setting cannot be set by an experiment.",
+  "Ortamın '{0}' ayarı {1} … {2} arasında olmalı: {3}": "The environment's '{0}' setting must be within {1} … {2}: {3}",
+  "Ortamın '{0}' ayarı bunlardan biri olmalı: {1}": "The environment's '{0}' setting is one of: {1}",
   "'{0}' bir ölçüt değil: nesne.x, nesne.speed … ya da node:… yazın.": "'{0}' is not a metric: write object.x, object.speed … or node:….",
   "'{0}' ölçülemiyor: x, y, z, speed, distance, roll, pitch, yaw, temperature ya da node:… kullanın.": "'{0}' cannot be measured: use x, y, z, speed, distance, roll, pitch, yaw, temperature or node:….",
   "Not: bu kart en son {0} ile derlenmişti; bu derleme {1} ile.": "Note: this board was last built with {0}; this build is with {1}.",

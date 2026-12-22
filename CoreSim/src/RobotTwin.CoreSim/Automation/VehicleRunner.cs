@@ -343,6 +343,7 @@ namespace RobotTwin.CoreSim.Automation
             var a = Mechanics.Assembly;
             double track = J.Num(p, "track") ?? WheelTrack() ?? a.Width;
             double vmax = J.Num(p, "max_speed", 0.6);
+            DriveMode(p);
             var result = new JsonArray();
             int i = 0;
             foreach (var wl in Mechanics.Wheels)
