@@ -33,21 +33,6 @@ namespace RobotTwin.CoreSim.Sandbox
         public override string ToString() => Name;
 
         /// <summary>A world material name's contact surface: a project material as its base, a known name as itself, PLA otherwise.</summary>
-        internal static string SurfaceOf(string? name) => (UserMaterials.BaseOf(name) ?? string.Empty).ToUpperInvariant() switch   // [malzeme-editor] a project material as its base
-        {
-            "KAUÇUK" or "KAUCUK" => "rubber",
-            "AHŞAP" or "AHSAP" or "KONTRPLAK" => "wood",
-            // MDF is its own entry in the table (its friction, restitution and contact heat), as a floor of it already was
-            "ALÜMİNYUM" or "ALUMINYUM" => "aluminium",
-            "ÇELİK" or "CELIK" => "steel",
-            "ABS" => "abs",
-            "PETG" => "petg",
-            "FR4" => "fr4",
-            "CAM" or "GLASS" => "glass",
-            "AKRİLİK" or "AKRILIK" => "acrylic",
-            // Any other name the material table knows ("rubber", "kağıt", "steel" from the API or an import) is that
-            // material; it used to become PLA, with PLA's friction, density and reflectance.
-            _ => Materials.IsKnown(name) ? Materials.Canonical(name) : "pla"
-        };
+        internal static string SurfaceOf(string? name) => Materials.IsKnown(name) ? Materials.Canonical(name) : "pla";   // [malzeme-editor] [malzeme-adi]
     }
 }
