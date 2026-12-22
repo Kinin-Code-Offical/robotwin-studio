@@ -21,7 +21,7 @@
 | Üst çubuk | kütüphane, geri, ileri, döndür, aynala, sil, numaralandır, ERC, bul, dışa aktar, kısayollar · çalıştırma dörtlüsü · katmanlar, yakınlaştır, uzaklaştır, sığdır, özellikler | kütüphane, geri, ileri, numaralandır, ERC, bul, dışa aktar · çalıştırma dörtlüsü · katmanlar, sığdır, özellikler |
 | Sol şerit | 12 düğme | seç (silici), kablo (bağlantı noktası, bağlantı yok), etiket, güç, sayfa, çizim (metin de içinde), hat vurgula, ölçü uçları: 8 |
 | Seçimin yanında | – | döndür, aynala, çoğalt, sil; telde: hattı vurgula, sil; sonda "…" (sağ tık menüsü) |
-| Alt sekmeler | 10 | **Ölçüm**: osiloskop, multimetre, kart pinleri, hatlar · **Analiz**: arıza tespiti, Monte Carlo, frekans cevabı, DC tarama · **Çalışma**: seri monitör, olaylar |
+| Alt sekmeler | 10 | **Ölçüm**: osiloskop, multimetre, kart pinleri, hatlar · **Analiz**: arıza tespiti, Monte Carlo, frekans cevabı, DC tarama · **Koşu**: seri monitör, olaylar |
 
 Yakınlaştırma düğmeleri tekerlekte, `+` / `−` tuşlarında ve köşedeki ölçek göstergesinde: gösterge tıklanınca yakınlaştır, uzaklaştır, %100, sığdır ve seçime sığdır açılır.
 
@@ -38,7 +38,7 @@ Izgara ve 45° işaretli satırlar olarak "…" menüsünde; ızgaranın adımı
 
 ## Dünya ve Montaj
 
-Seçim çubuğu aynı kalır, ortak bileşene geçer. Üst çubuktan başlık çubuğunda ya da görünümün kendi şeridinde eşi olan düğmeler kalkar (tam ekran, ızgara). Alt sekmeler: **Çalışma**: zaman çizelgesi, olaylar, seri monitör, HMI · **Ölçüm**: kablolar ve ölçümler, sensörler, RF.
+Seçim çubuğu aynı kalır, ortak bileşene geçer. Üst çubuktan başlık çubuğunda ya da görünümün kendi şeridinde eşi olan düğmeler kalkar (tam ekran, ızgara). Alt sekmeler: **Koşu**: zaman çizelgesi, olaylar, seri monitör, HMI · **Ölçüm**: kablolar ve ölçümler, sensörler, RF.
 
 ## Davranış
 

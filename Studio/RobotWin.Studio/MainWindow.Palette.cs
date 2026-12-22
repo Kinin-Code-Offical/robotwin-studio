@@ -138,6 +138,25 @@ namespace RobotWin.Studio
                 }, keys) { Context = "schematic", Keywords = c == RobotWin.Studio.Editor.SchematicCommand.Erc ? "çalıştır denetle kontrol hata run check" : string.Empty };
             }
 
+            // [secim-cubugu] what left the sheet's toolbar: in the palette, by name
+            foreach (var (title, key, keywords, act) in new (string, string?, string, Action)[]
+            {
+                ("Seçimi döndür", "R", "rotate döndür çevir", () => _schematic.Canvas.RotateSelection()),
+                ("Seçimi aynala", "X", "mirror ayna", () => _schematic.Canvas.MirrorSelection()),
+                ("Seçimi çoğalt", "Ctrl+D", "duplicate kopya", () => _schematic.Canvas.DuplicateSelection()),
+                ("Seçimi sil", "Del", "delete kaldır", () => _schematic.Canvas.DeleteSelection()),
+                ("Şemayı sığdır", "F", "fit zoom ekran", () => _schematic.Canvas.FitToContent()),
+                ("Seçime sığdır", null, "fit selection zoom yakınlaştır", () => _schematic.Canvas.FitSelection()),
+            })
+            {
+                var run = act;
+                yield return new PaletteCommand("Devre şeması", title, () =>
+                {
+                    Navigate("schematic");
+                    run();
+                }, key) { Context = "schematic", Keywords = keywords };
+            }
+
             // [palette] what the user means more than where a menu keeps it: cross-probing, checks, measuring
             yield return new PaletteCommand("Devre şeması", "Seçili parçayı PCB'de göster", () =>
             {
@@ -173,6 +192,16 @@ namespace RobotWin.Studio
                 ("Seçili parçaları öbür yüze çevir", "F", "flip alt üst yüz side", () => _pcb.Canvas.FlipSelection()),
                 ("Seçili çizimleri aynala", null, "mirror ayna", () => _pcb.Canvas.MirrorSelection()),
                 ("Seçimi kilitle / kilidi aç", "L", "lock kilit sabitle", () => _pcb.Canvas.ToggleLock()),
+                ("Seçimi çoğalt", "Ctrl+D", "duplicate kopya", () => _pcb.Canvas.Duplicate()),
+                ("Parçaları otomatik yerleştir", null, "place yerleşim auto", () => _pcb.RunAuto("Place")),
+                ("Otomatik rota", null, "route yol çiz autoroute", () => _pcb.RunAuto("Route")),
+                ("Dolguları doldur", "B", "zone fill bakır alan", () => _pcb.RunAuto("Fill")),
+                ("Damla", null, "teardrop", () => _pcb.RunAuto("Teardrop")),
+                ("Kart ayarları", null, "board setup kural sınıf katman", () => _pcb.OpenBoardSetup()),
+                ("Izgarayı göster / gizle", null, "grid", () => _pcb.ToggleGrid()),
+                ("Çizgileri 45°'ye kısıtla / serbest bırak", null, "angle 45 açı", () => _pcb.Toggle45()),
+                ("Kartı sığdır", "Home", "fit zoom ekran", () => _pcb.Canvas.Fit()),
+                ("Seçime sığdır", null, "fit selection zoom yakınlaştır", () => _pcb.Canvas.FitSelection()),
                 ("Kartta bul", "Ctrl+F", "find ara parça değer hat yazı", () => _pcb.FindOnBoard()),
                 ("Footprint düzenleyici", null, "footprint ayak izi ped düzenle editor", () => _pcb.OpenFootprintEditor()),
                 ("Kartı modül parça yap", null, "module modül kütüphane parça", () => _pcb.SaveAsModule()),

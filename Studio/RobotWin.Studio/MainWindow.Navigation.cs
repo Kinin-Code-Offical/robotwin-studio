@@ -494,6 +494,13 @@ namespace RobotWin.Studio
                 else _pcb.RefreshLiveForSnapshot();
             }
 
+            if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--select-part").Skip(1).FirstOrDefault() is { } wanted)   // [secim-cubugu] parts picked, for a picture
+            {
+                var refs = wanted.Split(',');
+                if (page == "schematic") _schematic.Canvas.SelectForSnapshot(refs);
+                else if (page == "pcb") _pcb.SelectForSnapshot(refs);
+            }
+
             if (page == "code") _code.SnapshotBuildAndRun(fault);
             if (fault == "montaj-e2e" && App.SnapshotPath != null) RunMontajCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [assembly]
             if (fault == "nav-e2e" && App.SnapshotPath != null) RunNavigationCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [proje-gezinme]

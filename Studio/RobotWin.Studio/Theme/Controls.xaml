@@ -207,8 +207,9 @@
 
     <!-- ===================== Check boxes, radio buttons, expanders ===================== -->
     <!-- [theme-boxes] Windows drew these white on the dark themes. The box is an input's: the page's ground in a
-         strong outline; on, it fills with the text's colour as the switch does. A label longer than its panel wraps
+         strong outline. A label longer than its panel wraps
          or is cut beside the box, not under it. -->
+    <!-- [isaret-kutusu] a ticked box keeps the colour of the fields beside it: only its mark is light, never the box -->
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
         <Setter Property="Background" Value="{DynamicResource B.Base}"/>
@@ -228,9 +229,9 @@
                         <Border x:Name="Box" Width="16" Height="16" CornerRadius="3" BorderThickness="1" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                 Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
                             <Grid>
-                                <Path x:Name="Tick" Data="M3,7.2 L5.8,10 L11,4" Stroke="{DynamicResource B.Base}" StrokeThickness="1.6" Visibility="Collapsed"
+                                <Path x:Name="Tick" Data="M3,7.2 L5.8,10 L11,4" Stroke="{DynamicResource B.Text}" StrokeThickness="1.8" Visibility="Collapsed"
                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                <Rectangle x:Name="Some" Width="8" Height="2" Fill="{DynamicResource B.Base}" Visibility="Collapsed"
+                                <Rectangle x:Name="Some" Width="8" Height="2" Fill="{DynamicResource B.Text}" Visibility="Collapsed"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
@@ -246,13 +247,9 @@
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource B.Text}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource B.Text}"/>
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource B.Text}"/>
                             <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="{x:Null}">
-                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource B.Text}"/>
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource B.Text}"/>
                             <Setter TargetName="Some" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -520,10 +517,13 @@
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource R.Medium}">
                         <Grid>
-                            <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Foreground="{DynamicResource B.TextMuted}"
-                                       Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                            <!-- (the hint stands where typed text does: the text starts 2 px into its host) -->
+                            <Border x:Name="Hint" Padding="{TemplateBinding Padding}" Visibility="Collapsed" IsHitTestVisible="False" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
+                                <TextBlock Text="{TemplateBinding Tag}" Foreground="{DynamicResource B.TextMuted}" Margin="2,0"/>
+                            </Border>
                             <!-- multi-line boxes (serial monitor, logs) set VerticalContentAlignment="Top" and fill from the top -->
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            <!-- [kutu-boslugu] a text box gives its host the padding itself: as a margin too, it was there twice -->
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>

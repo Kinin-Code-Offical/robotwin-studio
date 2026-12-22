@@ -17,6 +17,12 @@ namespace RobotWin.Studio.Pcb
 
         protected override void OnRender(DrawingContext dc)
         {
+            RenderBoard(dc);
+            Drawn?.Invoke(SelectionOnScreen());   // [secim-cubugu]
+        }
+
+        private void RenderBoard(DrawingContext dc)
+        {
             dc.DrawRectangle(SymbolRenderer.Brush(Back), null, new Rect(0, 0, ActualWidth, ActualHeight));
             var board = Board;
             if (board == null) return;

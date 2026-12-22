@@ -328,7 +328,7 @@ namespace RobotWin.Studio.Pages
                     break;
 
                 case "teardrops-panel":   // [teardrop] the settings panel, open, as the picture
-                    OnTeardrops(TeardropButton, new RoutedEventArgs());
+                    OnTeardrops(AutoButton, new RoutedEventArgs());
                     if (_teardropPanel?.Child is FrameworkElement panel)
                     {
                         panel.UpdateLayout();
@@ -669,7 +669,7 @@ namespace RobotWin.Studio.Pages
         private void Working(bool on)
         {
             _working = on;
-            Canvas.IsEnabled = PlaceButton.IsEnabled = AutoRouteButton.IsEnabled = DrcButton.IsEnabled = !on;
+            Canvas.IsEnabled = AutoButton.IsEnabled = DrcButton.IsEnabled = !on;
         }
 
         /// <summary>The copper a worker laid on a copy of the board: its tracks, vias and zone fills.</summary>

@@ -19,8 +19,6 @@ namespace RobotWin.Studio.Pages
     {
         private Window? _readinessWindow;
 
-        private void OnReadiness(object sender, RoutedEventArgs e) => ShowReadiness();
-
         /// <summary>
         /// [ui-split] The Üretim button's arrow: the fabrication files (the button itself), the check before them, a layer
         /// plot to print or look at, the KiCad project; the main job stays one click on the button.

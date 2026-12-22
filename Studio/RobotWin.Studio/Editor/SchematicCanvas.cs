@@ -564,6 +564,7 @@ namespace RobotWin.Studio.Editor
         {
             // [perf] Currents, voltages and burnt parts come from the circuit the simulation thread advances.
             using (Simulation.SimThread.Hold()) RenderScene(dc, new Rect(0, 0, ActualWidth, ActualHeight));
+            Drawn?.Invoke(SelectionOnScreen());   // [secim-cubugu]
         }
 
         private void RenderScene(DrawingContext dc, Rect size)

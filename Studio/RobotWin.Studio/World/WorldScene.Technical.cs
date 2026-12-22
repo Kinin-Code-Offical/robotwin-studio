@@ -160,36 +160,16 @@ namespace RobotWin.Studio.World
         /// </summary>
         private System.Collections.Generic.List<Rect> OverlayRects()
         {
-            var rects = new System.Collections.Generic.List<Rect>();
-            foreach (var o in OverlayPanels.Overlays)
-            {
-                if (o.Visibility != Visibility.Visible || o.ActualWidth <= 0 || !o.IsVisible) continue;
-                rects.Add(new Rect(o.TranslatePoint(new Point(0, 0), this), new Size(o.ActualWidth, o.ActualHeight)));
-            }
-
-            return rects;
+            return System.Linq.Enumerable.ToList(SelectionBar.StripsOver(OverlayPanels, this));
         }
 
         /// <summary>A box at (x, y) moved beside the tool strips it would stand under: to the right of a strip, else to its left, else below it.</summary>
         private (double X, double Y) BesideOverlays(double x, double y, Size d)
         {
-            for (int pass = 0; pass < 3; pass++)
-            {
-                bool moved = false;
-                foreach (var r in OverlayRects())
-                {
-                    if (!new Rect(x, y, d.Width, d.Height).IntersectsWith(r)) continue;
-                    if (r.Right + 6 + d.Width <= ActualWidth - 4) x = r.Right + 6;
-                    else if (r.Left - d.Width - 6 >= 4) x = r.Left - d.Width - 6;
-                    else y = Math.Min(ActualHeight - d.Height - 4, r.Bottom + 6);
-                    moved = true;
-                }
-
-                if (!moved) break;
-            }
-
-            return (x, y);
+            var at = SelectionBar.Beside(new Rect(new Point(x, y), d), OverlayRects(), new Size(ActualWidth, ActualHeight));   // [secim-cubugu]
+            return (at.X, at.Y);
         }
+
         private Point3D? _techCom;
         private readonly System.Collections.Generic.List<(Point3D Anchor, Point3D? A, Point3D? B)> _techJoints = new System.Collections.Generic.List<(Point3D, Point3D?, Point3D?)>();
         private readonly System.Collections.Generic.List<Point3D[]> _techLimits = new System.Collections.Generic.List<Point3D[]>();

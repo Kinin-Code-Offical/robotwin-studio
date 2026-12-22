@@ -188,6 +188,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (_session.IsBurnt(obj)) Scene.Burst(obj);   // [canli-kirilma] what broke or jammed does not smoke
                 W.Status = $"Arıza: {_session.FaultOf(obj)?.Name ?? W.ActiveWorld?.Find(obj)?.Name ?? obj} — {msg}";
+                _dock?.HasNews("log");   // [sekme-grubu]
             }));
             _session.FaultsChanged += () =>
             {

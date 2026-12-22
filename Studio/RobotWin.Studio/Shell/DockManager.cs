@@ -65,6 +65,9 @@ namespace RobotWin.Studio.Shell
         /// </summary>
         public bool Rare { get; init; }
 
+        /// <summary>[sekme-grubu] The group of bottom tabs it belongs to (its name on the strip; null: a tab on its own).</summary>
+        public string? Group { get; init; }
+
         /// <summary>Margin of the content inside a side frame or its own window (its own margin is kept for its home).</summary>
         public Thickness? FramedMargin { get; init; }
 
@@ -86,7 +89,7 @@ namespace RobotWin.Studio.Shell
     /// dragging their header or tab; dragging such a window over the page shows where it will dock. The layout
     /// is kept per page in %APPDATA%\RobotWinStudio\layout.json.
     /// </summary>
-    public sealed class DockManager
+    public sealed partial class DockManager
     {
         private readonly string _layoutKey;
         private readonly FrameworkElement _owner;
@@ -246,11 +249,13 @@ namespace RobotWin.Studio.Shell
                 _bottomHidden = value;
                 Sizes();
                 if (!value) SyncTabs();
+                else SyncGroups();
                 ScheduleSave();
             }
         }
 
         private Button? _more;
+        private Button[] _tabButtons = Array.Empty<Button>();   // the picked tab's own: gone while the bottom is folded
 
         /// <summary>
         /// [ui-yogunluk] The rare tabs' chips: the picked one in the strip, the rest under a … at the strip's end (shown while
@@ -333,6 +338,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>Applies the saved layout (or the default) once every panel is added.</summary>
         public void Start()
         {
+            BuildGroups();   // [sekme-grubu]
             if (Persist) Load();
             else if (StartFolded) _bottomHidden = true;
             if (FoldEveryStart) _bottomHidden = true;   // [fold] the page opens with its bottom as its tabs, whatever was left open last time
@@ -553,7 +559,7 @@ namespace RobotWin.Studio.Shell
                 {
                     if (it.Chip == null) continue;
                     bool here = it.Place == DockPlace.Bottom;
-                    it.Chip.Visibility = here && (!it.Rare || it.Chip.IsChecked == true) ? Visibility.Visible : Visibility.Collapsed;   // [ui-yogunluk]
+                    it.Chip.Visibility = InStrip(it) ? Visibility.Visible : Visibility.Collapsed;   // [ui-yogunluk] [sekme-grubu]
                     if (here && it.Content.Parent != _tabHost)
                     {
                         Detach(it.Content);
@@ -594,6 +600,7 @@ namespace RobotWin.Studio.Shell
             }
 
             RareChips();   // [ui-yogunluk]
+            SyncGroups();   // [sekme-grubu]
 
             if (picked != null && _started && !_applying) Shown?.Invoke(picked.Key);   // the tab that took over needs filling
         }
@@ -705,6 +712,7 @@ namespace RobotWin.Studio.Shell
                 if (_foldIcon.Parent is Button fb) fb.ToolTip = folded ? "Alt bölmeyi aç" : "Alt bölmeyi katla: yalnız sekmeleri kalır";
             }
             foreach (var e in _bottomExtras) e.Visibility = bottom ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var tb in _tabButtons) tb.Visibility = bottom ? Visibility.Visible : Visibility.Collapsed;   // [sekme-grubu] a folded bottom has no open tab to move or close
             _leftShown = left && !leftMin;   // a strip's width is not the side's width to remember
             _rightShown = right && !rightMin;
             _bottomShown = bottom;
@@ -796,6 +804,7 @@ namespace RobotWin.Studio.Shell
             _foldIcon = fold.Content as Theme.Icon;
             fold.Click += (_, _) => BottomHidden = !_bottomHidden;
             foreach (var b in new[] { pop, more, close, fold }) buttons.Children.Add(b);
+            _tabButtons = new[] { pop, more, close };
             row.Children.Add(buttons);
             row.Children.Add(_tabStrip);
             parent.Children.Insert(at, row);

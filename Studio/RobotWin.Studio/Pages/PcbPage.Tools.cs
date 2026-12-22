@@ -43,7 +43,7 @@ namespace RobotWin.Studio.Pages
         private ToolPanel? _drawPanel;
         private List<System.Windows.Controls.Primitives.ToggleButton> _toolButtons = new List<System.Windows.Controls.Primitives.ToggleButton>();
 
-        private static readonly PcbTool[] DrawingTools = { PcbTool.Line, PcbTool.Rectangle, PcbTool.Circle, PcbTool.Arc, PcbTool.Polygon, PcbTool.Bezier, PcbTool.Image, PcbTool.Table };
+        private static readonly PcbTool[] DrawingTools = { PcbTool.Line, PcbTool.Rectangle, PcbTool.Circle, PcbTool.Arc, PcbTool.Polygon, PcbTool.Bezier, PcbTool.Image, PcbTool.Table, PcbTool.Text, PcbTool.Outline };
 
         private void InitToolGroups()
         {
@@ -59,6 +59,8 @@ namespace RobotWin.Studio.Pages
                 new ToolChoice(nameof(PcbTool.Arc), "Yay", "I.DrawArc"),
                 new ToolChoice(nameof(PcbTool.Polygon), "Çokgen", "I.DrawPolygon"),
                 new ToolChoice(nameof(PcbTool.Bezier), "Bezier eğrisi", "I.DrawBezier"),   // [bezier]
+                new ToolChoice(nameof(PcbTool.Text), "Serigrafi yazısı", "I.Text", "T"),
+                new ToolChoice(nameof(PcbTool.Outline), "Kart kenarı", "I.Outline"),
                 new ToolChoice(nameof(PcbTool.Image), "Resim…", "I.Picture"),   // [image]
                 new ToolChoice(nameof(PcbTool.Table), "Tablo", "I.Table")   // [table]
             }, tag => Canvas.Tool.ToString() == tag, tag =>
@@ -79,6 +81,7 @@ namespace RobotWin.Studio.Pages
             // the options bar never lies over the view bar in the top right: when it grows that wide it drops below it
             ToolOptions.SizeChanged += (_, _) => PlaceToolOptions();
             Canvas.SizeChanged += (_, _) => PlaceToolOptions();
+            ToolFlyout.Attach(ToolSelect, new[] { new ToolChoice(nameof(PcbTool.Select), "Seç", "I.Pointer", "Esc"), new ToolChoice(nameof(PcbTool.Erase), "Silici", "I.Eraser") });   // [secim-cubugu]
             ToolFlyout.Attach(ToolRoute, new[]
             {
                 new ToolChoice(nameof(PcbTool.Route), "Yol", "I.Wire", "X"),

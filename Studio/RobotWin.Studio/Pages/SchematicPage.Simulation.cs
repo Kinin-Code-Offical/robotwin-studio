@@ -111,7 +111,12 @@ namespace RobotWin.Studio.Pages
             SimStatus.Text = state == SimState.Stopped ? string.Empty : W.Simulation.StatusText;   // [toolbar] nothing to say while it is off
             BuildPinPanel();
             BuildInspector();
-            if (state == SimState.Running && W.Simulation.Time == 0) SerialOutput.Clear();
+            if (state == SimState.Running && W.Simulation.Time == 0)
+            {
+                SerialOutput.Clear();
+                foreach (string tab in new[] { "diag", "log" }) _dock?.NoNews(tab);   // [sekme-grubu] a new run
+            }
+
             Canvas.InvalidateVisual();
         }
 

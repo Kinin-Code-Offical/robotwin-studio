@@ -31,10 +31,10 @@
                     <!-- [floatbar] the drawing tools tear off into a window of their own (Shell/FloatingStrip.cs) -->
                     <Border x:Name="DrawToolsHost">
                         <StackPanel x:Name="DrawTools" Orientation="Horizontal">
-                            <ToggleButton x:Name="ToolSelect" Style="{StaticResource Toggle.Tool}" ToolTip="Seç ve taşı  (Esc)" Click="OnToolClick" Tag="Select" IsChecked="True">
+                            <ToggleButton x:Name="ToolSelect" Style="{StaticResource Toggle.Tool}" ToolTip="Seç ve taşı" Click="OnToolClick" Tag="Select" IsChecked="True">
                                 <t:Icon Data="{StaticResource I.Pointer}" Size="16"/>
                             </ToggleButton>
-                            <ToggleButton x:Name="ToolWire" Style="{StaticResource Toggle.Tool}" ToolTip="Kablo (W)" Click="OnToolClick" Tag="Wire" Margin="2,0">
+                            <ToggleButton x:Name="ToolWire" Style="{StaticResource Toggle.Tool}" ToolTip="Kablo" Click="OnToolClick" Tag="Wire" Margin="2,0">
                                 <t:Icon Data="{StaticResource I.Wire}" Size="16"/>
                             </ToggleButton>
                             <ToggleButton x:Name="ToolLabel" Style="{StaticResource Toggle.Tool}" ToolTip="Hat etiketi (L)" Click="OnToolClick" Tag="Label">
@@ -43,18 +43,6 @@
                             <Button Style="{StaticResource Btn.Icon}" ToolTip="Güç sembolü ekle  (P)" Click="OnPowerTool" Margin="2,0,0,0">
                                 <t:Icon Data="{StaticResource I.Ground}" Size="16"/>
                             </Button>
-                            <ToggleButton x:Name="ToolNoConnect" Style="{StaticResource Toggle.Tool}" ToolTip="Bağlantı yok (NC) işareti  (Q)" Click="OnToolClick" Tag="NoConnect" Margin="2,0,0,0">
-                                <t:Icon Data="{StaticResource I.Close}" Size="15"/>
-                            </ToggleButton>
-                            <ToggleButton x:Name="ToolJunction" Style="{StaticResource Toggle.Tool}" ToolTip="Bağlantı noktası (J)" Click="OnToolClick" Tag="Junction" Margin="2,0,0,0">
-                                <t:Icon Data="{StaticResource I.Junction}" Size="15"/>
-                            </ToggleButton>
-                            <ToggleButton x:Name="ToolErase" Style="{StaticResource Toggle.Tool}" ToolTip="Silici" Click="OnToolClick" Tag="Erase" Margin="2,0,0,0">
-                                <t:Icon Data="{StaticResource I.Eraser}" Size="15"/>
-                            </ToggleButton>
-                            <ToggleButton x:Name="ToolText" Style="{StaticResource Toggle.Tool}" ToolTip="Metin (T)" Click="OnToolClick" Tag="Text" Margin="2,0,0,0">
-                                <t:Icon Data="{StaticResource I.Text}" Size="15"/>
-                            </ToggleButton>
                             <ToggleButton x:Name="ToolSheet" Style="{StaticResource Toggle.Tool}" ToolTip="Hiyerarşi ve bus (S)" Click="OnSheetTool" Margin="2,0,0,0">
                                 <t:Icon Data="{StaticResource I.Sheet}" Size="15"/>
                             </ToggleButton>
@@ -73,17 +61,12 @@
                         <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                         <Button x:Name="UndoButton" Style="{StaticResource Btn.Icon}" ToolTip="Geri al  (Ctrl+Z)" Click="OnUndo"><t:Icon Data="{StaticResource I.Undo}" Size="16"/></Button>
                         <Button x:Name="RedoButton" Style="{StaticResource Btn.Icon}" ToolTip="Yinele  (Ctrl+Y)" Click="OnRedo"><t:Icon Data="{StaticResource I.Redo}" Size="16"/></Button>
-                        <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
-                        <Button Style="{StaticResource Btn.Icon}" ToolTip="Döndür  (R)" Click="OnRotate"><t:Icon Data="{StaticResource I.Rotate}" Size="16"/></Button>
-                        <Button Style="{StaticResource Btn.Icon}" ToolTip="Aynala  (X)" Click="OnMirror"><t:Icon Data="{StaticResource I.Mirror}" Size="16"/></Button>
-                        <Button Style="{StaticResource Btn.Icon}" ToolTip="Sil  (Del)" Click="OnDelete"><t:Icon Data="{StaticResource I.Delete}" Size="16"/></Button>
                         <StackPanel x:Name="EditorExtras" Orientation="Horizontal">
                         <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Numaralandır (R?, çakışan tanımlayıcılar)" Click="OnAnnotate"><t:Icon Data="{StaticResource I.Spark}" Size="16"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Elektriksel kural denetimi (ERC)" Click="OnErc"><t:Icon Data="{StaticResource I.Drc}" Size="16"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Bul / değiştir  (Ctrl+F · Ctrl+H)" Click="OnFind"><t:Icon Data="{StaticResource I.Search}" Size="16"/></Button>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Dışa aktar" Click="OnExportMenu"><t:Icon Data="{StaticResource I.Export}" Size="16"/></Button>
-                        <Button Style="{StaticResource Btn.Icon}" ToolTip="Kısayollar  (F1 · ?)" Click="OnHelp"><t:Icon Data="{StaticResource I.Info}" Size="16"/></Button>
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
@@ -111,12 +94,9 @@
                     <TextBlock x:Name="SimStatus" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="300" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis"/>
                     <!-- [layers] the simulation's layers on the sheet (Pages/SchematicPage.Layers.cs) -->
                     <Button x:Name="SimLayersButton" Style="{StaticResource Btn.Icon}" ToolTip="Simülasyon katmanları" Click="OnSimLayers" Margin="0,0,6,0"><t:Icon Data="{StaticResource I.SimLayers}" Size="16"/></Button>
-                    <!-- [zoom] KiCad's view toolbar: zoom in, out and fit -->
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Yakınlaştır (+, tekerlek)" Click="OnZoomIn"><t:Icon Data="{StaticResource I.ZoomIn}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Uzaklaştır (−, tekerlek)" Click="OnZoomOut"><t:Icon Data="{StaticResource I.ZoomOut}" Size="16"/></Button>
-                    <Button Style="{StaticResource Btn.Icon}" ToolTip="Sığdır  (F)" Click="OnFit"><t:Icon Data="{StaticResource I.ZoomFit}" Size="16"/></Button>
+                    <Button x:Name="ViewButton" Style="{StaticResource Btn.Icon}" Click="OnView"/>
                     <ToggleButton x:Name="InspectorToggle" Style="{StaticResource Toggle.Tool}" ToolTip="Özellikler panelini göster / gizle" Click="OnToggleInspector" IsChecked="True" Margin="6,0,0,0">
-                        <t:Icon Data="{StaticResource I.Layers}" Size="16"/>
+                        <t:Icon Data="{StaticResource I.Panel}" Size="16"/>
                     </ToggleButton>
                 </StackPanel>
             </Grid>
