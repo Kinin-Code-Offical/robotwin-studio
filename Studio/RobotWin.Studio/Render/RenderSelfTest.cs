@@ -15,7 +15,7 @@ namespace RobotWin.Studio.Render
     /// <see cref="GpuRenderer"/> offscreen and read back pixel by pixel: a lit colour, the sun's shadow, a glow added to
     /// what is behind, a see-through layer, a picture's orientation. On a machine without a GPU the drawing runs on WARP.
     /// </summary>
-    internal static class RenderSelfTest
+    internal static partial class RenderSelfTest
     {
         /// <summary>
         /// [per-gpu] The core's GPU (Render/GpuComputeDevice.cs): a kernel computing y = a·x + y over 10 000 floats gives what the
@@ -118,7 +118,10 @@ void Saxpy(uint3 id : SV_DispatchThreadID) { if (id.x < N) Y[id.x] = A * X[id.x]
             else
             {
                 using (renderer)
+                {
                     DrawChecks(renderer, Check);
+                    GroundChecks(renderer, Check);   // [sonsuz-taban] Render/RenderSelfTest.Ground.cs
+                }
             }
 
             ThreadChecks(Check);   // [per-render]
