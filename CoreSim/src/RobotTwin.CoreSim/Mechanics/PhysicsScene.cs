@@ -1160,6 +1160,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             FindFastRotors(count, h);   // [rotor-girdap] Mechanics/PhysicsScene.Rotors.cs
             BeginFreeSpins(count);   // [acisal-momentum] Mechanics/PhysicsScene.FreeSpin.cs
+            TakeDriveSpins(count, h);   // [rotor-tepki] Mechanics/PhysicsScene.DriveSpins.cs
 
             // ---------------------------------------------------------- forces
             foreach (var j in Joints)
@@ -1263,7 +1264,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var v0 = b.Velocity;
                     if (!_spinHeld[i] && b.LockRotation == 0) _freeSpin[i] = b.SpinUntwisted(h);   // [acisal-momentum]
-                    b.IntegrateVelocity(h, _spinHeld[i]);
+                    b.IntegrateVelocity(h, _spinHeld[i], CarriedSpin(i));
                     _spinGiven[i] = b.AngularVelocity;
                     if (b.LinearDrag > 0) Impulse(MomentumSource.Damping, b.Position, (b.Velocity - v0) * b.Mass - b.Force * h, Vec3.Zero);   // [enerji-momentum] the drag's share
                 }

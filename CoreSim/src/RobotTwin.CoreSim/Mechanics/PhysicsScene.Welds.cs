@@ -551,6 +551,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (iw.LengthSquared > 0 && !_spinHeld[g.Rep])   // [rotor-girdap] a fast hinged rotor's momentum is turned by its frame
                 {
                     double e0 = w.Dot(iw);
+                    iw += CarriedSpin(g.Rep);   // [rotor-tepki] with its drives' rotors'
                     var jac = I + (Mat3.Skew(w) * I - Mat3.Skew(iw)) * h;
                     w -= jac.Inverse() * (w.Cross(iw) * h);
                     w = RigidBody.KeepSpinEnergy(w, I * w, e0);   // [cf-enerji-defteri] it turns ω and does no work

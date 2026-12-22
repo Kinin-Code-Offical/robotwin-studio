@@ -138,7 +138,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 centre /= mass;
                 var inertia = InertiaOf(frame) + Carried(MassOf(frame), CentreOf(frame) - centre);
-                var momentum = InertiaOf(frame) * _state[frame].W;
+                var momentum = InertiaOf(frame) * _state[frame].W + CarriedSpin(frame);   // [rotor-tepki] and its drives' rotors'
                 for (int q = k; q < _rotors.Count; q++)
                 {
                     if (_rotors[q].Frame != frame) continue;

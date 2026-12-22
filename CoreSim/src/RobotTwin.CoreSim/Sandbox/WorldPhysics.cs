@@ -926,12 +926,13 @@ namespace RobotTwin.CoreSim.Sandbox
                         double turns = ((hinge.ChildBody.AngularVelocity - (hinge.ParentBody?.AngularVelocity ?? Vec3.Zero))).Dot(hinge.WorldAxis);
                         it.Motor.Shaft(turns - it.Motor.AngularVelocity / gear, 0);
                         it.Motor.TakeFreeGain();
-                        hinge.DriveRun = turns;
+                        hinge.DriveRun = hinge.SpinGiven = turns;
                     }
 
                     it.RotorJoint.Drive = JointDrive.Velocity;
                     it.RotorJoint.Damping = 0;
                     it.RotorJoint.DriveInertia = sim != null && rotor > 0 ? rotor : 0;
+                    it.RotorJoint.DriveSpin = it.RotorJoint.DriveInertia > 0 ? it.Motor.OutputSpin : 0;   // [rotor-tepki]
                     it.MotorStood = it.Motor.AngularVelocity / gear;
                     it.RotorJoint.TargetSpeed = it.RotorJoint.DriveInertia > 0 ? it.RotorJoint.DriveRun + it.Motor.TakeFreeGain() : it.MotorStood;
                     it.RotorJoint.MaxTorque = it.RotorJoint.DriveInertia > 0 ? double.PositiveInfinity

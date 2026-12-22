@@ -430,7 +430,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Forces → velocities (symplectic Euler, implicit gyroscopic and drag terms); clears the accumulators.</summary>
-        internal void IntegrateVelocity(double dt, bool heldRotor = false)
+        internal void IntegrateVelocity(double dt, bool heldRotor = false, Vec3 carried = default)
         {
             if (IsStatic)
             {
@@ -452,6 +452,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (iw.LengthSquared > 0 && !heldRotor)   // [rotor-girdap] a fast hinged rotor's momentum is turned by its frame (PhysicsScene.Rotors.cs)
             {
                 double e0 = w.Dot(iw);
+                iw += frame.InverseRotate(carried);   // [rotor-tepki] with its drives' rotors'
                 var f = w.Cross(iw) * dt;
                 var jac = Mat3.Diagonal(I) + (Mat3.Skew(w) * Mat3.Diagonal(I) - Mat3.Skew(iw)) * dt;
                 w -= jac.Inverse() * f;

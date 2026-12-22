@@ -58,7 +58,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool free = pushed.X == 0 && pushed.Y == 0 && pushed.Z == 0;
                 if (!(st.W.Length * h > 1e-6)) continue;
                 var inertia = InertiaOf(i);
-                if (FreeTurn(inertia, free ? w0 : w0 + pushed, h, out var mid, out var w1))
+                if (FreeTurn(inertia, free ? w0 : w0 + pushed, h, out var mid, out var w1, CarriedSpin(i)))
                 {
                     _mid[i] = true;
                     _midV[i] = st.V;
@@ -122,19 +122,20 @@ namespace RobotTwin.CoreSim.Mechanics
         /// turns farther in the step than the rule is good for (over 2 rad) takes it in as many turns of a radian: a splinter at 6000 rad/s was left
         /// to the solver's own spin there, and its angular momentum went wherever that took it.
         /// </summary>
-        internal static bool FreeTurn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1)
+        internal static bool FreeTurn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1, Vec3 carried = default)
         {
             double far = w0.Length * h;
-            if (!(far > 2)) return Turn(inertia, w0, h, out mid, out w1);
+            if (!(far > 2)) return Turn(inertia, w0, h, out mid, out w1, carried);
             mid = w1 = w0;
-            if (!(far < 1000) || !(w0.Cross(inertia * w0).Length * h > 1e-13 * (inertia * w0).Length)) return false;   // NaN too
+            var held = inertia * w0 + carried;
+            if (!(far < 1000) || !(w0.Cross(held).Length * h > 1e-13 * held.Length)) return false;   // NaN too
             int parts = (int)Math.Ceiling(far);
             double part = h / parts;
             var all = Quat.Identity;
             for (int i = 0; i < parts; i++)
             {
                 var turned = Mat3.FromColumns(all.Rotate(Vec3.UnitX), all.Rotate(Vec3.UnitY), all.Rotate(Vec3.UnitZ));
-                if (!Turn(turned * inertia * turned.Transpose(), w1, part, out var by, out var next)) (by, next) = (w1, w1);
+                if (!Turn(turned * inertia * turned.Transpose(), w1, part, out var by, out var next, all.Rotate(carried))) (by, next) = (w1, w1);
                 all = (Quat.Identity.Spun(by, part) * all).Normalized();
                 w1 = next;
             }
@@ -146,15 +147,16 @@ namespace RobotTwin.CoreSim.Mechanics
             return true;
         }
 
-        private static bool Turn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1)
+        /// <summary>One such turn; <paramref name="carried"/> is the momentum of the rotors it carries, which turns with it (world, as the step begins).</summary>
+        private static bool Turn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1, Vec3 carried)
         {
             mid = w1 = w0;
-            var l0 = inertia * w0;
+            var l0 = inertia * w0 + carried;
             if (!(w0.Cross(l0).Length * h > 1e-13 * l0.Length)) return false;
             double k = h;
             for (int pass = 0; pass < 12; pass++)
             {
-                var im = inertia * mid;
+                var im = inertia * mid + carried;
                 var f = inertia * (mid - w0) + mid.Cross(im) * (0.5 * k);
                 var d = (inertia + (Mat3.Skew(mid) * inertia - Mat3.Skew(im)) * (0.5 * k)).Inverse() * f;
                 mid -= d;

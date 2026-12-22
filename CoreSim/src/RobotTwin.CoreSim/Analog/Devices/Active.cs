@@ -706,6 +706,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public double OutputInertia => TotalInertia * GearRatio * GearRatio * Math.Max(GearEfficiency, 0.05);
 
+        /// <summary>[rotor-tepki] The rotor's own angular momentum for each rad/s of the output shaft (kg·m²): it turns <see cref="GearRatio"/> times as fast.</summary>
+        public double OutputSpin => Inertia * GearRatio;
+
         private double _freeGain;   // [rotor-satir] see TakeFreeGain
         private double _loadUsed;   // the load torque the step under way was begun with (N·m at the output)
 
