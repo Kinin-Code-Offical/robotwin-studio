@@ -44,7 +44,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁴ % |
-| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.7842 J | 0.7842 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
+| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.7462 J | 0.7462 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
 | <!--v:mom.blow-bend-->0.5 kg falling 0.62 m on a clamped PLA bar that bends and breaks: energy booked, against what the motion and the height lost | 5.195 J | 5.195 J | 0 J | ≈0 % | ±0.3 % of the fall's |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4228 m | −0.0004 m | −0.10 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9715 m/s² | 0 m/s² | ≈0 % | ±5 % |
@@ -139,7 +139,7 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
 | <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.7 µm | +7.3 % | ±15 % |
 | <!--v:flex.large-bend-->A 200 × 10 × 1 mm PLA flexible strip in 20 pieces under a dead tip load of 2·EI/a²: its tip's displacement (the elastica) | 104.4 mm | 104.3 mm | −0.1 mm | −0.1 % | ±2 % |
-| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.9 N | −0.2 N | −3 % | ±10 % |
+| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.9 N | −0.1 N | −2 % | ±10 % |
 | <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.248 mm | −0.003 mm | −0.2 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
 | <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.73 Hz | −3.56 Hz | −3.4 % | ±5 % |
@@ -172,7 +172,7 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.plate-set-->The same plate unloaded: its free edge's set against the turns its hinges kept | 40.20 mm | 39.97 mm | −0.23 mm | −0.6 % | ±10 % |
 | <!--v:cloth.peirce-->A cotton strip (150 g/m², bending rigidity 10⁻⁴ N·m) held flat and overhanging twice its bending length: its bending length from the chord's angle by Peirce's c = l·[cos(θ/2)/(8·tan θ)]^⅓ against (B/w)^⅓ | 40.81 mm | 40.60 mm | −0.21 mm | −0.5 % | ±5 % |
 | <!--v:cloth.stretch-->A 200 × 50 mm cotton strip (5 kN/m) carrying a 0.5 kg block: its stretch against F·L/(Y·W) | 3.930 mm | 3.926 mm | −0.004 mm | −0.1 % | ±5 % |
-| <!--v:cloth.paper-fall-->A 200 × 150 mm sheet of paper (80 g/m²) let go flat: its falling speed against √(2·m·g/(ρ·C_n·A)), C_n 1.17 | 1.046 m/s | 1.035 m/s | −0.011 m/s | −1.1 % | ±10 % |
+| <!--v:cloth.paper-fall-->A 200 × 150 mm sheet of paper (80 g/m²) let go flat: its falling speed against √(2·m·g/(ρ·C_n·A)), C_n 1.17 | 1.046 m/s | 1.046 m/s | 0 m/s | ≈0 % | ±10 % |
 | <!--v:shell.dome-point-->A steel spherical shell (R 0.5 m, t 1 mm, 160 mm square, held at its rim) pressed at its apex by 2 N: its sinking against Reissner's P·R·√(3(1 − ν²))/(4·E·t²) | 2.07 µm | 2.20 µm | +0.13 µm | +6.3 % | ±15 % |
 | <!--v:hinge.sag-->An 80 × 20 × 2 mm PP strip with a 0.4 × 1.5 mm living hinge across its middle, one half held: the band's bend under the other half's weight (M/k, k = E·w·t³/(12·L)) | 2.713 mrad | 2.718 mrad | +0.005 mrad | +0.2 % | ±2 % |
 | <!--v:hinge.plastic-->The same band folded to 90°: the moment it carries (the elastic-plastic section's σy·w·t²/4·(1 − (κy/κ)²/3)) | 26.302 mN·m | 26.293 mN·m | −0.010 mN·m | −0.04 % | ±1 % |
@@ -828,7 +828,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.free-fall-->A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31929 s (+0.003 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
 | <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1088 s (−0.03 %) |
 | <!--v:bench.hydraulic-->A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
-| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.74, 1.79, 2.52 s; 19°, 28°, 59° |
+| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.74, 1.80, 2.33 s; 19°, 28°, 59° |
 | <!--v:bench.pushed-block-->A 1 kg steel block pushed with 5 N, μ = 0.3 | a = F/m − μ·g: 0.2 m in 0.44097 s | 0.4407 s (−0.05 %) |
 | <!--v:bench.incline-->A block on two 30° ramps: frictionless and μ = 0.2 | a = g·(sin θ − μ·cos θ): 0.4 m in 0.40386 and 0.49954 s | 0.4036 s (−0.05 %); 0.4993 s (−0.04 %) |
 | <!--v:bench.rolling-sphere-->A 1 kg Ø50 mm steel ball pushed with 5 N | a = F/(1.4·m): 0.3 m in 0.40988 s (rolling resistance up to +0.2 %) | 0.4100 s (+0.04 %) |
