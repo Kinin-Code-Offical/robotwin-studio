@@ -413,7 +413,7 @@ namespace RobotWin.Studio
                 // [flyout] a tool group's list opened: the PCB's dimensions or the circuit's labels
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    var list = Theme.ToolFlyout.OpenForSnapshot(fault == "dim-group" ? _pcb.ToolDimension : _schematic.ToolLabel);
+                    var list = Theme.ToolFlyout.OpenForSnapshot(fault == "dim-group" ? _pcb.ToolMeasure : _schematic.ToolLabel);
                     list?.UpdateLayout();
                     App.SnapshotTarget = list;
                 }), System.Windows.Threading.DispatcherPriority.Loaded);
@@ -492,6 +492,13 @@ namespace RobotWin.Studio
                 if (fault == "3d") _pcb.Show3D(true);
                 else if (fault is "heat" or "heat-power") _pcb.ShowHeatForSnapshot(fault == "heat");   // [d7-7]
                 else _pcb.RefreshLiveForSnapshot();
+            }
+
+            if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--select-part").Skip(1).FirstOrDefault() is { } wanted)   // [secim-cubugu] parts picked, for a picture
+            {
+                var refs = wanted.Split(',');
+                if (page == "schematic") _schematic.Canvas.SelectForSnapshot(refs);
+                else if (page == "pcb") _pcb.SelectForSnapshot(refs);
             }
 
             if (page == "code") _code.SnapshotBuildAndRun(fault);
@@ -611,7 +618,7 @@ namespace RobotWin.Studio
             {
                 // [urdf] --fault <file.urdf|file.xacro>[#link]: the robot in a world of its own, that link selected.
                 string file = fault.Split('#')[0];
-                NewWorld(new WorldDocument { Title = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(file)) });
+                NewWorld(WorldDocument.Empty(Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(file))));
                 _world.ImportRobot(file, quiet: true);
                 if (fault.Contains('#') && W.ActiveWorld?.Objects.FirstOrDefault(o => o.Name == fault.Split('#')[1]) is { } link) _world.Scene.Select(link.Id);
                 _world.RobotSnapshot();   // --arm gripper --arm-target x,y,z --arm-preview: its kinematics

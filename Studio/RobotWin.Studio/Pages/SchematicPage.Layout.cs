@@ -58,19 +58,19 @@ namespace RobotWin.Studio.Pages
                 InspectorToggle.IsChecked = _inspectorOpen && !_dock.Collapsed;
             };
             var framed = new Thickness(6, 4, 6, 6);
-            _dock.Add(new DockItem("scope", "Osiloskop", ScopePane, DockPlace.Bottom) { CanBottom = true, Chip = DockScope, FramedMargin = framed });
-            _dock.Add(new DockItem("meter", "Multimetre", MeterPane, DockPlace.Bottom) { CanBottom = true, Chip = DockMeter, FramedMargin = framed });
-            _dock.Add(new DockItem("diag", "Arıza tespiti", DiagPane, DockPlace.Bottom) { CanBottom = true, Chip = DockDiag, FramedMargin = framed });
-            _dock.Add(new DockItem("mc", "Monte Carlo", McPane, DockPlace.Bottom) { CanBottom = true, Chip = DockMc, FramedMargin = framed });
+            _dock.Add(new DockItem("scope", "Osiloskop", ScopePane, DockPlace.Bottom) { CanBottom = true, Group = "Ölçüm", Chip = DockScope, FramedMargin = framed });
+            _dock.Add(new DockItem("meter", "Multimetre", MeterPane, DockPlace.Bottom) { CanBottom = true, Group = "Ölçüm", Chip = DockMeter, FramedMargin = framed });
+            _dock.Add(new DockItem("diag", "Arıza tespiti", DiagPane, DockPlace.Bottom) { CanBottom = true, Group = "Analiz", Chip = DockDiag, FramedMargin = framed });
+            _dock.Add(new DockItem("mc", "Monte Carlo", McPane, DockPlace.Bottom) { CanBottom = true, Group = "Analiz", Chip = DockMc, FramedMargin = framed });
             if (_dockAc != null && _acPane != null)
-                _dock.Add(new DockItem("ac", "Frekans cevabı", _acPane, DockPlace.Bottom) { CanBottom = true, Chip = _dockAc, FramedMargin = framed });
+                _dock.Add(new DockItem("ac", "Frekans cevabı", _acPane, DockPlace.Bottom) { CanBottom = true, Group = "Analiz", Chip = _dockAc, FramedMargin = framed });
             if (_dockDc != null && _dcPane != null)
-                _dock.Add(new DockItem("dc", "DC tarama", _dcPane, DockPlace.Bottom) { CanBottom = true, Chip = _dockDc, FramedMargin = framed });   // [d7-8]
-            _dock.Add(new DockItem("pins", "Kart pinleri", PinsPane, DockPlace.Bottom) { CanBottom = true, Chip = DockPins, FramedMargin = framed });
-            _dock.Add(new DockItem("serial", "Seri monitör", SerialPane, DockPlace.Bottom) { CanBottom = true, Chip = DockSerial, FramedMargin = framed });
-            _dock.Add(new DockItem("log", "Olaylar", LogList, DockPlace.Bottom) { CanBottom = true, Chip = DockLog, FramedMargin = framed });
+                _dock.Add(new DockItem("dc", "DC tarama", _dcPane, DockPlace.Bottom) { CanBottom = true, Group = "Analiz", Chip = _dockDc, FramedMargin = framed });   // [d7-8]
+            _dock.Add(new DockItem("pins", "Kart pinleri", PinsPane, DockPlace.Bottom) { CanBottom = true, Group = "Ölçüm", Chip = DockPins, FramedMargin = framed });
+            _dock.Add(new DockItem("serial", "Seri monitör", SerialPane, DockPlace.Bottom) { CanBottom = true, Group = "Koşu", Chip = DockSerial, FramedMargin = framed });
+            _dock.Add(new DockItem("log", "Olaylar", LogList, DockPlace.Bottom) { CanBottom = true, Group = "Koşu", Chip = DockLog, FramedMargin = framed });
             if (_dockNets != null && _netsPane != null)
-                _dock.Add(new DockItem("nets", "Hatlar", _netsPane, DockPlace.Bottom) { CanBottom = true, Chip = _dockNets, FramedMargin = framed });   // [net-navigator]
+                _dock.Add(new DockItem("nets", "Hatlar", _netsPane, DockPlace.Bottom) { CanBottom = true, Group = "Ölçüm", Chip = _dockNets, FramedMargin = framed });   // [net-navigator]
             _dock.Shown += key =>
             {
                 if (key == "diag") RunDiagnosis();
@@ -84,6 +84,7 @@ namespace RobotWin.Studio.Pages
             _dock.FoldEveryStart = true;
             _dock.Start();
             InitToolStrips();
+            InitSelectionBar();
         }
 
         /// <summary>
@@ -99,6 +100,13 @@ namespace RobotWin.Studio.Pages
                 new Theme.ToolChoice("Label", "Hat etiketi", "I.Label", "L"), new Theme.ToolChoice("GlobalLabel", "Global etiket", "I.GlobalLabel", "Ctrl+L"),
                 new Theme.ToolChoice("HierLabel", "Hiyerarşik etiket", "I.HierLabel", "H")
             });
+            // [secim-cubugu] siblings in one button: the wire with its junction and no-connect marks, the pointer with the eraser and the net highlighter
+            Theme.ToolFlyout.Attach(ToolSelect, new[] { new Theme.ToolChoice("Select", "Seç ve taşı", "I.Pointer", "Esc"), new Theme.ToolChoice("Erase", "Silici", "I.Eraser"), new Theme.ToolChoice("Highlight", "Hattı vurgula", "I.Eye") });
+            Theme.ToolFlyout.Attach(ToolWire, new[]
+            {
+                new Theme.ToolChoice("Wire", "Kablo", "I.Wire", "W"), new Theme.ToolChoice("Junction", "Bağlantı noktası", "I.Junction", "J"),
+                new Theme.ToolChoice("NoConnect", "Bağlantı yok (NC) işareti", "I.Close", "Q")
+            });
             var items = PageOverlays.ItemsOf(DrawTools);
             DrawToolsHost.Visibility = Visibility.Collapsed;
             ToolSep0.Visibility = Visibility.Collapsed;
@@ -109,6 +117,7 @@ namespace RobotWin.Studio.Pages
                 new Theme.ToolChoice(nameof(Editor.EditorTool.Bezier), "Bezier eğrisi", "I.DrawBezier"),
                 new Theme.ToolChoice(nameof(Editor.EditorTool.RuleArea), "Kural alanı: iki köşe, sonra hat sınıfı", "I.RuleArea"),
                 new Theme.ToolChoice(nameof(Editor.EditorTool.Table), "Tablo: tıklanan yer sol üst köşesi olur", "I.Table"),
+                new Theme.ToolChoice(nameof(Editor.EditorTool.Text), "Metin", "I.Text", "T"),
                 new Theme.ToolChoice("Image", "Resim…: imleçle gelir, tıklayınca yerleşir", "I.Picture")
             }, tag => Canvas.Tool.ToString() == tag, PickDrawing);
             var tools = new SceneOverlay("tools", "Araçlar", (System.Windows.Media.Geometry)FindResource("I.Pointer"), o => PageOverlays.Strip(o, items)) { CanHide = false };

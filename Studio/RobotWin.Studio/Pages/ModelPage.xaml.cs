@@ -43,6 +43,7 @@ namespace RobotWin.Studio.Pages
             PreviewKeyUp += OnKeysUp;   // [parca-pasta]
             BuildLibrary();
             HookLibraryDrop();   // [model-kutuphane] a tile dropped on the view is added there
+            InitBars();   // [b19-yogunluk] Pages/ModelPage.Bars.cs
             OnEditorChanged(ModelChange.All);
             StatusText.Text = string.Empty;
             Loaded += (_, _) =>
@@ -99,10 +100,7 @@ namespace RobotWin.Studio.Pages
             ElVertex.IsChecked = _ed.Element == ElementMode.Vertex;
             ElEdge.IsChecked = _ed.Element == ElementMode.Edge;
             ElFace.IsChecked = _ed.Element == ElementMode.Face;
-            ShadeSolid.IsChecked = _ed.Shading == ShadingMode.Solid;
-            ShadeWire.IsChecked = _ed.Shading == ShadingMode.Wireframe;
-            ShadeXray.IsChecked = _ed.Shading == ShadingMode.XRay;
-            WireToggle.IsChecked = _ed.WireOverlay;
+            SyncBars();
             SnapToggle.IsChecked = _ed.SnapOn;
             UndoButton.IsEnabled = _ed.CanUndo;
             RedoButton.IsEnabled = _ed.CanRedo;
@@ -116,8 +114,8 @@ namespace RobotWin.Studio.Pages
             UpdateHint();
             if ((change & ModelChange.Geometry) != 0) StudyGeometryChanged();   // [part-study] Pages/ModelPage.Study.cs
             // an undo or a redo puts the study back too: its panel showed the undone values until rebuilt
-            if (change == ModelChange.All && !_scrubbing && StudyToggle.IsChecked == true) BuildStudy();
-            else if (StudyToggle.IsChecked == true) DrawLoads();   // [yuk-oklari] the part moved or another one is picked
+            if (change == ModelChange.All && !_scrubbing && _studyOn) BuildStudy();
+            else if (_studyOn) DrawLoads();   // [yuk-oklari] the part moved or another one is picked
         }
 
         private void UpdateHint()
@@ -436,18 +434,15 @@ namespace RobotWin.Studio.Pages
         private void OnElement(object sender, RoutedEventArgs e) =>
             _ed.SetElementMode((ElementMode)int.Parse((string)((FrameworkElement)sender).Tag, CultureInfo.InvariantCulture));
 
-        private void OnShading(object sender, RoutedEventArgs e) =>
-            SetShading((ShadingMode)int.Parse((string)((FrameworkElement)sender).Tag, CultureInfo.InvariantCulture));
-
         private void SetShading(ShadingMode mode)
         {
             _ed.Shading = mode;
             _ed.Notify(ModelChange.Geometry | ModelChange.View);
         }
 
-        private void OnWireOverlay(object sender, RoutedEventArgs e)
+        private void SetWireOverlay(bool on)
         {
-            _ed.WireOverlay = WireToggle.IsChecked == true;
+            _ed.WireOverlay = on;
             _ed.Notify(ModelChange.View);
         }
 
@@ -491,10 +486,6 @@ namespace RobotWin.Studio.Pages
             else _ed.Status("Ölç");
             _vp.RefreshOverlays();
         }
-
-        private void OnUnion(object sender, RoutedEventArgs e) => _ed.Boolean(BooleanOp.Union);
-        private void OnDifference(object sender, RoutedEventArgs e) => _ed.Boolean(BooleanOp.Difference);
-        private void OnIntersect(object sender, RoutedEventArgs e) => _ed.Boolean(BooleanOp.Intersection);
 
         private void OnAddMenu(object sender, RoutedEventArgs e) => ShowAddMenu(sender as UIElement);
 
@@ -684,22 +675,6 @@ namespace RobotWin.Studio.Pages
         /// <summary>[proje] Unsaved work on the part open here (the explorer asks before renaming or deleting it).</summary>
         public bool IsDirty => _ed.IsDirty && _ed.Doc.Objects.Count > 0;
 
-        private void OnNew(object sender, RoutedEventArgs e)
-        {
-            Workspace.Current.AddPart(null);   // [parca-sekme] a new part has a tab of its own
-            _ed.Status("Yeni model");
-        }
-
-        private void OnOpen(object sender, RoutedEventArgs e)
-        {
-            var dlg = new OpenFileDialog
-            {
-                Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin modeli, 3B ağ veya CAD|*.rwmodel;*.stl;*.obj;*.ply;*.step;*.stp;*.iges;*.igs|RobotWin modeli (*.rwmodel)|*.rwmodel|3B ağ (*.stl;*.obj;*.ply)|*.stl;*.obj;*.ply|CAD: STEP, IGES (*.step;*.stp;*.iges;*.igs)|*.step;*.stp;*.iges;*.igs|Tüm dosyalar|*.*")
-            };
-            if (dlg.ShowDialog(Owner) != true) return;
-            OpenFile(dlg.FileName);
-        }
-
         /// <summary>Opens a .rwmodel (replacing the model) or imports a mesh file into it.</summary>
         public void OpenFile(string path)
         {
@@ -711,8 +686,6 @@ namespace RobotWin.Studio.Pages
 
             if (Window.GetWindow(this) is MainWindow main) main.OpenPart(path);   // [parca-sekme] in a tab of its own
         }
-
-        private void OnSave(object sender, RoutedEventArgs e) => Save(false);
 
         /// <summary>Saves the part shown (the window's Save and Save as while this page is in front).</summary>
         public bool SaveFile(bool saveAs) => Save(saveAs);
@@ -799,7 +772,7 @@ namespace RobotWin.Studio.Pages
             return ms.ToArray();
         }
 
-        private void OnImport(object sender, RoutedEventArgs e)
+        internal void Import()
         {
             var dlg = new OpenFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("3B modeller ve CAD (*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs)|*.stl;*.obj;*.ply;*.dae;*.step;*.stp;*.iges;*.igs|Tüm dosyalar|*.*"), Multiselect = true };
             if (dlg.ShowDialog(Owner) != true) return;
@@ -884,7 +857,7 @@ namespace RobotWin.Studio.Pages
             return set.Where(o => o.Visible || sel.Contains(o)).ToList();
         }
 
-        private void OnExport(object sender, RoutedEventArgs e)
+        internal void Export()
         {
             var set = ExportSet();
             if (set.Count == 0)

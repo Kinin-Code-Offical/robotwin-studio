@@ -152,6 +152,9 @@ namespace RobotTwin.CoreSim.Sandbox
             var warnings = new List<string>();
             foreach (var o in world.Objects)
             {
+                foreach (var (key, value) in BodyParameters.Unreadable(o, o.PartId != null ? library.Find(o.PartId) : null))   // [api-parametre]
+                    warnings.Add($"{o.Name}: '{key}' için '{value}' okunamıyor; benzetim varsayılan değeri kullanıyor.");
+
                 Schematic? sch = null;
                 ProjectPackage? pkg = null;
                 if (o.Kind == WorldObjectKind.Board)

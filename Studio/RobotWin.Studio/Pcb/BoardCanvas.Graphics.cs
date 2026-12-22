@@ -378,6 +378,21 @@ namespace RobotWin.Studio.Pcb
         {
             var board = Board;
             if (board == null || ActualWidth < 10) return;
+            if (SelectionExtent() is not { } e)
+            {
+                Fit();
+                return;
+            }
+
+            double w = Math.Max(2, e.X1 - e.X0), h2 = Math.Max(2, e.Y1 - e.Y0);
+            _scale = Math.Max(1, Math.Min(160, Math.Min((ActualWidth - 160) / w, (ActualHeight - 160) / h2)));
+            _offset = new Vector(ActualWidth / 2 - (e.X0 + e.X1) / 2 * _scale, ActualHeight / 2 - (e.Y0 + e.Y1) / 2 * _scale);
+            InvalidateVisual();
+        }
+
+        /// <summary>What the selection takes up on the board (mm); null when nothing picked has a size.</summary>
+        private (double X0, double Y0, double X1, double Y1)? SelectionExtent()
+        {
             double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
             void Add(double ax, double ay, double bx, double by)
             {
@@ -424,16 +439,7 @@ namespace RobotWin.Studio.Pcb
                 }
             }
 
-            if (x0 > x1)
-            {
-                Fit();
-                return;
-            }
-
-            double w = Math.Max(2, x1 - x0), h2 = Math.Max(2, y1 - y0);
-            _scale = Math.Max(1, Math.Min(160, Math.Min((ActualWidth - 160) / w, (ActualHeight - 160) / h2)));
-            _offset = new Vector(ActualWidth / 2 - (x0 + x1) / 2 * _scale, ActualHeight / 2 - (y0 + y1) / 2 * _scale);
-            InvalidateVisual();
+            return x0 > x1 ? null : (x0, y0, x1, y1);
         }
 
         // ---------------------------------------------------------------- [flyout] routing options

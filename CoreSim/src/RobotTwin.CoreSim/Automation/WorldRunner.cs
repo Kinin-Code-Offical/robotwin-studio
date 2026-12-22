@@ -1651,6 +1651,8 @@ namespace RobotTwin.CoreSim.Automation
                     ["name"] = env.Name,
                     ["width"] = J.N(env.Width),
                     ["depth"] = J.N(env.Depth),
+                    ["endless"] = env.Endless,   // [sonsuz-taban]
+                    ["walls"] = env.HasWalls,
                     ["gravity"] = J.N(env.Gravity),
                     ["friction"] = J.N(env.Friction),
                     ["track"] = env.Track,

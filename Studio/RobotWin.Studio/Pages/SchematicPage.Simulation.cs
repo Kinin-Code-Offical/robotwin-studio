@@ -85,7 +85,8 @@ namespace RobotWin.Studio.Pages
         private void OnStep(object sender, RoutedEventArgs e) => W.Simulation.StepOnce(1e-3);
         private void OnStop(object sender, RoutedEventArgs e) => W.Simulation.Stop();
 
-        private void OnPlaceLeads(object sender, RoutedEventArgs e)
+        /// <summary>[palette] The multimeter's leads, red then black, onto the pins clicked.</summary>
+        internal void PlaceLeads()
         {
             Canvas.BeginLeadPlacement(true);
             ShowDock(1);
@@ -111,7 +112,12 @@ namespace RobotWin.Studio.Pages
             SimStatus.Text = state == SimState.Stopped ? string.Empty : W.Simulation.StatusText;   // [toolbar] nothing to say while it is off
             BuildPinPanel();
             BuildInspector();
-            if (state == SimState.Running && W.Simulation.Time == 0) SerialOutput.Clear();
+            if (state == SimState.Running && W.Simulation.Time == 0)
+            {
+                SerialOutput.Clear();
+                foreach (string tab in new[] { "diag", "log" }) _dock?.NoNews(tab);   // [sekme-grubu] a new run
+            }
+
             Canvas.InvalidateVisual();
         }
 

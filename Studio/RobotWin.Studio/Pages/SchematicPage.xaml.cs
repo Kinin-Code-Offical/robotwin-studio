@@ -141,6 +141,7 @@ namespace RobotWin.Studio.Pages
             {
                 ShowToast($"{entry.Device}: {entry.Message}", W.Simulation.PartOfDevice(entry.Device) ?? (entry.Device == "Multimetre" ? "" : null));
                 MarkDiagnosisDirty();
+                foreach (string tab in new[] { "diag", "log" }) _dock?.HasNews(tab);   // [sekme-grubu]
             };
             Simulation.EventLogView.Bind(LogList, W.Simulation.Log);   // [u8] coloured, filtered, grouped
             _toastTimer.Tick += (_, _) =>
@@ -289,7 +290,7 @@ namespace RobotWin.Studio.Pages
             Canvas.Focus();
         }
 
-        private bool IsDrawing => Canvas.Tool is EditorTool.Line or EditorTool.Rectangle or EditorTool.Circle or EditorTool.Arc or EditorTool.Bezier or EditorTool.Table or EditorTool.RuleArea;
+        private bool IsDrawing => Canvas.Tool is EditorTool.Line or EditorTool.Rectangle or EditorTool.Circle or EditorTool.Arc or EditorTool.Bezier or EditorTool.Table or EditorTool.RuleArea or EditorTool.Text;
 
         private void OnToolClick(object sender, RoutedEventArgs e)
         {
@@ -312,30 +313,20 @@ namespace RobotWin.Studio.Pages
 
         private void SyncTools()
         {
-            ToolSelect.IsChecked = Canvas.Tool == EditorTool.Select || Canvas.Tool == EditorTool.Place;
-            ToolWire.IsChecked = Canvas.Tool == EditorTool.Wire;
+            ToolSelect.IsChecked = Canvas.Tool is EditorTool.Select or EditorTool.Place or EditorTool.Erase or EditorTool.Highlight;
+            Theme.ToolFlyout.Select(ToolSelect, Canvas.Tool.ToString());
+            ToolWire.IsChecked = Canvas.Tool is EditorTool.Wire or EditorTool.Junction or EditorTool.NoConnect;
+            Theme.ToolFlyout.Select(ToolWire, Canvas.Tool.ToString());
             ToolLabel.IsChecked = Canvas.Tool is EditorTool.Label or EditorTool.GlobalLabel or EditorTool.HierLabel;
             Theme.ToolFlyout.Select(ToolLabel, Canvas.Tool.ToString());   // [flyout] the group's face follows a label tool picked by its key
-            ToolNoConnect.IsChecked = Canvas.Tool == EditorTool.NoConnect;
-            ToolText.IsChecked = Canvas.Tool == EditorTool.Text;   // [notes]
-            ToolHighlight.IsChecked = Canvas.Tool == EditorTool.Highlight;   // [highlight]
-            ToolJunction.IsChecked = Canvas.Tool == EditorTool.Junction;   // [junction]
             ToolSheet.IsChecked = Canvas.Tool is EditorTool.Sheet or EditorTool.SheetPin or EditorTool.HierLabel or EditorTool.Bus or EditorTool.BusEntry;   // [sheets] [bus]
-            ToolErase.IsChecked = Canvas.Tool == EditorTool.Erase;   // [erase]
             ToolDraw.IsChecked = IsDrawing || _drawPanel?.IsOpen == true;   // [shapes] the drawing strip open, or a drawing tool in use
             _drawPanel?.Sync();
         }
 
-        private void OnRotate(object sender, RoutedEventArgs e) => Canvas.RotateSelection();
-        private void OnMirror(object sender, RoutedEventArgs e) => Canvas.MirrorSelection();
-        private void OnDelete(object sender, RoutedEventArgs e) => Canvas.DeleteSelection();
         private void OnUndo(object sender, RoutedEventArgs e) => W.Undo();
         private void OnRedo(object sender, RoutedEventArgs e) => W.Redo();
         private void OnFit(object sender, RoutedEventArgs e) => Canvas.FitToContent();
-
-        private void OnZoomIn(object sender, RoutedEventArgs e) => Canvas.ZoomBy(1.25);   // [zoom] about the middle of the view
-
-        private void OnZoomOut(object sender, RoutedEventArgs e) => Canvas.ZoomBy(0.8);
 
         private void UpdateChrome()
         {

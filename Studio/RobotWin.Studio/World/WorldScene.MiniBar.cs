@@ -14,11 +14,7 @@ namespace RobotWin.Studio.World
     /// </summary>
     public sealed partial class WorldScene
     {
-        private readonly Border _miniBar = new Border
-        {
-            Visibility = Visibility.Collapsed, CornerRadius = new CornerRadius(4), Padding = new Thickness(2),
-            BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-        };
+        private readonly SelectionBar _miniBar = new SelectionBar();   // [secim-cubugu] the bar every editor uses; here it stands under the selection's label
 
         private readonly TranslateTransform _miniBarAt = new TranslateTransform();
 
@@ -39,29 +35,30 @@ namespace RobotWin.Studio.World
         /// <summary>A mini toolbar button was pressed: "frame", "duplicate", "fix", "active", "joint" or "delete".</summary>
         public event Action<string>? MiniBarAction;
 
+        private bool? _miniBarAssembly;
+
+        /// <summary>The bar's buttons: an assembly's has the pattern of copies too.</summary>
+        private void FillMiniBar()
+        {
+            bool assembly = World?.IsAssembly == true;
+            if (_miniBarAssembly == assembly) return;
+            _miniBarAssembly = assembly;
+            SelectionAction Named(string action, string icon, string tip) => new SelectionAction(icon, tip, () => MiniBarAction?.Invoke(action));
+            var actions = new System.Collections.Generic.List<SelectionAction>
+            {
+                Named("frame", "I.FitSelection", "Sığdır (F)"), Named("rotate", "I.Rotate", "Döndürme adımı kadar çevir (Ctrl+E)"), Named("duplicate", "I.Copy", "Çoğalt (Ctrl+D)")
+            };
+            if (assembly) actions.Add(Named("pattern", "I.Pattern", "Desenle çoğalt"));
+            actions.Add(Named("fix", "I.Pin", "Sabitle / serbest bırak"));
+            actions.Add(Named("active", "I.Eye", "Etkinleştir / devre dışı bırak (Alt+Shift+A)"));
+            actions.Add(Named("joint", "I.Joint", "Başka bir nesneye bağla (B)"));
+            actions.Add(Named("delete", "I.Delete", "Sil (Del)"));
+            _miniBar.SetActions(actions);
+        }
+
         private void InitMiniBar()
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            void Add(string action, string icon, string tip)
-            {
-                var glyph = new Theme.Icon { Size = 13 };
-                glyph.SetResourceReference(Theme.Icon.DataProperty, icon);
-                var b = new Button { Width = 26, Height = 26, Content = glyph, ToolTip = Lang.T(tip) };   // reachable by Tab, as every control
-                b.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Icon");
-                System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(tip));
-                b.Click += (_, _) => MiniBarAction?.Invoke(action);
-                row.Children.Add(b);
-            }
-
-            Add("frame", "I.FitSelection", "Sığdır (F)");
-            Add("duplicate", "I.Layers", "Çoğalt (Ctrl+D)");
-            Add("fix", "I.Pin", "Sabitle / serbest bırak");
-            Add("active", "I.Eye", "Etkinleştir / devre dışı bırak (Alt+Shift+A)");
-            Add("joint", "I.Joint", "Başka bir nesneye bağla (B)");
-            Add("delete", "I.Delete", "Sil (Del)");
-            _miniBar.Child = row;
-            _miniBar.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
-            _miniBar.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
+            FillMiniBar();
             _miniBar.RenderTransform = _miniBarAt;
             Children.Add(_miniBar);
             Panel.SetZIndex(_miniBar, 1001);
@@ -76,6 +73,7 @@ namespace RobotWin.Studio.World
                 return;
             }
 
+            FillMiniBar();
             _miniBar.Visibility = Visibility.Visible;
             _miniBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var d = _miniBar.DesiredSize;

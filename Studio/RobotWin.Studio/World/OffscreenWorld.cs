@@ -92,9 +92,9 @@ namespace RobotWin.Studio.World
             {
                 _target ??= _gpu.CreateTarget();
                 _target.Resize(width, height);
-                _mirror.Read(_viewport.Children);
+                _mirror.Read(_viewport.Children, position);
                 _mirror.Media.AddRange(Media);
-                _gpu.Render(_target, _mirror, new RobotWin.Studio.Render.GpuRenderer.Camera(position, forward, up, hfovDeg, _camera.NearPlaneDistance, _camera.FarPlaneDistance), Background);
+                _gpu.Render(_target, _mirror, new RobotWin.Studio.Render.GpuRenderer.Camera(position - _mirror.Origin, forward, up, hfovDeg, _camera.NearPlaneDistance, _camera.FarPlaneDistance), Background);
                 return _gpu.ReadPixels(_target);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

@@ -94,6 +94,8 @@ namespace RobotWin.Studio.Pages
                 TreePanel.Children.Add(Tip("Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır."));
             if (world.Objects.Count == 0)
             {
+                TreePanel.ContextMenu = SceneMenu(null);   // [sonsuz-taban] an empty world has its sun and its floor all the same
+                if (TreeSearch.Text.Trim().Length == 0) EnvironmentSection(world);
                 TreePanel.Children.Add(Tip("Dünya boş"));
                 return;
             }
@@ -284,6 +286,7 @@ namespace RobotWin.Studio.Pages
             if (kind == Kind.Cable) return ("I.Cable", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Rope) return ("I.Rope", (Brush)FindResource("B.TextMuted"));   // [ip-cizim]
             if (kind == Kind.Light) return ("I.Bulb", (Brush)FindResource("B.Warning"));   // [ui-agac-ortam]
+            if (kind == Kind.Floor) return ("I.Floor", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Wind) return ("I.Wind", (Brush)FindResource("B.Info"));
             if (kind == Kind.Gravity) return ("I.Force", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Step) return ("I.Step", (Brush)FindResource("B.TextMuted"));   // [adaptif-adim]
@@ -314,6 +317,7 @@ namespace RobotWin.Studio.Pages
         private enum Kind
         {
             Light,   // [ui-agac-ortam] the environment's rows
+            Floor,   // [sonsuz-taban]
             Wind,
             Gravity,
             Step,   // [adaptif-adim]

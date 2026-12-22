@@ -127,7 +127,7 @@ namespace RobotWin.Studio.Render
             }
 
             var target = _targets[_drawInto] ??= renderer.CreateTarget();
-            using (Shell.Perf.Measure("3B sahne okuma")) _mirror.Read(_source);
+            using (Shell.Perf.Measure("3B sahne okuma")) _mirror.Read(_source, camera.Transform is { } eyeTurn && !eyeTurn.Value.IsIdentity ? eyeTurn.Value.Transform(camera.Position) : camera.Position);
             LastItems = _mirror.Items.Count;
             // [perf] Nothing in the picture changed (the same things where they were, the same camera, lights, size and
             // meshes): the frame on screen stays. The GPU does nothing, the UI thread does not wait for it, and WPF has
@@ -145,7 +145,7 @@ namespace RobotWin.Studio.Render
                 // the frame drawn last time is finished by now (waited for only if the GPU is behind): it goes on screen
                 if (_waiting >= 0) Present(renderer);
                 target.Resize(w, h);
-                var cam = Camera(camera);
+                var cam = Camera(camera, _mirror.Origin);
                 if (FocusDistance?.Invoke() is double focus && focus > 0) cam = cam with { Focus = (float)focus };
                 if (renderer.Threaded)
                 {
@@ -267,6 +267,7 @@ namespace RobotWin.Studio.Render
             }
 
             hc.Add(_mirror.Ambient);
+            hc.Add(_mirror.Ground != null ? RuntimeHelpers.GetHashCode(_mirror.Ground) : 0);   // (never changed: another one when it does)
             foreach (var m in _mirror.Media)
             {
                 // [buhar-hacim]
@@ -293,7 +294,7 @@ namespace RobotWin.Studio.Render
             hc.Add(t.Tile);
         }
 
-        private static GpuRenderer.Camera Camera(ProjectionCamera c)
+        private static GpuRenderer.Camera Camera(ProjectionCamera c, Vector3D origin)
         {
             var position = c.Position;
             var look = c.LookDirection;
@@ -306,6 +307,7 @@ namespace RobotWin.Studio.Render
                 up = m.Transform(up);
             }
 
+            position -= origin;   // [sonsuz-taban] as the scene's places are (SceneMirror.Origin)
             return c is OrthographicCamera o
                 ? GpuRenderer.Camera.Ortho(position, look, up, o.Width, o.NearPlaneDistance, o.FarPlaneDistance)
                 : new GpuRenderer.Camera(position, look, up, ((PerspectiveCamera)c).FieldOfView, c.NearPlaneDistance, c.FarPlaneDistance);

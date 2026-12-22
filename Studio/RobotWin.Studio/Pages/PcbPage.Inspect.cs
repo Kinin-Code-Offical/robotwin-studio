@@ -142,14 +142,6 @@ namespace RobotWin.Studio.Pages
 
         // ================================================================ [headsup] the view bar and find
 
-        private void OnHeadsFit(object sender, RoutedEventArgs e) => Canvas.Fit();
-
-        private void OnHeadsFitSelection(object sender, RoutedEventArgs e) => Canvas.FitSelection();
-
-        private void OnHeadsZoomIn(object sender, RoutedEventArgs e) => Canvas.ZoomBy(1.25);
-
-        private void OnHeadsZoomOut(object sender, RoutedEventArgs e) => Canvas.ZoomBy(0.8);
-
         /// <summary>[grid] KiCad's Show Grid: the grid drawn or not, remembered in the settings.</summary>
         private void OnHeadsGrid(object sender, RoutedEventArgs e)
         {
@@ -172,14 +164,6 @@ namespace RobotWin.Studio.Pages
         private void OnUndo(object sender, RoutedEventArgs e) => W.Undo();   // [bars] the document's history, as on the circuit page
 
         private void OnRedo(object sender, RoutedEventArgs e) => W.Redo();
-
-        private void OnHeadsRotate(object sender, RoutedEventArgs e) => Canvas.RotateSelection();
-
-        private void OnHeadsMirror(object sender, RoutedEventArgs e) => Canvas.MirrorSelection();   // [mirror]
-
-        private void OnHeadsFlip(object sender, RoutedEventArgs e) => Canvas.FlipSelection();
-
-        private void OnHeadsLock(object sender, RoutedEventArgs e) => Canvas.ToggleLock();
 
         /// <summary>KiCad's Find (Ctrl+F): parts by designator or value, nets, board texts; a pick selects and shows it.</summary>
         public void OnHeadsFind(object sender, RoutedEventArgs e)

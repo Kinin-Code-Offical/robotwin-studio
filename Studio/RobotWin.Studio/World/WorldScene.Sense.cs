@@ -90,6 +90,13 @@ namespace RobotWin.Studio.World
 
         private static readonly Color MatteTape = Color.FromRgb(0x15, 0x15, 0x17);
 
+        /// <summary>The floor's colour as the light sensors' reflectance makes it.</summary>
+        private static Color MatColour(SensingEnvironment sensing)
+        {
+            byte v = (byte)Math.Max(0x20, Math.Min(0xEE, 0x18 + 0xE0 * sensing.FloorReflectance));
+            return Color.FromRgb(v, v, (byte)Math.Max(0, v - 4));
+        }
+
         /// <summary>Light track mat and the tapes, added to the environment model.</summary>
         private void AppendSense(Model3DGroup g)
         {
@@ -97,10 +104,9 @@ namespace RobotWin.Studio.World
             var env = World?.Environment;
             if (env == null) return;
             var floor = new FloorOptics(env);
-            if (env.Sensing != null)
+            if (env.Sensing != null && !env.Endless)   // [sonsuz-taban] an endless floor is that colour itself (FloorSheet)
             {
-                byte v = (byte)Math.Max(0x20, Math.Min(0xEE, 0x18 + 0xE0 * env.Sensing.FloorReflectance));
-                var mat = M.Matte(Color.FromRgb(v, v, (byte)Math.Max(0, v - 4)), env.Sensing.FloorGloss > 0.05 ? 0.3 : 0);
+                var mat = M.Matte(MatColour(env.Sensing), env.Sensing.FloorGloss > 0.05 ? 0.3 : 0);
                 g.Children.Add(M.Model(Quad(-env.Width / 2, -env.Depth / 2, env.Width / 2, env.Depth / 2, 0.0002), mat));
             }
 

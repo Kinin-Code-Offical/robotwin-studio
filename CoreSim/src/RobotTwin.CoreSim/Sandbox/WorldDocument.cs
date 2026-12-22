@@ -614,6 +614,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public string Title { get; set; } = "Yeni Dünya";
 
+        /// <summary>[sonsuz-taban] A new world with nothing in it: its floor is endless. (A file without the setting has a bounded floor.)</summary>
+        public static WorldDocument Empty(string title)
+        {
+            var world = new WorldDocument { Title = title };
+            world.Environment.Endless = true;
+            return world;
+        }
+
         /// <summary>[default-parent] Unity's default parent: the object new objects are mounted on as they are made; null when none.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? DefaultParent { get; set; }
@@ -1262,6 +1270,25 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[render-kamera] A following camera's place from its object (m, world axes).</summary>
         public double[]? Offset { get; set; }
+
+        /// <summary>[kamera-takip] The camera turns about the vertical with the object it follows.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Turn { get; set; }
+
+        /// <summary>[kamera-takip] Which way the object faced when the view was kept (rad): it turns by the difference.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double TurnYaw { get; set; }
+
+        /// <summary>[kamera-takip] The camera's place from its object, turned with it when it turns.</summary>
+        public Vec3 OffsetFor(Quat turned)
+        {
+            var from = Offset is { Length: 3 } o ? new Vec3(o[0], o[1], o[2])
+                : new Vec3(-Math.Cos(Pitch) * Math.Cos(Yaw), -Math.Cos(Pitch) * Math.Sin(Yaw), Math.Sin(Pitch)) * Distance;
+            return Turn ? Quat.FromYaw(YawOf(turned) - TurnYaw).Rotate(from) : from;
+        }
+
+        /// <summary>[kamera-takip] How far an orientation is turned about the vertical (rad), its tilt left out.</summary>
+        public static double YawOf(Quat turned) => 2 * Math.Atan2(turned.Z, turned.W);
 
         /// <summary>[render-kamera] The lens's angle across (degrees), or null for the picture's own.</summary>
         public double? FovDeg { get; set; }

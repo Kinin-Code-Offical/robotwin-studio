@@ -589,7 +589,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// is PLA). A metal, wood or glass part is solid whatever its infill says.
         /// </summary>
         public static bool IsPrinted(string? material) =>
-            (RobotTwin.CoreSim.Analysis.Fem.UserMaterials.BaseOf(material) ?? string.Empty).ToUpperInvariant() is "" or "PLA" or "PETG" or "ABS" or "NAYLON" or "NYLON";   // [malzeme-editor] a project material prints as its base
+            RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.KeyOf(material) is "" or "PLA" or "PETG" or "ABS" or "NAYLON";   // [malzeme-editor] a project material prints as its base
 
         /// <summary>
         /// A body's density with its infill (kg/m³): a print's solid walls and skins plus its infill
@@ -601,32 +601,34 @@ namespace RobotTwin.CoreSim.Mechanics
         public static double DensityOf(string material) =>
             RobotTwin.CoreSim.Analysis.Fem.UserMaterials.Find(material) is { Density: > 0 } own ? own.Density : LibraryDensityOf(material);   // [malzeme-editor]
 
-        private static double LibraryDensityOf(string material) => (material ?? string.Empty).ToUpperInvariant() switch
+        /// <summary>[malzeme-adi] By the structure's name of it; a material only the surfaces' table has (concrete, ice, foam) weighs what that says.</summary>
+        private static double LibraryDensityOf(string material) => RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.KeyOf(material) switch
         {
+            "PLA" => MaterialDensity.Pla,
             "PETG" => MaterialDensity.Petg,
             "ABS" => MaterialDensity.Abs,
-            "NAYLON" or "NYLON" => MaterialDensity.Nylon,
-            "AKRİLİK" or "AKRILIK" or "ACRYLIC" => MaterialDensity.Acrylic,
-            "KONTRPLAK" or "PLYWOOD" => MaterialDensity.Plywood,
+            "NAYLON" => MaterialDensity.Nylon,
+            "AKRİLİK" => MaterialDensity.Acrylic,
+            "KONTRPLAK" => MaterialDensity.Plywood,
             "MDF" => MaterialDensity.Mdf,
             "FR4" => MaterialDensity.Fr4,
-            "ALÜMİNYUM" or "ALÜMINYUM" or "ALUMINYUM" or "ALUMINIUM" or "ALUMINUM" => MaterialDensity.Aluminium,
-            "ÇELİK" or "ÇELIK" or "CELIK" or "STEEL" => MaterialDensity.Steel,
-            "POM" or "ASETAL" or "ACETAL" or "DELRIN" => 1410,   // [drive] acetal gears
-            "PİRİNÇ" or "PIRINÇ" or "PIRINC" or "BRASS" => 8500,   // [drive] lead screw nuts, pinions
-            "İNVAR" or "INVAR" => 8050,   // [shared] a bimetal strip's low-expansion side
-            "ÇİNKO" or "ÇINKO" or "CINKO" or "ZINC" or "ZAMAK" => 6600,   // [drive] die-cast bearing housings
-            "KARBON" or "CARBON" => MaterialDensity.CarbonFibre,
-            "AHŞAP" or "AHSAP" or "WOOD" => MaterialDensity.Wood,
+            "ALÜMİNYUM" => MaterialDensity.Aluminium,
+            "ÇELİK" => MaterialDensity.Steel,
+            "POM" => 1410,   // [drive] acetal gears
+            "PİRİNÇ" => 8500,   // [drive] lead screw nuts, pinions
+            "İNVAR" => 8050,   // [shared] a bimetal strip's low-expansion side
+            "ÇİNKO" => 6600,   // [drive] die-cast bearing housings
+            "KARBON" => MaterialDensity.CarbonFibre,
+            "AHŞAP" => MaterialDensity.Wood,
             "BALSA" => MaterialDensity.Balsa,
-            "KARTON" or "KAĞIT" or "KAGIT" or "PAPER" or "CARDBOARD" => 700,   // [shared] it was PLA's 1240
+            "KARTON" => 700,   // [shared] it was PLA's 1240
             "PET" => 1380,
-            "PP" or "POLIPROPILEN" or "POLİPROPİLEN" or "POLYPROPYLENE" => 905,   // [canli-mentese]
-            "KURŞUN" or "KURSUN" or "LEAD" => MaterialDensity.Lead,
-            "KAUÇUK" or "KAUCUK" or "RUBBER" => MaterialDensity.Rubber,
-            "BAKIR" or "COPPER" => MaterialDensity.Copper,
-            "CAM" or "GLASS" => MaterialDensity.Glass,
-            _ => MaterialDensity.Pla
+            "PP" => 905,   // [canli-mentese]
+            "KURŞUN" => MaterialDensity.Lead,
+            "KAUÇUK" => MaterialDensity.Rubber,
+            "BAKIR" => MaterialDensity.Copper,
+            "CAM" => MaterialDensity.Glass,
+            _ => Materials.IsKnown(material) ? Materials.Get(material).Density : MaterialDensity.Pla
         };
 
         private T? FindDevice<T>(string refDes) where T : AnalogDevice =>

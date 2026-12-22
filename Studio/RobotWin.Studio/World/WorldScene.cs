@@ -110,6 +110,10 @@ namespace RobotWin.Studio.World
             _hint.Margin = new Thickness(14, 0, 14, 10);
             _hint.TextWrapping = TextWrapping.Wrap;   // a long hint goes onto a second line rather than being cut off
             _hint.VerticalAlignment = VerticalAlignment.Bottom;
+            // over a bright ground the hint has a dark backing: with nothing to say there is no backing either
+            var whenEmpty = new Trigger { Property = TextBlock.TextProperty, Value = string.Empty };
+            whenEmpty.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed));
+            _hint.Style = new Style(typeof(TextBlock)) { Triggers = { whenEmpty } };
             _hint.HorizontalAlignment = HorizontalAlignment.Left;
             _hint.IsHitTestVisible = false;
             Children.Add(_hint);
@@ -248,7 +252,7 @@ namespace RobotWin.Studio.World
             get => _follow;
             set
             {
-                if (value && !_follow) (_followOffset, _followId) = (new Vector3D(), null);   // [kamera-akis] turned on: on the part
+                if (value && !_follow) LetGoOfFollowed();   // [kamera-akis] turned on: on the part (World/WorldScene.Follow.cs)
                 _follow = value;
             }
         }
@@ -849,41 +853,6 @@ namespace RobotWin.Studio.World
             UpdateCamera();
         }
 
-        private void FollowTarget()
-        {
-            var id = Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
-            if (id == null || !_items.TryGetValue(id, out var it)) return;
-            if (!string.Equals(id, _followId, StringComparison.OrdinalIgnoreCase))
-            {
-                _followId = id;
-                _followOffset = new Vector3D();   // [kamera-akis] another part followed: on it again
-            }
-
-            // [kamera-akis] where the view was panned to from the part: it does not glide back (it pulled the pan back every frame)
-            var c = it.Current.Transform(new Point3D(0, 0, 0)) + _followOffset;
-            // Glide towards the object so the view does not jerk; the further it has got away (a rocket), the faster the catch-up.
-            double gap = Math.Sqrt((c.X - _target.X) * (c.X - _target.X) + (c.Y - _target.Y) * (c.Y - _target.Y) + (c.Z + 0.02 - _target.Z) * (c.Z + 0.02 - _target.Z));
-            double k = Math.Min(1, 0.15 + gap / Math.Max(0.05, _distance));
-            _target = new Point3D(_target.X + (c.X - _target.X) * k, _target.Y + (c.Y - _target.Y) * k, _target.Z + (c.Z + 0.02 - _target.Z) * k);
-            UpdateCamera();
-        }
-
-        /// <summary>
-        /// [gif] The follow camera put on its part at once (a recorded frame): eased frame by frame, it was caught at a
-        /// different point of its catch-up in each picture taken a tenth of a second apart, and a flying plane jumped back
-        /// and forth between the guide's frames.
-        /// </summary>
-        public void SnapFollow()
-        {
-            if (!Follow) return;
-            UpdateKinematics();
-            var id = Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
-            if (id == null || !_items.TryGetValue(id, out var it)) return;
-            var c = it.Current.Transform(new Point3D(0, 0, 0)) + _followOffset;
-            _target = new Point3D(c.X, c.Y, c.Z + 0.02);
-            UpdateCamera();
-        }
-
         /// <summary>[hierarchy] Where the view looks (Unity's Move To View puts a part here).</summary>
         public Point3D ViewTarget => _target;
 
@@ -919,6 +888,13 @@ namespace RobotWin.Studio.World
         {
             _yaw = yaw;
             _pitch = pitch;
+            UpdateCamera();
+        }
+
+        /// <summary>The camera looking at a place from a direction and a distance.</summary>
+        public void ViewAt(double yaw, double pitch, double distance, Point3D target)
+        {
+            (_yaw, _pitch, _distance, _target) = (yaw, pitch, Math.Max(0.02, distance), target);
             UpdateCamera();
         }
 
@@ -1053,10 +1029,13 @@ namespace RobotWin.Studio.World
             ApplyRoomLight();
             var env = World?.Environment;
             double w = env?.Width ?? 4, d = env?.Depth ?? 3;
+            // [sonsuz-taban] WPF alone (no graphics card) draws this quad, an endless floor's reach as far as its lines hold;
+            // the GPU renderer draws the ground to the horizon in its place (WorldScene.Ground.cs)
+            double qw = env?.Endless == true ? Math.Max(200, w) : w, qd = env?.Endless == true ? Math.Max(200, d) : d;
             var ground = new MeshGeometry3D
             {
-                Positions = new Point3DCollection { new Point3D(-w / 2, -d / 2, 0), new Point3D(w / 2, -d / 2, 0), new Point3D(w / 2, d / 2, 0), new Point3D(-w / 2, d / 2, 0) },
-                TextureCoordinates = new PointCollection { new Point(0, w), new Point(w, w), new Point(w, 0), new Point(0, 0) },
+                Positions = new Point3DCollection { new Point3D(-qw / 2, -qd / 2, 0), new Point3D(qw / 2, -qd / 2, 0), new Point3D(qw / 2, qd / 2, 0), new Point3D(-qw / 2, qd / 2, 0) },
+                TextureCoordinates = new PointCollection { new Point(0, qw), new Point(qw, qw), new Point(qw, 0), new Point(0, 0) },
                 TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 },
                 Normals = new Vector3DCollection { new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1) }
             };
@@ -1066,15 +1045,21 @@ namespace RobotWin.Studio.World
             var look = FloorLook.Tile(env?.FloorMaterial);
             var tile = look != null
                 ? new ImageBrush(look) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) }
-                : GridBrush(w, d);   // [grid] lines at the snap step, from the grid's position (World/WorldScene.Grid.cs)
+                : GridBrush(qw, qd);   // [grid] lines at the snap step, from the grid's position (World/WorldScene.Grid.cs)
             RenderOptions.SetBitmapScalingMode(tile, BitmapScalingMode.HighQuality);
             // the floor has no underside: from below the camera sees the parts' undersides through it, not a black slab
-            if (!TerrainReplacesFloor) g.Children.Add(new GeometryModel3D(ground, new DiffuseMaterial(tile)));
+            if (!TerrainReplacesFloor)
+            {
+                var floor = new GeometryModel3D(ground, new DiffuseMaterial(tile));
+                Render.GroundSheet.SetSheet(floor, FloorSheet(env, w, d));
+                g.Children.Add(floor);
+            }
+
             if (UprightGrid(w, d) is { } upright) g.Children.Add(upright);   // [grid] Unity's grid plane XZ / YZ
             if (env != null)
             {
                 var wall = M.Matte(Color.FromRgb(0x4C, 0x4E, 0x55), 0.05);   // painted grey: a room's wall stands out from the dark backdrop
-                if (env.Walls)
+                if (env.HasWalls)
                 {
                     // As high as the walls the robot collides with and the sensors see (WorldSpec.WallHeight).
                     double wh = Math.Max(0.01, env.WallHeight);
@@ -1808,7 +1793,7 @@ namespace RobotWin.Studio.World
                     // [per-kilit] with the poses published by the simulation thread, the transforms are set after the gate
                     _kinematicsDue = ReadKinematics();
                     if (!_kinematicsDue) ApplyKinematics();
-                    if (Follow) FollowTarget();
+                    if (Follow) FollowTarget(dt);
                 }
 
                 using (Shell.Perf.Measure("canlı")) UpdateLive(dt);
@@ -2475,8 +2460,8 @@ namespace RobotWin.Studio.World
         /// <summary>[overlays] The hint line under the scene shown or not.</summary>
         public bool ShowHint
         {
-            get => _hint.Visibility == Visibility.Visible;
-            set => _hint.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            get => HintShown;
+            set => HintShown = value;
         }
 
         /// <summary>[overlays] Draws the overlays again after one was switched (the handle, the sensors' beams).</summary>
@@ -2489,8 +2474,12 @@ namespace RobotWin.Studio.World
         /// <summary>[r-disari] The mouse hint at the view's foot, hidden while a picture or a film is taken.</summary>
         public bool HintShown
         {
-            get => _hint.Visibility == Visibility.Visible;
-            set => _hint.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            get => _hint.ReadLocalValue(VisibilityProperty) == DependencyProperty.UnsetValue;
+            set
+            {
+                if (value) _hint.ClearValue(VisibilityProperty);   // its style shows it while there is a text
+                else _hint.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void UpdateHint()

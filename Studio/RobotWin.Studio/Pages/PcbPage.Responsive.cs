@@ -70,8 +70,8 @@ namespace RobotWin.Studio.Pages
 
         private IEnumerable<(Button Button, int Level)> Labelled() => new[]
         {
-            (AddPartButton, 1), (SyncButton, 1), (PlaceButton, 1), (FillButton, 1), (SetupButton, 1), (FootprintButton, 1),
-            (ModuleButton, 1), (KiCadButton, 1), (AutoRouteButton, 2), (DrcButton, 2), (ExportButton, 2), (TeardropButton, 1), (KiCadInButton, 1)
+            (AddPartButton, 1), (SyncButton, 1), (SetupButton, 1), (FootprintButton, 1),
+            (ModuleButton, 1), (KiCadButton, 1), (DrcButton, 2), (ExportButton, 2), (KiCadInButton, 1)
         };
 
         private void ApplyToolbarLevel(int level)
@@ -87,16 +87,18 @@ namespace RobotWin.Studio.Pages
             ActiveLayerBox.Width = level >= 2 ? 92 : 118;
             var overflow = new (UIElement Item, string Label, RoutedEventHandler Click)[]
             {
-                (SyncButton, "Şematikten güncelle", OnSync), (PlaceButton, "Otomatik yerleştir", OnPlace), (FillButton, "Dolguları doldur", OnFillZones),
-                (SetupButton, "Kart ayarları…", OnBoardSetup)
+                (SyncButton, "Şematikten güncelle", OnSync)
             };
             // [araclar] the rare ones always in …: the footprint editor, a module, KiCad both ways
             var rare = new (UIElement Item, string Label, RoutedEventHandler Click)[]
             {
-                (FootprintButton, "Footprint düzenleyici…", OnFootprintEditor), (ModuleButton, "Modül yap…", OnSaveAsModule),
+                (SetupButton, "Kart ayarları…", OnBoardSetup), (FootprintButton, "Footprint düzenleyici…", OnFootprintEditor), (ModuleButton, "Modül yap…", OnSaveAsModule),
                 (KiCadButton, "KiCad'e aktar…", OnExportKiCad), (KiCadInButton, "KiCad'den al…", OnImportKiCadLayout)
             };
             OverflowList.Children.Clear();
+            OverflowList.Children.Add(GridToggle);   // [secim-cubugu] the view's two switches
+            OverflowList.Children.Add(Angle45Toggle);
+            OverflowList.Children.Add(PageOverlays.Divider(Orientation.Vertical, stretch: true));
             foreach (var (item, label, click, isRare) in overflow.Select(x => (x.Item, x.Label, x.Click, false)).Concat(rare.Select(x => (x.Item, x.Label, x.Click, true))))
             {
                 bool inMenu = level >= 3 || isRare;
@@ -151,6 +153,21 @@ namespace RobotWin.Studio.Pages
             {
                 foreach (var t in FindLabels(VisualTreeHelper.GetChild(root, i))) yield return t;
             }
+        }
+
+        /// <summary>[secim-cubugu] Drawing the grid and keeping lines to 45°: switches in the … list (their names are in the palette too).</summary>
+        private readonly CheckBox GridToggle = new CheckBox { Content = "Izgara", IsChecked = true, Margin = new Thickness(10, 6, 10, 6) }, Angle45Toggle = new CheckBox { Content = "45°", Margin = new Thickness(10, 6, 10, 6) };
+
+        internal void ToggleGrid()
+        {
+            GridToggle.IsChecked = GridToggle.IsChecked != true;
+            OnHeadsGrid(this, new RoutedEventArgs());
+        }
+
+        internal void Toggle45()
+        {
+            Angle45Toggle.IsChecked = Angle45Toggle.IsChecked != true;
+            OnHeads45(this, new RoutedEventArgs());
         }
 
         private void OnOverflow(object sender, RoutedEventArgs e) => OverflowPopup.IsOpen = !OverflowPopup.IsOpen;

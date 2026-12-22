@@ -154,7 +154,7 @@ namespace RobotWin.Studio
                     case ".urdf":
                     case ".xacro":
                         // [urdf] A robot description opens in a new world of its own.
-                        NewWorld(new WorldDocument { Title = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(path)) });
+                        NewWorld(WorldDocument.Empty(Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(path))));
                         _world.ImportRobot(path);
                         return;
 

@@ -13,13 +13,13 @@ using RobotWin.Studio.Shell;
 namespace RobotWin.Studio.Pages
 {
     /// <summary>
-    /// [ui-agac-ortam] The world's environment at the top of the scene tree: the light, the wind (while it blows), gravity
+    /// [ui-agac-ortam] The world's environment at the top of the scene tree: the light, the floor, the wind (while it blows), gravity
     /// and the saved cameras. A row picked opens its settings in the inspector and draws its direction in the view; a camera
     /// row takes the view to it. Before, they were set in the Ortam tab alone and never seen in the tree.
     /// </summary>
     public partial class WorldPage
     {
-        /// <summary>The environment row picked ("light", "wind", "gravity", "camera:N"); null: none.</summary>
+        /// <summary>The environment row picked ("light", "floor", "wind", "gravity", "camera:N"); null: none.</summary>
         private string? _envPick;
 
 
@@ -33,6 +33,7 @@ namespace RobotWin.Studio.Pages
                 ("light", Kind.Light, Lang.T("Güneş"), string.Format(CultureInfo.CurrentCulture, "{0:0}° · {1:0}° · %{2:0}",
                     se?.LightElevationDeg ?? SensingEnvironment.DefaultElevationDeg, se?.LightAzimuthDeg ?? SensingEnvironment.DefaultAzimuthDeg, world.RoomLight * 100)),
             };
+            rows.Add(("floor", Kind.Floor, Lang.T("Zemin"), FloorNote(world)));   // [sonsuz-taban]
             if (wind.Speed > 0 || Math.Abs(wind.Vertical) > 0)
                 rows.Add(("wind", Kind.Wind, Lang.T("Rüzgâr"), string.Format(CultureInfo.CurrentCulture, "{0:0.##} m/s · {1:0}°", wind.Speed, wind.DirectionDeg)));
             rows.Add(("gravity", Kind.Gravity, Lang.T("Yerçekimi"), string.Format(CultureInfo.CurrentCulture, "{0:0.##} m/s²", world.Environment.Gravity)));
@@ -162,6 +163,11 @@ namespace RobotWin.Studio.Pages
                     return true;
                 }
 
+                case "floor":   // [sonsuz-taban] Pages/WorldPage.Floor.cs
+                    Add(Caption("Zemin", 0));
+                    FloorFields(world, Add);
+                    return true;
+
                 case "gravity":
                     Add(Caption("Yerçekimi", 0));
                     Add(NumberField("Yerçekimi (m/s²)", env.Gravity, v => Edit("Yerçekimi değişti", () => env.Gravity = v), 0, 100, "0.##"));
@@ -245,7 +251,7 @@ namespace RobotWin.Studio.Pages
             PickEnvironment("wind");
             var rows = TreePanel.Children.OfType<FrameworkElement>().Count();
             int fields = Inspector.Children.OfType<FrameworkElement>().Count();
-            string first = string.Join(" | ", new[] { "light", "wind", "gravity", "camera:0" }.Select(k => k + (k == _envPick ? "*" : string.Empty)));
+            string first = string.Join(" | ", new[] { "light", "floor", "wind", "gravity", "camera:0" }.Select(k => k + (k == _envPick ? "*" : string.Empty)));
             return $"rows {rows}, inspector {fields}, arrow {Scene.DirectionShown}, picked {first}";
         }
     }

@@ -110,6 +110,7 @@ namespace RobotWin.Studio.Pages
             _main = main;
             InitializeComponent();
             Scene.Session = _session;
+            InitFollow();   // [kamera-takip] Pages/WorldPage.Toolbar.cs
             // the speed box starts at the settings' starting speed and keeps what is picked in it across runs (a start used to
             // put the session back to the starting speed while the box still showed the picked one)
             foreach (var item in SpeedBox.Items.OfType<ComboBoxItem>())
@@ -188,6 +189,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (_session.IsBurnt(obj)) Scene.Burst(obj);   // [canli-kirilma] what broke or jammed does not smoke
                 W.Status = $"Arıza: {_session.FaultOf(obj)?.Name ?? W.ActiveWorld?.Find(obj)?.Name ?? obj} — {msg}";
+                _dock?.HasNews("log");   // [sekme-grubu]
             }));
             _session.FaultsChanged += () =>
             {
@@ -424,8 +426,14 @@ namespace RobotWin.Studio.Pages
                 case "frame":
                     Scene.FrameSelected();
                     break;
+                case "rotate":
+                    Rotate(System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift) ? -RotateStepNow : RotateStepNow);
+                    break;
                 case "duplicate":
                     Duplicate();
+                    break;
+                case "pattern":
+                    ShowPatternDialog();
                     break;
                 case "fix":
                     var all = Scene.SelectedAll.Select(id => World!.Find(id)).Where(x => x != null).Select(x => x!).ToList();
@@ -496,7 +504,7 @@ namespace RobotWin.Studio.Pages
         {
             W.FlushActiveDesign();
             var pkg = W.Project;
-            var world = new WorldDocument { Title = (string.IsNullOrWhiteSpace(pkg.Schematic.Title) ? "Devre" : pkg.Schematic.Title) + " dünyası" };
+            var world = WorldDocument.Empty((string.IsNullOrWhiteSpace(pkg.Schematic.Title) ? "Devre" : pkg.Schematic.Title) + " dünyası");
             world.AddBoard(world.AddDesign(pkg, W.FilePath), new WorldPose());
             _main.NewWorld(world);
         }

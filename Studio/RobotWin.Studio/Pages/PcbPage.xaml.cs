@@ -121,6 +121,10 @@ namespace RobotWin.Studio.Pages
             Canvas.RedoRequested += (_, _) => W.Redo();
             Canvas.ToolChanged += (_, _) => SyncTools();
             InitToolGroups();   // [flyout] Pages/PcbPage.Tools.cs
+            InitSelectionBar();   // [secim-cubugu]
+            foreach (var box in new[] { GridToggle, Angle45Toggle }) box.Style = (Style)FindResource("Switch");
+            GridToggle.Click += OnHeadsGrid;
+            Angle45Toggle.Click += OnHeads45;
             Canvas.Hint += (_, text) => HintText.Text = text;
             Canvas.CursorMoved += (_, _) => UpdateCursorText();
             Canvas.ActiveLayerChanged += (_, _) => SyncActiveLayer();

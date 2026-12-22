@@ -57,8 +57,6 @@ namespace RobotWin.Studio.Pages
             if (tool == WorldTool.Joint && Scene.Selected == null) W.Status = "Seçim yok";
         }
 
-        private void OnRotate(object sender, RoutedEventArgs e) => Rotate(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -RotateStepNow : RotateStepNow);
-
         /// <summary>[grid] The rotate step of the Grid and Snap window (15° when it is 0).</summary>
         private double RotateStepNow => Scene.RotateStep > 0 ? Scene.RotateStep : 15;
 
@@ -69,8 +67,6 @@ namespace RobotWin.Studio.Pages
             int mounted = World!.MountedOn(o.Id).Count;
             Edit(mounted > 0 ? $"{o.Name} ve üstündeki {mounted} parça döndürüldü" : $"{o.Name} döndürüldü", () => World.RotateAssembly(o, degrees));
         }
-
-        private void OnDuplicate(object sender, RoutedEventArgs e) => Duplicate();
 
         private void Duplicate()
         {
@@ -84,8 +80,6 @@ namespace RobotWin.Studio.Pages
             Edit(ids.Count > 1 ? $"{ids.Count} nesne çoğaltıldı" : $"{o.Name} çoğaltıldı", () => copies = fragment.PasteInto(world, new RobotTwin.CoreSim.Mechanics.Vec3(0.05, 0, 0)).ToList());
             if (copies.Count > 0) Scene.SelectMany(copies.Select(c => c.Id).ToList());
         }
-
-        private void OnDelete(object sender, RoutedEventArgs e) => Delete();
 
         private void Delete()
         {
@@ -132,13 +126,44 @@ namespace RobotWin.Studio.Pages
 
         private void OnTop(object sender, RoutedEventArgs e) => Scene.TopView();
 
+        /// <summary>[kamera-takip] The follow button: a click turns it on and off, held down it lists the three ways to follow.</summary>
+        private void InitFollow() => Theme.ToolFlyout.Attach(FollowToggle, new[]
+        {
+            new Theme.ToolChoice(nameof(FollowMode.Place), "Birlikte takip et", "I.FollowWith", "Shift+F"),
+            new Theme.ToolChoice(nameof(FollowMode.Behind), "Arkasından takip et", "I.FollowBehind", "Shift+F"),
+            new Theme.ToolChoice(nameof(FollowMode.Look), "Yerinden izle", "I.Eye", "Shift+F")
+        }, below: true);
+
         private void OnFollow(object sender, RoutedEventArgs e)
         {
-            Scene.Follow = FollowToggle.IsChecked == true;
-            W.Status = Scene.Follow ? "Kamera seçili nesneyi takip ediyor" : "Kamera takibi kapalı";
+            // picked from the list the button is not switched by the click: following starts in the way picked
+            bool on = FollowToggle.IsChecked != Scene.Follow ? FollowToggle.IsChecked == true : true;
+            if (Enum.TryParse(FollowToggle.Tag as string, out FollowMode mode)) Scene.FollowMode = mode;
+            SetFollow(on);
+            W.Status = on ? "Kamera seçili nesneyi takip ediyor" : "Kamera takibi kapalı";
+        }
+
+        private void SetFollow(bool on)
+        {
+            Scene.Follow = on;
+            FollowToggle.IsChecked = on;
+            Theme.ToolFlyout.Select(FollowToggle, Scene.FollowMode.ToString());
         }
 
         private void OnFit(object sender, RoutedEventArgs e) => Scene.FrameAll();
+
+        // [b19-yogunluk] for the command palette
+        internal void RotateByStep() => Rotate(RotateStepNow);
+
+        internal void OpenOverlays() => ShowOverlayMenu(ViewButton);
+
+        internal void ToggleStudio() => SetStudio(!_studio);
+
+        internal void ToggleFollow()
+        {
+            FollowToggle.IsChecked = FollowToggle.IsChecked != true;
+            OnFollow(this, new RoutedEventArgs());
+        }
 
         private void OnKeys(object sender, KeyEventArgs e)
         {
@@ -283,8 +308,7 @@ namespace RobotWin.Studio.Pages
                     PickGizmo(GizmoMode.Rect);
                     break;
                 case Key.F when mods == ModifierKeys.Shift:   // Unity's Shift+F: the camera keeps the selection framed
-                    FollowToggle.IsChecked = FollowToggle.IsChecked != true;
-                    OnFollow(this, new RoutedEventArgs());
+                    ToggleFollow();
                     break;
                 case Key.K:
                     SetTool(WorldTool.Cable);
@@ -310,7 +334,7 @@ namespace RobotWin.Studio.Pages
                     else Scene.FrameAll();
                     break;
                 case Key.Oem3 when !ctrl:   // [overlays] Unity's ` : the overlay menu
-                    ShowOverlayMenu(OverlayButton);
+                    ShowOverlayMenu(ViewButton);
                     break;
                 case Key.R when ctrl:
                     OnRecord(this, new RoutedEventArgs());

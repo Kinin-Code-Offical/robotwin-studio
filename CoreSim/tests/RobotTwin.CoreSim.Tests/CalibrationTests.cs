@@ -101,6 +101,13 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(Math.Abs((double)t["params"]!["yield_pa"]! / Y - 1) < 0.03, t.ToJsonString());
             Assert.True(Math.Abs((double)t["params"]!["ultimate_pa"]! / U - 1) < 0.02, t.ToJsonString());
 
+            // [api-parca-degeri] the same curve in another unit is the same material; any unit but Pa was read as MPa
+            string file = Q(Csv("tensile-psi.csv", "strain,stress", eps, sig.Select(v => v * 1e6 / 6894.757293168).ToArray()));
+            var psi = Ok(s, "material.calibrate", "{\"test\":\"tensile\",\"stress_unit\":\"psi\",\"data\":{\"path\":" + file + ",\"x\":\"strain\",\"y\":\"stress\"}}");
+            Assert.Equal((double)t["params"]!["E_pa"]! / 1e9, (double)psi["params"]!["E_pa"]! / 1e9, 2);
+            var bar = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"material.calibrate\",\"params\":{\"test\":\"tensile\",\"stress_unit\":\"stone\",\"data\":{\"path\":" + file + ",\"x\":\"strain\",\"y\":\"stress\"}}}")!)!;
+            Assert.NotNull(bar["error"]);
+
             // heating: from 80 °C to a 22 °C room with τ = 120 s
             var time = Enumerable.Range(0, 200).Select(i => i * 3.0).ToArray();
             var temp = time.Select(x => 22 + 58 * Math.Exp(-x / 120) + Noise(0.1)).ToArray();

@@ -44,8 +44,8 @@ namespace RobotWin.Studio.World
         private WriteableBitmap? _bitmap;
         private long _shownFrame = -1;
         private int _generation = -1;
-        private Point3D _chasePos = new Point3D(-1, -1, 0.6);
-        private bool _chaseSet;   // the chase camera is behind its part (else the next frame puts it there at once)
+        private readonly FollowCamera _chase = new FollowCamera();   // [kamera-takip] cleared: the next frame puts it behind its part at once
+        private string? _chased;
         private Point3D _chaseLook;
         private DateTime _lastTick = DateTime.Now;
         private double _lastSimTime = double.NaN;   // [gif] the run's time at the last frame: the chase eases by the world's time
@@ -90,7 +90,7 @@ namespace RobotWin.Studio.World
             _source.SelectionChanged += (_, _) =>
             {
                 _shownFrame = -1;
-                _chaseSet = false;
+                _chase.Clear();
                 Layout();
             };
             _sensorMode.Click += (_, _) =>
@@ -266,7 +266,7 @@ namespace RobotWin.Studio.World
             // catch-up in every picture (the plane jumped back and forth); stopped or paused by the user, it settles by the wall
             // clock (a recording's world is paused and stepped picture by picture: the world's time there too)
             bool stepped = Session != null && (Session.State == Simulation.SimState.Running || (Session.State == Simulation.SimState.Paused && Shell.Unattended.Active));
-            double runT = stepped ? Session!.Time : double.NaN;
+            double runT = !stepped ? double.NaN : Session!.Drawn is { } drawn && !double.IsNaN(drawn.Time) ? drawn.Time : Session.Time;   // [kamera-takip] the time of what is drawn
             double chaseDt = double.IsNaN(runT) ? dt : double.IsNaN(_lastSimTime) || runT < _lastSimTime ? 0 : Math.Min(0.1, runT - _lastSimTime);
             _lastSimTime = runT;
             _frames++;
@@ -422,18 +422,16 @@ namespace RobotWin.Studio.World
             double scale = AssemblyRadius(world, target) / 0.15;
             var m = items.FirstOrDefault(x => x.Id == target.Id).Matrix;
             var pos = m.Transform(new Point3D(0, 0, 0));
-            var fwd = m.Transform(new Vector3D(1, 0, 0));
-            fwd.Z = 0;
-            if (fwd.Length < 1e-6) fwd = new Vector3D(1, 0, 0);
-            fwd.Normalize();
-            var desired = top ? pos + new Vector3D(-0.001, 0, 1.2 * scale) : pos - fwd * (0.45 * scale) + new Vector3D(0, 0, 0.22 * scale);
-            double k = _chaseSet ? 1 - Math.Exp(-dt * 4) : 1;   // first: straight behind it, not swooping in from a corner
-            _chaseSet = true;
-            _chasePos = new Point3D(_chasePos.X + (desired.X - _chasePos.X) * k, _chasePos.Y + (desired.Y - _chasePos.Y) * k, _chasePos.Z + (desired.Z - _chasePos.Z) * k);
-            var look = top ? pos : pos + fwd * (0.15 * scale);
-            _chaseLook = new Point3D(_chaseLook.X + (look.X - _chaseLook.X) * k, _chaseLook.Y + (look.Y - _chaseLook.Y) * k, _chaseLook.Z + (look.Z - _chaseLook.Z) * k);
-            _camera.Position = _chasePos;
-            _camera.LookDirection = _chaseLook - _chasePos;
+            // [kamera-takip] World/FollowCamera.cs: no lag at a steady speed (the car ran away from the camera the faster it went)
+            if (target.Id != _chased) _chase.Clear();   // another part: straight behind it, not swooping in from the last one
+            _chased = target.Id;
+            _chase.Step(new RobotTwin.CoreSim.Mechanics.Vec3(pos.X, pos.Y, pos.Z), WorldScene.TurnOf(m), dt, dt, 0.15 * scale);
+            var on = new Point3D(_chase.Place.X, _chase.Place.Y, _chase.Place.Z);
+            var fwd = new Vector3D(Math.Cos(_chase.Yaw), Math.Sin(_chase.Yaw), 0);
+            var eye = top ? on + new Vector3D(-0.001, 0, 1.2 * scale) : on - fwd * (0.45 * scale) + new Vector3D(0, 0, 0.22 * scale);
+            _chaseLook = top ? on : on + fwd * (0.15 * scale);
+            _camera.Position = eye;
+            _camera.LookDirection = _chaseLook - eye;
             _camera.UpDirection = top ? fwd : new Vector3D(0, 0, 1);
             _camera.FieldOfView = 60;
             _camera.NearPlaneDistance = 0.002 * scale;

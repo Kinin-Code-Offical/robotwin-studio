@@ -144,7 +144,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             //   name        μs    μk    e     Crr     k(N/m)  yield(Pa) ρ(kg/m³)
             // [restitution] a solid rubber ball comes back at 0.75–0.85 from a hard floor (0.60 bounced it to 28 % of its drop)
-            M("rubber", 1.00, 0.80, 0.80, 0.012, 3e4, 15e6, 1100, "kauçuk", "lastik", "tyre", "tire");
+            M("rubber", 1.00, 0.80, 0.80, 0.012, 3e4, 15e6, 1100, "kauçuk", "kaucuk", "lastik", "tyre", "tire");
             M("asphalt", 0.70, 0.60, 0.40, 0.010, 1e6, 3e6, 2300, "asfalt");
             M("concrete", 0.70, 0.60, 0.40, 0.010, 1e6, 3e6, 2400, "beton");
             M("wood", 0.45, 0.35, 0.45, 0.010, 3e5, 40e6, 600, "ahşap", "ahsap", "plywood", "kontrplak", "parke");
@@ -163,13 +163,13 @@ namespace RobotTwin.CoreSim.Mechanics
             M("petg", 0.40, 0.30, 0.45, 0.010, 2e5, 50e6, 1270);
             M("abs", 0.40, 0.30, 0.45, 0.010, 2e5, 40e6, 1040);
             M("nylon", 0.30, 0.25, 0.45, 0.010, 2e5, 70e6, 1140, "naylon");
-            M("acrylic", 0.50, 0.40, 0.50, 0.008, 3e5, 65e6, 1180, "akrilik", "akrİlİk", "pmma");
+            M("acrylic", 0.50, 0.40, 0.50, 0.008, 3e5, 65e6, 1180, "akrilik", "pmma");
             M("fr4", 0.40, 0.30, 0.50, 0.008, 5e5, 300e6, 1850, "pcb");
             M("carbon", 0.40, 0.30, 0.50, 0.008, 8e5, 600e6, 1600, "karbon", "carbon fibre", "carbon fiber");
             M("aluminium", 0.61, 0.47, 0.60, 0.004, 1e6, 270e6, 2700, "aluminum", "alüminyum", "aluminyum");
             // [restitution] a hardened steel ball on a steel block comes back at 0.9–0.95 (the table-tennis ball's test block)
             M("steel", 0.74, 0.57, 0.92, 0.002, 2e6, 350e6, 7850, "çelik", "celik");
-            M("brass", 0.50, 0.40, 0.55, 0.003, 1.5e6, 200e6, 8500, "pirinç");
+            M("brass", 0.50, 0.40, 0.55, 0.003, 1.5e6, 200e6, 8500, "pirinç", "pirinc");
             M("invar", 0.74, 0.57, 0.60, 0.002, 2e6, 276e6, 8050);
             // [shared] the rest of the material list, so their contacts are theirs and not plastic's
             M("copper", 0.53, 0.36, 0.50, 0.003, 1.5e6, 70e6, 8960, "bakır", "bakir");
@@ -244,7 +244,7 @@ namespace RobotTwin.CoreSim.Mechanics
             IndexByName[name] = List.Count;
             List.Add(m);
             Aliases[name] = name;
-            foreach (var a in aliases) Aliases[Normalize(a)] = name;
+            foreach (var a in aliases) Aliases[Letters(a)] = name;
         }
 
         /// <summary>Index of a material (for fast pair lookups); unknown names map to "plastic".</summary>
@@ -287,9 +287,18 @@ namespace RobotTwin.CoreSim.Mechanics
             return Math.Sqrt((a.Restitution * a.Restitution * ca + b.Restitution * b.Restitution * cb) / (ca + cb));
         }
 
-        // [shared] the invariant culture leaves Turkish's dotted capital İ as it is: "PİRİNÇ" lowered to "pİrİnç" matched no
-        // name, and brass, zinc and invar parts became plastic (PLA's stiffness, heat, friction and its melting at 160 °C)
-        private static string Normalize(string s) => (s ?? string.Empty).Trim().Replace('İ', 'i').ToLowerInvariant();
+        /// <summary>
+        /// [malzeme-adi] A material's name in small letters with one i for Turkish's two, however it is written: "BAKIR", "Bakır" and "bakir"
+        /// are one. The invariant culture leaves İ and ı as they are, so "PİRİNÇ" was no brass to one table and "Bakır" no copper to another:
+        /// the part became PLA, with its weight, strength, heat and melting at 160 °C.
+        /// </summary>
+        internal static string Letters(string? name)
+        {
+            if (name == null) return string.Empty;
+            bool plain = true;
+            foreach (char c in name) plain &= c >= '!' && c <= '~' && !(c >= 'A' && c <= 'Z');
+            return plain ? name : name.Trim().Replace('İ', 'i').Replace('ı', 'i').ToLowerInvariant();
+        }
 
         public static IEnumerable<string> Names => ByName.Keys;
 
@@ -298,13 +307,13 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             name = Analysis.Fem.UserMaterials.BaseOf(name);   // [malzeme-editor] a project material touches as its base does
             if (string.IsNullOrWhiteSpace(name)) return Default;
-            return Aliases.TryGetValue(Normalize(name!), out var c) ? c : Default;
+            return Aliases.TryGetValue(Letters(name), out var c) ? c : Default;
         }
 
         public static bool IsKnown(string? name) => IsLibrary(Analysis.Fem.UserMaterials.BaseOf(name));
 
         /// <summary>[malzeme-editor] Whether the surface table knows the name itself (not through a project material).</summary>
-        public static bool IsLibrary(string? name) => !string.IsNullOrWhiteSpace(name) && Aliases.ContainsKey(Normalize(name!));
+        public static bool IsLibrary(string? name) => !string.IsNullOrWhiteSpace(name) && Aliases.ContainsKey(Letters(name));
 
         public static SurfaceMaterial Get(string? name) => ByName[Canonical(name)];
 

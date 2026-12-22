@@ -69,7 +69,7 @@ namespace RobotWin.Studio.Examples
 
         public static IReadOnlyList<WorldTemplate> All { get; } = new List<WorldTemplate>
         {
-            new WorldTemplate("empty", "Boş atölye", "4 × 3 m zemin, 25 °C. Kartlarınızı ve parçalarınızı ekleyin.", () => new WorldDocument { Title = "Atölye" }),
+            new WorldTemplate("empty", "Boş atölye", "Sonsuz taban, 25 °C. Kartlarınızı ve parçalarınızı ekleyin.", () => WorldDocument.Empty("Atölye")),
             new WorldTemplate("two-boards", "Kabloyla bağlı iki kart", "Kendi çizilmiş güç kartı (9 V pil) ile LED kartı ayrı PCB'ler; iki kabloyla birleşince LED yanar.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.TwoBoards(Lib)),
             new WorldTemplate("servo-arm", "Arduino ile iki eksenli servo kol", "Arduino Uno kütüphanesiz darbe üreterek iki SG90'ı sürer; ikinci servo birinci servonun koluna vidalı, kol zincirleme döner.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.ServoArm(Lib)),
             new WorldTemplate("z-axis", "Arduino ile step motorlu Z ekseni (vidalı mil)", "Uno, A4988 sürücüyle NEMA 17'yi adım adım döndürür; kaplin T8 vidalı mili çevirir, pirinç somun alüminyum taşıyıcıyı iki Ø8 mil üzerinde LM8UU'larla 40 mm kaldırır ve indirir. Hız rampası kütüphanesiz, kodda; rampasız başlatırsanız motor adım kaçırır.", () => RobotTwin.CoreSim.Sandbox.WorldExamples.ZAxis(Lib)),   // [stepper]

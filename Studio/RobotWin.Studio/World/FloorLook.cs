@@ -15,15 +15,23 @@ namespace RobotWin.Studio.World
         private const int N = 1024;
         private static readonly Dictionary<string, BitmapSource> Tiles = new Dictionary<string, BitmapSource>(StringComparer.Ordinal);
 
-        /// <summary>One metre of the floor for <paramref name="material"/> (canonical or alias), or null for the editing grid.</summary>
-        public static BitmapSource? Tile(string? material)
+        /// <summary>[sonsuz-taban] Whether the material's look is laid in rows (boards, tiles, a plate's pattern): it is not mixed with itself turned.</summary>
+        public static bool Laid(string? material) =>
+            !string.IsNullOrWhiteSpace(material) && RobotTwin.CoreSim.Mechanics.Materials.Canonical(material) is "wood" or "tile" or "steel" or "aluminium";
+
+        /// <summary>
+        /// One metre of the floor for <paramref name="material"/> (canonical or alias), or null for the editing grid. Without
+        /// <paramref name="lines"/> it is the material alone (the GPU renderer draws the grid itself, Render/GroundSheet.cs).
+        /// </summary>
+        public static BitmapSource? Tile(string? material, bool lines = true)
         {
             if (string.IsNullOrWhiteSpace(material)) return null;
             string m = RobotTwin.CoreSim.Mechanics.Materials.Canonical(material);
             if (m is not ("concrete" or "wood" or "mdf" or "asphalt" or "carpet" or "tile" or "grass" or "sand" or "regolith" or "ice" or "steel" or "aluminium" or "rubber" or "paper")) return null;
+            string key = lines ? m : m + "·";
             lock (Tiles)
             {
-                if (Tiles.TryGetValue(m, out var cached)) return cached;
+                if (Tiles.TryGetValue(key, out var cached)) return cached;
             }
 
             var px = new byte[N * N * 4];
@@ -35,7 +43,7 @@ namespace RobotWin.Studio.World
                     double u = (x + 0.5) / N;
                     var c = Shade(m, u, v, x, y);
                     // 10 cm lines for placing things: a slight darkening, a pixel wide.
-                    if (x % 100 == 0 || y % 100 == 0 || x == N - 1 || y == N - 1) c = SurfaceLook.Shade(c, 0.82);
+                    if (lines && (x % 100 == 0 || y % 100 == 0 || x == N - 1 || y == N - 1)) c = SurfaceLook.Shade(c, 0.82);
                     int o = (y * N + x) * 4;
                     px[o] = c.B;
                     px[o + 1] = c.G;
@@ -46,7 +54,7 @@ namespace RobotWin.Studio.World
 
             var bmp = BitmapSource.Create(N, N, 96, 96, PixelFormats.Bgra32, null, px, N * 4);
             bmp.Freeze();
-            lock (Tiles) Tiles[m] = bmp;
+            lock (Tiles) Tiles[key] = bmp;
             return bmp;
         }
 

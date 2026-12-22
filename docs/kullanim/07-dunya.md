@@ -18,14 +18,14 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 
 ## Bir dünya açmak
 
-- **Yeni dünya** (Ctrl+Shift+N): 4 × 3 m'lik boş bir atölye.
+- **Yeni dünya** (Ctrl+Shift+N): sonsuz tabanlı boş bir atölye.
 - **Bu devreyi yeni bir dünyaya koy:** açık devrenizi bir kart olarak yeni dünyaya koyar.
 - **Aç…:** kayıtlı bir `.rwworld` dosyası.
 - **Dünya şablonları** (Başlangıç sayfası veya **Dosya → Dünya şablonundan**):
 
 | Şablon | İçerik |
 | --- | --- |
-| Boş atölye | 4 × 3 m zemin, 25 °C |
+| Boş atölye | Sonsuz taban, 25 °C |
 | Kabloyla bağlı iki kart | 9 V güç kartı ve LED kartı ayrı PCB'lerde; iki kablo bağlanınca LED'ler yanar |
 | Arduino ile iki eksenli servo kol | Uno iki SG90 servoyu sürer; ikinci servo birincinin koluna vidalı |
 | Arduino ile step motorlu Z ekseni (vidalı mil) | Uno, A4988 ile NEMA 17'yi döndürür; T8 vidalı mil taşıyıcıyı rampalı hızla 40 mm kaldırıp indirir |
@@ -62,10 +62,11 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 ## Ekranın bölümleri
 
 - **Üst araç çubuğu** (yalnız simgeler; adları ipucunda):
-  - Solda: dünyanın ya da montajın simgesi, geri al / yinele ve üç gruplu düğme. **Bağla** grubunda kablo (K), eklem (B) ve hizala (H) vardır. **Değerlendir** grubunda çakışma, boşluk, delik hizası ve patlatılmış görünüm vardır. **Düzenle** grubunda döndürme adımı kadar çevir, çoğalt ve sil vardır. Bir gruba basılı tutunca ya da sağ tıklayınca öteki araçları açılır.
+  - Solda: dünyanın ya da montajın simgesi, geri al / yinele, **Bağla** grubu (kablo K, eklem B, hizala H, ip) ve cetvel (M). Bir gruba basılı tutunca ya da sağ tıklayınca öteki araçları açılır. Montaj'da bağlama araçları, sabitle, patlatılmış görünüm ve denetimler ortadadır.
   - Ortada: çalıştır / duraklat, 10 ms ilerlet, durdur ve başa dön, kayıt ve hız (1× gerçek zaman).
-  - Sağda: sahne + oyun görünümü, kamera takibi, kaplamalar ve panel düzeni.
-- **Sahnenin üstündeki kaplamalar**: solda **Araçlar** (seç, taşı, döndür, ölçekle, hepsi, dikdörtgen; Pivot / Merkez ve Yerel / Dünya simgeleri), üstte **Izgara ve yakalama** (mıknatıs, ızgara, adım, tam pencere), sağ üst köşede çerçevesiz **görünüm küpü**. Küpün bir yüzüne tıklamak o yöne (üst, ön, sağ…), bir köşesine tıklamak o köşeden izometrik bakışa geçer. Küp kamerayla birlikte döner, yüzleri eksen renklerindedir (X kırmızı, Y yeşil, Z mavi); kaplama menüsünden gizlenebilir. Hepsini sığdır (F) üst çubuğun sağındadır.
+  - Sağda: kamera, kamera takibi, hepsini sığdır ve **Görünüm** (sahne + oyun, kaplamalar, panellerin yeri).
+- **Seçimin yanındaki çubuk:** sığdır, döndürme adımı kadar çevir, çoğalt, sabitle, etkinleştir, bağla ve sil; Montaj'da desenle çoğalt da vardır.
+- **Sahnenin üstündeki kaplamalar**: solda **Araçlar** (seç, taşı, döndür, ölçekle; hepsi bir arada ile dikdörtgen tek düğmede), üstte **Izgara ve yakalama** (mıknatıs, adım, tam pencere), sağ üst köşede çerçevesiz **görünüm küpü**. Küpün bir yüzüne tıklamak o yöne (üst, ön, sağ…), bir köşesine tıklamak o köşeden izometrik bakışa geçer. Küp kamerayla birlikte döner, yüzleri eksen renklerindedir (X kırmızı, Y yeşil, Z mavi); kaplama menüsünden gizlenebilir. Hepsini sığdır (F) üst çubuğun sağındadır.
 - **Sol panel sekmeleri:** **Sahne**, **Kartlar**, **Parçalar**, **Mekanik**, **Ortam**.
 - **Ortada** 3D görünüm.
 - **Sağda** denetçi: seçili nesnenin adı, konumu, fiziği, kabloları ve bağlantıları.
@@ -83,7 +84,7 @@ Palet, denetçi ve alt sekmelerin her biri (Olaylar, Seri monitör, Kablolar ve 
 - **Kenara yerleştirmek:** Ayrı pencereyi başlığından sürükleyip ana pencerenin üzerine getirince **Sol**, **Sağ** ve **Alt** kılavuzları çıkar. Fare bir kenara yaklaşınca panelin oturacağı alan vurgulanır, bırakınca panel oraya yerleşir. Ortada bırakılan pencere ayrı kalır. Pencerenin üstündeki **Sola / Sağa / Alta** düğmeleri sürüklemeden yerleştirir. Pencereyi kapatmak paneli son durduğu yere geri koyar.
 - **Aynı kenarda birden çok panel:** Aynı kenara konan paneller üst üste dizilir. Aralarındaki çizgiyi sürükleyerek yüksekliklerini, kenar çizgisini sürükleyerek sütun genişliğini ayarlayın. Örneğin Seri monitörü denetçinin altına, Olaylar'ı paletin altına alıp alt bölmeyi kapatarak sahneyi büyütebilirsiniz.
 - **Panel menüsü:** Başlıktaki **⋯** düğmesi ya da başlığa veya sekmeye sağ tık: **Solda**, **Sağda**, **Alt bölmede (sekme)**, **Ayrı pencerede**, **Yukarı / Aşağı taşı**, **Gizli**. Palet ve denetçi alt bölmeye konamaz.
-- **Panel düzeni** (araç çubuğunun sağ ucundaki düğme) ya da **Görünüm → Dünya panelleri:** her panelin nerede olduğunu gösterir ve değiştirir. Gizlenen paneller buradan geri açılır. Ayrıca **Alt bölmeyi göster**, **Sol ve sağ panelleri yer değiştir**, **Ayrı pencereleri geri yerleştir** ve **Düzeni sıfırla** buradadır.
+- **Görünüm** (araç çubuğunun sağ ucundaki düğme) ya da **Görünüm → Dünya panelleri:** her panelin nerede olduğunu gösterir ve değiştirir. Gizlenen paneller buradan geri açılır. Ayrıca **Alt bölmeyi göster**, **Sol ve sağ panelleri yer değiştir**, **Ayrı pencereleri geri yerleştir** ve **Düzeni sıfırla** buradadır.
 
 Düzen, ayrı pencerelerin konumu ve boyutu dahil saklanır; programı kapatıp açtığınızda aynen gelir. Sahne + Oyun görünümünde (G) **Paneller** kapalıyken kenar sütunları ve alt bölme gizlenir, ayrı penceredeki paneller açık kalır.
 
@@ -100,6 +101,28 @@ Görünümün üstündeki **Kamera** düğmesi (resim simgesi):
 - **Görünümü kaydet…** kameranın yerini (baktığı nokta, uzaklık, dönüş ve eğim) bir adla dünyayla birlikte saklar; kayıtlı görünümler menüde listelenir, tıklanınca kamera oraya döner, **Kayıtlı görünümü sil** birini siler. Her görüntü ve video aynı çerçeveden alınabilir.
 
 Kayıtlı bir koşunun ağır çekim filmi, GIF'i ya da kareleri render penceresindedir (**Analiz**).
+
+### Kamera takibi
+
+Sağ üstteki takip düğmesi (Shift+F) koşu sırasında kamerayı seçili parçaya, seçim yoksa ilk hareketli parçaya bağlar. Düğmeye basılı tutunca ya da sağ tıklayınca biçimi seçilir:
+
+| Biçim | Ne yapar |
+| --- | --- |
+| **Birlikte takip et** | Parçayla birlikte gider, yönü değişmez |
+| **Arkasından takip et** | Parçanın gidiş yönüyle birlikte döner; araç geri giderken arkasında kalır |
+| **Yerinden izle** | Olduğu yerde durur, parçaya bakar |
+
+Kamera sabit hızda geride kalmaz; çarpma ve titreşim görüntüyü sarsmaz. Döndürme, kaydırma ve yakınlaştırma takip sürerken de çalışır. **Görünümü kaydet…** takibi de saklar: o görünüme geçince kamera aynı parçayı yeniden izler.
+
+### Zemin
+
+Zemin karoları ufka kadar uzar; uzaklaştıkça ince çizgiler söner, on katı aralıklı olanlar kalır. Sahne ağacında **Ortam › Zemin** satırı ayarlarını açar:
+
+- **Sınırlı:** genişliği ve derinliği olan bir taban. Malzemesi ve algılayıcıların gördüğü zemin kenarında biter; çevresine duvar konabilir.
+- **Sonsuz:** her yerde zemin. Uzağa giden araçlar için; duvarı yoktur.
+- **Malzeme:** ızgara, beton, asfalt, ahşap, fayans, halı, çim, kum, buz, çelik ya da kauçuk. Parçaların zeminde nasıl kaydığını da belirler.
+
+Sonsuz tabanı sağ tık menüsünden (**Oluştur › Zemin › Sonsuz taban**) ya da ekleme aramasından (Shift+A) da ekleyebilirsiniz. Yeni dünyalar sonsuz tabanla başlar. Arazili bir dünyada zemin arazidir; kenarındaki doku ufka kadar sürer.
 
 ## Adım adım: ilk dünyanız
 
@@ -1115,7 +1138,7 @@ Denetçide nesnenin adının solundaki kutu **etkin** anahtarıdır (Alt+Shift+A
 
 ## Kaplamalar
 
-Sahnenin sağ üstündeki kaplama düğmesi ya da 1 tuşunun solundaki tuş sahne görünümünün kaplamalarını listeler: **İpucu satırı**, **Tutamaç**, **Teknik vurgu**, **Buhar yoğunluğu** (sıvıların havadaki görünmez buharı, her sıvınınki kendi renginde ve açıklamalı; sis bu kapalıyken de görünür), **Sensör kaplamaları** (mesafe sensörlerinin ışınları, kameraların ve lidarların görüş alanları) ve **Izgara**. Her biri ayrı açılıp kapanır; **Hepsini gizle** temiz bir görünüm verir. Seçimler saklanır.
+Araç çubuğunda **Görünüm** → **Kaplamalar…** ya da 1 tuşunun solundaki tuş sahne görünümünün kaplamalarını listeler: **İpucu satırı**, **Tutamaç**, **Teknik vurgu**, **Buhar yoğunluğu** (sıvıların havadaki görünmez buharı, her sıvınınki kendi renginde ve açıklamalı; sis bu kapalıyken de görünür), **Sensör kaplamaları** (mesafe sensörlerinin ışınları, kameraların ve lidarların görüş alanları) ve **Izgara**. Her biri ayrı açılıp kapanır; **Hepsini gizle** temiz bir görünüm verir. Seçimler saklanır.
 
 **Seçim süzgeci:** soldaki araç şeridinin altındaki huni düğmesi tıklamanın neyi seçebileceğini seçtirir: **Mekanik** (gövdeler, modeller, şase), **Elektronik** (kartlar, parçalar), **Sensörler**, **Kablolar**. Süzülen nesneye tıklayınca arkasındaki seçilir; kalabalık bir robotta kabloları ya da şaseyi geçip bir sensörü seçmek böyle kolaylaşır. Süzgeç açıkken düğme vurgulu durur ve seçiminiz saklanır; **Hepsi** süzgeci kaldırır.
 
@@ -1123,15 +1146,16 @@ Sahnenin sağ üstündeki kaplama düğmesi ya da 1 tuşunun solundaki tuş sahn
 
 Sahne görünümünün üstünde **kaplama panelleri** durur:
 
-- **Araçlar:** Q W E R Y T tutamaçları, Pivot / Merkez ve Yerel / Dünya.
-- **Izgara ve yakalama:** yakala (mıknatıs), ızgarayı göster, taşıma adımı ve tam pencere.
+- **Araçlar:** Q W E R tutamaçları; Y ve T tek düğmede.
+- **Izgara ve yakalama:** yakala (mıknatıs), taşıma adımı ve tam pencere.
 
 Bir panel **≡** tutamağından sürüklenir; sürüklerken görünümün kenarlarında ve köşelerinde mavi bırakma bölgeleri belirir. Bir bölgede bırakılan panel oraya yerleşir: üst ve alt kenarda yatay bir satır, yanlarda dikey bir sütun olur. Köşede ya da bölge dışında bırakılan panel kendi düzeninde kalır; bölge dışındaki yüzer. Tutamağa sağ tıklayınca **Panel** (başlığıyla), **Yatay** ya da **Dikey** düzen seçilir; kenara yerleşmiş panel yalnız daraltılıp genişletilebilir. **Daralt** paneli simgesine ve bir ▾ işaretine indirir, ▾ içeriğini açar; **Gizle** onu kaldırır. Kaplama menüsünün **Paneller** bölümü her paneli gösterir ya da gizler. **Hazır düzenler** bölümünde şimdiki yerleşim bir adla kaydedilir, adına tıklanınca geri gelir, × ile silinir; **Varsayılan düzen** ilk hâline döndürür. Yerleşim ayarlarda saklanır. Tutamağa çift tıklamak ya da sağ tık ▸ **Ayrı pencereye al** paneli küçük bir pencereye çıkarır; yine çift tık ya da **Yerine koy** geri yerleştirir. Aynı kenardaki paneller yan yana durur. İlk açılışta araçlar solda dikey, ızgara üstte yataydır; hiçbirinde başlık yazısı yoktur.
 
 ## Izgara ve yakalama
 
-Araç çubuğundaki ızgara düğmesi **Izgara ve yakalama** penceresini açar:
+Izgara ve yakalama şeridinin sonundaki düğme **Izgara ve eksen** penceresini açar:
 
+- **Tutamacın yeri** (Pivot / Merkez) ve **Tutamaç eksenleri** (Yerel / Dünya): tutamaçların nerede durduğu ve hangi eksenleri aldığı.
 - **Izgaraya yakala:** taşıma, döndürme ve boyut sürüklemeleri adımlara oturur. Kapalıyken her sürükleme serbesttir; açıkken Alt basılı tutmak o sürüklemeyi serbest bırakır.
 - **Izgarayı göster** ve **Saydamlık:** zemindeki çizgiler. İnce çizgiler taşıma adımında, kalın çizgiler her on adımda bir çizilir (çok küçük adımlarda çizgiler sıklaşmasın diye ikiye katlanır). **Düzlem**: XY yalnız zemindeki ızgaradır; XZ ya da YZ seçilince zemine ek olarak ızgaranın yerinden geçen dik, saydam bir ızgara da çizilir.
 - **Adımlar:** **Taşı** (seçili uzunluk biriminde; mm, cm, inç, mil yazılabilir), **Döndür** (derece; döndür tutamacı ve Ctrl+E bu kadar çevirir), **Boyut** (ölçek tutamacı; 0 ise taşıma adımı). **X, Y ve Z aynı adım** kapatılınca Y ve Z kendi taşıma adımlarını alır; sürüklemeler ve tutamaç her eksende kendi adımına oturur, zemin çizgileri de buna göre çizilir.
@@ -1148,7 +1172,7 @@ Ayarlar kaydedilir; her dünya ve montaj onlarla açılır.
 
 **Sürükleyerek üst nesne değiştirme:** sahne ağacında bir satırı başka bir satırın üstüne sürükleyip bırakmak onu o nesneye, durduğu yerde sabitler (sabit bağlantı); bırakılabilecek satır sürüklerken vurgulanır. Ağacın boş yerine bırakmak sabit bağlantıyı kaldırır, parça serbest kalır. Servo koluna, mile ya da menteşeye takılı parçalar mekaniği bozulmasın diye sürüklenerek taşınmaz (onları Bağla aracıyla değiştirin); bir parça kendisine ya da kendi üstünde duran bir şeyin altına alınamaz. Her bırakma tek adımda geri alınır.
 
-**Desenle çoğaltma:** sahne ağacında sağ tık ya da denetçinin altındaki **Desenle çoğalt…** seçili parçaların (takılı olanlarıyla) kopyalarını **Doğrusal** bir sırada (adet ve X · Y · Z adımı, mm) ya da **Dairesel** olarak bir eksen (X, Y, Z) ve merkez (mm) çevresinde dizer. Adete aslı dahildir; 360° tam tur kopyalara eşit paylaşılır, daha küçük bir açıda sonuncusu açının sonuna gelir. Merkez, parçanın takılı olduğu nesnenin yeridir (bir plakanın ortası). **Kopyaları aslının sabit olduğu yere tak** açıkken bir plakaya vidalı parçanın kopyaları da aynı bağlantıyla plakaya takılır. Tek adımda geri alınır, kopyalar seçili gelir.
+**Desenle çoğaltma:** sahne ağacında sağ tık, Montaj'da seçimin yanındaki çubuk ya da denetçinin altındaki **Desenle çoğalt…** seçili parçaların (takılı olanlarıyla) kopyalarını **Doğrusal** bir sırada (adet ve X · Y · Z adımı, mm) ya da **Dairesel** olarak bir eksen (X, Y, Z) ve merkez (mm) çevresinde dizer. Adete aslı dahildir; 360° tam tur kopyalara eşit paylaşılır, daha küçük bir açıda sonuncusu açının sonuna gelir. Merkez, parçanın takılı olduğu nesnenin yeridir (bir plakanın ortası). **Kopyaları aslının sabit olduğu yere tak** açıkken bir plakaya vidalı parçanın kopyaları da aynı bağlantıyla plakaya takılır. Tek adımda geri alınır, kopyalar seçili gelir.
 
 **Sahnede arama:** **Sahne** sekmesinin üstündeki kutuya yazılan, adında, parçasında, türünde ya da etiketinde geçen nesneleri düz bir liste olarak gösterir. `t:` ile başlayan arama yalnız etiketlere (`t:engel`), `l:` ile başlayan yalnız katmanlara bakar. Sekme değişince arama temizlenir.
 
@@ -1435,7 +1459,7 @@ Nesneler yalnızca simülasyon dururken taşınabilir. Konumu ve açıyı denet�
 
 ### Taşı, döndür, ölçekle tutamaçları
 
-Seçili parçanın üstündeki tutamaçlar araç çubuğundaki beş düğmeyle ya da W, E, R, Y, T ile seçilir, Q onları kaldırır. Montaj'da ve Dünya'da aynıdır.
+Seçili parçanın üstündeki tutamaçlar soldaki araç şeridiyle ya da W, E, R, Y, T ile seçilir (Y ve T aynı düğmenin grubundadır), Q onları kaldırır. Montaj'da ve Dünya'da aynıdır.
 
 - **Taşı (W):** bir ok o eksen boyunca, renkli kareler iki eksenin düzleminde (kare kameraya bakan çeyrekte durur), ortadaki kare ekran düzleminde taşır.
 - **Döndür (E):** kırmızı, yeşil, mavi halkalar X, Y, Z çevresinde döndürür (halkanın kameraya bakan yarısı görünür); dış beyaz halka bakış ekseni çevresinde, halkaların içi serbest döndürür. Sürüklerken dönülen açı sarı bir dilimle gösterilir, değer görünümün altında yazar.
@@ -1445,7 +1469,7 @@ Seçili parçanın üstündeki tutamaçlar araç çubuğundaki beş düğmeyle y
 - **Köşe yakalama (V):** parçayı serbestçe ya da taşı tutamacının ortasından sürüklerken V basılı tutun: parçanın imlece en yakın köşesi tutulur ve imleç başka bir parçanın köşesine yaklaşınca iki köşe tam üst üste gelir (köşeler parçanın kendi eksenlerindeki şekil kutusunun köşeleridir); kutular, kartlar ve parçalar kenar kenara dizilir. Yakında köşe yoksa tutulan köşe imlecin altındaki yüzeye oturur (köşeden yüzeye). V basılıyken tutamaçlar seçili parçanın imlece en yakın köşesine geçer (pivotu köşeye): taşı tutamacı o köşeyi taşır, döndür ve ölçekle tutamaçları o köşe çevresinde döndürür ve büyütür; V bırakılınca tutamaç parçanın kendi pivotuna döner.
 - **Yüzeye oturtma (Ctrl+Shift):** parçayı serbestçe sürüklerken ya da taşı tutamacının ortasından sürüklerken Ctrl+Shift basılı tutun: parçanın tabanı imlecin altındaki yüzeye (başka bir parçanın, arazinin ya da zeminin) oturur; parçanın kendisi ve üstüne takılanlar hesaba katılmaz.
 - **Bakışla döndürme (Ctrl+Shift+tık, döndürme tutamacıyla):** döndürme tutamacı açıkken (E) Ctrl+Shift basılı bir yüzeye tıklayın. Seçili parça, kendi +X ekseni (kamera ve mesafe sensörü bu yöne bakar) o noktaya bakacak biçimde döner, yan yatmaz. Üstüne takılanlar onunla birlikte döner.
-- **Pivot / Merkez:** tutamaç parçanın pivotunda ya da şeklinin ortasında durur. **Yerel / Dünya:** eksenleri parçanınkiler ya da dünyanınkiler (ölçek her zaman yereldir).
+- **Pivot / Merkez** (**Izgara ve eksen** penceresinde): tutamaç parçanın pivotunda ya da şeklinin ortasında durur. **Yerel / Dünya:** eksenleri parçanınkiler ya da dünyanınkiler (ölçek her zaman yereldir).
 
 **Arazi modu.** Görünümün solundaki araç çubuğu iki modla başlar: **Nesne** (seç, taşı, döndür …) ve **Arazi**. Arazi'de çubuğun araçları zeminin araçlarıdır: yükselt, alçalt, yumuşat, düzleştir, yüksekliğe ayarla, pürüz, aşındır, teras, sıkıştır, sürükle, rampa, damga, boya ve yol (tuşlar 1–0, U, I, O ve Y). Sağdaki geniş panel o zaman seçili aracındır: fırçası (boyut, güç, sertlik; sürükleyerek ya da yazarak; şekli daire, kare, kaya ya da leke, dönüşü Q / E), aracın aldıkları (hedef yükseklik, damga, dokusuyla yüzey katmanı), geçmiş ve zeminin boyutu. Bir nesne seçmek Nesne moduna döndürür. Taş, ağaç ve koni gibi arazi nesneleri paletin Ortam sekmesindedir.
 

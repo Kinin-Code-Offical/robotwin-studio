@@ -24,16 +24,16 @@ namespace RobotWin.Studio.Pages
             _dock.Add(new DockItem("palette", "Palet", PalettePane, DockPlace.Left) { FramedMargin = new Thickness(10, 8, 4, 0) });
             _dock.Add(new DockItem("inspector", "Özellikler", InspectorPane, DockPlace.Right));   // [robot-test] the same name on every page
             var framed = new Thickness(10, 6, 10, 8);
-            _dock.Add(new DockItem("log", "Olaylar", LogList, DockPlace.Bottom) { CanBottom = true, Chip = DockLog, FramedMargin = framed });
-            _dock.Add(new DockItem("serial", "Seri monitör", SerialPanel, DockPlace.Bottom) { CanBottom = true, Chip = DockSerial, FramedMargin = framed });
-            _dock.Add(new DockItem("cables", "Kablolar ve ölçümler", CablePanel, DockPlace.Bottom) { CanBottom = true, Chip = DockCables, FramedMargin = framed });
-            _dock.Add(new DockItem("rf", "RF", RfPanel, DockPlace.Bottom) { CanBottom = true, Chip = DockRf, FramedMargin = framed });
+            _dock.Add(new DockItem("log", "Olaylar", LogList, DockPlace.Bottom) { CanBottom = true, Group = "Koşu", Chip = DockLog, FramedMargin = framed });
+            _dock.Add(new DockItem("serial", "Seri monitör", SerialPanel, DockPlace.Bottom) { CanBottom = true, Group = "Koşu", Chip = DockSerial, FramedMargin = framed });
+            _dock.Add(new DockItem("cables", "Kablolar ve ölçümler", CablePanel, DockPlace.Bottom) { CanBottom = true, Group = "Ölçüm", Chip = DockCables, FramedMargin = framed });
+            _dock.Add(new DockItem("rf", "RF", RfPanel, DockPlace.Bottom) { CanBottom = true, Group = "Ölçüm", Chip = DockRf, FramedMargin = framed });
             if (_dockLoads != null && _loads != null)
-                _dock.Add(new DockItem("loads", "Zaman çizelgesi", _loads, DockPlace.Bottom) { CanBottom = true, Chip = _dockLoads, FramedMargin = framed });
+                _dock.Add(new DockItem("loads", "Zaman çizelgesi", _loads, DockPlace.Bottom) { CanBottom = true, Group = "Koşu", Chip = _dockLoads, FramedMargin = framed });
             if (_dockSensors != null && _sensorsPanel != null)
-                _dock.Add(new DockItem("sensors", "Sensörler", _sensorsPanel, DockPlace.Bottom) { CanBottom = true, Chip = _dockSensors, FramedMargin = framed });
+                _dock.Add(new DockItem("sensors", "Sensörler", _sensorsPanel, DockPlace.Bottom) { CanBottom = true, Group = "Ölçüm", Chip = _dockSensors, FramedMargin = framed });
             if (_dockHmi != null && _hmiPanel != null)
-                _dock.Add(new DockItem("hmi", "HMI", _hmiPanel, DockPlace.Bottom) { CanBottom = true, Chip = _dockHmi, FramedMargin = framed });
+                _dock.Add(new DockItem("hmi", "HMI", _hmiPanel, DockPlace.Bottom) { CanBottom = true, Group = "Koşu", Chip = _dockHmi, FramedMargin = framed });
             _dock.Shown += key =>
             {
                 if (key == "cables") BuildCableTable();
@@ -50,7 +50,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[guide] The run button, the cables tab, and whether the cables table is on screen.</summary>
         internal FrameworkElement RunButtonElement => RunButton;
 
-        internal FrameworkElement CablesChipElement => DockCables;
+        internal FrameworkElement CablesChipElement => _dock?.ButtonOf("cables") ?? DockCables;
 
         internal bool CablesShowing => DockShowing("cables", DockCables);
 
@@ -69,9 +69,17 @@ namespace RobotWin.Studio.Pages
         /// <summary>The "Panel düzeni" entries for the main window's View menu.</summary>
         public void FillLayoutMenu(ItemsControl menu) => _dock?.FillMenu(menu);
 
-        private void OnLayoutMenu(object sender, RoutedEventArgs e)
+        /// <summary>[b19-yogunluk] What the page shows, in one menu: the game view beside the scene, the overlays, the panels.</summary>
+        private void OnViewMenu(object sender, RoutedEventArgs e)
         {
-            var m = new ContextMenu { PlacementTarget = LayoutButton, Placement = PlacementMode.Bottom };
+            var m = new ContextMenu { PlacementTarget = ViewButton, Placement = PlacementMode.Bottom };
+            var game = new MenuItem { Header = Lang.T("Sahne + Oyun görünümü"), InputGestureText = "G", IsCheckable = true, IsChecked = _studio };
+            game.Click += (_, _) => SetStudio(!_studio);
+            m.Items.Add(game);
+            var overlays = new MenuItem { Header = Lang.T("Kaplamalar…"), InputGestureText = "`" };
+            overlays.Click += (_, _) => ShowOverlayMenu(ViewButton);
+            m.Items.Add(overlays);
+            m.Items.Add(new Separator());
             FillLayoutMenu(m);
             m.IsOpen = true;
         }

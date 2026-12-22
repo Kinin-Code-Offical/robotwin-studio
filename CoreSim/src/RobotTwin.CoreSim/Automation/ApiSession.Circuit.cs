@@ -388,7 +388,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!(J.Get(op, "params") is { } raw)) return;
             if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
-            if (PartLibrary.Default.Find(part.PartId) is { } def)
+            var def = PartLibrary.Default.Find(part.PartId);
+            if (def != null)
                 ApiException.TypoInParams(ps, part.RefDes + " (" + def.Id + ")", def.Parameters.Select(x => x.Key).ToList());   // [api-fields]
             foreach (var kv in ps)
             {
@@ -396,10 +397,10 @@ namespace RobotTwin.CoreSim.Automation
                 else if (kv.Value is JsonValue v && v.TryGetValue(out double d))
                 {
                     if (!double.IsFinite(d)) throw ApiException.BadParam("params." + kv.Key, "must be a finite number");
-                    part.Parameters[kv.Key] = d.ToString("R", CultureInfo.InvariantCulture);
+                    part.Parameters[kv.Key] = PartValue(def, kv.Key, d.ToString("R", CultureInfo.InvariantCulture));
                 }
-                else if (kv.Value is JsonValue b && b.TryGetValue(out bool flag)) part.Parameters[kv.Key] = flag ? "true" : "false";
-                else if (kv.Value is JsonValue s && s.TryGetValue(out string? text)) part.Parameters[kv.Key] = text ?? string.Empty;
+                else if (kv.Value is JsonValue b && b.TryGetValue(out bool flag)) part.Parameters[kv.Key] = PartValue(def, kv.Key, flag ? "true" : "false");
+                else if (kv.Value is JsonValue s && s.TryGetValue(out string? text)) part.Parameters[kv.Key] = PartValue(def, kv.Key, text ?? string.Empty);
                 else throw ApiException.BadParam("params." + kv.Key, "a number, true or false, a text (\"4k7\", \"10u\") or null");
             }
         }

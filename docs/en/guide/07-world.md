@@ -18,14 +18,14 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 
 ## Opening a world
 
-- **New world** (Ctrl+Shift+N): an empty 4 × 3 m workshop.
+- **New world** (Ctrl+Shift+N): an empty workshop on endless ground.
 - **Put this circuit into a new world**: puts your open circuit into a new world as a board.
 - **Open…**: a saved `.rwworld` file.
 - **World templates** (home page or **File → From a world template**):
 
 | Template | Contents |
 | --- | --- |
-| Empty workshop | 4 × 3 m floor, 25 °C |
+| Empty workshop | Endless ground, 25 °C |
 | Two boards connected by cable | A 9 V power board and an LED board on separate PCBs; the LEDs light once two cables connect them |
 | Two-axis servo arm with Arduino | An Uno drives two SG90 servos; the second servo is screwed to the first one's horn |
 | Stepper Z axis with Arduino (lead screw) | An Uno turns a NEMA 17 through an A4988; a T8 lead screw lifts the carriage 40 mm and lowers it with a speed ramp |
@@ -62,10 +62,11 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 ## The parts of the screen
 
 - **Top toolbar** (icons only; their names are in the tooltips):
-  - On the left: the world's or the assembly's icon, undo / redo and three group buttons. **Connect** holds cable (K), joint (B) and mate (H). **Evaluate** holds interference, clearance, hole alignment and the exploded view. **Edit** holds turn by the rotate step, duplicate and delete. Hold a group or right-click it for its other tools.
+  - On the left: the world's or the assembly's icon, undo / redo, the **Connect** group (cable K, joint B, mate H, rope) and the ruler (M). Hold a group or right-click it for its other tools. In an assembly the connect tools, fix, the exploded view and the checks stand in the middle.
   - In the middle: run / pause, step 10 ms, stop and rewind, record and the speed (1× real time).
-  - On the right: scene + game view, camera follow, the overlays and the panel layout.
-- **Overlays over the scene**: **Tools** on the left (select, move, rotate, scale, all, rect; Pivot / Center and Local / World icons), **Grid and snap** along the top (magnet, grid, step, the full window), and the frameless **view cube** in the top right corner. Click one of the cube's faces to look from that side (top, front, right…), or a corner for the isometric view from it. The cube turns with the camera and its faces carry the axis colours (X red, Y green, Z blue); the overlay menu hides it. Frame all (F) is at the right of the top bar.
+  - On the right: the camera, camera follow, frame all and **View** (scene + game, the overlays, where the panels are).
+- **The bar beside the selection:** fit, turn by the rotate step, duplicate, fix, enable, connect and delete; an assembly's has pattern too.
+- **Overlays over the scene**: **Tools** on the left (select, move, rotate, scale; all in one and rect in one button), **Grid and snap** along the top (magnet, step, the full window), and the frameless **view cube** in the top right corner. Click one of the cube's faces to look from that side (top, front, right…), or a corner for the isometric view from it. The cube turns with the camera and its faces carry the axis colours (X red, Y green, Z blue); the overlay menu hides it. Frame all (F) is at the right of the top bar.
 - **Left panel tabs:** **Scene**, **Boards**, **Parts**, **Mechanical**, **Environment**.
 - **Centre:** the 3D view.
 - **Right:** the inspector: the selected object's name, position, physics, cables and joints.
@@ -83,7 +84,7 @@ The palette, the inspector and each bottom tab (events, serial monitor, cables a
 - **Docking:** drag the window by its title over the main window and the **Left**, **Right** and **Bottom** guides appear. Near an edge, the area the panel will take is highlighted; release to dock it there. A window released in the middle stays a window. The **To the left / To the right / To the bottom** buttons at the top of the window dock it without dragging. Closing the window puts the panel back where it last was.
 - **Several panels on one side:** panels docked on the same side stack. Drag the line between them to share the height, and the edge line to set the column width. For example, put the serial monitor under the inspector and the events under the palette, then hide the bottom panel to give the scene more room.
 - **Panel menu:** the **⋯** button in the header, or a right click on the header or tab: **On the left**, **On the right**, **In the bottom pane (tab)**, **In a separate window**, **Move up** / **Move down**, **Hidden**. The palette and the inspector cannot go in the bottom panel.
-- **Panel layout** (the button at the right end of the toolbar) or **View → World panels**: shows and changes where each panel is. Hidden panels come back from here. It also has **Show bottom pane**, **Swap the left and right panels**, **Dock separate windows back** and **Reset layout**.
+- **View** (the button at the right end of the toolbar) or **View → World panels**: shows and changes where each panel is. Hidden panels come back from here. It also has **Show bottom pane**, **Swap the left and right panels**, **Dock separate windows back** and **Reset layout**.
 
 The layout is kept, including the position and size of each panel window, and comes back the next time you start the program. In the Scene + Game view (G) with **Panels** off, the side columns and the bottom panel are hidden; panels in their own windows stay open.
 
@@ -100,6 +101,28 @@ The **Camera** button over the view (the picture icon):
 - **Save view…** keeps the camera's place (the point it looks at, its distance, turn and tilt) under a name with the world; the saved views are listed in the menu, a click takes the camera back there, and **Delete a saved view** removes one. Every picture and video can be taken from the same framing.
 
 A recorded run's slow-motion film, GIF or frames are in the render window (**Analysis**).
+
+### Following with the camera
+
+The follow button at the top right (Shift+F) ties the camera to the selected part while the world runs, or to the first moving part when nothing is selected. Hold the button down or right-click it to choose how:
+
+| Way | What it does |
+| --- | --- |
+| **Follow alongside** | Goes with the part, its direction unchanged |
+| **Follow from behind** | Turns with the way the part goes; stays behind a vehicle that backs up |
+| **Watch from here** | Stands where it is and looks at the part |
+
+At a steady speed the camera has no lag, and knocks and rattle do not shake the picture. Orbiting, panning and zooming work while it follows. **Save view…** keeps the following too: going back to that view follows the same part again.
+
+### The ground
+
+The ground's grid runs to the horizon; farther away the fine lines fade and those ten times as far apart remain. The **Environment › Ground** row of the scene tree opens its settings:
+
+- **Limited:** ground with a width and a depth. Its material, and what the sensors see of it, end at its edge; walls can stand round it.
+- **Endless:** ground everywhere, for vehicles that go far; it has no walls.
+- **Material:** grid, concrete, asphalt, wood, tile, carpet, grass, sand, ice, steel or rubber. It also decides how parts slide on it.
+
+Endless ground can also be added from the right-click menu (**Create › Ground › Endless ground**) or the add search (Shift+A). New worlds start on endless ground. In a world with a terrain the ground is the terrain, and the texture at its edge goes on to the horizon.
 
 ## Step by step: your first world
 
@@ -1120,7 +1143,7 @@ The box left of the object's name in the inspector is the **active** switch (Alt
 
 ## Overlays
 
-The overlay button at the scene's top right, or the key left of 1, lists the scene view's overlays: **Hint line**, **Handle**, **Technical highlight**, **Vapour density** (the liquids' clear vapour in the air, each in its own colour, with a legend; mist shows with it off too), **Sensor overlays** (distance sensors' beams, cameras' and lidars' fields of view) and **Grid**. Each switches on and off on its own; **Hide all** gives a clean view. The choices are kept.
+**View** → **Overlays…** on the toolbar, or the key left of 1, lists the scene view's overlays: **Hint line**, **Handle**, **Technical highlight**, **Vapour density** (the liquids' clear vapour in the air, each in its own colour, with a legend; mist shows with it off too), **Sensor overlays** (distance sensors' beams, cameras' and lidars' fields of view) and **Grid**. Each switches on and off on its own; **Hide all** gives a clean view. The choices are kept.
 
 **Selection filter:** the funnel button at the bottom of the tool strip on the left sets what a click may pick: **Mechanical** (bodies, models, chassis), **Electronics** (boards, parts), **Sensors**, **Cables**. A click on a filtered-out object picks what lies behind it, so in a crowded robot you can reach a sensor past its cables or chassis. The button stays lit while it filters and your choice is kept; **All** clears it.
 
@@ -1128,15 +1151,16 @@ The overlay button at the scene's top right, or the key left of 1, lists the sce
 
 Over the scene view stand **overlay panels**:
 
-- **Tools:** the Q W E R Y T handles, Pivot / Center and Local / World.
-- **Grid and snap:** snap (magnet), show the grid, the move step and the full window.
+- **Tools:** the Q W E R handles; Y and T in one button.
+- **Grid and snap:** snap (magnet), the move step and the full window.
 
 Drag a panel by its **≡** handle; while you drag, blue drop zones show along the view's edges and in its corners. Let go on a zone and the panel settles there: a row along the top or bottom edge, a column down either side. In a corner, or off the zones, it keeps its own layout; off the zones it floats. Right-click the handle to pick its layout: **Panel** (with its label), **Horizontal** or **Vertical**; on an edge a panel can only be collapsed or expanded. **Collapse** folds the panel to its icon and a ▾, which opens its content; **Hide** puts it away. The **Panels** part of the overlay menu shows or hides each one. Under **Presets**, save the current arrangement under a name, click a name to go back to it, or delete it with ×; **Default layout** brings the first arrangement back. The arrangement is kept in the settings. A double click on the handle, or right-click ▸ **Move to its own window**, takes a panel out into a small window; a double click again or **Put back** docks it. Panels on the same edge stand side by side. At first the tools stand down the left and the grid along the top, none of them with a title.
 
 ## Grid and snap
 
-The grid button in the toolbar opens the **Grid and snap** window:
+The button at the end of the grid and snap strip opens the **Grid and axes** window:
 
+- **Handle position** (Pivot / Centre) and **Handle axes** (Local / World): where the handles stand and which axes they take.
 - **Snap to grid**: move, rotate and size drags snap to the steps. Off, every drag is free; on, holding Alt frees that drag.
 - **Show grid** and **Opacity**: the lines on the floor. Thin lines are drawn at the move step, thick ones every ten steps (with very small steps the lines double so they do not crowd). **Plane**: XY is the floor's grid only; with XZ or YZ an upright, see-through grid through the grid's position is drawn as well.
 - **Steps**: **Move** (in the chosen length unit; mm, cm, in, mil can be typed), **Rotate** (degrees; the rotate handle and Ctrl+E turn by it), **Size** (the scale handle; 0 uses the move step). Turn **Same step for X, Y and Z** off and Y and Z take their own move steps; drags and the handle snap to each axis' own step, and the floor lines follow.
@@ -1153,7 +1177,7 @@ The **Scene** tab shows everything in the world as a tree of what is attached to
 
 **Reparenting by dragging:** dragging a row in the scene tree onto another row fixes it to that object where it stands (a fixed joint); the row it can go under lights up during the drag. Dropping it on empty room in the tree removes the fixed joint and the part stands free. Parts mounted on a servo horn, a shaft or a hinge are not moved by dragging so their mechanics stay (change those with the Connect tool); a part cannot go under itself or under something that rides on it. Each drop is one undo step.
 
-**Patterns:** **Pattern…** (right-click in the scene tree, or at the foot of the inspector) lays copies of the selected parts (with what is mounted on them) in a **Linear** row (count and X · Y · Z step, mm) or a **Circular** ring round an axis (X, Y, Z) and a centre (mm). The count includes the original; 360° is shared equally among the copies, a smaller angle puts the last one at its end. The centre starts at the object the part is mounted on (the middle of a plate). With **Fix the copies where the original is fixed** on, the copies of a part screwed to a plate are screwed to the plate the same way. One undo step; the copies come out selected.
+**Patterns:** **Pattern…** (right-click in the scene tree, the bar beside the selection in an assembly, or at the foot of the inspector) lays copies of the selected parts (with what is mounted on them) in a **Linear** row (count and X · Y · Z step, mm) or a **Circular** ring round an axis (X, Y, Z) and a centre (mm). The count includes the original; 360° is shared equally among the copies, a smaller angle puts the last one at its end. The centre starts at the object the part is mounted on (the middle of a plate). With **Fix the copies where the original is fixed** on, the copies of a part screwed to a plate are screwed to the plate the same way. One undo step; the copies come out selected.
 
 **Searching the scene:** what is typed in the box above the **Scene** tab lists, flat, the objects with it in their name, part, kind or tag. A search starting with `t:` looks only at tags (`t:obstacle`), one starting with `l:` only at layers. Changing tabs clears the search.
 
@@ -1440,7 +1464,7 @@ A right click on a row of the **Scene** tab: **Cut**, **Copy**, **Paste**, **Pas
 
 ### Move, rotate and scale handles
 
-The handles on the selected part work; pick them with the five toolbar buttons or W, E, R, Y, T, and Q puts them away. They are the same in Assembly and World.
+The handles on the selected part work; pick them on the tool strip or with W, E, R, Y, T (Y and T share a button), and Q puts them away. They are the same in Assembly and World.
 
 - **Move (W):** an arrow moves along its axis, the coloured squares in the plane of two axes (the square sits in the quarter facing the camera), the middle square in the screen plane.
 - **Rotate (E):** the red, green and blue rings turn about X, Y and Z (the half of a ring facing the camera shows); the outer white ring turns about the view axis and the inside of the rings turns freely. While dragging, the angle turned shows as a yellow slice and its value under the view.
@@ -1450,7 +1474,7 @@ The handles on the selected part work; pick them with the five toolbar buttons o
 - **Vertex snapping (V):** hold V while dragging a part freely or by the move handle's middle: the part's corner nearest the cursor is held, and when the cursor comes near another part's corner the two corners meet exactly (a part's corners are those of its shape's box in its own axes), so boxes, boards and parts line up edge to edge. With no corner near, the held corner rides on the surface under the cursor (vertex to surface). While V is held the handles stand on the selected part's corner nearest the cursor (pivot to vertex): the move handle carries that corner, the rotate and scale handles turn and size about it; let V go and the handles are back on the part's own pivot.
 - **Surface snapping (Ctrl+Shift):** hold Ctrl+Shift while dragging a part freely or by the move handle's middle: the part's base lands on the surface under the cursor (another part's, the terrain's or the floor's), leaving the part itself and what is mounted on it out.
 - **Turn towards a surface (Ctrl+Shift+click, with the rotate handle):** with the rotate handle on (E), Ctrl+Shift+click any surface: the selected part turns so its own +X, the way a camera or a distance sensor looks, points at that spot, without rolling over; what is mounted on it turns along.
-- **Pivot / Centre:** the handles sit on the part's pivot or in the middle of its shape. **Local / World:** their axes are the part's own or the world's (scale is always local).
+- **Pivot / Centre** (in the **Grid and axes** window): the handles sit on the part's pivot or in the middle of its shape. **Local / World:** their axes are the part's own or the world's (scale is always local).
 
 **Terrain mode.** The view's tools rail starts with two modes: **Object** (select, move, rotate …) and **Terrain**. In Terrain its tools are the ground's: raise, lower, smooth, flatten, set height, noise, erode, terrace, pinch, smudge, ramp, stamp, paint and road (keys 1–0, U, I, O and Y). The wide panel on the right is then the chosen tool's: its brush (size, strength, hardness; dragged or typed; its shape a circle, a square, a rock or a blotch, turned with Q / E), what the tool takes (a target height, a stamp, the surface layer by its texture), the history and the ground's size. Picking an object goes back to Object mode. Terrain objects such as stones, trees and cones are in the palette's Environment tab.
 

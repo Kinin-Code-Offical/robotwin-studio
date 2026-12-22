@@ -36,6 +36,8 @@ namespace RobotWin.Studio
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            Activated += (_, _) => Simulation.RunPriority.InFront = true;
+            Deactivated += (_, _) => Simulation.RunPriority.InFront = false;
             // [fmu-ayri] The app is its own FMU host: an FMU runs in a copy of it started with --fmu-sandbox, which serves it over
             // its standard streams as RobotWin.Headless does, and exits; no window, no profile, nothing else loaded
             if (e.Args.Contains("--fmu-sandbox") || e.Args.Contains("--script-sandbox"))
@@ -598,7 +600,8 @@ namespace RobotWin.Studio
 
                 if (gif && phase == 2 && page == "world") window.SnapshotAdvance(0);   // [gif] a frame's settings (…:clean) drawn before the first frame
                 int extra = wait != null ? (int)(double.Parse(wait, CultureInfo.InvariantCulture) / 0.4) : 0;
-                if (phase < 4 + extra) return;
+                if (phase == 4 + extra && SnapshotPress is { } pressed) PressForSnapshot(window, pressed);
+                if (phase < 4 + extra + (SnapshotPress != null ? 2 : 0)) return;
                 if (gif && gifFrames.Count < gifCount)
                 {
                     if (page == "world") window.SnapshotAdvance(gifFrames.Count > 0 ? gifStep : 0);   // the world goes on between frames (the first: as it stands)
@@ -698,6 +701,8 @@ namespace RobotWin.Studio
                     string size = $"{window.ActualWidth:0}x{window.ActualHeight:0}";
                     if (window.Content is Visual content)
                         lines.AddRange(Shell.LayoutAudit.Find(content).Select(f => Shell.LayoutAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty), size)));
+                    if (window.PageHost.Content is DependencyObject onPage && Shell.ButtonCount.Of(onPage) is { Count: > 0 } buttons)
+                        lines.Add($"{page}\t{size}\tdüğme sayısı\t{buttons.Count}\t{string.Join(" | ", buttons)}\t");
                     File.AppendAllLines(layoutPath, lines.Distinct());
                 }
 
@@ -746,9 +751,33 @@ namespace RobotWin.Studio
         /// <summary>Popups the snapshot should draw over the page (each registers itself while open).</summary>
         public static readonly System.Collections.Generic.List<System.Windows.Controls.Primitives.Popup> SnapshotPopups = new System.Collections.Generic.List<System.Windows.Controls.Primitives.Popup>();
 
+        private static string? SnapshotPress => Environment.GetCommandLineArgs().SkipWhile(a => a != "--press").Skip(1).FirstOrDefault();
+
+        /// <summary>--press NAME: the button of that name on the page shown is pressed before the picture, so a menu or a window it opens is in it.</summary>
+        private static void PressForSnapshot(DependencyObject from, string name)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
+            {
+                var child = VisualTreeHelper.GetChild(from, i);
+                if (child is System.Windows.Controls.Primitives.ButtonBase { IsVisible: true } b && b.Name == name)
+                {
+                    b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, b));
+                    return;
+                }
+
+                PressForSnapshot(child, name);
+            }
+        }
+
+        /// <summary>The popups open now, menus among them: each is a window of its own whose root's logical parent is the popup.</summary>
+        private static System.Collections.Generic.IEnumerable<System.Windows.Controls.Primitives.Popup> OpenPopups() =>
+            PresentationSource.CurrentSources.OfType<PresentationSource>().Select(s => s.RootVisual).OfType<FrameworkElement>()
+                .Select(r => LogicalTreeHelper.GetParent(r)).OfType<System.Windows.Controls.Primitives.Popup>().Where(p => p.IsOpen && p.Child is FrameworkElement { IsVisible: true });
+
         private static BitmapSource WithPopups(RenderTargetBitmap page, FrameworkElement root, DpiScale dpi)
         {
             var open = SnapshotPopups.Where(p => p.IsOpen && p.Child is FrameworkElement { IsVisible: true }).ToList();
+            if (SnapshotPress != null) open.AddRange(OpenPopups().Where(p => !open.Contains(p)));
             // The window's adorner layer (the guide's outline, drag marks) sits above the page, outside what was rendered.
             var adorners = System.Windows.Documents.AdornerLayer.GetAdornerLayer(root);
             bool adorned = adorners != null && VisualTreeHelper.GetChildrenCount(adorners) > 0;
@@ -756,6 +785,8 @@ namespace RobotWin.Studio
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {
+                // drawn in the page's own units, brought to the picture's: with an interface scale other than 100 % the picture was cut or had an empty edge
+                dc.PushTransform(new ScaleTransform(page.Width / root.ActualWidth, page.Height / root.ActualHeight));
                 dc.DrawImage(page, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
                 if (adorned)
                 {
@@ -771,13 +802,16 @@ namespace RobotWin.Studio
                     // Where the popup asked to be (relative to its target): the snapshot window is off screen, so Windows
                     // moves the real popup onto a monitor and its screen position says nothing.
                     var at = p.PlacementTarget is UIElement target
-                        ? target.TranslatePoint(new Point(p.HorizontalOffset, p.VerticalOffset), root)
+                        ? target.TranslatePoint(new Point(p.HorizontalOffset, p.VerticalOffset + (p.Placement == System.Windows.Controls.Primitives.PlacementMode.Bottom ? target.RenderSize.Height : 0)), root)
                         : new Point(p.HorizontalOffset, p.VerticalOffset);
+                    if (SnapshotPress != null) at.X = Math.Max(0, Math.Min(at.X, root.ActualWidth - child.ActualWidth));
                     var pic = new RenderTargetBitmap(Math.Max(1, (int)(child.ActualWidth * dpi.DpiScaleX)), Math.Max(1, (int)(child.ActualHeight * dpi.DpiScaleY)),
                         96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
                     pic.Render(child);
                     dc.DrawImage(pic, new Rect(at.X, at.Y, child.ActualWidth, child.ActualHeight));
                 }
+
+                dc.Pop();
             }
 
             var all = new RenderTargetBitmap(page.PixelWidth, page.PixelHeight, page.DpiX, page.DpiY, PixelFormats.Pbgra32);
@@ -800,6 +834,7 @@ namespace RobotWin.Studio
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             window.Show();
+            Simulation.RunPriority.InFront = true;   // as in use: this window is off the screen
             Perf.Start();
             // [surus-olcum] ROBOTWIN_BENCH_DRIVE=1: the world's controllers driven through a cycle of eight simulated seconds (full
             // throttle, half throttle turning right, then left, then let go), so the running figures are a drive's, not a parked car's

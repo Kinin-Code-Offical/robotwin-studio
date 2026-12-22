@@ -16,9 +16,9 @@ namespace RobotWin.Studio.Pages
         private bool _sectionSync;
         private bool _sectionInput;
 
-        private void OnSection(object sender, RoutedEventArgs e)
+        private void SetSection(bool on)
         {
-            if (SectionToggle.IsChecked == true) ShowSection(_vp.Section?.Axis ?? SectionAxis.X, null);
+            if (on) ShowSection(_vp.Section?.Axis ?? SectionAxis.X, null);
             else CloseSection();
         }
 
@@ -37,7 +37,6 @@ namespace RobotWin.Studio.Pages
             _sectionSync = true;
             try
             {
-                SectionToggle.IsChecked = true;
                 SectionBar.Visibility = Visibility.Visible;
                 SectionX.IsChecked = axis == SectionAxis.X;
                 SectionY.IsChecked = axis == SectionAxis.Y;
@@ -56,6 +55,7 @@ namespace RobotWin.Studio.Pages
             bool cameraBehind = (_vp.Cam.Position - plane.Point).Dot(plane.AxisVector) < 0;
             plane.Flip = cameraBehind ^ (SectionFlip.IsChecked == true);
             _vp.Section = plane;
+            SyncBars();
             UpdateSection();
         }
 
@@ -69,7 +69,7 @@ namespace RobotWin.Studio.Pages
         private void CloseSection()
         {
             _vp.Section = null;
-            SectionToggle.IsChecked = false;
+            SyncBars();
             SectionBar.Visibility = Visibility.Collapsed;
             _vp.Rebuild();
         }

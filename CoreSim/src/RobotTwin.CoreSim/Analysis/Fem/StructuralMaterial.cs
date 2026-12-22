@@ -341,26 +341,30 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[kirik-yuzey] The library's name of a material, a project's own by what it is based on.</summary>
         internal static string KeyOf(string? name) => Key(UserMaterials.BaseOf(name));
 
-        private static string Key(string? name) =>
-            (name ?? "PLA").Trim().ToUpperInvariant() switch
+        // [malzeme-adi] by its letters (Materials.Letters), so every table takes the same spellings
+        private static string Key(string? name) => name == null
+            ? "PLA"
+            : Mechanics.Materials.Letters(name) switch
             {
-                "ALUMINYUM" or "ALÜMINYUM" or "ALUMINIUM" or "ALUMINUM" => "ALÜMİNYUM",
-                "CELIK" or "ÇELIK" or "STEEL" => "ÇELİK",
-                "AHSAP" or "WOOD" => "AHŞAP",
-                "KAUCUK" or "RUBBER" => "KAUÇUK",
-                "COPPER" => "BAKIR",
-                "ACETAL" or "ASETAL" or "DELRIN" => "POM",
-                "PIRINÇ" or "PIRINC" or "BRASS" => "PİRİNÇ",
-                "INVAR" => "İNVAR",
-                "ÇINKO" or "CINKO" or "ZINC" or "ZAMAK" => "ÇİNKO",
-                "CARBON" => "KARBON",
-                "POLIPROPILEN" or "POLİPROPİLEN" or "POLYPROPYLENE" => "PP",   // [canli-mentese]
-                "KURSUN" or "LEAD" => "KURŞUN",
-                "AKRILIK" or "ACRYLIC" or "PMMA" => "AKRİLİK",   // [shared] the contact table's names too
-                "GLASS" => "CAM",
-                "PAPER" or "CARDBOARD" or "KAĞIT" or "KAGIT" => "KARTON",
-                "PLYWOOD" => "KONTRPLAK",
-                var k => k
+                "aluminyum" or "alüminyum" or "aluminium" or "aluminum" => "ALÜMİNYUM",
+                "çelik" or "celik" or "steel" => "ÇELİK",
+                "ahşap" or "ahsap" or "wood" => "AHŞAP",
+                "kauçuk" or "kaucuk" or "rubber" => "KAUÇUK",
+                "bakir" or "copper" => "BAKIR",
+                "acetal" or "asetal" or "delrin" => "POM",
+                "pirinç" or "pirinc" or "brass" => "PİRİNÇ",
+                "invar" => "İNVAR",
+                "çinko" or "cinko" or "zinc" or "zamak" => "ÇİNKO",
+                "karbon" or "carbon" or "carbon fibre" or "carbon fiber" => "KARBON",
+                "polipropilen" or "polypropylene" => "PP",   // [canli-mentese]
+                "kurşun" or "kursun" or "lead" => "KURŞUN",
+                "akrilik" or "acrylic" or "pmma" => "AKRİLİK",   // [shared] the contact table's names too
+                "cam" or "glass" => "CAM",
+                "karton" or "paper" or "cardboard" or "kağit" or "kagit" => "KARTON",
+                "kontrplak" or "plywood" => "KONTRPLAK",
+                "naylon" or "nylon" => "NAYLON",
+                "pcb" => "FR4",
+                var k => k.ToUpperInvariant()
             };
 
         public static IEnumerable<string> Names => Table.Keys;

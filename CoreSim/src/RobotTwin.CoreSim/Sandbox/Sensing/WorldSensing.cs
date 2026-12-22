@@ -386,7 +386,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private (double Distance, double Reflectance) RoomAndFloor(Vec3 origin, Vec3 dir, double max, double best, double refl)
         {
             var env = _world.Environment;
-            if (env.Walls)
+            if (env.HasWalls)
             {
                 foreach (var (min, mx) in RoomWalls(env))
                 {

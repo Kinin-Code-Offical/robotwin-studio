@@ -13,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Branding;
 using RobotWin.Studio.Pages;
@@ -138,6 +139,26 @@ namespace RobotWin.Studio
                 }, keys) { Context = "schematic", Keywords = c == RobotWin.Studio.Editor.SchematicCommand.Erc ? "çalıştır denetle kontrol hata run check" : string.Empty };
             }
 
+            // [secim-cubugu] what left the sheet's toolbar: in the palette, by name
+            foreach (var (title, key, keywords, act) in new (string, string?, string, Action)[]
+            {
+                ("Seçimi döndür", "R", "rotate döndür çevir", () => _schematic.Canvas.RotateSelection()),
+                ("Seçimi aynala", "X", "mirror ayna", () => _schematic.Canvas.MirrorSelection()),
+                ("Seçimi çoğalt", "Ctrl+D", "duplicate kopya", () => _schematic.Canvas.DuplicateSelection()),
+                ("Seçimi sil", "Del", "delete kaldır", () => _schematic.Canvas.DeleteSelection()),
+                ("Şemayı sığdır", "F", "fit zoom ekran", () => _schematic.Canvas.FitToContent()),
+                ("Multimetre uçlarını tak", null, "multimeter probe lead ölçü", () => _schematic.PlaceLeads()),
+                ("Seçime sığdır", null, "fit selection zoom yakınlaştır", () => _schematic.Canvas.FitSelection()),
+            })
+            {
+                var run = act;
+                yield return new PaletteCommand("Devre şeması", title, () =>
+                {
+                    Navigate("schematic");
+                    run();
+                }, key) { Context = "schematic", Keywords = keywords };
+            }
+
             // [palette] what the user means more than where a menu keeps it: cross-probing, checks, measuring
             yield return new PaletteCommand("Devre şeması", "Seçili parçayı PCB'de göster", () =>
             {
@@ -173,6 +194,16 @@ namespace RobotWin.Studio
                 ("Seçili parçaları öbür yüze çevir", "F", "flip alt üst yüz side", () => _pcb.Canvas.FlipSelection()),
                 ("Seçili çizimleri aynala", null, "mirror ayna", () => _pcb.Canvas.MirrorSelection()),
                 ("Seçimi kilitle / kilidi aç", "L", "lock kilit sabitle", () => _pcb.Canvas.ToggleLock()),
+                ("Seçimi çoğalt", "Ctrl+D", "duplicate kopya", () => _pcb.Canvas.Duplicate()),
+                ("Parçaları otomatik yerleştir", null, "place yerleşim auto", () => _pcb.RunAuto("Place")),
+                ("Otomatik rota", null, "route yol çiz autoroute", () => _pcb.RunAuto("Route")),
+                ("Dolguları doldur", "B", "zone fill bakır alan", () => _pcb.RunAuto("Fill")),
+                ("Damla", null, "teardrop", () => _pcb.RunAuto("Teardrop")),
+                ("Kart ayarları", null, "board setup kural sınıf katman", () => _pcb.OpenBoardSetup()),
+                ("Izgarayı göster / gizle", null, "grid", () => _pcb.ToggleGrid()),
+                ("Çizgileri 45°'ye kısıtla / serbest bırak", null, "angle 45 açı", () => _pcb.Toggle45()),
+                ("Kartı sığdır", "Home", "fit zoom ekran", () => _pcb.Canvas.Fit()),
+                ("Seçime sığdır", null, "fit selection zoom yakınlaştır", () => _pcb.Canvas.FitSelection()),
                 ("Kartta bul", "Ctrl+F", "find ara parça değer hat yazı", () => _pcb.FindOnBoard()),
                 ("Footprint düzenleyici", null, "footprint ayak izi ped düzenle editor", () => _pcb.OpenFootprintEditor()),
                 ("Kartı modül parça yap", null, "module modül kütüphane parça", () => _pcb.SaveAsModule()),
@@ -213,6 +244,51 @@ namespace RobotWin.Studio
                 Navigate("world");
                 _world.OpenExplode();
             }) { Context = "world", Keywords = "exploded view patlat ayır montaj sırası explode animation", Ready = () => W.ActiveWorld?.Objects.Count > 1 };
+            // [b19-yogunluk] the part page's grouped commands
+            foreach (var (title, key, keywords, act) in new (string, string?, string, Action)[]
+            {
+                ("Birleşim", null, "union boolean birleştir", () => _model.Combine(BooleanOp.Union)),
+                ("Fark", null, "difference subtract boolean kes çıkar", () => _model.Combine(BooleanOp.Difference)),
+                ("Kesişim", null, "intersect boolean ortak", () => _model.Combine(BooleanOp.Intersection)),
+                ("Kesit görünümü", null, "section cut kesit", () => _model.Inspect("Section")),
+                ("Analiz", null, "analysis draft curvature symmetry eğrilik simetri", () => _model.Inspect("Analysis")),
+                ("Statik analiz", null, "static study fem stress gerilme", () => _model.Inspect("Study")),
+                ("Katı görünüm", "Z", "solid shading", () => _model.Shade(Modeling.ShadingMode.Solid)),
+                ("Tel kafes", "Shift+Z", "wireframe", () => _model.Shade(Modeling.ShadingMode.Wireframe)),
+                ("X-ray (saydam)", "Alt+Z", "transparent see-through", () => _model.Shade(Modeling.ShadingMode.XRay)),
+                ("Kenarlar", null, "edges tel kafes", () => _model.ToggleEdges()),
+                ("İçe aktar…", null, "import stl obj step ply", () => _model.Import()),
+                ("Dışa aktar…", null, "export stl obj step ply 3mf", () => _model.Export()),
+            })
+            {
+                var run = act;
+                yield return new PaletteCommand("Parça", title, () =>
+                {
+                    Navigate("model");
+                    run();
+                }, key) { Context = "model", Keywords = keywords };
+            }
+
+            // [b19-yogunluk] what left the world's and the assembly's bars: in the palette, by name
+            foreach (var (title, key, keywords, act) in new (string, string?, string, Action)[]
+            {
+                ("Kütle ve ağırlık merkezi", null, "mass centre kütle merkezi", () => _world.ToggleMass()),
+                ("Döndürme adımı kadar çevir", "Ctrl+E", "rotate step döndür", () => _world.RotateByStep()),
+                ("Tutamaç: pivotta / şeklin ortasında", null, "handle pivot center merkez", () => _world.SetHandleCentre(!_world.HandleCentre)),
+                ("Tutamaç: parçanın eksenleri / dünyanınki", null, "handle axes local world yerel eksen", () => _world.SetHandleLocal(!_world.HandleLocal)),
+                ("Sahne + Oyun görünümü", "G", "game view split oyun", () => _world.ToggleStudio()),
+                ("Kaplamalar", "`", "overlays göster gizle ipucu küp", () => _world.OpenOverlays()),
+                ("Kamera takibi", "Shift+F", "follow camera takip", () => _world.ToggleFollow()),
+            })
+            {
+                var run = act;
+                yield return new PaletteCommand("Dünya", title, () =>
+                {
+                    Navigate("world");
+                    run();
+                }, key) { Context = "world", Keywords = keywords, Ready = () => W.ActiveWorld != null };
+            }
+
             yield return new PaletteCommand("Dünya", "Montaj ilişkilerini denetle", () =>
             {
                 Navigate("world");

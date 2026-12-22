@@ -85,6 +85,23 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AKeptCameraTurnsWithItsObject()
+        {
+            // [kamera-takip] a box spun about the vertical: the camera behind it goes round with it, one without "turn" does not
+            using var s = Cube(0.05);
+            Ok(s, "camera.add", "{\"name\":\"Arka\",\"follow\":\"Kutu\",\"offset\":[-1,0,0.2],\"turn\":true}");
+            Ok(s, "camera.add", "{\"name\":\"Yan\",\"follow\":\"Kutu\",\"offset\":[-1,0,0.2]}");
+            Ok(s, "object.set_pose", "{\"id\":\"Kutu\",\"position\":[0.3,0,0.05],\"rpy_deg\":[0,0,90]}");
+            var turned = (JsonArray)Ok(s, "camera.list");
+            Assert.True((bool)turned[0]!["turn"]!);
+            Assert.Null(turned[1]!["turn"]);
+            Assert.Equal(0.3, (double)turned[0]!["eye"]![0]!, 3);   // behind it: from +X round to +Y, the camera at −Y
+            Assert.Equal(-1, (double)turned[0]!["eye"]![1]!, 3);
+            Assert.Equal(-0.7, (double)turned[1]!["eye"]![0]!, 3);
+            Assert.Equal("turn", (string)Send(s, "camera.add", "{\"name\":\"X\",\"target\":[0,0,0],\"view\":\"top\",\"turn\":true}")["error"]!["data"]!["param"]!);
+        }
+
+        [Fact]
         public void AKeptCameraFollowsItsObject()
         {
             using var s = Cube(0.5);

@@ -33,7 +33,6 @@ namespace RobotWin.Studio.Pages
         private WrapPanel? _sensorCards;
         private readonly Dictionary<string, SensorCard> _cards = new Dictionary<string, SensorCard>(StringComparer.OrdinalIgnoreCase);
         private DateTime _lastSensorPanel = DateTime.MinValue;
-        private ToggleButton? _studioToggle;
         private GameView? _game;
         private Grid? _viewHost;
         private Grid? _viewContent;
@@ -406,18 +405,6 @@ namespace RobotWin.Studio.Pages
             Grid.SetColumn(_game, 2);
             _viewContent.Children.Add(_game);
             BuildStudioBar();
-
-            // Toolbar toggle next to "follow".
-            if (FollowToggle.Parent is Panel right)
-            {
-                _studioToggle = new ToggleButton
-                {
-                    Style = (Style)FindResource("Toggle.Tool"), ToolTip = "Sahne + Oyun görünümü (G)",
-                    Content = new Theme.Icon { Data = (Geometry)FindResource("I.Split"), Size = 16 }
-                };
-                _studioToggle.Click += (_, _) => SetStudio(_studioToggle.IsChecked == true);
-                right.Children.Insert(right.Children.IndexOf(FollowToggle), _studioToggle);
-            }
         }
 
         private void BuildStudioBar()
@@ -470,7 +457,6 @@ namespace RobotWin.Studio.Pages
         {
             if (_viewContent == null || _game == null || on == _studio) return;
             _studio = on;
-            if (_studioToggle != null) _studioToggle.IsChecked = on;
             _studioBar!.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             if (on) _game.RefreshSources();
             ApplyStudioLayout();
@@ -800,6 +786,18 @@ namespace RobotWin.Studio.Pages
             }
 
             if (_snapshotModes.Contains("top")) Scene.FrameFloor();
+            // [sonsuz-taban] "…:zemin=beton:sonsuz": this picture's floor (nothing is saved); "…:goz=yaw,pitch,distance[,x,y,z]":
+            // where the view looks from (rad, rad, m) and at (m)
+            if (World is { } floored && _snapshotModes.FirstOrDefault(m => m.StartsWith("zemin=", StringComparison.Ordinal)) is { } material)
+                floored.Environment.FloorMaterial = material.Substring(6);
+            if (World is { } open && _snapshotModes.Contains("sonsuz")) open.Environment.Endless = true;
+            if (World is { } bounded && _snapshotModes.Contains("sinirli")) bounded.Environment.Endless = false;
+            if (_snapshotModes.Any(m => m is "sonsuz" or "sinirli" || m.StartsWith("zemin=", StringComparison.Ordinal))) Scene.RefreshGrid();
+            if (_snapshotModes.FirstOrDefault(m => m.StartsWith("goz=", StringComparison.Ordinal)) is { } eye)
+            {
+                var v = eye.Substring(4).Split(',').Select(n => double.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                Scene.ViewAt(v[0], v[1], v[2], v.Length > 5 ? new System.Windows.Media.Media3D.Point3D(v[3], v[4], v[5]) : Scene.ViewTarget);
+            }
             if (_snapshotModes.Contains("close") && World?.Objects.FirstOrDefault(o => SensingParts.IsLineSensor(o.PartId)) is { } ls) Scene.LookLow(ls.Id);
             if (_snapshotModes.Contains("ortam"))
             {
@@ -847,6 +845,7 @@ namespace RobotWin.Studio.Pages
 
             // [isik] "…:gunes": the sun's row picked (its card, its arrow and the handle it is dragged by)
             if (_snapshotModes.Contains("gunes") && World != null) PickEnvironment("light");
+            if (_snapshotModes.Contains("taban") && World != null) PickEnvironment("floor");   // [sonsuz-taban]
 
             // [parca-gorsel] "…:mekanik" / "…:parcalar": the palette's Mekanik or Parçalar tab, its pictures drawn
             if (_snapshotModes.Contains("mekanik") || _snapshotModes.Contains("parcalar"))
@@ -862,10 +861,9 @@ namespace RobotWin.Studio.Pages
                 OnDockTab(this, new RoutedEventArgs());
             }
 
-            if (_snapshotModes.Contains("follow"))
-            {
-                Scene.Follow = true;
-            }
+            if (_snapshotModes.Contains("arkadan")) Scene.FollowMode = FollowMode.Behind;   // [kamera-takip]
+            if (_snapshotModes.Contains("izle")) Scene.FollowMode = FollowMode.Look;
+            if (_snapshotModes.Contains("follow") || Scene.FollowMode != FollowMode.Place) SetFollow(true);
 
             // [technical] the docs picture of the technical highlight: the object on the first hinge selected; a hinge
             // without limits gets ±45° in this run only (nothing is saved) so its range shows

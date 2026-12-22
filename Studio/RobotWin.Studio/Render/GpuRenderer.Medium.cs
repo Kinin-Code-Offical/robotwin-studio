@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Render
             return t;
         }
 
-        private void DrawMedia(Target target, List<Medium> media, Camera camera)
+        private void DrawMedia(Target target, List<Medium> media, Camera camera, System.Windows.Media.Media3D.Vector3D origin)
         {
             var shown = media.Where(m => m.Now != null || m.Before != null).ToList();
             if (shown.Count == 0 || target.DepthView == null) return;
@@ -138,11 +138,11 @@ namespace RobotWin.Studio.Render
             _ctx.PSSetSampler(5, _eddyWrap!);
             _ctx.PSSetShaderResource(19, _eddyView!);
             _ctx.PSSetConstantBuffer(4, _mediumCb!);
-            static Vector3 V(RobotTwin.CoreSim.Mechanics.Vec3 v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);
+            Vector3 V(RobotTwin.CoreSim.Mechanics.Vec3 v) => new Vector3((float)(v.X - origin.X), (float)(v.Y - origin.Y), (float)(v.Z - origin.Z));
             float Away(Medium m)
             {
                 var v = (m.Now ?? m.Before)!.Volume;
-                return (V(v.Min + v.Max) / 2 - camera.Position).LengthSquared();
+                return ((V(v.Min) + V(v.Max)) / 2 - camera.Position).LengthSquared();
             }
 
             foreach (var m in shown.OrderByDescending(Away))

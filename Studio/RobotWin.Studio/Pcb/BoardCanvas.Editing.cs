@@ -1659,7 +1659,7 @@ namespace RobotWin.Studio.Pcb
             return m;
         }
 
-        private void ShowContextMenu(double x, double y)
+        private void ShowContextMenu(double x, double y, UIElement? from = null)
         {
             var board = Board;
             if (board == null) return;
@@ -1702,8 +1702,9 @@ namespace RobotWin.Studio.Pcb
             }
 
             var hit = HitAny(x, y);
+            if (from != null) hit = _selected;   // [secim-cubugu] from the selection's bar: for what is picked
             if (hit != null && !_sel.Contains(hit)) Select(hit);
-            if (hit == null && _sel.Count > 0 && !_sel.Any(o => o is BoardComponent c && Contains(c, x, y))) Select(null);
+            if (hit == null && from == null && _sel.Count > 0 && !_sel.Any(o => o is BoardComponent c && Contains(c, x, y))) Select(null);
 
             if (_sel.Count > 1)
             {
@@ -1919,7 +1920,8 @@ namespace RobotWin.Studio.Pcb
                 }
             }
 
-            menu.PlacementTarget = this;
+            menu.PlacementTarget = from ?? this;
+            if (from != null) menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             menu.IsOpen = true;
         }
 

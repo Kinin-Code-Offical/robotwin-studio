@@ -28,13 +28,17 @@ namespace RobotWin.Studio.Theme
             public Icon Face = null!;
             public DispatcherTimer Hold = null!;
             public bool Swallow;
+            public bool Below;
             public Popup? Popup;
         }
 
         private static readonly ConditionalWeakTable<ButtonBase, State> States = new ConditionalWeakTable<ButtonBase, State>();
 
-        /// <summary>Makes a tool button a group; its face is the first choice until another is picked.</summary>
-        public static void Attach(ButtonBase button, IReadOnlyList<ToolChoice> choices, double iconSize = 16)
+        /// <summary>
+        /// Makes a tool button a group; its face is the first choice until another is picked. Below: a top bar's group, whose list
+        /// opens under it and whose tooltip names the command on its face.
+        /// </summary>
+        public static void Attach(ButtonBase button, IReadOnlyList<ToolChoice> choices, double iconSize = 16, bool below = false)
         {
             var face = new Icon { Size = iconSize };
             var corner = new Path
@@ -47,7 +51,7 @@ namespace RobotWin.Studio.Theme
             grid.Children.Add(face);
             grid.Children.Add(corner);
             button.Content = grid;
-            var state = new State { Choices = choices, Face = face, Hold = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) } };
+            var state = new State { Choices = choices, Face = face, Below = below, Hold = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) } };
             States.AddOrUpdate(button, state);
             Show(button, choices[0]);
 
@@ -77,6 +81,16 @@ namespace RobotWin.Studio.Theme
                 Open(button, state);
                 e.Handled = true;
             };
+            button.PreviewKeyDown += (_, e) =>
+            {
+                // the list by keyboard: the menu key, Shift+F10 or Alt+Down
+                var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (key != Key.Apps && !(key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift) && !(key == Key.Down && Keyboard.Modifiers == ModifierKeys.Alt)) return;
+                Open(button, state);
+                (state.Popup?.Child as FrameworkElement)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                e.Handled = true;
+            };
+            if (below) return;
             string tip = button.ToolTip as string ?? string.Empty;
             button.ToolTip = tip.Length > 0 ? tip : null;   // the corner mark says it is a group
         }
@@ -119,6 +133,7 @@ namespace RobotWin.Studio.Theme
             button.Tag = c.Tag;
             state.Face.Data = (Geometry)button.FindResource(c.Icon);
             AutomationName(button, c.Label);
+            if (state.Below) button.ToolTip = Shell.Lang.T(c.Label) + (c.Keys != null ? "  (" + c.Keys + ")" : string.Empty);
         }
 
         // (in the language shown: the face changes after the language pass has been over the button)
@@ -126,7 +141,7 @@ namespace RobotWin.Studio.Theme
 
         private static void Open(ButtonBase button, State state)
         {
-            state.Popup ??= new Popup { PlacementTarget = button, Placement = PlacementMode.Right, StaysOpen = false, AllowsTransparency = true, HorizontalOffset = 4 };
+            state.Popup ??= new Popup { PlacementTarget = button, Placement = state.Below ? PlacementMode.Bottom : PlacementMode.Right, StaysOpen = false, AllowsTransparency = true, HorizontalOffset = state.Below ? 0 : 4 };
             var list = new StackPanel { MinWidth = 200 };
             foreach (var c in state.Choices)
             {

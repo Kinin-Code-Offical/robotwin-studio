@@ -51,13 +51,13 @@ namespace RobotWin.Studio.Shell
         }
 
         /// <summary>A thin line between a strip's groups, across the strip.</summary>
-        public static Border Divider(Orientation orientation)
+        public static Border Divider(Orientation orientation, bool stretch = false)
         {
             var d = new Border { Margin = new Thickness(4) };
             if (orientation == Orientation.Vertical)
             {
                 d.Height = 1;
-                d.Width = 24;   // in a wrapping column it has no width of its own to stretch to
+                if (!stretch) d.Width = 24;   // in a wrapping column it has no width of its own to stretch to
             }
             else d.Width = 1;
             d.SetResourceReference(Border.BackgroundProperty, "B.Border");
