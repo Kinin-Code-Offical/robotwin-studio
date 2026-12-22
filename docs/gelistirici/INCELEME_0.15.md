@@ -21,8 +21,8 @@ Yöntem:
 - **0.8.0'ın P0 ve P1 başsız bulgularının hepsi kapalı** ve burada yeniden denendi (H1–H17, K26). API 7886 kötü çağrının hiçbirinde düşmedi.
 - **Fizik sağlamlaştı.** 1:1000 kütle oranlı eklem zinciri 0.8.0'da 3 s'de 8,6 mm uzuyordu, şimdi hiç uzamıyor. 12 kutuluk yığın 60 s'de kaymıyor. Ertelenen buhar işleri yapılmış: oda neminden çiy, eğik yüzeyde akan film, kapalı kapta doyma.
 - **İki yerleşik örnek her koşuda arızaya düşüyor:** SCARA hücresi ve üretim hattı (B1, B2). Biri 0.8.0'da temiz koşan dünyanın gerilemesi.
-- **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Yavaşlama 0.11'de başlıyor, 0.14'te en derin, 0.15'te kısmen geri kazanılmış. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
-- **Arayüz düzenlendi ama sadeleşmedi:** tikli maddelerin çoğu kodda gerçek, ancak simge ve sekme sayısı azalmamış; koyu temada biçimsiz beyaz onay kutuları ve kayıt düğmesi kalmış (B12–B18).
+- **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Yavaşlama 0.11'de eklem zincirlerinin doğru çözülmesiyle başlıyor, 0.14'te en derin, 0.15'te kısmen geri kazanılmış. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
+- **Arayüz düzenlendi ama sadeleşmedi:** tikli maddelerin çoğu kodda gerçek, ancak PCB dışındaki sayfalarda simge sayısı azalmamış; koyu temada biçimsiz beyaz onay kutuları ve kayıt düğmesi kalmış (B12–B18).
 - **API'de tek bir uzun ad sunucuyu saniyelerce, en kötü durumda dakikalarca kilitleyip GB'larca bellek ayırtabiliyor** (B4).
 
 En önemli dört iş:
@@ -102,9 +102,17 @@ Aynı makinede, aynı dünya dosyalarıyla, `--run`, sürümler sırayla ve her 
 | Fabrika hücresi | 3,49 | 3,21 | 2,15 | 1,43 | 2,22 | 1,93 | **−%45** |
 | Servo kol | 1,16 | 0,92 | 0,89 | 0,80 | 1,01 | 1,04 | −%10 (ölçüm dağılımının içinde) |
 
-- **Kayıp 0.10 ile 0.11 arasında başlıyor, 0.14'e kadar büyüyor;** 0.15 bir kısmını geri almış. Neden bu iki aralıkta aranmalı.
-- **Tek çekirdekte kayıp yok.** Ayrı bir takımda (her biri üç kez) 0.8.0 → `main`: araba 1,28 → 1,40, fabrika 0,88 → 1,05, servo kol 0,32 → 0,38. Yani yavaşlayan şey hesabın kendisi değil, çok çekirdeğin getirdiği kazanç.
-- **Yan yana adım bu kayba neden değil:** başsız koşuda `sim.mode` onu ve kabloların kendi çekirdeğindeki adımını kapalı gösteriyor. Nedeni henüz bilmiyoruz.
+- **İlk basamağın nedeni bulundu: `f65e24b9` (1 Aralık, 0.11), eklem zincirlerinin tek sistem olarak çözülmesi.** Hemen önceki commit ile bu commit art arda üçer kez koşuldu; sonuçlar hiç örtüşmüyor:
+
+    | 4 çekirdek, 10 s | Önceki (`c7835a4d`) | `f65e24b9` | Değişim |
+    | --- | --- | --- | --- |
+    | Araba | 3,71–4,04 | 3,12–3,41 | −%19 |
+    | Fabrika hücresi | 2,19–2,27 | 1,66–1,79 | −%20 |
+
+- **Bu bir hata değil, bir bedel.** Aynı commit 1:1000 kütle oranlı zincirde eklemin açılmasını 8,8 mm'den 0,004 mm'ye indirmiş (0.8.0 incelemesindeki bulgu). Geri alınmamalı, ucuzlatılmalı. Bakılacak yerler: sistem her alt adımda yeniden çarpanlara ayrılıyor; kısa zincirlere (şasiye tek menteşeyle bağlı bir tekerlek) aynı yöntemin gerekip gerekmediği ölçülmeli.
+- **Kalan kayıp tek bir commit'e bakmıyor.** 0.12, 0.13 ve 0.14'te her sürümde biraz daha büyüyor, 0.15'te bir kısmı geri alınmış. Bu aralık (391 çekirdek commit'i) taranmadı.
+- **Tek çekirdekte kayıp görünmüyor:** ayrı bir takımda (üçer koşu) 0.8.0 → `main` araba 1,28 → 1,40, fabrika 0,88 → 1,05, servo kol 0,32 → 0,38. Bu kısa koşularda .NET'in derlemesi de aynı çekirdeği kullandığı için bu sayılar hesabın kendi maliyetini ayırt etmez.
+- Yan yana adım bu kayba neden değil: başsız koşuda `sim.mode` onu ve kabloların kendi çekirdeğindeki adımını kapalı gösteriyor.
 - **Fark koşunun uzunluğuna bağlı.** Fabrika hücresi ilk 6 saniyede 0.8.0 ile aynı hızda (2,44 ve 2,41), 10 ve 20 saniyede yavaş. Araba her uzunlukta yavaş (%23–46). Karşılaştırmalar aynı uzunlukta yapılmalı.
 - `sim.profile`'a göre sürenin %76–79'u katı cisimlerde.
 - Tek koşuluk ölçümlerde esnek gövdeler 2,5–2,8 kat hızlanmış, su bardağı yaklaşık %23 yavaşlamış.
@@ -177,15 +185,18 @@ Yol haritasındaki arayüz maddelerinin biri dışında hepsi tikli. Kaynağa g�
 - Yalnız simgesi olan düğmelerin ekran okuyucu adı ipucundan geliyor (`Shell/ReaderNames.cs`); öncesinde Dünya sayfasındaki 80 düğmenin 57'sinin adı yoktu.
 - Yük zaman çizelgesi, aramalı menüler, halka menü, FBD düzenleyicisi ve ölçüm grafiği eklendi.
 
-Zayıf kalan yan **yoğunluk**: arayüz düzenlendi ama sadeleşmedi. Sayfaların XAML'ında yalnız simge gösteren düğmeler ve alt panel sekmeleri:
+Zayıf kalan yan **yoğunluk**. Geniş bir pencerede aynı anda görünen, yalnız simgesi olan düğmeler ve alt panel sekmeleri:
 
 | Sayfa | Simge düğmesi, 0.8.0 | Bugün | Alt sekme, 0.8.0 | Bugün |
 | --- | --- | --- | --- | --- |
-| PCB | 43 | 39 | – | – |
+| PCB | 40 | 33 | – | – |
 | Devre | 30 | 30 | 9 | 10 |
-| Dünya ve Montaj | 20 | 37 | 6 | 7 |
+| Dünya | 20 | 22 | 6 | 7 |
+| Montaj | sayılmadı | 29 | – | – |
+| Parça (nesne modu) | 26 | 26 | – | – |
+| Kod | 7 | 7 | – | – |
 
-(Kodla eklenen düğmeler sayılmadı; bir kısmı yalnız belli bir kipte görünür.) Dünya'da seçimin yanında küçük bir araç çubuğu var; Devre ve PCB'de yok. Devre'de döndür, aynala ve sil seçim olmasa da üst çubukta duruyor (`Pages/SchematicPage.xaml:77–79`). 0.8.0 incelemesinin önerdiği gibi Devre'nin alt sekmeleri de üç grupta toplanmadı (Ölçüm, Analiz, Çalışma). Sıradaki arayüz işi yeni öğe eklemek değil, bunlar olmalı.
+Sayım XAML'dan yapıldı; gizli duranlar ve yalnız başka bir kipte çıkanlar sayılmadı, kodla eklenen birkaç düğme de dışarıda. PCB sadeleşmiş, öteki sayfalar 0.8.0'daki kadar kalabalık. Sıradaki arayüz işi yeni öğe eklemek değil, bunları azaltmak olmalı; sayfa sayfa öneri 4. bölümde.
 
 ### B12. Onay kutuları, radyo düğmeleri ve açılır başlıklar temayı izlemiyor (P2, Kodda + 14 Aralık görüntüsü)
 
@@ -224,13 +235,69 @@ Küçük bir kalıntı: PLC çalışma alanının kütüphanesinde hâlâ "Tıkl
 - SCARA hücresi ve üretim hattı: hata (B1, B2).
 - Kızaran tel: ince kablonun 4,88 A'de erimesi örneğin kendisi, yani beklenen arıza. Başsız bir istemci bunu bozuk bir örnekten ayıramıyor; örnek beklenen arızasını bildirebilmeli (B10).
 
-## 4. Önerilen sıradaki işler
+## 4. Araç çubukları: sayfa sayfa öneri
+
+Üç kural: düğmeler simge olarak kalır, araç şeritlerinin yeri değişmez, hiçbir iş kaybolmaz. Tabloda yalnız değişen düğmeler var. "Bugünkü öbür yolu", işe düğme olmadan nereden ulaşıldığını gösterir (kodda denetlendi).
+
+### 4.1 PCB: 33 → 19
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Otomatik yerleştir, Otomatik rota, Dolguları doldur, Damla | Tek "Otomatik" düğmesi, menülü | Dar pencerede bir kısmı "…" menüsünde |
+| Uzaklaştır, Yakınlaştır, Seçime sığdır, Kartı sığdır | Tek "Sığdır" düğmesi, menülü | Tekerlek, + ve −, Home (kart) |
+| Izgara, 45° | Alt satıra, imleç konumunun yanına; ızgara adımı zaten orada yazıyor | Izgara adımı: sağ tık ▸ Izgara |
+| Kart ayarları | Araç çubuğundan kalkar | Özellikler'in Kart sekmesinde aynı düğme |
+| Üretim kuralları | Araç çubuğundan kalkar | Üretim'in okunda "Üretime hazır mı?" |
+| Ölçüler, Kart kenarı | Çizim araçları grubuna | – |
+| Silici, Hattı vurgula | Seç düğmesinin grubuna | Del; sağ tık ▸ Hattı vurgula |
+
+### 4.2 Devre: 30 → 18
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Döndür, Aynala, Sil | Dünya'daki gibi seçimin yanında küçük çubuk; seçim yokken görünmez | R, X, Del, sağ tık |
+| Numaralandır, Dışa aktar, Kısayollar | "…" menüsüne | Sağ tık, komut paleti, F1 |
+| Yakınlaştır, Uzaklaştır, Sığdır | Tek "Sığdır" düğmesi | Tekerlek, + ve −, F |
+| Bağlantı noktası | Kablo grubuna | J |
+| Metin | Çizim araçları grubuna | T |
+| Silici, Hattı vurgula | Seç düğmesinin grubuna | Del; sağ tık ▸ Bağlantıyı vurgula |
+| Multimetre uçları | Multimetre sekmesinin başına | – |
+
+Alt paneldeki 10 sekme üç grupta toplanır: **Ölçüm** (osiloskop, multimetre, hatlar), **Analiz** (DC tarama, frekans cevabı, Monte Carlo, arıza tespiti), **Çalışma** (seri monitör, olaylar, kart pinleri).
+
+### 4.3 Dünya: 22 → 18, Montaj: 29 → 21
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Seçileni takip et | Kamera menüsüne | Shift+F |
+| Tutamacın yeri, Tutamaç eksenleri, Izgara ve yakalama | Tek "Izgara ve eksen" düğmesi | – |
+| Kaplamalar, Panel düzeni | Tek "Görünüm" düğmesi | Görünüm ▸ Dünya panelleri |
+| Montaj: Çakışma, Boşluk, Delik hizası, Kütle merkezi | Tek "Denetle" grubu | İlk üçü komut paletinde |
+| Montaj: Desenle çoğalt | Düzenle grubuna (Çoğalt'ın yanına) | – |
+
+Onaylanan montaj tasarımının şeridi altı düğmeydi: Seç, Bağla, Ölç, Sabitle, Girişim, Patlat. Montajın orta çubuğunda bugün 12 düğme var; öneri tasarıma yaklaştırır.
+
+### 4.4 Parça: 26 → 16
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Yeni, Aç, Kaydet | Kalkar; başlık çubuğundaki Aç ve Kaydet parçayla da çalışıyor | Dosya ▸ Yeni 3D model, Ctrl+O, Ctrl+S |
+| İçe aktar, Dışa aktar | "…" menüsüne | – |
+| Birleşim, Fark, Kesişim | Tek grup; iki nesne seçilmeden sönük | – |
+| Katı, Tel kafes, Saydam, Kenarlar | Tek "Görünüm" düğmesi | Z, Shift+Z, Alt+Z |
+| Analiz, Statik analiz | Tek "Analiz" grubu | – |
+
+Kod sayfası zaten sade; değişiklik önerilmiyor.
+
+**Bitti ölçütü:** geniş pencerede görünen simge düğmesi sayısı yukarıdaki sayıları geçmez ve bir test bunu sayar; her taşınan iş komut paletinde de bulunur.
+
+## 5. Önerilen sıradaki işler
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B18 ve arayüzün yoğunluğu) eklendi; her madde bu sayfaya bağlanır.
 
 1. B1 ve B2: iki örneğin düzeltilmesi ve B10'daki testle korunması.
-2. B3: 4 çekirdekteki gerilemenin 0.10–0.11 ve 0.11–0.14 aralıklarında commit commit aranması. Sabit referansa karşı performans izlemesi.
-3. Arayüz: önce B12 ve B13 (küçük iş, her sayfada görünür), sonra araçların seçime göre çıkması ve sekmelerin gruplanması, ardından B16, B14, B17 ve B18.
+2. B3: zincir çözümünün ucuzlatılması ve 0.12–0.14 aralığındaki kaybın aranması. Sabit referansa karşı performans izlemesi.
+3. Arayüz: önce B12 ve B13 (küçük iş, her sayfada görünür), sonra araç çubuklarının 4. bölümdeki gibi sadeleşmesi, ardından B16, B14, B17 ve B18.
 4. B7: aşama durumu bitti ölçütüne bağlansın.
 5. B4, B5, B6: API'nin girdi uzunluğu, tür denetimi ve dil düzeni.
 6. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.

@@ -7057,7 +7057,7 @@ asamalar:
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
   - id: b3-dort-cekirdek
     baslik: '4 çekirdekteki hız gerilemesi'
-    ayrinti: 'Aynı makinede, sırayla, üçer koşu (medyan RTF, 0.8.0 → main): araba 5,55 → 4,28, fabrika hücresi 3,49 → 1,93; servo kol ölçüm dağılımının içinde. Tek çekirdekte kayıp yok. Kayıp 0.11''de başlıyor, 0.14''te en derin (2,68 ve 1,43), 0.15''te kısmen geri alınmış: neden bu aralıkta commit commit aransın. Performans sabit bir referansa göre de izlensin.'
+    ayrinti: 'Aynı makinede, üçer koşu (medyan RTF, 0.8.0 → main): araba 5,55 → 4,28, fabrika hücresi 3,49 → 1,93. İlk basamak f65e24b9 (eklem zincirleri tek sistem): araba ve fabrika yaklaşık %20 yavaşladı, karşılığında zincirler artık uzamıyor. Geri alınmasın, ucuzlatılsın. Kalan kayıp 0.12–0.14''e yayılı, aranacak. Performans sabit bir referansa göre de izlensin.'
     alan: Performans
     oncelik: P1
     durum: yapilacak
@@ -7156,10 +7156,10 @@ asamalar:
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b19-yogunluk
-    baslik: 'Araçlar seçime göre, alt sekmeler gruplu'
-    ayrinti: 'PCB''de 39, Devre''de 30, Dünya''da 37 simge düğmesi var (0.8.0''da 43, 30, 20); Devre''nin altında 10 sekme. Dünya''daki gibi (men-mini) Devre ve PCB''de de seçime bağlı araçlar yalnız seçim varken, seçimin yanında çıksın; alt sekmeler Ölçüm, Analiz ve Çalışma olarak toplansın.'
+    baslik: 'Araç çubukları ve alt sekmeler sadeleşsin'
+    ayrinti: 'Geniş pencerede görünen simge düğmesi: PCB 33 → 19, Devre 30 → 18, Dünya 22 → 18, Montaj 29 → 21, Parça 26 → 16. Hangi düğmenin nereye gideceği incelemenin 4. bölümünde; hiçbir iş kaybolmaz. Devre''nin 10 alt sekmesi Ölçüm, Analiz ve Çalışma olarak toplanır. Bir test sayıyı denetler.'
     alan: Arayüz
-    oncelik: P1
+    oncelik: P2
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
 - id: s017

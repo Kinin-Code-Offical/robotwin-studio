@@ -115,7 +115,7 @@ items:
   b16-dugum-geri-al: "Undo in the measurement graph and the FBD editor"
   b17-arayuz-ci: "The interface checks run in CI"
   b18-kilavuz-goruntu: "The guide's pictures show today's interface"
-  b19-yogunluk: "Tools by selection, grouped bottom tabs"
+  b19-yogunluk: "Fewer toolbar buttons and bottom tabs"
   fem-temas-2: "Partial slip in FEM contact (Cattaneo)"
   e-toprak-2: "The pressure on the arc in front of a wheel in soil"
   rulman-asinma-2: "The Stribeck transition in joint friction"
