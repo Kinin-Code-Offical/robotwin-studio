@@ -121,9 +121,10 @@ namespace RobotWin.Studio.World
             AllowsTransparency = true;
             Background = Brushes.Transparent;
             ResizeMode = ResizeMode.CanResizeWithGrip;
-            Width = Math.Min(1280, SystemParameters.WorkArea.Width - 24);
-            Height = Math.Min(820, SystemParameters.WorkArea.Height - 24);
+            Width = 1280;
+            Height = 820;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "plc");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");
@@ -277,7 +278,7 @@ namespace RobotWin.Studio.World
             _console.Children.Clear();
             if (program != null)
                 Log(_ladderEditor != null ? Lang.T($"Merdiven geçerli: {_ladderEditor.Ladder.Rungs.Count} basamak, {_vars.Count} değişken.") : Lang.T($"Program geçerli: {_vars.Count} değişken, {Pous().Count} blok."), false, -1);
-            foreach (var e in errors.Take(50)) Log(e.ToString(), true, _ladderEditor != null ? -1 : e.Line);   // a ladder's lines are its generated text's
+            foreach (var e in errors.Take(50)) Log(Lang.Of(e), true, _ladderEditor != null ? -1 : e.Line);   // a ladder's lines are its generated text's
             BuildTree();
         }
 
@@ -333,11 +334,6 @@ namespace RobotWin.Studio.World
                 _tree.Children.Add(TreeItem("   " + name, kind == "FUNCTION" ? Lang.T("fonksiyon") : Lang.T("fonksiyon bloğu"), () => GoToLine(line)));
             _tree.Children.Add(TreeItem(Lang.T("İzleme"), _watched.Count.ToString(CultureInfo.CurrentCulture), () => _tabs.SelectedIndex = 2));
             _tree.Children.Add(Overline(Lang.T("Kütüphane"), 14));
-            _tree.Children.Add(new TextBlock
-            {
-                Text = Lang.T(_ladderEditor != null ? "Tıklayın: blok seçili hücreye konur (merdivende TON, TOF, TP, CTU ve kenar kontakları var)." : "Tıklayın: çağrı imlecin yerine yazılır (blokların örneği VAR içinde aynı adla tanımlanır)."),
-                Style = R<Style>("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6),
-            });
             foreach (var group in Library.GroupBy(l => l.Group))
             {
                 _tree.Children.Add(new TextBlock { Text = Lang.T(group.Key), FontWeight = FontWeights.SemiBold, FontSize = TypeScale.Caption, Margin = new Thickness(0, 6, 0, 2), Foreground = R<Brush>("B.TextSecondary") });

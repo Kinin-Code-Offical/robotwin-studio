@@ -67,6 +67,7 @@ namespace RobotWin.Studio.Pages
             MinWidth = 800;
             MinHeight = 480;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "fbd");
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(BackgroundProperty, "B.Surface");
             SetResourceReference(ForegroundProperty, "B.Text");
@@ -269,7 +270,7 @@ namespace RobotWin.Studio.Pages
             var program = _fbd.Compile(out var errors);
             _check.Text = program != null
                 ? string.Format(CultureInfo.CurrentCulture, T("Diyagram geçerli: {0} ağ, {1} blok."), _fbd.Networks.Count, _fbd.Networks.Sum(n => n.Blocks.Count))
-                : string.Join("\n", errors.Take(4).Select(e => T(e.Message))) + (errors.Count > 4 ? "\n…" : string.Empty);
+                : string.Join("\n", errors.Take(4).Select(e => Shell.Lang.Current == "tr" ? e.Message : e.English)) + (errors.Count > 4 ? "\n…" : string.Empty);
             _check.SetResourceReference(TextBlock.ForegroundProperty, program != null ? "B.Success" : "B.Warning");
         }
 

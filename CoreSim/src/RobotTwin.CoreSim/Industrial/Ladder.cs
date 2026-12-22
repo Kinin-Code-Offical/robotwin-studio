@@ -171,10 +171,11 @@ namespace RobotTwin.CoreSim.Industrial
                         }
 
                         string op = cell.Operand.Trim();
-                        string? Need(string what)
+                        string? Need(string what, string english)
                         {
                             if (op.Length > 0) return op;
-                            found.Add(new StError(line, $"{line}. basamak, {r + 1}. satır {c + 1}. sütun: {what} için bir değişken yazın."));
+                            found.Add(new StError(line, $"{line}. basamak, {r + 1}. satır {c + 1}. sütun: {what} için bir değişken yazın.",
+                                $"Rung {line}, row {r + 1}, column {c + 1}: write a variable for the {english}."));
                             return null;
                         }
 
@@ -184,15 +185,15 @@ namespace RobotTwin.CoreSim.Industrial
                                 outs[r] = input;
                                 break;
                             case LdKind.Contact:
-                                outs[r] = Need("kontak") is { } a ? And(input, a) : null;
+                                outs[r] = Need("kontak", "contact") is { } a ? And(input, a) : null;
                                 break;
                             case LdKind.ContactNot:
-                                outs[r] = Need("kontak") is { } b ? And(input, "NOT " + b) : null;
+                                outs[r] = Need("kontak", "contact") is { } b ? And(input, "NOT " + b) : null;
                                 break;
                             case LdKind.ContactRise:
                             case LdKind.ContactFall:
                             {
-                                if (Need("kenar kontağı") is not { } e) break;
+                                if (Need("kenar kontağı", "edge contact") is not { } e) break;
                                 string trig = $"_K{line}_{r}_{c}";
                                 blocks[trig] = cell.Kind == LdKind.ContactRise ? "R_TRIG" : "F_TRIG";
                                 body.AppendLine($"{trig}(CLK := {e});");
@@ -203,10 +204,11 @@ namespace RobotTwin.CoreSim.Industrial
                             case LdKind.Compare:
                             {
                                 string cmp = cell.Param.Trim();
-                                if (Need("karşılaştırma") is not { } v) break;
+                                if (Need("karşılaştırma", "comparison") is not { } v) break;
                                 if (cmp.Length == 0)
                                 {
-                                    found.Add(new StError(line, $"{line}. basamak: karşılaştırma için '>= 50' gibi bir koşul yazın."));
+                                    found.Add(new StError(line, $"{line}. basamak: karşılaştırma için '>= 50' gibi bir koşul yazın.",
+                                        $"Rung {line}: write a condition for the comparison, '>= 50' for example."));
                                     break;
                                 }
 
@@ -216,7 +218,7 @@ namespace RobotTwin.CoreSim.Industrial
 
                             default:   // a block: its IN (CU) is the power, its output its Q
                             {
-                                if (Need("blok") is not { } inst) break;
+                                if (Need("blok", "block") is not { } inst) break;
                                 string type = cell.Kind switch { LdKind.Ton => "TON", LdKind.Tof => "TOF", LdKind.Tp => "TP", _ => "CTU" };
                                 if (!declared.Contains(inst)) blocks[inst] = type;
                                 string param = cell.Param.Trim();
@@ -265,7 +267,8 @@ namespace RobotTwin.CoreSim.Industrial
                     string target = coil.Operand.Trim();
                     if (target.Length == 0)
                     {
-                        found.Add(new StError(line, $"{line}. basamak, {coil.Row + 1}. satır: bobin için bir değişken yazın."));
+                        found.Add(new StError(line, $"{line}. basamak, {coil.Row + 1}. satır: bobin için bir değişken yazın.",
+                            $"Rung {line}, row {coil.Row + 1}: write a variable for the coil."));
                         continue;
                     }
 
@@ -280,7 +283,7 @@ namespace RobotTwin.CoreSim.Industrial
                 }
 
                 if (coils.Count == 0 && rung.Cells.Any(c => c.Kind != LdKind.Empty && !IsBlock(c.Kind)))
-                    found.Add(new StError(line, $"{line}. basamağın sonunda bobin yok."));
+                    found.Add(new StError(line, $"{line}. basamağın sonunda bobin yok.", $"Rung {line} has no coil at its end."));
             }
 
             var st = new StringBuilder();

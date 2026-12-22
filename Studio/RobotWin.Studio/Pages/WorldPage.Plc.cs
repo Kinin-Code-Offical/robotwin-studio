@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
                 var program = StProgram.Compile(editor.Text.Replace("\r", string.Empty), out var errors);
                 check.Text = program != null
                     ? $"Program geçerli: {program.Watch.Count()} değişken."
-                    : string.Join("\n", errors.Take(4).Select(e => e.ToString()));
+                    : string.Join("\n", errors.Take(4).Select(Shell.Lang.Of));
                 check.Foreground = (Brush)FindResource(program != null ? "B.Success" : "B.Danger");
             }
 
@@ -56,7 +56,7 @@ namespace RobotWin.Studio.Pages
                 if (_session.State != SimState.Stopped && _session.Physics is { } ph)
                 {
                     var errors = ph.LoadPlcProgram(o.Id, source);
-                    W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
+                    W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
                 }
             }, "Dünya çalışıyorsa program PLC'ye de yüklenir ve soğuk başlar", true));
             row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
@@ -87,7 +87,7 @@ namespace RobotWin.Studio.Pages
             }
 
             void Report(System.Collections.Generic.List<StError> errors) =>
-                W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
+                W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
 
             if (o.Parameters.TryGetValue("language", out var language) && language.Trim() == CellParts.PlcLadder)
             {
@@ -133,7 +133,7 @@ namespace RobotWin.Studio.Pages
         }
 
         private static string UnbuiltText(string plc, System.Collections.Generic.List<StError> errors) =>
-            string.Format(System.Globalization.CultureInfo.CurrentCulture, Shell.Lang.T("{0} programı derlenmiyor ({1} hata). İlki: {2}"), plc, errors.Count, errors.Count > 0 ? errors[0].ToString() : string.Empty)
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, Shell.Lang.T("{0} programı derlenmiyor ({1} hata). İlki: {2}"), plc, errors.Count, errors.Count > 0 ? Shell.Lang.Of(errors[0]) : string.Empty)
             + "\n\n" + Shell.Lang.T("Böyle kalırsa dünya bir sonraki çalıştırmada bu PLC'yi STOP'ta başlatır; çalışan bir PLC eski programıyla devam eder. Sorunlar listesinde de görünür.");
 
         /// <summary>[plc-fbd] The FBD editor on a PLC's diagram, live while the world runs; saving loads it into a running PLC.</summary>
@@ -148,7 +148,7 @@ namespace RobotWin.Studio.Pages
                 if (_session.State != SimState.Stopped && _session.Physics is { } ph)
                 {
                     var errors = ph.LoadPlcFbd(o.Id, diagram);
-                    W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
+                    W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
                 }
 
                 saved?.Invoke();
@@ -168,7 +168,7 @@ namespace RobotWin.Studio.Pages
             {
                 var fbd = FbdProgram.Load(o.Parameters.TryGetValue("fbd", out var json) ? json : string.Empty);
                 var program = fbd.Compile(out var errors);
-                check.Text = program != null ? $"Diyagram geçerli: {fbd.Networks.Count} ağ." : string.Join("\n", errors.Take(4).Select(e => e.ToString()));
+                check.Text = program != null ? $"Diyagram geçerli: {fbd.Networks.Count} ağ." : string.Join("\n", errors.Take(4).Select(Shell.Lang.Of));
                 check.Foreground = (Brush)FindResource(program != null ? "B.Success" : "B.Danger");
             }
 
@@ -190,7 +190,7 @@ namespace RobotWin.Studio.Pages
             {
                 var ladder = LdProgram.Load(o.Parameters.TryGetValue("ladder", out var json) ? json : string.Empty);
                 var program = ladder.Compile(out var errors);
-                check.Text = program != null ? $"Merdiven geçerli: {ladder.Rungs.Count} basamak." : string.Join("\n", errors.Take(4).Select(e => e.ToString()));
+                check.Text = program != null ? $"Merdiven geçerli: {ladder.Rungs.Count} basamak." : string.Join("\n", errors.Take(4).Select(Shell.Lang.Of));
                 check.Foreground = (Brush)FindResource(program != null ? "B.Success" : "B.Danger");
             }
 
@@ -207,7 +207,7 @@ namespace RobotWin.Studio.Pages
                     if (_session.State != SimState.Stopped && _session.Physics is { } ph)
                     {
                         var errors = ph.LoadPlcLadder(o.Id, saved);
-                        W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + errors[0];
+                        W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
                     }
 
                     Validate();
@@ -238,11 +238,11 @@ namespace RobotWin.Studio.Pages
             var p = plc.Program;
             if (p == null)
             {
-                sb.Append("STOP · program derlenmedi: " + (plc.Errors.FirstOrDefault()?.ToString() ?? string.Empty));
+                sb.Append("STOP · program derlenmedi: " + (plc.Errors.Count > 0 ? Shell.Lang.Of(plc.Errors[0]) : string.Empty));
                 return;
             }
 
-            sb.AppendLine(p.Fault == null ? $"RUN · {p.Scans} tarama · çevrim {plc.ScanMicros:0.0} µs" : "STOP · " + p.Fault);
+            sb.AppendLine(p.Fault == null ? $"RUN · {p.Scans} tarama · çevrim {plc.ScanMicros:0.0} µs" : "STOP · " + Shell.Lang.FaultOf(p));
             if (plc.Modbus is { } mb) sb.AppendLine($"Modbus     : {mb.Bind}:{mb.Port} · {mb.Image.Requests} istek");   // [modbus]
             if (plc.OpcUa is { } ua) sb.AppendLine($"OPC UA     : opc.tcp://{ua.Bind}:{ua.Port} · {ua.Tags.Count} değişken");   // [opcua]
             sb.AppendLine("I0–I7      : " + string.Concat(Enumerable.Range(0, 8).Select(i => p.Inputs[i] ? '1' : '0')));
@@ -273,8 +273,8 @@ namespace RobotWin.Studio.Pages
             if (_session.State == SimState.Stopped) return ("Dünya durmuş: PLC çalışmıyor", "idle");
             if (_session.Physics?.PlcOf(id) is not { } plc) return ("PLC yok", "idle");
             if (plc.Running) return ("RUN", "run");
-            if (plc.Program?.Fault is { } fault) return ("FAULT: " + fault, "fault");
-            if (plc.Errors.Count > 0) return ("STOP: program derlenmedi: " + plc.Errors[0], "fault");
+            if (Shell.Lang.FaultOf(plc.Program) is { } fault) return ("FAULT: " + fault, "fault");
+            if (plc.Errors.Count > 0) return ("STOP: program derlenmedi: " + Shell.Lang.Of(plc.Errors[0]), "fault");
             return ("STOP: program yok", "stop");
         }
     }

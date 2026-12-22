@@ -1726,7 +1726,7 @@ namespace RobotTwin.CoreSim.Automation
             if (R is WorldRunner w && w.Physics?.PlcOf(id) is { } plc)
             {
                 // [machine-events] why a PLC is in STOP (a fault while running, or a program that did not compile)
-                o["fault"] = plc.Program?.Fault ?? (plc.Errors.Count > 0 ? string.Join("; ", plc.Errors.Select(e => e.ToString())) : null);
+                o["fault"] = plc.Program?.FaultEnglish ?? (plc.Errors.Count > 0 ? string.Join("; ", plc.Errors.Select(e => e.InEnglish())) : null);
             }
             return o;
         }
@@ -1870,7 +1870,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private static string? PlcFault(MachinePlc m) =>
-            m.Program?.Fault ?? (m.Errors.Count > 0 ? string.Join("; ", m.Errors.Select(e => e.ToString())) : m.Program == null ? "no program" : null);
+            m.Program?.FaultEnglish ?? (m.Errors.Count > 0 ? string.Join("; ", m.Errors.Select(e => e.InEnglish())) : m.Program == null ? "no program" : null);
 
         /// <summary>
         /// [h12] A PLC now: running or why not, its scans and clock, the 8 inputs and 8 outputs its pins carry (%IX0.0–0.7,

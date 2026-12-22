@@ -345,7 +345,8 @@ namespace RobotTwin.CoreSim.Industrial
                 var order = Order(net);
                 if (order == null)
                 {
-                    found.Add(new StError(line, $"{line}. ağda geri besleme var: bir bloğun çıkışı kendi girişine dönüyor; değeri bir değişkene yazıp yeniden okuyun."));
+                    found.Add(new StError(line, $"{line}. ağda geri besleme var: bir bloğun çıkışı kendi girişine dönüyor; değeri bir değişkene yazıp yeniden okuyun.",
+                        $"Network {line} feeds back: a block's output returns to its own input; write the value to a variable and read it again."));
                     continue;
                 }
 
@@ -357,7 +358,8 @@ namespace RobotTwin.CoreSim.Industrial
                     var k = KindOf(b.Kind);
                     if (k == null)
                     {
-                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{b.Kind}' bir blok türü değil."));
+                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{b.Kind}' bir blok türü değil.",
+                            $"Network {line}, '{b.Id}': '{b.Kind}' is no block type."));
                         continue;
                     }
 
@@ -369,12 +371,14 @@ namespace RobotTwin.CoreSim.Industrial
                         if (spec.Default == "VALUE")
                         {
                             if (b.Value.Trim().Length > 0) return b.Value.Trim();
-                            found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} bağlı değil ve değeri yazılmamış."));
+                            found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} bağlı değil ve değeri yazılmamış.",
+                                $"Network {line}, '{b.Id}' ({k.Key}): {key} is not connected and has no value."));
                             return null;
                         }
 
                         if (spec.Default != null) return spec.Default;
-                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil."));
+                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil.",
+                            $"Network {line}, '{b.Id}' ({k.Key}): the input {key} is not connected."));
                         return null;
                     }
 
@@ -410,7 +414,8 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Name.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': okunacak değişkenin adını yazın."));
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': okunacak değişkenin adını yazın.",
+                                    $"Network {line}, '{b.Id}': write the name of the variable to read."));
                                 continue;
                             }
 
@@ -423,7 +428,8 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Value.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': sabitin değerini yazın (TRUE, 5, 2.5, T#2s)."));
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': sabitin değerini yazın (TRUE, 5, 2.5, T#2s).",
+                                    $"Network {line}, '{b.Id}': write the constant's value (TRUE, 5, 2.5, T#2s)."));
                                 continue;
                             }
 
@@ -436,7 +442,8 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Name.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': yazılacak değişkenin adını yazın."));
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': yazılacak değişkenin adını yazın.",
+                                    $"Network {line}, '{b.Id}': write the name of the variable to write."));
                                 continue;
                             }
 
@@ -491,7 +498,8 @@ namespace RobotTwin.CoreSim.Industrial
                             if (!declared.Contains(inst))
                             {
                                 if (instances.TryGetValue(inst, out var other) && other != k.Key)
-                                    found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{inst}' adı başka bir blok türünde ({other}) kullanılmış."));
+                                    found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{inst}' adı başka bir blok türünde ({other}) kullanılmış.",
+                                        $"Network {line}, '{b.Id}': the name '{inst}' is used for another block type ({other})."));
                                 instances[inst] = k.Key;
                             }
 

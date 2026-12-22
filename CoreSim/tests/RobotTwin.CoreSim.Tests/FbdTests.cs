@@ -143,6 +143,7 @@ namespace RobotTwin.CoreSim.Tests
             fbd.Connect(net, ton.Id, "Q", and.Id, "IN1");
             Assert.Null(fbd.Compile(out var errors));
             Assert.Contains(errors, e => e.Message.Contains(and.Id) && e.Message.Contains("IN2"));
+            Assert.All(errors, e => StructuredTextTests.InBothLanguages(e));
             // a PT left unlinked without a value
             ton.Value = "";
             fbd.ToStructuredText(out var problems);

@@ -516,6 +516,12 @@ namespace RobotWin.Studio.Shell
             return dot > 0 && text.Length - dot <= 11 && FileName.IsMatch(text);
         }
 
+        /// <summary>[plc-dil] A PLC program's error with its line, in Turkish or else in English: it is made of the program's own names, so no pack holds it.</summary>
+        public static string Of(RobotTwin.CoreSim.Industrial.StError error) => Current == "tr" ? error.ToString() : error.InEnglish();
+
+        /// <summary>[plc-dil] Why a PLC's program stopped, as <see cref="Of"/>; null when it runs.</summary>
+        public static string? FaultOf(RobotTwin.CoreSim.Industrial.StProgram? program) => Current == "tr" ? program?.Fault : program?.FaultEnglish;
+
         /// <summary>A Turkish text in the language in use (itself when the pack has none).</summary>
         public static string T(string text)
         {

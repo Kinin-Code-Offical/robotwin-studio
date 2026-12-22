@@ -23,6 +23,7 @@ namespace RobotWin.Studio.Pages
             Width = 1180;
             Height = 820;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "ladder");
             Background = (Brush)Application.Current.FindResource("B.Surface");
             Foreground = (Brush)Application.Current.FindResource("B.Text");
             _editor = new LadderEditor(ladder, live, embedded: false) { SaveRequested = save, CloseRequested = Close, Status = status, Restart = restart };
@@ -420,7 +421,7 @@ namespace RobotWin.Studio.Pages
             string st = _ladder.ToStructuredText(out var problems);
             _generated.Text = st.Replace("\n", Environment.NewLine);
             var program = problems.Count == 0 ? StProgram.Compile(st, out problems) : null;
-            _check.Text = program != null ? $"Merdiven geçerli: {_ladder.Rungs.Count} basamak." : string.Join("\n", problems.Take(4).Select(p => p.ToString()));
+            _check.Text = program != null ? $"Merdiven geçerli: {_ladder.Rungs.Count} basamak." : string.Join("\n", problems.Take(4).Select(Shell.Lang.Of));
             _check.Foreground = Res(program != null ? "B.Success" : "B.Danger");
         }
 

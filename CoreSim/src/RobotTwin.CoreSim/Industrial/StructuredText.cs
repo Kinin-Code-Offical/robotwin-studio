@@ -22,20 +22,26 @@ namespace RobotTwin.CoreSim.Industrial
         String
     }
 
-    /// <summary>[plc] A compile error in a Structured Text program: where (line, 1-based) and why (in Turkish, as the editor shows it).</summary>
+    /// <summary>[plc] A compile error in a Structured Text program: where (line, 1-based) and why, in Turkish and in English.</summary>
     public sealed class StError
     {
-        public StError(int line, string message)
+        public StError(int line, string message, string english)
         {
             Line = line;
             Message = message;
+            English = english;
         }
 
         public int Line { get; }
 
         public string Message { get; }
 
+        public string English { get; }
+
         public override string ToString() => $"{Line}. satır: {Message}";
+
+        /// <summary>The error with its line, in English.</summary>
+        public string InEnglish() => $"line {Line}: {English}";
     }
 
     /// <summary>
@@ -81,6 +87,9 @@ namespace RobotTwin.CoreSim.Industrial
 
         /// <summary>Why the last scan stopped (a run-time fault), or null.</summary>
         public string? Fault { get; private set; }
+
+        /// <summary><see cref="Fault"/> in English.</summary>
+        public string? FaultEnglish { get; private set; }
 
         public long Scans { get; private set; }
 
@@ -226,7 +235,7 @@ namespace RobotTwin.CoreSim.Industrial
             }
             catch (StCompileException ex)
             {
-                errors.Add(new StError(ex.Line, ex.Message));
+                errors.Add(new StError(ex.Line, ex.Message, ex.English));
                 return null;
             }
         }
@@ -251,6 +260,7 @@ namespace RobotTwin.CoreSim.Industrial
             catch (StRunException ex)
             {
                 Fault = ex.Message;
+                FaultEnglish = ex.English;
                 return false;
             }
         }
@@ -259,6 +269,7 @@ namespace RobotTwin.CoreSim.Industrial
         public void Restart()
         {
             Fault = null;
+            FaultEnglish = null;
             Clock = 0;
             Scans = 0;
             foreach (var v in _vars.Values) v.Reset();
@@ -287,7 +298,7 @@ namespace RobotTwin.CoreSim.Industrial
 
         private void Spend()
         {
-            if (--_loopBudget < 0) throw new StRunException("Döngü bitmiyor (tarama süresi aşıldı).");
+            if (--_loopBudget < 0) throw new StRunException("Döngü bitmiyor (tarama süresi aşıldı).", "A loop does not end (the scan ran past its time).");
         }
 
         internal static string Format(StType t, double v) => t switch
@@ -348,7 +359,8 @@ namespace RobotTwin.CoreSim.Industrial
             public int StructSlot(double index, int line)
             {
                 long i = (long)Math.Floor(index);
-                if (i < Lo || i >= Lo + StructCount) throw new StRunException($"{line}. satırda {Name}[{i}]: dizi {Lo}..{Lo + StructCount - 1} arası.");
+                if (i < Lo || i >= Lo + StructCount) throw new StRunException($"{line}. satırda {Name}[{i}]: dizi {Lo}..{Lo + StructCount - 1} arası.",
+                    $"Line {line}, {Name}[{i}]: the array runs from {Lo} to {Lo + StructCount - 1}.");
                 return (int)(i - Lo);
             }
 
@@ -364,7 +376,8 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 long i = (long)Math.Floor(index);
                 if (i < Lo || i >= Lo + Length)
-                    throw new StRunException($"{line}. satırda {DisplayRoot ?? Name}[{i}]{(DisplayRoot != null ? DisplayPath : string.Empty)}: dizi {Lo}..{Lo + Length - 1} arası.");
+                    throw new StRunException($"{line}. satırda {DisplayRoot ?? Name}[{i}]{(DisplayRoot != null ? DisplayPath : string.Empty)}: dizi {Lo}..{Lo + Length - 1} arası.",
+                        $"Line {line}, {DisplayRoot ?? Name}[{i}]{(DisplayRoot != null ? DisplayPath : string.Empty)}: the array runs from {Lo} to {Lo + Length - 1}.");
                 return (int)(i - Lo);
             }
 
@@ -1052,7 +1065,7 @@ namespace RobotTwin.CoreSim.Industrial
 
             public override StType? TypeOf(string member) => _vars.TryGetValue(member, out var v) && v.Section != '\0' && !v.IsArray ? v.Type : null;
 
-            public override void Call(double clock) => throw new StRunException("Blok programsız çağrıldı.");
+            public override void Call(double clock) => throw new StRunException("Blok programsız çağrıldı.", "The block was called without its program.");
 
             public override void Call(double clock, StProgram program)
             {
@@ -1110,7 +1123,7 @@ namespace RobotTwin.CoreSim.Industrial
             public abstract double Eval(StProgram p);
 
             /// <summary>[plc-string] The text of a STRING expression (the compiler calls Eval only on the others).</summary>
-            public virtual string Str(StProgram p) => throw new StRunException($"{Line}. satırda bir metin bekleniyordu.");
+            public virtual string Str(StProgram p) => throw new StRunException($"{Line}. satırda bir metin bekleniyordu.", $"Line {Line}: a text was expected.");
         }
 
         private sealed class Const : Expr
@@ -1171,7 +1184,8 @@ namespace RobotTwin.CoreSim.Industrial
                 for (int k = 0; k < Parts.Count; k++)
                 {
                     if (at[k] < Los[k] || at[k] >= Los[k] + Dims[k])
-                        throw new StRunException($"{Line}. satırda {Name}[{string.Join(",", at)}]: {k + 1}. boyut {Los[k]}..{Los[k] + Dims[k] - 1} arası.");
+                        throw new StRunException($"{Line}. satırda {Name}[{string.Join(",", at)}]: {k + 1}. boyut {Los[k]}..{Los[k] + Dims[k] - 1} arası.",
+                            $"Line {Line}, {Name}[{string.Join(",", at)}]: dimension {k + 1} runs from {Los[k]} to {Los[k] + Dims[k] - 1}.");
                     linear = linear * Dims[k] + at[k] - Los[k];
                 }
 
@@ -1302,18 +1316,18 @@ namespace RobotTwin.CoreSim.Industrial
                     case "/":
                         if (integer)
                         {
-                            if (b == 0) throw new StRunException($"{Line}. satırda sıfıra bölme.");
+                            if (b == 0) throw new StRunException($"{Line}. satırda sıfıra bölme.", $"Line {Line}: division by zero.");
                             return Math.Truncate(a / b);
                         }
 
                         return a / b;
                     case "MOD":
-                        if (b == 0) throw new StRunException($"{Line}. satırda sıfıra göre mod.");
+                        if (b == 0) throw new StRunException($"{Line}. satırda sıfıra göre mod.", $"Line {Line}: MOD by zero.");
                         return a % b;
                     case "**":
                         return Math.Pow(a, b);
                     default:
-                        throw new StRunException("Bilinmeyen işlem " + Op);
+                        throw new StRunException("Bilinmeyen işlem " + Op, "Unknown operation " + Op);
                 }
             }
         }
@@ -1503,7 +1517,7 @@ namespace RobotTwin.CoreSim.Industrial
                             };
                         }
 
-                        throw new StRunException("Bilinmeyen işlev " + Name);
+                        throw new StRunException("Bilinmeyen işlev " + Name, "Unknown function " + Name);
                 }
             }
         }
@@ -1667,7 +1681,7 @@ namespace RobotTwin.CoreSim.Industrial
             public override Flow Run(StProgram p)
             {
                 double step = By?.Eval(p) ?? 1, end = To.Eval(p);
-                if (step == 0) throw new StRunException($"{Line}. satırda FOR adımı sıfır.");
+                if (step == 0) throw new StRunException($"{Line}. satırda FOR adımı sıfır.", $"Line {Line}: the FOR step is zero.");
                 Counter.Set(From.Eval(p));
                 while (step > 0 ? Counter.Value <= end : Counter.Value >= end)
                 {
@@ -1770,7 +1784,7 @@ namespace RobotTwin.CoreSim.Industrial
                     if (c == '(' && i + 1 < s.Length && s[i + 1] == '*')
                     {
                         int end = s.IndexOf("*)", i + 2, StringComparison.Ordinal);
-                        if (end < 0) throw new StCompileException(line, "Yorum (* … *) kapanmamış.");
+                        if (end < 0) throw new StCompileException(line, "Yorum (* … *) kapanmamış.", "The comment (* … *) is not closed.");
                         line += s.Substring(i, end - i).Count(ch => ch == '\n');
                         i = end + 2;
                         continue;
@@ -1790,7 +1804,8 @@ namespace RobotTwin.CoreSim.Industrial
                         i++;
                         while (true)
                         {
-                            if (i >= s.Length || s[i] == '\n') throw new StCompileException(line, $"Metin kapanmamış ({quote} eksik).");
+                            if (i >= s.Length || s[i] == '\n') throw new StCompileException(line, $"Metin kapanmamış ({quote} eksik).",
+                                $"The text is not closed ({quote} is missing).");
                             char ch = s[i++];
                             if (ch == quote) break;
                             if (ch != '$')
@@ -1799,7 +1814,7 @@ namespace RobotTwin.CoreSim.Industrial
                                 continue;
                             }
 
-                            if (i >= s.Length) throw new StCompileException(line, "Metin $ ile bitiyor.");
+                            if (i >= s.Length) throw new StCompileException(line, "Metin $ ile bitiyor.", "The text ends with $.");
                             char e = char.ToUpperInvariant(s[i]);
                             int hex = quote == '"' ? 4 : 2;
                             if (Uri.IsHexDigit(s[i]) && i + hex <= s.Length && s.Substring(i, hex).All(Uri.IsHexDigit))
@@ -1818,7 +1833,7 @@ namespace RobotTwin.CoreSim.Industrial
                                 'P' => '\f',
                                 'R' => '\r',
                                 'T' => '\t',
-                                _ => throw new StCompileException(line, $"Metinde '${s[i]}' tanınmadı ($$, $', $N, $R, $T, $L, $P ya da $ ve iki onaltılı rakam).")
+                                _ => throw new StCompileException(line, $"Metinde '${s[i]}' tanınmadı ($$, $', $N, $R, $T, $L, $P ya da $ ve iki onaltılı rakam).", $"'${s[i]}' is not known in a text ($$, $', $N, $R, $T, $L, $P, or $ and two hexadecimal digits).")
                             });
                             i++;
                         }
@@ -1875,14 +1890,16 @@ namespace RobotTwin.CoreSim.Industrial
                             int v0 = ++i;
                             while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '_')) i++;
                             string body = s.Substring(v0, i - v0).Replace("_", string.Empty);
-                            if (radix != 2 && radix != 8 && radix != 16) throw new StCompileException(line, $"{radix}# tabanı yok (2#, 8#, 16#).");
+                            if (radix != 2 && radix != 8 && radix != 16) throw new StCompileException(line, $"{radix}# tabanı yok (2#, 8#, 16#).",
+                                $"There is no base {radix}# (2#, 8#, 16#).");
                             try
                             {
                                 list.Add(new Token(Tok.Number, digits + "#" + body, line, Convert.ToInt64(body, radix)));
                             }
                             catch (FormatException)
                             {
-                                throw new StCompileException(line, $"'{body}' {radix} tabanında bir sayı değil.");
+                                throw new StCompileException(line, $"'{body}' {radix} tabanında bir sayı değil.",
+                                    $"'{body}' is no number in base {radix}.");
                             }
 
                             continue;
@@ -1905,13 +1922,13 @@ namespace RobotTwin.CoreSim.Industrial
                         }
 
                         if (!long.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out long n))
-                            throw new StCompileException(line, $"'{digits}' bir sayı değil.");
+                            throw new StCompileException(line, $"'{digits}' bir sayı değil.", $"'{digits}' is no number.");
                         list.Add(new Token(Tok.Number, digits, line, n));
                         continue;
                     }
 
                     string? sym = Symbols.FirstOrDefault(x => string.CompareOrdinal(s, i, x, 0, x.Length) == 0);
-                    if (sym == null) throw new StCompileException(line, $"'{c}' burada beklenmiyor.");
+                    if (sym == null) throw new StCompileException(line, $"'{c}' burada beklenmiyor.", $"'{c}' is not expected here.");
                     list.Add(new Token(Tok.Symbol, sym, line));
                     i += sym.Length;
                 }
@@ -1931,7 +1948,8 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     int start = i;
                     while (i < t.Length && (char.IsDigit(t[i]) || t[i] == '.')) i++;
-                    if (start == i) throw new StCompileException(line, $"T#{text} bir süre değil (örnek T#1s500ms).");
+                    if (start == i) throw new StCompileException(line, $"T#{text} bir süre değil (örnek T#1s500ms).",
+                        $"T#{text} is no duration (T#1s500ms, for example).");
                     double n = double.Parse(t.Substring(start, i - start), CultureInfo.InvariantCulture);
                     int u0 = i;
                     while (i < t.Length && char.IsLetter(t[i])) i++;
@@ -1943,12 +1961,12 @@ namespace RobotTwin.CoreSim.Industrial
                         "s" => n * 1000,
                         "ms" => n,
                         "us" => n / 1000,
-                        _ => throw new StCompileException(line, $"T#{text}: birim d, h, m, s, ms ya da us olmalı.")
+                        _ => throw new StCompileException(line, $"T#{text}: birim d, h, m, s, ms ya da us olmalı.", $"T#{text}: the unit must be d, h, m, s, ms or us.")
                     };
                     any = true;
                 }
 
-                if (!any) throw new StCompileException(line, $"T#{text} boş.");
+                if (!any) throw new StCompileException(line, $"T#{text} boş.", $"T#{text} is empty.");
                 return total;
             }
         }
@@ -2023,7 +2041,8 @@ namespace RobotTwin.CoreSim.Industrial
                     if (!_t[i].Is("TYPE")) continue;
                     int j = i + 1;
                     while (j < _t.Count && _t[j].Kind != Tok.End && !_t[j].Is("END_TYPE")) j++;
-                    if (j >= _t.Count || !_t[j].Is("END_TYPE")) throw new StCompileException(_t[i].Line, "TYPE için END_TYPE eksik.");
+                    if (j >= _t.Count || !_t[j].Is("END_TYPE")) throw new StCompileException(_t[i].Line, "TYPE için END_TYPE eksik.",
+                        "TYPE has no END_TYPE.");
                     int last = j + 1 < _t.Count && _t[j + 1].Is(";") ? j + 1 : j;
                     var tokens = _t.GetRange(i + 1, j - i - 1);
                     tokens.Add(new Token(Tok.End, string.Empty, _t[j].Line));
@@ -2037,24 +2056,27 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 while (Peek.Kind != Tok.End)
                 {
-                    var name = Ident("tür adı");
+                    var name = Ident("tür adı", "A type name");
                     if (Standard(name.Text))
-                        throw new StCompileException(name.Line, $"'{name.Text}' standart bir adın; başka bir ad verin.");
-                    if (_structs.ContainsKey(name.Text) || _enums.ContainsKey(name.Text)) throw new StCompileException(name.Line, $"'{name.Text}' türü iki kez tanımlanmış.");
+                        throw new StCompileException(name.Line, $"'{name.Text}' standart bir adın; başka bir ad verin.",
+                            $"'{name.Text}' is a standard name; choose another.");
+                    if (_structs.ContainsKey(name.Text) || _enums.ContainsKey(name.Text)) throw new StCompileException(name.Line, $"'{name.Text}' türü iki kez tanımlanmış.",
+                        $"The type '{name.Text}' is declared twice.");
                     Expect(":", "':'");
                     if (Accept("STRUCT"))
                     {
                         var def = new StructDef { Name = name.Text };
                         while (!Accept("END_STRUCT"))
                         {
-                            if (Peek.Kind == Tok.End) throw new StCompileException(name.Line, $"{name.Text}: END_STRUCT eksik.");
-                            var fields = new List<Token> { Ident("alan adı") };
-                            while (Accept(",")) fields.Add(Ident("alan adı"));
-                            Expect(":", "':' (alanın türü)");
+                            if (Peek.Kind == Tok.End) throw new StCompileException(name.Line, $"{name.Text}: END_STRUCT eksik.",
+                                $"{name.Text}: END_STRUCT is missing.");
+                            var fields = new List<Token> { Ident("alan adı", "A field name") };
+                            while (Accept(",")) fields.Add(Ident("alan adı", "A field name"));
+                            Expect(":", "':' (alanın türü)", "':' (the field's type)");
                             int lo = 0, length = 0;
                             int[]? dims = null, dimLos = null;
                             if (Accept("ARRAY")) (lo, length, dims, dimLos) = ArrayBounds(fields[0].Line);
-                            var type = Ident("tür");
+                            var type = Ident("tür", "A type");
                             int maxLength = TextLength(type.Text);
                             Expr? init = null;
                             List<Expr>? inits = null;
@@ -2067,7 +2089,7 @@ namespace RobotTwin.CoreSim.Industrial
                             Expect(";", "';'");
                             foreach (var f in fields)
                             {
-                                if (def.Fields.Any(x => x.Name == f.Text)) throw new StCompileException(f.Line, $"{name.Text}: '{f.Text}' alanı iki kez.");
+                                if (def.Fields.Any(x => x.Name == f.Text)) throw new StCompileException(f.Line, $"{name.Text}: '{f.Text}' alanı iki kez.", $"{name.Text}: the field '{f.Text}' is there twice.");
                                 def.Fields.Add(new FieldDef
                                 {
                                     Name = f.Text, TypeName = type.Text, Lo = lo, Length = length, Dims = dims, DimLos = dimLos, MaxLength = maxLength,
@@ -2076,7 +2098,8 @@ namespace RobotTwin.CoreSim.Industrial
                             }
                         }
 
-                        if (def.Fields.Count == 0) throw new StCompileException(name.Line, $"{name.Text} yapısının alanı yok.");
+                        if (def.Fields.Count == 0) throw new StCompileException(name.Line, $"{name.Text} yapısının alanı yok.",
+                            $"The structure {name.Text} has no field.");
                         _structs[name.Text] = def;
                     }
                     else if (Accept("("))
@@ -2085,24 +2108,27 @@ namespace RobotTwin.CoreSim.Industrial
                         int next = 0;
                         do
                         {
-                            var v = Ident("sayım değeri");
+                            var v = Ident("sayım değeri", "An enumeration value");
                             if (Accept(":="))
                             {
                                 bool negative = Accept("-");
-                                if (Peek.Kind != Tok.Number) throw new StCompileException(Peek.Line, "Sayım değeri bir tamsayı olmalı.");
+                                if (Peek.Kind != Tok.Number) throw new StCompileException(Peek.Line, "Sayım değeri bir tamsayı olmalı.",
+                                    "An enumeration value must be an integer.");
                                 next = (int)Next().Value * (negative ? -1 : 1);
                             }
 
-                            if (values.ContainsKey(v.Text)) throw new StCompileException(v.Line, $"{name.Text}: '{v.Text}' iki kez.");
+                            if (values.ContainsKey(v.Text)) throw new StCompileException(v.Line, $"{name.Text}: '{v.Text}' iki kez.",
+                                $"{name.Text}: '{v.Text}' is there twice.");
                             values[v.Text] = next++;
                         }
                         while (Accept(","));
 
                         Expect(")", "')'");
-                        if (Accept(":=")) Ident("başlangıç değeri");
+                        if (Accept(":=")) Ident("başlangıç değeri", "An initial value");
                         _enums[name.Text] = values;
                     }
-                    else throw new StCompileException(Peek.Line, $"{name.Text}: STRUCT ya da '(' (sayım) bekleniyordu.");
+                    else throw new StCompileException(Peek.Line, $"{name.Text}: STRUCT ya da '(' (sayım) bekleniyordu.",
+                        $"{name.Text}: STRUCT or '(' (an enumeration) was expected.");
 
                     Accept(";");
                 }
@@ -2114,8 +2140,9 @@ namespace RobotTwin.CoreSim.Industrial
                 if (_enums.TryGetValue(name.Text, out var typed) && Peek.Is("#"))
                 {
                     Next();
-                    var v = Ident("sayım değeri");
-                    if (!typed.TryGetValue(v.Text, out int x)) throw new StCompileException(v.Line, $"{name.Text} sayımında '{v.Text}' yok ({string.Join(", ", typed.Keys)}).");
+                    var v = Ident("sayım değeri", "An enumeration value");
+                    if (!typed.TryGetValue(v.Text, out int x)) throw new StCompileException(v.Line, $"{name.Text} sayımında '{v.Text}' yok ({string.Join(", ", typed.Keys)}).",
+                        $"The enumeration {name.Text} has no '{v.Text}' ({string.Join(", ", typed.Keys)}).");
                     return x;
                 }
 
@@ -2131,7 +2158,8 @@ namespace RobotTwin.CoreSim.Industrial
             /// </summary>
             private Var DeclareStruct(string name, StructDef def, char section, int lo, int count, int[]? dims, int[]? dimLos, string? root, string path, int line, int depth = 0)
             {
-                if (depth > 8) throw new StCompileException(line, $"{def.Name}: yapılar 8 kattan derin iç içe (kendini mi içeriyor?).");
+                if (depth > 8) throw new StCompileException(line, $"{def.Name}: yapılar 8 kattan derin iç içe (kendini mi içeriyor?).",
+                    $"{def.Name}: structures nested deeper than 8 (does it contain itself?).");
                 var marker = new Var
                 {
                     Name = name, Type = StType.Struct, TypeName = def.Name, Struct = def, Section = section, Lo = lo, StructCount = count, Dims = dims, DimLos = dimLos,
@@ -2146,7 +2174,8 @@ namespace RobotTwin.CoreSim.Industrial
                         Var child;
                         if (f.Length > 0)
                         {
-                            if (count > 0) throw new StCompileException(f.Line, $"{def.Name}.{f.Name}: yapı dizisinin içinde dizi alanı olamaz; diziyi çok boyutlu tanımlayın (ARRAY[1..3, 1..4] OF …).");
+                            if (count > 0) throw new StCompileException(f.Line, $"{def.Name}.{f.Name}: yapı dizisinin içinde dizi alanı olamaz; diziyi çok boyutlu tanımlayın (ARRAY[1..3, 1..4] OF …).",
+                                $"{def.Name}.{f.Name}: an array of structures cannot have an array field; declare the array with more dimensions (ARRAY[1..3, 1..4] OF …).");
                             child = DeclareStruct(full, inner, section, f.Lo, f.Length, f.Dims, f.DimLos, full, string.Empty, f.Line, depth + 1);
                         }
                         else child = DeclareStruct(full, inner, section, lo, count, dims, dimLos, root, path + "." + f.Name, f.Line, depth + 1);
@@ -2166,18 +2195,21 @@ namespace RobotTwin.CoreSim.Industrial
                         leaf.TypeName = "DINT";
                         leaf.Type = StType.Int;
                     }
-                    else throw new StCompileException(f.Line, $"{def.Name}.{f.Name}: '{f.TypeName}' türü yok (yapı alanları BOOL, INT, REAL, TIME, STRING, sayım ya da başka bir yapı olabilir).");
+                    else throw new StCompileException(f.Line, $"{def.Name}.{f.Name}: '{f.TypeName}' türü yok (yapı alanları BOOL, INT, REAL, TIME, STRING, sayım ya da başka bir yapı olabilir).",
+                        $"{def.Name}.{f.Name}: there is no type '{f.TypeName}' (a field can be a BOOL, INT, REAL, TIME, STRING, an enumeration or another structure).");
 
                     if (f.Length > 0)
                     {
-                        if (count > 0) throw new StCompileException(f.Line, $"{def.Name}.{f.Name}: yapı dizisinin içinde dizi alanı olamaz; diziyi çok boyutlu tanımlayın (ARRAY[1..3, 1..4] OF …).");
+                        if (count > 0) throw new StCompileException(f.Line, $"{def.Name}.{f.Name}: yapı dizisinin içinde dizi alanı olamaz; diziyi çok boyutlu tanımlayın (ARRAY[1..3, 1..4] OF …).",
+                            $"{def.Name}.{f.Name}: an array of structures cannot have an array field; declare the array with more dimensions (ARRAY[1..3, 1..4] OF …).");
                         leaf.Lo = f.Lo;
                         leaf.Dims = f.Dims;
                         leaf.DimLos = f.DimLos;
                         MakeElements(leaf, f.Length);
                         if (f.Inits != null)
                         {
-                            if (f.Inits.Count > f.Length) throw new StCompileException(f.Line, $"{def.Name}.{f.Name} {f.Length} elemanlı; {f.Inits.Count} başlangıç değeri verilmiş.");
+                            if (f.Inits.Count > f.Length) throw new StCompileException(f.Line, $"{def.Name}.{f.Name} {f.Length} elemanlı; {f.Inits.Count} başlangıç değeri verilmiş.",
+                                $"{def.Name}.{f.Name} has {f.Length} elements; {f.Inits.Count} initial values are given.");
                             for (int k = 0; k < f.Inits.Count; k++) InitializeElement(leaf, k, f.Inits[k]);
                         }
                     }
@@ -2243,9 +2275,11 @@ namespace RobotTwin.CoreSim.Industrial
             private static void CheckText(string name, StType type, string typeName, Expr e)
             {
                 if (type == StType.String && e.Type != StType.String)
-                    throw new StCompileException(e.Line, $"{name} {typeName}: bir metin verin ('…' ya da INT_TO_STRING(…) gibi).");
+                    throw new StCompileException(e.Line, $"{name} {typeName}: bir metin verin ('…' ya da INT_TO_STRING(…) gibi).",
+                        $"{name} is {typeName}: give it a text ('…', or INT_TO_STRING(…), for example).");
                 if (type != StType.String && e.Type == StType.String)
-                    throw new StCompileException(e.Line, $"{name} {typeName}: metin verilemez (STRING_TO_{(type == StType.Bool ? "BOOL" : type == StType.Real ? "REAL" : type == StType.Time ? "TIME" : "INT")}(…) ile çevirin).");
+                    throw new StCompileException(e.Line, $"{name} {typeName}: metin verilemez (STRING_TO_{(type == StType.Bool ? "BOOL" : type == StType.Real ? "REAL" : type == StType.Time ? "TIME" : "INT")}(…) ile çevirin).",
+                        $"{name} is {typeName}: it cannot take a text (convert it with STRING_TO_{(type == StType.Bool ? "BOOL" : type == StType.Real ? "REAL" : type == StType.Time ? "TIME" : "INT")}(…)).");
             }
 
             /// <summary>
@@ -2254,7 +2288,7 @@ namespace RobotTwin.CoreSim.Industrial
             /// </summary>
             private (int Lo, int Length, int[]? Dims, int[]? Los) ArrayBounds(int line)
             {
-                Expect("[", "'[' (dizinin sınırları)");
+                Expect("[", "'[' (dizinin sınırları)", "'[' (the array's bounds)");
                 var los = new List<int>();
                 var dims = new List<int>();
                 do
@@ -2262,8 +2296,10 @@ namespace RobotTwin.CoreSim.Industrial
                     int lo = Bound();
                     Expect("..", "'..'");
                     int hi = Bound();
-                    if (hi < lo) throw new StCompileException(line, $"Dizinin sınırları ters: [{lo}..{hi}].");
-                    if ((long)hi - lo + 1 > MaxElements) throw new StCompileException(line, $"Bir dizi en çok {MaxElements} eleman olabilir.");
+                    if (hi < lo) throw new StCompileException(line, $"Dizinin sınırları ters: [{lo}..{hi}].",
+                        $"The array's bounds are the wrong way round: [{lo}..{hi}].");
+                    if ((long)hi - lo + 1 > MaxElements) throw new StCompileException(line, $"Bir dizi en çok {MaxElements} eleman olabilir.",
+                        $"An array can have at most {MaxElements} elements.");
                     los.Add(lo);
                     dims.Add(hi - lo + 1);
                 }
@@ -2271,9 +2307,11 @@ namespace RobotTwin.CoreSim.Industrial
 
                 Expect("]", "']'");
                 Expect("OF", "OF");
-                if (dims.Count > 8) throw new StCompileException(line, "Bir dizi en çok 8 boyutlu olabilir.");
+                if (dims.Count > 8) throw new StCompileException(line, "Bir dizi en çok 8 boyutlu olabilir.",
+                    "An array can have at most 8 dimensions.");
                 long total = dims.Aggregate(1L, (a, d) => a * d);
-                if (total > MaxElements) throw new StCompileException(line, $"Bir dizi en çok {MaxElements} eleman olabilir; bu {total}.");
+                if (total > MaxElements) throw new StCompileException(line, $"Bir dizi en çok {MaxElements} eleman olabilir; bu {total}.",
+                    $"An array can have at most {MaxElements} elements; this one has {total}.");
                 return dims.Count == 1 ? (los[0], dims[0], null, null) : (0, (int)total, dims.ToArray(), los.ToArray());
             }
 
@@ -2282,7 +2320,7 @@ namespace RobotTwin.CoreSim.Industrial
             /// <summary>An array's initial values: [1, 2, 3], with IEC 61131-3's repetition: [10(0), 2(1)] is ten 0s and two 1s.</summary>
             private List<Expr> ArrayInits()
             {
-                Expect("[", "'[' (dizinin başlangıç değerleri)");
+                Expect("[", "'[' (dizinin başlangıç değerleri)", "'[' (the array's initial values)");
                 var list = new List<Expr>();
                 do
                 {
@@ -2292,7 +2330,8 @@ namespace RobotTwin.CoreSim.Industrial
                         Next();
                         var e = Expression();
                         Expect(")", "')'");
-                        if (n.Value < 0 || n.Value > MaxElements) throw new StCompileException(n.Line, $"Tekrar sayısı {n.Value} geçersiz.");
+                        if (n.Value < 0 || n.Value > MaxElements) throw new StCompileException(n.Line, $"Tekrar sayısı {n.Value} geçersiz.",
+                            $"The repeat count {n.Value} is not valid.");
                         for (int k = 0; k < (int)n.Value; k++) list.Add(e);
                     }
                     else list.Add(Expression());
@@ -2310,9 +2349,11 @@ namespace RobotTwin.CoreSim.Industrial
                 string? close = Accept("[") ? "]" : Accept("(") ? ")" : null;
                 if (close == null) return 80;
                 var n = Peek;
-                if (n.Kind != Tok.Number || n.Text.Contains('.')) throw new StCompileException(n.Line, $"STRING uzunluğu bir tamsayı olmalı, '{Shown(n)}' bulundu.");
+                if (n.Kind != Tok.Number || n.Text.Contains('.')) throw new StCompileException(n.Line, $"STRING uzunluğu bir tamsayı olmalı, '{Shown(n)}' bulundu.",
+                    $"A STRING's length must be an integer, found '{ShownEnglish(n)}'.");
                 Next();
-                if (n.Value < 1 || n.Value > 65535) throw new StCompileException(n.Line, $"STRING uzunluğu 1..65535 olmalı, {n.Value} verilmiş.");
+                if (n.Value < 1 || n.Value > 65535) throw new StCompileException(n.Line, $"STRING uzunluğu 1..65535 olmalı, {n.Value} verilmiş.",
+                    $"A STRING's length must be 1 to 65535, {n.Value} is given.");
                 Expect(close, $"'{close}'");
                 return (int)n.Value;
             }
@@ -2327,7 +2368,8 @@ namespace RobotTwin.CoreSim.Industrial
                 var first = IndexExpression();
                 if (v.Dims == null)
                 {
-                    if (Peek.Is(",")) throw new StCompileException(Peek.Line, $"{name} tek boyutlu: {name}[i] gibi bir indis alır.");
+                    if (Peek.Is(",")) throw new StCompileException(Peek.Line, $"{name} tek boyutlu: {name}[i] gibi bir indis alır.",
+                        $"{name} has one dimension: it takes one index, as in {name}[i].");
                     Expect("]", "']'");
                     return first;
                 }
@@ -2337,7 +2379,8 @@ namespace RobotTwin.CoreSim.Industrial
                 while (Accept(",")) f.Parts.Add(IndexExpression());
                 Expect("]", "']'");
                 if (f.Parts.Count != v.Dims.Length)
-                    throw new StCompileException(first.Line, $"{name} {v.Dims.Length} boyutlu: {name}[{string.Join(", ", "ijklmnop".Take(v.Dims.Length))}] gibi {v.Dims.Length} indis alır.");
+                    throw new StCompileException(first.Line, $"{name} {v.Dims.Length} boyutlu: {name}[{string.Join(", ", "ijklmnop".Take(v.Dims.Length))}] gibi {v.Dims.Length} indis alır.",
+                        $"{name} has {v.Dims.Length} dimensions: it takes {v.Dims.Length} indices, as in {name}[{string.Join(", ", "ijklmnop".Take(v.Dims.Length))}].");
                 return f;
             }
 
@@ -2355,23 +2398,25 @@ namespace RobotTwin.CoreSim.Industrial
                     {
                         if (cur.StructCount > 0 && at == null)
                         {
-                            if (Peek.Is(".")) throw new StCompileException(Peek.Line, $"{cur.Name} bir yapı dizisi: {cur.Name}[i].alan gibi.");
+                            if (Peek.Is(".")) throw new StCompileException(Peek.Line, $"{cur.Name} bir yapı dizisi: {cur.Name}[i].alan gibi.",
+                                $"{cur.Name} is an array of structures: write {cur.Name}[i].field.");
                             if (!Accept("[")) return (cur, null);
                             at = Subscript(cur);
                             continue;
                         }
 
                         if (!Accept(".")) return (cur, at);
-                        var f = Ident("alan adı");
+                        var f = Ident("alan adı", "A field name");
                         if (!_vars.TryGetValue(cur.Name + "." + f.Text, out var next))
-                            throw new StCompileException(f.Line, $"{cur.TypeName} yapısının '{f.Text}' alanı yok ({string.Join(", ", cur.Struct!.Fields.Select(x => x.Name))}).");
+                            throw new StCompileException(f.Line, $"{cur.TypeName} yapısının '{f.Text}' alanı yok ({string.Join(", ", cur.Struct!.Fields.Select(x => x.Name))}).",
+                                $"The structure {cur.TypeName} has no field '{f.Text}' ({string.Join(", ", cur.Struct!.Fields.Select(x => x.Name))}).");
                         cur = next;
                         continue;
                     }
 
                     if (cur.HasElements && cur.DisplayRoot == null && at == null)
                     {
-                        Expect("[", $"'[' ({cur.Name} bir dizi: {cur.Name}[i] gibi)");
+                        Expect("[", $"'[' ({cur.Name} bir dizi: {cur.Name}[i] gibi)", $"'[' ({cur.Name} is an array: write {cur.Name}[i])");
                         at = Subscript(cur);
                     }
 
@@ -2382,7 +2427,7 @@ namespace RobotTwin.CoreSim.Industrial
             /// <summary>[plc-struct] A variable given for a VAR_IN_OUT: the same type and shape as the parameter.</summary>
             private (Var Outer, Expr? At) InOutArgument(Var param, string owner, int line)
             {
-                var tok = Ident("değişken (VAR_IN_OUT bir değişken ister)");
+                var tok = Ident("değişken (VAR_IN_OUT bir değişken ister)", "A variable (VAR_IN_OUT takes a variable)");
                 var root = Lookup(tok);
                 var (outer, at) = root.Type == StType.Struct || root.HasElements && !param.HasElements ? Access(root) : (root, null);
                 bool same = param.Type == StType.Struct
@@ -2390,7 +2435,8 @@ namespace RobotTwin.CoreSim.Industrial
                     : outer.Type == param.Type && outer.Type != StType.Struct && outer.Type != StType.Block
                       && (!param.HasElements ? !outer.HasElements || at != null
                           : outer.HasElements && at == null && outer.Length == param.Length && (outer.Dims?.Length ?? 1) == (param.Dims?.Length ?? 1));
-                if (!same) throw new StCompileException(line, $"{owner}.{param.Name} {Describe(param)} ister; {outer.Name} {Describe(outer)}.");
+                if (!same) throw new StCompileException(line, $"{owner}.{param.Name} {Describe(param)} ister; {outer.Name} {Describe(outer)}.",
+                    $"{owner}.{param.Name} takes {DescribeEnglish(param)}; {outer.Name} is {DescribeEnglish(outer)}.");
                 return (outer, at);
             }
 
@@ -2398,6 +2444,9 @@ namespace RobotTwin.CoreSim.Industrial
                 v.Type == StType.Struct ? (v.StructCount > 0 ? $"{v.TypeName} dizisi" : v.TypeName + " yapısı")
                 : v.HasElements && v.DisplayRoot == null ? $"{v.Length} elemanlı {v.TypeName} dizisi" : v.TypeName;
 
+            private static string DescribeEnglish(Var v) =>
+                v.Type == StType.Struct ? (v.StructCount > 0 ? $"an array of {v.TypeName}" : $"a {v.TypeName} structure")
+                : v.HasElements && v.DisplayRoot == null ? $"an array of {v.Length} {v.TypeName}" : v.TypeName;
 
             /// <summary>[plc-pou] A FUNCTION_BLOCK or FUNCTION of the source: its tokens, compiled when first used.</summary>
             private sealed class Pou
@@ -2425,16 +2474,21 @@ namespace RobotTwin.CoreSim.Industrial
                     while (j < _t.Count && _t[j].Kind != Tok.End && !_t[j].Is(end))
                     {
                         if (_t[j].Is("FUNCTION_BLOCK") || _t[j].Is("FUNCTION") || _t[j].Is("PROGRAM"))
-                            throw new StCompileException(_t[j].Line, $"{kind} {end} ile kapanmadan {_t[j].Text} başlıyor.");
+                            throw new StCompileException(_t[j].Line, $"{kind} {end} ile kapanmadan {_t[j].Text} başlıyor.",
+                                $"{_t[j].Text} begins before {kind} is closed with {end}.");
                         j++;
                     }
 
-                    if (j >= _t.Count || !_t[j].Is(end)) throw new StCompileException(_t[i].Line, $"{kind} için {end} eksik.");
-                    if (i + 1 >= j || _t[i + 1].Kind != Tok.Ident) throw new StCompileException(_t[i].Line, $"{kind}'dan sonra bir ad bekleniyordu.");
+                    if (j >= _t.Count || !_t[j].Is(end)) throw new StCompileException(_t[i].Line, $"{kind} için {end} eksik.",
+                        $"{kind} has no {end}.");
+                    if (i + 1 >= j || _t[i + 1].Kind != Tok.Ident) throw new StCompileException(_t[i].Line, $"{kind}'dan sonra bir ad bekleniyordu.",
+                        $"A name was expected after {kind}.");
                     var name = _t[i + 1];
                     if (Standard(name.Text))
-                        throw new StCompileException(name.Line, $"'{name.Text}' standart bir adın; başka bir ad verin.");
-                    if (_pous.ContainsKey(name.Text)) throw new StCompileException(name.Line, $"'{name.Text}' iki kez tanımlanmış.");
+                        throw new StCompileException(name.Line, $"'{name.Text}' standart bir adın; başka bir ad verin.",
+                            $"'{name.Text}' is a standard name; choose another.");
+                    if (_pous.ContainsKey(name.Text)) throw new StCompileException(name.Line, $"'{name.Text}' iki kez tanımlanmış.",
+                        $"'{name.Text}' is declared twice.");
                     int last = j + 1 < _t.Count && _t[j + 1].Is(";") ? j + 1 : j;
                     var tokens = _t.GetRange(i, last - i + 1);
                     tokens.Add(new Token(Tok.End, string.Empty, _t[last].Line));
@@ -2447,7 +2501,8 @@ namespace RobotTwin.CoreSim.Industrial
             /// <summary>[plc-pou] A new instance of a FUNCTION_BLOCK: its declarations and body compiled for this instance's own variables.</summary>
             private UserBlock Instantiate(Pou fb, int line)
             {
-                if (_depth >= 16) throw new StCompileException(line, $"{fb.Name}: bloklar 16 kattan derin iç içe (bir blok kendini mi içeriyor?).");
+                if (_depth >= 16) throw new StCompileException(line, $"{fb.Name}: bloklar 16 kattan derin iç içe (bir blok kendini mi içeriyor?).",
+                    $"{fb.Name}: blocks nested deeper than 16 (does a block contain itself?).");
                 var sub = new Parser(new List<Token>(fb.Tokens), _pous, _structs, _enums, _depth + 1, "FUNCTION_BLOCK");
                 sub.Expect("FUNCTION_BLOCK", "FUNCTION_BLOCK");
                 sub.Next();
@@ -2461,14 +2516,16 @@ namespace RobotTwin.CoreSim.Industrial
             private UserFunction CompileFunction(Pou f, int line)
             {
                 if (f.Function != null) return f.Function;
-                if (f.Compiling) throw new StCompileException(line, $"{f.Name} kendini çağırıyor: fonksiyonlar özyinelemeli olamaz.");
+                if (f.Compiling) throw new StCompileException(line, $"{f.Name} kendini çağırıyor: fonksiyonlar özyinelemeli olamaz.",
+                    $"{f.Name} calls itself: a function cannot be recursive.");
                 f.Compiling = true;
                 var sub = new Parser(new List<Token>(f.Tokens), _pous, _structs, _enums, _depth + 1, "FUNCTION");
                 sub.Expect("FUNCTION", "FUNCTION");
                 var name = sub.Next();
-                sub.Expect(":", $"':' ({name.Text} fonksiyonunun dönüş türü)");
-                var typeTok = sub.Ident("dönüş türü");
-                if (!Elementary.Contains(typeTok.Text)) throw new StCompileException(typeTok.Line, $"{name.Text}: dönüş türü BOOL, INT, REAL, TIME ya da STRING gibi bir tür olmalı.");
+                sub.Expect(":", $"':' ({name.Text} fonksiyonunun dönüş türü)", $"':' (the return type of {name.Text})");
+                var typeTok = sub.Ident("dönüş türü", "A return type");
+                if (!Elementary.Contains(typeTok.Text)) throw new StCompileException(typeTok.Line, $"{name.Text}: dönüş türü BOOL, INT, REAL, TIME ya da STRING gibi bir tür olmalı.",
+                    $"{name.Text}: the return type must be one such as BOOL, INT, REAL, TIME or STRING.");
                 var result = new Var { Name = name.Text, TypeName = typeTok.Text, Type = ElementaryType(typeTok.Text), MaxLength = sub.TextLength(typeTok.Text) };
                 sub._vars[result.Name] = result;
                 while (sub.Peek.Is("VAR") || sub.Peek.Is("VAR_INPUT") || sub.Peek.Is("VAR_TEMP") || sub.Peek.Is("VAR_OUTPUT") || sub.Peek.Is("VAR_IN_OUT")) sub.Declarations();
@@ -2496,13 +2553,16 @@ namespace RobotTwin.CoreSim.Industrial
                 return true;
             }
 
-            private Token Expect(string s, string what)
+            private Token Expect(string s, string what, string? english = null)
             {
-                if (!Peek.Is(s)) throw new StCompileException(Peek.Line, $"{what} bekleniyordu, '{Shown(Peek)}' bulundu.");
+                if (!Peek.Is(s)) throw new StCompileException(Peek.Line, $"{what} bekleniyordu, '{Shown(Peek)}' bulundu.",
+                    $"{english ?? what} was expected, found '{ShownEnglish(Peek)}'.");
                 return Next();
             }
 
             private static string Shown(Token t) => t.Kind == Tok.End ? "programın sonu" : t.Text;
+
+            private static string ShownEnglish(Token t) => t.Kind == Tok.End ? "the end of the program" : t.Text;
 
             public StProgram Program()
             {
@@ -2512,7 +2572,8 @@ namespace RobotTwin.CoreSim.Industrial
                 bool wrapped = Accept("PROGRAM");
                 if (wrapped)
                 {
-                    if (Peek.Kind != Tok.Ident) throw new StCompileException(Peek.Line, "PROGRAM'dan sonra bir ad bekleniyordu.");
+                    if (Peek.Kind != Tok.Ident) throw new StCompileException(Peek.Line, "PROGRAM'dan sonra bir ad bekleniyordu.",
+                        "A name was expected after PROGRAM.");
                     name = Next().Text;
                 }
 
@@ -2520,32 +2581,37 @@ namespace RobotTwin.CoreSim.Industrial
                 var body = Statements(wrapped ? new[] { "END_PROGRAM" } : Array.Empty<string>());
                 if (wrapped) Expect("END_PROGRAM", "END_PROGRAM");
                 Accept(";");
-                if (Peek.Kind != Tok.End) throw new StCompileException(Peek.Line, $"'{Shown(Peek)}' fazla.");
+                if (Peek.Kind != Tok.End) throw new StCompileException(Peek.Line, $"'{Shown(Peek)}' fazla.",
+                    $"'{ShownEnglish(Peek)}' is one too many.");
                 return new StProgram(name, _vars, body);
             }
 
             private void Declarations()
             {
                 var head = Next();
-                if (head.Is("VAR_IN_OUT") && _inside == null) throw new StCompileException(head.Line, "VAR_IN_OUT yalnız FUNCTION_BLOCK ve FUNCTION içinde olur.");
+                if (head.Is("VAR_IN_OUT") && _inside == null) throw new StCompileException(head.Line, "VAR_IN_OUT yalnız FUNCTION_BLOCK ve FUNCTION içinde olur.",
+                    "VAR_IN_OUT can only be in a FUNCTION_BLOCK or a FUNCTION.");
                 char section = _inside == null ? '\0' : head.Is("VAR_INPUT") ? 'I' : head.Is("VAR_OUTPUT") ? 'O' : head.Is("VAR_IN_OUT") ? 'X' : '\0';
-                if (_inside == "FUNCTION" && head.Is("VAR_OUTPUT")) throw new StCompileException(head.Line, "Bir FUNCTION'ın çıkışı kendi adıdır; birden çok çıkış için FUNCTION_BLOCK kullanın.");
+                if (_inside == "FUNCTION" && head.Is("VAR_OUTPUT")) throw new StCompileException(head.Line, "Bir FUNCTION'ın çıkışı kendi adıdır; birden çok çıkış için FUNCTION_BLOCK kullanın.",
+                    "A FUNCTION's output is its own name; for more than one output use a FUNCTION_BLOCK.");
                 Accept("RETAIN");
                 Accept("CONSTANT");
                 while (!Accept("END_VAR"))
                 {
-                    if (Peek.Kind == Tok.End) throw new StCompileException(Peek.Line, "END_VAR eksik.");
-                    var names = new List<Token> { Ident("değişken adı") };
-                    while (Accept(",")) names.Add(Ident("değişken adı"));
+                    if (Peek.Kind == Tok.End) throw new StCompileException(Peek.Line, "END_VAR eksik.", "END_VAR is missing.");
+                    var names = new List<Token> { Ident("değişken adı", "A variable name") };
+                    while (Accept(",")) names.Add(Ident("değişken adı", "A variable name"));
                     string? at = null;
                     if (Accept("AT"))
                     {
-                        if (Peek.Kind != Tok.Address) throw new StCompileException(Peek.Line, "AT'den sonra %IX0.0 gibi bir adres bekleniyordu.");
+                        if (Peek.Kind != Tok.Address) throw new StCompileException(Peek.Line, "AT'den sonra %IX0.0 gibi bir adres bekleniyordu.",
+                            "An address such as %IX0.0 was expected after AT.");
                         at = Next().Text;
                     }
 
-                    if (at != null && _inside != null) throw new StCompileException(names[0].Line, $"{_inside} içinde AT ile adres bağlanmaz; adresi programda bağlayıp girişle geçirin.");
-                    Expect(":", "':' (tür)");
+                    if (at != null && _inside != null) throw new StCompileException(names[0].Line, $"{_inside} içinde AT ile adres bağlanmaz; adresi programda bağlayıp girişle geçirin.",
+                        $"An address cannot be bound with AT in a {_inside}; bind it in the program and pass it as an input.");
+                    Expect(":", "':' (tür)", "':' (a type)");
                     // [plc-pou] ARRAY[lo..hi] OF type; [plc-array] ARRAY[lo..hi, lo..hi] OF type
                     int lo = 0, length = 0;
                     int[]? dims = null, dimLos = null;
@@ -2553,10 +2619,11 @@ namespace RobotTwin.CoreSim.Industrial
                     if (array)
                     {
                         (lo, length, dims, dimLos) = ArrayBounds(names[0].Line);
-                        if (at != null) throw new StCompileException(names[0].Line, "Bir diziye AT ile adres bağlanmaz.");
+                        if (at != null) throw new StCompileException(names[0].Line, "Bir diziye AT ile adres bağlanmaz.",
+                            "An address cannot be bound to an array with AT.");
                     }
 
-                    var typeTok = Ident("tür");
+                    var typeTok = Ident("tür", "A type");
                     string type = typeTok.Text;
                     int maxLength = TextLength(type);
                     Expr? init = null;
@@ -2567,11 +2634,12 @@ namespace RobotTwin.CoreSim.Industrial
                         var fieldInits = new List<(Token Field, Expr Value)>();
                         if (Accept(":="))
                         {
-                            if (array) throw new StCompileException(typeTok.Line, "Yapı dizisine başlangıç değeri verilmez; alanın türdeki başlangıç değeri kullanılır.");
-                            Expect("(", "'(' (yapının başlangıç değerleri)");
+                            if (array) throw new StCompileException(typeTok.Line, "Yapı dizisine başlangıç değeri verilmez; alanın türdeki başlangıç değeri kullanılır.",
+                                "An array of structures takes no initial values; the ones in the type are used.");
+                            Expect("(", "'(' (yapının başlangıç değerleri)", "'(' (the structure's initial values)");
                             do
                             {
-                                var f = Ident("alan adı");
+                                var f = Ident("alan adı", "A field name");
                                 Expect(":=", "':='");
                                 fieldInits.Add((f, Expression()));
                             }
@@ -2580,16 +2648,20 @@ namespace RobotTwin.CoreSim.Industrial
                         }
 
                         Expect(";", "';'");
-                        if (at != null) throw new StCompileException(names[0].Line, "Bir yapıya AT ile adres bağlanmaz.");
-                        if (section is 'I' or 'O') throw new StCompileException(typeTok.Line, "Yapı giriş ya da çıkış olamaz; VAR_IN_OUT ile geçirin.");
+                        if (at != null) throw new StCompileException(names[0].Line, "Bir yapıya AT ile adres bağlanmaz.",
+                            "An address cannot be bound to a structure with AT.");
+                        if (section is 'I' or 'O') throw new StCompileException(typeTok.Line, "Yapı giriş ya da çıkış olamaz; VAR_IN_OUT ile geçirin.",
+                            "A structure cannot be an input or an output; pass it as VAR_IN_OUT.");
                         foreach (var n in names)
                         {
-                            if (_vars.ContainsKey(n.Text)) throw new StCompileException(n.Line, $"'{n.Text}' iki kez tanımlanmış.");
+                            if (_vars.ContainsKey(n.Text)) throw new StCompileException(n.Line, $"'{n.Text}' iki kez tanımlanmış.",
+                                $"'{n.Text}' is declared twice.");
                             var marker = DeclareStruct(n.Text, structDef, section, lo, array ? length : 0, dims, dimLos, n.Text, string.Empty, n.Line);
                             foreach (var (f, value) in fieldInits)
                             {
                                 if (!_vars.TryGetValue(n.Text + "." + f.Text, out var leaf) || leaf.Type == StType.Struct || leaf.HasElements)
-                                    throw new StCompileException(f.Line, $"{structDef.Name} yapısının '{f.Text}' değer alanı yok.");
+                                    throw new StCompileException(f.Line, $"{structDef.Name} yapısının '{f.Text}' değer alanı yok.",
+                                        $"The structure {structDef.Name} has no value field '{f.Text}'.");
                                 Initialize(leaf, value);
                             }
 
@@ -2610,7 +2682,8 @@ namespace RobotTwin.CoreSim.Industrial
                     Expect(";", "';'");
                     foreach (var n in names)
                     {
-                        if (_vars.ContainsKey(n.Text)) throw new StCompileException(n.Line, $"'{n.Text}' iki kez tanımlanmış.");
+                        if (_vars.ContainsKey(n.Text)) throw new StCompileException(n.Line, $"'{n.Text}' iki kez tanımlanmış.",
+                            $"'{n.Text}' is declared twice.");
                         var v = new Var { Name = n.Text, TypeName = type, Section = section, Lo = lo, Dims = dims, DimLos = dimLos, MaxLength = maxLength };
                         Pou? fb = _pous.TryGetValue(type, out var pou) && pou.Kind == "FUNCTION_BLOCK" ? pou : null;
                         if (Elementary.Contains(type))
@@ -2620,12 +2693,14 @@ namespace RobotTwin.CoreSim.Industrial
                         }
                         else if ((Block.Make(type) != null || fb != null) && section == 'X')
                         {
-                            throw new StCompileException(typeTok.Line, "Bir blok örneği VAR_IN_OUT olamaz.");
+                            throw new StCompileException(typeTok.Line, "Bir blok örneği VAR_IN_OUT olamaz.", "A block instance cannot be VAR_IN_OUT.");
                         }
                         else if (Block.Make(type) != null || fb != null)
                         {
-                            if (_inside == "FUNCTION") throw new StCompileException(typeTok.Line, "Fonksiyonlar durum tutmaz: blok örneklerini FUNCTION_BLOCK içinde kullanın.");
-                            if (section != '\0') throw new StCompileException(typeTok.Line, "Bir blok örneği giriş ya da çıkış olamaz; VAR içinde tanımlayın.");
+                            if (_inside == "FUNCTION") throw new StCompileException(typeTok.Line, "Fonksiyonlar durum tutmaz: blok örneklerini FUNCTION_BLOCK içinde kullanın.",
+                                "A function keeps no state: use block instances in a FUNCTION_BLOCK.");
+                            if (section != '\0') throw new StCompileException(typeTok.Line, "Bir blok örneği giriş ya da çıkış olamaz; VAR içinde tanımlayın.",
+                                "A block instance cannot be an input or an output; declare it in VAR.");
                             v.Type = StType.Block;
                             Block Make() => fb != null ? Instantiate(fb, typeTok.Line) : Block.Make(type)!;
                             if (array)
@@ -2638,13 +2713,15 @@ namespace RobotTwin.CoreSim.Industrial
                         else
                         {
                             string own = _pous.Count == 0 ? string.Empty : ", " + string.Join(", ", _pous.Values.Where(x => x.Kind == "FUNCTION_BLOCK").Select(x => x.Name));
-                            throw new StCompileException(typeTok.Line, $"'{type}' türü yok (BOOL, INT, REAL, TIME, STRING, TON, TOF, TP, R_TRIG, F_TRIG, CTU, CTD, CTUD, SR, RS, MB_READ, MB_WRITE, UA_READ, UA_WRITE{own}).");
+                            throw new StCompileException(typeTok.Line, $"'{type}' türü yok (BOOL, INT, REAL, TIME, STRING, TON, TOF, TP, R_TRIG, F_TRIG, CTU, CTD, CTUD, SR, RS, MB_READ, MB_WRITE, UA_READ, UA_WRITE{own}).",
+                                $"There is no type '{type}' (BOOL, INT, REAL, TIME, STRING, TON, TOF, TP, R_TRIG, F_TRIG, CTU, CTD, CTUD, SR, RS, MB_READ, MB_WRITE, UA_READ, UA_WRITE{own}).");
                         }
 
                         if (at != null) Bind(v, at, n.Line);
                         if (init != null)
                         {
-                            if (v.Type == StType.Block) throw new StCompileException(n.Line, "Bir blok örneğine başlangıç değeri verilmez.");
+                            if (v.Type == StType.Block) throw new StCompileException(n.Line, "Bir blok örneğine başlangıç değeri verilmez.",
+                                "A block instance takes no initial value.");
                             Initialize(v, init);
                         }
 
@@ -2652,13 +2729,15 @@ namespace RobotTwin.CoreSim.Industrial
                         {
                             if (inits != null)
                             {
-                                if (inits.Count > length) throw new StCompileException(n.Line, $"{n.Text} {length} elemanlı; {inits.Count} başlangıç değeri verilmiş.");
+                                if (inits.Count > length) throw new StCompileException(n.Line, $"{n.Text} {length} elemanlı; {inits.Count} başlangıç değeri verilmiş.",
+                                    $"{n.Text} has {length} elements; {inits.Count} initial values are given.");
                                 for (int k = 0; k < inits.Count; k++) InitializeElement(v, k, inits[k]);
                             }
 
                             Remember(v);
                         }
-                        else if (inits != null) throw new StCompileException(n.Line, "Blok dizisine başlangıç değeri verilmez.");
+                        else if (inits != null) throw new StCompileException(n.Line, "Blok dizisine başlangıç değeri verilmez.",
+                            "An array of blocks takes no initial values.");
 
                         _vars[v.Name] = v;
                         _order.Add(v.Name);
@@ -2670,7 +2749,8 @@ namespace RobotTwin.CoreSim.Industrial
             private int Bound()
             {
                 bool negative = Accept("-");
-                if (Peek.Kind != Tok.Number || Peek.Text.Contains('.')) throw new StCompileException(Peek.Line, $"Dizi sınırı bir tamsayı olmalı, '{Shown(Peek)}' bulundu.");
+                if (Peek.Kind != Tok.Number || Peek.Text.Contains('.')) throw new StCompileException(Peek.Line, $"Dizi sınırı bir tamsayı olmalı, '{Shown(Peek)}' bulundu.",
+                    $"An array's bound must be an integer, found '{ShownEnglish(Peek)}'.");
                 int v = (int)Next().Value;
                 return negative ? -v : v;
             }
@@ -2678,9 +2758,12 @@ namespace RobotTwin.CoreSim.Industrial
             private static void Bind(Var v, string address, int line)
             {
                 var (area, index) = Address(address, line);
-                if (v.Type == StType.String) throw new StCompileException(line, $"{v.Name} bir metin: AT ile adrese bağlanmaz.");
-                if ((area == 'I' || area == 'Q') && v.Type != StType.Bool) throw new StCompileException(line, $"{address} bir bit: {v.Name} BOOL olmalı.");
-                if (area == 'M' && v.Type == StType.Bool) throw new StCompileException(line, $"{address} bir sözcük: {v.Name} INT olmalı.");
+                if (v.Type == StType.String) throw new StCompileException(line, $"{v.Name} bir metin: AT ile adrese bağlanmaz.",
+                    $"{v.Name} is a text: it cannot be bound to an address with AT.");
+                if ((area == 'I' || area == 'Q') && v.Type != StType.Bool) throw new StCompileException(line, $"{address} bir bit: {v.Name} BOOL olmalı.",
+                    $"{address} is a bit: {v.Name} must be BOOL.");
+                if (area == 'M' && v.Type == StType.Bool) throw new StCompileException(line, $"{address} bir sözcük: {v.Name} INT olmalı.",
+                    $"{address} is a word: {v.Name} must be INT.");
                 v.Area = area;
                 v.Address = index;
             }
@@ -2699,25 +2782,29 @@ namespace RobotTwin.CoreSim.Industrial
                     return ('M', w);
                 }
 
-                throw new StCompileException(line, $"{a} adresi tanınmadı (%IX0.0–%IX7.7, %QX0.0–%QX7.7, %MW0–%MW255).");
+                throw new StCompileException(line, $"{a} adresi tanınmadı (%IX0.0–%IX7.7, %QX0.0–%QX7.7, %MW0–%MW255).",
+                    $"The address {a} is not known (%IX0.0–%IX7.7, %QX0.0–%QX7.7, %MW0–%MW255).");
             }
 
-            private Token Ident(string what)
+            private Token Ident(string what, string english)
             {
-                if (Peek.Kind != Tok.Ident) throw new StCompileException(Peek.Line, $"{what} bekleniyordu, '{Shown(Peek)}' bulundu.");
+                if (Peek.Kind != Tok.Ident) throw new StCompileException(Peek.Line, $"{what} bekleniyordu, '{Shown(Peek)}' bulundu.",
+                    $"{english} was expected, found '{ShownEnglish(Peek)}'.");
                 return Next();
             }
 
             private Var Lookup(Token name)
             {
                 if (_vars.TryGetValue(name.Text, out var v)) return v;
-                throw new StCompileException(name.Line, $"'{name.Text}' tanımlı değil (VAR … END_VAR içinde tanımlayın).");
+                throw new StCompileException(name.Line, $"'{name.Text}' tanımlı değil (VAR … END_VAR içinde tanımlayın).",
+                    $"'{name.Text}' is not declared (declare it in VAR … END_VAR).");
             }
 
             /// <summary>A direct address used in the code: a hidden variable bound to it.</summary>
             private Var Direct(Token a)
             {
-                if (_inside != null) throw new StCompileException(a.Line, $"{_inside} içinde doğrudan adres ({a.Text}) kullanılmaz; programda okuyup girişle geçirin.");
+                if (_inside != null) throw new StCompileException(a.Line, $"{_inside} içinde doğrudan adres ({a.Text}) kullanılmaz; programda okuyup girişle geçirin.",
+                    $"A direct address ({a.Text}) cannot be used in a {_inside}; read it in the program and pass it as an input.");
                 if (_vars.TryGetValue(a.Text, out var v)) return v;
                 var (area, _) = Address(a.Text, a.Line);
                 v = new Var { Name = a.Text, Type = area == 'M' ? StType.Int : StType.Bool, TypeName = area == 'M' ? "INT" : "BOOL" };
@@ -2779,7 +2866,8 @@ namespace RobotTwin.CoreSim.Industrial
                 Var target;
                 if (t.Kind == Tok.Address) target = Direct(Next());
                 else if (t.Kind == Tok.Ident) target = Lookup(Next());
-                else throw new StCompileException(t.Line, $"Bir komut bekleniyordu, '{Shown(t)}' bulundu.");
+                else throw new StCompileException(t.Line, $"Bir komut bekleniyordu, '{Shown(t)}' bulundu.",
+                    $"A statement was expected, found '{ShownEnglish(t)}'.");
 
                 if (target.Type == StType.Struct)
                 {
@@ -2788,18 +2876,20 @@ namespace RobotTwin.CoreSim.Industrial
                     Expect(":=", "':='");
                     if (dst.Type == StType.Struct)
                     {
-                        if (dst.StructCount > 0 && dstAt == null) throw new StCompileException(t.Line, $"{dst.Name} bir yapı dizisi: bütünü atanmaz, {dst.Name}[i] := … gibi.");
-                        var srcTok = Ident($"bir {dst.TypeName} yapısı");
+                        if (dst.StructCount > 0 && dstAt == null) throw new StCompileException(t.Line, $"{dst.Name} bir yapı dizisi: bütünü atanmaz, {dst.Name}[i] := … gibi.",
+                            $"{dst.Name} is an array of structures: it is not assigned whole, write {dst.Name}[i] := ….");
+                        var srcTok = Ident($"bir {dst.TypeName} yapısı", $"A {dst.TypeName} structure");
                         var srcRoot = Lookup(srcTok);
                         var (src, srcAt) = srcRoot.Type == StType.Struct ? Access(srcRoot) : (srcRoot, null);
                         if (src.Type != StType.Struct || src.TypeName != dst.TypeName || (src.StructCount > 0 && srcAt == null))
-                            throw new StCompileException(srcTok.Line, $"{dst.Name} bir {dst.TypeName} yapısı; {src.Name} {Describe(src)}.");
+                            throw new StCompileException(srcTok.Line, $"{dst.Name} bir {dst.TypeName} yapısı; {src.Name} {Describe(src)}.",
+                                $"{dst.Name} is a {dst.TypeName} structure; {src.Name} is {DescribeEnglish(src)}.");
                         Expect(";", "';'");
                         return new StructAssign { Line = t.Line, Dst = dst, DstAt = dstAt, Src = src, SrcAt = srcAt };
                     }
 
                     var fe = Expression();
-                    Expect(";", "';' (komutun sonu)");
+                    Expect(";", "';' (komutun sonu)", "';' (the end of the statement)");
                     Check(dst, fe);
                     return dstAt != null ? new AssignElement { Line = t.Line, Target = dst, At = dstAt, Value = fe } : new Assign { Line = t.Line, Target = dst, Value = fe };
                 }
@@ -2807,15 +2897,16 @@ namespace RobotTwin.CoreSim.Industrial
                 if (target.IsArray)
                 {
                     // [plc-pou] A[i] := x;  T[i](IN := …);  T[i].PT := …;
-                    Expect("[", $"'[' ({target.Name} bir dizi: {target.Name}[i] gibi)");
+                    Expect("[", $"'[' ({target.Name} bir dizi: {target.Name}[i] gibi)", $"'[' ({target.Name} is an array: write {target.Name}[i])");
                     var at = Subscript(target);
                     if (target.Blocks != null)
                     {
                         var sample = target.Blocks[0];
                         if (Accept("."))
                         {
-                            var m = Ident("blok girişi");
-                            if (!sample.Inputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{target.TypeName} bloğunun '{m.Text}' girişi yok ({string.Join(", ", sample.Inputs)}).");
+                            var m = Ident("blok girişi", "A block input");
+                            if (!sample.Inputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{target.TypeName} bloğunun '{m.Text}' girişi yok ({string.Join(", ", sample.Inputs)}).",
+                                $"The block {target.TypeName} has no input '{m.Text}' ({string.Join(", ", sample.Inputs)}).");
                             Expect(":=", "':='");
                             var value = Expression();
                             Expect(";", "';'");
@@ -2830,7 +2921,7 @@ namespace RobotTwin.CoreSim.Industrial
 
                     Expect(":=", "':='");
                     var ev = Expression();
-                    Expect(";", "';' (komutun sonu)");
+                    Expect(";", "';' (komutun sonu)", "';' (the end of the statement)");
                     Check(target, ev);
                     return new AssignElement { Line = t.Line, Target = target, At = at, Value = ev };
                 }
@@ -2839,8 +2930,9 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     if (Accept("."))
                     {
-                        var m = Ident("blok girişi");
-                        if (!target.Block!.Inputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{target.TypeName} bloğunun '{m.Text}' girişi yok ({string.Join(", ", target.Block.Inputs)}).");
+                        var m = Ident("blok girişi", "A block input");
+                        if (!target.Block!.Inputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{target.TypeName} bloğunun '{m.Text}' girişi yok ({string.Join(", ", target.Block.Inputs)}).",
+                            $"The block {target.TypeName} has no input '{m.Text}' ({string.Join(", ", target.Block.Inputs)}).");
                         Expect(":=", "':='");
                         var value = Expression();
                         Expect(";", "';'");
@@ -2853,7 +2945,7 @@ namespace RobotTwin.CoreSim.Industrial
 
                 Expect(":=", "':='");
                 var e = Expression();
-                Expect(";", "';' (komutun sonu)");
+                Expect(";", "';' (komutun sonu)", "';' (the end of the statement)");
                 Check(target, e);
                 return new Assign { Line = t.Line, Target = target, Value = e };
             }
@@ -2862,15 +2954,18 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 CheckText(target.DisplayRoot != null ? target.DisplayRoot + "[i]" + target.DisplayPath : target.Name, target.Type, target.TypeName, e);
                 if (target.Type == StType.Bool && e.Type != StType.Bool && e is not Const)
-                    throw new StCompileException(e.Line, $"{target.Name} BOOL: sağ taraf bir koşul olmalı (örneğin x > 0).");
+                    throw new StCompileException(e.Line, $"{target.Name} BOOL: sağ taraf bir koşul olmalı (örneğin x > 0).",
+                        $"{target.Name} is BOOL: the right side must be a condition (x > 0, for example).");
                 if (target.Type != StType.Bool && e.Type == StType.Bool)
-                    throw new StCompileException(e.Line, $"{target.Name} {target.TypeName}: BOOL atanamaz (BOOL_TO_INT kullanın).");
+                    throw new StCompileException(e.Line, $"{target.Name} {target.TypeName}: BOOL atanamaz (BOOL_TO_INT kullanın).",
+                        $"{target.Name} is {target.TypeName}: it cannot take a BOOL (use BOOL_TO_INT).");
             }
 
             private Expr IndexExpression()
             {
                 var e = Expression();
-                if (e.Type is StType.Bool or StType.Real or StType.String) throw new StCompileException(e.Line, "Dizi indisi bir tamsayı olmalı.");
+                if (e.Type is StType.Bool or StType.Real or StType.String) throw new StCompileException(e.Line, "Dizi indisi bir tamsayı olmalı.",
+                    "An array index must be an integer.");
                 return e;
             }
 
@@ -2878,12 +2973,12 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 var call = new BlockCall { Line = line, Instance = instance };
                 var block = sample ?? instance.Block!;
-                Expect("(", "'(' (blok çağrısı)");
+                Expect("(", "'(' (blok çağrısı)", "'(' (the block's call)");
                 if (!Accept(")"))
                 {
                     do
                     {
-                        var m = Ident("blok parametresi");
+                        var m = Ident("blok parametresi", "A block parameter");
                         if (Accept(":="))
                         {
                             if (block is UserBlock ub && ub.InOuts.Contains(m.Text))
@@ -2894,23 +2989,27 @@ namespace RobotTwin.CoreSim.Industrial
                                 continue;
                             }
 
-                            if (!block.Inputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{instance.TypeName} bloğunun '{m.Text}' girişi yok ({string.Join(", ", block.Inputs)}).");
+                            if (!block.Inputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{instance.TypeName} bloğunun '{m.Text}' girişi yok ({string.Join(", ", block.Inputs)}).",
+                                $"The block {instance.TypeName} has no input '{m.Text}' ({string.Join(", ", block.Inputs)}).");
                             var value = Expression();
                             CheckText($"{instance.TypeName}.{m.Text}", MemberType(block, m.Text), instance.TypeName, value);
                             call.Inputs.Add((m.Text, value));
                         }
                         else if (Accept("=>"))
                         {
-                            if (!block.Outputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{instance.TypeName} bloğunun '{m.Text}' çıkışı yok ({string.Join(", ", block.Outputs)}).");
+                            if (!block.Outputs.Contains(m.Text)) throw new StCompileException(m.Line, $"{instance.TypeName} bloğunun '{m.Text}' çıkışı yok ({string.Join(", ", block.Outputs)}).",
+                                $"The block {instance.TypeName} has no output '{m.Text}' ({string.Join(", ", block.Outputs)}).");
                             var tok = Peek;
-                            var target = tok.Kind == Tok.Address ? Direct(Next()) : Lookup(Ident("değişken"));
+                            var target = tok.Kind == Tok.Address ? Direct(Next()) : Lookup(Ident("değişken", "A variable"));
                             if ((MemberType(block, m.Text) == StType.String) != (target.Type == StType.String) || target.IsArray || target.Type is StType.Struct or StType.Block)
-                                throw new StCompileException(m.Line, $"{instance.TypeName}.{m.Text} {target.Name} değişkenine verilemez: türleri uymuyor.");
+                                throw new StCompileException(m.Line, $"{instance.TypeName}.{m.Text} {target.Name} değişkenine verilemez: türleri uymuyor.",
+                                    $"{instance.TypeName}.{m.Text} cannot be given to the variable {target.Name}: their types differ.");
                             call.Outputs.Add((m.Text, target));
                         }
                         else
                         {
-                            throw new StCompileException(m.Line, $"'{m.Text}' için ':=' ya da '=>' bekleniyordu.");
+                            throw new StCompileException(m.Line, $"'{m.Text}' için ':=' ya da '=>' bekleniyordu.",
+                                $"':=' or '=>' was expected for '{m.Text}'.");
                         }
                     }
                     while (Accept(","));
@@ -2921,7 +3020,8 @@ namespace RobotTwin.CoreSim.Industrial
                 if (block is UserBlock withInOut)
                 {
                     var missing = withInOut.InOuts.Where(n => call.InOuts.All(x => x.Name != n)).ToList();
-                    if (missing.Count > 0) throw new StCompileException(line, $"{instance.TypeName}: VAR_IN_OUT '{string.Join("', '", missing)}' her çağrıda verilmeli.");
+                    if (missing.Count > 0) throw new StCompileException(line, $"{instance.TypeName}: VAR_IN_OUT '{string.Join("', '", missing)}' her çağrıda verilmeli.",
+                        $"{instance.TypeName}: VAR_IN_OUT '{string.Join("', '", missing)}' must be given at every call.");
                 }
 
                 Expect(";", "';'");
@@ -2950,11 +3050,12 @@ namespace RobotTwin.CoreSim.Industrial
             private Stmt CaseStatement(int line)
             {
                 var s = new Case { Line = line, Selector = Expression() };
-                if (s.Selector.Type is StType.Real or StType.Bool or StType.String) throw new StCompileException(line, "CASE bir tamsayı üzerinde çalışır.");
+                if (s.Selector.Type is StType.Real or StType.Bool or StType.String) throw new StCompileException(line, "CASE bir tamsayı üzerinde çalışır.",
+                    "CASE works on an integer.");
                 Expect("OF", "OF");
                 while (!Peek.Is("ELSE") && !Peek.Is("END_CASE"))
                 {
-                    if (Peek.Kind == Tok.End) throw new StCompileException(Peek.Line, "END_CASE eksik.");
+                    if (Peek.Kind == Tok.End) throw new StCompileException(Peek.Line, "END_CASE eksik.", "END_CASE is missing.");
                     var labels = new List<(double, double)>();
                     do
                     {
@@ -2964,11 +3065,11 @@ namespace RobotTwin.CoreSim.Industrial
                     }
                     while (Accept(","));
 
-                    Expect(":", "':' (durum etiketi)");
+                    Expect(":", "':' (durum etiketi)", "':' (a state label)");
                     var body = new List<Stmt>();
                     while (!Peek.Is("ELSE") && !Peek.Is("END_CASE") && !LabelAhead())
                     {
-                        if (Peek.Kind == Tok.End) throw new StCompileException(Peek.Line, "END_CASE eksik.");
+                        if (Peek.Kind == Tok.End) throw new StCompileException(Peek.Line, "END_CASE eksik.", "END_CASE is missing.");
                         if (Accept(";")) continue;
                         body.Add(Statement());
                     }
@@ -3006,25 +3107,28 @@ namespace RobotTwin.CoreSim.Industrial
                 if (Peek.Kind == Tok.Ident && !_vars.ContainsKey(Peek.Text))
                 {
                     var name = Next();
-                    return EnumConstant(name) ?? throw new StCompileException(name.Line, $"Durum etiketi bir tamsayı ya da sayım değeri olmalı, '{name.Text}' bulundu.");
+                    return EnumConstant(name) ?? throw new StCompileException(name.Line, $"Durum etiketi bir tamsayı ya da sayım değeri olmalı, '{name.Text}' bulundu.",
+                        $"A state label must be an integer or an enumeration value, found '{name.Text}'.");
                 }
 
                 bool negative = Accept("-");
-                if (Peek.Kind != Tok.Number) throw new StCompileException(Peek.Line, $"Durum etiketi bir tamsayı olmalı, '{Shown(Peek)}' bulundu.");
+                if (Peek.Kind != Tok.Number) throw new StCompileException(Peek.Line, $"Durum etiketi bir tamsayı olmalı, '{Shown(Peek)}' bulundu.",
+                    $"A state label must be an integer, found '{ShownEnglish(Peek)}'.");
                 double v = Next().Value;
                 return negative ? -v : v;
             }
 
             private Stmt ForStatement(int line)
             {
-                var counter = Lookup(Ident("sayaç değişkeni"));
-                if (counter.Type != StType.Int) throw new StCompileException(line, "FOR sayacı bir tamsayı olmalı.");
+                var counter = Lookup(Ident("sayaç değişkeni", "A counter variable"));
+                if (counter.Type != StType.Int) throw new StCompileException(line, "FOR sayacı bir tamsayı olmalı.",
+                    "The FOR counter must be an integer.");
                 Expect(":=", "':='");
                 var from = Expression();
                 Expect("TO", "TO");
                 var to = Expression();
                 Expr? by = Accept("BY") ? Expression() : null;
-                if (new[] { from, to, by }.Any(x => x != null && x.Type is StType.String or StType.Bool)) throw new StCompileException(line, "FOR sınırları sayı olmalı.");
+                if (new[] { from, to, by }.Any(x => x != null && x.Type is StType.String or StType.Bool)) throw new StCompileException(line, "FOR sınırları sayı olmalı.", "The FOR limits must be numbers.");
                 Expect("DO", "DO");
                 var body = Statements("END_FOR");
                 Expect("END_FOR", "END_FOR");
@@ -3035,7 +3139,8 @@ namespace RobotTwin.CoreSim.Industrial
             private Expr Condition()
             {
                 var e = Expression();
-                if (e.Type != StType.Bool) throw new StCompileException(e.Line, "Burada bir koşul (BOOL) bekleniyordu.");
+                if (e.Type != StType.Bool) throw new StCompileException(e.Line, "Burada bir koşul (BOOL) bekleniyordu.",
+                    "A condition (BOOL) was expected here.");
                 return e;
             }
 
@@ -3080,10 +3185,11 @@ namespace RobotTwin.CoreSim.Industrial
 
             private static Expr Logic(string op, Expr a, Expr b, int line)
             {
-                if (a.Type == StType.String || b.Type == StType.String) throw new StCompileException(line, $"{op} metinle yapılmaz.");
+                if (a.Type == StType.String || b.Type == StType.String) throw new StCompileException(line, $"{op} metinle yapılmaz.",
+                    $"{op} does not work on a text.");
                 bool boolean = a.Type == StType.Bool || b.Type == StType.Bool;
                 if (boolean && (a.Type != StType.Bool || b.Type != StType.Bool) && !(a is Const) && !(b is Const))
-                    throw new StCompileException(line, $"{op} iki BOOL ya da iki tamsayı ister.");
+                    throw new StCompileException(line, $"{op} iki BOOL ya da iki tamsayı ister.", $"{op} takes two BOOLs or two integers.");
                 return new Binary { Line = line, Op = op, A = a, B = b, Type = boolean ? StType.Bool : StType.Int };
             }
 
@@ -3115,7 +3221,8 @@ namespace RobotTwin.CoreSim.Industrial
             private static Expr Compare(Token op, Expr a, Expr b)
             {
                 if ((a.Type == StType.String) != (b.Type == StType.String))
-                    throw new StCompileException(op.Line, "Bir metin yalnız bir metinle karşılaştırılır (INT_TO_STRING ya da STRING_TO_INT ile çevirin).");
+                    throw new StCompileException(op.Line, "Bir metin yalnız bir metinle karşılaştırılır (INT_TO_STRING ya da STRING_TO_INT ile çevirin).",
+                        "A text is compared only with a text (convert with INT_TO_STRING or STRING_TO_INT).");
                 return new Binary { Line = op.Line, Op = op.Text, A = a, B = b, Type = StType.Bool };
             }
 
@@ -3162,8 +3269,10 @@ namespace RobotTwin.CoreSim.Industrial
             private static StType Arith(Expr a, Expr b, int line)
             {
                 if (a.Type == StType.String || b.Type == StType.String)
-                    throw new StCompileException(line, "Metinle hesap yapılmaz: birleştirmek için CONCAT, sayıya çevirmek için STRING_TO_INT kullanın.");
-                if (a.Type == StType.Bool || b.Type == StType.Bool) throw new StCompileException(line, "BOOL ile hesap yapılmaz (BOOL_TO_INT kullanın).");
+                    throw new StCompileException(line, "Metinle hesap yapılmaz: birleştirmek için CONCAT, sayıya çevirmek için STRING_TO_INT kullanın.",
+                        "A text is not calculated with: use CONCAT to join, STRING_TO_INT to make it a number.");
+                if (a.Type == StType.Bool || b.Type == StType.Bool) throw new StCompileException(line, "BOOL ile hesap yapılmaz (BOOL_TO_INT kullanın).",
+                    "A BOOL is not calculated with (use BOOL_TO_INT).");
                 if (a.Type == StType.Real || b.Type == StType.Real) return StType.Real;
                 if (a.Type == StType.Time || b.Type == StType.Time) return StType.Time;
                 return StType.Int;
@@ -3175,7 +3284,7 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     int line = Next().Line;
                     var a = Unary();
-                    if (a.Type == StType.String) throw new StCompileException(line, "NOT metinle yapılmaz.");
+                    if (a.Type == StType.String) throw new StCompileException(line, "NOT metinle yapılmaz.", "NOT does not work on a text.");
                     return new Unary { Line = line, Op = "NOT", A = a, Type = a.Type == StType.Bool ? StType.Bool : StType.Int };
                 }
 
@@ -3183,7 +3292,7 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     int line = Next().Line;
                     var a = Unary();
-                    if (a.Type == StType.String) throw new StCompileException(line, "Bir metnin eksisi olmaz.");
+                    if (a.Type == StType.String) throw new StCompileException(line, "Bir metnin eksisi olmaz.", "A text has no negative.");
                     if (a is Const k) return new Const { Line = line, Value = -k.Value, Type = k.Type };
                     return new Unary { Line = line, Op = "-", A = a, Type = a.Type };
                 }
@@ -3232,7 +3341,8 @@ namespace RobotTwin.CoreSim.Industrial
                             }
 
                             int need = t.Text switch { "LIMIT" or "SEL" => 3, "MIN" or "MAX" => 2, _ => 1 };
-                            if (call.Args.Count < need || (need != 2 && call.Args.Count != need)) throw new StCompileException(t.Line, $"{t.Text} {need} değer ister.");
+                            if (call.Args.Count < need || (need != 2 && call.Args.Count != need)) throw new StCompileException(t.Line, $"{t.Text} {need} değer ister.",
+                                $"{t.Text} takes {need} values.");
                             CheckCallText(t, call.Args);
                             call.Type = CallType(t.Text, call.Args);
                             return call;
@@ -3244,29 +3354,32 @@ namespace RobotTwin.CoreSim.Industrial
                         if (v.Type == StType.Struct)
                         {
                             var (field, fieldAt) = Access(v);
-                            if (field.Type == StType.Struct) throw new StCompileException(t.Line, $"{field.Name} bir yapı: bir değer değil, alanlarından birini kullanın ({field.Name}.{field.Struct!.Fields[0].Name} gibi).");
+                            if (field.Type == StType.Struct) throw new StCompileException(t.Line, $"{field.Name} bir yapı: bir değer değil, alanlarından birini kullanın ({field.Name}.{field.Struct!.Fields[0].Name} gibi).",
+                                $"{field.Name} is a structure, not a value: use one of its fields ({field.Name}.{field.Struct!.Fields[0].Name}, for example).");
                             return fieldAt != null ? new Index { Line = t.Line, Var = field, At = fieldAt, Type = field.Type } : new Ref { Line = t.Line, Var = field, Type = field.Type };
                         }
 
                         if (v.IsArray)
                         {
-                            Expect("[", $"'[' ({v.Name} bir dizi: {v.Name}[i] gibi)");
+                            Expect("[", $"'[' ({v.Name} bir dizi: {v.Name}[i] gibi)", $"'[' ({v.Name} is an array: write {v.Name}[i])");
                             var at = Subscript(v);
                             if (v.Blocks == null) return new Index { Line = t.Line, Var = v, At = at, Type = v.Type };
-                            Expect(".", $"'.' ({v.Name}[i] bir blok: {v.Name}[i].Q gibi)");
-                            var bm = Ident("blok çıkışı");
+                            Expect(".", $"'.' ({v.Name}[i] bir blok: {v.Name}[i].Q gibi)", $"'.' ({v.Name}[i] is a block: write {v.Name}[i].Q)");
+                            var bm = Ident("blok çıkışı", "A block output");
                             var sample = v.Blocks[0];
                             if (!sample.Outputs.Contains(bm.Text) && !sample.Inputs.Contains(bm.Text))
-                                throw new StCompileException(bm.Line, $"{v.TypeName} bloğunun '{bm.Text}' üyesi yok ({string.Join(", ", sample.Outputs)}).");
+                                throw new StCompileException(bm.Line, $"{v.TypeName} bloğunun '{bm.Text}' üyesi yok ({string.Join(", ", sample.Outputs)}).",
+                                    $"The block {v.TypeName} has no member '{bm.Text}' ({string.Join(", ", sample.Outputs)}).");
                             return new IndexedMember { Line = t.Line, Var = v, At = at, Name = bm.Text, Type = MemberType(sample, bm.Text) };
                         }
 
                         if (v.Type == StType.Block)
                         {
-                            Expect(".", $"'.' ({v.Name} bir blok: {v.Name}.Q gibi)");
-                            var m = Ident("blok çıkışı");
+                            Expect(".", $"'.' ({v.Name} bir blok: {v.Name}.Q gibi)", $"'.' ({v.Name} is a block: write {v.Name}.Q)");
+                            var m = Ident("blok çıkışı", "A block output");
                             if (!v.Block!.Outputs.Contains(m.Text) && !v.Block.Inputs.Contains(m.Text))
-                                throw new StCompileException(m.Line, $"{v.TypeName} bloğunun '{m.Text}' üyesi yok ({string.Join(", ", v.Block.Outputs)}).");
+                                throw new StCompileException(m.Line, $"{v.TypeName} bloğunun '{m.Text}' üyesi yok ({string.Join(", ", v.Block.Outputs)}).",
+                                    $"The block {v.TypeName} has no member '{m.Text}' ({string.Join(", ", v.Block.Outputs)}).");
                             return new Member { Line = t.Line, Var = v, Name = m.Text, Type = MemberType(v.Block, m.Text) };
                         }
 
@@ -3274,7 +3387,8 @@ namespace RobotTwin.CoreSim.Industrial
                     }
 
                     default:
-                        throw new StCompileException(t.Line, $"Bir değer bekleniyordu, '{Shown(t)}' bulundu.");
+                        throw new StCompileException(t.Line, $"Bir değer bekleniyordu, '{Shown(t)}' bulundu.",
+                            $"A value was expected, found '{ShownEnglish(t)}'.");
                 }
             }
 
@@ -3299,15 +3413,17 @@ namespace RobotTwin.CoreSim.Industrial
                             var arg = Next();
                             Next();
                             input = fn.Params.FirstOrDefault(x => x.Name == arg.Text)
-                                    ?? throw new StCompileException(arg.Line, $"{fn.Name} fonksiyonunun '{arg.Text}' girişi yok ({string.Join(", ", fn.Params.Select(x => x.Name))}).");
+                                    ?? throw new StCompileException(arg.Line, $"{fn.Name} fonksiyonunun '{arg.Text}' girişi yok ({string.Join(", ", fn.Params.Select(x => x.Name))}).",
+                                        $"The function {fn.Name} has no input '{arg.Text}' ({string.Join(", ", fn.Params.Select(x => x.Name))}).");
                         }
                         else
                         {
-                            if (position >= fn.Params.Count) throw new StCompileException(Peek.Line, $"{fn.Name} {fn.Params.Count} giriş alır.");
+                            if (position >= fn.Params.Count) throw new StCompileException(Peek.Line, $"{fn.Name} {fn.Params.Count} giriş alır.",
+                                $"{fn.Name} takes {fn.Params.Count} inputs.");
                             input = fn.Params[position];
                         }
 
-                        if (call.Args.Any(a => a.Input == input) || call.InOuts.Any(a => a.Inner == input)) throw new StCompileException(name.Line, $"{fn.Name}: '{input.Name}' iki kez verilmiş.");
+                        if (call.Args.Any(a => a.Input == input) || call.InOuts.Any(a => a.Inner == input)) throw new StCompileException(name.Line, $"{fn.Name}: '{input.Name}' iki kez verilmiş.", $"{fn.Name}: '{input.Name}' is given twice.");
                         if (input.Section == 'X')
                         {
                             // [plc-struct] VAR_IN_OUT: the caller's own variable, copied in and back
@@ -3320,9 +3436,11 @@ namespace RobotTwin.CoreSim.Industrial
                         var value = Expression();
                         CheckText($"{fn.Name}.{input.Name}", input.Type, input.TypeName, value);
                         if (input.Type == StType.Bool && value.Type != StType.Bool && value is not Const)
-                            throw new StCompileException(value.Line, $"{fn.Name}.{input.Name} BOOL: bir koşul verin.");
+                            throw new StCompileException(value.Line, $"{fn.Name}.{input.Name} BOOL: bir koşul verin.",
+                                $"{fn.Name}.{input.Name} is BOOL: give it a condition.");
                         if (input.Type != StType.Bool && value.Type == StType.Bool)
-                            throw new StCompileException(value.Line, $"{fn.Name}.{input.Name} {input.TypeName}: BOOL verilemez.");
+                            throw new StCompileException(value.Line, $"{fn.Name}.{input.Name} {input.TypeName}: BOOL verilemez.",
+                                $"{fn.Name}.{input.Name} is {input.TypeName}: it cannot take a BOOL.");
                         call.Args.Add((input, value));
                         position++;
                     }
@@ -3332,7 +3450,8 @@ namespace RobotTwin.CoreSim.Industrial
                 }
 
                 var absent = fn.Params.Where(x => x.Section == 'X' && call.InOuts.All(a => a.Inner != x)).ToList();
-                if (absent.Count > 0) throw new StCompileException(name.Line, $"{fn.Name}: VAR_IN_OUT '{string.Join("', '", absent.Select(x => x.Name))}' her çağrıda verilmeli.");
+                if (absent.Count > 0) throw new StCompileException(name.Line, $"{fn.Name}: VAR_IN_OUT '{string.Join("', '", absent.Select(x => x.Name))}' her çağrıda verilmeli.",
+                    $"{fn.Name}: VAR_IN_OUT '{string.Join("', '", absent.Select(x => x.Name))}' must be given at every call.");
                 return call;
             }
 
@@ -3370,25 +3489,31 @@ namespace RobotTwin.CoreSim.Industrial
                     if (given[k].Name is Token n)
                     {
                         at = Array.IndexOf(signature.Names, n.Text);
-                        if (at < 0) throw new StCompileException(n.Line, $"{name.Text} fonksiyonunun '{n.Text}' girişi yok ({string.Join(", ", signature.Names.Take(more ? 2 : signature.Names.Length))}{(more ? " …" : string.Empty)}).");
+                        if (at < 0) throw new StCompileException(n.Line, $"{name.Text} fonksiyonunun '{n.Text}' girişi yok ({string.Join(", ", signature.Names.Take(more ? 2 : signature.Names.Length))}{(more ? " …" : string.Empty)}).",
+                            $"The function {name.Text} has no input '{n.Text}' ({string.Join(", ", signature.Names.Take(more ? 2 : signature.Names.Length))}{(more ? " …" : string.Empty)}).");
                     }
 
-                    if (at >= args.Length) throw new StCompileException(name.Line, $"{name.Text} {kinds.Length} değer alır.");
-                    if (args[at] != null) throw new StCompileException(name.Line, $"{name.Text}: '{signature.Names[at]}' iki kez verilmiş.");
+                    if (at >= args.Length) throw new StCompileException(name.Line, $"{name.Text} {kinds.Length} değer alır.",
+                        $"{name.Text} takes {kinds.Length} values.");
+                    if (args[at] != null) throw new StCompileException(name.Line, $"{name.Text}: '{signature.Names[at]}' iki kez verilmiş.",
+                        $"{name.Text}: '{signature.Names[at]}' is given twice.");
                     args[at] = given[k].Value;
                 }
 
                 if (args.Any(a => a == null))
                     throw new StCompileException(name.Line, more
                         ? $"{name.Text} en az iki metin ister."
-                        : $"{name.Text} {kinds.Length} değer ister: {name.Text}({string.Join(", ", signature.Names)}).");
+                        : $"{name.Text} {kinds.Length} değer ister: {name.Text}({string.Join(", ", signature.Names)}).",
+                        more ? $"{name.Text} takes at least two texts." : $"{name.Text} takes {kinds.Length} values: {name.Text}({string.Join(", ", signature.Names)}).");
                 var call = new Call { Line = name.Line, Name = name.Text };
                 for (int k = 0; k < args.Length; k++)
                 {
                     var a = args[k]!;
                     bool text = (k < kinds.Length ? kinds[k] : kinds[kinds.Length - 1]) == 'S';
-                    if (text && a.Type != StType.String) throw new StCompileException(a.Line, $"{name.Text}: {k + 1}. değer bir metin olmalı.");
-                    if (!text && a.Type is StType.String or StType.Bool or StType.Real) throw new StCompileException(a.Line, $"{name.Text}: {k + 1}. değer bir tamsayı (uzunluk ya da konum) olmalı.");
+                    if (text && a.Type != StType.String) throw new StCompileException(a.Line, $"{name.Text}: {k + 1}. değer bir metin olmalı.",
+                        $"{name.Text}: value {k + 1} must be a text.");
+                    if (!text && a.Type is StType.String or StType.Bool or StType.Real) throw new StCompileException(a.Line, $"{name.Text}: {k + 1}. değer bir tamsayı (uzunluk ya da konum) olmalı.",
+                        $"{name.Text}: value {k + 1} must be an integer (a length or a place).");
                     call.Args.Add(a);
                 }
 
@@ -3402,19 +3527,23 @@ namespace RobotTwin.CoreSim.Industrial
                 if (name.Text.Contains("_TO_"))
                 {
                     bool fromText = name.Text.StartsWith("STRING_TO_", StringComparison.Ordinal) || name.Text.StartsWith("WSTRING_TO_", StringComparison.Ordinal);
-                    if (fromText && args[0].Type != StType.String) throw new StCompileException(name.Line, $"{name.Text} bir metin ister.");
-                    if (!fromText && args[0].Type == StType.String) throw new StCompileException(name.Line, $"{name.Text} bir sayı ister; metin için STRING_TO_… kullanın.");
+                    if (fromText && args[0].Type != StType.String) throw new StCompileException(name.Line, $"{name.Text} bir metin ister.",
+                        $"{name.Text} takes a text.");
+                    if (!fromText && args[0].Type == StType.String) throw new StCompileException(name.Line, $"{name.Text} bir sayı ister; metin için STRING_TO_… kullanın.",
+                        $"{name.Text} takes a number; for a text use STRING_TO_….");
                     return;
                 }
 
                 if (name.Text == "SEL")
                 {
-                    if (args[0].Type == StType.String) throw new StCompileException(name.Line, "SEL'in ilk değeri bir koşul olmalı.");
-                    if ((args[1].Type == StType.String) != (args[2].Type == StType.String)) throw new StCompileException(name.Line, "SEL'in iki seçeneği aynı türde olmalı.");
+                    if (args[0].Type == StType.String) throw new StCompileException(name.Line, "SEL'in ilk değeri bir koşul olmalı.",
+                        "The first value of SEL must be a condition.");
+                    if ((args[1].Type == StType.String) != (args[2].Type == StType.String)) throw new StCompileException(name.Line, "SEL'in iki seçeneği aynı türde olmalı.",
+                        "The two choices of SEL must be of one type.");
                     return;
                 }
 
-                if (args.Any(a => a.Type == StType.String)) throw new StCompileException(name.Line, $"{name.Text} sayı ister; metin verilmiş.");
+                if (args.Any(a => a.Type == StType.String)) throw new StCompileException(name.Line, $"{name.Text} sayı ister; metin verilmiş.", $"{name.Text} takes numbers; a text is given.");
             }
 
             private static StType CallType(string name, List<Expr> args)
@@ -3437,16 +3566,22 @@ namespace RobotTwin.CoreSim.Industrial
 
         private sealed class StCompileException : Exception
         {
-            public StCompileException(int line, string message) : base(message) => Line = line;
+            public StCompileException(int line, string message, string english) : base(message)
+            {
+                Line = line;
+                English = english;
+            }
 
             public int Line { get; }
+
+            public string English { get; }
         }
 
         private sealed class StRunException : Exception
         {
-            public StRunException(string message) : base(message)
-            {
-            }
+            public StRunException(string message, string english) : base(message) => English = english;
+
+            public string English { get; }
         }
     }
 }

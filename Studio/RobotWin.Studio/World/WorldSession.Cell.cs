@@ -1,3 +1,4 @@
+using RobotTwin.CoreSim;
 using RobotTwin.CoreSim.Analog;
 using RobotWin.Studio.Simulation;
 
@@ -20,6 +21,8 @@ namespace RobotWin.Studio.World
                 var (time, objectId, text, fault) = message;
                 // Repeating notices (pallet changes, curtain clear) are capped; faults always show.
                 if (!fault && !message.Warning && _cellLogged++ > 400) continue;
+                // [plc-dil] a PLC's error is made of its program's own names: no pack holds it
+                if (Shell.Lang.Current != "tr" && message.Code is EventCodes.PlcStop or EventCodes.PlcBuildFailed) text = message.English;
                 var o = World?.Find(objectId);
                 // [u8] a machine's or a PLC's fault (STOP, a fault, a program that did not build) is a failure, as headless
                 if (fault) RaiseFault(time, o?.Id ?? string.Empty, o?.Name ?? objectId, RobotTwin.CoreSim.Automation.FaultArea.Machine, text, false);
