@@ -100,28 +100,29 @@ namespace RobotTwin.CoreSim.Automation
 
                 case WorldObjectKind.Board:
                     if (!_boards.TryGetValue(o.Id, out var board)) _boards[o.Id] = board = BoardGeometry(o);
-                    return new WorldBodyGeometry { Min = board.Min, Max = board.Max, MassKg = board.Mass };
+                    return new WorldBodyGeometry { Min = board.Min, Max = board.Max, MassKg = board.Mass, Shape = board.Hull != null ? "hull" : "box", Hull = board.Hull };
                 case WorldObjectKind.Component:
-                    return WithKnob(o, ComponentGeometry(o));
+                    return Sandbox.HullTable.Shape(o, WithKnob(o, ComponentGeometry(o)));   // [govde-zarf]
                 default:
                     return Box(0.02, 0.02, 0.01, 0.01);
             }
         }
 
-        private readonly Dictionary<string, (Vec3 Min, Vec3 Max, double Mass)> _boards = new Dictionary<string, (Vec3, Vec3, double)>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, (Vec3 Min, Vec3 Max, double Mass, List<Vec3>? Hull)> _boards = new Dictionary<string, (Vec3, Vec3, double, List<Vec3>?)>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// [kart-kutle] A design's board as it is built: its layout's outline (laid out here when it has none yet), as high as its
         /// tallest part, its laminate and every part on it weighed. It was 12 mm high and 12 g over its laminate whatever it
-        /// carried, and one not laid out had an Uno's outline.
+        /// carried, and one not laid out had an Uno's outline. [govde-zarf] Its body is the hull of its laminate and of its parts
+        /// where they sit on it: as a box as high as its one terminal block it weighed as much at that height all over.
         /// </summary>
-        private (Vec3 Min, Vec3 Max, double Mass) BoardGeometry(WorldObject o)
+        private (Vec3 Min, Vec3 Max, double Mass, List<Vec3>? Hull) BoardGeometry(WorldObject o)
         {
             var design = _world.FindDesign(o.DesignId)?.Package.Schematic;
             var board = design == null ? null : PinPlaces.BoardOf(design, _library);
             double w = board != null && board.Width > 0 ? board.Width * 1e-3 : 0.0686, h = board != null && board.Height > 0 ? board.Height * 1e-3 : 0.0533;
             const double laminate = PinPlaces.BoardThickness * 1e-3;
-            double mass = w * h * laminate * MaterialDensity.Fr4;
+            double mass = w * h * laminate * MaterialDensity.Fr4, top = PinPlaces.BoardHeight(board) * 1e-3;
             foreach (var on in board?.Components ?? new List<Pcb.BoardComponent>())
             {
                 if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;   // only its wires are on the board (a battery beside it)
@@ -130,7 +131,7 @@ namespace RobotTwin.CoreSim.Automation
                 mass += body.Assumed && !body.Weighed ? 0.0008 : body.MassKg;   // (a part no one has weighed: under a gram, as most on a board)
             }
 
-            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, PinPlaces.BoardHeight(board) * 1e-3), mass);
+            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, top), mass, board != null ? BoardBody.Hull(board) : null);
         }
 
         /// <summary>
@@ -510,7 +511,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // a DualSense weighs 280 g, a DualShock 4 210 g, an Xbox controller 287 g with its cells
                 Design.WirelessParts.GamepadId => Around(-75, -52, 75, 32, 38.4, id.Contains("shock") ? 0.210 : id.Contains("xbox") ? 0.287 : 0.280),
-                Design.WirelessParts.UsbHostId => Around(-150, -103, 152, 107, 215, 1.4),   // a 13" laptop, its screen up
+                Design.WirelessParts.UsbHostId => Around(-150, -102.5, 151.5, 156, 215, 1.4),   // a 13" laptop, its screen up and leaning back
                 Design.WirelessParts.RouterId => Around(-90, -60, 90, 65, 180, 0.30),
                 Design.WirelessParts.NetServerId => Around(-110, -82, 110, 82, 48, 1.5),
                 Design.WirelessParts.BeaconId => Around(-15, -15, 15, 15, 7, 0.009),
@@ -535,7 +536,8 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>
         /// [ekransiz-govde] A leaded part's package over its pads as the app's model stands on them (its origin is its first
-        /// pin, not its middle), turned the way its model lies; its size and mass stay its package's.
+        /// pin, not its middle), turned the way its model lies; its mass stays its package's. [govde-zarf] It stands on its
+        /// leads as the model does, and its heat leaves through the package alone.
         /// </summary>
         private static WorldBodyGeometry OnItsPads(WorldObject o, WorldBodyGeometry package)
         {
@@ -543,9 +545,9 @@ namespace RobotTwin.CoreSim.Automation
             var size = package.Max - package.Min;
             double ax = app.Max.X - app.Min.X, ay = app.Max.Y - app.Min.Y;
             if ((ax - ay) * (size.X - size.Y) < 0) size = new Vec3(size.Y, size.X, size.Z);
-            double cx = (app.Min.X + app.Max.X) / 2, cy = (app.Min.Y + app.Max.Y) / 2;
-            package.Min = new Vec3(cx - size.X / 2, cy - size.Y / 2, package.Min.Z);
-            package.Max = new Vec3(cx + size.X / 2, cy + size.Y / 2, package.Max.Z);
+            package.HeatSize = size;
+            package.Min = app.Min;
+            package.Max = app.Max;
             return package;
         }
 
@@ -589,7 +591,7 @@ namespace RobotTwin.CoreSim.Automation
             var copy = new WorldBodyGeometry
             {
                 Min = g.Min, Max = g.Max, MassKg = g.MassKg, Shape = g.Shape, PortName = g.PortName, PortPivot = g.PortPivot, PortAxis = g.PortAxis,
-                SensorOrigin = g.SensorOrigin, SensorAxis = g.SensorAxis, Hull = g.Hull
+                SensorOrigin = g.SensorOrigin, SensorAxis = g.SensorAxis, Hull = g.Hull, HeatSize = g.HeatSize, SpecificHeat = g.SpecificHeat, Assumed = g.Assumed, Weighed = g.Weighed
             };
             if (copy.Shape == "mesh")
             {
@@ -658,6 +660,11 @@ namespace RobotTwin.CoreSim.Automation
                     j["sensor_axis"] = J.VExact(g.SensorAxis);
                 }
 
+                // [govde-zarf] what its heat goes by: a file without them is an older one, and has its parts' from the core
+                if (g.HeatSize is { } package) j["heat_size"] = J.VExact(package);
+                if (!double.IsNaN(g.SpecificHeat)) j["specific_heat"] = J.Exact(g.SpecificHeat);
+                if (g.Assumed) j["assumed"] = true;
+                if (g.Weighed) j["weighed"] = true;
                 if (g.Shape == "hull" && g.Hull != null)
                 {
                     var hull = new JsonArray();
@@ -676,7 +683,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (geometry.PinsOf(c) is { } p) pins[c.Id] = new JsonObject { ["a"] = J.VExact(p.A), ["b"] = J.VExact(p.B) };
             }
 
-            var root = new JsonObject { ["format"] = "robotwin.world-geometry", ["version"] = 1, ["title"] = world.Title, ["world"] = KeyOf(world), ["objects"] = objects, ["cables"] = cables };
+            var root = new JsonObject { ["format"] = "robotwin.world-geometry", ["version"] = 2, ["title"] = world.Title, ["world"] = KeyOf(world), ["objects"] = objects, ["cables"] = cables };
             if (pins.Count > 0) root["pins"] = pins;
             return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         }
@@ -703,6 +710,14 @@ namespace RobotTwin.CoreSim.Automation
                         SensorOrigin = J.Vec(o, "sensor_origin"),
                         SensorAxis = J.Vec(o, "sensor_axis") ?? Vec3.UnitX
                     };
+                    if ((J.Int(root, "version") ?? 1) >= 2)
+                    {
+                        g.HeatSize = J.Vec(o, "heat_size");
+                        g.SpecificHeat = J.Num(o, "specific_heat", 0, 1e9) ?? double.NaN;
+                        g.Assumed = o["assumed"] is JsonValue assumed && assumed.TryGetValue(out bool isAssumed) && isAssumed;
+                        g.Weighed = o["weighed"] is JsonValue weighed && weighed.TryGetValue(out bool isWeighed) && isWeighed;
+                    }
+
                     if (o["hull"] is JsonArray hull)
                     {
                         g.Hull = new List<Vec3>(hull.Count);

@@ -104,7 +104,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(one, 12, 18);
             Assert.InRange(two, 12, 18);
             var body = p.Scene.Bodies.First(b => ReferenceEquals(b.Tag, board));
-            Assert.True(p.BreakApart(body, new Vec3(at, 0, 0), Vec3.UnitX), "it does not break there");
+            var (place, _) = p.PoseOf(board.Id)!.Value;   // (the board's own middle, not its weight's: its header stands at one end)
+            Assert.True(p.BreakApart(body, new Vec3(at + place.X - body.Position.X, 0, 0), Vec3.UnitX), "it does not break there");
             Run(p, sim, 0.05);
             double one1 = Led(circuit, board, "D1"), two1 = Led(circuit, board, "D2");
             var opened = p.Scene.PendingEvents.Where(e => e.Code == EventCodes.BoardNetsOpened).ToList();

@@ -38,6 +38,8 @@
     <EmbeddedResource Include="Sandbox\pin-places.txt" LogicalName="pin-places.txt" />
     <!-- [model-cekirdek] makers' part models (Models3D/BundledModels.cs) -->
     <EmbeddedResource Include="Models3D\Bundled\*.obj" LogicalName="models3d/%(Filename)%(Extension)" />
+    <!-- [govde-zarf] the bodies the app's models have (Sandbox/HullTable) -->
+    <EmbeddedResource Include="Sandbox\part-hulls.txt" LogicalName="part-hulls.txt" />
     <!-- [api-dil] the app's English language pack: the catalogues' names in English (CatalogueEnglish.cs) -->
     <EmbeddedResource Include="..\..\..\Studio\RobotWin.Studio\Lang\en.json" LogicalName="lang-en.json" Condition="Exists('..\..\..\Studio\RobotWin.Studio\Lang\en.json')" />
     <!-- [hf-guvenilirlik] the validation page itself (Analysis/ValidationTable.cs) -->

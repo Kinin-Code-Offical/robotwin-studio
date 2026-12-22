@@ -831,10 +831,12 @@ The tools:
 * Wi-Fi, BLE and Bluetooth links between ESP32 boards and game controllers run headless too (`WorldRunner.Radio`:
   set a controller's `Input` to drive it), and so do infrared remotes (`ir.send`). Sounds and the USB-cable gating of the
   serial monitor are not part of headless runs.
-* `RobotWin.Headless` approximates body geometry when no baked geometry exists: a library part is a box or a round of its
-  package's size, at the place and of the size the app's model has (`PinTable`), and weighs what its datasheet says
-  (`PartWeights`); its legs, a servo's ears and the like are left out. `RobotWinStudio.exe --api` or `--bake-geometry` give the
-  app's exact bodies. Cables are ropes (sag, pull, snag) with their plugs' places, which come from the app's models in a
+* `RobotWin.Headless` needs no baked geometry for its bodies: a library part has the convex hull of the app's own model of it
+  (`HullTable`, a table the app writes beside `PinTable` and its self-test keeps current; a coin cell, a coil and a round motor
+  are true cylinders), a design's board its outline with the parts that stand on it (`BoardBody`), and both weigh what their
+  datasheets say (`PartWeights`). Thin legs, header pins and loose leads are left out, as in the app. A part of your own library,
+  which the table does not know, is still a box or a round of its package's size. `RobotWinStudio.exe --api` or
+  `--bake-geometry` give the app's bodies to the last digit. Cables are ropes (sag, pull, snag) with their plugs' places, which come from the app's models in a
   baked file; without one a cable carries its current but no physics, unless `world.load`'s `cable_ropes` asks for the
   core's pin places: a design board's headers and connectors exactly where the app's board model has them (`PinPlaces`), a
   part's pins where the app's model generators put them (`PinTable`: a table the app writes, `RobotWinStudio --bake-pins`,

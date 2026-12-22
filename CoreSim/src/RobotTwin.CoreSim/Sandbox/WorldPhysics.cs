@@ -29,6 +29,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public double SpecificHeat { get; set; } = double.NaN;
 
+        /// <summary>
+        /// [govde-zarf] The size of the package heat leaves through (m) where the body stands on its leads: they carry it a
+        /// few millimetres up and shed next to nothing. Null: the body's own shape sheds it.
+        /// </summary>
+        public Vec3? HeatSize { get; set; }
+
         /// <summary>"box", "sphere", "cylinder-x/y/z" (rolls about that local axis), "hull" or "mesh".</summary>
         public string Shape { get; set; } = "box";
 
@@ -107,6 +113,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[shared] Its body a stand-in box: nothing is known of the part's shape (its heat then the part's datasheet's).</summary>
             public bool StandIn;
+
+            /// <summary>[govde-zarf] The package its heat leaves through, where its body stands on leads (m).</summary>
+            public Vec3? HeatSize;
 
             /// <summary>[cf-parca-boyutu] Its body's specific heat as its package gives it (J/kg·K), NaN for its material's.</summary>
             public double SpecificHeat = double.NaN;
@@ -322,7 +331,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double hub = 0.01;
             if (KnobShaft.Is(g.PortName)) mass -= hub = 0.3 * mass;
             string material = MaterialOf(o).Surface;
-            var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat };
+            var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
             switch (g.Shape)

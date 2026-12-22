@@ -201,7 +201,7 @@ namespace RobotTwin.CoreSim.Sandbox
                            (string.IsNullOrWhiteSpace(o.Material) || string.Equals(o.Material, "ABS", StringComparison.OrdinalIgnoreCase))
                     ? it.SpecificHeat : mat.SpecificHeat;
                 var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(1e-5, mass * cp), Area = Math.Max(1e-8, area), Across = Middle(size), T = Param(o, "temperature", _ambient) };
-                var shape = it.Flex != null || it.Walls != null ? null : it.Body.EffectiveShape;
+                var shape = it.Flex != null || it.Walls != null ? null : it.HeatSize is { } package ? CollisionShape.Box(package * 0.5) : it.Body.EffectiveShape;
                 (node.Rest, node.Ball) = (RestOver(size, shape, node.Area), shape?.Kind == ShapeKind.Sphere);
                 node.Solids.UnionWith(solids);
                 if (_circuit != null)
@@ -588,7 +588,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>[shared] The part's extent for its heat: a flexible body's whole length, not its first piece.</summary>
-        private static Vec3 ThermalSize(Item it) => it.Flex != null ? FlexSize(it.Object) : SizeOf(it.Body);
+        private static Vec3 ThermalSize(Item it) => it.Flex != null ? FlexSize(it.Object) : it.HeatSize ?? SizeOf(it.Body);
 
         private static double BoxArea(Vec3 s) => 2 * (s.X * s.Y + s.Y * s.Z + s.Z * s.X);
 
@@ -599,6 +599,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static double SkinOf(Item it, SceneBody body)
         {
             var o = it.Object;
+            if (it.HeatSize is { } package && ReferenceEquals(body, it.Body)) return BoxArea(package);   // [govde-zarf] not its leads
             double box = BoxArea(SizeOf(body));
             if (ReferenceEquals(body, it.Body) && it.Broken == null)
             {

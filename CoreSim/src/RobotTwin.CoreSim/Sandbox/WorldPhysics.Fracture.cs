@@ -536,13 +536,21 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (s.Kind is not (ShapeKind.Box or ShapeKind.ConvexHull) || s.Planes.Length < 4) return null;
+            if (s.Faces is { Count: > 0 } faces)
+            {
+                // [zarf-yuzey] (its own: put together from the corners on each plane, faces nearly in one plane were counted over one another)
+                m.Vertices.AddRange(s.AllCorners);
+                m.Indices.AddRange(faces);
+                return m;
+            }
+
             double near = 1e-4 * s.BoundingRadius + 1e-7;
             var done = new List<Vec3>();
             foreach (var plane in s.Planes)
             {
                 var n = plane.Normal.Normalized();
                 if (done.Any(d => d.Dot(n) > 1 - 1e-9)) continue;   // the same face again, as another of its triangles
-                var ring = s.Vertices.Where(v => Math.Abs(plane.Distance(v)) < near).ToList();
+                var ring = s.AllCorners.Where(v => Math.Abs(plane.Distance(v)) < near).ToList();
                 if (ring.Count < 3) continue;
                 done.Add(n);
                 var c = ring.Aggregate(Vec3.Zero, (a, b) => a + b) / ring.Count;

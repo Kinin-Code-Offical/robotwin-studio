@@ -216,7 +216,7 @@ namespace RobotTwin.CoreSim.Tests
                 wires++;
                 var published = state.Cables[c.Id];
                 Assert.Equal(lies.Count, published.Length);
-                for (int i = 0; i < published.Length; i++) Assert.Equal(0.0, (published[i] - lies[i]).Length, 15);
+                for (int i = 0; i < published.Length; i++) Assert.InRange((published[i] - lies[i]).Length, 0, 1e-6);   // (drawn with its first part, which may still creep)
                 kept[c.Id] = published.ToArray();
             }
 

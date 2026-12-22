@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Automation
             "fixed", "flexible", "flight", "fluid", "fmi_version", "focal_mm", "folder", "follow", "format", "formula", "fov_deg",
             "fps", "fqbn", "frames", "frequency", "friction", "from", "fx", "fy", "fz", "geometry", "ghost", "ghost_alpha",
             "gps", "gps_hz", "gps_outage", "gps_sigma", "grasp_max_m", "gravity", "grip_mm", "group", "head_friction",
-            "heading", "heat_hz", "height", "hex", "hidden", "hide", "history", "hole_c", "hole_material", "holes", "host", "hours",
+            "heading", "heat_hz", "heat_size", "height", "hex", "hidden", "hide", "history", "hole_c", "hole_material", "holes", "host", "hours",
             "humidity", "id", "ignore", "imu", "index", "inputs", "instants", "isolate_scripts", "jobs", "joint", "joint_mm", "joints", "keep", "joints_topic",
             "k_ic", "keep_tools", "keep_velocity", "kind", "kinds", "kinetic", "labels", "language", "latency_s", "layer", "layer_objects", "layers", "left",
             "length", "length_m", "length_mm", "level", "lidar", "light", "limit_mm", "line", "liquid_hz", "lmp", "lmp_c", "load", "load_history", "lock", "locked", "log",
@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
             "threshold_rad", "throttle", "tied", "time", "time_column", "time_step_check", "timeout_ms", "timeout_s", "title",
             "to", "to_face", "token", "tolerance", "tones", "tools", "topic", "topics", "torque_nm", "track", "track_scale",
             "truncated", "truth", "tunnel", "turn", "turn_deg", "type", "u", "uncertainty_runs", "unit", "units", "until", "upper_mm", "url",
-            "v", "value", "vars", "vary", "velocity", "velocity_m_s", "verify", "video", "view", "viscosity", "viscous", "volume", "w", "wait_hello", "wait_s",
+            "v", "value", "vars", "vary", "velocity", "velocity_m_s", "verify", "version", "video", "view", "viscosity", "viscous", "volume", "w", "wait_hello", "wait_s",
             "wall", "walls", "wheel_radius", "width", "with", "world", "world_data", "world_json", "world_solids", "x", "y", "yaw", "yaw_deg", "z",
         };
     }

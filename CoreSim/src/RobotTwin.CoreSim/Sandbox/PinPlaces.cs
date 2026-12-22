@@ -19,7 +19,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// A connector's or a board header's pins on a design board, in the board object's frame (mm): over the pad, 6 mm
-        /// above the part's body (its footprint's height, 1–25 mm), where a jumper's plug sits on the pin.
+        /// above the part's body (its footprint's height, 1–25 mm), where a jumper's plug sits on the pin; [govde-zarf] where the
+        /// app's model has them when the table does (<see cref="PinTable.OnBoard"/>: a terminal block takes its wires at the side).
         /// </summary>
         public static IEnumerable<(string Name, double X, double Y, double Z)> ConnectorPins(
             BoardComponent comp, Footprint fp, PartDefinition def, IReadOnlyDictionary<string, string>? parameters, double width, double height)
@@ -31,6 +32,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 string padName = parameters != null ? def.ResolvePad(pin, parameters) : pin.Pad;
                 var pad = fp.FindPad(padName);
                 if (pad == null) continue;
+                if (PinTable.OnBoard(comp.FootprintId, def.Id, padName) is { } at)
+                {
+                    var (ax, ay) = comp.ToBoard(at.X * 1e3, -at.Y * 1e3);
+                    yield return (pin.Name, ax - width / 2, height / 2 - ay, comp.Side == CopperLayer.Bottom ? -at.Z * 1e3 : BoardThickness + at.Z * 1e3);
+                    continue;
+                }
+
                 var bp = comp.ToBoard(pad.X, pad.Y);
                 yield return (pin.Name, bp.X - width / 2, height / 2 - bp.Y, BoardThickness + body + 6);
             }

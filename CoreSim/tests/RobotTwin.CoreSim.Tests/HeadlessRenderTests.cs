@@ -238,7 +238,7 @@ namespace RobotTwin.CoreSim.Tests
             {
                 ["cloth"] = "430249cc81f77a07",
                 ["lake"] = "d5b768de6b838f71",
-                ["su-bardagi"] = "fa2f64d37ea4bb9a",   // its battery holder and its servo are their own size [ekransiz-govde]
+                ["su-bardagi"] = "ea57859c96a8b916",   // its battery holder and its servo have their models' shapes [govde-zarf]
                 ["esnek-govdeler"] = "8ad23edd66a112b2",
                 ["cad"] = "a82084b2fa061d38",
             };

@@ -11,12 +11,18 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         public CablePins(Vec3 a, Vec3 b)
         {
-            A = a;
-            B = b;
+            A = OnGrid(a);
+            B = OnGrid(b);
         }
 
         public Vec3 A { get; }
         public Vec3 B { get; }
+
+        /// <summary>
+        /// [uc-izgara] To a nanometre: a wire that could lie to either side chose by its pin's last bit, and the same pin worked out from
+        /// the model and read from the core's table lay 3.5 mm apart (a mini drone 13 mm away after its first second).
+        /// </summary>
+        private static Vec3 OnGrid(Vec3 v) => new Vec3(Math.Round(v.X * 1e9) / 1e9, Math.Round(v.Y * 1e9) / 1e9, Math.Round(v.Z * 1e9) / 1e9);
     }
 
     // [phys] Cables as physical ropes, the floor's material and grip, sleeping.

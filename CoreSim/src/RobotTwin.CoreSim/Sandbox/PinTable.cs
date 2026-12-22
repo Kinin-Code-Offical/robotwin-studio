@@ -52,6 +52,16 @@ namespace RobotTwin.CoreSim.Sandbox
             return all.TryGetValue((o.PartId ?? string.Empty) + "|", out e) ? e : null;
         }
 
+        /// <summary>[govde-zarf] The table's key for a part soldered on a board: its footprint and its part.</summary>
+        public static string BoardKey(string footprint, string part) => "@" + footprint + "|" + part;
+
+        /// <summary>
+        /// [govde-zarf] Where a wire goes into a connector or a module on a board, by its pad (metres from its footprint's origin:
+        /// x as the footprint's, y against it, z over the board's face); null when the app has no such part.
+        /// </summary>
+        public static Vec3? OnBoard(string footprint, string part, string pad) =>
+            All.TryGetValue(BoardKey(footprint, part), out var e) && e.Pins.TryGetValue(pad, out var at) ? at : null;
+
         /// <summary>
         /// A pin's place on the body the core has for the part (metres): the app's place, at the same spot of the body each way
         /// (the same place when the bodies agree; a lead's tip under the body stays under it). Null when the app has no such pin.
