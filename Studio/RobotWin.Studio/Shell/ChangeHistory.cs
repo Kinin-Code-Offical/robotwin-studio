@@ -64,6 +64,12 @@ namespace RobotWin.Studio.Shell
         /// <summary>What the kept steps take in memory (bytes).</summary>
         public long Bytes => _undo.Concat(_redo).Sum(x => x.State.Bytes);
 
+        /// <summary>Waits until every step is packed (each in its turn beside the application; here if it has not begun).</summary>
+        internal void WaitPacked()
+        {
+            foreach (var step in _undo.Concat(_redo)) step.State.Packing.Wait();
+        }
+
         /// <summary>Undo: the design to put back and the words of what is undone; null when there is nothing to undo.</summary>
         public (string State, string? Label)? Undo(string now)
         {

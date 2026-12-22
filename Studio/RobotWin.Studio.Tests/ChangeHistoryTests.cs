@@ -83,7 +83,8 @@ namespace RobotWin.Studio.Tests
             h.Begin("last" + big);
             Assert.Equal("last" + big, h.Cancel());
             Assert.Equal(10, h.UndoCount);
-            Assert.True(System.Threading.SpinWait.SpinUntil(() => h.Bytes < 10L * big.Length, 20_000), $"{h.Bytes} bytes for ten times {2L * big.Length}");
+            h.WaitPacked();   // (not a while: with every core at other tests the packing had not had its turn in 20 s)
+            Assert.True(h.Bytes < 10L * big.Length, $"{h.Bytes} bytes for ten times {2L * big.Length}");
             Assert.Equal("9" + big, h.Undo("now")!.Value.State);
             Assert.Null(new ChangeHistory().Cancel());
         }

@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Tests
             var step = new WorldDocument.Snapshot(w);
             w.Objects.RemoveRange(10, 200);
             w.Objects[0].Name = "changed";
-            Assert.True(System.Threading.SpinWait.SpinUntil(() => step.Bytes * 5 < 2L * before.Length, 20_000), $"{step.Bytes} bytes for {before.Length} letters");
+            Assert.True(System.Threading.SpinWait.SpinUntil(() => step.Bytes * 5 < 2L * before.Length, 120_000), $"{step.Bytes} bytes for {before.Length} letters");
             _out.WriteLine($"{2L * before.Length / 1024} KB → {step.Bytes / 1024} KB");
             step.RestoreInto(w);
             Assert.Equal(before, w.ToJson());
