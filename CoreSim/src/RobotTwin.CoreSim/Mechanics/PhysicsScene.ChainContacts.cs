@@ -588,9 +588,8 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (!any) return;
-            for (int a = 0; a < m; a++)
-                for (int b = 0; b < m; b++) w.K[a * s + b] = w.Full[w.Map[a] * s + w.Map[b]];
-            if (!LeastFactor(w.K, w.V, s, m, st.Least) || !LeastSolve(w.K, w.V, s, m, w.B, w.X, w.Eig)) return;
+            var set = RowsOf(st, w, m, true);
+            if (!set.Ok || !LeastSolve(set.K, set.Factor, m, w.B, w.X, w.Eig)) return;
             for (int r = n; r < 3 * n; r++)
                 for (int a = 0; a < m; a++) w.Rhs[r] += w.Full[r * s + w.Map[a]] * w.X[a];
         }
@@ -618,7 +617,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             double before = 0;
-            for (int r = 0; r < rows; r++) along[r] = 0;
+            for (int r = 0; r < rows; r++) (along[r], w.Step[r]) = (0, x[r] - w.Acc[r]);   // (Step goes with x)
             for (int sweep = 0; sweep < MostSweeps; sweep++)
             {
                 double change = 0, size = 0;
@@ -631,6 +630,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double next = Math.Max(0, x[q] + Left(q) / k);
                     change = Math.Max(change, Math.Abs(next - x[q]) * k);
                     x[q] = next;
+                    w.Step[q] = next - w.Acc[q];
                     double r1 = Left(a), r2 = Left(b), k11 = w.Full[a * s + a], k12 = w.Full[a * s + b], k22 = w.Full[b * s + b];
                     if (!(Math.Max(k11, k22) > st.Least)) continue;
                     double soft = 1e-9 * (k11 + k22) + st.Least, det = (k11 + soft) * (k22 + soft) - k12 * k12;
@@ -640,6 +640,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (t > most) (t1, t2) = (t1 * most / t, t2 * most / t);
                     change = Math.Max(change, Math.Max(Math.Abs(t1 - x[a]) * k11, Math.Abs(t2 - x[b]) * k22));
                     (x[a], x[b]) = (t1, t2);
+                    (w.Step[a], w.Step[b]) = (t1 - w.Acc[a], t2 - w.Acc[b]);
                 }
 
                 if (!double.IsFinite(change)) return false;
@@ -662,28 +663,24 @@ namespace RobotTwin.CoreSim.Mechanics
                     double most = _contacts[st.Contacts[q]].Mu * x[q], t = Math.Sqrt(x[a] * x[a] + x[b] * x[b]);
                     if (t > most) (x[a], x[b]) = (x[a] * most / t, x[b] * most / t);
                 }
+
+                for (int r = 0; r < rows; r++) w.Step[r] = x[r] - w.Acc[r];
             }
 
             for (int q = 0; q < n; q++) st.Slides[q] = false;
             return true;
 
-            double Left(int r)
-            {
-                double v = w.Rhs[r];
-                for (int j = 0; j < rows; j++) v -= w.Full[r * s + j] * (x[j] - w.Acc[j]);
-                return v;
-            }
+            double Left(int r) => w.Rhs[r] - BandRows.Dot(ref w.Full[r * s], ref w.Step[0], rows);
         }
 
         /// <summary>Whether a chained stack's change moves none of its points more than ten times what its rows ask and a few centimetres a second.</summary>
         private static bool ChainHolds(PatchWork w, int rows)
         {
             double asked = 0;
-            for (int r = 0; r < rows; r++) asked = Math.Max(asked, Math.Abs(w.Rhs[r]));
+            for (int r = 0; r < rows; r++) (asked, w.Step[r]) = (Math.Max(asked, Math.Abs(w.Rhs[r])), w.Next[r] - w.Acc[r]);
             for (int r = 0; r < rows; r++)
             {
-                double v = 0;
-                for (int j = 0; j < rows; j++) v += w.Full[r * w.S + j] * (w.Next[j] - w.Acc[j]);
+                double v = BandRows.Dot(ref w.Full[r * w.S], ref w.Step[0], rows);
                 if (!(Math.Abs(v) <= 10 * asked + 0.1)) return false;
             }
 

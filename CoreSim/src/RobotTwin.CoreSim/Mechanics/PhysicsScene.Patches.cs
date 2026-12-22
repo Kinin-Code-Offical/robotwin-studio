@@ -42,6 +42,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly double[] Rhs, X, Eig;
             public readonly double[] Ms, Isc;
             public readonly double[] Acc, Next, B, Fix;   // Fix: what a row that is not solved for is held at
+            public readonly double[] Step;   // a stack's: how far each row's impulse is from where the pass found it
             public readonly bool[] On;
             public readonly int[] Map;
 
@@ -60,6 +61,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Next = new double[size];
                 B = new double[size];
                 Fix = new double[size];
+                Step = new double[size];
                 On = new bool[size];
                 Map = new int[size];
             }

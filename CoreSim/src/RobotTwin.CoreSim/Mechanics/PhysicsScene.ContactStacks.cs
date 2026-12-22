@@ -95,6 +95,48 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>Its points a pass has still to visit since it solved the stack (0: solve it at the next one).</summary>
             public int Left;
+
+            /// <summary>[yigin-carpan] The sets of rows solved in this substep.</summary>
+            public readonly RowSet[] Sets = new RowSet[MostRowSets];
+            public int SetCount;
+        }
+
+        /// <summary>
+        /// [yigin-carpan] K over the rows that push, and its factor. K holds through the substep and a stack comes to the same few sets of
+        /// points in every one of its passes (the lower edge of a gripped block bears, its upper one does not), so each is
+        /// factored once a substep: on a robot's gripper two in three of them were made again, a third of the scene's step.
+        /// </summary>
+        private sealed class RowSet
+        {
+            public ulong Low, High;   // the rows, a bit each; the last bit: the normals' system, not the friction's
+            public bool Ok;
+            public double[] K = Array.Empty<double>(), Factor = Array.Empty<double>();   // by rows, as wide as the set
+        }
+
+        private const int MostRowSets = 6;
+
+        /// <summary>The set of the rows in <c>Map</c>, made if the substep has not had it.</summary>
+        private static RowSet RowsOf(ContactStack st, PatchWork w, int m, bool friction)
+        {
+            ulong low = 0, high = friction ? 0 : 1UL << 63;
+            for (int a = 0; a < m; a++)
+            {
+                int r = w.Map[a];
+                if (r < 64) low |= 1UL << r;
+                else high |= 1UL << (r - 64);
+            }
+
+            int have = Math.Min(st.SetCount, MostRowSets);
+            for (int i = 0; i < have; i++)
+                if (st.Sets[i].Low == low && st.Sets[i].High == high) return st.Sets[i];
+            var set = st.Sets[st.SetCount % MostRowSets] ??= new RowSet();
+            st.SetCount++;
+            (set.Low, set.High) = (low, high);
+            if (set.K.Length < m * m) (set.K, set.Factor) = (new double[m * m], new double[m * m]);
+            for (int a = 0; a < m; a++)
+                for (int b = 0, from = w.Map[a] * w.S; b < m; b++) set.K[a * m + b] = w.Full[from + w.Map[b]];
+            set.Ok = LeastFactor(set.K, set.Factor, m, st.Least);
+            return set;
         }
 
         private ContactStack[] _stackPool = Array.Empty<ContactStack>();
@@ -284,7 +326,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     if (_stackCount == _stackPool.Length) Array.Resize(ref _stackPool, Math.Max(4, 2 * _stackPool.Length));
                     var fresh = _stackPool[_stackCount] ??= new ContactStack();
-                    fresh.N = fresh.Units = fresh.BodyCount = fresh.Left = 0;
+                    fresh.N = fresh.Units = fresh.BodyCount = fresh.Left = fresh.SetCount = 0;
                     fresh.Heavy = fresh.Hung = false;
                     fresh.Chains.Clear();
                     fresh.Least = 0;
@@ -563,11 +605,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (st.Chains.Count > 0) ThroughChains(st, sys.Full, s, m);
-                for (int a = 0; a < m; a++)
-                for (int b = 0; b < m; b++)
-                    w.K[a * s + b] = sys.Full[a * s + b];
-                sys.Ok = LeastFactor(w.K, sys.V, s, m, st.Least);
-
                 sys.Ready = true;
             }
 
@@ -580,7 +617,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool settled = false, swept = false;
             for (int round = 0; round < MostSlideRounds && !settled; round++)
             {
-                if (!StackActiveSet(st, w, m, sys))
+                if (!StackActiveSet(st, w, m))
                 {
                     if (friction && st.Chains.Count > 0) break;   // [dr-zincir-temas] swept below
                     if (friction || !st.Heavy || !SweepNormals(w, n)) return false;   // [agir-yuk]
@@ -629,13 +666,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// at a hundredth of their cost: with them a sliding stack took a step of 40 ms. Directions that give less than
         /// <paramref name="least"/> (1/kg) are left out too. False when K is not finite.
         /// </summary>
-        private static bool LeastFactor(double[] k, double[] a, int s, int m, double least = 0)
+        private static bool LeastFactor(double[] k, double[] a, int m, double least = 0)
         {
             double most = 0;
             for (int i = 0; i < m; i++)
             {
                 double row = 0;
-                for (int j = 0; j < m; j++) row += Math.Abs(k[i * s + j]);
+                for (int j = 0; j < m; j++) row += Math.Abs(k[i * m + j]);
                 most = Math.Max(most, row);
             }
 
@@ -644,11 +681,10 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < m; i++)
                 for (int j = 0; j <= i; j++)
                 {
-                    double sum = i == j ? shift : 0;
-                    for (int q = 0; q < m; q++) sum += k[i * s + q] * k[j * s + q];
-                    for (int q = 0; q < j; q++) sum -= a[i * s + q] * a[j * s + q];
-                    if (i != j) a[i * s + j] = sum / a[j * s + j];
-                    else if (sum > 0) a[i * s + i] = Math.Sqrt(sum);
+                    double sum = (i == j ? shift : 0) + BandRows.Dot(ref k[i * m], ref k[j * m], m);
+                    if (j > 0) sum -= BandRows.Dot(ref a[i * m], ref a[j * m], j);
+                    if (i != j) a[i * m + j] = sum / a[j * m + j];
+                    else if (sum > 0) a[i * m + i] = Math.Sqrt(sum);
                     else return false;
                 }
 
@@ -659,39 +695,23 @@ namespace RobotTwin.CoreSim.Mechanics
         private const double LeastShift = 1e-14;
 
         /// <summary>x = K·(K² + δ)⁻¹·b, then once more for what is left of b (the weak directions' δ); false when it is not finite.</summary>
-        private static bool LeastSolve(double[] k, double[] a, int s, int m, double[] b, double[] x, double[] y)
+        private static bool LeastSolve(double[] k, double[] a, int m, double[] b, double[] x, double[] y)
         {
             for (int i = 0; i < m; i++) x[i] = 0;
             for (int turn = 0; turn < 2; turn++)
             {
-                for (int i = 0; i < m; i++)
-                {
-                    double sum = b[i];
-                    if (turn > 0)
-                        for (int j = 0; j < m; j++) sum -= k[i * s + j] * x[j];
-                    y[i] = sum;
-                }
-
-                for (int i = 0; i < m; i++)
-                {
-                    double sum = y[i];
-                    for (int j = 0; j < i; j++) sum -= a[i * s + j] * y[j];
-                    y[i] = sum / a[i * s + i];
-                }
-
+                for (int i = 0; i < m; i++) y[i] = turn > 0 ? b[i] - BandRows.Dot(ref k[i * m], ref x[0], m) : b[i];
+                for (int i = 0; i < m; i++) y[i] = (i > 0 ? y[i] - BandRows.Dot(ref a[i * m], ref y[0], i) : y[i]) / a[i * m + i];
                 for (int i = m - 1; i >= 0; i--)
                 {
-                    double sum = y[i];
-                    for (int j = i + 1; j < m; j++) sum -= a[j * s + i] * y[j];
-                    y[i] = sum / a[i * s + i];
+                    y[i] /= a[i * m + i];
+                    if (i > 0) BandRows.Take(ref y[0], ref a[i * m], y[i], i);
                 }
 
                 // (x is read whole above: added to only after)
                 for (int i = 0; i < m; i++)
                 {
-                    double sum = 0;
-                    for (int j = 0; j < m; j++) sum += k[i * s + j] * y[j];
-                    x[i] += sum;
+                    x[i] += BandRows.Dot(ref k[i * m], ref y[0], m);
                     if (!double.IsFinite(x[i])) return false;
                 }
             }
@@ -706,7 +726,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// closes. Letting all the pulling points go at once, as a patch does, let a block's floor go with the load above it that
         /// was still closing its gap; a whole face at a time, a load sliding on a plate fell into it.
         /// </summary>
-        private static bool StackActiveSet(ContactStack st, PatchWork w, int rows, PatchCache sys)
+        private static bool StackActiveSet(ContactStack st, PatchWork w, int rows)
         {
             int s = w.S, n = st.N;
             for (int r = 0; r < rows; r++)
@@ -726,24 +746,26 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // [birakilan] all let go: none pulls, but one may close (a corner coming down beside a heavy block was taken for
                     // free here, and went 16 mm into a wall before it was met again)
+                    for (int j = 0; j < rows; j++) w.Step[j] = w.Next[j] - w.Acc[j];
                     int none = TakeBack(st, w, rows);
                     if (none <= 0) return none == 0;
                     continue;
                 }
 
+                for (int j = 0; j < rows; j++) w.Step[j] = w.On[j] ? 0 : w.Fix[j] - w.Acc[j];   // a released unit's impulse undone, a sliding point's held
                 for (int a = 0; a < m; a++)
                 {
                     int ra = w.Map[a];
-                    double rhs = w.Rhs[ra];
-                    for (int j = 0; j < rows; j++)
-                        if (!w.On[j]) rhs += w.Full[ra * s + j] * (w.Acc[j] - w.Fix[j]);   // a released unit's impulse undone, a sliding point's held
-                    w.B[a] = rhs;
-                    for (int b = 0; b < m; b++) w.K[a * s + b] = w.Full[ra * s + w.Map[b]];
+                    w.B[a] = m == rows ? w.Rhs[ra] : w.Rhs[ra] - BandRows.Dot(ref w.Full[ra * s], ref w.Step[0], rows);
                 }
 
-                bool all = m == rows;   // (the whole system's factor is the substep's)
-                if (!(all ? sys.Ok && LeastSolve(w.K, sys.V, s, m, w.B, w.X, w.Eig) : LeastFactor(w.K, w.V, s, m, st.Least) && LeastSolve(w.K, w.V, s, m, w.B, w.X, w.Eig)) &&
-                    !PseudoSolve(w, m, w.B, StackCutoff)) return false;
+                var set = RowsOf(st, w, m, rows > n);
+                if (!(set.Ok && LeastSolve(set.K, set.Factor, m, w.B, w.X, w.Eig)))
+                {
+                    for (int a = 0; a < m; a++) Array.Copy(set.K, a * m, w.K, a * s, m);
+                    if (!PseudoSolve(w, m, w.B, StackCutoff)) return false;
+                }
+
                 int worst = -1;
                 double low = 0;
                 for (int a = 0; a < m; a++)
@@ -759,6 +781,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
+                for (int j = 0; j < rows; j++) w.Step[j] = w.Next[j] - w.Acc[j];
                 if (worst < 0) worst = Apart(st, w, rows);
                 if (worst < 0)
                 {
@@ -822,8 +845,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 if (!w.On[q] || !st.Open[q] || !(w.Next[q] > 0)) continue;
-                double open = -w.Rhs[q];   // how fast it would still have to close
-                for (int j = 0; j < rows; j++) open += w.Full[q * s + j] * (w.Next[j] - w.Acc[j]);
+                double open = BandRows.Dot(ref w.Full[q * s], ref w.Step[0], rows) - w.Rhs[q];   // how fast it would still have to close
                 if (open <= Math.Max((st.Heavy ? 0.01 : 0.5) * st.Closing[q], most)) continue;
                 most = open;
                 worst = q;
@@ -843,8 +865,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 if (w.On[q]) continue;
-                double closing = w.Rhs[q];
-                for (int j = 0; j < rows; j++) closing -= w.Full[q * s + j] * (w.Next[j] - w.Acc[j]);
+                double closing = w.Rhs[q] - BandRows.Dot(ref w.Full[q * s], ref w.Step[0], rows);
                 if (closing <= most) continue;
                 most = closing;
                 fastest = q;
