@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>A face's corners, counter-clockwise about its normal: the solid's corners on its plane. Their number.</summary>
-        private static int Outline(Vec3[] verts, int count, Vec3 normal, double offset, Span<Vec3> into)
+        internal static int Outline(Vec3[] verts, int count, Vec3 normal, double offset, Span<Vec3> into, bool acrossLast = false)
         {
             int n = 0;
             var centre = Vec3.Zero;
@@ -104,7 +104,18 @@ namespace RobotTwin.CoreSim.Mechanics
             var u = (into[0] - centre).Normalized();
             var v = normal.Cross(u);
             Span<double> angle = stackalloc double[MostFaceCorners];
-            for (int i = 0; i < n; i++) angle[i] = Math.Atan2((into[i] - centre).Dot(v), (into[i] - centre).Dot(u));
+            // [kose-sirasi] The corner across the middle from the first lies at π, where atan2 gives +π or −π by the last bit of
+            // its coordinates, and the outline began with it or ended with it by that bit. Asked (acrossLast), it is always at +π
+            // and ends the outline: a cylinder's end keeps the crossings of a face's edges with its rim in the outline's order, as
+            // many as the face's eight contacts leave room for, and a rubber block grown by heat on an upright cylinder kept two
+            // other edges' in one order of the world than in another; the cylinder lay flat in one and tipped over in the other.
+            // (Faces clipped against faces keep the order they had: only their contacts' numbers follow it, not where they are.)
+            for (int i = 0; i < n; i++)
+            {
+                double a = Math.Atan2((into[i] - centre).Dot(v), (into[i] - centre).Dot(u));
+                angle[i] = acrossLast && a <= -Math.PI + 1e-9 ? Math.PI : a;
+            }
+
             for (int i = 1; i < n; i++)
             {
                 double key = angle[i];
