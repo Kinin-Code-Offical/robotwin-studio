@@ -172,6 +172,13 @@ namespace RobotTwin.CoreSim.Industrial
             _ => "herhangi"
         };
 
+        private static string TypeNameEnglish(FbdType t) => t switch
+        {
+            FbdType.Num => "a number",
+            FbdType.Any => "any",
+            _ => TypeName(t)
+        };
+
         /// <summary>A variable's or address's type as the declarations give it (Any when it is not declared).</summary>
         public FbdType TypeOfVariable(string name)
         {
@@ -245,7 +252,7 @@ namespace RobotTwin.CoreSim.Industrial
 
         public FbdBlock Add(FbdNetwork net, string kind, double x = 0, double y = 0, string name = "", string value = "")
         {
-            var k = KindOf(kind) ?? throw new ArgumentException($"'{kind}' bir blok türü değil.");
+            var k = KindOf(kind) ?? throw new ToldException($"'{kind}' bir blok türü değil.", $"'{kind}' is not a kind of block.");
             if (value.Length == 0 && k.Inputs.Any(i => i.Default == "VALUE")) value = k.Key is "CTU" or "CTD" ? "5" : "T#1s";
             var b = new FbdBlock { Id = NewId(net, k.Key), Kind = k.Key, X = x, Y = y, Name = name, Value = value };
             net.Blocks.Add(b);
@@ -255,16 +262,16 @@ namespace RobotTwin.CoreSim.Industrial
         /// <summary>Links an output to an input (replacing what that input had); refused when the types do not fit or it closes a loop.</summary>
         public FbdLink Connect(FbdNetwork net, string from, string output, string to, string input)
         {
-            var a = net.Block(from) ?? throw new ArgumentException($"'{from}' adlı blok yok.");
-            var b = net.Block(to) ?? throw new ArgumentException($"'{to}' adlı blok yok.");
+            var a = net.Block(from) ?? throw new ToldException($"'{from}' adlı blok yok.", $"There is no block '{from}'.");
+            var b = net.Block(to) ?? throw new ToldException($"'{to}' adlı blok yok.", $"There is no block '{to}'.");
             var ka = KindOf(a.Kind)!;
             var kb = KindOf(b.Kind)!;
-            if (!ka.Outputs.Any(o => o.Key == output)) throw new ArgumentException($"'{a.Id}' bloğunun '{output}' çıkışı yok.");
-            if (!kb.Inputs.Any(i => i.Key == input)) throw new ArgumentException($"'{b.Id}' bloğunun '{input}' girişi yok ({string.Join(", ", kb.Inputs.Select(i => i.Key))}).");
+            if (!ka.Outputs.Any(o => o.Key == output)) throw new ToldException($"'{a.Id}' bloğunun '{output}' çıkışı yok.", $"The block '{a.Id}' has no output '{output}'.");
+            if (!kb.Inputs.Any(i => i.Key == input)) throw new ToldException($"'{b.Id}' bloğunun '{input}' girişi yok ({string.Join(", ", kb.Inputs.Select(i => i.Key))}).", $"The block '{b.Id}' has no input '{input}' ({string.Join(", ", kb.Inputs.Select(i => i.Key))}).");
             var ot = OutputType(net, a, output);
             var it = InputType(b, input);
-            if (!Fits(ot, it)) throw new ArgumentException($"{TypeName(ot)} {TypeName(it)} girişine bağlanmaz ('{a.Id}.{output}' → '{b.Id}.{input}').");
-            if (from == to || Reaches(net, to, from)) throw new ArgumentException($"'{a.Id}' → '{b.Id}' bir geri besleme kurar: değeri bir değişkene yazıp yeniden okuyun.");
+            if (!Fits(ot, it)) throw new ToldException($"{TypeName(ot)} {TypeName(it)} girişine bağlanmaz ('{a.Id}.{output}' → '{b.Id}.{input}').", $"{TypeNameEnglish(ot)} cannot go into {TypeNameEnglish(it)} ('{a.Id}.{output}' → '{b.Id}.{input}').");
+            if (from == to || Reaches(net, to, from)) throw new ToldException($"'{a.Id}' → '{b.Id}' bir geri besleme kurar: değeri bir değişkene yazıp yeniden okuyun.", $"'{a.Id}' → '{b.Id}' would feed back: write the value to a variable and read it again.");
             net.Links.RemoveAll(l => l.To == to && l.Input == input);
             var link = new FbdLink { From = from, Output = output, To = to, Input = input };
             net.Links.Add(link);

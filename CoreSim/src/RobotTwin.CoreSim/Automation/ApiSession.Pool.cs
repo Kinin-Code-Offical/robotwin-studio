@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Automation
                     lock (_poolGate)
                     {
                         e.State = "failed";
-                        e.Error = ex is ExperimentSpecException se ? string.Join(" ", se.Problems) : ex.Message;
+                        e.Error = Told.Of(ex).English.Replace('\n', ' ');
                     }
                 }
             });
@@ -195,7 +195,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ExperimentSpecException ex)
             {
-                throw ApiException.BadParam("spec", string.Join(" ", ex.Problems));
+                throw ApiException.BadParam("spec", ex.English.Replace('\n', ' '));
             }
 
             double perRun = watch.Elapsed.TotalSeconds;

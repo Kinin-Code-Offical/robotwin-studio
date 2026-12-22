@@ -482,11 +482,11 @@ namespace RobotTwin.CoreSim.Automation
             spec.Metrics.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase))
             ?? spec.Metrics.FirstOrDefault(m => string.IsNullOrWhiteSpace(m.Name) && string.Equals(m.Source, name, StringComparison.OrdinalIgnoreCase));
 
-        public static List<string> Validate(OptimizeSpec spec, WorldDocument world)
+        public static List<Told> Validate(OptimizeSpec spec, WorldDocument world)
         {
-            var problems = new List<string>();
-            if (spec.Variables.Count == 0) problems.Add("Değiştirilecek bir değişken yok: en az bir değişken (target, min, max) ekleyin.");
-            if (spec.Variables.Count > 30) problems.Add("En çok 30 değişken.");
+            var problems = new List<Told>();
+            if (spec.Variables.Count == 0) problems.Add(("Değiştirilecek bir değişken yok: en az bir değişken (target, min, max) ekleyin.", "Nothing to change: add at least one variable (target, min, max)."));
+            if (spec.Variables.Count > 30) problems.Add(("En çok 30 değişken.", "At most 30 variables."));
             foreach (var v in spec.Variables)
             {
                 if (v.Choices.Count > 0)
@@ -495,22 +495,22 @@ namespace RobotTwin.CoreSim.Automation
                     continue;
                 }
 
-                if (!double.IsFinite(v.Min) || !double.IsFinite(v.Max) || !(v.Min < v.Max)) problems.Add($"Değişken '{v.Target}': min, max'tan küçük iki sayı olmalı.");
-                else if (v.Start is double s && (s < v.Min || s > v.Max)) problems.Add($"Değişken '{v.Target}': başlangıç ({s}) sınırların içinde olmalı.");
+                if (!double.IsFinite(v.Min) || !double.IsFinite(v.Max) || !(v.Min < v.Max)) problems.Add(($"Değişken '{v.Target}': min, max'tan küçük iki sayı olmalı.", $"Variable '{v.Target}': min and max must be two numbers, min the smaller."));
+                else if (v.Start is double s && (s < v.Min || s > v.Max)) problems.Add(($"Değişken '{v.Target}': başlangıç ({s}) sınırların içinde olmalı.", $"Variable '{v.Target}': its start ({s}) must be within the bounds."));
             }
 
             var objectives = spec.AllObjectives();
-            if (objectives.Count == 0) problems.Add("Hedef yok: objective {metric, goal: min | max | target} verin.");
+            if (objectives.Count == 0) problems.Add(("Hedef yok: objective {metric, goal: min | max | target} verin.", "No objective: give objective {metric, goal: min | max | target}."));
             foreach (var o in objectives)
             {
-                if (FindMetric(spec, o.Metric) == null) problems.Add($"Hedef '{o.Metric}' ölçütlerden biri değil.");
-                if (o.Goal != "min" && o.Goal != "max" && o.Goal != "target") problems.Add($"Hedef '{o.Metric}': goal min, max ya da target olmalı.");
-                if (o.Goal == "target" && !(o.Target is double t && double.IsFinite(t))) problems.Add($"Hedef '{o.Metric}': target bir sayı olmalı.");
+                if (FindMetric(spec, o.Metric) == null) problems.Add(($"Hedef '{o.Metric}' ölçütlerden biri değil.", $"The objective '{o.Metric}' is not one of the metrics."));
+                if (o.Goal != "min" && o.Goal != "max" && o.Goal != "target") problems.Add(($"Hedef '{o.Metric}': goal min, max ya da target olmalı.", $"Objective '{o.Metric}': its goal must be min, max or target."));
+                if (o.Goal == "target" && !(o.Target is double t && double.IsFinite(t))) problems.Add(($"Hedef '{o.Metric}': target bir sayı olmalı.", $"Objective '{o.Metric}': its target must be a number."));
             }
 
-            if (spec.Budget < 1 || spec.Budget > 5000) problems.Add("Deneme sayısı (budget) 1 … 5000 olmalı.");
-            if (spec.Method != "cmaes" && spec.Method != "bayes" && spec.Method != "random" && spec.Method != "nsga2") problems.Add("Yöntem cmaes, bayes, nsga2 ya da random olmalı.");
-            if (spec.Population is int pop && (pop < 2 || pop > 500)) problems.Add("Nüfus (population) 2 … 500 olmalı.");
+            if (spec.Budget < 1 || spec.Budget > 5000) problems.Add(("Deneme sayısı (budget) 1 … 5000 olmalı.", "The number of trials (budget) must be 1 … 5000."));
+            if (spec.Method != "cmaes" && spec.Method != "bayes" && spec.Method != "random" && spec.Method != "nsga2") problems.Add(("Yöntem cmaes, bayes, nsga2 ya da random olmalı.", "The method must be cmaes, bayes, nsga2 or random."));
+            if (spec.Population is int pop && (pop < 2 || pop > 500)) problems.Add(("Nüfus (population) 2 … 500 olmalı.", "The population must be 2 … 500."));
             // the rest as an experiment checks it: the run's numbers, every variable at both bounds, every metric found
             if (spec.Variables.All(v => double.IsFinite(v.Min) && double.IsFinite(v.Max))) problems.AddRange(ExperimentRunner.Validate(spec.ToExperiment(), world));
             return problems;

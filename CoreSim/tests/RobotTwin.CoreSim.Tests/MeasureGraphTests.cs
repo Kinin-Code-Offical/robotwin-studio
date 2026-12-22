@@ -82,18 +82,18 @@ namespace RobotTwin.CoreSim.Tests
             var end = g.Add("criterion");
             var math = g.Add("math");
             g.Connect(ch.Id, rms.Id);
-            Assert.Contains("bağlanmaz", Assert.Throws<ArgumentException>(() => g.Connect(rms.Id, lp.Id)).Message);   // a number is not a signal
-            Assert.Contains("bir çıkış", Assert.Throws<ArgumentException>(() => g.Connect(end.Id, lp.Id)).Message);
+            Assert.Contains("bağlanmaz", Assert.Throws<ToldException>(() => g.Connect(rms.Id, lp.Id)).Message);   // a number is not a signal
+            Assert.Contains("bir çıkış", Assert.Throws<ToldException>(() => g.Connect(end.Id, lp.Id)).Message);
             g.Connect(ch.Id, lp.Id);
-            Assert.Contains("döngü", Assert.Throws<ArgumentException>(() => g.Connect(lp.Id, lp.Id)).Message);
+            Assert.Contains("döngü", Assert.Throws<ToldException>(() => g.Connect(lp.Id, lp.Id)).Message);
             var th = g.Add("threshold");
             g.Connect(lp.Id, th.Id);
             g.Connect(th.Id, math.Id, "a");   // a 0/1 signal goes where a signal does
             var problems = g.Problems();
             _out.WriteLine(string.Join("\n", problems));
-            Assert.Contains(problems, p => p.Contains(end.Id) && p.Contains("bağlı değil"));
-            Assert.Contains(problems, p => p.Contains(math.Id) && p.Contains("'b'"));
-            Assert.Throws<ArgumentException>(() => g.Evaluate(_ => null));
+            Assert.Contains(problems, p => p.Turkish.Contains(end.Id) && p.Turkish.Contains("bağlı değil"));
+            Assert.Contains(problems, p => p.Turkish.Contains(math.Id) && p.Turkish.Contains("'b'"));
+            Assert.Throws<ToldException>(() => g.Evaluate(_ => null));
         }
 
         [Fact]
@@ -177,12 +177,12 @@ namespace RobotTwin.CoreSim.Tests
             var bad = new ExperimentSpec { Duration = 0.1, Repeats = 1, Firmware = false, Metrics = { new ExperimentMetric { Name = "Eksik", Graph = new MeasureGraph() } } };
             bad.Metrics[0].Graph!.Add("channel", settings: new System.Collections.Generic.Dictionary<string, string> { ["source"] = "Yok.z" });
             var ex = Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(bad, w));
-            Assert.Contains(ex.Problems, p => p.Contains("tek bir Ölçüt"));
+            Assert.Contains(ex.Problems, p => p.Turkish.Contains("tek bir Ölçüt"));
 
             // a whole graph on a source the world does not have is refused too
             var unknown = new ExperimentSpec { Duration = 0.1, Repeats = 1, Firmware = false, Metrics = { new ExperimentMetric { Name = "Yok", Graph = TopSpeed() } } };
             unknown.Metrics[0].Graph!.Nodes.First(n => n.Kind == "channel").Params["source"] = "Yok.z";
-            Assert.Contains(Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(unknown, w)).Problems, p => p.Contains("Yok"));
+            Assert.Contains(Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(unknown, w)).Problems, p => p.Turkish.Contains("Yok"));
         }
     }
 }

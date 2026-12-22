@@ -7099,8 +7099,9 @@ asamalar:
     ayrinti: 'sim.status''un faults iletisi Türkçe, aynı arızanın olayı İngilizce; PLC hataları ve deney doğrulama ayrıntısı yalnız Türkçe. Kalıcı dil İngilizce, Türkçe metin ayrı bir alanda.'
     alan: API ve Headless
     oncelik: P3
-    durum: kismen
-    not: '22 Aralık: sim.status arızaları code, İngilizce message ve message_tr ile. PLC''nin derleme ve çalışma iletileri API''de İngilizce, uygulamada seçilen dilde. Kalan: deney doğrulama ayrıntısı.'
+    tarih: 2026-12-22
+    kanit: 'sim.status arızaları code, İngilizce message ve message_tr ile. PLC''nin iletileri, deney, eniyileme ve ölçüm grafiği denetiminin 70 iletisi iki dilde (Told): API ve olaylar İngilizce, uygulama seçilen dilde.'
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b7-asama-olcutu
     baslik: 'Aşamanın durumu bitti ölçütüne bağlansın'

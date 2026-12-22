@@ -71,7 +71,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B3 | 4 çekirdekte katı cisim ağırlıklı dünyalar 0.8.0'dan yavaş | P1 | Doğrulandı; nedeni bulundu, bir kısmı geri alındı |
 | B4 | Uzun bir ad API'yi kilitleyip GB'larca bellek ayırtıyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B5 | Birkaç parametrede tür denetimi yok; uzun yol iç hata veriyor | P3 | Doğrulandı; **düzeltildi** |
-| B6 | Aynı arıza aynı yanıtta iki dilde | P3 | Doğrulandı; PLC iletileri **düzeltildi**, deney doğrulaması kaldı |
+| B6 | Aynı arıza aynı yanıtta iki dilde | P3 | Doğrulandı; **düzeltildi** |
 | B7 | 0.13 "Bitti" görünüyor, bitti ölçütü karşılanmıyor | P2 | Doğrulandı; **düzeltildi** |
 | B8 | Sonuçlar çekirdek sayısına bağlı (bit düzeyinde) | P3 | Doğrulandı |
 | B9 | Yol haritasındaki inceleme bağlantılarının bir kısmı yanlış yere gidiyordu | P3 | Bu dalda düzeltildi |
@@ -167,7 +167,7 @@ Bulunamayan bir ad için "bunu mu demek istediniz?" önerisi (`Automation/Json.c
 
 `sim.status`'un `faults[].message`'ı Türkçe ("Yolda çarpışma: …", "PLC STOP: 23. satırda sıfıra bölme."), aynı arızanın olayı İngilizce ("Collision on the path: …"). PLC'nin derleme ve çalışma hataları olaylarda da Türkçe. Deney tanımının doğrulama hatası da yalnız Türkçe ayrıntı veriyor. API'nin kalıcı dili İngilizce olmalı (0.8.0'daki H9); Türkçe metin ayrı bir alanda verilebilir.
 
-**Kısmen düzeltildi (22 Aralık).** `sim.status` arızaları artık `code`, olayındaki İngilizce `message` ve `message_tr` ile geliyor. PLC'nin derleme ve çalışma iletileri API'de ve olaylarda İngilizce, uygulamada seçilen dilde. Deney doğrulama ayrıntısı kaldı.
+**Düzeltildi (22 Aralık).** `sim.status` arızaları artık `code`, olayındaki İngilizce `message` ve `message_tr` ile geliyor. PLC'nin derleme ve çalışma iletileri ile deney, eniyileme ve ölçüm grafiği denetiminin iletileri API'de ve olaylarda İngilizce, uygulamada seçilen dilde (`Told`).
 
 ### B7. 0.13 "Bitti" görünüyor, bitti ölçütü karşılanmıyor (P2, Doğrulandı)
 
@@ -471,9 +471,8 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B31) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4, B5, B7, B10–B31 ve B6'nın çoğu. Kalanlar, önerilen sırayla:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B31. Kalanlar, önerilen sırayla:
 
 1. B3: 0.8.0'a göre kalan yavaşlık.
 2. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
-3. B6: deney doğrulama ayrıntısının dili.
-4. B30'un geri kalanı: dışbükey gövdelerde katı işlemlerin kendi büyümesi.
+3. B30'un geri kalanı: dışbükey gövdelerde katı işlemlerin kendi büyümesi.

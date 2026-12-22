@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ExperimentSpecException ex)
             {
-                throw ApiException.BadParam("spec", string.Join(" ", ex.Problems));
+                throw ApiException.BadParam("spec", ex.English.Replace('\n', ' '));
             }
             catch (OperationCanceledException)
             {
@@ -238,7 +238,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ExperimentSpecException ex)
             {
-                throw ApiException.BadParam("spec", string.Join(" ", ex.Problems));
+                throw ApiException.BadParam("spec", ex.English.Replace('\n', ' '));
             }
             catch (OperationCanceledException)
             {
@@ -285,7 +285,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (JsonException ex)
             {
-                throw ApiException.BadParam("spec", ex.Message);
+                throw ApiException.BadParam("spec", Told.Of(ex).English);
             }
         }
 

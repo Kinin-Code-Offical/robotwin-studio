@@ -628,11 +628,11 @@ namespace RobotWin.Studio.World
             {
                 // [experiment] every problem of the definition at once, before any run
                 _status.Text = Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "Deney tanımında {0} sorun var; hiçbir koşu başlamadı.", ex.Problems.Count));
-                _report.Text = Shell.Lang.T(ex.Message);
+                _report.Text = Shell.Lang.Of(ex);
             }
             catch (ArgumentException ex)
             {
-                _status.Text = Shell.Lang.T(ex.Message);
+                _status.Text = Shell.Lang.Of(ex);
             }
             finally
             {

@@ -325,19 +325,16 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            throw new ArgumentException($"'{text}' bir kabul ölçütü değil: ≤ 0,2, ≥ 1 ya da 0,1 … 0,3 yazın.");
+            throw new ToldException($"'{text}' bir kabul ölçütü değil: ≤ 0,2, ≥ 1 ya da 0,1 … 0,3 yazın.", $"'{text}' is not an acceptance criterion: write ≤ 0.2, ≥ 1 or 0.1 … 0.3.");
         }
     }
 
     /// <summary>[experiment] An experiment that cannot run, with every reason at once (not the first, run after run).</summary>
-    public sealed class ExperimentSpecException : ArgumentException
+    public sealed class ExperimentSpecException : ToldException
     {
-        public ExperimentSpecException(IReadOnlyList<string> problems) : base(string.Join("\n", problems))
-        {
-            Problems = problems;
-        }
+        public ExperimentSpecException(IReadOnlyList<Told> problems) : base(problems) => Problems = problems;
 
-        public IReadOnlyList<string> Problems { get; }
+        public IReadOnlyList<Told> Problems { get; }
     }
 
     /// <summary>[experiment] What a whole experiment gave: every run, and every combination's statistics over its seeds.</summary>
@@ -697,7 +694,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public static ExperimentResult Run(ExperimentSpec spec, WorldDocument world, IProgress<(int Done, int Total)>? progress, CancellationToken cancel, ExperimentControl? control, Branch? branch)
         {
-            if (branch == null && spec.FromCheckpoint != null) throw new ExperimentSpecException(new[] { "from_checkpoint: the session's checkpoint is not here (experiment.run with a loaded world)." });
+            if (branch == null && spec.FromCheckpoint != null) throw new ExperimentSpecException(new Told[] { ("from_checkpoint: oturumun checkpoint'i burada yok (yüklü bir dünyayla experiment.run).", "from_checkpoint: the session's checkpoint is not here (experiment.run with a loaded world).") });
             // [experiment] the whole definition checked before the first run: a metric no world has used to fail every run,
             // its reason only in runs.csv (H10 of the 0.8.0 review)
             var problems = Validate(spec, world);
@@ -879,11 +876,11 @@ namespace RobotTwin.CoreSim.Automation
             rest = rest.Trim();
             if (rest.Length < 2 || (rest[0] != '≤' && rest[0] != '≥')
                 || !double.TryParse(rest.Substring(1).Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out double level) || !double.IsFinite(level))
-                throw new ArgumentException($"'{reduce}' bir zaman indirgemesi değil: time ≤ 0,01 ya da time ≥ 1 yazın.");
+                throw new ToldException($"'{reduce}' bir zaman indirgemesi değil: time ≤ 0,01 ya da time ≥ 1 yazın.", $"'{reduce}' is not a time reduction: write time ≤ 0.01 or time ≥ 1.");
             return (level, rest[0] == '≤');
         }
 
-        private static bool IsReduction(string? reduce, out string? why)
+        private static bool IsReduction(string? reduce, out Told? why)
         {
             why = null;
             string r = (reduce ?? "final").Trim().ToLowerInvariant();
@@ -894,7 +891,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                why = ex.Message;
+                why = Told.Of(ex);
                 return false;
             }
 
@@ -906,13 +903,13 @@ namespace RobotTwin.CoreSim.Automation
         /// level set on a copy of the world, every metric's reduction and criterion, and every metric's source found in a
         /// world built once (without the boards' code, which a name does not need).
         /// </summary>
-        public static List<string> Validate(ExperimentSpec spec, WorldDocument world)
+        public static List<Told> Validate(ExperimentSpec spec, WorldDocument world)
         {
-            var problems = new List<string>();
-            if (spec.Metrics.Count == 0) problems.Add("Ölçülecek bir şey yok: en az bir ölçüt ekleyin.");
-            if (!(spec.Duration > 0) || double.IsInfinity(spec.Duration)) problems.Add("Süre 0'dan büyük olmalı.");
-            if (!(spec.SampleInterval > 0) || double.IsInfinity(spec.SampleInterval)) problems.Add("Örnekleme aralığı 0'dan büyük olmalı.");
-            if (spec.Repeats < 1) problems.Add("Tekrar sayısı en az 1 olmalı.");
+            var problems = new List<Told>();
+            if (spec.Metrics.Count == 0) problems.Add(("Ölçülecek bir şey yok: en az bir ölçüt ekleyin.", "Nothing to measure: add at least one metric."));
+            if (!(spec.Duration > 0) || double.IsInfinity(spec.Duration)) problems.Add(("Süre 0'dan büyük olmalı.", "The duration must be above 0."));
+            if (!(spec.SampleInterval > 0) || double.IsInfinity(spec.SampleInterval)) problems.Add(("Örnekleme aralığı 0'dan büyük olmalı.", "The sample interval must be above 0."));
+            if (spec.Repeats < 1) problems.Add(("Tekrar sayısı en az 1 olmalı.", "The repeats must be at least 1."));
             problems.AddRange(ExperimentSampling.Problems(spec));   // [d20-21] the campaign's sampling and distributions
             string json = world.ToJson();
             foreach (var f in spec.Factors)
@@ -920,7 +917,7 @@ namespace RobotTwin.CoreSim.Automation
                 var levels = f.Levels();
                 if (levels.Count == 0)
                 {
-                    problems.Add($"'{f.Target}' için değer yok.");
+                    problems.Add(($"'{f.Target}' için değer yok.", $"No values for '{f.Target}'."));
                     continue;
                 }
 
@@ -928,9 +925,9 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     // [gercek-checkpoint] a run under way takes commands, not a world built otherwise
                     if (LiveTarget(f.Target) == null)
-                        problems.Add($"Etken '{f.Target}': checkpoint'ten dallanan deneyde etkenler o anda verilen komutlardır: actuator.<ad>.voltage|duty|speed|torque|angle.");
+                        problems.Add(($"Etken '{f.Target}': checkpoint'ten dallanan deneyde etkenler o anda verilen komutlardır: actuator.<ad>.voltage|duty|speed|torque|angle.", $"Factor '{f.Target}': where an experiment branches from a checkpoint the factors are commands given at that moment: actuator.<name>.voltage|duty|speed|torque|angle."));
                     else if (levels.Any(l => !double.TryParse(l, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
-                        problems.Add($"Etken '{f.Target}': değerler sayı olmalı.");
+                        problems.Add(($"Etken '{f.Target}': değerler sayı olmalı.", $"Factor '{f.Target}': its values must be numbers."));
                     continue;
                 }
 
@@ -942,7 +939,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is OverflowException)
                     {
-                        problems.Add($"Etken '{f.Target}' = {level}: " + (ex is ArgumentException ? ex.Message : "sayı değil."));
+                        problems.Add((ex is ArgumentException ? Told.Of(ex) : ("sayı değil.", "not a number.")).Under($"Etken '{f.Target}' = {level}: ", $"Factor '{f.Target}' = {level}: "));
                         break;
                     }
                 }
@@ -951,18 +948,20 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var m in spec.Metrics)
             {
                 string label = string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name;
+                Told Of(Told said) => said.Under($"Ölçüt '{label}': ", $"Metric '{label}': ");
                 if (m.Graph != null)
                 {
                     // [olcum-grafigi] the graph's own problems, and the one criterion node whose value the metric is
-                    problems.AddRange(m.Graph.Problems().Select(p => $"Ölçüt '{label}': " + p));
+                    problems.AddRange(m.Graph.Problems().Select(Of));
                     int ends = m.Graph.Nodes.Count(n => n.Kind == "criterion");
-                    if (ends != 1) problems.Add($"Ölçüt '{label}': ölçüm grafiğinde tek bir Ölçüt düğümü olmalı ({ends} var).");
+                    if (ends != 1) problems.Add(($"Ölçüt '{label}': ölçüm grafiğinde tek bir Ölçüt düğümü olmalı ({ends} var).", $"Metric '{label}': the measurement graph must have one Criterion node (it has {ends})."));
                     continue;
                 }
 
-                if (m.Theory is double th && (double.IsNaN(th) || double.IsInfinity(th))) problems.Add($"Ölçüt '{label}': teorik değer bir sayı olmalı.");
-                if (!IsReduction(m.Reduce, out string? why))
-                    problems.Add($"Ölçüt '{label}': " + (why ?? $"'{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms, range, period ya da time ≤ seviye."));
+                if (m.Theory is double th && (double.IsNaN(th) || double.IsInfinity(th))) problems.Add(($"Ölçüt '{label}': teorik değer bir sayı olmalı.", $"Metric '{label}': the theoretical value must be a number."));
+                if (!IsReduction(m.Reduce, out Told? why))
+                    problems.Add(Of(why ?? ($"'{m.Reduce}' bir indirgeme değil: final, mean, min, max, rms, range, period ya da time ≤ seviye.",
+                        $"'{m.Reduce}' is not a reduction: final, mean, min, max, rms, range, period or time ≤ level.")));
                 if (!string.IsNullOrWhiteSpace(m.Accept))
                 {
                     try
@@ -971,7 +970,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     catch (ArgumentException ex)
                     {
-                        problems.Add($"Ölçüt '{label}': " + ex.Message);
+                        problems.Add(Of(Told.Of(ex)));
                     }
                 }
             }
@@ -994,13 +993,14 @@ namespace RobotTwin.CoreSim.Automation
                         }
                         catch (Exception ex) when (ex is ArgumentException || ex is ApiException)
                         {
-                            problems.Add($"Ölçüt '{(string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name)}': " + ex.Message);
+                            string label = string.IsNullOrWhiteSpace(m.Name) ? m.Source : m.Name;
+                            problems.Add(Told.Of(ex).Under($"Ölçüt '{label}': ", $"Metric '{label}': "));
                         }
                     }
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is ApiException || ex is InvalidOperationException)
                 {
-                    problems.Add("Dünya kurulamadı: " + ex.Message);
+                    problems.Add(Told.Of(ex).Under("Dünya kurulamadı: ", "The world could not be built: "));
                 }
             }
 
@@ -1009,7 +1009,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static WorldObject Find(WorldDocument w, string key) =>
             w.Objects.FirstOrDefault(o => string.Equals(o.Name, key, StringComparison.OrdinalIgnoreCase))
-            ?? w.Find(key) ?? throw new ArgumentException($"Dünyada '{key}' adında bir nesne yok.");
+            ?? w.Find(key) ?? throw new ToldException($"Dünyada '{key}' adında bir nesne yok.", $"There is no object called '{key}' in the world.");
 
         private static double Num(string v) => double.Parse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
 
@@ -1028,28 +1028,28 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[gercek-checkpoint] A branching run's factor given as the command it is, at the checkpoint's moment.</summary>
         internal static void ApplyLive(WorldRunner runner, string target, string value)
         {
-            var (name, mode) = LiveTarget(target) ?? throw new ArgumentException($"'{target}' bir komut değil: actuator.<ad>.voltage|duty|speed|torque|angle yazın.");
+            var (name, mode) = LiveTarget(target) ?? throw new ToldException($"'{target}' bir komut değil: actuator.<ad>.voltage|duty|speed|torque|angle yazın.", $"'{target}' is not a command: write actuator.<name>.voltage|duty|speed|torque|angle.");
             runner.SetActuator(name, new System.Text.Json.Nodes.JsonObject { ["mode"] = mode, ["value"] = Num(value) });
         }
 
         public static void Apply(WorldDocument w, string target, string value)
         {
             int dot = target.LastIndexOf('.');
-            if (dot <= 0) throw new ArgumentException($"'{target}' bir hedef değil: nesne.ayar ya da environment.ayar yazın.");
+            if (dot <= 0) throw new ToldException($"'{target}' bir hedef değil: nesne.ayar ya da environment.ayar yazın.", $"'{target}' is not a target: write object.setting or environment.setting.");
             string head = target.Substring(0, dot), key = target.Substring(dot + 1);
             if (head.Equals("environment", StringComparison.OrdinalIgnoreCase) || head.Equals("ortam", StringComparison.OrdinalIgnoreCase))
             {
                 var prop = typeof(WorldSpec).GetProperties().FirstOrDefault(p => p.Name.Equals(key, StringComparison.OrdinalIgnoreCase))
-                           ?? throw new ArgumentException($"Ortamda '{key}' ayarı yok.");
+                           ?? throw new ToldException($"Ortamda '{key}' ayarı yok.", $"The environment has no '{key}' setting.");
                 object v = prop.PropertyType == typeof(double) || prop.PropertyType == typeof(double?) ? Num(value)
                     : prop.PropertyType == typeof(bool) ? bool.Parse(value)
                     : prop.PropertyType == typeof(string) ? value
-                    : throw new ArgumentException($"Ortamın '{key}' ayarı deneyle değiştirilemez.");
+                    : throw new ToldException($"Ortamın '{key}' ayarı deneyle değiştirilemez.", $"The environment's '{key}' setting cannot be set by an experiment.");
                 // [api-ortam] as world.load takes it
                 if (v is double d && EnvironmentValues.Range(prop.Name) is var (least, most) && !(d >= least && d <= most))
-                    throw new ArgumentException(FormattableString.Invariant($"Ortamın '{key}' ayarı {least} … {most} arasında olmalı: {value}"));
+                    throw new ToldException(FormattableString.Invariant($"Ortamın '{key}' ayarı {least} … {most} arasında olmalı: {value}"), FormattableString.Invariant($"The environment's '{key}' setting must be within {least} … {most}: {value}"));
                 if (v is string s && EnvironmentValues.WordsOf(prop.Name) is { } words)
-                    v = EnvironmentValues.Word(prop.Name, s) ?? throw new ArgumentException($"Ortamın '{key}' ayarı bunlardan biri olmalı: {string.Join(", ", words)}");
+                    v = EnvironmentValues.Word(prop.Name, s) ?? throw new ToldException($"Ortamın '{key}' ayarı bunlardan biri olmalı: {string.Join(", ", words)}", $"The environment's '{key}' setting must be one of: {string.Join(", ", words)}");
                 prop.SetValue(w.Environment, v);
                 return;
             }
@@ -1135,7 +1135,7 @@ namespace RobotTwin.CoreSim.Automation
         public static MeasureResult Trial(WorldDocument world, ExperimentSpec spec, MeasureGraph graph, CancellationToken cancel = default)
         {
             var problems = graph.Problems();
-            if (problems.Count > 0) throw new ArgumentException(string.Join("\n", problems));
+            if (problems.Count > 0) throw new ToldException(problems);
             var one = ExperimentSpec.FromJson(spec.ToJson());
             one.Metrics.Clear();
             one.Metrics.Add(new ExperimentMetric { Name = "deneme", Graph = graph });
@@ -1277,13 +1277,13 @@ namespace RobotTwin.CoreSim.Automation
                 string rest = src.Substring(6);
                 int q = rest.LastIndexOf('.'), k = q > 0 ? rest.LastIndexOf('.', q - 1) : -1;
                 if (k <= 0 || !int.TryParse(rest.Substring(k + 1, q - k - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int band) || band < 1)
-                    throw new ArgumentException($"'{src}' bir ölçüt değil: hinge:nesne.bant.büyüklük yazın (bant 1'den, büyüklük angle, moment, strain, peak_strain, set_angle, cycles, damage ya da broken).");
+                    throw new ToldException($"'{src}' bir ölçüt değil: hinge:nesne.bant.büyüklük yazın (bant 1'den, büyüklük angle, moment, strain, peak_strain, set_angle, cycles, damage ya da broken).", $"'{src}' is not a metric: write hinge:object.band.quantity (the band from 1, the quantity angle, moment, strain, peak_strain, set_angle, cycles, damage or broken).");
                 var ho = Find(w, rest.Substring(0, k));
                 string what = rest.Substring(q + 1).ToLowerInvariant();
                 // [mesh-bolge] a model's flexible regions are living hinges too
                 int bands = WorldPhysics.IsHinged(ho) ? WorldPhysics.HingeCuts(ho).Length : WorldPhysics.SplitByRegions(ho)?.Bands.Count ?? 0;
-                if (bands == 0) throw new ArgumentException($"'{ho.Name}' canlı menteşeli bir parça değil.");
-                if (band > bands) throw new ArgumentException($"'{ho.Name}' parçasının {bands} bandı var.");
+                if (bands == 0) throw new ToldException($"'{ho.Name}' canlı menteşeli bir parça değil.", $"'{ho.Name}' has no living hinge.");
+                if (band > bands) throw new ToldException($"'{ho.Name}' parçasının {bands} bandı var.", $"'{ho.Name}' has {bands} band(s).");
                 LivingHinge? Band() => runner.Physics?.LivingHingesOf(ho.Id) is { } list && band <= list.Count ? list[band - 1] : null;
                 const double toDeg = 180 / Math.PI;
                 p.Read = what switch
@@ -1296,7 +1296,7 @@ namespace RobotTwin.CoreSim.Automation
                     "cycles" => () => Band()?.Cycles ?? double.NaN,
                     "damage" => () => Band()?.Damage ?? double.NaN,
                     "broken" => () => Band() is { } h ? (h.Broken ? 1 : 0) : double.NaN,
-                    _ => throw new ArgumentException($"'{what}' bir menteşe büyüklüğü değil: angle, moment, strain, peak_strain, set_angle, cycles, damage ya da broken.")
+                    _ => throw new ToldException($"'{what}' bir menteşe büyüklüğü değil: angle, moment, strain, peak_strain, set_angle, cycles, damage ya da broken.", $"'{what}' is not a hinge's quantity: angle, moment, strain, peak_strain, set_angle, cycles, damage or broken.")
                 };
                 p.Physical = true;
                 return p;
@@ -1314,13 +1314,13 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string rest = src.Substring(8);
                 int at = rest.LastIndexOf('.');
-                if (at <= 0) throw new ArgumentException($"'{src}' bir ölçüt değil: machine:nesne.büyüklük yazın (machine.get'in anahtarları).");
+                if (at <= 0) throw new ToldException($"'{src}' bir ölçüt değil: machine:nesne.büyüklük yazın (machine.get'in anahtarları).", $"'{src}' is not a metric: write machine:object.quantity (machine.get's keys).");
                 var mo = Find(w, rest.Substring(0, at));
                 string qk = rest.Substring(at + 1);
                 var all = runner.Physics is { } ph ? MachineQuantities.Of(ph, w).Where(q => q.Object.Id == mo.Id).ToList() : new List<MachineQuantities.Quantity>();
-                if (all.Count == 0) throw new ArgumentException($"'{mo.Name}' bir makine değil.");
+                if (all.Count == 0) throw new ToldException($"'{mo.Name}' bir makine değil.", $"'{mo.Name}' is not a machine.");
                 var quantity = all.FirstOrDefault(q => string.Equals(q.Key, qk, StringComparison.OrdinalIgnoreCase))
-                               ?? throw new ArgumentException($"'{mo.Name}' makinesinin '{qk}' büyüklüğü yok ({string.Join(", ", all.Select(q => q.Key))}).");
+                               ?? throw new ToldException($"'{mo.Name}' makinesinin '{qk}' büyüklüğü yok ({string.Join(", ", all.Select(q => q.Key))}).", $"The machine '{mo.Name}' has no quantity '{qk}' ({string.Join(", ", all.Select(q => q.Key))}).");
                 p.Read = quantity.Read;
                 p.Physical = true;
                 return p;
@@ -1338,7 +1338,7 @@ namespace RobotTwin.CoreSim.Automation
             if (src.StartsWith("pose:", StringComparison.OrdinalIgnoreCase)) src = src.Substring(5);
 
             int dot = src.LastIndexOf('.');
-            if (dot <= 0) throw new ArgumentException($"'{src}' bir ölçüt değil: nesne.x, nesne.speed … ya da node:… yazın.");
+            if (dot <= 0) throw new ToldException($"'{src}' bir ölçüt değil: nesne.x, nesne.speed … ya da node:… yazın.", $"'{src}' is not a metric: write object.x, object.speed … or node:….");
             var o = Find(w, src.Substring(0, dot));
             string key = src.Substring(dot + 1).ToLowerInvariant();
             BodyState? State() => runner.TryGetBody(o.Id, out var s) ? s : (BodyState?)null;
@@ -1416,7 +1416,7 @@ namespace RobotTwin.CoreSim.Automation
                     };
                     break;
                 default:
-                    throw new ArgumentException($"'{key}' ölçülemiyor: x, y, z, cx, cy, cz, speed, distance, roll, pitch, yaw, tilt, temperature ya da node:… kullanın.");
+                    throw new ToldException($"'{key}' ölçülemiyor: x, y, z, cx, cy, cz, speed, distance, roll, pitch, yaw, tilt, temperature ya da node:… kullanın.", $"'{key}' cannot be measured: use x, y, z, cx, cy, cz, speed, distance, roll, pitch, yaw, tilt, temperature or node:….");
             }
 
             return p;

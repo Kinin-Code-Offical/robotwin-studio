@@ -148,7 +148,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (ArgumentException ex)
                 {
-                    return T(ex.Message);
+                    return Shell.Lang.Of(ex);
                 }
             };
             _canvas.Unlinked += (to, input) =>

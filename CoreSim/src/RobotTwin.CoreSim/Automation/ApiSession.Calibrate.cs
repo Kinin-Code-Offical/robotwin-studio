@@ -71,7 +71,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ArgumentException ex)
                 {
-                    throw ApiException.BadParam("params", target + ": " + ex.Message);
+                    throw ApiException.BadParam("params", target + ": " + Told.Of(ex).English);
                 }
 
                 targets.Add((target, min, max, start));

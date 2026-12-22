@@ -179,7 +179,7 @@ namespace RobotWin.Studio.World
                 }
                 catch (ArgumentException ex)
                 {
-                    return T(ex.Message);
+                    return Shell.Lang.Of(ex);
                 }
             };
             _canvas.Unlinked += (to, input) =>
@@ -281,8 +281,8 @@ namespace RobotWin.Studio.World
             Rebuild();
             var problems = _graph.Problems();
             int ends = _graph.Nodes.Count(n => n.Kind == "criterion");
-            if (ends != 1) problems.Insert(0, ends == 0 ? "Ölçüt düğümü yok" : "Tek bir Ölçüt düğümü olmalı.");
-            _problems.Text = problems.Count == 0 ? T("Grafik tamam.") : string.Join("\n", problems.Take(4).Select(T)) + (problems.Count > 4 ? "\n…" : "");
+            if (ends != 1) problems.Insert(0, ends == 0 ? ("Ölçüt düğümü yok", "No Criterion node") : ("Tek bir Ölçüt düğümü olmalı.", "There must be one Criterion node."));
+            _problems.Text = problems.Count == 0 ? T("Grafik tamam.") : string.Join("\n", problems.Take(4).Select(Shell.Lang.Of)) + (problems.Count > 4 ? "\n…" : "");
             _problems.SetResourceReference(TextBlock.ForegroundProperty, problems.Count == 0 ? "B.TextSecondary" : "B.Warning");
             _ok.IsEnabled = problems.Count == 0;
             if (_trial != null) _try.IsEnabled = problems.Count == 0;
@@ -394,7 +394,7 @@ namespace RobotWin.Studio.World
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is ApiException)
             {
-                _problems.Text = T("Denenemedi: ") + ex.Message;
+                _problems.Text = T("Denenemedi: ") + Shell.Lang.Of(ex);
             }
             finally
             {

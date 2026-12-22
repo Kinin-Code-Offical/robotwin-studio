@@ -160,9 +160,9 @@ namespace RobotTwin.CoreSim.Tests
             string message = (string)r["error"]!["message"]!;
             _out.WriteLine(message);
             Assert.Equal("invalid_param", (string)r["error"]!["data"]!["reason"]!);
-            Assert.Contains("min, max'tan küçük", message);
-            Assert.Contains("'speed' ölçütlerden biri değil", message);
-            Assert.Contains("goal min, max ya da target", message);
+            Assert.Contains("min and max must be two numbers", message);
+            Assert.Contains("'speed' is not one of the metrics", message);
+            Assert.Contains("its goal must be min, max or target", message);
             Assert.Contains("budget", message);
         }
 

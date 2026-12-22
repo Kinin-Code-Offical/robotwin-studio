@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **A PLC tells its faults in the reader's language.** The messages of structured text, ladder and function blocks were Turkish everywhere: they are English in the API and in events, and in the app in the language chosen [plc-dil]
+- **A PLC tells its faults in the reader's language.** The messages of structured text, ladder and function blocks were Turkish everywhere: they are English in the API and in events, and in the app in the language chosen. So are those of an experiment's, an optimization's and a measurement graph's check, about forty of which the English interface showed in Turkish [plc-dil]
 - **A tolerance typed as -10/+50 is kept.** The field took it for a division and stored -0.2 [tolerans-yazimi]
 - **A controller's lights and rumble are written beside the window.** Over Bluetooth a write could hold the picture for as long as the radio took [kumanda-yazma]
 - **A key changed in Settings is the one shown.** Tips, context menus and the command palette went on telling the old key [kisayol-ipucu]

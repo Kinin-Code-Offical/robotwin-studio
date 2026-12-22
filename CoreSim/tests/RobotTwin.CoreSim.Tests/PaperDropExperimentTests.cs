@@ -224,7 +224,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"kagit-dusurme\"}");
             var bad = Request(s, "experiment.run", "{\"spec\":{\"duration\":1,\"metrics\":[{\"source\":\"" + Sheet + ".z\",\"reduce\":\"time <=\"}]}}");
-            Assert.Contains("zaman indirgemesi", (string)bad["error"]!["message"]!);
+            Assert.Contains("is not a time reduction", (string)bad["error"]!["message"]!);
             bad = Request(s, "experiment.run", "{\"spec\":{\"duration\":1,\"metrics\":[{\"source\":\"nobody.tilt\"}]}}");
             Assert.Contains("nobody", (string)bad["error"]!["message"]!);
 

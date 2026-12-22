@@ -116,8 +116,8 @@ namespace RobotTwin.CoreSim.Tests
             ExperimentRunner.Apply(w, "environment.Gravity", "1.62");
             ExperimentRunner.Apply(w, "environment.Track", "Oval");
             Assert.Equal((1.62, "oval"), (w.Environment.Gravity, w.Environment.Track));
-            Assert.Throws<ArgumentException>(() => ExperimentRunner.Apply(w, "environment.AmbientC", "-500"));
-            Assert.Throws<ArgumentException>(() => ExperimentRunner.Apply(w, "environment.Track", "ovall"));
+            Assert.Throws<ToldException>(() => ExperimentRunner.Apply(w, "environment.AmbientC", "-500"));
+            Assert.Throws<ToldException>(() => ExperimentRunner.Apply(w, "environment.Track", "ovall"));
             Assert.Equal((25.0, "oval"), (w.Environment.AmbientC, w.Environment.Track));
         }
     }

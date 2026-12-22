@@ -137,9 +137,9 @@ namespace RobotTwin.CoreSim.Tests
             var net = fbd.Networks[1];
             var ton = net.Blocks.First(b => b.Kind == "TON");
             var and = fbd.Add(net, "AND", 400, 200);
-            Assert.Contains("bağlanmaz", Assert.Throws<ArgumentException>(() => fbd.Connect(net, ton.Id, "ET", and.Id, "IN1")).Message);   // a TIME is not a BOOL
-            Assert.Contains("geri besleme", Assert.Throws<ArgumentException>(() => fbd.Connect(net, ton.Id, "Q", ton.Id, "IN")).Message);
-            Assert.Contains("bağlanmaz", Assert.Throws<ArgumentException>(() => fbd.Connect(net, net.Blocks.First(b => b.Kind == "in").Id, "OUT", ton.Id, "PT")).Message);   // Motor is a BOOL
+            Assert.Contains("bağlanmaz", Assert.Throws<ToldException>(() => fbd.Connect(net, ton.Id, "ET", and.Id, "IN1")).Message);   // a TIME is not a BOOL
+            Assert.Contains("geri besleme", Assert.Throws<ToldException>(() => fbd.Connect(net, ton.Id, "Q", ton.Id, "IN")).Message);
+            Assert.Contains("bağlanmaz", Assert.Throws<ToldException>(() => fbd.Connect(net, net.Blocks.First(b => b.Kind == "in").Id, "OUT", ton.Id, "PT")).Message);   // Motor is a BOOL
             fbd.Connect(net, ton.Id, "Q", and.Id, "IN1");
             Assert.Null(fbd.Compile(out var errors));
             Assert.Contains(errors, e => e.Message.Contains(and.Id) && e.Message.Contains("IN2"));
