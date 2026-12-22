@@ -57,7 +57,20 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>NMEA text a GPS module sends out of its TX pin (object id, text).</summary>
         public event Action<string, string>? GpsSerial;
 
-        /// <summary>Encodes processed BGRA pixels to JPEG (set by the host; null = size estimate only).</summary>
+        /// <summary>
+        /// [esp-kamera] The camera an ESP32's sketch reads: the one whose "host" is that board, else the first free one with a
+        /// parallel port, else the first free one (it is that board's from then on); null when there is none.
+        /// </summary>
+        public CameraUnit? CameraFor(string board)
+        {
+            var mine = _cameras.FirstOrDefault(c => string.Equals(c.Host, board, StringComparison.OrdinalIgnoreCase));
+            if (mine != null) return mine;
+            var free = _cameras.FirstOrDefault(c => c.Host == null && c.Spec.Interface == "DVP") ?? _cameras.FirstOrDefault(c => c.Host == null);
+            if (free != null) free.Host = board;
+            return free;
+        }
+
+        /// <summary>Encodes processed BGRA pixels to JPEG (set by a host with an encoder of its own; null: <see cref="Formats.JpegImage"/>).</summary>
         public static Func<byte[], int, int, int, byte[]>? JpegEncoder { get; set; }
 
         public static WorldSensing Build(WorldDocument world, WorldCircuit circuit, WorldPhysics? physics)

@@ -175,7 +175,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public override Vec3 Gravity => Mechanics?.World.Gravity ?? new Vec3(0, 0, -9.81);
 
-        public override Arena? Floor => Mechanics?.Arena;
+        public override RunnerFloor? Floor => Mechanics?.Arena is { } arena ? RunnerFloor.Of(arena) : null;
 
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {

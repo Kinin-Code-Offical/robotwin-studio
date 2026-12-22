@@ -32,7 +32,7 @@ namespace RobotTwin.CoreSim.Automation
     /// stepped deterministically, its radio (Wi-Fi, Bluetooth, controllers) and infrared links with them. Sounds and the
     /// USB-cable serial gating of the app are not part of the headless run.
     /// </summary>
-    public sealed class WorldRunner : SimRunner, RobotTwin.CoreSim.Analysis.Recording.IProbeSource, RobotTwin.CoreSim.Ros.ITwinHost   // [ikiz-golge]
+    public sealed partial class WorldRunner : SimRunner, RobotTwin.CoreSim.Analysis.Recording.IProbeSource, RobotTwin.CoreSim.Ros.ITwinHost   // [ikiz-golge]
     {
         // [unified-timeline] the probe's view of the run's boards: one ProbeBoard for each, kept
         private readonly Dictionary<BoardInfo, RobotTwin.CoreSim.Analysis.Recording.ProbeBoard> _probeBoards =
@@ -88,7 +88,8 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private readonly Dictionary<string, PortCommand> _ports = new Dictionary<string, PortCommand>(StringComparer.OrdinalIgnoreCase);
-        private Arena? _floor;
+        private RunnerFloor? _floor;
+        private bool _floorKnown;
 
         public WorldRunner(WorldDocument world, RunnerOptions? options = null, IWorldGeometry? geometry = null)
             : base(options ?? new RunnerOptions())
@@ -125,6 +126,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             _ports.Clear();
             _floor = null;
+            _floorKnown = false;
             try
             {
                 Circuit = WorldCompiler.Compile(World, Library, Geometry.CableLength, Options.Tolerances, Options.ToleranceRun);
@@ -160,6 +162,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             StartRadio();
+            AttachCameras();   // [esp-kamera] in front of the radio's link: esp_camera.h's requests go to the world's cameras
             StartSupply();
             StartNetwork();
 
@@ -526,6 +529,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (Sensing.ReadsBodies) Physics?.WaitBodies();   // [yan-yana] the readings are the bodies' own
                 Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
+                DrawCameras();   // [esp-kamera]
             }
         }
 
@@ -674,15 +678,16 @@ namespace RobotTwin.CoreSim.Automation
 
         public override Vec3 Gravity => new Vec3(0, 0, -World.Environment.RunGravity);
 
-        public override Arena? Floor
+        public override RunnerFloor? Floor
         {
             get
             {
-                if (_floor == null && (World.Environment.Track != "none" || World.Environment.Lines.Count > 0))
+                if (!_floorKnown)
                 {
+                    _floorKnown = true;
                     try
                     {
-                        _floor = World.Environment.ToArena();
+                        _floor = RunnerFloor.Of(World.Environment);   // [zemin-bant]
                     }
                     catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
                     {
@@ -1716,7 +1721,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["floor_material"] = env.FloorMaterial,   // [api-ortam] null: the friction alone
                     ["track"] = env.Track,
                     ["ambient_c"] = J.N(env.AmbientC),
-                    ["start"] = Floor is { } a ? J.Arr(new[] { a.StartX, a.StartY, a.StartYaw }) : null,
+                    ["start"] = Floor != null && env.ToArena() is { } a ? J.Arr(new[] { a.StartX, a.StartY, a.StartYaw }) : null,
                     ["obstacles"] = new JsonArray(env.Obstacles.Select(ob => (JsonNode)new JsonObject
                     {
                         ["x"] = J.N(ob.X), ["y"] = J.N(ob.Y), ["size_x"] = J.N(ob.SizeX), ["size_y"] = J.N(ob.SizeY), ["height"] = J.N(ob.Height)

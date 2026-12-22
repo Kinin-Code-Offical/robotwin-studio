@@ -357,7 +357,7 @@ namespace RobotTwin.CoreSim.Automation
             s.Rough = 0.75;
             s.Index = 1.5;
             var floor = s.Normal.Z > 0.8 ? _runner.Floor : null;
-            if (s.Normal.Z >= 0.9999 && Laid(s.Point, floor) is { } name && (floor == null || floor.Reflectance(s.Point.X, s.Point.Y) > Tape))
+            if (s.Normal.Z >= 0.9999 && Laid(s.Point, floor) is { } name && floor?.Covered(s.Point.X, s.Point.Y) != true)
             {
                 // [zemin-render] the picture the world's scene lays, a pixel as wide as it is there
                 var c = FloorPattern.At(name, s.Point.X, s.Point.Y, _env!.Width, _env.Depth, s.Distance * _pixel);
@@ -395,13 +395,10 @@ namespace RobotTwin.CoreSim.Automation
             return s.Colour;
         }
 
-        /// <summary>A track's tape reflects no more than this.</summary>
-        private const double Tape = 0.07;
-
         private readonly WorldSpec? _env;
 
         /// <summary>[zemin-render] What the floor is made of at a place: a patch's material, else the floor's own as far as it reaches; null where it has no look.</summary>
-        private string? Laid(Vec3 p, Arena? floor)
+        private string? Laid(Vec3 p, RunnerFloor? floor)
         {
             if (_env == null) return null;
             if (floor != null)

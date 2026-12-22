@@ -1803,7 +1803,7 @@ namespace RobotTwin.CoreSim.Automation
         public abstract Vec3 Gravity { get; }
 
         /// <summary>Floor appearance (line tracks) for cameras; null = plain floor.</summary>
-        public virtual Arena? Floor => null;
+        public virtual RunnerFloor? Floor => null;
 
         /// <summary>Colour (0–1 RGB) a camera sees on a body.</summary>
         public virtual (double R, double G, double B) ColorOf(SceneBody? body) => (0.6, 0.6, 0.62);

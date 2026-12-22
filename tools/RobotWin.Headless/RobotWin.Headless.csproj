@@ -36,9 +36,9 @@
     <Compile Include="..\..\Studio\RobotWin.Studio\Render\GpuComputeDevice.cs" Link="Linked\GpuComputeDevice.cs" />
   </ItemGroup>
 
-  <!-- The app's built-in firmware ("builtin:xxx.hex") travels with the headless tool. -->
+  <!-- The app's built-in firmware ("builtin:xxx.hex" and the sketches of the 32-bit boards, "builtin:xxx.ino") travels with the headless tool. -->
   <ItemGroup>
-    <Content Include="..\..\Studio\RobotWin.Studio\Firmware\*.hex" Link="Firmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\Studio\RobotWin.Studio\Firmware\*.hex;..\..\Studio\RobotWin.Studio\Firmware\*.ino" Link="Firmware\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

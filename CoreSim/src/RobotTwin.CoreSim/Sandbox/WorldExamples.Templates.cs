@@ -432,15 +432,16 @@ namespace RobotTwin.CoreSim.Sandbox
             var w = new WorldDocument { Title = "ESP32 kamera ile bant", Description = "OV2640 bandı yukarıdan görür; ESP32 çizimi kareleri esp_camera.h ile okur." };
             w.Environment = new WorldSpec { Name = "Çizgi pisti", Width = 2.2, Depth = 1.5, Walls = false, Track = "none" };
             w.Environment.Sensing = new SensingEnvironment { AmbientLux = 400, AmbientIr = 0, FloorReflectance = 0.85, Tapes = MixedOval() };
-            var stand = w.AddBody("box", 0.04, 0.04, 0.22, new WorldPose { X = 0.2, Y = -0.75 }, "AHŞAP");
+            // beside the tape and looking along it: it runs up the picture, a dark column as the sketch looks for
+            var stand = w.AddBody("box", 0.04, 0.04, 0.22, new WorldPose { X = 0.2, Y = -0.485 }, "AHŞAP");
             stand.Name = "Kamera direği";
             stand.IsStatic = true;
-            var cam = w.AddComponent(lib, "cam-ov2640", new WorldPose { X = 0.2, Y = -0.73, Z = 0.22, Yaw = 90, Pitch = 50 });
+            var cam = w.AddComponent(lib, "cam-ov2640", new WorldPose { X = 0.22, Y = -0.485, Z = 0.22, Pitch = 50 });
             cam.Name = "OV2640 (aşağı bakıyor)";
             cam.IsStatic = true;
             cam.Parameters["framesize"] = "QQVGA";
             cam.Parameters["format"] = "GRAYSCALE";
-            var esp = w.AddComponent(lib, "esp32-devkit-v1", new WorldPose { X = 0.32, Y = -0.75 });
+            var esp = w.AddComponent(lib, "esp32-devkit-v1", new WorldPose { X = 0.2, Y = -0.6 });
             esp.Name = "ESP32";
             esp.Parameters["firmware"] = "builtin:esp32-camera-line.ino";
             cam.Parameters["host"] = esp.Id;
