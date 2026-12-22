@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Automation
             if (p == null || p.Count == 0) return null;
             if (!replaying)
                 foreach (var x in schema.Params)
-                    if (x.Fields != null && p.TryGetPropertyValue(x.Name, out var value) && value != null) CheckFields(x, value, x.Name);
+                    if (p.TryGetPropertyValue(x.Name, out var value) && value != null) CheckValue(x, value, x.Name);
             if (schema.Open) return null;
             List<string>? warnings = null;
             foreach (var kv in p)
@@ -69,6 +69,32 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>
+        /// [api-deger-turu] A value of the kind its signature tells, whether the call goes on to read it or not: sensor.read
+        /// {truth: "yes"} and analysis.frame {scale: 5} were answered as if they had not been given. A list may be one name, and a text
+        /// a number, as they are read.
+        /// </summary>
+        private static void CheckValue(ApiParam param, JsonNode value, string at)
+        {
+            string? wanted = param.Type switch
+            {
+                "number" or "integer" when !J.TryNumber(value, out _) => "a finite number",
+                "boolean" when !(value is JsonValue b && b.TryGetValue(out bool _)) => "true or false",
+                "object" when !(value is JsonObject) => param.Fields != null ? "{" + string.Join(", ", param.Fields.Params.Select(x => x.Name)) + "}" : "an object",
+                "array" when !(value is JsonArray) && !(value is JsonValue s && s.TryGetValue(out string? _)) => "a list (" + param.Text + ")",
+                "string" when value is JsonObject || value is JsonArray => "a text (" + param.Text + ")",
+                _ => null
+            };
+            if (wanted != null)
+            {
+                var e = ApiException.BadParam(at, "expected " + wanted);
+                e.Expected = new JsonObject { ["type"] = param.Type };
+                throw e;
+            }
+
+            if (param.Fields != null) CheckFields(param, value, at);
+        }
+
+        /// <summary>
         /// [api-ic-ad] The names inside an object a parameter is given, against the fields its signature tells: one that is not among them
         /// is refused, as it is in an operation of world.edit (world.reset {randomize: {masss: 5}} drew nothing at random, and
         /// experiment.start {budget: {second: 1}} ran without a limit, neither saying so).
@@ -90,7 +116,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (fields.Params.FirstOrDefault(x => x.Name == kv.Key) is { } field)
                 {
-                    if (field.Fields != null && kv.Value != null) CheckFields(field, kv.Value, at + "." + kv.Key);
+                    if (kv.Value != null) CheckValue(field, kv.Value, at + "." + kv.Key);
                     continue;
                 }
 
@@ -144,7 +170,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (Array.IndexOf(known, kv.Key) < 0 && Meant(kv.Key, schema.Params.Select(x => x.Name), fields) is { Count: > 0 } meant) throw NotAParameter(what, schema, kv.Key, meant);
             ApiException.OnlyFields(fields, what, known);
             foreach (var x in schema.Params)
-                if (x.Fields != null && fields.TryGetPropertyValue(x.Name, out var value) && value != null) CheckFields(x, value, what + "." + x.Name);
+                if (fields.TryGetPropertyValue(x.Name, out var value) && value != null) CheckValue(x, value, what + "." + x.Name);
         }
 
         /// <summary>

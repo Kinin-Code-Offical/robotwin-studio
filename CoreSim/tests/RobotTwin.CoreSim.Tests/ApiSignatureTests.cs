@@ -139,7 +139,7 @@ namespace RobotTwin.CoreSim.Tests
         public void TheMethodsAreDescribedInEnglish()
         {
             using var s = new ApiSession();
-            var left = ((JsonObject)Ok(s, "methods")).Where(kv => Regex.IsMatch((string)kv.Value!, "[çğıöşüÇĞİÖŞÜ]|\\b(ve|nesneler|ya da|bir|olarak|için|ile|hep|yalnız|taslak|okuma)\\b")).Select(kv => kv.Key).ToList();
+            var left = ((JsonObject)Ok(s, "methods")).Where(kv => Regex.IsMatch((string)kv.Value!, "[çğıöşüÇĞİÖŞÜ]|\\b(ve|nesneler|yoksa|hepsi|iken|derleyici|ya da|bir|olarak|için|ile|hep|yalnız|taslak|okuma)\\b")).Select(kv => kv.Key).ToList();
             Assert.True(left.Count == 0, "described in Turkish: " + string.Join(", ", left));
         }
 
@@ -251,6 +251,52 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(sent, (string)e["param"]!);
             Assert.Equal(meant, (string)e["suggestions"]![0]!);
             Assert.False((bool)e["world_modified"]!);
+        }
+
+        /// <summary>
+        /// [api-deger-turu] A value of another kind than the signature tells is refused by every method, read in this call or not:
+        /// thirty of them answered as if it had not been given.
+        /// </summary>
+        [Fact]
+        public void AValueOfAnotherKindIsRefusedByEveryMethod()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
+            var taken = new List<string>();
+            int tried = 0;
+            foreach (var (method, help) in ((JsonObject)Ok(s, "methods")).Select(kv => (kv.Key, (string)kv.Value!)))
+                foreach (var x in ApiSession.SchemaOf(method, help).Params)
+                {
+                    string? other = x.Type switch { "number" or "integer" or "boolean" => "\"zzz\"", "object" or "array" => "5", "string" => "{\"a\":1}", _ => null };
+                    if (other == null) continue;
+                    tried++;
+                    var e = Send(s, method, "{\"" + x.Name + "\":" + other + "}")["error"]?["data"];
+                    if ((string?)e?["param"] != x.Name || (string?)e["expected"]?["type"] != x.Type) taken.Add(method + "." + x.Name);
+                }
+
+            Assert.True(tried > 400, "only " + tried + " tried");
+            Assert.True(taken.Count == 0, "taken, or refused for something else: " + string.Join(", ", taken));
+            Assert.Equal(0.0, (double)Ok(s, "sim.status")["time"]!);
+            // inside an object too; a list may be one name
+            Assert.Equal("randomize.mass", (string)Send(s, "world.reset", "{\"randomize\":{\"mass\":\"0.1\"}}")["error"]!["data"]!["param"]!);
+            Ok(s, "world.reset", "{\"observe\":\"pose:O1\"}");
+        }
+
+        [Fact]
+        public void SeveralSensorsAreReadWithTheirTruthToo()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
+            foreach (string name in new[] { "a", "b" }) Ok(s, "sensor.add", "{\"name\":\"" + name + "\",\"type\":\"imu\",\"object\":\"O1\"}");
+            Ok(s, "sim.step", "{\"duration\":0.05}");
+            foreach (string which in new[] { "\"names\":[\"a\",\"b\",\"status\"],", string.Empty })
+            {
+                var both = Ok(s, "sensor.read", "{" + which + "\"truth\":true}");
+                Assert.Equal((double)both["a"]!["time"]!, (double)both["a"]!["truth"]!["time"]!);
+                Assert.NotNull(both["b"]!["truth"]);
+            }
+
+            Assert.Null(Ok(s, "sensor.read", "{\"names\":[\"a\"]}")["a"]!["truth"]);
         }
 
         [Fact]

@@ -794,7 +794,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- sensors
             Add("sensor.list", "→ [{name, type, object, ...}]", p => R.Sensors.List());
             Add("sensor.types", "→ [type] — the types sensor.add takes", p => J.Strs(SensorRegistry.Types));
-            Add("sensor.read", "{name | names[], truth?: bool} → its reading, or their readings; truth: true adds the noise-free value at the same instant", p =>
+            Add("sensor.read", "{name | names[], truth?: bool} → its reading, or their readings; truth: true adds each sensor's noise-free value at the same instant", p =>
             {
                 var names = J.StrList(p, "names");
                 if (names.Count == 0 && J.Str(p, "name") is { } one)
@@ -804,7 +804,13 @@ namespace RobotTwin.CoreSim.Automation
                     return reading;
                 }
                 var o = new JsonObject();
-                foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList()) o[n] = Observe(n);
+                foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList())
+                {
+                    var read = Observe(n);
+                    if (J.Bool(p, "truth", false) && read is JsonObject withTruth && R.Sensors.TryGet(n, out _)) withTruth["truth"] = R.Sensors.ReadTruth(n);   // [api-deger-turu] was left out of several
+                    o[n] = read;
+                }
+
                 return o;
             });
             Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y] | rotation?[x,y,z,w], temporary?, params?{}, ...params (" + SensorRegistry.SettingsText() + ")} → {name, type, object, offset, rotation, params}", p => AddSensor(R, p));
@@ -813,7 +819,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- actuators
             Add("actuator.list", "→ [{name, type, modes[], commanded, ...}] — motors, servos, drivers", p => R.ListActuators());
             Add("actuator.set", "{name, mode: voltage|duty|speed|torque|angle|release, value? | duty? (mode duty) | angle? (mode angle), max_torque?, supply?}", p => R.SetActuator(J.ReqStr(p, "name"), p!));
-            Add("actuator.release", "{name? (yoksa hepsi)}", p =>
+            Add("actuator.release", "{name? (all of them when none is given)}", p =>
             {
                 if (J.Str(p, "name") is { } n) R.ReleaseActuator(n);
                 else R.ReleaseAll();
@@ -837,7 +843,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("flight.status", "→ {armed, mode, throttle, altitude, roll, pitch, yaw, ...}", p => V.FlightStatus());
             Add("flight.arm", "{armed=true}", p => V.SetFlight(new JsonObject { ["armed"] = J.Bool(p, "armed", true) }));
             Add("flight.set", "{throttle? (0 … 1), roll? (−1 … 1), pitch? (−1 … 1), yaw? (−1 … 1), mode?: angle|altitude, target_altitude? (m), armed?}", p => V.SetFlight(p ?? new JsonObject()));
-            Add("flight.motors", "{duty[4]} — kuruluyken FC'yi ezer", p =>
+            Add("flight.motors", "{duty[4]} — over the flight controller's own while it is armed", p =>
             {
                 var fc = V.Flight;
                 if (!(J.Get(p, "duty") is JsonArray d) || d.Count > 4) throw ApiException.BadParam("duty", "expected [d1, d2, d3, d4] (null releases one)");
