@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.11] - 2026-12-22 (Early access)
+
 ### Added
 
 - **Endless ground.** A world's ground is limited (a width and a depth) or endless: its material, its grid and what the light, line and colour sensors see of it go on everywhere, and it has no walls. It is added from the right-click menu and the add search, set in the scene tree's **Ground** row with its material, and in the API with `environment: {endless: true}`; `world.info` tells `endless` and `walls`. New worlds start on it; files made before open as they were. Tests: EndlessFloorTests [sonsuz-taban]

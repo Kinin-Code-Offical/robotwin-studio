@@ -138,7 +138,7 @@ The release workflow (`.github/workflows/release.yml`) makes the measurement its
 
 ```powershell
 RobotWinStudio.exe --perf-check perf.txt --perf-json perf-run.json
-python tools/scripts/perf_history.py add perf-run.json --version 0.15.10
+python tools/scripts/perf_history.py add perf-run.json --version 0.15.11
 python tools/scripts/perf_history.py render
 python tools/scripts/perf_history.py check
 python tools/scripts/perf_history.py accept car --reason "what it is slower for"

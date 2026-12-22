@@ -2,6 +2,43 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.11 — 22 December 2026 (Early access)
+
+**The world's ground can be endless and is drawn to the horizon, the camera follows a part in three ways, and the pages have fewer buttons, with the tools beside what is selected. A drive no longer stutters while other programs work, and large boards, schematics and worlds are edited at once. An experiment can be paused, and one that is stopped keeps what it ran.**
+
+### Added
+
+- **Endless ground:** a world's ground is limited or endless; added from the right-click menu or the add search, set with its material in the scene tree's **Ground** row, and in the API with `environment: {endless: true}`. New worlds start on it.
+- **Ground to the horizon:** the grid and the material no longer end a few steps away, and the lines stay a pixel wide at any distance.
+- **Three ways to follow:** alongside, from behind or watching from one place; hold the follow button down to choose, Shift+F turns it on and off. The part no longer runs ahead of the camera as it speeds up.
+- **Tools beside the selection:** rotate, mirror, lock, duplicate and delete stand over what is selected in the schematic and the board; tools of a kind share one button.
+- **An experiment paused:** pause and resume, or stop and keep the runs that have ended; `experiment.cancel` in the API gives them too.
+- **Undo in more windows:** the material editor, the HMI designer, the measurement graph and the function block diagram.
+- **The same keys on every page:** Home and Ctrl+F in the world, the assembly and the part page, whose tree has a search box now.
+- **An analysis replays a session:** `analysis.run` with `inputs` gives the run what the live world was given, at the same moments.
+
+### Changed
+
+- **Large jobs:** 2000 objects are added in 0.03 s instead of 7, the rule check of 800 parts takes 0.12 s instead of 5.7, the placement of 384 parts 0.5 s instead of 7.9; the results are the same.
+- **No waiting while dragging:** in a mated chain of 40 parts a mouse move takes 0.04 s instead of 2.9, in a sketch of 320 lines 0.007 s instead of 0.44. The undo history takes a sixth of the room; AC and noise analyses are a hundred times faster on large circuits.
+- **Physics:** parts that lean on each other and joints held together are solved faster; the SCARA cell runs 28 % faster.
+- **Windows:** one opens no larger than its screen, and where it was last.
+- **The guide's pictures** show today's interface in both languages.
+
+### Fixed
+
+- **A drive beside other programs:** a build or a test running next to the app no longer makes the picture stutter, a frame no longer waits for Windows' timer, and a controller's lights and rumble are written beside the window.
+- **Section view:** each part's cut has its own colour and hatching; where parts run into each other the hatching crosses.
+- **Check boxes** are dark with a light tick in the dark themes, and so are radio buttons and folding headers.
+- **Copies keep to their own:** a copied box has its own lid, a copied aeroplane its own servos, a copied car its own controller; ropes and sensors are copied too, and a robot placed from its project keeps its links.
+- **Materials by any spelling:** a part of "Bakır", "pmma" or "concrete" weighs and bends as that material; it was taken for PLA.
+- **Joints:** an end stop does not give, a part fixed to one that cannot move stands with it, a fast rotor stays on its shaft, and a motor's housing takes its rotor's reaction.
+- **Liquids:** water in a tank sloshes at its own frequency, and still water in a tank of separate walls lies still.
+- **Messages in the language chosen:** a PLC's faults and the errors of an experiment, an optimization and a measurement graph; the API gives them in English.
+- **Numbers:** plot axes, the thermal map and values with a unit follow the language's decimal separator; a tolerance typed as -10/+50 is kept.
+- **The API** refuses a parameter of another name, a value of the wrong kind or one nothing has, and says what was meant.
+- **A stress render** lets go of its memory: a dropped drone's result keeps 0.15 GB instead of 1.3.
+
 ## 0.15.10 — 20 December 2026 (Early access)
 
 **Driving a car with wiring runs faster and without the stops: the cables' step runs beside the circuit, the thermal views are cast again only where parts have moved, wires are drawn with their parts at the same moment, and neither the look for controllers nor the collector's full pass stops the run; a minute's drive has its longest stop at 30 ms instead of 97. The circuit's step holds each unknown to its own error. A screen reader names every button.**

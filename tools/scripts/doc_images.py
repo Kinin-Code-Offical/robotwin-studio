@@ -108,7 +108,7 @@ def main(argv):
     if not argv:
         print(__doc__)
         return 2
-    exe = argv[0]
+    exe = os.path.abspath(argv[0])   # the app is started from its own profile's folder
     lang, jobs, names = None, 1, []
     rest = iter(argv[1:])
     for a in rest:
