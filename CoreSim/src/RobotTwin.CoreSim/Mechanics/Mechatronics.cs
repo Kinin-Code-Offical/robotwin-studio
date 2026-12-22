@@ -1277,7 +1277,10 @@ namespace RobotTwin.CoreSim.Mechanics
         private double _ix, _iy, _iz, _ialt;
         private double _lastPx, _lastPy;
         private bool _armed;
-        private readonly Random _noise = new Random(7);
+        private Random _noise = new Random(7);
+
+        /// <summary>[tohum] The run's seed for the IMU's noise: another seed, another flight; 0 keeps the controller's own.</summary>
+        public int NoiseSeed { set => _noise = new Random(unchecked(7 + value * 1000003)); }
 
         public AveragedPwmDriver?[] Outputs { get; } = new AveragedPwmDriver?[4];
         public double[] Command { get; } = new double[4];

@@ -137,6 +137,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             Compiled = Circuit.Compiled;
+            SeedCircuit(Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, World.Environment.AmbientC, split: true);   // [split] as the app's world
             AttachFirmware();

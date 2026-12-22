@@ -372,6 +372,8 @@ namespace RobotWin.Studio.Firmware
             if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
             Directory.CreateDirectory(outDir);
             WriteSketch(source, sketchDir);   // [code] every file of the sketch (other tabs, headers, src/…)
+            string temp = Path.Combine(BuildRoot, safeKey, "tmp");
+            Directory.CreateDirectory(temp);
 
             var psi = new ProcessStartInfo(cli)
             {
@@ -382,6 +384,7 @@ namespace RobotWin.Studio.Firmware
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
+            foreach (var name in new[] { "TMP", "TEMP", "TMPDIR" }) psi.Environment[name] = temp;   // [kosut-derleme] builds started together: see ArduinoCli.Compile
             foreach (var a in new[] { "compile", "--fqbn", fqbn, "--output-dir", outDir, "--warnings", "default", "--no-color", sketchDir }) psi.ArgumentList.Add(a);
             await Task.Run(() => UseBundledData(psi, cli), cancel).ConfigureAwait(false);
             if (Directory.Exists(RobotWin.Studio.Libraries.LibraryManager.ArduinoFolder)) // [libs] libraries installed from the Kütüphane page

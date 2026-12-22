@@ -653,25 +653,29 @@ void loop() {
 ";
 
         /// <summary>Glider flight sketch: trim for 3 s, a gentle rudder turn, then straight again.</summary>
-        public const string GliderSketch = @"#include <Servo.h>
-// Planör uçuş kartı: irtifa dümeni D9, yön dümeni D10.
-Servo elevator, rudder;
+        public const string GliderSketch = @"// Planör uçuş kartı: irtifa dümeni D9, yön dümeni D10.
+// Servolar kütüphanesiz sürülür: her turda açıya karşılık gelen tek darbe (0° = 544 µs, 180° = 2400 µs).
+const int ELEVATOR = 9, RUDDER = 10;
 const int ELEV_TRIM = 90;   // derece; 90 = nötr
 const int RUD_TRIM = 90;
 
+void turnServo(int pin, int angle) {
+  digitalWrite(pin, HIGH);
+  delayMicroseconds(map(angle, 0, 180, 544, 2400));
+  digitalWrite(pin, LOW);
+}
+
 void setup() {
-  elevator.attach(9);
-  rudder.attach(10);
-  elevator.write(ELEV_TRIM);
-  rudder.write(RUD_TRIM);
+  pinMode(ELEVATOR, OUTPUT);
+  pinMode(RUDDER, OUTPUT);
 }
 
 void loop() {
   unsigned long t = millis();
   // 3 s düz süzül, 4 s hafif sola dönüş (dihedral yalpayı yatışa çevirir), sonra düz.
-  rudder.write(t > 3000 && t < 7000 ? RUD_TRIM + 20 : RUD_TRIM);
-  elevator.write(ELEV_TRIM);
-  delay(20);
+  turnServo(RUDDER, t > 3000 && t < 7000 ? RUD_TRIM + 20 : RUD_TRIM);
+  turnServo(ELEVATOR, ELEV_TRIM);
+  delay(17);   // darbelerle birlikte 20 ms: servoların beklediği 50 Hz
 }
 ";
 

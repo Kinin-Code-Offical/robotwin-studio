@@ -48,6 +48,7 @@ namespace RobotTwin.CoreSim.Automation
                 throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + ex.Message, "circuit_error");
             }
 
+            SeedCircuit(Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, Ambient);
             AttachBoards(Effective.Parts, Package);

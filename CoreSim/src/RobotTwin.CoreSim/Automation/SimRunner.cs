@@ -484,6 +484,12 @@ namespace RobotTwin.CoreSim.Automation
             Sensors.Rebuild();
         }
 
+        /// <summary>[tohum] The noise drawn inside the circuit (an HC-SR04's echo) follows the run's seed as the other sensors' does.</summary>
+        protected void SeedCircuit(CompiledCircuit compiled)
+        {
+            foreach (var ranger in compiled.Circuit.Devices.OfType<UltrasonicSensor>()) ranger.NoiseSeed = Seed;
+        }
+
         /// <summary>Compiles the circuit, starts the solver, attaches firmware and mechanics.</summary>
         protected abstract void Build();
 
