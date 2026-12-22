@@ -79,6 +79,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B11 | Yol haritasının "güncelleme" tarihi eskide kalıyor | P3 | Doğrulandı |
 | B12–B18 | Arayüzün durumu, ana sayfalar (aşağıda) | P2–P3 | B12–B17 **düzeltildi**, B18 açık |
 | B20–B25 | Ayrı pencereler ve kısayollar (aşağıda) | P2–P3 | Kodda; açık |
+| B26–B31 | İş büyüdükçe aşırı yavaşlayan yerler (aşağıda) | P1–P3 | Doğrulandı; açık |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -317,6 +318,60 @@ Sayfaların araç tuşları bilerek KiCad, Unity ve Blender'a benziyor; bunlar k
 
 Bugünkü tuşlar kalsın; eksik üç yere ortak tuş eklensin.
 
+### Performans: iş büyüyünce süre nasıl artıyor (B26–B31)
+
+22 Aralık'ta `main` 0db2b966 üzerinde, 4 çekirdekli Linux'ta ölçüldü. Yaklaşık 70 iş geçici bir ölçüm programıyla boyutu ikiye katlanarak koşuldu; her boyutta tekrarların en kısası alındı. Üs, süreyle boyut arasındaki bağdır: 1 ise iş iki katına çıkınca süre de iki katına çıkar, 2 ise dört, 3 ise sekiz katına. Tablodaki üs, ölçülen en büyük boyutlar arasındaki değerdir ve ±0,3 kadar oynar.
+
+| # | İş | Ölçülen süre | Üs | Beklenen |
+| --- | --- | --- | --- | --- |
+| B26 | Dünyaya aynı adla nesne eklemek | 250: 24 ms, 500: 284 ms, 1000: 2,1 s | ~3 | 1 |
+| B26 | Desenle çoğaltmak | 200: 17 ms, 400: 157 ms, 800: 1,7 s | ~3 | 1 |
+| B27 | PCB kural denetimi (DRC) | 200 parça: 0,19 s, 400: 0,8 s, 800: 3,5 s | 2,1 | 1–1,2 |
+| B28 | PCB otomatik yerleşimi | 96 parça: 0,19 s, 192: 1,2 s, 384: 6,7 s | 2,4–2,7 | 2 |
+| B29 | Fizik adımı, Y boyunca dizili cisimler | 800: 5,5 ms, 1600: 18 ms, 3200: 69 ms | ~1,9 | 1–1,2 |
+| B30 | İki gövdeyi karşılaştırmak | 400 yüz: 0,5 s, 800: 1,5 s, 1600: 5,5 s | 1,8 | 1–1,5 |
+| B31 | Şema düzenleme (`SchematicTidy`) | 96 parça: 0,15 s, 192: 1,0 s, 384: 7,6 s | 2,9 | 1–2 |
+
+**Sorun çıkmayan yerler.** Netlist, devre derleme, parça listesi, malzeme ve gövde ağı işlemleri, dünyayı kurmak, çakışma denetimi, temaslı yığınlar ve eklem zincirleri 1–1,4 arasında büyüyor. Uyuyan dünya neredeyse bedava: 400 cisim 0,6 ms. Koşu sırasında bellek çöpü önemsiz (benzetim saniyesi başına 3–15 MB, duraklama en çok %0,1) ve koşu uzadıkça adım yavaşlamıyor. Studio'nun 3B sahnesinde her karede çağrılan 283 yöntem kaynakta tarandı (çalıştırılmadı); döngü içinde gereksiz arama yalnız birinde çıktı (`WorldScene.SelectionBox.cs`).
+
+Hazır dünyaların adım profilinde de tek bir suçlu yok; en büyük pay eklem zinciri çözücüsünde (`SolveJointChain`, %10–15). B3'teki yavaşlık bu bulgulardan gelmiyor.
+
+### B26. Nesne eklemek ve desenle çoğaltmak küp hızıyla yavaşlıyor (P1, Doğrulandı)
+
+`WorldDocument.UniqueName` (`Sandbox/WorldDocument.cs:881`) boş ad ararken "Kutu 2", "Kutu 3"… diye her adayı bütün nesnelerle baştan karşılaştırıyor. Bir ekleme N² iş, N ekleme N³. `NextId` (satır 865) de her eklemede bütün nesne, kablo, eklem ve yük listesini geziyor. Desenle çoğaltma, yapıştırma, serpme ve robot ekleme bu ikisini her kopya için çağırıyor. Desen penceresi 500 kopyaya izin veriyor ve iş arayüzü bekletiyor.
+
+Denendi: adlar bir kümede, son numara bir sayaçta tutulunca 1000 nesne 3515 ms yerine 0,5 ms sürdü; kimlikler ve adlar birebir aynı.
+
+### B27. DRC'nin süresinin çoğu serigrafi denetiminde (P1, Doğrulandı)
+
+`SilkOverPads` (`Pcb/Drc.cs:549`) her parçanın her yazı çizgisini karttaki her pedle karşılaştırıyor, yakın olup olmadıklarına bakmadan. 100–800 parçalı kartlarda DRC'nin %63–98'i burada geçiyor. Hemen üstündeki `SilkOverlaps` önce kutulara bakıyor; bu bakmıyor.
+
+Denendi: çizgilerin çevreleyen kutusuna önce bakılınca 400 parçada 42 kat, 800 parçada 127 kat hızlandı. 233 bulgulu karışık bir kartta da liste birebir aynı çıktı. 800 parçalı DRC yaklaşık 3,1 s'den 0,4 s'ye iner. Kalan yol, ped ve via çiftleri de herkesi herkesle karşılaştırıyor; büyük kartlar için ızgara gerekir.
+
+### B28. Otomatik yerleşim büyük kartta arayüzü donduruyor (P2, Doğrulandı + Kodda)
+
+`AutoPlacer.TryPlace` (`Pcb/AutoLayout.cs:44`) her parça için dört dönüşü, kartın bütün ızgara noktalarını ve her noktada yerleşmiş bütün parçaları deniyor. Sığmazsa kartı büyütüp baştan başlıyor. "Yerleştir" düğmesi bunu arayüz iş parçacığında yapıyor (`PcbPage.Lifecycle.cs`, `OnPlace`); 384 parçada pencere yaklaşık 7 s donar. Yollandırma ve DRC zaten arka planda; yerleşim de öyle olmalı.
+
+Denendi: çakışmaya yalnız yakındaki parçalarla bakmak 192 parçada 2,7 kat hızlandırdı, yerleşim aynı kaldı. 100 parçanın altında kazanç yok.
+
+### B29. Çarpışma taraması yalnız X eksenine bakıyor (P2, Doğrulandı)
+
+Geniş faz cisimleri X'e göre sıralıyor (`Mechanics/PhysicsScene.cs:1610`, `SweepFrom`). Cisimler Y boyunca dizilince hepsi X'te üst üste görünüyor ve herkes herkesle karşılaştırılıyor. Aynı 3200 küre X boyunca dizilince adım 4,3 ms, Y boyunca 69 ms. Sıralama ekseni cisimlerin en çok yayıldığı eksen olmalı. Sonucun bit düzeyinde aynı kalması için temasların işlenme sırası korunmalı.
+
+### B30. Gövde karşılaştırması üç katı işlemi yapıyor, biri yeter (P2, Doğrulandı)
+
+`ModelCompare.Compare` (`Modeling/ModelCompare.cs:38`) kesişimi ve iki farkı ayrı ayrı hesaplıyor; her biri iki gövdenin ağacını baştan kuruyor. Kapalı gövdelerde farkların hacmi kesişimden çıkıyor: A'nın hacmi eksi ortak hacim. Üç boyutta denendi, sonuçlar arasındaki göreli fark en çok 3×10⁻¹⁴. Süre üçte bire iner. Bu iş de arayüzü bekletiyor.
+
+Katı işlemlerin kendisi de yüz sayısıyla 1,5–2 üssüyle büyüyor (6400 yüzlü iki küre: 3,8 s). Sürenin üçte ikisi `Csg.SplitPoly`'de; dışbükey gövdede ağaç dengeli bölünemiyor, uzun bir zincire dönüyor.
+
+### B31. Küçük işler (P3, Doğrulandı + Kodda)
+
+- **Şema düzenleme:** `SchematicTidy.Apply` her etiketten sonra bütün netlisti yeniden kuruyor. Bugün yalnız yerleşik örnekler hazırlanırken çağrılıyor; kullanıcı düğmesi olmadan önce düzeltilmeli.
+- **Damlalar:** açıkken kart her değiştiğinde bütün damlalar yeniden hesaplanıyor, her yol bütün via ve pedlerle karşılaştırılıyor (1600 parça: 225 ms, arayüzde).
+- **Şemaya parça eklemek** (`NextRefDes`) ve **sahneye cisim eklemek** (`PhysicsScene.AddBody`, `Bodies.Contains`) her seferinde bütün listeyi geziyor. 3200 parça 0,14 s, 16 000 cisim 1 s.
+
+**Tekrarını önlemek için:** CI'daki performans testleri sabit bir boyutun süresine bakıyor, büyümeyi görmüyor. Bu işler N ve 2N boyutunda koşulup oranı sınanmalı; oran makinenin hızından bağımsızdır.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -384,13 +439,14 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B25) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B31) eklendi; her madde bu sayfaya bağlanır.
 
 22 Aralık'ta düzeltilenler: B1, B2, B4, B5, B10, B12–B17 ve araç çubukları (B19). Kalanlar, önerilen sırayla:
 
 1. B20 ve B21: iş kaybettiren iki pencere. B22 aynı elden çıkar.
-2. B3: 0.8.0'a göre kalan yavaşlık ve sabit referansa karşı performans izlemesi.
-3. B23: pencerelerin boyutu ve CI denetimi; sonra B24, B25 ve kılavuz görüntüleri (B18).
-4. B7: aşama durumu bitti ölçütüne bağlansın; B11: güncelleme tarihi.
-5. B6: PLC iletilerinin dili.
-6. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+2. B26 ve B27: küçük değişiklik, büyük kazanç; sonra B28–B30.
+3. B3: 0.8.0'a göre kalan yavaşlık ve sabit referansa karşı performans izlemesi.
+4. B23: pencerelerin boyutu ve CI denetimi; sonra B24, B25 ve kılavuz görüntüleri (B18).
+5. B7: aşama durumu bitti ölçütüne bağlansın; B11: güncelleme tarihi.
+6. B6: PLC iletilerinin dili.
+7. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
