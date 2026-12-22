@@ -25,6 +25,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[rotor-girdap] How far a hinged rotor's spin relative to its frame turns it in a substep (rad) to be stepped as a gyrostat's.</summary>
         public const double FastRotorAngle = 0.02;
 
+        /// <summary>
+        /// [doner-top] The spin, over the soft joints' own rate (<see cref="JointHertz"/>), from which a rotor's hinge is held without their
+        /// give. A joint's give is a spring of 240 Hz on what it holds, and a centre off the shaft pulls with m·ω²: past 1508 rad/s it pulled
+        /// harder than the spring, and what turned there swung out of its bearing.
+        /// </summary>
+        private const double WhirlShare = 0.2;
+
         private bool[] _spinHeld = new bool[16];
         private readonly List<(int Frame, int Rotor, Vec3 Axis)> _rotors = new List<(int, int, Vec3)>();
         private readonly List<(SceneJoint Joint, Vec3 V, Vec3 L)> _rotorHeld = new List<(SceneJoint, Vec3, Vec3)>();   // [ai-katman] beside _rotors: its hinge, its motion before
@@ -57,6 +64,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _rotorHeld.Clear();
             foreach (var j in Joints)
             {
+                j.Whirls = false;
                 if (!j.Enabled || j.Broken || j.Kind != JointKind.Hinge || j.ChildSlot < 0) continue;
                 int c = j.ChildSlot, p = j.ParentSlot;
                 if (SameWeldGroup(p, c)) continue;
@@ -65,7 +73,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 int sc = SolverIndex(c), sp = p >= 0 ? SolverIndex(p) : -1;
                 var axis = child.Orientation.Rotate(j.AxisC).Normalized();
                 var wc = SpinOf(sc);
-                bool still = sp < 0 || Bodies[p].IsStatic || Asleep(p);
+                bool still = sp < 0 || Bodies[p].IsStatic || Asleep(p) || _groupOf[p] is { Anchored: true };
                 var wp = still ? Vec3.Zero : SpinOf(sp);
                 if (Math.Abs((wc - wp).Dot(axis)) * h < FastRotorAngle) continue;
                 if (!still && Math.Abs(wp.Dot(axis)) > Math.Abs(wc.Dot(axis))) (sc, sp) = (sp, sc);   // the parent spins
@@ -76,6 +84,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // third of it in a second), and that turns by its own momentum as any other body
                 if (!still && Math.Abs((wc - wp).Dot(axis)) * h < 0.2 && !RoundAbout(sc, axis)) continue;   // (a propeller at thousands of rad/s is round on the whole)
                 _spinHeld[sc] = true;
+                j.Whirls = Math.Abs((wc - wp).Dot(axis)) > WhirlShare * 2 * Math.PI * JointHertz;
                 if (still) continue;
                 _spinHeld[sp] = true;   // the frame's own momentum is turned with its rotors'
                 _rotors.Add((sp, sc, axis));
@@ -129,7 +138,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 centre /= mass;
                 var inertia = InertiaOf(frame) + Carried(MassOf(frame), CentreOf(frame) - centre);
-                var momentum = InertiaOf(frame) * _state[frame].W;
+                var momentum = InertiaOf(frame) * _state[frame].W + CarriedSpin(frame);   // [rotor-tepki] and its drives' rotors'
                 for (int q = k; q < _rotors.Count; q++)
                 {
                     if (_rotors[q].Frame != frame) continue;

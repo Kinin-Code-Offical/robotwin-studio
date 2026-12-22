@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddEditMethods()
         {
-            Add("parts.list", "{query?, category?, max=200} → [{id, name, category, part, pins[]}] — dünyaya eklenebilen parçalar (hazır ayarlar ve parçalar)", p =>
+            Add("parts.list", "{query?, category?, max=200} → [{id, name, category, part, pins[]}] — the parts a world takes (presets and parts)", p =>
             {
                 string? query = J.Str(p, "query"), category = J.Str(p, "category");
                 int max = J.Int(p, "max") ?? 200;
@@ -42,14 +42,14 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — hep ya da hiç; dünya baştan kurulur; world.undo geri alır", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
             Add("world.redo", "→ edit.redo", p => UndoRedo(false));
-            Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi", Map);
+            Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — the folder's documents; which world uses which project as a robot or a board, and whether it is up to date", Map);
             Add("project.validate", "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware)", ValidateProject);
-            Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — projelerine bağlı robotlar ve kartlar; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
+            Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — the robots and boards linked to their projects; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
         }
 
         /// <summary>[api-atomik] How many edits world.undo can take back.</summary>

@@ -319,7 +319,7 @@ namespace RobotTwin.CoreSim.Automation
         public JsonNode? Call(string method, JsonObject? p)
         {
             if (!_methods.TryGetValue(method, out var m)) throw ApiException.Missing("method", method, _methods.Keys).With(ApiException.MethodNotFound);
-            var warnings = CheckNames(method, m.Help, p);
+            var warnings = CheckNames(method, SchemaOf(method, m.Help), p, _replaying);
             var result = m.Run(p);
             if (warnings != null && result is JsonObject o && !o.ContainsKey("warnings")) o["warnings"] = J.Strs(warnings);
             return result;
@@ -330,38 +330,6 @@ namespace RobotTwin.CoreSim.Automation
             new System.Collections.Concurrent.ConcurrentDictionary<string, ApiMethodSchema>(StringComparer.Ordinal);
 
         public static ApiMethodSchema SchemaOf(string method, string help) => Schemas.GetOrAdd(method, _ => ApiMethodSchema.Parse(method, help));
-
-        /// <summary>
-        /// [api-tam-sema] The names a call was sent, against its method's parameters: one a slip away from a parameter is refused
-        /// with it ("acuracy" → "accuracy"); one far from all of them is answered, the result saying so in "warnings". A method
-        /// whose signature is open ("…") is not checked.
-        /// </summary>
-        private static List<string>? CheckNames(string method, string help, JsonObject? p)
-        {
-            if (p == null || p.Count == 0) return null;
-            var schema = SchemaOf(method, help);
-            if (schema.Open) return null;
-            var known = schema.Params.Select(x => x.Name).Concat(new[] { "token" }).ToList();
-            List<string>? warnings = null;
-            foreach (var kv in p)
-            {
-                if (known.Contains(kv.Key, StringComparer.Ordinal)) continue;
-                if (System.Environment.GetEnvironmentVariable("RW_API_NAME_LOG") is { Length: > 0 } log)
-                    lock (Schemas) System.IO.File.AppendAllText(log, method + "\t" + kv.Key + "\n");
-                // a name some method reads is never refused (its signature may leave it out): only a slip from them all is
-                if (!ApiParamNames.All.Contains(kv.Key) && ApiException.Closest(kv.Key, known) is { } close && !string.Equals(close, kv.Key, StringComparison.OrdinalIgnoreCase))
-                {
-                    var e = ApiException.BadParam(kv.Key, "not a parameter of " + method + " — did you mean '" + close + "'? (its parameters: " + string.Join(", ", schema.Params.Select(x => x.Name)) + ")");
-                    e.Received = kv.Key;
-                    e.Suggestions.Add(close);
-                    throw e;
-                }
-
-                (warnings ??= new List<string>()).Add("'" + kv.Key + "' is not a parameter of " + method + "; it was not used");
-            }
-
-            return warnings;
-        }
 
         private SimRunner R => Runner ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded: call world.load first");
 
@@ -383,7 +351,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void Register()
         {
-            Add("hello", "{token?, schema_version?} → sunucu bilgisi", p =>
+            Add("hello", "{token?: text, schema_version?} → {name, version, commit, protocol, api_version, schema_version, backend, runtime, platform, loaded, examples[], sensor_types[]}", p =>
             {
                 var o = new JsonObject
                 {
@@ -458,20 +426,20 @@ namespace RobotTwin.CoreSim.Automation
                     ["methods"] = methods,
                 };
             });
-            Add("methods", "→ yöntem listesi", p =>
+            Add("methods", "→ the list of methods", p =>
             {
                 var o = new JsonObject();
                 foreach (var kv in _methods.OrderBy(k => k.Key, StringComparer.Ordinal)) o[kv.Key] = kv.Value.Help;
                 return o;
             });
-            Add("shutdown", "sunucuyu kapatır", p =>
+            Add("shutdown", "→ closes the server", p =>
             {
                 _host.Shutdown?.Invoke();
                 return true;
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?, isolate_scripts?} → describe", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -481,8 +449,8 @@ namespace RobotTwin.CoreSim.Automation
                 _journal.Clear();   // [api-anlik] a snapshot from here on is this world and what is done to it
                 return R.Describe();
             });
-            Add("world.reset", "{seed?, randomize?: {position, yaw_deg, mass, friction, sensor_noise, action_latency_ms}, observe?[]} → {time, seed, randomized?, observation}", Reset);
-            Add("world.describe", "→ nesneler, kartlar, eyleyiciler, sensörler", p => R.Describe());
+            Add("world.reset", "{seed?, randomize?: {position=0.02 m, yaw_deg=5, mass=0 (0.2: 20 % to either side), friction=0, sensor_noise=0, action_latency_ms?: number | [least, most]}, observe?[]} → {time, seed, randomized?, observation}", Reset);
+            Add("world.describe", "→ {title, kind, description, environment, objects[], joints[], couplings[], mechanism, cables[], boards[], actuators[], sensors[]}", p => R.Describe());
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
@@ -548,7 +516,7 @@ namespace RobotTwin.CoreSim.Automation
             AddSoundMethods();   // [ses] sound.at, sound.sources (Automation/ApiSession.Sound.cs)
             AddSoilMethods();   // [e-toprak] terrain.soil, terrain.wet (Automation/ApiSession.Soil.cs)
             AddFirmwareMethods();   // [ai-yazilim-dongusu] firmware.build (Automation/ApiSession.Firmware.cs)
-            Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
+            Add("world.save", "{path} → path — saves the loaded world as a .rwworld (the app opens it)", p =>
             {
                 string path = J.ReqStr(p, "path");
                 if (!path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase)) path += WorldDocument.Extension;
@@ -556,7 +524,7 @@ namespace RobotTwin.CoreSim.Automation
                 Design(W, sensors: true).Save(path);
                 return path;
             });
-            Add("world.export_geometry", "{path?} → bu dünyanın gövde geometrisi (JSON)", p =>
+            Add("world.export_geometry", "{path?} → this world's body geometry (JSON)", p =>
             {
                 var w = W;
                 string json = BakedGeometry.Export(w.World, w.Geometry);
@@ -566,12 +534,12 @@ namespace RobotTwin.CoreSim.Automation
 
             // ---------------------------------------------------------------- stepping
             Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, state_time, rtf, observation, ...}", Step);
-            Add("sim.status", "→ zaman, gerçek-zaman oranı, arızalar", p => R.Status());
-            Add("sim.mode", "{mode?: fast|accurate, side_by_side?, ropes_beside?} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies beside the circuit; ropes_beside: the cables' ropes alone beside it", SimMode);
-            Add("sim.cancel", "→ bool — çalışan adımı (başka bir bağlantıdan) şimdiki diliminden sonra durdurur", p => Cancel());
-            Add("events.codes", "→ [{code, description}] — olayların kalıcı kodları", p =>
+            Add("sim.status", "→ the time, the real-time factor, the faults", p => R.Status());
+            Add("sim.mode", "{mode?: fast|accurate, side_by_side?: bool, ropes_beside?: bool} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies beside the circuit; ropes_beside: the cables' ropes alone beside it", SimMode);
+            Add("sim.cancel", "→ bool — stops the running step after its current slice (from another connection)", p => Cancel());
+            Add("events.codes", "→ [{code, description}] — the events' lasting codes", p =>
                 new JsonArray(EventCodes.Descriptions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (JsonNode)new JsonObject { ["code"] = kv.Key, ["description"] = kv.Value }).ToArray()));
-            Add("events.poll", "{max?} → olaylar (arıza, uyarı, çarpma)", p =>
+            Add("events.poll", "{max?} → [{time, source, kind, code, message, message_tr, value, ...}] — events (a fault, a warning, an impact)", p =>
                 new JsonArray(R.DrainEvents(Count(p, "max", 1000)).Select(e => (JsonNode)e.ToJson()).ToArray()));
 
             // ---------------------------------------------------------------- objects
@@ -592,7 +560,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("object.get_pose", "{id} → {position, orientation[x,y,z,w], rpy, linear_velocity, angular_velocity, state_time}", p => Pose(ObjectId(J.ReqStr(p, "id"))));
 
             // ---------------------------------------------------------------- machines [api] (Sandbox/MachineQuantities.cs)
-            Add("machine.list", "→ [{id, name, part, quantities:[{key, label, unit}]}] — silindirler, hidrolik ve pnömatik üniteler, tutucular, bantlar, perdeler, sensörler, PLC'ler, kollar, kaplar, kanatlar", p =>
+            Add("machine.list", "→ [{id, name, part, quantities:[{key, label, unit}]}] — cylinders, hydraulic and pneumatic units, grippers, conveyors, light curtains, sensors, PLCs, arms, vessels, blades", p =>
             {
                 var a = new JsonArray();
                 foreach (var g in Machines().GroupBy(q => q.Object))
@@ -604,9 +572,9 @@ namespace RobotTwin.CoreSim.Automation
 
                 return a;
             });
-            Add("machine.get", "{id} → {anahtar: değer} — makinenin şimdiki durumu (basınç bar, konum m, debi L/dk …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
+            Add("machine.get", "{id} → {key: value} — the machine's state now (pressure bar, position m, flow L/min …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
             // [d9-6] a world's button, switch or emergency stop worked by hand, as a click in the world does (and kept so)
-            Add("switch.set", "{id, closed} → {id, closed} — dünyadaki buton, anahtar ya da acil durdurma (acil durdurma basılı: closed=false)", p =>
+            Add("switch.set", "{id, closed: bool} → {id, closed} — a button, switch or emergency stop of the world (an emergency stop pressed: closed=false)", p =>
             {
                 var w = WorldOnly("switch.set");
                 string id = ObjectId(J.ReqStr(p, "id"));
@@ -624,12 +592,12 @@ namespace RobotTwin.CoreSim.Automation
             });
             // [h12] a PLC seen whole: its inputs and outputs, every variable, whether it runs and why not
             // [h12] the world's cables: current, voltage, heat, burnt; plugs and the rope's pull
-            Add("cable.list", "→ [{id, name, a, b, awg, length_m, current_a, drop_v, power_w, burnt, plug_a, plug_b, tension_a_n, tension_b_n}]", p =>
+            Add("cable.list", "→ [{id, name, a, b, awg, length_m, current_a, drop_v, power_w, burnt, plug_a, plug_b, tension_a_n, tension_b_n, resistance_ohm, temperature_c, insulation, melted, arcing, physics}]", p =>
             {
                 var w = WorldOnly("cable.list");
                 return new JsonArray(w.World.Cables.Select(c => (JsonNode)w.CableState(c)).ToArray());
             });
-            Add("cable.get", "{id (kimlik ya da ad)} → cable.list'in bir öğesi", p =>
+            Add("cable.get", "{id (an id or a name)} → one item of cable.list", p =>
             {
                 var w = WorldOnly("cable.get");
                 string key = J.ReqStr(p, "id");
@@ -638,13 +606,13 @@ namespace RobotTwin.CoreSim.Automation
                 return w.CableState(c);
             });
             // [h12] the flexible bodies: deflection, moment, stresses against yield, plastic hinges, piece by piece
-            Add("flex.list", "→ [{id, name}] — esnek gövdeler", p =>
+            Add("flex.list", "→ [{id, name}] — flexible bodies", p =>
             {
                 var w = WorldOnly("flex.list");
                 return new JsonArray(w.World.Objects.Where(WorldPhysics.IsFlexible).Select(o => (JsonNode)new JsonObject { ["id"] = o.Id, ["name"] = o.Name }).ToArray());
             });
             // [canli-mentese] living hinges: each band's fold, moment, strain, set, folds counted and fatigue, and how it broke
-            Add("hinge.list", "→ [{id, name, bands}] — canlı menteşeli parçalar", p =>
+            Add("hinge.list", "→ [{id, name, bands}] — parts with a living hinge", p =>
             {
                 var w = WorldOnly("hinge.list");
                 // [mesh-bolge] a model's flexible regions bend as living hinges too
@@ -713,7 +681,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 return list;
             });
-            Add("thermal.list", "→ [{id, name, temperature_c, surface_max_c, surface_mean_c, core_c, mean_c, min_c, max_c, lumped}] — her nesnenin sıcaklığı (temperature_c: en sıcak dış yüzeyi) ve ayrımı", p =>
+            Add("thermal.list", "→ [{id, name, temperature_c, surface_max_c, surface_mean_c, core_c, mean_c, min_c, max_c, lumped}] — each object's temperature (temperature_c: its hottest outer surface) and its spread", p =>
             {
                 var w = WorldOnly("thermal.list");
                 return new JsonArray(w.World.Objects.Select(o =>
@@ -796,7 +764,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["id"] = m.Object.Id, ["name"] = m.Object.Name, ["running"] = m.Running, ["fault"] = PlcFault(m)
             }).ToArray()));
             Add("plc.get", "{id} → {running, fault, scans, scan_us, clock_ms, inputs[], outputs[], variables{}, step?}", p => Plc(PlcFor(J.ReqStr(p, "id"))));
-            Add("plc.set", "{id, name, value} — bir değişkeni HMI'nin yazdığı gibi yazar (program değiştirene dek tutar) → plc.get", p =>
+            Add("plc.set", "{id, name, value: number | bool | text} — writes a variable as the HMI does (held until the program changes it) → plc.get", p =>
             {
                 var m = PlcFor(J.ReqStr(p, "id"));
                 string name = J.ReqStr(p, "name");
@@ -810,7 +778,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (!written) throw ApiException.BadParam("value", "'" + tag.Name + "' (" + tag.TypeName + ") does not take it");
                 return Plc(m);
             });
-            Add("object.set_pose", "{id, position?, orientation?[x,y,z,w] | rpy_deg?, keep_velocity?, velocity?[x,y,z] m/s, angular_velocity?[x,y,z] rad/s} — tüm montaj birlikte taşınır; hız verilirse montaj o hızla katı cisim olarak hareket eder", p =>
+            Add("object.set_pose", "{id, position?, orientation?[x,y,z,w] | rpy_deg?, keep_velocity?, velocity?[x,y,z] m/s, angular_velocity?[x,y,z] rad/s} — the whole assembly moves together; given a velocity, the assembly moves with it as a rigid body", p =>
             {
                 string id = ObjectId(J.ReqStr(p, "id"));
                 var q = J.Quat(p, "orientation");
@@ -825,8 +793,8 @@ namespace RobotTwin.CoreSim.Automation
 
             // ---------------------------------------------------------------- sensors
             Add("sensor.list", "→ [{name, type, object, ...}]", p => R.Sensors.List());
-            Add("sensor.types", "→ sensor.add türleri", p => J.Strs(SensorRegistry.Types));
-            Add("sensor.read", "{name | names[], truth?: bool} → okuma(lar); truth: true adds the noise-free value at the same instant", p =>
+            Add("sensor.types", "→ [type] — the types sensor.add takes", p => J.Strs(SensorRegistry.Types));
+            Add("sensor.read", "{name | names[], truth?: bool} → its reading, or their readings; truth: true adds each sensor's noise-free value at the same instant", p =>
             {
                 var names = J.StrList(p, "names");
                 if (names.Count == 0 && J.Str(p, "name") is { } one)
@@ -836,16 +804,22 @@ namespace RobotTwin.CoreSim.Automation
                     return reading;
                 }
                 var o = new JsonObject();
-                foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList()) o[n] = Observe(n);
+                foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList())
+                {
+                    var read = Observe(n);
+                    if (J.Bool(p, "truth", false) && read is JsonObject withTruth && R.Sensors.TryGet(n, out _)) withTruth["truth"] = R.Sensors.ReadTruth(n);   // [api-deger-turu] was left out of several
+                    o[n] = read;
+                }
+
                 return o;
             });
-            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y], temporary?, ...params} → sensör", p => AddSensor(R, p));
+            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y] | rotation?[x,y,z,w], temporary?: bool, params?{}, ...params (" + SensorRegistry.SettingsText() + ")} → {name, type, object, offset, rotation, params}", p => AddSensor(R, p));
             Add("sensor.remove", "{name} → bool", p => R.Sensors.Remove(J.ReqStr(p, "name")));
 
             // ---------------------------------------------------------------- actuators
-            Add("actuator.list", "→ motorlar, servolar, sürücüler", p => R.ListActuators());
-            Add("actuator.set", "{name, mode: voltage|duty|speed|torque|angle|release, value, max_torque?, supply?}", p => R.SetActuator(J.ReqStr(p, "name"), p!));
-            Add("actuator.release", "{name? (yoksa hepsi)}", p =>
+            Add("actuator.list", "→ [{name, type, modes[], commanded, ...}] — motors, servos, drivers", p => R.ListActuators());
+            Add("actuator.set", "{name, mode: voltage|duty|speed|torque|angle|release, value? | duty? (mode duty) | angle? (mode angle), max_torque?, supply?}", p => R.SetActuator(J.ReqStr(p, "name"), p!));
+            Add("actuator.release", "{name? (all of them when none is given)}", p =>
             {
                 if (J.Str(p, "name") is { } n) R.ReleaseActuator(n);
                 else R.ReleaseAll();
@@ -857,9 +831,9 @@ namespace RobotTwin.CoreSim.Automation
                 return R.ReadPin(J.Str(p, "board"), J.ReqStr(p, "pin"));
             });
             Add("pin.read", "{board?, pin} → {voltage, level, mode, pwm_duty}", p => R.ReadPin(J.Str(p, "board"), J.ReqStr(p, "pin")));
-            Add("drive.differential", "{v (m/s), w (rad/s), left?[], right?[], wheel_radius?, track?, mode?: speed|voltage, max_speed?}", p =>
+            Add("drive.differential", "{v: number (m/s), w=0 (rad/s), left?[], right?[], base? (the body they carry), wheel_radius?, track?, mode?: speed|voltage, max_speed?, max_torque?, supply? (V)}", p =>
                 R.DriveDifferential(J.ReqNum(p, "v"), J.Num(p, "w", 0), p ?? new JsonObject()));
-            Add("drive.stop", "tekerlekleri bırakır", p =>
+            Add("drive.stop", "→ true — lets the wheels go", p =>
             {
                 R.ReleaseAll();
                 return true;
@@ -868,8 +842,8 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- flight (UAV)
             Add("flight.status", "→ {armed, mode, throttle, altitude, roll, pitch, yaw, ...}", p => V.FlightStatus());
             Add("flight.arm", "{armed=true}", p => V.SetFlight(new JsonObject { ["armed"] = J.Bool(p, "armed", true) }));
-            Add("flight.set", "{throttle 0..1, roll/pitch/yaw −1..1, mode: angle|altitude, target_altitude m, armed?}", p => V.SetFlight(p ?? new JsonObject()));
-            Add("flight.motors", "{duty[4]} — kuruluyken FC'yi ezer", p =>
+            Add("flight.set", "{throttle? (0 … 1), roll? (−1 … 1), pitch? (−1 … 1), yaw? (−1 … 1), mode?: angle|altitude, target_altitude? (m), armed?}", p => V.SetFlight(p ?? new JsonObject()));
+            Add("flight.motors", "{duty[4]} — over the flight controller's own while it is armed", p =>
             {
                 var fc = V.Flight;
                 if (!(J.Get(p, "duty") is JsonArray d) || d.Count > 4) throw ApiException.BadParam("duty", "expected [d1, d2, d3, d4] (null releases one)");
@@ -901,7 +875,7 @@ namespace RobotTwin.CoreSim.Automation
                 _inputs.Note(R.Time, InputEvent.Serial, board ?? string.Empty, 0, text);   // [api-girdi-oynat]
                 return true;
             });
-            Add("firmware.set", "{board, hex? | path?} — sıfırlamada yüklenir; ESP32: path bir ESP-IDF projesinin .elf'i ya da klasörü", p =>
+            Add("firmware.set", "{board, hex? | path?} — loaded at a reset; ESP32: path is an ESP-IDF project's .elf or its folder", p =>
             {
                 var b = R.ResolveBoard(J.Str(p, "board"));
                 // [d8-3] an ESP32's program built with ESP-IDF: its .elf, its project folder or its project_description.json
@@ -918,7 +892,7 @@ namespace RobotTwin.CoreSim.Automation
                 else R.FirmwareOverrides[b.RefDes] = hex;
                 return b.ToJson();
             });
-            Add("firmware.enable", "{enabled} — kart yazılımlarını aç/kapa (sıfırlar)", p =>
+            Add("firmware.enable", "{enabled} — the boards' firmware on or off (resets)", p =>
             {
                 R.Options.Firmware = J.Bool(p, "enabled", true);
                 R.Reset();
@@ -926,10 +900,10 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- circuit
-            Add("circuit.voltage", "{node: net adı | \"nesne:pin\"} → V", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
-            Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → akım, sıcaklık, arıza", p =>
+            Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
+            Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → its current, temperature and faults", p =>
                 R.PartState(R is WorldRunner wr ? wr.PartRef(J.ReqStr(p, "ref")) : J.ReqStr(p, "ref")));
-            Add("circuit.signals", "{prefix, max=500} → çözücü sinyalleri", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, Count(p, "max", 500)));
+            Add("circuit.signals", "{prefix, max=500} → the solver's signals", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, Count(p, "max", 500)));
         }
 
         // ================================================================ load / reset / step
@@ -1083,7 +1057,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     wr.World.Sensors = null;   // [api-0.13] the run holds them now (an edit carries them, a save writes them back)
                     foreach (var so in saved)
-                        if (!listed.Contains(J.Str(so, "name"))) AddSensor(runner, (JsonObject)so.DeepClone());
+                        if (!listed.Contains(J.Str(so, "name"))) AddSensor(runner, (JsonObject)so.DeepClone(), true);
                 }
 
                 if (J.Get(p, "sensors") is { } list)
@@ -1119,7 +1093,8 @@ namespace RobotTwin.CoreSim.Automation
             return new VehicleRunner(pkg.Schematic, pkg, options);
         }
 
-        private JsonObject AddSensor(SimRunner r, JsonObject? p)
+        /// <param name="kept">It was kept in a world's file, another version's perhaps: a setting it does not know is left.</param>
+        private JsonObject AddSensor(SimRunner r, JsonObject? p, bool kept = false)
         {
             var spec = new SensorSpec
             {
@@ -1141,6 +1116,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (!prm.ContainsKey(kv.Key)) prm[kv.Key] = kv.Value?.DeepClone();
             }
 
+            var unused = kept ? null : CheckSettings(spec.Type, prm);
             spec.Params = prm;
             spec.Asked = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
             var s = r.Sensors.Add(spec);
@@ -1148,6 +1124,7 @@ namespace RobotTwin.CoreSim.Automation
             d["name"] = s.Name;
             d["type"] = s.Type;
             d["object"] = s.Object;
+            if (unused != null) d["warnings"] = J.Strs(unused);
             return d;
         }
 
@@ -1674,18 +1651,22 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (J.Get(a, "drive") is JsonObject d)
             {
+                CheckAction("drive.differential", "drive", d);
                 R.DriveDifferential(J.ReqNum(d, "v", -1000, 1000), J.Num(d, "w", -1e4, 1e4) ?? 0, d);
             }
             else if (J.Get(a, "flight") is JsonObject f)
             {
+                CheckAction("flight.set", "flight", f);
                 V.SetFlight(f);
             }
             else if (J.Str(a, "pin") is { } pin)
             {
+                CheckAction("pin.write", "a pin's action", a);
                 R.WritePin(J.Str(a, "board"), pin, J.ReqStr(a, "mode"), J.Num(a, "duty", 0), J.Num(a, "frequency", 490), J.Num(a, "angle", 90));
             }
             else if ((J.Str(a, "actuator") ?? J.Str(a, "name")) is { } name)
             {
+                CheckAction("actuator.set", "an actuator's action", a, "actuator");
                 R.SetActuator(name, a);
             }
             else if (J.Str(a, "method") is { } method)
@@ -1791,7 +1772,7 @@ namespace RobotTwin.CoreSim.Automation
             ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation", ["sıvı kaynağı"] = "liquid source", ["ısı kaynağı"] = "heat source",
             ["motor mili"] = "motor shaft", ["servo mili"] = "servo shaft", ["step motor mili"] = "stepper shaft",
             ["eklem sürücüsü"] = "joint drive", ["eklem sürtünmesi"] = "joint friction", ["eklem yayı"] = "joint spring",
-            ["eklem sınırı"] = "joint end stop", ["eklem kısıtı"] = "joint hold", ["yatak (oda)"] = "bearing (room)",
+            ["eklem sınırı"] = "joint end stop", ["eklem kısıtı"] = "joint hold", ["kayış esnemesi"] = "belt stretch", ["dişli ve kayış"] = "gears and belts", ["yatak (oda)"] = "bearing (room)",
             ["hava"] = "air", ["pervane"] = "propeller", ["tekerlek"] = "wheel", ["sönüm"] = "damping",
             ["yürüyen yüzey"] = "moving surface", ["adımlar arası itiş"] = "push between steps",
             ["makara çekişi"] = "roller traction", ["makineler"] = "machines", ["betik"] = "script", ["fırlatma"] = "launch",

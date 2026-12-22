@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRenderQueueMethods()
         {
-            Add("render.queue", "{jobs: [{path (.png), …render.frame's parameters (an rgb picture)}], cores?=half the machine's} → {queue_id, total, state} — pictures of the scene as it is now drawn in the background; render.queue_status follows them, render.queue_cancel stops them", RenderQueue);
+            Add("render.queue", "{jobs: [{path (.png), …render.frame's parameters (an rgb picture)}], cores?: integer (half the machine's)} → {queue_id, total, state} — pictures of the scene as it is now drawn in the background; render.queue_status follows them, render.queue_cancel stops them", RenderQueue);
             Add("render.queue_status", "{queue_id?} → {queue_id, state: running|done|cancelled, done, total, files[], errors[], elapsed_s} (no id: every queue)", p =>
             {
                 lock (_renderQueues)
@@ -66,9 +66,10 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!(J.Get(p, "jobs") is JsonArray jobs) || jobs.Count == 0) throw ApiException.BadParam("jobs", "a list of pictures: [{path, …render.frame's parameters}]");
             var list = new List<(string Path, JsonObject Frame, PhysicsLayers? Layers)>();
-            foreach (var j in jobs)
+            for (int i = 0; i < jobs.Count; i++)
             {
-                if (!(j is JsonObject o)) throw ApiException.BadParam("jobs", "each job an object {path, …}");
+                if (!(jobs[i] is JsonObject o)) throw ApiException.BadParam("jobs", "each job an object {path, …}");
+                CheckAction("render.frame", "jobs[" + i + "]", o, "path");   // [api-ic-ad]
                 string path = SafePath(J.ReqStr(o, "path"), ".png");
                 if ((J.Str(o, "output") ?? "rgb") != "rgb") throw ApiException.BadParam("jobs", "the queue draws colour pictures (output rgb)");
                 var frame = (JsonObject)o.DeepClone();

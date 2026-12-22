@@ -336,7 +336,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["id"] = id, ["time"] = J.N(R.Time), ["hash"] = Digest(Live()).Hash, ["took_s"] = J.N(took), ["replayed"] = replayed,
                 };
             });
-            Add("sim.checkpoint_diff", "{a, b, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value", p =>
+            Add("sim.checkpoint_diff", "{a: name, b: name, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value", p =>
             {
                 double tol = J.Num(p, "tolerance", 0, double.MaxValue) ?? 0;
                 RunState Find(string key)

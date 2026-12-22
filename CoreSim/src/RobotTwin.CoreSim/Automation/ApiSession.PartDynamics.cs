@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartDynamicsMethods()
         {
-            Add("part.frequency_response", "{object?, fixed, load?, force?[x,y,z] N, loads?: [as part.stress], material?, damping?=0.02, from?, to?, points?=120, log?=true, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, frequencies, amplitude{x,y,z} mm, magnitude mm, phase °, static mm, peak{frequency, amplitude}}", p =>
+            Add("part.frequency_response", "{object?, fixed: string or array (a side: \"-x\", \"+y\" …; or its faces' numbers), load?: string or array, force?[x,y,z] N, loads?: [as part.stress], material?: name, damping?=0.02, from?, to?, points?=120, log?=true, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, frequencies, amplitude{x,y,z} mm, magnitude mm, phase °, static mm, peak{frequency, amplitude}}", p =>
             {
                 var (dyn, node, axis) = PartSetup(p);
                 var f = dyn.Modes.Frequencies.Where(x => x > 1e-6).ToList();
@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["probe"] = J.Arr(new[] { dyn.Mesh.Nodes[node].X * 1000, dyn.Mesh.Nodes[node].Y * 1000, dyn.Mesh.Nodes[node].Z * 1000 })
                 };
             });
-            Add("part.transient", "{object?, fixed, load?, force?[x,y,z] N, loads?: [as part.stress, each with history?], history?=step|impulse:s|sine:Hz|ramp:s|[[t, s]…], duration? s, step? s, damping?=0.02, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, time, displacement{x,y,z} mm, magnitude mm, static mm, peak{value, time}, dynamic_factor}", p =>
+            Add("part.transient", "{object?, fixed: string or array (a side: \"-x\", \"+y\" …; or its faces' numbers), load?: string or array, force?[x,y,z] N, loads?: [as part.stress, each with history?], history?=step|impulse:s|sine:Hz|ramp:s|[[t, s]…], duration? s, step? s, damping?=0.02, modes?=8, probe?[x,y,z] mm, element_size?} → {natural_frequencies, time, displacement{x,y,z} mm, magnitude mm, static mm, peak{value, time}, dynamic_factor}", p =>
             {
                 var (dyn, node, _) = PartSetup(p);
                 var f = dyn.Modes.Frequencies.Where(x => x > 1e-6).ToList();

@@ -371,7 +371,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Induction.Books("indüksiyon", "girdap akımı");
             Liquids.Books("sıvı kaynağı");
             Pumps.Books("pompa");
-            Bodies.Books("hava", "tekerlek", "sönüm", "yürüyen yüzey", "eklem yayı", "eklem sınırı", "eklem kısıtı", "eklem sürtünmesi", "eklem sürücüsü", "temas", "temas (zemin)");
+            Bodies.Books("hava", "tekerlek", "sönüm", "yürüyen yüzey", "eklem yayı", "eklem sınırı", "eklem kısıtı", "kayış esnemesi", "dişli ve kayış", "eklem sürtünmesi", "eklem sürücüsü", "temas", "temas (zemin)");
             Field.Books("manyetik alan");
             Cables.Books("kablo çekişi");
             Cloths.Books("kumaş");

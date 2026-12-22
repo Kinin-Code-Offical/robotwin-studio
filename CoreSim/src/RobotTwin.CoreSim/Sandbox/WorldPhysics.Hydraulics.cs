@@ -264,8 +264,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.AddBody(rod);
             Scene.NoCollide.Add((it.Body, rod));
             var slide = Scene.AddJoint(JointKind.Slider, it.Body, rod, rodCentre, frame.ApplyVector(Vec3.UnitX), o.Id + ":slide");
-            slide.Lower = 0;
-            slide.HardLimit = true;   // [machines] its end caps do not give
+            slide.Lower = 0;   // [machines] its end caps do not give
             slide.Upper = cy.Stroke;
             slide.Drive = JointDrive.Velocity;
             slide.TargetSpeed = 0;

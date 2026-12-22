@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["resistance_m2k_w"] = J.N(1 / (h.Solid + h.Gas)), ["regime"] = elastic ? "elastic" : "plastic"
                 };
             });
-            Add("assembly.tolerance", "{dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C", p =>
+            Add("assembly.tolerance", "{dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C", p =>
             {
                 var stack = new ToleranceStack();
                 if (p["dims"] is not JsonArray dims || dims.Count == 0) throw ApiException.BadParam("dims", "one dimension at least");

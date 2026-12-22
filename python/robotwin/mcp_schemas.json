@@ -1,31 +1,80 @@
 {
  "analysis.calibrate": {
-  "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {column: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min, max, start?}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
+  "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {<column>: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min: number, max: number, start?: number}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
   "params": {
    "additionalProperties": false,
    "properties": {
     "budget": {
-     "default": "40",
+     "default": 40,
      "description": "budget=40",
      "type": "number"
     },
     "channels": {
-     "description": "channels: {column: channel}",
+     "description": "channels: {<column>: channel}",
      "type": "object"
     },
     "out": {
-     "description": "out? (calibration.md)"
+     "description": "out? (calibration.md)",
+     "type": "string"
     },
     "params": {
-     "description": "params: [{target (object.setting | environment.setting, as experiment factors), min, max, start?}]",
+     "description": "params: [{target (object.setting | environment.setting, as experiment factors), min: number, max: number, start?: number}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "max": {
+        "description": "max: number",
+        "type": "number"
+       },
+       "min": {
+        "description": "min: number",
+        "type": "number"
+       },
+       "start": {
+        "description": "start?: number",
+        "type": "number"
+       },
+       "target": {
+        "description": "target (object.setting | environment.setting, as experiment factors)",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
      "type": "array"
     },
     "recording": {
+     "additionalProperties": false,
      "description": "recording: {path, format?, topics?[], time=time, offset_s=0}",
+     "properties": {
+      "format": {
+       "description": "format?",
+       "type": "string"
+      },
+      "offset_s": {
+       "default": 0,
+       "description": "offset_s=0",
+       "type": "number"
+      },
+      "path": {
+       "description": "path",
+       "type": "string"
+      },
+      "time": {
+       "default": "time",
+       "description": "time=time",
+       "type": "string"
+      },
+      "topics": {
+       "description": "topics?[]",
+       "type": "array"
+      }
+     },
      "type": "object"
     },
     "seconds": {
-     "description": "seconds?"
+     "description": "seconds?",
+     "type": "number"
     }
    },
    "required": [
@@ -46,45 +95,41 @@
      "type": "array"
     },
     "from": {
-     "description": "from?"
+     "description": "from?",
+     "type": "number"
     },
     "level": {
+     "default": "raw",
      "description": "level: summary",
      "enum": [
       "summary",
       "stats",
       "reduced",
-      "region"
-     ],
-     "type": "string",
-     "x-instead-of": [
+      "region",
       "raw"
-     ]
+     ],
+     "type": "string"
     },
     "object": {
-     "description": "object? (.vtu .xdmf: the solved part)"
+     "description": "object? (.vtu .xdmf: the solved part)",
+     "type": "string"
     },
     "path": {
-     "description": "path (.csv | .json | .parquet | .arrow | .h5 | .vtu | .xdmf | .stl | .glb | .step)"
+     "description": "path (.csv | .json | .parquet | .arrow | .h5 | .vtu | .xdmf | .stl | .glb | .step)",
+     "type": "string"
     },
     "points": {
-     "default": "2000",
+     "default": 2000,
      "description": "points=2000",
-     "type": "number"
-    },
-    "raw": {
-     "default": "raw",
-     "description": "raw = raw",
-     "type": "string",
-     "x-instead-of": [
-      "level"
-     ]
+     "type": "integer"
     },
     "time": {
-     "description": "time? (.vtu .xdmf .stl .glb .step: the moment)"
+     "description": "time? (.vtu .xdmf .stl .glb .step: the moment)",
+     "type": "number"
     },
     "to": {
-     "description": "to?"
+     "description": "to?",
+     "type": "number"
     }
    },
    "required": [
@@ -94,13 +139,43 @@
   }
  },
  "analysis.field": {
-  "help": "{kind: temperature|stress|displacement|velocity|pressure, object?, time?, at: [x,y,z] | {from, to, n} | {origin, normal, size, n}} → {kind, unit, time, frame, points[], values[], vectors?[]}",
+  "help": "{kind: temperature|stress|displacement|velocity|pressure, object?, time?, at: [x,y,z] | {from[x,y,z], to[x,y,z], n: integer} | {origin, normal, size, n: integer}} → {kind, unit, time, frame, points[], values[], vectors?[]}",
   "params": {
    "additionalProperties": false,
    "properties": {
     "at": {
+     "additionalProperties": false,
      "description": "at: [x,y,z]",
-     "type": "array"
+     "properties": {
+      "from": {
+       "description": "from[x,y,z]",
+       "type": "array"
+      },
+      "n": {
+       "description": "n: integer",
+       "type": "integer"
+      },
+      "normal": {
+       "description": "normal",
+       "type": "array"
+      },
+      "origin": {
+       "description": "origin",
+       "type": "array"
+      },
+      "size": {
+       "description": "size",
+       "type": "number"
+      },
+      "to": {
+       "description": "to[x,y,z]",
+       "type": "array"
+      }
+     },
+     "type": [
+      "array",
+      "object"
+     ]
     },
     "kind": {
      "description": "kind: temperature",
@@ -114,10 +189,12 @@
      "type": "string"
     },
     "object": {
-     "description": "object?"
+     "description": "object?",
+     "type": "string"
     },
     "time": {
-     "description": "time?"
+     "description": "time?",
+     "type": "number"
     }
    },
    "required": [
@@ -150,28 +227,53 @@
   }
  },
  "analysis.overlay": {
-  "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula? (in t: 0.8 - 0.5*g0*t^2), vars?: {name: value}, runs? (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
+  "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula?: text (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs?: integer (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
   "params": {
    "additionalProperties": false,
    "properties": {
     "channel": {
-     "description": "channel"
+     "description": "channel",
+     "type": "string"
     },
     "formula": {
-     "description": "formula? (in t: 0.8 - 0.5*g0*t^2)"
+     "description": "formula?: text (in t: 0.8 - 0.5*g0*t^2)",
+     "type": "string"
     },
     "measured": {
+     "additionalProperties": false,
      "description": "measured?: {path, column, time=time, offset_s=0}",
+     "properties": {
+      "column": {
+       "description": "column",
+       "type": "string"
+      },
+      "offset_s": {
+       "default": 0,
+       "description": "offset_s=0",
+       "type": "number"
+      },
+      "path": {
+       "description": "path",
+       "type": "string"
+      },
+      "time": {
+       "default": "time",
+       "description": "time=time",
+       "type": "string"
+      }
+     },
      "type": "object"
     },
     "path": {
-     "description": "path? (.svg | .png)"
+     "description": "path? (.svg | .png)",
+     "type": "string"
     },
     "runs": {
-     "description": "runs? (2–50: the band of runs with other seeds)"
+     "description": "runs?: integer (2–50: the band of runs with other seeds)",
+     "type": "integer"
     },
     "vars": {
-     "description": "vars?: {name: value}",
+     "description": "vars?: {<name>: value}",
      "type": "object"
     }
    },
@@ -187,24 +289,26 @@
    "additionalProperties": false,
    "properties": {
     "run_id": {
-     "description": "run_id?"
+     "description": "run_id?",
+     "type": "string"
     }
    },
    "type": "object"
   }
  },
  "analysis.query": {
-  "help": "{channel | channels[], op: min|max|mean|rms|integral|derivative|percentile|crossings|time_above|settling|overshoot|fft|correlation|phase, from?, to?, p?, level?, direction?: up|down|both, band=0.02, with?, hz?, max_peaks=5, max=2000} → {channel, op, value, unit, at?, times?, peaks?, samples, rate_hz}",
+  "help": "{channel | channels[], op: min|max|mean|rms|integral|derivative|percentile|crossings|time_above|settling|overshoot|fft|correlation|phase, from?, to?, p?: number, level?: number, direction?: up|down|both, band=0.02, with?, hz?: number, max_peaks=5, max=2000} → {channel, op, value, unit, at?, times?, peaks?, samples, rate_hz} | [the same of each of channels]",
   "params": {
    "additionalProperties": false,
    "properties": {
     "band": {
-     "default": "0.02",
+     "default": 0.02,
      "description": "band=0.02",
      "type": "number"
     },
     "channel": {
      "description": "channel",
+     "type": "string",
      "x-instead-of": [
       "channels"
      ]
@@ -226,23 +330,26 @@
      "type": "string"
     },
     "from": {
-     "description": "from?"
+     "description": "from?",
+     "type": "number"
     },
     "hz": {
-     "description": "hz?"
+     "description": "hz?: number",
+     "type": "number"
     },
     "level": {
-     "description": "level?"
+     "description": "level?: number",
+     "type": "number"
     },
     "max": {
-     "default": "2000",
+     "default": 2000,
      "description": "max=2000",
-     "type": "number"
+     "type": "integer"
     },
     "max_peaks": {
-     "default": "5",
+     "default": 5,
      "description": "max_peaks=5",
-     "type": "number"
+     "type": "integer"
     },
     "op": {
      "description": "op: min",
@@ -265,13 +372,16 @@
      "type": "string"
     },
     "p": {
-     "description": "p?"
+     "description": "p?: number",
+     "type": "number"
     },
     "to": {
-     "description": "to?"
+     "description": "to?",
+     "type": "number"
     },
     "with": {
-     "description": "with?"
+     "description": "with?",
+     "type": "string"
     }
    },
    "required": [
@@ -286,12 +396,12 @@
    "additionalProperties": false,
    "properties": {
     "determinism": {
-     "default": "false",
+     "default": false,
      "description": "determinism=false",
      "type": "boolean"
     },
     "determinism_s": {
-     "default": "0.2",
+     "default": 0.2,
      "description": "determinism_s=0.2",
      "type": "number"
     }
@@ -318,22 +428,22 @@
    "additionalProperties": false,
    "properties": {
     "delta_t": {
-     "default": "0",
+     "default": 0,
      "description": "delta_t=0",
      "type": "number"
     },
     "face_friction": {
-     "default": "0.2",
+     "default": 0.2,
      "description": "face_friction=0.2",
      "type": "number"
     },
     "grip_mm": {
-     "default": "6",
+     "default": 6,
      "description": "grip_mm=6",
      "type": "number"
     },
     "head_friction": {
-     "default": "0.12",
+     "default": 0.12,
      "description": "head_friction=0.12",
      "type": "number"
     },
@@ -343,12 +453,13 @@
      "type": "string"
     },
     "thread_friction": {
-     "default": "0.12",
+     "default": 0.12,
      "description": "thread_friction=0.12",
      "type": "number"
     },
     "torque_nm": {
-     "description": "torque_nm?"
+     "description": "torque_nm?",
+     "type": "number"
     }
    },
    "type": "object"
@@ -360,12 +471,13 @@
    "additionalProperties": false,
    "properties": {
     "air": {
-     "default": "true",
+     "default": true,
      "description": "air=true",
      "type": "boolean"
     },
     "material_a": {
-     "description": "material_a"
+     "description": "material_a",
+     "type": "string"
     },
     "material_b": {
      "default": "material_a",
@@ -373,15 +485,17 @@
      "type": "string"
     },
     "pressure_kpa": {
-     "description": "pressure_kpa"
+     "description": "pressure_kpa",
+     "type": "number"
     },
     "roughness_b_um": {
-     "description": "roughness_b_um?"
+     "description": "roughness_b_um?",
+     "type": "number"
     },
     "roughness_um": {
-     "default": "1 (RMS, each surface)",
+     "default": 1,
      "description": "roughness_um=1 (RMS, each surface)",
-     "type": "string"
+     "type": "number"
     }
    },
    "required": [
@@ -394,28 +508,33 @@
  "assembly.fit": {
   "help": "{size_mm, fit (hole/shaft: H7/g6, H7/p6, …), hole_material?, shaft_material?, hole_c=20, shaft_c=20} → {hole{class, lower_um, upper_um}, shaft{…}, min_um, max_um, kind: clearance|transition|interference, at_temperature?{min_um, max_um, kind}} — ISO 286's limits (IT5–IT11; shafts d e f g h js k m n p, holes D E F G H JS; to 500 mm), and the clearance once each part is at its temperature",
   "params": {
+   "additionalProperties": false,
    "properties": {
     "fit": {
-     "description": "fit (hole/shaft: H7/g6, H7/p6, …)"
+     "description": "fit (hole/shaft: H7/g6, H7/p6, …)",
+     "type": "string"
     },
     "hole_c": {
-     "default": "20",
+     "default": 20,
      "description": "hole_c=20",
      "type": "number"
     },
     "hole_material": {
-     "description": "hole_material?"
+     "description": "hole_material?",
+     "type": "string"
     },
     "shaft_c": {
-     "default": "20",
+     "default": 20,
      "description": "shaft_c=20",
      "type": "number"
     },
     "shaft_material": {
-     "description": "shaft_material?"
+     "description": "shaft_material?",
+     "type": "string"
     },
     "size_mm": {
-     "description": "size_mm"
+     "description": "size_mm",
+     "type": "number"
     }
    },
    "required": [
@@ -426,7 +545,7 @@
   }
  },
  "assembly.open": {
-  "help": "→ describe — taslağın montajını (yoksa boş bir montajı) oturumun dünyası olarak açar; world.edit ile kurulur",
+  "help": "→ describe — opens the draft's assembly (an empty one when it has none) as the session's world; world.edit builds it",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -434,7 +553,7 @@
   }
  },
  "assembly.save": {
-  "help": "→ {objects, joints} — oturumdaki dünyayı taslağın montajı olarak yazar (circuit.save onu .rwproj'a koyar)",
+  "help": "→ {objects, joints} — writes the session's world as the draft's assembly (circuit.save puts it in the .rwproj)",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -442,28 +561,87 @@
   }
  },
  "assembly.tolerance": {
-  "help": "{dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C",
+  "help": "{dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C",
   "params": {
    "additionalProperties": false,
    "properties": {
     "dims": {
-     "description": "dims: [{name?, nominal_mm, lower_mm, upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction=1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}]",
+     "description": "dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "class": {
+        "description": "class (an ISO 286 class at the nominal: g6, H7)",
+        "type": "string",
+        "x-instead-of": [
+         "lower_mm",
+         "upper_mm"
+        ]
+       },
+       "direction": {
+        "default": 1,
+        "description": "direction: integer = 1 (−1 takes from the gap)",
+        "type": "integer"
+       },
+       "distribution": {
+        "default": "normal",
+        "description": "distribution: normal",
+        "enum": [
+         "normal",
+         "uniform"
+        ],
+        "type": "string"
+       },
+       "lower_mm": {
+        "description": "lower_mm",
+        "type": "number",
+        "x-instead-of": [
+         "class"
+        ]
+       },
+       "material": {
+        "description": "material?",
+        "type": "string"
+       },
+       "name": {
+        "description": "name?",
+        "type": "string"
+       },
+       "nominal_mm": {
+        "description": "nominal_mm",
+        "type": "number"
+       },
+       "temperature_c": {
+        "default": 20,
+        "description": "temperature_c=20",
+        "type": "number"
+       },
+       "upper_mm": {
+        "description": "upper_mm",
+        "type": "number",
+        "x-instead-of": [
+         "class"
+        ]
+       }
+      },
+      "type": "object"
+     },
      "type": "array"
     },
     "limit_mm": {
-     "default": "0",
+     "default": 0,
      "description": "limit_mm=0",
      "type": "number"
     },
     "runs": {
-     "default": "10000",
+     "default": 10000,
      "description": "runs=10000",
-     "type": "number"
+     "type": "integer"
     },
     "seed": {
-     "default": "1",
+     "default": 1,
      "description": "seed=1",
-     "type": "number"
+     "type": "integer"
     }
    },
    "required": [
@@ -478,20 +656,22 @@
    "additionalProperties": false,
    "properties": {
     "ambient": {
-     "description": "ambient?"
+     "description": "ambient?",
+     "type": "number"
     },
     "from": {
-     "default": "1",
+     "default": 1,
      "description": "from=1",
      "type": "number"
     },
     "output": {
-     "description": "output"
+     "description": "output",
+     "type": "string"
     },
     "per_decade": {
-     "default": "20",
+     "default": 20,
      "description": "per_decade=20",
-     "type": "number"
+     "type": "integer"
     },
     "reference": {
      "default": "GND",
@@ -499,10 +679,11 @@
      "type": "string"
     },
     "source": {
-     "description": "source"
+     "description": "source",
+     "type": "string"
     },
     "to": {
-     "default": "1e6",
+     "default": 1000000,
      "description": "to=1e6",
      "type": "number"
     }
@@ -528,20 +709,22 @@
    "additionalProperties": false,
    "properties": {
     "ambient": {
-     "description": "ambient?"
+     "description": "ambient?",
+     "type": "number"
     },
     "from": {
-     "default": "1",
+     "default": 1,
      "description": "from=1",
      "type": "number"
     },
     "output": {
-     "description": "output"
+     "description": "output",
+     "type": "string"
     },
     "per_decade": {
-     "default": "20",
+     "default": 20,
      "description": "per_decade=20",
-     "type": "number"
+     "type": "integer"
     },
     "reference": {
      "default": "GND",
@@ -549,10 +732,11 @@
      "type": "string"
     },
     "source": {
-     "description": "source?"
+     "description": "source?",
+     "type": "string"
     },
     "to": {
-     "default": "1e6",
+     "default": 1000000,
      "description": "to=1e6",
      "type": "number"
     }
@@ -569,31 +753,37 @@
    "additionalProperties": false,
    "properties": {
     "ambient": {
-     "description": "ambient?"
+     "description": "ambient?",
+     "type": "number"
     },
     "from": {
-     "description": "from"
+     "description": "from",
+     "type": "number"
     },
     "log": {
-     "description": "log?"
+     "description": "log?",
+     "type": "boolean"
     },
     "nets": {
      "description": "nets?[]",
      "type": "array"
     },
     "param": {
-     "description": "param"
+     "description": "param",
+     "type": "string"
     },
     "points": {
-     "default": "21",
+     "default": 21,
      "description": "points=21",
-     "type": "number"
+     "type": "integer"
     },
     "ref": {
-     "description": "ref"
+     "description": "ref",
+     "type": "string"
     },
     "to": {
-     "description": "to"
+     "description": "to",
+     "type": "number"
     }
    },
    "required": [
@@ -606,15 +796,13 @@
   }
  },
  "circuit.voltage": {
-  "help": "{node: net adı | \"nesne:pin\"} → V",
+  "help": "{node: text (a net's name, or \"object:pin\")} → number (V)",
   "params": {
    "additionalProperties": false,
    "properties": {
     "node": {
-     "description": "node: net adı",
-     "enum": [
-      "\"nesne:pin\""
-     ]
+     "description": "node: text (a net's name, or \"object:pin\")",
+     "type": "string"
     }
    },
    "required": [
@@ -624,7 +812,7 @@
   }
  },
  "dataset.generate": {
-  "help": "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | view?, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default), format: coco|yolo|numpy|hdf5|parquet|rosbag = coco, grasp_max_m=0.085, predict_s=1, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, objects[], files[]} — labelled pictures of the world for training (the world is not changed)",
+  "help": "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?: id, view?: name, fov_deg?: number, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default), format: coco|yolo|numpy|hdf5|parquet|rosbag = coco, grasp_max_m=0.085, predict_s=1, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, objects[], files[]} — labelled pictures of the world for training (the world is not changed)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -633,85 +821,109 @@
      "type": "array"
     },
     "format": {
+     "default": "coco",
      "description": "format: coco",
      "enum": [
       "coco",
       "yolo",
       "numpy",
       "hdf5",
-      "parquet"
-     ],
-     "type": "string",
-     "x-instead-of": [
+      "parquet",
       "rosbag"
-     ]
+     ],
+     "type": "string"
+    },
+    "fov_deg": {
+     "description": "fov_deg?: number",
+     "type": "number"
     },
     "frames": {
-     "default": "10",
+     "default": 10,
      "description": "frames=10",
      "type": "number"
     },
     "grasp_max_m": {
-     "default": "0.085",
+     "default": 0.085,
      "description": "grasp_max_m=0.085",
      "type": "number"
     },
     "height": {
-     "default": "240",
+     "default": 240,
      "description": "height=240",
-     "type": "number"
+     "type": "integer"
     },
     "min_area_px": {
-     "default": "20",
+     "default": 20,
      "description": "min_area_px=20",
      "type": "number"
+    },
+    "object": {
+     "description": "object?: id",
+     "type": "string",
+     "x-instead-of": [
+      "target"
+     ]
     },
     "outputs": {
      "description": "outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default)",
      "type": "array"
     },
     "path": {
-     "description": "path (a folder)"
+     "description": "path (a folder)",
+     "type": "string"
     },
     "predict_s": {
-     "default": "1",
+     "default": 1,
      "description": "predict_s=1",
      "type": "number"
     },
     "randomize": {
+     "additionalProperties": false,
      "description": "randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}",
+     "properties": {
+      "camera_m": {
+       "default": 0.05,
+       "description": "camera_m=0.05",
+       "type": "number"
+      },
+      "colours": {
+       "default": true,
+       "description": "colours=true",
+       "type": "boolean"
+      },
+      "light": {
+       "default": true,
+       "description": "light=true",
+       "type": "boolean"
+      },
+      "noise": {
+       "default": 0.02,
+       "description": "noise=0.02",
+       "type": "number"
+      }
+     },
      "type": "object"
     },
-    "rosbag": {
-     "default": "coco",
-     "description": "rosbag = coco",
-     "type": "string",
-     "x-instead-of": [
-      "format"
-     ]
-    },
     "seed": {
-     "default": "1",
+     "default": 1,
      "description": "seed=1",
-     "type": "number"
+     "type": "integer"
     },
     "target": {
      "description": "target?[x,y,z]",
      "type": "array",
      "x-instead-of": [
-      "view"
+      "object"
      ]
     },
     "view": {
-     "description": "view?",
-     "x-instead-of": [
-      "target"
-     ]
+     "description": "view?: name",
+     "type": "string"
     },
     "width": {
-     "default": "320",
+     "default": 320,
      "description": "width=320",
-     "type": "number"
+     "type": "integer"
     }
    },
    "required": [
@@ -721,15 +933,25 @@
   }
  },
  "doc.render": {
-  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}",
+  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}",
   "params": {
+   "additionalProperties": false,
    "properties": {
     "channels": {
      "description": "channels?[] (scope: the last analysis's)",
      "type": "array"
     },
+    "distance": {
+     "description": "distance?: number",
+     "type": "number"
+    },
     "exploded": {
-     "description": "exploded? 0…1 (assembly)"
+     "description": "exploded? 0…1 (assembly)",
+     "type": "number"
+    },
+    "eye": {
+     "description": "eye?[x,y,z]",
+     "type": "array"
     },
     "format": {
      "description": "format?: svg",
@@ -740,11 +962,21 @@
      ],
      "type": "string"
     },
+    "fov_deg": {
+     "description": "fov_deg?: number",
+     "type": "number"
+    },
     "height": {
-     "description": "height?"
+     "description": "height?",
+     "type": "integer"
     },
     "hidden": {
-     "description": "hidden? (drawing, assembly)"
+     "description": "hidden? (drawing, assembly)",
+     "type": "boolean"
+    },
+    "hide": {
+     "description": "hide?[objects] (pcb3d, model: as render.frame)",
+     "type": "array"
     },
     "kind": {
      "description": "kind: schematic",
@@ -767,29 +999,51 @@
      "type": "array"
     },
     "material": {
-     "description": "material? (material_curve)"
+     "description": "material? (material_curve)",
+     "type": "string"
     },
     "net": {
-     "description": "net?"
+     "description": "net?",
+     "type": "string"
     },
     "network": {
-     "description": "network? (fbd)"
+     "description": "network? (fbd)",
+     "type": "integer"
     },
     "object": {
-     "description": "object? (model, drawing; ladder|fbd: the PLC)"
+     "description": "object? (model, drawing; ladder|fbd: the PLC)",
+     "type": "string"
     },
     "objects": {
      "description": "objects?[] (assembly)",
      "type": "array"
     },
+    "ortho_height_m": {
+     "description": "ortho_height_m?: number",
+     "type": "number"
+    },
     "page": {
-     "description": "page?"
+     "description": "page?: name",
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "part": {
-     "description": "part?"
+     "description": "part?",
+     "type": "string"
     },
     "path": {
-     "description": "path?"
+     "description": "path?",
+     "type": "string"
+    },
+    "projection": {
+     "description": "projection?: perspective",
+     "enum": [
+      "perspective",
+      "orthographic"
+     ],
+     "type": "string"
     },
     "side": {
      "description": "side?: top",
@@ -797,6 +1051,14 @@
       "top",
       "bottom"
      ],
+     "type": "string"
+    },
+    "target": {
+     "description": "target?[x,y,z]",
+     "type": "array"
+    },
+    "title": {
+     "description": "title? (assembly)",
      "type": "string"
     },
     "view": {
@@ -812,7 +1074,8 @@
      "type": "string"
     },
     "width": {
-     "description": "width?"
+     "description": "width?",
+     "type": "integer"
     }
    },
    "required": [
@@ -831,7 +1094,8 @@
      "type": "array"
     },
     "reset": {
-     "description": "reset?"
+     "description": "reset?",
+     "type": "boolean"
     }
    },
    "type": "object"
@@ -843,16 +1107,19 @@
    "additionalProperties": false,
    "properties": {
     "event": {
-     "description": "event? (its code; default the first fault the passing run did not have)"
+     "description": "event? (its code; default the first fault the passing run did not have)",
+     "type": "string"
     },
     "run_id": {
-     "description": "run_id? (default: the last experiment)"
+     "description": "run_id? (default: the last experiment)",
+     "type": "string"
     },
     "seconds": {
-     "description": "seconds?"
+     "description": "seconds?",
+     "type": "number"
     },
     "verify": {
-     "default": "false",
+     "default": false,
      "description": "verify=false",
      "type": "boolean"
     }
@@ -866,45 +1133,69 @@
    "additionalProperties": false,
    "properties": {
     "run_id": {
-     "description": "run_id? (default: the last experiment)"
+     "description": "run_id? (default: the last experiment)",
+     "type": "string"
     },
     "seconds": {
-     "description": "seconds? (the replays' length, default the experiment's duration)"
+     "description": "seconds? (the replays' length, default the experiment's duration)",
+     "type": "number"
     }
    },
    "type": "object"
   }
  },
  "experiment.diff": {
-  "help": "{a (a run id), b (a run id), run_a=1, run_b=1, at: {time} | {event: code} | {cycle: n, object, by?: turn|scan}, quantity: position|speed|temperature|stress|geometry = position, object? (stress, geometry: the part), width=320, height=240, view?=iso, palette?=heat} → {a{time, run}, b{time, run}, objects[{object, name, position_m, speed_m_s, temperature_c}], largest{object, value}, part?{object, unit, max, a{frame_time, nodes}, b{frame_time, nodes}}, picture{width, height, data (rgb8), png, scale{min, max, unit}}} — two experiments' runs compared at the same moment, event or cycle, the difference drawn on the first one's scene (inside the part for stress and geometry)",
+  "help": "{a (a run id), b (a run id), run_a=1, run_b=1, at: {time} | {event: code} | {cycle: integer, object, by?: turn|scan}, quantity: position|speed|temperature|stress|geometry = position, object? (stress, geometry: the part), width=320, height=240, view?=iso, palette?=heat} → {a{time, run}, b{time, run}, objects[{object, name, position_m, speed_m_s, temperature_c}], largest{object, value}, part?{object, unit, max, a{frame_time, nodes}, b{frame_time, nodes}}, picture{width, height, data (rgb8), png, scale{min, max, unit}}} — two experiments' runs compared at the same moment, event or cycle, the difference drawn on the first one's scene (inside the part for stress and geometry)",
   "params": {
    "additionalProperties": false,
    "properties": {
     "a": {
-     "description": "a (a run id)"
+     "description": "a (a run id)",
+     "type": "string"
     },
     "at": {
+     "additionalProperties": false,
      "description": "at: {time}",
+     "properties": {
+      "by": {
+       "description": "by?: turn",
+       "enum": [
+        "turn",
+        "scan"
+       ],
+       "type": "string"
+      },
+      "cycle": {
+       "description": "cycle: integer",
+       "type": "integer"
+      },
+      "event": {
+       "description": "event: code",
+       "type": "string"
+      },
+      "object": {
+       "description": "object",
+       "type": "string"
+      },
+      "time": {
+       "description": "time",
+       "type": "number"
+      }
+     },
      "type": "object"
     },
     "b": {
-     "description": "b (a run id)"
-    },
-    "geometry": {
-     "default": "position",
-     "description": "geometry = position",
-     "type": "string",
-     "x-instead-of": [
-      "quantity"
-     ]
+     "description": "b (a run id)",
+     "type": "string"
     },
     "height": {
-     "default": "240",
+     "default": 240,
      "description": "height=240",
-     "type": "number"
+     "type": "integer"
     },
     "object": {
-     "description": "object? (stress, geometry: the part)"
+     "description": "object? (stress, geometry: the part)",
+     "type": "string"
     },
     "palette": {
      "default": "heat",
@@ -912,25 +1203,24 @@
      "type": "string"
     },
     "quantity": {
+     "default": "position",
      "description": "quantity: position",
      "enum": [
       "position",
       "speed",
       "temperature",
-      "stress"
-     ],
-     "type": "string",
-     "x-instead-of": [
+      "stress",
       "geometry"
-     ]
+     ],
+     "type": "string"
     },
     "run_a": {
-     "default": "1",
+     "default": 1,
      "description": "run_a=1",
      "type": "number"
     },
     "run_b": {
-     "default": "1",
+     "default": 1,
      "description": "run_b=1",
      "type": "number"
     },
@@ -940,9 +1230,9 @@
      "type": "string"
     },
     "width": {
-     "default": "320",
+     "default": 320,
      "description": "width=320",
-     "type": "number"
+     "type": "integer"
     }
    },
    "required": [
@@ -954,12 +1244,13 @@
   }
  },
  "experiment.estimate": {
-  "help": "{spec} → {runs, seconds_per_run, cores, estimate_s, memory_mb_per_run} — how long an experiment will take, from one run of it",
+  "help": "{spec: {…} (as experiment.run)} → {runs, seconds_per_run, cores, estimate_s, memory_mb_per_run} — how long an experiment will take, from one run of it",
   "params": {
    "additionalProperties": false,
    "properties": {
     "spec": {
-     "description": "spec"
+     "description": "spec: {…} (as experiment.run)",
+     "type": "object"
     }
    },
    "required": [
@@ -974,13 +1265,16 @@
    "additionalProperties": false,
    "properties": {
     "out": {
-     "description": "out (a folder)"
+     "description": "out (a folder)",
+     "type": "string"
     },
     "run": {
-     "description": "run? (the run's number among them, 1-based; default the first failed)"
+     "description": "run? (the run's number among them, 1-based; default the first failed)",
+     "type": "number"
     },
     "run_id": {
-     "description": "run_id? (default: the last experiment)"
+     "description": "run_id? (default: the last experiment)",
+     "type": "string"
     }
    },
    "required": [
@@ -990,21 +1284,24 @@
   }
  },
  "experiment.replay": {
-  "help": "{path (an experiment.json written with out) | run_id (an experiment of this session), out?} → the experiment's result with replay_of and same_results — runs it again on the recorded world",
+  "help": "{path (an experiment.json written with out) | run_id: text (an experiment of this session), out?} → the experiment's result with replay_of and same_results — runs it again on the recorded world",
   "params": {
    "additionalProperties": false,
    "properties": {
     "out": {
-     "description": "out?"
+     "description": "out?",
+     "type": "string"
     },
     "path": {
      "description": "path (an experiment.json written with out)",
+     "type": "string",
      "x-instead-of": [
       "run_id"
      ]
     },
     "run_id": {
-     "description": "run_id (an experiment of this session)",
+     "description": "run_id: text (an experiment of this session)",
+     "type": "string",
      "x-instead-of": [
       "path"
      ]
@@ -1019,42 +1316,53 @@
    "additionalProperties": false,
    "properties": {
     "run_id": {
-     "description": "run_id? (default: the last experiment)"
+     "description": "run_id? (default: the last experiment)",
+     "type": "string"
     }
    },
    "type": "object"
   }
  },
  "experiment.start": {
-  "help": "{spec (as experiment.run), budget?: {cores, memory_mb, seconds}, cache?=false, checkpoint?: path, resume?: path} → {experiment_id, total, state, resumed} — an experiment in the background: experiment.status follows it, pause / resume / cancel steer it; cache gives a run done before with the same world, definition, levels and seed again; checkpoint writes each run as it ends, resume skips the runs a checkpoint has",
+  "help": "{spec: {…} (as experiment.run), budget?: {cores, memory_mb, seconds}, cache?=false, checkpoint?: path, resume?: path} → {experiment_id, total, state, resumed} — an experiment in the background: experiment.status follows it, pause / resume / cancel steer it; cache gives a run done before with the same world, definition, levels and seed again; checkpoint writes each run as it ends, resume skips the runs a checkpoint has",
   "params": {
    "additionalProperties": false,
    "properties": {
     "budget": {
+     "additionalProperties": false,
      "description": "budget?: {cores, memory_mb, seconds}",
+     "properties": {
+      "cores": {
+       "description": "cores",
+       "type": "number"
+      },
+      "memory_mb": {
+       "description": "memory_mb",
+       "type": "number"
+      },
+      "seconds": {
+       "description": "seconds",
+       "type": "number"
+      }
+     },
      "type": "object"
     },
     "cache": {
-     "default": "false",
+     "default": false,
      "description": "cache?=false",
      "type": "boolean"
     },
     "checkpoint": {
      "description": "checkpoint?: path",
-     "enum": [
-      "path"
-     ],
      "type": "string"
     },
     "resume": {
      "description": "resume?: path",
-     "enum": [
-      "path"
-     ],
      "type": "string"
     },
     "spec": {
-     "description": "spec (as experiment.run)"
+     "description": "spec: {…} (as experiment.run)",
+     "type": "object"
     }
    },
    "required": [
@@ -1064,12 +1372,17 @@
   }
  },
  "experiment.status": {
-  "help": "{experiment_id?} → {experiment_id, state: running|paused|done|cancelled|failed|over_budget, done, total, passed, failed, elapsed_s, eta_s, result?} (no id: every background experiment)",
+  "help": "{experiment_id?, wait_s? (waits up to so long for its end)} → {experiment_id, state: running|paused|done|cancelled|failed|over_budget, done, total, passed, failed, elapsed_s, eta_s, result?} | [every background experiment] (no id)",
   "params": {
    "additionalProperties": false,
    "properties": {
     "experiment_id": {
-     "description": "experiment_id?"
+     "description": "experiment_id?",
+     "type": "string"
+    },
+    "wait_s": {
+     "description": "wait_s? (waits up to so long for its end)",
+     "type": "number"
     }
    },
    "type": "object"
@@ -1081,12 +1394,13 @@
    "additionalProperties": false,
    "properties": {
     "bins": {
-     "default": "12",
+     "default": 12,
      "description": "bins=12",
      "type": "number"
     },
     "run_id": {
-     "description": "run_id? (default: the last experiment)"
+     "description": "run_id? (default: the last experiment)",
+     "type": "string"
     }
    },
    "type": "object"
@@ -1098,15 +1412,16 @@
    "additionalProperties": false,
    "properties": {
     "duration_s": {
-     "default": "10",
+     "default": 10,
      "description": "duration_s=10",
      "type": "number"
     },
     "gps": {
-     "description": "gps"
+     "description": "gps",
+     "type": "string"
     },
     "gps_hz": {
-     "default": "5",
+     "default": 5,
      "description": "gps_hz=5",
      "type": "number"
     },
@@ -1115,24 +1430,28 @@
      "type": "array"
     },
     "gps_sigma": {
-     "description": "gps_sigma? (the sensor's noise, else 1 m)"
+     "description": "gps_sigma? (the sensor's noise, else 1 m)",
+     "type": "number"
     },
     "heading": {
-     "default": "true",
+     "default": true,
      "description": "heading=true",
      "type": "boolean"
     },
     "imu": {
-     "description": "imu"
+     "description": "imu",
+     "type": "string"
     },
     "odom": {
-     "description": "odom?"
+     "description": "odom?",
+     "type": "string"
     },
     "path": {
-     "description": "path? (.csv)"
+     "description": "path? (.csv)",
+     "type": "string"
     },
     "rate_hz": {
-     "default": "100",
+     "default": 100,
      "description": "rate_hz=100",
      "type": "number"
     }
@@ -1145,46 +1464,66 @@
   }
  },
  "fusion.slam": {
-  "help": "{lidar (a LiDAR on an object), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s), rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, scans, map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids",
+  "help": "{lidar (a LiDAR on an object), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s), duration_s=10, rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, scans, map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids",
   "params": {
+   "additionalProperties": false,
    "properties": {
     "beams": {
-     "default": "90",
+     "default": 90,
      "description": "beams=90",
      "type": "number"
     },
     "drive": {
+     "additionalProperties": false,
      "description": "drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s)",
+     "properties": {
+      "path": {
+       "description": "path: [[x, y], …]",
+       "type": "array"
+      },
+      "speed": {
+       "default": 0.3,
+       "description": "speed=0.3",
+       "type": "number"
+      }
+     },
      "type": "object"
     },
+    "duration_s": {
+     "default": 10,
+     "description": "duration_s=10",
+     "type": "number"
+    },
     "extent_m": {
-     "default": "12",
+     "default": 12,
      "description": "extent_m=12",
      "type": "number"
     },
     "lidar": {
-     "description": "lidar (a LiDAR on an object)"
+     "description": "lidar (a LiDAR on an object)",
+     "type": "string"
     },
     "odom_noise": {
-     "default": "0.02",
+     "default": 0.02,
      "description": "odom_noise=0.02",
      "type": "number"
     },
     "particles": {
-     "default": "30",
+     "default": 30,
      "description": "particles=30",
      "type": "number"
     },
     "path": {
-     "description": "path? (.pgm)"
+     "description": "path? (.pgm)",
+     "type": "string"
     },
     "rate_hz": {
-     "default": "10",
+     "default": 10,
      "description": "rate_hz=10",
      "type": "number"
     },
     "resolution_m": {
-     "default": "0.05",
+     "default": 0.05,
      "description": "resolution_m=0.05",
      "type": "number"
     }
@@ -1201,7 +1540,8 @@
    "additionalProperties": false,
    "properties": {
     "id": {
-     "description": "id?"
+     "description": "id?",
+     "type": "string"
     }
    },
    "type": "object"
@@ -1210,16 +1550,19 @@
  "gamepad.set": {
   "help": "{id?, throttle? (R2, 0…1), brake? (L2, 0…1), left? [x, y], right? [x, y] (−1…1, left and up −1), buttons? [held: cross, circle, square, triangle, l1, r1, l2, r2, l3, r3, dpad_up … dpad_right, ps, create, options, touchpad; a, b, x, y, home, select, start too], release?: true (all let go first), power?, pairing?: true} → gamepad.get — held as a hand holds it until the next call: what is not given stays",
   "params": {
+   "additionalProperties": false,
    "properties": {
     "brake": {
-     "description": "brake? (L2, 0…1)"
+     "description": "brake? (L2, 0…1)",
+     "type": "number"
     },
     "buttons": {
      "description": "buttons? [held: cross, circle, square, triangle, l1, r1, l2, r2, l3, r3, dpad_up … dpad_right, ps, create, options, touchpad; a, b, x, y, home, select, start too]",
      "type": "array"
     },
     "id": {
-     "description": "id?"
+     "description": "id?",
+     "type": "string"
     },
     "left": {
      "description": "left? [x, y]",
@@ -1230,17 +1573,20 @@
      "type": "boolean"
     },
     "power": {
-     "description": "power?"
+     "description": "power?",
+     "type": "boolean"
     },
     "release": {
-     "description": "release?: true (all let go first)"
+     "description": "release?: true (all let go first)",
+     "type": "boolean"
     },
     "right": {
      "description": "right? [x, y] (−1…1, left and up −1)",
      "type": "array"
     },
     "throttle": {
-     "description": "throttle? (R2, 0…1)"
+     "description": "throttle? (R2, 0…1)",
+     "type": "number"
     }
    },
    "type": "object"
@@ -1252,10 +1598,12 @@
    "additionalProperties": false,
    "properties": {
     "a": {
-     "description": "a"
+     "description": "a",
+     "type": "string"
     },
     "b": {
-     "description": "b"
+     "description": "b",
+     "type": "string"
     }
    },
    "required": [
@@ -1271,7 +1619,8 @@
    "additionalProperties": false,
    "properties": {
     "object": {
-     "description": "object"
+     "description": "object",
+     "type": "string"
     }
    },
    "required": [
@@ -1286,13 +1635,15 @@
    "additionalProperties": false,
    "properties": {
     "a": {
-     "description": "a?"
+     "description": "a?",
+     "type": "string"
     },
     "b": {
-     "description": "b?"
+     "description": "b?",
+     "type": "string"
     },
     "min_depth_m": {
-     "default": "0.0001",
+     "default": 0.0001,
      "description": "min_depth_m=0.0001",
      "type": "number"
     }
@@ -1314,10 +1665,11 @@
      "type": "array"
     },
     "ignore": {
-     "description": "ignore?"
+     "description": "ignore?",
+     "type": "string"
     },
     "max_m": {
-     "default": "10",
+     "default": 10,
      "description": "max_m=10",
      "type": "number"
     }
@@ -1335,31 +1687,34 @@
    "additionalProperties": false,
    "properties": {
     "baud": {
-     "default": "115200",
+     "default": 115200,
      "description": "baud=115200",
      "type": "number"
     },
     "board": {
-     "description": "board"
+     "description": "board",
+     "type": "string"
     },
     "port": {
-     "description": "port? (COM5, /dev/ttyACM0)"
+     "description": "port? (COM5, /dev/ttyACM0)",
+     "type": "string"
     },
     "realtime": {
-     "default": "true",
+     "default": true,
      "description": "realtime=true",
      "type": "boolean"
     },
     "slow_ms": {
-     "default": "50",
+     "default": 50,
      "description": "slow_ms=50",
      "type": "number"
     },
     "tcp": {
-     "description": "tcp? (host:port)"
+     "description": "tcp? (host:port)",
+     "type": "string"
     },
     "wait_hello": {
-     "default": "true",
+     "default": true,
      "description": "wait_hello=true",
      "type": "boolean"
     }
@@ -1376,7 +1731,8 @@
    "additionalProperties": false,
    "properties": {
     "board": {
-     "description": "board?"
+     "description": "board?",
+     "type": "string"
     }
    },
    "type": "object"
@@ -1396,29 +1752,52 @@
    "additionalProperties": false,
    "properties": {
     "board": {
-     "description": "board?"
+     "description": "board?",
+     "type": "string"
     }
    },
    "type": "object"
   }
  },
  "material.calibrate": {
-  "help": "{test: tensile|heating|damping, data: {path, x, y} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
+  "help": "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
   "params": {
    "additionalProperties": false,
    "properties": {
     "area_m2": {
-     "description": "area_m2?"
+     "description": "area_m2?",
+     "type": "number"
     },
     "data": {
-     "description": "data: {path, x, y} (tensile: strain, stress; heating: time, temperature; damping: time, displacement)",
+     "additionalProperties": false,
+     "description": "data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement)",
+     "properties": {
+      "format": {
+       "description": "format?",
+       "type": "string"
+      },
+      "path": {
+       "description": "path",
+       "type": "string"
+      },
+      "x": {
+       "description": "x: name",
+       "type": "string"
+      },
+      "y": {
+       "description": "y: name",
+       "type": "string"
+      }
+     },
      "type": "object"
     },
     "mass_kg": {
-     "description": "mass_kg?"
+     "description": "mass_kg?",
+     "type": "number"
     },
     "specific_heat": {
-     "description": "specific_heat?"
+     "description": "specific_heat?",
+     "type": "number"
     },
     "stress_unit": {
      "description": "stress_unit?: MPa",
@@ -1451,38 +1830,40 @@
    "additionalProperties": false,
    "properties": {
     "host": {
-     "description": "host"
+     "description": "host",
+     "type": "string"
     },
     "inputs": {
-     "default": "coil:16 (coil|hr:offset)",
+     "default": "coil:16",
      "description": "inputs=coil:16 (coil|hr:offset)",
      "type": "string"
     },
     "outputs": {
-     "default": "coil:0 (coil|di|hr|ir:offset)",
+     "default": "coil:0",
      "description": "outputs=coil:0 (coil|di|hr|ir:offset)",
      "type": "string"
     },
     "period_ms": {
-     "default": "20",
+     "default": 20,
      "description": "period_ms=20",
      "type": "number"
     },
     "plc": {
-     "description": "plc"
+     "description": "plc",
+     "type": "string"
     },
     "port": {
-     "default": "502",
+     "default": 502,
      "description": "port=502",
      "type": "number"
     },
     "timeout_ms": {
-     "default": "1000",
+     "default": 1000,
      "description": "timeout_ms=1000",
      "type": "number"
     },
     "unit": {
-     "default": "1",
+     "default": 1,
      "description": "unit=1",
      "type": "number"
     }
@@ -1500,7 +1881,8 @@
    "additionalProperties": false,
    "properties": {
     "plc": {
-     "description": "plc"
+     "description": "plc",
+     "type": "string"
     }
    },
    "required": [
@@ -1515,7 +1897,8 @@
    "additionalProperties": false,
    "properties": {
     "plc": {
-     "description": "plc"
+     "description": "plc",
+     "type": "string"
     }
    },
    "required": [
@@ -1525,12 +1908,13 @@
   }
  },
  "model.edit": {
-  "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — hep ya da hiç",
+  "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — all or nothing",
   "params": {
    "additionalProperties": false,
    "properties": {
     "dry_run": {
-     "description": "dry_run?"
+     "description": "dry_run?",
+     "type": "boolean"
     },
     "ops": {
      "description": "ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}]",
@@ -1544,7 +1928,7 @@
   }
  },
  "model.export": {
-  "help": "{path, objects?[]} → {path, triangles, faces?, solids?} — ağ (.stl, .obj, .ply) ya da katı (.step, .stp) olarak dışa aktarır; mm",
+  "help": "{path, objects?[]} → {path, triangles, faces?, solids?} — exports it as a mesh (.stl, .obj, .ply) or a solid (.step, .stp); mm",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1553,7 +1937,8 @@
      "type": "array"
     },
     "path": {
-     "description": "path"
+     "description": "path",
+     "type": "string"
     }
    },
    "required": [
@@ -1571,7 +1956,7 @@
   }
  },
  "pcb.drc": {
-  "help": "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — kartın tasarım kuralı denetimi",
+  "help": "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -1579,12 +1964,13 @@
   }
  },
  "pcb.gerber": {
-  "help": "{path} → {path, files[]} — Gerber, delik ve dizgi dosyalarını .zip olarak yazar",
+  "help": "{path} → {path, files[]} — writes the Gerber, drill and placement files as a .zip",
   "params": {
    "additionalProperties": false,
    "properties": {
     "path": {
-     "description": "path"
+     "description": "path",
+     "type": "string"
     }
    },
    "required": [
@@ -1594,40 +1980,44 @@
   }
  },
  "pcb.layout": {
-  "help": "{width?, height?, layers?, place?=true} → pcb.get — kartı şemayla eşitler, yeni parçaları yerleştirir",
+  "help": "{width? mm, height? mm, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts",
   "params": {
    "additionalProperties": false,
    "properties": {
     "height": {
-     "description": "height?"
+     "description": "height? mm",
+     "type": "number"
     },
     "layers": {
-     "description": "layers?"
+     "description": "layers?",
+     "type": "integer"
     },
     "place": {
-     "default": "true",
+     "default": true,
      "description": "place?=true",
      "type": "boolean"
     },
     "width": {
-     "description": "width?"
+     "description": "width? mm",
+     "type": "number"
     }
    },
    "type": "object"
   }
  },
  "project.map": {
-  "help": "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — klasördeki belgeler; hangi dünya hangi projeyi robot ya da kart olarak kullanıyor ve güncel mi",
+  "help": "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — the folder's documents; which world uses which project as a robot or a board, and whether it is up to date",
   "params": {
    "additionalProperties": false,
    "properties": {
     "depth": {
-     "default": "3",
+     "default": 3,
      "description": "depth=3",
-     "type": "number"
+     "type": "integer"
     },
     "folder": {
-     "description": "folder"
+     "description": "folder",
+     "type": "string"
     }
    },
    "required": [
@@ -1642,12 +2032,13 @@
    "additionalProperties": false,
    "properties": {
     "depth": {
-     "default": "3",
+     "default": 3,
      "description": "depth=3",
-     "type": "number"
+     "type": "integer"
     },
     "path": {
-     "description": "path (a .rwproj, .rwworld, .rwpart, model file or a folder)"
+     "description": "path (a .rwproj, .rwworld, .rwpart, model file or a folder)",
+     "type": "string"
     }
    },
    "required": [
@@ -1657,44 +2048,129 @@
   }
  },
  "render.pick": {
-  "help": "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time?, overlay?} → {hit, object, name, class, point, normal, distance, value?} — what a picture's pixel sees: the live world, or the last analysis' replay at time",
+  "help": "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, overlay?: stress|safety_factor|displacement|fatigue|temperature|speed|velocity|strain|principal_stress|mode_shape|heat_flux|pressure, range_max?} → {hit, object, name, class, point, normal, distance, ray, value?, unit?} — what a picture's pixel sees: the live world, or the last analysis' replay at time",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "event": {
+     "additionalProperties": false,
+     "description": "event: {code?, source?, index=0, offset_s?}",
+     "properties": {
+      "code": {
+       "description": "code?",
+       "type": "string"
+      },
+      "index": {
+       "default": 0,
+       "description": "index=0",
+       "type": "integer"
+      },
+      "offset_s": {
+       "description": "offset_s?",
+       "type": "number"
+      },
+      "source": {
+       "description": "source?",
+       "type": "string"
+      }
+     },
+     "type": "object",
+     "x-instead-of": [
+      "time",
+      "peak"
+     ]
+    },
     "eye": {
      "description": "eye[x,y,z]",
      "type": "array"
     },
     "fov_deg": {
-     "default": "60",
+     "default": 60,
      "description": "fov_deg=60",
      "type": "number"
     },
     "height": {
-     "default": "240",
+     "default": 240,
      "description": "height=240",
+     "type": "integer"
+    },
+    "offset_s": {
+     "description": "offset_s?",
      "type": "number"
     },
     "overlay": {
-     "description": "overlay?"
+     "description": "overlay?: stress",
+     "enum": [
+      "stress",
+      "safety_factor",
+      "displacement",
+      "fatigue",
+      "temperature",
+      "speed",
+      "velocity",
+      "strain",
+      "principal_stress",
+      "mode_shape",
+      "heat_flux",
+      "pressure"
+     ],
+     "type": "string"
+    },
+    "peak": {
+     "additionalProperties": false,
+     "description": "peak: {channel, of: max|min, offset_s?}",
+     "properties": {
+      "channel": {
+       "description": "channel",
+       "type": "string"
+      },
+      "of": {
+       "description": "of: max",
+       "enum": [
+        "max",
+        "min"
+       ],
+       "type": "string"
+      },
+      "offset_s": {
+       "description": "offset_s?",
+       "type": "number"
+      }
+     },
+     "type": "object",
+     "x-instead-of": [
+      "time",
+      "event"
+     ]
+    },
+    "range_max": {
+     "description": "range_max?",
+     "type": "number"
     },
     "target": {
      "description": "target[x,y,z]",
      "type": "array"
     },
     "time": {
-     "description": "time?"
+     "description": "time?",
+     "type": "number",
+     "x-instead-of": [
+      "event",
+      "peak"
+     ]
     },
     "width": {
-     "default": "320",
+     "default": 320,
      "description": "width=320",
-     "type": "number"
+     "type": "integer"
     },
     "x": {
-     "description": "x"
+     "description": "x",
+     "type": "number"
     },
     "y": {
-     "description": "y"
+     "description": "y",
+     "type": "number"
     }
    },
    "required": [
@@ -1712,14 +2188,16 @@
    "additionalProperties": false,
    "properties": {
     "path": {
-     "description": "path (.html | .md | .pdf | .json)"
+     "description": "path (.html | .md | .pdf | .json)",
+     "type": "string"
     },
     "plots": {
      "description": "plots?: [channel]",
      "type": "array"
     },
     "purpose": {
-     "description": "purpose?"
+     "description": "purpose?",
+     "type": "string"
     },
     "sections": {
      "description": "sections?: [purpose, project, boundary, models, picture, measurements, plots, faults, reliability, theory] = all",
@@ -1747,7 +2225,7 @@
      "type": "string"
     },
     "duration_s": {
-     "default": "1",
+     "default": 1,
      "description": "duration_s=1",
      "type": "number"
     },
@@ -1756,10 +2234,11 @@
      "type": "array"
     },
     "path": {
-     "description": "path? (.csv)"
+     "description": "path? (.csv)",
+     "type": "string"
     },
     "rate_hz": {
-     "default": "100",
+     "default": 100,
      "description": "rate_hz=100",
      "type": "number"
     },
@@ -1777,25 +2256,28 @@
    "additionalProperties": false,
    "properties": {
     "reset": {
-     "description": "reset?"
+     "description": "reset?",
+     "type": "boolean"
     }
    },
    "type": "object"
   }
  },
  "sim.checkpoint_diff": {
-  "help": "{a, b, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value",
+  "help": "{a: name, b: name, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value",
   "params": {
    "additionalProperties": false,
    "properties": {
     "a": {
-     "description": "a"
+     "description": "a: name",
+     "type": "string"
     },
     "b": {
-     "description": "b"
+     "description": "b: name",
+     "type": "string"
     },
     "tolerance": {
-     "default": "0",
+     "default": 0,
      "description": "tolerance?=0",
      "type": "number"
     }
@@ -1825,7 +2307,7 @@
      "type": "boolean"
     },
     "max_lag_ms": {
-     "default": "50",
+     "default": 50,
      "description": "max_lag_ms=50",
      "type": "number"
     }
@@ -1834,22 +2316,52 @@
   }
  },
  "sim.run_until": {
-  "help": "{until: {expr} | {event: {code, source?}} | {any: [...]} | {all: [...]}, timeout_s=10, check_every_s=0.01} → {met, reason: condition|event|timeout, time, values{}, event?} — runs until the condition holds (an expression of x, y, z, vx, vy, vz, speed, w, temperature of objects by id, and t), an event comes, or the time is up",
+  "help": "{until: {expr} | {event: {code, source?}} | {any: [...]} | {all: [...]}, timeout_s=10, check_every_s=0.01} → {met, reason: condition|event|timeout, time, values{}, event?, took_s} — runs until the condition holds (an expression of x, y, z, vx, vy, vz, speed, w, temperature of objects by id, and t), an event comes, or the time is up",
   "params": {
    "additionalProperties": false,
    "properties": {
     "check_every_s": {
-     "default": "0.01",
+     "default": 0.01,
      "description": "check_every_s=0.01",
      "type": "number"
     },
     "timeout_s": {
-     "default": "10",
+     "default": 10,
      "description": "timeout_s=10",
      "type": "number"
     },
     "until": {
+     "additionalProperties": false,
      "description": "until: {expr}",
+     "properties": {
+      "all": {
+       "description": "all: [...]",
+       "type": "array"
+      },
+      "any": {
+       "description": "any: [...]",
+       "type": "array"
+      },
+      "event": {
+       "additionalProperties": false,
+       "description": "event: {code, source?}",
+       "properties": {
+        "code": {
+         "description": "code",
+         "type": "string"
+        },
+        "source": {
+         "description": "source?",
+         "type": "string"
+        }
+       },
+       "type": "object"
+      },
+      "expr": {
+       "description": "expr",
+       "type": "string"
+      }
+     },
      "type": "object"
     }
    },
@@ -1868,30 +2380,35 @@
   }
  },
  "task.open": {
-  "help": "{path | task, world?, example?, seed?} → {name, world, dt, max_episode_steps, values[], reward, success, failure} — loads a task file's world and follows its episodes: each sim.step a step, world.reset the next episode",
+  "help": "{path | task: {…}, world?, example?, seed?} → {name, world, dt, max_episode_steps, values[], reward, success, failure} — loads a task file's world and follows its episodes: each sim.step a step, world.reset the next episode",
   "params": {
    "additionalProperties": false,
    "properties": {
     "example": {
-     "description": "example?"
+     "description": "example?",
+     "type": "string"
     },
     "path": {
      "description": "path",
+     "type": "string",
      "x-instead-of": [
       "task"
      ]
     },
     "seed": {
-     "description": "seed?"
+     "description": "seed?",
+     "type": "integer"
     },
     "task": {
-     "description": "task",
+     "description": "task: {…}",
+     "type": "object",
      "x-instead-of": [
       "path"
      ]
     },
     "world": {
-     "description": "world?"
+     "description": "world?",
+     "type": "string"
     }
    },
    "type": "object"
@@ -1906,7 +2423,7 @@
   }
  },
  "twin.shadow": {
-  "help": "{object (the robot, or one of its parts), url? (rosbridge, ws://host:9090; without it the messages come by twin.feed), joints_topic=/joint_states, pose_topic? (PoseStamped, or Odometry when the name has odom), threshold_rad=0.05, threshold_m=0.05} → twin.status — the real robot's joint states and base pose pose a see-through copy of the world's robot (no physics, it touches nothing); render.frame draws it with shadow: true; a parting past the thresholds is the event twin_diverged, twin_back when they meet again (errors: connect_failed, not_found)",
+  "help": "{object (the robot, or one of its parts), url? (rosbridge, ws://host:9090; without it the messages come by twin.feed), timeout_s=10 (the connection's), joints_topic=/joint_states, pose_topic? (PoseStamped, or Odometry when the name has odom), threshold_rad=0.05, threshold_m=0.05} → twin.status — the real robot's joint states and base pose pose a see-through copy of the world's robot (no physics, it touches nothing); render.frame draws it with shadow: true; a parting past the thresholds is the event twin_diverged, twin_back when they meet again (errors: connect_failed, not_found)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1916,23 +2433,31 @@
      "type": "string"
     },
     "object": {
-     "description": "object (the robot, or one of its parts)"
+     "description": "object (the robot, or one of its parts)",
+     "type": "string"
     },
     "pose_topic": {
-     "description": "pose_topic? (PoseStamped, or Odometry when the name has odom)"
+     "description": "pose_topic? (PoseStamped, or Odometry when the name has odom)",
+     "type": "string"
     },
     "threshold_m": {
-     "default": "0.05",
+     "default": 0.05,
      "description": "threshold_m=0.05",
      "type": "number"
     },
     "threshold_rad": {
-     "default": "0.05",
+     "default": 0.05,
      "description": "threshold_rad=0.05",
      "type": "number"
     },
+    "timeout_s": {
+     "default": 10,
+     "description": "timeout_s=10 (the connection's)",
+     "type": "number"
+    },
     "url": {
-     "description": "url? (rosbridge, ws://host:9090; without it the messages come by twin.feed)"
+     "description": "url? (rosbridge, ws://host:9090; without it the messages come by twin.feed)",
+     "type": "string"
     }
    },
    "required": [
@@ -1952,15 +2477,19 @@
  "validation.list": {
   "help": "{subject?: the ids' first part (mech, fem, heat, cfd …), search?, id?} → [{id, subject, section, quantity, theory, simulation, error, relative, tolerance, deviation_pct}] — what the engine's methods were checked against (the validation page)",
   "params": {
+   "additionalProperties": false,
    "properties": {
     "id": {
-     "description": "id?"
+     "description": "id?",
+     "type": "string"
     },
     "search": {
-     "description": "search?"
+     "description": "search?",
+     "type": "string"
     },
     "subject": {
-     "description": "subject?: the ids' first part (mech, fem, heat, cfd …)"
+     "description": "subject?: the ids' first part (mech, fem, heat, cfd …)",
+     "type": "string"
     }
    },
    "type": "object"
@@ -1972,37 +2501,41 @@
    "additionalProperties": false,
    "properties": {
     "firmware": {
-     "default": "false",
+     "default": false,
      "description": "firmware=false",
      "type": "boolean"
     },
     "fmi_version": {
-     "default": "2",
+     "default": 2,
      "description": "fmi_version=2",
      "enum": [
-      "3"
+      2,
+      3
      ],
-     "type": "number"
+     "type": "integer"
     },
     "inputs": {
      "description": "inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN)",
      "type": "array"
     },
     "name": {
-     "description": "name?"
+     "description": "name?",
+     "type": "string"
     },
     "outputs": {
      "description": "outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time)",
      "type": "array"
     },
     "path": {
-     "description": "path (.fmu)"
+     "description": "path (.fmu)",
+     "type": "string"
     },
     "runtime": {
-     "description": "runtime? (robotwin_fmu.dll, .so on Linux)"
+     "description": "runtime? (robotwin_fmu.dll, .so on Linux)",
+     "type": "string"
     },
     "step_s": {
-     "default": "0.01",
+     "default": 0.01,
      "description": "step_s=0.01",
      "type": "number"
     }
@@ -2021,7 +2554,7 @@
    "additionalProperties": false,
    "properties": {
     "contacts": {
-     "default": "true",
+     "default": true,
      "description": "contacts=true",
      "type": "boolean"
     }
@@ -2046,12 +2579,13 @@
   }
  },
  "world.save": {
-  "help": "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)",
+  "help": "{path} → path — saves the loaded world as a .rwworld (the app opens it)",
   "params": {
    "additionalProperties": false,
    "properties": {
     "path": {
-     "description": "path"
+     "description": "path",
+     "type": "string"
     }
    },
    "required": [
@@ -2074,7 +2608,8 @@
    "additionalProperties": false,
    "properties": {
     "id": {
-     "description": "id"
+     "description": "id",
+     "type": "string"
     }
    },
    "required": [

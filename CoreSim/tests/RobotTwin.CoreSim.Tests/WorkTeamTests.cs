@@ -53,12 +53,16 @@ namespace RobotTwin.CoreSim.Tests
         public void APassAskedForInsideAPassIsRefusedSoTheCallerCanDoItAnotherWay()
         {
             if (WorkTeam.Shared.Workers == 0) return;
-            int refused = 0;
+            // (by calls, not 8 of them: a worker late from another pass takes a piece of that pass's size)
+            int refused = 0, calls = 0, items = 0;
             RunOrQueue(64, 8, (from, to) =>
             {
+                Interlocked.Increment(ref calls);
+                Interlocked.Add(ref items, to - from);
                 if (!WorkTeam.Shared.TryRun(4, 1, (a, b) => { })) Interlocked.Increment(ref refused);
             });
-            Assert.Equal(8, refused);
+            Assert.Equal(64, items);
+            Assert.Equal(calls, refused);
         }
 
         [Fact]
@@ -86,14 +90,17 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(200 * 500, b);
             Assert.Equal(400, onTeam);
             // a job asked for inside a pass cannot wait for the team it is part of: refused at once, done by the caller
-            int nested = 0, done = 0;
+            int nested = 0, done = 0, calls = 0, items = 0;
             WorkTeam.Shared.RunOrWait(64, 8, (from, to) =>
             {
+                Interlocked.Increment(ref calls);
+                Interlocked.Add(ref items, to - from);
                 if (!WorkTeam.Shared.RunOrWait(4, 1, (x, y) => { })) Interlocked.Increment(ref nested);
                 WorkTeam.For(4, 1, i => Interlocked.Increment(ref done));
             });
-            Assert.Equal(8, nested);
-            Assert.Equal(32, done);
+            Assert.Equal(64, items);
+            Assert.Equal(calls, nested);
+            Assert.Equal(4 * calls, done);
         }
     }
 }

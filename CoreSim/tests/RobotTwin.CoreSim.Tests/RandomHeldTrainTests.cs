@@ -486,7 +486,7 @@ namespace RobotTwin.CoreSim.Tests
         /// so the train is held. Its weighed load is rounding (1e-26 N·m) and its share of what holds it a millionth of nothing:
         /// it was taken and let go every wait.
         /// </summary>
-        [Fact(Skip = "[tutulan-takim] open: a joint with nothing holding it inside its play is given no slack")]
+        [Fact]
         public void AFreeWheelInsideItsPlayIsHeldWithTheTrain()
         {
             var s = new PhysicsScene { Gravity = Vec3.Zero, GroundEnabled = false, AirDensity = 0 };

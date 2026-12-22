@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -130,6 +134,64 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"fell {fell * 1000:F2} mm in 0.1 s (free fall 49.05); held again it moved {(z1 - lid.Position.Z) * 1e6:F3} µm, speed {lid.Velocity.Length:E1} m/s");
             Assert.InRange(fell, 0.045, 0.052);
             Assert.True(lid.Velocity.Length < 1e-9, "it stands again");
+        }
+
+        /// <summary>
+        /// A drive on a part of 20 g fixed to what cannot move, holding 170 g with 10 N on it. On a soft joint the light part between
+        /// the two sent the scene off to no number within a few hundred steps; it stands with what it is fixed to, as it is unless asked otherwise.
+        /// </summary>
+        [Fact]
+        public void ADriveOnALightPartFixedToWhatStandsHoldsItsLoad()
+        {
+            var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0, Gravity = Vec3.Zero };
+            var block = s.AddBody(SceneBody.Box("block", new Vec3(0.05, 0.05, 0.05), 1, new Vec3(-0.025, 0, 0)));
+            block.IsStatic = true;
+            var root = s.AddBody(SceneBody.Box("root", new Vec3(0.02, 0.01, 0.012), 0.02, new Vec3(0.01, 0, 0)));
+            var tip = s.AddBody(SceneBody.Box("tip", new Vec3(0.18, 0.01, 0.012), 0.17, new Vec3(0.11, 0, 0)));
+            foreach (var b in new[] { root, tip }) b.Collides = false;
+            var weld = s.AddJoint(JointKind.Fixed, block, root, Vec3.Zero, Vec3.UnitY, "J1");
+            weld.Weld = true;
+            var hinge = s.AddJoint(JointKind.Hinge, root, tip, new Vec3(0.02, 0, 0), Vec3.UnitY, "drive");
+            hinge.Drive = JointDrive.Position;
+            hinge.Stiffness = 5000;
+            hinge.Damping = 50;
+            for (int i = 0; i < 400; i++)
+            {
+                tip.Force = new Vec3(0, 0, -10);
+                s.Step(1e-3);
+            }
+
+            _out.WriteLine($"weld {weld.ReactionForce.Z:F4} N, {weld.ReactionTorque.Y:F4} N·m; the drive's part at {tip.Position.Z * 1e6:F1} µm");
+            Assert.Equal(10, weld.ReactionForce.Z, 3);
+            Assert.Equal(10 * 0.11, Math.Abs(weld.ReactionTorque.Y), 3);
+            Assert.InRange(-tip.Position.Z, 0, 2 * 0.09 * 10 * 0.09 / 5000);   // the drive's spring gives M/k over its arm
+        }
+
+        /// <summary>A clamped steel bar bends at its root under a load at its tip: what holds the bent bar carries the load and its moment, as before it bent.</summary>
+        [Fact]
+        public void WhatHoldsABentBarCarriesItsLoad()
+        {
+            const double l = 0.2, b = 0.01, h = 0.012;
+            var w = new WorldDocument();
+            w.Environment.Gravity = 0;
+            w.Environment.AmbientC = 20;
+            w.Environment.Fracture = true;
+            w.Sdk.Aero.Drag = false;
+            var block = w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { X = -0.025, Z = 0.975 }, "ÇELİK");
+            block.IsStatic = true;
+            var bar = w.AddBody("box", l, b, h, new WorldPose { X = l / 2, Z = 1 - h / 2 }, "ÇELİK");
+            w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = bar.Id, ObjectB = block.Id, AnchorX = 0, AnchorZ = 1 });
+            double force = 1.65 * StructuralMaterial.For("ÇELİK").Yield * b * h * h / 6 / l;
+            w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = bar.Id, Kind = TimedLoadKind.Force, Z = -force, Start = 0, Duration = 2, Rise = 0.8, At = new[] { l / 2, 0, h } } };
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf, null);
+            while (p.Scene.Time < 1.2) p.Advance(p.Step, null);
+
+            var bend = Assert.Single(p.Bends);
+            var held = p.Scene.Joints.Single(j => j.Kind == JointKind.Fixed && (ReferenceEquals(j.ChildBody, bend.Near) || ReferenceEquals(j.ParentBody, bend.Near)) && (j.ParentBody is not { IsStatic: false } || j.ChildBody.IsStatic));
+            double arm = l * Math.Cos(Math.Abs(bend.Angle));
+            _out.WriteLine($"bent {bend.Angle * 180 / Math.PI:F1}°: {held.ReactionForce.Z:F1} N of {force:F1}, {held.ReactionTorque.Y:F1} N·m of {force * arm:F1}");
+            Assert.InRange(Math.Abs(held.ReactionForce.Z) / force, 0.999, 1.001);
+            Assert.InRange(Math.Abs(held.ReactionTorque.Y) / (force * arm), 0.97, 1.03);
         }
     }
 }

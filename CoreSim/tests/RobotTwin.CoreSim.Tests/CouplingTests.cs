@@ -109,6 +109,63 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(stretch, 0.05 * 0.97, 0.05 * 1.03);   // 0.1 N·m / 2 N·m/rad
         }
 
+        /// <summary>
+        /// [bag-defteri] Two free pulleys on a belt that stretches, one turned at 5 rad/s: they swing against each other through the belt, whose
+        /// own damping (5 % of critical) takes the swing's energy off. What the belt holds and the heat it made close the books at every step, and
+        /// once they turn together the heat is ½·(I₁I₂/(I₁+I₂))·ω².
+        /// </summary>
+        [Theory]
+        [InlineData(1e-3)]
+        [InlineData(2.5e-4)]
+        public void AStretchingBeltsBooksClose(double dt)
+        {
+            var (scene, drive, driven) = TwoShafts();
+            (scene.Gravity, scene.AirDensity) = (Vec3.Zero, 0);
+            drive.Drive = JointDrive.None;
+            foreach (var b in scene.Bodies) (b.LinearDrag, b.AngularDrag, b.LinearDamping, b.AngularDamping) = (0, 0, 0, 0);
+            var belt = scene.AddCoupling(drive, driven, 1);
+            belt.Stiffness = 2;
+            drive.ChildBody.AngularVelocity = Vec3.UnitZ * 5;
+            double i1 = drive.ChildBody.Inertia.Z, i2 = driven.ChildBody.Inertia.Z, e0 = scene.KineticEnergy(), heat = 0, off = 0, most = 0;
+            for (double t = 0; t < 1.0; t += dt)
+            {
+                scene.Step(dt);
+                heat += belt.TakeWork().Heat;
+                most = Math.Max(most, belt.StretchEnergy);
+                off = Math.Max(off, Math.Abs(scene.KineticEnergy() + belt.StretchEnergy + heat - e0));
+            }
+
+            double swing = 0.5 * i1 * i2 / (i1 + i2) * 25;
+            _out.WriteLine($"{dt * 1e3} ms: {e0:E3} J, the belt held up to {most:E2}, made {heat / swing:F4} of the swing's {swing:E3} J heat; the books at most {off / e0:E1} off");
+            Assert.InRange(off / e0, 0, 1e-9);
+            Assert.InRange(heat / swing, 0.999, 1.001);
+        }
+
+        /// <summary>[bag-defteri] A gear that crosses its play and meets the other: what the two lose as their teeth meet is booked, ½·(I₁I₂/(I₁+I₂))·ω².</summary>
+        [Fact]
+        public void TeethMeetingAcrossTheirPlayAreBooked()
+        {
+            var (scene, drive, driven) = TwoShafts();
+            (scene.Gravity, scene.AirDensity) = (Vec3.Zero, 0);
+            drive.Drive = JointDrive.None;
+            foreach (var b in scene.Bodies) (b.LinearDrag, b.AngularDrag, b.LinearDamping, b.AngularDamping) = (0, 0, 0, 0);
+            var gear = scene.AddCoupling(drive, driven, 1);
+            gear.Backlash = 0.04;
+            drive.ChildBody.AngularVelocity = Vec3.UnitZ * 5;
+            double i1 = drive.ChildBody.Inertia.Z, i2 = driven.ChildBody.Inertia.Z, e0 = scene.KineticEnergy(), heat = 0, off = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                scene.Step(1e-3);
+                heat += gear.TakeWork().Heat;
+                off = Math.Max(off, Math.Abs(scene.KineticEnergy() + heat - e0));
+            }
+
+            double blow = 0.5 * i1 * i2 / (i1 + i2) * 25;
+            _out.WriteLine($"teeth met at 5 rad/s: {heat / blow:F4} of {blow:E3} J; the books at most {off / e0:E1} off; {drive.Speed:F3} and {driven.Speed:F3} rad/s after");
+            Assert.InRange(off / e0, 0, 1e-9);
+            Assert.InRange(heat / blow, 0.99, 1.01);
+        }
+
         /// <summary>A vertical axis on a lead screw with the motor off: the carriage's weight tries to turn the screw back.</summary>
         private static (double Drop, double Spin) HangOnAScrew(double efficiency)
         {

@@ -19,7 +19,7 @@ emülatör gerçek yonga için derlenmiş `.elf`'i değiştirmeden açar (`firmw
 3. Aynı `.elf`'i emülatörde koşturun:
    - `world.load {path: "<projenin dünyası>"}`
    - `firmware.set {board: "<kart>", path: "<proje>/build/<ad>.elf"}`
-   - `sim.step {seconds: 10}`, sonra `serial.read` ile aynı `T,…` satırlarını alın (`emulator.log`).
+   - `sim.step {duration: 10}`, sonra `serial.read` ile aynı `T,…` satırlarını alın (`emulator.log`).
 4. Hızlı modda da koşturun (kartın çalışma modu *Hızlı simülasyon*): Arduino çizimi kaynaktan derlenir.
 5. Her mod için bir duvar saati ölçümü: `sim.profile` ile simülasyon saniyesi başına geçen gerçek süre.
 

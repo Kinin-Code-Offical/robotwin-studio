@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[topoloji] analysis.topology: SIMP minimum-compliance layout of a rectangle or a box (Analysis/Fem/Topology.cs, Topology3D.cs).</summary>
         private void AddTopologyMethods()
         {
-            Add("analysis.topology", "{nelx=60, nely=20, nelz=1, volume=0.5, penalty=3, radius=2.4, filter: sensitivity|density = sensitivity, preset?: mbb, loads?: [{x, y, z?, fx, fy, fz?}], supports?: [{x, y, z?, fix: x|y|z|xy|xyz…}], max_iterations=500} → {compliance, iterations, volume, densities[] (row by row from the top, nelx a row; with nelz, layer by layer from z 0)} — where material should go in a rectangle of nelx × nely elements, or a box nelz deep, under its loads and supports (nodes counted from the top-left, x along, y down, z deep), at the volume given", p =>
+            Add("analysis.topology", "{nelx=60, nely=20, nelz=1, volume=0.5, penalty=3, radius=2.4, filter: sensitivity|density = sensitivity, preset?: mbb, loads?: [{x: integer, y: integer, z?: integer, fx, fy, fz?}], supports?: [{x: integer, y: integer, z?: integer, fix? (\"xy\": the ways it is held; every way when left out)}], max_iterations=500} → {compliance, iterations, volume, densities[] (row by row from the top, nelx a row; with nelz, layer by layer from z 0)} — where material should go in a rectangle of nelx × nely elements, or a box nelz deep, under its loads and supports (nodes counted from the top-left, x along, y down, z deep), at the volume given", p =>
             {
                 int nelx = J.Int(p, "nelx") ?? 60, nely = J.Int(p, "nely") ?? 20, nelz = J.Int(p, "nelz") ?? 1;
                 if (nelz > 1) return Topology3D(p, nelx, nely, nelz);

@@ -23,6 +23,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[tutulan-takim] While held: the load it carried in its group's tree, and its drive's push, as last weighed.</summary>
         internal double HeldLoad, HeldPush;
 
+        /// <summary>[tutulan-takim] How finely that load is known: the rounding of what its train carries.</summary>
+        internal double HeldNoise;
+
         /// <summary>[tutulan-takim] Parts that cannot move (the ground) push on what hangs beyond it, and what of its load is theirs.</summary>
         internal bool Grounded;
         internal double GroundLoad;
@@ -86,6 +89,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>[tutulan-takim] How near a flank of its play a mesh passes a pull (rad or m), and the share of what holds a joint within which its load is held.</summary>
         private const double HoldTouch = 1e-5, HoldSlack = 1e-6;
+
+        /// <summary>[tutulan-takim] The share of the most a train's joints carry that is rounding in the load of each.</summary>
+        private const double HoldRounding = 1e-12;
 
         /// <summary>[tutulan-takim] The change, as a share, that lets a train standing on the ground go: of what holds it for a joint's load, of its body's load for that.</summary>
         private const double HoldJointChange = 1e-3, HoldBodyChange = 1e-4;
@@ -248,12 +254,15 @@ namespace RobotTwin.CoreSim.Mechanics
                     ok = SameWeldGroup(j.ParentSlot, j.ChildSlot);
                 }
 
+                double force = 0, torque = 0;
                 for (int q = from; q < to && ok; q++)
                 {
                     int v = _hOrder[q];
                     var j = _hJoint[v];
                     if (j.Carried)
                     {
+                        force = Math.Max(force, j.ReactionForce.Length);
+                        torque = Math.Max(torque, j.ReactionTorque.Length);
                         var axis = j.WorldAxis.Normalized();
                         j.HeldLoad = j.Kind == JointKind.Slider ? j.ReactionForce.Dot(axis) : j.ReactionTorque.Dot(axis);
                     }
@@ -272,7 +281,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 bool grounded = false;
-                for (int q = from; q < to; q++) grounded |= _hJoint[_hOrder[q]].Grounded;
+                for (int q = from; q < to; q++)
+                {
+                    // a wheel nothing holds and nothing loads is weighed at the rounding of its train's loads (1e-26 N·m beside
+                    // 2 mN·m): asked to be nothing at all, it had the train let go the step it was taken, for good
+                    var j = _hJoint[_hOrder[q]];
+                    grounded |= j.Grounded;
+                    double arm = (Bodies[j.ChildSlot].Position - j.WorldAnchor).Length + (Bodies[j.ParentSlot].Position - j.WorldAnchor).Length;
+                    j.HeldNoise = HoldRounding * (j.Kind == JointKind.Slider ? force + (arm > 0 ? torque / arm : 0) : torque + force * arm);
+                }
+
                 var first = _hJoint[_hOrder[from]];
                 if (!grounded)
                 {
@@ -310,7 +328,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (push == j.HeldPush) continue;
                 HoldsUpTo(j, out double up, out double down);
                 double need = j.HeldLoad + (j.Grounded ? j.GroundLoad : 0) - push;
-                double slack = HoldSlack * (Math.Abs(push) + (double.IsInfinity(up) ? 0 : up) + (double.IsInfinity(down) ? 0 : down))
+                double slack = HoldSlack * (Math.Abs(push) + (double.IsInfinity(up) ? 0 : up) + (double.IsInfinity(down) ? 0 : down)) + j.HeldNoise
                     + j.DriveSoft * (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill);
                 if (need > up + slack || -need > down + slack) return false;
                 j.HeldPush = push;
@@ -430,7 +448,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 HoldsUpTo(j, out double up, out double down);
                 double push = PushOf(j), need = j.HeldLoad - push;
                 // within a millionth of what holds it; and a damper's push is its speed's: creeping under the speed that counts as still, it stands
-                double slack = HoldSlack * (Math.Abs(push) + (double.IsInfinity(up) ? 0 : up) + (double.IsInfinity(down) ? 0 : down));
+                double slack = HoldSlack * (Math.Abs(push) + (double.IsInfinity(up) ? 0 : up) + (double.IsInfinity(down) ? 0 : down)) + j.HeldNoise;
                 if (push != 0) slack += j.DriveSoft * (j.Kind == JointKind.Slider ? 0.1 * HoldStill : HoldStill);
                 // what the link toward the first joint must give it
                 double lo = need - _hSumHi[v] - up - slack, hi = need - _hSumLo[v] + down + slack;

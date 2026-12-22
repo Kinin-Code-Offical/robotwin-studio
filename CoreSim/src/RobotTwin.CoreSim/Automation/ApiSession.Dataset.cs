@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddDatasetMethods()
         {
-            Add("dataset.generate", "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | view?, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default), format: coco|yolo|numpy|hdf5|parquet|rosbag = coco, grasp_max_m=0.085, predict_s=1, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, objects[], files[]} — labelled pictures of the world for training (the world is not changed)", DatasetGenerate);
+            Add("dataset.generate", "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?: id, view?: name, fov_deg?: number, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default), format: coco|yolo|numpy|hdf5|parquet|rosbag = coco, grasp_max_m=0.085, predict_s=1, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, objects[], files[]} — labelled pictures of the world for training (the world is not changed)", DatasetGenerate);
         }
 
         private JsonNode DatasetGenerate(JsonObject? p)

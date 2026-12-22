@@ -128,14 +128,26 @@ namespace RobotTwin.CoreSim.Mechanics
             (j.FlowTorque, j.FlowSpeed) = (stands, spin);
         }
 
-        /// <summary>What the hinges that hang on a fixed end pass over the substep, put on the joint that fixes it.</summary>
+        /// <summary>
+        /// What the hinges that hang on a fixed end pass over the substep, put on the end and on the joint that fixes it. [duran-kaynak] A weld to
+        /// what cannot move has its load from what is on the parts beyond it: the end's is enough there. Given to that weld as well, it came
+        /// back with its sign turned, and a bent bar's free side was read at half its stress.
+        /// </summary>
         private void PassThrough(double h)
         {
             foreach (var j in Joints)
             {
                 if (j.Holder is not { Broken: false, Enabled: true } holder || j.Through == null || !j.Enabled || j.Broken || JointAsleep(j)) continue;
+                var own = j.SubTorque - j.WorldAxis * (j.FlowTorque * h);
+                if (InWeldGroup(j.Through.Slot))
+                {
+                    j.Through.StepJointImpulse -= j.SubForce;
+                    j.Through.StepJointAngular -= own + (j.WorldAnchor - j.Through.Position).Cross(j.SubForce);
+                    if (IsFixedWeld(holder)) continue;
+                }
+
                 double side = ReferenceEquals(holder.ChildBody, j.Through) ? 1 : -1;
-                var turn = j.SubTorque - j.WorldAxis * (j.FlowTorque * h) + (j.WorldAnchor - holder.WorldAnchor).Cross(j.SubForce);
+                var turn = own + (j.WorldAnchor - holder.WorldAnchor).Cross(j.SubForce);
                 holder.SubForce += j.SubForce * side;
                 holder.SubTorque += turn * side;
             }

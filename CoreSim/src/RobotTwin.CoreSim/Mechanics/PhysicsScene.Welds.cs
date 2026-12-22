@@ -100,12 +100,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// [duran-kaynak] A part fixed for good to one that cannot move stands with it: a lid screwed to a fixed box was
         /// held by a soft joint, and tilted 28 times what it does on the same box left free (2.69 mrad against 0.095 under half a
-        /// kilogram at its edge). Off (the default for now): such a weld is a soft fixed joint, as before. Not yet the default
-        /// because what bends and breaks was written for a clamped part that gives: a clamped steel bar bent by a load shows
-        /// half its beam's stress in its free side (PieceStressTests), and a clamped PLA bar struck at its tip stops at 99 % of
-        /// the stretch it breaks at, where the soft clamp's spring-back took it over (BlowBooksTests).
+        /// kilogram at its edge), and with a light part between it and what it carries it went off to no number at all. Off:
+        /// such a weld is a soft fixed joint.
         /// </summary>
-        public bool AnchorWelds { get; set; }
+        public bool AnchorWelds { get; set; } = true;
         private int[] _solverOf = new int[16];
         private WeldGroup?[] _groupOf = new WeldGroup?[16];
         private int[] _weldUf = new int[16];
@@ -553,6 +551,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (iw.LengthSquared > 0 && !_spinHeld[g.Rep])   // [rotor-girdap] a fast hinged rotor's momentum is turned by its frame
                 {
                     double e0 = w.Dot(iw);
+                    iw += CarriedSpin(g.Rep);   // [rotor-tepki] with its drives' rotors'
                     var jac = I + (Mat3.Skew(w) * I - Mat3.Skew(iw)) * h;
                     w -= jac.Inverse() * (w.Cross(iw) * h);
                     w = RigidBody.KeepSpinEnergy(w, I * w, e0);   // [cf-enerji-defteri] it turns ω and does no work

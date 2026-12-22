@@ -166,7 +166,7 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var b in p.Scene.Bodies) (b.Velocity, b.AngularVelocity) = (Vec3.Zero, Vec3.Zero);
             var coupler = p.Scene.Bodies.First(b => (b.Tag as WorldObject)?.Name == "coupler");
             var pin = p.Scene.Joints[0];
-            (pin.Lower, pin.Upper, pin.HardLimit) = (pin.Angle, pin.Angle, true);
+            (pin.Lower, pin.Upper) = (pin.Angle, pin.Angle);
             var at = coupler.Position;
             for (int i = 0; i < 1000; i++)
             {

@@ -598,6 +598,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 // Bellows: spring-loaded, compresses up to 12 mm when pressed onto a part.
                 j.Lower = -ToolGeometry.VacuumStroke;
                 j.Upper = 0;
+                // [lastik-dayama] shut, its folds lie on each other: 6 mm of 50 Shore A rubber (E about 2.5 MPa) under a 3 mm lip all the way
+                // round; what it loses, a loss factor of 0.3 at the 200 rad/s a few kilograms swing on it
+                j.StopStiffness = 2.5e6 * 2 * Math.PI * tool.CupRadius * 0.003 / 0.006 * tool.Cups;
+                j.StopDamping = 0.3 * j.StopStiffness / 200;
                 j.Drive = JointDrive.Position;
                 j.TargetAngle = 0.002;
                 j.Stiffness = 900 * tool.Cups;

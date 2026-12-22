@@ -184,7 +184,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 l += b.Position.Cross(mv) + frame.Rotate(new Vec3(I.X * w.X, I.Y * w.Y, I.Z * w.Z));
             }
 
-            return (p, l);
+            return (p, l + DriveSpins());   // [rotor-tepki] and what the drives' rotors have of theirs
         }
 
         private void Impulse(MomentumSource s, Vec3 at, Vec3 linear, Vec3 angular)

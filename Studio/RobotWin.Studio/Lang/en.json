@@ -11444,6 +11444,8 @@
   "eklem sürtünmesi": "joint friction",
   "eklem yayı": "joint spring",
   "eklem sınırı": "joint end stop",
+  "kayış esnemesi": "belt stretch",
+  "dişli ve kayış": "gears and belts",
   "eklem kısıtı": "joint hold",
   "yatak (oda)": "bearing (room)",
   "pervane": "propeller",

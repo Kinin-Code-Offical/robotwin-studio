@@ -27,7 +27,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddCircuitMethods()
         {
-            Add("circuit.new", "{title?} → taslak — boş bir devre taslağı; circuit.edit ile kurulur", p =>
+            Add("circuit.new", "{title?} → draft — an empty circuit draft; circuit.edit builds it", p =>
             {
                 var pkg = new ProjectPackage();
                 if (J.Str(p, "title") is { } title && title.Trim().Length > 0) pkg.Schematic.Title = title.Trim();
@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.open", "{path?} → taslak — bir .rwproj'u ya da (path yoksa) yüklü devreyi taslak olarak açar", p =>
+            Add("circuit.open", "{path?} → draft — opens a .rwproj, or the loaded circuit when no path is given, as the draft", p =>
             {
                 ProjectPackage pkg;
                 if (J.Str(p, "path") is { } path)
@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware, …}], dry_run?} → {results[], parts, nets, …} — hep ya da hiç", CircuitEdit);
+            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware, …}], dry_run?} → {results[], parts, nets, …} — all or nothing", CircuitEdit);
             Add("circuit.netlist", "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}", p => DraftJson(Draft));
             // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
             Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>
@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["current"] = J.Arr(sweep.PartCurrent), ["failed"] = sweep.Failed
                 };
             });
-            Add("circuit.run", "{seed?, firmware?, start?: rest|steady, ambient?, max_step?, rel_tol?, damage?, sensors?[]} → describe — taslağı oturumun simülasyonu olarak yükler", p =>
+            Add("circuit.run", "{seed?: integer, firmware?: bool, start?: rest|steady, ambient?: number, max_step?: number, rel_tol?: number, damage?: bool, sensors?[]} → describe — loads the draft as the session's simulation", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken
                 // from here on restores this circuit, not the draft as it is later
@@ -175,7 +175,7 @@ namespace RobotTwin.CoreSim.Automation
                 _profileMark = null;
                 return R.Describe();
             });
-            Add("circuit.save", "{path} → path — taslağı .rwproj olarak kaydeder (uygulamada açılır)", p =>
+            Add("circuit.save", "{path} → path — saves the draft as a .rwproj (the app opens it)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ProjectPackage.Extension);
                 Draft.Save(path);

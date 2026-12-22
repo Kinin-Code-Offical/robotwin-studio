@@ -124,6 +124,17 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void AValuesMisnamedKeyIsAProblem()
+        {
+            var bad = new JsonObject
+            {
+                ["world"] = new JsonObject { ["example"] = "car" }, ["observations"] = new JsonArray(new JsonObject { ["sensor"] = "odom" }),
+                ["values"] = new JsonObject { ["v"] = new JsonObject { ["sensor"] = "odom", ["feild"] = "x" } }, ["reward"] = "v",
+            };
+            Assert.Contains("value 'v': unknown keys: feild", Assert.Throws<TaskException>(() => TaskSpec.Parse(bad)).Message);
+        }
+
+        [Fact]
         public void TaskOpenFollowsTheEpisodesOfTheLoadedWorld()
         {
             var task = (JsonObject)JsonNode.Parse(File.ReadAllText(DriveToLine()))!;

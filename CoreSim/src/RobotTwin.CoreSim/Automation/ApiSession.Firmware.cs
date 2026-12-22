@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddFirmwareMethods()
         {
-            Add("firmware.build", "{board?, source | path (.ino), fqbn?, apply=true, timeout_s=300} → {ok, board, fqbn, diagnostics:[{file, line, column, severity, message}], flash_bytes, ram_bytes, applied, took_s} — çizimi derler, yükler (sıfırlar)", BuildFirmware);
+            Add("firmware.build", "{board?, source | path (.ino), fqbn?, apply=true, timeout_s=300} → {ok, board, fqbn, diagnostics:[{file, line, column, severity, message}], flash_bytes, ram_bytes, applied, took_s} — compiles the sketch and loads it (resets)", BuildFirmware);
         }
 
         private JsonNode BuildFirmware(JsonObject? p)

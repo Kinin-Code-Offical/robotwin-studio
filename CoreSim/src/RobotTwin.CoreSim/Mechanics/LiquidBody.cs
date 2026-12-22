@@ -1193,6 +1193,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _clock.Restart();
             int n = Count;
             var g = scene.Gravity;
+            _spilled.Clear();
             if (DivergenceFree)
             {
                 if (++_substeps % 16 == 1) Reorder(scene);
@@ -1749,7 +1750,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (dist >= reach && push.LengthSquared == 0) continue;
                 if (!sweep)
                 {
-                    BookPush(s0, b, push);
+                    BookPush(i, b, push);
                     continue;
                 }
 
@@ -1760,10 +1761,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 else
                 {
                     int far = _wd[s0 + 1] > _wd[s0 + 2] ? s0 + 1 : s0 + 2;
-                    if (Math.Min(dist, reach) < _wd[far]) slot = far;
+                    if (Math.Min(dist, reach) < _wd[far])
+                    {
+                        slot = far;
+                        Spill(i, _wb[far], new Vec3(_imp[3 * far], _imp[3 * far + 1], _imp[3 * far + 2]));
+                    }
                 }
 
-                if (slot < 0) continue;
+                if (slot < 0)
+                {
+                    Spill(i, b, push);
+                    continue;
+                }
+
                 var surface = body.IsStatic || dist >= reach ? Vec3.Zero : body.PointVelocity(p - nw * dist);
                 SetSlot(slot, b, Math.Min(dist, reach), nw, surface);
                 if (field != null && !field.TwoSided && SamplePhi(field, body.Orientation.InverseRotate(p - body.Position), out double fphi, out var fg))
@@ -1858,10 +1868,21 @@ namespace RobotTwin.CoreSim.Mechanics
             _wv[3 * ws + 2] = v.Z;
         }
 
-        /// <summary>A push from body b in the final contact pass: booked on that body's slot (or a free one) for the reaction.</summary>
-        private void BookPush(int s0, int b, Vec3 push)
+        // [sivi-kose-itis] this substep's pushes of the walls a particle has no slot for: in a tank's corner it touches three bodies and has
+        // slots for two, and the third's push was given to neither the body nor the books
+        private readonly List<(int Particle, int Body, Vec3 Push)> _spilled = new List<(int, int, Vec3)>();
+
+        private void Spill(int i, int b, Vec3 push)
         {
             if (push.LengthSquared == 0) return;
+            lock (_spilled) _spilled.Add((i, b, push));
+        }
+
+        /// <summary>A push from body b in the final contact pass: booked on that body's slot (or a free one) for the reaction.</summary>
+        private void BookPush(int i, int b, Vec3 push)
+        {
+            if (push.LengthSquared == 0) return;
+            int s0 = i * Slots;
             for (int s = 1; s < Slots; s++)
             {
                 int ws = s0 + s;
@@ -1880,6 +1901,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 _imp[3 * ws + 2] += push.Z;
                 return;
             }
+
+            Spill(i, b, push);
         }
 
         /// <summary>
@@ -1957,6 +1980,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
+            // [sivi-kose-itis] in the particles' order, however the threads came by them
+            if (_spilled.Count > 1) _spilled.Sort((a, b) => a.Particle != b.Particle ? a.Particle.CompareTo(b.Particle) : a.Body.CompareTo(b.Body));
+            foreach (var (i, b, push) in _spilled)
+            {
+                if (b < 0) continue;
+                var f = push * -scale;
+                force[b] += f;
+                moment[b] += (new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]) - _near[b].Position).Cross(f);
+                touched[b] = true;
+            }
+
             for (int b = 0; b < nb; b++)
             {
                 if (wet[b] > 0) _wet[_near[b]] = wet[b];
@@ -1990,6 +2024,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     else if (b >= 0 && b < _near.Count && _near[b].IsStatic) fixedWalls += imp;
                     else if (b >= 0) moving += imp;
                 }
+            }
+
+            foreach (var (_, b, push) in _spilled)
+            {
+                if (b < 0) continue;
+                if (_near[b].IsStatic) fixedWalls += push;
+                else moving += push;
             }
 
             Book.Moving += moving * k;

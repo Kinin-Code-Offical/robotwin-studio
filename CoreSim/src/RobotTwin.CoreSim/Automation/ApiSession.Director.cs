@@ -111,6 +111,7 @@ namespace RobotTwin.CoreSim.Automation
             for (int k = 0; k < cameras.Count; k++)
             {
                 if (!(cameras[k] is JsonObject c)) throw ApiException.BadParam("cameras[" + k + "]", "expected {name, eye?, target?, object?, view?, fov_deg?}");
+                CheckAction("analysis.video", "cameras[" + k + "]", c, "name", "view");   // [api-ic-ad]
                 string name = J.Str(c, "name") ?? J.Str(c, "view") ?? (k + 1).ToString(CultureInfo.InvariantCulture);
                 if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains("..") || !names.Add(name)) throw ApiException.BadParam("cameras[" + k + "].name", "a file name's part, each once");
                 var one = (JsonObject)JsonNode.Parse(p.ToJsonString())!;

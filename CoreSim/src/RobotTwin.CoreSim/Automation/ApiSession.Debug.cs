@@ -15,7 +15,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddDebugMethods()
         {
-            Add("debug.breakpoints", "{board?, lines: [line | {file?, line}]} → {board, breakpoints[{file, line}], supported} — file: a tab's name or index (the main .ino is 0); kept over reboots; [] clears", p =>
+            Add("debug.breakpoints", "{board?, lines: [line | {file?: name | integer, line}]} → {board, breakpoints[{file, line}], supported} — file: a tab's name or index (the main .ino is 0); kept over reboots; [] clears", p =>
             {
                 var (b, esp) = FastBoard(J.Str(p, "board"), "debug.breakpoints");
                 var codes = new System.Collections.Generic.List<int>();

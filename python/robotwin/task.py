@@ -149,11 +149,19 @@ class Expression:
 _PATH = re.compile(r"^(pose:[^.\[]+|[^.\[:]+)\.(\w+)(?:\[(-?\d+)(?::(-?\d+))?\])?$")
 
 
+_VALUE_KEYS = {"sensor", "pose", "pin", "board", "field", "index", "slice", "reduce"}
+
+
 def _value_item(name: str, spec: Union[str, dict]) -> dict:
     """A value's definition as an observation-like item {sensor | pose | pin, field, index?, slice?, reduce?}."""
     if isinstance(spec, dict):
         if not any(k in spec for k in ("sensor", "pose", "pin")):
             raise TaskError("value '%s': give sensor, pose or pin" % name)
+        unknown = sorted(set(spec) - _VALUE_KEYS)
+        if unknown:
+            raise TaskError("value '%s': unknown keys: %s" % (name, ", ".join(unknown)))
+        if spec.get("reduce") not in (None, "min", "max", "sum", "mean"):
+            raise TaskError("value '%s': reduce is one of min, max, sum, mean" % name)
         return dict(spec)
     m = _PATH.match(str(spec).strip())
     if not m:

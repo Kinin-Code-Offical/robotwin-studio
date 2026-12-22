@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddTaskMethods()
         {
-            Add("task.open", "{path | task, world?, example?, seed?} → {name, world, dt, max_episode_steps, values[], reward, success, failure} — loads a task file's world and follows its episodes: each sim.step a step, world.reset the next episode", TaskOpen);
+            Add("task.open", "{path | task: {…}, world?, example?, seed?} → {name, world, dt, max_episode_steps, values[], reward, success, failure} — loads a task file's world and follows its episodes: each sim.step a step, world.reset the next episode", TaskOpen);
             Add("task.status", "→ {name, episode, step, return, ended: null|success|failure|steps, values, episodes[{episode, steps, return, end, time_s}], success_rate, mean_return}", p => Tracked().Status());
             Add("task.close", "→ bool — stops following the task (the world stays loaded)", p =>
             {

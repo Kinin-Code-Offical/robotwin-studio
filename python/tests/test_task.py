@@ -71,6 +71,12 @@ class LoadTests(unittest.TestCase):
         for part in ("unknown keys: colour", "world:", "observations:", "value 'time'", "value 'x'"):
             self.assertIn(part, text)
 
+    def test_a_values_misnamed_key(self):
+        for value, part in (({"sensor": "odom", "feild": "x"}, "value 'v': unknown keys: feild"), ({"sensor": "scan", "reduce": "least"}, "value 'v': reduce")):
+            with self.assertRaises(TaskError) as e:
+                load_task({"world": {"example": "car"}, "observations": [{"sensor": "odom"}], "values": {"v": value}, "reward": "v"})
+            self.assertIn(part, str(e.exception))
+
     def test_a_slice_reduced(self):
         spec = load_task({"world": {"example": "car"}, "observations": [{"sensor": "scan", "field": "ranges"}],
                           "values": {"ahead": {"sensor": "scan", "field": "ranges", "slice": [1, 4], "reduce": "min"}},
