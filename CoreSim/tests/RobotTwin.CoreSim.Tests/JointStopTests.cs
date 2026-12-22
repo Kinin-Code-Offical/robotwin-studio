@@ -96,5 +96,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(after, 0, 1e-6);
             Assert.Equal(torque, j.DriveTorque, 5);
         }
+
+        /// <summary>
+        /// [lastik-dayama] A 5 kg block on a slide falls onto a rubber stop of 0.2 N/µm at 0.3 m/s: without damping it goes in by v·√(m/k) (and what its
+        /// weight adds) and comes back as fast; with it, it comes back slower, and comes to rest its weight over the stiffness in.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(300)]
+        public void ARubberStopGivesByItsStiffness(double damping)
+        {
+            const double k = 2e5, m = 5, v = 0.3;
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            var block = s.AddBody(SceneBody.Box("block", new Vec3(0.1, 0.1, 0.1), m, new Vec3(0, 0, 1)));
+            foreach (var b in s.Bodies) (b.LinearDrag, b.AngularDrag, b.LinearDamping, b.AngularDamping) = (0, 0, 0, 0);
+            var slide = s.AddJoint(JointKind.Slider, block, null, block.Position, Vec3.UnitZ, "slide");
+            slide.Lower = -0.002;
+            (slide.StopStiffness, slide.StopDamping) = (k, damping);
+            block.Velocity = Vec3.UnitZ * -v;
+            double deepest = 0, back = 0, g = s.Gravity.Length, hit = Math.Sqrt(v * v + 2 * g * 0.002);
+            for (int i = 0; i < 3000; i++)
+            {
+                s.Step(2.5e-4);
+                deepest = Math.Max(deepest, -0.002 - slide.Position);
+                if (i < 200) back = Math.Max(back, slide.Speed);
+            }
+
+            double still = m * g / k, undamped = still + Math.Sqrt(still * still + hit * hit * m / k);
+            _out.WriteLine($"damping {damping}: {deepest * 1e3:F3} mm in ({undamped * 1e3:F3} undamped), back at {back / hit:F3} of its speed; {(-0.002 - slide.Position) * 1e6:F1} µm in at the end ({still * 1e6:F1})");
+            if (damping == 0)
+            {
+                Assert.InRange(deepest / undamped, 0.95, 1.01);   // (a quarter-millisecond implicit step takes a little of it)
+                Assert.InRange(back / hit, 0.9, 1.01);
+                return;
+            }
+
+            Assert.InRange(deepest / undamped, 0.6, 0.95);
+            Assert.InRange(back / hit, 0.4, 0.8);
+            Assert.InRange((-0.002 - slide.Position) / still, 0.98, 1.02);
+        }
     }
 }

@@ -441,6 +441,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double? Upper { get; set; }
 
+        /// <summary>
+        /// [lastik-dayama] What its end stops are made of, when they give: their stiffness (N·m/rad; a slider's N/m) and damping (N·m·s/rad; N·s/m).
+        /// 0 (the default): stops that do not give. A rubber buffer, a suction cup's folds shut on each other: the joint goes past its
+        /// limit by its load over the stiffness.
+        /// </summary>
+        public double StopStiffness { get; set; }
+
+        public double StopDamping { get; set; }
+
         /// <summary>Hinge angle (rad, continuous over turns) of the child relative to the parent.</summary>
         public double Angle { get; internal set; }
 
@@ -3421,20 +3430,22 @@ namespace RobotTwin.CoreSim.Mechanics
                 int lastRow = _rowCount;
                 if (j.Lower.HasValue)
                 {
+                    var (give, stiff) = StopGives(j, value - j.Lower.Value, h);
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleLower, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Err = value - j.Lower.Value,
-                        Type = RowType.Limit, Angular = angular
+                        Type = RowType.Limit, Angular = angular, Gamma = give, BiasCoef = stiff
                     });
                 }
                 else j.Impulse[RoleLower] = 0;
 
                 if (j.Upper.HasValue)
                 {
+                    var (give, stiff) = StopGives(j, j.Upper.Value - value, h);
                     AddRow(new Row
                     {
                         P = p, C = c, Joint = ji, Slot = RoleUpper, LP = -lp, AP = -ap, LC = -lc, AC = -ac, Mass = mass, Err = j.Upper.Value - value,
-                        Type = RowType.Limit, Angular = angular
+                        Type = RowType.Limit, Angular = angular, Gamma = give, BiasCoef = stiff
                     });
                 }
                 else j.Impulse[RoleUpper] = 0;
@@ -3610,6 +3621,14 @@ namespace RobotTwin.CoreSim.Mechanics
             ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, dp);
         }
 
+        /// <summary>[lastik-dayama] A stop that gives, <paramref name="gap"/> from it: its spring from where it is met (the damping only while it is).</summary>
+        private static (double Gamma, double BiasCoef) StopGives(SceneJoint j, double gap, double h)
+        {
+            if (!(j.StopStiffness > 0)) return (0, 0);
+            double den = (gap > 0 ? 0 : Math.Max(0, j.StopDamping)) + h * j.StopStiffness;
+            return (1 / (h * den), j.StopStiffness / den);
+        }
+
         /// <summary>
         /// [dayama-rotor] An end stop and the drive that pushes against it, solved together: the drive gives at once what it gives with
         /// its joint standing at the stop, and the stop takes that too. One after the other, each pass took from the rotor behind a motor
@@ -3691,6 +3710,13 @@ namespace RobotTwin.CoreSim.Mechanics
                         break;
                     case RowType.Limit:
                     {
+                        if (r.Gamma > 0)
+                        {
+                            lambda = -(cdot + r.BiasCoef * r.Err + r.Gamma * acc) / (1 / r.Mass + r.Gamma);   // [lastik-dayama]
+                            next = Math.Max(acc + lambda, 0);
+                            break;
+                        }
+
                         // [machines] an end stop does not give: what is past it is pushed back out at full strength
                         double bias = r.Err > 0 ? r.Err * invH : useBias ? biasRate * r.Err : 0;
                         lambda = -r.Mass * (cdot + bias);
