@@ -115,18 +115,20 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("PLA", 1)]
         public void AFallOnAClampedBarIsBooked(string material, int breaks)
         {
-            // half a kilo from 0.6 m on the tip of a clamped bar, which bends, and breaks where it stretches no further; then it lies on the floor
+            // half a kilo from 0.62 m on the tip of a clamped bar, which bends, and breaks where it stretches no further (the PLA one from 0.59 m up);
+            // then it lies on the floor
+            const double from = 1.04;
             var w = Space(9.81);
             var block = w.AddBody("box", 0.05, 0.05, 0.4, new WorldPose { X = -0.025 }, "ÇELİK");
             block.IsStatic = true;
             var bar = w.AddBody("box", 0.15, 0.02, 0.005, new WorldPose { X = 0.075, Z = 0.395 }, material);
             w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = bar.Id, ObjectB = block.Id, AnchorX = 0, AnchorZ = 0.4 });
-            w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.12, Z = 1 }, "ÇELİK");
+            w.AddBody("box", 0.04, 0.04, 0.04, new WorldPose { X = 0.12, Z = from }, "ÇELİK");
             var p = Build(w);
             while (p.Scene.Time < 1.5 - 1e-9) p.Advance(p.Step, null);
             while (Math.Abs(p.Scene.Time / WorldPhysics.ThermalStep - Math.Round(p.Scene.Time / WorldPhysics.ThermalStep)) > 0.01) p.Advance(p.Step, null);
             var books = p.EnergyBalance().First(x => x.Account == EnergyAccount.Mechanical);
-            double fell = 0.04 * 0.04 * 0.04 * 7850 * 9.81 * 1;
+            double fell = 0.04 * 0.04 * 0.04 * 7850 * 9.81 * from;
             _out.WriteLine($"{material}: {p.Bends.Count} bends, {p.Breaks.Count} breaks; {books.Unaccounted * 1000:F2} mJ unbooked of {books.Out * 1000:F0} (the fall's {fell * 1000:F0})");
             if (breaks > 0) ValidationRecord.Row("mom.blow-bend", books.Out - books.In - books.Unaccounted, books.Out - books.In, "J", 3, 2);
             // and the momentum each source gave them, the step of the break that was taken back and the pieces' own with it
