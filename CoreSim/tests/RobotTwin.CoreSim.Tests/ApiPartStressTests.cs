@@ -178,7 +178,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             // the load along Y put on slowly while the one along Z never comes: the tip goes where the first alone puts it
             using var s = Bar();
-            var r = Ok(s, "part.transient", "{\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":5,\"duration\":0.06,\"loads\":[{\"faces\":\"+x\",\"force\":[0,60,0],\"history\":\"ramp:0.05\"},{\"faces\":\"+x\",\"force\":[0,0,-100],\"history\":[[0,0]]}]}");
+            var r = Ok(s, "part.transient", "{\"fixed\":\"-x\",\"element_size\":5,\"duration\":0.06,\"loads\":[{\"faces\":\"+x\",\"force\":[0,60,0],\"history\":\"ramp:0.05\"},{\"faces\":\"+x\",\"force\":[0,0,-100],\"history\":[[0,0]]}]}");
             var y = Arr(r["displacement"]!["y"]!);
             var z = Arr(r["displacement"]!["z"]!);
             var held = Arr(r["static"]!);
@@ -192,7 +192,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             // half a 5 g shock's worth put on at once: the tip goes to nearly twice where the same acceleration held still puts it
             using var s = Bar();
-            var r = Ok(s, "part.transient", "{\"fixed\":\"-x\",\"material\":\"ÇELİK\",\"element_size\":5,\"loads\":[{\"kind\":\"acceleration\",\"acceleration\":[0,0,-49.05]}]}");
+            var r = Ok(s, "part.transient", "{\"fixed\":\"-x\",\"element_size\":5,\"loads\":[{\"kind\":\"acceleration\",\"acceleration\":[0,0,-49.05]}]}");
             double factor = (double)r["dynamic_factor"]!;
             _out.WriteLine($"dynamic factor {factor:F3}");
             Assert.InRange(factor, 1.8, 2.05);

@@ -26,7 +26,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddResultMethods()
         {
-            Add("analysis.query", "{channel | channels[], op: min|max|mean|rms|integral|derivative|percentile|crossings|time_above|settling|overshoot|fft|correlation|phase, from?, to?, p?, level?, direction?: up|down|both, band=0.02, with?, hz?, max_peaks=5, max=2000} → {channel, op, value, unit, at?, times?, peaks?, samples, rate_hz}", AnalysisQuery);
+            Add("analysis.query", "{channel | channels[], op: min|max|mean|rms|integral|derivative|percentile|crossings|time_above|settling|overshoot|fft|correlation|phase, from?, to?, p?, level?, direction?: up|down|both, band=0.02, with?, hz?, max_peaks=5, max=2000} → {channel, op, value, unit, at?, times?, peaks?, samples, rate_hz} | [the same of each of channels]", AnalysisQuery);
             Add("analysis.field", "{kind: temperature|stress|displacement|velocity|pressure, object?, time?, at: [x,y,z] | {from, to, n} | {origin, normal, size, n}} → {kind, unit, time, frame, points[], values[], vectors?[]}", AnalysisField);
             Add("analysis.findings", "{severity?: critical|warning|info, kinds?[]} → [{code, time, until?, objects[], severity, value, unit, limit, count, message}]", AnalysisFindings);
         }

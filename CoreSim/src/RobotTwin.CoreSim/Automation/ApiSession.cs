@@ -319,7 +319,7 @@ namespace RobotTwin.CoreSim.Automation
         public JsonNode? Call(string method, JsonObject? p)
         {
             if (!_methods.TryGetValue(method, out var m)) throw ApiException.Missing("method", method, _methods.Keys).With(ApiException.MethodNotFound);
-            var warnings = CheckNames(method, m.Help, p);
+            var warnings = CheckNames(method, SchemaOf(method, m.Help), p, _replaying);
             var result = m.Run(p);
             if (warnings != null && result is JsonObject o && !o.ContainsKey("warnings")) o["warnings"] = J.Strs(warnings);
             return result;
@@ -330,38 +330,6 @@ namespace RobotTwin.CoreSim.Automation
             new System.Collections.Concurrent.ConcurrentDictionary<string, ApiMethodSchema>(StringComparer.Ordinal);
 
         public static ApiMethodSchema SchemaOf(string method, string help) => Schemas.GetOrAdd(method, _ => ApiMethodSchema.Parse(method, help));
-
-        /// <summary>
-        /// [api-tam-sema] The names a call was sent, against its method's parameters: one a slip away from a parameter is refused
-        /// with it ("acuracy" → "accuracy"); one far from all of them is answered, the result saying so in "warnings". A method
-        /// whose signature is open ("…") is not checked.
-        /// </summary>
-        private static List<string>? CheckNames(string method, string help, JsonObject? p)
-        {
-            if (p == null || p.Count == 0) return null;
-            var schema = SchemaOf(method, help);
-            if (schema.Open) return null;
-            var known = schema.Params.Select(x => x.Name).Concat(new[] { "token" }).ToList();
-            List<string>? warnings = null;
-            foreach (var kv in p)
-            {
-                if (known.Contains(kv.Key, StringComparer.Ordinal)) continue;
-                if (System.Environment.GetEnvironmentVariable("RW_API_NAME_LOG") is { Length: > 0 } log)
-                    lock (Schemas) System.IO.File.AppendAllText(log, method + "\t" + kv.Key + "\n");
-                // a name some method reads is never refused (its signature may leave it out): only a slip from them all is
-                if (!ApiParamNames.All.Contains(kv.Key) && ApiException.Closest(kv.Key, known) is { } close && !string.Equals(close, kv.Key, StringComparison.OrdinalIgnoreCase))
-                {
-                    var e = ApiException.BadParam(kv.Key, "not a parameter of " + method + " — did you mean '" + close + "'? (its parameters: " + string.Join(", ", schema.Params.Select(x => x.Name)) + ")");
-                    e.Received = kv.Key;
-                    e.Suggestions.Add(close);
-                    throw e;
-                }
-
-                (warnings ??= new List<string>()).Add("'" + kv.Key + "' is not a parameter of " + method + "; it was not used");
-            }
-
-            return warnings;
-        }
 
         private SimRunner R => Runner ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded: call world.load first");
 
@@ -471,7 +439,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?, isolate_scripts?} → describe", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?, arena?, sensors?[], cable_ropes?, network?, isolate_scripts?, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -548,7 +516,7 @@ namespace RobotTwin.CoreSim.Automation
             AddSoundMethods();   // [ses] sound.at, sound.sources (Automation/ApiSession.Sound.cs)
             AddSoilMethods();   // [e-toprak] terrain.soil, terrain.wet (Automation/ApiSession.Soil.cs)
             AddFirmwareMethods();   // [ai-yazilim-dongusu] firmware.build (Automation/ApiSession.Firmware.cs)
-            Add("world.save", "{path} — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
+            Add("world.save", "{path} → path — yüklü dünyayı .rwworld olarak kaydeder (uygulamada açılır)", p =>
             {
                 string path = J.ReqStr(p, "path");
                 if (!path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase)) path += WorldDocument.Extension;
@@ -571,7 +539,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("sim.cancel", "→ bool — çalışan adımı (başka bir bağlantıdan) şimdiki diliminden sonra durdurur", p => Cancel());
             Add("events.codes", "→ [{code, description}] — olayların kalıcı kodları", p =>
                 new JsonArray(EventCodes.Descriptions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (JsonNode)new JsonObject { ["code"] = kv.Key, ["description"] = kv.Value }).ToArray()));
-            Add("events.poll", "{max?} → olaylar (arıza, uyarı, çarpma)", p =>
+            Add("events.poll", "{max?} → [{time, source, kind, code, message, message_tr, value, ...}] — olaylar (arıza, uyarı, çarpma)", p =>
                 new JsonArray(R.DrainEvents(Count(p, "max", 1000)).Select(e => (JsonNode)e.ToJson()).ToArray()));
 
             // ---------------------------------------------------------------- objects
@@ -825,7 +793,7 @@ namespace RobotTwin.CoreSim.Automation
 
             // ---------------------------------------------------------------- sensors
             Add("sensor.list", "→ [{name, type, object, ...}]", p => R.Sensors.List());
-            Add("sensor.types", "→ sensor.add türleri", p => J.Strs(SensorRegistry.Types));
+            Add("sensor.types", "→ [type] — sensor.add türleri", p => J.Strs(SensorRegistry.Types));
             Add("sensor.read", "{name | names[], truth?: bool} → okuma(lar); truth: true adds the noise-free value at the same instant", p =>
             {
                 var names = J.StrList(p, "names");
@@ -839,12 +807,12 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList()) o[n] = Observe(n);
                 return o;
             });
-            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y], temporary?, ...params} → sensör", p => AddSensor(R, p));
+            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y] | rotation?[x,y,z,w], temporary?, ...params} → sensör", p => AddSensor(R, p));
             Add("sensor.remove", "{name} → bool", p => R.Sensors.Remove(J.ReqStr(p, "name")));
 
             // ---------------------------------------------------------------- actuators
-            Add("actuator.list", "→ motorlar, servolar, sürücüler", p => R.ListActuators());
-            Add("actuator.set", "{name, mode: voltage|duty|speed|torque|angle|release, value, max_torque?, supply?}", p => R.SetActuator(J.ReqStr(p, "name"), p!));
+            Add("actuator.list", "→ [{name, type, modes[], commanded, ...}] — motorlar, servolar, sürücüler", p => R.ListActuators());
+            Add("actuator.set", "{name, mode: voltage|duty|speed|torque|angle|release, value? | duty? (mode duty) | angle? (mode angle), max_torque?, supply?}", p => R.SetActuator(J.ReqStr(p, "name"), p!));
             Add("actuator.release", "{name? (yoksa hepsi)}", p =>
             {
                 if (J.Str(p, "name") is { } n) R.ReleaseActuator(n);
@@ -857,9 +825,9 @@ namespace RobotTwin.CoreSim.Automation
                 return R.ReadPin(J.Str(p, "board"), J.ReqStr(p, "pin"));
             });
             Add("pin.read", "{board?, pin} → {voltage, level, mode, pwm_duty}", p => R.ReadPin(J.Str(p, "board"), J.ReqStr(p, "pin")));
-            Add("drive.differential", "{v (m/s), w (rad/s), left?[], right?[], wheel_radius?, track?, mode?: speed|voltage, max_speed?}", p =>
+            Add("drive.differential", "{v (m/s), w=0 (rad/s), left?[], right?[], base? (the body they carry), wheel_radius?, track?, mode?: speed|voltage, max_speed?, max_torque?, supply? (V)}", p =>
                 R.DriveDifferential(J.ReqNum(p, "v"), J.Num(p, "w", 0), p ?? new JsonObject()));
-            Add("drive.stop", "tekerlekleri bırakır", p =>
+            Add("drive.stop", "→ true — tekerlekleri bırakır", p =>
             {
                 R.ReleaseAll();
                 return true;
@@ -868,7 +836,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- flight (UAV)
             Add("flight.status", "→ {armed, mode, throttle, altitude, roll, pitch, yaw, ...}", p => V.FlightStatus());
             Add("flight.arm", "{armed=true}", p => V.SetFlight(new JsonObject { ["armed"] = J.Bool(p, "armed", true) }));
-            Add("flight.set", "{throttle 0..1, roll/pitch/yaw −1..1, mode: angle|altitude, target_altitude m, armed?}", p => V.SetFlight(p ?? new JsonObject()));
+            Add("flight.set", "{throttle? (0 … 1), roll? (−1 … 1), pitch? (−1 … 1), yaw? (−1 … 1), mode?: angle|altitude, target_altitude? (m), armed?}", p => V.SetFlight(p ?? new JsonObject()));
             Add("flight.motors", "{duty[4]} — kuruluyken FC'yi ezer", p =>
             {
                 var fc = V.Flight;
@@ -926,7 +894,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- circuit
-            Add("circuit.voltage", "{node: net adı | \"nesne:pin\"} → V", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
+            Add("circuit.voltage", "{node: net adı | \"nesne:pin\"} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
             Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → akım, sıcaklık, arıza", p =>
                 R.PartState(R is WorldRunner wr ? wr.PartRef(J.ReqStr(p, "ref")) : J.ReqStr(p, "ref")));
             Add("circuit.signals", "{prefix, max=500} → çözücü sinyalleri", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, Count(p, "max", 500)));
@@ -1674,18 +1642,22 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (J.Get(a, "drive") is JsonObject d)
             {
+                CheckAction("drive.differential", "drive", d);
                 R.DriveDifferential(J.ReqNum(d, "v", -1000, 1000), J.Num(d, "w", -1e4, 1e4) ?? 0, d);
             }
             else if (J.Get(a, "flight") is JsonObject f)
             {
+                CheckAction("flight.set", "flight", f);
                 V.SetFlight(f);
             }
             else if (J.Str(a, "pin") is { } pin)
             {
+                CheckAction("pin.write", "a pin's action", a);
                 R.WritePin(J.Str(a, "board"), pin, J.ReqStr(a, "mode"), J.Num(a, "duty", 0), J.Num(a, "frequency", 490), J.Num(a, "angle", 90));
             }
             else if ((J.Str(a, "actuator") ?? J.Str(a, "name")) is { } name)
             {
+                CheckAction("actuator.set", "an actuator's action", a, "actuator");
                 R.SetActuator(name, a);
             }
             else if (J.Str(a, "method") is { } method)

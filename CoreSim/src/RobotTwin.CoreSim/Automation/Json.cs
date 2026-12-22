@@ -246,8 +246,11 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (Array.IndexOf(known, kv.Key) >= 0) continue;
                 string? close = Closest(kv.Key, known);
-                throw BadParam(kv.Key, "not a field of " + what + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
-                                       + " (its fields: " + string.Join(", ", known) + ")");
+                var e = BadParam(kv.Key, "not a field of " + what + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
+                                         + " (its fields: " + string.Join(", ", known) + ")");
+                e.Received = kv.Key;
+                if (close != null) e.Suggestions.Add(close);
+                throw e;
             }
         }
 

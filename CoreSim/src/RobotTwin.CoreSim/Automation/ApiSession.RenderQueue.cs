@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRenderQueueMethods()
         {
-            Add("render.queue", "{jobs: [{path (.png), …render.frame's parameters (an rgb picture)}], cores?=half the machine's} → {queue_id, total, state} — pictures of the scene as it is now drawn in the background; render.queue_status follows them, render.queue_cancel stops them", RenderQueue);
+            Add("render.queue", "{jobs: [{path (.png), …render.frame's parameters (an rgb picture)}], cores? (half the machine's)} → {queue_id, total, state} — pictures of the scene as it is now drawn in the background; render.queue_status follows them, render.queue_cancel stops them", RenderQueue);
             Add("render.queue_status", "{queue_id?} → {queue_id, state: running|done|cancelled, done, total, files[], errors[], elapsed_s} (no id: every queue)", p =>
             {
                 lock (_renderQueues)

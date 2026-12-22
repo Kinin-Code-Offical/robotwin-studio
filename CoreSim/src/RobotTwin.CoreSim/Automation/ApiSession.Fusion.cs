@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddFusionMethods()
         {
-            Add("fusion.slam", "{lidar (a LiDAR on an object), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s), rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, scans, map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids", FusionSlam);
+            Add("fusion.slam", "{lidar (a LiDAR on an object), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s), duration_s=10, rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, scans, map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids", FusionSlam);
             Add("fusion.ekf", "{imu, gps, odom?, duration_s=10, rate_hz=100, gps_hz=5, gps_sigma? (the sensor's noise, else 1 m), heading=true, gps_outage?: [t0, t1], path? (.csv)} → {rms_m, max_m, outage{start, end, error_at_end_m, sigma_at_end_m, error_1s_after_m}?, final_sigma_m, biases{gyro, accel}, track{t[], est[[x,y]], truth[[x,y]], sigma[]}} — runs the world and fuses its GPS and IMU (and odometer) with an extended Kalman filter, against the true place", FusionEkf);
         }
 

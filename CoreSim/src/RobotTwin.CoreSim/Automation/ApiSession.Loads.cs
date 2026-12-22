@@ -40,18 +40,18 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddLoadMethods()
         {
-            const string fields = "vector?[x,y,z], each a number or a function (\"5*sin(2*pi*t)\") of t (s since it started), T (its duration), time (the run's), x y z (its place, m), vx vy vz (that place's speed), "
-                + "size?: a function of the same: the vector's length over time, its direction kept; null: the vector's own; "
-                + "series?: [{name, t: [s], v: [SI]} | {file: a .csv or .txt, its first column the time}]: curves the functions call by name (\"2*Fx(t)\"), straight between samples, 0 outside them; an add without a duration lasts as long as they do; null: none; frame?: world|part=world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
+            const string fields = "vector?[x,y,z] (each a number or a function (\"5*sin(2*pi*t)\") of t (s since it started), T (its duration), time (the run's), x y z (its place, m), vx vy vz (that place's speed)), "
+                + "value? (joint_…: a number or a function of the same, in place of vector), size? (a function of the same: the vector's length over time, its direction kept; null: the vector's own), "
+                + "series?: [{name, t: [s], v: [SI]} | {file: a .csv or .txt, its first column the time}] (curves the functions call by name (\"2*Fx(t)\"), straight between samples, 0 outside them; an add without a duration lasts as long as they do; null: none), frame?: world|part = world, at?[x,y,z] m in the part's frame (force, impulse; none: its centre of mass), start? s (add: now), "
                 + "duration? s, rise? s, fall? s, shape?: constant|half_sine|sine|square|triangle, frequency_hz?, repeat?, every? s, limit? (N or N·m: the most a held speed pushes), whole?: bool (everything joined to the part), enabled?=true, name?, "
                 + "when?: {event: contact|enter|exit|above|below|break, of?: part (contact, break: none is the target, a break also takes a joint; enter, exit: none is any part), with?: part|\"world\" (contact: none is anything), "
-                + "zone? (enter, exit: a trigger zone), node? (above, below: \"object:pin\" or a net), level?=0 V (contact: least force N), again?=false}: start is counted from this event (add: 0); null: from the run's start";
+                + "zone? (enter, exit: a trigger zone), node? (above, below: \"object:pin\" or a net), level?=0 V (contact: least force N), again?=false} (start is counted from this event (add: 0); null: from the run's start)";
             Add("load.list", "→ [load: the fields of load.add, unit, now?{level, value (in its unit), force, torque, point}] — the world's timed loads", p =>
             {
                 var w = WorldOnly("load.list");
                 return new JsonArray((w.World.Loads ?? new List<TimedLoad>()).Select(l => LoadJson(w, l)).ToArray());
             });
-            Add("load.add", "{target, kind: force (N)|torque (N·m)|impulse (N·s)|angular_impulse (N·m·s)|velocity (m/s)|angular_velocity (rad/s)|acceleration (m/s²)|wind (m/s)|gravity (m/s²)|joint_force (N·m, a slide's N)|joint_speed (rad/s, m/s)|joint_position (rad, m), " + fields
+            Add("load.add", "{target? (every kind but wind and gravity), kind: force (N)|torque (N·m)|impulse (N·s)|angular_impulse (N·m·s)|velocity (m/s)|angular_velocity (rad/s)|acceleration (m/s²)|wind (m/s)|gravity (m/s²)|joint_force (N·m, a slide's N)|joint_speed (rad/s, m/s)|joint_position (rad, m), " + fields
                 + "} → load — puts it on the part at its time; a velocity without a duration is given at once, with one it is held along its direction. A wind and a gravity act on the whole world (target: \"world\", or none) and are added to its own. The joint_… kinds act on a hinge or a slide (target: the joint's id or name) along its axis: value, a number or a function (x the joint's place, vx its speed), in place of vector; "
                 + "limit is the most a held joint is pushed with", p =>
             {

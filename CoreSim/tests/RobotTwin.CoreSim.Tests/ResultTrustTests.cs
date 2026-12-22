@@ -91,7 +91,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             string Glass(double x, string liquid) =>
                 "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.04,0.04,0.02],\"position\":[" + x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",0,0],\"name\":\"" + liquid + "\",\"params\":{\"liquid\":\"" + liquid + "\"}}";
-            using var s = World(Glass(0, "water") + "," + Glass(0.05, "oil"), "{\"seconds\":0.05,\"accuracy\":\"fast\",\"liquids\":true}");
+            using var s = World(Glass(0, "water") + "," + Glass(0.05, "oil"), "{\"seconds\":0.05,\"accuracy\":\"fast\"}");
             var o = Trust(s, "liquids");
             Assert.Equal("unsupported", (string)o["class"]!);
             Assert.Contains("water and oil", (string)o["why"]!);

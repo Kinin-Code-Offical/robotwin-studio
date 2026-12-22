@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartCrackMethods()
         {
-            Add("part.crack", "{object?, fixed | fixtures, load & force[x,y,z] N | loads: [as part.stress] (not acceleration, spin, world), material?, element_size?, crack: {point[x,y,z] mm (where it opens on the surface; a surface crack's middle), normal[x,y,z], front[x,y,z], length_mm (depth), surface_length_mm? (a semi-elliptical surface crack's length on the surface)}, k_ic? MPa√m, cycles?: {delta_force N | swing (0–1 of the loads), paris_c? m/cycle, paris_m?, threshold? MPa√m}} → {k_i, k_ii, k_iii, k_eq, k_ic, safety MPa√m, j J/m², front_mm, element_mm, curve[{length_mm, k}], growth?[{cycles, length_mm}], cycles_to_failure?, critical_length_mm?, notes}", p =>
+            Add("part.crack", "{object?, fixed | fixtures, supports?: [{faces, stiffness N/mm³, axis?}], load & force[x,y,z] N | loads: [as part.stress] (not acceleration, spin, world), material?, element_size?, crack: {point[x,y,z] mm (where it opens on the surface; a surface crack's middle), normal[x,y,z], front[x,y,z], length_mm (depth), surface_length_mm? (a semi-elliptical surface crack's length on the surface)}, k_ic? MPa√m, cycles?: {delta_force N | swing (0–1 of the loads), paris_c? m/cycle, paris_m?, threshold? MPa√m}} → {k_i, k_ii, k_iii, k_eq, k_ic, safety MPa√m, j J/m², front_mm, element_mm, curve[{length_mm, k}], growth?[{cycles, length_mm}], cycles_to_failure?, critical_length_mm?, notes}", p =>
             {
                 var doc = ModelDraft;
                 var o = J.Str(p, "object") is { } key ? FindModelObject(doc, key)

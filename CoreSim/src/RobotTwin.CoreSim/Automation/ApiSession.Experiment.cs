@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddExperimentMethods()
         {
-            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, sampling?: grid|random|latin, samples?, parallel?, batch?, from_checkpoint? (every run from that checkpoint, factors actuator.NAME.MODE), factors:[{target, values[] | from, to, steps, distribution?: uniform|log|normal}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], campaign[]?, runs[]}", RunExperiment);
+            Add("experiment.run", "{spec: {name, duration, sample_interval, repeats, seed, tolerances, firmware, sampling?: grid|random|latin, samples?, parallel?, batch?, from_checkpoint? (every run from that checkpoint, factors actuator.NAME.MODE), stop_when? (a run ends when it is met, as sim.run_until's until), factors:[{target, values[] | from, to, steps, distribution?: uniform|log|normal | nominal, tolerance | tolerance_percent}], metrics:[{name, source, reduce, accept, theory}]} | file, out?} → {passed, runs_accepted, combinations[], campaign[]?, runs[]}", RunExperiment);
             Add("project.diff", "{a, b} (.rwproj | .rwworld) → {same, changes:[{kind, subject, detail}]} — iki sürüm arasında ne değişti", p =>
             {
                 string a = SafePath(J.ReqStr(p, "a"), ".rwproj", ".rwpkg", WorldDocument.Extension), b = SafePath(J.ReqStr(p, "b"), ".rwproj", ".rwpkg", WorldDocument.Extension);
@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["changes"] = new JsonArray(changes.Select(c => (JsonNode)new JsonObject { ["kind"] = c.Kind, ["subject"] = c.Subject, ["detail"] = c.Detail }).ToArray()),
                 };
             });
-            Add("experiment.optimize", "{spec: {name, duration, sample_interval, repeats=1, seed, firmware, metrics:[{name, source, reduce, accept}], variables:[{target, min, max, integer?, start?}], objective: {metric, goal: min|max|target, target?} | objectives[], budget=40, method: cmaes|random, population?} | file, out?} → {best, history[], pareto[], trials[]}", OptimizeExperiment);
+            Add("experiment.optimize", "{spec: {name, duration, sample_interval, repeats=1, seed, firmware, metrics:[{name, source, reduce, accept}], variables:[{target, min, max, integer?, start? | choices[]}], objective: {metric, goal: min|max|target, target?} | objectives[], budget=40, method: cmaes|bayes|nsga2|random, population?, robust?: {runs=8, tolerances: {target: tolerance}, reduce, k}, fidelity?: {duration, keep=0.5}} | file, out?} → {best, history[], pareto[], trials[]}", OptimizeExperiment);
         }
 
         /// <summary>
@@ -59,7 +59,11 @@ namespace RobotTwin.CoreSim.Automation
             string? specDir = null;
             try
             {
-                if (J.Get(p, "spec") is JsonObject inline) spec = OptimizeSpec.FromJson(Camelised(inline));
+                if (J.Get(p, "spec") is JsonObject inline)
+                {
+                    CheckSpec(inline, typeof(OptimizeSpec), "spec");
+                    spec = OptimizeSpec.FromJson(Camelised(inline));
+                }
                 else if (J.Str(p, "file") is { } file)
                 {
                     string full = SafePath(file, ".json");
@@ -273,6 +277,7 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private static ExperimentSpec ParseSpec(JsonObject spec)
         {
+            CheckSpec(spec, typeof(ExperimentSpec), "spec");
             try
             {
                 return ExperimentSpec.FromJson(Camelised(spec));

@@ -265,7 +265,7 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "render.record", "{\"width\":48,\"height\":32,\"fps\":20,\"style\":\"real\"}");
             Ok(s, "sim.step", "{\"duration\":0.1}");
             Assert.True((int)Ok(s, "render.record_stop")["frames"]! >= 2);
-            Ok(s, "analysis.run", "{\"duration\":0.2}");
+            Ok(s, "analysis.run", "{\"seconds\":0.2}");
             string flat = (string)Ok(s, "analysis.frame", "{\"time\":0.1,\"width\":48,\"height\":32}")["data"]!, real = (string)Ok(s, "analysis.frame", "{\"time\":0.1,\"width\":48,\"height\":32,\"style\":\"real\"}")["data"]!;
             Assert.NotEqual(flat, real);
         }

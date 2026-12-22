@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// The names a call is sent, against its method's parameters: a slip is refused with the one meant, and so is a name that
+    /// says the same thing in another word or another unit; one far from all of them is answered with a warning.
+    /// </summary>
+    public sealed partial class ApiSession
+    {
+        /// <summary>
+        /// [api-ad-anlam] The words one thing goes by from method to method, and the parameters that may be meant by them, the
+        /// likeliest first. analysis.run takes seconds and sim.step a duration: the other's word was answered with a warning,
+        /// and the run went on for its default time.
+        /// </summary>
+        private static readonly (string[] Sent, string[] Meant)[] SameThing =
+        {
+            (new[] { "seconds", "duration", "duration_s", "time_s", "secs" }, new[] { "duration", "seconds", "duration_s", "timeout_s" }),
+            (new[] { "n", "count", "n_steps", "num_steps", "iterations" }, new[] { "steps" }),
+            (new[] { "object", "object_id", "id", "name", "part", "body" }, new[] { "object", "id" }),
+            (new[] { "file", "file_name", "filename", "out", "output" }, new[] { "path", "out" }),
+        };
+
+        /// <summary>The units a parameter's name may end in: "max_lag_ms" and "max_lag_s" are one thing.</summary>
+        private static readonly HashSet<string> NameUnits = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "s", "ms", "us", "h", "hz", "khz", "rpm", "km", "m", "cm", "mm", "um", "kg", "g", "mg", "n", "nm", "pa", "kpa", "mpa", "gpa",
+            "deg", "rad", "c", "k", "mb", "gb", "pct",
+        };
+
+        /// <summary>
+        /// [api-tam-sema] The names a call was sent, against its method's parameters: one a slip away from a parameter is refused
+        /// with it ("acuracy" → "accuracy"), as is one that means a parameter by another word, unit or number ("seconds" → "duration",
+        /// "timeout_ms" → "timeout_s", "objects" → "object"); one far from all of them is answered, the result saying so in
+        /// "warnings". A method whose signature is open ("…") is not checked. <paramref name="replaying"/>: a restore makes the
+        /// calls again as they were made, and refuses none of them.
+        /// </summary>
+        private static List<string>? CheckNames(string method, ApiMethodSchema schema, JsonObject? p, bool replaying)
+        {
+            if (p == null || p.Count == 0 || schema.Open) return null;
+            List<string>? warnings = null;
+            foreach (var kv in p)
+            {
+                if (kv.Key == "token" || schema.Params.Any(x => x.Name == kv.Key)) continue;
+                if (System.Environment.GetEnvironmentVariable("RW_API_NAME_LOG") is { Length: > 0 } log)
+                    lock (Schemas) System.IO.File.AppendAllText(log, method + "\t" + kv.Key + "\n");
+                if (!replaying)
+                {
+                    var meant = Meant(kv.Key, schema.Params.Select(x => x.Name), p);
+                    // a name some method reads is no slip: only a name of no method's is taken for one
+                    if (meant.Count == 0 && !ApiParamNames.All.Contains(kv.Key) && ApiException.Closest(kv.Key, schema.Params.Select(x => x.Name).ToList()) is { } close
+                        && !string.Equals(close, kv.Key, StringComparison.OrdinalIgnoreCase)) meant.Add(close);
+                    if (meant.Count > 0) throw NotAParameter(method, schema, kv.Key, meant);
+                    // a list or a bare value has no place to say that a name was not used
+                    if (schema.Bare) throw NotAParameter(method, schema, kv.Key, meant);
+                }
+
+                (warnings ??= new List<string>()).Add("'" + kv.Key + "' is not a parameter of " + method + "; it was not used");
+            }
+
+            return warnings;
+        }
+
+        private static ApiException NotAParameter(string method, ApiMethodSchema schema, string sent, List<string> meant)
+        {
+            var e = ApiException.BadParam(sent, "not a parameter of " + method + (meant.Count > 0 ? " — did you mean '" + string.Join("' or '", meant) + "'?" : string.Empty)
+                                                + (schema.Params.Count > 0 ? " (its parameters: " + string.Join(", ", schema.Params.Select(x => x.Name)) + ")" : " (it takes none)"));
+            e.Received = sent;
+            e.Suggestions.AddRange(meant);
+            return e;
+        }
+
+        /// <summary>[api-ad-anlam] The method's parameters, not sent themselves, that a name sent to it says in another word, unit or number.</summary>
+        private static List<string> Meant(string sent, IEnumerable<string> known, JsonObject p)
+        {
+            var open = known.Where(x => !p.ContainsKey(x)).ToList();
+            var found = open.Where(x => Stem(x) == Stem(sent) || x + "s" == sent || sent + "s" == x).ToList();
+            foreach (var (words, meant) in SameThing)
+                if (found.Count == 0 && Array.IndexOf(words, sent) >= 0 && meant.FirstOrDefault(open.Contains) is { } one) found.Add(one);
+            return found;
+        }
+
+        /// <summary>A parameter's name without its unit.</summary>
+        private static string Stem(string name)
+        {
+            int i = name.LastIndexOf('_');
+            return i > 0 && NameUnits.Contains(name.Substring(i + 1)) ? name.Substring(0, i) : name;
+        }
+
+        /// <summary>
+        /// [api-ad-anlam] An action of sim.step by its fields: they are its method's parameters, and one it does not take is refused
+        /// ({"drive": {"v": 0.2, "omega": 1}} drove straight on, and said nothing).
+        /// </summary>
+        private void CheckAction(string method, string what, JsonObject fields, params string[] also)
+        {
+            if (_replaying) return;
+            var schema = SchemaOf(method, _methods[method].Help);
+            var known = also.Concat(schema.Params.Select(x => x.Name)).ToArray();
+            foreach (var kv in fields)
+                if (Array.IndexOf(known, kv.Key) < 0 && Meant(kv.Key, schema.Params.Select(x => x.Name), fields) is { Count: > 0 } meant) throw NotAParameter(what, schema, kv.Key, meant);
+            ApiException.OnlyFields(fields, what, known);
+        }
+
+        /// <summary>
+        /// [api-ad-anlam] An experiment's or an optimization's spec as a client writes it, by the fields it is read into: one of no
+        /// field is refused ({"seconds": 1} ran every one of its runs for the default 5 s). A saved file is not checked: another
+        /// version may have written it.
+        /// </summary>
+        private static void CheckSpec(JsonObject spec, Type type, string what)
+        {
+            var fields = type.GetProperties().Where(x => x.CanWrite && x.GetIndexParameters().Length == 0).ToDictionary(x => CamelKey(x.Name), x => x.PropertyType, StringComparer.Ordinal);
+            string[] known = fields.Keys.Select(Snake).ToArray();
+            foreach (var kv in spec)
+            {
+                if (!fields.TryGetValue(CamelKey(kv.Key), out var of))
+                {
+                    if (Meant(kv.Key, known, spec) is { Count: > 0 } meant)
+                    {
+                        var e = ApiException.BadParam(kv.Key, "not a field of " + what + " — did you mean '" + string.Join("' or '", meant) + "'? (its fields: " + string.Join(", ", known) + ")");
+                        e.Received = kv.Key;
+                        e.Suggestions.AddRange(meant);
+                        throw e;
+                    }
+
+                    ApiException.OnlyFields(new JsonObject { [kv.Key] = null }, what, known);
+                }
+
+                if (of!.IsGenericType && of.GetGenericTypeDefinition() == typeof(List<>)) of = of.GetGenericArguments()[0];
+                if (of.Namespace != type.Namespace || of.IsEnum || of == typeof(MeasureGraph)) continue;
+                foreach (var one in kv.Value is JsonArray many ? many.ToList() : new List<JsonNode?> { kv.Value })
+                    if (one is JsonObject inner) CheckSpec(inner, of, what + "." + kv.Key);
+            }
+        }
+    }
+}

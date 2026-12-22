@@ -17,7 +17,7 @@ sürdüğünü masadaki donanımla denemek için adımlar. Yazılımla yapılabi
    `world.load {example: "line-follower", world: true}`.
 3. `hil.ports` ile kartın portunu bulun, sonra `hil.connect {board: "Arduino Uno", port: "COM5"}`. Yanıtta
    `firmware: "RWHIL/1 …"` görünmeli.
-4. `sim.step {seconds: 10}`. Robot çizgiyi izlemeli; kartın kendi pinleri de aynı motor sinyallerini verir (osiloskop ya da
+4. `sim.step {duration: 10}`. Robot çizgiyi izlemeli; kartın kendi pinleri de aynı motor sinyallerini verir (osiloskop ya da
    LED ile görülebilir).
 5. `hil.status`: `round_trip_ms` (USB seri hattın gidiş-dönüşü), `crc_errors`, `lost`, `realtime.lag_ms`.
 6. Kablo çekilip takılınca olaylarda `hil_lost` ve `hil_back` görünmeli.
@@ -49,7 +49,7 @@ PLC girişleri (I0–I7) ona yazılır, çıkışları (Q0–Q7) ondan okunur.
    bobin 16–23'ten, çıkışları bobin 0–7'ye yazacak biçimde eşleyin.
 2. `world.load {example: "hydraulic-press"}`, sonra
    `modbus.client {plc: "<dünyadaki PLC>", host: "<PLC'nin IP'si>", port: 502, unit: 1, period_ms: 20}`.
-3. `sim.step {seconds: 30}`; pres çevrimlerini tamamlamalı.
+3. `sim.step {duration: 30}`; pres çevrimlerini tamamlamalı.
 4. `modbus.client_status`: istek sayısı, zaman aşımları, son gidiş-dönüş; `plc.get` ile adım değişkeni.
 5. Ağ kablosu çekilip takılınca olaylarda bağlantı kaybı ve dönüşü görünmeli.
 

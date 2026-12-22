@@ -60,13 +60,13 @@ class ClientTests(unittest.TestCase):
 
     def test_a_parameter_the_method_does_not_take_is_warned_where_the_script_runs(self):
         c, theirs = self._client([{"jsonrpc": "2.0", "id": 1, "result": {"time": 0.01, "warnings": [
-            "'seconds' is not a parameter of sim.step; it was not used", "the joint J3 is near its limit"]}}])
+            "'speed' is not a parameter of sim.step; it was not used", "the joint J3 is near its limit"]}}])
         try:
             with warnings.catch_warnings(record=True) as seen:
                 warnings.simplefilter("always")
-                self.assertEqual(c.call("sim.step", seconds=1.0)["time"], 0.01)
+                self.assertEqual(c.call("sim.step", speed=1.0)["time"], 0.01)
             self.assertEqual([str(w.message) for w in seen if issubclass(w.category, RobotWinWarning)],
-                             ["'seconds' is not a parameter of sim.step; it was not used"])   # the world's own warnings stay in the reply
+                             ["'speed' is not a parameter of sim.step; it was not used"])   # the world's own warnings stay in the reply
         finally:
             c.close()
             theirs.close()
