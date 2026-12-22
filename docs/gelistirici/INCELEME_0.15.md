@@ -185,7 +185,7 @@ Zayıf kalan yan **yoğunluk**: arayüz düzenlendi ama sadeleşmedi. Sayfaları
 | Devre | 30 | 30 | 9 | 10 |
 | Dünya ve Montaj | 20 | 37 | 6 | 7 |
 
-(Kodla eklenen düğmeler sayılmadı; bir kısmı yalnız belli bir kipte görünür.) Dünya'da seçimin yanında küçük bir araç çubuğu var; Devre ve PCB'de yok, seçime bağlı araçlar orada hep şeritte duruyor. 0.8.0 incelemesinin önerdiği gibi Devre'nin alt sekmeleri de üç grupta toplanmadı (Ölçüm, Analiz, Çalışma). Sıradaki arayüz işi yeni öğe eklemek değil, bunlar olmalı.
+(Kodla eklenen düğmeler sayılmadı; bir kısmı yalnız belli bir kipte görünür.) Dünya'da seçimin yanında küçük bir araç çubuğu var; Devre ve PCB'de yok. Devre'de döndür, aynala ve sil seçim olmasa da üst çubukta duruyor (`Pages/SchematicPage.xaml:77–79`). 0.8.0 incelemesinin önerdiği gibi Devre'nin alt sekmeleri de üç grupta toplanmadı (Ölçüm, Analiz, Çalışma). Sıradaki arayüz işi yeni öğe eklemek değil, bunlar olmalı.
 
 ### B12. Onay kutuları, radyo düğmeleri ve açılır başlıklar temayı izlemiyor (P2, Kodda + 14 Aralık görüntüsü)
 
