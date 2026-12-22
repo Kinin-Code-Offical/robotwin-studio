@@ -10,11 +10,8 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Masaüstünde | Başsızda | Madde |
 |---|---|---|---|
-| Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | `style: real` ile `render.frame`, `render.record`, `analysis.frame` ve `analysis.video` gerçek malzeme, güneş, gökyüzü, gölge ve yansımayla çiziyor (4096 piksele kadar); devre parçası 3B modeliyle değil kutusuyla, dünyanın lambaları resmi aydınlatmıyor, kamera parçasının kendi sensörü (640 × 480'e kadar) düz renk çiziyor. | `d11-1` |
-| Belgeler | Şema, PCB (3B dahil), teknik resim, PLC merdiven ve FBD, osiloskop ve malzeme eğrisi ekranda. | `doc.render`: şema SVG, PCB SVG ve PDF, parça PNG, son analizin kanalları (`scope`) ve malzeme eğrisi (`material_curve`) SVG ve PNG. PCB'nin 3B'si, teknik resim, montaj resmi, PLC merdiven ve FBD yok. | `belge-goruntu-kalan` |
-| Analiz katmanları | — | `analysis.frame`'de akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları yok. | `analiz-katmanlari-kalan` |
+| Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | `style: real` ile `render.frame`, `render.record`, `analysis.frame` ve `analysis.video` gerçek malzeme, güneş, gökyüzü, lamba, gölge ve yansımayla çiziyor (4096 piksele kadar); devre parçası 3B modeliyle değil kutusuyla, kamera parçasının kendi resimleri (sensörün, ESP32 çiziminin) düz renk ve gölgeyle çiziliyor. | `basliksiz-render-kumas-kalan` |
 | Fizik | Uygulama dünyayı kendi oturumunda kurar. | Başsız koşucu alt sistemleri ayrı kurar: iki yol aynı sonucu vermeli; bir alt sistem birinde unutulursa sonuçlar ayrılır. | `per-surec` |
-| Uygulama tarafı | — (tersi yön) | Görev dosyası (`robotwin.task`) başsızda var; uygulamada görev seçilip izlenemiyor. | `ai-gorev-kalan` |
 
 ## Linux ve Windows başsız paketleri
 
@@ -26,6 +23,17 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Kapanış |
 |---|---|
+| ESP32'nin kamerası | 22 Aralık: `esp_camera.h` ile kamera okuyan çizim başsız koşumda da karelerini alıyor (ham biçimler ve JPEG); her kare vakti gelince, uygulamadaki poz, gürültü, bulanıklık ve mercekle (`Esp32HeadlessCameraTests`). |
+| Yerdeki bantlar | 22 Aralık: dünyanın çizgi algılayıcılarının izlediği bantlar başsız resimlerde ve API'nin çizgi algılayıcısında da var. |
+| Radyo ve kızılötesi | 22 Aralık: havada olanlar olay; `radio.list` ağları, bağlantıları ve oyun kollarını verir, `ir.list` ve `ir.send` kızılötesi kumandanın tuşlarına basar (`ApiRadioTests`, `ApiIrTests`). |
+| Kartın hattındaki algılayıcı modülleri | 22 Aralık: pusula ve IMU modülleri başsız koşumda yanıt veriyor; dünyasız devrenin kartları SPI aygıtlarına ve CAN hattına ulaşıyor. |
+| Başlangıç uyarıları | 22 Aralık: iç içe başlayan parçalar, yolundan kısa kablo ve bir parçanın içinden geçen kablo, uygulamanın günlüğündeki gibi başlangıçta olay. |
+| Resimde lambalar | 18 Aralık: dünyanın lambaları `style: real` resimlerini aydınlatıyor. |
+| ESP32, Pico ve STM32'nin Linux'ta hızlı modu | 17 Aralık: çizim g++ ile (`g++-multilib`) kendi 32 bit programına derlenir ve Windows'taki gibi korumalı alanında çalışır; altın kayıt ikisinde de aynı seri metni ve bacak zamanlarını verir (`Esp32GoldenTests`). Dışa aktarılan dünya FMU'ları Linux ikilisi taşır, içe alınanlar orada yüklenir, kendi sürecindeki betikler 1 GB bellek sınırını korur. |
+| Resmin üstünde fizik | 14 Aralık: `render.frame` ve `render.record` `layers` (çarpışma biçimleri, temaslar, kuvvetler, kütle merkezleri, asal eksenler, bağlar), çizim ve sayı olarak (`PhysicsLayersTests`). |
+| Belgeler | 7 Aralık: `doc.render` kartın 3B görünümünü, teknik resmi ve montaj resmini, PLC'nin merdivenini ve fonksiyon bloklarını da çiziyor (`BoardMeshTests`, `HiddenLinesTests`, `PlcPlotTests`). |
+| Analiz katmanları | 7 Aralık: `analysis.frame`'de akım yoğunluğu, gerilim düşümü ve kaldırma merkezi katmanları (`AnalysisLayersRemainingTests`). |
+| Uygulamada görev | 6 Aralık: görev dosyası dünya sayfasında açılıp izleniyor; programlar için `task.open` ve `task.status` (`TaskTests`). |
 | Montaj bağı | 6 Aralık: `join` ekseni ve noktası verilmezse uygulamanın bağ aracının kuralıyla parçalardan bulur (`JointFrames`, çekirdekte; `ApiJoinKindTests`: sarkacın menteşesi şablonunkiyle aynı çıkar). |
 | Eğitim | 6 Aralık: `TrainingLog(videos=…)` seçilen bölümleri `render.record` ile filme alır, rapora bağlar. |
 | Menteşe ve kızak bağı | 6 Aralık: `world.edit` `join` `kind`, `axis`, `anchor` (`ApiJoinKindTests`: yeniden kurulan sarkaç menteşesi şablonun periyodunu %0,2 içinde verir). |

@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Tests
             int closed = list.IndexOf("## Kapananlar", StringComparison.Ordinal);
             Assert.True(closed > 0, "the list has its closed section");
             var items = Regex.Matches(list.Substring(0, closed), @"\| `([a-z0-9-]+)` \|\s*$", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value).ToList();
-            Assert.True(items.Count >= 5, "the open differences are listed: " + items.Count);
+            Assert.NotEmpty(items);   // (the list gets shorter; the core and the app still build a world each in its own way)
             foreach (var id in items.Distinct())
                 Assert.True(Regex.IsMatch(roadmap, @"\n  - id: " + Regex.Escape(id) + @"\r?\n"), "the roadmap has no item '" + id + "'");
         }
