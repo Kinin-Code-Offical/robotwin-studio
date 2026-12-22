@@ -16773,6 +16773,7 @@
   "En çok {0} olabilir.": "At most {0}.",
   "{…}: {…} '{…}' bir değer olarak okunamıyor; benzetim onun yerine varsayılan bir değer kullanır.": "{0}: {1} '{2}' does not read as a value; the simulation uses a default value in its place.",
   "{…}: '{…}' için '{…}' okunamıyor; benzetim varsayılan değeri kullanıyor.": "{0}: '{2}' can't be read for '{1}'; the simulation uses its default.",
+  "{…}: '{…}' için {…} aralık dışında; benzetim {…} kullanıyor.": "{0}: {2} is out of range for '{1}'; the simulation uses {3}.",
   "Dışa aktarılıyor: kare {0}/{1}": "Exporting: frame {0}/{1}",
   "GIF kaydedildi: {0} ({1} kare)": "GIF saved: {0} ({1} frames)",
   "{0} kare kaydedildi: {1}": "{0} frames saved: {1}",

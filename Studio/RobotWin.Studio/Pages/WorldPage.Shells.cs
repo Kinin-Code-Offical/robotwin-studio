@@ -77,10 +77,10 @@ namespace RobotWin.Studio.Pages
                 : Caption(isShell ? "Kabuk" : "Kapak"));
             if (isShell)
             {
-                var wall = new TextBox { Text = (WorldPhysics.WallOf(o) * 1000).ToString("0.0#", CultureInfo.CurrentCulture) };
+                var wall = new TextBox { Text = (WorldPhysics.WallOf(o) * 1000).ToString("0.0##", CultureInfo.CurrentCulture) };
                 wall.LostFocus += (_, _) =>
                 {
-                    if (wall.Text.Trim() != (WorldPhysics.WallOf(o) * 1000).ToString("0.0#", CultureInfo.CurrentCulture) && RobotWin.Studio.Theme.NumberCheck.TryTake(wall, out double mm, "mm", 0.3, 1000))
+                    if (wall.Text.Trim() != (WorldPhysics.WallOf(o) * 1000).ToString("0.0##", CultureInfo.CurrentCulture) && TakeMm(wall, "wall", out double mm))
                         Edit("Duvar kalınlığı", () => o.Parameters["wall"] = (mm / 1000).ToString(CultureInfo.InvariantCulture));
                 };
                 Inspector.Children.Add(Labeled("Duvar (mm)", wall));

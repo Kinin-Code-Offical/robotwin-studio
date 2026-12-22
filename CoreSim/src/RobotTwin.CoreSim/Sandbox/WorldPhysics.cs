@@ -295,8 +295,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 shapes[o] = g;
                 if (g.Shape != "mesh" || g.Mesh == null) continue;
                 if (CollisionShapeOf(o) is "none" or "hull" or "box") continue;   // [carpisma-sekli] no pieces asked for: none cut
-                work.Add((g.Mesh, Math.Max(1e-4, Math.Min(1, Param(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100)),
-                    (int)Math.Max(1, Math.Min(256, Param(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces)))));
+                work.Add((g.Mesh, Within(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100,
+                    (int)Within(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces)));
             }
 
             if (work.Count > 1)
@@ -354,8 +354,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     // [carpisma-sekli] told otherwise ("collision.shape"), its hull alone or its bounding box: nothing is cut
                     string told = CollisionShapeOf(o);
                     body = SceneBody.FromMesh(o.Id, g.Mesh, null, mass, material, concave: told is "" or "pieces",
-                        tolerance: Math.Max(1e-4, Math.Min(1, Param(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100)),
-                        maxPieces: (int)Math.Max(1, Math.Min(256, Param(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces))), box: told == "box");
+                        tolerance: Within(o, "collision.tolerance", 100 * ConvexDecomposition.DefaultTolerance) / 100,
+                        maxPieces: (int)Within(o, "collision.pieces", ConvexDecomposition.DefaultMaxPieces), box: told == "box");
                     it.Centre = body.ModelOffset;
                     break;
                 case "hull" when HullBody(o.Id, g.Hull, mass, material) is { } hull:
@@ -407,8 +407,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // [rigidbody] Unity's damping and frozen axes, from the part's parameters
             it.Interpolation = (o.Parameters.TryGetValue(InterpolationKey, out var interp) ? interp : null) switch { "none" => 0, "extrapolate" => 2, _ => 1 };   // [interpolate]
-            body.LinearDamping = Math.Max(0, Param(o, "rb.damping", 0));
-            body.AngularDamping = Math.Max(0, Param(o, "rb.angdamping", 0));
+            body.LinearDamping = Within(o, "rb.damping", 0);
+            body.AngularDamping = Within(o, "rb.angdamping", 0);
             body.LockPosition = AxisMask(o, "rb.lockpos");
             body.LockRotation = AxisMask(o, "rb.lockrot");
             body.Tag = o;
@@ -457,7 +457,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         it.ServoRef = r;
                         o.Parameters.TryGetValue("model", out var model);
                         it.ServoMotor = ServoMotor.ForModel(model ?? o.PresetId);
-                        it.ServoMotor.Backlash = Math.Max(0, Param(o, "backlash", 0)) * Math.PI / 180;   // [eklem-boslugu] its gears' play (°)
+                        it.ServoMotor.Backlash = Within(o, "backlash", 0) * Math.PI / 180;   // [eklem-boslugu] its gears' play (°)
                         s.MechanicallyDriven = true;
                     }
                     else if (d is DcMotor m && it.RotorJoint != null)

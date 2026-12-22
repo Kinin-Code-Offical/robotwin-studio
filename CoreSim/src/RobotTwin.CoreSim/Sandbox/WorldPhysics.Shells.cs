@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static bool IsShell(WorldObject o) =>
             o.Kind == WorldObjectKind.Body && o.Parameters.TryGetValue("shell", out var s) && (s == "true" || s == "1");
 
-        public static double WallOf(WorldObject o) => Math.Max(0.0005, Param(o, "wall", 0.002));
+        public static double WallOf(WorldObject o) => Within(o, "wall", 0.002);
 
         /// <summary>Material volume of a body (m³): a shell is its floor and its walls without their holes, not the solid box.</summary>
         public static double MaterialVolume(WorldObject o)
@@ -86,7 +86,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double t = Math.Min(WallOf(o), Math.Min(size.X, size.Y) / 2), h = size.Z - t;
             double len = wall < 2 ? size.Y : size.X - 2 * t;
             string side = ShellSides[wall];
-            double s = Math.Max(0.002, Math.Min(Param(o, "hole." + side + ".size", Param(o, "hole", 0.010)), 0.8 * Math.Min(len, h)));
+            double s = Math.Min(Within(o, "hole." + side + ".size", Within(o, "hole", 0.010)), 0.8 * Math.Min(len, h));
             double zc = Math.Max(s / 2, Math.Min(h - s / 2, Param(o, "hole." + side + ".z", Param(o, "hole.z", h / 2))));
             double u = Math.Max(-len / 2 + s / 2, Math.Min(len / 2 - s / 2, Param(o, "hole." + side + ".u", Param(o, "hole.u", 0))));
             return (s, t + zc, u);

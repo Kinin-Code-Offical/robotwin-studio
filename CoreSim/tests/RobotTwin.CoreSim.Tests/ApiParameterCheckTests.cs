@@ -104,10 +104,10 @@ namespace RobotTwin.CoreSim.Tests
             string? dir = System.AppContext.BaseDirectory;
             while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir, "CoreSim", "src", "RobotTwin.CoreSim", "Sandbox"))) dir = System.IO.Path.GetDirectoryName(dir);
             Assert.NotNull(dir);
-            var read = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\bParam\\w*\\(\\s*\\w+\\s*,\\s*)\"([a-z][a-z0-9_.\\-]*)\"");
+            var read = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\b(?:Param\\w*|Within)\\(\\s*\\w+\\s*,\\s*)\"([a-z][a-z0-9_.\\-]*)\"");
             // [api-parametre] a key read through its constant too: the sea's, the box of air's and the ghost's were read so, and refused or called unread here
             var named = new System.Text.RegularExpressions.Regex("const string (\\w+Key) = \"([a-z][a-z0-9_.\\-]*)\"");
-            var byName = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\b(?:Param\\w*|Flag|Read)\\(\\s*\\w+\\s*,\\s*)(?:\\w+\\.)?(\\w+Key)\\b");
+            var byName = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\b(?:Param\\w*|Within|Flag|Read)\\(\\s*\\w+\\s*,\\s*)(?:\\w+\\.)?(\\w+Key)\\b");
             var bySea = new System.Text.RegularExpressions.Regex("\"(water\\.[a-z]+)\"");
             var missing = new System.Collections.Generic.SortedSet<string>();
             var constants = new System.Collections.Generic.Dictionary<string, string>();

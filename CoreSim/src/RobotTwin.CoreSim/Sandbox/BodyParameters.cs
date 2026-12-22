@@ -54,12 +54,25 @@ namespace RobotTwin.CoreSim.Sandbox
             ["flex.segments"] = (2, 40),
             ["liquid.spacing"] = (1e-4, 0.1),
             ["wall"] = (1e-5, 1),
+            ["hole"] = (1e-4, 10),
             ["tube.wall"] = (1e-5, 1),
             ["tube.bottom"] = (0, 1),
+            ["control.horn"] = (5e-4, 10),
+            ["control.arm"] = (5e-4, 10),
+            ["control.rod"] = (1e-3, 100),
+            ["control.torque"] = (1e-5, 1e5),
+            ["tipchord"] = (0, 100),
+            ["backlash"] = (0, 360),
+            ["rb.damping"] = (0, 1e6),
+            ["rb.angdamping"] = (0, 1e6),
+            ["hinge.length"] = (1e-5, 10),
+            ["hinge.thickness"] = (1e-5, 1),
+            ["hinge.damping"] = (0, 1),   // of critical, as the flexible body's
+            ["flex.layer.share"] = (1e-3, 0.999),
             ["temperature"] = (-273.15, 1e4),
             ["water.wave"] = (0, 20),
             ["water.wavelength"] = (1e-3, 1e4),
-            ["flex.damping"] = (0, 1e3),
+            ["flex.damping"] = (0, 1),
             ["heat.w"] = (-1e7, 1e7),
             ["volume"] = (0, 1e6),
             ["burst"] = (0, 1e5),
@@ -69,6 +82,23 @@ namespace RobotTwin.CoreSim.Sandbox
             ["collision.pieces"] = (1, 256),
         };
 
+        /// <summary>[sessiz-sinir] What a key takes; a side's own hole ("hole.+x.size") takes what "hole" does. Null: any number.</summary>
+        public static (double Min, double Max)? RangeOf(string key) =>
+            Ranges.TryGetValue(key, out var range) ? range
+            : key.StartsWith("hole.", StringComparison.OrdinalIgnoreCase) && key.EndsWith(".size", StringComparison.OrdinalIgnoreCase) ? Ranges["hole"] : null;
+
+        /// <summary>
+        /// [sessiz-sinir] The object's numbers outside what their keys take, from an older file or one written by hand, and what the
+        /// simulation takes for each: the nearest it can.
+        /// </summary>
+        public static IEnumerable<(string Key, double Value, double Taken)> OutOfRange(WorldObject o)
+        {
+            if (o.PartId != null) yield break;
+            foreach (var kv in o.Parameters)
+                if (RangeOf(kv.Key) is { } range && double.TryParse(kv.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && (d < range.Min || d > range.Max))
+                    yield return (kv.Key, d, Math.Max(range.Min, Math.Min(range.Max, d)));
+        }
+
         private static HashSet<string> Set(string keys) => new HashSet<string>(keys.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[api-parametre] The keys the physics reads as a number: any other text there was taken, and the part ran with the number it has when none is set.</summary>
@@ -76,6 +106,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static readonly HashSet<string> NumberKeys = Set(
             "air3d.box air3d.cells air3d.speed backlash burst close.at cloth.bend cloth.cells cloth.seam cloth.seam_efficiency cloth.shear cloth.strength cloth.stretch "
+            + "flex.layer.share hole hole.u hole.z "
             + "collision.pieces collision.tolerance control.arm control.chord control.deflection control.gain control.horn control.offset control.rod "
             + "control.torque dihedral electrical.conductivity flex.damping flex.radius flex.segments grain.core grain.diameter grain.length grain.segments "
             + "heat.hold heat.w hinge.damping hinge.face hinge.length hinge.thickness ignite.at igniter.charge igniter.time incidence launch launch.delay liquid.flow liquid.flow.max liquid.iterations "
@@ -94,7 +125,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static readonly HashSet<string> VectorKeys = Set("cforce ctorque rb.com rb.inertia rb.kinspin rb.kinvel");
 
-        public static bool IsNumber(string key) => NumberKeys.Contains(key);
+        public static bool IsNumber(string key) => NumberKeys.Contains(key) || key.StartsWith("hole.", StringComparison.OrdinalIgnoreCase);
         public static bool IsFlag(string key) => FlagKeys.Contains(key);
         public static bool IsVector(string key) => VectorKeys.Contains(key);
 

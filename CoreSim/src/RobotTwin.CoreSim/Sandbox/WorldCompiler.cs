@@ -154,6 +154,8 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 foreach (var (key, value) in BodyParameters.Unreadable(o, o.PartId != null ? library.Find(o.PartId) : null))   // [api-parametre]
                     warnings.Add($"{o.Name}: '{key}' için '{value}' okunamıyor; benzetim varsayılan değeri kullanıyor.");
+                foreach (var (key, value, taken) in BodyParameters.OutOfRange(o))   // [sessiz-sinir]
+                    warnings.Add($"{o.Name}: '{key}' için {value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} aralık dışında; benzetim {taken.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} kullanıyor.");
 
                 Schematic? sch = null;
                 ProjectPackage? pkg = null;

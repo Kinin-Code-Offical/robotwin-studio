@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 int u = (thin + 1) % 3, v = (thin + 2) % 3;
                 if (Of(size, u) < Of(size, v)) (u, v) = (v, u);
                 double lu = Of(size, u), lv = Of(size, v), t = Math.Max(1e-5, Of(size, thin));
-                int cells = Math.Max(2, Math.Min(80, (int)Math.Round(Param(o, "cloth.cells", 24))));
+                int cells = (int)Math.Round(Within(o, "cloth.cells", 24));
                 int nu = cells + 1, nv = Math.Max(2, (int)Math.Round(cells * lv / lu) + 1);
                 var (sheet, yieldMoment, hardening) = SheetOf(o, t, lu * lv);
                 var centre = (g.Min + g.Max) * 0.5;

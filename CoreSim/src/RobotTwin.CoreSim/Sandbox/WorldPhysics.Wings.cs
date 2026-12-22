@@ -169,6 +169,16 @@ namespace RobotTwin.CoreSim.Sandbox
             : string.Equals(s, "true", StringComparison.OrdinalIgnoreCase) ? 1
             : string.Equals(s, "false", StringComparison.OrdinalIgnoreCase) ? 0 : fallback;
 
+        /// <summary>
+        /// [sessiz-sinir] A number of the object's within what its key takes (<see cref="BodyParameters.Ranges"/>): the physics' limits
+        /// are the ones the API refuses by and the world's check names, so none changes a value without a word.
+        /// </summary>
+        private static double Within(WorldObject o, string key, double fallback)
+        {
+            double v = Param(o, key, fallback);
+            return BodyParameters.RangeOf(key) is { } range ? Math.Max(range.Min, Math.Min(range.Max, v)) : v;
+        }
+
         /// <summary>[rigidbody] Axes named in a parameter ("xz") as a mask: X = 1, Y = 2, Z = 4.</summary>
         internal static int AxisMask(WorldObject o, string key)
         {
@@ -194,7 +204,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     Root = new Vec3(chord / 4, 0, thick / 2),   // quarter chord, mid thickness (object origin: base centre)
                     Span = span,
                     RootChord = chord,
-                    TipChord = Math.Max(0.003, Param(o, "tipchord", chord)),
+                    TipChord = Within(o, "tipchord", chord),
                     Sweep = Param(o, "sweep", 0) * Math.PI / 180,
                     Dihedral = Param(o, "dihedral", 0) * Math.PI / 180,
                     Incidence = Param(o, "incidence", 0) * Math.PI / 180,

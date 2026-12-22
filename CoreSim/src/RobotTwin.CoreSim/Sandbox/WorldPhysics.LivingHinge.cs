@@ -157,10 +157,10 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         private static double HingeLength(WorldObject o, Vec3 size) =>
-            Math.Max(1e-5, Math.Min(Get(size, LongestAxis(size)) / 4, Param(o, HingeLengthKey, 0.0015)));
+            Math.Min(Get(size, LongestAxis(size)) / 4, Within(o, HingeLengthKey, 0.0015));
 
         private static double HingeThickness(WorldObject o, Vec3 size) =>
-            Math.Max(1e-5, Math.Min(Get(size, HingeSides(size, LongestAxis(size)).Thin), Param(o, HingeThicknessKey, 0.0004)));
+            Math.Min(Get(size, HingeSides(size, LongestAxis(size)).Thin), Within(o, HingeThicknessKey, 0.0004));
 
         private static int HingeFace(WorldObject o) => Math.Sign(Param(o, HingeFaceKey, 1));
 
@@ -227,7 +227,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var shares = HingeShares(o, size);
             double t = HingeThickness(o, size), band = HingeLength(o, size), full = Get(size, thin), width = Get(size, wide);
             int face = HingeFace(o);
-            double zeta = Math.Max(0, Math.Min(1, Param(o, HingeDampingKey, 0.02)));
+            double zeta = Within(o, HingeDampingKey, 0.02);
             var mat = MaterialOf(o).Structure();
             var centre = it.Centre - Along(axis, (solidStart[0] + solidEnd[0]) / 2);
             var q = SaneTurn(o);

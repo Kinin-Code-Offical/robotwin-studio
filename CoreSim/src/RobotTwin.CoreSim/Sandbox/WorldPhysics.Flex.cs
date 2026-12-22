@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>A flexible body's pieces along it: 2 to 40, 10 unless "flex.segments" says. Solved together they may be as short as asked [esnek-birlikte].</summary>
-        public static int FlexSegments(WorldObject o) => (int)Math.Max(2, Math.Min(40, Math.Round(Param(o, FlexSegmentsKey, 10))));
+        public static int FlexSegments(WorldObject o) => (int)Math.Round(Within(o, FlexSegmentsKey, 10));
 
         /// <summary>
         /// [oto-incelik] A copy of a world whose flexible bodies are cut <paramref name="times"/> finer, those whose "flex.segments" is asked for as it is;
@@ -106,7 +106,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static StructuralMaterial? FlexLayer(WorldObject o) =>
             o.Parameters.TryGetValue(FlexLayerKey, out var name) && !string.IsNullOrWhiteSpace(name) ? StructuralMaterial.For(name) : null;
 
-        public static double FlexLayerShare(WorldObject o) => Math.Max(0.05, Math.Min(0.95, Param(o, FlexLayerShareKey, 0.5)));
+        public static double FlexLayerShare(WorldObject o) => Within(o, FlexLayerShareKey, 0.5);
 
         public static double FlexRadius(WorldObject o) => Param(o, FlexRadiusKey, 0);
 
@@ -354,7 +354,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / n;
             var (eiA, eiB, gj, perMetre, axisA, axisB) = FlexSection(o, size, mass);
             // [d2-9] its own material's damping unless set: ζ = η/2 (steel 0.0003, PLA 0.015, rubber 0.05)
-            double zeta = Math.Max(0, Math.Min(1, Param(o, FlexDampingKey, MaterialOf(o).LossFactor / 2)));
+            double zeta = Within(o, FlexDampingKey, MaterialOf(o).LossFactor / 2);
             // stiffness-proportional damping tuned at each motion's first cantilever mode (β₁L = 1.875; torsion π/2)
             double Omega(double stiffness, double inertiaPerMetre) => Math.Sqrt(stiffness / Math.Max(1e-12, inertiaPerMetre)) / (length * length);
             double wA = 1.875 * 1.875 * Omega(eiA, perMetre), wB = 1.875 * 1.875 * Omega(eiB, perMetre);

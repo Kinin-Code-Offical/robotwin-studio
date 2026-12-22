@@ -93,8 +93,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     Min = lo,
                     Max = hi,
                     SurfaceZ = hi.Z,
-                    WaveAmplitude = Math.Max(0, Param(o, "water.wave", 0)),
-                    WaveLength = Math.Max(0.01, Param(o, "water.wavelength", 2)),
+                    WaveAmplitude = Within(o, "water.wave", 0),
+                    WaveLength = Within(o, "water.wavelength", 2),
                     WaveDirectionDeg = Param(o, "water.wavedir", 0),
                     Current = new Vec3(Param(o, "water.current.x", 0), Param(o, "water.current.y", 0), 0),
                     Gravity = -Scene.Gravity.Z > 0 ? -Scene.Gravity.Z : 9.81

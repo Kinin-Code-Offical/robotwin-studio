@@ -827,7 +827,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (BodyParameters.Ranges.TryGetValue(key, out var range) && number && (d < range.Min || d > range.Max))
+            if (BodyParameters.RangeOf(key) is { } range && number && (d < range.Min || d > range.Max))
                 throw new ApiException(ApiException.InvalidParams, "'" + param + "': must be within " + range.Min.ToString("R", CultureInfo.InvariantCulture) + " … "
                     + range.Max.ToString("R", CultureInfo.InvariantCulture), "out_of_range", param) { Received = d };
         }

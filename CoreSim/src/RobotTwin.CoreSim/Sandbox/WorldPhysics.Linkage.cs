@@ -108,10 +108,10 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!on) return null;
             return new PushrodLinkage
             {
-                HornRadius = Math.Max(0.002, Param(o, "control.horn", 0.010)),
-                ControlArm = Math.Max(0.002, Param(o, "control.arm", 0.012)),
-                RodLength = Math.Max(0.02, Param(o, "control.rod", 0.3)),
-                StallTorque = Math.Max(0.01, Param(o, "control.torque", 0.176))
+                HornRadius = Within(o, "control.horn", 0.010),
+                ControlArm = Within(o, "control.arm", 0.012),
+                RodLength = Within(o, "control.rod", 0.3),
+                StallTorque = Within(o, "control.torque", 0.176)
             };
         }
 
