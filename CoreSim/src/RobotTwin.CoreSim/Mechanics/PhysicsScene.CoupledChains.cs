@@ -105,8 +105,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < n; i++)
             {
                 double s = ch.Dropped[i] ? 0 : DrivenRate(ch.Units[i]);
-                for (int j = Math.Max(0, i - b); j < i; j++) s -= ch.Factor[i * w + (i - j)] * y[at + j];
-                y[at + i] = s / ch.Factor[i * w];
+                int from = Math.Max(0, i - b), row = i * w + b - i;
+                y[at + i] = (s - BandRows.Dot(ref ch.Factor[row + from], ref y[at + from], i - from)) * ch.Factor[row + i];
                 sum += y[at + i] * y[at + i];
             }
 

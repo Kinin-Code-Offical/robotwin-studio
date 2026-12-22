@@ -48,6 +48,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Dictionary<long, int> _closingPairs = new Dictionary<long, int>();
         private readonly Dictionary<int, int> _closingRoot = new Dictionary<int, int>();
 
+        private bool _closingRepeats;   // [zincir-serit] a pair the joints before one already join, by another way or by another joint of its own
+
         private int ClosingRoot(int b)
         {
             while (_closingRoot.TryGetValue(b, out int up) && up != b) b = up;
@@ -66,12 +68,13 @@ namespace RobotTwin.CoreSim.Mechanics
             int ra = ClosingRoot(a), rb = ClosingRoot(b);
             if (!_closingPairs.TryGetValue(pair, out int by)) _closingPairs[pair] = by = ra == rb ? ~joint : joint;   // ~: it found them joined
             if (ra != rb) _closingRoot[ra] = rb;
+            _closingRepeats |= by != joint;
             return by == ~joint;
         }
 
         private void FindClosingUnits(JointChain ch)
         {
-            ch.Loops = false;
+            ch.Loops = _closingRepeats = false;
             _closingPairs.Clear();
             _closingRoot.Clear();
             for (int i = 0; i < ch.Count; i++)
@@ -80,6 +83,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 ch.Closes[i] = Closes(p, c, UnitJoint(ch.Units[i]));
                 ch.Loops |= ch.Closes[i];
             }
+
+            ch.Repeats = _closingRepeats;
         }
 
         /// <summary>How weak a closing unit may be and still hold in this substep: the square of the turn its chain makes in a few of them.</summary>
