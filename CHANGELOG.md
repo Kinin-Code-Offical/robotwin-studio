@@ -49,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The assembly check measures whole parts.** A box's joint holds its floor, and a wing on the box's rim was listed "52.5 mm apart" from it; two parts with a third between them that touches both are not apart either. `world.check` gives the same list. Test: `HeadlessBodyTests` [ekransiz-govde]
 - **The ready worlds start with nothing inside anything else.** A flight board ran 6 mm into the ESC beside it in both powered planes, the quad's four ESCs 1 mm into its top plate, the line follower's driver board stood with its pins in the plate and its sensor bar on nothing, the glowing wire's load had its plugs in the board, and the water rocket's nose was a ball half inside the bottle. Test: `HeadlessBodyTests` [hazir-ornek]
 
+- **A plug turns the part it sits in, and a light part on wires comes to rest.** A wire pushed its part at the pin alone, without the turn its plug's length gives: a part turning free with a loose wire on it gained up to thirteen times its energy. The wire was also solved as if its part could not move, so a part lighter than its wires and the wires threw each other further each step: an RGB LED of its real 0.4 g left the ready lights world for seventeen metres up and stopped the run. A light part now gives way to its wires while they are solved.
+
 ## [0.15.11] - 2026-12-22 (Early access)
 
 ### Added

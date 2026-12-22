@@ -202,13 +202,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         internal bool Deferred { get; set; }
 
-        private readonly List<(SceneBody Body, Vec3 Force, Vec3 At)> _forces = new List<(SceneBody Body, Vec3 Force, Vec3 At)>();
+        private readonly List<(SceneBody Body, Vec3 Force, Vec3 At, Vec3 Torque)> _forces = new List<(SceneBody Body, Vec3 Force, Vec3 At, Vec3 Torque)>();
         private readonly List<(RopeEnd End, double Force, bool Broke)> _releases = new List<(RopeEnd End, double Force, bool Broke)>();
 
         /// <summary>[perf] Hands the scene what waited while <see cref="Deferred"/>: the forces, then the plugs that came out.</summary>
         internal void Flush()
         {
-            foreach (var (body, force, at) in _forces) body.AddForceAtPoint(force, at);
+            foreach (var (body, force, at, torque) in _forces) Give(body, force, at, torque);
             _forces.Clear();
             foreach (var (end, force, broke) in _releases)
             {
@@ -219,10 +219,16 @@ namespace RobotTwin.CoreSim.Mechanics
             _releases.Clear();
         }
 
-        private void Push(SceneBody body, Vec3 force, Vec3 at)
+        private void Push(SceneBody body, Vec3 force, Vec3 at, Vec3 torque = default)
         {
-            if (Deferred) _forces.Add((body, force, at));
-            else body.AddForceAtPoint(force, at);
+            if (Deferred) _forces.Add((body, force, at, torque));
+            else Give(body, force, at, torque);
+        }
+
+        private static void Give(SceneBody body, Vec3 force, Vec3 at, Vec3 torque)
+        {
+            body.AddForceAtPoint(force, at);
+            if (torque.LengthSquared > 0) body.AddTorque(torque);
         }
 
         public static double CrossSection(double awg)
@@ -495,6 +501,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double keep = Math.Exp(-Damping * h);
             int count = Segments + 1;
             double tensionA = 0, tensionB = 0;
+            Vec3 turnA = Vec3.Zero, turnB = Vec3.Zero;   // [fis-moment]
+            _giveA = GiveOf(A, couple);
+            _giveB = GiveOf(B, couple);
             // [phys] Damping is the jacket's own (material) loss: it acts on the wire's motion relative to its plugged ends,
             // not relative to the world, which would act as a drag of 3/s × speed (≈ 4 g on a wire inside a plane at
             // 12 m/s). The air's drag is separate and real: a cylinder across the flow (Cd ≈ 1.2) against the wind,
@@ -563,6 +572,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [enerji-momentum] the substep's corrections, as impulses
                 Book.PlugA += _mxPinA / h;
                 Book.PlugB += _mxPinB / h;
+                turnA += _mxTurnA / h;
+                turnB += _mxTurnB / h;
+                _mxTurnA = _mxTurnB = Vec3.Zero;
                 Book.Ground += _mxGround / h;
                 Book.Bodies += _mxBodies / h;
                 Book.Fixed += _mxFixed / h;
@@ -573,6 +585,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // Axial force next to each plug: −λ/h² of the first free segments.
                 tensionA += SegmentTension(_pinned - 1, h);
                 tensionB += SegmentTension(Segments - _pinned, h);
+                if (_giveA.On || _giveB.On) SitBack(h);
             }
 
             tensionA /= subs;
@@ -581,6 +594,8 @@ namespace RobotTwin.CoreSim.Mechanics
             // world is held by it (the fixed row)
             _plugForceA = (Book.PlugA - pinA0) * (-1.0 / dt);
             _plugForceB = (Book.PlugB - pinB0) * (-1.0 / dt);
+            _plugTorqueA = turnA * (-1.0 / dt);
+            _plugTorqueB = turnB * (-1.0 / dt);
             if (couple) NetToFrame(Book.PlugA - pinA0 + Book.PlugB - pinB0 + Book.Inside - inside0, Momentum - carriedFrom - (Book.Held - held0), dt);
             if (!A.Attached || A.Body == null || A.Body.IsStatic)
             {
@@ -750,6 +765,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (InternalTo != null || (A.Body == null && B.Body == null)) return null;
             Tether = new SceneTether(A.Body, A.Local, B.Body, B.Local) { Enabled = A.Attached && B.Attached && !Broken };
+            if (A.Body != null) A.Body.WirePlugs++;
+            if (B.Body != null) B.Body.WirePlugs++;
             scene.Tethers.Add(Tether);
             return Tether;
         }
@@ -757,7 +774,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[d20-8] Takes the wire's tether out of the scene (the world's cables laid anew).</summary>
         public void DetachTether(PhysicsScene scene)
         {
-            if (Tether != null) scene.Tethers.Remove(Tether);
+            if (Tether == null || !scene.Tethers.Remove(Tether)) return;
+            if (A.Body != null) A.Body.WirePlugs--;
+            if (B.Body != null) B.Body.WirePlugs--;
         }
 
         /// <summary>
@@ -1204,11 +1223,20 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (_asleep) return true;
             double vmax = 0;
-            foreach (var v in _v) vmax = Math.Max(vmax, v.LengthSquared);
+            if (_giveA.On || _giveB.On)
+            {
+                // [hafif-parca] by its places: its speed keeps what its parts would do to its push if nothing held them (SitBack)
+                double h = dt / Math.Max(1, Substeps);
+                for (int i = 0; i < _x.Length; i++)
+                    if (!IsPinned(i)) vmax = Math.Max(vmax, (_x[i] - _p[i]).LengthSquared / (h * h));
+            }
+            else
+                foreach (var v in _v) vmax = Math.Max(vmax, v.LengthSquared);
             _still = vmax < 4e-6 ? _still + dt : 0;
             if (_still < 0.2) return false;
             _asleep = true;
-            for (int i = 0; i < _v.Length; i++) _v[i] = Vec3.Zero;
+            if (!_giveA.On && !_giveB.On)
+                for (int i = 0; i < _v.Length; i++) _v[i] = Vec3.Zero;   // (a light part's wire goes on as it was when it wakes)
             if (_load == null) _sleepLoad = null;
             else
             {
@@ -1264,7 +1292,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!end.Attached || end.Body == null || end.Body.IsStatic) return;
             if (Internal) return;   // [enerji-momentum] its assembly takes the sum (NetToFrame)
             bool a = ReferenceEquals(end, A);
-            Vec3 force;
+            Vec3 force, torque = Vec3.Zero;
             if (Tether != null && Pull > 0)
             {
                 if (pull <= 0) return;
@@ -1276,12 +1304,17 @@ namespace RobotTwin.CoreSim.Mechanics
             else
             {
                 force = a ? _plugForceA : _plugForceB;
+                torque = a ? _plugTorqueA : _plugTorqueB;
                 double cap = PullOutForce * 1.2, fl = force.Length;
-                if (fl > cap) force *= cap / fl;   // a blow on the plug past what it holds: it lets go (Ends), not the part
+                if (fl > cap)
+                {
+                    force *= cap / fl;   // a blow on the plug past what it holds: it lets go (Ends), not the part
+                    torque *= cap / fl;
+                }
             }
 
-            if (force.LengthSquared == 0) return;
-            Push(end.Body, force, end.World);
+            if (force.LengthSquared == 0 && torque.LengthSquared == 0) return;
+            Push(end.Body, force, end.World, torque);
             if (a) Book.PullA += force * _coupleDt;
             else Book.PullB += force * _coupleDt;
         }
@@ -1333,6 +1366,105 @@ namespace RobotTwin.CoreSim.Mechanics
             if (end.Attached) Release(end, 0);
         }
 
+        /// <summary>
+        /// [hafif-parca] How a light part gives to a wire plugged into it while the wire is solved: its mass and inertia, shared out
+        /// among its wires. Held as if the world held it, it took on in the next step a push that had to move far more than it
+        /// weighs, answered it, and the two threw each other further each step: an RGB LED of 0.4 g on three wires went up
+        /// seventeen metres. A part that gives less than <see cref="GivesFrom"/> of what the wire's own points do is held firm.
+        /// </summary>
+        private struct Holder
+        {
+            public bool On;
+            public Vec3 Centre;
+            public double Mass, Turning;   // inverse mass; the largest inverse moment of inertia
+            public Mat3 Inertia;           // inverse inertia
+        }
+
+        /// <summary>
+        /// Held firm, a part and its wire answer each other a step late, the other way each time, by the share its give is of the
+        /// wire's: under one that dies out, over one it grows. Below this share it is held firm, and a wire at rest is still.
+        /// </summary>
+        internal const double GivesFrom = 0.7;
+
+        private Holder _giveA, _giveB;
+
+        private Holder GiveOf(RopeEnd end, bool couple)
+        {
+            var b = end.Body;
+            if (!couple || !end.Attached || b == null || b.IsStatic || b.IsKinematic || Internal) return default;
+            int wires = Math.Max(1, b.WirePlugs);
+            double mass = wires / b.Mass, turning = wires / Math.Max(1e-18, Math.Min(b.Inertia.X, Math.Min(b.Inertia.Y, b.Inertia.Z)));
+            double arm = (end.World + end.ExitWorld.Normalized() * SegmentLength - b.Position).LengthSquared;
+            if ((mass + arm * turning) * LinearDensity * SegmentLength < GivesFrom) return default;
+            return new Holder { On = true, Centre = b.Position, Mass = mass, Turning = turning, Inertia = b.InverseInertiaWorld() * (double)wires };
+        }
+
+        /// <summary>
+        /// [hafif-parca] The wire solved with parts that give lies where they will be once they have taken its push, a step from
+        /// now. Its speed is right so; its place is brought back to where they stand, held firm this time, or the way still to
+        /// come would be counted again in the next step and pushed for a second time.
+        /// </summary>
+        private void SitBack(double h)
+        {
+            var a = _giveA;
+            var b = _giveB;
+            _giveA = _giveB = default;
+            Pin();
+            Array.Clear(_lambda, 0, _lambda.Length);
+            Array.Clear(_bendLambda, 0, _bendLambda.Length);
+            for (int it = 0; it < Iterations; it++)
+            {
+                SolveStretch(h);
+                SolveBend(h);
+            }
+
+            _mxPinA = _mxPinB = _mxTurnA = _mxTurnB = Vec3.Zero;   // a place, not a push
+            _giveA = a;
+            _giveB = b;
+        }
+
+        private double GiveAt(int pinned, Vec3 n)
+        {
+            ref var g = ref (pinned < Segments / 2 ? ref _giveA : ref _giveB);
+            if (!g.On) return 0;
+            var turn = (_x[pinned] - g.Centre).Cross(n);
+            return g.Mass + turn.Dot(g.Inertia * turn);
+        }
+
+        /// <summary>The same for the bend at particle <paramref name="i"/> (x₋ − 2x + x₊), whose held ones are told apart.</summary>
+        private double GiveOfBend(int i, bool before, bool at, bool after)
+        {
+            double give = 0;
+            for (int end = 0; end < 2; end++)
+            {
+                ref var g = ref (end == 0 ? ref _giveA : ref _giveB);
+                if (!g.On) continue;
+                var arm = Vec3.Zero;
+                double share = 0;
+                for (int k = -1; k <= 1; k++)
+                {
+                    if (!(k < 0 ? before : k > 0 ? after : at) || (i + k < Segments / 2) != (end == 0)) continue;
+                    double part = k == 0 ? -2 : 1;
+                    arm += (_x[i + k] - g.Centre) * part;
+                    share += part;
+                }
+
+                give += share * share * g.Mass + arm.LengthSquared * g.Turning;
+            }
+
+            return give;
+        }
+
+        /// <summary>The plug's part moved by <paramref name="push"/> (kg·m) on its held particle: both of them go with it.</summary>
+        private void Yield(int pinned, Vec3 push, ref Holder g)
+        {
+            if (!g.On) return;
+            var move = push * g.Mass;
+            var turn = g.Inertia * (_x[pinned] - g.Centre).Cross(push);
+            int from = pinned < Segments / 2 ? 0 : Segments + 1 - _pinned;
+            for (int k = from; k < from + _pinned; k++) _x[k] += move + turn.Cross(_x[k] - g.Centre);
+        }
+
         private void SolveStretch(double h)
         {
             double alpha = SegmentLength / AxialStiffness / (h * h);
@@ -1347,9 +1479,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 double len = d.Length;
                 if (len < 1e-12) continue;
                 double c = len - rest;
+                var n = d / len;
+                if (wi == 0) ws += GiveAt(i, n);
+                else if (wj == 0) ws += GiveAt(j, n);
                 double dl = (-c - alpha * _lambda[s]) / (ws + alpha);
                 _lambda[s] += dl;
-                var n = d / len;
                 _x[i] -= n * (dl * wi);
                 _x[j] += n * (dl * wj);
                 if (wi == 0 && wj > 0) BookPin(i, n * dl);   // [enerji-momentum] m_j·Δx_j
@@ -1368,6 +1502,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double ws = w0 + 4 * w1 + w2;
                 if (ws <= 0) continue;
                 var c = _x[i - 1] - _x[i] * 2 + _x[i + 1];
+                if (w0 == 0 || w1 == 0 || w2 == 0) ws += GiveOfBend(i, w0 == 0, w1 == 0, w2 == 0);
                 var dl = (c * -1 - _bendLambda[i] * alpha) / (ws + alpha);
                 _bendLambda[i] += dl;
                 _x[i - 1] += dl * w0;
@@ -1376,8 +1511,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (w0 == 0 || w1 == 0 || w2 == 0)
                 {
                     // [enerji-momentum] the free particles' share, m·Δx: dl each end, −2dl the middle, nothing on a pinned one
-                    var mx = (w0 > 0 ? dl : Vec3.Zero) - (w1 > 0 ? dl * 2 : Vec3.Zero) + (w2 > 0 ? dl : Vec3.Zero);
-                    BookPin(w0 == 0 ? i - 1 : w2 == 0 ? i + 1 : i, mx);
+                    // [fis-moment] each held particle at its own place: a plug holds two, and what bends the wire between them turns its part
+                    if (w0 == 0) BookPin(i - 1, -dl);
+                    if (w1 == 0) BookPin(i, dl * 2);
+                    if (w2 == 0) BookPin(i + 1, -dl);
                 }
             }
         }
@@ -2565,6 +2702,9 @@ namespace RobotTwin.CoreSim.Mechanics
         // [enerji-momentum] the plugs' push on the wire over the last step, as a force: given back to their parts
         private Vec3 _plugForceA, _plugForceB;
 
+        /// <summary>[fis-moment] The wire's turning of its plugs' parts about the pins (N·m), and the substep's share of it (kg·m²).</summary>
+        private Vec3 _plugTorqueA, _plugTorqueB, _mxTurnA, _mxTurnB;
+
         private void BookContact(SceneBody b, Vec3 massMove)
         {
             if (_coupleDt > 0 && !b.IsStatic)
@@ -2605,8 +2745,19 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A pinned particle's constraint moved a free one by <paramref name="massMove"/> (kg·m): that end's plug pushed it.</summary>
         private void BookPin(int pinned, Vec3 massMove)
         {
-            if (pinned < Segments / 2) _mxPinA += massMove;
-            else _mxPinB += massMove;
+            bool a = pinned < Segments / 2;
+            Yield(pinned, massMove * -1, ref a ? ref _giveA : ref _giveB);
+            var moment = (_x[pinned] - (a ? A : B).World).Cross(massMove);
+            if (a)
+            {
+                _mxPinA += massMove;
+                _mxTurnA += moment;
+            }
+            else
+            {
+                _mxPinB += massMove;
+                _mxTurnB += moment;
+            }
         }
 
         /// <summary>The free particles' mass (kg).</summary>
