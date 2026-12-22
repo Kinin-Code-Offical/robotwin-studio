@@ -162,20 +162,35 @@ namespace RobotWin.Studio.Render
         public readonly List<Lamp> Lamps = new List<Lamp>();
         public Vector3 Ambient;
 
+        /// <summary>[sonsuz-taban] The ground, drawn to the horizon (Render/GroundSheet.cs), or null.</summary>
+        public GroundSheet? Ground;
+
+        /// <summary>
+        /// [sonsuz-taban] What the frame's places are counted from: the graphics card works in single precision, ten
+        /// kilometres out a millimetre is its smallest step. Zero within 256 m of the middle; further out the nearest
+        /// multiple of 128 m to the eye, taken off every place in double precision.
+        /// </summary>
+        public Vector3D Origin { get; private set; }
+
         /// <summary>[buhar-hacim] What fills the scene's air.</summary>
         public readonly List<Medium> Media = new List<Medium>();
 
-        public void Read(Viewport3D view) => Read(view.Children);
+        public void Read(Viewport3D view, Point3D eye = default) => Read(view.Children, eye);
 
         /// <summary>[sense] The 3D visuals of a view that is not on screen (an offscreen Viewport3DVisual's children).</summary>
-        public void Read(IEnumerable<Visual3D> children)
+        public void Read(IEnumerable<Visual3D> children, Point3D eye = default)
         {
+            static double Near(double v) => Math.Round(v / 128) * 128;
+            Origin = Math.Abs(eye.X) < 256 && Math.Abs(eye.Y) < 256 && Math.Abs(eye.Z) < 256 ? default : new Vector3D(Near(eye.X), Near(eye.Y), Near(eye.Z));
+            var from = Matrix3D.Identity;
+            if (Origin != default) from.Translate(-Origin);
+            Ground = null;
             Items.Clear();
             Suns.Clear();
             Lamps.Clear();
             Media.Clear();
             Ambient = Vector3.Zero;
-            foreach (var child in children) Visit(child, Matrix3D.Identity, false);
+            foreach (var child in children) Visit(child, from, false);
         }
 
         private void Visit(Visual3D visual, Matrix3D parent, bool mark)
@@ -208,6 +223,7 @@ namespace RobotWin.Studio.Render
                     if (FlatOf(group) is { } flat)
                     {
                         // [perf] its meshes as flattened when it last changed: no walk of WPF's tree, no material read
+                        if (flat.Ground != null) Ground = flat.Ground;
                         foreach (var e in flat.Meshes)
                         {
                             var w = ToNumerics(e.Local * m);
@@ -220,6 +236,9 @@ namespace RobotWin.Studio.Render
                         foreach (var child in group.Children) Visit(child, m, mark);
                     }
 
+                    break;
+                case GeometryModel3D floor when GroundSheet.GetSheet(floor) is { } sheet:
+                    Ground = sheet;
                     break;
                 case GeometryModel3D gm when gm.Geometry is MeshGeometry3D mesh && mesh.Positions.Count > 0:
                     var world = ToNumerics(m);
@@ -258,6 +277,7 @@ namespace RobotWin.Studio.Render
         {
             public bool Valid;
             public bool HasLights;
+            public GroundSheet? Ground;
             public readonly List<(MeshGeometry3D Mesh, Matrix3D Local, PbrMaterial? Front, PbrMaterial? Back, bool Mark)> Meshes =
                 new List<(MeshGeometry3D, Matrix3D, PbrMaterial?, PbrMaterial?, bool)>();
         }
@@ -295,6 +315,7 @@ namespace RobotWin.Studio.Render
 
             flat.Meshes.Clear();
             flat.HasLights = false;
+            flat.Ground = null;
             foreach (var child in group.Children) Flatten(child, Matrix3D.Identity, flat, false);
             flat.Valid = true;
             return flat.HasLights ? null : flat;
@@ -308,6 +329,9 @@ namespace RobotWin.Studio.Render
                 case Model3DGroup group:
                     mark |= Annotation.GetIsAnnotation(group);
                     foreach (var child in group.Children) Flatten(child, m, flat, mark);
+                    break;
+                case GeometryModel3D floor when GroundSheet.GetSheet(floor) is { } sheet:
+                    flat.Ground = sheet;
                     break;
                 case GeometryModel3D gm when gm.Geometry is MeshGeometry3D mesh && mesh.Positions.Count > 0:
                     var front = gm.Material != null ? ConvertCached(gm.Material) : null;

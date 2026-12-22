@@ -71,8 +71,8 @@ namespace RobotWin.Studio.Render
             using var target = gpu.CreateTarget();
             target.Resize(width, height);
             var mirror = new SceneMirror();
-            mirror.Read(view);
-            gpu.Render(target, mirror, new GpuRenderer.Camera(cam.Position, cam.LookDirection, cam.UpDirection, cam.FieldOfView, cam.NearPlaneDistance, cam.FarPlaneDistance), background);
+            mirror.Read(view, cam.Position);
+            gpu.Render(target, mirror, new GpuRenderer.Camera(cam.Position - mirror.Origin, cam.LookDirection, cam.UpDirection, cam.FieldOfView, cam.NearPlaneDistance, cam.FarPlaneDistance), background);
             var pixels = gpu.ReadPixels(target);
             for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;   // opaque: the background is drawn, not left clear
             var bmp = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);

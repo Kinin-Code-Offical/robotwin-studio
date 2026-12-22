@@ -123,6 +123,18 @@ namespace RobotTwin.CoreSim.Mechanics
         public bool Walls { get; set; } = true;
         public double WallHeight { get; set; } = 0.08;
 
+        /// <summary>
+        /// [sonsuz-taban] The floor has no edge: its material reaches the horizon, the light and line sensors read it
+        /// everywhere (past a floor's edge they read a void) and no walls stand round it. The ground a body rests on is
+        /// endless either way. <see cref="Width"/> and <see cref="Depth"/> then only say how large the working area is.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Endless { get; set; }
+
+        /// <summary>[sonsuz-taban] Walls stand round the floor (an endless one has no edge for them).</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool HasWalls => Walls && !Endless;
+
         /// <summary>Floor material (wood, concrete, asphalt, carpet, ice …); null = the single <see cref="Friction"/> value.</summary>
         public string? FloorMaterial { get; set; }
 
@@ -207,7 +219,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Width = Math.Max(0.5, Width),
                 Depth = Math.Max(0.5, Depth),
                 Friction = Math.Max(0.01, Friction),
-                Walls = Walls,
+                Walls = HasWalls,
                 WallHeight = Math.Max(0.01, WallHeight),
                 LineWidth = Math.Max(0.003, LineWidth),
                 StartX = StartX,

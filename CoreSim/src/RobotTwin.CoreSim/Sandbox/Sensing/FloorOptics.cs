@@ -41,14 +41,14 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         }
 
         private readonly List<Strip> _strips = new List<Strip>();
-        private readonly double _halfW, _halfD;
+        private readonly double _halfW, _halfD;   // (an endless floor's: infinite)
 
         public FloorOptics(WorldSpec env)
         {
             // A world without sensing settings has the editor's dark workshop floor.
             Environment = env.Sensing ?? new SensingEnvironment { FloorReflectance = 0.3, FloorGloss = 0.02 };
-            _halfW = Math.Max(0.25, env.Width) / 2;
-            _halfD = Math.Max(0.25, env.Depth) / 2;
+            _halfW = env.Endless ? double.PositiveInfinity : Math.Max(0.25, env.Width) / 2;
+            _halfD = env.Endless ? double.PositiveInfinity : Math.Max(0.25, env.Depth) / 2;
             Tapes = AllTapes(env);
             foreach (var t in Tapes)
             {

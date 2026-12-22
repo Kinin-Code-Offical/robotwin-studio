@@ -133,6 +133,7 @@ namespace RobotWin.Studio.Render
         private float _focus = 1;
         private readonly ID3D11InputLayout _layout;
         private readonly ID3D11Buffer _frameCb, _lampCb;
+        private readonly string _shaderModel;
         private ID3D11Buffer? _objects, _instanceIds;
 
         // [instancing] The frame's draw order, one buffer for every pass (each object's number, read per instance): the
@@ -409,6 +410,8 @@ namespace RobotWin.Studio.Render
                     if (it.Material.Glow is { } g) Texture(g.Image);
                     if (it.Material.Relief is { } r) Texture(r.Image);
                 }
+
+                if (scene.Ground?.Picture is { } floor) Texture(floor);
             }
 
             var job = new FrameJob { Target = target, Scene = scene, Camera = camera, Background = background, Slot = slot };
@@ -529,20 +532,19 @@ namespace RobotWin.Studio.Render
             using (var card = dxgi.GetAdapter())
                 CardName = card.Description.Description.Trim();
             // [d15-1] Shader model 5 needs feature level 11; a 10.1 card (and 10.0) takes the same shaders compiled for its model.
-            string sm = _device.FeatureLevel >= FeatureLevel.Level_11_0 ? "5_0" : _device.FeatureLevel >= FeatureLevel.Level_10_1 ? "4_1" : "4_0";
+            string sm = _shaderModel = _device.FeatureLevel >= FeatureLevel.Level_11_0 ? "5_0" : _device.FeatureLevel >= FeatureLevel.Level_10_1 ? "4_1" : "4_0";
             string vs = "vs_" + sm, ps = "ps_" + sm;
-            var vsCode = Compiler.Compile(Shaders.Source, "VS", "render", vs, ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            var depthCode = Compiler.Compile(Shaders.Source, "VSDepth", "render", vs, ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            var psCode = Compiler.Compile(Shaders.Source, "PS", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            _vs = _device.CreateVertexShader(vsCode.Span);
-            _vsDepth = _device.CreateVertexShader(depthCode.Span);
-            _ps = _device.CreatePixelShader(psCode.Span);
-            var fullCode = Compiler.Compile(Shaders.Source, "FullscreenVS", "render", vs, ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            var aoCode = Compiler.Compile(Shaders.Source, "AoPS", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None);
-            _vsFull = _device.CreateVertexShader(fullCode.Span);
-            _psAo = _device.CreatePixelShader(aoCode.Span);
-            _psOit = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "PSOit", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
-            _psOitComposite = _device.CreatePixelShader(Compiler.Compile(Shaders.Source, "OitCompositePS", "render", ps, ShaderFlags.OptimizationLevel3, EffectFlags.None).Span);
+            // all of them at once: compiled one after the other they were most of the renderer's start
+            System.Threading.Tasks.Parallel.ForEach(new[] { ("PSOit", ps), ("PS", ps), ("GroundPS", ps), ("AoPS", ps), ("OitCompositePS", ps), ("VS", vs), ("VSDepth", vs), ("FullscreenVS", vs), ("GroundVS", vs) },
+                new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 9 }, s => Code(s.Item1, s.Item2));
+            var vsCode = Code("VS", vs);
+            _vs = _device.CreateVertexShader(vsCode);
+            _vsDepth = _device.CreateVertexShader(Code("VSDepth", vs));
+            _ps = _device.CreatePixelShader(Code("PS", ps));
+            _vsFull = _device.CreateVertexShader(Code("FullscreenVS", vs));
+            _psAo = _device.CreatePixelShader(Code("AoPS", ps));
+            _psOit = _device.CreatePixelShader(Code("PSOit", ps));
+            _psOitComposite = _device.CreatePixelShader(Code("OitCompositePS", ps));
             _layout = _device.CreateInputLayout(new[]
             {
                 new InputElementDescription("POSITION", 0, Format.R32G32B32_Float, 0, 0),
@@ -550,7 +552,7 @@ namespace RobotWin.Studio.Render
                 new InputElementDescription("TEXCOORD", 0, Format.R32G32_Float, 24, 0),
                 // The object's number, from a buffer of 0, 1, 2 … read at the draw's first instance.
                 new InputElementDescription("OBJECT", 0, Format.R32_UInt, 0, 1, InputClassification.PerInstanceData, 1),
-            }, vsCode.Span);
+            }, vsCode);
             if (Marshal.SizeOf<ObjectData>() != ObjectStride) throw new InvalidOperationException("ObjectData");
 
             _frameCb = _device.CreateBuffer((uint)Marshal.SizeOf<FrameData>(), BindFlags.ConstantBuffer, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.None, 0);
@@ -873,17 +875,20 @@ namespace RobotWin.Studio.Render
             float aspect = width / (float)height;
             var view = Matrix4x4.CreateLookAt(camera.Position, camera.Position + camera.Look, camera.Up);
             Matrix4x4 proj;
+            float nearest = Math.Max(camera.Near, 1e-5f), farthest = 0;
             if (camera.Orthographic)
             {
                 // An orthographic view needs a far plane: the farthest the scene reaches along the view when WPF's is infinite.
                 float far = float.IsInfinity(camera.Far) ? SceneFar(scene.Items, camera) : camera.Far;
-                proj = ReversedOrtho(camera.Width, camera.Width / aspect, camera.Near, Math.Max(far, camera.Near + 1e-4f));
+                nearest = camera.Near;
+                farthest = Math.Max(far, camera.Near + 1e-4f);
+                proj = ReversedOrtho(camera.Width, camera.Width / aspect, nearest, farthest);
             }
             else
             {
                 float vfov = 2 * MathF.Atan(MathF.Tan(camera.HorizontalFov / 2) / aspect);
-                float near = Math.Max(camera.Near, 1e-5f);
-                proj = float.IsInfinity(camera.Far) ? ReversedInfinite(vfov, aspect, near) : ReversedPerspective(vfov, aspect, near, Math.Max(camera.Far, near * 2));
+                // [sonsuz-taban] a view with a ground sees to the horizon: no far plane
+                proj = float.IsInfinity(camera.Far) || scene.Ground != null ? ReversedInfinite(vfov, aspect, nearest) : ReversedPerspective(vfov, aspect, nearest, Math.Max(camera.Far, nearest * 2));
             }
 
             // ---- lights: the strongest directional light is the sun (it casts the shadow), the rest fill in
@@ -916,7 +921,8 @@ namespace RobotWin.Studio.Render
             var items = scene.Items;
             float shadowFov = camera.Orthographic ? 0 : 2 * MathF.Atan(MathF.Tan(camera.HorizontalFov / 2) / aspect);
             _focus = LooseFocus(items, camera);   // the shadow's fit refines it when there is something opaque to fit
-            int cascades = FitCascades(items, camera, aspect, shadowFov, sun.Direction, ref frame);
+            frame.CameraDir = new Vector4(Vector3.Normalize(camera.Look), 0);
+            int cascades = FitCascades(items, camera, aspect, shadowFov, sun.Direction, ref frame, scene.Ground is { } under ? (float)(under.Z - scene.Origin.Z) : (float?)null);
             frame.ShadowsOn = cascades > 0 ? 1 : 0;
             bool ao = AoEnabled && _aoOn && target.DepthView != null && target.AoRtv != null;
             if (Matrix4x4.Invert(frame.ViewProj, out var inverse))
@@ -955,6 +961,8 @@ namespace RobotWin.Studio.Render
             }
 
             _ctx.UpdateSubresource(_lampData, _lampCb);
+
+            PrepareGround(scene, camera, aspect, nearest, farthest, background);   // [sonsuz-taban]
 
             // ---- every object's data, once for the frame
             int count = Prepare(items, camera.Position);
@@ -1010,6 +1018,7 @@ namespace RobotWin.Studio.Render
             LastDrawCalls = 0;
             _countTriangles = true;
             DrawGroups(_opaqueSeg, items);
+            DrawGround(depthOnly: false);   // [sonsuz-taban] after what stands on it: only what shows of it is shaded
 
             // ---- transparent things, farthest first, over what is behind them
             _ctx.OMSetBlendState(_alpha);
@@ -1054,7 +1063,7 @@ namespace RobotWin.Studio.Render
             if (batch >= 0) Blended(target, items, batch, _transparentSeg.Start + _transparentSeg.Length);
             _ctx.PSSetShaderResource(4, null!);
 
-            if (scene.Media.Count > 0) DrawMedia(target, scene.Media, camera);   // [buhar-hacim] steam, over all that is behind it
+            if (scene.Media.Count > 0) DrawMedia(target, scene.Media, camera, scene.Origin);   // [buhar-hacim] steam, over all that is behind it
 
             // ---- light of their own (a glow, a halo, the editor's handles): added to what is behind, as WPF does
             _ctx.OMSetBlendState(_additive);
@@ -1085,6 +1094,7 @@ namespace RobotWin.Studio.Render
             _ctx.PSSetShader(null);
             ResetFilter();
             DrawGroups(_solidSeg, items, depthOnly: true);   // [golge] an annotation closes off no light
+            DrawGround(depthOnly: true);
 
             _ctx.OMSetRenderTargets(target.AoRtv!, (ID3D11DepthStencilView)null!);
             bool ms = target.Samples > 1;
@@ -1693,9 +1703,10 @@ namespace RobotWin.Studio.Render
         /// small table gets the map's whole resolution), and seen by the sun from far enough back to catch whatever in
         /// the scene can cast into it. An orthographic view has one cascade over the scene. Returns how many.
         /// </summary>
-        private int FitCascades(List<DrawItem> items, Camera camera, float aspect, float vfov, Vector3 sunDir, ref FrameData frame)
+        private int FitCascades(List<DrawItem> items, Camera camera, float aspect, float vfov, Vector3 sunDir, ref FrameData frame, float? ground)
         {
             if (!SceneBox(items, camera, out var min, out var max, out float focus)) return 0;
+            if (ground is { } z) WithShadow(z, sunDir, ref min, ref max);
             _focus = focus;
             var dir = Vector3.Normalize(camera.Look);
             float sceneNear = float.MaxValue, sceneFar = float.MinValue;
@@ -2204,6 +2215,7 @@ namespace RobotWin.Studio.Render
             }
 
             DisposeMedia();
+            DisposeGround();
             foreach (var (buffer, _) in _freeVertices) buffer.Dispose();
             foreach (var (buffer, _) in _freeIndices) buffer.Dispose();
             _done.Dispose();

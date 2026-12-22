@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
             // ---- environment: obstacles (wood/plaster ≈ 5 dB) and bodies (metal ≈ 20 dB)
             var env = world.Environment;
-            if (env.Walls)
+            if (env.HasWalls)
             {
                 m.Propagation.ArenaHalfWidth = Math.Max(0.25, env.Width / 2);
                 m.Propagation.ArenaHalfDepth = Math.Max(0.25, env.Depth / 2);

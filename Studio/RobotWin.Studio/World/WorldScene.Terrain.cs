@@ -100,10 +100,6 @@ namespace RobotWin.Studio.World
             }
 
             if (!_environment.Children.Contains(_terrainOverlay)) _environment.Children.Add(_terrainOverlay);
-            // The hint line stays readable over bright terrain.
-            _hint.Background = map == null ? null : new SolidColorBrush(Color.FromArgb(0xC8, 0x0B, 0x0B, 0x0D));
-            _hint.Foreground = new SolidColorBrush(map == null ? Color.FromRgb(0x6C, 0x6C, 0x74) : Color.FromRgb(0xC8, 0xC8, 0xD0));
-            _hint.Padding = map == null ? new Thickness(0) : new Thickness(8, 3, 8, 3);
             if (map == null) return;
             int tex = Shell.AppSettings.Current.Quality3D == "low" ? 64 : 128;
             _terrainView = new TerrainView(map, tex);
@@ -126,6 +122,14 @@ namespace RobotWin.Studio.World
             return b;
         }
 
+        /// <summary>The hint line stays readable over a bright ground.</summary>
+        private void HintOver(bool bright)
+        {
+            _hint.Background = bright ? new SolidColorBrush(Color.FromArgb(0xC8, 0x0B, 0x0B, 0x0D)) : null;
+            _hint.Foreground = new SolidColorBrush(bright ? Color.FromRgb(0xC8, 0xC8, 0xD0) : Color.FromRgb(0x6C, 0x6C, 0x74));
+            _hint.Padding = bright ? new Thickness(8, 3, 8, 3) : new Thickness(0);
+        }
+
         /// <summary>
         /// A world on a terrain is out of doors: behind it the sky's colour by the sun's height (a flat colour, darker towards
         /// dusk), under it a plain at the foot of the ground's body, in the tone of the ground at its edge, ten times its size
@@ -135,7 +139,12 @@ namespace RobotWin.Studio.World
         private void OutdoorSky(Model3DGroup g)
         {
             var map = World?.Terrain;
-            if (map == null || _terrainView == null)
+            bool terrain = map != null && _terrainView != null;
+            // [sonsuz-taban] an endless floor of a material has no workshop round it either: it meets the sky
+            var env = World?.Environment;
+            bool open = env?.Endless == true && (env.Sensing != null || FloorLook.Tile(env.FloorMaterial, lines: false) != null);
+            HintOver(terrain || open);
+            if (!terrain && !open)
             {
                 Background = IndoorBackground;
                 return;
@@ -146,6 +155,7 @@ namespace RobotWin.Studio.World
             day = day * day * (3 - 2 * day);
             Color Mix(Color a, Color b, double f) => Color.FromRgb((byte)(a.R + (b.R - a.R) * f), (byte)(a.G + (b.G - a.G) * f), (byte)(a.B + (b.B - a.B) * f));
             Background = Frozen(new SolidColorBrush(Mix(NightSky, DaySky, day)));
+            if (map == null || _terrainView == null) return;
 
             // the camera reaches across the whole ground (a kilometre ground was cut at 200 m)
             double size = Math.Max(map.Width, map.Depth);
@@ -178,7 +188,13 @@ namespace RobotWin.Studio.World
 
             var mat = new DiffuseMaterial(new SolidColorBrush(tone));
             mat.Freeze();
-            g.Children.Add(new GeometryModel3D(plain, mat));
+            var around = new GeometryModel3D(plain, mat);
+            Render.GroundSheet.SetSheet(around, new Render.GroundSheet   // [sonsuz-taban] the GPU renderer: the edge's layer itself, to the horizon
+            {
+                Z = z, Endless = true, Floor = tone, Picture = LayerPicture(edge), PictureSize = TerrainTextures.TileMeters(RobotTwin.CoreSim.Mechanics.TerrainLayers.Get(edge)),
+                Varied = true, Tone = 0.82, Roughness = 0.9, Haze = 0.03
+            });
+            g.Children.Add(around);
         }
 
         /// <summary>The layer most of the ground's edge is painted with.</summary>

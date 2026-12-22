@@ -922,6 +922,13 @@ namespace RobotWin.Studio.World
             UpdateCamera();
         }
 
+        /// <summary>The camera looking at a place from a direction and a distance.</summary>
+        public void ViewAt(double yaw, double pitch, double distance, Point3D target)
+        {
+            (_yaw, _pitch, _distance, _target) = (yaw, pitch, Math.Max(0.02, distance), target);
+            UpdateCamera();
+        }
+
         public void TopView()
         {
             _yaw = Math.PI / 2;   // +X right, +Y up on screen
@@ -1053,10 +1060,13 @@ namespace RobotWin.Studio.World
             ApplyRoomLight();
             var env = World?.Environment;
             double w = env?.Width ?? 4, d = env?.Depth ?? 3;
+            // [sonsuz-taban] WPF alone (no graphics card) draws this quad, an endless floor's reach as far as its lines hold;
+            // the GPU renderer draws the ground to the horizon in its place (WorldScene.Ground.cs)
+            double qw = env?.Endless == true ? Math.Max(200, w) : w, qd = env?.Endless == true ? Math.Max(200, d) : d;
             var ground = new MeshGeometry3D
             {
-                Positions = new Point3DCollection { new Point3D(-w / 2, -d / 2, 0), new Point3D(w / 2, -d / 2, 0), new Point3D(w / 2, d / 2, 0), new Point3D(-w / 2, d / 2, 0) },
-                TextureCoordinates = new PointCollection { new Point(0, w), new Point(w, w), new Point(w, 0), new Point(0, 0) },
+                Positions = new Point3DCollection { new Point3D(-qw / 2, -qd / 2, 0), new Point3D(qw / 2, -qd / 2, 0), new Point3D(qw / 2, qd / 2, 0), new Point3D(-qw / 2, qd / 2, 0) },
+                TextureCoordinates = new PointCollection { new Point(0, qw), new Point(qw, qw), new Point(qw, 0), new Point(0, 0) },
                 TriangleIndices = new Int32Collection { 0, 1, 2, 0, 2, 3 },
                 Normals = new Vector3DCollection { new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1), new Vector3D(0, 0, 1) }
             };
@@ -1066,15 +1076,21 @@ namespace RobotWin.Studio.World
             var look = FloorLook.Tile(env?.FloorMaterial);
             var tile = look != null
                 ? new ImageBrush(look) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) }
-                : GridBrush(w, d);   // [grid] lines at the snap step, from the grid's position (World/WorldScene.Grid.cs)
+                : GridBrush(qw, qd);   // [grid] lines at the snap step, from the grid's position (World/WorldScene.Grid.cs)
             RenderOptions.SetBitmapScalingMode(tile, BitmapScalingMode.HighQuality);
             // the floor has no underside: from below the camera sees the parts' undersides through it, not a black slab
-            if (!TerrainReplacesFloor) g.Children.Add(new GeometryModel3D(ground, new DiffuseMaterial(tile)));
+            if (!TerrainReplacesFloor)
+            {
+                var floor = new GeometryModel3D(ground, new DiffuseMaterial(tile));
+                Render.GroundSheet.SetSheet(floor, FloorSheet(env, w, d));
+                g.Children.Add(floor);
+            }
+
             if (UprightGrid(w, d) is { } upright) g.Children.Add(upright);   // [grid] Unity's grid plane XZ / YZ
             if (env != null)
             {
                 var wall = M.Matte(Color.FromRgb(0x4C, 0x4E, 0x55), 0.05);   // painted grey: a room's wall stands out from the dark backdrop
-                if (env.Walls)
+                if (env.HasWalls)
                 {
                     // As high as the walls the robot collides with and the sensors see (WorldSpec.WallHeight).
                     double wh = Math.Max(0.01, env.WallHeight);

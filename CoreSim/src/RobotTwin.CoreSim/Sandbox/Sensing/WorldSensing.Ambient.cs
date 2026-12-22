@@ -432,7 +432,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
 
             var env = _world.Environment;
-            if (env.Walls)
+            if (env.HasWalls)
             {
                 foreach (var (min, mx) in RoomWalls(env))
                 {

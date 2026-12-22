@@ -329,6 +329,44 @@ float4 Picture(Texture2D map, float2 uv, float2 d1, float2 d2)
     return any(d1) || any(d2) ? map.SampleGrad(Linear, uv, d1, d2) : map.SampleLevel(Linear, uv, 0);
 }
 
+// The light a surface sends to the eye: the sun's, the fills', the lamps' and the surroundings' (open: how much of these reaches it).
+float3 Lit(float3 wp, float3 n, float3 v, float3 albedo, float rough, float metal, float open)
+{
+    float a = max(rough * rough, 0.002);
+    float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metal);
+
+    float3 c = Light(n, v, -SunDir, SunColor, albedo, f0, a, metal) * Shadow(wp, n);
+    for (int k = 0; k < (int)FillCount; k++)
+        c += Light(n, v, -FillDir[k].xyz, FillColor[k].rgb, albedo, f0, a, metal);
+
+    // Lamps and LEDs, lit per pixel (WPF lights per vertex): a real pool of light on the floor.
+    for (int j = 0; j < (int)LampInfo.x; j++)
+    {
+        float3 d = LampPos[j].xyz - wp;
+        float dist = length(d);
+        if (dist > LampPos[j].w) continue;
+        float3 l = d / max(dist, 1e-6);
+        float att = 1 / max(LampAtten[j].x + LampAtten[j].y * dist + LampAtten[j].z * dist * dist, 1e-4);
+        if (LampColor[j].w > 0.5)
+            att *= smoothstep(LampDir[j].w, max(LampAtten[j].w, LampDir[j].w + 1e-4), dot(-l, LampDir[j].xyz));
+        c += Light(n, v, l, LampColor[j].rgb * att, albedo, f0, a, metal);
+    }
+
+    // Light from the sky above and the ground below: diffusely, and mirrored in the reflected direction, weighted by the
+    // split-sum environment BRDF (Karis' analytic fit), so a rough plastic is not lit up like a mirror at grazing angles.
+    float nv = saturate(dot(n, v));
+    float3 hemi = lerp(GroundColor, SkyColor, n.z * 0.5 + 0.5) * AmbientScale;
+    float3 r = reflect(-v, n);
+    float3 hemiSpec = lerp(GroundColor, SkyColor, saturate(lerp(r.z, n.z, rough) * 0.5 + 0.5)) * AmbientScale;
+    float4 q = rough * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
+    float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+    float2 ab = float2(-1.04, 1.04) * a004 + q.zw;
+    float3 envSpec = f0 * ab.x + ab.y;
+    // The workshop around the scene is dim (dark walls, a few lamps): what a glossy surface mirrors is darker than the
+    // light that reaches it from all sides, so the mirrored part is weighed down (a red wire stays red, not pink).
+    return c + (hemi * albedo * (1 - metal) * (1 - envSpec) + hemiSpec * envSpec * lerp(0.4, 1.0, metal)) * open;
+}
+
 float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
 {
     ObjectData ob = Objects[i.Object];
@@ -373,43 +411,10 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
         rough = saturate(rough * lerp(1 + ob.Relief.z, 1 - ob.Relief.z, rm.a));
     }
 
-    float a = max(rough * rough, 0.002);
-    float3 albedo = base.rgb;
-    float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, ob.Metallic);
-
-    float3 c = Light(n, v, -SunDir, SunColor, albedo, f0, a, ob.Metallic) * Shadow(i.WorldPos, n);
-    for (int k = 0; k < (int)FillCount; k++)
-        c += Light(n, v, -FillDir[k].xyz, FillColor[k].rgb, albedo, f0, a, ob.Metallic);
-
-    // Lamps and LEDs, lit per pixel (WPF lights per vertex): a real pool of light on the floor.
-    for (int j = 0; j < (int)LampInfo.x; j++)
-    {
-        float3 d = LampPos[j].xyz - i.WorldPos;
-        float dist = length(d);
-        if (dist > LampPos[j].w) continue;
-        float3 l = d / max(dist, 1e-6);
-        float att = 1 / max(LampAtten[j].x + LampAtten[j].y * dist + LampAtten[j].z * dist * dist, 1e-4);
-        if (LampColor[j].w > 0.5)
-            att *= smoothstep(LampDir[j].w, max(LampAtten[j].w, LampDir[j].w + 1e-4), dot(-l, LampDir[j].xyz));
-        c += Light(n, v, l, LampColor[j].rgb * att, albedo, f0, a, ob.Metallic);
-    }
-
-    // Light from the sky above and the ground below: diffusely, and mirrored in the reflected direction, weighted by the
-    // split-sum environment BRDF (Karis' analytic fit), so a rough plastic is not lit up like a mirror at grazing angles.
-    float nv = saturate(dot(n, v));
-    float3 hemi = lerp(GroundColor, SkyColor, n.z * 0.5 + 0.5) * AmbientScale;
-    float3 r = reflect(-v, n);
-    float3 hemiSpec = lerp(GroundColor, SkyColor, saturate(lerp(r.z, n.z, rough) * 0.5 + 0.5)) * AmbientScale;
-    float4 q = rough * float4(-1, -0.0275, -0.572, 0.022) + float4(1, 0.0425, 1.04, -0.04);
-    float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
-    float2 ab = float2(-1.04, 1.04) * a004 + q.zw;
-    float3 envSpec = f0 * ab.x + ab.y;
-    // The workshop around the scene is dim (dark walls, a few lamps): what a glossy surface mirrors is darker than the
-    // light that reaches it from all sides, so the mirrored part is weighed down (a red wire stays red, not pink).
     // [ao] what the scene around closes off of the sky dims the sky's and the ground's light (opaque things only: they
     // alone are in the depth the occlusion was found from)
     float open = Ao.x > 0.5 && base.a > 0.99 && ob.Mark < 0.5 ? Occlusion(i.Pos.xy) : 1;
-    c += (hemi * albedo * (1 - ob.Metallic) * (1 - envSpec) + hemiSpec * envSpec * lerp(0.4, 1.0, ob.Metallic)) * open;
+    float3 c = Lit(i.WorldPos, n, v, base.rgb, rough, ob.Metallic, open);
     c += ob.Emissive;
     if (ob.GlowTint.w > 0.5)
     {
@@ -437,6 +442,130 @@ float4 PS(PSIn i, bool front : SV_IsFrontFace) : SV_TARGET
     }
 
     return float4(shaded, base.a);
+}
+
+// ---- [sonsuz-taban] the ground: a level plane from under the eye to the horizon (Render/GpuRenderer.Ground.cs)
+
+cbuffer Ground : register(b5)
+{
+    float4 GroundRay0;    // xyz: the way the view looks; w: the plane's height from the eye (negative: under it)
+    float4 GroundRayX;    // xyz: to the view's right edge; w: 1 for an orthographic view
+    float4 GroundRayY;    // xyz: to its upper edge; w: the ground's roughness
+    float4 GroundDepth;   // its depth at a place of the screen: x across, y up, z in the middle
+    float4 GroundTurn;    // xy: the grid's turn (cos, sin); z: how strongly its lines show; w: 1 for an endless floor
+    float4 GroundStep;    // xy: the fine lines' spacing; zw: the eye on the grid, within a thousand of them
+    float4 GroundCoarse;  // xy: the eye on the grid, within a million; z: metalness
+    float4 GroundBox;     // xy: the floor's middle from the eye; zw: half its size
+    float4 GroundFloor;   // rgb: the bare floor; w: 1 when it has a picture
+    float4 GroundFine;    // rgb: the fine lines; w: the picture's brightness
+    float4 GroundBold;    // rgb: every tenth line; w: the background's coverage
+    float4 GroundMap;     // xy: the eye on the picture; z: pictures a metre; w: 1 when its repeat is to be hidden
+    float4 GroundMap2;    // xy: the eye on its turned, larger copy; zw: the eye within 1024 m (for the noise)
+    float4 GroundFar;     // rgb: the colour behind the scene; w: the slope under the horizon where the ground begins to fade into it
+};
+
+float4 GroundVS(uint id : SV_VertexID) : SV_POSITION
+{
+    float2 at = float2((id << 1) & 2, id & 2) * float2(2, -2) + float2(-1, 1);
+    return float4(at, dot(GroundDepth.xyz, float3(at, 1)), 1);
+}
+
+// How much of a pixel the lines every 'cell' cover, each 'wide' pixels across whatever the distance; per is a pixel's
+// size on the ground. Lines closer than ten pixels fade, gone at two: they would only shimmer.
+float GridLines(float2 p, float2 cell, float2 per, float wide)
+{
+    float2 d = max(per / cell, 1e-7);
+    float2 off = abs(frac(p / cell + 0.5) - 0.5) / d;
+    float2 c = saturate(wide * 0.5 + 0.5 - off) * (1 - smoothstep(0.1, 0.45, d));
+    return c.x + c.y - c.x * c.y;
+}
+
+float GroundHash(int2 c)
+{
+    uint h = (uint)c.x * 374761393u + (uint)c.y * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return (h ^ (h >> 16)) / 4294967295.0;
+}
+
+// A slow noise (0 … 1) that repeats every 1024 m: cells of a power of two metres.
+float GroundNoise(float2 p, float cell)
+{
+    int wrap = (int)(1024 / cell) - 1;
+    float2 q = p / cell, c = floor(q), f = q - c;
+    f = f * f * (3 - 2 * f);
+    int2 i = (int2)c;
+    return lerp(lerp(GroundHash(i & wrap), GroundHash((i + int2(1, 0)) & wrap), f.x),
+                lerp(GroundHash((i + int2(0, 1)) & wrap), GroundHash((i + int2(1, 1)) & wrap), f.x), f.y);
+}
+
+float4 GroundPS(float4 pos : SV_POSITION) : SV_TARGET
+{
+    float4 behind = float4(GroundFar.rgb, GroundBold.w);
+    float2 ndc = float2(pos.x * AoSize.z * 2 - 1, 1 - pos.y * AoSize.w * 2);
+    float3 across = ndc.x * GroundRayX.xyz + ndc.y * GroundRayY.xyz;
+    bool flat = GroundRayX.w > 0.5;
+    float3 from = flat ? across : 0, way = flat ? GroundRay0.xyz : GroundRay0.xyz + across;
+    float t = (GroundRay0.w - from.z) / min(way.z, -1e-7);
+    float2 rel = from.xy + way.xy * t;                     // from under the eye
+    float2 dx = ddx(rel), dy = ddy(rel);
+    float3 toEye = flat ? -way : -float3(rel, GroundRay0.w);
+    float far = length(toEye);
+    float slope = flat ? 1 : -GroundRay0.w / far;
+    float fade = saturate(1 - slope / GroundFar.w);
+    if (way.z >= -1e-7 || fade >= 0.999) return behind;
+
+    // the grid: its fine lines at a spacing six pixels or more across (ten times wider as often as it takes), one spacing
+    // handing over to the next without a step
+    float2 gdx = float2(dot(dx, GroundTurn.xy), dot(dx, float2(-GroundTurn.y, GroundTurn.x)));
+    float2 gdy = float2(dot(dy, GroundTurn.xy), dot(dy, float2(-GroundTurn.y, GroundTurn.x)));
+    float2 per = float2(length(float2(gdx.x, gdy.x)), length(float2(gdx.y, gdy.y)));
+    float2 g = float2(dot(rel, GroundTurn.xy), dot(rel, float2(-GroundTurn.y, GroundTurn.x)));
+    float level = clamp(log10(max(sqrt(per.x / GroundStep.x * per.y / GroundStep.y) * 6, 1)), 0, 4);
+    float k = floor(level), part = level - k;
+    g += k < 0.5 ? GroundStep.zw : GroundCoarse.xy;
+    float2 cell = GroundStep.xy * pow(10, k);
+    float3 lines = float3(GridLines(g, cell, per, 1.0), GridLines(g, cell * 10, per, 1.2), GridLines(g, cell * 100, per, 1.2)) * GroundTurn.z;
+    lines.x *= 1 - part;
+
+    // the floor: its material (or bare), and beyond its edge the bare floor, darker
+    float2 wide = float2(length(float2(dx.x, dy.x)), length(float2(dx.y, dy.y)));
+    float2 edge = (abs(rel - GroundBox.xy) - GroundBox.zw) / max(wide, 1e-9);
+    float out_ = max(edge.x, edge.y);                      // pixels beyond the edge
+    float inside = GroundTurn.w > 0.5 ? 1 : saturate(0.5 - out_);
+    float3 bare = GroundFloor.rgb;
+    bare = lerp(bare, GroundFine.rgb, lines.x);
+    bare = lerp(bare, lerp(GroundBold.rgb, GroundFine.rgb, part), lines.y);
+    bare = lerp(bare, GroundBold.rgb, lines.z);
+    float3 albedo = bare;
+    if (GroundFloor.w > 0.5)
+    {
+        float2 down = float2(1, -1) * GroundMap.z;
+        float3 look = ToLinear(Albedo.SampleGrad(Linear, GroundMap.xy + rel * down, dx * down, dy * down).rgb);
+        if (GroundMap.w > 0.5)
+        {
+            float s = GroundMap.z / 2.7;
+            float2x2 turned = float2x2(0.6 * s, -0.8 * s, 0.8 * s, 0.6 * s);
+            float3 other = ToLinear(Albedo.SampleGrad(Linear, GroundMap2.xy + mul(rel, turned), mul(dx, turned), mul(dy, turned)).rgb);
+            float2 p = GroundMap2.zw + rel;
+            look = lerp(look, other, smoothstep(0.25, 0.75, GroundNoise(p, 1)));
+            look *= 0.86 + 0.16 * GroundNoise(p, 4) + 0.12 * GroundNoise(p, 32);
+        }
+
+        look *= GroundFine.w * (1 - 0.10 * lines.x) * (1 - lerp(0.22, 0.10, part) * lines.y) * (1 - 0.22 * lines.z);
+        albedo = inside > 0 ? look : bare;
+    }
+
+    if (GroundTurn.w < 0.5)
+    {
+        albedo = lerp(bare * 0.6, albedo, inside);
+        albedo = lerp(albedo, GroundBold.rgb * 1.6, saturate(1.1 - abs(out_)) * (1 - smoothstep(0.1, 0.45, max(wide.x / GroundBox.z, wide.y / GroundBox.w) * 0.5)));
+    }
+
+    // [ao] where a pixel covers more ground than the occlusion looks around, what it finds is the pixel's own ground
+    float open = Ao.x > 0.5 ? lerp(Occlusion(pos.xy), 1, saturate(4 * max(length(dx), length(dy)) / Ao.y - 1)) : 1;
+    float3 c = Lit(CameraPos + float3(rel, GroundRay0.w), float3(0, 0, 1), toEye / far, albedo, GroundRayY.w, GroundCoarse.z * inside, open);
+    float4 shaded = float4(ToSrgb(Aces(c * Exposure)), 1);
+    return lerp(shaded, behind, fade * fade);
 }
 
 // ---- [oit] see-through things in any order: weighted and blended (McGuire and Bavoil, 2013)

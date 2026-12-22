@@ -800,6 +800,18 @@ namespace RobotWin.Studio.Pages
             }
 
             if (_snapshotModes.Contains("top")) Scene.FrameFloor();
+            // [sonsuz-taban] "…:zemin=beton:sonsuz": this picture's floor (nothing is saved); "…:goz=yaw,pitch,distance[,x,y,z]":
+            // where the view looks from (rad, rad, m) and at (m)
+            if (World is { } floored && _snapshotModes.FirstOrDefault(m => m.StartsWith("zemin=", StringComparison.Ordinal)) is { } material)
+                floored.Environment.FloorMaterial = material.Substring(6);
+            if (World is { } open && _snapshotModes.Contains("sonsuz")) open.Environment.Endless = true;
+            if (World is { } bounded && _snapshotModes.Contains("sinirli")) bounded.Environment.Endless = false;
+            if (_snapshotModes.Any(m => m is "sonsuz" or "sinirli" || m.StartsWith("zemin=", StringComparison.Ordinal))) Scene.RefreshGrid();
+            if (_snapshotModes.FirstOrDefault(m => m.StartsWith("goz=", StringComparison.Ordinal)) is { } eye)
+            {
+                var v = eye.Substring(4).Split(',').Select(n => double.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+                Scene.ViewAt(v[0], v[1], v[2], v.Length > 5 ? new System.Windows.Media.Media3D.Point3D(v[3], v[4], v[5]) : Scene.ViewTarget);
+            }
             if (_snapshotModes.Contains("close") && World?.Objects.FirstOrDefault(o => SensingParts.IsLineSensor(o.PartId)) is { } ls) Scene.LookLow(ls.Id);
             if (_snapshotModes.Contains("ortam"))
             {
