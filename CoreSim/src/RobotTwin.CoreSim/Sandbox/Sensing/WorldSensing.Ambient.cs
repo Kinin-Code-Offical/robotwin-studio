@@ -712,21 +712,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             double conductance = 0;
             foreach (var l in _physics.Liquids)
             {
-                var (lo, hi) = l.Body.Bounds();
-                double reach = 0.75 * l.Body.Spacing, reach2 = reach * reach;
+                // [prob-su] in it by the rule every model asks by: within three quarters of a spacing of a particle, a point between
+                // the water's particles (0.87 of one from each) read dry
                 int wet = 0;
                 for (int k = 0; k < 6; k++)
-                {
-                    var p = start + down * (0.005 + 0.01 * k);
-                    if (p.X < lo.X - reach || p.X > hi.X + reach || p.Y < lo.Y - reach || p.Y > hi.Y + reach || p.Z < lo.Z - reach || p.Z > hi.Z + reach) continue;
-                    for (int i = 0; i < l.Body.Count; i++)
-                    {
-                        if ((l.Body.Position(i) - p).LengthSquared > reach2) continue;
-                        wet++;
-                        break;
-                    }
-                }
-
+                    if (l.Body.Surrounds(start + down * (0.005 + 0.01 * k))) wet++;
                 conductance += Conductivity(l.Body.Kind.Id) * wet / 6.0 / ProbeCellConstant;
             }
 

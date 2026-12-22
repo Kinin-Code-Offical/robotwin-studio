@@ -6366,8 +6366,9 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P1
     kim: Fizik oturumu
-    durum: yapilacak
-    not: '22 Aralık: kayıplar terim terim ölçüldü, ilk ılık başlangıç denemesi sönümü %1,5''e indirdi ama duran su iki kat titriyor; ölçütler tasarim/fizik-0.14.md''de (Canlı sıvının basıncı).'
+    durum: kismen
+    tarih: 2026-12-22
+    not: '22 Aralık: kayıplar terim terim ölçüldü, ilk ılık başlangıç denemesi sönümü %1,5''e indirdi ama duran su iki kat titriyor; ölçütler tasarim/fizik-0.14.md''de (Canlı sıvının basıncı). İkinci tur: basınç yinelemelerde birikir ve önceki alt adımın 0,4''üyle başlar (gevşetme 0,4; 0,6''dan sonra titreşim artar), kaba sıvıda da çekim eşitlenir, uyku suyun toplu akışına bakar. Duran suyu dolandıran asıl neden köşede iki duvarın arkasının iki kez sayılmasıydı; bir kez sayılır. Çalkalanma dönemi 370 ms (kuram 374), sönüm %13,7 yerine %11 (sekiz dürtülmüş koşu %10,8–11,4); duran kap 0,4 s''de uyur, bloktan parçacık kopmaz, adım süresi aynı. İki kollu cam kapta düzey farkı 4,03 yerine 3,21 mm (Jurin 3,00). Geriye giden: dar preste düzey farkı 17,0 yerine 15,2 mm (17,9 olmalı), durgun suyun yoğunluğu %0,2 yerine %0,5 fazla. Kalan: sönüm (gerçekte %0,9). Duvarın payını sıvının örgüsüyle saymak denendi, alınmadı (köşede yoğunluk 1,10).'
 
   - id: sivi-kose-itis
     baslik: 'Sıvı köşedeki üç duvarı da iter'

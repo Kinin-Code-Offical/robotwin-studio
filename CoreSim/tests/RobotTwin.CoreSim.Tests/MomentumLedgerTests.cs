@@ -209,6 +209,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             var w = WorldExamples.GlassPour(PartLibrary.Default);
             var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            p.Liquids[0].Body.SleepEnabled = false;   // (still water falls asleep, and what sleeps books nothing)
             for (int i = 0; i < 500; i++) p.Advance(1e-3, null);
             var l = p.MomentumBalance().Media.Single();
             Print(l);
