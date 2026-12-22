@@ -7385,6 +7385,12 @@ asamalar:
     oncelik: P1
     durum: bitti
     baglanti: gelistirici/tasarim/sonsuz-taban.md
+  - id: zemin-render
+    baslik: 'Gerçekçi resimde dünyanın zemini'
+    ayrinti: 'API''nin `style: real` resimleri her dünyanın altına açık renkli karo çiziyordu; zemin artık seçilen malzemesiyle (beton, parke, asfalt, halı, çim, kum, buz, çelik…) ve ufka kadar görünür, pistin bandı üstünde kalır. Desen dünya sahnesiyle aynı yerden gelir.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
 - id: s017
   surum: '0.17'
   ad: 'RP2040 yonga emülatörü'

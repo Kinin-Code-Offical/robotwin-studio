@@ -256,6 +256,51 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>The style goes with a colour picture, a recording of the run and an analysis' frame; a wrong one is said.</summary>
         [Fact]
+        public void TheFloorIsDrawnAsItsMaterialAndItsTapeStaysBlack()
+        {
+            RealLook Floor(string? material, bool endless = false, bool line = false, double pixel = 1e-6)
+            {
+                var w = new WorldDocument { Title = "floor" };
+                w.Environment.Width = 3;
+                w.Environment.Depth = 2;
+                w.Environment.FloorMaterial = material;
+                w.Environment.Endless = endless;
+                w.Environment.Track = line ? "custom" : "none";
+                if (line) w.Environment.Lines.Add(new List<double[]> { new[] { -1.0, 0.0 }, new[] { 1.0, 0.0 } });
+                return new RealLook(new WorldRunner(w, new RunnerOptions { Firmware = false }), new List<VisualSurface>(), _ => true, null, new Vec3(0.2, 0.1, 1).Normalized(), 50, pixel, 1);
+            }
+
+            (double R, double G, double B) At(RealLook look, double x, double y)
+            {
+                var c = look.GroundAt(x, y, 1);
+                return (c.R, c.G, c.B);
+            }
+
+            var grass = At(Floor("grass", pixel: 0.2), 0.3, 0.4);
+            var asphalt = At(Floor("asphalt", pixel: 0.2), 0.3, 0.4);
+            var bare = At(Floor(null), 0.3, 0.4);
+            _out.WriteLine($"grass {grass}, asphalt {asphalt}, bare {bare}");
+            Assert.True(grass.G > 1.5 * grass.R && grass.G > 2 * grass.B);
+            Assert.True(asphalt.G < 0.08 && Math.Abs(asphalt.R - asphalt.B) < 0.02);
+
+            // limited, it ends at its edge; endless, it goes on
+            Assert.Equal(At(Floor(null), 7.3, 0.4), At(Floor("asphalt"), 7.3, 0.4));
+            Assert.InRange(At(Floor("asphalt", endless: true, pixel: 0.2), 7.3, 0.4).G, 0, 0.08);
+
+            // tape on the material, and the material beside it
+            var track = Floor("wood", line: true);
+            Assert.True(At(track, 0.2, 0).G < 0.02);
+            Assert.True(At(track, 0.2, 0.3).R > 1.3 * At(track, 0.2, 0.3).B);
+
+            // from afar a point is the mean of what its pixel covers
+            var near = Floor("concrete");
+            double sum = 0;
+            for (int i = 0; i < 40; i++)
+                for (int j = 0; j < 40; j++) sum += At(near, -0.5 + i / 40.0, -0.5 + j / 40.0).G / 1600;
+            Assert.InRange(At(Floor("concrete", pixel: 1), 0, 0).G / sum, 0.85, 1.15);
+        }
+
+        [Fact]
         public void TheStyleIsTakenWhereAPictureIsMade()
         {
             using var s = new ApiSession();

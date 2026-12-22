@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The realistic picture stands on the world's own ground.** `render.frame` with `style: real` (`render.queue` too) drew a pale tiled floor under every world. The ground is its material now (concrete, boards, asphalt, carpet, tiles, grass, sand, ice, steel …), the same metre the world's scene lays, to the horizon when it is endless, with a track's tape and the patches of another material on it. A world without a floor material keeps the tiles, and flat pictures are as they were [zemin-render]
+
 ## [0.15.11] - 2026-12-22 (Early access)
 
 ### Added

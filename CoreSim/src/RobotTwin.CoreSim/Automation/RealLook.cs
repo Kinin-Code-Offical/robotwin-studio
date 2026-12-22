@@ -139,6 +139,10 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var air in (runner as WorldRunner)?.Physics?.Steam ?? Array.Empty<WorldPhysics.SteamView>())
                 if (RobotTwin.CoreSim.Analysis.SteamVolume.Of(air, sun) is { } volume) _steam.Add(volume);
             var world = (runner as WorldRunner)?.World;
+            _env = world?.Environment;
+            _floorName = FloorPattern.Name(_env?.FloorMaterial);
+            FloorPattern.Prepare(_floorName);
+            foreach (var patch in runner.Floor?.Regions ?? Enumerable.Empty<SurfaceRegion>()) FloorPattern.Prepare(FloorPattern.Name(patch.Material));
             foreach (var b in _solids)
             {
                 var o = world?.Find(runner.LabelOf(b).Id);
@@ -347,12 +351,23 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        /// <summary>A track's lines as they are; else a pale floor of 25 cm tiles, its joints a little darker.</summary>
+        /// <summary>The floor's material and a track's lines as they are; else a pale floor of 25 cm tiles, its joints a little darker.</summary>
         private void Ground(ref Surface s)
         {
             s.Rough = 0.75;
             s.Index = 1.5;
-            if (s.Normal.Z > 0.8 && _runner.Floor is { } floor)
+            var floor = s.Normal.Z > 0.8 ? _runner.Floor : null;
+            if (s.Normal.Z >= 0.9999 && Laid(s.Point, floor) is { } name && (floor == null || floor.Reflectance(s.Point.X, s.Point.Y) > Tape))
+            {
+                // [zemin-render] the picture the world's scene lays, a pixel as wide as it is there
+                var c = FloorPattern.At(name, s.Point.X, s.Point.Y, _env!.Width, _env.Depth, s.Distance * _pixel);
+                s.Colour = new Rgb(Math.Min(1, c.R), Math.Min(1, c.G), Math.Min(1, c.B));
+                s.Rough = FloorPattern.Roughness(name);
+                s.Metal = FloorPattern.Metallic(name);
+                return;
+            }
+
+            if (floor != null)
             {
                 double r = floor.Reflectance(s.Point.X, s.Point.Y);
                 s.Colour = Linear((r, r, r * 0.98));
@@ -371,6 +386,31 @@ namespace RobotTwin.CoreSim.Automation
             double wide = Math.Max(0.0015, s.Distance * 0.0006), dark = joint < wide ? 0.12 * 0.0015 / wide : 0;
             s.Colour = Linear((tone - dark, tone - dark, (tone - dark) * 0.985));
         }
+
+        /// <summary>The flat ground's own colour at a place seen from this far.</summary>
+        internal Rgb GroundAt(double x, double y, double away)
+        {
+            var s = new Surface { Point = new Vec3(x, y, 0), Normal = Vec3.UnitZ, Distance = away };
+            Ground(ref s);
+            return s.Colour;
+        }
+
+        /// <summary>A track's tape reflects no more than this.</summary>
+        private const double Tape = 0.07;
+
+        private readonly WorldSpec? _env;
+
+        /// <summary>[zemin-render] What the floor is made of at a place: a patch's material, else the floor's own as far as it reaches; null where it has no look.</summary>
+        private string? Laid(Vec3 p, Arena? floor)
+        {
+            if (_env == null) return null;
+            if (floor != null)
+                foreach (var patch in floor.Regions)
+                    if (patch.Contains(p.X, p.Y) && FloorPattern.Name(patch.Material) is { } own) return own;
+            return _env.Endless || (Math.Abs(p.X) <= _env.Width / 2 && Math.Abs(p.Y) <= _env.Depth / 2) ? _floorName : null;
+        }
+
+        private readonly string? _floorName;
 
         private void Dress(ref Surface s, Look look, (double R, double G, double B) colour, bool painted)
         {
