@@ -30,8 +30,12 @@ namespace RobotTwin.CoreSim.Tests
             return r["result"]!;
         }
 
-        [Fact]
-        public void ARoomIsMappedWithinFiveCentimetres()
+        /// <summary>[slam-montaj] A LiDAR ahead of the robot's middle, turned on its mount: taken for the middle's, its walls were drawn off by its lever arm.</summary>
+        [Theory]
+        [InlineData("0,0,0.15", "0")]
+        [InlineData("0.25,0.1,0.15", "0")]
+        [InlineData("0.2,0,0.15", "90")]
+        public void ARoomIsMappedWithinFiveCentimetres(string offset, string turned)
         {
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
@@ -40,7 +44,7 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "world.edit", "{\"ops\":[" + string.Join(",", Wall("N", 0, 1.5, 3.1, 0.1), Wall("S", 0, -1.5, 3.1, 0.1), Wall("E", 1.5, 0, 0.1, 3.1), Wall("W", -1.5, 0, 0.1, 3.1),
                 Wall("Pillar", 0.2, 0.1, 0.3, 0.3), "{\"op\":\"add_body\",\"shape\":\"box\",\"fixed\":true,\"name\":\"Robot\",\"size\":[0.1,0.1,0.1],\"position\":[-0.8,-0.8,0]}") + "]}");
             Ok(s, "sim.step", "{\"dt\":0.001,\"steps\":1}");
-            Ok(s, "sensor.add", "{\"name\":\"scan\",\"type\":\"lidar\",\"object\":\"Robot\",\"offset\":[0,0,0.15],\"samples\":360,\"range_max\":6,\"noise\":0.01}");
+            Ok(s, "sensor.add", "{\"name\":\"scan\",\"type\":\"lidar\",\"object\":\"Robot\",\"offset\":[" + offset + "],\"rpy_deg\":[0,0," + turned + "],\"samples\":360,\"range_max\":6,\"noise\":0.01}");
             var r = Ok(s, "fusion.slam", "{\"lidar\":\"scan\",\"odom_noise\":0.03,\"drive\":{\"speed\":0.3,\"path\":[[-0.8,-0.8],[0.8,-0.8],[0.8,0.8],[-0.8,0.8],[-0.8,-0.8]]}}");
             _out.WriteLine(r.ToJsonString());
             Assert.True((int)r["occupied_cells"]! > 100, "the walls are mapped");

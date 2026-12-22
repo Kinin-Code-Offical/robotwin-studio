@@ -79,6 +79,39 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly object Gate = new object();
 
+        /// <summary>The settings of any sensor: how often it is read and how late its message comes (sensor.record).</summary>
+        private static readonly string[] Delivery = { "rate_hz", "latency_s", "baud", "message_bytes" };
+
+        private static readonly string[] Pixels = { "width", "height", "fov_deg", "range_max", "ignore_own", "k1", "k2", "p1", "p2", "exposure_ms" };
+
+        /// <summary>[sensor-ad] What each built-in type reads of its settings; a type added by a module is not here, its settings its own.</summary>
+        private static readonly Dictionary<string, string[]> Settings = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["imu"] = new[] { "accel_noise", "gyro_noise", "filter_tau" },
+            ["gps"] = new[] { "origin_lat", "origin_lon", "origin_alt", "noise", "noise_vertical" },
+            ["odometry"] = new[] { "source", "noise", "cpr", "velocity_tau" },
+            ["pose"] = new[] { "source", "noise", "cpr", "velocity_tau" },
+            ["lidar"] = new[] { "samples", "layers", "angle_min", "angle_max", "vfov_deg", "range_min", "range_max", "noise", "ignore_own" },
+            ["range"] = new[] { "range_min", "range_max", "noise", "sound", "ignore_own" },
+            ["line"] = new[] { "threshold", "noise" },
+            ["camera"] = Pixels,
+            ["depth"] = Pixels,
+            ["segmentation"] = Pixels,
+            ["instance"] = Pixels,
+            ["pointcloud"] = Pixels,
+            ["thermal_camera"] = new[] { "width", "height", "fov_deg", "range_max", "ignore_own", "netd_k", "palette", "scale_min", "scale_max", "sky_c" },
+            ["detector"] = new[] { "width", "height", "fov_deg", "range_max", "ignore_own", "miss", "min_px", "box_noise_px", "confusion" },
+        };
+
+        /// <summary>The settings a sensor type takes besides its mount's, or null when a module added it.</summary>
+        internal static IReadOnlyList<string>? SettingsOf(string type) => Settings.TryGetValue(type, out var own) ? own.Concat(Delivery).ToList() : null;
+
+        /// <summary>Whether a sensor of some type takes a setting of this name.</summary>
+        internal static bool IsSetting(string name) => Array.IndexOf(Delivery, name) >= 0 || Settings.Values.Any(x => Array.IndexOf(x, name) >= 0);
+
+        /// <summary>Every type with its settings, as sensor.add's signature tells them.</summary>
+        internal static string SettingsText() => "of its type — " + string.Join("; ", Settings.Select(t => t.Key + ": " + string.Join(", ", t.Value))) + "; any: " + string.Join(", ", Delivery);
+
         /// <summary>Adds sensors of parts a module simulates (e.g. a LiDAR or camera part) to every run.</summary>
         public static void RegisterProvider(Func<SimRunner, IEnumerable<ISimSensor>> provider)
         {

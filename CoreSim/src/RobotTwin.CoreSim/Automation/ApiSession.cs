@@ -807,7 +807,7 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var n in names.Count > 0 ? names : R.Sensors.All.Where(s => s.Type != "camera" && s.Type != "depth").Select(s => s.Name).ToList()) o[n] = Observe(n);
                 return o;
             });
-            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y] | rotation?[x,y,z,w], temporary?, ...params} → sensör", p => AddSensor(R, p));
+            Add("sensor.add", "{name?, type, object?, offset?[x,y,z], rpy_deg?[r,p,y] | rotation?[x,y,z,w], temporary?, params?{}, ...params (" + SensorRegistry.SettingsText() + ")} → sensör", p => AddSensor(R, p));
             Add("sensor.remove", "{name} → bool", p => R.Sensors.Remove(J.ReqStr(p, "name")));
 
             // ---------------------------------------------------------------- actuators
@@ -1051,7 +1051,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     wr.World.Sensors = null;   // [api-0.13] the run holds them now (an edit carries them, a save writes them back)
                     foreach (var so in saved)
-                        if (!listed.Contains(J.Str(so, "name"))) AddSensor(runner, (JsonObject)so.DeepClone());
+                        if (!listed.Contains(J.Str(so, "name"))) AddSensor(runner, (JsonObject)so.DeepClone(), true);
                 }
 
                 if (J.Get(p, "sensors") is { } list)
@@ -1087,7 +1087,8 @@ namespace RobotTwin.CoreSim.Automation
             return new VehicleRunner(pkg.Schematic, pkg, options);
         }
 
-        private JsonObject AddSensor(SimRunner r, JsonObject? p)
+        /// <param name="kept">It was kept in a world's file, another version's perhaps: a setting it does not know is left.</param>
+        private JsonObject AddSensor(SimRunner r, JsonObject? p, bool kept = false)
         {
             var spec = new SensorSpec
             {
@@ -1109,6 +1110,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (!prm.ContainsKey(kv.Key)) prm[kv.Key] = kv.Value?.DeepClone();
             }
 
+            var unused = kept ? null : CheckSettings(spec.Type, prm);
             spec.Params = prm;
             spec.Asked = p != null ? (JsonObject)p.DeepClone() : new JsonObject();
             var s = r.Sensors.Add(spec);
@@ -1116,6 +1118,7 @@ namespace RobotTwin.CoreSim.Automation
             d["name"] = s.Name;
             d["type"] = s.Type;
             d["object"] = s.Object;
+            if (unused != null) d["warnings"] = J.Strs(unused);
             return d;
         }
 

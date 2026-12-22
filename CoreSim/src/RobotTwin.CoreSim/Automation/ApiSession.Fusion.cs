@@ -72,8 +72,10 @@ namespace RobotTwin.CoreSim.Automation
 
             (Vec3 P, double Yaw) Truth()
             {
+                // [slam-montaj] the LiDAR's own pose, where its beams start: taken for its carrier's, a LiDAR mounted ahead of the
+                // robot's middle drew every wall off by its lever arm, another way at each heading
                 r.TryGetBody(carrier, out var b);
-                return (b.Position, Yaw(b.Orientation));
+                return (b.Position + b.Orientation.Rotate(lidar.Spec.Offset), Yaw(b.Orientation * lidar.Spec.Rotation));
             }
 
             if (route.Count > 0) r.SetPose(carrier, route[0].P, Quat.FromAxisAngle(new Vec3(0, 0, 1), route[0].Yaw), true);
@@ -116,7 +118,7 @@ namespace RobotTwin.CoreSim.Automation
             // out: horizontal rays round the cell; inside a solid, nought)
             var scene = r.Physics!.Scene;
             var robot = r.Physics.BodiesOf(carrier).FirstOrDefault();
-            double height = z + (lidar.Spec.Params["offset"] is JsonArray off && off.Count == 3 ? (double)off[2]! : 0);
+            double height = Truth().P.Z;
             var dists = new List<double>();
             foreach (var (x, y) in slam.OccupiedCells())
             {

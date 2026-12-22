@@ -77,7 +77,7 @@ namespace RobotTwin.CoreSim.Automation
         private static List<string> Meant(string sent, IEnumerable<string> known, JsonObject p)
         {
             var open = known.Where(x => !p.ContainsKey(x)).ToList();
-            var found = open.Where(x => Stem(x) == Stem(sent) || x + "s" == sent || sent + "s" == x).ToList();
+            var found = open.Where(x => Stem(x) == Stem(sent) || x + "s" == sent || sent + "s" == x || SameWords(x, sent)).ToList();
             foreach (var (words, meant) in SameThing)
                 if (found.Count == 0 && Array.IndexOf(words, sent) >= 0 && meant.FirstOrDefault(open.Contains) is { } one) found.Add(one);
             return found;
@@ -103,6 +103,40 @@ namespace RobotTwin.CoreSim.Automation
                 if (Array.IndexOf(known, kv.Key) < 0 && Meant(kv.Key, schema.Params.Select(x => x.Name), fields) is { Count: > 0 } meant) throw NotAParameter(what, schema, kv.Key, meant);
             ApiException.OnlyFields(fields, what, known);
         }
+
+        /// <summary>
+        /// [sensor-ad] A sensor's settings against those its type takes: one that says another in other words or units, or is a slip
+        /// away from it, is refused ({"type": "range", "max_range": 2} read as far as 4 m and said nothing); another type's is told
+        /// in the answer's warnings.
+        /// </summary>
+        private List<string>? CheckSettings(string type, JsonObject settings)
+        {
+            if (SensorRegistry.SettingsOf(type) is not { } known) return null;
+            List<string>? unused = null;
+            foreach (var kv in settings)
+            {
+                if (known.Contains(kv.Key)) continue;
+                if (!_replaying)
+                {
+                    var meant = Meant(kv.Key, known, settings);   // "max_range" is "range_max"
+                    if (meant.Count == 0 && !SensorRegistry.IsSetting(kv.Key) && ApiException.Closest(kv.Key, known) is { } close) meant.Add(close);
+                    if (meant.Count > 0)
+                    {
+                        var e = ApiException.BadParam(kv.Key, "not a setting of " + type + " — did you mean '" + string.Join("' or '", meant) + "'? (its settings: " + string.Join(", ", known) + ")");
+                        e.Received = kv.Key;
+                        e.Suggestions.AddRange(meant);
+                        throw e;
+                    }
+                }
+
+                (unused ??= new List<string>()).Add("'" + kv.Key + "' is not a setting of " + type + "; it was not used");
+            }
+
+            return unused;
+        }
+
+        /// <summary>Two names of the same words in another order: "max_range" and "range_max".</summary>
+        private static bool SameWords(string a, string b) => a != b && a.Split('_').OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(b.Split('_').OrderBy(x => x, StringComparer.Ordinal));
 
         /// <summary>
         /// [api-ad-anlam] An experiment's or an optimization's spec as a client writes it, by the fields it is read into: one of no

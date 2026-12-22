@@ -157,6 +157,46 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(meant, (string)e["data"]!["suggestions"]![0]!);
         }
 
+        /// <summary>[sensor-ad] The settings sensor.add tells of each type are the ones its class reads.</summary>
+        [Fact]
+        public void ASensorsSettingsAreTheOnesItReads()
+        {
+            string text = string.Join("\n", Directory.GetFiles(Folder(), "*.cs").Select(File.ReadAllText)).Replace("\r", "");
+            using var s = new ApiSession();
+            string help = (string)Ok(s, "methods")["sensor.add"]!;
+            var told = Regex.Matches(help, @"(?<=— |; )(\w+): ([\w, ]+)").ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value.Split(',').Select(x => x.Trim()).OrderBy(x => x, StringComparer.Ordinal).ToList());
+            var types = Regex.Matches(text, @"\[""(\w+)""\] = \(r, s\) => new (\w+)\(").ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
+            Assert.Equal(((JsonArray)Ok(s, "sensor.types")).Select(x => (string)x!).OrderBy(x => x, StringComparer.Ordinal), types.Keys.OrderBy(x => x, StringComparer.Ordinal));
+            foreach (var (type, name) in types)
+            {
+                int from = text.IndexOf(" class " + name + " ", StringComparison.Ordinal), to = text.IndexOf("\n    }\n", from, StringComparison.Ordinal);
+                var read = Regex.Matches(text.Substring(from, to - from), @"Spec(?:\.Num\(|\.Params, )""(\w+)""").Select(m => m.Groups[1].Value).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+                Assert.True(read.Count > 0 && read.SequenceEqual(told[type]), type + " reads " + string.Join(", ", read) + "; told " + string.Join(", ", told[type]));
+            }
+        }
+
+        [Theory]
+        [InlineData("range", "max_range", "2", "range_max")]
+        [InlineData("range", "range_max_m", "2", "range_max")]
+        [InlineData("imu", "gyro_nois", "0.1", "gyro_noise")]
+        [InlineData("camera", "fov", "60", "fov_deg")]
+        public void ASensorsSettingUnderAnotherNameIsRefusedWithIt(string type, string sent, string value, string meant)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
+            foreach (string args in new[] { "\"" + sent + "\":" + value, "\"params\":{\"" + sent + "\":" + value + "}" })
+            {
+                var e = Send(s, "sensor.add", "{\"name\":\"x\",\"type\":\"" + type + "\"," + args + "}")["error"]!["data"]!;
+                Assert.Equal("invalid_param", (string)e["reason"]!);
+                Assert.Equal(meant, (string)e["suggestions"]![0]!);
+            }
+
+            Assert.DoesNotContain(((JsonArray)Ok(s, "sensor.list")).Select(x => (string)x!["name"]!), x => x == "x");
+            // another type's setting is told, not refused; its own says nothing
+            Assert.Contains("'samples' is not a setting of " + type, (string)Ok(s, "sensor.add", "{\"name\":\"x\",\"type\":\"" + type + "\",\"samples\":9}")["warnings"]![0]!);
+            Assert.Null(Ok(s, "sensor.add", "{\"name\":\"x\",\"type\":\"" + type + "\",\"" + meant + "\":" + value + ",\"rate_hz\":10}")["warnings"]);
+        }
+
         /// <summary>The API's source, read as far as its methods and the names they take from their parameters.</summary>
         private sealed class Source
         {
