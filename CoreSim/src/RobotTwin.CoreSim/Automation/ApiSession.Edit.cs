@@ -20,11 +20,10 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddEditMethods()
         {
-            Add("parts.list", "{query?, category?, max=200} → [{id, name, category, name_en, category_en, part, pins[]}] — the parts a world takes (presets and parts); query and category are looked for in both languages", p =>
+            Add("parts.list", "{query?, category?, max?} → [{id, name, category, name_en, category_en, part, pins[]}] — the parts a world takes (presets and parts), all of them unless max asks for the first few; query and category are looked for in both languages", p =>
             {
                 string? query = J.Str(p, "query"), category = J.Str(p, "category");
-                int max = J.Int(p, "max") ?? 200;
-                if (max < 1 || max > 5000) throw ApiException.BadParam("max", "must be within 1 … 5000");
+                int max = J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue;   // [kesik-liste] a list has nowhere to say it was cut: it is, only when asked
                 bool Has(string text) => text.IndexOf(query!, StringComparison.OrdinalIgnoreCase) >= 0 || CatalogueEnglish.Find(text)?.IndexOf(query!, StringComparison.OrdinalIgnoreCase) >= 0;
                 bool Wanted(string id, string name, string cat, string description) =>
                     (category == null || string.Equals(cat, category, StringComparison.OrdinalIgnoreCase) || string.Equals(CatalogueEnglish.Find(cat), category, StringComparison.OrdinalIgnoreCase))

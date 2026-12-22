@@ -1892,7 +1892,7 @@ namespace RobotTwin.CoreSim.Automation
             ["halt_reason"] = HaltReason,
             ["failed"] = J.Strs(Failed.OrderBy(x => x, StringComparer.Ordinal)),
             // [u8] every failure of the run, kept until a reset: when, what, the area and why
-            ["faults"] = new JsonArray(_faults.Take(200).Select(f => (JsonNode)new JsonObject
+            ["faults"] = new JsonArray(_faults.Select(f => (JsonNode)new JsonObject
             {
                 ["time"] = J.N(f.Event.Time),
                 ["object"] = f.Object,

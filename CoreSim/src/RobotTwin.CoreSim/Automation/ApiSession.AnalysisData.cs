@@ -49,7 +49,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("analysis.modal", "→ [{object, name, frequencies_hz[]}]", p => new JsonArray(AnalysisOrThrow().Stress.Where(s => s.Modal != null && s.Modal.Frequencies.Count > 0)
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines — the air flow's frames", AnalysisFlow);
-            Add("analysis.events", "{from?, to?, kind?, code?, max=1000} → [{time, source, kind, code, message, message_tr, value}]", AnalysisEvents);
+            Add("analysis.events", "{from?, to?, kind?, code?, max?} → [{time, source, kind, code, message, message_tr, value}]", AnalysisEvents);
             Add("analysis.video", "{path (.gif | .mp4 | .webm), from?, to? | around: {time | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?: id, overlay?: name, overlays?: [{…}], scale?: {…} (as analysis.frame's), deform_scale?: number, range_max?: number, shadows=true, style?: flat|real, quality=70 (a film), closeups?: true | {most=3, slow?, zoom=1, codes?[]} (the impacts and breaks near and slow), cameras?: [{name, eye?, target?, object?, view?: front|back|left|right|top|iso, fov_deg?, closeups?, … (any of the film's own)}] (one film each, path-name.mp4 | .webm)} → {path, frames, bytes, moments?, films?} (frames between two samples marked *)", AnalysisVideo);
             AddDirectorMethods();   // [video-olay] analysis.moments (Automation/ApiSession.Director.cs)
             AddRenderMomentMethods();   // [render-olay] render.pick (Automation/ApiSession.RenderMoment.cs)
@@ -691,8 +691,8 @@ namespace RobotTwin.CoreSim.Automation
             // [api-secenek] a misspelled code was answered with an empty list; one of an older recording's own is known too
             if (kind != null && !r.Events.Any(e => string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase))) KnownKind(kind, "kind");
             if (code != null && !r.Events.Any(e => e.Code == code)) KnownCode(code, "code");
-            int max = J.Int(p, "max", 1, 1_000_000) ?? 1000;
-            return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase)) && (code == null || e.Code == code)).Take(Math.Max(1, max))
+            int max = J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue;   // [kesik-liste]
+            return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase)) && (code == null || e.Code == code)).Take(max)
                 .Select(e => (JsonNode)new JsonObject
                 {
                     ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code,

@@ -347,9 +347,11 @@ class RobotWinClient:
         """A flexible body now: tip deflection, moment, stresses against yield, safety, plastic hinge, a beam's piece stresses."""
         return self.call("flex.get", id=object_id)
 
-    def parts(self, query: Optional[str] = None, category: Optional[str] = None, max: int = 200) -> List[dict]:
-        """What can be added to a world: [{id, name, category, part, pins}] (ready parts first)."""
-        params: Dict[str, Any] = {"max": max}
+    def parts(self, query: Optional[str] = None, category: Optional[str] = None, max: Optional[int] = None) -> List[dict]:
+        """What can be added to a world: [{id, name, category, part, pins}] (ready parts first): all of them, or the first max."""
+        params: Dict[str, Any] = {}
+        if max is not None:
+            params["max"] = max
         if query:
             params["query"] = query
         if category:
@@ -691,8 +693,8 @@ class RobotWinClient:
     def part(self, ref: str) -> dict:
         return self.call("circuit.part", ref=ref)
 
-    def signals(self, prefix: str = "", max: int = 500) -> Dict[str, float]:
-        return self.call("circuit.signals", prefix=prefix, max=max)
+    def signals(self, prefix: str = "", max: Optional[int] = None) -> Dict[str, float]:
+        return self.call("circuit.signals", prefix=prefix, **({} if max is None else {"max": max}))
 
     # ---------------------------------------------------------------- a circuit built through the API [d12-6]
 

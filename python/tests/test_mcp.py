@@ -48,6 +48,8 @@ class FakeSim:
                 {"name": "body/O1/pz", "label": "Kutu z", "unit": "m", "values": [0.5, 0.45, 0.3], "min": 0.3, "max": 0.5, "mean": 0.42, "last": 0.3}]}
         if method == "object.get_pose" and params.get("id") == "NOPE":
             raise RobotWinError(-32004, "No object 'NOPE'", method, {"reason": "unknown_object"})
+        if method == "parts.list":
+            return [{"id": "p%d" % i, "name": "Part"} for i in range(494)]
         if method == "big.result":
             return {"rows": [{"t": i, "v": i * 0.5} for i in range(40000)], "name": "big"}
         if method == "experiment.result":
@@ -162,6 +164,16 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(("world.load", {"example": "car"}), self.sim.calls[-1])
         request(self.server, "tools/call", {"name": "run_experiment", "arguments": {"spec": {}}})
         self.assertEqual(("experiment.run", {"spec": {}}), self.sim.calls[-1])
+
+    def test_the_part_list_says_how_many_there_are(self):
+        """[kesik-liste] 200 of 494 parts came as if they were all."""
+        def ask(arguments):
+            answer = request(self.server, "tools/call", {"name": "world_parts", "arguments": arguments})
+            return json.loads(answer["result"]["content"][0]["text"])
+        first = ask({"query": "motor"})
+        self.assertEqual(("parts.list", {"query": "motor"}), self.sim.calls[-1])
+        self.assertEqual((494, 100), (first["total"], len(first["parts"])))
+        self.assertEqual((494, 494), (ask({"max": 5000})["total"], len(ask({"max": 5000})["parts"])))
 
     def test_the_api_tools_take_the_apis_own_schemas(self):
         """[mcp-yuksek-seviye] A thin tool's schema and description come from api.schema (tools/scripts/gen_mcp_schemas.py)."""

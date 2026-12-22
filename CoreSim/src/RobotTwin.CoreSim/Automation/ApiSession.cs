@@ -920,7 +920,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
             Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → its current, temperature and faults", p =>
                 R.PartState(R is WorldRunner wr ? wr.PartRef(J.ReqStr(p, "ref")) : J.ReqStr(p, "ref")));
-            Add("circuit.signals", "{prefix, max=500} → the solver's signals", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, Count(p, "max", 500)));
+            Add("circuit.signals", "{prefix?, max?} → {name: value} — the solver's signals, all of them or the first max", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue));   // [kesik-liste]
         }
 
         // ================================================================ load / reset / step
