@@ -419,16 +419,17 @@ jobs:
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0) { exit 1 }
 
-      - name: Performance check (every world template against tools/perf/baseline.json; a warning, never a failure)
+      - name: Performance check (every world template against tools/perf/reference.json; a warning, never a failure)
         if: github.event_name != 'push'
         shell: pwsh
         continue-on-error: true
         timeout-minutes: 30
         run: |
           $exe = Get-ChildItem -Recurse -Filter RobotWinStudio.exe builds/RobotWin.Studio/Release | Select-Object -First 1
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--perf-check","perf.txt","--perf-baseline","tools/perf/baseline.json","--perf-tolerance","60" -Wait -PassThru
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--perf-check","perf.txt","--perf-json","perf-run.json" -Wait -PassThru
           Get-Content perf.txt
-          if ($p.ExitCode -ne 0) { Write-Output "::warning::Performance regression: see the report above"; exit 1 }
+          python tools/scripts/perf_history.py check perf-run.json --tolerance 50
+          if ($LASTEXITCODE -ne 0) { Write-Output "::warning::A template is slower than its reference: see the line above"; exit 1 }
 
       - name: Smoothness of two live worlds (how evenly they move, how soon a control shows; a warning, never a failure)
         if: github.event_name != 'push'

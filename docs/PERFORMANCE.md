@@ -4,60 +4,69 @@ At every release all the world templates run headless and the milliseconds of co
 
 The calibration workload is independent of the engine. It used to be 64 boxes' physics for 1 s: as the physics got slower so did the calibration (from 134 ms to 841 ms since 0.8.0), and a slower engine looked faster by its scores. A measurement saved with the old calibration is compared by raw times on the same computer only.
 
-At every push CI makes the same measurement against `tools/perf/baseline.json` and writes a template that got slower as a warning; the history here keeps one point per release (`tools/perf/history.json`).
+At every push CI makes the same measurement against `tools/perf/reference.json` and writes a template that got slower as a warning; the history here keeps one point per release (`tools/perf/history.json`).
+
+The reference is each template's best level on the release computer (the middle of its five fastest releases), and it stays where it is: a baseline measured anew after a slowdown takes the slowdown in, and steps of a few per cent from release to release never look like one. It is raised only with a reason written beside it. A whole run comes out up to a fifth faster or slower with the computer it got, so what all templates share is taken out first and told on its own.
+
+Scores are compared between computers of as many cores. 0.8.0 and 0.11.0 were measured on 24 cores, the releases after them on the release workflow's 4; the other computer's line is grey in the chart. The table has the last release of each minor version; all of them are in the chart and in `history.json`.
 
 ![Each template's score from release to release, each in a small chart of its own](images/en/perf-history.svg)
 
-Each release's score and its change from the release before:
+Each release's score and its change from the one before on as many cores:
 
 <!-- perf-history:begin -->
 
-| Template | 0.8.0 | 0.11.0 |
-| --- | ---: | ---: |
-| arazi-parkuru | 1.91 | 3.33 (+74 %) |
-| buhar-kapak | — | 18.2 |
-| camera-line | 2.09 | 2.49 (+19 %) |
-| car | 1.44 | 2.41 (+67 %) |
-| containers | 0.529 | 3.81 (+620 %) |
-| displays | 5.39 | 5.86 (+9 %) |
-| empty | 0.0203 | 0.0339 (+67 %) |
-| esnek-govdeler | — | 140 |
-| esp32-espnow | — | 8.14 |
-| esp32-internet | — | 6.87 |
-| esp32-mdns | — | 4.81 |
-| esp32-neopixel | 1.53 | 2.95 (+94 %) |
-| esp32-quad | 7.07 | 19.3 (+172 %) |
-| factory-cell | 4.83 | 7.24 (+50 %) |
-| glider | 4.14 | 7.98 (+93 %) |
-| hydraulic-press | — | 1.78 |
-| kagit-dusurme | — | 35 |
-| kapali-atolye | 1.71 | 2.94 (+72 %) |
-| kapali-gezgin | 6.8 | 9.95 (+46 %) |
-| lights | 2.04 | 2.27 (+11 %) |
-| line-follower | 15.6 | 17.2 (+10 %) |
-| mecanum | 2.1 | 5.55 (+164 %) |
-| mini-drone | 3.38 | 10.5 (+209 %) |
-| motor-glider | 7.42 | 13 (+76 %) |
-| motor-wheel | 0.696 | 1.35 (+95 %) |
-| production-line | — | 12 |
-| prop-stand | 1.09 | 3.08 (+183 %) |
-| ps5-car | 3.53 | 6.43 (+82 %) |
-| ps5-plane | 11.2 | 20.6 (+84 %) |
-| sarkac | 0.184 | 0.568 (+209 %) |
-| scara-cell | 1.54 | 4.42 (+188 %) |
-| sensor-rover | 7.12 | 8.38 (+18 %) |
-| servo-arm | 4.92 | 7.07 (+44 %) |
-| shell-box | 0.963 | 1.02 (+6 %) |
-| solid-rocket | 2.48 | 2.92 (+18 %) |
-| sonar | 0.422 | 0.504 (+20 %) |
-| su-bardagi | 26.1 | 42.6 (+63 %) |
-| sugar-motor | 0.186 | 0.199 (+7 %) |
-| surfaces | 0.0449 | 0.188 (+319 %) |
-| trafik-isigi | 3.96 | 5.69 (+44 %) |
-| two-boards | 0.288 | 0.309 (+7 %) |
-| water-rocket | 0.294 | 0.466 (+58 %) |
-| wind-lab | 0.267 | 0.976 (+265 %) |
-| z-axis | 24.2 | 38.4 (+59 %) |
+| Template | 0.8.0 | 0.11.0 | 0.12.0 | 0.14.4 | 0.15.10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| arazi-parkuru | 1.91 | 3.33 (+74 %) | 3.91 | 6.25 (+60 %) | 8.15 (+30 %) |
+| buhar-kapak | — | 18.2 | 67.3 | 64.2 (−5 %) | 74.8 (+16 %) |
+| camera-line | 2.09 | 2.49 (+19 %) | 3.85 | 2.64 (−31 %) | 3.54 (+34 %) |
+| car | 1.44 | 2.41 (+67 %) | 3.13 | 3.01 (−4 %) | 3.56 (+18 %) |
+| cloth | — | — | 48.4 | 46.3 (−4 %) | 21 (−55 %) |
+| containers | 0.529 | 3.81 (+620 %) | 1.44 | 1.2 (−16 %) | 1.84 (+52 %) |
+| displays | 5.39 | 5.86 (+9 %) | 9.94 | 7.45 (−25 %) | 10.7 (+43 %) |
+| empty | 0.0203 | 0.0339 (+67 %) | 0.0381 | 0.0864 (+127 %) | 0.174 (+102 %) |
+| esnek-govdeler | — | 140 | 134 | 43.5 (−68 %) | 14.6 (−67 %) |
+| esp32-espnow | — | 8.14 | 7.5 | 4.91 (−35 %) | 5.78 (+18 %) |
+| esp32-internet | — | 6.87 | 4.82 | 3.88 (−20 %) | 4.81 (+24 %) |
+| esp32-mdns | — | 4.81 | 4.86 | 4.03 (−17 %) | 4.42 (+10 %) |
+| esp32-neopixel | 1.53 | 2.95 (+94 %) | 2.08 | 1.95 (−6 %) | 2.49 (+28 %) |
+| esp32-quad | 7.07 | 19.3 (+172 %) | 15.4 | 12.3 (−20 %) | 14.8 (+20 %) |
+| factory-cell | 4.83 | 7.24 (+50 %) | 8.28 | 4.23 (−49 %) | 3.24 (−23 %) |
+| glider | 4.14 | 7.98 (+93 %) | 4.37 | 4.05 (−7 %) | 2.39 (−41 %) |
+| hydraulic-press | — | 1.78 | 2.95 | 2.86 (−3 %) | 3.11 (+9 %) |
+| kagit-dusurme | — | 35 | 9.78 | 6.83 (−30 %) | 5.81 (−15 %) |
+| kapali-atolye | 1.71 | 2.94 (+72 %) | 3.76 | 5.85 (+55 %) | 7.46 (+28 %) |
+| kapali-gezgin | 6.8 | 9.95 (+46 %) | 9.87 | 8.24 (−17 %) | 9.79 (+19 %) |
+| kizaran-tel | — | — | — | 1.49 | 2.26 (+51 %) |
+| lake | — | — | 0.298 | 0.739 (+148 %) | 0.918 (+24 %) |
+| lights | 2.04 | 2.27 (+11 %) | 4.29 | 4.06 (−5 %) | 4.74 (+17 %) |
+| line-follower | 15.6 | 17.2 (+10 %) | 27.2 | 21.8 (−20 %) | 24.7 (+14 %) |
+| mecanum | 2.1 | 5.55 (+164 %) | 6.86 | 5.74 (−16 %) | 6.81 (+19 %) |
+| mini-drone | 3.38 | 10.5 (+209 %) | 5.13 | 14 (+173 %) | 8.56 (−39 %) |
+| motor-glider | 7.42 | 13 (+76 %) | 13.6 | 7.55 (−45 %) | 8.87 (+17 %) |
+| motor-wheel | 0.696 | 1.35 (+95 %) | 1.47 | 1.27 (−14 %) | 2.08 (+64 %) |
+| production-line | — | 12 | 27.3 | 11.4 (−58 %) | 10 (−12 %) |
+| prop-stand | 1.09 | 3.08 (+183 %) | 3.83 | 4.5 (+17 %) | 5.07 (+13 %) |
+| ps5-car | 3.53 | 6.43 (+82 %) | 6.52 | 4.97 (−24 %) | 7.38 (+49 %) |
+| ps5-plane | 11.2 | 20.6 (+84 %) | 23.3 | 16.7 (−29 %) | 12.6 (−24 %) |
+| sarkac | 0.184 | 0.568 (+209 %) | 0.624 | 0.564 (−10 %) | 0.719 (+27 %) |
+| scara-cell | 1.54 | 4.42 (+188 %) | 4.13 | 3.05 (−26 %) | 6.18 (+103 %) |
+| sensor-rover | 7.12 | 8.38 (+18 %) | 13.7 | 11.7 (−15 %) | 13.1 (+13 %) |
+| servo-arm | 4.92 | 7.07 (+44 %) | 10.7 | 8.79 (−18 %) | 11 (+26 %) |
+| shell-box | 0.963 | 1.02 (+6 %) | 1.02 | 0.474 (−54 %) | 0.603 (+27 %) |
+| solid-rocket | 2.48 | 2.92 (+18 %) | 2.73 | 1.99 (−27 %) | 1.75 (−12 %) |
+| sonar | 0.422 | 0.504 (+20 %) | 0.513 | 0.641 (+25 %) | 0.867 (+35 %) |
+| su-alti-robotu | — | — | 1.91 | 3.15 (+64 %) | 4.8 (+53 %) |
+| su-bardagi | 26.1 | 42.6 (+63 %) | 94.6 | 90.3 (−5 %) | 100 (+11 %) |
+| sugar-motor | 0.186 | 0.199 (+7 %) | 0.238 | 0.349 (+47 %) | 0.409 (+17 %) |
+| surfaces | 0.0449 | 0.188 (+319 %) | 1 | 0.503 (−50 %) | 0.368 (−27 %) |
+| toprak-alani | — | — | — | 6.27 | 8.09 (+29 %) |
+| trafik-isigi | 3.96 | 5.69 (+44 %) | 6.37 | 5.22 (−18 %) | 5.43 (+4 %) |
+| two-boards | 0.288 | 0.309 (+7 %) | 0.336 | 0.295 (−12 %) | 0.317 (+8 %) |
+| water-rocket | 0.294 | 0.466 (+58 %) | 0.37 | 0.812 (+120 %) | 0.838 (+3 %) |
+| wind-lab | 0.267 | 0.976 (+265 %) | 0.563 | 0.482 (−14 %) | 0.785 (+63 %) |
+| z-axis | 24.2 | 38.4 (+59 %) | 38.5 | 39 (+1 %) | 33.1 (−15 %) |
 
 <!-- perf-history:end -->
 
@@ -131,9 +140,10 @@ The release workflow (`.github/workflows/release.yml`) makes the measurement its
 RobotWinStudio.exe --perf-check perf.txt --perf-json perf-run.json
 python tools/scripts/perf_history.py add perf-run.json --version 0.15.10
 python tools/scripts/perf_history.py render
-python tools/scripts/perf_history.py check --tolerance 25
+python tools/scripts/perf_history.py check
+python tools/scripts/perf_history.py accept car --reason "what it is slower for"
 ```
 
-`add` puts the run into the history (replacing the same version), `render` rewrites this page's table and chart in both languages, `check` compares the newest release with the one before and names the templates slower than the tolerance (exit code 1).
+`add` puts the run into the history (replacing the same version), `render` rewrites this page's table and chart in both languages, `check` compares the newest release (or a run it is given) with the reference and names the templates more than 35 % slower (exit code 1; `--tolerance` changes the limit). Where a slowdown buys something, `accept` writes that template's new level into the reference with the reason.
 
 The first point (0.8.0) is the times measured on 28 November, two days before 0.8.0 was released, on this computer (24 cores); its score is reckoned with the new calibration measured on the same computer (49.7 ms; `perf_history.py add … --calibration 49.69`). The 0.11.0 point was measured on 2 December from main after 0.11.0 (commit `28262da`) on the same computer. Between the two, 26 of the 44 templates got more than 25 % slower; most of all `containers` (+620 %), `surfaces` (+319 %), `wind-lab` (+265 %), `mini-drone` (+209 %) and `sarkac` (+209 %).

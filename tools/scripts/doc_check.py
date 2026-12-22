@@ -249,6 +249,15 @@ def main():
 
     problems.extend(roadmap_problems())
 
+    # [b18-kilavuz-goruntu] the guide's pictures nobody looked at since the last release (doc_images.py); told, not a fault
+    pictures = ROOT / "docs" / "images"
+    now = re.search(r"<RobotWinVersion>([^<]+)<", (ROOT / "Directory.Build.props").read_text(encoding="utf-8-sig")).group(1)
+    made = json.loads((pictures / "made.json").read_text(encoding="utf-8")) if (pictures / "made.json").exists() else {}
+    names = [n + (".gif" if isinstance(s, dict) and s.get("gif") else ".png") for n, s in json.loads((pictures / "shots.json").read_text(encoding="utf-8"))["shots"].items()]
+    old = [n for n in names + ["en/" + n for n in names] if made.get(n) != now]
+    if old:
+        print(("::warning::" if check else "") + f"{len(old)} of the guide's {2 * len(names)} pictures not looked at with {now}: run tools/scripts/doc_images.py")
+
     for p in problems:
         print(("::error::" if check else "") + p)
     print(f"{len(DOCS)} documents checked, {len(problems)} problem(s)")

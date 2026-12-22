@@ -265,8 +265,8 @@ Her L boyunda aynı dört ölçüm, uygulamanın adımında (1 ms, 0,5 ms alt ad
 
 | L | Sarkaç periyodu (2π√(L/g)·(1 + θ²/16)) | Kayma (v²/2μg'nin) | 20°'de sürünme | Sekme (e² = 0,846'nın) |
 | --- | --- | --- | --- | --- |
-| <!--v:scale.1mm-->1 mm | −%0,150 | %98,41 | 0 | 0,840 |
-| <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,007 | %99,57 | 0 | 0,843 |
+| <!--v:scale.1mm-->1 mm | −%0,002 | %98,41 | 0 | 0,840 |
+| <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,008 | %99,57 | 0 | 0,843 |
 | <!--v:scale.1cm-->1 cm | +%0,007 | %99,52 | 0 | 0,831 |
 | <!--v:scale.10cm-->10 cm | +%0,008 | %99,85 | 0 | 0,846 |
 | <!--v:scale.1m-->1 m | +%0,008 | %99,95 | 0 | 0,845 |
@@ -853,4 +853,4 @@ Render bu ölçülerin hepsini kaydının başında **Sayısal belirsizlik** ba�
 
 Render penceresinin **Doğruluk** sekmesi aynı ölçüleri rapor olarak gösterir: en üstte koşunun kararı (denetimlerin en kötüsü), altında her denetim bir satır: değişimini %2 ve %10 sınırlarına karşı gösteren bir çubuk, kararı rengiyle (yeşil bağımsız, sarı az duyarlı, kırmızı duyarlı) ve bağımsız değilse ne yapılacağı (doğruluğu bir kademe yükseltmek, parçanın ağını inceltmek, akış ızgarasını inceltmek).
 
-![Doğruluk sekmesi: zaman adımına duyarlı bir büyüklük ve önerisi](../images/render-accuracy.png)
+![Doğruluk sekmesi: zaman adımına az duyarlı bir büyüklük ve önerisi](../images/render-accuracy.png)

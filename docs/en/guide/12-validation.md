@@ -265,8 +265,8 @@ The same four measurements at every size L, at the app's step (1 ms, 0.5 ms subs
 
 | L | Pendulum period (2π√(L/g)·(1 + θ²/16)) | Slide (of v²/2μg) | Creep on 20° | Bounce (of e² = 0.846) |
 | --- | --- | --- | --- | --- |
-| <!--v:scale.1mm-->1 mm | −0.150 % | 98.41 % | 0 | 0.840 |
-| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.007 % | 99.57 % | 0 | 0.843 |
+| <!--v:scale.1mm-->1 mm | −0.002 % | 98.41 % | 0 | 0.840 |
+| <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.008 % | 99.57 % | 0 | 0.843 |
 | <!--v:scale.1cm-->1 cm | +0.007 % | 99.52 % | 0 | 0.831 |
 | <!--v:scale.10cm-->10 cm | +0.008 % | 99.85 % | 0 | 0.846 |
 | <!--v:scale.1m-->1 m | +0.008 % | 99.95 % | 0 | 0.845 |
@@ -853,4 +853,4 @@ The render puts all of these together at the top of its log, under **Numerical u
 
 The render window's **Accuracy** tab shows the same measures as a report: the run's verdict at the top (the worst of its checks), then each check on a row: a bar of its change against the 2 % and 10 % bounds, its verdict in colour (green independent, amber slightly sensitive, red sensitive) and, when it is not independent, what to do (raise the accuracy a step, refine the part's mesh, refine the flow grid).
 
-![The Accuracy tab: a quantity sensitive to the time step and its advice](../../images/en/render-accuracy.png)
+![The Accuracy tab: a quantity slightly sensitive to the time step and its advice](../../images/en/render-accuracy.png)
