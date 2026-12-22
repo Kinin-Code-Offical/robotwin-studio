@@ -5,10 +5,12 @@ pixels).
     python tools/scripts/layout_check.py <RobotWinStudio.exe> [--sizes 1280x720,960x540] [--out report.txt]
 
 Each finding is a control the user acts on (a button, a toggle, a box) cut off by the window or by a clipping panel
-that does not scroll, or lying over another one (see Shell/LayoutAudit.cs). Exits 1 when there is any, and prints them
-grouped by control.
+that does not scroll, or lying over another one (see Shell/LayoutAudit.cs). Exits 1 when there is any, or when a page
+ended in an error or never, and prints them grouped by control.
 """
-import collections, io, os, subprocess, sys, tempfile
+import collections, os, sys, tempfile
+
+import ui_runs
 
 PAGES = ['home', 'settings', 'library', 'schematic', 'pcb', 'code', 'model', 'world']
 SIZES = ['1920x1080', '1536x864', '1280x720', '960x540']
@@ -21,28 +23,19 @@ def main(argv):
     exe = argv[0]
     sizes = argv[argv.index('--sizes') + 1].split(',') if '--sizes' in argv else SIZES
     out = argv[argv.index('--out') + 1] if '--out' in argv else os.path.join(tempfile.gettempdir(), 'robotwin-layout.txt')
-    if os.path.exists(out):
-        os.remove(out)
-    shot = os.path.join(tempfile.gettempdir(), 'robotwin-layout.png')
+    looks = []
     for size in sizes:
         for page in PAGES:
-            cmd = [exe, '--snapshot', shot, '--page', page, '--size', size, '--layout-report', out]
+            a = ['--page', page, '--size', size]
             if page in ('schematic', 'pcb', 'model'):
-                cmd += ['--example', 'motor-driver']
+                a += ['--example', 'motor-driver']
             if page == 'world':
-                cmd += ['--fault', 'explorer']   # [l11] the project explorer open beside the rail
-            try:
-                subprocess.run(cmd, timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except subprocess.TimeoutExpired:
-                print('timeout:', size, page)
-        print('size', size, 'done', flush=True)
-    for leftover in (shot, os.path.splitext(shot)[0] + '.txt'):
-        if os.path.exists(leftover):
-            os.remove(leftover)
-    rows = [l.rstrip('\n').split('\t') for l in io.open(out, encoding='utf-8')] if os.path.exists(out) else []
+                a += ['--fault', 'explorer']   # [l11] the project explorer open beside the rail
+            looks.append(a)
+    rows, failed = ui_runs.run(exe, '--layout-report', looks, out)
     if not rows:
-        print('every control in reach at every size')
-        return 0
+        print('every control in reach at every size' if not failed else 'not every state was looked at')
+        return 1 if failed else 0
     grouped = collections.defaultdict(list)
     for page, size, kind, what, where, detail in (r[:6] for r in rows if len(r) >= 6):
         grouped[(page, kind, what)].append((size, detail, where))

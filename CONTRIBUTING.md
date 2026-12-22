@@ -51,8 +51,9 @@ Issues labelled **good first issue** say what to change, where, and how to check
 
 Run these on a Release build after changing a page (they are what CI and reviewers look at):
 
-- `python tools/scripts/contrast_check.py <exe> --quick`: every text readable (3:1 or better) in four themes;
-- `python tools/scripts/layout_check.py <exe> --sizes 1920x1080,960x540`: nothing cut off, overlapping or out of keyboard reach;
+- `python tools/scripts/contrast_check.py <exe> --quick`: every text readable (3:1 or better) in four themes, no control left to Windows's own look;
+- `python tools/scripts/layout_check.py <exe> --sizes 1920x1080,960x540`: nothing cut off or overlapping;
+- `python tools/scripts/keyboard_check.py <exe>`: every control in reach of the keyboard;
 - `python tools/scripts/token_scan.py --check`: no new hard-coded colours or sizes outside the design tokens;
 - `python tools/scripts/doc_check.py`: the guides name files, versions and menu steps that exist.
 

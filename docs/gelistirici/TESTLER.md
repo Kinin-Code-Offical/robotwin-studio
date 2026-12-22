@@ -147,7 +147,7 @@ PNG'leri gözle ya da bir görüntü karşılaştırma aracıyla karşılaştır
 
 `.github/workflows/ci.yml` iki biçimde çalışır.
 
-**Hızlı**, `main`'e yapılan her gönderimde: derleme, Studio'nun testleri, altın izler ve karşılaştırma dünyaları, Python istemcisi, belge denetimleri, `RobotWinStudio.exe --selftest`, render denemesi ve Docker görüntüsü.
+**Hızlı**, `main`'e yapılan her gönderimde: derleme, Studio'nun testleri, altın izler ve karşılaştırma dünyaları, Python istemcisi, belge denetimleri, `RobotWinStudio.exe --selftest`, render denemesi, arayüz denetimleri (klavyeyle erişim, yerleşim, kontrast) ve Docker görüntüsü.
 
 **Tam**, her gece, çekme isteklerinde ve elle: bunlara ek olarak çekirdeğin bütün testleri (hızlıları dört, yavaşları dört parça hâlinde yan yana), Windows'ta bütün çözüm, doğrulama sayfasının sayıları, ROS 2, MoveIt, Nav2 ve ESP-IDF. Sürümden önce elle başlatılır:
 
