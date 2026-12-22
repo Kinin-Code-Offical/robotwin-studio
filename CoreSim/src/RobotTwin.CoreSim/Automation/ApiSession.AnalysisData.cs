@@ -691,7 +691,7 @@ namespace RobotTwin.CoreSim.Automation
             // [api-secenek] a misspelled code was answered with an empty list; one of an older recording's own is known too
             if (kind != null && !r.Events.Any(e => string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase))) KnownKind(kind, "kind");
             if (code != null && !r.Events.Any(e => e.Code == code)) KnownCode(code, "code");
-            int max = J.Int(p, "max") ?? 1000;
+            int max = J.Int(p, "max", 1, 1_000_000) ?? 1000;
             return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase)) && (code == null || e.Code == code)).Take(Math.Max(1, max))
                 .Select(e => (JsonNode)new JsonObject
                 {

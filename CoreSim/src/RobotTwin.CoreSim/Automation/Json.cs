@@ -418,6 +418,16 @@ namespace RobotTwin.CoreSim.Automation
 
         public static int Int(JsonObject? p, string name, int fallback) => Int(p, name) ?? fallback;
 
+        /// <summary>[api-sinir] A whole-number parameter within [min, max].</summary>
+        public static int? Int(JsonObject? p, string name, int min, int max)
+        {
+            Num(p, name, min, max);
+            return Int(p, name);
+        }
+
+        /// <summary>[api-sinir] A temperature (°C) things are solid and a circuit works at, near enough: −200 … 1000.</summary>
+        public static double Celsius(JsonObject? p, string name, double fallback) => Num(p, name, -200, 1000) ?? fallback;
+
         /// <summary>[api-errors] A true/false parameter: only JSON's true and false.</summary>
         public static bool Bool(JsonObject? p, string name, bool fallback)
         {

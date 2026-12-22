@@ -1825,6 +1825,13 @@ namespace RobotTwin.CoreSim.Automation
         public abstract JsonObject DriveDifferential(double v, double w, JsonObject p);
 
         /// <summary>[api-secenek] How a drive is held: any word but these drove it by speed.</summary>
+        /// <summary>[api-sinir] What a call was given and the drive had no use for, told in its answer.</summary>
+        protected static void NoteUnused(JsonObject answer, JsonObject p, string why, params string[] names)
+        {
+            var given = names.Where(n => J.Has(p, n)).Select(n => "'" + n + "' was not used: " + why).ToList();
+            if (given.Count > 0) answer["warnings"] = J.Strs(given);
+        }
+
         protected static string DriveMode(JsonObject p) =>
             (J.Str(p, "mode") ?? "speed") is var mode && mode is "speed" or "voltage" ? mode : throw ApiException.BadParam("mode", "one of speed | voltage");
 

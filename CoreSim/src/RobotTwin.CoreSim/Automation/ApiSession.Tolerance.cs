@@ -38,9 +38,13 @@ namespace RobotTwin.CoreSim.Automation
                     ["max_um"] = J.N(f.Max * 1e6),
                     ["kind"] = f.Kind
                 };
-                if (J.Str(p, "hole_material") is { } hm && J.Str(p, "shaft_material") is { } sm)
+                double holeC = J.Celsius(p, "hole_c", 20), shaftC = J.Celsius(p, "shaft_c", 20);
+                StructuralMaterial? hole = Stiff(p, "hole_material"), shaft = Stiff(p, "shaft_material");
+                foreach (var (given, of, needs) in new[] { ("hole_c", hole, "hole_material"), ("shaft_c", shaft, "shaft_material") })
+                    if (of == null && J.Has(p, given)) throw ApiException.BadParam(needs, "what it is made of, to grow at '" + given + "'");
+                if (hole != null || shaft != null)
                 {
-                    double grows = size * (StructuralMaterial.For(hm).Alpha * (J.Num(p, "hole_c", 20) - 20) - StructuralMaterial.For(sm).Alpha * (J.Num(p, "shaft_c", 20) - 20));
+                    double grows = size * ((hole?.Alpha ?? 0) * (holeC - 20) - (shaft?.Alpha ?? 0) * (shaftC - 20));   // one not told of stays as at 20 °C
                     double min = f.Min + grows, max = f.Max + grows;
                     o["at_temperature"] = new JsonObject { ["min_um"] = J.N(min * 1e6), ["max_um"] = J.N(max * 1e6), ["kind"] = min >= 0 ? "clearance" : max <= 0 ? "interference" : "transition" };
                 }
@@ -49,29 +53,29 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("assembly.bolt", "{torque_nm?, grip_mm=6, part_material=steel, thread_friction=0.12, head_friction=0.12, face_friction=0.2, delta_t=0} → {preload_n, screw_limit_n, bearing_limit_n, torque_at_limit_nm, screw_stiffness_n_um, part_stiffness_n_um, joint_constant, thermal_change_n, separating_n, slip_n} — an M3 8.8 screw and nut: preload from the torque (VDI 2230), held under the screw's and the part's limits, the joint's stiffnesses (Shigley's frusta), the preload's change with ΔT, the pull that opens it and the shear it slips at", p =>
             {
-                var m = StructuralMaterial.For(J.Str(p, "part_material") ?? "steel");
+                var m = Stiff(p, "part_material") ?? StructuralMaterial.For("steel");
                 double grip = J.Num(p, "grip_mm", 6) / 1000;
                 if (!(grip > 0)) throw ApiException.BadParam("grip_mm", "must be above zero");
                 var bolt = new Sandbox.BoltedJoint
                 {
                     Grip = grip, PartModulus = m.E, PartYield = m.Yield, PartAlpha = m.Alpha,
-                    ThreadFriction = J.Num(p, "thread_friction", 0.12), HeadFriction = J.Num(p, "head_friction", 0.12), FaceFriction = J.Num(p, "face_friction", 0.2)
+                    ThreadFriction = J.Num(p, "thread_friction", 0, 5) ?? 0.12, HeadFriction = J.Num(p, "head_friction", 0, 5) ?? 0.12, FaceFriction = J.Num(p, "face_friction", 0, 5) ?? 0.2
                 };
                 double limit = Math.Min(bolt.ScrewLimit, bolt.BearingLimit);
-                double torque = J.Num(p, "torque_nm") ?? bolt.TorqueFor(limit);
-                double preload = Math.Max(0, bolt.PreloadFor(torque) + bolt.ThermalChange(J.Num(p, "delta_t", 0)));
+                double torque = J.Num(p, "torque_nm", 0, 1e6) ?? bolt.TorqueFor(limit), warmer = J.Num(p, "delta_t", -2000, 2000) ?? 0;
+                double preload = Math.Max(0, bolt.PreloadFor(torque) + bolt.ThermalChange(warmer));
                 return new JsonObject
                 {
                     ["preload_n"] = J.N(preload), ["screw_limit_n"] = J.N(bolt.ScrewLimit), ["bearing_limit_n"] = J.N(bolt.BearingLimit),
                     ["torque_at_limit_nm"] = J.N(bolt.TorqueFor(limit)), ["screw_stiffness_n_um"] = J.N(bolt.ScrewStiffness * 1e-6), ["part_stiffness_n_um"] = J.N(bolt.PartStiffness * 1e-6),
-                    ["joint_constant"] = J.N(bolt.JointConstant), ["thermal_change_n"] = J.N(bolt.ThermalChange(J.Num(p, "delta_t", 0))),
+                    ["joint_constant"] = J.N(bolt.JointConstant), ["thermal_change_n"] = J.N(bolt.ThermalChange(warmer)),
                     ["separating_n"] = J.N(bolt.SeparatingLoad(preload)), ["slip_n"] = J.N(bolt.SlipLoad(preload))
                 };
             });
             Add("assembly.contact", "{material_a, material_b=material_a, pressure_kpa, roughness_um=1 (RMS, each surface), roughness_b_um?, air=true} → {solid_w_m2k, gas_w_m2k, total_w_m2k, resistance_m2k_w, regime: plastic|elastic} — two pressed surfaces' thermal contact conductance: Mikic–Yovanovich through the asperities (plastic for metals, elastic for polymers), Yovanovich's gas gap", p =>
             {
-                var a = StructuralMaterial.For(J.ReqStr(p, "material_a"));
-                var b = StructuralMaterial.For(J.Str(p, "material_b") ?? J.ReqStr(p, "material_a"));
+                var a = Stiff(p, "material_a") ?? throw ApiException.BadParam("material_a", "required");
+                var b = Stiff(p, "material_b") ?? a;
                 double pressure = J.ReqNum(p, "pressure_kpa") * 1e3;
                 if (!(pressure > 0)) throw ApiException.BadParam("pressure_kpa", "must be above zero");
                 double s1 = J.Num(p, "roughness_um", 1) * 1e-6, s2 = (J.Num(p, "roughness_b_um") ?? J.Num(p, "roughness_um", 1)) * 1e-6;
@@ -119,7 +123,7 @@ namespace RobotTwin.CoreSim.Automation
                     stack.Dimensions.Add(new StackDimension
                     {
                         Name = J.Str(d, "name") ?? "D" + (stack.Dimensions.Count + 1), Nominal = nominal, Lower = lower, Upper = upper, Direction = direction,
-                        Distribution = distribution, Alpha = J.Str(d, "material") is { } m ? StructuralMaterial.For(m).Alpha : 0, TemperatureC = J.Num(d, "temperature_c", 20)
+                        Distribution = distribution, Alpha = Stiff(d, "material")?.Alpha ?? 0, TemperatureC = J.Celsius(d, "temperature_c", 20)
                     });
                 }
 
@@ -147,5 +151,10 @@ namespace RobotTwin.CoreSim.Automation
                 };
             });
         }
+
+        /// <summary>[api-sinir] A part's material by its name, or null when none is given: "stel" was reckoned with as PLA.</summary>
+        private static StructuralMaterial? Stiff(JsonObject? p, string param) => J.Str(p, param) is not { } name ? null
+            : StructuralMaterial.IsKnown(name) ? StructuralMaterial.For(name) : throw ApiException.UnknownMaterial(name,
+                StructuralMaterial.Names.Concat(Mechanics.Materials.Names.Where(StructuralMaterial.IsKnown)), param);
     }
 }

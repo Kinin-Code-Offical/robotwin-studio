@@ -1261,12 +1261,12 @@ namespace RobotTwin.CoreSim.Automation
             var right = J.StrList(p, "right").Select(x => ResolveObject(x).Id).ToList();
             string mode = DriveMode(p);
             if (left.FirstOrDefault(right.Contains) is { } twice) throw ApiException.BadParam("right", World.Find(twice)!.Name + " is given on both sides");
-            var (baseId, wheels, measuredTrack) = DriveWheels(left, right, J.Str(p, "base") is { } carrier ? ResolveObject(carrier).Id : null, J.Num(p, "wheel_radius"));
+            var (baseId, wheels, measuredTrack) = DriveWheels(left, right, J.Str(p, "base") is { } carrier ? ResolveObject(carrier).Id : null, J.Num(p, "wheel_radius", 1e-4, 100));
             // [api-secenek] a part named among the wheels that turns none was left out, and the rest driven without it
             foreach (var (side, ids) in new[] { ("left", left), ("right", right) })
                 if (ids.FirstOrDefault(id => wheels.All(x => x.Motor != id)) is { } idle)
                     throw ApiException.BadParam(side, World.Find(idle)!.Name + " turns no wheel: motors with a sideways axle are driven");
-            double track = J.Num(p, "track") ?? measuredTrack;
+            double track = J.Num(p, "track", 1e-4, 1000) ?? measuredTrack;
             double supply = J.Num(p, "supply", 0, 1000) ?? 6.0;
             var result = new JsonArray();
             foreach (var wh in wheels)
@@ -1291,7 +1291,9 @@ namespace RobotTwin.CoreSim.Automation
                 result.Add(new JsonObject { ["motor"] = wh.Motor, ["side"] = wh.Lateral > 0 ? "left" : "right", ["wheel_speed"] = J.N(omega), ["radius"] = J.N(wh.Radius) });
             }
 
-            return new JsonObject { ["base"] = baseId, ["track"] = J.N(track), ["wheels"] = result };
+            var driven = new JsonObject { ["base"] = baseId, ["track"] = J.N(track), ["wheels"] = result };
+            NoteUnused(driven, p, "a world's wheels turn as fast as v and w ask", "max_speed");
+            return driven;
         }
 
         /// <summary>

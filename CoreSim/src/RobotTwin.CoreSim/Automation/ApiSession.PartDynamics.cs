@@ -152,7 +152,7 @@ namespace RobotTwin.CoreSim.Automation
             var study = new PartStudy
             {
                 Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
-                ElementSize = J.Num(p, "element_size") ?? 0
+                ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0
             };
             study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
             PutLoads(p, mesh, study, "history");   // [fem-yukler] any kinds, as part.stress takes them

@@ -163,9 +163,9 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>The kind of value a reader of the bodies takes ("J.Num", "Point"), null for one that takes the node as it is.</summary>
         private static string? KindRead(string reader) => reader.Substring(reader.LastIndexOf('.') + 1) switch
         {
-            "Num" or "ReqNum" => "number",
+            "Num" or "ReqNum" or "Celsius" => "number",
             "Int" or "Count" => "integer",
-            "Str" or "ReqStr" or "NetName" or "MaterialOf" or "Solids" => "string",
+            "Str" or "ReqStr" or "NetName" or "MaterialOf" or "Stiff" or "Solids" => "string",
             "Bool" => "boolean",
             "StrList" or "Vec" or "Quat" or "Point" or "Points" or "Dir" or "Numbers" or "Three" or "Items" or "Stick" => "array",
             "Options" => "object",

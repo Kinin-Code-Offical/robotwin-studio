@@ -97,7 +97,7 @@ namespace RobotTwin.CoreSim.Automation
                 cfd.Seconds = J.Num(p, "seconds", 0, 3600) ?? 0;
                 if (Point(p!, "probe") is { } pr) cfd.Probe = new[] { pr.X, pr.Y, pr.Z };
                 cfd.Length = J.Num(p, "length_m", 0, 1e4) ?? 0;
-                if (J.Int(p, "max_steps") is { } ms) cfd.MaxSteps = ms;
+                if (J.Int(p, "max_steps", 1, 100_000_000) is { } ms) cfd.MaxSteps = ms;
             }
 
             Func<Vec3, bool>? solid = null;

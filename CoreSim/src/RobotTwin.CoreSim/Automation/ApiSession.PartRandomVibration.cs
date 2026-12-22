@@ -55,7 +55,7 @@ namespace RobotTwin.CoreSim.Automation
                 var study = new PartStudy
                 {
                     Kind = PartStudy.RandomVibration, Material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material),
-                    ElementSize = J.Num(p, "element_size") ?? 0, Damping = damping,
+                    ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0, Damping = damping,
                     Random = new StudyRandom { Psd = psd.Select(x => new StudyPsdPoint(x.Item1, x.Item2)).ToList(), Axis = "custom", X = dir.X, Y = dir.Y, Z = dir.Z, Modes = modes },
                 };
                 study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });

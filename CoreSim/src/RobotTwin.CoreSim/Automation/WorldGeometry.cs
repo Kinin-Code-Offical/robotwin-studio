@@ -600,7 +600,7 @@ namespace RobotTwin.CoreSim.Automation
                         Shape = J.Str(o, "shape") ?? "box",
                         Min = J.Vec(o, "min") ?? new Vec3(-0.01, -0.01, 0),
                         Max = J.Vec(o, "max") ?? new Vec3(0.01, 0.01, 0.01),
-                        MassKg = J.Num(o, "mass", 0.01),
+                        MassKg = J.Num(o, "mass", 0, 1e12) ?? 0.01,
                         PortName = J.Str(o, "port"),
                         PortPivot = J.Vec(o, "port_pivot") ?? Vec3.Zero,
                         PortAxis = J.Vec(o, "port_axis") ?? Vec3.UnitZ,

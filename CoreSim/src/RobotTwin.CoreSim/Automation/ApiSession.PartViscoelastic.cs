@@ -40,7 +40,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (frames < 1 || frames > 200) throw ApiException.BadParam("frames", "1 … 200");
 
                 string material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material);
-                var study = new PartStudy { Kind = PartStudy.Static, Material = material, ElementSize = J.Num(p, "element_size") ?? 0 };
+                var study = new PartStudy { Kind = PartStudy.Static, Material = material, ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0 };
                 HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, of any kinds; they and the answer are linear
                 study.Gravity = J.Bool(p, "gravity", false);
                 PutLoads(p, mesh, study);
