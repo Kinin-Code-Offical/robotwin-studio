@@ -1025,6 +1025,11 @@ namespace RobotTwin.CoreSim.Automation
                     : prop.PropertyType == typeof(bool) ? bool.Parse(value)
                     : prop.PropertyType == typeof(string) ? value
                     : throw new ArgumentException($"Ortamın '{key}' ayarı deneyle değiştirilemez.");
+                // [api-ortam] as world.load takes it
+                if (v is double d && EnvironmentValues.Range(prop.Name) is var (least, most) && !(d >= least && d <= most))
+                    throw new ArgumentException(FormattableString.Invariant($"Ortamın '{key}' ayarı {least} … {most} arasında olmalı: {value}"));
+                if (v is string s && EnvironmentValues.WordsOf(prop.Name) is { } words)
+                    v = EnvironmentValues.Word(prop.Name, s) ?? throw new ArgumentException($"Ortamın '{key}' ayarı bunlardan biri olmalı: {string.Join(", ", words)}");
                 prop.SetValue(w.Environment, v);
                 return;
             }

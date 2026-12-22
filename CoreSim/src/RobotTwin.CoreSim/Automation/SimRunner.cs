@@ -1824,6 +1824,10 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Differential-drive helper: forward speed (m/s) and turn rate (rad/s).</summary>
         public abstract JsonObject DriveDifferential(double v, double w, JsonObject p);
 
+        /// <summary>[api-secenek] How a drive is held: any word but these drove it by speed.</summary>
+        protected static string DriveMode(JsonObject p) =>
+            (J.Str(p, "mode") ?? "speed") is var mode && mode is "speed" or "voltage" ? mode : throw ApiException.BadParam("mode", "one of speed | voltage");
+
         public abstract void SetPose(string objectId, Vec3? position, Quat? orientation, bool zeroVelocity);
 
         /// <summary>

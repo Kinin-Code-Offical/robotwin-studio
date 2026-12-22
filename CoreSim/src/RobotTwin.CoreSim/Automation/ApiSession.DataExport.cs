@@ -66,7 +66,9 @@ namespace RobotTwin.CoreSim.Automation
             // the channels: by name or by the start of their name; every recorded one by default
             var asked = J.StrList(p, "channels");
             var chosen = r.Channels.Channels.Where(c => !c.Derived && (asked.Count == 0 || asked.Any(a => c.Name == a || c.Name.StartsWith(a, StringComparison.Ordinal)))).ToList();
-            if (chosen.Count == 0) throw ApiException.Missing("channel", asked.FirstOrDefault() ?? "", r.Channels.Channels.Select(c => c.Name));
+            // [api-secenek] each of them: one that is not there was left out of the file as long as another was
+            string? missing = asked.FirstOrDefault(a => !chosen.Any(c => c.Name.StartsWith(a, StringComparison.Ordinal)));
+            if (missing != null || chosen.Count == 0) throw ApiException.Missing("channel", missing ?? "", r.Channels.Channels.Select(c => c.Name));
             foreach (var c in chosen) metadata["unit:" + c.Name] = c.Unit;
 
             double from = J.Num(p, "from", 0, 1e9) ?? 0, to = J.Num(p, "to", 0, 1e9) ?? double.PositiveInfinity;

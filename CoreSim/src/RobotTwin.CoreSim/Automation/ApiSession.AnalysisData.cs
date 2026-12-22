@@ -671,13 +671,28 @@ namespace RobotTwin.CoreSim.Automation
             };
         }
 
+        /// <summary>[api-secenek] An event's code as <see cref="EventCodes"/> tells them; one nothing ever has is refused.</summary>
+        private static void KnownCode(string code, string param)
+        {
+            if (!EventCodes.Descriptions.ContainsKey(code)) throw ApiException.UnknownName("event code", code, EventCodes.Descriptions.Keys, param, "unknown_event");
+        }
+
+        private static void KnownKind(string kind, string param)
+        {
+            var kinds = Enum.GetNames(typeof(RunnerEventKind)).Select(k => k.ToLowerInvariant()).ToList();
+            if (!kinds.Contains(kind.ToLowerInvariant())) throw ApiException.UnknownName("event kind", kind, kinds, param, "unknown_event");
+        }
+
         private JsonNode AnalysisEvents(JsonObject? p)
         {
             var r = AnalysisOrThrow();
             double from = J.Num(p, "from", -1e9, 1e9) ?? double.NegativeInfinity, to = J.Num(p, "to", -1e9, 1e9) ?? double.PositiveInfinity;
             string? kind = J.Str(p, "kind"), code = J.Str(p, "code");
+            // [api-secenek] a misspelled code was answered with an empty list; one of an older recording's own is known too
+            if (kind != null && !r.Events.Any(e => string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase))) KnownKind(kind, "kind");
+            if (code != null && !r.Events.Any(e => e.Code == code)) KnownCode(code, "code");
             int max = J.Int(p, "max") ?? 1000;
-            return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || e.Kind == kind) && (code == null || e.Code == code)).Take(Math.Max(1, max))
+            return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase)) && (code == null || e.Code == code)).Take(Math.Max(1, max))
                 .Select(e => (JsonNode)new JsonObject
                 {
                     ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code,

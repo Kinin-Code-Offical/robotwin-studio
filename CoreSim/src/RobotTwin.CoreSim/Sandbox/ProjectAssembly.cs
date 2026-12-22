@@ -674,6 +674,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             w.Environment = env;
+            ArenaObjects(w, env);
             var arenaStart = ArenaStart(a.Arena, a.World);
             double sx = a.StartX ?? arenaStart.X, sy = a.StartY ?? arenaStart.Y, yaw = a.StartYaw ?? arenaStart.YawDeg;
             double c = Math.Cos(yaw * Math.PI / 180), s = Math.Sin(yaw * Math.PI / 180);
@@ -684,6 +685,57 @@ namespace RobotTwin.CoreSim.Sandbox
                 o.Pose.Y = sy + s * x + c * y;
                 o.Pose.Yaw += yaw;
             }
+
+            if (w.Terrain == null || robot.Count == 0) return;
+            double ground = robot.Max(o => WorldBuilding.GroundZ(w, o.Pose.X, o.Pose.Y));   // clear of the ground under all of it
+            foreach (var o in robot) o.Pose.Z += ground;
+        }
+
+        /// <summary>
+        /// [alan-dunya] What an arena has beside boxes on its floor, as a world has it: a ramp is the ramp prop, a raised, turned, round or
+        /// loose thing a body, a model a fixed model, and uneven ground the world's terrain. A world's obstacles are boxes fixed on the
+        /// floor: the ramp stood as a block as high as its top, the ball as a fixed box, and the models and the slopes were left out.
+        /// </summary>
+        private static void ArenaObjects(WorldDocument w, WorldSpec env)
+        {
+            if (env.Terrain is { } uneven && uneven.Build(env.Width, env.Depth) is { } ground)
+            {
+                double cell = Math.Max(0.02, Math.Min(0.05, Math.Min(env.Width, env.Depth) / 60));
+                var map = new RobotTwin.CoreSim.Mechanics.TerrainMap(env.Width, env.Depth, cell, 0, 0, env.FloorMaterial ?? "concrete");
+                map.Fill(ground.Height);
+                w.Terrain = map;
+                env.Terrain = null;
+            }
+
+            foreach (var ob in env.Obstacles.Where(x => !x.IsLegacyBox).ToList())
+            {
+                env.Obstacles.Remove(ob);
+                string shape = (ob.Shape ?? "box").ToLowerInvariant();
+                double sx = Math.Max(0.005, ob.SizeX), sy = Math.Max(0.005, ob.SizeY), sz = Math.Max(0.002, ob.Height);
+                WorldObject o;
+                if (shape is "ramp" or "rampa") o = WorldBuilding.AddProp(w, "ramp", ob.X, ob.Y, ob.Yaw, false, new Vec3(sx, sy, sz));
+                else
+                {
+                    var pose = new WorldPose { X = ob.X, Y = ob.Y, Z = WorldBuilding.GroundZ(w, ob.X, ob.Y), Yaw = ob.Yaw };
+                    o = shape is "sphere" or "ball" or "top" or "küre" ? w.AddBody("sphere", sx, sx, sx, pose)
+                        : shape is "cylinder" or "silindir" ? w.AddBody("cylinder", sx, sx, sz, pose)
+                        : w.AddBody("box", sx, sy, sz, pose);
+                }
+
+                o.Material = string.IsNullOrWhiteSpace(ob.Material) ? "wood" : ob.Material!;
+                o.Pose.Z += Math.Max(0, ob.Elevation);
+                o.IsStatic = !ob.Dynamic;
+                o.MassKg = ob.Dynamic && ob.Mass > 0 ? ob.Mass : (double?)null;
+            }
+
+            foreach (var m in env.MeshObstacles)
+            {
+                if (m.Mesh == null) continue;
+                var mesh = MeshObstacle.Place(MeshModel.FromEmbedded(m.Mesh), 0, 0, m.Yaw * Math.PI / 180, true, m.Name).Mesh;
+                w.AddModel(mesh, m.Name, new WorldPose { X = m.X, Y = m.Y, Z = WorldBuilding.GroundZ(w, m.X, m.Y) }, "wood").IsStatic = true;
+            }
+
+            env.MeshObstacles.Clear();
         }
 
         // ================================================================ parts, board, cables

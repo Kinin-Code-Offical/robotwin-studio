@@ -1076,12 +1076,14 @@ namespace RobotTwin.CoreSim.Automation
             var driver = Compiled?.Circuit.Devices.OfType<AveragedPwmDriver>().FirstOrDefault(d => string.Equals(d.Id, name, StringComparison.OrdinalIgnoreCase));
             if (driver != null)
             {
-                if (mode == "release")
+                if (mode == "release" || mode == "none")
                 {
                     ReleaseDriver(driver);
                     return new JsonObject { ["name"] = driver.Id, ["released"] = true };
                 }
 
+                // [api-secenek] 6 "voltage" was held at full duty
+                if (mode.Length > 0 && mode != "duty") throw ApiException.BadParam("mode", "one of duty | release on a driver's channel");
                 double duty = J.Num(p, "value") ?? J.ReqNum(p, "duty");
                 SetDriverDuty(driver, duty);
                 return new JsonObject { ["name"] = driver.Id, ["type"] = "driver", ["duty"] = J.N(driver.Duty) };
@@ -1257,9 +1259,14 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics == null) throw new ApiException(ApiException.Unsupported, "The world has no physics");
             var left = J.StrList(p, "left").Select(x => ResolveObject(x).Id).ToList();
             var right = J.StrList(p, "right").Select(x => ResolveObject(x).Id).ToList();
-            var (baseId, wheels, measuredTrack) = DriveWheels(left, right, J.Str(p, "base"), J.Num(p, "wheel_radius"));
+            string mode = DriveMode(p);
+            if (left.FirstOrDefault(right.Contains) is { } twice) throw ApiException.BadParam("right", World.Find(twice)!.Name + " is given on both sides");
+            var (baseId, wheels, measuredTrack) = DriveWheels(left, right, J.Str(p, "base") is { } carrier ? ResolveObject(carrier).Id : null, J.Num(p, "wheel_radius"));
+            // [api-secenek] a part named among the wheels that turns none was left out, and the rest driven without it
+            foreach (var (side, ids) in new[] { ("left", left), ("right", right) })
+                if (ids.FirstOrDefault(id => wheels.All(x => x.Motor != id)) is { } idle)
+                    throw ApiException.BadParam(side, World.Find(idle)!.Name + " turns no wheel: motors with a sideways axle are driven");
             double track = J.Num(p, "track") ?? measuredTrack;
-            string mode = J.Str(p, "mode") ?? "speed";
             double supply = J.Num(p, "supply", 0, 1000) ?? 6.0;
             var result = new JsonArray();
             foreach (var wh in wheels)
@@ -1655,6 +1662,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["walls"] = env.HasWalls,
                     ["gravity"] = J.N(env.Gravity),
                     ["friction"] = J.N(env.Friction),
+                    ["floor_material"] = env.FloorMaterial,   // [api-ortam] null: the friction alone
                     ["track"] = env.Track,
                     ["ambient_c"] = J.N(env.AmbientC),
                     ["start"] = Floor is { } a ? J.Arr(new[] { a.StartX, a.StartY, a.StartYaw }) : null,
