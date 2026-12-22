@@ -368,13 +368,23 @@ namespace RobotWin.Studio.Pcb
             }
         }
 
+        private (BoardDocument Board, long Stamp, List<(string Net, PlacedPad A, PlacedPad B)> Lines)? _rats;
+
+        /// <summary>[hava-hatti] The missing connections, looked for again only when the copper or the parts changed: not at each zoom, pan and hover.</summary>
+        private List<(string Net, PlacedPad A, PlacedPad B)> RatsNow(BoardDocument board)
+        {
+            long stamp = BoardConnectivity.Stamp(board);
+            if (_rats is not { } was || was.Board != board || was.Stamp != stamp) _rats = was = (board, stamp, board.Ratsnest());
+            return was.Lines;
+        }
+
         private void DrawRatsnest(DrawingContext dc, BoardDocument board)
         {
             var pen = P(A(Rats, (byte)0xB0), 1, true);
             // [local-rats] with the board's ratsnest off, KiCad's local ratsnest: the lines of the parts it was switched on for, and of the selected ones
             var own = ShowRatsnest ? null : new HashSet<BoardComponent>(board.Components.Where(c => LocalRatsnest.Contains(c.RefDes)).Concat(_sel.OfType<BoardComponent>()));
             if (own is { Count: 0 }) return;
-            foreach (var (net, a, b) in board.Ratsnest())
+            foreach (var (net, a, b) in RatsNow(board))
             {
                 if (HighlightNet != null && !string.Equals(net, HighlightNet, StringComparison.OrdinalIgnoreCase)) continue;
                 if (own != null && !own.Contains(a.Component) && !own.Contains(b.Component)) continue;

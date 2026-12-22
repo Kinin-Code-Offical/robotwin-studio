@@ -280,6 +280,7 @@ namespace RobotTwin.CoreSim.Industrial
 
         private static bool Reaches(FbdNetwork net, string from, string to)
         {
+            var after = net.Links.ToLookup(l => l.From);
             var seen = new HashSet<string>();
             var stack = new Stack<string>();
             stack.Push(from);
@@ -288,7 +289,7 @@ namespace RobotTwin.CoreSim.Industrial
                 string at = stack.Pop();
                 if (at == to) return true;
                 if (!seen.Add(at)) continue;
-                foreach (var l in net.Links) if (l.From == at) stack.Push(l.To);
+                foreach (var l in after[at]) stack.Push(l.To);
             }
 
             return false;
@@ -306,15 +307,19 @@ namespace RobotTwin.CoreSim.Industrial
 
         private static List<FbdBlock>? Order(FbdNetwork net)
         {
-            var indegree = net.Blocks.ToDictionary(b => b.Id, b => net.Links.Count(l => l.To == b.Id && net.Block(l.From) != null));
+            var blocks = net.Blocks.ToDictionary(b => b.Id);
+            var after = net.Links.ToLookup(l => l.From);
+            var indegree = net.Blocks.ToDictionary(b => b.Id, _ => 0);
+            foreach (var l in net.Links)
+                if (blocks.ContainsKey(l.From) && indegree.ContainsKey(l.To)) indegree[l.To]++;
             var ready = new Queue<FbdBlock>(net.Blocks.Where(b => indegree[b.Id] == 0).OrderBy(b => b.Y).ThenBy(b => b.X));
             var order = new List<FbdBlock>();
             while (ready.Count > 0)
             {
                 var b = ready.Dequeue();
                 order.Add(b);
-                foreach (var l in net.Links.Where(l => l.From == b.Id))
-                    if (indegree.ContainsKey(l.To) && --indegree[l.To] == 0) ready.Enqueue(net.Block(l.To)!);
+                foreach (var l in after[b.Id])
+                    if (indegree.ContainsKey(l.To) && --indegree[l.To] == 0) ready.Enqueue(blocks[l.To]);
             }
 
             return order.Count == net.Blocks.Count ? order : null;
@@ -360,6 +365,8 @@ namespace RobotTwin.CoreSim.Industrial
                 // each output's expression, read through its hidden variable once computed
                 var expr = new Dictionary<(string, string), string>();
                 var exprType = new Dictionary<(string, string), string>();
+                var into = net.Links.ToLookup(l => (l.To, l.Input));
+                var linked = new HashSet<(string, string)>(net.Links.Select(l => (l.From, l.Output)));
                 foreach (var b in order)
                 {
                     var k = KindOf(b.Kind);
@@ -372,7 +379,7 @@ namespace RobotTwin.CoreSim.Industrial
 
                     string? In(string key)
                     {
-                        var l = net.Links.FirstOrDefault(x => x.To == b.Id && x.Input == key);
+                        var l = into[(b.Id, key)].FirstOrDefault();
                         if (l != null) return expr.TryGetValue((l.From, l.Output), out var e) ? e : null;
                         var spec = k.Inputs.First(i => i.Key == key);
                         if (spec.Default == "VALUE")
@@ -391,14 +398,14 @@ namespace RobotTwin.CoreSim.Industrial
 
                     string? TypeIn(string key)
                     {
-                        var l = net.Links.FirstOrDefault(x => x.To == b.Id && x.Input == key);
+                        var l = into[(b.Id, key)].FirstOrDefault();
                         return l != null && exprType.TryGetValue((l.From, l.Output), out var t) ? t : null;
                     }
 
                     void Result(string output, string e, string stType)
                     {
                         // a linked output lands in its hidden variable, so the link can show it and later blocks read it once
-                        if (net.Links.Any(l => l.From == b.Id && l.Output == output))
+                        if (linked.Contains((b.Id, output)))
                         {
                             string h = Hidden(n, b.Id, output);
                             hidden.Add((h, stType));

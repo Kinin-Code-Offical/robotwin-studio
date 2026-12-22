@@ -765,7 +765,7 @@ namespace RobotWin.Studio.Modeling
                 q.X = x;
                 q.Y = y;
                 var hold = trial.Constrain(SketchConstraintKind.Fix, q.Id);
-                var r = trial.Solve(explain: false);
+                var r = trial.Solve(explain: false, freedom: false);
                 trial.Constraints.Remove(hold);
                 if (r.State == SketchState.Conflicting)
                 {

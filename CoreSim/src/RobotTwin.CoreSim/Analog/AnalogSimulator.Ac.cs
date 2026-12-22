@@ -44,36 +44,14 @@ namespace RobotTwin.CoreSim.Analog
             if (!_initialized) throw new InvalidOperationException("Call Initialize() first.");
             var source = _devices.OfType<VoltageSource>().FirstOrDefault(d => d.Id == sourceId)
                          ?? throw new ArgumentException($"'{sourceId}' bir gerilim kaynağı değil.", nameof(sourceId));
-            int n = _size;
-            const double h1 = 1e-3, h2 = 2e-3;
-            var m1 = Linearised(h1);
-            var m2 = Linearised(h2);
-            double s1 = 1 / h1, s2 = 1 / h2;
-            var g = new double[n, n];
-            var c = new double[n, n];
-            for (int i = 0; i < n; i++)
-            {
-                for (int j = 0; j < n; j++)
-                {
-                    double cij = (m1[i, j] - m2[i, j]) / (s1 - s2);
-                    c[i, j] = cij;
-                    g[i, j] = m1[i, j] - s1 * cij;
-                }
-            }
+            var system = SmallSignal();
 
             // The device states the two stamps set up are the next real step's to set again.
             ForceBackwardEulerEverywhere();
             var result = new List<AcPoint>();
             foreach (double f in frequencies)
             {
-                double w = 2 * Math.PI * f;
-                var a = new Complex[n, n];
-                for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++)
-                    a[i, j] = new Complex(g[i, j], w * c[i, j]);
-                var b = new Complex[n];
-                b[source.BranchBase] = Complex.One;
-                var x = SolveComplex(a, b);
+                var x = system.Solve(2 * Math.PI * f, (source.BranchBase, 1));
                 if (x == null)
                 {
                     result.Add(new AcPoint(f, new Complex(double.NaN, double.NaN)));
@@ -87,8 +65,17 @@ namespace RobotTwin.CoreSim.Analog
             return result;
         }
 
+        /// <summary>The circuit split into G + C/h about the operating point.</summary>
+        private AcSystem SmallSignal(bool transposed = false)
+        {
+            const double h1 = 1e-3, h2 = 2e-3;
+            var m1 = Linearised(h1);
+            var m2 = Linearised(h2);
+            return new AcSystem(_size, m1, m2, 1 / h1, 1 / h2, transposed);
+        }
+
         /// <summary>The circuit's Jacobian at the operating point for a backward-Euler step of <paramref name="h"/> s (no history: right-hand sides dropped).</summary>
-        private double[,] Linearised(double h)
+        private Dictionary<(int Row, int Col), double> Linearised(double h)
         {
             var info = new StepInfo(Time, h, false, false, Options.AmbientTempC);
             foreach (var device in _devices) device.BeginStep(info);
@@ -101,56 +88,133 @@ namespace RobotTwin.CoreSim.Analog
                 device.Stamp(_stamp);
             }
             _mna.AddDiagonal(_nodeCount, _stamp.Gmin);
-            var m = new double[_size, _size];
-            for (int i = 0; i < _size; i++)
-            for (int j = 0; j < _size; j++)
-                m[i, j] = _mna.Get(i, j);
-            return m;
+            return _mna.Entries();
         }
 
-        /// <summary>Gaussian elimination with partial pivoting on a dense complex system; null when singular.</summary>
-        private static Complex[]? SolveComplex(Complex[,] a, Complex[] b)
+        /// <summary>
+        /// [ac-seyrek] (G + jωC)·x = b for one frequency after another: a circuit's matrix has a few entries a row, so its
+        /// elimination order is chosen once and only the numbers are worked out again. In real numbers, the real and the
+        /// imaginary part each an unknown: [G −ωC; ωC G].
+        /// </summary>
+        private sealed class AcSystem
         {
-            int n = b.Length;
-            for (int k = 0; k < n; k++)
+            private readonly int _n;
+            private readonly int[] _i, _j;         // the entries of G + jωC
+            private readonly double[] _g, _c;
+            private readonly int[] _rows, _cols;   // of the real system: four to one
+            private readonly double[] _values, _rhs, _x, _left, _more;
+            private readonly SparseLu _lu = new SparseLu();
+
+            public AcSystem(int n, Dictionary<(int Row, int Col), double> m1, Dictionary<(int Row, int Col), double> m2, double s1, double s2, bool transposed)
             {
-                int pivot = k;
-                double best = a[k, k].Magnitude;
-                for (int i = k + 1; i < n; i++)
+                _n = n;
+                var at = m1.Keys.Union(m2.Keys).ToArray();
+                int count = at.Length;
+                _i = new int[count];
+                _j = new int[count];
+                _g = new double[count];
+                _c = new double[count];
+                _rows = new int[4 * count];
+                _cols = new int[4 * count];
+                for (int e = 0; e < count; e++)
                 {
-                    double m = a[i, k].Magnitude;
-                    if (m > best)
+                    double a = m1.TryGetValue(at[e], out double v1) ? v1 : 0, b = m2.TryGetValue(at[e], out double v2) ? v2 : 0;
+                    (_i[e], _j[e]) = transposed ? (at[e].Col, at[e].Row) : at[e];
+                    _c[e] = (a - b) / (s1 - s2);
+                    _g[e] = a - s1 * _c[e];
+                    for (int part = 0; part < 4; part++)
                     {
-                        best = m;
-                        pivot = i;
+                        _rows[4 * e + part] = _i[e] + (part / 2) * n;
+                        _cols[4 * e + part] = _j[e] + (part % 2) * n;
                     }
                 }
 
-                if (best < 1e-300) return null;
-                if (pivot != k)
-                {
-                    for (int j = k; j < n; j++) (a[k, j], a[pivot, j]) = (a[pivot, j], a[k, j]);
-                    (b[k], b[pivot]) = (b[pivot], b[k]);
-                }
-
-                for (int i = k + 1; i < n; i++)
-                {
-                    var f = a[i, k] / a[k, k];
-                    if (f == Complex.Zero) continue;
-                    for (int j = k; j < n; j++) a[i, j] -= f * a[k, j];
-                    b[i] -= f * b[k];
-                }
+                _values = new double[4 * count];
+                _rhs = new double[2 * n];
+                _x = new double[2 * n];
+                _left = new double[2 * n];
+                _more = new double[2 * n];
             }
 
-            var x = new Complex[n];
-            for (int i = n - 1; i >= 0; i--)
+            /// <summary>The answer to these right-hand sides; null when the system is singular.</summary>
+            public Complex[]? Solve(double w, params (int Row, double Value)[] driven)
             {
-                var s = b[i];
-                for (int j = i + 1; j < n; j++) s -= a[i, j] * x[j];
-                x[i] = s / a[i, i];
+                for (int e = 0; e < _g.Length; e++)
+                {
+                    _values[4 * e] = _values[4 * e + 3] = _g[e];
+                    _values[4 * e + 2] = w * _c[e];
+                    _values[4 * e + 1] = -_values[4 * e + 2];
+                }
+
+                Array.Clear(_rhs, 0, _rhs.Length);
+                foreach (var (row, value) in driven) _rhs[row] += value;
+                bool factored = _lu.IsAnalyzed && _lu.Refactor(_values);
+                if (!factored) factored = _lu.Analyze(2 * _n, _values.Length, _rows, _cols, _values) && _lu.Refactor(_values);
+                if (!factored || !_lu.Solve(_rhs, _x)) return Dense(w, driven);
+
+                // once more on what is left over: the order was chosen for few entries, not for the largest pivots
+                Array.Copy(_rhs, _left, _rhs.Length);
+                for (int e = 0; e < _values.Length; e++) _left[_rows[e]] -= _values[e] * _x[_cols[e]];
+                if (_lu.Solve(_left, _more))
+                    for (int k = 0; k < _x.Length; k++) _x[k] += _more[k];
+                var x = new Complex[_n];
+                for (int k = 0; k < _n; k++) x[k] = new Complex(_x[k], _x[k + _n]);
+                return x;
             }
 
-            return x;
+            private Complex[]? Dense(double w, (int Row, double Value)[] driven)
+            {
+                var a = new Complex[_n, _n];
+                for (int e = 0; e < _g.Length; e++) a[_i[e], _j[e]] = new Complex(_g[e], w * _c[e]);
+                var b = new Complex[_n];
+                foreach (var (row, value) in driven) b[row] += value;
+                return SolveComplex(a, b);
+            }
+
+            /// <summary>Gaussian elimination with partial pivoting on a dense complex system; null when singular.</summary>
+            private static Complex[]? SolveComplex(Complex[,] a, Complex[] b)
+            {
+                int n = b.Length;
+                for (int k = 0; k < n; k++)
+                {
+                    int pivot = k;
+                    double best = a[k, k].Magnitude;
+                    for (int i = k + 1; i < n; i++)
+                    {
+                        double m = a[i, k].Magnitude;
+                        if (m > best)
+                        {
+                            best = m;
+                            pivot = i;
+                        }
+                    }
+
+                    if (best < 1e-300) return null;
+                    if (pivot != k)
+                    {
+                        for (int j = k; j < n; j++) (a[k, j], a[pivot, j]) = (a[pivot, j], a[k, j]);
+                        (b[k], b[pivot]) = (b[pivot], b[k]);
+                    }
+
+                    for (int i = k + 1; i < n; i++)
+                    {
+                        var f = a[i, k] / a[k, k];
+                        if (f == Complex.Zero) continue;
+                        for (int j = k; j < n; j++) a[i, j] -= f * a[k, j];
+                        b[i] -= f * b[k];
+                    }
+                }
+
+                var x = new Complex[n];
+                for (int i = n - 1; i >= 0; i--)
+                {
+                    var s = b[i];
+                    for (int j = i + 1; j < n; j++) s -= a[i, j] * x[j];
+                    x[i] = s / a[i, i];
+                }
+
+                return x;
+            }
         }
 
         /// <summary>Frequencies from <paramref name="from"/> to <paramref name="to"/> Hz, <paramref name="perDecade"/> to a decade (logarithmic).</summary>

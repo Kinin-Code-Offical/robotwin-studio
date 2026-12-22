@@ -1226,11 +1226,16 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public Snapshot(WorldDocument world)
             {
-                Json = world.ToJson();
+                _json = new PackedText(world.ToJson());
                 Designs = world.Designs.ToList();
             }
 
-            public string Json { get; }
+            private readonly PackedText _json;   // [gecmis-bellek]
+
+            public string Json => _json.Text;
+
+            /// <summary>What the step's document takes in memory (bytes).</summary>
+            public long Bytes => _json.Bytes;
 
             public IReadOnlyList<WorldDesign> Designs { get; }
 

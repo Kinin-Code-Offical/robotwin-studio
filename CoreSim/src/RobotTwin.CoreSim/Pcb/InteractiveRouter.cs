@@ -238,7 +238,7 @@ namespace RobotTwin.CoreSim.Pcb
             List<PcbPoint> best = new List<PcbPoint> { start };
             for (int attempt = 0; attempt < 4; attempt++)
             {
-                var (path, reached, whole) = Search(layer, start, target, only90, margin);
+                var (path, reached, whole) = Search(layer, start, target, only90, margin, targetBlocked);
                 best = path;
                 if (reached || targetBlocked || whole) break;
                 margin *= 2.5;
@@ -247,7 +247,7 @@ namespace RobotTwin.CoreSim.Pcb
             return best;
         }
 
-        private (List<PcbPoint> Path, bool Reached, bool WholeBoard) Search(CopperLayer layer, PcbPoint start, PcbPoint target, bool only90, double margin)
+        private (List<PcbPoint> Path, bool Reached, bool WholeBoard) Search(CopperLayer layer, PcbPoint start, PcbPoint target, bool only90, double margin, bool blocked)
         {
             double minX = Math.Max(-1, Math.Min(start.X, target.X) - margin), maxX = Math.Min(_board.Width + 1, Math.Max(start.X, target.X) + margin);
             double minY = Math.Max(-1, Math.Min(start.Y, target.Y) - margin), maxY = Math.Min(_board.Height + 1, Math.Max(start.Y, target.Y) + margin);
@@ -291,11 +291,29 @@ namespace RobotTwin.CoreSim.Pcb
                 came[k] = -1;
             }
 
-            double H(long i, long j)
+            double Steps(long dx, long dy)
             {
-                long dx = Math.Abs(i - ti), dy = Math.Abs(j - tj);
+                (dx, dy) = (Math.Abs(dx), Math.Abs(dy));
                 return only90 ? dx + dy : Math.Max(dx, dy) + 0.41421356 * Math.Min(dx, dy);
             }
+
+            // [yol-onizleme] A target on another net's copper is never reached, and looking for it goes through the whole window:
+            // the path goes to the free place nearest it, where that search ended too.
+            long gi = ti, gj = tj;
+            if (blocked)
+            {
+                double near = double.PositiveInfinity, away = 0;
+                for (long ring = 0; ring <= near && ring <= 400; ring++)
+                    for (long i = ti - ring; i <= ti + ring; i++)
+                        for (long j = tj - ring; j <= tj + ring; j += i == ti - ring || i == ti + ring || ring == 0 ? 1 : 2 * ring)
+                        {
+                            double off = Steps(i - ti, j - tj), from = Steps(i - si, j - sj);
+                            if (off > near || (off == near && from >= away) || !Free(i, j)) continue;
+                            (near, away, gi, gj) = (off, from, i, j);
+                        }
+            }
+
+            double H(long i, long j) => Steps(i - gi, j - gj);
 
             int Index(long i, long j) => (int)((j - j0) * nx + (i - i0));
             var open = new AutoRouter.PriorityQueue();
@@ -304,7 +322,7 @@ namespace RobotTwin.CoreSim.Pcb
             dirOf[s0] = -1;
             open.Push(s0, H(si, sj));
             int best = s0;
-            double bestH = H(si, sj);
+            double bestH = Steps(si - ti, sj - tj);
             int goal = -1, expanded = 0;
             while (open.Count > 0)
             {
@@ -312,13 +330,14 @@ namespace RobotTwin.CoreSim.Pcb
                 long ci = cur % nx + i0, cj = cur / nx + j0;
                 double h = H(ci, cj);
                 if (f - h > gScore[cur] + 1e-9) continue;
-                if (h < bestH)
+                double left = Steps(ci - ti, cj - tj);
+                if (left < bestH)
                 {
-                    bestH = h;
+                    bestH = left;
                     best = cur;
                 }
 
-                if (ci == ti && cj == tj)
+                if (ci == gi && cj == gj)
                 {
                     goal = cur;
                     break;

@@ -1,3 +1,4 @@
+using System.Linq;
 using RobotWin.Studio.Shell;
 using Xunit;
 
@@ -66,6 +67,25 @@ namespace RobotWin.Studio.Tests
             string? last = null;
             while (h.Undo("x") is { } s) last = s.Label;
             Assert.Equal("step 25", last);   // the oldest 25 went
+        }
+
+        [Fact]
+        public void AChangeCalledOffGivesBackWhatItKeptAndLongStepsAreKeptPacked()
+        {
+            var h = new ChangeHistory();
+            string big = string.Concat(Enumerable.Range(0, 20_000).Select(i => "{\"x\":" + i + ",\"net\":\"GND\"}"));
+            for (int i = 0; i < 10; i++)
+            {
+                h.Begin(i + big);
+                h.Commit("step " + i);
+            }
+
+            h.Begin("last" + big);
+            Assert.Equal("last" + big, h.Cancel());
+            Assert.Equal(10, h.UndoCount);
+            Assert.True(System.Threading.SpinWait.SpinUntil(() => h.Bytes < 10L * big.Length, 20_000), $"{h.Bytes} bytes for ten times {2L * big.Length}");
+            Assert.Equal("9" + big, h.Undo("now")!.Value.State);
+            Assert.Null(new ChangeHistory().Cancel());
         }
     }
 }

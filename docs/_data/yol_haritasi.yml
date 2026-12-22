@@ -7324,45 +7324,45 @@ asamalar:
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b34-montaj-surukleme
     baslik: 'Bağlı parçalar takılmadan sürüklensin'
-    ayrinti: 'Her fare hareketinde bütün montajın serbestlikleri yeniden hesaplanıyor: 40 parçada 0,6 s, 60 parçada 3,8 s. Denemede bu hesap 21–77 kat hızlandı. Çelişki açıklaması arka planda yapılsın.'
+    ayrinti: 'Bağlı parça sürüklenirken yalnız istenen hareketin serbest kısmı bulunuyor: 40 parçalık zincirde 2,9 s yerine 43 ms, 60 parçada 10,9 s yerine 43 ms. Çelişen bağlar 80 bağa kadar bulunuyor.'
     alan: Performans
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b35-yol-onizleme
     baslik: 'PCB yol önizlemesi kapalı hedefte beklemesin'
-    ayrinti: 'İmleç başka bir netin üstündeyken arama sonuna kadar sürüyor: ortanca 33–338 ms, en çok 1,1 s. Kapalı hedefte en yakın boş nokta aransın.'
+    ayrinti: 'İmleç başka bir netin üstündeyken yol, ona en yakın boş noktaya gidiyor: ortanca 14 ms yerine 0,8 ms, yol aynı.'
     alan: Performans
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b36-eskiz-surukleme
     baslik: 'Eskiz sürüklerken yalnız gerekeni çözsün'
-    ayrinti: '160 çizgide fare hareketi başına 68 ms, 320 çizgide 0,5 s. Gereksiz kısıt araması sürüklerken atlansın, türevler yalnız ilgili noktalar için hesaplansın.'
+    ayrinti: 'Türevler yalnız ilgili noktalarla hesaplanıyor, sürüklerken gereksiz kısıt aranmıyor: 320 çizgide fare hareketi başına 444 ms yerine 7 ms, sonuç aynı.'
     alan: Performans
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b37-geri-alma-bellek
     baslik: 'Geri alma geçmişi az yer tutsun'
-    ayrinti: 'Dolgulu 400 parçalık kartta 100 adım 366 MB ve her adımda proje iki kez yazıya çevriliyor. Bakır dolgusu geçmişe yazılmasın, yazı bir kez üretilsin.'
+    ayrinti: 'Her adım bir kez yazılıyor ve sıkıştırılmış saklanıyor: iki yüzü dolgulu 400 parçalık kartta 1356 KB yerine 213 KB.'
     alan: Performans
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b38-cizim-tekrar
     baslik: 'Şema ve kart çizimi sonucu saklasın'
-    ayrinti: '800 parçalı şemada boşta uç araması her çizimde 47–64 ms; noktalar bir kez toplanınca 0,9 ms. Bağlanmamış ağ çizgileri de yalnız kart değişince hesaplansın.'
+    ayrinti: 'Şemanın bağlantı noktaları çizim başına bir kez toplanıyor, bağlanmamış ağ çizgileri kart değişince hesaplanıyor.'
     alan: Performans
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b39-kucuk-kareler
     baslik: 'Seyrek AC analizi ve kalan küçük kareler'
-    ayrinti: 'AC analizi 800 düğümde 0,3–0,4 s; seyrek çözücü kullanılsın. Yumuşak taşıma, nokta birleştirme, FBD ve kart karşılaştırma büyüme testine eklensin.'
+    ayrinti: 'AC ve gürültü analizi seyrek çözücüyle: 800 düğümde frekans başına 26 ms yerine 0,2 ms. Yumuşak taşıma, blok şeması ve kart karşılaştırması da büyüme testinde.'
     alan: Performans
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'

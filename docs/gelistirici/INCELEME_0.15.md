@@ -82,7 +82,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B26–B31 | İş büyüdükçe aşırı yavaşlayan yerler (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
 | B32 | Kopyalanan kutunun kapağı asıl kutuya vidalanıyor | P1 | Doğrulandı; **düzeltildi** |
 | B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; açık |
-| B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; açık |
+| B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -459,11 +459,15 @@ Denendi: serbest yönler, bağların satırlarını sırayla dikleştirerek bulu
 
 Bağlar çeliştiğinde suçlu, her bağ tek tek çıkarılıp bütün montaj yeniden çözülerek aranıyor. 39 bağda 5,7 s; 40 bağın üstünde hiç aranmıyor. Bu iş arka planda yapılmalı.
 
+**Düzeltildi (22 Aralık).** Denklemler artık okudukları bilinmeyenleri bildiriyor; türevler, sıra ve çözüm yalnız onlarla kuruluyor (`Modeling/LeastSquares.cs`). Sürükleme bütün serbest yönleri aramıyor: parçanın istenen hareketinin bağların serbest bıraktığı kısmını buluyor, adımlar arasında serbestlik saymıyor. 40 parçalık zincirde 2,9 s yerine 43 ms, 60 parçada 10,9 s yerine 43 ms. Çözümlerin sonucu bit bit aynı, sürüklemeninki 0,03 mikrometre ve 0,00001 derece içinde. Çelişen bağlar dünyayı kopyalamadan aranıyor: 20 parçada 1,06 yerine 0,07 s, sınır 40 yerine 80 bağ (79 bağda 0,4 s).
+
 ### B35. PCB yol önizlemesi ulaşılamayan hedefi sonuna kadar arıyor (P2, Doğrulandı + Kodda)
 
 Yol çizerken her fare hareketinde `InteractiveRouter.Walkaround` (`Pcb/InteractiveRouter.cs:228`) çalışıyor. İmleç başka bir netin bakırının üstündeyse yöntem hedefin kapalı olduğunu biliyor (satır 236), ama arama yine o hedefi arıyor ve pencere ya da 120.000 adım bitene kadar sürüyor. Denenen noktaların yaklaşık %20'si böyleydi. Açık hedefler ortanca 1–31 ms.
 
 Denendi: hedef kapalıyken ona en yakın boş nokta aranınca kısa yollarda ortanca 55–64 ms yerine 4 ms, 30 mm'lik yollarda 126–141 ms yerine 15–23 ms oldu. 360 denemenin 353'ünde yol aynı noktada bitti, kalanında en çok 0,4 mm uzakta. En yakın boş noktaya da ulaşılamıyorsa deneme yavaşladı (30 mm'de 230–396 ms); arama bu durumda bir kez yapılıp bırakılmalı.
+
+**Düzeltildi (22 Aralık).** Kapalı hedefte arama, hedefe en yakın boş noktaya gidiyor. 150 rastgele yolun hepsi eskisiyle aynı noktada ve aynı uzunlukta bitti; kapalı hedefte ortanca 14 ms yerine 0,8 ms, en çok 45 ms yerine 6 ms.
 
 ### B36. Eskiz çözücüsü sürüklerken gereksiz iş yapıyor (P2, Doğrulandı + Kodda)
 
@@ -471,21 +475,29 @@ Eskizde nokta sürüklenirken her fare hareketinde bütün eskiz çözülüyor (
 
 Yapılacak: sürüklerken gereksiz kısıt araması atlansın, türevler yalnız ilgili noktalar için hesaplansın. Çelişki açıklaması 74 kısıtta 0,9 s sürüyor; arka planda yapılmalı.
 
+**Düzeltildi (22 Aralık).** B34'ün çözücüsüyle birlikte; sürüklerken serbestlik ve yinelenen kısıt aranmıyor. 160 çizgide 67 ms yerine 2,3 ms, 320 çizgide 444 ms yerine 7 ms, sonuç bit bit aynı. Çelişki açıklaması 40 çizgide 159 yerine 38 ms, sınırı 80 yerine 150 kısıt.
+
 ### B37. Geri alma her adımda bütün projeyi iki kez yazıya çeviriyor (P2, Doğrulandı + Kodda)
 
 `Workspace.Edit` (`Shell/Workspace.cs:731`) ve `BeginChange` (satır 661) aynı değişiklikte bütün projeyi ayrı ayrı JSON'a çeviriyor. Geçmiş 200 adıma kadar bu yazıların tamamını tutuyor (`Shell/ChangeHistory.cs:13`). Dolgulu 400 parçalık kartta bir adım 4,7 MB, 100 adım 366 MB. Bunun çoğu hesaplanan bakır dolgusu; dolgu olmadan adım 0,7 MB.
 
 Yapılacak: yazı bir kez üretilsin, dolgu geçmişe yazılmasın. Yetmezse sıkıştırılsın: aynı adım 6 ms'de 0,2 MB'a iniyor.
 
+**Düzeltildi (22 Aralık).** Yazı bir kez üretiliyor ve yanda sıkıştırılıyor (`PackedText`); dolgu geçmişte kalıyor, geri alınan kart dolgusuyla geliyor. İki yüzü dolgulu 400 parçalık kartta bir adım 1356 KB yerine 213 KB, beklenen süre 0,03 ms. Dünyanın geçmişi de öyle.
+
 ### B38. Her çizimde baştan yapılan işler (P2, Doğrulandı + Kodda)
 
 - **Şema:** `IsConnectionPointCached` (`Editor/SchematicCanvas.cs:793`) adına rağmen sonucu saklamıyor. Her uç için bütün kablo, etiket ve parçalar geziliyor. Noktalar bir kez toplanınca 800 parçada 47–64 ms yerine 0,9 ms sürdü, boşta uç sayısı aynı.
 - **PCB:** bağlanmamış ağ çizgileri her çizimde baştan hesaplanıyor (`Pcb/BoardCanvas.Rendering.cs:377`). 1600 parçada 10 ms; kart değişmediyse saklanan sonuç yeter.
 
+**Düzeltildi (22 Aralık).** Şemanın noktaları çizim başına bir kez toplanıyor (`Design/ConnectionPoints.cs`); bağlanmamış ağ çizgileri kart değişince hesaplanıyor (`BoardConnectivity.Stamp`). Denetimi: `RedrawCacheTests`.
+
 ### B39. Kalan küçük işler (P3, Doğrulandı)
 
 - **AC analizi** her frekansta dolu matris çözüyor; geçici analizde seyrek çözücü zaten var. 800 düğüm: 0,3–0,4 s.
 - **Yumuşak taşıma** (16.000 nokta: 0,33 s), **nokta birleştirme** (32.000 yüz: 77 ms), **FBD** (1600 blok: 0,18 s) ve **kart karşılaştırma** (3200 parça: 0,2 s) kareye yakın büyüyor. Bugünkü boyutlarda acil değil; B31'deki büyüme testine eklenmeli.
+
+**Düzeltildi (22 Aralık).** AC ve gürültü analizi seyrek çözücüye geçti: eleme sırası bir kez seçiliyor (800 düğümde 60 ms), her frekans 26 ms yerine 0,2 ms; kazançlar on haneye kadar aynı. Yumuşak taşıma en yakın noktayı bir ağaçta buluyor, blok şeması ve kart karşılaştırması aramalarını bir kez diziliyor, birleşen yüzler tek geçişte ayıklanıyor. Altısı da büyüme testinde.
 
 ## 3. Yerleşik örnekler
 
@@ -556,10 +568,9 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B39) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32. Kalanlar, önerilen sırayla:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. Kalanlar, önerilen sırayla:
 
 1. B33: kazılan toprağın miktarı ve yeri.
-2. B34: bağlı parçaların sürüklenmesi; sonra B35, B38, B37, B36 ve B39.
-3. B3: 0.8.0'a göre kalan yavaşlık.
-4. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
-5. B30'un geri kalanı: dışbükey gövdelerde katı işlemlerin kendi büyümesi.
+2. B3: 0.8.0'a göre kalan yavaşlık.
+3. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+4. B30'un geri kalanı: dışbükey gövdelerde katı işlemlerin kendi büyümesi.

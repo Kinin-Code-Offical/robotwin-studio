@@ -317,15 +317,15 @@ namespace RobotTwin.CoreSim.Modeling
 
             Vertices.Clear();
             Vertices.AddRange(pos);
-            for (int fi = Faces.Count - 1; fi >= 0; fi--)
+            int kept = 0;
+            for (int fi = 0; fi < Faces.Count; fi++)
             {
                 var f = Faces[fi];
                 for (int k = 0; k < f.Length; k++) f[k] = remap[f[k]];
-                var clean = CleanLoop(f);
-                if (clean == null) Faces.RemoveAt(fi);
-                else Faces[fi] = clean;
+                if (CleanLoop(f) is { } clean) Faces[kept++] = clean;
             }
 
+            Faces.RemoveRange(kept, Faces.Count - kept);
             RemoveUnusedVertices();
             return before - Vertices.Count;
         }

@@ -464,23 +464,44 @@ namespace RobotTwin.CoreSim.Modeling
         }
 
         /// <summary>The equations of one constraint (or an arc's own), each zero when it holds, in mm.</summary>
-        private sealed class Equations
+        private sealed class Equations : IEquations
         {
             private readonly Layout _l;
+            private readonly IReadOnlyList<SketchConstraint> _constraints;
+            private readonly List<SketchEntity> _arcs;   // each has an equation of its own, after the constraints'
             private double[] _x = Array.Empty<double>();
-            public readonly List<double> Rows = new List<double>();
+            private ISet<int>? _reads;
+            private List<double> Rows = new List<double>();
 
-            public Equations(Layout l) => _l = l;
+            public Equations(Layout l, IReadOnlyList<SketchConstraint> constraints, List<SketchEntity> arcs)
+            {
+                _l = l;
+                _constraints = constraints;
+                _arcs = arcs;
+            }
 
-            public void Reset(double[] x)
+            public int Unknowns => _l.Count;
+
+            public int Blocks => _constraints.Count + _arcs.Count;
+
+            public void Write(int block, double[] x, List<double> rows, ISet<int>? reads)
             {
                 _x = x;
-                Rows.Clear();
+                Rows = rows;
+                _reads = reads;
+                if (block < _constraints.Count) Add(_constraints[block]);
+                else Arc(_arcs[block - _constraints.Count]);
             }
 
             private (double X, double Y) P(string? id)
             {
                 if (id == null || !_l.PointIndex.TryGetValue(id, out int i)) throw new InvalidOperationException("nokta yok: " + id);
+                if (_reads != null)
+                {
+                    _reads.Add(i);
+                    _reads.Add(i + 1);
+                }
+
                 return (_x[i], _x[i + 1]);
             }
 
@@ -496,7 +517,12 @@ namespace RobotTwin.CoreSim.Modeling
 
             private double R(SketchEntity e)
             {
-                if (_l.RadiusIndex.TryGetValue(e.Id, out int r)) return _x[r];
+                if (_l.RadiusIndex.TryGetValue(e.Id, out int r))
+                {
+                    _reads?.Add(r);
+                    return _x[r];
+                }
+
                 var c = P(e.Center);
                 var s = P(e.Start);
                 return Math.Sqrt((s.X - c.X) * (s.X - c.X) + (s.Y - c.Y) * (s.Y - c.Y));
@@ -514,14 +540,14 @@ namespace RobotTwin.CoreSim.Modeling
             }
 
             /// <summary>An arc's end lies on its circle.</summary>
-            public void Arc(SketchEntity arc)
+            private void Arc(SketchEntity arc)
             {
                 var c = P(arc.Center);
                 var e = P(arc.End);
                 Rows.Add(Len(e.X - c.X, e.Y - c.Y) - R(arc));
             }
 
-            public void Add(SketchConstraint k)
+            private void Add(SketchConstraint k)
             {
                 switch (k.Kind)
                 {
@@ -719,48 +745,24 @@ namespace RobotTwin.CoreSim.Modeling
             }
         }
 
-        /// <summary>The rows each constraint adds (in order), and the arcs' own rows last.</summary>
-        private double[] Residuals(Layout l, Equations eq, double[] x, IReadOnlyList<SketchConstraint> constraints, List<int>? owners)
-        {
-            eq.Reset(x);
-            owners?.Clear();
-            for (int i = 0; i < constraints.Count; i++)
-            {
-                int before = eq.Rows.Count;
-                eq.Add(constraints[i]);
-                if (owners != null)
-                    for (int r = before; r < eq.Rows.Count; r++) owners.Add(i);
-            }
-
-            foreach (var e in Entities)
-            {
-                if (e.Kind != SketchEntityKind.Arc) continue;
-                int before = eq.Rows.Count;
-                eq.Arc(e);
-                if (owners != null)
-                    for (int r = before; r < eq.Rows.Count; r++) owners.Add(-1);
-            }
-
-            return eq.Rows.ToArray();
-        }
-
         /// <summary>
         /// Moves the points and radii as little as it can until every constraint holds, and says how well that went: the
         /// freedom left, the constraints that repeat others, or the ones that cannot all hold.
         /// </summary>
         /// <param name="explain">Find the constraints a conflict comes from (one more solve per constraint): off while dragging.</param>
-        public SketchSolveResult Solve(bool explain = true)
+        /// <param name="freedom">Count the freedom left and look for repeated constraints: off while dragging.</param>
+        public SketchSolveResult Solve(bool explain = true, bool freedom = true)
         {
             // A constraint left pointing at something removed, or naming the wrong kind of thing, is dropped.
             Constraints.RemoveAll(c => !Valid(c));
-            var result = Solve(Constraints, write: true);
-            if (explain && result.State == SketchState.Conflicting && Constraints.Count <= 80)
+            var result = Solve(Constraints, write: true, freedom);
+            if (explain && result.State == SketchState.Conflicting && Constraints.Count <= 150)
             {
                 // The ones without which the rest can be met: the culprits.
                 foreach (var k in Constraints)
                 {
                     var rest = Constraints.Where(c => !ReferenceEquals(c, k)).ToList();
-                    if (Clone().SolveOn(rest).State != SketchState.Conflicting) result.Culprits.Add(k.Id);
+                    if (Solve(rest, write: false, freedom: false).State != SketchState.Conflicting) result.Culprits.Add(k.Id);
                 }
             }
 
@@ -826,8 +828,6 @@ namespace RobotTwin.CoreSim.Modeling
             return apart < Math.Max(a.Radius, b.Radius) ? -1 : 1;
         }
 
-        private SketchSolveResult SolveOn(List<SketchConstraint> constraints) => Solve(constraints, write: true);
-
         private bool Valid(SketchConstraint c)
         {
             bool Pt(string? id) => Point(id) != null;
@@ -854,20 +854,25 @@ namespace RobotTwin.CoreSim.Modeling
             };
         }
 
-        private SketchSolveResult Solve(IReadOnlyList<SketchConstraint> constraints, bool write)
+        private SketchSolveResult Solve(IReadOnlyList<SketchConstraint> constraints, bool write, bool freedom)
         {
             var l = Lay();
-            var eq = new Equations(l);
+            var eq = new Equations(l, constraints, Entities.Where(e => e.Kind == SketchEntityKind.Arc).ToList());
             var start = Read(l);
             var result = new SketchSolveResult();
-            var owners = new List<int>();
-            double[] F(double[] v) => Residuals(l, eq, v, constraints, null);
-            var (x, r, it) = LeastSquares.MinNorm(F, start, Tolerance);
+            var (x, r, it) = LeastSquares.MinNorm(eq, start, Tolerance);
             result.Iterations = it;
             result.Residual = r.Length == 0 ? 0 : LeastSquares.Max(r);
+            if (!freedom)
+            {
+                bool met = result.Residual <= 1e-5;
+                if (write) Write(l, met ? x : start);
+                result.State = met ? SketchState.UnderConstrained : SketchState.Conflicting;
+                return result;
+            }
+
             // Rank of the equations at the answer: the freedom left, and the rows that add nothing new.
-            var jf = r.Length == 0 ? new double[0, x.Length] : LeastSquares.Jacobian(F, x, r.Length);
-            Residuals(l, eq, x, constraints, owners);
+            var jf = LeastSquares.Jacobian(eq, x);
             var dependent = LeastSquares.DependentRows(jf, out int rank);
             result.Freedom = x.Length - rank;
             if (result.Residual > 1e-5)
@@ -878,7 +883,7 @@ namespace RobotTwin.CoreSim.Modeling
             }
 
             if (write) Write(l, x);
-            var redundant = dependent.Select(row => owners[row]).Where(o => o >= 0).Distinct().Select(o => constraints[o].Id).ToList();
+            var redundant = dependent.Select(row => jf.Owners[row]).Where(o => o < constraints.Count).Distinct().Select(o => constraints[o].Id).ToList();
             if (redundant.Count > 0)
             {
                 result.State = SketchState.Redundant;

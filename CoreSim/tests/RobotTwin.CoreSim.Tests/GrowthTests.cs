@@ -2,8 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Industrial;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Pcb;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
@@ -74,6 +78,128 @@ namespace RobotTwin.CoreSim.Tests
                     for (int i = 0; i < n; i++) w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose { X = i });
                 };
             }, 6);
+        }
+
+        [Fact]
+        public void DraggingAMatedPartGrowsWithItsChain() => GrowsEvenly("mated drag", 40, n =>
+        {
+            // links pinned one to the next, the first fixed; every move solves the chain a dozen times (a chain of 40 took 3 s)
+            var w = new WorldDocument { Mates = new List<WorldMate>() };
+            MateFeature Of(WorldObject o, MateFeatureKind kind, double x, double z, double dz) => new MateFeature { Object = o.Id, Kind = kind, X = x, Z = z, DZ = dz };
+            for (int i = 0; i < n; i++)
+            {
+                var o = w.AddBody("box", 0.05, 0.02, 0.01, new WorldPose { X = 0.04 * i, Z = 0.1 + 0.01 * i });
+                o.IsStatic = i == 0;
+                if (i == 0) continue;
+                var last = w.Objects[i - 1];
+                w.Mates.Add(new WorldMate { Id = "MT" + 2 * i, Kind = MateKind.Concentric, A = Of(last, MateFeatureKind.Axis, 0.02, 0, 1), B = Of(o, MateFeatureKind.Axis, -0.02, 0, 1) });
+                w.Mates.Add(new WorldMate { Id = "MT" + (2 * i + 1), Kind = MateKind.Mate, A = Of(last, MateFeatureKind.Plane, 0, 0.005, 1), B = Of(o, MateFeatureKind.Plane, 0, -0.005, -1) });
+            }
+
+            var end = w.Objects[n - 1];
+            return () => MateSolver.Drag(w, end.Id, end.Pose.Position + new Vec3(-0.01, 0.01, 0));
+        }, most: 6);
+
+        [Fact]
+        public void DraggingASketchsPointGrowsWithTheSketch() => GrowsEvenly("sketch drag", 160, n =>
+        {
+            var s = new ConstrainedSketch();
+            s.Constrain(SketchConstraintKind.Fix, s.AddPoint(0, 0).Id);
+            for (int i = 0; i < n; i++)
+            {
+                var last = s.Points[i];
+                bool level = i % 2 == 0;
+                var line = s.AddLine(last, s.AddPoint(last.X + (level ? 10 : 0.3), last.Y + (level ? 0.2 : 7)));
+                s.Constrain(level ? SketchConstraintKind.Horizontal : SketchConstraintKind.Vertical, line.Id);
+                if (i % 3 == 0) s.Constrain(SketchConstraintKind.Length, line.Id, value: 9.5);
+            }
+
+            return () => s.Solve(explain: false, freedom: false);
+        }, most: 5);
+
+        [Fact]
+        public void AFrequencySweepGrowsWithTheCircuit() => GrowsEvenly("AC sweep", 150, n =>
+        {
+            // a ladder: every frequency was a dense elimination, the cube of the nodes
+            var c = new AnalogCircuit();
+            int before = c.Node("in");
+            c.Add(new VoltageSource("V", before, AnalogCircuit.Ground, 0.0));
+            for (int i = 0; i < n; i++)
+            {
+                int node = c.Node("n" + i);
+                c.Add(new Resistor("R" + i, before, node, 100 + i));
+                c.Add(new Capacitor("C" + i, node, AnalogCircuit.Ground, 1e-8));
+                before = node;
+            }
+
+            var sim = new AnalogSimulator(c);
+            sim.Initialize(InitialState.OperatingPoint);
+            var frequencies = AnalogSimulator.Decades(10, 1e6, 60).ToList();
+            return () => sim.AcResponse("V", before, 0, frequencies);
+        }, most: 4);
+
+        [Fact]
+        public void ABlockDiagramGrowsWithItsBlocks() => GrowsEvenly("block diagram", 800, n =>
+        {
+            var fbd = new FbdProgram { Declarations = "VAR\n Start AT %IX0.0 : BOOL;\n Motor AT %QX0.0 : BOOL;\nEND_VAR" };
+            var net = new FbdNetwork();
+            fbd.Networks.Add(net);
+            net.Blocks.Add(new FbdBlock { Id = "in1", Kind = "in", Name = "Start" });
+            for (int i = 0; i < n; i++)
+            {
+                net.Blocks.Add(new FbdBlock { Id = "sr" + i, Kind = "SR", Name = "M" + i });
+                foreach (string input in new[] { "S1", "R" }) net.Links.Add(new FbdLink { From = i == 0 ? "in1" : "sr" + (i - 1), Output = i == 0 ? "OUT" : "Q1", To = "sr" + i, Input = input });
+            }
+
+            return () =>
+            {
+                fbd.ToStructuredText(out var problems);
+                Assert.Empty(problems);
+            };
+        });
+
+        [Fact]
+        public void ComparingABoardGrowsWithIt() => GrowsEvenly("board comparison", 1600, n =>
+        {
+            var board = new BoardDocument { Width = 900, Height = 900 };
+            var layout = new KiCadLayout();
+            for (int i = 0; i < n; i++)
+            {
+                double x = 5 + 10 * (i % 80), y = 5 + 10 * (i / 80);
+                board.Components.Add(new BoardComponent { RefDes = "R" + i, X = x, Y = y, FootprintId = "R0805" });
+                layout.Components.Add(new KiCadPlacement { RefDes = "R" + i, X = x, Y = y, Footprint = "R0805" });
+                foreach (var to in new[] { board.Tracks, layout.Tracks }) to.Add(new Track { Net = "N" + i / 3, X1 = x, Y1 = y, X2 = x + 5, Y2 = y });
+            }
+
+            return () => Assert.Empty(BoardDiff.Compare(board, layout));
+        });
+
+        [Fact]
+        public void ASoftMoveGrowsWithTheMesh() => GrowsEvenly("soft move", 8000, n =>
+        {
+            var r = new Random(1);
+            var points = Enumerable.Range(0, n).Select(_ => new Vec3(100 * r.NextDouble(), 100 * r.NextDouble(), 5 * r.NextDouble())).ToList();
+            var chosen = Enumerable.Range(0, n / 4).ToList();
+            return () => MeshProportional.Weights(points, chosen, 12);
+        }, most: 4);
+
+        [Theory]
+        [InlineData(1, 0)]
+        [InlineData(400, 0)]
+        [InlineData(400, 3)]   // many on the same spots
+        public void TheNearestPointIsTheOneFoundByAskingAll(int count, int grid)
+        {
+            var r = new Random(count + grid);
+            double Of(double size) => grid > 0 ? r.Next(grid) : size * r.NextDouble();
+            var points = Enumerable.Range(0, count).Select(_ => new Vec3(Of(50), Of(20), Of(1))).ToArray();
+            var near = new NearestPoint(points);
+            for (int i = 0; i < 500; i++)
+            {
+                var p = new Vec3(60 * r.NextDouble() - 5, 30 * r.NextDouble() - 5, 3 * r.NextDouble() - 1);
+                double all = points.Min(q => (p - q).Length);
+                Assert.Equal(all, near.Distance(p));
+                Assert.Equal(Math.Min(all, 4), near.Distance(p, 4));
+            }
         }
 
         [Fact]

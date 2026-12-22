@@ -304,7 +304,8 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <param name="explain">Find the mates a contradiction comes from (a solve per mate): off while dragging.</param>
-        public static MateResult Solve(WorldDocument w, bool explain = true)
+        /// <param name="freedom">Count the freedom left and look for repeated mates: off between the steps of a drag.</param>
+        public static MateResult Solve(WorldDocument w, bool explain = true, bool freedom = true)
         {
             Prune(w);
             var mates = w.Mates ?? new List<WorldMate>();
@@ -320,26 +321,24 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
             int n = 6 * movable.Count;
             var start = new double[n];
-            var owners = new List<int>();
             var active = new HashSet<int>();   // [mate-limit] the limits standing at one of their ends: those hold like an equation
-            double[] F(double[] x) => Residuals(mates, groups, x, rank: false, null);
-            double[] G(double[] x) => Residuals(mates, groups, x, rank: true, null, active);
-            var (sol, r, it) = LeastSquares.MinNorm(F, start, 1e-10);
+            var (sol, r, it) = LeastSquares.MinNorm(new MateEquations(mates, groups, n, rank: false), start, 1e-10);
             result.Iterations = it;
             result.Residual = r.Length == 0 ? 0 : LeastSquares.Max(r);
             if (result.Residual > 1e-7)
             {
                 result.State = MateState.Conflicting;
-                if (explain && mates.Count <= 40)
-                {
+                if (explain && mates.Count <= ExplainUpTo)
                     foreach (var m in mates)
-                    {
-                        var trial = WorldDocument.FromJson(w.ToJson());
-                        trial.Mates!.RemoveAll(x => x.Id == m.Id);
-                        if (Solve(trial, explain: false).State != MateState.Conflicting) result.Culprits.Add(m.Id);
-                    }
-                }
+                        if (Meet(w, mates.Where(x => x != m).ToList())) result.Culprits.Add(m.Id);
 
+                return result;
+            }
+
+            if (!freedom)
+            {
+                Apply(movable, sol);
+                result.State = MateState.UnderConstrained;
                 return result;
             }
 
@@ -350,11 +349,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (Limit(mates[k], groups, sol) is { } l && Math.Min(Math.Abs(l.Value - l.Lo), Math.Abs(l.Value - l.Hi)) <= 1e-7) active.Add(k);
             }
 
-            var rows = Residuals(mates, groups, sol, rank: true, owners, active);
-            var j = rows.Length == 0 ? new double[0, n] : LeastSquares.Jacobian(G, sol, rows.Length);
+            var j = LeastSquares.Jacobian(new MateEquations(mates, groups, n, rank: true, active), sol);
+            var owners = j.Owners;
             var dependent = LeastSquares.DependentRows(j, out int rank);
             result.Freedom = n - rank;
-            Components(mates, groups, j, owners, result);
+            Components(mates, groups, owners, dependent, result);
             Apply(movable, sol);
             foreach (var g in movable)
                 foreach (var o in g.Members)
@@ -362,9 +361,8 @@ namespace RobotTwin.CoreSim.Sandbox
             // A mate repeats the others when none of its rows adds anything (a face against a face on a shaft already
             // square to it only adds the distance: that is the usual way to seat a shaft, not a repeat).
             var dependentSet = new HashSet<int>(dependent);
-            var redundant = Enumerable.Range(0, mates.Count)
-                .Where(i => owners.Contains(i) && Enumerable.Range(0, owners.Count).Where(row => owners[row] == i).All(dependentSet.Contains))
-                .Select(i => mates[i].Id).ToList();
+            var adds = new HashSet<int>(Enumerable.Range(0, owners.Count).Where(row => !dependentSet.Contains(row)).Select(row => owners[row]));
+            var redundant = owners.Distinct().Where(i => !adds.Contains(i)).Select(i => mates[i].Id).ToList();
             if (redundant.Count > 0)
             {
                 result.State = MateState.Redundant;
@@ -373,6 +371,21 @@ namespace RobotTwin.CoreSim.Sandbox
             else result.State = result.Freedom == 0 ? MateState.FullyConstrained : MateState.UnderConstrained;
 
             return result;
+        }
+
+        /// <summary>The most mates whose contradiction is traced to its mates.</summary>
+        private const int ExplainUpTo = 80;
+
+        /// <summary>Whether these mates can all hold from where the parts stand (nothing is moved).</summary>
+        private static bool Meet(WorldDocument w, List<WorldMate> mates)
+        {
+            if (mates.Count == 0) return true;
+            var groups = Groups(w, mates);
+            var movable = groups.Values.Distinct().Where(g => !g.Grounded).ToList();
+            for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
+            int n = 6 * movable.Count;
+            var (_, r, _) = LeastSquares.MinNorm(new MateEquations(mates, groups, n, rank: false), new double[n], 1e-10);
+            return r.Length == 0 || LeastSquares.Max(r) <= 1e-7;
         }
 
         /// <summary>
@@ -425,32 +438,40 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // In each set of groups the mates join with none fixed, the first mate's first part holds still.
+            foreach (var set in Sets(mates, result))
+                if (!set.Any(g => g.Grounded)) set[0].Grounded = true;
+
+            return result;
+        }
+
+        /// <summary>The groups the mates join, set by set in the mates' order, each beginning with its first mate's first part.</summary>
+        private static List<List<Group>> Sets(List<WorldMate> mates, Dictionary<string, Group> groups)
+        {
+            var beside = new Dictionary<Group, List<Group>>();
+            foreach (var m in mates)
+            {
+                var joined = m.Features.Select(f => groups[f.Object]).Distinct().ToList();   // [mate-adv] three or four parts
+                foreach (var g in joined)
+                {
+                    if (!beside.TryGetValue(g, out var list)) beside[g] = list = new List<Group>();
+                    list.AddRange(joined);
+                }
+            }
+
+            var sets = new List<List<Group>>();
             var seen = new HashSet<Group>();
             foreach (var m in mates)
             {
-                var ga = result[m.A.Object];
-                if (seen.Contains(ga)) continue;
-                var component = new List<Group>();
-                var stack = new Stack<Group>();
-                stack.Push(ga);
-                seen.Add(ga);
-                while (stack.Count > 0)
-                {
-                    var g = stack.Pop();
-                    component.Add(g);
-                    foreach (var k in mates)
-                    {
-                        var joined = k.Features.Select(f => result[f.Object]).ToList();   // [mate-adv] three or four parts
-                        if (!joined.Contains(g)) continue;
-                        foreach (var other in joined)
-                            if (seen.Add(other)) stack.Push(other);
-                    }
-                }
-
-                if (!component.Any(g => g.Grounded)) ga.Grounded = true;
+                var first = groups[m.A.Object];
+                if (!seen.Add(first)) continue;
+                var set = new List<Group> { first };
+                for (int i = 0; i < set.Count; i++)
+                    foreach (var other in beside[set[i]])
+                        if (seen.Add(other)) set.Add(other);
+                sets.Add(set);
             }
 
-            return result;
+            return sets;
         }
 
         /// <summary>
@@ -470,17 +491,15 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
             int n = 6 * movable.Count;
             var x0 = new double[n];
-            var owners = new List<int>();
-            var rows = Residuals(mates, groups, x0, rank: true, owners);
-            double[] G(double[] x) => Residuals(mates, groups, x, rank: true, null);
-            var j = LeastSquares.Jacobian(G, x0, rows.Length);
+            var j = LeastSquares.Jacobian(new MateEquations(mates, groups, n, rank: true), x0);
+            var owners = j.Owners;
             // This part's six columns, over the rows of the mates that touch its group.
             var cols = Enumerable.Range(g.Index, 6).ToArray();
             var mineRows = Enumerable.Range(0, owners.Count).Where(r => mates[owners[r]].Features.Any(f => groups[f.Object] == g)).ToList();
             var basis = new List<double[]>();
             foreach (int r in mineRows)
             {
-                var v = cols.Select(c => j[r, c]).ToArray();
+                var v = cols.Select(c => Array.IndexOf(j.Columns[r], c) is >= 0 and var at ? j.Values[r][at] : 0).ToArray();
                 foreach (var b in basis)
                 {
                     double d = Dot(v, b);
@@ -550,38 +569,22 @@ namespace RobotTwin.CoreSim.Sandbox
             return s;
         }
 
-        /// <summary>Each set of parts the mates join gets its own freedom: the rank of its rows over its parts' unknowns.</summary>
-        private static void Components(List<WorldMate> mates, Dictionary<string, Group> groups, double[,] j, List<int> owners, MateResult result)
+        /// <summary>Each set of parts the mates join gets its own freedom: its parts' unknowns less the rows of its mates that add something.</summary>
+        private static void Components(List<WorldMate> mates, Dictionary<string, Group> groups, List<int> owners, List<int> dependent, MateResult result)
         {
-            var done = new HashSet<Group>();
-            foreach (var m in mates)
+            var setOf = new Dictionary<Group, int>();
+            var sets = Sets(mates, groups);
+            for (int i = 0; i < sets.Count; i++)
+                foreach (var g in sets[i]) setOf[g] = i;
+            // a row shares no unknown with another set's: what repeats does so within its own
+            var rank = new int[sets.Count];
+            var repeats = new HashSet<int>(dependent);
+            for (int r = 0; r < owners.Count; r++)
+                if (!repeats.Contains(r)) rank[setOf[groups[mates[owners[r]].A.Object]]]++;
+            for (int i = 0; i < sets.Count; i++)
             {
-                var start = groups[m.A.Object];
-                if (done.Contains(start)) continue;
-                var set = new HashSet<Group> { start };
-                var stack = new Stack<Group>();
-                stack.Push(start);
-                while (stack.Count > 0)
-                {
-                    var g = stack.Pop();
-                    foreach (var k in mates)
-                    {
-                        var joined = k.Features.Select(f => groups[f.Object]).ToList();
-                        if (!joined.Contains(g)) continue;
-                        foreach (var other in joined)
-                            if (set.Add(other)) stack.Push(other);
-                    }
-                }
-
-                done.UnionWith(set);
-                var cols = set.Where(g => !g.Grounded && g.Index >= 0).SelectMany(g => Enumerable.Range(g.Index, 6)).ToList();
-                var rows = Enumerable.Range(0, owners.Count).Where(r => set.Contains(groups[mates[owners[r]].A.Object])).ToList();
-                var sub = new double[rows.Count, cols.Count];
-                for (int r = 0; r < rows.Count; r++)
-                    for (int c = 0; c < cols.Count; c++) sub[r, c] = j[rows[r], cols[c]];
-                LeastSquares.DependentRows(sub, out int rank);
-                int freedom = cols.Count - rank;
-                foreach (var g in set)
+                int freedom = 6 * sets[i].Count(g => !g.Grounded && g.Index >= 0) - rank[i];
+                foreach (var g in sets[i])
                     foreach (var o in g.Members) result.FreedomByObject[o.Id] = freedom;
             }
         }
@@ -597,9 +600,11 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>Where a feature is (point and direction, world) for the unknowns.</summary>
-        private static (Vec3 P, Vec3 D) Place(MateFeature f, Dictionary<string, Group> groups, double[] x)
+        private static (Vec3 P, Vec3 D) Place(MateFeature f, Dictionary<string, Group> groups, double[] x, ISet<int>? reads = null)
         {
             var g = groups[f.Object];
+            if (reads != null && !g.Grounded && g.Index >= 0)
+                for (int c = 0; c < 6; c++) reads.Add(g.Index + c);
             int i = g.Members.FindIndex(o => o.Id == f.Object);
             var (p0, q0) = g.Start[i];
             var (r, t) = Motion(g, x);
@@ -630,135 +635,147 @@ namespace RobotTwin.CoreSim.Sandbox
             return (da.Dot(db), Math.Min(c1, c2), Math.Max(c1, c2));
         }
 
-        private static double[] Residuals(List<WorldMate> mates, Dictionary<string, Group> groups, double[] x, bool rank, List<int>? owners, HashSet<int>? active = null)
+        /// <summary>[seyrek-cozum] The mates as equations of their groups' unknowns: each mate reads those of the parts it names.</summary>
+        private sealed class MateEquations : IEquations
         {
-            var rows = new List<double>();
-            owners?.Clear();
-            for (int k = 0; k < mates.Count; k++)
-            {
-                int before = rows.Count;
-                var m = mates[k];
-                var (pa, da) = Place(m.A, groups, x);
-                var (pb, db) = Place(m.B, groups, x);
-                var (u, v) = Square(da);
-                switch (m.Kind)
-                {
-                    case MateKind.Mate:
-                    case MateKind.Flush:
-                    {
-                        double sign = m.Kind == MateKind.Mate ? 1 : -1;
-                        if (rank)
-                        {
-                            rows.Add(u.Dot(db));
-                            rows.Add(v.Dot(db));
-                        }
-                        else
-                        {
-                            var e = db + da * sign;
-                            rows.Add(e.X);
-                            rows.Add(e.Y);
-                            rows.Add(e.Z);
-                        }
+            private readonly List<WorldMate> _mates;
+            private readonly Dictionary<string, Group> _groups;
+            private readonly bool _rank;
+            private readonly HashSet<int>? _active;
 
-                        rows.Add((pb - pa).Dot(da) - m.Value);
+            public MateEquations(List<WorldMate> mates, Dictionary<string, Group> groups, int unknowns, bool rank, HashSet<int>? active = null)
+            {
+                _mates = mates;
+                _groups = groups;
+                Unknowns = unknowns;
+                _rank = rank;
+                _active = active;
+            }
+
+            public int Unknowns { get; }
+
+            public int Blocks => _mates.Count;
+
+            public void Write(int block, double[] x, List<double> rows, ISet<int>? reads) => WorldMates.Write(_mates[block], block, _groups, x, _rank, rows, reads, _active);
+        }
+
+        private static void Write(WorldMate m, int k, Dictionary<string, Group> groups, double[] x, bool rank, List<double> rows, ISet<int>? reads, HashSet<int>? active)
+        {
+            var (pa, da) = Place(m.A, groups, x, reads);
+            var (pb, db) = Place(m.B, groups, x, reads);
+            var (u, v) = Square(da);
+            switch (m.Kind)
+            {
+                case MateKind.Mate:
+                case MateKind.Flush:
+                {
+                    double sign = m.Kind == MateKind.Mate ? 1 : -1;
+                    if (rank)
+                    {
+                        rows.Add(u.Dot(db));
+                        rows.Add(v.Dot(db));
+                    }
+                    else
+                    {
+                        var e = db + da * sign;
+                        rows.Add(e.X);
+                        rows.Add(e.Y);
+                        rows.Add(e.Z);
+                    }
+
+                    rows.Add((pb - pa).Dot(da) - m.Value);
+                    break;
+                }
+
+                case MateKind.Concentric:
+                    rows.Add(u.Dot(db));
+                    rows.Add(v.Dot(db));
+                    rows.Add((pb - pa).Dot(u));
+                    rows.Add((pb - pa).Dot(v));
+                    break;
+                case MateKind.Parallel:
+                    rows.Add(u.Dot(db));
+                    rows.Add(v.Dot(db));
+                    break;
+                case MateKind.Perpendicular:
+                    rows.Add(da.Dot(db));
+                    break;
+                case MateKind.Distance:
+                    rows.Add((pb - pa).Dot(da) - m.Value);
+                    break;
+                case MateKind.Angle:
+                    rows.Add(da.Dot(db) - Math.Cos(m.Value * Math.PI / 180));
+                    break;
+                case MateKind.Symmetric:
+                {
+                    // [mate-adv] B is A mirrored in the plane C: its point, and its direction for a face or an axis
+                    var (pc, dc) = Place(m.C!, groups, x, reads);
+                    var nc = dc.Normalized();
+                    var ra = pa - nc * (2 * (pa - pc).Dot(nc));
+                    var rd = da - nc * (2 * da.Dot(nc));
+                    if (m.A.Kind == MateFeatureKind.Point)
+                    {
+                        var e = pb - ra;
+                        rows.Add(e.X);
+                        rows.Add(e.Y);
+                        rows.Add(e.Z);
                         break;
                     }
 
-                    case MateKind.Concentric:
-                        rows.Add(u.Dot(db));
-                        rows.Add(v.Dot(db));
-                        rows.Add((pb - pa).Dot(u));
-                        rows.Add((pb - pa).Dot(v));
-                        break;
-                    case MateKind.Parallel:
-                        rows.Add(u.Dot(db));
-                        rows.Add(v.Dot(db));
-                        break;
-                    case MateKind.Perpendicular:
-                        rows.Add(da.Dot(db));
-                        break;
-                    case MateKind.Distance:
-                        rows.Add((pb - pa).Dot(da) - m.Value);
-                        break;
-                    case MateKind.Angle:
-                        rows.Add(da.Dot(db) - Math.Cos(m.Value * Math.PI / 180));
-                        break;
-                    case MateKind.Symmetric:
+                    var (ru, rv) = Square(rd);
+                    if (m.A.Kind == MateFeatureKind.Plane)
                     {
-                        // [mate-adv] B is A mirrored in the plane C: its point, and its direction for a face or an axis
-                        var (pc, dc) = Place(m.C!, groups, x);
-                        var nc = dc.Normalized();
-                        var ra = pa - nc * (2 * (pa - pc).Dot(nc));
-                        var rd = da - nc * (2 * da.Dot(nc));
-                        if (m.A.Kind == MateFeatureKind.Point)
-                        {
-                            var e = pb - ra;
-                            rows.Add(e.X);
-                            rows.Add(e.Y);
-                            rows.Add(e.Z);
-                            break;
-                        }
-
-                        var (ru, rv) = Square(rd);
-                        if (m.A.Kind == MateFeatureKind.Plane)
-                        {
-                            if (rank)
-                            {
-                                rows.Add(ru.Dot(db));
-                                rows.Add(rv.Dot(db));
-                            }
-                            else
-                            {
-                                var e = db - rd;
-                                rows.Add(e.X);
-                                rows.Add(e.Y);
-                                rows.Add(e.Z);
-                            }
-
-                            rows.Add((pb - ra).Dot(rd));
-                        }
-                        else
+                        if (rank)
                         {
                             rows.Add(ru.Dot(db));
                             rows.Add(rv.Dot(db));
-                            rows.Add((pb - ra).Dot(ru));
-                            rows.Add((pb - ra).Dot(rv));
+                        }
+                        else
+                        {
+                            var e = db - rd;
+                            rows.Add(e.X);
+                            rows.Add(e.Y);
+                            rows.Add(e.Z);
                         }
 
-                        break;
+                        rows.Add((pb - ra).Dot(rd));
+                    }
+                    else
+                    {
+                        rows.Add(ru.Dot(db));
+                        rows.Add(rv.Dot(db));
+                        rows.Add((pb - ra).Dot(ru));
+                        rows.Add((pb - ra).Dot(rv));
                     }
 
-                    case MateKind.Width:
-                    {
-                        // [mate-adv] the tab's middle plane on the groove's: square to the groove's faces, half way between them
-                        var (pc, dc) = Place(m.C!, groups, x);
-                        var (pd, dd) = Place(m.D!, groups, x);
-                        var across = da - dc;
-                        var n = across.Length > 1e-9 ? across.Normalized() : da;
-                        var tab = db - dd;
-                        var t = tab.Length > 1e-9 ? tab.Normalized() : db;
-                        var (nu, nv) = Square(n);
-                        rows.Add(nu.Dot(t));
-                        rows.Add(nv.Dot(t));
-                        rows.Add(((pb + pd) * 0.5 - (pa + pc) * 0.5).Dot(n) - m.Value);
-                        break;
-                    }
-
-                    case MateKind.LimitDistance:
-                    case MateKind.LimitAngle:
-                    {
-                        var (value, lo, hi) = Limit(m, groups, x)!.Value;
-                        if (!rank) rows.Add(value < lo ? value - lo : value > hi ? value - hi : 0);   // zero anywhere inside
-                        else if (active != null && active.Contains(k)) rows.Add(value - (Math.Abs(value - lo) <= Math.Abs(value - hi) ? lo : hi));
-                        break;
-                    }
+                    break;
                 }
 
-                if (owners != null)
-                    for (int r = before; r < rows.Count; r++) owners.Add(k);
-            }
+                case MateKind.Width:
+                {
+                    // [mate-adv] the tab's middle plane on the groove's: square to the groove's faces, half way between them
+                    var (pc, dc) = Place(m.C!, groups, x, reads);
+                    var (pd, dd) = Place(m.D!, groups, x, reads);
+                    var across = da - dc;
+                    var n = across.Length > 1e-9 ? across.Normalized() : da;
+                    var tab = db - dd;
+                    var t = tab.Length > 1e-9 ? tab.Normalized() : db;
+                    var (nu, nv) = Square(n);
+                    rows.Add(nu.Dot(t));
+                    rows.Add(nv.Dot(t));
+                    rows.Add(((pb + pd) * 0.5 - (pa + pc) * 0.5).Dot(n) - m.Value);
+                    break;
+                }
 
-            return rows.ToArray();
+                case MateKind.LimitDistance:
+                case MateKind.LimitAngle:
+                {
+                    var (value, lo, hi) = Limit(m, groups, x)!.Value;
+                    if (!rank) rows.Add(value < lo ? value - lo : value > hi ? value - hi : 0);   // zero anywhere inside
+                    else if (active != null && active.Contains(k)) rows.Add(value - (Math.Abs(value - lo) <= Math.Abs(value - hi) ? lo : hi));
+                    break;
+                }
+            }
         }
 
         /// <summary>[montaj-ortami] One part's motions left by the mates (world): directions it slides along, axes it turns about.</summary>
@@ -786,13 +803,13 @@ namespace RobotTwin.CoreSim.Sandbox
             var movable = groups.Values.Distinct().Where(g => !g.Grounded).ToList();
             for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
             int n = 6 * movable.Count;
-            var null6 = NullSpace(mates, groups, n);
+            var free = n == 0 ? null : new FreeSpace(LeastSquares.Jacobian(new MateEquations(mates, groups, n, rank: true), new double[n]));
             foreach (var g in groups.Values.Distinct())
             {
                 var motions = new Motions { Grounded = g.Grounded };
-                if (!g.Grounded && null6 != null)
+                if (!g.Grounded && free != null)
                 {
-                    var basis = Span(null6, g.Index);
+                    var basis = Span(free, g.Index, n);
                     motions.Freedom = basis.Count;
                     Split(basis, g.Pivot, motions);
                 }
@@ -803,56 +820,18 @@ namespace RobotTwin.CoreSim.Sandbox
             return result;
         }
 
-        /// <summary>The null space of the mates' equations at the unknowns' zero (columns, n long each); null when there are no unknowns.</summary>
-        private static List<double[]>? NullSpace(List<WorldMate> mates, Dictionary<string, Group> groups, int n)
-        {
-            if (n == 0) return null;
-            var x0 = new double[n];
-            var rows = Residuals(mates, groups, x0, rank: true, null);
-            var basis = new List<double[]>();
-            if (rows.Length == 0)
-            {
-                for (int i = 0; i < n; i++)
-                {
-                    var e = new double[n];
-                    e[i] = 1;
-                    basis.Add(e);
-                }
-
-                return basis;
-            }
-
-            double[] G(double[] x) => Residuals(mates, groups, x, rank: true, null);
-            var j = LeastSquares.Jacobian(G, x0, rows.Length);
-            var jtj = new double[n, n];
-            for (int a = 0; a < n; a++)
-                for (int b = a; b < n; b++)
-                {
-                    double s = 0;
-                    for (int r = 0; r < rows.Length; r++) s += j[r, a] * j[r, b];
-                    jtj[a, b] = jtj[b, a] = s;
-                }
-
-            var (values, vectors) = NaturalModes.Jacobi(jtj);
-            double top = values.Max(Math.Abs);
-            for (int k = 0; k < n; k++)
-            {
-                if (values[k] > 1e-10 * Math.Max(top, 1e-12)) continue;
-                var v = new double[n];
-                for (int i = 0; i < n; i++) v[i] = vectors[i, k];
-                basis.Add(v);
-            }
-
-            return basis;
-        }
-
-        /// <summary>An orthonormal basis of what the null space does to one group's six unknowns (from <paramref name="at"/>).</summary>
-        private static List<double[]> Span(List<double[]> space, int at)
+        /// <summary>An orthonormal basis of what the free moves do to one group's six unknowns (from <paramref name="at"/>).</summary>
+        private static List<double[]> Span(FreeSpace free, int at, int n)
         {
             var m = new double[6, 6];
-            foreach (var v in space)
-                for (int a = 0; a < 6; a++)
-                    for (int b = 0; b < 6; b++) m[a, b] += v[at + a] * v[at + b];
+            for (int a = 0; a < 6; a++)
+            {
+                var one = new double[n];
+                one[at + a] = 1;
+                var moved = free.Of(one);
+                for (int b = a; b < 6; b++) m[a, b] = m[b, a] = moved[at + b];
+            }
+
             var (values, vectors) = NaturalModes.Jacobi(m);
             double top = values.Max(Math.Abs);
             var basis = new List<double[]>();
@@ -956,44 +935,48 @@ namespace RobotTwin.CoreSim.Sandbox
                 var movable = groups.Values.Distinct().Where(x => !x.Grounded).ToList();
                 for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
                 int n = 6 * movable.Count;
-                var space = NullSpace(mates, groups, n);
-                if (space == null || space.Count == 0) break;
-                // the origin's velocity for each null-space direction: t + r × (origin − pivot)
+                // the origin moves by t + r × (origin − pivot): what of that the mates leave free, a direction of the world at a time
+                var free = new FreeSpace(LeastSquares.Jacobian(new MateEquations(mates, groups, n, rank: true), new double[n]));
                 var arm = o.Pose.Position - g.Pivot;
-                var a = new List<Vec3>();
-                foreach (var v in space)
+                var ways = new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ };
+                var moves = new double[3][];
+                for (int i = 0; i < 3; i++)
+                {
+                    var turned = arm.Cross(ways[i]);
+                    var v = new double[n];
+                    (v[g.Index], v[g.Index + 1], v[g.Index + 2]) = (turned.X, turned.Y, turned.Z);
+                    (v[g.Index + 3], v[g.Index + 4], v[g.Index + 5]) = (ways[i].X, ways[i].Y, ways[i].Z);
+                    moves[i] = free.Of(v);
+                }
+
+                Vec3 Origin(double[] v)
                 {
                     var r = new Vec3(v[g.Index], v[g.Index + 1], v[g.Index + 2]);
-                    var t = new Vec3(v[g.Index + 3], v[g.Index + 4], v[g.Index + 5]);
-                    a.Add(t + r.Cross(arm));
+                    return new Vec3(v[g.Index + 3], v[g.Index + 4], v[g.Index + 5]) + r.Cross(arm);
                 }
 
-                // least squares: the combination c minimising |Σ c·a − delta|, damped so a far target is reached in steps
-                int k = a.Count;
-                var ata = new double[k, k];
-                var atb = new double[k];
-                for (int i = 0; i < k; i++)
+                // least squares: the free move whose origin comes nearest to the wanted one, the smallest of them (damped: a far
+                // target is reached in steps)
+                var reachOf = new double[3, 3];
+                for (int i = 0; i < 3; i++)
                 {
-                    atb[i] = a[i].Dot(delta);
-                    for (int m = 0; m < k; m++) ata[i, m] = a[i].Dot(a[m]);
-                    ata[i, i] += 1e-12;
+                    var at = Origin(moves[i]);
+                    for (int m = 0; m < 3; m++) reachOf[m, i] = at.Dot(ways[m]) + (m == i ? 1e-12 : 0);
                 }
 
-                var c = SolveSmall(ata, atb);
+                var c = SolveSmall(reachOf, new[] { delta.X, delta.Y, delta.Z });
                 if (c == null) break;
                 var x = new double[n];
-                for (int i = 0; i < k; i++)
-                    for (int e = 0; e < n; e++) x[e] += c[i] * space[i][e];
+                for (int i = 0; i < 3; i++)
+                    for (int e = 0; e < n; e++) x[e] += c[i] * moves[i][e];
                 // no more than a tenth of a turn a step: the arc is followed, not its tangent
                 double turn = 0;
                 for (int i = 0; i < movable.Count; i++) turn = Math.Max(turn, new Vec3(x[6 * i], x[6 * i + 1], x[6 * i + 2]).Length);
                 if (turn > 0.6)
                     for (int e = 0; e < n; e++) x[e] *= 0.6 / turn;
-                double reach = 0;
-                for (int i = 0; i < k; i++) reach += Math.Abs(c[i]);
-                if (reach < 1e-12) break;
+                if (Math.Sqrt(LeastSquares.Sum(x)) < 1e-12) break;
                 Apply(movable, x);
-                Solve(w, explain: false);
+                Solve(w, explain: false, freedom: false);
                 moved = true;
             }
 

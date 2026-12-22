@@ -51,6 +51,88 @@ namespace RobotTwin.CoreSim.Pcb
 
         public static BoardConnectivity Build(BoardDocument board, bool useZones = true) => Build(board, useZones, null);
 
+        /// <summary>[hava-hatti] A number that changes with whatever <see cref="Build(BoardDocument, bool)"/> reads: parts, nets, tracks, vias, plated holes and filled copper.</summary>
+        public static long Stamp(BoardDocument board)
+        {
+            unchecked
+            {
+                ulong h = 14695981039346656037;
+                void N(long v) => h = (h ^ (ulong)v) * 1099511628211 ^ (h >> 29);
+                void D(double v) => N(BitConverter.DoubleToInt64Bits(v));
+                void S(string? s)
+                {
+                    N(s?.Length ?? -1);
+                    if (s != null)
+                        foreach (char c in s) N(c);
+                }
+
+                N(board.LayerCount);
+                foreach (var c in board.Components)
+                {
+                    N(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c));   // the lines name the part itself
+                    S(c.FootprintId);
+                    N(FootprintLibrary.Get(c.FootprintId) is { } fp ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(fp) : 0);   // an edited footprint is another one
+                    D(c.X);
+                    D(c.Y);
+                    D(c.Rotation);
+                    N((long)c.Side);
+                    foreach (var pad in c.PadNets)
+                    {
+                        S(pad.Key);
+                        S(pad.Value);
+                    }
+                }
+
+                N(board.Tracks.Count);
+                foreach (var t in board.Tracks)
+                {
+                    S(t.Net);
+                    N((long)t.Layer);
+                    D(t.X1);
+                    D(t.Y1);
+                    D(t.X2);
+                    D(t.Y2);
+                    D(t.Width);
+                }
+
+                N(board.Vias.Count);
+                foreach (var v in board.Vias)
+                {
+                    S(v.Net);
+                    D(v.X);
+                    D(v.Y);
+                    D(v.Diameter);
+                    N((long)v.StartLayer);
+                    N((long)v.EndLayer);
+                }
+
+                N(board.MountingHoles.Count);
+                foreach (var m in board.MountingHoles)
+                {
+                    S(m.Net);
+                    D(m.X);
+                    D(m.Y);
+                    D(m.Drill);
+                    D(m.PadDiameter);
+                }
+
+                foreach (var z in board.Zones)
+                {
+                    S(z.Net);
+                    N((long)z.Layer);
+                    N(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(z.Fill));   // a fill is replaced whole
+                    N(z.Fill.Count);
+                    foreach (var island in z.Fill)
+                    {
+                        N(island.Outline.Length);
+                        D(island.Outline.Length > 1 ? island.Outline[0] + 3 * island.Outline[1] : 0);
+                    }
+                }
+
+                return (long)h;
+            }
+        }
+
         /// <summary>[kirilma-kart] With a broken board's cuts each piece's copper is joined on its own (<see cref="BoardCuts.Net"/> names a net on a piece).</summary>
         internal static BoardConnectivity Build(BoardDocument board, bool useZones, BoardCuts? cuts)
         {
