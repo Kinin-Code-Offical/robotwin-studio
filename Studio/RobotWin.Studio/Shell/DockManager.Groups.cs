@@ -49,7 +49,7 @@ namespace RobotWin.Studio.Shell
             foreach (string name in _items.Where(i => i.Group != null && i.Chip != null).Select(i => i.Group!).Distinct())
             {
                 var text = new TextBlock { Text = Lang.T(name), VerticalAlignment = VerticalAlignment.Center };
-                var dot = new Ellipse { Width = 5, Height = 5, Margin = new Thickness(5, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+                var dot = new Ellipse { Width = 5, Height = 5, Margin = new Thickness(6, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
                 dot.SetResourceReference(Shape.FillProperty, "B.Accent");
                 var row = new StackPanel { Orientation = Orientation.Horizontal };
                 row.Children.Add(text);

@@ -110,6 +110,10 @@ namespace RobotWin.Studio.World
             _hint.Margin = new Thickness(14, 0, 14, 10);
             _hint.TextWrapping = TextWrapping.Wrap;   // a long hint goes onto a second line rather than being cut off
             _hint.VerticalAlignment = VerticalAlignment.Bottom;
+            // over a bright ground the hint has a dark backing: with nothing to say there is no backing either
+            var whenEmpty = new Trigger { Property = TextBlock.TextProperty, Value = string.Empty };
+            whenEmpty.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed));
+            _hint.Style = new Style(typeof(TextBlock)) { Triggers = { whenEmpty } };
             _hint.HorizontalAlignment = HorizontalAlignment.Left;
             _hint.IsHitTestVisible = false;
             Children.Add(_hint);
@@ -2456,8 +2460,8 @@ namespace RobotWin.Studio.World
         /// <summary>[overlays] The hint line under the scene shown or not.</summary>
         public bool ShowHint
         {
-            get => _hint.Visibility == Visibility.Visible;
-            set => _hint.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            get => HintShown;
+            set => HintShown = value;
         }
 
         /// <summary>[overlays] Draws the overlays again after one was switched (the handle, the sensors' beams).</summary>
@@ -2470,8 +2474,12 @@ namespace RobotWin.Studio.World
         /// <summary>[r-disari] The mouse hint at the view's foot, hidden while a picture or a film is taken.</summary>
         public bool HintShown
         {
-            get => _hint.Visibility == Visibility.Visible;
-            set => _hint.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            get => _hint.ReadLocalValue(VisibilityProperty) == DependencyProperty.UnsetValue;
+            set
+            {
+                if (value) _hint.ClearValue(VisibilityProperty);   // its style shows it while there is a text
+                else _hint.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void UpdateHint()

@@ -18,7 +18,7 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 
 ## Bir dünya açmak
 
-- **Yeni dünya** (Ctrl+Shift+N): 4 × 3 m'lik boş bir atölye.
+- **Yeni dünya** (Ctrl+Shift+N): sonsuz tabanlı boş bir atölye.
 - **Bu devreyi yeni bir dünyaya koy:** açık devrenizi bir kart olarak yeni dünyaya koyar.
 - **Aç…:** kayıtlı bir `.rwworld` dosyası.
 - **Dünya şablonları** (Başlangıç sayfası veya **Dosya → Dünya şablonundan**):
@@ -100,6 +100,28 @@ Görünümün üstündeki **Kamera** düğmesi (resim simgesi):
 - **Görünümü kaydet…** kameranın yerini (baktığı nokta, uzaklık, dönüş ve eğim) bir adla dünyayla birlikte saklar; kayıtlı görünümler menüde listelenir, tıklanınca kamera oraya döner, **Kayıtlı görünümü sil** birini siler. Her görüntü ve video aynı çerçeveden alınabilir.
 
 Kayıtlı bir koşunun ağır çekim filmi, GIF'i ya da kareleri render penceresindedir (**Analiz**).
+
+### Kamera takibi
+
+Sağ üstteki takip düğmesi (Shift+F) koşu sırasında kamerayı seçili parçaya, seçim yoksa ilk hareketli parçaya bağlar. Düğmeye basılı tutunca ya da sağ tıklayınca biçimi seçilir:
+
+| Biçim | Ne yapar |
+| --- | --- |
+| **Birlikte takip et** | Parçayla birlikte gider, yönü değişmez |
+| **Arkasından takip et** | Parçanın gidiş yönüyle birlikte döner; araç geri giderken arkasında kalır |
+| **Yerinden izle** | Olduğu yerde durur, parçaya bakar |
+
+Kamera sabit hızda geride kalmaz; çarpma ve titreşim görüntüyü sarsmaz. Döndürme, kaydırma ve yakınlaştırma takip sürerken de çalışır. **Görünümü kaydet…** takibi de saklar: o görünüme geçince kamera aynı parçayı yeniden izler.
+
+### Zemin
+
+Zemin karoları ufka kadar uzar; uzaklaştıkça ince çizgiler söner, on katı aralıklı olanlar kalır. Sahne ağacında **Ortam › Zemin** satırı ayarlarını açar:
+
+- **Sınırlı:** genişliği ve derinliği olan bir taban. Malzemesi ve algılayıcıların gördüğü zemin kenarında biter; çevresine duvar konabilir.
+- **Sonsuz:** her yerde zemin. Uzağa giden araçlar için; duvarı yoktur.
+- **Malzeme:** ızgara, beton, asfalt, ahşap, fayans, halı, çim, kum, buz, çelik ya da kauçuk. Parçaların zeminde nasıl kaydığını da belirler.
+
+Sonsuz tabanı sağ tık menüsünden (**Oluştur › Zemin › Sonsuz taban**) ya da ekleme aramasından (Shift+A) da ekleyebilirsiniz. Yeni dünyalar sonsuz tabanla başlar. Arazili bir dünyada zemin arazidir; kenarındaki doku ufka kadar sürer.
 
 ## Adım adım: ilk dünyanız
 

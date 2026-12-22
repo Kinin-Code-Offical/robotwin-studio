@@ -7,9 +7,9 @@ The **Circuit** page (Alt+1) is where you draw schematics and simulate them live
 The parts of the page:
 
 - **Left:** a searchable part list.
-- **Centre:** the schematic canvas and the toolbar above it (**Simulate** button, speed selector).
+- **Centre:** the schematic canvas and the toolbar above it (**Simulate** button, speed selector). A small bar appears over what is selected: rotate, mirror, duplicate, delete. A button with a marked corner is a group; hold it down or right-click it for its other tools.
 - **Right:** the properties panel: the selected part, project info, part tolerance, shortcuts.
-- **Bottom:** measurement and info tabs: **Oscilloscope**, **Multimeter**, **Fault finding**, **Monte Carlo**, **Board pins**, **Serial monitor**, **Events**, **Nets**.
+- **Bottom:** tabs in three groups: **Measurement** (oscilloscope, multimeter, board pins, nets), **Analysis** (fault finding, Monte Carlo, frequency response, DC sweep) and **Run** (serial monitor, events).
 
 ## A new circuit
 

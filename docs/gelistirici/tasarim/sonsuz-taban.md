@@ -29,7 +29,7 @@
 
 Zemin artık bir dörtgen değil, çizicinin tanıdığı bir **yer yüzeyi**. Sürüş görünümü, robot kamerası ve kapak resimleri aynı sahneyi kullandığı için aynı zemini görür.
 
-- **Geometri:** kameranın altında duran, dışarı doğru büyüyen iç içe kareler. Yarıçapı kameranın yüksekliğiyle büyür. Zemin olan karede uzak kesme düzlemi yoktur (derinlik ters çevrili, duyarlığı değişmez).
+- **Geometri:** ekranı kaplayan tek bir üçgen. Yatay bir düzlemin derinliği ekranda doğrusal değiştiği için bütün düzlem budur; ufkun üstü kendiliğinden kesilir. Zemin olan karede uzak kesme düzlemi yoktur (derinlik ters çevrili, duyarlığı değişmez).
 - **Yer:** her pikselin yerdeki noktası ışın ile düzlemin kesişiminden bulunur. Karoların başlangıcı işlemcide çift duyarlıkla hesaplanır; merkezden kilometrelerce uzakta da çizgiler titremez.
 - **Karolar:** çizgiler dokudan değil gölgelendiriciden gelir. Uzaklaştıkça ince çizgiler söner, on katı aralıklı olanlar kalır: 5 mm, 5 cm, 50 cm, 5 m. Çizgi hep yaklaşık bir piksel, uzakta ne titrer ne desen yapar.
 - **Malzeme:** beton, asfalt, halı, çim, kum, buz ve kauçukta doku ikinci bir ölçek ve açıyla karışır, bir metrelik tekrar görünmez. Tahta, fayans ve baklavalı sac düzenini korur.
@@ -45,9 +45,9 @@ Ekran kartı tek duyarlıkla çalışır: merkezden 10 km uzakta bir milimetreli
 
 | Biçim | Ne yapar |
 | --- | --- |
-| Konum | parçayla birlikte gider, yönü sabittir (bugünkü) |
-| Arkadan | parçanın gidiş yönüyle birlikte döner |
-| Bakış | kamera yerinde durur, parçaya bakar |
+| Birlikte takip et | parçayla birlikte gider, yönü sabittir (bugünkü) |
+| Arkasından takip et | parçanın gidiş yönüyle birlikte döner |
+| Yerinden izle | kamera yerinde durur, parçaya bakar |
 
 - Kamera parçanın hızını da izler: sabit hızda geride kalmaz. Yumuşatma zamanla yapılır, kare hızı değişince davranış değişmez.
 - Çarpma ve titreşim görüntüyü sarsmaz: hız, 0,15 s'lik bir süzgeçten geçer.

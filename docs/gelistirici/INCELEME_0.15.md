@@ -20,17 +20,16 @@ Yöntem:
 
 - **0.8.0'ın P0 ve P1 başsız bulgularının hepsi kapalı** ve burada yeniden denendi (H1–H17, K26). API 7886 kötü çağrının hiçbirinde düşmedi.
 - **Fizik sağlamlaştı.** 1:1000 kütle oranlı eklem zinciri 0.8.0'da 3 s'de 8,6 mm uzuyordu, şimdi hiç uzamıyor. 12 kutuluk yığın 60 s'de kaymıyor. Ertelenen buhar işleri yapılmış: oda neminden çiy, eğik yüzeyde akan film, kapalı kapta doyma.
-- **İki yerleşik örnek her koşuda arızaya düşüyor:** SCARA hücresi ve üretim hattı (B1, B2). Biri 0.8.0'da temiz koşan dünyanın gerilemesi.
-- **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Yavaşlama 0.11'de başlıyor, 0.14'te en derin, 0.15'te kısmen geri kazanılmış. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
-- **Arayüz düzenlendi ama sadeleşmedi:** tikli maddelerin çoğu kodda gerçek, ancak simge ve sekme sayısı azalmamış; koyu temada biçimsiz beyaz onay kutuları ve kayıt düğmesi kalmış (B12–B18).
-- **API'de tek bir uzun ad sunucuyu saniyelerce, en kötü durumda dakikalarca kilitleyip GB'larca bellek ayırtabiliyor** (B4).
+- **İki yerleşik örnek her koşuda arızaya düşüyordu:** SCARA hücresi ve üretim hattı (B1, B2). 22 Aralık'ta düzeltildi; `main` c4e2366c'de ikisi de arızasız koşuyor.
+- **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Kayıp iki basamakta gelmiş: 0.11'de eklem zincirlerinin doğru çözülmesi, 0.12'de tek bir commit'e bağlanamayan küçük eklemeler. 22 Aralık'taki ilk düzeltmeden sonra da yaklaşık üçte bir duruyor. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
+- **Arayüz düzenlendi ama sadeleşmedi:** tikli maddelerin çoğu kodda gerçek, ancak PCB dışındaki sayfalarda simge sayısı azalmamış. Sayfa sayfa öneri 4. bölümde. Koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13).
+- **API'de tek bir uzun ad sunucuyu kilitleyip GB'larca bellek ayırtabiliyordu** (B4). Düzeltildi: 100 bin karakterlik ad artık 0,04 s'de yanıtlanıyor.
 
-En önemli dört iş:
+Kalan en önemli üç iş:
 
-1. Yolda çarpışma denetiminin uyarı kipinde arıza yazmaması ve kavranan bloğu çarpışma saymaması; üretim hattının açılışta emniyete düşmemesi.
-2. Her yerleşik örneğin CI'da arızasız koşması (B10): bu iki hatayı CI yakalamadı.
-3. 4 çekirdekteki gerilemenin nedeninin bulunması; performans taban çizgisinin sürümden sürüme değil sabit bir referansa göre izlenmesi.
-4. API'de girdi uzunluğu sınırı ve "bunu mu demek istediniz?" önerisinin kısa tutulması.
+1. 4 çekirdekteki gerilemenin kapatılması; performansın sabit bir referansa göre izlenmesi (B3).
+2. Araç çubuklarının sadeleşmesi (4. bölüm).
+3. Aşama durumunun bitti ölçütüne bağlanması (B7).
 
 ## 1. 0.8.0 bulgularının durumu
 
@@ -106,15 +105,33 @@ Aynı makinede, aynı dünya dosyalarıyla, `--run`, sürümler sırayla ve her 
 | Fabrika hücresi | 3,49 | 3,21 | 2,15 | 1,43 | 2,22 | 1,93 | **−%45** |
 | Servo kol | 1,16 | 0,92 | 0,89 | 0,80 | 1,01 | 1,04 | −%10 (ölçüm dağılımının içinde) |
 
-- **Kayıp 0.10 ile 0.11 arasında başlıyor, 0.14'e kadar büyüyor;** 0.15 bir kısmını geri almış. Neden bu iki aralıkta aranmalı.
-- **Tek çekirdekte kayıp yok.** Ayrı bir takımda (her biri üç kez) 0.8.0 → `main`: araba 1,28 → 1,40, fabrika 0,88 → 1,05, servo kol 0,32 → 0,38. Yani yavaşlayan şey hesabın kendisi değil, çok çekirdeğin getirdiği kazanç.
-- **Yan yana adım bu kayba neden değil:** başsız koşuda `sim.mode` onu ve kabloların kendi çekirdeğindeki adımını kapalı gösteriyor. Nedeni henüz bilmiyoruz.
+- **İlk basamağın nedeni bulundu: `f65e24b9` (1 Aralık, 0.11), eklem zincirlerinin tek sistem olarak çözülmesi.** Hemen önceki commit ile bu commit art arda üçer kez koşuldu; sonuçlar hiç örtüşmüyor:
+
+    | 4 çekirdek, 10 s | Önceki (`c7835a4d`) | `f65e24b9` | Değişim |
+    | --- | --- | --- | --- |
+    | Araba | 3,71–4,04 | 3,12–3,41 | −%19 |
+    | Fabrika hücresi | 2,19–2,27 | 1,66–1,79 | −%20 |
+
+- **Bu bir hata değil, bir bedel.** Aynı commit 1:1000 kütle oranlı zincirde eklemin açılmasını 8,8 mm'den 0,004 mm'ye indirmiş (0.8.0 incelemesindeki bulgu). Geri alınmamalı, ucuzlatılmalı; bunun ilk adımı aşağıda.
+- **İkinci basamak 0.12'de, tek bir commit'te değil.** Fabrika hücresi 0.11'de 1,65–2,15, 0.12'de 1,29–1,33; 0.13 ve 0.14'te aynı düzeyde. Kayıp, `6aef3637` (1,52–1,71) ile `7643ff4f` (1,23–1,41) arasındaki 23 çekirdek commit'inde birikiyor. En olası aday `4cc05767` (çarpışmaların enerji hesabı) hemen önceki commit'ten ayırt edilemedi: 1,55 ve 1,44, dağılımları örtüşüyor. Aralığın öteki büyük işleri enerji defteri ve dönmenin tam okunması; bunların maliyeti profille ölçülmeli.
+- **Tek çekirdekte kayıp görünmüyor:** ayrı bir takımda (üçer koşu) 0.8.0 → `main` araba 1,28 → 1,40, fabrika 0,88 → 1,05, servo kol 0,32 → 0,38. Bu kısa koşularda .NET'in derlemesi de aynı çekirdeği kullandığı için bu sayılar hesabın kendi maliyetini ayırt etmez.
+- Yan yana adım bu kayba neden değil: başsız koşuda `sim.mode` onu ve kabloların kendi çekirdeğindeki adımını kapalı gösteriyor.
 - **Fark koşunun uzunluğuna bağlı.** Fabrika hücresi ilk 6 saniyede 0.8.0 ile aynı hızda (2,44 ve 2,41), 10 ve 20 saniyede yavaş. Araba her uzunlukta yavaş (%23–46). Karşılaştırmalar aynı uzunlukta yapılmalı.
 - `sim.profile`'a göre sürenin %76–79'u katı cisimlerde.
 - Tek koşuluk ölçümlerde esnek gövdeler 2,5–2,8 kat hızlanmış, su bardağı yaklaşık %23 yavaşlamış.
 - Performans taban çizgisi (`tools/perf/baseline.json`) 2 Aralık'ta yeniden ölçülürken simülasyon saniyesinin maliyeti yükselmiş: araba 71,8 → 117,5 ms, fabrika 240 → 320 ms, SCARA 76 → 158 ms. Taban çizgisi o günden beri değişmedi. Gerileme denetimi sürümün kendi taban çizgisine göre çalıştığı için bu kayma uyarı vermedi. Sabit bir referansa (örneğin 0.8.0'ın aynı makinede ölçülen hızı) karşı da izlenmeli.
 
-**Nedeni (22 Aralık).** 0.11'de gelen "birlikte çözülen eklemler": bir mekanizmanın bütün eklemleri tek bir sistem olarak her alt adımda iki kez çarpanlarına ayrılıyor ve kırk kez çözülüyor. 0.14'teki ek kaybın nedeni ayrıca aranmadı. Doğruluğu artıran bu iş (1:1000 kütle oranlı zincirin 8,6 mm uzaması bununla sıfırlandı) tek iş parçacığında yürüdüğü için çok çekirdekte görünür oluyor. Çözüm dört şeritli hale getirildi, gereksiz ikinci çarpanlara ayırma kaldırıldı: 25 kablolu 1:20 araçta tam gazda gövde adımı saniyede 261 ms'den 163 ms'ye, bütün aracın hızı 1,9 kattan 2,7 kata çıktı.
+**İlk düzeltme (22 Aralık, `306453f2`).** Zincir çözümü dört şeritli oldu, gereksiz ikinci çarpanlara ayırma kalktı; 25 kablolu 1:20 araçta tam gazda gövde adımı 261 ms'den 163 ms'ye indi. Yeni `main` 0.8.0 ile aynı makinede, sırayla, iki takımda yeniden ölçüldü:
+
+| 4 çekirdek (medyan RTF) | 0.8.0 | `main` 9804fec0 | `main` c4e2366c | 0.8.0'a göre |
+| --- | --- | --- | --- | --- |
+| Araba, 15 s (3 koşu) | 5,62 | 3,01 | 3,51 | −%38 |
+| Araba, 10 s (2 koşu) | 4,54 | 3,02 | 2,97 | −%35 |
+| Fabrika, 10 s (3 koşu) | 3,03 | 2,09 | 1,93 | −%36 |
+| Fabrika, 10 s (2 koşu) | 3,02 | 1,91 | 2,12 | −%30 |
+| Servo kol, 3 s (2 koşu) | 0,85 | 0,75 | 0,75 | −%12 |
+
+Kablolu 1:20 araçtaki kazanç bu iki dünyada görülmüyor: araba bir takımda %17 hızlanmış, öbüründe değişmemiş; fabrikada fark ölçüm dağılımının içinde. **0.8.0'a göre yaklaşık üçte birlik kayıp duruyor.**
 
 ### B4. Uzun bir ad API'yi kilitleyip GB'larca bellek ayırtıyor (P2, Doğrulandı + Kodda)
 
@@ -191,15 +208,18 @@ Yol haritasındaki arayüz maddelerinin biri dışında hepsi tikli. Kaynağa g�
 - Yalnız simgesi olan düğmelerin ekran okuyucu adı ipucundan geliyor (`Shell/ReaderNames.cs`); öncesinde Dünya sayfasındaki 80 düğmenin 57'sinin adı yoktu.
 - Yük zaman çizelgesi, aramalı menüler, halka menü, FBD düzenleyicisi ve ölçüm grafiği eklendi.
 
-Zayıf kalan yan **yoğunluk**: arayüz düzenlendi ama sadeleşmedi. Sayfaların XAML'ında yalnız simge gösteren düğmeler ve alt panel sekmeleri:
+Zayıf kalan yan **yoğunluk**. Geniş bir pencerede aynı anda görünen, yalnız simgesi olan düğmeler ve alt panel sekmeleri:
 
 | Sayfa | Simge düğmesi, 0.8.0 | Bugün | Alt sekme, 0.8.0 | Bugün |
 | --- | --- | --- | --- | --- |
-| PCB | 43 | 39 | – | – |
+| PCB | 40 | 33 | – | – |
 | Devre | 30 | 30 | 9 | 10 |
-| Dünya ve Montaj | 20 | 37 | 6 | 7 |
+| Dünya | 21 | 23 | 6 | 7 |
+| Montaj | sayılmadı | 29 | – | – |
+| Parça (nesne modu) | 26 | 26 | – | – |
+| Kod | 7 | 7 | – | – |
 
-(Kodla eklenen düğmeler sayılmadı; bir kısmı yalnız belli bir kipte görünür.) Dünya'da seçimin yanında küçük bir araç çubuğu var; Devre ve PCB'de yok. Devre'de döndür, aynala ve sil seçim olmasa da üst çubukta duruyor (`Pages/SchematicPage.xaml:77–79`). 0.8.0 incelemesinin önerdiği gibi Devre'nin alt sekmeleri de üç grupta toplanmadı (Ölçüm, Analiz, Çalışma). Sıradaki arayüz işi yeni öğe eklemek değil, bunlar olmalı.
+Sayım XAML'dan yapıldı; gizli duranlar ve yalnız başka bir kipte çıkanlar sayılmadı, kodla eklenen birkaç düğme de dışarıda. PCB sadeleşmiş, öteki sayfalar 0.8.0'daki kadar kalabalık. Sıradaki arayüz işi yeni öğe eklemek değil, bunları azaltmak olmalı; sayfa sayfa öneri 4. bölümde.
 
 ### B12. Onay kutuları, radyo düğmeleri ve açılır başlıklar temayı izlemiyor (P2, Kodda + 14 Aralık görüntüsü)
 
@@ -241,22 +261,82 @@ Depoda iyi denetimler var: kontrast (`contrast_check.py`), taşma ve örtüşme 
 
 Türkçe kılavuzdaki 81 görüntünün 70'i, sabit açıklama satırlarının kalktığı 5 Aralık değişikliğinden önce çekilmiş; 36'sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. Montaj ve Dünya görüntülerinde artık olmayan fare satırı ve yazılı "Hiyerarşi / Türe göre" anahtarı duruyor; bugün anahtar simge, sahne ağacı da paletten ayrı. `doc_images.py` hepsini yeniden çekebiliyor; her sürümden önce koşulmalı ve arayüz değişikliğinden eski kalan görüntü denetimde uyarı vermeli.
 
-Küçük bir kalıntı: PLC çalışma alanının kütüphanesinde hâlâ "Tıklayın: çağrı imlecin yerine yazılır…" yönergesi duruyor (`World/PlcWorkspace.cs:338`).
+İki küçük kalıntı:
+
+- PLC çalışma alanının kütüphanesinde hâlâ "Tıklayın: çağrı imlecin yerine yazılır…" yönergesi duruyor (`World/PlcWorkspace.cs:338`).
+- Devre'deki "Kısayollar (F1 · ?)" ipucu yanlış: F1 kılavuzu açıyor, kısayol listesini yalnız ? açıyor (`Pages/SchematicPage.xaml`, `MainWindow.Menu.cs:392`).
 
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
 
-- SCARA hücresi ve üretim hattı: hata (B1, B2).
-- Kızaran tel: ince kablonun 4,88 A'de erimesi örneğin kendisi, yani beklenen arıza. Başsız bir istemci bunu bozuk bir örnekten ayıramıyor; örnek beklenen arızasını bildirebilmeli (B10).
+- SCARA hücresi ve üretim hattı: hata (B1, B2); 22 Aralık'ta düzeltildi, ikisi de artık çıkış kodu 0.
+- Kızaran tel: ince kablonun 4,88 A'de erimesi örneğin kendisi, yani beklenen arıza. Örnek artık beklenen arızasını bildiriyor (`expected_faults`, B10).
 
-## 4. Önerilen sıradaki işler
+## 4. Araç çubukları: sayfa sayfa öneri
+
+Üç kural: düğmeler simge olarak kalır, araç şeritlerinin yeri değişmez, hiçbir iş kaybolmaz. Tabloda yalnız değişen düğmeler var. "Bugünkü öbür yolu", işe düğme olmadan nereden ulaşıldığını gösterir (kodda denetlendi).
+
+### 4.1 PCB: 33 → 19
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Otomatik yerleştir, Otomatik rota, Dolguları doldur, Damla | Tek "Otomatik" düğmesi, menülü | Otomatik yerleştir ve Doldur dar pencerede "…" menüsünde |
+| Uzaklaştır, Yakınlaştır, Seçime sığdır, Kartı sığdır | Tek "Sığdır" düğmesi, menülü | Tekerlek, + ve −, Home (kart) |
+| Izgara, 45° | Alt satıra, imleç konumunun yanına; ızgara adımı zaten orada yazıyor | Izgara adımı: sağ tık ▸ Izgara |
+| Kart ayarları | Araç çubuğundan kalkar | Özellikler'in Kart sekmesinde aynı düğme |
+| Üretim kuralları | Araç çubuğundan kalkar | Üretim'in okunda "Üretime hazır mı?" |
+| Ölçüler, Kart kenarı | Çizim araçları grubuna | – |
+| Silici, Hattı vurgula | Seç düğmesinin grubuna | Del; sağ tık ▸ Hattı vurgula |
+
+### 4.2 Devre: 30 → 18
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Döndür, Aynala, Sil | Dünya'daki gibi seçimin yanında küçük çubuk; seçim yokken görünmez | R, X, Del, sağ tık |
+| Numaralandır, Dışa aktar, Kısayollar | "…" menüsüne | Sağ tık, komut paleti; kısayollar için ? |
+| Yakınlaştır, Uzaklaştır, Sığdır | Tek "Sığdır" düğmesi | Tekerlek, + ve −, F |
+| Bağlantı noktası | Kablo grubuna | J |
+| Metin | Çizim araçları grubuna | T |
+| Silici, Hattı vurgula | Seç düğmesinin grubuna | Del; sağ tık ▸ Bağlantıyı vurgula |
+| Multimetre uçları | Multimetre sekmesinin başına | – |
+
+Alt paneldeki 10 sekme üç grupta toplanır: **Ölçüm** (osiloskop, multimetre, hatlar), **Analiz** (DC tarama, frekans cevabı, Monte Carlo, arıza tespiti), **Çalışma** (seri monitör, olaylar, kart pinleri).
+
+### 4.3 Dünya: 23 → 19, Montaj: 29 → 21
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Seçileni takip et | Kamera menüsüne | Shift+F |
+| Tutamacın yeri, Tutamaç eksenleri, Izgara ve yakalama | Tek "Izgara ve eksen" düğmesi | – |
+| Kaplamalar, Panel düzeni | Tek "Görünüm" düğmesi | Görünüm ▸ Dünya panelleri |
+| Montaj: Çakışma, Boşluk, Delik hizası, Kütle merkezi | Tek "Denetle" grubu | İlk üçü komut paletinde |
+| Montaj: Desenle çoğalt | Düzenle grubuna (Çoğalt'ın yanına) | – |
+
+Onaylanan montaj tasarımının şeridi altı düğmeydi: Seç, Bağla, Ölç, Sabitle, Girişim, Patlat. Montajın orta çubuğunda bugün 12 düğme var; öneri tasarıma yaklaştırır.
+
+### 4.4 Parça: 26 → 15
+
+| Düğme | Öneri | Bugünkü öbür yolu |
+| --- | --- | --- |
+| Yeni, Aç, Kaydet | Kalkar; başlık çubuğundaki Aç ve Kaydet parçayla da çalışıyor | Dosya ▸ Yeni 3D model, Ctrl+O, Ctrl+S |
+| İçe aktar, Dışa aktar | "…" menüsüne | – |
+| Birleşim, Fark, Kesişim | Araç çubuğundan kalkar | Özellikler ▸ Kes, kırp, birleştir; Q basılıyken açılan halka menü |
+| Katı, Tel kafes, Saydam, Kenarlar | Tek "Görünüm" düğmesi | Z, Shift+Z, Alt+Z |
+| Analiz, Statik analiz | Tek "Analiz" grubu | – |
+
+Kod sayfası zaten sade; değişiklik önerilmiyor.
+
+**Bitti ölçütü:** geniş pencerede görünen simge düğmesi sayısı yukarıdaki sayıları geçmez ve bir test bunu sayar; her taşınan iş komut paletinde de bulunur.
+
+## 5. Önerilen sıradaki işler
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B18 ve arayüzün yoğunluğu) eklendi; her madde bu sayfaya bağlanır.
 
-1. B1 ve B2: iki örneğin düzeltilmesi ve B10'daki testle korunması.
-2. B3: 4 çekirdekteki gerilemenin 0.10–0.11 ve 0.11–0.14 aralıklarında commit commit aranması. Sabit referansa karşı performans izlemesi.
-3. Arayüz: önce B12 ve B13 (küçük iş, her sayfada görünür), sonra araçların seçime göre çıkması ve sekmelerin gruplanması, ardından B16, B14, B17 ve B18.
-4. B7: aşama durumu bitti ölçütüne bağlansın.
-5. B4, B5, B6: API'nin girdi uzunluğu, tür denetimi ve dil düzeni.
-6. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+22 Aralık'ta düzeltilenler: B1, B2, B4, B5, B10, B12–B17. Kalanlar, önerilen sırayla:
+
+1. B3: 0.8.0'a göre kalan yavaşlık ve sabit referansa karşı performans izlemesi.
+2. Arayüz: araç çubuklarının ve alt sekmelerin 4. bölümdeki gibi sadeleşmesi, sonra kılavuz görüntülerinin yenilenmesi (B18).
+3. B7: aşama durumu bitti ölçütüne bağlansın; B11: güncelleme tarihi.
+4. B6: PLC iletilerinin dili.
+5. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.

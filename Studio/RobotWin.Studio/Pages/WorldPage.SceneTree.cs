@@ -94,6 +94,8 @@ namespace RobotWin.Studio.Pages
                 TreePanel.Children.Add(Tip("Bir nesneye bağlanan (vidalanan, kola / mile takılan) her şey onun altında görünür; bir satırı başka bir satırın üstüne sürüklemek onu oraya sabitler, boş yere bırakmak ayırır."));
             if (world.Objects.Count == 0)
             {
+                TreePanel.ContextMenu = SceneMenu(null);   // [sonsuz-taban] an empty world has its sun and its floor all the same
+                if (TreeSearch.Text.Trim().Length == 0) EnvironmentSection(world);
                 TreePanel.Children.Add(Tip("Dünya boş"));
                 return;
             }

@@ -7,9 +7,9 @@
 Sayfanın bölümleri:
 
 - **Solda** aranabilir parça listesi.
-- **Ortada** şema tuvali ve üstte araç çubuğu (**Simüle et** düğmesi, hız seçimi).
+- **Ortada** şema tuvali ve üstte araç çubuğu (**Simüle et** düğmesi, hız seçimi). Bir şey seçilince seçimin üstünde küçük bir çubuk çıkar: döndür, aynala, çoğalt, sil. Köşesi işaretli düğmeler bir gruptur; basılı tutunca ya da sağ tıklayınca öteki araçları açılır.
 - **Sağda** özellikler paneli: seçili parça, proje bilgisi, parça toleransı, kısayollar.
-- **Altta** ölçü ve bilgi sekmeleri: **Osiloskop**, **Multimetre**, **Arıza tespiti**, **Monte Carlo**, **Kart pinleri**, **Seri monitör**, **Olaylar**, **Hatlar**.
+- **Altta** üç grupta sekmeler: **Ölçüm** (osiloskop, multimetre, kart pinleri, hatlar), **Analiz** (arıza tespiti, Monte Carlo, frekans cevabı, DC tarama) ve **Koşu** (seri monitör, olaylar).
 
 ## Yeni bir devre
 

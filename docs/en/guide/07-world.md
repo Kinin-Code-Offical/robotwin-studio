@@ -18,14 +18,14 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 
 ## Opening a world
 
-- **New world** (Ctrl+Shift+N): an empty workshop on an endless floor.
+- **New world** (Ctrl+Shift+N): an empty workshop on endless ground.
 - **Put this circuit into a new world**: puts your open circuit into a new world as a board.
 - **Open…**: a saved `.rwworld` file.
 - **World templates** (home page or **File → From a world template**):
 
 | Template | Contents |
 | --- | --- |
-| Empty workshop | Endless floor, 25 °C |
+| Empty workshop | Endless ground, 25 °C |
 | Two boards connected by cable | A 9 V power board and an LED board on separate PCBs; the LEDs light once two cables connect them |
 | Two-axis servo arm with Arduino | An Uno drives two SG90 servos; the second servo is screwed to the first one's horn |
 | Stepper Z axis with Arduino (lead screw) | An Uno turns a NEMA 17 through an A4988; a T8 lead screw lifts the carriage 40 mm and lowers it with a speed ramp |
@@ -100,6 +100,28 @@ The **Camera** button over the view (the picture icon):
 - **Save view…** keeps the camera's place (the point it looks at, its distance, turn and tilt) under a name with the world; the saved views are listed in the menu, a click takes the camera back there, and **Delete a saved view** removes one. Every picture and video can be taken from the same framing.
 
 A recorded run's slow-motion film, GIF or frames are in the render window (**Analysis**).
+
+### Following with the camera
+
+The follow button at the top right (Shift+F) ties the camera to the selected part while the world runs, or to the first moving part when nothing is selected. Hold the button down or right-click it to choose how:
+
+| Way | What it does |
+| --- | --- |
+| **Follow alongside** | Goes with the part, its direction unchanged |
+| **Follow from behind** | Turns with the way the part goes; stays behind a vehicle that backs up |
+| **Watch from here** | Stands where it is and looks at the part |
+
+At a steady speed the camera has no lag, and knocks and rattle do not shake the picture. Orbiting, panning and zooming work while it follows. **Save view…** keeps the following too: going back to that view follows the same part again.
+
+### The ground
+
+The ground's grid runs to the horizon; farther away the fine lines fade and those ten times as far apart remain. The **Environment › Ground** row of the scene tree opens its settings:
+
+- **Limited:** ground with a width and a depth. Its material, and what the sensors see of it, end at its edge; walls can stand round it.
+- **Endless:** ground everywhere, for vehicles that go far; it has no walls.
+- **Material:** grid, concrete, asphalt, wood, tile, carpet, grass, sand, ice, steel or rubber. It also decides how parts slide on it.
+
+Endless ground can also be added from the right-click menu (**Create › Ground › Endless ground**) or the add search (Shift+A). New worlds start on endless ground. In a world with a terrain the ground is the terrain, and the texture at its edge goes on to the horizon.
 
 ## Step by step: your first world
 

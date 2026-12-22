@@ -29,7 +29,8 @@ namespace RobotWin.Studio.Shell
         /// </summary>
         public static bool MayClose<T>(this SnapshotUndo<T> history, Window window, string what, string? keep = null, Func<bool>? save = null) where T : class
         {
-            if (!history.Dirty) return true;
+            // a window made and never shown (closed with the app) has nobody to ask, and no window to ask over
+            if (!history.Dirty || new System.Windows.Interop.WindowInteropHelper(window).Handle == IntPtr.Zero) return true;
             string message = string.Format(System.Globalization.CultureInfo.CurrentCulture, Lang.T("{0} değişti ve bu değişiklikler kaydedilmedi."), Lang.T(what));
             if (keep != null && save != null)
             {

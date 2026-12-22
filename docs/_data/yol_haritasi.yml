@@ -7063,11 +7063,11 @@ asamalar:
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
   - id: b3-dort-cekirdek
     baslik: '4 çekirdekteki hız gerilemesi'
-    ayrinti: 'Aynı makinede, sırayla, üçer koşu (medyan RTF, 0.8.0 → main): araba 5,55 → 4,28, fabrika hücresi 3,49 → 1,93; servo kol ölçüm dağılımının içinde. Tek çekirdekte kayıp yok. Kayıp 0.11''de başlıyor, 0.14''te en derin (2,68 ve 1,43), 0.15''te kısmen geri alınmış: neden bu aralıkta commit commit aransın. Performans sabit bir referansa göre de izlensin.'
+    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %35–38, fabrika hücresi %30–36 yavaş (main c4e2366c). İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
     alan: Performans
     oncelik: P1
     durum: kismen
-    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. Kalan: 0.8.0 ile yeniden karşılaştırma ve sabit bir referansa göre izleme.'
+    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Kalan: 0.12''nin eklemelerini profille ölçmek ve sabit bir referansa göre izleme.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b4-uzun-ad
     baslik: 'Uzun bir ad API''yi kilitlemesin'
@@ -7174,18 +7174,39 @@ asamalar:
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b18-kilavuz-goruntu
     baslik: 'Kılavuz görüntüleri bugünkü arayüzle'
-    ayrinti: '81 görüntünün 70''i 5 Aralık''taki arayüz değişikliğinden önce çekilmiş, 36''sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. doc_images.py her sürümden önce koşulsun; eski kalan görüntü uyarı versin.'
+    ayrinti: '81 görüntünün 70''i 5 Aralık''taki arayüz değişikliğinden önce çekilmiş, 36''sı Giriş, Devre, PCB, Montaj ve Dünya sayfalarında. doc_images.py her sürümden önce koşulsun; eski kalan görüntü uyarı versin. İki küçük kalıntı da temizlensin: PLC kütüphanesindeki sabit yönerge ve Devre''de F1 diyen kısayol ipucu (F1 kılavuzu açıyor).'
     alan: Belgeler
     oncelik: P2
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b19-yogunluk
-    baslik: 'Araçlar seçime göre, alt sekmeler gruplu'
-    ayrinti: 'PCB''de 39, Devre''de 30, Dünya''da 37 simge düğmesi var (0.8.0''da 43, 30, 20); Devre''nin altında 10 sekme. Dünya''daki gibi (men-mini) Devre ve PCB''de de seçime bağlı araçlar yalnız seçim varken, seçimin yanında çıksın; alt sekmeler Ölçüm, Analiz ve Çalışma olarak toplansın.'
+    baslik: 'Araç çubukları ve alt sekmeler sadeleşsin'
+    ayrinti: 'Geniş pencerede görünen simge düğmesi: PCB 33 → 19, Devre 30 → 18, Dünya 23 → 19, Montaj 29 → 21, Parça 26 → 15. Hangi düğmenin nereye gideceği incelemenin 4. bölümünde; hiçbir iş kaybolmaz. Devre''nin 10 alt sekmesi Ölçüm, Analiz ve Çalışma olarak toplanır. Bir test sayıyı denetler.'
     alan: Arayüz
-    oncelik: P1
+    oncelik: P2
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
+  - id: sonsuz-taban
+    baslik: 'Sonsuz taban'
+    ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
+    baglanti: gelistirici/tasarim/sonsuz-taban.md
+  - id: zemin-gorunum
+    baslik: 'Zemin ufka kadar'
+    ayrinti: 'Karolar taban kadar bir dörtgende bitiyordu; zemin artık kameranın altından ufka kadar çizilir. Uzakta ince çizgiler söner, malzemenin tekrarı görünmez, merkezden 10 km uzakta resim aynıdır.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
+    baglanti: gelistirici/tasarim/sonsuz-taban.md
+  - id: kamera-takip
+    baslik: 'Takip kamerası'
+    ayrinti: 'Birlikte, arkasından ve yerinden izleyen üç biçim; sabit hızda gecikme yok, kare hızı davranışı değiştirmez, titreşim görüntüyü sarsmaz. Kayıtlı görünümler ve API''deki camera.add (turn) aynı takibi yapar.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
+    baglanti: gelistirici/tasarim/sonsuz-taban.md
 - id: s017
   surum: '0.17'
   ad: 'RP2040 yonga emülatörü'
