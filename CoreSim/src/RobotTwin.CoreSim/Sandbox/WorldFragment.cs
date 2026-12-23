@@ -150,13 +150,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 jointIds[src.Id] = j.Id;
                 j.ObjectA = ids[src.ObjectA];
                 if (!string.IsNullOrEmpty(src.ObjectB)) j.ObjectB = ids[src.ObjectB!];
-                if (j.AnchorX != 0 || j.AnchorY != 0 || j.AnchorZ != 0)
-                {
-                    j.AnchorX += offset.X;
-                    j.AnchorY += offset.Y;
-                    j.AnchorZ += offset.Z;
-                }
-
+                if (j.Anchor is { } an) j.Anchor = an + offset;
                 world.Joints.Add(j);
             }
 

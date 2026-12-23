@@ -90,8 +90,8 @@ one), `seed`, `realtime` (false = as fast as possible; everything is stamped wit
 All node parameters are listed in `config/bridge.yaml`.
 
 `ros2 run robotwin_bridge export_urdf --example car --out car.urdf` writes the URDF (also
-`python/examples/export_urdf.py`). Links are the simulator's simplified bodies (boxes, cylinders, spheres)
-with box inertias; fixed joints → `fixed`, hinges → `revolute`/`continuous`, sliders → `prismatic`, motor
+`python/examples/export_urdf.py`) and the parts' shapes as STL files in `meshes/` beside it; without `--out` the text
+is printed, its shapes boxes, cylinders and spheres. Masses, centres and inertias are the simulator's own; fixed joints → `fixed`, hinges → `revolute`/`continuous`, sliders → `prismatic`, motor
 shafts / servo horns → their own `continuous`/`revolute` joints.
 
 ### Without ROS: rosbridge-compatible WebSocket

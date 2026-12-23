@@ -37,8 +37,8 @@ namespace RobotTwin.CoreSim.Automation
                 "a accuracy align arena axes axis b background base board by c cable camera case category channel class code color column coupling def device " +
                 "distribution event example experiment_id expr face fastening field file file_name filter fit fix folder format formula fqbn frame geometry gps " +
                 "gravity_case group hex hole_material host id ignore imu inputs joint joints_topic key kind language layer lidar make material material_a material_b method " +
-                "mode model name net new_ref node object odom of op out output overlay palette param part part_material path pin plane plc point port pose_topic prefix " +
-                "rename preset project_data projection purpose quantity query queue_id ref reference resume robot rope run_id runtime schema_version search severity " +
+                "mode model name net new_ref node object odom of op out output overlay package palette param part part_material path pin plane plc point port pose_topic prefix " +
+                "rename preset project_data projection purpose quantity query queue_id ref reference resume robot root_link rope run_id runtime schema_version search severity " +
                 "shaft_material shape side source space stress_unit style subject target tcp template test text time_column title to_face topic type units url view " +
                 "with world world_data world_json zone",
             ["boolean"] =

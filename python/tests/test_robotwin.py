@@ -221,6 +221,30 @@ class ApiTests(unittest.TestCase):
         self.assertIn("O2_shaft", links)
         self.assertEqual(len(root.findall("joint")), len(links) - 1)   # a tree
 
+    def test_urdf_joints_stand_where_they_do(self):
+        # a door turned in the world, hung on its frame by its edge, 0 to 60 degrees; written both ways
+        self.sim.load(example="empty")
+        self.sim.edit([{"op": "add_body", "shape": "box", "name": "frame", "size": [0.02, 0.02, 0.2], "position": [0.3, 0.1, 0.1], "fixed": True},
+                       {"op": "add_body", "shape": "box", "name": "door", "size": [0.2, 0.02, 0.2], "position": [0.42, 0.1, 0.1], "rpy_deg": [0, 0, 180]},
+                       {"op": "join", "a": "door", "b": "frame", "kind": "hinge", "anchor": [0.315, 0.1, 0.2], "axis": [0, 0, 1]}])
+        described = self.sim.describe()
+        hinge = next(j for j in described["joints"] if j["kind"] == "hinge")
+        hinge["lower"], hinge["upper"] = 0.0, 60.0
+        door = hinge["child"]
+        for text, offset in ((world_to_urdf(described, root=hinge["parent"]), (0.015, 0.0)), (self.sim.export_urdf()["urdf"], (0.015, 0.0))):
+            root = ET.fromstring(text)
+            joint = next(j for j in root.findall("joint") if j.get("type") in ("revolute", "continuous"))
+            x, y, z = (float(v) for v in joint.find("origin").get("xyz").split())
+            self.assertAlmostEqual(x, offset[0], places=6)   # on the frame's edge, not at the door's middle
+            self.assertAlmostEqual(y, offset[1], places=6)
+            link = next(ln for ln in root.findall("link") if ln.get("name") == joint.find("child").get("link"))
+            shift = [float(v) for v in link.find("visual/origin").get("xyz").split()]
+            self.assertAlmostEqual(shift[0], -0.105, places=6)   # the door's middle from its hinge, in the door's own turned frame
+        limit = next(j for j in ET.fromstring(world_to_urdf(described, root=hinge["parent"])).findall("joint") if j.get("name") == hinge["id"]).find("limit")
+        self.assertAlmostEqual(float(limit.get("lower")), 0)
+        self.assertAlmostEqual(float(limit.get("upper")), 1.0472, places=4)
+        self.assertEqual(door, next(o["id"] for o in described["objects"] if o["name"] == "door"))
+
 
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
 class EnvTests(unittest.TestCase):

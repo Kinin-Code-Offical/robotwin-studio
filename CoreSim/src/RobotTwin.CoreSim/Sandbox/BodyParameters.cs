@@ -32,7 +32,7 @@ namespace RobotTwin.CoreSim.Sandbox
             "liquid", "liquid.empty", "liquid.flow", "liquid.flow.dir", "liquid.flow.max", "liquid.iterations", "liquid.spacing",
             "locked", "loop", "magnet", "nozzle", "nozzle.axis", "nozzle.exit", "open.at", "opening", "opening_w",
             "parachute", "parachute.cd", "parachute.deploy", "plate", "plugged", "points", "power", "pressure", "program",
-            "q0", "range", "rb.angdamping", "rb.com", "rb.damping", "rb.inertia", "rb.interp", "rb.kinematic", "rb.kinspin",
+            "q0", "range", "rb.angdamping", "rb.com", "rb.damping", "rb.inertia", "rb.inertia.products", "rb.interp", "rb.kinematic", "rb.kinspin",
             "rb.kinvel", "rb.lockpos", "rb.lockrot", "reflectance", "resistance", "rod", "running", "safety_restart",
             "screwed", "seed", "shell", "source", "speed", "ssid", "stopper", "stroke", "surface", "sweep", "symmetric",
             "tag", "target", "temperature", "tipchord", "transmittance", "trigger", "tube.bottom", "tube.wall", "unit",
@@ -127,7 +127,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[api-parametre] The keys read as three numbers, "x,y,z".</summary>
         public static IReadOnlyCollection<string> Vectors => VectorKeys;
 
-        private static readonly HashSet<string> VectorKeys = Set("cforce ctorque rb.com rb.inertia rb.kinspin rb.kinvel");
+        private static readonly HashSet<string> VectorKeys = Set("cforce ctorque rb.com rb.inertia rb.inertia.products rb.kinspin rb.kinvel");
 
         public static bool IsNumber(string key) => NumberKeys.Contains(key) || key.StartsWith("hole.", StringComparison.OrdinalIgnoreCase);
         public static bool IsFlag(string key) => FlagKeys.Contains(key);

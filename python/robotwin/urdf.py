@@ -1,5 +1,8 @@
 """URDF export of a RobotWin robot (for RViz / robot_state_publisher / MoveIt previews).
 
+:meth:`robotwin.RobotWinClient.export_urdf` has the program write it, with the true shapes, masses and inertias. This one needs
+no program, only a description taken at the start of the run.
+
 Built from ``world.describe``: every object of the robot's assembly becomes a link with box / cylinder /
 sphere collision geometry and a box inertia; fixed joints become ``fixed``, hinges ``revolute`` (or
 ``continuous`` without limits), sliders ``prismatic``; a servo horn / motor shaft becomes its own small
@@ -84,10 +87,12 @@ def _cyl_rpy(shape: str) -> Vec:
     return (0.0, 0.0, 0.0)
 
 
-def _link(name: str, g: Optional[dict], mass: float, colour: str = "0.7 0.7 0.72 1") -> str:
+def _link(name: str, g: Optional[dict], mass: float, colour: str = "0.7 0.7 0.72 1", shift: Vec = (0.0, 0.0, 0.0)) -> str:
+    """``shift``: where the body's own origin is in the link's frame."""
     if g is None:
         return f'  <link name={quoteattr(name)}/>\n'
     geo, c = _geometry(g)
+    c = tuple(c[i] + shift[i] for i in range(3))
     mn, mx = g["min"], g["max"]
     sx, sy, sz = (max(1e-4, mx[i] - mn[i]) for i in range(3))
     m = max(1e-4, mass)
@@ -144,8 +149,17 @@ def world_to_urdf(describe: dict, root: Optional[str] = None, robot_name: Option
                 order.append(other)
                 tree.append(other)
 
-    def pose(o):
+    def pose(oid: str):
+        o = objects[oid]
         return tuple(o.get("position", (0, 0, 0))), tuple(o.get("orientation", (0, 0, 0, 1)))
+
+    def frame(oid: str):
+        # A URDF joint turns about its child link's own origin: a link on a hinge has its frame at the hinge.
+        p, q = pose(oid)
+        j = parent_of[oid][1] if oid in parent_of else None
+        if j and j["kind"] == "hinge" and any(j.get("anchor") or ()):
+            p = tuple(j["anchor"])
+        return p, q
 
     def lname(oid: str) -> str:
         return root_link if (root_link and oid == root) else _name(oid)
@@ -156,7 +170,8 @@ def world_to_urdf(describe: dict, root: Optional[str] = None, robot_name: Option
     for oid in tree:
         o = objects[oid]
         g = o.get("geometry")
-        out.append(_link(lname(oid), g, (g or {}).get("mass", 0.01)))
+        shift = _relative(frame(oid), pose(oid))[0]
+        out.append(_link(lname(oid), g, (g or {}).get("mass", 0.01), shift=shift))
         port = (g or {}).get("port")
         if port:
             ln = _name(f"{oid}_{port['name']}")
@@ -166,30 +181,32 @@ def world_to_urdf(describe: dict, root: Optional[str] = None, robot_name: Option
             kind = "continuous" if o.get("part") == "dc-motor" else "revolute"
             limit = '' if kind == "continuous" else '<limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="6"/>'
             out.append(f'  <joint name="{joint_name(oid, port["name"])}" type="{kind}"><parent link="{lname(oid)}"/><child link="{ln}"/>'
-                       f'{_origin(tuple(port["pivot"]))}<axis xyz="{_f(ax[0])} {_f(ax[1])} {_f(ax[2])}"/>{limit}</joint>\n')
+                       f'{_origin(tuple(port["pivot"][i] + shift[i] for i in range(3)))}<axis xyz="{_f(ax[0])} {_f(ax[1])} {_f(ax[2])}"/>{limit}</joint>\n')
     for child in tree[1:]:
         parent, j = parent_of[child]
         parent_link = lname(parent)
         # A joint onto a port hangs the child on the rotor link.
         if j.get("parent_port") and j["parent"] == parent and parent in port_links:
             parent_link = port_links[parent]
-        xyz, q = _relative(pose(objects[parent]), pose(objects[child]))
+        xyz, q = _relative(frame(parent), frame(child))
         if parent_link != lname(parent):
-            pivot = tuple(objects[parent]["geometry"]["port"]["pivot"])
-            xyz = (xyz[0] - pivot[0], xyz[1] - pivot[1], xyz[2] - pivot[2])
+            pivot, shift = objects[parent]["geometry"]["port"]["pivot"], _relative(frame(parent), pose(parent))[0]
+            xyz = tuple(xyz[i] - pivot[i] - shift[i] for i in range(3))
         kind = {"fixed": "fixed", "hinge": "revolute", "slider": "prismatic"}.get(j["kind"], "fixed")
         extra = ""
         if kind != "fixed":
             ax = j.get("axis") or [0, 0, 1]
-            ax = _rot(_qconj(pose(objects[parent])[1]), tuple(ax))
+            ax = _rot(_qconj(frame(child)[1]), tuple(ax))   # in the joint's own frame, the child link's
+            if j["child"] != child:   # held from its other side: the same turn is the other way round
+                ax = tuple(-v for v in ax)
             lo, hi = j.get("lower"), j.get("upper")
             if kind == "revolute" and lo is None and hi is None:
                 kind = "continuous"
             elif kind == "revolute":
-                lo, hi = math.radians(lo or -180), math.radians(hi or 180)
+                lo, hi = math.radians(-180 if lo is None else lo), math.radians(180 if hi is None else hi)
             extra = f'<axis xyz="{_f(ax[0])} {_f(ax[1])} {_f(ax[2])}"/>'
             if kind in ("revolute", "prismatic"):
-                extra += f'<limit lower="{_f(lo or 0)}" upper="{_f(hi or 0)}" effort="10" velocity="5"/>'
+                extra += f'<limit lower="{_f(-1000 if lo is None else lo)}" upper="{_f(1000 if hi is None else hi)}" effort="10" velocity="5"/>'
         out.append(f'  <joint name={quoteattr(_name(j["id"]))} type="{kind}"><parent link="{parent_link}"/><child link="{lname(child)}"/>'
                    f'{_origin(xyz, _rpy(q))}{extra}</joint>\n')
     out.append("</robot>\n")

@@ -523,6 +523,7 @@ namespace RobotTwin.CoreSim.Automation
             AddToleranceMethods();   // [tolerans-analiz] assembly.fit, assembly.tolerance (Automation/ApiSession.Tolerance.cs)
             AddTopologyMethods();   // [topoloji] analysis.topology (Automation/ApiSession.Topology.cs)
             AddFmuExportMethods();   // [fmu-disa] world.export_fmu (Automation/ApiSession.Fmu.cs)
+            AddUrdfExportMethods();   // [urdf-yaz] world.export_urdf (Automation/ApiSession.Urdf.cs)
             AddRecordMethods();   // [ai-rl-paralel-kalan] render.record, render.record_stop (Automation/ApiSession.Record.cs)
             AddProvenanceMethods();
             AddDiagnoseMethods();   // [deney-teshis] experiment.diagnose (Automation/ApiSession.Diagnose.cs)   // [bilimsel-iz] analysis.provenance, experiment.replay (Automation/ApiSession.Provenance.cs)   // [sensor-zaman-esit] sensors.record (Automation/ApiSession.SensorRecord.cs)   // [kosul-durdur] sim.run_until (Automation/ApiSession.RunUntil.cs)

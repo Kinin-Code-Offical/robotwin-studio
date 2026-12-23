@@ -48,6 +48,33 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public const string RigidbodyInertiaKey = "rb.inertia";
 
+        /// <summary>
+        /// [urdf-kutle] The tensor's other three beside <see cref="RigidbodyInertiaKey"/>, "xy,xz,yz" (kg·m², the part's axes; the
+        /// tensor's own elements, −∫xy dm …): a part whose mass does not lie along its axes. Missing: none.
+        /// </summary>
+        public const string RigidbodyProductsKey = "rb.inertia.products";
+
+        /// <summary>[urdf-kutle] Gives a part this inertia about its centre of mass, along its own axes (kg·m²); one no body can have is not given.</summary>
+        public static void SetInertia(WorldObject o, Mat3 tensor)
+        {
+            var least = tensor.SymmetricEigen().Values;
+            if (!(Math.Min(least.X, Math.Min(least.Y, least.Z)) > 0)) return;
+            o.Parameters[RigidbodyInertiaKey] = VectorText(new Vec3(tensor.M00, tensor.M11, tensor.M22));
+            double largest = Math.Max(tensor.M00, Math.Max(tensor.M11, tensor.M22));
+            var products = new Vec3(tensor.M01, tensor.M02, tensor.M12);
+            if (Math.Max(Math.Abs(products.X), Math.Max(Math.Abs(products.Y), Math.Abs(products.Z))) > 1e-9 * largest) o.Parameters[RigidbodyProductsKey] = VectorText(products);
+            else o.Parameters.Remove(RigidbodyProductsKey);
+        }
+
+        /// <summary>[urdf-kutle] The inertia a part was given by hand, along its own axes: its principal moments and the turn of their axes; null without one a body can have.</summary>
+        private static (Vec3 Moments, Quat Axes)? GivenInertia(WorldObject o)
+        {
+            if (ParamText(o, RigidbodyInertiaKey) is not { } text || !TryVector(text, out var d) || !(d.X > 0 && d.Y > 0 && d.Z > 0)) return null;
+            if (ParamText(o, RigidbodyProductsKey) is not { } off || !TryVector(off, out var p) || p.LengthSquared == 0) return (d, Quat.Identity);
+            var (values, vectors) = Mat3.Symmetric(d.X, d.Y, d.Z, p.X, p.Y, p.Z).SymmetricEigen();
+            return values.X > 0 && values.Y > 0 && values.Z > 0 ? (values, vectors.ToQuat()) : ((Vec3, Quat)?)null;
+        }
+
         /// <summary>[rigidbody] Unity's Is Kinematic ("1"), with its velocity ("x,y,z", world, m/s) and spin ("x,y,z", world, °/s).</summary>
         public const string KinematicKey = "rb.kinematic";
 
@@ -61,7 +88,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Writes a vector as the parameter text ("x,y,z").</summary>
         public static string VectorText(Vec3 v) =>
-            string.Join(",", v.X.ToString("0.######", CultureInfo.InvariantCulture), v.Y.ToString("0.######", CultureInfo.InvariantCulture), v.Z.ToString("0.######", CultureInfo.InvariantCulture));
+            string.Join(",", v.X.ToString("G12", CultureInfo.InvariantCulture), v.Y.ToString("G12", CultureInfo.InvariantCulture), v.Z.ToString("G12", CultureInfo.InvariantCulture));   // six decimals gave a gram's inertia as 0
 
         private void BuildConstantForces()
         {

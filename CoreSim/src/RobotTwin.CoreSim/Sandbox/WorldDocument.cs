@@ -407,6 +407,22 @@ namespace RobotTwin.CoreSim.Sandbox
         public double AnchorY { get; set; }
         public double AnchorZ { get; set; }
 
+        /// <summary>
+        /// [eklem-baslangic] The point as one; null when none was given (three zeros in the file), and the joint then holds the
+        /// part by its centre of mass. The world's own origin is kept a picometre aside, so that it is told from none: a robot
+        /// put at 0, 0, 0 turned its base about its middle.
+        /// </summary>
+        [JsonIgnore]
+        public Mechanics.Vec3? Anchor
+        {
+            get => AnchorX == 0 && AnchorY == 0 && AnchorZ == 0 ? (Mechanics.Vec3?)null : new Mechanics.Vec3(AnchorX, AnchorY, AnchorZ);
+            set
+            {
+                var p = value ?? default;
+                (AnchorX, AnchorY, AnchorZ) = (p.X, p.Y, value != null && p.X == 0 && p.Y == 0 && p.Z == 0 ? 1e-12 : p.Z);
+            }
+        }
+
         /// <summary>Axis in world coordinates at the time the joint was made.</summary>
         public double AxisX { get; set; }
         public double AxisY { get; set; }
@@ -1010,12 +1026,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var j in Joints.Where(j => j.ObjectA == root.Id || MountedOn(root.Id).Any(m => m.Id == j.ObjectA)))
             {
-                // (0, 0, 0): no anchor of its own (the joint sits at its child's place, which moved): moved, it would become one
+                // without an anchor of its own the joint sits at its child's place, which moved: moved, it would become one
                 // left behind at the offset, and a ball caster would turn about a point beside it
-                if (j.AnchorX == 0 && j.AnchorY == 0 && j.AnchorZ == 0) continue;
-                j.AnchorX += dx;
-                j.AnchorY += dy;
-                j.AnchorZ += dz;
+                if (j.Anchor is { } an) j.Anchor = an + new Vec3(dx, dy, dz);
             }
         }
 
@@ -1046,14 +1059,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var j in Joints.Where(j => ids.Contains(j.ObjectA)))
             {
-                if (j.AnchorX != 0 || j.AnchorY != 0 || j.AnchorZ != 0)   // (0, 0, 0): no anchor of its own
-                {
-                    var an = pivot + rotation.Rotate(new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ) - pivot);
-                    j.AnchorX = an.X;
-                    j.AnchorY = an.Y;
-                    j.AnchorZ = an.Z;
-                }
-
+                if (j.Anchor is { } an) j.Anchor = pivot + rotation.Rotate(an - pivot);
                 var ax = rotation.Rotate(new Vec3(j.AxisX, j.AxisY, j.AxisZ));
                 j.AxisX = ax.X;
                 j.AxisY = ax.Y;

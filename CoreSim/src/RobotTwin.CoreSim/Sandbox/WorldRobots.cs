@@ -751,14 +751,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 j.Robot = robot.Id;
                 j.ObjectA = a;
                 j.ObjectB = b;
-                if (j.AnchorX != 0 || j.AnchorY != 0 || j.AnchorZ != 0)   // (0, 0, 0): no anchor of its own
-                {
-                    var an = q.Rotate(new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ)) + t;
-                    j.AnchorX = an.X;
-                    j.AnchorY = an.Y;
-                    j.AnchorZ = an.Z;
-                }
-
+                if (j.Anchor is { } an) j.Anchor = q.Rotate(an) + t;
                 var ax = q.Rotate(new Vec3(j.AxisX, j.AxisY, j.AxisZ));
                 j.AxisX = ax.X;
                 j.AxisY = ax.Y;

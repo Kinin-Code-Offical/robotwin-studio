@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private static readonly HashSet<string> Pure = new HashSet<string>(StringComparer.Ordinal)
         {
-            "hello", "ping", "methods", "shutdown", "api.schema", "world.load", "world.describe", "world.save", "world.export_geometry", "parts.list",
+            "hello", "ping", "methods", "shutdown", "api.schema", "world.load", "world.describe", "world.save", "world.export_geometry", "world.export_urdf", "parts.list",
             // [snapshot] an edit builds the world again from its start: the load a snapshot keeps holds it (made again, it doubled)
             "world.edit", "world.links", "project.map", "load.list", "breaks.list", "region.set",   // [mesh-bolge] region.set builds it again as world.edit does
             "sim.status", "sim.cancel", "sim.snapshot", "sim.restore", "sim.snapshots", "sim.forget", "events.codes",

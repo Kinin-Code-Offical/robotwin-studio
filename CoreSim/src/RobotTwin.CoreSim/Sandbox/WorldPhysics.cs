@@ -404,17 +404,18 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // [rigidbody] Unity's centre of mass and inertia set by hand ("rb.com": the part's frame, m; "rb.inertia": kg·m² about
-            // the part's axes through that centre): a battery low in a chassis, a counterweight, a part's measured values
+            // the part's axes through that centre, with "rb.inertia.products"): a battery low in a chassis, a counterweight, a
+            // part's measured values, a robot description's
             if (!IsShell(o) && ParamText(o, RigidbodyCentreKey) is { } comText && TryVector(comText, out var com))
             {
                 body.ShiftCentreOfMass(it.ShapeTurn.Conjugate.Rotate(com - it.Centre));
                 it.Centre = com;
             }
 
-            if (ParamText(o, RigidbodyInertiaKey) is { } inText && TryVector(inText, out var inertia) && inertia.X > 0 && inertia.Y > 0 && inertia.Z > 0)
+            if (GivenInertia(o) is { } given)
             {
-                body.Inertia = inertia;
-                body.PrincipalAxes = it.ShapeTurn.Conjugate;   // the part's axes in the body's frame
+                body.Inertia = given.Moments;
+                body.PrincipalAxes = it.ShapeTurn.Conjugate * given.Axes;   // the part's axes in the body's frame
             }
 
             var q = SaneTurn(o);

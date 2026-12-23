@@ -280,8 +280,10 @@ class SimBridge:
 
     def urdf(self) -> str:
         """URDF of the bridged robot with its root link named like the base frame."""
-        from .urdf import world_to_urdf
-        return world_to_urdf(self.describe, root=None if self.kind == "vehicle" else self.base, root_link=self.cfg.base_frame)
+        if self.kind == "vehicle":
+            from .urdf import vehicle_to_urdf
+            return vehicle_to_urdf(self.describe)
+        return self.sim.export_urdf(object=self.base, root_link=self.cfg.base_frame)["urdf"]
 
     def reset(self, seed: Optional[int] = None) -> None:
         self.sim.reset(seed=seed)

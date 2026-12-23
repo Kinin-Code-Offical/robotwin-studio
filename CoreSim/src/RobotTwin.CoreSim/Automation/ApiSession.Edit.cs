@@ -451,7 +451,7 @@ namespace RobotTwin.CoreSim.Automation
                         Id = doc.NextId("J"), Kind = jointKind, ObjectA = a.Id, ObjectB = b.Id,
                         Fastening = Sandbox.Fastening.All.FirstOrDefault(f => string.Equals(f.Id, fastening, StringComparison.OrdinalIgnoreCase))?.Id ?? string.Empty,
                         Name = J.Str(op, "name"),
-                        AnchorX = anchor?.X ?? 0, AnchorY = anchor?.Y ?? 0, AnchorZ = anchor?.Z ?? 0,
+                        Anchor = anchor,
                         AxisX = unit.X, AxisY = unit.Y, AxisZ = unit.Z,
                     };
                     if (jointKind != WorldJointKind.Fixed) doc.Joints.RemoveAll(j => j.ObjectA == a.Id && j.ObjectB == b.Id && j.Axial);   // one axis between the two

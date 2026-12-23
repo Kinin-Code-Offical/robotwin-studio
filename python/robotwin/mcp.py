@@ -508,6 +508,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("world_vessel", "world.vessel", "A liquid's closed vessel: its pressure, air, vapour and boiling point", True),
     ("world_save", "world.save", "Save the world", False),
     ("world_export_fmu", "world.export_fmu", "Export the world as an FMI 2.0 co-simulation FMU", False),
+    ("world_export_urdf", "world.export_urdf", "Export a robot of the world as a ROS robot description (URDF)", False),
     ("world_undo", "world.undo", "Undo a world edit", False),
     ("geometry_distance", "geometry.distance", "Distance between two objects", True),
     ("geometry_overlap", "geometry.overlap", "Objects that overlap", True),

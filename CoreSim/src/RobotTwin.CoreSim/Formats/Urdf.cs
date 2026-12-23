@@ -66,6 +66,9 @@ namespace RobotTwin.CoreSim.Formats
         public double Mass { get; set; }
 
         public UrdfPose InertialOrigin { get; set; } = UrdfPose.Identity;
+
+        /// <summary>[urdf-kutle] The inertia tensor about the centre of mass, in <see cref="InertialOrigin"/>'s axes (kg·m²); null when the description gives none.</summary>
+        public Mat3? Inertia { get; set; }
         public List<UrdfShape> Visuals { get; } = new List<UrdfShape>();
         public List<UrdfShape> Collisions { get; } = new List<UrdfShape>();
 
@@ -124,6 +127,9 @@ namespace RobotTwin.CoreSim.Formats
         /// </summary>
         public Dictionary<string, string> Actuated { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        /// <summary>[urdf-yaz] Whether the description says at all which joints are driven: one that says so and names none has no motor.</summary>
+        public bool NamesActuators { get; set; }
+
         /// <summary>[ros] The sensors its <c>&lt;gazebo&gt;</c> elements declare (laser scanners, IMUs).</summary>
         public List<UrdfSensor> Sensors { get; } = new List<UrdfSensor>();
 
@@ -178,6 +184,7 @@ namespace RobotTwin.CoreSim.Formats
                         break;
                     case "transmission":
                     case "ros2_control":
+                        robot.NamesActuators = true;
                         ReadActuators(e, robot.Actuated);
                         break;
                     case "gazebo":
@@ -212,6 +219,9 @@ namespace RobotTwin.CoreSim.Formats
             {
                 link.Mass = Num(Child(inertial, "mass")?.Attribute("value"), 0);
                 link.InertialOrigin = Pose(Child(inertial, "origin"));
+                if (Child(inertial, "inertia") is { } i)
+                    link.Inertia = Mat3.Symmetric(Num(i.Attribute("ixx"), 0), Num(i.Attribute("iyy"), 0), Num(i.Attribute("izz"), 0),
+                        Num(i.Attribute("ixy"), 0), Num(i.Attribute("ixz"), 0), Num(i.Attribute("iyz"), 0));
             }
 
             foreach (var v in e.Elements().Where(x => x.Name.LocalName == "visual"))

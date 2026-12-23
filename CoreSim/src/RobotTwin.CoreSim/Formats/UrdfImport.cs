@@ -132,6 +132,7 @@ namespace RobotTwin.CoreSim.Formats
             var objectOf = new Dictionary<string, WorldObject>(StringComparer.Ordinal);
             var partFrame = new Dictionary<string, Transform3>(StringComparer.Ordinal);   // each part's own frame (its pose point)
             var meshCache = new Dictionary<string, MeshModel?>(StringComparer.OrdinalIgnoreCase);
+            var meshOf = new Dictionary<string, MeshModel>(StringComparer.Ordinal);
             foreach (var link in robot.Links)
             {
                 if (!frame.TryGetValue(link.Name, out var t)) continue;
@@ -144,7 +145,7 @@ namespace RobotTwin.CoreSim.Formats
                     // A frame a moving joint carries but with nothing to see (a wrist between two axes): a small ball.
                     o = world.AddBody("sphere", 0.01, 0.01, 0.01, Pose(t), options.Material);
                     partFrame[link.Name] = t;
-                    o.MassKg = link.Mass > 0 ? link.Mass : 0.01;
+                    o.MassKg = 0.01;
                     o.ModelOrigin = new[] { 0.0, 0.0, 0.0 };
                 }
                 else
@@ -153,9 +154,9 @@ namespace RobotTwin.CoreSim.Formats
                     // the mesh stays where the link's frame puts it.
                     var b = mesh.Bounds;
                     var rest = new Vec3((b.Min.X + b.Max.X) / 2, (b.Min.Y + b.Max.Y) / 2, b.Min.Z);
+                    meshOf[link.Name] = mesh.Clone();
                     o = world.AddModel(mesh, link.Name, Pose(new Transform3(t.Apply(rest), t.Q)), options.Material);
                     partFrame[link.Name] = new Transform3(t.Apply(rest), t.Q);
-                    if (link.Mass > 0) o.MassKg = link.Mass;
                     if (color != null) o.Color = color;
                     o.ModelOrigin = new[] { -rest.X, -rest.Y, -rest.Z };   // [ros] the link's frame in the part's
                 }
@@ -169,6 +170,8 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             if (fixedBase && objectOf.TryGetValue(root.Name, out var baseObject)) baseObject.IsStatic = true;
+
+            Weigh(robot, frame, objectOf, partFrame, meshOf, result.Notes);
 
             // Joints, parent first; a link folded into its parent (no part of its own) passes the parent on.
             string? PartOf(string link)
@@ -223,19 +226,19 @@ namespace RobotTwin.CoreSim.Formats
                     Name = j.Name,   // [ros] ROS knows it by this name (joint_states, joint_command)
                     ObjectA = child.Id,
                     ObjectB = parent?.Id,
-                    AnchorX = jf.P.X, AnchorY = jf.P.Y, AnchorZ = jf.P.Z,
+                    Anchor = jf.P,
                     AxisX = axis.X, AxisY = axis.Y, AxisZ = axis.Z
                 };
                 // A description that names its actuators (ros2_control, transmissions) drives only those, the way they are
                 // commanded; the rest turn freely (a caster's swivel and wheel). One that names none drives every moving joint.
-                bool actuated = robot.Actuated.Count == 0 || robot.Actuated.ContainsKey(j.Name);
+                bool actuated = !robot.NamesActuators || robot.Actuated.ContainsKey(j.Name);
                 robot.Actuated.TryGetValue(j.Name, out string? mode);
                 switch (j.Type)
                 {
                     case "revolute":
                     case "continuous":
                         w.Kind = WorldJointKind.Hinge;
-                        if (j.Type == "revolute" && j.Lower.HasValue && j.Upper.HasValue && j.Upper > j.Lower)
+                        if (j.Type == "revolute" && j.Lower.HasValue && j.Upper.HasValue && j.Upper >= j.Lower)   // equal: held there
                         {
                             w.Lower = j.Lower.Value * 180 / Math.PI;
                             w.Upper = j.Upper.Value * 180 / Math.PI;
@@ -250,7 +253,7 @@ namespace RobotTwin.CoreSim.Formats
                         break;
                     case "prismatic":
                         w.Kind = WorldJointKind.Slider;
-                        if (j.Lower.HasValue && j.Upper.HasValue && j.Upper > j.Lower)
+                        if (j.Lower.HasValue && j.Upper.HasValue && j.Upper >= j.Lower)
                         {
                             w.Lower = j.Lower.Value;
                             w.Upper = j.Upper.Value;
@@ -268,6 +271,7 @@ namespace RobotTwin.CoreSim.Formats
                 }
 
                 if (j.Friction > 0 && w.Kind != WorldJointKind.Fixed) w.Friction = j.Friction;
+                if (j.Damping > 0 && w.Kind != WorldJointKind.Fixed) w.SpringDamping = j.Damping;   // [urdf-kutle] N·m·s/rad or N·s/m, as URDF has it
                 world.Joints.Add(w);
                 result.Joints.Add(w);
             }
@@ -319,6 +323,81 @@ namespace RobotTwin.CoreSim.Formats
             if (!(options.SelfCollide ?? robot.SelfCollide) && result.Objects.Count > 1)
                 result.Objects[0].Parameters[WorldPhysics.AssemblyCollisionKey] = "off";
             return result;
+        }
+
+        /// <summary>
+        /// [urdf-kutle] Each part's mass, centre of mass and inertia as the description gives them: its own link's and those of
+        /// the links with nothing to see that are fixed to it (a battery, a frame that carries the whole chassis' inertia). A
+        /// part none of them gives a mass keeps its material's.
+        /// </summary>
+        private static void Weigh(UrdfRobot robot, Dictionary<string, Transform3> frame, Dictionary<string, WorldObject> objectOf,
+            Dictionary<string, Transform3> partFrame, Dictionary<string, MeshModel> meshOf, List<string> notes)
+        {
+            var above = robot.Joints.GroupBy(j => j.Child, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var below = robot.Joints.Where(j => j.Type == "fixed").GroupBy(j => j.Parent, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+            // The part a link's mass moves with: its own, the one it is fixed to, or (a root with nothing to see) the one fixed to it.
+            string? CarrierOf(string link)
+            {
+                string at = link;
+                for (int guard = 0; guard < 1000; guard++)
+                {
+                    if (objectOf.ContainsKey(at)) return at;
+                    if (!above.TryGetValue(at, out var up) || up.Type != "fixed") break;
+                    at = up.Parent;
+                }
+
+                var queue = new Queue<string>(new[] { at });
+                for (int guard = 0; queue.Count > 0 && guard < 1000; guard++)
+                {
+                    string next = queue.Dequeue();
+                    if (objectOf.ContainsKey(next)) return next;
+                    if (below.TryGetValue(next, out var fixedTo)) foreach (var j in fixedTo) queue.Enqueue(j.Child);
+                }
+
+                return null;
+            }
+
+            foreach (var group in robot.Links.Where(l => l.Mass > 0 && frame.ContainsKey(l.Name)).GroupBy(l => CarrierOf(l.Name) ?? string.Empty))
+            {
+                if (group.Key.Length == 0)
+                {
+                    foreach (var l in group.Where(l => !string.Equals(l.Name, "world", StringComparison.OrdinalIgnoreCase)))
+                        notes.Add($"'{l.Name}' bağlantısının kütlesi ({l.Mass:0.###} kg) bir parçaya bağlı değil; alınmadı.");
+                    continue;
+                }
+
+                var o = objectOf[group.Key];
+                var part = partFrame[group.Key];
+                var shares = new List<MassProperties>();
+                foreach (var l in group)
+                {
+                    var at = part.Inverse() * frame[l.Name] * l.InertialOrigin.ToTransform();
+                    if (l.Inertia is { } own && own.SymmetricEigen().Values is var v && Math.Min(v.X, Math.Min(v.Y, v.Z)) > 0)
+                    {
+                        shares.Add(MassProperties.FromTensor(l.Mass, at.P, own.Rotated(at.Q)));
+                        continue;
+                    }
+
+                    // No tensor a body could have: its shape's, with the mass it was given (about the centre the description names).
+                    if (l.Inertia != null) notes.Add($"'{l.Name}': tanımdaki eylemsizlik bir cismin olamaz; biçiminden hesaplandı.");
+                    var shape = meshOf.TryGetValue(l.Name, out var mesh) ? MassProperties.FromMeshWithMass(mesh, l.Mass).Inertia : Mat3.Zero;
+                    shares.Add(MassProperties.FromTensor(l.Mass, at.P, shape.Rotated((part.Inverse() * frame[l.Name]).Q)));
+                }
+
+                double mass = shares.Sum(s => s.Mass);
+                var centre = shares.Aggregate(Vec3.Zero, (sum, s) => sum + s.CenterOfMass * (s.Mass / mass));
+                var tensor = Mat3.Zero;
+                foreach (var s in shares)
+                {
+                    var r = s.CenterOfMass - centre;
+                    tensor += s.Inertia + (Mat3.Identity * r.LengthSquared - Mat3.Outer(r, r)) * s.Mass;
+                }
+
+                o.MassKg = mass;
+                o.Parameters[WorldPhysics.RigidbodyCentreKey] = WorldPhysics.VectorText(centre);
+                WorldPhysics.SetInertia(o, tensor);
+            }
         }
 
         private static WorldPose Pose(Transform3 t)

@@ -31,7 +31,7 @@ namespace RobotTwin.CoreSim.Automation
                 var I = new double[3, 3];
                 foreach (var b in bodies)
                 {
-                    var q = b.Orientation;
+                    var q = b.Orientation * b.PrincipalAxes;   // the moments are about these, not the part's own axes
                     Vec3[] axes = { q.Rotate(Vec3.UnitX), q.Rotate(Vec3.UnitY), q.Rotate(Vec3.UnitZ) };
                     double[] principal = { b.Inertia.X, b.Inertia.Y, b.Inertia.Z };
                     var d = b.Position - com;

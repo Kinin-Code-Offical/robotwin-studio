@@ -452,6 +452,14 @@ class RobotWinClient:
         """The render's reports of the last analysis (motion, joints, contacts, fatigue, spectrum, energy, power; all without kinds)."""
         return self.call("analysis.report", **({"kinds": list(kinds)} if kinds else {}))
 
+    def export_urdf(self, path: Optional[str] = None, object: Optional[str] = None, name: Optional[str] = None,
+                    root_link: Optional[str] = None, package: Optional[str] = None) -> dict:
+        """Writes a robot of the world as a ROS robot description: the parts joined to ``object`` (without it, to what stands
+        on the ground) with their shapes, masses, inertias and joints. With a ``path`` the .urdf and its meshes/ are written
+        (named in the ROS ``package`` when given); without one the text comes back under ``urdf``, its shapes simplified."""
+        given = {"path": path, "object": object, "name": name, "root_link": root_link, "package": package}
+        return self.call("world.export_urdf", **{k: v for k, v in given.items() if v is not None})
+
     def export(self, path: str, language: str = "en", video: Any = None, experiment: bool = True) -> dict:
         """Writes the last analysis as an HTML page (charts, reports, events) or, for a .json path, as JSON for CI.
 
