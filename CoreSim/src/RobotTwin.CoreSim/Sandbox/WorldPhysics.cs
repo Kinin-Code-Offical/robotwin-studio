@@ -132,7 +132,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3 SonarOrigin;
             public Vec3 SonarAxis;
             public double SonarRange = double.NaN;
-            public Vec3 SonarHit;
+            public Vec3 SonarHit, SonarWay;
+            public LooseSurfaces? SonarLoose;
+            public int SonarTurn;
         }
 
         private readonly Dictionary<string, Item> _items = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
@@ -859,62 +861,6 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[perf] Wall-clock seconds the mechanics spent in each of its parts since the world was built.</summary>
         public PhysicsTimes Times { get; } = new PhysicsTimes();
-
-        private long _sonarTick;
-
-        /// <summary>
-        /// Ultrasonic sensors measure the distance to whatever their beam meets in the world
-        /// (other objects, obstacles, the floor when tilted); their own assembly is ignored.
-        /// </summary>
-        private void Ranging()
-        {
-            foreach (var it in _items.Values)
-            {
-                if (it.Sonar == null) continue;
-                var pose = PoseOf(it.Object.Id);
-                if (pose == null) continue;
-                var (pos, q) = pose.Value;
-                var origin = pos + q.Rotate(it.SonarOrigin);
-                var dir = q.Rotate(it.SonarAxis);
-                var own = it.Body;
-                var rotor = it.Rotor;
-                double max = it.Sonar.MaxRange + 0.5;
-                if (Scene.Raycast(origin, dir, max, out var hit, b => b != own && b != rotor && !SameAssembly(own, b)))
-                {
-                    it.SonarRange = hit.Distance;
-                    it.SonarHit = hit.Point;
-                }
-                else
-                {
-                    it.SonarRange = double.PositiveInfinity;
-                    it.SonarHit = origin + dir * max;
-                }
-
-                it.Sonar.Distance = Math.Min(it.SonarRange, max);
-                it.Sonar.AirTemperatureC = Sdk?.TemperatureC ?? _ambient;   // [air] the world's air
-            }
-        }
-
-        private bool SameAssembly(SceneBody a, SceneBody b)
-        {
-            if (a.PieceOf != 0 && a.PieceOf == b.PieceOf) return true;
-            foreach (var (x, y) in Scene.NoCollide)
-            {
-                if ((x == a && y == b) || (x == b && y == a)) return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>Beam of an object's ultrasonic sensor: start, end (hit or max range) and the measured distance.</summary>
-        public (Vec3 From, Vec3 To, double Range)? SonarBeam(string objectId)
-        {
-            if (!_items.TryGetValue(objectId, out var it) || it.Sonar == null || double.IsNaN(it.SonarRange)) return null;
-            var pose = PoseOf(objectId);
-            if (pose == null) return null;
-            var (pos, q) = pose.Value;
-            return (pos + q.Rotate(it.SonarOrigin), it.SonarHit, it.SonarRange);
-        }
 
         private bool _motorsBegun;   // [rotor-satir] the motors' models have been set where their shafts are
 

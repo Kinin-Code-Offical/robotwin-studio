@@ -350,7 +350,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Thermal.Is(StateField.Heat | StateField.Circuit | Body | StateField.Liquid, StateField.Temperature | StateField.Phase, StateField.CircuitInput, EnergyPort.Thermal | EnergyPort.Electrical | EnergyPort.Light);
             Interactions.Is(StateField.Constraint | StateField.Circuit, StateField.Interaction);
             Links.Is(Body | StateField.Temperature | StateField.Interaction, StateField.None, StateField.Reading);
-            Ranging.Is(StateField.Pose, StateField.None, StateField.Reading);
+            Ranging.Is(StateField.Pose | StateField.Liquid | StateField.Cloth, StateField.None, StateField.Reading);
 
             // the ledger's sites each books under (Sandbox/WorldPhysics.Energy.cs and each step's own)
             Sources.Books("hücre", "pil yaşlanması", "besleme", "kablo");
