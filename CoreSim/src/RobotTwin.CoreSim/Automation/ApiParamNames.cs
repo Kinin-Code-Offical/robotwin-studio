@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Automation
             "surface_length_mm",   // [kirilma-mekanigi-2] part.crack
             "bottom", "elements", "height_mm", "panel", "top", "width_mm", "x_mm", "y_mm", "after_ply", "delamination", "mm", "push", "strength_mpa", "toughness_j_m2",   // [kompozit-2] part.laminate panel
             "currents", "thickness",   // [uretim-api] pcb.drc, pcb.edit
+            "new_name", "reversed",   // [kart-secimi] circuit.edit rename_board, harness
             "model",   // [hf-baglanti] world.couplings
             "brake", "buttons", "pairing", "power", "release",   // [api-kumanda] gamepad.set
             "command", "key",   // [api-ir] ir.send

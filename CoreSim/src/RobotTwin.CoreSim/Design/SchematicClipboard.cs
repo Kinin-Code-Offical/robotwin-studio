@@ -88,6 +88,7 @@ namespace RobotTwin.CoreSim.Design
             Rotation = p.Rotation,
             Mirror = p.Mirror,
             Group = p.Group,
+            BoardName = p.BoardName,   // [kart-secimi] a copy of the front panel's connector is the front panel's
             Parameters = new Dictionary<string, string>(p.Parameters, StringComparer.OrdinalIgnoreCase)
         };
 
@@ -146,8 +147,11 @@ namespace RobotTwin.CoreSim.Design
             var copy = Clone();
             copy.MoveAnchorTo(at);
             var result = new PasteResult();
+            var boards = MultiBoard.Names(doc);
             foreach (var p in copy.Parts)
             {
+                // into a project that has no such board, onto its main one; cut and put back, the board comes back with it
+                if (p.BoardName != null && !string.Equals(Source, doc.Title, StringComparison.Ordinal) && !boards.Contains(p.BoardName, StringComparer.OrdinalIgnoreCase)) p.BoardName = null;
                 if (library.Find(p.PartId) == null)
                 {
                     result.SkippedParts.Add(p.RefDes + " (" + p.PartId + ")");

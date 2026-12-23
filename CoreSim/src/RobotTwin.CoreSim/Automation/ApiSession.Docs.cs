@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddDocMethods()
         {
-            Add("doc.render", "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}", DocRender);
+            Add("doc.render", "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}", DocRender);
         }
 
         private static readonly uint[] ScopeColours = { 0xBC4C00, 0x0969DA, 0x1A7F37, 0x8250DF, 0xBF3989, 0x57606A };
@@ -139,7 +139,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "pcb":
                 {
                     if (format != "svg" && format != "pdf") Unsupported("svg or pdf");
-                    var board = DraftBoard();
+                    var board = DraftBoard(p);
                     var all = BoardPlot.Layers(board);
                     var names = J.StrList(p, "layers");
                     string side = J.Str(p, "side") ?? "top";
@@ -172,7 +172,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     // [belge-goruntu-kalan] the draft's board in 3D: laminate, mask, copper, holes, silkscreen and the parts' bodies
                     if (format != "png") Unsupported("png");
-                    var board = DraftBoard();
+                    var board = DraftBoard(p);
                     int bw = J.Int(p, "width") ?? 960, bh = J.Int(p, "height") ?? 640;
                     if (bw < 64 || bh < 64 || bw > 4096 || bh > 4096) throw ApiException.BadParam("width", "64 … 4096 × 64 … 4096");
                     string v = J.Str(p, "view") ?? "iso";

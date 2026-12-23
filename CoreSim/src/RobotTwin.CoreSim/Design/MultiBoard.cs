@@ -92,6 +92,56 @@ namespace RobotTwin.CoreSim.Design
             return extra.Document;
         }
 
+        /// <summary>[kart-secimi] A board's layout as it stands (null: the main one); null when it has none yet or there is no such board.</summary>
+        public static BoardDocument? Existing(Schematic s, string? name) => IsMain(s, name)
+            ? s.Board
+            : s.ExtraBoards.FirstOrDefault(b => string.Equals(b.Name, name!.Trim(), StringComparison.OrdinalIgnoreCase))?.Document;
+
+        /// <summary>
+        /// [kart-secimi] Another name for a board: its parts and its layout go with it. False when there is no board
+        /// <paramref name="from"/>, or another one is called <paramref name="to"/> already.
+        /// </summary>
+        public static bool Rename(Schematic s, string? from, string to)
+        {
+            to = to.Trim();
+            var names = Names(s);
+            string was = IsMain(s, from) ? MainName(s) : from!.Trim();
+            if (to.Length == 0 || !names.Contains(was, StringComparer.OrdinalIgnoreCase)) return false;
+            if (!string.Equals(was, to, StringComparison.OrdinalIgnoreCase) && names.Contains(to, StringComparer.OrdinalIgnoreCase)) return false;
+            bool main = IsMain(s, from);
+            foreach (var p in s.Parts)
+                if (!string.IsNullOrWhiteSpace(p.BoardName) && string.Equals(p.BoardName!.Trim(), was, StringComparison.OrdinalIgnoreCase)) p.BoardName = main ? null : to;
+            if (main)
+            {
+                s.MainBoardName = to;
+                return true;
+            }
+
+            foreach (var b in s.ExtraBoards.Where(b => string.Equals(b.Name, was, StringComparison.OrdinalIgnoreCase)))
+            {
+                b.Name = to;
+                if (b.Document != null) b.Document.Name = to;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// [kart-secimi] Takes a board out of the project: its layout goes, its parts are the main board's from then on (and are placed
+        /// there when it is next brought up to date), and a harness that joined it to the main board has nothing left to join. The main
+        /// board itself stays: false for it, and for a board there is none of.
+        /// </summary>
+        public static bool Remove(Schematic s, string? name)
+        {
+            if (IsMain(s, name) || !Names(s).Contains(name!.Trim(), StringComparer.OrdinalIgnoreCase)) return false;
+            var gone = s.Parts.Where(p => IsOn(s, p, name)).ToList();
+            foreach (var p in gone) p.BoardName = null;
+            s.ExtraBoards.RemoveAll(b => string.Equals(b.Name, name!.Trim(), StringComparison.OrdinalIgnoreCase));
+            s.Harnesses.RemoveAll(h => s.FindPart(h.A) is { } a && s.FindPart(h.B) is { } b && (gone.Contains(a) || gone.Contains(b)) &&
+                                       string.Equals(BoardOf(s, a), BoardOf(s, b), StringComparison.OrdinalIgnoreCase));
+            return true;
+        }
+
         /// <summary>A harness's wires: each pin of A with the pin of B it is joined to.</summary>
         public static List<(string PinA, string PinB)> Wires(BoardHarness h, PartDefinition a, PartDefinition b)
         {

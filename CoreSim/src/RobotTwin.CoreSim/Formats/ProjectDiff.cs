@@ -183,6 +183,8 @@ namespace RobotTwin.CoreSim.Formats
                 if (old.RefDes != p.RefDes) what.Add("renamed from " + old.RefDes);
                 if (old.PartId != p.PartId || old.PresetId != p.PresetId) what.Add((old.PresetId ?? old.PartId) + " → " + (p.PresetId ?? p.PartId));
                 what.AddRange(Params(old.Parameters, p.Parameters));
+                string boardWas = Design.MultiBoard.BoardOf(sa, old), boardIs = Design.MultiBoard.BoardOf(sb, p);   // [kart-secimi]
+                if (boardWas != boardIs && !(Design.MultiBoard.IsMain(sa, boardWas) && Design.MultiBoard.IsMain(sb, boardIs))) what.Add("board " + boardWas + " → " + boardIs);
                 if (!old.Position.Equals(p.Position) || old.Rotation != p.Rotation || old.Mirror != p.Mirror)
                     what.Add("moved (" + N(old.Position.X) + ", " + N(old.Position.Y) + ") → (" + N(p.Position.X) + ", " + N(p.Position.Y) + ")"
                              + (old.Rotation != p.Rotation ? ", turned " + old.Rotation + "° → " + p.Rotation + "°" : string.Empty));
@@ -225,6 +227,10 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             Entry("pcb", sa.Board, sb.Board);
+            // [kart-secimi] the other boards, each by its name, and what joins them
+            foreach (string name in sa.ExtraBoards.Concat(sb.ExtraBoards).Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase))
+                Entry("pcb " + name, Design.MultiBoard.Existing(sa, name), Design.MultiBoard.Existing(sb, name));
+            Entry("harnesses", sa.Harnesses.Count > 0 ? sa.Harnesses : null, sb.Harnesses.Count > 0 ? sb.Harnesses : null);
             Entry("assembly", sa.Assembly, sb.Assembly);
             Entry("library", a.Parts.Count > 0 ? a.Parts : null, b.Parts.Count > 0 ? b.Parts : null);
             Entry("settings", a.Settings, b.Settings);

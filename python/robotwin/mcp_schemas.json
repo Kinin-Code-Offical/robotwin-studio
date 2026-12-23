@@ -696,7 +696,7 @@
   }
  },
  "circuit.netlist": {
-  "help": "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}",
+  "help": "→ {title, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -933,10 +933,14 @@
   }
  },
  "doc.render": {
-  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}",
+  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "board": {
+     "description": "board? (pcb, pcb3d: one of the draft's boards)",
+     "type": "string"
+    },
     "channels": {
      "description": "channels?[] (scope: the last analysis's)",
      "type": "array"
@@ -1981,10 +1985,14 @@
   }
  },
  "pcb.drc": {
-  "help": "{currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too",
+  "help": "{board?, currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
     "currents": {
      "description": "currents?: {<net>: A}",
      "type": "object"
@@ -1994,10 +2002,14 @@
   }
  },
  "pcb.gerber": {
-  "help": "{path} → {path, files[]} — writes the Gerber, drill and placement files as a .zip",
+  "help": "{path, board?} → {path, files[]} — writes the Gerber, drill and placement files as a .zip",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
     "path": {
      "description": "path",
      "type": "string"
@@ -2010,10 +2022,14 @@
   }
  },
  "pcb.layout": {
-  "help": "{width? mm, height? mm, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts",
+  "help": "{board?, width? mm, height? mm, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts; board: one of the draft's boards, the main one when it is left out",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
     "height": {
      "description": "height? mm",
      "type": "number"
@@ -2036,10 +2052,15 @@
   }
  },
  "pcb.readiness": {
-  "help": "→ {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list",
+  "help": "{board?} → {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list",
   "params": {
    "additionalProperties": false,
-   "properties": {},
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    }
+   },
    "type": "object"
   }
  },

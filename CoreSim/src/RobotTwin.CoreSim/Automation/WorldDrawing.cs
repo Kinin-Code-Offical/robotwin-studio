@@ -280,7 +280,7 @@ namespace RobotTwin.CoreSim.Automation
             double mass = o.MassKg ?? geometry.GeometryOf(o).MassKg;
             Frame(plot, o.Name, new[]
             {
-                ("Material", o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? o.Material : "-"),
+                ("Material", o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? CatalogueEnglish.Of(o.Material) : "-"),   // [cizim-malzeme] the sheet is in English
                 ("Mass", N(Math.Round(mass * 1000, 2)) + " g"),
                 ("Scale", ScaleText(scale)),
                 ("Units", "mm"),
@@ -355,7 +355,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 double ry = ty + rowH * it.Item;
                 plot.Line(tx, ry, tx + tableW, ry, "bom");
-                string[] cells = { it.Item.ToString(CultureInfo.InvariantCulture), it.Name, it.Quantity.ToString(CultureInfo.InvariantCulture), it.Material, N(Math.Round(it.MassKg * 1000, 1)) };
+                string[] cells = { it.Item.ToString(CultureInfo.InvariantCulture), it.Name, it.Quantity.ToString(CultureInfo.InvariantCulture), CatalogueEnglish.Of(it.Material), N(Math.Round(it.MassKg * 1000, 1)) };
                 for (int c = 0; c < cells.Length; c++) plot.Text(tx + cols[c] + 4, ry + 11, cells[c], 8, "start", "bom-cell");
             }
 

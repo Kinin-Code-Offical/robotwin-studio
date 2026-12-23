@@ -168,19 +168,24 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>
         /// Carries designator changes into everything that refers to parts by name: the PCB
-        /// components and the mechanical assembly mounts. Swaps (R1 ↔ R2) are handled.
+        /// components of every board, the harnesses' ends and the mechanical assembly mounts. Swaps (R1 ↔ R2) are handled; of two
+        /// parts that had one designator, what refers to it stays with the one that keeps it.
         /// </summary>
         public static void ApplyToLinkedData(Schematic doc, IReadOnlyCollection<RefDesChange> changes)
         {
             if (changes.Count == 0) return;
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var c in changes) map[c.OldRefDes] = c.NewRefDes;
+            var changed = new HashSet<SchematicPart>(changes.Select(c => c.Part));
+            var kept = new HashSet<string>(doc.Parts.Where(p => !changed.Contains(p)).Select(p => p.RefDes), StringComparer.OrdinalIgnoreCase);
+            foreach (var c in changes)
+                if (!kept.Contains(c.OldRefDes)) map[c.OldRefDes] = c.NewRefDes;
             string Map(string r) => map.TryGetValue(r, out var n) ? n : r;
 
-            if (doc.Board != null)
-            {
-                foreach (var comp in doc.Board.Components) comp.RefDes = Map(comp.RefDes);
-            }
+            // [kart-secimi] every board, and the harnesses between them: a renamed connector's harness lost its end
+            foreach (var board in doc.ExtraBoards.Select(b => b.Document).Prepend(doc.Board))
+                if (board != null)
+                    foreach (var comp in board.Components) comp.RefDes = Map(comp.RefDes);
+            foreach (var h in doc.Harnesses) (h.A, h.B) = (Map(h.A), Map(h.B));
 
             if (doc.Assembly != null)
             {

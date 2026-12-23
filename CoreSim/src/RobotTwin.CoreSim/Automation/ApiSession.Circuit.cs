@@ -57,8 +57,8 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware, …}], dry_run?} → {results[], parts, nets, …} — all or nothing", CircuitEdit);
-            Add("circuit.netlist", "→ {title, parts[{ref, part, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[]}", p => DraftJson(Draft));
+            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware|harness|remove_harness|rename_board|remove_board, …}], dry_run?} → {results[], parts, nets, …} — all or nothing", CircuitEdit);
+            Add("circuit.netlist", "→ {title, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}", p => DraftJson(Draft));
             // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
             Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>
             {
@@ -230,6 +230,7 @@ namespace RobotTwin.CoreSim.Automation
                     var part = new SchematicPart { Uid = Schematic.NewPartUid(), PartId = def.Id, PresetId = preset?.Id, Rotation = RotationOf(op, 0) };
                     part.RefDes = J.Str(op, "ref") is { } wanted ? FreeRef(doc, wanted, null) : NextRef(doc, def.RefPrefix);
                     SetParams(part, op);
+                    SetBoard(doc, part, op);
                     part.Position = J.Has(op, "x") || J.Has(op, "y") ? PlaceAt(op, new GridPoint(0, 0)) : FreeSpot(doc, part, def);
                     CheckClear(doc, part, def);
                     doc.Parts.Add(part);
@@ -244,10 +245,12 @@ namespace RobotTwin.CoreSim.Automation
                     {
                         string old = part.RefDes;
                         part.RefDes = FreeRef(doc, renamed, part);
+                        if (old != part.RefDes) Annotator.ApplyToLinkedData(doc, new[] { new RefDesChange(part, old, part.RefDes) });
                         foreach (var f in pkg.Firmware.Where(f => string.Equals(f.BoardRefDes, old, StringComparison.OrdinalIgnoreCase))) f.BoardRefDes = part.RefDes;
                     }
 
                     SetParams(part, op);
+                    SetBoard(doc, part, op);
                     if (J.Has(op, "x") || J.Has(op, "y") || J.Has(op, "rotation"))
                     {
                         // the labels at its pins go with it, so it stays on its nets
@@ -301,9 +304,82 @@ namespace RobotTwin.CoreSim.Automation
                 case "firmware":
                     return SetFirmware(pkg, op);
 
+                case "harness":
+                {
+                    // [kart-secimi] a cable between two connectors, pin for pin; the one there is between the same two (or of that name) is changed
+                    string a = Connector(doc, op, "a"), b = Connector(doc, op, "b");
+                    if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) throw ApiException.BadParam("b", "another connector than a");
+                    string? name = J.Str(op, "name")?.Trim();
+                    var h = doc.Harnesses.FirstOrDefault(x => !string.IsNullOrEmpty(name) ? string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)
+                        : string.Equals(x.A, a, StringComparison.OrdinalIgnoreCase) && string.Equals(x.B, b, StringComparison.OrdinalIgnoreCase));
+                    if (h == null)
+                    {
+                        int n = 1;
+                        while (doc.Harnesses.Any(x => string.Equals(x.Name, "W" + n.ToString(CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase))) n++;
+                        doc.Harnesses.Add(h = new BoardHarness { Name = string.IsNullOrEmpty(name) ? "W" + n.ToString(CultureInfo.InvariantCulture) : name! });
+                    }
+
+                    (h.A, h.B) = (a, b);
+                    h.Reversed = J.Bool(op, "reversed", h.Reversed);
+                    if (J.Num(op, "length_mm", 1, 100000) is { } length) h.LengthMm = length;
+                    if (J.Int(op, "awg") is { } awg) h.Awg = awg >= 0 && awg <= 40 ? awg : throw ApiException.BadParam("awg", "0 … 40");
+                    return h.Name;
+                }
+
+                case "remove_harness":
+                {
+                    string name = J.ReqStr(op, "name").Trim();
+                    if (doc.Harnesses.RemoveAll(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)) == 0)
+                        throw ApiException.Missing("harness", name, doc.Harnesses.Select(x => x.Name));
+                    return name;
+                }
+
+                case "rename_board":
+                {
+                    string from = KnownBoard(doc, J.ReqStr(op, "name")), to = BoardNameOf(op, "new_name");
+                    if (!MultiBoard.Rename(doc, from, to)) throw ApiException.BadParam("new_name", "'" + to + "' is another board's name");
+                    return to;
+                }
+
+                case "remove_board":
+                {
+                    string name = KnownBoard(doc, J.ReqStr(op, "name"));
+                    if (!MultiBoard.Remove(doc, name)) throw ApiException.BadParam("name", "'" + name + "' is the main board: it stays");
+                    return name;
+                }
+
                 default:
-                    throw ApiException.BadParam("op", "one of add_part | set | remove | connect | net | disconnect | firmware");
+                    throw ApiException.BadParam("op", "one of " + string.Join(" | ", CircuitFields.Keys));
             }
+        }
+
+        // ------------------------------------------------------------------ boards ([kart-secimi], Design/MultiBoard.cs)
+
+        /// <summary>One of the draft's boards by its name, as it is written there.</summary>
+        private static string KnownBoard(Schematic doc, string name)
+        {
+            var names = MultiBoard.Names(doc);
+            return names.FirstOrDefault(n => string.Equals(n, name.Trim(), StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("board", name, names);
+        }
+
+        private static string BoardNameOf(JsonObject op, string param)
+        {
+            string name = J.ReqStr(op, param).Trim();
+            return name.Length is > 0 and <= 60 ? name : throw ApiException.BadParam(param, "a name of 1 … 60 characters");
+        }
+
+        /// <summary>The board a part is put on: a board there is or a new one; the main one's name, or null, puts it back there.</summary>
+        private static void SetBoard(Schematic doc, SchematicPart part, JsonObject op)
+        {
+            if (!op.ContainsKey("board")) return;
+            string? name = op["board"] == null ? null : BoardNameOf(op, "board");
+            part.BoardName = MultiBoard.IsMain(doc, name) ? null : MultiBoard.Names(doc).FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) ?? name;
+        }
+
+        private string Connector(Schematic doc, JsonObject op, string param)
+        {
+            var part = PartOf(doc, J.ReqStr(op, param));
+            return _host.Library.Find(part.PartId)?.Symbol == SymbolKind.Connector ? part.RefDes : throw ApiException.BadParam(param, "'" + part.RefDes + "' is not a connector");
         }
 
         // ------------------------------------------------------------------ parts
@@ -375,13 +451,17 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-fields] The fields each circuit edit reads; any other is refused (a typo was quietly left out).</summary>
         private static readonly Dictionary<string, string[]> CircuitFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["add_part"] = new[] { "op", "part", "ref", "x", "y", "rotation", "params" },
-            ["set"] = new[] { "op", "ref", "new_ref", "x", "y", "rotation", "params" },
+            ["add_part"] = new[] { "op", "part", "ref", "x", "y", "rotation", "params", "board" },
+            ["set"] = new[] { "op", "ref", "new_ref", "x", "y", "rotation", "params", "board" },
             ["remove"] = new[] { "op", "ref" },
             ["connect"] = new[] { "op", "a", "b", "net" },
             ["net"] = new[] { "op", "pins", "pin", "name" },
             ["disconnect"] = new[] { "op", "pin" },
             ["firmware"] = new[] { "op", "board", "hex", "source", "file_name", "path" },
+            ["harness"] = new[] { "op", "a", "b", "name", "reversed", "length_mm", "awg" },
+            ["remove_harness"] = new[] { "op", "name" },
+            ["rename_board"] = new[] { "op", "name", "new_name" },
+            ["remove_board"] = new[] { "op", "name" },
         };
 
         private static void SetParams(SchematicPart part, JsonObject op)
@@ -559,6 +639,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 var row = new JsonObject { ["ref"] = part.RefDes, ["part"] = part.PartId };
                 if (part.PresetId != null) row["preset"] = part.PresetId;
+                row["board"] = MultiBoard.BoardOf(doc, part);
                 var prm = new JsonObject();
                 foreach (var kv in part.Parameters.OrderBy(x => x.Key, StringComparer.Ordinal)) prm[kv.Key] = kv.Value;
                 row["params"] = prm;
@@ -603,6 +684,14 @@ namespace RobotTwin.CoreSim.Automation
                 ["warnings"] = J.Strs(netlist.WarningsTold.Select(w => w.English)),
                 ["erc"] = erc,
                 ["firmware"] = firmware,
+                ["boards"] = new JsonArray(MultiBoard.Names(doc).Select(n => (JsonNode)new JsonObject
+                {
+                    ["name"] = n, ["main"] = MultiBoard.IsMain(doc, n), ["parts"] = doc.Parts.Count(x => MultiBoard.IsOn(doc, x, n)), ["laid_out"] = MultiBoard.Existing(doc, n) != null
+                }).ToArray()),
+                ["harnesses"] = new JsonArray(doc.Harnesses.Select(h => (JsonNode)new JsonObject
+                {
+                    ["name"] = h.Name, ["a"] = h.A, ["b"] = h.B, ["reversed"] = h.Reversed, ["length_mm"] = J.N(h.LengthMm), ["awg"] = h.Awg
+                }).ToArray()),
             };
         }
     }

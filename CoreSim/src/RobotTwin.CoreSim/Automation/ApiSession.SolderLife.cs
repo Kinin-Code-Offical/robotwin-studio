@@ -19,9 +19,9 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddSolderLifeMethods()
         {
-            Add("board.solder_life", "{delta_t_c, mean_c, cycles_per_day, joint_mm?=0.1, board_alpha_ppm?=16} → {parts[{ref, footprint, l_d_mm, delta_alpha_ppm, strain, cycles, years}], worst{ref, cycles, years}, skipped[], notes}", p =>
+            Add("board.solder_life", "{board?, delta_t_c, mean_c, cycles_per_day, joint_mm?=0.1, board_alpha_ppm?=16} → {parts[{ref, footprint, l_d_mm, delta_alpha_ppm, strain, cycles, years}], worst{ref, cycles, years}, skipped[], notes}", p =>
             {
-                var board = DraftBoard();
+                var board = DraftBoard(p);
                 double dt = J.Num(p, "delta_t_c", 0, 1000) ?? throw ApiException.BadParam("delta_t_c", "the cycle's temperature swing (°C)");
                 double mean = J.Num(p, "mean_c", -100, 300) ?? throw ApiException.BadParam("mean_c", "the joints' mean temperature in a cycle (°C)");
                 double perDay = J.Num(p, "cycles_per_day", 1e-3, 1e6) ?? throw ApiException.BadParam("cycles_per_day", "how many cycles a day");
