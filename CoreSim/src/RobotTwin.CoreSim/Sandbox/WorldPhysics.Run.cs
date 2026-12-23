@@ -71,8 +71,8 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Switches, StepSwitches);   // [launch] timed and clicked switches (Sandbox/WorldPhysics.Launch.cs)
             On(PhysicsOperator.JointDrives, DriveJoints);   // [drive] motors on hinges and sliders (imported robots' axes)
             On(PhysicsOperator.Actuators, () => DriveActuators(_stepSim));
-            On(PhysicsOperator.ReadyParts, DriveReady);   // [objs] propeller speeds, omni/mecanum roller traction
-            On(PhysicsOperator.Fans, DriveFans, () => TakeForces("makara çekişi", EnergyAccount.Room));   // [cf-aktuator] cased fans' discs at their rotors' speed
+            On(PhysicsOperator.ReadyParts, DriveReady);   // [objs] propellers at their hubs' speed
+            On(PhysicsOperator.Fans, DriveFans, () => TakeForces("pervane", EnergyAccount.Room));   // [cf-aktuator] cased fans' discs at their rotors' speed
             On(PhysicsOperator.Machines, () => StepMachines(_stepSim), () =>   // [arm]
             {
                 TakeForces("makineler", EnergyAccount.Fluid);

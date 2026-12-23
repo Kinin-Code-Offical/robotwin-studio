@@ -219,7 +219,7 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static readonly PhysicsOperator Switches = Def("switches", "anahtarlar", OperatorKind.Physics, "Timed and clicked switches.");
         internal static readonly PhysicsOperator JointDrives = Def("joint-drives", "eklem sürücüleri", OperatorKind.Physics, "Motors on hinges and sliders.");
         internal static readonly PhysicsOperator Actuators = Def("actuators", "eyleyiciler", OperatorKind.Physics, "Motors, servos and steppers driven by the circuit: their torque on their shafts.");
-        internal static readonly PhysicsOperator ReadyParts = Def("ready-parts", "hazır parçalar", OperatorKind.Physics, "Propeller thrust and omni and mecanum rollers' traction.");
+        internal static readonly PhysicsOperator ReadyParts = Def("ready-parts", "hazır parçalar", OperatorKind.Physics, "Propellers at their hubs' speed, and their blades' drag.");
         internal static readonly PhysicsOperator Fans = Def("fans", "fanlar", OperatorKind.Physics, "Cased fans' discs at their rotors' speed.");
         internal static readonly PhysicsOperator Machines = Def("machines", "makineler", OperatorKind.Physics, "Industrial machines: arms, tools, conveyors, cylinders, compressors, PLCs.");
         internal static readonly PhysicsOperator ScriptsBefore = Def("scripts-before", "betik (önce)", OperatorKind.Script, "User behaviours before the step: the room's wind, buoyancy and fields, a script's pushes.", OperatorTimeScale.WhenAsked);
@@ -354,7 +354,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // the ledger's sites each books under (Sandbox/WorldPhysics.Energy.cs and each step's own)
             Sources.Books("hücre", "pil yaşlanması", "besleme", "kablo");
-            ReadyParts.Books("makara çekişi", "pervane");
+            ReadyParts.Books("pervane");
             Fans.Books("fan havası");
             Actuators.Books("motor mili", "servo mili", "step motor mili");
             Machines.Books("makineler");

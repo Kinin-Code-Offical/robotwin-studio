@@ -223,7 +223,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (_treadPoint[i + q]) run = q;
                 bool whole = run == 1 || tread || (_patchOf[i] >= 0 && _patchPool[_patchOf[i]].Flat), ok = true;
                 for (int q = 0; q < run && ok; q++)
-                    if (_treadPoint[i + q] && !tread || _contacts[i + q].Film > 0) ok = false;
+                    if (_treadPoint[i + q] && !tread || _contacts[i + q].Film > 0 || _contacts[i + q].Drag > 0) ok = false;
                 ref var c = ref _contacts[i];
                 int sb = c.B >= 0 ? c.SB : -1;
                 if (ok && (Moves(c.SA) || Moves(sb)))

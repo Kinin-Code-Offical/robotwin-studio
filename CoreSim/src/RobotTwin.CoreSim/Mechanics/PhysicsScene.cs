@@ -615,6 +615,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Began;   // [agir-yuk] how deep it was as it came to be: two parts put a little into each other
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
             public double Mu, E, Crr, RollR, Stiff, Vn0;
+            public double Drag;   // [rulo-cekisi] above 0: on a wheel's free roller, what that takes to turn (along T2, of the load); T1 is along the roller
             public bool Firm;      // [esnek-temas] of a flexible body's piece: as stiff as the substep bears
             public double SpinK;   // [hertz-leke] its patch: SpinK·∛Pn
             public bool Ahead;     // [degmeden-sekme] its bodies have not met in this substep
@@ -1019,6 +1020,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.ForceTravel = Vec3.Zero;   // [cf-enerji-defteri]
                 b.ForceTurn = Vec3.Zero;
                 b.PeakContactForce = 0;
+                b.RollerLoad = b.RollerPull = 0;
                 b.PeakImpactForce = 0;
                 b.PeakAcceleration = 0;
                 b.StepFromVelocity = b.Velocity;   // [ai-katman]
@@ -1115,6 +1117,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.StepAcceleration = b.IsStatic ? Vec3.Zero : (b.Velocity - b.StepFromVelocity) / dt;
                 b.StepSpinChange = b.IsStatic || _stepContacts == null ? Vec3.Zero : (b.AngularVelocity - b.StepFrom.Spin) / dt;   // [parca-gerilme]
                 b.StepContactImpulse = Vec3.Zero;
+                (b.RollerLoad, b.RollerPull) = (b.RollerLoad / dt, b.RollerPull / dt);
                 PeakContactForce = Math.Max(PeakContactForce, b.PeakContactForce);
             }
 
@@ -2610,6 +2613,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double vtl = vt.Length;
             c.T1 = vtl > 1e-9 ? vt / vtl : n.AnyPerpendicular();
             c.T2 = n.Cross(c.T1);
+            AlongRoller(ref c);   // [rulo-cekisi]
             c.MassT1 = TangentMass(sa.InvMass, sa.InvI, c.RA, invMB, invIB, c.RB, c.T1, b >= 0);
             c.MassT2 = TangentMass(sa.InvMass, sa.InvI, c.RA, invMB, invIB, c.RB, c.T2, b >= 0);
             // [phys] Sticking or sliding is the motion at the start of the substep. What this substep's forces add (gravity
@@ -2617,7 +2621,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // them, a box a slope holds slipped as soon as the step was long enough for gravity to add StickVelocity.
             // [d2-8] The Stribeck curve from the static to the kinetic as it slides (it switched at the stick speed);
             // [surtunme-ayrinti] the pair's own speed, exponent and viscous term where it has them
-            c.Mu = props.FrictionAt((dv0 - n * dv0.Dot(n)).Length, StickVelocity);
+            c.Mu = props.FrictionAt(c.Drag > 0 ? Math.Abs(dv0.Dot(c.T1)) : (dv0 - n * dv0.Dot(n)).Length, StickVelocity);
             c.Wet = props.WetFactor;   // [f-islak-surtunme]
             c.E = props.Restitution;
             // [cift-itis] what a strong push (a magnet's tens of newtons on a gram) gave in this very substep is no approach to
@@ -2630,7 +2634,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.RollR = rollRadius;
             c.Stiff = props.Stiffness;
             c.Firm = Bodies[c.A].Seams != 0 || c.B >= 0 && Bodies[c.B].Seams != 0;
-            c.Rolling = rollRadius > 0 && c.Crr > 0;
+            c.Rolling = rollRadius > 0 && c.Crr > 0 && !(c.Drag > 0);   // (a free roller's is in its drag)
             if (c.Rolling)
             {
                 var invI = sa.InvI + invIB;
@@ -2640,6 +2644,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             SetupSpin(ref c, sa.InvI, invIB, props, rollRadius); // [phys]
+            if (c.Drag > 0) c.SpinR = 0;
             c.In = Vec3.Zero;
             c.Nearer = 0;
             c.TreadFirst = 0;
@@ -2929,7 +2934,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             {
                 // Friction (cone).
-                if (c.Mu > 0)
+                if (c.Drag > 0 && c.Mu > 0) RollerFriction(ref c);   // [rulo-cekisi]
+                else if (c.Mu > 0)
                 {
                     var dv = FrictionVelocity(in c);
                     double l1 = c.Pt1 - c.MassT1 * dv.Dot(c.T1);
@@ -3048,7 +3054,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void KeepInCone(ref Contact c)
         {
             double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn, most = c.Mu * load;
-            if (c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2 > most * most * (1 + 1e-9)) ConeFriction(ref c);
+            if (c.Drag > 0 ? Math.Abs(c.Pt1) > most * (1 + 1e-9) || Math.Abs(c.Pt2) > c.Drag * load * (1 + 1e-9) : c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2 > most * most * (1 + 1e-9)) ConeFriction(ref c);
             double rolls = c.Crr * c.RollR * load;
             if (c.Rolling && c.Pr1 * c.Pr1 + c.Pr2 * c.Pr2 > rolls * rolls * (1 + 1e-9) || c.Ps != 0 && most == 0) RollAndSpin(ref c);
         }
@@ -3126,6 +3132,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (c.Film > 0) FilmLoad(in c, _films[c.Film - 1]);   // [f-sikisma-filmi]
                 if (ContactHeatShare != null) ContactLoss(ref c, ref _halves[i], point);   // [contact-heat]
                 var couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);   // rolling resistance and spin friction act as torques
+                if (c.Drag > 0) NoteRoller(in c);
                 Bodies[c.A].StepContactImpulse += p;
                 Bodies[c.A].StepContactAngular += (point - Bodies[c.A].Position).Cross(p) + couple;   // [weld]
                 if (c.B >= 0)

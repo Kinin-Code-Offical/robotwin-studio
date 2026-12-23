@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var c = ref _contacts[at[q]];
                 if (!(c.Pn > 0)) continue;
-                if (c.TreadCount > 0 || c.Film > 0 || !(c.Mu > 0)) return;
+                if (c.TreadCount > 0 || c.Film > 0 || c.Drag > 0 || !(c.Mu > 0)) return;
                 var normal = c.A == body ? c.N : -c.N;
                 if (n == 0) up = normal;
                 double along = normal.Dot(up);

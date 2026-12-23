@@ -150,7 +150,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (c.SB >= 0) invI = invI + _state[c.SB].InvI;
             double k = c.N.Dot(invI * c.N);
             c.MassS = k > 0 ? 1 / k : 0;
-            c.SpinR = c.MassS > 0 ? halfWidth / 2 : 0;
+            c.SpinR = c.MassS > 0 && !(c.Drag > 0) ? halfWidth / 2 : 0;   // (a roller touches at one place)
             if (c.SpinR > 0 && _warm.TryGetValue(c.Key, out var ws)) c.Ps = ws.In(_h).Ps;
         }
 

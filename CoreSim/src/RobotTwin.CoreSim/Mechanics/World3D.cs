@@ -311,6 +311,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Marks the side of <paramref name="axis"/> toward + or − as a seam.</summary>
         internal void JoinSide(int axis, bool plus) => Seams |= 1 << (2 * axis + (plus ? 1 : 0));
 
+        /// <summary>[rulo-cekisi] The free rollers round its rim, about its z; none: its rim holds every way alike.</summary>
+        public RimRollers? Rollers { get; set; }
+
+        /// <summary>What its rollers bore in the last step, and what they held along the ones that touch (N, the mean of the step).</summary>
+        public double RollerLoad { get; internal set; }
+
+        /// <inheritdoc cref="RollerLoad"/>
+        public double RollerPull { get; internal set; }
+
         /// <summary>Seen by range sensors.</summary>
         public bool SensorVisible { get; set; } = true;
 

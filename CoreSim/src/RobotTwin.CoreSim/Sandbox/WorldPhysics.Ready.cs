@@ -8,22 +8,11 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [objs] Ready-made parts in the world physics: propellers on motor shafts (thrust
     /// T = k_T·ω² along the hub axis, drag torque Q = k_Q·ω² on the hub that the shaft drive —
-    /// and so the motor — has to overcome), omni and mecanum wheels (low-friction rims plus a
-    /// traction force only along the roller axis at the contact), and ball casters.
+    /// and so the motor — has to overcome), omni and mecanum wheels (rollers round their rims that
+    /// hold along their own axis alone, in the contact itself), and ball casters.
     /// </summary>
     public sealed partial class WorldPhysics
     {
-        private sealed class RollerWheel
-        {
-            public Item It = null!;
-            public ReadyPartSpec Spec = null!;
-            public HashSet<SceneBody>? Assembly;
-            public double Normal;
-            public double LoadFilter;   // [weld] the wheel's ground load, smoothed
-            public double Traction;
-            public bool InContact;
-        }
-
         private sealed class PropMount
         {
             public Item It = null!;
@@ -34,9 +23,13 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Load;
         }
 
-        private readonly List<RollerWheel> _rollers = new List<RollerWheel>();
         private readonly List<(Item It, ReadyPartSpec Spec)> _propItems = new List<(Item, ReadyPartSpec)>();
         private readonly List<PropMount> _props = new List<PropMount>();
+
+        /// <summary>
+        /// What a free roller takes to turn, of the load it bears: a plastic roller of 7 mm on a steel pin of 1 mm (μ 0.2) 3 %, its rubber's rolling 1 %.
+        /// </summary>
+        private const double RollerDrag = 0.04;
 
         /// <summary>Body of a ready part whose contact behaviour differs from a plain solid.</summary>
         private SceneBody ReadyBody(WorldObject o, WorldBodyGeometry g, Vec3 size, double mass, Item it)
@@ -78,23 +71,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 default:
                 {
-                    // Omni / mecanum: a ring of free-rolling contact points on each roller row; grip
-                    // comes only from the roller traction in DriveReady.
+                    // [rulo-cekisi] Omni / mecanum: rubber rollers round the rim, holding along their own axis (Mechanics/PhysicsScene.Rollers.cs)
                     double r = Math.Max(size.X, size.Z) / 2, w = size.Y;
-                    var b = SceneBody.Cylinder(o.Id, r, w, mass, default, "ptfe");
+                    var b = SceneBody.Cylinder(o.Id, r, w, mass, default, "rubber");
                     it.ShapeTurn = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);
-                    var pts = new List<Vec3>();
-                    const int n = 36;
-                    foreach (double z in new[] { -w * 0.32, w * 0.32 })
-                    {
-                        for (int k = 0; k < n; k++)
-                        {
-                            double a = 2 * Math.PI * (k + (z > 0 ? 0.5 : 0)) / n;
-                            pts.Add(new Vec3(r * Math.Cos(a), r * Math.Sin(a), z));
-                        }
-                    }
-
-                    b.Shape = CollisionShape.Points(Array.Empty<Vec3>(), pts);
+                    double lean = (spec?.RollerAngleDeg ?? 90) * Math.PI / 180;
+                    b.Rollers = new RimRollers(spec?.Kind == ReadyPartKind.MecanumWheel && spec.Hand < 0 ? Math.PI - lean : lean, RollerDrag);
                     double iax = spec?.AxialInertia ?? 0.5 * mass * r * r;
                     b.Inertia = new Vec3(iax * 0.55, iax * 0.55, iax);
                     return b;
@@ -106,8 +88,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var spec = ReadyParts.Of(o);
             if (spec == null) return;
-            if (spec.Kind == ReadyPartKind.OmniWheel || spec.Kind == ReadyPartKind.MecanumWheel) _rollers.Add(new RollerWheel { It = it, Spec = spec });
-            else if (spec.Kind == ReadyPartKind.Propeller) _propItems.Add((it, spec));
+            if (spec.Kind == ReadyPartKind.Propeller) _propItems.Add((it, spec));
             else if (spec.IsWheel || spec.Kind == ReadyPartKind.BallCaster)
             {
                 // Catalogue inertia (tyre mass sits at the rim).
@@ -167,7 +148,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        /// <summary>Every step: propeller speeds from their hubs, roller traction of omni/mecanum wheels.</summary>
+        /// <summary>Every step: propeller speeds from their hubs.</summary>
         private void DriveReady()
         {
             foreach (var pm in _props)
@@ -177,53 +158,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 pm.Prop.AngularVelocity = pm.Spec.Hand * w;
                 PropBladeDrag(pm);   // [drag] Sandbox/WorldPhysics.Drag.cs
             }
-
-            foreach (var rw in _rollers) RollerTraction(rw);
-        }
-
-        private void RollerTraction(RollerWheel rw)
-        {
-            var b = rw.It.Body;
-            rw.Assembly ??= AssemblyOf(b);
-            var axle = b.Orientation.Rotate(Vec3.UnitZ);
-            var down = -Vec3.UnitZ;
-            var d = down - axle * axle.Dot(down);
-            rw.InContact = false;
-            rw.Traction = 0;
-            if (d.Length < 0.3) return;   // lying flat: no roller underneath
-            d = d.Normalized();
-            double r = rw.Spec.Radius;
-            var asm = rw.Assembly;
-            if (!Scene.Raycast(b.Position, d, r + 0.004, out var hit, x => !asm.Contains(x))) return;
-            if (hit.Distance > r + 0.0015) return;
-            var n = hit.Normal;
-            if (n.Dot(d) > 0) n = -n;
-            var roll = axle.Cross(n);
-            if (roll.Length < 1e-6) return;
-            roll = roll.Normalized();
-            var side = n.Cross(roll).Normalized();
-            // The rollers can only push along their own axis where they touch: tangent to the rim for an
-            // omni wheel, 45° between rim and axle for a mecanum wheel.
-            double ang = rw.Spec.RollerAngleDeg * Math.PI / 180;
-            var t = rw.Spec.Kind == ReadyPartKind.MecanumWheel
-                ? (roll * Math.Sin(ang) + side * (rw.Spec.Hand * Math.Cos(ang))).Normalized()
-                : roll;
-            // The load the rollers carry: the contact force of the last step comes and goes as each roller's
-            // facets touch (0 N one millisecond, 6 N the next); a real wheel's load does not. Smoothed over 20 ms.
-            rw.LoadFilter += (Math.Max(0, b.PeakContactForce) - rw.LoadFilter) * (1 - Math.Exp(-Step / 0.02));
-            double normal = rw.LoadFilter;
-            rw.Normal = normal;
-            rw.InContact = true;
-            if (normal <= 0) return;
-            var v = b.PointVelocity(hit.Point);
-            if (hit.Body != null && !hit.Body.IsStatic) v -= hit.Body.PointVelocity(hit.Point);
-            double slip = v.Dot(t);
-            double mu = hit.Body == null ? Scene.GroundFriction ?? 0.9 : 0.8;
-            // Coulomb friction regularised over ±1 cm/s of slip.
-            double f = -Math.Max(-1, Math.Min(1, slip / 0.01)) * mu * normal;
-            rw.Traction = f;
-            b.AddForceAtPoint(t * f, hit.Point);
-            if (hit.Body != null && !hit.Body.IsStatic) hit.Body.AddForceAtPoint(t * -f, hit.Point);
         }
 
         private HashSet<SceneBody> AssemblyOf(SceneBody b)
@@ -279,15 +213,11 @@ namespace RobotTwin.CoreSim.Sandbox
             return it.Body.AngularVelocity.Dot(axis);
         }
 
-        /// <summary>Omni/mecanum wheel: normal load (N) and roller traction force (N) in the last step.</summary>
+        /// <summary>Omni/mecanum wheel: what its rollers bear (N) and hold along the ones on the floor (N), the mean of the last step.</summary>
         public (double Normal, double Traction, bool Contact)? RollerReadout(string objectId)
         {
-            foreach (var rw in _rollers)
-            {
-                if (string.Equals(rw.It.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) return (rw.Normal, rw.Traction, rw.InContact);
-            }
-
-            return null;
+            if (!_items.TryGetValue(objectId, out var it) || it.Body.Rollers == null) return null;
+            return (it.Body.RollerLoad, it.Body.RollerPull, it.Body.RollerLoad > 0);
         }
 
         /// <summary>Linear velocity of an object's body (m/s), for Doppler of its sounds.</summary>

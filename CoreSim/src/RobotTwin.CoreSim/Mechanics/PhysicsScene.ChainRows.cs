@@ -692,15 +692,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn;
                 for (int kind = 0; kind < GripsOfContact; kind++)
                 {
-                    double at = Reckoned(in c, 2 * kind), bound = at > 0 ? kind == 0 ? c.Mu * load : kind == 1 ? c.Crr * load : c.Mu * load * SpinArm(in c, load) / at : 0;
+                    double at = Reckoned(in c, GripRow(in c, kind)), bound = at > 0 ? kind == 0 ? c.Mu * load : kind == 1 ? (c.Drag > 0 ? c.Drag : c.Crr) * load : c.Mu * load * SpinArm(in c, load) / at : 0;
                     if (!(bound > 0)) continue;
                     var (p1, p2) = Grip(in c, kind);
                     {
                         // sliding already, or faster than it could stop: it holds again only when that turns
                         bool slides = (ch.Slides >> (GripsOfContact * t + kind) & 1) != 0 || Math.Sqrt(p1 * p1 + p2 * p2) >= bound * (1 - 1e-12);
-                        int row = RowOf(kind);
+                        int row = 1 + GripRow(in c, kind);
                         p1 -= MassOf(ch, t, row) / at * SpeedOf(ch, t, row);
-                        if (kind < 2) p2 -= MassOf(ch, t, row + 1) / at * SpeedOf(ch, t, row + 1);
+                        if (Paired(in c, kind)) p2 -= MassOf(ch, t, row + 1) / at * SpeedOf(ch, t, row + 1);
                         if (Math.Sqrt(p1 * p1 + p2 * p2) >= (slides ? 1 : 2) * bound) continue;
                         ch.Slides &= ~(1ul << (GripsOfContact * t + kind));
                     }
@@ -727,10 +727,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 ulong key = 0;
                 for (int i = 0; i < count; i++)
                 {
-                    int t = set[i] / GripsOfContact, kind = set[i] % GripsOfContact;
+                    int t = set[i] / GripsOfContact, kind = set[i] % GripsOfContact, row = GripRow(in _contacts[ch.Touch[t]], kind);
                     key |= 1ul << set[i];
-                    rows[m++] = 5 * t + 2 * kind;
-                    if (kind < 2) rows[m++] = 5 * t + 2 * kind + 1;
+                    rows[m++] = 5 * t + row;
+                    if (Wide(set[i]) > 1) rows[m++] = 5 * t + row + 1;
                 }
 
                 double fastest = 0;
@@ -743,8 +743,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (odd)
                 {
                     double reach = double.PositiveInfinity;   // (far enough for one of them to slide)
-                    for (int i = 0, o = 0; i < count; o += set[i] % GripsOfContact < 2 ? 2 : 1, i++)
-                        reach = Math.Min(reach, 2 * most[i] / Math.Sqrt(r[o] * r[o] + (set[i] % GripsOfContact < 2 ? r[o + 1] * r[o + 1] : 0)));
+                    for (int i = 0, o = 0; i < count; o += Wide(set[i]), i++)
+                        reach = Math.Min(reach, 2 * most[i] / Math.Sqrt(r[o] * r[o] + (Wide(set[i]) > 1 ? r[o + 1] * r[o + 1] : 0)));
                     for (int i = 0; i < m; i++) x[i] = reach * r[i];
                 }
                 else if (fastest < 1e-4 * SettledSpeed) x.Slice(0, m).Clear();   // (they hold as they are)
@@ -762,21 +762,22 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double far = 1;
-                for (int i = 0, o = 0; i < count; o += set[i] % GripsOfContact < 2 ? 2 : 1, i++)
+                for (int i = 0, o = 0; i < count; o += Wide(set[i]), i++)
                 {
                     int kind = set[i] % GripsOfContact;
                     var (p1, p2) = Grip(in _contacts[ch.Touch[set[i] / GripsOfContact]], kind);
-                    far = Math.Min(far, Until(p1, p2, x[o], kind < 2 ? x[o + 1] : 0, most[i]));
+                    far = Math.Min(far, Until(p1, p2, x[o], Wide(set[i]) > 1 ? x[o + 1] : 0, most[i]));
                 }
 
                 int left = 0;
                 for (int i = 0, o = 0; i < count; i++)
                 {
-                    int t = set[i] / GripsOfContact, kind = set[i] % GripsOfContact, row = RowsOfContact * t + RowOf(kind);
+                    int t = set[i] / GripsOfContact, kind = set[i] % GripsOfContact, wide2 = Wide(set[i]);
                     ref var c = ref _contacts[ch.Touch[t]];
+                    int row = RowsOfContact * t + 1 + GripRow(in c, kind);
                     var (p1, p2) = Grip(in c, kind);
-                    double n1 = p1 + far * x[o], n2 = kind < 2 ? p2 + far * x[o + 1] : 0, len = Math.Sqrt(n1 * n1 + n2 * n2), by = Reckoned(in c, 2 * kind);
-                    o += kind < 2 ? 2 : 1;
+                    double n1 = p1 + far * x[o], n2 = wide2 > 1 ? p2 + far * x[o + 1] : 0, len = Math.Sqrt(n1 * n1 + n2 * n2), by = Reckoned(in c, GripRow(in c, kind));
+                    o += wide2;
                     if (len >= most[i] * (1 - 1e-12))
                     {
                         (n1, n2) = (n1 * most[i] / len, n2 * most[i] / len);
@@ -790,7 +791,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
                     if (n1 != p1) BandRows.Take(ref ch.Speed[0], ref ch.TouchGives[row * w], (p1 - n1) * by, w);
                     if (n2 != p2) BandRows.Take(ref ch.Speed[0], ref ch.TouchGives[(row + 1) * w], (p2 - n2) * by, w);
-                    if (kind == 0) (c.Pt1, c.Pt2) = (n1, n2);
+                    if (kind < 2 && c.Drag > 0) (kind == 0 ? ref c.Pt1 : ref c.Pt2) = n1;
+                    else if (kind == 0) (c.Pt1, c.Pt2) = (n1, n2);
                     else if (kind == 1) (c.Pr1, c.Pr2) = (n1 * by, n2 * by);
                     else c.Ps = n1 * by;
                 }
@@ -806,9 +808,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 return;
             }
 
-            static int RowOf(int kind) => 1 + 2 * kind;
+            int Wide(int grip) => Paired(in _contacts[ch.Touch[grip / GripsOfContact]], grip % GripsOfContact) ? 2 : 1;
 
-            static (double, double) Grip(in Contact c, int kind) => kind == 0 ? (c.Pt1, c.Pt2) : kind == 1 ? (c.Pr1 / c.RollR, c.Pr2 / c.RollR) : (c.Ps / c.SpinR, 0);
+            static (double, double) Grip(in Contact c, int kind) => kind < 2 && c.Drag > 0 ? (kind == 0 ? c.Pt1 : c.Pt2, 0) : kind == 0 ? (c.Pt1, c.Pt2) : kind == 1 ? (c.Pr1 / c.RollR, c.Pr2 / c.RollR) : (c.Ps / c.SpinR, 0);
 
             // how much of (x, y) more takes (a, b) to a length
             static double Until(double a, double b, double x, double y, double length)
@@ -822,6 +824,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>The radius a contact's turn is reckoned at (its friction, its rolling and its spin, two rows, two and one): pushes in newton-seconds, speeds in metres a second.</summary>
         private static double Reckoned(in Contact c, int row) => row < 2 ? c.Mu > 0 ? 1 : 0 : row < 4 ? c.Rolling ? c.RollR : 0 : c.SpinR;
+
+        /// <summary>Whether a grip of a contact holds two ways with one bound. [rulo-cekisi] On a free roller the first holds along it, the second is its own drag across.</summary>
+        private static bool Paired(in Contact c, int kind) => kind < 2 && !(c.Drag > 0);
+
+        /// <summary>The first of a grip's rows (of the five a contact holds with).</summary>
+        private static int GripRow(in Contact c, int kind) => kind < 2 && c.Drag > 0 ? kind : 2 * kind;
 
         /// <summary>The speed along the grip <paramref name="k"/> from a push of one along <paramref name="l"/> (five a contact).</summary>
         private double GripGives(JointChain ch, int k, int l)
@@ -883,7 +891,11 @@ namespace RobotTwin.CoreSim.Mechanics
             int o = RowsOfContact * t, a = ch.TouchBody[2 * t], b = ch.TouchBody[2 * t + 1];
             var (speed, j, gives) = (ch.Speed, ch.TouchJac, ch.TouchGives);
             double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn;
-            if ((holds & 1) == 0 && c.Mu > 0 && (load > 0 || c.Pt1 != 0 || c.Pt2 != 0))
+            if (c.Drag > 0)   // [rulo-cekisi]
+            {
+                if (c.Mu > 0 && (load > 0 || c.Pt1 != 0 || c.Pt2 != 0)) OnRoller(ref c, (holds & 1) == 0, (holds & 2) == 0);
+            }
+            else if ((holds & 1) == 0 && c.Mu > 0 && (load > 0 || c.Pt1 != 0 || c.Pt2 != 0))
             {
                 (c.Pt1, c.Pt2) = Two(1, MassOf(ch, t, 1), MassOf(ch, t, 2), c.Mu * load, c.Pt1, c.Pt2);
             }
@@ -904,6 +916,20 @@ namespace RobotTwin.CoreSim.Mechanics
             double At(int d) => ch.TouchFree[o + d] + Across(j, 12 * (o + d), a, b, ref speed[0]);
 
             void Push(int d, double by) => BandRows.Take(ref speed[0], ref gives[(o + d) * w], -by, w);
+
+            void OnRoller(ref Contact c, bool along, bool across)
+            {
+                double had1 = c.Pt1, had2 = c.Pt2;
+                if (along && across)
+                {
+                    double m1 = MassOf(ch, t, 1), m2 = MassOf(ch, t, 2);
+                    (c.Pt1, c.Pt2) = InBox(1 / m1, Across(j, 12 * (o + 1), a, b, ref gives[(o + 2) * w]), 1 / m2, had1, had2, At(1), At(2), c.Mu * load, c.Drag * load);
+                }
+                else if (along) c.Pt1 = Math.Max(-c.Mu * load, Math.Min(c.Mu * load, had1 - MassOf(ch, t, 1) * At(1)));
+                else if (across) c.Pt2 = Math.Max(-c.Drag * load, Math.Min(c.Drag * load, had2 - MassOf(ch, t, 2) * At(2)));
+                if (c.Pt1 != had1) Push(1, c.Pt1 - had1);
+                if (c.Pt2 != had2) Push(2, c.Pt2 - had2);
+            }
 
             (double, double) Two(int d, double m1, double m2, double most, double had1, double had2)
             {
