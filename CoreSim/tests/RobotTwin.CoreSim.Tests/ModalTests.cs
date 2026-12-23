@@ -92,6 +92,30 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(result.Notes, n => n.StartsWith("Doğal frekanslar (mesnetli):"));
         }
 
+        /// <summary>
+        /// [ince-kip] A slender free bar, which the automatic method solves as a beam: asked for its natural frequencies it is solved on its
+        /// mesh, and the lowest is the free bar's (βL = 4.730). They were left out without a word.
+        /// </summary>
+        [Fact]
+        public void ASlenderBarHasItsNaturalFrequenciesToo()
+        {
+            var part = new PartGeometry
+            {
+                ObjectId = "O1", Name = "çubuk", Solid = new BoxSolid(new Vec3(-0.1, -0.01, -0.005), new Vec3(0.1, 0.01, 0.005)), MaterialName = "ALÜMİNYUM",
+                Size = new Vec3(0.2, 0.02, 0.01), Shape = "box", Mass = 0.108
+            };
+            var load = new LoadSample { Time = 0, Gravity = new Vec3(0, 0, -9.81) };
+            var result = StressJob.Run(part, new AnalysisSettings { StressModal = true, StressElementSize = 0.005 }, new[] { load }, default);
+            var mat = StructuralMaterial.For("ALÜMİNYUM");
+            double beam = 4.730041 * 4.730041 / (2 * Math.PI) * Math.Sqrt(mat.E * 0.01 * 0.01 / 12 / (mat.Density * Math.Pow(0.2, 4)));
+            _out.WriteLine($"{result.Method}: {string.Join(", ", result.Modal!.Frequencies.Select(f => f.ToString("0.0")))} Hz, beam theory {beam:0.0}");
+            Assert.InRange(result.Modal.Frequencies[0], 0.98 * beam, 1.01 * beam);
+            Assert.Equal("beam", StressJob.Run(part, new AnalysisSettings(), new[] { load }, default).Method);
+            var asked = StressJob.Run(part, new AnalysisSettings { StressModal = true, StressMethod = "beam" }, new[] { load }, default);
+            Assert.Null(asked.Modal);
+            Assert.Contains("Doğal frekanslar kiriş yöntemiyle hesaplanmaz.", asked.Notes);
+        }
+
         /// <summary>[modal] [fatigue] A saved render keeps a part's modes and fatigue: reopened, the mode view and the numbers are there.</summary>
         [Fact]
         public void ASavedRenderKeepsTheModesAndTheFatigue()

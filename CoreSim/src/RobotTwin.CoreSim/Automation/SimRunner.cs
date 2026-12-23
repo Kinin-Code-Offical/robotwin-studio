@@ -666,6 +666,9 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public double Step(double seconds) => Step(seconds, null);
 
+        /// <summary>[malzeme-oturum] The materials of the world's own that the run was built with; null for none.</summary>
+        protected Analysis.Fem.UserMaterials.Table? Materials { get; set; }
+
         /// <summary>
         /// [per-surec] The same for a host that shares the run with its own work (the app's window): <paramref name="until"/> is
         /// asked after every slice, and the step ends there when it says so. Without <paramref name="settle"/> what runs beside
@@ -676,6 +679,7 @@ namespace RobotTwin.CoreSim.Automation
             var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             if (Halted) StepHalted();
             if (Halted || seconds <= 0 || StoppedProgram != null) return 0;
+            using var own = Materials?.Enter() ?? default;   // [malzeme-oturum] another world's of the same name are not this one's
             var watch = Stopwatch.StartNew();
             double chunk = Math.Min(seconds, Slice);
             if (Avr.Count > 0)

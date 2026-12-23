@@ -326,6 +326,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!_methods.TryGetValue(method, out var m)) throw ApiException.Missing("method", method, _methods.Keys).With(ApiException.MethodNotFound);
             var warnings = CheckNames(method, SchemaOf(method, m.Help), p, _replaying);
+            using var own = Analysis.Fem.UserMaterials.Own((Runner as WorldRunner)?.World.Materials).Enter();   // [malzeme-oturum] this session's world's, whatever another has under the name
             var result = m.Run(p);
             if (warnings != null && result is JsonObject o)
             {

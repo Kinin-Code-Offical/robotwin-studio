@@ -953,6 +953,7 @@
   "Doğal frekanslar (modal analiz)": "Natural frequencies (modal analysis)",
   "Gerilmesi çözülen her parçanın en düşük altı doğal frekansı bulunur ve notlarına yazılır: parçayı bunlara yakın sallayan bir motor ya da pervane rezonans yapar.": "The lowest six natural frequencies of every part whose stress is solved are found and written in its notes: a motor or a propeller that shakes the part near one of them makes it resonate.",
   "Doğal frekanslar bulunamadı.": "No natural frequencies were found.",
+  "Doğal frekanslar kiriş yöntemiyle hesaplanmaz.": "The beam method finds no natural frequencies.",
   "\n\nTüm kullanıcılar için kurulu olduğundan Windows yönetici izni isteyecek.": "\n\nBecause it is installed for all users, Windows will ask for administrator permission.",
   "\n\n| Kısayol | Komut |\n| --- | --- |\n": "\n\n| Shortcut | Command |\n| --- | --- |\n",
   "\nFizikteki aşma modelden çok fazla: yük doğrusal değil (sürtünme, boşluk). Daha büyük bir τc deneyin.": "\nThe overshoot in physics is much larger than in the model: the load isn't linear (friction, backlash). Try a larger τc.",

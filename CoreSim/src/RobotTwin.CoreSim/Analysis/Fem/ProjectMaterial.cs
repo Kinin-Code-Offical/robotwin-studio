@@ -102,11 +102,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// <summary>
     /// [malzeme-editor] The project materials the solvers know now, by name. The worlds' (each one's own as it is opened or
     /// run) are added and kept; one of the same name is replaced, so a world run again with an edited material runs with
-    /// the edit. Two open worlds that give one name different values share the last one opened.
+    /// the edit. Two open worlds may give one name different values: what runs for one of them runs within
+    /// <see cref="Own"/> and is given that world's, on every thread it starts; anything else is given the last one's opened.
     /// </summary>
     public static class UserMaterials
     {
-        private sealed class Entry
+        internal sealed class Entry
         {
             public Entry(ProjectMaterial m)
             {
@@ -121,29 +122,74 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private static Dictionary<string, Entry> _byName = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         private static readonly object Gate = new object();
 
+        /// <summary>[malzeme-oturum] One world's materials, for what runs for it.</summary>
+        public sealed class Table
+        {
+            internal Dictionary<string, Entry> ByName;
+
+            internal Table(IEnumerable<ProjectMaterial>? materials) => ByName = With(null, materials);
+
+            /// <summary>These are the ones asked by name from here to the end of the using, in this call and in the work it starts.</summary>
+            public Within Enter()
+            {
+                var before = Current.Value;
+                Current.Value = this;
+                return new Within(before);
+            }
+        }
+
+        public readonly struct Within : IDisposable
+        {
+            private readonly Table? _before;
+            private readonly bool _entered;   // a default one (a world without materials of its own) leaves things as they are
+
+            internal Within(Table? before) => (_before, _entered) = (before, true);
+
+            public void Dispose()
+            {
+                if (_entered) Current.Value = _before;
+            }
+        }
+
+        private static readonly System.Threading.AsyncLocal<Table?> Current = new System.Threading.AsyncLocal<Table?>();
+
+        /// <summary>[malzeme-oturum] A world's own materials as they are now (copies), to be asked within <see cref="Table.Enter"/>.</summary>
+        public static Table Own(IEnumerable<ProjectMaterial>? materials) => new Table(materials);
+
+        private static Dictionary<string, Entry> With(Dictionary<string, Entry>? known, IEnumerable<ProjectMaterial>? materials)
+        {
+            var next = known == null ? new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase) : new Dictionary<string, Entry>(known, StringComparer.OrdinalIgnoreCase);
+            if (materials != null)
+                foreach (var m in materials)
+                    if (!string.IsNullOrWhiteSpace(m?.Name) && !StructuralMaterial.IsLibrary(m!.Name) && StructuralMaterial.IsLibrary(m.Base))
+                        next[m.Name.Trim()] = new Entry(m.Copy());
+            return next;
+        }
+
+        private static Entry? Of(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            string key = name!.Trim();
+            return Current.Value is { } own && own.ByName.TryGetValue(key, out var e) || _byName.TryGetValue(key, out e) ? e : null;
+        }
+
         /// <summary>Makes these materials known (copies: a later change takes another call).</summary>
         public static void Use(IEnumerable<ProjectMaterial>? materials)
         {
             if (materials == null) return;
-            lock (Gate)
-            {
-                var next = new Dictionary<string, Entry>(_byName, StringComparer.OrdinalIgnoreCase);
-                foreach (var m in materials)
-                    if (!string.IsNullOrWhiteSpace(m?.Name) && !StructuralMaterial.IsLibrary(m!.Name) && StructuralMaterial.IsLibrary(m.Base))
-                        next[m.Name.Trim()] = new Entry(m.Copy());
-                _byName = next;   // a reader sees the old table or the new one, never half of it
-            }
+            var list = materials as IReadOnlyCollection<ProjectMaterial> ?? materials.ToList();
+            if (list.Count == 0) return;
+            if (Current.Value is { } own) own.ByName = With(own.ByName, list);
+            lock (Gate) _byName = With(_byName, list);   // a reader sees the old table or the new one, never half of it
         }
 
         public static bool IsProjectMaterial(string? name) => Find(name) != null;
 
         /// <summary>The project material of that name, or null.</summary>
-        public static ProjectMaterial? Find(string? name) =>
-            !string.IsNullOrWhiteSpace(name) && _byName.TryGetValue(name!.Trim(), out var e) ? e.Material : null;
+        public static ProjectMaterial? Find(string? name) => Of(name)?.Material;
 
         /// <summary>Its solvers' material (a copy), or null when the name is not a project material's.</summary>
-        public static StructuralMaterial? Structural(string? name) =>
-            !string.IsNullOrWhiteSpace(name) && _byName.TryGetValue(name!.Trim(), out var e) ? e.Structural.Clone() : null;
+        public static StructuralMaterial? Structural(string? name) => Of(name)?.Structural.Clone();
 
         /// <summary>The library material a name stands for: a project material's base, any other name itself.</summary>
         public static string? BaseOf(string? name) => Find(name)?.Base ?? name;

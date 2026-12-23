@@ -216,5 +216,81 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "world.edit", Edit(Pair("wood", "steel", ("remove", true))));
             Assert.Null(((WorldRunner)s.Runner!).World.FrictionPairs);
         }
+
+        /// <summary>[malzeme-oturum] Two sessions give one name two materials: each is answered with its own, however the calls are mixed.</summary>
+        [Fact]
+        public void TwoSessionsDoNotShareAName()
+        {
+            string name = "Shared " + Guid.NewGuid().ToString("N").Substring(0, 8);
+            ApiSession With(double e, double density)
+            {
+                var s = Empty();
+                Ok(s, "world.edit", Edit(Material(name, ("base", "PLA"), ("E_pa", e), ("density", density))));
+                Ok(s, "model.new");
+                Ok(s, "model.edit", Edit(new JsonObject { ["op"] = "add_shape", ["kind"] = "box", ["params"] = new JsonObject { ["x"] = 200, ["y"] = 20, ["z"] = 10 } }));
+                return s;
+            }
+
+            double First(ApiSession s) => (double)Ok(s, "part.random_vibration", new JsonObject
+            {
+                ["fixed"] = "-x", ["psd"] = new JsonArray(new JsonArray(5, 0.001), new JsonArray(2000, 0.001)), ["axis"] = "z", ["modes"] = 2, ["element_size"] = 8, ["material"] = name,
+            })["frequencies"]![0]!;
+
+            using var a = With(3.5e9, 1240);
+            double alone = First(a);
+            using var b = With(70e9, 1240);
+            double other = First(b);
+            _out.WriteLine($"{alone:0.0} Hz, {other:0.0} Hz");
+            Assert.Equal(Math.Sqrt(20), other / alone, 4);
+            Assert.Equal(alone, First(a));
+            Assert.Equal(alone / Math.Sqrt(2), With2(a), 2);
+            Assert.Equal(other, First(b));
+
+            // the same at once, on two threads
+            double[] mixed = new double[6];
+            System.Threading.Tasks.Parallel.Invoke(
+                () => { for (int k = 0; k < 6; k += 2) mixed[k] = First(a); },
+                () => { for (int k = 1; k < 6; k += 2) mixed[k] = First(b); });
+            Assert.All(new[] { 0, 2, 4 }, k => Assert.Equal(alone / Math.Sqrt(2), mixed[k], 2));
+            Assert.All(new[] { 1, 3, 5 }, k => Assert.Equal(other, mixed[k], 6));
+
+            double With2(ApiSession s)
+            {
+                Ok(s, "world.edit", Edit(Material(name, ("density", 2480))));
+                return First(s);
+            }
+        }
+
+        /// <summary>[malzeme-oturum] Worlds run side by side, each on its own copy, are analysed with their own material.</summary>
+        [Fact]
+        public void WorldsRunSideBySideKeepTheirMaterials()
+        {
+            string name = "Side " + Guid.NewGuid().ToString("N").Substring(0, 8);
+            double[] density = { 1000, 2000, 4000, 8000 }, found = new double[8], weight = new double[8];
+            System.Threading.Tasks.Parallel.For(0, found.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+            {
+                var world = new RobotTwin.CoreSim.Sandbox.WorldDocument { Title = "side" };
+                var m = ProjectMaterial.From("PLA", name);
+                m.Density = density[i % 4];
+                world.Materials = new List<ProjectMaterial> { m };
+                var bar = world.AddBody("box", 0.2, 0.02, 0.01, new RobotTwin.CoreSim.Sandbox.WorldPose { Z = 0.1 }, name);
+                using (var run = new WorldRunner(world, new RunnerOptions { Firmware = false }))
+                {
+                    run.Step(0.01);
+                    weight[i] = run.Physics!.Scene.Bodies.First(x => x.Id == bar.Id).Mass;
+                }
+
+                var settings = new RobotTwin.CoreSim.Analysis.AnalysisSettings { Duration = 0.02, Stress = true, StressModal = true, StressElementSize = 0.008, Firmware = false };
+                settings.StressObjects.Add(bar.Id);
+                bar.IsStatic = true;
+                found[i] = RobotTwin.CoreSim.Analysis.AnalysisRun.Run(world, settings).Stress.Single().Modal!.Frequencies[0];
+            });
+            _out.WriteLine(string.Join(" ", found.Select(f => f.ToString("0.0")))+ " Hz");
+            for (int i = 0; i < found.Length; i++)
+            {
+                Assert.True(Math.Abs(weight[i] / (density[i % 4] * 0.2 * 0.02 * 0.01) - 1) < 1e-9, $"{i}: {weight[i]} kg");
+                Assert.True(Math.Abs(found[i] * Math.Sqrt(density[i % 4] / 1000) / found[0] - 1) < 1e-4, $"{i}: {found[i]} Hz beside {found[0]} at 1000 kg/m³");
+            }
+        }
     }
 }

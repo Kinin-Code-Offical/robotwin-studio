@@ -171,8 +171,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var b = part.Solid.Bounds.Size;
             var dims = new[] { b.X, b.Y, b.Z }.OrderByDescending(x => x).ToArray();
             bool slender = dims[1] > 0 && dims[0] / dims[1] >= 6 && (part.Shape == "box" || part.Shape == "cylinder");
-            // [darbe-yuku] a blow swings a slender part in itself: that is solved on its mesh
-            bool beam = s.StressMethod == "beam" ? part.Shape == "box" || part.Shape == "cylinder" : s.StressMethod == "auto" && slender && !instants.Any(i => loads[i].Struck);
+            // [darbe-yuku] a blow swings a slender part in itself: that is solved on its mesh; [ince-kip] so are its natural frequencies
+            bool beam = s.StressMethod == "beam" ? part.Shape == "box" || part.Shape == "cylinder" : s.StressMethod == "auto" && slender && !s.StressModal && !instants.Any(i => loads[i].Struck);
+            if (beam && s.StressModal) result.Notes.Add("Doğal frekanslar kiriş yöntemiyle hesaplanmaz.");
             if (beam) return RunBeam(part, mat, s, result, loads, instants, cancel, progress);
             return RunTet(part, mat, s, result, loads, instants, cancel, progress, models);
         }

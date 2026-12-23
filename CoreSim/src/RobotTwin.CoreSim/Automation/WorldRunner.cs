@@ -98,6 +98,7 @@ namespace RobotTwin.CoreSim.Automation
             : base(options ?? new RunnerOptions())
         {
             World = world ?? throw new ArgumentNullException(nameof(world));
+            using var own = OwnMaterials().Enter();
             if (world.Objects.Any(o => DriveParts.Of(o) != null)) Mechanism = DriveAssembly.Assemble(world);   // [drive]
             Geometry = geometry ?? new ApproximateGeometry(world, Library);
             if (Geometry is ApproximateGeometry approx && Options.CableRopes) approx.Pins = true;   // [api-fis]
@@ -105,6 +106,8 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         public WorldDocument World { get; }
+
+        private Analysis.Fem.UserMaterials.Table OwnMaterials() => Analysis.Fem.UserMaterials.Own(World.Materials);   // [malzeme-oturum]
 
         /// <summary>
         /// [drive] How the machine parts in it (shafts, bearings, couplers, gears, screws, belts) were joined by where they stand,
@@ -127,6 +130,8 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void Build()
         {
+            Materials = World.Materials is { Count: > 0 } ? OwnMaterials() : null;   // as they are at this start
+            using var own = Materials?.Enter() ?? default;
             _ports.Clear();
             _floor = null;
             _floorKnown = false;

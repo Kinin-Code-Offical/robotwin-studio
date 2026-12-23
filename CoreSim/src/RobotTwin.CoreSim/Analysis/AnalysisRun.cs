@@ -90,10 +90,13 @@ namespace RobotTwin.CoreSim.Analysis
         }
 
         public static AnalysisResult Run(WorldDocument world, AnalysisSettings settings, IWorldGeometry? geometry = null,
-            CancellationToken cancel = default, Action<string, double>? progress = null, string? checkpoint = null, AnalysisResult? resume = null) =>
-            settings.Accuracy == AccuracyPreset.Auto && resume == null
+            CancellationToken cancel = default, Action<string, double>? progress = null, string? checkpoint = null, AnalysisResult? resume = null)
+        {
+            using var own = Fem.UserMaterials.Own(world.Materials).Enter();   // [malzeme-oturum]
+            return settings.Accuracy == AccuracyPreset.Auto && resume == null
                 ? RunAuto(world, settings, geometry, cancel, progress, checkpoint)
                 : RunAt(world, settings, geometry, cancel, progress, checkpoint, resume, null);
+        }
 
         /// <param name="goOn">[hf-render] Asked once the world is recorded: false leaves the analyses after it undone (the step was too coarse).</param>
         private static AnalysisResult RunAt(WorldDocument world, AnalysisSettings settings, IWorldGeometry? geometry,
