@@ -73,7 +73,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B5 | Birkaç parametrede tür denetimi yok; uzun yol iç hata veriyor | P3 | Doğrulandı; **düzeltildi** |
 | B6 | Aynı arıza aynı yanıtta iki dilde | P3 | Doğrulandı; **düzeltildi** |
 | B7 | 0.13 "Bitti" görünüyor, bitti ölçütü karşılanmıyor | P2 | Doğrulandı; **düzeltildi** |
-| B8 | Sonuçlar çekirdek sayısına bağlı (bit düzeyinde) | P3 | Doğrulandı |
+| B8 | Sonuçlar çekirdek sayısına bağlı (bit düzeyinde) | P3 | Doğrulandı; **düzeltildi** |
 | B9 | Yol haritasındaki inceleme bağlantılarının bir kısmı yanlış yere gidiyordu | P3 | Bu dalda düzeltildi |
 | B10 | Yerleşik örneklerin arızasız koştuğunu sınayan test yok | P2 | Doğrulandı; **düzeltildi** |
 | B11 | Yol haritasının "güncelleme" tarihi eskide kalıyor | P3 | Doğrulandı; **düzeltildi** |
@@ -81,7 +81,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B20–B25 | Ayrı pencereler ve kısayollar (aşağıda) | P2–P3 | Kodda; **düzeltildi** |
 | B26–B31 | İş büyüdükçe aşırı yavaşlayan yerler (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
 | B32 | Kopyalanan kutunun kapağı asıl kutuya vidalanıyor | P1 | Doğrulandı; **düzeltildi** |
-| B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; açık |
+| B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; **düzeltildi** |
 | B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
@@ -568,8 +568,6 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B39) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. Kalanlar, önerilen sırayla:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
 
-1. B33: kazılan toprağın miktarı ve yeri.
-2. B3: 0.8.0'a göre kalan yavaşlık.
-3. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+1. B3: 0.8.0'a göre kalan yavaşlık.

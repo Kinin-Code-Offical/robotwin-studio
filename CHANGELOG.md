@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Joints and what they carry are solved as one.** A contact, a stop, a motor or a gear pushes all that hangs on the part it touches, not the part alone, and a chain of rigid joints is held rigidly. Two motored joints at their stops stand still where they shook by up to a radian or went to no number; an open chain turning at 200 rad/s keeps its energy to 0.2 % (up to 34 % was lost); a crank mechanism closed by a contact loses 0.9 % where it lost 11 to 100; a gyroscope on a frictionless bearing keeps its spin. Tests: `ChainsAtTheirStopsTests`, `OpenChainEnergyTests`, `LoopClosedByContactTests`, `ShaftSpinTests` [dayama-zincir] [mil-sizinti] [temasla-kapanan-dongu]
+- **Every push is in the energy book.** What a contact, a joint or a gear gives is booked in the two halves it is given in. The ready worlds' mechanical books close to a thousandth of a joule where the worst was 0.3 J short; a pinned clock's to 0.2 % for 3 %. Tests: `EnergyLedgerTests`, `RandomLabClockTests` [saat-isi]
+- **Loose ground gives way by what stands in it, whatever its grid.** A blade digs 46–48 mm deep on grids from 10 to 500 mm (21 cm³ on one and 1.4 L on another before); a standing wheel sinks 14.81 mm, Bekker's 14.80, on any grid (10–16 before); a driven wheel's pull is Bekker and Wong's within a twentieth of its load. Tests: `DugSoilTests`, `SoilTests` [toprak-izgara]
+- **On uneven ground only the corners near it are looked at.** The contacts of a field with parts on it take 17 % less, the motion the same to the bit. Test: `TerrainTests` [arazi-kose]
 - **A picture without a window is the realistic one unless it paints a number.** `render.frame`, `render.queue`, `analysis.frame`, `analysis.video`, a report's picture and `doc.render`'s model drew one flat colour a body unless `style: real` was given. They show the parts in their materials now; a picture with an `overlay` or a `colour_seed`, a dataset's and `render.record`'s stay flat, `style: flat` asks for it, and the result says which it is. Test: `RealLookTests` [bas-isik]
 - **The first picture of a run comes ten times sooner.** Every program that drew one compiled the graphics card's program afresh, 4 to 5 s at its first picture. The compiled one is kept on disk: 0.4 s, after once on each computer. Test: `GpuRayTests` [per-gpu]
 - **Joining, cutting and intersecting solids takes a fraction of the time.** Each face of one solid was cut by the planes of all the other's faces, however far away, and a finely faceted body came out in thousands of strips that did not close, so the work was done up to forty times over. A face is cut by the faces that touch it now, and a line from each piece says on which side it lies. Two spheres of 6400 faces: 18 s before, 1.2 s now; a bar of 1024 sides bored across: 12.6 s and 0.27 s, in 1438 faces instead of 8309; a plate with 64 holes: 3.1 s and 1.3 s. The time grows with the faces, not with their square. Tests: SolidOperationTests, GrowthTests [kati-hiz]
@@ -32,6 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A steered car turns as far as its wheels point at any step.** At 1 ms it stood on three wheels and turned at 1.2 to 4.0 rad/s; it is 3.75 at 1 ms and at 1/16 ms, on four. Test: `SteeredCarTests` [iz-amac]
+- **A gripper closing on a part does not halt the run.** The steps took 9 to 12 ms while it closed, 1 to 3 now [kavrama-duraklama]
+- **A heavy ball let go over a light box leaves no faster than it came.** 16 drops of 600 gained up to 161 %; one gains more than 1 % now. Test: `LightBetweenHeavyTests`
+- **A bent plastic strip under a blow stays a number.** A joint that yields was given more than its bend could hold and the run stopped. Test: `BoardFractureTests` [bukum-patlama]
+- **What pushes a broken-off piece follows it down** and does not grind it into the floor. Test: `BoardFractureTests`
+- **Two cylinders side by side are no longer thrown apart along their length.** Test: `CylinderPairTests`
+- **Parts drawn into each other part gently.** A coupling too narrow for its shaft pushed with up to 12 kN by where it stood; 0.65 at most in 160 starts. Test: `PressedContactTests` [gomulu-cift]
+- **A part falling asleep books the last of its motion.** Test: `MomentumLedgerTests`
 - **A motor's torque in the technical view is the motor's own.** With parts selected, the label at its shaft showed what the shaft's load took of it, not what the inspector and the circuit say. Test: `WorldPhysicsTests` [technical]
 - **A rudder turns the right way on screen.** A fin's surface was drawn turning against the way the air then pushed the tail, both ailerons moved the same way over the whole span, and in a recording no surface moved at all. A swept wing's surface turns about its own hinge line. Test: `WingShapeTests` [kanat-model]
 - **A shaft in a recording's picture stands at its recorded angle.** In `analysis.frame` and `analysis.video` with `style: real` a servo's horn and a motor's shaft stayed where they start. Test: `WingShapeTests` [kanat-model]

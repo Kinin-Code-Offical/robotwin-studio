@@ -7130,7 +7130,9 @@ asamalar:
     ayrinti: 'Aynı tohumla fabrika hücresinde vantuzun konumu 1 ve 4 çekirdek arasında 1,5·10⁻¹⁰ m farklı (araba ve servo kol aynı). Tekrarlanabilirlik aynı çekirdek sayısında var, makineler arasında yok. Altın izler tek ve çok işçiyle koşulsun.'
     alan: Test ve CI
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    not: '23 Aralık: fabrika hücresi (5 s) ve çekiçler bir ve birkaç çekirdekte bit bit aynı (CoreCountTests).'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b11-guncelleme-tarihi
     baslik: 'Yol haritasının güncelleme tarihi kendiliğinden'
@@ -7333,7 +7335,9 @@ asamalar:
     ayrinti: 'Aynı bıçak 10 mm ızgarada 21 cm³, 500 mm ızgarada 1438 cm³ kazıyor ve topaklar aynı noktada doğuyor; uçak çimde 20 kat yavaşlıyor. Kazı izin kendi alanıyla sınırlansın, topaklar yan yana çıksın, deney birkaç ızgarada sınansın.'
     alan: Fizik
     oncelik: P1
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    not: '23 Aralık: bıçak 10–500 mm ızgaraların hepsinde 46–48 mm kazıyor; duran tekerlek her ızgarada 14,81 mm batıyor (Bekker 14,80), süren tekerleğin çekişi Bekker ve Wong''a yükün yirmide biri içinde (DugSoilTests, SoilTests).'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b34-montaj-surukleme
     baslik: 'Bağlı parçalar takılmadan sürüklensin'
