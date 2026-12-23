@@ -99,6 +99,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
             var strikers = new List<SceneBody>();
+            Vec3 under = Vec3.Zero, turning = Vec3.Zero;   // [tasiyan-geri] what it lies on may go: on a cart it lies as still as on the ground
             double shortest = double.PositiveInfinity;
             for (int i = 0; i < _breakContacts.Count; i++)
             {
@@ -108,6 +109,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if ((ReferenceEquals(c.A, part) ? c.B : c.A) is not { IsStatic: false } other)
                 {
                     held = lies = true;
+                    if ((ReferenceEquals(c.A, part) ? c.B : c.A) is { Goes: true } cart) (under, turning) = (cart.PointVelocity(part.Position), cart.AngularVelocity);
                     continue;
                 }
 
@@ -118,7 +120,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (strikers.Count == 0 || strikers.Count > 3) return null;
-            if (lies && (part.StepFromVelocity.Length > Flings / 2 || part.StepFrom.Spin.Length * part.EffectiveShape!.BoundingRadius > Flings / 2)) return null;   // it lands itself
+            if (lies && ((part.StepFromVelocity - under).Length > Flings / 2 || (part.StepFrom.Spin - turning).Length * part.EffectiveShape!.BoundingRadius > Flings / 2)) return null;   // it lands itself
             foreach (var c in _breakContacts)
                 if (c.NormalForce > 0 && !ReferenceEquals(c.A, part) && !ReferenceEquals(c.B, part) && (strikers.Contains(c.A) || c.B != null && strikers.Contains(c.B))) return null;
             if (!_breakables.TryGetValue(part, out var its))

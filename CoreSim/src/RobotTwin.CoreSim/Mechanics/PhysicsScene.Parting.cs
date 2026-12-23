@@ -82,10 +82,20 @@ namespace RobotTwin.CoreSim.Mechanics
             var open = new Stack<SceneBody>();
             foreach (var b in from)
                 if (!b.IsStatic && reached.Add(b)) open.Push(b);
-            Vec3 linear = Vec3.Zero, angular = Vec3.Zero, weight = Vec3.Zero, moment = Vec3.Zero;
+            var all = new List<SceneBody>();
             while (open.Count > 0)
             {
                 var b = open.Pop();
+                all.Add(b);
+                if (!beside.TryGetValue(b, out var next)) continue;
+                foreach (var o in next)
+                    if (reached.Add(o)) open.Push(o);
+            }
+
+            var carried = CarriedBy(all, reached, contacts);
+            Vec3 linear = Vec3.Zero, angular = Vec3.Zero, weight = Vec3.Zero, moment = Vec3.Zero;
+            foreach (var b in all)
+            {
                 if (b.Sheet == null)
                 {
                     var (p, l) = Own(b, b.Mass, b.Inertia);
@@ -100,6 +110,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.ContactHeat = b.StepFrom.Heat;
                 if (b.ContactHeatCells is { } cells && b.StepFromHeatCells?.Length == cells.Length) Array.Copy(b.StepFromHeatCells, cells, cells.Length);
                 b.Fallen = b.StepFrom.Fallen;
+                if (carried is { } on)
+                {
+                    b.Position = on.Middle + on.Way + on.Turn.Rotate(b.Position - on.Middle);
+                    if (on.Turns is { } by)
+                    {
+                        b.Orientation = (on.Turn * b.Orientation).Normalized();
+                        b.Velocity = by.Velocity + on.Turn.Rotate(b.Velocity - by.Velocity);
+                        b.AngularVelocity = on.Turn.Rotate(b.AngularVelocity);
+                    }
+                }
+
                 if (b.Sheet == null)
                 {
                     var (p, l) = Own(b, b.Mass, b.Inertia);
@@ -107,9 +128,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 Wake(b);
-                if (!beside.TryGetValue(b, out var next)) continue;
-                foreach (var o in next)
-                    if (reached.Add(o)) open.Push(o);
             }
 
             // [darbe-defteri] what gave them their momentum in it gives it again: the weight its share, the ground the rest
@@ -128,6 +146,54 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Reached(j.ChildBody) || Reached(j.ParentBody)) j.TakeBackBooks();
             foreach (var c in Couplings)
                 if (Reached(c.A.ChildBody) || Reached(c.A.ParentBody) || Reached(c.B.ChildBody) || Reached(c.B.ParentBody)) c.TakeBackBooks();
+        }
+
+        /// <summary>
+        /// [tasiyan-geri] The way that what is moved by hand and carries these went in the last step: they are put back where they stood on it, not
+        /// where it was. (Put back in the world alone, all that broke or bent on a cart fell behind it by a step's way: 12 mm at 12 m/s.) What
+        /// their carriers' ways have in common; none where one of them stands.
+        /// </summary>
+        private (Vec3 Middle, Vec3 Way, Quat Turn, SceneBody? Turns)? CarriedBy(List<SceneBody> all, HashSet<SceneBody> reached, IReadOnlyList<ContactSample> contacts)
+        {
+            var carriers = new List<SceneBody>();
+            bool stands = false;
+            void On(SceneBody? a, SceneBody? b)
+            {
+                if (a == null || !reached.Contains(a)) (a, b) = (b, a);
+                if (a == null || !reached.Contains(a) || b is { IsStatic: false }) return;
+                if (b is not { Goes: true }) stands = true;
+                else if (!carriers.Contains(b)) carriers.Add(b);
+            }
+
+            foreach (var c in contacts)
+                if (c.NormalForce > 0) On(c.A, c.B);
+            foreach (var j in Joints)
+                if (j.Enabled && !j.Broken) On(j.ChildBody, j.ParentBody);
+            foreach (var t in Tethers)
+                if (t.Enabled) On(t.A, t.B);
+            if (stands || carriers.Count == 0) return null;
+
+            var middle = Vec3.Zero;
+            foreach (var b in all) middle += b.StepFrom.Position / all.Count;
+            (Vec3 Way, Quat Turn) Went(SceneBody b)
+            {
+                var turn = (b.Orientation * b.StepFrom.Orientation.Conjugate).Normalized();
+                return (b.Position + turn.Rotate(middle - b.StepFrom.Position) - middle, turn);
+            }
+
+            var (way, turned) = Went(carriers[0]);
+            bool alike = true;
+            foreach (var b in carriers)
+            {
+                var (w, q) = Went(b);
+                alike &= (w - way).Length < 1e-9 && Math.Abs((q * turned.Conjugate).W) > 1 - 1e-15;
+                way = new Vec3(Least(way.X, w.X), Least(way.Y, w.Y), Least(way.Z, w.Z));
+            }
+
+            bool turns = alike && carriers[0].AngularVelocity.LengthSquared > 0;
+            return way.LengthSquared > 0 || turns ? (middle, way, turns ? turned : Quat.Identity, turns ? carriers[0] : null) : ((Vec3, Vec3, Quat, SceneBody?)?)null;
+
+            static double Least(double a, double b) => a * b <= 0 ? 0 : Math.Abs(a) < Math.Abs(b) ? a : b;
         }
 
         /// <summary>
