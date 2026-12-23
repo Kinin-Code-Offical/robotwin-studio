@@ -641,16 +641,20 @@ Yol haritasında: `sivi-yuzey-modeli` (kısmen), `yuzey-gerilim-dogrulama`, `e-s
 
 Yol haritasında: `d4-12` (şemsiye), `sivi-karismaz`, `sivi-karisim`, `sivi-kabarcik`. [Sıvı çözücüsüne](#sivi-cozucu) dayanır.
 
-**Bugün.** Her sıvı yalnız katılara karşı adımlanıyor; iki sıvı birbirini görmüyor, hava kabarcığı yok (`WorldPhysics.Liquids.cs`).
+**Bugün.** Her sıvı yalnız katılara karşı adımlanıyor; iki sıvı birbirini görmüyor, hava kabarcığı yok (`WorldPhysics.Liquids.cs`). Aynı cinsten iki sıvı da görmüyor: musluğun suyu bardaktaki suyun, fırçayla dökülen ikinci su birincinin içinden geçer; soğuk kapaktan damlayan çiy de öyle.
 
-**Ortak komşu araması.** Bütün sıvıların parçacıkları tek ızgarada aranır; her parçacık kendi sıvısının kimliğini, kütlesini ve özelliklerini taşır.
+**Ortak çözüm** (`sivi-karismaz`, 23 Aralık). Değebilecek sıvıların parçacıkları tek bir gizli çözücüde birlikte adımlanır; her parçacık kendi sıvısının numarasını taşır. Dünyadaki sıvılar oldukları gibi kalır: adımdan önce yerlerini ve hızlarını verir, adımdan sonra geri alır; kütleleri, sıcaklıkları, ölçümleri ve defterleri ayrıdır. Komşu araması, ayna duvarlar, kaba düzey, dört şeritli döngüler ve tutunma böylece iki kez yazılmaz. İkisini ayrı çözüp yüzeyde itiş değiştirmek denenmeyecek: basınç arayüzden bir turda bir parçacık geçer, duvarın aynası da öteki sıvıyı göstermez.
 
-**Karışmayan sıvılar** (`sivi-karismaz`; yağ ve su):
+- *Basınç.* Kısıt sayı yoğunluğuyla (Solenthaler ve Pajarola 2008): c = V·ΣW − 1, V parçacığın hacmi. Bütün parçacıklar aynı aralıkta olduğundan V aynıdır ve bugünkü toplam değişmez. λ basınçtır (p·h²); parçacık onunla kendi yoğunluğunun tersi kadar yürür: Δx = (1/ρ)·ΣV·(Λ + Λ′)·∇W. Çift birbirine eşit ve ters iter. Kaba düzeyin matrisinde her parçacık yine 1/ρ ile tartılır.
+- *Gerilim.* Çiftin çekimi bugünkü enerji, katsayısı iki sıvının ayrılma işiyle: W = σ₁ + σ₂ − σ₁₂. Karışan iki sıvıda σ₁₂ = 0. Yağ–su için σ₁₂ ölçülmüş değer (malzeme tablosunda, kaynağıyla). Merceğin açıları ve yayılıp yayılmayacağı buradan kendiliğinden çıkar.
+- *Ağdalık.* Çiftin ağdalığı iki sıvınınkinin harmonik ortalaması, itişi eşit ve ters.
+- *Duvarlar.* Her sıvı kendi değme açısıyla çekilir ve tutunur. İki sıvının arasındaki çizginin tutunması yok (sınır olarak yazılır).
+- *Aralık.* Ortak çözüm tek aralık ister. Kurulurken izdüşümleri 5 cm'den yakın duran sıvılar ortak aralık alır: toplam hacim, toplam parçacık sayısına bölünür, elle verilmiş aralık korunur. Sonradan değen iki sıvıdan incesi ötekinin aralığına toplanır (kütle ve momentum korunur).
+- *Uyku ve adım.* Birlikte uyur, birlikte uyanır, aynı alt adımla yürürler. Birbirinden uzakken ayrı çözülürler ve sonuç bugünküyle bit bit aynıdır.
 
-- Yoğunluk farkı için sayı yoğunluğu biçimi (Solenthaler ve Pajarola 2008): her parçacığın yoğunluğu kendi kütlesi çarpı komşu sayı yoğunluğu. Böylece ağır ve hafif sıvının arayüzünde yapay bir itiş doğmaz.
-- Arayüz gerilimi σ_ab: aynı sıvının parçacıkları kohezyonla çekişir, farklı sıvınınkiler arasında Akinci kuvveti σ_ab ile. Bir çiftin değerleri malzeme tablosunda (su–yağ ≈ 0,03–0,05 N/m).
-- Her sıvının hacmi ayrı ayrı korunur; ölçümleri (seviye, hacim) ayrı.
-- Bitti: yağ suyun üstüne çıkar ve arayüz düzleşir; iki hacim %1 içinde korunur; dökülürken biri öbürünü taşır.
+Sırası: (1) aynı cinsten iki sıvı, basınç, (2) yoğunluk farkı, (3) gerilim ve ağdalık, (4) dünya: aralık, defterler, uyku, uyarılar, (5) sonradan değenler.
+
+Bitti: ikiye bölünmüş su tek sıvıyla aynı davranır; yağ suyun üstüne çıkar, arayüz düzleşir, iki hacim %1 içinde korunur; tabandaki basınç ρ₁·g·h₁ + ρ₂·g·h₂ (%1); iki tabakanın çalkalanması ω² = g·k·(ρ₁ − ρ₂)/(ρ₁·coth kh₁ + ρ₂·coth kh₂) (%5); musluğun suyu bardağın düzeyini yükseltir.
 
 **Karışan sıvılar** (`sivi-karisim`; tuzlu su ve tatlı su):
 
