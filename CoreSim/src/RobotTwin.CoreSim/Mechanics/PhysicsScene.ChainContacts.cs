@@ -121,12 +121,19 @@ namespace RobotTwin.CoreSim.Mechanics
                         // (each point against what pushes its way: a shaft lying on one side of a bore too narrow for it is 1.4 mm in the other, which bears nothing)
                         ref var c = ref _contacts[q];
                         if (!(-c.Sep > 5e-5)) continue;
-                        double push = 0;
+                        // and they give side by side: forty points of a bore bear forty times what sinks one of them by that much
+                        double push = 0, bears = 0;
                         for (int k = _unitStart[u]; k < _unitStart[end - 1] + _unitLength[end - 1]; k++)
-                            if (_contacts[k].Pn > 0) push += _contacts[k].Pn * Math.Max(0, _contacts[k].N.Dot(c.N));
-                        gripped = -c.Sep > 5e-5 + 2 * push / (_h * c.MassN * soft * soft);
+                            if (_contacts[k].Pn > 0 && _contacts[k].N.Dot(c.N) is var along && along > 0)
+                            {
+                                push += _contacts[k].Pn * along;
+                                bears += _contacts[k].MassN * along * along;
+                            }
+
+                        gripped = -c.Sep > 5e-5 + (push > 0 ? 2 * push / (_h * bears * soft * soft) : 0);
                     }
 
+                gripped = gripped || TooWide(_unitStart[u], _unitStart[end - 1] + _unitLength[end - 1]);
                 for (int v = u; v < end && !gripped; v++)
                 {
                     if (!Pushes(v)) continue;
@@ -135,6 +142,27 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 for (int v = u; v < end && gripped; v++) _unitGripped[v] = true;
+            }
+
+            // [gomulu-cift] what lies in the other further than the side across from there leaves it room for: a shaft of sixteen sides turned half a side on in a
+            // bore of sixteen, 77 µm too wide for it, whichever of its sides pushes now (asked for by what they push alone, the two were held as a load's every other substep)
+            bool TooWide(int from, int to)
+            {
+                for (int q = from; q < to; q++)
+                {
+                    ref var c = ref _contacts[q];
+                    if (!(c.Sep < -LinearSlop)) continue;
+                    for (int k = from; k < to; k++)
+                    {
+                        ref var d = ref _contacts[k];
+                        if (!(c.Sep + d.Sep < -LinearSlop) || !(c.N.Dot(d.N) < -0.9)) continue;
+                        var across = c.RA - d.RA;
+                        double along = across.Dot(c.N);
+                        if ((across - c.N * along).LengthSquared < 0.0625 * along * along) return true;   // (one over the other, or it need only straighten)
+                    }
+                }
+
+                return false;
             }
 
             bool Pushes(int u)

@@ -499,7 +499,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int t = 0; t < n; t++)
                 {
                     if ((on >> t & 1) == 0) continue;
-                    double mass = Math.Min(MassOf(ch, t, 0), Heaviest / ch.TouchAlone[RowsOfContact * t]);
+                    double mass = Math.Min(MassOf(ch, t, 0), MostWeight(in _contacts[ch.Touch[t]]) / ch.TouchAlone[RowsOfContact * t]);
                     alone = Math.Max(alone, ch.TouchAlone[RowsOfContact * t]);
                     double softer = ch.TouchBias[3 * t + 2] > 0 ? ch.TouchBias[3 * t + 2] / (ch.TouchBias[3 * t + 1] * mass) : 0;
                     own[m] = softer;

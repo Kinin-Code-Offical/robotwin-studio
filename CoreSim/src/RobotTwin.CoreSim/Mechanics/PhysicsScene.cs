@@ -2642,11 +2642,11 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Film = 0;   // [f-sikisma-filmi]
             c.Ahead = false;
             c.Key = key;
-            c.Began = Math.Max(0, -c.Sep);
+            double began = BeganOf(c.A, c.B);   // [agir-yuk]
+            c.Began = double.IsPositiveInfinity(began) ? Math.Max(0, -c.Sep) : began;
             c.Borne = 0;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
-                c.Began = Math.Min(c.Began, ws.Began);
                 c.Borne = ws.Borne;
                 ws = ws.In(_h);
                 c.Pn = ws.Pn;
@@ -2660,7 +2660,6 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 c.Pn = c.Pt1 = c.Pt2 = c.Pr1 = c.Pr2 = 0;
                 c.Ps = 0; // [phys]
-                if (c.Began > BuiltIn) c.Began = Math.Min(c.Began, BeganOf(c.A, c.B));   // [agir-yuk] a new point of two that touched already
             }
 
             c.Firm &= c.Began <= BuiltIn;   // [esnek-temas] built into each other, they part gently

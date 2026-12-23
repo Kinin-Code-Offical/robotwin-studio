@@ -145,12 +145,26 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// The ready Z axis: a motor's shaft and a screw drawn 1.4 mm into their coupling's bore, bushes on their rods. Taken for a heavy load
-        /// they were held without softness, and pushed each other with 2.7 MN for a step.
+        /// they were held without softness, and pushed each other with 2.7 MN for a step. [gomulu-cift] From four starts a nanometre apart: one of
+        /// 160 came to it still, with 12 kN, as the points the two were drawn together by gave way to others or one side alone pushed.
         /// </summary>
-        [Fact]
-        public void PartsDrawnIntoEachOtherAreNoHeavyLoad()
+        [Theory]
+        [InlineData(0)]
+        [InlineData(36)]
+        [InlineData(65)]
+        [InlineData(71)]
+        public void PartsDrawnIntoEachOtherAreNoHeavyLoad(int start)
         {
             var w = WorldCatalog.Build("z-axis", PartLibrary.Default)!;
+            var rng = new Random(start);
+            if (start > 0)
+                foreach (var o in w.Objects)
+                {
+                    o.Pose.X += (rng.NextDouble() - 0.5) * 2e-9;
+                    o.Pose.Y += (rng.NextDouble() - 0.5) * 2e-9;
+                    o.Pose.Z += (rng.NextDouble() - 0.5) * 2e-9;
+                }
+
             var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
             p.Scene.KeepStepContacts = true;
             var list = new List<ContactSample>();
@@ -164,7 +178,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"the Z axis: {most:0} N at most between two of its parts");
-            Assert.True(most < 2000, $"{most:0} N between two parts");
+            Assert.True(most < 1000, $"{most:0} N between two parts");
         }
     }
 }

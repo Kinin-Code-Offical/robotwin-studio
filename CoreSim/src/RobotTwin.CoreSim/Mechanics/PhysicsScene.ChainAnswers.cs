@@ -36,6 +36,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private const double Heaviest = 2;
 
+        /// <summary>What a contact may weigh at most for its softness, times what its two bodies do there by themselves: no more than that where they are built into each other, and part gently.</summary>
+        private static double MostWeight(in Contact c) => c.Began > BuiltIn ? 1 : Heaviest;
+
         private int[] _answerChain = Array.Empty<int>(), _answerAt = Array.Empty<int>();   // by body: its chain (−1: none answers) and its place there
         private double _answerSoft;   // of what the chain holds
         private bool _answers, _answersFirst;
@@ -159,7 +162,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void MassesThrough(int i)
         {
             ref var c = ref _contacts[i];
-            c.MassN = Math.Min(Along(in c, c.RA, c.RB, c.N), Heaviest / (Alone(c.SA, c.N, c.RA.Cross(c.N)) + Alone(c.SB, -c.N, -c.RB.Cross(c.N))));
+            c.MassN = Math.Min(Along(in c, c.RA, c.RB, c.N), MostWeight(in c) / (Alone(c.SA, c.N, c.RA.Cross(c.N)) + Alone(c.SB, -c.N, -c.RB.Cross(c.N))));
             if (c.Mu > 0)
             {
                 c.MassT1 = Along(in c, c.RA + c.In, c.RB + c.In, c.T1);
