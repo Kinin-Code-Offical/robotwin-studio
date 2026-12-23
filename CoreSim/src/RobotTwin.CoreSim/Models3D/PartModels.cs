@@ -120,6 +120,8 @@ namespace RobotTwin.CoreSim.Models3D
             {
                 if (Gen.TryActuator(b, r)) return;   // [eyleyici-model] fans, heaters, pumps, valves, magnets, coils, ESCs (GenActuators.cs)
                 if (Gen.TryDevice(b, r)) return;   // [modul-model] supplies, breakers, a fuse box, a hot wire, an igniter (GenBusModules.cs)
+                if (Gen.TrySensing(b, r)) return;   // [bas-isik] line sensors, cameras, LiDARs, GPS, compass, encoder motors (GenSensing.cs)
+                if (Gen.TryRadioGear(b, r)) return;   // [bas-isik] controller, laptop, server, router, beacon, remote, addressable strip (GenRadioGear.cs)
                 switch (id)
                 {
                     case "servo": Gen.Servo(b, r); return;

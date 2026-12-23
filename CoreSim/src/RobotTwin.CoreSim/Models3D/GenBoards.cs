@@ -229,7 +229,7 @@ namespace RobotTwin.CoreSim.Models3D
                 dc.DrawGeometry(null, ant, geo);
             }, 0.8, 0.3, 24);
             double canY0 = my0 + 7.0, canY1 = my1 - 0.8;
-            b.Body(0xC4C8CEu, 0.85).RoundedBox(mx, (canY0 + canY1) / 2, top + 0.8, 16.6, canY1 - canY0, 2.3, 0.4, 2);
+            b.MetalBody(0xC4C8CEu, 0.85).RoundedBox(mx, (canY0 + canY1) / 2, top + 0.8, 16.6, canY1 - canY0, 2.3, 0.4, 2);
             b.Heat(P(mx, (canY0 + canY1) / 2, top + 3.1));
             var ink = Color.FromRgb(0x3A, 0x3C, 0x42);
             TopLabel(b, "ESP32-WROOM-32", mx, (canY0 + canY1) / 2 - 3.6, top + 3.11, 12.5, 1.8, ink, 0, true);

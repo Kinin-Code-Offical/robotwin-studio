@@ -107,7 +107,7 @@ namespace RobotTwin.CoreSim.Models3D
                     using (b.At(Mx.Ry(-90) * Mx.T(px0, ty, tz)))
                     {
                         b[Mat.Plastic(0x1A1A1Cu, 0.2)].Cylinder(8.3, 0, 1.2, 32, false, true);
-                        b.Body(0xC9CCD2u, 0.75).Lathe(new[] { new Point(8.05, 1.2), new Point(8.05, 12.1), new Point(7.9, 12.3), new Point(6.9, 12.3), new Point(6.9, 12.3), new Point(6.9, 11.9) }, 36);
+                        b.MetalBody(0xC9CCD2u, 0.75).Lathe(new[] { new Point(8.05, 1.2), new Point(8.05, 12.1), new Point(7.9, 12.3), new Point(6.9, 12.3), new Point(6.9, 12.3), new Point(6.9, 11.9) }, 36);
                         b[Mat.Plastic(0x2C2C30u, 0.05)].Cylinder(6.9, 11.85, 11.9, 32, false, true);
                     }
                 }
@@ -563,7 +563,7 @@ namespace RobotTwin.CoreSim.Models3D
             ComparatorBoard(b, pins, names, yc, top, 34.0, 15.0, "mic", "SOUND");
             using (b.At(28.0, yc, top))
             {
-                b.Body(0xC4C8CEu, 0.8).Lathe(new[] { new Point(4.85, 0.4), new Point(4.85, 6.5), new Point(4.6, 6.8), new Point(4.2, 6.8) }, 28);
+                b.MetalBody(0xC4C8CEu, 0.8).Lathe(new[] { new Point(4.85, 0.4), new Point(4.85, 6.5), new Point(4.6, 6.8), new Point(4.2, 6.8) }, 28);
                 b[Mat.Plastic(0x151517u, 0.05)].Cylinder(4.25, 6.4, 6.75, 28, false, true);
             }
 

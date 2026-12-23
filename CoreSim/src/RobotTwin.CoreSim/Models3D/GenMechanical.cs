@@ -254,7 +254,7 @@ namespace RobotTwin.CoreSim.Models3D
             using (b.At(Mx.Ry(90) * Mx.T(x0, cy, cz)))
             {
                 var can = MeshBuilder.Circle(0, 0, 10.0, 40).Select(p => new Point(p.X, Math.Max(-7.5, Math.Min(7.5, p.Y)))).ToList();
-                if (standalone) b.Body(0xC9CCD2u, 0.8).Extrude(can, 0, 25.0, true);
+                if (standalone) b.MetalBody(0xC9CCD2u, 0.8).Extrude(can, 0, 25.0, true);
                 else b[Mat.Steel].Extrude(can, 0, 25.0, true);
                 b[Mat.Plastic(0xE8E6DEu, 0.2)].Extrude(MeshBuilder.Circle(0, 0, 9.6, 32).Select(p => new Point(p.X, Math.Max(-7.2, Math.Min(7.2, p.Y)))).ToList(), 25.0, 27.5, true);
                 b[Mat.Brass].Cylinder(2.2, 27.5, 28.4, 14);
@@ -329,7 +329,7 @@ namespace RobotTwin.CoreSim.Models3D
             double cz = 12.5, gx0 = -36.0, gl = 21.0, ml = 30.8;
             using (b.At(Mx.Ry(90) * Mx.T(gx0, 0, cz)))
             {
-                b.Body(0xC9A96Au, 0.8).Lathe(new[] { new Point(0, 0), new Point(12.0, 0), new Point(12.5, 0.6), new Point(12.5, gl), new Point(12.5, gl) }, 36);
+                b.MetalBody(0xC9A96Au, 0.8).Lathe(new[] { new Point(0, 0), new Point(12.0, 0), new Point(12.5, 0.6), new Point(12.5, gl), new Point(12.5, gl) }, 36);
                 b[Mat.Steel].Cylinder(12.2, gl, gl + 0.8, 36);
                 b[Mat.Nickel].Lathe(new[] { new Point(12.2, gl + 0.8), new Point(12.2, gl + ml - 0.8), new Point(11.6, gl + ml), new Point(0, gl + ml) }, 36);
                 b[Mat.Plastic(0x1A1A1Cu, 0.15)].Cylinder(10.5, gl + ml, gl + ml + 3.2, 28);
@@ -367,7 +367,7 @@ namespace RobotTwin.CoreSim.Models3D
         private static void N20(PartBuilder b, string padA, string padB)
         {
             double cz = 5.0;
-            b.Body(0xC4C8CEu, 0.8).BoxZ(-9.5, 0, 0, 9.0, 12.0, 10.0);
+            b.MetalBody(0xC4C8CEu, 0.8).BoxZ(-9.5, 0, 0, 9.0, 12.0, 10.0);
             b[Mat.Brass].BoxZ(-9.5, 0, 0.3, 9.2, 10.0, 9.4);
             using (b.At(Mx.Ry(90) * Mx.T(-5.0, 0, cz)))
             {

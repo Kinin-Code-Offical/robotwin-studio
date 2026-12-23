@@ -53,21 +53,19 @@ namespace RobotWin.Studio.World
         {
             var medium = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Radio : null;
             _radioOverlay?.Update(medium, LivePosition);
-            if (World == null) return;
-            double t = medium?.Time ?? 0;
-            foreach (var it in _items.Values)
-            {
-                if (RadioModels.ExtrasOf(it.Model) is not { Lightbar: { } bar }) continue;
-                var pad = medium?.Find(it.Object.Id) as GamepadNode;
-                Color c;
-                if (pad == null || !pad.PoweredOn) c = Colors.Black;   // [phys] dark until the world runs and the pad is on
-                else if (pad.PairingMode) c = ((int)(t * 8) % 2 == 0) ? Color.FromRgb(0xC0, 0xD8, 0xFF) : Color.FromRgb(0x10, 0x20, 0x60);   // fast double blink
-                else if (pad.Connected && pad.Feedback.ColorSet) c = Color.FromRgb(pad.Feedback.Red, pad.Feedback.Green, pad.Feedback.Blue);
-                else if (pad.Connected) c = Color.FromRgb(0x20, 0x50, 0xFF);
-                else c = ((int)(t * 2) % 2 == 0) ? Color.FromRgb(0x10, 0x30, 0x90) : Color.FromRgb(0x04, 0x08, 0x20);   // searching
-                ((SolidColorBrush)bar.Brush).Color = c;
-            }
         }
+
+        /// <summary>Where the USB cable leaves the PC (object frame, m).</summary>
+        private static Point3D PortOf(ObjectModel pc)
+        {
+            foreach (var a in pc.Instance?.PadAnchors ?? Array.Empty<(string Pad, Point3D Position, Vector3D Direction)>())
+                if (a.Pad == RobotTwin.CoreSim.Models3D.Gen.UsbPort) return new Point3D(a.Position.X * 1e-3, a.Position.Y * 1e-3, a.Position.Z * 1e-3);
+            return new Point3D(0, 0, 0.01);
+        }
+
+        /// <summary>A board's USB jack: the middle of its short −X side, as Arduino and ESP32 boards have it.</summary>
+        private static Point3D Jack(ObjectModel board) =>
+            board.Bounds.IsEmpty ? new Point3D(0, 0, 0.005) : new Point3D(board.Bounds.X, board.Bounds.Y + board.Bounds.SizeY / 2, 0.004);
 
         /// <summary>USB cables from every PC object's port to its target board's USB jack (or lying on the floor when unplugged).</summary>
         private void AppendUsbCables(Model3DGroup g)
@@ -76,13 +74,13 @@ namespace RobotWin.Studio.World
             foreach (var (host, targetId, _, plugged) in WorldUsb.Hosts(World))
             {
                 if (!_items.TryGetValue(host.Id, out var hi)) continue;
-                var port = RadioModels.ExtrasOf(hi.Model)?.UsbPort ?? new Point3D(0, 0, 0.01);
+                var port = PortOf(hi.Model);
                 var a = hi.Current.Transform(port);
                 Point3D b;
                 bool live = plugged;
                 if (plugged && _items.TryGetValue(targetId, out var ti))
                 {
-                    b = ti.Current.Transform(RadioModels.UsbJack(ti.Model));
+                    b = ti.Current.Transform(Jack(ti.Model));
                     // A metal plug body sticking into the jack.
                     var dir = ti.Current.Transform(new Vector3D(1, 0, 0));
                     dir.Normalize();

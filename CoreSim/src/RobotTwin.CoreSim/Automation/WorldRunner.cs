@@ -752,7 +752,12 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             ModelSurfaces(list, lifelike);
-            if (lifelike) CableSurfaces(list, id => Physics.CablePoints(id));
+            if (lifelike)
+            {
+                CableSurfaces(list, id => Physics.CablePoints(id));
+                UsbSurfaces(list);
+            }
+
             foreach (var w in Physics.Waters)
             {
                 var o = World.Find(w.Id);
@@ -877,6 +882,33 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        private static readonly LookMaterial UsbSheath = new LookMaterial { Colour = LookMaterial.Share(Models3D.Shapes.Color.FromRgb(0x24, 0x24, 0x28)), Rough = 0.55 };
+
+        /// <summary>[bas-isik] A computer's USB cable, from its port to the jack of the board it is plugged into; pulled out, it lies beside the port.</summary>
+        private void UsbSurfaces(List<VisualSurface> list)
+        {
+            foreach (var (host, targetId, _, plugged) in WorldUsb.Hosts(World))
+            {
+                if (Physics.PoseOf(host.Id) is not { } at || WorldModels.Of(host, Library).Select(m => m.Model).FirstOrDefault() is not { } pc) continue;
+                var port = pc.Anchors.Where(a => a.Pad == Gen.UsbPort).Select(a => new Vec3(a.Position.X, a.Position.Y, a.Position.Z) * 1e-3).DefaultIfEmpty(new Vec3(0, 0, 0.01)).First();
+                var from = at.Position + at.Orientation.Rotate(port);
+                Vec3 to;
+                if (plugged && World.Find(targetId) is { } board && Physics.PoseOf(targetId) is { } there)
+                {
+                    // (Arduino and ESP32 boards have their jack in the middle of their short −X side)
+                    var body = CorePins.GeometryOf(board);
+                    to = there.Position + there.Orientation.Rotate(new Vec3(body.Min.X - 0.006, (body.Min.Y + body.Max.Y) / 2, 0.004));
+                }
+                else
+                {
+                    var aside = from + at.Orientation.Rotate(new Vec3(0.12, 0, 0));
+                    to = new Vec3(aside.X, aside.Y, 0.004);
+                }
+
+                list.Add(new VisualSurface(host.Id + "/usb", host.Name, "cable", UsbSheath.Colour, CableLook.Of(CableLook.Hanging(from, to), 0.0018, UsbSheath, new Vec3(12, 12, 7)), Vec3.Zero, Quat.Identity));
+            }
+        }
+
         private readonly Dictionary<string, (List<Vec3> Path, (double, double, double) Colour, (double, double, double) Glow, LookMesh Look)> _cableLooks =
             new Dictionary<string, (List<Vec3>, (double, double, double), (double, double, double), LookMesh)>(StringComparer.Ordinal);
 
@@ -932,7 +964,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics.PiecesOf(o.Id) != null || Physics.PoseOf(o.Id) is not { } pose) return false;   // (broken: its pieces are drawn)
             string cls = o.Kind.ToString().ToLowerInvariant();
             if (!_looks.TryGetValue(o.Id, out var parts)) _looks[o.Id] = parts = LooksOf(o);
-            foreach (var (look, pivot, axis) in parts)
+            foreach (var (look, pivot, axis, lamps) in parts)
             {
                 var (at, turned) = (pose.Position, pose.Orientation);
                 if (axis is { } about)
@@ -943,36 +975,52 @@ namespace RobotTwin.CoreSim.Automation
                     turned *= turn;
                 }
 
-                list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), look, at, turned));
+                list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), look, at, turned, LampsOf(o, lamps)));
             }
 
             return parts.Count > 0;
         }
 
-        private List<(LookMesh Look, Vec3 Pivot, Vec3? Axis)> LooksOf(WorldObject o)
+        /// <summary>[bas-isik] The colours its model's lamps shine in now; null while all are dark.</summary>
+        private (byte R, byte G, byte B)[]? LampsOf(WorldObject o, IReadOnlyList<PartLamp> lamps)
         {
-            var parts = new List<(LookMesh, Vec3, Vec3?)>();
+            if (lamps.Count == 0) return null;
+            var colours = new (byte, byte, byte)[lamps.Count];
+            var devices = Circuit?.ComponentRef(o.Id) is { } r ? Compiled?.DevicesOf(r) : null;
+            return PartLamps.Read(o.PartId, lamps, devices, Radio?.Find(o.Id), Radio?.Time ?? 0, colours) ? colours : null;
+        }
+
+        private List<(LookMesh Look, Vec3 Pivot, Vec3? Axis, IReadOnlyList<PartLamp> Lamps)> LooksOf(WorldObject o)
+        {
+            var parts = new List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>();
             if (o.Kind == WorldObjectKind.Board)
             {
                 if (World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { } board && BoardLook.Of(board, design, Library) is { } look)
-                    parts.Add((look, Vec3.Zero, null));
+                    parts.Add((look, Vec3.Zero, null, Array.Empty<PartLamp>()));
                 return parts;
             }
 
             foreach (var standing in WorldModels.Of(o, Library)) parts.AddRange(LookParts(standing));
+            if (parts.Count == 0 && o.Kind == WorldObjectKind.Body && o.Shape == "wheel" && o.SizeX > 0 && o.SizeZ > 0)
+            {
+                var (r, g, b) = ColorOfObject(o);
+                uint rgb = (uint)Math.Round(r * 255) << 16 | (uint)Math.Round(g * 255) << 8 | (uint)Math.Round(b * 255);
+                parts.AddRange(LookParts(new StandingModel(WorldModels.PlainWheel(o.SizeX * 1000, o.SizeZ * 1000, rgb), o.SizeX * 500)));
+            }
+
             return parts;
         }
 
         /// <summary>[bas-isik] A model's still faces as one mesh and each part that turns as its own, made once for every place it stands in.</summary>
-        private static IReadOnlyList<(LookMesh Look, Vec3 Pivot, Vec3? Axis)> LookParts(StandingModel standing)
+        private static IReadOnlyList<(LookMesh Look, Vec3 Pivot, Vec3? Axis, IReadOnlyList<PartLamp> Lamps)> LookParts(StandingModel standing)
         {
             var place = Mx.T(0, 0, standing.Lift);
-            List<(LookMesh, Vec3, Vec3?)> Make(PartModel model)
+            List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)> Make(PartModel model)
             {
-                var parts = new List<(LookMesh, Vec3, Vec3?)>();
+                var parts = new List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>();
                 var still = new LookMesh.Builder();
                 still.Add(model, place, string.Empty);
-                if (!still.IsEmpty) parts.Add((still.Build(), Vec3.Zero, standing.Turns ? Vec3.UnitZ : null));
+                if (!still.IsEmpty) parts.Add((still.Build(), Vec3.Zero, standing.Turns ? Vec3.UnitZ : null, model.Lamps));
                 // the first of these turns with the object's shaft; a knob or a lever stands as it was made
                 int spins = Math.Max(0, model.Moving.FindIndex(m => m.Name is "horn" or "shaft"));
                 for (int i = 0; i < model.Moving.Count; i++)
@@ -981,7 +1029,7 @@ namespace RobotTwin.CoreSim.Automation
                     var turning = new LookMesh.Builder();
                     turning.Add(m.Faces, place);
                     if (turning.IsEmpty) continue;
-                    parts.Add((turning.Build(), new Vec3(m.Pivot.X, m.Pivot.Y, m.Pivot.Z + standing.Lift) * 1e-3, i == spins ? new Vec3(m.Axis.X, m.Axis.Y, m.Axis.Z) * (m.Axis.Y < -0.9 ? -1 : 1) : null));   // (a gearbox's shaft comes out both ends: its +Y one is the port)
+                    parts.Add((turning.Build(), new Vec3(m.Pivot.X, m.Pivot.Y, m.Pivot.Z + standing.Lift) * 1e-3, i == spins ? new Vec3(m.Axis.X, m.Axis.Y, m.Axis.Z) * (m.Axis.Y < -0.9 ? -1 : 1) : null, Array.Empty<PartLamp>()));   // (a gearbox's shaft comes out both ends: its +Y one is the port)
                 }
 
                 return parts;
@@ -990,10 +1038,10 @@ namespace RobotTwin.CoreSim.Automation
             return standing.Lift == 0 && !standing.Turns ? KnownLooks.GetValue(standing.Model, Make) : Make(standing.Model);
         }
 
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?)>> KnownLooks =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?)>>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>> KnownLooks =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>>();
 
-        private readonly Dictionary<string, List<(LookMesh Look, Vec3 Pivot, Vec3? Axis)>> _looks = new Dictionary<string, List<(LookMesh, Vec3, Vec3?)>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<(LookMesh Look, Vec3 Pivot, Vec3? Axis, IReadOnlyList<PartLamp> Lamps)>> _looks = new Dictionary<string, List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>>(StringComparer.Ordinal);
 
         /// <summary>[bas-isik] Each CAD part's mesh in its own frame, its tree built once.</summary>
         private readonly Dictionary<string, MeshBvh?> _modelTrees = new Dictionary<string, MeshBvh?>(StringComparer.Ordinal);

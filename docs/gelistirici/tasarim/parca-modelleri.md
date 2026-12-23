@@ -23,6 +23,7 @@
 | Eğri yüzeyler | Işık köşe normallerinin arasından; silindir düz yüzlerle görünmez |
 | Baskı | Yüzün resmi, uzaktan bakışta pikselin boyuna göre ortalanmış |
 | Işık | Yanan LED'in ve ampulün yalnız merceği parlar |
+| Lamba | Modelin adıyla bilinen, rengi koşudan gelen ışığı: şeridin LED'leri, kumandanın ışık çubuğu, algılayıcı kartının kendi LED'i. Rengi iki tarafta da `PartLamps` söyler |
 | Dönen parça | Servo kolu ve motor mili o anki açısında |
 | Kart | Devrenin kendi kartı: bakır, maske, baskı ve üzerindeki her parçanın modeli; yanan LED'i kendi yerinden aydınlatır |
 | Kablo | Fizikteki yolu; fiziksiz kablo başlangıçta bir kez serilir, fişleri pinlerin üzerinde |
@@ -35,7 +36,9 @@ Resim çarpışma gövdesini değiştirmez: fizik parçayı kendi gövdesiyle tu
 
 - Köşeler 0,1 mm'lik bir ızgaradadır. Tam ortaya düşen köşe hep dışa yuvarlanır: sinüsün son basamağı işlemciden işlemciye değişir, gövde değişmez.
 - Fişler ve miller mikrometreye yuvarlanır.
-- Uygulamanın hâlâ kendi modeliyle çizdiği parçalar (`ModelBody.HasOwnModel`) iki tabloda kalır: `part-hulls.txt` ve `pin-places.txt`, 73 ve 53 satır.
+- Uygulamanın hâlâ kendi modeliyle çizdiği parçalar (`ModelBody.HasOwnModel`) iki tabloda kalır: `part-hulls.txt` ve `pin-places.txt`, 52 ve 38 satır.
+- Gövdesinin kutusunu kendisi söyleyen model (`PartBuilder.Solid`: algılayıcı kartı, kumanda, dizüstü) pinleri ve kablosu dışında o kutunun içindedir.
+- Birbirine yumuşak birleşen kabuklar `Blend` ile çizilir: her biçim noktanın ona uzaklığıdır, birleşim ve kesim yuvarlatılır, uzaklığın sıfır olduğu yüzey üçgenlenir. Alanı ve hacmi kapalı biçimle sınanır.
 
 ## Ölçütler
 
@@ -45,4 +48,4 @@ Resim çarpışma gövdesini değiştirmez: fizik parçayı kendi gövdesiyle tu
 
 ## Sonrası
 
-Dünya'nın öbür modelleri (`World/*Models.cs`: algılayıcılar, hücre donanımı, kumanda) aynı yoldan taşınır. Taşınan parça `ModelBody.HasOwnModel` listesinden çıkar ve gövdesiyle fişleri üreticiden okunur; hepsi taşınınca iki tablo da kalkar.
+Algılayıcılar, kameralar, lidarlar, kumandalar, bilgisayar ve ağ cihazları, LED şerit ve düz tekerlek taşındı. Kalan: hücre donanımı (`World/CellModels.cs`), kanat ve sahne ışıkları. Taşınan parça `ModelBody.HasOwnModel` listesinden çıkar ve gövdesiyle fişleri üreticiden okunur; hepsi taşınınca iki tablo da kalkar.

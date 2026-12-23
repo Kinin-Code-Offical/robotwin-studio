@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Models3D
                 MountHole(dc, x1 - 2.0, yc - wide / 2 + 2.2, 2.2);
             }, 1.6, 0.5);
             // the sensor's metal lid with its vent
-            b.Body(0xC9CCD2u, 0.85).Tapered(sensor, yc, top + 0.02, sx, sy, sh, 0.06);
+            b.MetalBody(0xC9CCD2u, 0.85).Tapered(sensor, yc, top + 0.02, sx, sy, sh, 0.06);
             b[Mat.Plastic(0x08080Au, 0.05)].CylinderZ(sensor + sx * 0.25, yc - sy * 0.25, top + sh, top + sh + 0.03, 0.25, 12);
             b.Heat(P(sensor, yc, top + sh));
             Sot23Like(b, sensor - 0.8, yc + sy / 2 + 2.2, top);

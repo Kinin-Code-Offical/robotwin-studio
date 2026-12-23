@@ -387,6 +387,7 @@ namespace RobotTwin.CoreSim.Automation
             if (l > 1e-6) s.Normal = n.Dot(s.Face) >= 0 ? n / l : n / -l;
             (s.Rough, s.Metal, s.Clear, s.Index, s.Shell) = (m.Rough, m.Metal, m.Clear, 1.5, m.Clear > 0);
             s.Own = Linear(m.Glow);
+            if (m.Lamp >= 0 && mesh.Lamps is { } lit && m.Lamp < lit.Count) s.Own = Linear((lit[m.Lamp].R / 255.0, lit[m.Lamp].G / 255.0, lit[m.Lamp].B / 255.0));
             if (m.Picture == null)
             {
                 s.Colour = Linear(m.Colour);

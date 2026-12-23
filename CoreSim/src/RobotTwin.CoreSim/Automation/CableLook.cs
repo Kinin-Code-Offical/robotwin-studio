@@ -60,7 +60,10 @@ namespace RobotTwin.CoreSim.Automation
         public static double Radius(double awg) => Math.Max(0.0006, Math.Sqrt(WorldCable.CrossSection(awg) / Math.PI) + 0.0003);
 
         /// <summary>The tube and its two plugs, in the world's place.</summary>
-        public static LookMesh Of(IReadOnlyList<Vec3> path, double radius, LookMaterial covering)
+        public static LookMesh Of(IReadOnlyList<Vec3> path, double radius, LookMaterial covering) => Of(path, radius, covering, new Vec3(2.6, 2.6, 4));
+
+        /// <summary>The same with plugs of another size (mm).</summary>
+        public static LookMesh Of(IReadOnlyList<Vec3> path, double radius, LookMaterial covering, Vec3 plug)
         {
             var tube = new Models3D.MeshBuilder(new Models3D.Frame());
             const int around = 8;
@@ -94,7 +97,7 @@ namespace RobotTwin.CoreSim.Automation
             var look = new LookMesh.Builder();
             look.Add(tube, covering, Matrix3D.Identity);
             var plugs = new Models3D.MeshBuilder(new Models3D.Frame());
-            foreach (var end in new[] { path[0], path[path.Count - 1] }) plugs.Box(end.X * 1000, end.Y * 1000, end.Z * 1000, 2.6, 2.6, 4);
+            foreach (var end in new[] { path[0], path[path.Count - 1] }) plugs.Box(end.X * 1000, end.Y * 1000, end.Z * 1000, plug.X, plug.Y, plug.Z);
             look.Add(plugs, Plug, Matrix3D.Identity);
             return look.Build();
         }

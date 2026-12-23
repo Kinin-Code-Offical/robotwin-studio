@@ -88,9 +88,9 @@ namespace RobotTwin.CoreSim.Models3D
 
             if (body.Pins.Count == 0 && def.Pins.Count > 0) return null;   // a model no cable can be plugged into: the app draws a plain one
             var full = model.Bounds;
-            var own = (model.Body ?? model.Lens)?.Bounds();   // (a clear LED is its lens)
-            bool chip = own is { } c && Small(def, p, c, full);
-            var shell = own is { } b ? OnItsFeet(chip ? full : b, b, full) : (Rect3D?)null;
+            var own = model.Solid ?? (model.Body ?? model.Lens)?.Bounds();   // (a clear LED is its lens)
+            bool chip = own is { } c && model.Solid == null && Small(def, p, c, full);
+            var shell = model.Solid ?? (own is { } b ? OnItsFeet(chip ? full : b, b, full) : (Rect3D?)null);   // (one that names its body stands on it)
             var box = shell ?? full;
             (body.Min, body.Max) = (Place(new Point3D(box.X, box.Y, box.Z)), Place(new Point3D(box.X + box.SizeX, box.Y + box.SizeY, box.Z + box.SizeZ)));
             body.Hull = HullOf(model, shell == null ? ((Vec3, Vec3)?)null : (body.Min, body.Max));
@@ -167,6 +167,7 @@ namespace RobotTwin.CoreSim.Models3D
             var meshes = model.Faces.Select(f => f.Mesh).ToList();
             foreach (var m in new[] { model.Body, model.Lens, model.Screen })
                 if (m != null) meshes.Add(m);
+            meshes.AddRange(model.Lamps.Select(l => l.Mesh));
             var output = Output(model);
             foreach (var part in model.Moving)
                 if (part != output) meshes.AddRange(part.Faces.Select(f => f.Mesh));

@@ -47,6 +47,10 @@ namespace RobotTwin.CoreSim.Models3D
         /// <summary>Self-lit colour (indicator LEDs that are on, backlights, glowing filaments).</summary>
         public static Material Lit(uint rgb) => Get($"L{rgb:X6}", () => new Material { Colour = C(rgb), Glow = C(rgb) });
 
+        /// <summary>[bas-isik] A lens or a display that glows in one colour over its own.</summary>
+        public static Material Glowing(uint rgb, uint glow, double spec = 0.4) =>
+            Get(FormattableString.Invariant($"G{rgb:X6}{glow:X6}{spec:0.00}"), () => new Material { Colour = C(rgb), Glow = C(glow), Shine = spec, Tightness = 40 });
+
         /// <summary>A printed surface (labels, markings, silkscreen).</summary>
         public static Material Image(string key, Func<ModelPicture> image, double spec = 0.0, bool transparent = false) =>
             Get("I" + key + spec.ToString("0.00", CultureInfo.InvariantCulture), () => new Material { Picture = image(), Shine = spec, Clear = transparent });

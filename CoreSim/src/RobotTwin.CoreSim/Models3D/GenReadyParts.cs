@@ -74,6 +74,37 @@ namespace RobotTwin.CoreSim.Models3D
 
         // ================================================================== wheels
 
+        /// <summary>
+        /// A wheel body of any size (its axle along +Y, centred): a tyre in the body's own colour, exactly as large as the body, on a
+        /// yellow five-spoke hub.
+        /// </summary>
+        internal static void PlainWheel(PartBuilder b, double d, double w, uint rgb)
+        {
+            double R = d / 2, ri = R * 0.68, boss = Math.Min(R * 0.24, 9), bore = boss * 0.42, s = Math.Min(R * 0.07, w / 4);
+            using (b.At(Mx.Rx(-90)))
+            {
+                b.Body(rgb, 0.05).Lathe(new[]
+                {
+                    new Point(ri, -w / 2), new Point(R - s, -w / 2), new Point(R - s * 0.3, -w / 2 + s * 0.3), new Point(R, -w / 2 + s), new Point(R, w / 2 - s),
+                    new Point(R - s * 0.3, w / 2 - s * 0.3), new Point(R - s, w / 2), new Point(ri, w / 2), new Point(ri, w / 2), new Point(ri, -w / 2)
+                }, 64);
+                var groove = b[Mat.Plastic(0x101012u, 0.02)];
+                foreach (double z in new[] { -w / 6, w / 6 }) groove.Torus(R - s * 0.17, s * 0.16, 64, 6, z);
+                var hub = b[Mat.Plastic(0xF2C230u, 0.25)];
+                double t = R * 0.07, half = w * 0.44;
+                hub.Lathe(new[] { new Point(ri - t, -half), new Point(ri + 0.1, -half), new Point(ri + 0.1, -half), new Point(ri + 0.1, half), new Point(ri + 0.1, half), new Point(ri - t, half),
+                    new Point(ri - t, half), new Point(ri - t, -half) }, 48);
+                hub.Cylinder(ri - t, -w * 0.05, w * 0.05, 48);
+                hub.Lathe(new[] { new Point(bore, -w * 0.5), new Point(boss, -w * 0.5), new Point(boss, -w * 0.5), new Point(boss, w * 0.5), new Point(boss, w * 0.5), new Point(bore, w * 0.5),
+                    new Point(bore, w * 0.5), new Point(bore, -w * 0.5) }, 28);
+                for (int i = 0; i < 5; i++)
+                    using (b.At(Mx.Rz(72.0 * i))) hub.Box((boss + ri - t) / 2, 0, 0, ri - t - boss + 0.4, R * 0.13, w * 0.5);
+                foreach (int side in new[] { -1, 1 }) b[Mat.Steel].CylinderZ(0, 0, side < 0 ? -w * 0.48 : w * 0.05, side < 0 ? -w * 0.05 : w * 0.48, bore, 20);
+            }
+
+            b.Heat(P(0, 0, R));
+        }
+
         /// <summary>43 × 19 mm robot wheel: soft tyre with fine circumferential grooves, black six-hole hub, 3 mm D bore.</summary>
         private static void SmallWheel(PartBuilder b, double d, double w, uint hub)
         {

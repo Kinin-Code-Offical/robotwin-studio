@@ -1860,15 +1860,11 @@ namespace RobotWin.Studio.World
                 if (kv.Value > 0 && kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) yield return kv.Value;
         }
 
-        /// <summary>Live screen of a display object (OLED framebuffer / LCD text), if any.</summary>
-        /// <summary>[neopixel] The WS2812B strip a component object is, while the world runs (null otherwise).</summary>
-        public RobotTwin.CoreSim.Firmware.Devices.Ws2812Load? LedStripOf(WorldObject o)
-        {
-            if (Circuit == null || o.Kind != WorldObjectKind.Component) return null;
-            var r = Circuit.ComponentRef(o.Id);
-            return r == null ? null : Circuit.Compiled.DevicesOf(r).OfType<RobotTwin.CoreSim.Firmware.Devices.Ws2812Load>().FirstOrDefault();
-        }
+        /// <summary>The devices a component object is in the circuit, while the world runs (null otherwise).</summary>
+        public IReadOnlyList<RobotTwin.CoreSim.Analog.AnalogDevice>? DevicesOf(WorldObject o) =>
+            o.Kind == WorldObjectKind.Component && Circuit?.ComponentRef(o.Id) is { } r ? Circuit.Compiled.DevicesOf(r) : null;
 
+        /// <summary>Live screen of a display object (OLED framebuffer / LCD text), if any.</summary>
         public II2cDevice? DisplayOf(WorldObject o)
         {
             if (Circuit == null) return null;

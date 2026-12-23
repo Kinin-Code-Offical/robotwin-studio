@@ -35,6 +35,10 @@ namespace RobotWin.Studio.Models3D
         public Brush BodyBrush = Brushes.Gray;
         public Color BodyColor;
         public double BodySpec;
+        public bool BodyMetal;
+        public IReadOnlyList<PartLamp> Lamps = Array.Empty<PartLamp>();
+        public readonly List<MeshGeometry3D> LampFaces = new List<MeshGeometry3D>();
+        public Rect3D? Solid;
         public MeshGeometry3D? Lens;
         public MeshGeometry3D? Halo;
         public Color LensColor;
@@ -77,18 +81,21 @@ namespace RobotWin.Studio.Models3D
             if (m.BodyPicture != null) body = WpfModels.PictureBrush(m.BodyPicture);
             else
             {
-                body = new SolidColorBrush(m.BodyColor.ToWpf());
+                var c = m.BodyColor.ToWpf();
+                body = new SolidColorBrush(m.BodyMetal ? Dimmed(c, 0.78) : c);   // (as any metal of a model: WpfModels.ToWpf)
                 body.Freeze();
             }
 
             var t = new ModelTemplate
             {
                 Opaque = opaque, Clear = clear,
-                Body = m.Body?.ToGeometry(), BodyBrush = body, BodyColor = m.BodyColor.ToWpf(), BodySpec = m.BodySpec,
+                Body = m.Body?.ToGeometry(), BodyBrush = body, BodyColor = m.BodyColor.ToWpf(), BodySpec = m.BodySpec, BodyMetal = m.BodyMetal, Solid = m.Solid?.ToWpf(),
                 Lens = m.Lens?.ToGeometry(), LensColor = m.LensColor.ToWpf(), LightColor = m.LightColor.ToWpf(), Halo = m.Halo?.ToGeometry(),
                 Screen = m.Screen?.ToGeometry(), ScreenKind = m.ScreenKind, ScreenStyle = m.ScreenStyle, ScreenOff = m.ScreenOff.ToWpf(),
                 Bounds = m.Bounds.ToWpf(), HeatCentre = m.HeatCentre.ToWpf()
             };
+            t.Lamps = m.Lamps;
+            t.LampFaces.AddRange(m.Lamps.Select(l => l.Mesh.ToGeometry()));
             foreach (var part in m.Moving)
             {
                 var (mo, mc) = Static(part.Faces);
@@ -103,7 +110,9 @@ namespace RobotWin.Studio.Models3D
             return t;
         }
 
-        private static Brush Solid(Color c) => new SolidColorBrush(c);
+        private static Color Dimmed(Color c, double by) => Color.FromRgb((byte)(c.R * by), (byte)(c.G * by), (byte)(c.B * by));
+
+        private static Brush Painted(Color c) => new SolidColorBrush(c);
 
         public ComponentInstance Instantiate()
         {
@@ -115,13 +124,14 @@ namespace RobotWin.Studio.Models3D
             EmissiveMaterial? glow = null;
             if (Body != null)
             {
-                overlay = new DiffuseMaterial(Solid(Colors.Transparent));
-                glow = new EmissiveMaterial(Solid(Colors.Black));
+                overlay = new DiffuseMaterial(Painted(Colors.Transparent));
+                glow = new EmissiveMaterial(Painted(Colors.Black));
                 var g = new MaterialGroup();
                 g.Children.Add(new DiffuseMaterial(BodyBrush));
                 g.Children.Add(overlay);
                 g.Children.Add(glow);
-                if (BodySpec > 0) g.Children.Add(new SpecularMaterial(Solid(Color.FromArgb((byte)Math.Min(255, BodySpec * 255), 255, 255, 255)), 30));
+                if (BodyMetal) g.Children.Add(new EmissiveMaterial(Painted(Dimmed(BodyColor, 0.10))));
+                if (BodySpec > 0) g.Children.Add(new SpecularMaterial(Painted(Color.FromArgb((byte)Math.Min(255, BodySpec * 255), 255, 255, 255)), 30));
                 root.Children.Add(new GeometryModel3D(Body, g));
             }
 
@@ -140,11 +150,23 @@ namespace RobotWin.Studio.Models3D
             DiffuseMaterial? screen = null;
             if (Screen != null)
             {
-                screen = new DiffuseMaterial(Solid(ScreenOff));
+                screen = new DiffuseMaterial(Painted(ScreenOff));
                 var g = new MaterialGroup();
                 g.Children.Add(screen);
-                g.Children.Add(new EmissiveMaterial(Solid(Color.FromRgb(0x30, 0x30, 0x30))));
+                g.Children.Add(new EmissiveMaterial(Painted(Color.FromRgb(0x30, 0x30, 0x30))));
                 root.Children.Add(new GeometryModel3D(Screen, g));
+            }
+
+            // [bas-isik] lamps of a colour of their own (a light bar, a strip's LEDs), black until the world runs
+            var shines = Lamps.Count == 0 ? Array.Empty<SolidColorBrush>() : new SolidColorBrush[Lamps.Count];
+            for (int i = 0; i < shines.Length; i++)
+            {
+                var shine = shines[i] = new SolidColorBrush(Colors.Black);
+                var g = new MaterialGroup();
+                g.Children.Add(new DiffuseMaterial(Painted(PartLamp.Off.ToWpf())));
+                g.Children.Add(new EmissiveMaterial(shine));
+                g.Children.Add(new SpecularMaterial(Painted(Color.FromArgb(0x80, 255, 255, 255)), 60));
+                root.Children.Add(new GeometryModel3D(LampFaces[i], g));
             }
 
             if (Clear.Children.Count > 0) root.Children.Add(Clear);
@@ -153,15 +175,15 @@ namespace RobotWin.Studio.Models3D
             GeometryModel3D? haloModel = null;
             if (Lens != null)
             {
-                light = new EmissiveMaterial(Solid(Colors.Black));
-                var lensOverlay = new DiffuseMaterial(Solid(Colors.Transparent));
-                var lensGlow = new EmissiveMaterial(Solid(Colors.Black));
+                light = new EmissiveMaterial(Painted(Colors.Black));
+                var lensOverlay = new DiffuseMaterial(Painted(Colors.Transparent));
+                var lensGlow = new EmissiveMaterial(Painted(Colors.Black));
                 var g = new MaterialGroup();
-                g.Children.Add(new DiffuseMaterial(Solid(LensColor)));
+                g.Children.Add(new DiffuseMaterial(Painted(LensColor)));
                 g.Children.Add(lensOverlay);
                 g.Children.Add(light);
                 g.Children.Add(lensGlow);
-                g.Children.Add(new SpecularMaterial(Solid(Color.FromArgb(230, 255, 255, 255)), 80));
+                g.Children.Add(new SpecularMaterial(Painted(Color.FromArgb(230, 255, 255, 255)), 80));
                 root.Children.Add(new GeometryModel3D(Lens, g));
                 if (glow == null)
                 {
@@ -171,9 +193,9 @@ namespace RobotWin.Studio.Models3D
 
                 if (Halo != null)
                 {
-                    halo = new EmissiveMaterial(Solid(Colors.Black));
+                    halo = new EmissiveMaterial(Painted(Colors.Black));
                     var hg = new MaterialGroup();
-                    hg.Children.Add(new DiffuseMaterial(Solid(Colors.Transparent)));
+                    hg.Children.Add(new DiffuseMaterial(Painted(Colors.Transparent)));
                     hg.Children.Add(halo);
                     haloModel = new GeometryModel3D(Halo, hg);
                 }
@@ -181,7 +203,7 @@ namespace RobotWin.Studio.Models3D
 
             return new ComponentInstance(root, overlay, glow, light, halo, LightColor, screen, ScreenKind, ScreenStyle, moving, Bounds, HeatCentre, Anchors)
             {
-                HaloModel = haloModel
+                HaloModel = haloModel, Lamps = Lamps, LampShine = shines, Solid = Solid
             };
         }
     }
@@ -271,6 +293,28 @@ namespace RobotWin.Studio.Models3D
         internal GeometryModel3D? HaloModel { get; set; }
 
         public Color LightColor { get; }
+
+        /// <summary>[bas-isik] Lamps lit in a colour of their own as the part runs (<see cref="PartModel.Lamps"/>), set with <see cref="ShowLamps"/>.</summary>
+        public IReadOnlyList<PartLamp> Lamps { get; internal init; } = Array.Empty<PartLamp>();
+
+        internal SolidColorBrush[] LampShine { get; init; } = Array.Empty<SolidColorBrush>();
+
+        private (byte R, byte G, byte B)[]? _shown;
+
+        /// <summary>What colour each lamp shines in now, black for dark; one that shines as it did is left alone.</summary>
+        public void ShowLamps((byte R, byte G, byte B)[] colours)
+        {
+            _shown ??= new (byte, byte, byte)[LampShine.Length];
+            for (int i = 0; i < _shown.Length && i < colours.Length; i++)
+            {
+                if (_shown[i] == colours[i]) continue;
+                _shown[i] = colours[i];
+                LampShine[i].Color = Color.FromRgb(colours[i].R, colours[i].G, colours[i].B);
+            }
+        }
+
+        /// <summary>[bas-isik] The box the physics holds it by (mm), where its main shell does not say it.</summary>
+        public Rect3D? Solid { get; internal init; }
 
         /// <summary>Display surface whose brush shows the live OLED/LCD picture.</summary>
         public DiffuseMaterial? Screen { get; }

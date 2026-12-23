@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Models3D.Shapes;
 
 namespace RobotTwin.CoreSim.Models3D
@@ -51,7 +52,16 @@ namespace RobotTwin.CoreSim.Models3D
         /// <summary>The main body: its look is per instance (heat glow, charring).</summary>
         public MeshBuilder Body(Color c, double spec = 0.15)
         {
-            (BodyPicture, BodyColor, BodySpec) = (null, c, spec);
+            (BodyPicture, BodyColor, BodySpec, BodyMetal) = (null, c, spec, false);
+            return BodyMesh ??= new MeshBuilder(F);
+        }
+
+        public bool BodyMetal { get; private set; }
+
+        /// <summary>[bas-isik] A main body of bare metal (a motor's can): it mirrors what is round it.</summary>
+        public MeshBuilder MetalBody(uint rgb, double spec = 0.75)
+        {
+            (BodyPicture, BodyColor, BodySpec, BodyMetal) = (null, Mat.C(rgb), spec, true);
             return BodyMesh ??= new MeshBuilder(F);
         }
 
@@ -60,7 +70,7 @@ namespace RobotTwin.CoreSim.Models3D
         /// <summary>A printed main body (a sleeve, a label's wrap); u/v as the primitive emits them.</summary>
         public MeshBuilder Body(ModelPicture image, Color average, double spec = 0.15)
         {
-            (BodyPicture, BodyColor, BodySpec) = (image, average, spec);
+            (BodyPicture, BodyColor, BodySpec, BodyMetal) = (image, average, spec, false);
             return BodyMesh ??= new MeshBuilder(F);
         }
 
@@ -90,6 +100,32 @@ namespace RobotTwin.CoreSim.Models3D
         {
             (ScreenKind, ScreenStyle, ScreenOff) = (kind, style, off);
             return ScreenMesh ??= new MeshBuilder(F);
+        }
+
+        public List<PartLamp> LampList { get; } = new List<PartLamp>();
+
+        /// <summary>
+        /// [bas-isik] A lamp lit in its own colour as the part runs, dark until then (<see cref="RobotTwin.CoreSim.Sandbox.PartLamps"/> says in
+        /// which): a gamepad's light bar, a machine's state, each LED of an addressable strip.
+        /// </summary>
+        public MeshBuilder Lamp(string name)
+        {
+            foreach (var l in LampList)
+                if (l.Name == name) return l.Mesh;
+            LampList.Add(new PartLamp(name, new MeshBuilder(F)));
+            return LampList[LampList.Count - 1].Mesh;
+        }
+
+        public Rect3D? SolidBox { get; private set; }
+
+        /// <summary>[bas-isik] The box the physics holds the part by, where its main shell does not say it (pins, tabs and cables left out); corners in the current frame.</summary>
+        public void Solid(double x0, double y0, double z0, double x1, double y1, double z1)
+        {
+            var box = Rect3D.Empty;
+            foreach (double x in new[] { x0, x1 })
+                foreach (double y in new[] { y0, y1 })
+                    foreach (double z in new[] { z0, z1 }) box.Union(F.M.Transform(new Point3D(x, y, z)));
+            SolidBox = box;
         }
 
         // ------------------------------------------------------------------ moving parts, anchors
@@ -140,16 +176,17 @@ namespace RobotTwin.CoreSim.Models3D
             var t = new PartModel
             {
                 Faces = Faces(),
-                Body = Some(BodyMesh), BodyPicture = BodyPicture, BodyColor = BodyColor, BodySpec = BodySpec,
+                Body = Some(BodyMesh), BodyPicture = BodyPicture, BodyColor = BodyColor, BodySpec = BodySpec, BodyMetal = BodyMetal,
                 Lens = Some(LensMesh), LensColor = LensColor, LightColor = LightColor,
                 Halo = Some(LensMesh) != null ? Some(HaloMesh) : null,
-                Screen = Some(ScreenMesh), ScreenKind = ScreenKind, ScreenStyle = ScreenStyle, ScreenOff = ScreenOff
+                Screen = Some(ScreenMesh), ScreenKind = ScreenKind, ScreenStyle = ScreenStyle, ScreenOff = ScreenOff,
+                Lamps = LampList, Solid = SolidBox
             };
             foreach (var (name, b, pivot, axis, tip) in Moving) t.Moving.Add(new PartMoving(name, b.Faces(), pivot, axis, tip));
             t.Anchors.AddRange(Anchors);
             var bounds = Rect3D.Empty;
             foreach (var f in t.Faces) bounds.Union(f.Mesh.Bounds());
-            foreach (var m in new[] { t.Body, t.Lens, t.Screen })
+            foreach (var m in new[] { t.Body, t.Lens, t.Screen }.Concat(t.Lamps.Select(l => l.Mesh)))
                 if (m != null) bounds.Union(m.Bounds());
             foreach (var m in t.Moving)
                 foreach (var f in m.Faces) bounds.Union(f.Mesh.Bounds());
@@ -169,6 +206,18 @@ namespace RobotTwin.CoreSim.Models3D
     }
 
     /// <summary>A sub-part that turns about its pivot (servo horn, motor shaft, pot knob).</summary>
+    public sealed class PartLamp
+    {
+        public PartLamp(string name, MeshBuilder mesh) => (Name, Mesh) = (name, mesh);
+
+        public string Name { get; }
+
+        public MeshBuilder Mesh { get; }
+
+        /// <summary>Its lens while it is dark.</summary>
+        public static readonly Color Off = Color.FromRgb(0x34, 0x34, 0x38);
+    }
+
     public sealed class PartMoving
     {
         public PartMoving(string name, IReadOnlyList<PartFace> faces, Point3D pivot, Vector3D axis, Point3D tip) => (Name, Faces, Pivot, Axis, Tip) = (name, faces, pivot, axis, tip);
@@ -193,6 +242,7 @@ namespace RobotTwin.CoreSim.Models3D
         public ModelPicture? BodyPicture { get; init; }
         public Color BodyColor { get; init; }
         public double BodySpec { get; init; }
+        public bool BodyMetal { get; init; }
         public MeshBuilder? Lens { get; init; }
         public Color LensColor { get; init; }
         public Color LightColor { get; init; }
@@ -201,6 +251,12 @@ namespace RobotTwin.CoreSim.Models3D
         public string ScreenKind { get; init; } = string.Empty;
         public string ScreenStyle { get; init; } = string.Empty;
         public Color ScreenOff { get; init; }
+
+        /// <summary>[bas-isik] The lamps lit in a colour of their own as it runs; an addressable strip's one by one, the one nearest DIN first.</summary>
+        public IReadOnlyList<PartLamp> Lamps { get; init; } = Array.Empty<PartLamp>();
+
+        /// <summary>[bas-isik] The box the physics holds it by, where it is not its main shell's.</summary>
+        public Rect3D? Solid { get; init; }
         public List<PartMoving> Moving { get; } = new List<PartMoving>();
         public List<(string Pad, Point3D Position, Vector3D Direction)> Anchors { get; } = new List<(string, Point3D, Vector3D)>();
         public Rect3D Bounds { get; internal set; }

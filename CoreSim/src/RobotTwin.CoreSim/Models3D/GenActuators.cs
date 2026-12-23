@@ -113,7 +113,7 @@ namespace RobotTwin.CoreSim.Models3D
             // a cartridge lying along x: a stainless tube, its ceramic plug and two glass-sleeved wires
             using (b.At(Mx.Ry(90) * Mx.T(-10, 0, 3)))
             {
-                b.Body(0xC4C8CEu, 0.85).Lathe(new[] { new Point(0, 0), new Point(2.7, 0), new Point(3.0, 0.3), new Point(3.0, 20), new Point(2.5, 20) }, 32);
+                b.MetalBody(0xC4C8CEu, 0.85).Lathe(new[] { new Point(0, 0), new Point(2.7, 0), new Point(3.0, 0.3), new Point(3.0, 20), new Point(2.5, 20) }, 32);
                 b[Mat.WhitePlastic].Cylinder(2.5, 19.0, 19.8, 28, false, true);
             }
 
@@ -191,7 +191,7 @@ namespace RobotTwin.CoreSim.Models3D
         private static void PullSolenoid(PartBuilder b, ModelRequest r)
         {
             // 10.2 × 8 × 16 mm open frame, its bore up: the plunger is the steel pin the world puts in it
-            var frame = b.Body(0xB9BEC6u, 0.8);
+            var frame = b.MetalBody(0xB9BEC6u, 0.8);
             frame.BoxZ(0, 0, 0, 10.2, 8, 1.2);
             frame.PlateWithHole(-5.1, -4, 5.1, 4, 14.8, 16, 0, 0, 2.1, 28);
             frame.BoxZ(-4.5, 0, 0, 1.2, 8, 16);
@@ -206,7 +206,7 @@ namespace RobotTwin.CoreSim.Models3D
         {
             // a steel cup and its pole, the coil potted between them: the face that holds is up
             double d = Math.Max(5, r.Num("diameter", 20)), h = d == 20 ? 15 : 0.8 * d, o = d / 2, pole = 0.27 * d, lip = Math.Max(0.6, 0.07 * d);
-            b.Body(0xC4C8CEu, 0.85).Lathe(new[]
+            b.MetalBody(0xC4C8CEu, 0.85).Lathe(new[]
             {
                 new Point(0, 0), new Point(o - 0.4, 0), new Point(o, 0.4), new Point(o, h), new Point(o - lip, h), new Point(o - lip, h - 0.8), new Point(pole, h - 0.8),
                 new Point(pole, h), new Point(0, h)

@@ -27,6 +27,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The part whose light comes out here (its reference on a board, empty for a part on its own); null where none does.</summary>
         public string? Lens { get; init; }
 
+        /// <summary>The lamp of the part's model it is, by its place in <see cref="PartModel.Lamps"/> (its colour is where the part stands, not in what it is made of); −1 for none.</summary>
+        public int Lamp { get; init; } = -1;
+
         /// <summary>
         /// A part model's material in the picture's measure: a highlight of tightness n is a roughness of √(2 / (n + 2)) (Blinn and
         /// Phong's to GGX's), a face without one a matt plastic.
@@ -160,9 +163,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Add(m.Faces, place);
                 if (m.Body != null)
-                    Add(m.Body, new LookMaterial { Colour = LookMaterial.Share(m.BodyColor), Rough = LookMaterial.RoughOf(m.BodySpec, 30), Picture = m.BodyPicture != null ? PicturePainter.Of(m.BodyPicture) : null }, place);
+                    Add(m.Body, new LookMaterial { Colour = LookMaterial.Share(m.BodyColor), Rough = LookMaterial.RoughOf(m.BodySpec, 30), Metal = m.BodyMetal ? 1 : 0, Picture = m.BodyPicture != null ? PicturePainter.Of(m.BodyPicture) : null }, place);
                 if (m.Screen != null) Add(m.Screen, new LookMaterial { Colour = LookMaterial.Share(m.ScreenOff), Rough = 0.15 }, place);
                 if (m.Lens != null) Add(m.Lens, new LookMaterial { Colour = LookMaterial.Share(m.LensColor), Rough = 0.12, Clear = 1 - m.LensColor.A / 255.0, Lens = refDes }, place);
+                for (int i = 0; i < m.Lamps.Count; i++) Add(m.Lamps[i].Mesh, new LookMaterial { Colour = LookMaterial.Share(PartLamp.Off), Rough = 0.18, Lamp = i }, place);
                 if (turned == null) return;
                 foreach (var t in m.Moving) Add(t.Faces, About(t.Pivot, t.Axis, turned(t)) * place);
             }

@@ -34,6 +34,10 @@ namespace RobotTwin.CoreSim.Models3D
         public static PartModel Drive(DrivePartSpec spec, string? colour = null) =>
             PartModels.Of(new ModelRequest("drive", spec.Id + "|" + (colour ?? spec.Color), b => Gen.DrivePart(b, spec, colour)));
 
+        /// <summary>A body of the "wheel" shape, in its own colour (mm; centred, the axle along Y).</summary>
+        public static PartModel PlainWheel(double diameter, double width, uint rgb) =>
+            PartModels.Of(new ModelRequest("wheel-body", FormattableString.Invariant($"{diameter:0.###}|{width:0.###}|{rgb:X6}"), b => Gen.PlainWheel(b, diameter, width, rgb)));
+
         public static double StepperLength(IReadOnlyDictionary<string, string> p) =>
             p.TryGetValue("length", out var s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double l) && l > 5 ? l : 40;
 
@@ -61,13 +65,9 @@ namespace RobotTwin.CoreSim.Models3D
         public static string RegulatorModel(IReadOnlyDictionary<string, string> p) => p.TryGetValue("model", out var m) && !string.IsNullOrWhiteSpace(m) ? m : "LM2596";
 
         /// <summary>
-        /// A part the app draws with a scene model of its own (sensors looking at the world, a cell's machines, radio gear, an LED
-        /// strip), which is not made here yet.
+        /// A part the app draws with a scene model of its own (a cell's machines), which is not made here yet.
         /// </summary>
-        public static bool HasOwnScene(string? partId) =>
-            partId is LedStripWiring.PartId or WirelessParts.GamepadId or WirelessParts.UsbHostId or WirelessParts.RouterId or WirelessParts.BeaconId or WirelessParts.IrRemoteId or WirelessParts.NetServerId
-                or SensingParts.CameraId or SensingParts.LidarId or SensingParts.GpsId or SensingParts.CompassId or SensingParts.EncoderMotorId
-            || SensingParts.IsLineSensor(partId) || CellParts.IsCellPart(partId);
+        public static bool HasOwnScene(string? partId) => CellParts.IsCellPart(partId);
 
         /// <summary>The models an object is drawn by, or none: a plain body, a CAD part, a board, or a part of <see cref="HasOwnScene"/>.</summary>
         public static IReadOnlyList<StandingModel> Of(WorldObject o, PartLibrary library)

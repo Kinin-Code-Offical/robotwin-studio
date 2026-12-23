@@ -1948,7 +1948,7 @@ namespace RobotWin.Studio.World
                     ((SolidColorBrush)kv.Value.Brush).Color = Color.FromRgb((byte)(255 * b), (byte)(90 * b), (byte)(70 * b));
                 }
 
-                if (it.Model.Pixels.Count > 0) ShowPixels(it.Model, Session.LedStripOf(it.Object));   // [neopixel]
+                if (it.Model.Instance is { Lamps.Count: > 0 } lit) ShowLamps(it.Object, lit, Session);   // [bas-isik] a strip's LEDs, a light bar, a module's own LEDs
 
                 if (it.Model.Screen != null)
                 {
@@ -1998,7 +1998,7 @@ namespace RobotWin.Studio.World
             {
                 ((SolidColorBrush)it.Model.Heat.Brush).Color = Colors.Black;
                 foreach (var l in it.Model.Lights.Values) ((SolidColorBrush)l.Brush).Color = Colors.Black;
-                ShowPixels(it.Model, null);
+                if (it.Model.Instance is { Lamps.Count: > 0 } lit) ShowLamps(it.Object, lit, null);
                 it.Model.Instance?.SetCharred(false);
                 it.Model.Instance?.SetBrightness(0);
                 foreach (var (_, part) in it.Model.Parts)
@@ -2012,21 +2012,14 @@ namespace RobotWin.Studio.World
             RebuildCables();
         }
 
-        /// <summary>
-        /// [neopixel] An addressable strip's LEDs in the colours they latched while it has its supply (dark otherwise),
-        /// redrawn only when a new frame arrived. The PWM duty is shown as the eye sees it, so dim colours stay visible.
-        /// </summary>
-        private static void ShowPixels(ObjectModel model, RobotTwin.CoreSim.Firmware.Devices.Ws2812Load? strip)
+        private (byte R, byte G, byte B)[] _lampColours = Array.Empty<(byte, byte, byte)>();
+
+        /// <summary>[bas-isik] A part's own lamps in the colours the run gives them (PartLamps); dark without one.</summary>
+        private void ShowLamps(WorldObject o, Models3D.ComponentInstance inst, WorldSession? session)
         {
-            int frame = strip != null && strip.Powered ? strip.Strip.Frames : -1;
-            if (frame == model.PixelFrame) return;
-            model.PixelFrame = frame;
-            for (int i = 0; i < model.Pixels.Count; i++)
-            {
-                (byte R, byte G, byte B) c = frame >= 0 && i < strip!.Strip.Count ? strip.Strip.Colors[i] : ((byte)0, (byte)0, (byte)0);
-                static byte Seen(byte v) => (byte)Math.Round(255 * Math.Sqrt(v / 255.0));
-                ((SolidColorBrush)model.Pixels[i].Brush).Color = Color.FromRgb(Seen(c.R), Seen(c.G), Seen(c.B));
-            }
+            if (_lampColours.Length != inst.Lamps.Count) _lampColours = new (byte, byte, byte)[inst.Lamps.Count];
+            RobotTwin.CoreSim.Sandbox.PartLamps.Read(o.PartId, inst.Lamps, session?.DevicesOf(o), session?.Radio?.Find(o.Id), session?.Radio?.Time ?? 0, _lampColours);
+            inst.ShowLamps(_lampColours);
         }
 
         // ================================================================ camera & projection

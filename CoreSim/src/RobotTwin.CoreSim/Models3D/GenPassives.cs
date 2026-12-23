@@ -175,11 +175,11 @@ namespace RobotTwin.CoreSim.Models3D
                         helix.Add(P(Math.Cos(a) * 0.35, Math.Sin(a) * 0.35, cap + t * (len - 2 * cap)));
                     }
 
-                    b.Body(0xB87333u, 0.6).Tube(helix, 0.07, 5, false, false);
+                    b.MetalBody(0xB87333u, 0.6).Tube(helix, 0.07, 5, false, false);
                 }
                 else
                 {
-                    b.Body(0xC9CCD0u, 0.6).Rod(P(0, 0, cap - 0.2), P(0, 0, len - cap + 0.2), 0.06, 6);
+                    b.MetalBody(0xC9CCD0u, 0.6).Rod(P(0, 0, cap - 0.2), P(0, 0, len - cap + 0.2), 0.06, 6);
                 }
             }
         }
@@ -208,7 +208,7 @@ namespace RobotTwin.CoreSim.Models3D
 
                 pr[pr.Count - 1] = new Point(0, len);
                 b[Mat.Clear(0xE4F2EEu, 70, 0.95)].Lathe(pr, 20);
-                var reed = b.Body(0xC9B26Au, 0.7);
+                var reed = b.MetalBody(0xC9B26Au, 0.7);
                 reed.Box(0.12, 0, len * 0.3, 0.2, 0.7, len * 0.48);
                 reed.Box(-0.12, 0, len * 0.7, 0.2, 0.7, len * 0.48);
             }
@@ -258,7 +258,7 @@ namespace RobotTwin.CoreSim.Models3D
                     if (glass)
                     {
                         // Glass DO-35: the slugs and die show through the tinted glass.
-                        var slug = b.Body(0xC8CBD0u, 0.8);
+                        var slug = b.MetalBody(0xC8CBD0u, 0.8);
                         slug.Cylinder(rad * 0.62, 0.05, len * 0.36, 16);
                         slug.Cylinder(rad * 0.62, len * 0.64, len - 0.05, 16);
                         b[Mat.Plastic(0x202022u, 0.4)].Cylinder(rad * 0.45, len * 0.36, len * 0.64, 12);

@@ -45,9 +45,10 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[bas-isik] A part's model with what each of its faces is made of.</summary>
-        internal VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, LookMesh look, Vec3 position, Quat orientation)
+        internal VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, LookMesh look, Vec3 position, Quat orientation, IReadOnlyList<(byte R, byte G, byte B)>? lamps = null)
             : this(key, name, cls, colour, look.Bvh, position, orientation, look)
         {
+            Lamps = lamps;
         }
 
         private VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, MeshBvh own, Vec3 position, Quat orientation, LookMesh? look)
@@ -68,6 +69,9 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[bas-isik] What each of its faces is made of, or null for one colour and its object's material.</summary>
         internal LookMesh? Look { get; }
+
+        /// <summary>[bas-isik] What colour each lamp of the part's model shines in now (sRGB); null while all are dark.</summary>
+        internal IReadOnlyList<(byte R, byte G, byte B)>? Lamps { get; }
 
         /// <summary>The box round it in the world.</summary>
         public Aabb Bounds { get; }
