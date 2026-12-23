@@ -60,20 +60,21 @@ Yol haritasında: `enerji-momentum` (0.14, P1, 0.13'ten kalan). 0.13'te gövdele
 - hareketli gövdelerin duvarları, sabit gövdelerinkiler ve zemin: her yuvanın itişinin parçacığı durduran kısmı, kütlesi bölü alt adım (yalnız örtüşmeden kurtaran kısmı momentum değildir);
 - hava (püskürtünün sürüklenmesi), dışarıdan itişler (pervane diski), gelen ve giden parçacıkların taşıdığı momentum.
 
-Sıvının basıncı ve viskozitesi parçacıktan parçacığa eşit ve zıttır, deftere girmez; defterin açıklamadığı çözücünün kendi hatasıdır. Hareketli duvarların satırı gövdelerin "sıvı itişi" sitesinin işaretçe tersidir.
+Birbirine değen sıvıların itişi ayrı satırdadır (`Others`); bütün sıvılarda toplamı sıfırdır. Bir sıvının kendi içindeki basıncı ve viskozitesi parçacıktan parçacığa eşit ve zıttır, deftere girmez; defterin açıklamadığı çözücünün kendi hatasıdır. Hareketli duvarların satırı gövdelerin "sıvı itişi" sitesinin işaretçe tersidir.
 
 **Bulunan iki hata.**
 
 - Duvarların kaymasız viskozitesi sıvıyı duvarın hızına doğru sürüklüyordu ama karşılığı duvara yazılmıyordu: sıvının içinde hareket eden bir parça sıvının viskoz direncini hissetmiyordu. Örtük adımda v − v* = h·Σ c (v_j − v) + h·Σ c_w (v_w − v); her duvarın payı (m·h·c_w·(v_w − v)) artık o duvarın yuvasına, itişleri gibi yazılır. Uzayda sarsılan su dolu kutuda itişlerin %1,9'u iki yanda da yoktu, şimdi %0,3.
 - Defterler ilk adımda sıvılar adımlandıktan sonra açılıyordu: sıvının ilk itişi ikisinin defterinde de yoktu. Artık adımın en başında açılır.
 
-**Kütle.** Sıvının kütlesi: başta, şimdi, gelen (kaynaklar, pompanın çıkışı, damlayan yoğuşma), pompanın aldığı, kaynayıp giden (parçacık olarak), dünyadan düşen. Suyun bütünü de: yapılan buhar, henüz parçacık olarak alınmamış kısmı, duman olmayı bekleyen, havadaki, sis, parçalardaki film, geri damlayan, odanın havasına karışan, parçalardan kuruyan. Kod: `WorldPhysics.MomentumBalance().Media` (`MediumBooks`).
+**Kütle.** Sıvının kütlesi: başta, şimdi, gelen (kaynaklar, pompanın çıkışı, damlayan yoğuşma), pompanın aldığı, kaynayıp giden (parçacık olarak), dünyadan düşen. Suyun bütünü de: yapılan buhar, henüz parçacık olarak alınmamış kısmı, duman olmayı bekleyen, havadaki, sis, parçalardaki film, geri damlayan, odanın havasına karışan, parçalardan kuruyan; odanın nemi çiy olarak gelir ve düşülür. Bu hesap buharın cinsine göredir: iki bardak suyun odaya karışan buharı ayrılamaz. Kod: `WorldPhysics.MomentumBalance().Media` (`MediumBooks`).
 
 **Doğrulama.** `MomentumLedgerTests`, `VapourTests`:
 
 - uzayda süzülen, yarısı su dolu, altı plakalı kutu sarsılır: suyun kazandığı, duvarlarının ona ittiği; ikisi eşit ve zıt; açıklanmayan itişlerin binde beşinden az;
 - su bardağında duran su yarım saniyede yerçekiminden 0,94 N·s alır, bardak ve zemin geri verir; açıklanmayan on binde birin altında;
 - dakikada 1 L akan musluk: gelen kütle ve taşıdığı aşağı momentum defterde, kütle defteri tam kapanır;
+- rastgele kurulan kaplarda (bir ya da iki sıvı, sıcak ya da soğuk taş, kapak, kuru ya da nemli oda; `RandomLabPotTests`) su, kütle ve ısı defteri kapanır, momentumun açığı on binde birin altındadır;
 - 10 °C kapak altında 60 °C su 3 s buharlaşır: suyun bütünü milyonda bir miligram içinde, momentum defteri binde birin altında.
 
 **Roket (6 Aralık).** Momentum defterinde yeni kaynak: `MomentumSource.MassChange`.

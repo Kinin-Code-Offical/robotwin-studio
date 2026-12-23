@@ -78,6 +78,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public Vec3 Air { get; set; }
         public Vec3 Pushed { get; set; }
         public Vec3 Carried { get; set; }
+        /// <summary>[sivi-karismaz] The other liquids it touches: over all of them nothing.</summary>
+        public Vec3 Others { get; set; }
         /// <summary>Δ(what it holds) − Σ the above: the solver's own error.</summary>
         public Vec3 Unaccounted { get; set; }
         /// <summary>The scale it is read against: Σ |each source's impulse| (N·s).</summary>
@@ -97,7 +99,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// [enerji-momentum] Its vapour (kg): made (boiled and evaporated off its surface), of that not yet taken off it as
         /// whole particles, waiting to become a puff, and where it is now: in the air, as mist, a film on parts, dripped back
-        /// into it (among its <see cref="Added"/>), mixed into the room's air, dried off parts into it.
+        /// into it (among its <see cref="Added"/>). <see cref="MixedIntoRoom"/>, <see cref="Dried"/> (off parts into the room) and <see cref="Dew"/> (the room's own moisture
+        /// come out on parts) are its species': all the water's here, whichever glass it came from.
         /// </summary>
         public double VapourMade { get; set; }
         public double VapourPending { get; set; }
@@ -108,10 +111,11 @@ namespace RobotTwin.CoreSim.Sandbox
         public double Dripped { get; set; }
         public double MixedIntoRoom { get; set; }
         public double Dried { get; set; }
+        public double Dew { get; set; }
 
         /// <summary>
-        /// The whole of its water now less what it had and what came from outside and left: (now − pending) + air + mist +
-        /// film + mixed + dried + waiting − (start + added − dripped − taken − fallen) (kg).
+        /// The whole of its species now less what there was and what came from outside and left: (now − pending) + air + mist +
+        /// film + mixed + dried + waiting − (start + added − dripped − taken − fallen) − dew (kg), over all liquids of the species.
         /// </summary>
         public double UnaccountedWater { get; set; }
     }
@@ -160,6 +164,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             foreach (var (site, (l, a)) in _momentumSites) r.OutsideSites.Add((site, l, a));
+            var ofSpecies = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach (var liquid in _liquids)
             {
                 var body = liquid.Body;
@@ -169,11 +174,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 var m = new MediumBooks
                 {
                     Name = liquid.Object.Name, ObjectId = liquid.Object.Id, StartLinear = s0.Linear, NowLinear = p,
-                    Gravity = b.Gravity, Moving = b.Moving, Fixed = b.Fixed, Ground = b.Ground, Air = b.Air, Pushed = b.Pushed, Carried = b.Carried,
+                    Gravity = b.Gravity, Moving = b.Moving, Fixed = b.Fixed, Ground = b.Ground, Air = b.Air, Pushed = b.Pushed, Carried = b.Carried, Others = b.Others,
                     StartMass = s0.Mass, NowMass = body.TotalMass, Added = b.Added, Taken = b.Taken, Evaporated = b.Evaporated, Fallen = b.Fallen, Soaked = b.Soaked
                 };
-                m.Unaccounted = p - s0.Linear - (b.Gravity + b.Moving + b.Fixed + b.Ground + b.Air + b.Pushed + b.Carried);
-                m.Total = b.Gravity.Length + b.Moving.Length + b.Fixed.Length + b.Ground.Length + b.Air.Length + b.Pushed.Length + b.Carried.Length;
+                m.Unaccounted = p - s0.Linear - b.Impulses;
+                m.Total = b.Gravity.Length + b.Moving.Length + b.Fixed.Length + b.Ground.Length + b.Air.Length + b.Pushed.Length + b.Carried.Length + b.Others.Length;
                 m.UnaccountedMass = m.NowMass - (m.StartMass + m.Added - m.Taken - m.Evaporated - m.Fallen - m.Soaked);
                 var (air, mist, condensed) = VapourFrom(liquid);
                 m.VapourMade = liquid.Boiled + liquid.Evaporated;
@@ -183,12 +188,26 @@ namespace RobotTwin.CoreSim.Sandbox
                 m.Mist = mist;
                 m.Dripped = liquid.Condensed;
                 m.Film = condensed - liquid.Condensed;
-                m.MixedIntoRoom = liquid.Body.Kind.Vapour is { } species ? VapourOf(species).Mixed : 0;
-                m.Dried = CondensateDried;
-                m.UnaccountedWater = m.NowMass - m.VapourPending + m.VapourInAir + m.Mist + m.Film + m.MixedIntoRoom + m.Dried + m.VapourWaiting
-                                     - (m.StartMass + m.Added - m.Dripped - m.Taken - m.Fallen - m.Soaked);
+                m.UnaccountedWater = m.NowMass - m.VapourPending + m.VapourWaiting - (m.StartMass + m.Added - m.Dripped - m.Taken - m.Fallen - m.Soaked);
+                if (body.Kind.Vapour is { } species)
+                {
+                    if (!ofSpecies.TryGetValue(species, out double all))
+                    {
+                        var (inAir, asMist, mixed, _) = VapourOf(species);
+                        all = inAir + asMist + mixed + DriedOf(species) - (species == "water" ? DewCondensed : 0);
+                        foreach (var spot in _condensate.Values)
+                            if (string.Equals(spot.Species, species, StringComparison.OrdinalIgnoreCase)) all += spot.Kg + spot.Ice;
+                    }
+
+                    ofSpecies[species] = all + m.UnaccountedWater;
+                    (m.MixedIntoRoom, m.Dried, m.Dew) = (VapourOf(species).Mixed, DriedOf(species), species == "water" ? DewCondensed : 0);
+                }
+
                 r.Media.Add(m);
             }
+
+            foreach (var m in r.Media)
+                if (_liquids.Find(l => l.Object.Id == m.ObjectId)?.Body.Kind.Vapour is { } species) m.UnaccountedWater = ofSpecies[species];
             foreach (var c in _cables)
             {
                 var b = c.Rope.Book;

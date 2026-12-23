@@ -280,7 +280,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// [enerji-momentum] The liquid's own momentum books since <see cref="ResetBooks"/>: each impulse it took (N·s) and
         /// the mass that came and went (kg). Its pressure and viscosity push particle on particle, equal and opposite, and
-        /// are not in them: what the books do not explain is the solver's own error.
+        /// are not in them (but for the other liquids' it touches): what the books do not explain is the solver's own error.
         /// </summary>
         public sealed class Books
         {
@@ -295,6 +295,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>[e-toprak] Mass soaked into the ground (loose soil drinking it, by Darcy) (kg).</summary>
             public double Soaked;
+
+            /// <summary>[sivi-karismaz] The other liquids it is solved with: what they push and drag it with. Over all of them it adds up to nothing.</summary>
+            public Vec3 Others;
+
+            /// <summary>All of its impulses.</summary>
+            public Vec3 Impulses => Gravity + Moving + Fixed + Ground + Air + Pushed + Carried + Others;
         }
 
         /// <summary>[enerji-momentum] The books since they were last opened.</summary>

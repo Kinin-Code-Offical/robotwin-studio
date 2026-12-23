@@ -64,10 +64,28 @@ namespace RobotTwin.CoreSim.Mechanics
         public void StepMembers(PhysicsScene scene, double dt)
         {
             foreach (var l in _members!) l.ShareOut(dt, Up(scene));   // [sivi-iki-boy]
+            Span<Vec3> had = stackalloc Vec3[_members.Length];
+            for (int m = 0; m < had.Length; m++) had[m] = _members[m].Unexplained;
             Load();
             long before = _substeps;
             Step(scene, dt);
             Store(_substeps != before);
+            if (_substeps != before) BookOthers(had);
+        }
+
+        /// <summary>What its books do not explain of the momentum it has.</summary>
+        private Vec3 Unexplained => Momentum() - Book.Impulses;
+
+        /// <summary>
+        /// What each took from the others over the step: what its own impulses leave of its change. The pushes between them are equal and opposite, so what all of them
+        /// together leave is the solver's error, and each keeps its share of that by its mass.
+        /// </summary>
+        private void BookOthers(Span<Vec3> had)
+        {
+            var error = Vec3.Zero;
+            for (int m = 0; m < had.Length; m++) error += had[m] = _members![m].Unexplained - had[m];
+            error /= Math.Max(1e-300, MassOfAll());
+            for (int m = 0; m < had.Length; m++) _members![m].Book.Others += had[m] - error * _members[m].TotalMass;
         }
 
         /// <summary>Brings the liquids this holds to rest (<see cref="Settle"/>).</summary>

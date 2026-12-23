@@ -133,6 +133,16 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[vapour] The condensate that dried off the parts back into the room so far (kg).</summary>
         public double CondensateDried { get; private set; }
+
+        private readonly Dictionary<string, double> _driedOf = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);   // of it, by the species
+
+        private void Dry(string species, double kg)
+        {
+            CondensateDried += kg;
+            _driedOf[species] = DriedOf(species) + kg;
+        }
+
+        private double DriedOf(string species) => _driedOf.TryGetValue(species, out double kg) ? kg : 0;
         private uint _vapourSeed = 2166136261;
 
         /// <summary>[vapour] The puffs of vapour in the room now.</summary>
@@ -982,7 +992,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double wetted = Math.Min(cell * cell, Math.Max(Math.PI * width * width / 4, s.Kg / (pure.Density * 1e-5)));
                 double kg = Math.Min(s.Kg, Hm(pure) * wetted * over * h);
                 s.Kg -= kg;
-                CondensateDried += kg;
+                Dry(s.Species, kg);
                 Phase(s.Species).Dried.Add(kg, pure.LatentHeatAt(ts) * kg);   // [faz-degisim-izleme]
                 heat -= pure.LatentHeatAt(ts) * kg / h;
             }
@@ -995,7 +1005,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     double cell = CondensateCell(s.Into, water);
                     double kg = Math.Min(s.Ice, Hm(water) * cell * cell * (saturated - room) * h);
                     s.Ice -= kg;
-                    CondensateDried += kg;
+                    Dry("water", kg);
                     Phase("water").Sublimated.Add(kg, latent * kg);   // [faz-degisim-izleme]
                     heat -= latent * kg / h;
                 }
