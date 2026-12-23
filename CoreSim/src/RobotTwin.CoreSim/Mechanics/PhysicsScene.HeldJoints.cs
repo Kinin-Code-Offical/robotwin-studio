@@ -76,6 +76,12 @@ namespace RobotTwin.CoreSim.Mechanics
     /// twice the wait, up to 3.2 s.
     /// </para>
     /// </summary>
+    public sealed partial class SceneBody
+    {
+        /// <summary>[adim-basi-tarti] What pushed it from outside in the step its train was last weighed (N, N·m).</summary>
+        internal Vec3 WeighedForce, WeighedTorque;
+    }
+
     public sealed partial class PhysicsScene
     {
         /// <summary>Joints at rest are held as part of the body they ride on (default). Off: every joint is solved each substep.</summary>
@@ -136,12 +142,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 return;
             }
 
-            if (!SameTrains()) FindTrains();
+            if (SameTrains()) WeighAhead();
+            else FindTrains();
 
             for (int t = 0; t < _holdTrains; t++)
             {
                 int from = _tStart[t], to = _tStart[t + 1];
-                bool may = _tHoldable[t], all = true, any = false, pushed = false;
+                bool may = _tHoldable[t], all = true, any = false, pushed = false, ahead = false;
                 double holds = 0;
                 for (int q = from; q < to && may; q++)
                 {
@@ -152,6 +159,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     all &= j.Held;
                     any |= j.Held;
                     pushed |= j.Held && PushOf(j) != j.HeldPush;
+                    ahead |= j.Held && _groupOf[j.ChildSlot] is { Ahead: true };
                 }
 
                 var first = _hJoint[_hOrder[from]];
@@ -166,7 +174,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (all)
                 {
                     // until its load lets it go (ReleaseHeld), or a drive's push has changed since its loads were weighed
-                    if (pushed && !(first.HeldBased ? PushesWithin(t) : TrainHolds(t, false))) LetGo(t, true);
+                    if (pushed && !(first.HeldBased ? PushesWithin(t) : TrainHolds(t, false)) || ahead && !(first.HeldBased ? StandsOnGround(t, first) : TrainHolds(t, false))) LetGo(t, true);
                     continue;
                 }
 
@@ -201,6 +209,67 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.HeldPush = PushOf(j);
                     j.HeldDrive = j.DriveTorque;
                 }
+            }
+        }
+
+        /// <summary>
+        /// [adim-basi-tarti] What the held joints will carry in this step, before it: what pushes from outside is known as it begins, and by as much as
+        /// that has changed since they were weighed the loads change with it. Weighed only as a step ends, a train a load came to stood that step still and
+        /// went the next: a millisecond late, 0.3 % of its way after 0.7 s.
+        /// </summary>
+        private void WeighAhead()
+        {
+            foreach (var g in _weldGroups)
+            {
+                g.Ahead = false;
+                if (!g.Weighed || Asleep(g.Rep)) continue;
+                int m = g.Members.Count;
+                Vec3 force = Vec3.Zero, torque = Vec3.Zero;
+                for (int n = 0; n < m; n++)
+                {
+                    var b = Bodies[g.Members[n]];
+                    Vec3 f = b.ExternalForce - b.WeighedForce, t = b.ExternalTorque - b.WeighedTorque;
+                    if (f.LengthSquared == 0 && t.LengthSquared == 0) continue;
+                    g.Ahead = true;
+                    force += f;
+                    torque += t + (b.Position - g.X).Cross(f);
+                }
+
+                if (!g.Ahead) continue;
+                bool stands = g.Anchored;   // (on the ground it stands until it is let go)
+                foreach (var j in g.Welds) stands |= j.Held && j.Grounded;
+                Vec3 a = stands ? Vec3.Zero : force / g.Mass, turn = stands ? Vec3.Zero : GroupInertia(g).Inverse() * torque;
+                var q = Mat3.FromQuat(g.Q);
+                var back = q.Transpose();
+                Vec3[] subF = g.Force, subT = g.Torque;   // each part's, then with all beyond it; the torques about the group's centre
+                if (g.Anchored) (subF[m], subT[m]) = (Vec3.Zero, Vec3.Zero);
+                for (int n = 0; n < m; n++)
+                {
+                    var b = Bodies[g.Members[n]];
+                    var at = b.Position - g.X;
+                    var f = (a + turn.Cross(at)) * b.Mass - (b.ExternalForce - b.WeighedForce);
+                    subF[n] = f;
+                    subT[n] = q * (g.Own[n] * (back * turn)) - (b.ExternalTorque - b.WeighedTorque) + at.Cross(f);
+                }
+
+                for (int i = g.Reached - 1; i > 0; i--)
+                {
+                    int v = g.Order[i], u = g.Parent[v];
+                    var j = g.Edge[v]!;
+                    if (j.Held)
+                    {
+                        var axis = j.WorldAxis.Normalized() * (j.ChildSlot == g.Members[v] ? 1 : -1);
+                        double more = j.Kind == JointKind.Slider ? subF[v].Dot(axis) : (subT[v] - (j.WorldAnchor - g.X).Cross(subF[v])).Dot(axis);
+                        j.HeldLoad += more;
+                        j.HeldNoise += HoldRounding * (j.Kind == JointKind.Slider ? subF[v].Length : subT[v].Length + (j.WorldAnchor - g.X).Length * subF[v].Length);
+                    }
+
+                    subF[u] += subF[v];
+                    subT[u] += subT[v];
+                }
+
+                g.OtherForce += force;
+                g.OtherTorque += torque;
             }
         }
 
