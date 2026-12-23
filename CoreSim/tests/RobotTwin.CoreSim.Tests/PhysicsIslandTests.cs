@@ -138,7 +138,6 @@ namespace RobotTwin.CoreSim.Tests
             for (int row = 0; row < 3; row++)
                 for (int k = 0; k < 5; k++)
                     scene.AddBody(SceneBody.Box($"r{row}b{k}", new Vec3(0.05, 0.05, 0.05), 0.1, new Vec3(0.0502 * k, 0.5 * row, 0.025), "wood"));
-            if (WorkTeam.Shared.Workers == 0) return;   // islands are only looked for when there are cores to share them
             for (int i = 0; i < 10; i++) scene.Step(2e-3);
             Assert.Equal(3, scene.IslandCount);
         }

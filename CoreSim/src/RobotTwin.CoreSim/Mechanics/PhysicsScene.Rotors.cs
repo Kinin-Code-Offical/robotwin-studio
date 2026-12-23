@@ -90,6 +90,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 _rotors.Add((sp, sc, axis));
                 _rotorHeld.Add((j, Vec3.Zero, Vec3.Zero));
             }
+
+            for (int i = 0; i < count; i++) _turnParent[i] = -1;
+            foreach (var (frame, rotor, _) in _rotors) _turnParent[rotor] = _turnParent[rotor] == -1 ? frame : -2;
         }
 
         /// <summary>Whether a body turns alike whichever way its shaft <paramref name="axis"/> has turned it: its inertia across it the same all round, within a tenth, and the axis one of its own.</summary>
@@ -125,45 +128,95 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (_rotors[q].Frame == frame) first = false;
                 if (!first) continue;
 
-                // the frame and its rotors turn as one about their centre of mass; the rotors with the frame across their
-                // axes, not about them (a free hinge passes no torque along it)
-                double mass = MassOf(frame);
-                var centre = CentreOf(frame) * mass;
+                if (!GyrostatTurn(frame, h, out var g)) continue;
+                Carry(frame, Vec3.Zero);
                 for (int q = k; q < _rotors.Count; q++)
-                    if (_rotors[q].Frame == frame)
-                    {
-                        mass += MassOf(_rotors[q].Rotor);
-                        centre += CentreOf(_rotors[q].Rotor) * MassOf(_rotors[q].Rotor);
-                    }
+                    if (_rotors[q].Frame == frame) Carry(_rotors[q].Rotor, _rotors[q].Axis);
 
-                centre /= mass;
-                var inertia = InertiaOf(frame) + Carried(MassOf(frame), CentreOf(frame) - centre);
-                var momentum = InertiaOf(frame) * _state[frame].W + CarriedSpin(frame);   // [rotor-tepki] and its drives' rotors'
-                for (int q = k; q < _rotors.Count; q++)
+                void Carry(int body, Vec3 axis)
                 {
-                    if (_rotors[q].Frame != frame) continue;
-                    int r = _rotors[q].Rotor;
-                    var I = InertiaOf(r);
-                    var a = _rotors[q].Axis;
-                    inertia = inertia + I - Mat3.Outer(a, a) * a.Dot(I * a) + Carried(MassOf(r), CentreOf(r) - centre);
-                    momentum += I * _state[r].W;
+                    ref var st = ref _state[body];
+                    var r = CentreOf(body) - g.Centre;
+                    var (w, v) = g.Goes(r, axis, h);
+                    _mid[body] = true;
+                    _midW[body] = st.W + w;
+                    _midV[body] = st.V + v;
+                    st.W += Across(g.W1 - g.W0, axis);
+                    st.V += g.W1.Cross(g.Turn.Rotate(r)) - g.W0.Cross(r);
+                }
+            }
+        }
+
+        /// <summary>
+        /// How a frame and its fast rotors turn as one over a substep: about their common centre, from the spin <see cref="W0"/>, by
+        /// <see cref="By"/> (their orientations) to <see cref="W1"/>.
+        /// </summary>
+        private readonly struct Gyration
+        {
+            public readonly Vec3 Centre, W0, By, W1;
+            public readonly Quat Turn;
+
+            public Gyration(Vec3 centre, Vec3 w0, Vec3 by, Vec3 w1, Quat turn) => (Centre, W0, By, W1, Turn) = (centre, w0, by, w1, turn);
+
+            /// <summary>What a part whose middle is at <paramref name="r"/> turns and goes by beyond its own velocities; a rotor not about its shaft (a free hinge passes no torque along it).</summary>
+            public (Vec3 W, Vec3 V) Goes(Vec3 r, Vec3 axis, double h) => (Across(By - W0, axis), (Turn.Rotate(r) - r) / h - W0.Cross(r));
+        }
+
+        private static Vec3 Across(Vec3 w, Vec3 axis) => w - axis * w.Dot(axis);
+
+        /// <summary>
+        /// A frame's and its fast rotors' turn as one gyrostat, as the velocities stand: by it once they are solved, and by the joints' aim
+        /// while they are (Mechanics/PhysicsScene.ChainAims.cs). Their angular momentum L stands in space while they turn under it,
+        /// I·Ω̇ = L × Ω as they see it: the implicit midpoint rule in the frame's own axes, the spin it ends with turned along with it, keeps
+        /// L and ½Ωᵀ·I·Ω to the last digit. With the inertia left in space as the substep began and L as it began, a light
+        /// frame that its rotor swings half a radian in the substep had L aside of its turning: a thin axle was spun about itself by a
+        /// wheel round on it (2 rad/s in 12 ms, 220 in 100), which nothing on it can do, and a tumbling pair's momentum went off by
+        /// 0.3 % in a second.
+        /// </summary>
+        private bool GyrostatTurn(int frame, double h, out Gyration turns)
+        {
+            double mass = MassOf(frame);
+            var centre = CentreOf(frame) * mass;
+            foreach (var q in _rotors)
+                if (q.Frame == frame)
+                {
+                    mass += MassOf(q.Rotor);
+                    centre += CentreOf(q.Rotor) * MassOf(q.Rotor);
                 }
 
-                // their own angular momentum (the frame's and the rotors') turned by the frame's turning, τ = L × Ω̄, by the
-                // implicit midpoint rule
-                var w0 = _state[frame].W;
-                var s = Mat3.Skew(momentum);
-                var w1 = (inertia - s * (0.5 * h)).Inverse() * ((inertia + s * (0.5 * h)) * w0);
-                var d = w1 - w0;
-                if (!double.IsFinite(d.X) || !double.IsFinite(d.Y) || !double.IsFinite(d.Z)) continue;
-                AddMotion(frame, d, d.Cross(CentreOf(frame) - centre));
-                for (int q = k; q < _rotors.Count; q++)
-                    if (_rotors[q].Frame == frame)
-                    {
-                        int r = _rotors[q].Rotor;
-                        AddMotion(r, d - _rotors[q].Axis * d.Dot(_rotors[q].Axis), d.Cross(CentreOf(r) - centre));
-                    }
+            centre /= mass;
+            // the rotors turn with the frame across their axes, not about them
+            var w0 = _state[frame].W;
+            var orbit = Carried(MassOf(frame), CentreOf(frame) - centre);
+            var inertia = InertiaOf(frame);
+            var momentum = inertia * w0 + CarriedSpin(frame);   // [rotor-tepki] and its drives' rotors'
+            foreach (var q in _rotors)
+            {
+                if (q.Frame != frame) continue;
+                int r = q.Rotor;
+                var I = InertiaOf(r);
+                var a = q.Axis;
+                inertia = inertia + I - Mat3.Outer(a, a) * a.Dot(I * a);
+                orbit += Carried(MassOf(r), CentreOf(r) - centre);
+                momentum += I * _state[r].W;
             }
+
+            inertia += orbit;
+            momentum += orbit * w0;
+            var by = w0;
+            for (int round = 0; round < 24; round++)
+            {
+                double half = 0.5 * h * by.Length, k = 0.5 * h * (1 + half * half / 3 * (1 + 0.4 * half * half));   // (½h·tan(½θ)/½θ: the turn is by the angle, not its tangent)
+                var s = Mat3.Skew(momentum + inertia * (by - w0)) * k;
+                var next = (inertia - s).Inverse() * (inertia * w0);
+                double change = (next - by).Length;
+                by = next;
+                if (!(change > 1e-14 * by.Length)) break;   // NaN too
+            }
+
+            var turn = Quat.Identity.Spun(by, h);
+            turns = new Gyration(centre, w0, by, turn.Rotate(by * 2 - w0), turn);
+            return double.IsFinite(by.X) && double.IsFinite(by.Y) && double.IsFinite(by.Z);
         }
 
         /// <summary>
@@ -174,9 +227,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void PlanRotorTurns(int count, double h)
         {
-            for (int i = 0; i < count; i++) _turnParent[i] = -1;
             if (_rotors.Count == 0) return;
-            foreach (var (frame, rotor, _) in _rotors) _turnParent[rotor] = _turnParent[rotor] == -1 ? frame : -2;
             for (int i = 0; i < count; i++)
             {
                 int p = _turnParent[i];
@@ -254,15 +305,5 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>A mass's inertia about a point <paramref name="r"/> from it: m·(|r|²·1 − r·rᵀ).</summary>
         private static Mat3 Carried(double m, Vec3 r) => (Mat3.Identity * r.LengthSquared - Mat3.Outer(r, r)) * m;
-
-        private void AddMotion(int solver, Vec3 dw, Vec3 dv)
-        {
-            ref var st = ref _state[solver];
-            _mid[solver] = true;
-            _midW[solver] = st.W + dw * 0.5;
-            _midV[solver] = st.V + dv * 0.5;
-            st.W += dw;
-            st.V += dv;
-        }
     }
 }

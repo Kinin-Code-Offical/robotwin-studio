@@ -7,8 +7,8 @@ namespace RobotTwin.CoreSim.Mechanics
     /// [islands] The constraints in islands: bodies that move are joined by every contact, joint row, joint point and
     /// coupling between them (a body that does not move, static, kinematic or asleep, joins nothing: it takes no impulse);
     /// each island's constraints are solved on their own, side by side on the cores, in the order they have in the whole
-    /// list. Islands share no moving body, so solving them apart is solving them together: the result is the same bit for
-    /// bit, side by side or one after the other. Twenty-five robots on one floor are twenty-five islands.
+    /// list. Islands share no moving body: the result is the same bit for bit, side by side or one after the other, on one
+    /// core or many. Twenty-five robots on one floor are twenty-five islands. Each island's passes end when it has settled.
     /// </summary>
     public sealed partial class PhysicsScene
     {
@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private int[] _rowPassAll = Array.Empty<int>(), _islRowPassIndex = Array.Empty<int>(), _scratchRowPass = Array.Empty<int>();
         private int[] _islPointStart = Array.Empty<int>(), _islPointIndex = Array.Empty<int>();
         private int[] _islCouplingStart = Array.Empty<int>(), _islCouplingIndex = Array.Empty<int>();
+        private int[] _islBodyStart = Array.Empty<int>(), _islBodyIndex = Array.Empty<int>();   // [ada-oturma] and the bodies they move
         private int[] _islandOrder = Array.Empty<int>();   // heaviest first, for the cores
 
         // side by side or one after the other, whichever the last measurement found cheaper (the result is the same)
@@ -78,19 +79,20 @@ namespace RobotTwin.CoreSim.Mechanics
             return _islandOfRoot[root];
         }
 
-        /// <summary>Below this many constraints a substep is solved all at once without looking for islands (nothing to share).</summary>
-        private const int IslandsFrom = 48;
-
         /// <summary>After the contacts, joints and couplings of the substep are prepared: the islands and their constraints.</summary>
         private void BuildIslands()
         {
             // [dr-ip-makara] a wrapped tether's rows span its ends and every part it wraps: one island
             FoldGround();   // [defter-ada] what was booked since the last islands, by their numbers (Mechanics/PhysicsScene.Momentum.cs)
-            if (_contactCount + _rowCount + _pointCount + _couplingCount < IslandsFrom || WorkTeam.Shared.Workers == 0 || _ropeCount > 0)
+            // [cekirdek-sayisi] (whether there are cores to share them or not, and however few they are: a blow is settled with the
+            // island it falls on, and an island's passes end when it has settled, so what the islands are is part of the result)
+            if (_ropeCount > 0)
             {
-                _islandCount = 1;   // all at once (ForIslands runs island −1)
+                _islandCount = 1;   // all at once (island −1)
                 BookByIsland(false);
                 OrderRowsByPass(false);
+                GatherMoving();
+                Grow(ref _passed, Bodies.Count);
                 return;
             }
 
@@ -134,12 +136,26 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (_islandCount == 0) _islandCount = 1;
+            Grow(ref _passed, slots);
             BookByIsland(true);   // [defter-ada]
             Group(contactIsland, _contactCount, ref _islContactStart, ref _islContactIndex);
             Group(rowIsland, _rowCount, ref _islRowStart, ref _islRowIndex);
             OrderRowsByPass(true);
             Group(pointIsland, _pointCount, ref _islPointStart, ref _islPointIndex);
             Group(couplingIsland, _couplingCount, ref _islCouplingStart, ref _islCouplingIndex);
+            var bodyIsland = Scratch(ref _scratchBodyIsland, 2 * slots);
+            int moving = 0;
+            for (int i = 0; i < slots; i++)
+            {
+                if (!Moves(i)) continue;
+                int k = _islandOfRoot[IslandRoot(i)];
+                if (k < 0) continue;
+                bodyIsland[moving] = k;
+                bodyIsland[slots + moving++] = i;
+            }
+
+            Group(bodyIsland, moving, ref _islBodyStart, ref _islBodyIndex);
+            for (int t = 0; t < moving; t++) _islBodyIndex[t] = bodyIsland[slots + _islBodyIndex[t]];
 
             if (_islandOrder.Length < _islandCount) _islandOrder = new int[_islandCount * 2];
             for (int k = 0; k < _islandCount; k++) _islandOrder[k] = k;
@@ -176,7 +192,18 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        private int[] _scratchContactIsland = Array.Empty<int>(), _scratchRowIsland = Array.Empty<int>(), _scratchPointIsland = Array.Empty<int>(), _scratchCouplingIsland = Array.Empty<int>();
+        /// <summary>The bodies the passes move, when all is solved at once.</summary>
+        private void GatherMoving()
+        {
+            if (_islBodyStart.Length < 2) _islBodyStart = new int[4];
+            var index = Scratch(ref _islBodyIndex, Bodies.Count);
+            int n = 0;
+            for (int i = 0; i < Bodies.Count; i++)
+                if (Moves(i)) index[n++] = i;
+            (_islBodyStart[0], _islBodyStart[1]) = (0, n);
+        }
+
+        private int[] _scratchBodyIsland = Array.Empty<int>(), _scratchContactIsland = Array.Empty<int>(), _scratchRowIsland = Array.Empty<int>(), _scratchPointIsland = Array.Empty<int>(), _scratchCouplingIsland = Array.Empty<int>();
 
         private static int[] Scratch(ref int[] array, int count)
         {
@@ -224,37 +251,86 @@ namespace RobotTwin.CoreSim.Mechanics
         private (double H, double CBias, double CMass, double CImp, double JBias, double JMass, double JImp) _pass;
         private Action<int>? _iterate, _relax;
 
+        /// <summary>
+        /// [ada-oturma] An island's passes end when what is left to change is less than this: a thousandth of a millimetre a second and
+        /// 10⁻⁵ rad/s, half a nanometre in a substep. Every pass takes the bodies a share of the rest of the way, so what is left after
+        /// one is its own change times ρ/(1 − ρ), ρ what it was of the one before.
+        /// </summary>
+        private const double SettledSpeed = 1e-6, SettledSpin = 1e-5;
+
+        private Speeds[] _passed = Array.Empty<Speeds>();   // each body's as the last pass left it
+
+        private void StartPasses(int k)
+        {
+            var bodies = _islBodyIndex;
+            for (int t = _islBodyStart[Math.Max(0, k)]; t < _islBodyStart[Math.Max(0, k) + 1]; t++)
+            {
+                int b = bodies[t];
+                (_passed[b].V, _passed[b].W) = (_state[b].V, _state[b].W);
+            }
+        }
+
+        /// <summary>After a pass: whether the ones still to come would change nothing. <paramref name="last"/> is the change of the pass before.</summary>
+        private bool HasSettled(int k, ref double last)
+        {
+            const double byV = 1 / (SettledSpeed * SettledSpeed), byW = 1 / (SettledSpin * SettledSpin);
+            var bodies = _islBodyIndex;
+            double most = 0;
+            for (int t = _islBodyStart[Math.Max(0, k)]; t < _islBodyStart[Math.Max(0, k) + 1]; t++)
+            {
+                int b = bodies[t];
+                ref var st = ref _state[b];
+                ref var was = ref _passed[b];
+                most = Math.Max(most, Math.Max((st.V - was.V).LengthSquared * byV, (st.W - was.W).LengthSquared * byW));
+                (was.V, was.W) = (st.V, st.W);
+            }
+
+            double change = Math.Sqrt(most), rate = last > 0 ? Math.Min(0.99, Math.Max(0.1, change / last)) : 0.99;
+            last = change;
+            return change * rate < 1 - rate;   // (not a number: goes on)
+        }
+
         /// <summary>The velocity iterations of island <paramref name="k"/> (all: −1), after its warm start.</summary>
         private void IterateIsland(int k)
         {
             var p = _pass;
             WarmStart(k);
             if (k < 0 && _ropeCount > 0) WarmRopes();   // [dr-ip-makara]
+            StartPasses(k);
+            double last = 0;
             for (int it = 0; it < Iterations; it++)
             {
                 SolveJoints(true, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(true, p.JBias, 1, 0, k);   // [sert-bag] a rigid coupling without the soft step's give (Mechanics/PhysicsScene.Couplings.cs)
                 if (k < 0 && _ropeCount > 0) SolveRopes();
                 SolveContacts(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
+                if (HasSettled(k, ref last) && it > 0) break;   // (a chain takes its aim anew in the second pass)
             }
+
+            TakeAllGiven(k);   // [zincir-yanit]
         }
 
         /// <summary>The relaxation passes of island <paramref name="k"/> (all: −1), after the positions moved.</summary>
         private void RelaxIsland(int k)
         {
             var p = _pass;
+            StartPasses(k);
+            double last = 0;
             for (int it = 0; it < RelaxIterations; it++)
             {
                 SolveJoints(false, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(false, p.JBias, p.JMass, p.JImp, k);
                 if (k < 0 && _ropeCount > 0) SolveRopes();   // [dr-ip-makara]
                 SolveContacts(false, p.CBias, p.CMass, p.CImp, p.H, true, k);
+                if (HasSettled(k, ref last)) break;
             }
+
+            TakeAllGiven(k);
         }
 
         /// <summary>
-        /// Runs <paramref name="pass"/> for every island, side by side on the cores when that measured cheaper, else for
-        /// all at once (island −1) on this thread.
+        /// Runs <paramref name="pass"/> for every island, side by side on the cores when that measured cheaper, else one after the
+        /// other on this thread.
         /// </summary>
         private void ForIslands(Action<int> pass)
         {
@@ -265,7 +341,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var order = _islandOrder;
                 WorkTeam.Each(_islandCount, i => pass(order[i]));
             }
-            else pass(-1);
+            else
+                for (int k = 0; k < _islandCount; k++) pass(k);
 
             IslandsSideBySide = sideBySide;
             NoteIslandCost(sideBySide, Stopwatch.GetTimestamp() - started);
@@ -273,7 +350,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool IslandsBesideEachOther()
         {
-            if (_islandCount < 2 || WorkTeam.Shared.Workers == 0) return false;
+            if (_islandCount < 2 || WorkTeam.Hands == 0) return false;
             if (ForceIslandsSideBySide is { } forced) return forced;
             if (_islandSubsteps < IslandSettleSubsteps || double.IsNaN(_islandCostInTurn)) return false;
             if (double.IsNaN(_islandCostSideBySide)) return true;

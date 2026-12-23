@@ -624,6 +624,31 @@ namespace RobotTwin.CoreSim.Sandbox
             _tools.Add(tool);
         }
 
+        /// <summary>
+        /// [vantuz-lastik] What holds a part to a cup: along the cup it is on, aside and to its tilt and twist it gives as the lip's rubber does
+        /// (as its shut folds: 6 mm of 50 Shore A under a 3 mm lip all the way round; in shear a third of that). Held aside as by steel, an arm whose
+        /// way strayed by half a thousandth of a millimetre pressed a carton to its stop with all its motors had, and lost it.
+        /// </summary>
+        private SceneJoint HoldBySuction(MachineTool tool, SceneBody cup, SceneBody part, Vec3 at, Vec3 axis)
+        {
+            var j = Scene.AddJoint(JointKind.Configurable, cup, part, at, axis, tool.ObjectId + ":VAC");
+            var first = cup.Orientation.Rotate(Vec3.UnitX);
+            j.SetSecondaryAxis(first);
+            j.MotionX = AxisMotion.Locked;
+            j.MotionY = j.MotionZ = j.AngularMotionX = j.AngularMotionY = j.AngularMotionZ = AxisMotion.Free;
+            double r = tool.CupRadius, along = 2.5e6 * 2 * Math.PI * r * 0.003 / 0.006, aside = along / 3, loss = 0.3 / 200;
+            var layout = ToolGeometry.CupLayout(tool.Cups, tool.Diameter);
+            double mx = layout.Average(c => c.X), my = layout.Average(c => c.Y), xx = 0, yy = 0;
+            foreach (var c in layout) (xx, yy) = (xx + (c.X - mx) * (c.X - mx), yy + (c.Y - my) * (c.Y - my));
+            double own = tool.Cups * r * r;
+            var turns = new Vec3(aside * (own + xx + yy), along * (own / 2 + yy), along * (own / 2 + xx));   // about the cup, about its X, about its Y
+            j.LinearDriveStiffness = aside * tool.Cups;
+            j.LinearDriveDamping = loss * j.LinearDriveStiffness;
+            j.AngularDriveStiffnessAxes = turns;
+            j.AngularDriveDampingAxes = turns * loss;
+            return j;
+        }
+
         private void BuildConveyor(WorldDocument world, WorldObject o, Item it, Dictionary<string, string> p)
         {
             var cv = new MachineConveyor(o)
@@ -935,8 +960,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         tool.SealGap = gap;
                         tool.Lost = null;
-                        var j = Scene.AddJoint(JointKind.Fixed, cup, part!, at, axis, tool.ObjectId + ":VAC");
-                        tool.Grip = j;
+                        tool.Grip = HoldBySuction(tool, cup, part!, at, axis);
                         tool.SealTime = 0;
                     }
                 }

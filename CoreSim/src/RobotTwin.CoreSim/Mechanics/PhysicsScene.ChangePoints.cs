@@ -202,6 +202,46 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        /// <summary>
+        /// [temasla-kapanan-dongu] The substep of a chain whose loop a contact closes (its bodies in _chainBodies), as <see cref="LimitTurns"/>
+        /// gives a linkage its own: a crank at 200 rad/s with its block between two plates turned 0.1 rad in a substep, and lost half its
+        /// energy in ten turns. What a round part turns about its own shaft (a wheel on a stand, a rotor) changes no arm of the loop.
+        /// </summary>
+        private void LimitLoop(JointChain ch)
+        {
+            double most = 0;
+            int last = -1;
+            for (int i = 0; i < ch.Count; i++)
+            {
+                int u = ch.Units[i], joint = u >= 0 ? _rows[u].Joint : _points[(-u - 1) / 3].Joint;
+                if (joint == last) continue;
+                last = joint;
+                UnitBodies(u, out int p, out int c);
+                var turn = (c >= 0 ? _state[c].W : Vec3.Zero) - (p >= 0 ? _state[p].W : Vec3.Zero);
+                if (turn.LengthSquared <= most * most) continue;
+                var j = Joints[joint];
+                if (j.Kind == JointKind.Hinge)
+                {
+                    var axis = j.ChildBody.Orientation.Rotate(j.AxisC).Normalized();
+                    if (c >= 0 && Moves(c) && Shaft(c) || p >= 0 && Moves(p) && Shaft(p)) turn -= axis * turn.Dot(axis);
+
+                    bool Shaft(int body) => (_state[body].X - j.WorldAnchor).Cross(axis).LengthSquared < 1e-10 && RoundAbout(body, axis);
+                }
+
+                most = Math.Max(most, turn.Length);
+            }
+
+            double limit = MaxSubstep;
+            while (limit * most > LinkageTurn && limit > 2 * MinSubstep) limit /= 2;
+            if (limit == MaxSubstep) return;
+            for (int i = 0; i < Bodies.Count; i++)
+            {
+                var b = Bodies[i];
+                if (b.IsStatic || limit > b.TurnLimit || !_chainBodies.Contains(SolverIndex(i))) continue;
+                (b.TurnLimit, b.TurnKept) = (limit, TurnKeep);
+            }
+        }
+
         private long _linkageKey;
         private bool _linkageKnown, _linkageAny;
         private int[] _linkageRootOf = Array.Empty<int>();   // by body: its linkage's root

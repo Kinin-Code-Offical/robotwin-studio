@@ -27,15 +27,13 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         private Vec3[] _freeSpin = new Vec3[16];   // by solver body: the spin with the substep's torques and no gyroscopic term (X NaN: not to be turned free)
         private Vec3[] _spinGiven = new Vec3[16];   // the spin the solver was given: unchanged after the solve, nothing pushed the body
-        private Vec3[] _spinTurned = new Vec3[16];   // the spin after the positions (X NaN: not followed)
-        private Mat3[] _inertiaStart = new Mat3[16];
 
-        /// <summary>[firil-kiymik] How far (rad) a body turns in a substep to be pushed by its new inertia, and to be nothing like where its contacts were found.</summary>
-        private const double SomeTurn = 0.02, FarTurn = 0.5;
+        /// <summary>[firil-kiymik] How far (rad) a body turns in a substep to be nothing like where its contacts were found.</summary>
+        private const double FarTurn = 0.5;
 
-        private bool[] _far = new bool[16], _anew = new bool[16];
+        private bool[] _far = new bool[16];
         private Vec3[] _solvedSpin = new Vec3[16];   // the spin the solve left it, before it turned
-        private readonly List<(int Contact, double Sep, double Pt1, double Pt2, double Pr1, double Pr2, double Ps)> _farContacts = new List<(int, double, double, double, double, double, double)>();
+        private readonly List<(int Contact, double Pt1, double Pt2, double Pr1, double Pr2, double Ps)> _farContacts = new List<(int, double, double, double, double, double)>();
 
         private void BeginFreeSpins(int count)
         {
@@ -44,15 +42,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 int n = Math.Max(count, 2 * _freeSpin.Length);
                 _freeSpin = new Vec3[n];
                 _spinGiven = new Vec3[n];
-                _spinTurned = new Vec3[n];
-                _inertiaStart = new Mat3[n];
                 _far = new bool[n];
-                _anew = new bool[n];
                 _solvedSpin = new Vec3[n];
             }
 
             var none = new Vec3(double.NaN, 0, 0);
-            for (int i = 0; i < count; i++) _freeSpin[i] = _spinTurned[i] = none;
+            for (int i = 0; i < count; i++) _freeSpin[i] = none;
         }
 
         /// <summary>
@@ -88,13 +83,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 var w0 = _freeSpin[i];
                 if (double.IsNaN(w0.X) || _mid[i] || _turnParent[i] != -1) continue;
                 ref var st = ref _state[i];
+                _solvedSpin[i] = st.W;
                 var given = _spinGiven[i];
                 if (st.InvMass == 0) continue;
                 var pushed = st.W - given;
                 bool free = pushed.X == 0 && pushed.Y == 0 && pushed.Z == 0;
                 if (!(st.W.Length * h > 1e-6)) continue;
                 var inertia = InertiaOf(i);
-                _solvedSpin[i] = st.W;
                 if (FreeTurn(inertia, free ? w0 : w0 + pushed, h, out var mid, out var w1, CarriedSpin(i)))
                 {
                     _mid[i] = true;
@@ -103,123 +98,41 @@ namespace RobotTwin.CoreSim.Mechanics
                     st.W = w1;
                 }
 
-                _spinTurned[i] = st.W;
-                _inertiaStart[i] = inertia;
             }
         }
 
         /// <summary>
-        /// [firil-kiymik] After the positions: a body no joint holds takes the relaxation and the bounce by the inertia it has now. By the
-        /// one it began with, and taken over to this one at the end, a splinter's push about its thick side became one about its thin side:
-        /// struck glass threw a 25 mg splinter at 3·10⁵ rad/s, and 1 ms later its contacts had made 180 kJ out of 30 J.
+        /// [iz-donus] After the positions: a cylinder lying on its side touches along its axis, which has turned with it; how far it has rolled
+        /// about it moves no point of the line. Its spin about the axis as it is now, taken along the line as it was, drove one end of a
+        /// turning car's wheel into the floor and the other out of it, 170 µm/s at 10 rad/s: no push of the wheels' could hold all of them,
+        /// one was let go for it, and the car stood on three. So is how far off the floor each end of it is now.
         /// </summary>
-        private bool FindTurned(int count, double h)
+        private void TurnTreads()
         {
-            bool any = false;
-            for (int i = 0; i < count; i++)
-            {
-                _far[i] = false;
-                if (double.IsNaN(_spinTurned[i].X)) _solvedSpin[i] = _state[i].W;
-                _anew[i] = !double.IsNaN(_spinTurned[i].X) && _solvedSpin[i].Length * h > SomeTurn;
-                any |= _anew[i];
-            }
-
-            if (!any) return false;
-            void Held(int i)
-            {
-                if (i >= 0) _anew[i] = false;
-            }
-
-            for (int k = 0; k < _pointCount; k++)
-            {
-                Held(_points[k].C);
-                Held(_points[k].P);
-            }
-
-            for (int k = 0; k < _rowCount; k++)
-            {
-                Held(_rows[k].C);
-                Held(_rows[k].P);
-            }
-
-            for (int k = 0; k < _couplingCount; k++)
-            {
-                Held(_couplingRows[k].B0);
-                Held(_couplingRows[k].B1);
-                if (_couplingRows[k].Count > 2) Held(_couplingRows[k].B2);
-                if (_couplingRows[k].Count > 3) Held(_couplingRows[k].B3);
-            }
-
-            any = false;
-            for (int i = 0; i < count; i++)
-            {
-                if (!_anew[i]) continue;
-                any = true;
-                _far[i] = _solvedSpin[i].Length * h > FarTurn;
-                _inertiaStart[i] = InertiaOf(i);
-                _state[i].InvI = _inertiaStart[i].Inverse();
-            }
-
-            return any;
-        }
-
-        /// <summary>
-        /// [firil-kiymik] And its contacts push by the masses their points have now. Of one that turned far the rest is a push of its
-        /// own: its gap is the one the solve left (the turn's would be an arm's length off), its friction starts anew (what the solve's rubbed off is not
-        /// given back at another place), and it is thrown back with no more than it took.
-        /// </summary>
-        private void MeetTurnedContacts(double h)
-        {
-            _farContacts.Clear();
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                bool two = c.SB >= 0;
-                if (!_anew[c.SA] && !(two && _anew[c.SB])) continue;
-                bool fa = _far[c.SA], fb = two && _far[c.SB];
-                ref var a = ref _state[c.SA];
-                var (invM, invI) = two ? (_state[c.SB].InvMass, _state[c.SB].InvI) : (0, Mat3.Zero);
-                double took = 0;
-                if (fa || fb)
-                {
-                    _farContacts.Add((i, c.Sep, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps));
-                    var solved = a.V + _solvedSpin[c.SA].Cross(c.RA);
-                    Vec3 went = a.DX, turned = a.DTheta.Cross(c.RA), swept = fa ? (_solvedSpin[c.SA] * h).Cross(c.RA) : turned;
-                    if (two)
-                    {
-                        ref var b = ref _state[c.SB];
-                        var turnedB = b.DTheta.Cross(c.RB);
-                        solved -= b.V + _solvedSpin[c.SB].Cross(c.RB);
-                        went -= b.DX;
-                        turned -= turnedB;
-                        swept -= fb ? (_solvedSpin[c.SB] * h).Cross(c.RB) : turnedB;
-                        if (a.InvMass > 0 && b.InvMass > 0)
-                        {
-                            var apart = (a.X + a.DX + c.RA - b.X - b.DX - c.RB) * 0.5;
-                            c.RA -= apart;
-                            c.RB += apart;
-                            turned = a.DTheta.Cross(c.RA) - b.DTheta.Cross(c.RB);
-                        }
-                    }
+                if (c.TreadCount == 0 || _far[c.SA]) continue;
+                ref var st = ref _state[c.SA];
+                if (!(st.DTheta.LengthSquared > 1e-24)) continue;
+                var axis = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ);
+                var middle = Bodies[c.A].Position - st.X - st.DX;
+                double turn = st.DTheta.Length;
+                var back = Quat.FromAxisAngle(st.DTheta / turn, -turn);
+                Vec3 was = back.Rotate(axis), from = back.Rotate(middle), by = was.Cross(axis);
+                for (int q = c.TreadFirst; q < c.TreadFirst + c.TreadCount; q++) Turn(q);
+                Turn(i);
 
-                    double gap = c.Sep + (went + swept).Dot(c.N);
-                    c.Sep = (c.Pn > 0 ? Math.Min(0, gap) : gap) - (went + turned).Dot(c.N);
-                    took = Math.Max(0, -0.5 * c.Pn * (c.Dv0 + solved).Dot(c.N));
-                    c.Pt1 = c.Pt2 = c.Pr1 = c.Pr2 = c.Ps = 0;
-                }
-
-                c.MassN = TangentMass(a.InvMass, a.InvI, c.RA, invM, invI, c.RB, c.N, two);
-                c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T1, two);
-                c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T2, two);
-                if (fa || fb) c.VnMet = -Math.Min(Math.Max(0, -c.Vn0), Math.Sqrt(2 * took / c.MassN));
-                invI = invI + a.InvI;
-                if (c.Rolling) (c.MassR1, c.MassR2) = (1 / c.T1.Dot(invI * c.T1), 1 / c.T2.Dot(invI * c.T2));
-                if (c.MassS > 0) c.MassS = 1 / c.N.Dot(invI * c.N);
-                if (_patchOf[i] >= 0) _patchPool[_patchOf[i]].Ready = false;
-                if (_stackCount > 0 && _stackOf[i] >= 0)
+                void Turn(int k)
                 {
-                    var st = _stackPool[_stackOf[i]];
-                    for (int q = 0; q < st.N; q++) _stackOf[st.Contacts[q]] = -1;   // point by point
+                    ref var p = ref _contacts[k];
+                    double along = (p.RA - from).Dot(was);
+                    var side = p.RA - from - was * along;
+                    var moved = middle - from + (axis - was) * along + by.Cross(side);
+                    p.Left += (moved - _state[p.SA].DTheta.Cross(p.RA)).Dot(p.N);
+                    p.RA += moved;
+                    p.RB += moved;
+                    Weigh(k, false);
                 }
             }
         }
@@ -245,78 +158,228 @@ namespace RobotTwin.CoreSim.Mechanics
                 // its bounce is of the approach this point had, and its masses are this point's: kept from the old one, a pair
                 // of magnets fluttering against each other at thousands of rad/s bounced off harder than it met
                 c.VnMet = c.Vn0 - (_spinGiven[c.SA] + _spinGiven[c.SB]).Cross(apart).Dot(c.N);
-                c.MassN = TangentMass(a.InvMass, a.InvI, c.RA, b.InvMass, b.InvI, c.RB, c.N, true);
-                c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, b.InvMass, b.InvI, c.RB + c.In, c.T1, true);
-                c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, b.InvMass, b.InvI, c.RB + c.In, c.T2, true);
+                Weigh(i, false);
             }
         }
 
+        /// <summary>[firil-kiymik] Which bodies the substep has turned far, that no joint or rope holds.</summary>
+        private bool FindFar(int count, double h)
+        {
+            bool any = false;
+            for (int i = 0; i < count; i++)
+            {
+                _far[i] = !double.IsNaN(_freeSpin[i].X) && _mid[i] && _turnParent[i] == -1 && _solvedSpin[i].Length * h > FarTurn;
+                any |= _far[i];
+            }
+
+            if (!any) return false;
+            void Held(int i)
+            {
+                if (i >= 0) _far[i] = false;
+            }
+
+            for (int k = 0; k < _pointCount; k++)
+            {
+                Held(_points[k].C);
+                Held(_points[k].P);
+            }
+
+            for (int k = 0; k < _rowCount; k++)
+            {
+                Held(_rows[k].C);
+                Held(_rows[k].P);
+            }
+
+            for (int k = 0; k < _couplingCount; k++)
+            {
+                Held(_couplingRows[k].B0);
+                Held(_couplingRows[k].B1);
+                if (_couplingRows[k].Count > 2) Held(_couplingRows[k].B2);
+                if (_couplingRows[k].Count > 3) Held(_couplingRows[k].B3);
+            }
+
+            return true;
+        }
+
         /// <summary>
-        /// After the relaxation and the bounce: their impulses were turned into spin by the inertia the substep began with; the
-        /// body has turned since, and the angular momentum they gave is I₀·Δω, so its spin is I₁⁻¹·I₀·Δω.
+        /// [firil-kiymik] What touches a body that turned far is pushed from here on by a push of its own: its gap is the one the solve left (the turn's
+        /// would be an arm's length off), its friction starts anew (what the solve's rubbed off is not given back at another place), and it is thrown back with no
+        /// more than it took. Struck glass threw a 25 mg splinter at 3·10⁵ rad/s, and 1 ms later its contacts had made 180 kJ out of 30 J.
         /// </summary>
-        private void SettleFreeSpins(int count)
+        private void MeetFarContacts(double h)
+        {
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref var c = ref _contacts[i];
+                bool two = c.SB >= 0, fa = _far[c.SA], fb = two && _far[c.SB];
+                if (!fa && !fb) continue;
+                ref var a = ref _state[c.SA];
+                _farContacts.Add((i, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps));
+                Vec3 Solved(int s, bool far, Vec3 arm) => _state[s].V + (far ? _solvedSpin[s] : _state[s].W).Cross(arm);
+                var solved = Solved(c.SA, fa, c.RA);
+                Vec3 went = a.DX, swept = (fa ? _solvedSpin[c.SA] * h : a.DTheta).Cross(c.RA);
+                if (two)
+                {
+                    ref var b = ref _state[c.SB];
+                    solved -= Solved(c.SB, fb, c.RB);
+                    went -= b.DX;
+                    swept -= (fb ? _solvedSpin[c.SB] * h : b.DTheta).Cross(c.RB);
+                    if (a.InvMass > 0 && b.InvMass > 0)
+                    {
+                        var apart = (a.X + a.DX + c.RA - b.X - b.DX - c.RB) * 0.5;
+                        c.RA -= apart;
+                        c.RB += apart;
+                    }
+                }
+
+                double gap = c.Sep + (went + swept).Dot(c.N);
+                c.Left = c.Pn > 0 ? Math.Min(0, gap) : gap;
+                double took = Math.Max(0, -0.5 * c.Pn * (c.Dv0 + solved).Dot(c.N));
+                c.Pt1 = c.Pt2 = c.Pr1 = c.Pr2 = c.Ps = 0;
+                Weigh(i, true);
+                c.VnMet = -Math.Min(Math.Max(0, -c.Vn0), Math.Sqrt(2 * took / c.MassN));
+            }
+        }
+
+        /// <summary>And at the substep's end, what it gave in both halves.</summary>
+        private void SettleFarContacts()
         {
             foreach (var f in _farContacts)
             {
                 ref var c = ref _contacts[f.Contact];
-                c.Sep = f.Sep;
                 (c.Pt1, c.Pt2) = (c.Pt1 + f.Pt1, c.Pt2 + f.Pt2);
                 (c.Pr1, c.Pr2, c.Ps) = (c.Pr1 + f.Pr1, c.Pr2 + f.Pr2, c.Ps + f.Ps);
             }
 
             _farContacts.Clear();
+        }
+
+        /// <summary>
+        /// A contact's masses as its bodies lie now, and what was worked out of the old ones of its face and its stack: a plate of 8 g spinning under a
+        /// cylinder of 3 kg was pushed by the old, turned by the new, and threw it back with half as much again as it came with.
+        /// </summary>
+        private void Weigh(int i, bool about)
+        {
+            ref var c = ref _contacts[i];
+            ref var a = ref _state[c.SA];
+            bool two = c.SB >= 0;
+            var (invM, invI) = two ? (_state[c.SB].InvMass, _state[c.SB].InvI) : (0, Mat3.Zero);
+            c.MassN = TangentMass(a.InvMass, a.InvI, c.RA, invM, invI, c.RB, c.N, two);
+            c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T1, two);
+            c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T2, two);
+            if (_stackCount > 0 && _stackOf[i] >= 0)
+            {
+                var st = _stackPool[_stackOf[i]];
+                st.Full.Ready = st.Normals.Ready = false;
+                st.SetCount = 0;
+            }
+
+            if (_patchPoolCount > 0) _weighed[i] = true;
+            if (!about) return;
+            invI = invI + a.InvI;
+            if (c.Rolling) (c.MassR1, c.MassR2) = (1 / c.T1.Dot(invI * c.T1), 1 / c.T2.Dot(invI * c.T2));
+            if (c.MassS > 0) c.MassS = 1 / c.N.Dot(invI * c.N);
+        }
+
+        /// <summary>What touches the bodies that turned, weighed anew.</summary>
+        private void WeighTurned()
+        {
+            for (int i = 0; i < _contactCount && _anyTurned; i++)
+                if (_turnedNow[_contacts[i].SA] || _contacts[i].SB >= 0 && _turnedNow[_contacts[i].SB]) Weigh(i, true);
+            for (int p = 0; p < _patchPoolCount; p++)
+            {
+                var pc = _patchPool[p];
+                for (int i = pc.First; i < pc.First + pc.N && pc.Ready; i++) pc.Ready = !_weighed[i];
+            }
+        }
+
+        private bool[] _turnedNow = Array.Empty<bool>(), _weighed = Array.Empty<bool>();   // by body: its inertia lies otherwise than as the substep began; by contact: weighed since
+        private bool _anyTurned;
+
+        /// <summary>
+        /// After the positions: the inertia of what has turned, as it lies now. The relaxation's and the bounce's pushes were turned into spin
+        /// by the one the substep began with, along the arms as they are now: a thin axle that carries a fast wheel (555 times as easily
+        /// spun about itself as swung) was given a little spin about itself by every push across it, 2 rad/s in 12 ms, and flew apart.
+        /// </summary>
+        private void TurnInertias(int count)
+        {
+            Grow(ref _turnedNow, count);
+            Grow(ref _weighed, _contactCount);
+            Array.Clear(_weighed, 0, _contactCount);
+            _anyTurned = false;
             for (int i = 0; i < count; i++)
             {
-                var turned = _spinTurned[i];
-                if (double.IsNaN(turned.X)) continue;
                 ref var st = ref _state[i];
-                var d = st.W - turned;
-                if (d.X == 0 && d.Y == 0 && d.Z == 0) continue;
-                st.W = turned + InertiaOf(i).Inverse() * (_inertiaStart[i] * d);
+                _turnedNow[i] = false;
+                if (st.InvMass == 0 || st.DTheta.LengthSquared == 0) continue;
+                Mat3 now;
+                if (!InWeldGroup(i)) now = Bodies[i].InverseInertiaWorld();
+                else if (_groupOf[i]!.Rep == i) now = GroupInertia(_groupOf[i]!).Inverse();
+                else continue;
+                if (!Differ(now, st.InvI)) continue;   // (a wheel about its shaft)
+                st.InvI = now;
+                _turnedNow[i] = _anyTurned = true;
             }
+
+            static bool Differ(Mat3 a, Mat3 b) =>
+                Math.Abs(a.M00 - b.M00) + Math.Abs(a.M11 - b.M11) + Math.Abs(a.M22 - b.M22) + Math.Abs(a.M01 - b.M01) + Math.Abs(a.M02 - b.M02) + Math.Abs(a.M12 - b.M12) > 1e-9 * (a.M00 + a.M11 + a.M22);
         }
 
         /// <summary>
         /// A free body's spin after a time <paramref name="h"/>, from <paramref name="w0"/> with the inertia
         /// <paramref name="inertia"/> it starts with (world frame): <paramref name="mid"/> is the spin its orientation turns
         /// by, <paramref name="w1"/> the spin it ends with. False when the spin stays as it is (about a principal axis). [hizli-donus] One that
-        /// turns farther in the step than the rule is good for (over 2 rad) takes it in as many turns of a radian: a splinter at 6000 rad/s was left
-        /// to the solver's own spin there, and its angular momentum went wherever that took it.
+        /// turns farther in the step than the rule is good for takes it in as many turns of a radian, and in twice as many while one of them does not
+        /// settle: a splinter at 6000 rad/s was left to the solver's own spin there, and its angular momentum went wherever that took it.
         /// </summary>
         internal static bool FreeTurn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1, Vec3 carried = default)
         {
-            double far = w0.Length * h;
-            if (!(far > 2)) return Turn(inertia, w0, h, out mid, out w1, carried);
             mid = w1 = w0;
+            double far = w0.Length * h;
             var held = inertia * w0 + carried;
             if (!(far < 1000) || !(w0.Cross(held).Length * h > 1e-13 * held.Length)) return false;   // NaN too
-            int parts = (int)Math.Ceiling(far);
-            double part = h / parts;
-            var all = Quat.Identity;
-            for (int i = 0; i < parts; i++)
+            for (int parts = far > 2 ? (int)Math.Ceiling(far) : 1; parts < 1 << 14; parts *= 2)
             {
-                var turned = Mat3.FromColumns(all.Rotate(Vec3.UnitX), all.Rotate(Vec3.UnitY), all.Rotate(Vec3.UnitZ));
-                if (!Turn(turned * inertia * turned.Transpose(), w1, part, out var by, out var next, all.Rotate(carried))) (by, next) = (w1, w1);
-                all = (Quat.Identity.Spun(by, part) * all).Normalized();
-                w1 = next;
+                if (parts == 1)
+                {
+                    if (Turn(inertia, w0, h, out mid, out w1, carried)) return true;
+                    continue;
+                }
+
+                double part = h / parts;
+                var all = Quat.Identity;
+                bool settled = true;
+                w1 = w0;
+                for (int i = 0; i < parts && settled; i++)
+                {
+                    var turned = Mat3.FromColumns(all.Rotate(Vec3.UnitX), all.Rotate(Vec3.UnitY), all.Rotate(Vec3.UnitZ));
+                    settled = Turn(turned * inertia * turned.Transpose(), w1, part, out var by, out var next, all.Rotate(carried));
+                    all = (Quat.Identity.Spun(by, part) * all).Normalized();
+                    w1 = next;
+                }
+
+                if (!settled) continue;
+                // (the one spin that brings it where it ends)
+                var axis = new Vec3(all.X, all.Y, all.Z);
+                double size = axis.Length;
+                mid = size > 0 ? axis * (2 * Math.Atan2(size, all.W) / (size * h)) : Vec3.Zero;
+                return true;
             }
 
-            // (the one spin that brings it where it ends)
-            var axis = new Vec3(all.X, all.Y, all.Z);
-            double size = axis.Length;
-            mid = size > 0 ? axis * (2 * Math.Atan2(size, all.W) / (size * h)) : Vec3.Zero;
-            return true;
+            mid = w1 = w0;
+            return false;
         }
 
-        /// <summary>One such turn; <paramref name="carried"/> is the momentum of the rotors it carries, which turns with it (world, as the step begins).</summary>
+        /// <summary>
+        /// One such turn, false when it does not settle; <paramref name="carried"/> is the momentum of the rotors it carries, which turns with it
+        /// (world, as the step begins). Left where twelve rounds had brought it, a splinter's spin gave it 2 µJ of its 0.4 J.
+        /// </summary>
         private static bool Turn(Mat3 inertia, Vec3 w0, double h, out Vec3 mid, out Vec3 w1, Vec3 carried)
         {
             mid = w1 = w0;
-            var l0 = inertia * w0 + carried;
-            if (!(w0.Cross(l0).Length * h > 1e-13 * l0.Length)) return false;
             double k = h;
-            for (int pass = 0; pass < 12; pass++)
+            bool settled = false;
+            for (int pass = 0; pass < 12 && !settled; pass++)
             {
                 var im = inertia * mid + carried;
                 var f = inertia * (mid - w0) + mid.Cross(im) * (0.5 * k);
@@ -325,13 +388,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 double half = 0.5 * h * mid.Length;
                 if (!(half < 1.2)) return false;   // NaN too
                 double next = half < 1e-4 ? h * (1 + half * half / 3) : h * Math.Tan(half) / half;
-                bool done = d.Length <= 1e-14 * mid.Length && Math.Abs(next - k) <= 1e-14 * h;
+                settled = d.Length <= 1e-13 * mid.Length && Math.Abs(next - k) <= 1e-13 * h;
                 k = next;
-                if (done) break;
             }
 
             w1 = Quat.Identity.Spun(mid, h).Rotate(mid * 2 - w0);
-            return true;
+            return settled;
         }
     }
 }

@@ -303,11 +303,11 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void WhatHungOnTheBarStaysOnThePieceItIsOn()
         {
-            // a glass bar hung by a hinge at each end, with a weight on a rope under one third: cut by a push, one half still hangs left and one right
+            // a glass bar hung by a hinge at each end of its upper edge: cut by a push, one half still hangs left and one right
             var w = Space(9.81);
             var bar = w.AddBody("box", 0.4, 0.01, 0.01, new WorldPose { Z = 1 }, "CAM");
             foreach (double x in new[] { -0.19, 0.19 })
-                w.Joints.Add(new WorldJoint { Id = "J" + (x < 0 ? 1 : 2), Kind = WorldJointKind.Hinge, ObjectA = bar.Id, AnchorX = x, AnchorZ = 1.005, AxisX = 0, AxisY = 1, AxisZ = 0 });
+                w.Joints.Add(new WorldJoint { Id = "J" + (x < 0 ? 1 : 2), Kind = WorldJointKind.Hinge, ObjectA = bar.Id, AnchorX = x, AnchorZ = 1.01, AxisX = 0, AxisY = 1, AxisZ = 0 });
             w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = bar.Id, Kind = TimedLoadKind.Force, Z = -400, Start = 0.1, Duration = 2, Rise = 2, At = new[] { 0, 0, 0.01 } } };
             var p = Build(w);
             while (p.Breaks.Count == 0 && p.Scene.Time < 2) p.Advance(p.Step, null);
@@ -315,8 +315,35 @@ namespace RobotTwin.CoreSim.Tests
             p.SetTimedLoads(null);
             for (int i = 0; i < 1500; i++) p.Advance(p.Step, null);
             Assert.Equal(2, p.Scene.Joints.Select(j => j.ChildBody).Distinct().Count());
-            foreach (var j in p.Scene.Joints) Assert.InRange((j.WorldAnchor - new Vec3(j.Id == "J1" ? -0.19 : 0.19, 0, 1.005)).Length, 0, 1e-4);
+            foreach (var j in p.Scene.Joints) Assert.InRange((j.WorldAnchor - new Vec3(j.Id == "J1" ? -0.19 : 0.19, 0, 1.01)).Length, 0, 1e-4);
             foreach (var piece in p.PiecesOf(bar.Id)!) Assert.True(piece.Body.Position.Z < 1, $"{piece.Body.Position}");
+        }
+
+        /// <summary>Its hinges on its middle line instead, the halves of the bar lean on each other's upper edges above that line and stand, an arch of two stones:
+        /// each half's weight about its hinge is the thrust between them over half the bar's height.</summary>
+        [Fact]
+        public void TheHalvesOfABarHingedOnItsMiddleLineStandAsAnArch()
+        {
+            const double l = 0.4, h = 0.01, out_ = 0.19;
+            var w = Space(9.81);
+            var bar = w.AddBody("box", l, 0.01, h, new WorldPose { Z = 1 }, "CAM");
+            foreach (double x in new[] { -out_, out_ })
+                w.Joints.Add(new WorldJoint { Id = "J" + (x < 0 ? 1 : 2), Kind = WorldJointKind.Hinge, ObjectA = bar.Id, AnchorX = x, AnchorZ = 1 + h / 2, AxisX = 0, AxisY = 1, AxisZ = 0 });
+            w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = bar.Id, Kind = TimedLoadKind.Force, Z = -400, Start = 0.1, Duration = 2, Rise = 2, At = new[] { 0, 0, h } } };
+            var p = Build(w);
+            while (p.Breaks.Count == 0 && p.Scene.Time < 2) p.Advance(p.Step, null);
+            Assert.NotEmpty(p.Breaks);
+            p.SetTimedLoads(null);
+            for (int i = 0; i < 1500; i++) p.Advance(p.Step, null);
+            var pieces = p.PiecesOf(bar.Id)!;
+            double thrust = pieces[0].Body.Mass * 9.81 * (out_ - l / 4) / (h / 2);
+            foreach (var j in p.Scene.Joints)
+            {
+                _out.WriteLine($"{j.Id}: {j.ReactionForce} N; the arch asks {thrust:F3} N across");
+                Assert.Equal(thrust, Math.Abs(j.ReactionForce.X), 0.01 * thrust);
+            }
+
+            foreach (var piece in pieces) Assert.InRange(piece.Body.Position.Z, 1 + h / 2 - 1e-4, 1 + h / 2 + 1e-4);
         }
 
         [Fact]

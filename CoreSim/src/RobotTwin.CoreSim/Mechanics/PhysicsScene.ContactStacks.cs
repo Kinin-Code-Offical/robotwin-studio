@@ -57,11 +57,15 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly int[] UnitStart = new int[MostChainPoints], UnitLength = new int[MostChainPoints];
             public int Units;
 
-            /// <summary>Each point's two bodies as their slots in <see cref="Bodies"/> (−1: fixed or none).</summary>
-            public readonly int[] RowA = new int[MostChainPoints], RowB = new int[MostChainPoints];
+            /// <summary>
+            /// [iz-surtunme] By point: the first of those whose loads bound its friction (itself, or a cylinder's tread, the points before it), and
+            /// the one that rubs for it. Bounded by its own load alone, which is nought, a wheel in a stack had no grip.
+            /// </summary>
+            public readonly int[] LoadFrom = new int[MostChainPoints], RubsAt = new int[MostChainPoints];
+
+            /// <summary>The bodies it holds up, once each.</summary>
             public readonly int[] Bodies = new int[2 * MostChainPoints];
             public int BodyCount;
-            public readonly Vec3[] Dv = new Vec3[2 * MostChainPoints], Dw = new Vec3[2 * MostChainPoints];
 
             /// <summary>The substep's K and its eigenvectors, normals and friction (3N rows), and the normals' alone (N rows).</summary>
             public readonly PatchCache Full = new PatchCache(3 * MostChainPoints), Normals = new PatchCache(3 * MostChainPoints);
@@ -74,6 +78,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>[dr-zincir-temas] And what loads it hangs from its bodies' joints: solved through them.</summary>
             public bool Hung;
+
+            /// <summary>[zincir-yigin] A chain of joints answers what it pushes (Mechanics/PhysicsScene.ChainAnswers.cs).</summary>
+            public bool Answered;
 
             /// <summary>[dr-zincir-temas] The joint chains on its bodies (Mechanics/PhysicsScene.ChainContacts.cs).</summary>
             public readonly List<int> Chains = new List<int>();
@@ -327,7 +334,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (_stackCount == _stackPool.Length) Array.Resize(ref _stackPool, Math.Max(4, 2 * _stackPool.Length));
                     var fresh = _stackPool[_stackCount] ??= new ContactStack();
                     fresh.N = fresh.Units = fresh.BodyCount = fresh.Left = fresh.SetCount = 0;
-                    fresh.Heavy = fresh.Hung = false;
+                    fresh.Heavy = fresh.Hung = fresh.Answered = false;
                     fresh.Chains.Clear();
                     fresh.Least = 0;
                     Array.Clear(fresh.Slides, 0, MostChainPoints);
@@ -347,8 +354,15 @@ namespace RobotTwin.CoreSim.Mechanics
                     ref var c = ref _contacts[ci];
                     if (heavyOne && !HeavyPoint(u, in c, farthest)) continue;
                     st.Contacts[st.N] = ci;
-                    st.RowA[st.N] = Moves(c.SA) ? Slot(st, c.SA) : -1;
-                    st.RowB[st.N] = c.B >= 0 && Moves(c.SB) ? Slot(st, c.SB) : -1;
+                    st.LoadFrom[st.N] = st.RubsAt[st.N] = st.N;
+                    if (c.TreadCount > 0)
+                    {
+                        st.LoadFrom[st.N] = st.UnitStart[st.Units - 1];
+                        for (int t = st.UnitStart[st.Units - 1]; t < st.N; t++) st.RubsAt[t] = st.N;
+                    }
+
+                    if (Moves(c.SA)) TakeBody(st, c.SA);
+                    if (c.B >= 0 && Moves(c.SB)) TakeBody(st, c.SB);
                     st.N++;
                     _stackOf[ci] = _rootStack[r];
                 }
@@ -358,12 +372,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>How many points a stack (by its root) may have.</summary>
         private int StackRoom(int root) => _unitChained.Length > root && _unitChained[root] ? MostChainPoints : MaxStack;
 
-        private static int Slot(ContactStack st, int body)
+        private static void TakeBody(ContactStack st, int body)
         {
             for (int i = 0; i < st.BodyCount; i++)
-                if (st.Bodies[i] == body) return i;
-            st.Bodies[st.BodyCount] = body;
-            return st.BodyCount++;
+                if (st.Bodies[i] == body) return;
+            st.Bodies[st.BodyCount++] = body;
         }
 
         private void GrowUnits()
@@ -400,9 +413,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// K_ij of two contacts' rows along <paramref name="da"/> and <paramref name="db"/>, through the bodies they share; a
         /// friction row's arms end where its friction acts (<paramref name="ia"/>, <paramref name="ib"/> from its point).
         /// </summary>
-        private double StackCoupling(ref Contact a, Vec3 da, Vec3 ia, ref Contact b, Vec3 db, Vec3 ib)
+        private double StackCoupling(ref Contact a, Vec3 da, Vec3 ia, ref Contact b, Vec3 db, Vec3 ib, bool answered)
         {
             int ab = a.B >= 0 ? a.SB : -1, bb = b.B >= 0 ? b.SB : -1;
+            if (answered) return Coupled(a.SA, da, (a.RA + ia).Cross(da), ab, -da, -(a.RB + ia).Cross(da), b.SA, db, (b.RA + ib).Cross(db), bb, -db, -(b.RB + ib).Cross(db));
             double k = 0;
             if (a.SA == b.SA) k += Coupling(a.SA, a.RA + ia, da, b.RA + ib, db);
             if (a.SA == bb) k -= Coupling(a.SA, a.RA + ia, da, b.RB + ib, db);
@@ -445,6 +459,15 @@ namespace RobotTwin.CoreSim.Mechanics
             return (r - n) % 2 == 0 ? c.T1 : c.T2;
         }
 
+        /// <summary>What a point's friction can be at most with the loads in <paramref name="x"/>.</summary>
+        private double MostRub(ContactStack st, double[] x, int q)
+        {
+            double mu = _contacts[st.Contacts[q]].Mu, load = 0;
+            if (!(mu > 0)) return 0;
+            for (int j = st.LoadFrom[q]; j <= q; j++) load += Math.Max(0, x[j]);
+            return mu * load;
+        }
+
         /// <summary>Most times a stack is solved again for the points found to slide, or to turn the way they slide.</summary>
         private const int MostSlideRounds = 12;
 
@@ -468,7 +491,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int q = from; q < to; q++)
                 {
                     ref var c = ref _contacts[st.Contacts[q]];
-                    double most = c.Mu * Math.Max(0, w.Next[q]), t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1];
+                    double most = MostRub(st, w.Next, q), t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1];
                     bears += most;
                     rub += c.T1 * t1 + c.T2 * t2;
                     if (!st.Slides[q]) continue;
@@ -493,7 +516,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (slide == to - from && along > 1e-6 * size && round < MostSlideRounds / 2)
                 {
-                    for (int q = from; q < to; q++) st.Slides[q] = false;
+                    for (int q = from; q < to; q++) st.Slides[q] = !(_contacts[st.Contacts[q]].Mu > 0);
                     hold = false;
                 }
                 else if (slide < to - from && rub.Length > past * bears + 1e-15)
@@ -512,7 +535,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 if (st.Slides[q]) continue;
-                double most = _contacts[st.Contacts[q]].Mu * Math.Max(0, w.Next[q]), t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1];
+                double most = MostRub(st, w.Next, q), t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1];
                 if (t1 * t1 + t2 * t2 <= most * most * (1 + 1e-9) + 1e-30) continue;
                 Slide(st, w, q);
                 hold = false;
@@ -525,9 +548,38 @@ namespace RobotTwin.CoreSim.Mechanics
         private void Slide(ContactStack st, PatchWork w, int q)
         {
             int r1 = st.N + 2 * q, r2 = r1 + 1;
-            double most = _contacts[st.Contacts[q]].Mu * Math.Max(0, w.Next[q]), t = Math.Sqrt(w.Next[r1] * w.Next[r1] + w.Next[r2] * w.Next[r2]);
+            double most = MostRub(st, w.Next, q), t = Math.Sqrt(w.Next[r1] * w.Next[r1] + w.Next[r2] * w.Next[r2]);
             st.Slides[q] = true;
             (w.Fix[r1], w.Fix[r2]) = t > 0 ? (w.Next[r1] / t * most, w.Next[r2] / t * most) : (0, 0);
+        }
+
+        /// <summary>
+        /// [kayan-teker] Whether points taken to hold still slip, as no push can hold them all: a car's two front wheels turned alike in a bend, the
+        /// axles' own bends apart. Each pushes on against its slip (that moves nothing, they push one another) till the first is at its cone's edge;
+        /// that one slides from now on. Left at the least that leaves the least slip, the car turned a third as far as its wheels pointed.
+        /// </summary>
+        private bool AtOdds(ContactStack st, PatchWork w, int rows)
+        {
+            int n = st.N, first = -1;
+            double reach = double.PositiveInfinity, f1 = 0, f2 = 0;
+            for (int q = 0; q < n; q++)
+            {
+                double most = MostRub(st, w.Next, q);
+                if (st.Slides[q] || !w.On[n + 2 * q] || !(most > 0)) continue;
+                var (v1, v2) = StackSlip(w, rows, n + 2 * q);
+                double vv = v1 * v1 + v2 * v2;
+                if (!(vv > SlipsAtOdds * SlipsAtOdds)) continue;
+                // |t − reach·v| = most
+                double t1 = w.Next[n + 2 * q], t2 = w.Next[n + 2 * q + 1], along = t1 * v1 + t2 * v2;
+                double far = (along + Math.Sqrt(along * along + vv * Math.Max(0, most * most - t1 * t1 - t2 * t2))) / vv;
+                if (far >= reach) continue;
+                (reach, first, f1, f2) = (far, q, t1 - far * v1, t2 - far * v2);
+            }
+
+            if (first < 0) return false;
+            st.Slides[first] = true;
+            (w.Fix[n + 2 * first], w.Fix[n + 2 * first + 1]) = (f1, f2);
+            return true;
         }
 
         /// <summary>How a point slips along its two tangents (rows <paramref name="r"/> and the next) with the impulses in <c>Next</c>.</summary>
@@ -545,10 +597,36 @@ namespace RobotTwin.CoreSim.Mechanics
             return (v1, v2);
         }
 
+        /// <summary>[zincir-yigin] As <see cref="HeldFast"/>, of all that moves with a stack's bodies.</summary>
+        private double LeastAnswered(ContactStack st)
+        {
+            double moves = 0;
+            for (int i = 0; i < st.BodyCount; i++)
+            {
+                int body = st.Bodies[i], chain = Answers(body) ? _answerChain[body] : -1;
+                if (chain < 0)
+                {
+                    moves += 1 / _state[body].InvMass;
+                    continue;
+                }
+
+                bool first = true;
+                for (int q = 0; q < i && first; q++) first = !Answers(st.Bodies[q]) || _answerChain[st.Bodies[q]] != chain;
+                var ch = _jointChains[chain];
+                for (int b = 0; b < ch.BodyCount && first; b++)
+                    if (Moves(ch.Bodies[b])) moves += 1 / _state[ch.Bodies[b]].InvMass;
+            }
+
+            return moves > 0 ? HeldFast / moves : 0;
+        }
+
         private bool StackSystem(ContactStack st, bool friction, bool useBias, double biasRate, double invH, bool relax)
         {
             var w = StackWork;
             int n = st.N, m = friction ? 3 * n : n, s = w.S;
+            bool rubs = !friction;
+            for (int q = 0; q < n && !rubs; q++) rubs = _contacts[st.Contacts[q]].Mu > 0;
+            if (!rubs) return false;
             for (int r = 0; r < m; r++)
             {
                 var d = StackDirection(st, r, out int q);
@@ -557,20 +635,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (r < n)
                 {
                     // a normal: closing its gap (speculative), or held and a pressed-in point pushed out at the soft step's rate
-                    double sep = c.Sep;
-                    if (relax)
-                    {
-                        ref var sa = ref _state[c.SA];
-                        var dx = sa.DX + sa.DTheta.Cross(c.RA);
-                        if (c.B >= 0)
-                        {
-                            ref var sb = ref _state[c.SB];
-                            dx -= sb.DX + sb.DTheta.Cross(c.RB);
-                        }
-
-                        sep += dx.Dot(c.N);
-                    }
-
+                    double sep = GapNow(in c, relax);
                     st.Open[q] = sep > StackTouch;
                     if (st.Open[q]) st.Closing[q] = target = sep * invH;
                     else if (useBias && sep < -LinearSlop) target = Math.Max(biasRate * (sep + LinearSlop), -MaxPushout);
@@ -579,7 +644,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else
                 {
-                    if (!(c.Mu > 0)) return false;
                     w.Acc[r] = (r - n) % 2 == 0 ? c.Pt1 : c.Pt2;
                 }
 
@@ -591,6 +655,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var sys = friction ? st.Full : st.Normals;
             if (!sys.Ready)
             {
+                if (st.Answered) st.Least = LeastAnswered(st);
                 for (int a = 0; a < m; a++)
                 {
                     var da = StackDirection(st, a, out int qa);
@@ -599,7 +664,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         var db = StackDirection(st, b, out int qb);
                         ref var ca = ref _contacts[st.Contacts[qa]];
                         ref var cb = ref _contacts[st.Contacts[qb]];
-                        double k = StackCoupling(ref ca, da, a < n ? Vec3.Zero : ca.In, ref cb, db, b < n ? Vec3.Zero : cb.In);
+                        double k = StackCoupling(ref ca, da, a < n ? Vec3.Zero : ca.In, ref cb, db, b < n ? Vec3.Zero : cb.In, st.Answered);
                         sys.Full[a * s + b] = sys.Full[b * s + a] = k;
                     }
                 }
@@ -609,33 +674,35 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             for (int a = 0; a < m; a++) Array.Copy(sys.Full, a * s, w.Full, a * s, m);
-            if (friction && useBias && st.Chains.Count > 0) LetPushedOut(st, w);
+            if (useBias) LetPushedOut(st, w, m);
             // the points that slid in the last pass slide in this one till it shows otherwise
             if (friction)
                 for (int q = 0; q < n; q++)
-                    if (st.Slides[q]) (w.Fix[n + 2 * q], w.Fix[n + 2 * q + 1]) = (w.Acc[n + 2 * q], w.Acc[n + 2 * q + 1]);
+                    if (st.Slides[q] |= !(_contacts[st.Contacts[q]].Mu > 0)) (w.Fix[n + 2 * q], w.Fix[n + 2 * q + 1]) = (w.Acc[n + 2 * q], w.Acc[n + 2 * q + 1]);
             bool settled = false, swept = false;
             for (int round = 0; round < MostSlideRounds && !settled; round++)
             {
                 if (!StackActiveSet(st, w, m))
                 {
-                    if (friction && st.Chains.Count > 0) break;   // [dr-zincir-temas] swept below
-                    if (friction || !st.Heavy || !SweepNormals(w, n)) return false;   // [agir-yuk]
+                    if (friction) break;   // swept below
+                    if (!SweepNormals(w, n)) return false;   // [agir-yuk]
                     settled = swept = true;
                     break;
                 }
 
-                settled = !friction || ConesHold(st, w, m, round);
+                settled = !friction || ConesHold(st, w, m, round) && !AtOdds(st, w, m);
             }
 
-            if (st.Chains.Count > 0 && friction)
+            if (friction)
             {
+                // [yigin-oturma] taken for its loads and then, point by point, for its friction, a gram's block between the floor and a ball that
+                // struck it was nowhere near rest after its passes: the ball was still pushed when it was 1.6 mm off, and came back twice as fast
                 if ((!settled || !ChainHolds(w, m)) && !SweepCones(st, w)) return false;
             }
-            else if (!settled || !(st.Chains.Count > 0 ? ChainHolds(w, m) : StackHolds(st, w, m)) && !swept)
+            else if (!settled || !ChainHolds(w, m) && !swept)
             {
-                // [agir-yuk] what it asks is more than a resting stack could: a heavy one is swept instead
-                if (friction || !st.Heavy || !SweepNormals(w, n)) return false;
+                // [agir-yuk] what it asks is more than a resting stack could: it is swept instead
+                if (!SweepNormals(w, n)) return false;
             }
 
             for (int r = 0; r < m; r++)
@@ -651,8 +718,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 else if ((r - n) % 2 == 0) c.Pt1 = w.Next[r];
                 else c.Pt2 = w.Next[r];
                 if (lambda == 0) continue;
-                if (r < n) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, d * lambda);
-                else ApplyImpulse(c.SA, c.SB, c.RA + c.In, c.RB + c.In, d * lambda);
+                var at = r < n ? Vec3.Zero : c.In;
+                if (st.Chains.Count > 0) GiveImpulse(c.SA, c.SB, c.RA + at, c.RB + at, d * lambda);   // (its chains are given it all at once below)
+                else ApplyImpulse(c.SA, c.SB, c.RA + at, c.RB + at, d * lambda);
             }
 
             if (st.Chains.Count > 0) AnswerChains(st, w, m);
@@ -793,15 +861,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 w.On[worst] = false;
                 w.Fix[worst] = 0;
                 if (rows <= n) continue;
-                w.On[n + 2 * worst] = w.On[n + 2 * worst + 1] = false;
-                w.Fix[n + 2 * worst] = w.Fix[n + 2 * worst + 1] = 0;
+                int rubs = st.RubsAt[worst];
+                bool bears = false;
+                for (int j = st.LoadFrom[rubs]; j <= rubs; j++) bears |= w.On[j];
+                if (bears) continue;
+                w.On[n + 2 * rubs] = w.On[n + 2 * rubs + 1] = false;
+                w.Fix[n + 2 * rubs] = w.Fix[n + 2 * rubs + 1] = 0;
             }
 
             return false;
         }
 
         /// <summary>
-        /// [agir-yuk] Where no set of a heavy stack's points settles (a bearing's balls passing from facet to facet, two of them loaded at
+        /// [agir-yuk] Where no set of a stack's points settles (a bearing's balls passing from facet to facet, two of them loaded at
         /// once): its normals swept one after the other over the whole system until none changes, each as large as its gap asks and
         /// never pulling. Slower than the set at once, and it always gets there; the passes' own four sweeps did not, and a ball under
         /// 10 N went 0.1 mm into its race in one substep.
@@ -875,51 +947,9 @@ namespace RobotTwin.CoreSim.Mechanics
             if (st.Back[fastest] >= 2) return most > 1e-6 ? -1 : 0;
             st.Back[fastest]++;
             w.On[fastest] = true;
-            if (rows > n && !st.Slides[fastest]) w.On[n + 2 * fastest] = w.On[n + 2 * fastest + 1] = true;
+            int rubs = st.RubsAt[fastest];
+            if (rows > n && !st.Slides[rubs]) w.On[n + 2 * rubs] = w.On[n + 2 * rubs + 1] = true;
             return 1;
-        }
-
-        /// <summary>
-        /// Whether the stack's new impulses move no contact point more than ten times what any of its rows asks and a few
-        /// centimetres a second: a system that cannot hold its points' targets asks the pseudo-inverse for huge impulses along
-        /// a weak direction.
-        /// </summary>
-        private bool StackHolds(ContactStack st, PatchWork w, int rows)
-        {
-            double asked = 0;
-            for (int r = 0; r < rows; r++) asked = Math.Max(asked, Math.Abs(w.Rhs[r]));
-            for (int i = 0; i < st.BodyCount; i++) st.Dv[i] = st.Dw[i] = Vec3.Zero;
-            for (int r = 0; r < rows; r++)
-            {
-                double d = w.Next[r] - w.Acc[r];
-                if (d == 0) continue;
-                var dir = StackDirection(st, r, out int q);
-                ref var c = ref _contacts[st.Contacts[q]];
-                var p = dir * d;
-                if (st.RowA[q] >= 0)
-                {
-                    ref var sa = ref _state[c.SA];
-                    st.Dv[st.RowA[q]] += p * sa.InvMass;
-                    st.Dw[st.RowA[q]] += sa.InvI * (r < st.N ? c.RA : c.RA + c.In).Cross(p);
-                }
-
-                if (st.RowB[q] >= 0)
-                {
-                    ref var sb = ref _state[c.SB];
-                    st.Dv[st.RowB[q]] -= p * sb.InvMass;
-                    st.Dw[st.RowB[q]] -= sb.InvI * (r < st.N ? c.RB : c.RB + c.In).Cross(p);
-                }
-            }
-
-            double most = 10 * asked + 0.1;
-            for (int q = 0; q < st.N; q++)
-            {
-                ref var c = ref _contacts[st.Contacts[q]];
-                if (st.RowA[q] >= 0 && (st.Dv[st.RowA[q]] + st.Dw[st.RowA[q]].Cross(c.RA)).Length > most) return false;
-                if (st.RowB[q] >= 0 && (st.Dv[st.RowB[q]] + st.Dw[st.RowB[q]].Cross(c.RB)).Length > most) return false;
-            }
-
-            return true;
         }
     }
 }

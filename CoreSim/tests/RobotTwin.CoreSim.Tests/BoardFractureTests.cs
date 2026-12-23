@@ -180,34 +180,41 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [kirik-itis] A board over two blocks, pushed down in the middle by a force that goes on rising past its break: it parts in
         /// two and the halves go down with what pushes them, at a fall's speed. The bare force took each chip's speed into the
-        /// thousands of metres a second and ground the board to dust, 22 pieces in nine milliseconds. The halves go on being
-        /// pushed between the blocks, and whether one of them breaks again there hangs on the last bit: over 48 starts 10 nm apart
-        /// it came to two to four pieces, their fastest at 1.0 to 12 m/s, 2.8 in the middle (29 m/s for a board twice as heavy):
-        /// what a chip of four grams gets from hundreds of newtons over a millimetre.
+        /// thousands of metres a second and ground the board to dust, 22 pieces in nine milliseconds. A half the floor has stopped
+        /// bears the push from there on. Worked up against the floor a pass at a time, the push drove one 15 mm into it, and starts
+        /// 10 nm apart ended in two to nine pieces, their fastest at 1 to 12 m/s.
         /// </summary>
         [Fact]
         public void WhatBrokeABoardFollowsItDownAndDoesNotGrindIt()
         {
-            var w = new WorldDocument();
-            w.Environment.Fracture = true;
-            var board = w.AddBoard(w.AddDesign(TwoLeds()), new WorldPose { Z = 0.04 });
-            foreach (int side in new[] { -1, 1 }) w.AddBody("box", 0.02, 0.05, 0.04, new WorldPose { X = side * 0.035 }, "ÇELİK").IsStatic = true;
-            w.Loads = new List<TimedLoad>
+            foreach (int start in new[] { 0, 1, 2, 3 })
             {
-                new TimedLoad { Id = "L1", Target = board.Id, Kind = TimedLoadKind.Force, Z = -800, Start = 0.2, Duration = 0.4, Rise = 0.4, At = new[] { 0, 0, 0.0016 } }
-            };
-            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Lib).GeometryOf, null);
-            double fastest = 0;
-            while (p.Scene.Time < 0.9)
-            {
-                p.Advance(1e-3, null);
-                fastest = Math.Max(fastest, p.Scene.Bodies.Where(b => ReferenceEquals(b.Tag, board)).Max(b => b.Velocity.Length));
-            }
+                var w = new WorldDocument();
+                w.Environment.Fracture = true;
+                var board = w.AddBoard(w.AddDesign(TwoLeds()), new WorldPose { Z = 0.04 + start * 1e-8 });
+                foreach (int side in new[] { -1, 1 }) w.AddBody("box", 0.02, 0.05, 0.04, new WorldPose { X = side * 0.035 }, "ÇELİK").IsStatic = true;
+                w.Loads = new List<TimedLoad>
+                {
+                    new TimedLoad { Id = "L1", Target = board.Id, Kind = TimedLoadKind.Force, Z = -800, Start = 0.2, Duration = 0.4, Rise = 0.4, At = new[] { 0, 0, 0.0016 } }
+                };
+                var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Lib).GeometryOf, null);
+                double fastest = 0, lowest = 1;
+                while (p.Scene.Time < 0.9)
+                {
+                    p.Advance(1e-3, null);
+                    foreach (var b in p.Scene.Bodies.Where(b => ReferenceEquals(b.Tag, board)))
+                    {
+                        fastest = Math.Max(fastest, b.Velocity.Length);
+                        lowest = Math.Min(lowest, b.EffectiveShape!.WorldBounds(b.Position, b.Orientation).Min.Z);
+                    }
+                }
 
-            _out.WriteLine($"{p.PiecesOf(board.Id)?.Count ?? 1} pieces, broke at {p.Breaks[0].Time:F3} s, {fastest:F2} m/s at most");
-            Assert.InRange(p.PiecesOf(board.Id)!.Count, 2, 6);
-            Assert.InRange(fastest, 0.1, 40);
-            Assert.All(p.PiecesOf(board.Id)!, x => Assert.True(x.Body.Position.Z < 0.03, "it stayed up"));
+                _out.WriteLine($"{p.PiecesOf(board.Id)?.Count ?? 1} pieces, broke at {p.Breaks[0].Time:F3} s, {fastest:F2} m/s at most, {-lowest * 1000:F2} mm into the floor");
+                Assert.InRange(p.PiecesOf(board.Id)!.Count, 2, 4);
+                Assert.InRange(fastest, 0.1, 5);
+                Assert.True(lowest > -1e-3, $"it was pushed {-lowest * 1000:F1} mm into the floor");
+                Assert.All(p.PiecesOf(board.Id)!, x => Assert.True(x.Body.Position.Z < 0.03, "it stayed up"));
+            }
         }
     }
 }

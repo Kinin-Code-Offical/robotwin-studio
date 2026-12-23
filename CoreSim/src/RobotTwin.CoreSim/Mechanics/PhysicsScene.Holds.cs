@@ -36,6 +36,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The most it pushes (N) or turns with (N·m); null: what it takes.</summary>
         public double? Limit { get; set; }
 
+        /// <summary>
+        /// [kirik-itis] It pushes with its <see cref="Limit"/>, along its direction only, and with less where that would take the body past the speed
+        /// asked. The solver starts it from the limit: one that starts from nothing is worked up against what stops the body a pass at a time, and
+        /// a 4 g piece the floor had stopped went on into it, 15 mm deep, under 240 of its 700 N.
+        /// </summary>
+        public bool Pushes { get; set; }
+
         /// <summary>Waiting when false: it does nothing.</summary>
         public bool Enabled { get; set; } = true;
 
@@ -49,6 +56,9 @@ namespace RobotTwin.CoreSim.Mechanics
         public bool Saturated { get; internal set; }
 
         public Vec3 WorldPoint => Body.ToWorld(Local);
+
+        /// <summary>The speed asked in the last substep, in the middle of it.</summary>
+        internal double Asked { get; set; }
 
         internal double Impulse, StepImpulse, WorkSince, Elapsed;
 
@@ -130,21 +140,23 @@ namespace RobotTwin.CoreSim.Mechanics
                 double mass = RowMass(-1, slot, Vec3.Zero, Vec3.Zero, lc, ac), target = o.SpeedFrom + (o.SpeedTo - o.SpeedFrom) * at;
                 ref var s = ref _state[slot];
                 double most = o.Limit is { } limit ? Math.Max(0, limit) * h : mass * (HoldGrip * h + 2 * Math.Abs(target - lc.Dot(s.V) - ac.Dot(s.W)));
+                if (o.Pushes) o.Impulse = most;
+                o.Asked = target;
                 AddRow(new Row
                 {
                     P = -1, C = slot, Joint = ~(Tethers.Count + k), Slot = 0, LC = lc, AC = ac, Mass = mass,
-                    Target = target, Lo = -most, Hi = most, Type = RowType.Motor, Angular = o.Angular
+                    Target = target, Lo = o.Pushes ? 0 : -most, Hi = most, Type = RowType.Motor, Angular = o.Angular
                 });
             }
         }
 
         /// <summary>A hold's push over the substep: its force, its work, how far it went, and its momentum from outside the scene rather than from the ground.</summary>
-        private void FinishHold(ref Row r, double h)
+        private void FinishHold(ref Row r, int i)
         {
             var o = HoldOf(r);
             double imp = o.Impulse, travel = RowTravel(ref r);
             o.StepImpulse += imp;
-            o.WorkSince += imp * (RowSpeed(ref r, true) + RowSpeed(ref r, false)) / 2;
+            o.WorkSince += PushWork(i, ref r, imp);
             o.Travel += travel;
             if (o.Limit != null && Math.Abs(imp) >= r.Hi * (1 - 1e-9)) o.Saturated = true;
             var linear = r.LC * imp;

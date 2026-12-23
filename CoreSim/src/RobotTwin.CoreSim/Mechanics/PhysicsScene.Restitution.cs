@@ -154,6 +154,7 @@ namespace RobotTwin.CoreSim.Mechanics
             SolveJoints(moving, p.JBias, 1, 0, p.H, k);
             SolveCouplings(moving, p.JBias, 1, 0, k);
             if (pass != BlowPass.Bouncing) SolveContacts(moving, p.CBias, p.CMass, p.CImp, p.H, !moving, k);
+            TakeAllGiven(k);   // [zincir-yanit]
         }
 
         private double[] _at = new double[64], _next = new double[64], _way = new double[64];
@@ -343,6 +344,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 ref var c = ref _contacts[i];
+                MassesOf(i);   // [zincir-satir]
                 if (!Bounces(in c))
                 {
                     if (c.TreadCount > 0) KeepInCone(ref c);   // a cylinder's friction by what its struck points are left with

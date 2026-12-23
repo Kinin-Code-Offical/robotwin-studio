@@ -604,6 +604,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 RA, RB, N, T1, T2;
             public Vec3 In;   // [yuz-surtunme] from its point to where its friction acts (0: at the point)
             public double Nearer;   // and that as a share of the way to the middle of its face's load
+            public double Left;   // [kalan-aralik] how far apart they are at its point after the positions
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Borne;   // [agir-yuk] how long (s) its face has carried a load far over the weight of what it holds
@@ -616,7 +617,6 @@ namespace RobotTwin.CoreSim.Mechanics
             public double VnMet;   // [acisal-momentum] the approach its bounce is of: at the point it has after the positions
             public double Wet;   // [f-islak-surtunme] its friction's wet share of the dry
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
-            public Vec3 Dvb, Dwb;   // [contact-heat] and before the substep's forces (a resting contact's are nought)
             public bool Rolling;
             public long Key;
             public double Ps, MassS, SpinR; // [phys] torsional (spin) friction
@@ -659,9 +659,6 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>[doner-top] A fast rotor's hinge: held without the soft step's give.</summary>
             public bool Firm;
 
-            /// <summary>[dayama-rotor] A stop's: the row (index + 1) of the drive that pushes its joint, solved with it.</summary>
-            public int DrivePlus1;
-
             /// <summary>Point block (index + 1) this hinge-axis row is solved together with, and the coupling.</summary>
             public int PointPlus1;
 
@@ -685,14 +682,14 @@ namespace RobotTwin.CoreSim.Mechanics
         private struct PointRow
         {
             public int P, C, Joint;
-            public Vec3 RP, RC, Err, RC0, RP0;
+            public Vec3 RP, RC, Err;
             public Vec3 Pushed;       // [lab-mekanizma] how the substep's forces part its two anchors (m/s)
             public Vec3 Holds;        // and the impulse of this point that holds them (with the joint's rows)
             public Vec3 OwnP, OwnC;   // [eklem-momentum] each body's arm to its own anchor (RP, RC end halfway between the two)
             public Mat3 Mass;
         }
 
-        private const int RolePerp0 = 3, RolePerp1 = 4, RoleAng0 = 5, RoleAng1 = 6, RoleAng2 = 7, RoleLower = 8, RoleUpper = 9, RoleDrive = 10, RoleFriction = 2, RoleSpring = 11;
+        internal const int RolePerp0 = 3, RolePerp1 = 4, RoleAng0 = 5, RoleAng1 = 6, RoleAng2 = 7, RoleLower = 8, RoleUpper = 9, RoleDrive = 10, RoleFriction = 2, RoleSpring = 11;
 
         private BodyState[] _state = new BodyState[16];
         private Contact[] _contacts = new Contact[64];
@@ -1193,10 +1190,9 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
             {
                 if (!j.Enabled || j.Broken) continue;
-                if (j.YieldTorque > 0) StandAgainst(j, h);   // [canli-hasar]
-                if (j.AxisTorque == 0) continue;
+                if (j.MotorTorque == 0) continue;
                 ApplyJointMotor(j, h);
-                j.StepMotorImpulse += j.WorldAxis * (j.AxisTorque * h);
+                j.StepMotorImpulse += j.WorldAxis * (j.MotorTorque * h);
             }
 
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
@@ -1367,10 +1363,11 @@ namespace RobotTwin.CoreSim.Mechanics
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             BuildFlexBlocks(h);   // [esnek-birlikte] a flexible body's springs and points together (Mechanics/PhysicsScene.FlexBlocks.cs)
             BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)
+            BuildAxes();   // [eksen] all that acts along a joint's axis is one question (Mechanics/PhysicsScene.Axes.cs)
+            PrepareAnswers(jMass);   // [zincir-yanit] what pushes a part that joints hold pushes all that is joined to it (Mechanics/PhysicsScene.ChainAnswers.cs)
             CoupleThroughChains();   // [tasiyici] what a gear or a belt leans on, held by its joints (Mechanics/PhysicsScene.CoupledChains.cs)
             HoldPushes();   // [eklem-birlikte] what one joint holds of the substep's forces, its point and its rows together (Mechanics/PhysicsScene.JointHolds.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
-            BeginHalves(count);   // [darbe-defteri] Mechanics/PhysicsScene.BlowBooks.cs
             FindBlows(h);   // [birlikte-sekme] Mechanics/PhysicsScene.Restitution.cs
             PhaseTimes.Setup += Lap();
             if (_islandCount < 2) IterateIsland(-1);
@@ -1428,13 +1425,18 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_pairPushes.Count + _pairFields.Count > 0) MeterPairPushes();   // [cift-itis]
             PhaseTimes.Integrate += Lap();
 
-            bool turned = FindTurned(count, h);   // [firil-kiymik]
+            TurnInertias(count);   // [acisal-momentum] what is pushed from here on is pushed as it lies now
+            bool far = FindFar(count, h);   // [firil-kiymik]
+            NoteGaps();   // [kalan-aralik]
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
+            TurnTreads();   // [iz-donus] a rolling cylinder's line of contact, with its axis
             MeetContactArms();   // [acisal-momentum] and each contact between moving bodies at one point
-            if (turned) MeetTurnedContacts(h);
+            if (far) MeetFarContacts(h);
+            WeighTurned();
             BeginSecondHalves(count);   // [darbe-defteri] and what the rest is given from
             NoteContactsAhead();
             RefactorJointChains();   // [d2-1] with the arms turned
+            PrepareAnswers(1);   // [zincir-yanit]
             CoupleThroughChains();   // [tasiyici]
             RefactorFlexBlocks();
             if (_islandCount < 2) RelaxIsland(-1);
@@ -1444,7 +1446,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_ropeCount > 0) KeepRopes();   // [dr-ip-makara] and the wrapped tethers'
 
             ApplyRestitution();   // [birlikte-sekme] Mechanics/PhysicsScene.Restitution.cs
-            SettleFreeSpins(count);   // [acisal-momentum]
+            SettleFarContacts();   // [firil-kiymik]
 
             for (int i = 0; i < count; i++)
             {
@@ -1505,9 +1507,9 @@ namespace RobotTwin.CoreSim.Mechanics
             }
             else if (j.Kind == JointKind.Hinge)
             {
-                if (!j.ChildBody.IsStatic) j.ChildBody.AddTorque(axis * j.AxisTorque);
-                if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddTorque(axis * -j.AxisTorque);
-                if (child != parent) Impulse(MomentumSource.Ground, Vec3.Zero, Vec3.Zero, axis * (j.AxisTorque * (child ? h : -h)));
+                if (!j.ChildBody.IsStatic) j.ChildBody.AddTorque(axis * j.MotorTorque);
+                if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddTorque(axis * -j.MotorTorque);
+                if (child != parent) Impulse(MomentumSource.Ground, Vec3.Zero, Vec3.Zero, axis * (j.MotorTorque * (child ? h : -h)));
             }
         }
 
@@ -2613,8 +2615,6 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Vn0 = c.VnMet = vn < vnBefore - 2 * Gravity.Length * h - 1e-3 ? vnBefore : vn;
             c.Dv0 = dv;
             c.Dw0 = sa.W - (b >= 0 ? _state[b].W : Vec3.Zero);
-            c.Dvb = dv0;
-            c.Dwb = sa.W0 - (b >= 0 ? _state[b].W0 : Vec3.Zero);
             c.Crr = props.RollingResistance;
             c.RollR = rollRadius;
             c.Stiff = props.Stiffness;
@@ -2678,6 +2678,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void ApplyImpulse(int a, int b, Vec3 rA, Vec3 rB, Vec3 p)
         {
+            GiveImpulse(a, b, rA, rB, p);
+            if (!_answers) return;
+            Hand(a, p, rA.Cross(p));   // [zincir-yanit] and what their joints pass on (Mechanics/PhysicsScene.ChainAnswers.cs)
+            Hand(b, -p, -rB.Cross(p));
+        }
+
+        /// <summary>An impulse at a contact, to its two bodies alone.</summary>
+        private void GiveImpulse(int a, int b, Vec3 rA, Vec3 rB, Vec3 p)
+        {
             ref var sa = ref _state[a];
             sa.V += p * sa.InvMass;
             sa.W += sa.InvI * rA.Cross(p);
@@ -2693,6 +2702,14 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private void ApplyAngular(int a, int b, Vec3 l)
+        {
+            GiveAngular(a, b, l);
+            if (!_answers) return;
+            Hand(a, Vec3.Zero, l);
+            Hand(b, Vec3.Zero, -l);
+        }
+
+        private void GiveAngular(int a, int b, Vec3 l)
         {
             ref var sa = ref _state[a];
             sa.W += sa.InvI * l;
@@ -2761,11 +2778,12 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = cf; t < ct; t++)
             {
                 ref var c = ref _contacts[ci == null ? t : ci[t]];
-                if (c.Pn == 0 && c.Pt1 == 0 && c.Pt2 == 0) continue;
-                ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2);
-                if (c.In.LengthSquared > 0) ApplyAngular(c.SA, c.SB, FrictionCouple(in c));   // [yuz-surtunme]
-                if (c.Rolling && (c.Pr1 != 0 || c.Pr2 != 0)) ApplyAngular(c.SA, c.SB, c.T1 * c.Pr1 + c.T2 * c.Pr2);
-                if (c.Ps != 0) ApplyAngular(c.SA, c.SB, c.N * c.Ps); // [phys]
+                // (a couple alone is given too: left out, and taken back as the point bore nothing, it turned a splinter by 170 rad/s for nothing)
+                if (c.Pn == 0 && c.Pt1 == 0 && c.Pt2 == 0 && c.Pr1 == 0 && c.Pr2 == 0 && c.Ps == 0) continue;
+                GiveImpulse(c.SA, c.SB, c.RA, c.RB, c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2);
+                if (c.In.LengthSquared > 0) GiveAngular(c.SA, c.SB, FrictionCouple(in c));   // [yuz-surtunme]
+                if (c.Rolling && (c.Pr1 != 0 || c.Pr2 != 0)) GiveAngular(c.SA, c.SB, c.T1 * c.Pr1 + c.T2 * c.Pr2);
+                if (c.Ps != 0) GiveAngular(c.SA, c.SB, c.N * c.Ps); // [phys]
             }
 
             var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
@@ -2792,8 +2810,13 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             double invH = 1 / h;
             var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            if (_answers)
+                for (int c = 0; c < _jointChainCount; c++)
+                    if (_jointChains[c].TouchCount > 0 && (k < 0 || _jointChains[c].Island == k))
+                        SolveChainRows(_jointChains[c], true, relax ? 1 : Iterations, useBias, biasRate, massScale, impulseScale, invH, relax);   // [zincir-satir]
             for (int t = cf; t < ct; t++)
             {
+                if (_answers && _touchOf[ci == null ? t : ci[t]] >= 0) continue;
                 if (_stackCount > 0)
                 {
                     // [dr-kutle-orani] a stack's normals and then its friction all together at the first of its points a pass
@@ -2826,6 +2849,8 @@ namespace RobotTwin.CoreSim.Mechanics
                             break;
                         }
 
+                for (int q = 1; q < run && _answers; q++)
+                    if (_touchOf[ci == null ? t + q : ci[t + q]] >= 0) run = q;
                 if (run >= 2 && SolvePatchNormals(t, run, ci, useBias, biasRate, massScale, impulseScale, invH, relax))
                 {
                     CentreFaceFriction(t, run, ci);   // [yuz-surtunme]
@@ -2849,20 +2874,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             {
                 if (relax && c.Ahead) return;
-                // Separation, updated by the position step for the relax pass.
-                double s = c.Sep;
-                if (relax)
-                {
-                    ref var sa = ref _state[c.SA];
-                    var d = sa.DX + sa.DTheta.Cross(c.RA);
-                    if (c.B >= 0)
-                    {
-                        ref var sb = ref _state[c.SB];
-                        d -= sb.DX + sb.DTheta.Cross(c.RB);
-                    }
-
-                    s += d.Dot(c.N);
-                }
+                double s = GapNow(in c, relax);
 
                 // Normal.
                 var dv = RelativeVelocity(c);
@@ -3008,10 +3020,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     ref var c = ref _contacts[to];
                     if (!ahead) continue;
-                    ref var a = ref _state[c.SA];
-                    var d = a.DX + a.DTheta.Cross(c.RA);
-                    if (c.SB >= 0) d -= _state[c.SB].DX + _state[c.SB].DTheta.Cross(c.RB);
-                    ahead = c.Pn == 0 && c.Sep + d.Dot(c.N) > 1e-7;
+                    ahead = c.Pn == 0 && c.Left > 1e-7;
                 }
 
                 if (!ahead) continue;
@@ -3019,11 +3028,13 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        /// <summary>A point the bounce has taken load from (another corner threw it up faster than its own bounce) rubs by what is left.</summary>
+        /// <summary>A point the bounce has taken load from (another corner threw it up faster than its own bounce) rubs, rolls and spins by what is left.</summary>
         private void KeepInCone(ref Contact c)
         {
             double most = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn);
             if (c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2 > most * most * (1 + 1e-9)) ConeFriction(ref c);
+            double rolls = c.Crr * c.RollR * c.Pn;
+            if (c.Rolling && c.Pr1 * c.Pr1 + c.Pr2 * c.Pr2 > rolls * rolls * (1 + 1e-9) || c.Ps != 0 && most == 0) RollAndSpin(ref c);
         }
 
         /// <summary>
@@ -3048,11 +3059,10 @@ namespace RobotTwin.CoreSim.Mechanics
         public double ContactHeatTotal { get; private set; }
 
         /// <summary>
-        /// [contact-heat] What a contact takes out of the motion warms its two surfaces: the work of its impulses over the
-        /// mean of the contact's relative motion before the substep's forces and at its end, −½·P·(v_b + v₁), its normal,
-        /// friction and couples alike. With x₁ = x₀ + v₁·h a body's energy changes by (F·h + ΣP)·(v_b + v₁)/2 less the
-        /// force's work over x₁ − x₀; each impulse's part is its own, however the solve shares them out over its passes
-        /// (the soft solve, the relaxation, restitution) and substeps. A body at rest makes none (v_b = v₁ = 0), a sliding
+        /// [contact-heat] What a contact takes out of the motion warms its two surfaces: the work of its impulses, each half's over the
+        /// mean of the contact's relative motion as that half begins and as it ends (Mechanics/PhysicsScene.BlowBooks.cs), its normal,
+        /// friction and couples alike. Each impulse's part is its own, however the solve shares them out over its passes
+        /// (the soft solve, the relaxation, restitution) and substeps. A body at rest makes none, a sliding
         /// one μN·v_slip, an impact ½·m·(1 − e²)·v_n². A soft contact springing back gives some of it back in its later
         /// substeps (negative here). A body that lands books what its fall's substeps left short as well (<see cref="TakeFallen"/>).
         /// Counted only at hard impacts, a stack dropped 25 mm left a quarter of its loss unbooked: its inner contact takes its load
@@ -3066,12 +3076,11 @@ namespace RobotTwin.CoreSim.Mechanics
             var dw = _state[c.SA].W - (c.B >= 0 ? _state[c.SB].W : Vec3.Zero);
             var push = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
             var turn = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);
-            // [darbe-defteri] in a blow the solve's share where the contact was then, the rest where it has come to (Mechanics/PhysicsScene.BlowBooks.cs)
-            double q = first.Struck
-                ? first.Heat - 0.5 * ((push - first.Push).Dot(Sum(_rest, c.SA, c.RA) - (c.B >= 0 ? Sum(_rest, c.SB, c.RB) : Vec3.Zero) + dv)
+            // [darbe-defteri] the solve's share where the contact was then, the rest where it has come to
+            double q = first.Heat - 0.5 * ((push - first.Push).Dot(Sum(_rest, c.SA, c.RA) - (c.B >= 0 ? Sum(_rest, c.SB, c.RB) : Vec3.Zero) + dv)
                                       + (turn - first.Couple).Dot(_rest[c.SA].W - (c.B >= 0 ? _rest[c.SB].W : Vec3.Zero) + dw))
-                : -0.5 * (push.Dot(c.Dvb + dv) + turn.Dot(c.Dwb + dw));
-            if (c.Vn0 < -RestitutionThreshold) q += TakeFallen(c.SA) + (c.B >= 0 ? TakeFallen(c.SB) : 0);   // [darbe-defteri] what its flight left short
+                             - Late(c.SA, c.B >= 0 ? c.SB : -1, push - first.Push);
+            if (c.Vn0 < -RestitutionThreshold && c.Pn > 0) q += TakeFallen(c.SA) + (c.B >= 0 ? TakeFallen(c.SB) : 0);   // [darbe-defteri] what its flight left short
             if (c.Film > 0) q += FilmHeat(_films[c.Film - 1]);   // [f-sikisma-filmi] its patch's film
             MeterSurface(c);
             first.Heat = double.IsFinite(q) ? q : 0;
@@ -3088,6 +3097,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void StoreAndReport(double h)
         {
             _warmNext.Clear();
+            MeterFalls(Bodies.Count, h);   // [saat-isi] Mechanics/PhysicsScene.BlowBooks.cs
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
@@ -3412,7 +3422,6 @@ namespace RobotTwin.CoreSim.Mechanics
                     var err = axis.Cross(aC);
                     AddAngular(ji, RolePerp0, p, c, b1, err.Dot(b1));
                     AddAngular(ji, RolePerp1, p, c, b2, err.Dot(b2));
-                    if (j.YieldTorque > 0) HoldSet(j, ji, p, c, axis, value);   // [canli-hasar] Mechanics/PhysicsScene.Yielding.cs
                 }
 
                 if (j.Kind == JointKind.Configurable)
@@ -3520,12 +3529,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else j.Impulse[RoleDrive] = 0;
 
-                if (j.Friction + j.MeshFriction + j.BearingFriction + j.FitFriction > 0)
+                bool yields = j.YieldTorque > 0 && j.Kind == JointKind.Hinge;   // [canli-hasar] metal that flows (Mechanics/PhysicsScene.Yielding.cs)
+                if (j.Friction + j.MeshFriction + j.BearingFriction + j.FitFriction > 0 || yields)
                 {
                     double f = (j.Friction + j.MeshFriction + j.BearingFriction + j.FitFriction) * h;   // [d20-17] a seized fit's too
                     AddRow(new Row
                     {
-                        P = p, C = c, Joint = ji, Slot = RoleFriction, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Target = 0, Lo = -f, Hi = f,
+                        P = p, C = c, Joint = ji, Slot = RoleFriction, LP = lp, AP = ap, LC = lc, AC = ac, Mass = mass, Target = yields ? HoldSet(j, value, h) : 0,
+                        Lo = -f - (yields ? j.YieldTorque * h : 0), Hi = f - (yields ? j.YieldBack * h : 0),
                         Type = RowType.Motor, Angular = angular
                     });
                 }
@@ -3549,10 +3560,6 @@ namespace RobotTwin.CoreSim.Mechanics
                     });
                 }
                 else j.Impulse[RoleSpring] = 0;
-
-                int drive = 0;
-                for (int k = lastRow; k < _rowCount; k++) if (_rows[k].Slot == RoleDrive && !_rows[k].Firm) drive = k + 1;
-                for (int k = lastRow; drive > 0 && k < _rowCount; k++) if (_rows[k].Type == RowType.Limit) _rows[k].DrivePlus1 = drive;
 
                 // Hinge axis rows are solved on the point-constraint manifold: Schur-complement
                 // mass and a compensating point impulse, so limits and drives on slender links
@@ -3632,6 +3639,12 @@ namespace RobotTwin.CoreSim.Mechanics
         private void PushRow(ref Row r, double delta)
         {
             ApplyRow(ref r, delta);
+            if (_answers)   // [zincir-yanit]
+            {
+                Hand(r.P, r.LP * delta, r.AP * delta);
+                Hand(r.C, r.LC * delta, r.AC * delta);
+            }
+
             if (r.PointPlus1 <= 0) return;
             ref var pr = ref _points[r.PointPlus1 - 1];
             var dp = -(pr.Mass * r.U) * delta;
@@ -3646,26 +3659,6 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!(j.StopStiffness > 0)) return (0, 0);
             double den = (gap > 0 ? 0 : Math.Max(0, j.StopDamping)) + h * j.StopStiffness;
             return (1 / (h * den), j.StopStiffness / den);
-        }
-
-        /// <summary>
-        /// [dayama-rotor] An end stop and the drive that pushes against it, solved together: the drive gives at once what it gives with
-        /// its joint standing at the stop, and the stop takes that too. One after the other, each pass took from the rotor behind a motor
-        /// only its shaft's own share of its momentum: a 5 g ball on a gear motor, whose rotor weighs 500 of it at the shaft, went on
-        /// knocking at its stop at 2 rad/s.
-        /// </summary>
-        /// <returns>What the drive gave toward the stop, for the stop to take; nothing when the joint leaves its stop.</returns>
-        private double StopWithDrive(ref Row stop, double bias, double alone)
-        {
-            ref var d = ref _rows[stop.DrivePlus1 - 1];
-            double side = stop.LC.Dot(d.LC) + stop.AC.Dot(d.AC) > 0 ? 1 : -1;
-            double at = -side * bias, asks = d.Target - d.BiasCoef * d.Err - at;   // the joint's speed at the stop, and what the drive still lacks there
-            double gives = d.Type == RowType.Spring ? asks / d.Gamma : asks == 0 ? d.Acc : asks > 0 ? d.Hi : d.Lo;
-            gives = Math.Max(d.Lo, Math.Min(d.Hi, gives)) - d.Acc;
-            if (gives == 0 || alone - side * gives < 0) return 0;
-            d.Acc += gives;
-            PushRow(ref d, gives);
-            return side * gives;
         }
 
         /// <summary>[dayama-sinirsiz] The speed toward an end stop <paramref name="room"/> away that the stop's own row leaves: to it and no further, back from past it.</summary>
@@ -3708,7 +3701,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // [d2-1] a chain's rigid rows: its leader's turn solves them all, with its point blocks
                     var chain = _jointChains[_jointChainOfRow[ri]];
-                    if (chain.Leader == ri) SolveJointChain(chain, useBias, biasRate, massScale, impulseScale);
+                    if (chain.Leader == ri) SolveChain(chain);
+                    continue;
+                }
+
+                if (_axisOfRow[ri] is var axis && axis >= 0)
+                {
+                    if (_axes[axis].First == ri && _axes[axis].Chain < 0) SolveAxis(axis, useBias, biasRate, invH);   // [eksen]
                     continue;
                 }
 
@@ -3721,55 +3720,17 @@ namespace RobotTwin.CoreSim.Mechanics
                     cdot += r.LP.Dot(sp.V) + r.AP.Dot(sp.W);
                 }
 
-                double acc = r.Acc, lambda, next;
-                switch (r.Type)
-                {
-                    case RowType.Equality:
-                        lambda = !useBias ? -r.Mass * cdot
-                            : r.Firm ? -r.Mass * (cdot + biasRate * r.Err)
-                            : -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (acc - r.Holds);
-                        next = acc + lambda;
-                        break;
-                    case RowType.Limit:
-                    {
-                        if (r.Gamma > 0)
-                        {
-                            lambda = -(cdot + r.BiasCoef * r.Err + r.Gamma * acc) / (1 / r.Mass + r.Gamma);   // [lastik-dayama]
-                            next = Math.Max(acc + lambda, 0);
-                            break;
-                        }
+                double lambda = !useBias ? -r.Mass * cdot
+                    : r.Firm ? -r.Mass * (cdot + biasRate * r.Err)
+                    : -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (r.Acc - r.Holds);
+                r.Acc += lambda;
+                if (lambda != 0) PushRow(ref r, lambda);
+            }
 
-                        // [machines] an end stop does not give: what is past it is pushed back out at full strength
-                        double bias = r.Err > 0 ? r.Err * invH : useBias ? biasRate * r.Err : 0;
-                        lambda = -r.Mass * (cdot + bias);
-                        if (r.DrivePlus1 > 0) lambda -= StopWithDrive(ref r, bias, acc + lambda);
-                        next = Math.Max(acc + lambda, 0);
-                        break;
-                    }
-
-                    case RowType.Motor:
-                        double goes = r.Target;
-                        if (r.Firm)   // [dayama-sinirsiz]
-                        {
-                            double back = useBias ? biasRate : 0;
-                            goes = Math.Max(-StopLeaves(r.Err, invH, back), Math.Min(StopLeaves(r.BiasCoef, invH, back), goes));
-                        }
-
-                        lambda = -r.Mass * (cdot - goes);
-                        next = Math.Max(r.Lo, Math.Min(r.Hi, acc + lambda));
-                        break;
-                    default:
-                    {
-                        double k = r.Mass > 0 ? 1 / r.Mass : 0;
-                        lambda = -(cdot - r.Target + r.BiasCoef * r.Err + r.Gamma * acc) / (k + r.Gamma);
-                        next = Math.Max(r.Lo, Math.Min(r.Hi, acc + lambda));
-                        break;
-                    }
-                }
-
-                double delta = next - acc;
-                r.Acc = next;
-                if (delta != 0) PushRow(ref r, delta);
+            void SolveChain(JointChain chain)
+            {
+                SolveJointChain(chain, useBias, biasRate, impulseScale);
+                SolveChainRows(chain, false, 1, useBias, biasRate, massScale, impulseScale, invH, false);   // [eksen]
             }
 
             var (pf, pt, pi) = IslandRange(island, _pointCount, _islPointStart, _islPointIndex);
@@ -3780,7 +3741,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_jointChainCount > 0 && _jointChainOfPoint[ti] >= 0)
                 {
                     var chain = _jointChains[_jointChainOfPoint[ti]];   // [d2-1] a chain of ball joints is led by a point block
-                    if (chain.Leader == -(1 + 3 * ti)) SolveJointChain(chain, useBias, biasRate, massScale, impulseScale);
+                    if (chain.Leader == -(1 + 3 * ti)) SolveChain(chain);
                     continue;
                 }
 
@@ -3826,8 +3787,6 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = 0; t < _pointCount; t++)
             {
                 ref var pr = ref _points[t];
-                pr.RC0 = pr.RC;   // [eklem-defteri] where they were, for the speeds the substep started with
-                pr.RP0 = pr.RP;
                 pr.RC = pr.OwnC = Turned(pr.C, pr.OwnC);
                 if (pr.P >= 0)
                 {
@@ -3863,7 +3822,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
-                if (!r.Angular || r.P < 0 || Joints[r.Joint].Kind != JointKind.Hinge || r.LP.LengthSquared > 0 || r.LC.LengthSquared > 0) continue;
+                if (!r.Angular || r.P < 0 || Joints[r.Joint].Kind != JointKind.Hinge || r.LP.LengthSquared > 0 || r.LC.LengthSquared > 0)
+                {
+                    if (r.P >= 0) r.IAP = _state[r.P].InvI * r.AP;
+                    r.IAC = _state[r.C].InvI * r.AC;
+                    continue;
+                }
+
                 var axis = r.AC;
                 r.AP = Turned(r.P, r.AP);
                 r.AC = -r.AP;
@@ -3969,13 +3934,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.SpringTorque = 0;
             }
 
-            FindStruck();
             for (int i = 0; i < _rowCount; i++)
             {
                 ref var r = ref _rows[i];
                 if (IsHold(r))
                 {
-                    FinishHold(ref r, h);   // [yuk-cizelgesi]
+                    FinishHold(ref r, i);   // [yuk-cizelgesi]
                     continue;
                 }
 
@@ -3991,9 +3955,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [cf-enerji-defteri] a drive's work and a friction row's heat: its force over the substep × how far the joint
                 // moved in it (the rows' impulses inside a Gauss–Seidel solve push against each other, so theirs summed pass
                 // by pass are not what the joint did)
-                double work = i < _rowHalves.Length && _rowHalves[i].Struck ? BlowWork(i, ref r, imp) : imp == 0 ? 0 : RowWork(ref r, imp, h);
+                double work = PushWork(i, ref r, imp);
                 if (IsDriveSlot(r.Slot)) j.WorkSince += work;
-                else if (r.Slot == RoleFriction) j.FrictionSince -= work;
+                else if (r.Slot == RoleFriction)
+                {
+                    if (j.YieldTorque > 0)   // [canli-hasar] metal that flows, or holds
+                    {
+                        j.Flows = imp <= r.Lo * (1 - 1e-9) ? 1 : imp >= r.Hi * (1 - 1e-9) ? -1 : 0;
+                        if (j.Flows != 0) j.FlowWork -= work * (imp < 0 ? j.YieldTorque * h / -r.Lo : -j.YieldBack * h / r.Hi);
+                    }
+
+                    if (j.YieldTorque > 0 && j.Flows == 0) j.HoldSince += work;
+                    else j.FrictionSince -= work;
+                }
                 else if (r.Slot == RoleSpring) j.SpringSince += work;
                 else if (IsLimitSlot(r.Slot)) j.LimitSince += work;
                 else j.HoldSince += work;
@@ -4064,7 +4038,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 else
                 {
                     j.Speed = (c.AngularVelocity - (pb?.AngularVelocity ?? Vec3.Zero)).Dot(axis);
-                    if (j.YieldTorque > 0) Yield(j, h);   // [canli-hasar]
                 }
             }
         }

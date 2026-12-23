@@ -71,11 +71,19 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (_groupMass.Length < count) _groupMass = new double[2 * count];
             if (_groupCoupled.Length < count) _groupCoupled = new bool[2 * count];
+            if (_groupBodies.Length < count) _groupBodies = new int[2 * count];
             Array.Clear(_groupMass, 0, count);
             Array.Clear(_groupCoupled, 0, count);
+            Array.Clear(_groupBodies, 0, count);
             if (!any) return;
             for (int i = 0; i < count; i++)
-                if (Moves(i) && SolverIndex(i) == i) _groupMass[GroupOf(i)] += 1 / _state[i].InvMass;
+                if (Moves(i) && SolverIndex(i) == i)
+                {
+                    int g = GroupOf(i);
+                    _groupMass[g] += 1 / _state[i].InvMass;
+                    _groupBodies[g]++;
+                }
+
             for (int i = 0; i < _couplingCount; i++)   // [bagli-zincir] a stretching belt pulls as a spring does: a force the joints hold
             {
                 ref var r = ref _couplingRows[i];
@@ -85,12 +93,15 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        /// <summary>Whether what moves with a body, joined to it, weighs <see cref="HeavyLoad"/> times as much as it.</summary>
-        private bool HangsHeavy(int body) => body >= 0 && Hung(body) && !_groupCoupled[GroupOf(body)] && _groupMass[GroupOf(body)] * _state[body].InvMass >= HeavyLoad;
+        /// <summary>
+        /// Whether what moves with a body, joined to it, weighs <see cref="HeavyLoad"/> times as much as it, and is too much to answer a push as one:
+        /// a contact on a chain that does (Mechanics/PhysicsScene.ChainAnswers.cs) feels all of it anyway, and is solved with it.
+        /// </summary>
+        private bool HangsHeavy(int body) => body >= 0 && Hung(body) && GroupOf(body) is var g && _groupBodies[g] > MostAnswering && !_groupCoupled[g] && _groupMass[g] * _state[body].InvMass >= HeavyLoad;
 
         /// <summary>
         /// The faces of two bodies that push from opposite sides (a shaft in its bush, a nut on its screw): what presses them is how they were
-        /// drawn into each other and no load; and the same of two bodies deeper in each other than twice what their push sinks them by.
+        /// drawn into each other and no load; and the same of two bodies deeper in each other, anywhere, than twice what they push there sinks them by.
         /// Held without softness, such sides asked each other for pushes without end: a screw shaft in its coupling pushed with 2.7 MN.
         /// </summary>
         private void FindGripped()
@@ -103,17 +114,19 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // the two bodies' units follow one another
                 for (end = u + 1; end < _unitCount && _unitA[end] == _unitA[u] && _unitB[end] == _unitB[u]; end++) { }
-                double load = 0, deep = 0, mass = double.PositiveInfinity;
-                for (int v = u; v < end; v++)
-                    for (int q = _unitStart[v]; q < _unitStart[v] + _unitLength[v]; q++)
+                bool gripped = false;
+                for (int v = u; v < end && !gripped; v++)
+                    for (int q = _unitStart[v]; q < _unitStart[v] + _unitLength[v] && !gripped; q++)
                     {
-                        load += _contacts[q].Pn / _h;
-                        deep = Math.Max(deep, -_contacts[q].Sep);
+                        // (each point against what pushes its way: a shaft lying on one side of a bore too narrow for it is 1.4 mm in the other, which bears nothing)
+                        ref var c = ref _contacts[q];
+                        if (!(-c.Sep > 5e-5)) continue;
+                        double push = 0;
+                        for (int k = _unitStart[u]; k < _unitStart[end - 1] + _unitLength[end - 1]; k++)
+                            if (_contacts[k].Pn > 0) push += _contacts[k].Pn * Math.Max(0, _contacts[k].N.Dot(c.N));
+                        gripped = -c.Sep > 5e-5 + 2 * push / (_h * c.MassN * soft * soft);
                     }
 
-                if (Moves(_unitA[u])) mass = 1 / _state[_unitA[u]].InvMass;
-                if (Moves(_unitB[u])) mass = Math.Min(mass, 1 / _state[_unitB[u]].InvMass);
-                bool gripped = deep > 5e-5 + 2 * load / (mass * soft * soft);
                 for (int v = u; v < end && !gripped; v++)
                 {
                     if (!Pushes(v)) continue;
@@ -272,6 +285,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private double[] _groupMass = Array.Empty<double>();   // by a set of joints' lowest body: what moves in it (kg)
+        private int[] _groupBodies = Array.Empty<int>();   // and how many
         private bool[] _groupCoupled = Array.Empty<bool>();   // [bagli-zincir] by a set of joints' lowest body: a coupling turns some of it
 
         /// <summary>
@@ -418,22 +432,6 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        /// <summary>What the contacts of its stacks give a chain's bodies, added to what its drives give them.</summary>
-        private void PushChain(JointChain ch)
-        {
-            int own = _jointChains.IndexOf(ch);
-            foreach (int s in ch.Stacks)
-            {
-                var st = _stackPool[s];
-                for (int q = 0; q < st.N; q++)
-                {
-                    ref var c = ref _contacts[st.Contacts[q]];
-                    PushOn(own, in c, c.N * c.Pn, Vec3.Zero);
-                    PushOn(own, in c, c.T1 * c.Pt1 + c.T2 * c.Pt2, c.In);
-                }
-            }
-        }
-
         private void PushOn(int chain, in Contact c, Vec3 p, Vec3 at)
         {
             if (Moves(c.SA) && _chainOfBody[c.SA] == chain)
@@ -459,11 +457,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (ch.Settled) return false;
             double far = 0;
             for (int i = 0; i < ch.Count; i++)
-            {
-                int u = ch.Units[i];
-                if (u >= 0 || ch.Dropped[i]) continue;
-                far = Math.Max(far, Math.Abs(Component(PointDrift(ref _points[(-u - 1) / 3], h), (-u - 1) % 3) / h - ch.Aim[i]));
-            }
+                if (ch.Units[i] < 0 && !ch.Dropped[i]) far = Math.Max(far, Math.Abs(AimOf(ch, i, h) - ch.Aim[i]));
 
             ch.Settled = !(far < 0.5 * ch.Turned);
             ch.Turned = far;
@@ -574,7 +568,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// A point pressed in is pushed out, and the joints turn that into a slide at its neighbours: friction that held them still besides
         /// asked the links to do two things at once, and got hundreds of times the load. They may slide as the push alone slides them.
         /// </summary>
-        private void LetPushedOut(ContactStack st, PatchWork w)
+        private void LetPushedOut(ContactStack st, PatchWork w, int rows)
         {
             int n = st.N, s = w.S, m = 0;
             bool any = false;
@@ -588,9 +582,11 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (!any) return;
-            var set = RowsOf(st, w, m, true);
+            var set = RowsOf(st, w, m, rows > n);
             if (!set.Ok || !LeastSolve(set.K, set.Factor, m, w.B, w.X, w.Eig)) return;
-            for (int r = n; r < 3 * n; r++)
+            for (int a = 0; a < m; a++) w.Rhs[w.Map[a]] += BandRows.Dot(ref set.K[a * m], ref w.X[0], m) - w.B[a];
+            if (st.Chains.Count == 0) return;
+            for (int r = n; r < rows; r++)
                 for (int a = 0; a < m; a++) w.Rhs[r] += w.Full[r * s + w.Map[a]] * w.X[a];
         }
 
@@ -612,7 +608,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var along = w.Eig;
             for (int q = 0; q < n; q++)
             {
-                double most = _contacts[st.Contacts[q]].Mu * Math.Max(0, w.Acc[q]), t1 = w.Acc[n + 2 * q], t2 = w.Acc[n + 2 * q + 1], t = Math.Sqrt(t1 * t1 + t2 * t2), keep = t > most ? most / t : 1;
+                double most = MostRub(st, w.Acc, q), t1 = w.Acc[n + 2 * q], t2 = w.Acc[n + 2 * q + 1], t = Math.Sqrt(t1 * t1 + t2 * t2), keep = t > most ? most / t : 1;
                 (x[q], x[n + 2 * q], x[n + 2 * q + 1]) = (Math.Max(0, w.Acc[q]), t1 * keep, t2 * keep);
             }
 
@@ -633,11 +629,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     w.Step[q] = next - w.Acc[q];
                     double r1 = Left(a), r2 = Left(b), k11 = w.Full[a * s + a], k12 = w.Full[a * s + b], k22 = w.Full[b * s + b];
                     if (!(Math.Max(k11, k22) > st.Least)) continue;
-                    double soft = 1e-9 * (k11 + k22) + st.Least, det = (k11 + soft) * (k22 + soft) - k12 * k12;
-                    if (!(det > 0)) continue;
-                    double t1 = x[a] + (r1 * (k22 + soft) - r2 * k12) / det, t2 = x[b] + (r2 * (k11 + soft) - r1 * k12) / det;
-                    double most = _contacts[st.Contacts[q]].Mu * next, t = Math.Sqrt(t1 * t1 + t2 * t2);
-                    if (t > most) (t1, t2) = (t1 * most / t, t2 * most / t);
+                    double soft = 1e-9 * (k11 + k22) + st.Least;
+                    var (t1, t2) = RubOne(k11 + soft, k12, k22 + soft, x[a], x[b], r1, r2, MostRub(st, x, q));
                     change = Math.Max(change, Math.Max(Math.Abs(t1 - x[a]) * k11, Math.Abs(t2 - x[b]) * k22));
                     (x[a], x[b]) = (t1, t2);
                     (w.Step[a], w.Step[b]) = (t1 - w.Acc[a], t2 - w.Acc[b]);
@@ -660,7 +653,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int a = n + 2 * q, b = a + 1;
                     x[q] = Math.Max(0, x[q]);
-                    double most = _contacts[st.Contacts[q]].Mu * x[q], t = Math.Sqrt(x[a] * x[a] + x[b] * x[b]);
+                    double most = MostRub(st, x, q), t = Math.Sqrt(x[a] * x[a] + x[b] * x[b]);
                     if (t > most) (x[a], x[b]) = (x[a] * most / t, x[b] * most / t);
                 }
 
@@ -671,6 +664,31 @@ namespace RobotTwin.CoreSim.Mechanics
             return true;
 
             double Left(int r) => w.Rhs[r] - BandRows.Dot(ref w.Full[r * s], ref w.Step[0], rows);
+        }
+
+        /// <summary>
+        /// [koni-yon] One point's friction of at most <paramref name="most"/>, all else held: what stops it, and where that is past its cone, the
+        /// one on the cone's edge straight against the slip it leaves, (K + s·1)·t = K·x + r with s ≥ 0. The push that stops it, cut to the
+        /// cone's length, points elsewhere where the point gives more one way than another: a loaded plate was braked 17° aside and slid 4 % too far.
+        /// </summary>
+        private static (double T1, double T2) RubOne(double k11, double k12, double k22, double x1, double x2, double r1, double r2, double most)
+        {
+            if (!(most > 0)) return (0, 0);
+            double c1 = k11 * x1 + k12 * x2 + r1, c2 = k12 * x1 + k22 * x2 + r2, s = 0, t1 = x1, t2 = x2;
+            for (int round = 0; round < 30; round++)
+            {
+                double a = k11 + s, b = k22 + s, det = a * b - k12 * k12;
+                if (!(det > 0)) return (x1, x2);
+                (t1, t2) = ((b * c1 - k12 * c2) / det, (a * c2 - k12 * c1) / det);
+                double t = Math.Sqrt(t1 * t1 + t2 * t2);
+                if (t <= most * (1 + 1e-12)) break;
+                // Newton on 1/|t(s)| = 1/most, nearly straight in s: from below it never goes past
+                double slope = (b * t1 * t1 - 2 * k12 * t1 * t2 + a * t2 * t2) / det / t;
+                s += (t / most - 1) * t / slope;
+            }
+
+            double l = Math.Sqrt(t1 * t1 + t2 * t2);
+            return l > most ? (t1 * most / l, t2 * most / l) : (t1, t2);
         }
 
         /// <summary>Whether a chained stack's change moves none of its points more than ten times what its rows ask and a few centimetres a second.</summary>

@@ -224,6 +224,8 @@ namespace RobotTwin.CoreSim.Tests
                 if (l.In == 0 && l.Out == 0 && l.Unaccounted == 0) continue;
                 _out.WriteLine($"{l.Account}: in {l.In:G4} J, out {l.Out:G4} J, short {l.Unaccounted:G4} J (of {total:G4} J moved)");
                 Assert.True(Math.Abs(l.Unaccounted) <= bound, $"{name}: {l.Account} short {l.Unaccounted:G4} J of {total:G4} J moved");
+                // (what moves closes to the rounding, but for what gravity's step holds back of a body that still falls, ½·m·g·h·v)
+                if (l.Account == EnergyAccount.Mechanical && name != "motor-glider") Assert.True(Math.Abs(l.Unaccounted) <= 1e-4 * total + 1e-4, $"{name}: what moves short {l.Unaccounted:G4} J of {total:G4} J");
             }
         }
     }

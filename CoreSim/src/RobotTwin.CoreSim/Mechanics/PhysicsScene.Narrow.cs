@@ -168,7 +168,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool NarrowBesideEachOther(int bodies)
         {
-            if (bodies < NarrowFromBodies || WorkTeam.Shared.Workers == 0) return false;
+            if (bodies < NarrowFromBodies || WorkTeam.Hands == 0) return false;
             if (ForceNarrowSideBySide is { } forced) return forced;
             if (_narrowSubsteps < NarrowSettle || double.IsNaN(_narrowCostInTurn)) return false;
             if (double.IsNaN(_narrowCostSideBySide)) return true;

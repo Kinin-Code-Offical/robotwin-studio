@@ -206,6 +206,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>K_ij of two normal (or any) rows of contacts i and j of one patch.</summary>
         private double PatchCoupling(ref Contact a, Vec3 na, ref Contact b, Vec3 nb)
         {
+            if (_answers && (Answers(a.SA) || Answers(a.SB)))   // [zincir-yanit]
+                return Coupled(a.SA, na, a.RA.Cross(na), a.SB, -na, -a.RB.Cross(na), b.SA, nb, b.RA.Cross(nb), b.SB, -nb, -b.RB.Cross(nb));
             ref var sa = ref _state[a.SA];
             double k = sa.InvMass * na.Dot(nb) + a.RA.Cross(na).Dot(sa.InvI * b.RA.Cross(nb));
             if (a.SB >= 0)
@@ -229,20 +231,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[Idx(q)];
-                double s = c.Sep;
-                if (relax)
-                {
-                    ref var sa = ref _state[c.SA];
-                    var d = sa.DX + sa.DTheta.Cross(c.RA);
-                    if (c.B >= 0)
-                    {
-                        ref var sb = ref _state[c.SB];
-                        d -= sb.DX + sb.DTheta.Cross(c.RB);
-                    }
-
-                    s += d.Dot(c.N);
-                }
-
+                double s = GapNow(in c, relax);
                 w.B[q] = s;
                 mean += s / n;
             }

@@ -265,7 +265,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in Scene.Joints)
             {
                 if (!j.Enabled || j.Broken) continue;
-                double f = j.ReactionForce.Length, t = j.ReactionTorque.Length + (j.Kind == JointKind.Hinge ? Math.Abs(j.AxisTorque) : 0);
+                double f = j.ReactionForce.Length, t = j.ReactionTorque.Length + (j.Kind == JointKind.Hinge ? Math.Abs(j.MotorTorque) : 0);
                 Note(j.ChildBody, f, t);
                 Note(j.ParentBody, f, t);
             }
@@ -359,14 +359,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var thrown = struck && springs && parting == null && bending == null ? ThrownBack(b => _doomed.Exists(d => ReferenceEquals(d.Body, b)) || _bends.Exists(x => ReferenceEquals(x.Near, b) || ReferenceEquals(x.Far, b))) : null;
             KeepCalm(struck);
-            var blown = struck && _bends.Count > 0 ? BlownBends() : null;
-            if (parting == null && bending == null && blown == null)
+            if (parting == null && bending == null)
             {
                 foreach (var t in thrown ?? new List<Throw>()) Scene.Fling(t.Body, t.Part, t.Moves, t.Turns, t.Held);
                 return;
             }
 
-            var again = (parting?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(bending?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(blown ?? new List<SceneBody>()).ToList();
+            var again = (parting?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(bending?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).ToList();
             if (again.Count > 0)
             {
                 // the blow was worked out on a part that held: it comes again, less what the break takes, on the pieces

@@ -189,6 +189,26 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void ABillionthOfAKelvinKeepsTheWorldsOnTheirTraces() => Compare(Scenes(1e-9), "a billionth of a kelvin moved a world off its trace");
 
+        /// <summary>[cekirdek-sayisi] One core or several to share the work: the same worlds, to the last bit, and on their traces.</summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void OneCoreTracesTheWorldsAsSeveralDo()
+        {
+            Dictionary<string, Trace> one = CoreCountTests.WithCores(1, () => Scenes(0)), four = CoreCountTests.WithCores(4, () => Scenes(0));
+            Compare(one, "with one core a world left its trace");
+            var apart = new List<string>();
+            foreach (var (name, trace) in one)
+                for (int s = 0; s < trace.Times.Length; s++)
+                {
+                    int q = Enumerable.Range(0, trace.Names.Length).FirstOrDefault(k => !trace.Values[s][k].Equals(four[name].Values[s][k]), -1);
+                    if (q < 0) continue;
+                    apart.Add(string.Format(CultureInfo.InvariantCulture, "{0} · {1} at {2:0.0} s: {3:R} with one core, {4:R} with four", name, trace.Names[q], trace.Times[s], trace.Values[s][q], four[name].Values[s][q]));
+                    break;
+                }
+
+            Assert.True(apart.Count == 0, "the number of cores decided what happened:\n" + string.Join("\n", apart));
+        }
+
         private void Compare(Dictionary<string, Trace> scenes, string what)
         {
             string fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures", "golden-traces.json");

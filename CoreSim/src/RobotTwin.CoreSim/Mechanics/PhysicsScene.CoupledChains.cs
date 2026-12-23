@@ -49,7 +49,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var r = ref _couplingRows[i];
                 var t = new ChainAnswer { K0 = -1, K1 = -1 };
                 double k = r.Own;
-                bool rigid = r.Half <= 0 && r.Gamma <= 0;   // (play and stretch: a limit and a spring, the soft step's as before)
+                bool rigid = r.Half <= 0 && r.Gamma <= 0 && !r.InChain;   // (play and stretch: a limit and a spring, the soft step's as before)
                 for (int m = 0; m < r.Count && rigid && r.Carriers != 0; m++)
                 {
                     if ((r.Carriers >> m & 1) == 0) continue;
