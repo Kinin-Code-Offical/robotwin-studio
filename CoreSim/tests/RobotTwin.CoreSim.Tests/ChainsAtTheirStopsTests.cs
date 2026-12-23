@@ -167,6 +167,92 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [dayama-iten] A single light link driven hard into a stop from where it stands: it goes there and stays, and its joint says so. Its
+        /// whole turns were counted at the speed the coming push would give it with nothing holding it: 25 000 rad/s, two turns off.
+        /// </summary>
+        [Theory]
+        [InlineData(1e-3)]
+        [InlineData(4e-3)]
+        public void ALightLinkDrivenHardIntoAStopIsReadWhereItStands(double step)
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var r = new Random(seed * 29 + 5);
+                double L(double a, double b) => Math.Exp(Math.Log(a) + (Math.Log(b) - Math.Log(a)) * r.NextDouble());
+                double load = L(1e-8, 1e-4), torque = L(0.1, 10), stop = L(0.02, 3);
+                var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false, Gravity = Vec3.Zero };
+                var link = s.AddBody(SceneBody.Sphere("w", Math.Sqrt(2.5 * load / 0.003), 0.003, new Vec3(0, 0, 1)));
+                Bare(s);
+                var j = s.AddJoint(JointKind.Hinge, link, null, link.Position, Way(r), "j");
+                (j.Lower, j.Upper, j.MotorTorque) = (-stop, stop, torque);
+                double most = 0;
+                for (int i = 0; i < (int)(0.2 / step); i++)
+                {
+                    s.Step(step);
+                    most = Math.Max(most, Math.Abs(j.Angle));
+                }
+
+                // (a stop met at speed is passed by what its give takes)
+                Assert.True(most < stop + 0.02, $"seed {seed}: {load:E1} kg·m², {torque:F2} N·m: read {most:F3} rad of a stop at {stop:F3}");
+                Assert.True(Math.Abs(j.Angle - stop) < 1e-3 && Math.Abs(j.Speed) < 1e-3, $"seed {seed}: at {j.Angle - stop:E1} from its stop, {j.Speed:E1} rad/s");
+            }
+        }
+
+        /// <summary>
+        /// [dayama-iten] Chains pushed from the middle of their travel by far more than their links weigh: each goes to its stops and stays there,
+        /// whatever the substep, and never holds more energy than the pushes gave it.
+        /// </summary>
+        [Theory]
+        [InlineData(1e-3)]
+        [InlineData(2.5e-4)]
+        public void APushedChainGoesToItsStopsAndStays(double step)
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var r = new Random(seed * 131 + 7);
+                double U(double a, double b) => a + (b - a) * r.NextDouble();
+                double L(double a, double b) => Math.Exp(U(Math.Log(a), Math.Log(b)));
+                bool gravity = r.NextDouble() < 0.5, floating = !gravity && r.NextDouble() < 0.5;
+                var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                if (!gravity) s.Gravity = Vec3.Zero;
+                var parent = s.AddBody(SceneBody.Box("base", new Vec3(0.1, 0.1, 0.1), L(0.1, 5), new Vec3(0, 0, 1)));
+                parent.IsStatic = !floating;
+                int n = 1 + r.Next(4);
+                var links = new List<SceneBody>();
+                var joints = new List<(SceneJoint J, double Stop, int Side)>();
+                for (int i = 0; i < n; i++)
+                {
+                    double size = U(0.02, 0.06), mass = L(0.002, 0.5);
+                    var anchor = parent.Position + Way(r) * 0.06;
+                    var link = s.AddBody(SceneBody.Box("l" + i, new Vec3(size, size * U(0.5, 1), size * U(0.3, 1)), mass, anchor + Way(r) * U(0, 0.05)));
+                    var j = s.AddJoint(r.NextDouble() < 0.35 ? JointKind.Slider : JointKind.Hinge, parent, link, anchor, Way(r), "j" + i);
+                    int side = r.NextDouble() < 0.5 ? -1 : 1;
+                    double stop = j.Kind == JointKind.Slider ? U(0.002, 0.02) : U(0.02, 0.6);
+                    (j.Lower, j.Upper) = (-stop, stop);
+                    joints.Add((j, stop, side));
+                    links.Add(link);
+                    parent = link;
+                }
+
+                Bare(s);
+                double weight = links.Sum(l => l.Mass) * s.Gravity.Length;
+                foreach (var (j, _, side) in joints) j.MotorTorque = side * (j.Kind == JointKind.Slider ? 2 * weight + L(0.1, 20) : weight + L(0.005, 2));
+                double Energy() => s.Bodies.Where(b => !b.IsStatic).Sum(b => b.KineticEnergy - b.Mass * s.Gravity.Dot(b.Position));
+                double began = Energy();
+                for (int k = 0; k * step < 1.5; k++)
+                {
+                    s.Step(step);
+                    double given = joints.Sum(x => x.J.MotorTorque * x.J.Angle), has = Energy() - began, moved = joints.Sum(x => Math.Abs(x.J.MotorTorque * x.J.Angle));
+                    Assert.True(has - given <= 1e-3 * moved + 1e-9, $"seed {seed} at {k * step * 1e3:F2} ms: {has:G4} J of the {given:G4} the pushes gave");
+                    foreach (var (j, stop, _) in joints) Assert.True(Math.Abs(j.Angle) < stop + 5e-3, $"seed {seed} at {k * step * 1e3:F2} ms: {j.Id} at {j.Angle:F3} of {stop:F3}");
+                }
+
+                foreach (var (j, stop, side) in joints)
+                    Assert.True(Math.Abs(j.Angle - side * stop) < 1e-3 && Math.Abs(j.Speed) < 1e-3, $"seed {seed}: {j.Id} {j.Angle - side * stop:E1} from its stop, {j.Speed:E1} a second");
+            }
+        }
+
+        /// <summary>
         /// [dayama-birakis] A load from a hundred thousandth of its rotor to a thousand times it, held at its stop, and the push turned: it
         /// goes as the push over all that turns says, from the first step on. Light loads left with a step's push too much.
         /// </summary>

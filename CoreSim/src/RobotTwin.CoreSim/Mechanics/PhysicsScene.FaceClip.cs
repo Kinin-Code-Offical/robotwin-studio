@@ -15,6 +15,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The most contacts a face pair keeps: the ones that span it.</summary>
         private const int MostFaceContacts = 8;
 
+        /// <summary>
+        /// [ayni-kenar] A corner this near a side's line (m) is on it. Two parts of one size set square on each other have their sides on one
+        /// line: a corner 1e-17 m in and the next as much out told of a crossing anywhere between them, another at every step, and it took
+        /// its share of the load: two halves of a bar leaning on each other as an arch bore 10.2 N in one step and 8.8 in the next.
+        /// </summary>
+        private const double OnTheLine = 1e-7;
+
         private void PolyFaces(int a, int b, CollisionShape sa, CollisionShape sb, int nva, int npa, bool[] skipA, int nvb, int npb, bool[] skipB, Vec3 n, double margin, in ContactProperties props, double h)
         {
             var nw = Narrow;
@@ -43,8 +50,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     var p = poly[i];
                     var q = poly[(i + 1) % count];
                     double fp = side.Dot(p - from), fq = side.Dot(q - from);
-                    if (fp <= 0 && m < next.Length) next[m++] = p;
-                    if ((fp <= 0) != (fq <= 0) && m < next.Length) next[m++] = p + (q - p) * (fp / (fp - fq));
+                    if (fp <= OnTheLine && m < next.Length) next[m++] = p;
+                    if (Math.Min(fp, fq) < -OnTheLine && Math.Max(fp, fq) > OnTheLine && m < next.Length) next[m++] = p + (q - p) * (fp / (fp - fq));
                 }
 
                 count = m;

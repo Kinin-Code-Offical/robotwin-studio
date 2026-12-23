@@ -2233,8 +2233,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     var p = poly[i];
                     var q = poly[(i + 1) % count];
                     double fp = d.Dot(p) - limit, fq = d.Dot(q) - limit;
-                    if (fp <= 0) next[m++] = p;
-                    if ((fp <= 0) != (fq <= 0)) next[m++] = p + (q - p) * (fp / (fp - fq));
+                    if (fp <= OnTheLine) next[m++] = p;   // [ayni-kenar] Mechanics/PhysicsScene.FaceClip.cs
+                    if (Math.Min(fp, fq) < -OnTheLine && Math.Max(fp, fq) > OnTheLine) next[m++] = p + (q - p) * (fp / (fp - fq));
                 }
 
                 count = m;
