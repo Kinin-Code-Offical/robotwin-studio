@@ -1048,6 +1048,7 @@ namespace RobotWin.Studio.Analysis
         {
             if (!_switchingSlot) AddSlot(r);   // [r-yuvalar] every result in its own slot (Analysis/RenderWindow.Slots.cs)
             _result = r;
+            _words = RobotTwin.CoreSim.Analysis.Recording.ChannelEnglish.Of(r, _world, Shell.Lang.T, Shell.Lang.NameText);   // [kanal-dili]
             RecordedLoads.Keep(r, _world, _geometry);   // [fem-yukler] for the parts' strength studies
             BuildAnalysisTree();   // [analiz-calisma-alani] the results' rows
             RebindPins();   // [r-deger] the pins stay; those on a stress mesh find the same part's mesh in this result
@@ -1123,6 +1124,9 @@ namespace RobotWin.Studio.Analysis
             _channels.ScrollIntoView(item);
         }
 
+        /// <summary>[kanal-dili] The shown result's channel names in the language in use: what is measured translated, whose it is as named.</summary>
+        private RobotTwin.CoreSim.Analysis.Recording.ChannelEnglish _words = new RobotTwin.CoreSim.Analysis.Recording.ChannelEnglish(Array.Empty<string>(), Shell.Lang.T, Shell.Lang.NameText);
+
         private void FillChannels()
         {
             _channels.Items.Clear();
@@ -1131,10 +1135,10 @@ namespace RobotWin.Studio.Analysis
             foreach (var c in _result.Channels.Channels)
             {
                 if (c.Name.StartsWith("pose/", StringComparison.Ordinal)) continue;
-                string label = Shell.Lang.T(c.Label) + (c.Unit.Length > 0 ? $" [{c.Unit}]" : string.Empty);
-                string group = string.Join("/", c.Group.Split('/').Select(g => Shell.Lang.T(g)));
+                string label = _words.Label(c.Label) + (c.Unit.Length > 0 ? $" [{Shell.Lang.T(c.Unit)}]" : string.Empty);
+                string group = _words.Group(c.Group);
                 if (f.Length > 0 && (label + " " + c.Label + " " + c.Group + " " + group).IndexOf(f, StringComparison.CurrentCultureIgnoreCase) < 0) continue;
-                _channels.Items.Add(new ListBoxItem { Content = label, Tag = c.Name, Foreground = Foreground, ToolTip = group });
+                _channels.Items.Add(new ListBoxItem { Content = Shell.Lang.Name(label), Tag = c.Name, Foreground = Foreground, ToolTip = group });
             }
         }
 
@@ -1173,16 +1177,17 @@ namespace RobotWin.Studio.Analysis
                 if (c == null) continue;
                 var band = _result.Bands.TryGetValue(c.Name, out var bb) && bb.Lo.Length == t.Length ? bb : ((double[]?)null, (double[]?)null);
                 var color = LinePlot.Palette[k++ % LinePlot.Palette.Length];
-                _plot.Series.Add(new PlotSeries { Name = c.Label + (band.Item1 != null ? $" (gölge: {_result.BandRuns} tolerans koşusu)" : string.Empty), Unit = c.Unit, X = t, Y = c.ToArray(), Lo = band.Item1, Hi = band.Item2, Color = color });
-                foreach (var other in SlotSeries(c.Name, c.Label, c.Unit, color)) _plot.Series.Add(other);   // [r-yuvalar]
-                if (DenseSeries(c.Name, c.Label, c.Unit, color) is { } dense) _plot.Series.Add(dense);   // [r-simulasyon]
+                string label = _words.Label(c.Label), unit = Shell.Lang.T(c.Unit);
+                _plot.Series.Add(new PlotSeries { Name = label + (band.Item1 != null ? Shell.Lang.T($" (gölge: {_result.BandRuns} tolerans koşusu)") : string.Empty), Unit = unit, X = t, Y = c.ToArray(), Lo = band.Item1, Hi = band.Item2, Color = color });
+                foreach (var other in SlotSeries(c.Name, label, unit, color)) _plot.Series.Add(other);   // [r-yuvalar]
+                if (DenseSeries(c.Name, label, unit, color) is { } dense) _plot.Series.Add(dense);   // [r-simulasyon]
                 if (k >= 6) break;
             }
 
             if (_benchShown != null && _benchLast != null)
             {
                 // The measurement, shifted by the found lag so it lines up with the simulation.
-                _plot.Series.Add(new PlotSeries { Name = "ölçüm: " + _benchShown.Name, Unit = _plot.Series.FirstOrDefault()?.Unit ?? string.Empty, X = _benchShown.T.Select(x => x - _benchLast.Lag).ToArray(), Y = _benchShown.V, Color = Color.FromRgb(0xF5, 0x9E, 0x0B) });
+                _plot.Series.Add(new PlotSeries { Name = Shell.Lang.T("ölçüm: ") + _benchShown.Name, Unit = _plot.Series.FirstOrDefault()?.Unit ?? string.Empty, X = _benchShown.T.Select(x => x - _benchLast.Lag).ToArray(), Y = _benchShown.V, Color = Color.FromRgb(0xF5, 0x9E, 0x0B) });
             }
 
             _plot.Cursor = _t;
@@ -1200,7 +1205,7 @@ namespace RobotWin.Studio.Analysis
             {
                 if (_result.Channels.Find((string)item.Tag) is not { } c || c.Count < 8) continue;
                 var spec = RobotTwin.CoreSim.Analysis.Numerics.Spectral.AmplitudeSpectrum(c.ToArray(), fs);
-                _plot.Series.Add(new PlotSeries { Name = c.Label, Unit = c.Unit, X = spec.Frequency, Y = spec.Amplitude, Color = LinePlot.Palette[k++ % LinePlot.Palette.Length] });
+                _plot.Series.Add(new PlotSeries { Name = _words.Label(c.Label), Unit = Shell.Lang.T(c.Unit), X = spec.Frequency, Y = spec.Amplitude, Color = LinePlot.Palette[k++ % LinePlot.Palette.Length] });
                 if (k >= 6) break;
             }
 
@@ -1243,7 +1248,7 @@ namespace RobotWin.Studio.Analysis
             var meas = new BenchSeries { Name = raw.Name, T = raw.T, V = raw.V.Select(x => x * scale).ToArray() };
             _benchLast = BenchComparison.Compare(_result.Channels.TimeArray(), c.ToArray(), meas);
             _benchShown = meas;
-            _benchResult.Text = $"{c.Label} ↔ {raw.Name}: " + _benchLast.Summary(c.Unit)
+            _benchResult.Text = $"{_words.Label(c.Label)} ↔ {raw.Name}: " + _benchLast.Summary(Shell.Lang.T(c.Unit))
                 + (Math.Abs(_benchLast.Gain - 1) > 0.15 ? $"  — gerçek parça modelden %{(_benchLast.Gain - 1) * 100:+0;-0} farklı; parça 'klon' mu, besleme gerilimi aynı mı?" : string.Empty);
             PlotSelected();
         }
@@ -2297,10 +2302,10 @@ namespace RobotWin.Studio.Analysis
             if (dlg.ShowDialog(this) != true) return;
             var ch = _result.Channels;
             using var w = new StreamWriter(dlg.FileName, false, new UTF8Encoding(true));
-            w.WriteLine("t [s]," + string.Join(",", ch.Channels.Select(c => $"\"{c.Group} {c.Label} [{c.Unit}]\"")));
+            w.WriteLine("t [s]," + string.Join(",", ch.Channels.Select(c => $"\"{_words.Group(c.Group)} {_words.Label(c.Label)} [{Shell.Lang.T(c.Unit)}]\"")));
             for (int i = 0; i < ch.Count; i++)
                 w.WriteLine(ch.Time(i).ToString("R", CultureInfo.InvariantCulture) + "," + string.Join(",", ch.Channels.Select(c => i < c.Count ? c[i].ToString("G9", CultureInfo.InvariantCulture) : string.Empty)));
-            _status.Text = "CSV yazıldı: " + dlg.FileName;
+            _status.Text = Shell.Lang.T("CSV yazıldı: ") + dlg.FileName;
         }
 
         /// <summary>Recorded poses at the current replay frame.</summary>

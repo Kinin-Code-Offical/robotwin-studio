@@ -188,6 +188,7 @@ namespace RobotWin.Studio.Pages
             _inspected = World?.Find(Scene.Selected);
             var world = World;
             if (world == null) return;
+            RobotTwin.CoreSim.Analysis.Fem.UserMaterials.Use(world.Materials);   // [malzeme-oturum] two open worlds may give one name different values: the panels show this one's
             _diagValues = null;
             if (_armTip != null && Scene.Selected != _armTip) ForgetArm();   // [kin] Pages/WorldPage.Kinematics.cs
             if (Scene.SelectedCable is { } cableId && world.Cables.FirstOrDefault(x => x.Id == cableId) is { } cable)

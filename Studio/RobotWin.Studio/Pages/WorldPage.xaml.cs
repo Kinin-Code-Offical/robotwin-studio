@@ -308,6 +308,7 @@ namespace RobotWin.Studio.Pages
             var world = World;
             NoWorld.Visibility = world == null ? Visibility.Visible : Visibility.Collapsed;
             ShowMode(world);
+            RobotTwin.CoreSim.Analysis.Fem.UserMaterials.Use(world?.Materials);   // [malzeme-oturum]
             if (world == _shown) return;
             StopSimulation();
             _shown = world;

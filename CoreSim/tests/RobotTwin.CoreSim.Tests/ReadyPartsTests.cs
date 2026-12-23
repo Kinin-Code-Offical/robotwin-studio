@@ -294,9 +294,9 @@ namespace RobotTwin.CoreSim.Tests
             chassis.MassKg = 0.06;
             var bat = w.AddComponent(Lib, "bat-4aa", new WorldPose { Z = chassis.Pose.Z + 0.003 });
             w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = bat.Id, ObjectB = chassis.Id });
-            // Front +X, left +Y. A wheels front-left and rear-right, B wheels front-right and rear-left.
-            var corners = new[] { (Name: "FL", X: 0.055, Left: true, Wheel: "mecanum-65-a", Polarity: 1), (Name: "FR", X: 0.055, Left: false, Wheel: "mecanum-65-b", Polarity: 1),
-                                  (Name: "RL", X: -0.055, Left: true, Wheel: "mecanum-65-b", Polarity: -1), (Name: "RR", X: -0.055, Left: false, Wheel: "mecanum-65-a", Polarity: -1) };
+            // Front +X, left +Y. A wheels front-right and rear-left, B wheels front-left and rear-right.
+            var corners = new[] { (Name: "FL", X: 0.055, Left: true, Wheel: "mecanum-65-b", Polarity: -1), (Name: "FR", X: 0.055, Left: false, Wheel: "mecanum-65-a", Polarity: -1),
+                                  (Name: "RL", X: -0.055, Left: true, Wheel: "mecanum-65-a", Polarity: 1), (Name: "RR", X: -0.055, Left: false, Wheel: "mecanum-65-b", Polarity: 1) };
             foreach (var c in corners)
             {
                 var m = w.AddComponent(Lib, "motor-tt", new WorldPose { X = c.X, Y = c.Left ? 0.03 : -0.03, Z = motorZ, Yaw = c.Left ? 0 : 180 });
@@ -316,7 +316,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"mecanum chassis after 1.5 s: dx = {dx * 1000:0} mm, dy = {dy * 1000:0} mm, yaw {yaw:0.0}°, z {pose.Position.Z * 1000:0} mm");
             Assert.True(Math.Abs(dy) > 0.05, "it must move sideways");
             Assert.True(Math.Abs(dy) > 3 * Math.Abs(dx), "sideways, not forward");
-            Assert.InRange(Math.Abs(yaw), 0, 20);
+            Assert.InRange(Math.Abs(yaw), 0, 5);   // 20 with the wheels changed over
         }
 
         // ================================================================ lights

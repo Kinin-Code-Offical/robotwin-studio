@@ -72,15 +72,15 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, can.Vy, 6);
         }
 
-        /// <summary>A 160 × 120 mm chassis on four TT motors with mecanum wheels in the X pattern (A front-left and rear-right).</summary>
-        private static (WorldDocument World, WorldObject Chassis) MecanumBase()
+        /// <summary>A 160 × 120 mm chassis on four TT motors with mecanum wheels in the X pattern (A front-right and rear-left), or changed over.</summary>
+        private static (WorldDocument World, WorldObject Chassis) MecanumBase(bool swapped = false)
         {
             var w = new WorldDocument { Title = "Mecanum" };
             const double r = 0.0325, shaftZ = 0.0112, shaftTip = 0.0184, shaftX = -0.0227;
             double motorZ = r - shaftZ;
             var chassis = w.AddBody("plate", 0.16, 0.10, 0.003, new WorldPose { Z = motorZ + 0.0248 }, "PLA");
             chassis.MassKg = 0.35;
-            foreach (var (x, left, hand) in new[] { (0.055, true, "a"), (0.055, false, "b"), (-0.055, true, "b"), (-0.055, false, "a") })
+            foreach (var (x, left, hand) in new[] { (0.055, true, "b"), (0.055, false, "a"), (-0.055, true, "a"), (-0.055, false, "b") })
             {
                 double y = left ? 0.03 : -0.03;
                 // Right side motors turned round (yaw 180°): their shafts point outwards too.
@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Tests
                     ? new WorldPose { X = x - shaftX, Y = y, Z = motorZ }
                     : new WorldPose { X = x + shaftX, Y = y, Z = motorZ, Yaw = 180 });
                 double wy = left ? y + shaftTip + 0.02 : y - shaftTip - 0.02;
-                var wheel = ReadyParts.Add(w, "mecanum-65-" + hand, new WorldPose { X = x, Y = wy, Z = 0 });
+                var wheel = ReadyParts.Add(w, "mecanum-65-" + (swapped ? (hand == "a" ? "b" : "a") : hand), new WorldPose { X = x, Y = wy, Z = 0 });
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = motor.Id, ObjectB = chassis.Id });
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = wheel.Id, ObjectB = motor.Id, PortB = "shaft" });
             }
@@ -104,7 +104,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(4, v.Wheels.Count);
             Assert.All(v.Wheels, x => Assert.Equal(DriveWheelKind.Mecanum, x.Kind));
             Assert.True(v.Holonomic);
-            Assert.Contains("mecanum", v.Layout);
+            Assert.Contains("mekanum", v.Layout);
             foreach (var t in new[] { new PlanarTwist(0.1, 0.15, 0.5), new PlanarTwist(0, 0.2, 0), new PlanarTwist(0, 0, 2) })
             {
                 var back = v.Twist(v.ShaftRates(t));
@@ -112,6 +112,28 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(t.Vy, back.Vy, 6);
                 Assert.Equal(t.W, back.W, 6);
             }
+        }
+
+        /// <summary>
+        /// [mekanum-dizilis] With the A and B wheels changed over a car still goes every way, but turns on the difference of half its length
+        /// and half its width where it should on their sum: the vehicle says so. What the library writes on the wheels, and the ready car, are right.
+        /// </summary>
+        [Fact]
+        public void MecanumWheelsOnTheWrongCornersAreTold()
+        {
+            var (right, chassis) = MecanumBase();
+            var good = WorldVehicle.Build(right, new ApproximateGeometry(right, Lib).GeometryOf, chassis.Id)!;
+            Assert.False(good.WheelsSwapped);
+            var (wrong, plate) = MecanumBase(swapped: true);
+            var bad = WorldVehicle.Build(wrong, new ApproximateGeometry(wrong, Lib).GeometryOf, plate.Id)!;
+            _out.WriteLine(good.Layout + " | " + bad.Layout);
+            Assert.True(bad.WheelsSwapped);
+            var at = bad.Wheels[0].Position;
+            Assert.Equal(Math.Abs(at.X) + Math.Abs(at.Y), bad.SwappedTurningArm, 3);
+            Assert.Equal(Math.Abs(Math.Abs(at.X) - Math.Abs(at.Y)), bad.TurningArm, 3);
+
+            var ready = WorldExamples.Mecanum(Lib);
+            Assert.False(WorldVehicle.Build(ready, new ApproximateGeometry(ready, Lib).GeometryOf, ready.Objects.First(o => o.Name == "Şase").Id)!.WheelsSwapped);
         }
 
         /// <summary>Drives the shafts at fixed speeds (velocity control, a strong motor) and returns the physics.</summary>

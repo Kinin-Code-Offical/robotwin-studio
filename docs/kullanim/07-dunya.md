@@ -875,7 +875,7 @@ Program, millerinde tekerlek olan motorları bulur ve sürüş türünü kendisi
 | --- | --- |
 | Diferansiyel (2 tekerlek ve sarhoş teker) | İleri gider ve döner; yana gidemez. |
 | Kızaklı (4 tekerlek) | Dönerken tekerlekler yana kayar. |
-| Mecanum | Her yöne gider. |
+| Mekanum | Her yöne gider. A tipi tekerlek sağ öne ve sol arkaya, B tipi sol öne ve sağ arkaya gelir; yerleri karışıksa araç yavaş ve kayarak döner, dönme kolu burada yazar. |
 | Omni | Her yöne gider. |
 
 İz genişliği, aks aralığı ve tekerlek çapı not olarak yazılır.
@@ -895,7 +895,7 @@ Program, millerinde tekerlek olan motorları bulur ve sürüş türünü kendisi
 
 Düz zeminde iki tekerlekli araba 46 cm'lik bir yayda yolun %1'inden az sapar. Tekerlek patinajı, kızaklı dönüş ve tümsekler sapmayı büyütür, gerçekte olduğu gibi.
 
-**Ters kinematik:** istediğiniz ileri hızı, (mecanum ve omni için) yana hızı ve dönüş hızını yazın. Her tekerleğin dev/dk olarak ne kadar ve hangi yöne dönmesi gerektiği hemen altında görünür. Dönüş yarıçapı da yazılır. Kızaklı araçta dönüşün tekerleklerin hesapladığından yavaş olacağı ayrıca belirtilir.
+**Ters kinematik:** istediğiniz ileri hızı, (mekanum ve omni için) yana hızı ve dönüş hızını yazın. Her tekerleğin dev/dk olarak ne kadar ve hangi yöne dönmesi gerektiği hemen altında görünür. Dönüş yarıçapı da yazılır. Kızaklı araçta dönüşün tekerleklerin hesapladığından yavaş olacağı ayrıca belirtilir.
 
 ### PID ayarlayıcı: motorun hız döngüsü
 

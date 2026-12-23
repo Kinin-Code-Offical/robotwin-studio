@@ -250,13 +250,14 @@ namespace RobotTwin.CoreSim.Sandbox
             chassis.Color = "#3E7CC8";
             var bat = w.AddComponent(lib, "bat-4aa", new WorldPose { Z = top + 0.003, Yaw = 90 });
             w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = bat.Id, ObjectB = chassis.Id });
-            // Seen from above the rollers of the four wheels form an X: A front-left / rear-right, B front-right / rear-left.
+            // [mekanum-dizilis] Seen from above the rollers of the four wheels form an X (those on the floor a diamond), so each pushes past
+            // the middle by half the length and half the width together: A front-right / rear-left, B front-left / rear-right.
             var corners = new[]
             {
-                (Name: "Sol ön", X: 0.06, Left: true, Wheel: "mecanum-65-a", Forward: true),
-                (Name: "Sağ ön", X: 0.06, Left: false, Wheel: "mecanum-65-b", Forward: true),
-                (Name: "Sol arka", X: -0.06, Left: true, Wheel: "mecanum-65-b", Forward: false),
-                (Name: "Sağ arka", X: -0.06, Left: false, Wheel: "mecanum-65-a", Forward: false)
+                (Name: "Sol ön", X: 0.06, Left: true, Wheel: "mecanum-65-b", Forward: false),
+                (Name: "Sağ ön", X: 0.06, Left: false, Wheel: "mecanum-65-a", Forward: false),
+                (Name: "Sol arka", X: -0.06, Left: true, Wheel: "mecanum-65-a", Forward: true),
+                (Name: "Sağ arka", X: -0.06, Left: false, Wheel: "mecanum-65-b", Forward: true)
             };
             foreach (var c in corners)
             {

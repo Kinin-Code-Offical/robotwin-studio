@@ -351,7 +351,7 @@ namespace RobotWin.Studio.Pages
             {
                 var doc = Doc;
                 doc.Materials?.RemoveAll(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-                foreach (var o in doc.Objects.Where(o => string.Equals(o.Material, name, StringComparison.OrdinalIgnoreCase))) o.Material = gone.Base;
+                doc.MaterialRenamed(gone.Name, gone.Base);   // the flexible regions, second layers and friction pairs too
                 if (doc.Materials is { Count: 0 }) doc.Materials = null;
             });
             Refresh(gone.Base);
@@ -522,7 +522,7 @@ namespace RobotWin.Studio.Pages
 
         // ------------------------------------------------------------------ saving
 
-        /// <summary>Saves the shown material in the project (a library one as a new copy); objects of a renamed one follow it.</summary>
+        /// <summary>Saves the shown material in the project (a library one as a new copy); what names a renamed one follows it.</summary>
         internal void Save()
         {
             var m = _working.Copy();
@@ -537,8 +537,7 @@ namespace RobotWin.Studio.Pages
                 if (i >= 0) doc.Materials[i] = m;
                 else doc.Materials.Add(m);
                 if (was != null && !string.Equals(was, m.Name, StringComparison.Ordinal))
-                    foreach (var o in doc.Objects.Where(o => string.Equals(o.Material, was, StringComparison.OrdinalIgnoreCase)))
-                        o.Material = m.Name;
+                    doc.MaterialRenamed(was, m.Name);
                 UserMaterials.Use(doc.Materials);
             });
             Refresh(m.Name);

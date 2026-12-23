@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A renamed or removed material is followed everywhere it is named.** The material window changed only the bodies' own material: flexible regions, second layers and friction pairs kept the old name and fell back to the library's. With two worlds open whose materials share a name, the panels show the values of the world on screen. [malzeme-oturum]
+- **The render window names its channels in the language it is shown in.** Chart legends, spectra, measured comparisons, units and the CSV's headings stood in Turkish in the English interface; a part whose name holds " · " or "/" keeps it whole. Test: `EventLanguageTests` [kanal-dili]
+- **Mecanum wheels are named for the right corners.** The library put type A at the front left and rear right, and the ready car had them so: it slid sideways but turned on the difference of half its length and half its width, 13 mm for 123, and drifted 9° in a metre. Type A goes to the front right and rear left; the ready car is built so and drifts 1.6°. A car whose A and B wheels are changed over is told so where its drive is shown. Test: `WorldVehicleTests` [mekanum-dizilis]
 - **Events can be read in a narrow panel, and small things beside it.** The message stands under its time and source there. Events and measurements are written with the language's decimal mark, and a new installation no longer opens with 34 unread news. Test: `SmallRestTests` [b56-arayuz-kucukler]
 - **A closed render window leaves memory.** It stayed with its whole 3D scene, as every template's cover left a schematic behind that was drawn anew at each step of a run. Test: self-test `closed-window` [b56-arayuz-kucukler]
 - **Holes follow a drawn part resized in its sketch.** A size changed on the sketch or in its window left the holes where they were; they go with their faces, as with any other size. [islem-yuz]

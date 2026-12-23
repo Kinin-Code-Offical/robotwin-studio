@@ -97,6 +97,14 @@ namespace RobotTwin.CoreSim.Robotics
         /// <summary>How the vehicle drives, in Turkish ("diferansiyel sürüş, 2 tekerlek").</summary>
         public string Layout { get; private set; } = string.Empty;
 
+        /// <summary>[mekanum-dizilis] The A and B mecanum wheels stand on each other's corners: it goes every way, but turns on a shorter arm.</summary>
+        public bool WheelsSwapped => SwappedTurningArm > 0;
+
+        /// <summary>How far past the middle the wheels push as they roll (m: half the length plus half the width the right way round, their difference when swapped), and how far they would the right way round; set when <see cref="WheelsSwapped"/>.</summary>
+        public double TurningArm { get; private set; }
+
+        public double SwappedTurningArm { get; private set; }
+
         // ================================================================ finding the wheels
 
         /// <summary>
@@ -207,8 +215,18 @@ namespace RobotTwin.CoreSim.Robotics
             var standard = wheels.Where(x => x.Kind == DriveWheelKind.Standard).ToList();
             vehicle.Skids = !vehicle.Holonomic && standard.Count > 0 && standard.Max(x => x.Position.X) - standard.Min(x => x.Position.X) > 0.25 * Math.Max(0.01, vehicle.Track);
             int n = wheels.Count;
-            vehicle.Layout = vehicle.Holonomic
-                ? (wheels.All(x => x.Kind == DriveWheelKind.Mecanum) ? $"mecanum, {n} tekerlek: her yöne gider" : $"omni, {n} tekerlek: her yöne gider")
+            if (vehicle.Holonomic && wheels.All(x => x.Kind == DriveWheelKind.Mecanum))
+            {
+                // [mekanum-dizilis] how far past the middle the wheels push, and how far they would with the A and B wheels changed over
+                double Arm(DriveWheel x, Vec3 grip) => Math.Abs(Along(grip, x.Position)[2] / Math.Max(1e-9, Math.Abs(grip.Dot(x.Roll))));
+                double arm = wheels.Average(x => Arm(x, x.Grip)), other = wheels.Average(x => Arm(x, x.Roll * (2 * x.Grip.Dot(x.Roll)) - x.Grip));
+                if (arm < 0.99 * other) (vehicle.TurningArm, vehicle.SwappedTurningArm) = (arm, other);
+            }
+
+            vehicle.Layout = vehicle.WheelsSwapped
+                ? FormattableString.Invariant($"mekanum, {n} tekerlek: A ile B yer değiştirmeli, dönme kolu {vehicle.TurningArm * 1000:0} mm, doğru dizilişte {vehicle.SwappedTurningArm * 1000:0} mm")
+                : vehicle.Holonomic
+                ? (wheels.All(x => x.Kind == DriveWheelKind.Mecanum) ? $"mekanum, {n} tekerlek: her yöne gider" : $"omni, {n} tekerlek: her yöne gider")
                 : vehicle.Skids ? $"kızaklı (paletli gibi) dönüş, {n} tekerlek: dönerken tekerlekler yana kayar" : $"diferansiyel sürüş, {n} tekerlek";
             return vehicle;
         }

@@ -212,14 +212,14 @@ namespace RobotTwin.CoreSim.Sandbox
             new ReadyPartSpec
             {
                 Id = "mecanum-65-a", Name = "Mekanum tekerlek 65 mm (A)", Kind = ReadyPartKind.MecanumWheel, Style = "mecanum",
-                Description = "10 makara 45° eğik · A tipi (sol ön / sağ arka) · 45 g",
+                Description = "10 makara 45° eğik · A tipi (sağ ön / sol arka) · 45 g",
                 Diameter = 0.065, Width = 0.032, MassKg = 0.045, Bore = 0.0054, BoreText = TtBore, Color = "#D9DCE0",
                 MountOffset = 0.008, Rollers = 10, RollerAngleDeg = 45, Hand = 1
             },
             new ReadyPartSpec
             {
                 Id = "mecanum-65-b", Name = "Mekanum tekerlek 65 mm (B)", Kind = ReadyPartKind.MecanumWheel, Style = "mecanum",
-                Description = "10 makara 45° eğik · B tipi (sağ ön / sol arka) · 45 g",
+                Description = "10 makara 45° eğik · B tipi (sol ön / sağ arka) · 45 g",
                 Diameter = 0.065, Width = 0.032, MassKg = 0.045, Bore = 0.0054, BoreText = TtBore, Color = "#D9DCE0",
                 MountOffset = 0.008, Rollers = 10, RollerAngleDeg = 45, Hand = -1
             },

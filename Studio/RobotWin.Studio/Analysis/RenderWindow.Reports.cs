@@ -361,7 +361,7 @@ namespace RobotWin.Studio.Analysis
             foreach (var (name, label) in channels)
             {
                 if (r.Channels.Find(name) is not { } c) continue;
-                plot.Series.Add(new PlotSeries { Name = Lang.T(label), Unit = c.Unit, X = x.Take(c.Count).ToArray(), Y = c.ToArray(), Color = LinePlot.Palette[k++ % LinePlot.Palette.Length] });
+                plot.Series.Add(new PlotSeries { Name = Lang.T(label), Unit = Lang.T(c.Unit), X = x.Take(c.Count).ToArray(), Y = c.ToArray(), Color = LinePlot.Palette[k++ % LinePlot.Palette.Length] });
             }
 
             plot.Refresh();
@@ -443,7 +443,7 @@ namespace RobotWin.Studio.Analysis
                 if (c != null && r.Channels.Duration > 0)
                 {
                     var sp = Spectral.AmplitudeSpectrum(c, (r.Channels.Count - 1) / r.Channels.Duration);
-                    plot.Series.Add(new PlotSeries { Name = p.Body + " · " + p.Channel.Substring(p.Channel.LastIndexOf('/') + 1), Unit = c.Unit, X = sp.Frequency, Y = sp.Amplitude, Color = LinePlot.Palette[0] });
+                    plot.Series.Add(new PlotSeries { Name = p.Body + " · " + p.Channel.Substring(p.Channel.LastIndexOf('/') + 1), Unit = Lang.T(c.Unit), X = sp.Frequency, Y = sp.Amplitude, Color = LinePlot.Palette[0] });
                 }
 
                 plot.Refresh();

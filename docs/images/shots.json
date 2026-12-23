@@ -39,7 +39,7 @@
     "world-glass-pour": {"args": ["--page", "world", "--fault", "su-bardagi", "--simulate", "3.9", "--size", "1600x1000"], "crop": [560, 250, 1260, 760]},
     "world-glass-pour-run": {"args": ["--page", "world", "--fault", "su-bardagi:clean", "--simulate", "3.0", "--size", "1600x1000", "--frames", "30", "--frame-interval", "66", "--frame-crop", "560,250,700,510", "--frame-scale", "0.8"], "gif": true},
     "world-arm-kinematics": ["--page", "world", "--fault", "servo-arm", "--simulate", "1", "--arm", "Kol 2", "--arm-reach", "--arm-target", "150,40,85", "--arm-drive", "--size", "1600x1000"],
-    "world-vehicle-kinematics": ["--page", "world", "--fault", "car", "--vehicle", "Plaka", "--simulate", "3", "--frame", "Plaka", "--distance", "0.9", "--size", "1600x1000"],
+    "world-vehicle-kinematics": ["--page", "world", "--fault", "mecanum", "--vehicle", "Şase", "--simulate", "3", "--frame", "Şase", "--distance", "0.9", "--size", "1600x1000"],
     "world-pid-tuner": ["--page", "world", "--fault", "car", "--pid", "TT Redüktörlü Motor 1:48", "--wait", "10", "--size", "1600x1000"],
     "world-ps5-plane": ["--page", "world", "--fault", "ps5-plane", "--size", "1600x1000"],
     "world-ps5-plane-flight": ["--page", "world", "--fault", "ps5-plane:fly:studio:game:chase", "--simulate", "5.2", "--size", "1600x1000"],

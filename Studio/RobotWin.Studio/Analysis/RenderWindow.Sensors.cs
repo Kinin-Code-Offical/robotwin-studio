@@ -111,7 +111,7 @@ namespace RobotWin.Studio.Analysis
             {
                 string who = group.Key.StartsWith("Sensörler/", StringComparison.Ordinal) ? group.Key.Substring(10) : group.Key;
                 var parts = group.Where(c => i < c.Count && double.IsFinite(c[i])).Take(8)
-                    .Select(c => Lang.T(Short(c.Label, who)) + " " + c[i].ToString(Math.Abs(c[i]) >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (c.Unit.Length > 0 ? " " + c.Unit : string.Empty)).ToList();
+                    .Select(c => Lang.T(Short(c.Label, who)) + " " + c[i].ToString(Math.Abs(c[i]) >= 100 ? "0" : "0.###", CultureInfo.CurrentCulture) + (c.Unit.Length > 0 ? " " + Lang.T(c.Unit) : string.Empty)).ToList();
                 if (parts.Count == 0) continue;
                 text.Append(who).Append(": ").AppendLine(string.Join(" · ", parts));
             }

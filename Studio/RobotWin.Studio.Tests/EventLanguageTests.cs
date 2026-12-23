@@ -42,6 +42,29 @@ public class EventLanguageTests
         }
     }
 
+    /// <summary>[kanal-dili] A chart's channel: what is measured in the language in use, whose it is as it was named.</summary>
+    [Fact]
+    public void AChannelIsNamedInTheLanguageInUse()
+    {
+        try
+        {
+            var names = new[] { "Tekerlek", "A4 kâğıt (80 g/m²)", "Hız · yedek" };
+            Lang.LoadJson("en", """{ "strings": { "açısal hız x": "angular speed x", "Gövdeler": "Bodies", "hız": "speed", "Tekerlek": "Wheel", "dev/dk": "rpm" } }""");
+            var words = new RobotTwin.CoreSim.Analysis.Recording.ChannelEnglish(names, Lang.T, Lang.NameText);
+            Assert.Equal("Wheel · angular speed x", words.Label("Tekerlek · açısal hız x"));   // a template's name, as every list shows it
+            Assert.Equal("Hız · yedek · speed", words.Label("Hız · yedek · hız"));
+            Assert.Equal("Bodies/A4 kâğıt (80 g/m²)", words.Group("Gövdeler/A4 kâğıt (80 g/m²)"));
+            Assert.Equal("rpm", Lang.T("dev/dk"));
+
+            Lang.Load("tr");
+            Assert.Equal("Tekerlek · açısal hız x", new RobotTwin.CoreSim.Analysis.Recording.ChannelEnglish(names, Lang.T, Lang.NameText).Label("Tekerlek · açısal hız x"));
+        }
+        finally
+        {
+            Lang.Load("tr");
+        }
+    }
+
     [Fact]
     public void NoEventIsShownInTurkishOnly()
     {

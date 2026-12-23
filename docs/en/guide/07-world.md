@@ -878,7 +878,7 @@ The program finds the motors with wheels on their shafts and recognises the kind
 | --- | --- |
 | Differential (2 wheels and a ball caster) | Drives forward and turns; cannot move sideways. |
 | Skid steering (4 wheels) | The wheels slide sideways when it turns. |
-| Mecanum | Goes in every direction. |
+| Mecanum | Goes in every direction. Type A wheels go to the front right and rear left, type B to the front left and rear right; with them changed over the car turns slowly and slips, and its turning arm is written here. |
 | Omni | Goes in every direction. |
 
 The track, wheelbase and wheel diameter are noted.
