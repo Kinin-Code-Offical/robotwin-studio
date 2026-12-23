@@ -25,10 +25,11 @@ Yöntem:
 - **Ana sayfalar sadeleşti:** araç çubukları 22 Aralık'ta 4. bölümdeki öneriye göre azaltıldı, koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13). Zayıf kalan yan ayrı pencerelerdi: ikisi yapılan işi sormadan atabiliyor, 14'ü küçük ekrana göre ayarlanmıyordu; 22 Aralık'ta düzeltildi (B20–B25).
 - **API'de tek bir uzun ad sunucuyu kilitleyip GB'larca bellek ayırtabiliyordu** (B4). Düzeltildi: 100 bin karakterlik ad artık 0,04 s'de yanıtlanıyor.
 - **23 Aralık'ta B26–B39 `main` ed4246f4 üzerinde yeniden ölçüldü:** düzeltmeler tutuyor, 51 yerleşik örneğin 50'si arızasız koşuyor (kalan biri, konusu gereği teli eriten örnek). Aynı turda altı yeni bulgu çıktı (B40–B45). Üçü sessizce yanlış sonuç veriyor: kopyalanan parça davranışını, dünyaya konan montaj kendi malzemesini kaybediyor; tam dik duran parça döndürülünce yanlış yöne bakıyor.
+- **Dördüncü turda altı bulgu daha var (B46–B51).** İkisi ağır: parçaya pah kırılınca kayıtlı dayanım analizi başka yüzeyleri tutup yüklüyor ve 32,4 MPa yerine 0,39 MPa gösteriyor; çizilmiş bir PCB'de parçaları yeniden numaralandırmak kısa devre bırakıyor.
 
 Kalan en önemli üç iş:
 
-1. Sessizce yanlış sonuç veren üç bulgu (B40, B41, B42).
+1. Sessizce yanlış sonuç veren beş bulgu (B40, B41, B42, B46, B47).
 2. Malzeme yoğunluğunun analizlere girmesi ve çok temaslı yük çeken araç (B43, B44).
 3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
@@ -90,6 +91,12 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda |
 | B44 | Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor | P2 | Doğrulandı + Kodda |
 | B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı |
+| B46 | Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor | P1 | Doğrulandı + Kodda |
+| B47 | Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor | P1 | Doğrulandı + Kodda |
+| B48 | Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor | P2 | Doğrulandı + Kodda |
+| B49 | Parçanın boyu değişince delik ve pah eski yerinde kalıyor | P2 | Doğrulandı |
+| B50 | Küçük düzenleyicilerde sağ tık menüsü ve kopyala yapıştır yok | P2 | Kodda |
+| B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -642,6 +649,109 @@ Yapılacak: bir yüzün köşeleri ayrı temas olarak değil tek yüz olarak say
 - **Kareye yakın büyüyen ama bugün küçük kalanlar:** bütün parçaları silmek (3200 parça 0,11 s), elektrik kuralı denetimi (1600 parça 0,15 s), büyük eskizi baştan kurmak (320 çizgi 0,22 s), parça belgesine teker teker şekil eklemek (3200 şekil 1,8 s). Büyüme testine eklenmeli.
 - **`main`'deki son beş tam CI koşusunun beşi de kırmızı.** Son ikisinde düşen tek test `SolverAllocationTests.TheHeatAndLiquidStepsMakeLittleGarbage`: sıvı adımı saniyede 4 MB'tan az bellek ayırmalı, burada da 4,3 MB ölçüldü. Fark küçük, ama kırmızı kalan bir koşu yeni bir hatayı gizler.
 
+### Dördüncü tur: kopan bağlar ve küçük düzenleyiciler (B46–B51)
+
+23 Aralık'ta aynı `main` (ed4246f4) üzerinde. B40'taki hatanın benzerleri arandı: bir şey kopyalanınca, silinince, adı ya da biçimi değişince ona bağlı olan ne kopuyor? Çekirdekteki 74 kopyalama işlevi her alanı doldurulmuş nesnelerle denendi. 62'si her şeyi taşıyor. Kalan 12'nin kullanıcıyı etkilediği görülen tek kaybı B48'deki kart adı. Studio yalnız okundu.
+
+### B46. Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor (P1, Doğrulandı + Kodda)
+
+Dayanım çalışması, tutulan ve yüklenen yüzeyleri ağdaki sıra numarasıyla saklıyor (`Analysis/Studies/PartStudy.cs`, `StudyFixture.Faces`; `StudyLoads.cs`, `StudyLoad.Faces`). Parçaya bir işlem eklenince yüzeyler yeniden sıralanıyor, numara başka bir yüzeyi gösteriyor. Ön denetim yalnız numaranın var olup olmadığına bakıyor.
+
+100 × 20 × 10 mm çelik çubuk, bir ucundan tutulu, öteki ucunda aşağı 100 N. Uzun bir kenara 2 mm pah kırılınca:
+
+| | Tutulan | Yüklenen | En büyük gerilme | Sehim | Güvenlik |
+| --- | --- | --- | --- | --- | --- |
+| Kayıtlı çalışma | alt yüz | yan yüz | 0,39 MPa | 0,00001 mm | 600 |
+| Yüzeyler yeniden seçilince | sol uç | sağ uç | 32,4 MPa | 0,103 mm | 7,2 |
+
+Program "hazır" diyor ve uyarı vermiyor. Aynı kutuda 11 ayrı değişiklik (boy, delik, pah, kesme, ekleme, nervür) denendi: altı yüzün toplam 66 takibinden 27'si doğru kaldı, 37'si başka yüze geçti, 2'si yüzün yalnız bir parçasını gösterdi. Parçaya boyanan esnek bölgeler (`ModelObject.Regions`) de yüz numarasıyla duruyor; onlarda aynı kayma beklenir (Kodda).
+
+**Denenen çözüm.** Yüzey numarayla değil yeriyle saklansın: düzlemi ve çevresi. Değişiklikten sonra o düzlemde, o çevrenin içinde kalan bütün yüzler bulunur. Aynı 66 takipte 64 doğru, 2 "bulunamadı", 0 yanlış; pahlı çubuk 32,4 MPa veriyor. Bulunamayan iki yüz, boyu uzatılan çubuğun uçları. Orada bugünkü numara doğru; işlem ağacı değişmemişse numara kullanılabilir. Silindir gibi eğri yüzeyler bu denemede yoktu.
+
+- Bulunamayan yüzey için çalışma çözülmesin, hangi sabitlemenin ya da yükün yüzeyini kaybettiği yazılsın.
+- Bir yüzey bulunup parçalara ayrılmışsa hepsi alınsın.
+
+**Bitti ölçütü:** 11 değişikliğin hepsinde kayıtlı çalışma, yüzeyler elle yeniden seçilmiş gibi aynı sonucu verir ya da açıkça "yüzey bulunamadı" der.
+
+### B47. Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor (P1, Doğrulandı + Kodda)
+
+Etiketsiz bir hattın adı ilk pininden geliyor ("R3.A"). Numaralar kayınca "R3.A" bu kez komşu hattın adı oluyor. `BoardDocument.FollowRenamedNets` (`Pcb/Board.cs`, satır 1135) eski ad hâlâ kullanılıyorsa hattı değişmemiş sayıyor: bakır eski adla kalıyor, pedler yeni hatta geçiyor.
+
+| İşlem (otomatik çizilmiş, hatasız kart) | Parça | Sonraki DRC |
+| --- | --- | --- |
+| Ortadan bir parça silip numaraları kapatmak | 12 | 49 hata, 32'si kısa devre |
+| Aynısı | 24 | 125 hata, 85'i kısa devre |
+| Sağdan sola çizilmiş devreyi soldan sağa numaralandırmak | 12 | 63 hata, 43'ü kısa devre |
+| İki etiketin adını takas etmek | 6 | 12 hata, 8'i kısa devre |
+
+PCB sayfası bu durumda bir şey sormuyor ve göstermiyor, çünkü silinen iz yok (`BoardChanges.Destructive`). Bütün hatları etiketli olan devrelerde numaralandırmak sorun çıkarmıyor: çizgi izleyen ve engelden kaçan robot projeleri temiz kaldı. Silinen parçanın yerine yenisini koyup numaralandırmak da temiz; sorun, numaralar kayınca başlıyor.
+
+**Denenen çözüm.** Hattın adı pedlerine göre izlensin: eski hattın bütün pedleri tek bir hatta geçmişse, eski ad başka bir hatta kullanılsa bile bakır oraya taşınsın; sınıf atamaları da sırayla değil birlikte taşınsın. Depo dışındaki kopyada bu değişiklikle yukarıdaki dört işlemin hepsi 0 hata veriyor.
+
+Adı değişen hattın arkasında kalanlar da taşınsın: rengi, fark çifti, uzunluk grubu ve kabul edilmiş DRC istisnaları. Bugün "N1"in adı "CLK" olunca yalnız hat sınıfı geliyor; fark çifti artık hiç denetlenmiyor ve kabul edilmiş uyarılar geri geliyor.
+
+**Bitti ölçütü:** numaralandırma ve ad takası sonrasında DRC öncekiyle aynı; renk, fark çifti, grup ve istisnalar yeni adla duruyor.
+
+### B48. Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor (P2, Doğrulandı + Kodda)
+
+Bir şema birden çok karta bölünebiliyor (`cok-kart`), ama ikinci kartı yalnız PCB sayfası biliyor.
+
+- **Montaj:** örnekteki ön panel kartı (konnektör ve LED, 10 iz) Montaj'da kart olarak yok; LED ve konnektör ayrı parçalar olarak duruyor. Ana kart kart olarak geliyor. Dünya da aynı yoldan alıyor.
+- **API:** `pcb.get`, `pcb.drc`, `pcb.gerber`, `pcb.edit` yalnız ana kartla çalışıyor (`ApiSession.Pcb.cs`). Sürüm karşılaştırması da yalnız ana kartı görüyor (`ProjectDiff.cs:227`).
+- **Kart adı:** ikinci kart yeniden adlandırılamıyor ve silinemiyor. Yanlış yazılan bir ad listede kalıyor; adı düzeltmek için parçaları tek tek seçmek gerekiyor.
+- **Yapıştırma:** ön paneldeki konnektörü kopyalayınca kopya ana karta gidiyor (`SchematicFragment.Copy`, `BoardName` taşınmıyor).
+- **Demet:** iki ucunu parça adıyla tutuyor. J1'in adı J9 olunca demet kopuyor ve ERC iki hata veriyor. Numaralar yer değiştirirse demet sessizce başka konnektörlere geçebilir. Uçlar parçanın kimliğiyle (`Uid`) tutulsun.
+
+**Bitti ölçütü:** İki Kart örneği Montaj'da iki kart ve aralarında bir demet olarak durur; API'de kart seçilebilir; kart yeniden adlandırılır ve silinir.
+
+### B49. Parçanın boyu değişince delik ve pah eski yerinde kalıyor (P2, Doğrulandı)
+
+İşlemler parçanın ortasına göre sabit koordinatla duruyor.
+
+| Değişiklik | Sonuç | Uyarı |
+| --- | --- | --- |
+| Uç yüzünde 10 mm derin M3 deliği olan çubuğu 100'den 160 mm'ye uzat | Delik yüzeyde değil, **çubuğun içinde kapalı bir boşluk** | yok |
+| Aynı çubuğu 80 mm'ye kısalt | Delik yok oluyor | "Etkisiz: delik parçaya değmiyor." |
+| Uca 10 mm uzaktaki M5 deliği, boy 160 | Uca uzaklığı 40 mm | yok |
+| Uzun kenarı pahlı çubuğun enini ya da kalınlığını değiştir | Pah yok oluyor | "Kenar bulunamadı." |
+
+Ölçüyle oynanan parametrik bir parçada kullanıcı deliğin yüzle, pahın kenarla gitmesini bekler. Yapılacak: delik ve pah, konulduğu yüzü ve kenarı bilsin (B46'daki yüzey takibi burada da işe yarar); delik yüze ve seçilen kenara uzaklığıyla tanımlansın. İlk adım olarak, parçanın içinde kapalı kalan delik uyarı versin.
+
+**Bitti ölçütü:** dört satırda da delik yüzünde, pah kenarında kalır.
+
+### B50. Küçük düzenleyicilerde sağ tık menüsü ve kopyala yapıştır yok (P2, Kodda)
+
+Ana sayfaların sağ tık menüleri ortak bir düzende (`Shell/MenuOrder`: kes, kopyala, yapıştır, çoğalt, adlandır, sil). Ayrı pencerelerde çizim yapılan altı düzenleyicide bu menü hiç yok:
+
+| Düzenleyici | Sağ tık menüsü | Kopyala, yapıştır | Çoklu seçim | Del tuşu | Geri al |
+| --- | --- | --- | --- | --- | --- |
+| HMI tasarımcısı | yok | yalnız Ctrl+D | yok | var | var |
+| Merdiven | yok | yok | yok | **yok** | var |
+| Blok diyagramı (FBD) | yok | yok | yok | var | var |
+| Ölçüm grafiği | yok | yok | yok | var | var |
+| Footprint | yok | yok | var | var | var |
+| Eskiz | yok, sağ tuş kaydırıyor | yok, desen ve ayna var | var | var | var |
+| *Yük zaman çizelgesi (karşılaştırma)* | *var* | *var* | *var* | *var* | *var* |
+
+Öneri, işe yarama sırasıyla:
+
+1. Altısına ortak menü ve ortak tuşlar. Eskizde sağ tuşla sürüklemek kaydırmaya devam etsin, sürüklemeden bırakınca menü açılsın.
+2. **Merdiven:** basamağı ve hücreyi kopyala, yapıştır, çoğalt; Del hücreyi boşaltsın; oklar hücreler arasında gezsin. Aynı motor için on basamak yazmak bugün on kez elle kurmak demek.
+3. **HMI:** çoklu seçim, hizala, eşit aralıkla dağıt, öne ve arkaya al, öğeyi başka ekrana kopyala.
+4. **FBD ve ölçüm grafiği:** ikisi de `Analysis/NodeCanvas` kullanıyor; çoklu seçim ve kopyalama orada bir kez yazılınca ikisine de gelir.
+
+**Bitti ölçütü:** altı düzenleyicide de sağ tık, seçili öğenin işlerini gösterir ve ana sayfalardaki tuşlar aynı işi yapar.
+
+### B51. Ad değişince ve silince kopan öteki bağlar (P3, Doğrulandı + Kodda)
+
+- **Kabul edilmiş ERC uyarıları** parçanın adıyla tutuluyor: R1'in adı R7 olunca kabul edilen iki uyarı geri geliyor, eskileri listede kalıyor (`Design/ErcPolicy.cs`). Parçanın kimliğiyle tutulsun.
+- **Parça modelinin parametresi** yeniden adlandırılınca ona bağlı formüller kopuyor; program bunu yalnız söylüyor (`ModelPage.Panels.cs:1194`). Formüllerdeki ad da değişsin.
+- **Silinen parçanın dayanım çalışması** belgede kalıyor. Kimlik yeniden verildiği için sonra eklenen parça bu çalışmayı devralıyor (`ModelDocument.NextId`).
+- **Birlikte çoğaltılan ana parça ve çocuğu:** kopyanın çocuğu asıl parçaya bağlı kalıyor, kopya taşınınca gelmiyor (`ModelOps.Duplicate`). Ayna kopyası ve desen çocukları hiç almıyor.
+- **PCB çizilirken geri al:** otomatik çizim sürerken Ctrl+Z'ye basılırsa sonuç atılıyor ve durum satırı "Otomatik rota çiziliyor…" yazısında kalıyor (`PcbPage.Lifecycle.cs`, `if (Board != board) return;`). Durum satırı sonucun atıldığını söylesin.
+
+**Bitti ölçütü:** her satır için bir çekirdek testi ya da `--fault` denetimi.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -709,11 +819,13 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B45) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B51) eklendi; her madde bu sayfaya bağlanır.
 
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
 
-1. B40, B41, B42: sessizce yanlış sonuç veren üçü.
-2. B43 ve B44.
-3. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-4. B45.
+1. B46 ve B47: yanlış güvenlik katsayısı ve kısa devre. İkisinin de çözümü denendi.
+2. B40, B41, B42: sessizce yanlış sonuç veren öteki üçü.
+3. B43 ve B44.
+4. B48, B49, B50.
+5. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+6. B45 ve B51.

@@ -7433,6 +7433,48 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
+  - id: b46-analiz-yuzeyleri
+    baslik: 'Dayanım analizi doğru yüzeyi bulsun'
+    ayrinti: 'Tutulan ve yüklenen yüzeyler sıra numarasıyla saklanıyor; parçaya pah kırınca çalışma başka yüzeyleri alıyor (32,4 yerine 0,39 MPa, uyarısız). Yüzey yeriyle saklanır; bulunamazsa söylenir. Denendi: 66 takipte 64 doğru, 2 bulunamadı, 0 yanlış.'
+    alan: FEM
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b47-bakir-hatti
+    baslik: 'Numaralandırınca bakır doğru hatta kalsın'
+    ayrinti: 'Çizilmiş PCB''de ortadan bir parça silip numaraları kapatmak 12 parçada 32 kısa devre bırakıyor. Bakır, hattını adına göre değil pedlerine göre izler; renk, fark çifti, uzunluk grubu ve kabul edilmiş uyarılar da yeni adla gelir. Çözüm denendi: 0 hata.'
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b48-ikinci-kart
+    baslik: 'İkinci kart her yerde kart olsun'
+    ayrinti: 'Çok kartlı projede ikinci kart Montaj''a ayrı parçalar olarak geliyor, API ve karşılaştırma onu görmüyor. Montaj''da iki kart ve demet; API''de kart seçimi; kartı yeniden adlandırma ve silme; yapıştırılan parça kendi kartında kalır.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b49-delik-pah
+    baslik: 'Delik ve pah parçanın ölçüsüyle gitsin'
+    ayrinti: 'Parça uzayınca uçtaki delik içeride kapalı bir boşluk oluyor, en değişince pah kayboluyor. Delik yüzünü, pah kenarını bilir; ölçü değişince onlarla gider.'
+    alan: CAD
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b50-kucuk-duzenleyiciler
+    baslik: 'Küçük düzenleyicilere sağ tık menüsü ve kopyala yapıştır'
+    ayrinti: 'HMI, merdiven, blok diyagramı, ölçüm grafiği, footprint ve eskizde ana sayfalardaki sağ tık menüsü ve ortak tuşlar. Merdivende basamak kopyalama; HMI''da çoklu seçim, hizalama ve öne arkaya alma.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b51-kopan-baglar
+    baslik: 'Ad değişince ve silince bağlar kopmasın'
+    ayrinti: 'Kabul edilmiş ERC uyarıları, parametreye bağlı formüller, silinen parçanın dayanım çalışması ve birlikte çoğaltılan ana parça ile çocuğu.'
+    alan: Proje yapısı
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'
     ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'
