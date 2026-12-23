@@ -475,12 +475,29 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_asleep[i])
                 {
                     any = true;
-                    b.Velocity = Vec3.Zero;
-                    b.AngularVelocity = Vec3.Zero;
+                    Still(b);
                 }
             }
 
             _anyAsleep = any;
+        }
+
+        /// <summary>
+        /// [uyku-defteri] A part put to sleep is stopped by what it rests on: the last of its motion (a rolling cylinder's 4e-7 m/s) goes into
+        /// the ground's book. Left out, a world of dropped parts was short of a hundred-millionth of its momentum, and by one jump.
+        /// </summary>
+        private void Still(SceneBody b)
+        {
+            if (b.Velocity.LengthSquared + b.AngularVelocity.LengthSquared == 0) return;
+            if (b.Sheet == null)
+            {
+                var (p, l) = Own(b, b.Mass, b.Inertia);
+                _momLinear[(int)MomentumSource.Ground] -= p;
+                _momAngular[(int)MomentumSource.Ground] -= l;
+            }
+
+            b.Velocity = Vec3.Zero;
+            b.AngularVelocity = Vec3.Zero;
         }
 
         /// <summary>
@@ -668,8 +685,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 s.Orientation = b.Orientation;
                 s.Force = _extF[i];
                 s.Torque = _extT[i];
-                b.Velocity = Vec3.Zero;
-                b.AngularVelocity = Vec3.Zero;
+                Still(b);
             }
 
             if (asleep != null) NoteSupports(asleep);   // [uyku-uyan]
