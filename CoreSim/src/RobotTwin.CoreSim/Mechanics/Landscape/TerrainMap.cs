@@ -200,6 +200,24 @@ namespace RobotTwin.CoreSim.Mechanics
             return new Vec3(-dx, -dy, 1).Normalized();
         }
 
+        /// <summary>The ground's normal as it was painted, before the run pressed, dug or heaped it.</summary>
+        public Vec3 PaintedNormal(double x, double y) => _run == null ? Normal(x, y) : NormalWith(x, y, _run.Offset, -1);
+
+        /// <summary>The ground's normal as it would lie with no rut pressed in it (dug and heaped as it is).</summary>
+        public Vec3 UnpressedNormal(double x, double y) => _run == null ? Normal(x, y) : NormalWith(x, y, _run.Pressed, 1);
+
+        private Vec3 NormalWith(double x, double y, float[] field, double sign)
+        {
+            var (dx, dy) = Gradient(x, y);
+            Cell(x, y, out int c, out int r, out double fx, out double fy);
+            int i = r * Columns + c;
+            double h00 = field[i], h10 = field[i + 1], h01 = field[i + Columns], h11 = field[i + Columns + 1];
+            double u = (x - OriginX) / CellSize, v = (y - OriginY) / CellSize;
+            if (u >= 0 && u <= Columns - 1) dx += sign * ((h10 - h00) * (1 - fy) + (h11 - h01) * fy) / CellSize;
+            if (v >= 0 && v <= Rows - 1) dy += sign * ((h01 - h00) * (1 - fx) + (h11 - h10) * fx) / CellSize;
+            return new Vec3(-dx, -dy, 1).Normalized();
+        }
+
         /// <summary>Slope angle (degrees) at a point.</summary>
         public double SlopeDegrees(double x, double y)
         {

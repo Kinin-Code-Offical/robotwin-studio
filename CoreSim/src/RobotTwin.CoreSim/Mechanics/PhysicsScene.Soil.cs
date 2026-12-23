@@ -48,38 +48,59 @@ namespace RobotTwin.CoreSim.Mechanics
         /// A body's footprint presses <paramref name="load"/> (N) on loose ground at <paramref name="at"/> over <paramref name="area"/>
         /// (m², the smaller side <paramref name="width"/>): past what the soil bears, it gives way under it, by the excess's share of
         /// the width over the settling time.
+        /// <para>
+        /// [toprak-izgara] The ground's grid takes the volume, and the pit under the body is as deep as it was dug: what a grid coarser than the
+        /// footprint cannot show of it is the body's own (<see cref="SoilState.Level"/>). As it goes along, it cuts on at the level it has
+        /// come to, and what it cuts through comes out too.
+        /// </para>
         /// </summary>
-        private void DigUnder(SceneBody body, TerrainSurface ground, TerrainRun run, Vec3 at, double load, double area, double width,
+        private void DigUnder(SceneBody body, SoilState st, TerrainSurface ground, TerrainRun run, Vec3 at, double bottom, double load, double area, double width,
             Vec3 along, double halfU, double halfV, double dt)
         {
             if (_clumps.Count >= MostClumps || area <= 0) return;
             var layer = ground.Map.LayerAt(at.X, at.Y);
             if (!layer.IsLoose || layer.SoilAt(run.MoistureAt(at.X, at.Y)) is not { } soil) return;
             // deeper in, the soil round the footprint holds it down: its depth below the ground the run started with
-            double buried = Math.Max(0, -run.At(run.Offset, at.X, at.Y));
+            double buried = Math.Max(0, Math.Max(st.Level, -run.At(run.Offset, at.X, at.Y)));
             double bears = soil.Bearing(width, layer.BulkDensity * Math.Max(0.1, Gravity.Length), buried);
             double pressure = load / area;
-            if (pressure <= bears) return;
-            double depth = Math.Min(0.5 * ground.Map.CellSize, (pressure / bears - 1) * width * dt / Math.Max(1e-4, SoilSettleTime));
-            double taken = run.Dig(at.X, at.Y, along, halfU, halfV, depth, out var changed);
-            if (taken <= 0) return;
+            var v = body.PointVelocity(at);
+            // cut on at its level: what it has come over since, over its own width of ground
+            double ploughed = 0;
+            if (OwnFloor(st, at.X, at.Y) is var under && under > 0)
+            {
+                double lies = Math.Sqrt(along.X * along.X + along.Y * along.Y), ux = lies > 1e-9 ? along.X / lies : 1, uy = lies > 1e-9 ? along.Y / lies : 0;
+                double left = Math.Max(0, 1 - Math.Abs(v.X * ux + v.Y * uy) * dt / (2 * halfU)) * Math.Max(0, 1 - Math.Abs(v.Y * ux - v.X * uy) * dt / (2 * halfV));
+                ploughed = Math.Min(st.Dug, under) * (1 - left);
+                Raise(st, Math.Max(0, under - st.Dug) * (1 - left));   // (what it only pressed stays behind)
+                st.Rut *= left;
+            }
+
+            // it goes no deeper in a step than the body comes down with nothing under it: pressed out faster, the soil would leave it hanging, to fall
+            double falls = Math.Max(0, st.Bottom - bottom) + load / Math.Max(1e-9, body.Mass) * dt * dt;
+            if (!(falls >= 0)) falls = 0;   // (the first step of it)
+            double deeper = pressure <= bears ? 0 : Math.Min(Math.Min(0.5 * width, falls), (pressure / bears - 1) * width * dt / Math.Max(1e-4, SoilSettleTime));
+            if (ploughed + deeper <= 0) return;
+            double taken = run.Dig(at.X, at.Y, along, halfU, halfV, ploughed + deeper, out var changed);
+            if (taken <= 0)
+            {
+                (st.Level, st.Dug) = (double.NegativeInfinity, 0);   // (rock)
+                return;
+            }
+
             ground.Map.NotifyChanged(changed.C0, changed.R0, changed.C1, changed.R1, true, false);
+            if (deeper > 0) Lower(st, ground, run, at, bottom, deeper);
+            st.Dug += deeper;
             Grow(changed);   // the pit's walls slide to the soil's repose
             run.SoilLayer ??= layer;
             double kept = (_dug.TryGetValue(body, out double d) ? d : 0) + taken;
             // the soil comes out beside the footprint, ahead of the body as it moves (a blade's heap, a bucket's load)
-            var v = body.PointVelocity(at);
             var ahead = new Vec3(v.X, v.Y, 0);
-            double reach = Math.Max(halfU, halfV) + ClumpRadius;
             double mass = layer.BulkDensity * ClumpVolume;
-            while (kept >= ClumpVolume && _clumps.Count < MostClumps)
+            for (int place = 0; kept >= ClumpVolume && _clumps.Count < MostClumps; place++)
             {
+                if (!Beside(ground, at, along, halfU, halfV, ahead.Length > 0.02 ? ahead : Vec3.Zero, ref place, out var p)) break;   // (no room left: the next step's)
                 kept -= ClumpVolume;
-                // ahead of the body, or round its footprint when it only presses down; turned a golden angle each time (deterministic)
-                double turn = _clumpCount * 2.399963;
-                var side = ahead.Length > 0.02 ? ahead.Normalized() : new Vec3(Math.Cos(turn), Math.Sin(turn), 0);
-                var p = at + side * reach;
-                p = new Vec3(p.X, p.Y, Math.Max(at.Z, ground.Height(p.X, p.Y)) + ClumpRadius + 1e-3);
                 var b = SceneBody.Sphere("soil#" + _clumpCount++, ClumpRadius, mass, p, "sand");
                 b.Velocity = v;
                 b.Tag = "soil";
@@ -88,6 +109,45 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             _dug[body] = kept;
+        }
+
+        /// <summary>
+        /// [toprak-izgara] The next free place for a clump beside a footprint from <paramref name="place"/> on: side by side in rows along its sides (the ones
+        /// it moves towards; both long ones when it only presses down), row behind row, and layer on layer. All of a step's at one point, they burst apart.
+        /// </summary>
+        private bool Beside(TerrainSurface ground, Vec3 at, Vec3 along, double halfU, double halfV, Vec3 ahead, ref int place, out Vec3 p)
+        {
+            const double Pitch = 2.05 * ClumpRadius;
+            const int Rows = 4, Layers = 4;
+            var u = new Vec3(along.X, along.Y, 0);
+            u = u.Length > 1e-9 ? u.Normalized() : Vec3.UnitX;
+            var w = new Vec3(-u.Y, u.X, 0);
+            if (halfU < halfV) (u, w, halfU, halfV) = (w, u, halfV, halfU);   // (u: along the longer side)
+            double au = ahead.Dot(u), aw = ahead.Dot(w);
+            bool ends = Math.Abs(au) > Math.Abs(aw), one = ahead.LengthSquared > 0;
+            if (ends) (u, w, halfU, halfV, au, aw) = (w, u, halfV, halfU, aw, au);
+            int across = Math.Max(1, (int)(2 * halfU / Pitch) + 1), sides = one ? 1 : 2, most = across * sides * Rows * Layers;
+            for (; place < most; place++)
+            {
+                int q = place, side = one ? aw < 0 ? -1 : 1 : (q & 1) == 0 ? 1 : -1;
+                q /= sides;
+                int k = q % across, row = q / across % Rows, layer = q / across / Rows;
+                double x = ((k & 1) == 0 ? k / 2 : -(k + 1) / 2) * Pitch;   // from the middle out
+                p = at + u * x + w * (side * (halfV + ClumpRadius + 1e-4 + row * Pitch));
+                p = new Vec3(p.X, p.Y, Math.Max(at.Z, ground.Height(p.X, p.Y)) + ClumpRadius + 1e-3 + layer * Pitch);
+                bool free = true;
+                foreach (var c in _clumps)
+                    if ((c.Body.Position - p).LengthSquared < 4 * ClumpRadius * ClumpRadius)
+                    {
+                        free = false;
+                        break;
+                    }
+
+                if (free) return true;
+            }
+
+            p = at;
+            return false;
         }
 
         /// <summary>

@@ -1678,7 +1678,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 return p.Z;
             }
 
-            return Terrain.Separation(p, out normal, out _) + SoilSink(p); // [terrain] sunk into loose ground
+            double sep = Terrain.Separation(p, out normal, out _);
+            return OnOwnFloor(p, ref normal) is double own ? own : sep + SoilSink(p); // [terrain] sunk into loose ground
         }
 
         private void CollideGround(int a, double h)

@@ -29,6 +29,7 @@ namespace RobotTwin.CoreSim.Mechanics
             internal Vec3[] RimCorners = new Vec3[16];   // [tepe-kenar]
 
             internal SoilState? GroundSoil;   // [terrain] the soil of the body tested against the ground
+            internal Vec3 GroundCentre;       // [toprak-izgara] and its centre
 
             // the work a run of the sweep listed
             internal NarrowOp[] Ops = new NarrowOp[16];
