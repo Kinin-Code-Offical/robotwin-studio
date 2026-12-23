@@ -17,7 +17,7 @@
 # dis: dış listedeki madde numarası.
 # baglanti: isteğe bağlı başka bir bağlantı (tam adres ya da sitenin içinden bir yol).
 
-guncelleme: 2026-12-22
+guncelleme: 2026-12-23
 asamalar:
 - id: s080
   surum: 0.8.0
@@ -7091,11 +7091,11 @@ asamalar:
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
   - id: b3-dort-cekirdek
     baslik: '4 çekirdekteki hız gerilemesi'
-    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %35–38, fabrika hücresi %30–36 yavaş (main c4e2366c). İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
+    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %36 yavaş; fabrika hücresinde fark kapandı (main ed4246f4). İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
     alan: Performans
     oncelik: P1
     durum: kismen
-    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Performans artık sabit bir referansa göre izleniyor (tools/perf/reference.json: her şablonun sürüm bilgisayarındaki en iyi düzeyi, yalnız gerekçesiyle yükselir) ve on dokuz sürümün hepsi grafikte (PERFORMANS.md). Referansın en çok üstünde kalan SCARA hücresinde birbirine yaslanan parçaların temas çözümü adımın üçte birinden çoğuydu; şimdi %28 daha hızlı koşuyor, sonuçları yuvarlamaya kadar aynı. Kalan: 0.12''nin eklemelerini profille ölçmek.'
+    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Performans artık sabit bir referansa göre izleniyor (tools/perf/reference.json: her şablonun sürüm bilgisayarındaki en iyi düzeyi, yalnız gerekçesiyle yükselir) ve on dokuz sürümün hepsi grafikte (PERFORMANS.md). Referansın en çok üstünde kalan SCARA hücresinde birbirine yaslanan parçaların temas çözümü adımın üçte birinden çoğuydu; şimdi %28 daha hızlı koşuyor, sonuçları yuvarlamaya kadar aynı. 23 Aralık''ta güncel araba şablonuyla yeniden ölçüldü (ed4246f4): fabrika hücresinde fark kapandı (4,72 ve 4,59), arabada 4 çekirdekte %36 yavaş, tek çekirdekte fark yok. Önceki araba sayıları tekerleği mil ekseninden kaçık eski bir dosyayla alınmıştı. Kalan: arabada zincir yanıtının her alt adımda baştan kurulması.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b4-uzun-ad
     baslik: 'Uzun bir ad API''yi kilitlemesin'
@@ -7390,6 +7390,48 @@ asamalar:
     alan: Performans
     oncelik: P3
     durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b40-davranis-izlesin
+    baslik: 'Davranış ve hava ayarı parçayla gitsin'
+    ayrinti: 'Kopyalanan parça davranışını ve kendi hava ayarını kaybediyor; silinen parçanınki kalıyor ve aynı kimliği alan yeni parçaya geçiyor (yeni kutu 33 cm''de havada asılı kaldı). Mıknatısın adını değiştirmek çekimi kesiyor. Kopyalama ve silme iki listeyi de izlesin, hedef ad yerine kimlikle tutulsun.'
+    alan: Dünya
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b41-montaj-eksiksiz
+    baslik: 'Montaj dünyaya eksiksiz gelsin'
+    ayrinti: 'Dünyaya konan montaj kendi malzemesini, davranışını, hava ayarını, zamanlı yükünü, sensörünü ve sürtünme çiftini kaybediyor. Kendi malzemesinden 7 kg''lık blok program yeniden açılınca 1,24 kg oluyor, uyarı yok. Yapıştırma ile aynı kod kullanılsın.'
+    alan: Dünya
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b42-dik-aci
+    baslik: 'Tam dik duran parça doğru dönsün'
+    ayrinti: 'Eğim tam 90° iken dönme açılara yanlış çevriliyor: döndürülen su roketinin kanatçıkları 165°''ye kadar yanlış yöne bakıyor, roket yana 2,5 m sapıyor. Planör ve PS5 uçağının kuyruk borusu da öyle. Düzeltme depo dışında denendi, 220.000 yönde doğru.'
+    alan: Dünya
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b43-malzeme-yogunluk
+    baslik: 'Proje malzemesinin yoğunluğu her hesaba girsin'
+    ayrinti: 'Yoğunluk kütleyi değiştiriyor, titreşim ve ısı hesabını değiştirmiyor: 7000 kg/m³ çubuk 28,7 yerine 68,2 Hz veriyor. Malzeme tablosu da bütün program için tek; API''de bir oturum ötekinin malzemesini değiştiriyor.'
+    alan: FEM
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b44-cok-temasli-yuk
+    baslik: 'Çok temaslı yükü araç çekebilsin'
+    ayrinti: 'Birlikte çözülen temas 32''yi geçince tekerlekler dönüyor, araç yürümüyor: arabaya bağlı 8 kayan kutuda 634 mm yerine 0 mm. ec86178b ile geldi. Bir yüzün köşeleri tek temas sayılsın, sınır aşılırsa koşu söylesin.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b45-kucuk-isler
+    baslik: 'STEP yazma ve kalan küçük işler'
+    ayrinti: 'Küre içeren parçayı STEP''e yazmak 0,2 yerine 3,8 s. Yüzleri milyonda bir ile yüzde bir mm kayık katıların birleşimi 10.846 denemenin 5''inde bozuk. Dört iş hâlâ kareye yakın büyüyor. CI''nin tam koşusu sıvının bellek testinde kırmızı.'
+    alan: Performans
+    oncelik: P3
+    durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'

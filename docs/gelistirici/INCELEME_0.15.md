@@ -24,12 +24,13 @@ Yöntem:
 - **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Kayıp iki basamakta gelmiş: 0.11'de eklem zincirlerinin doğru çözülmesi, 0.12'de tek bir commit'e bağlanamayan küçük eklemeler. 22 Aralık'taki ilk düzeltmeden sonra da yaklaşık üçte bir duruyor. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
 - **Ana sayfalar sadeleşti:** araç çubukları 22 Aralık'ta 4. bölümdeki öneriye göre azaltıldı, koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13). Zayıf kalan yan ayrı pencerelerdi: ikisi yapılan işi sormadan atabiliyor, 14'ü küçük ekrana göre ayarlanmıyordu; 22 Aralık'ta düzeltildi (B20–B25).
 - **API'de tek bir uzun ad sunucuyu kilitleyip GB'larca bellek ayırtabiliyordu** (B4). Düzeltildi: 100 bin karakterlik ad artık 0,04 s'de yanıtlanıyor.
+- **23 Aralık'ta B26–B39 `main` ed4246f4 üzerinde yeniden ölçüldü:** düzeltmeler tutuyor, 51 yerleşik örneğin 50'si arızasız koşuyor (kalan biri, konusu gereği teli eriten örnek). Aynı turda altı yeni bulgu çıktı (B40–B45). Üçü sessizce yanlış sonuç veriyor: kopyalanan parça davranışını, dünyaya konan montaj kendi malzemesini kaybediyor; tam dik duran parça döndürülünce yanlış yöne bakıyor.
 
 Kalan en önemli üç iş:
 
-1. 4 çekirdekteki gerilemenin kapatılması (B3; performans artık sabit bir referansa göre izleniyor).
-2. PLC iletilerinin dili (B6).
-3. Sonuçların çekirdek sayısından bağımsız olması (B8).
+1. Sessizce yanlış sonuç veren üç bulgu (B40, B41, B42).
+2. Malzeme yoğunluğunun analizlere girmesi ve çok temaslı yük çeken araç (B43, B44).
+3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
 ## 1. 0.8.0 bulgularının durumu
 
@@ -83,6 +84,12 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B32 | Kopyalanan kutunun kapağı asıl kutuya vidalanıyor | P1 | Doğrulandı; **düzeltildi** |
 | B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; **düzeltildi** |
 | B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
+| B40 | Davranış ve kendine özgü hava ayarı parçayı izlemiyor (kopya, kes, sil, ad değiştir) | P1 | Doğrulandı + Kodda |
+| B41 | Dünyaya konan montaj malzemesini, davranışını, yükünü ve sensörünü kaybediyor | P1 | Doğrulandı + Kodda |
+| B42 | Tam dik duran parça döndürülünce yanlış yöne bakıyor | P1 | Doğrulandı + Kodda |
+| B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda |
+| B44 | Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor | P2 | Doğrulandı + Kodda |
+| B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -138,6 +145,19 @@ Aynı makinede, aynı dünya dosyalarıyla, `--run`, sürümler sırayla ve her 
 | Servo kol, 3 s (2 koşu) | 0,85 | 0,75 | 0,75 | −%12 |
 
 Kablolu 1:20 araçtaki kazanç bu iki dünyada görülmüyor: araba bir takımda %17 hızlanmış, öbüründe değişmemiş; fabrikada fark ölçüm dağılımının içinde. **0.8.0'a göre yaklaşık üçte birlik kayıp duruyor.**
+
+**Yeniden ölçüm (23 Aralık, `main` ed4246f4, daha hızlı bir makine).** Yukarıdaki araba sayıları eski bir dünya dosyasıyla alınmıştı. O dosyada tekerlekler motor milinden 12 mm kaçık; araba sallanarak gidiyor ve fark olduğundan farklı görünüyor. Güncel araba şablonuyla, dört sürüm aynı dosyada, üçer koşu (medyan RTF):
+
+| | 0.8.0 | 0.15.10 | `main` e1498cc8 | `main` ed4246f4 | 0.8.0'a göre |
+| --- | --- | --- | --- | --- | --- |
+| Araba 12 s, 4 çekirdek | 8,71 | 6,26 | 6,82 | 5,55 | **−%36** |
+| Araba 12 s, 1 çekirdek | 2,74 | 3,13 | 3,22 | 2,83 | +%3 |
+| Fabrika hücresi 10 s, 4 çekirdek (4 koşu) | 4,72 | – | – | 4,59 | −%3 |
+
+- **Fabrika hücresindeki fark kapandı.** Arabadaki sürüyor ve yalnız çok çekirdekte görülüyor.
+- Arabada son basamak `ec86178b` (23 Aralık, eklem ile taşıdığı yük tek sistem): çözücünün gevşetme evresi 12 → 36 ms/s. Bu değişiklik doğruluk için gerekli; geri alınmamalı.
+- Birer kez koşulan on dünyada (PS5 aracı ve uçağı, sonar, mecanum, kapalı gezgin, mini drone, sensörlü gezgin, SCARA, fabrika, motor-tekerlek) bu basamak görülmüyor: farklar −%10 ile +%12 arasında.
+- Eski araba dosyasıyla yapılan örneklemede katı cisim süresinin yaklaşık %13'ü `FindAnswer` ve `YieldWithAxes` içinde bellek sıfırlama ve kopyalamada geçiyor (`Mechanics/PhysicsScene.ChainAnswers.cs:206`, `:249`). Zincirin yanıtı her alt adımda bütün gövdeler için baştan kuruluyor; oysa kodda daha çok temas eden ya da ekseni olan gövdelerin satırları okunuyor. Denenmedi; ilk bakılacak yer burası.
 
 ### B4. Uzun bir ad API'yi kilitleyip GB'larca bellek ayırtıyor (P2, Doğrulandı + Kodda)
 
@@ -499,6 +519,129 @@ Yapılacak: yazı bir kez üretilsin, dolgu geçmişe yazılmasın. Yetmezse sı
 
 **Düzeltildi (22 Aralık).** AC ve gürültü analizi seyrek çözücüye geçti: eleme sırası bir kez seçiliyor (800 düğümde 60 ms), her frekans 26 ms yerine 0,2 ms; kazançlar on haneye kadar aynı. Yumuşak taşıma en yakın noktayı bir ağaçta buluyor, blok şeması ve kart karşılaştırması aramalarını bir kez diziliyor, birleşen yüzler tek geçişte ayıklanıyor. Altısı da büyüme testinde.
 
+### Düzeltmelerin denetimi ve üçüncü tur (B40–B45)
+
+23 Aralık'ta `main` ed4246f4 üzerinde. Önce eski bulgular aynı deneylerle yinelendi, sonra yeni eklenen yerler tarandı. Studio yalnız okundu; "denendi" yazan düzeltmeler depo dışındaki bir kopyada sınandı.
+
+**Tutan düzeltmeler.**
+
+| İş | Önce | Şimdi |
+| --- | --- | --- |
+| Bağlı parça sürüklemek, 60 parça (B34) | 3,8 s | 91 ms |
+| Şemayı düzenlemek | 891 ms | 3,2 ms |
+| Desen, 1600 parça | 5,0 s | 24 ms |
+| Dünyaya 1000 parça eklemek | 3,1 s | 55 ms |
+| PCB denetimi, 400 parça | 1,3 s | 65 ms |
+| Otomatik yerleştirme, 384 parça | 3,4 s | 0,26 s |
+| Eskiz çözümü, 128 öğe | 386 ms | 3,8 ms |
+| Geri alma geçmişi, 400 parça, 100 adım (B37) | 471 MB | 25 MB |
+| Kopyalanan kutunun kapağı (B32) | asıl kutuya vidalı | kendi kutusunda |
+
+**Sorun çıkmayan yerler.**
+
+- 51 yerleşik örneğin 50'si 2 saniyelik koşuda çıkış kodu 0 ile, arızasız bitti. 51'incisi Kızaran tel: tel örneğin konusu gereği eriyor ve koşu bunu arıza sayıyor (çıkış kodu 5).
+- 49 hazır dünya iki kez koşunca, adımlar bölününce ve kaydedilip açılınca bit bit aynı.
+- Montajlara bölünebilen 39 hazır dünyanın 37'si bölünmüşken de aynı koşuyor (en büyük fark 0,01 mm); iki roket ayrılıyor (B42).
+- API 253 yöntemde 6.084 hatalı çağrının hiçbirinde iç hata vermedi, takılmadı.
+- Katı birleştirme ve çıkarma 17.410 rastgele çiftte doğru hacmi verdi.
+
+### B40. Davranış ve kendine özgü hava ayarı parçayı izlemiyor (P1, Doğrulandı + Kodda)
+
+Bir parçaya bağlanan davranış (`Sdk.Behaviors`) ve o parçaya özgü hava ayarı (`Sdk.ObjectAero`) dünyanın ayrı bir listesinde, parçanın kimliğiyle duruyor. Parçayı kopyalayan ve silen kod bu iki listeye bakmıyor (`Sandbox/WorldFragment.cs`, `Sandbox/WorldDocument.cs:1070`).
+
+| İşlem | Sonuç |
+| --- | --- |
+| Havada duran plakayı kopyala (Ctrl+C/V, Çoğalt, Desen) | Asıl 0,301 m'de duruyor, kopya yere düşüyor |
+| Kendine özgü hava ayarı olan topu kopyala | 0,5 s'de asıl top 1,49 m'ye, kopya 0,72 m'ye iniyor |
+| Kes, yapıştır | Davranış kayboluyor |
+| Sil, sonra yeni kutu ekle | Yeni kutu silinenin kimliğini alıyor ve **33 cm'de havada asılı kalıyor** |
+| "Mıknatıs"ın adını değiştir | Çekilen top artık çekilmiyor |
+
+Hiçbirinde uyarı yok. Silinen parçanın kimliği yeniden verildiği için (`NextId`, satır 865) sahipsiz kalan ayar ilgisiz bir parçaya geçiyor.
+
+Yapılacak:
+
+- Kopyalama iki listeyi de taşısın, kimlikleri `WorldReferences` içinde yenilesin (B32'nin düzeltildiği yer).
+- Silme iki listeyi de temizlesin.
+- Davranışın hedefi ad yerine kimlikle tutulsun; eski dosyada ad okunup kimliğe çevrilsin. Hidrolik silindirin `unit` alanı da adla bağlı: ünitenin adı değişince silindir bir uyarıyla kendi varsayılan basıncına dönüyor.
+
+**Bitti ölçütü:** her davranış ve hava ayarı için kopya asılla aynı yolu izler; silinen parçanın kimliğini alan yeni parça hiçbir şey devralmaz; ad değiştirmek çalışmayı değiştirmez.
+
+### B41. Dünyaya konan montaj malzemesini, davranışını, yükünü ve sensörünü kaybediyor (P1, Doğrulandı + Kodda)
+
+`WorldRobots.CopyIn` (`Sandbox/WorldRobots.cs:645`), montajı dünyaya koyarken ve yenilerken parçaları, eklemleri, kabloları ve kartları taşıyor; altı şeyi taşımıyor: davranışlar, hava ayarları, zamanlı yükler, sensörler, proje malzemeleri ve sürtünme çiftleri. Her birinden bir tane olan montaj dünyaya hiçbiri olmadan geliyor.
+
+En ağır sonucu malzemede. Projenin kendi malzemesinden yapılmış bir blok montajda 7,000 kg. Dünyaya konunca aynı oturumda yine 7,000 kg, çünkü malzeme tablosu bellekte duruyor (B43). **Program kapatılıp açılınca 1,240 kg** ve uyarı yok. `WorldFragment` ile yapıştırınca yük, sensör ve malzeme geliyor; iki yol aynı işi ayrı ayrı yapıyor.
+
+Yapılacak: `CopyIn` da `WorldFragment`'ı kullansın. Aynı adlı ama değeri farklı bir malzeme gelirse kullanıcıya sorulsun ya da ad ayrılsın. Bilinmeyen malzeme adı dünya açılırken uyarı versin.
+
+**Bitti ölçütü:** montaj tek başına ve dünyada, program yeniden açıldıktan sonra da aynı kütleyle ve aynı yolda koşar; montajın her listesi için bir test bunu sınar.
+
+### B42. Tam dik duran parça döndürülünce yanlış yöne bakıyor (P1, Doğrulandı + Kodda)
+
+Parçanın yönü üç açıyla saklanıyor. Dönme hesabı yapılıp açıya geri çevrilirken (`Quat.ToEuler`, `Mechanics/Math3D.cs:121`) eğim tam ±90° ise öteki iki açı belirsiz kalıyor ve yuvarlama artıklarından hesaplanıyor. 90°'den milyarda bir derece ayrılınca sonuç doğru; tam 90°'de rastgele 20.000 yönün hepsi yanlış, en çok 180°. Kullanıcı açıyı elle 90 yazdığında ya da parçayı 90°'ye oturttuğunda tam bu değer oluşuyor.
+
+| Kendi ekseninde 15°'lik adımlarla döndürülen araç | Yanlış yöne bakan parça | En büyük hata |
+| --- | --- | --- |
+| Su roketi | 115 parça yerleşiminin 64'ü | 165° (kanatçık) |
+| Katı yakıtlı roket | 184'ün 59'u | 165° (kanatçık) |
+| Planör | 276'nın 60'ı | 98° (kuyruk borusu) |
+| PS5 uçağı | 552'nin 80'i | 98° (kuyruk borusu) |
+| Araba, mini drone, çizgi izleyen | 0 | – |
+
+Döndürülen su roketinin kanatçıkları şişeye 3 mm'ye kadar giriyor ve roket yana 1,3–2,5 m sapıyor (0° döndürmek bile yetiyor); hiç döndürülmemişi düz çıkıyor. Aynı yol `RotateAssembly` ile döndürme aracında, desende, montaj bağında (dik duran bir parça bağlanınca gereksiz yere 60°'ye kadar dönüyor) ve montajı dünyaya koyarken kullanılıyor.
+
+**İki roket şablonunun montaja bölünememesinin** (`TemplateProject.Unsplit`) bir nedeni de bu. Su roketinde başka fark yok. Katı yakıtlı rokette ikinci neden, ateşleyiciyi gösteren `igniter` bağının iki montaj arasında kaybolması; bölünmüş roket bu yüzden hiç ateşlenmiyor.
+
+Yapılacak: eğim ±90° iken dönme tek açıya yazılsın (yuvarlanma 0, sapma öteki iki matris öğesinden). Denendi: aynı 20.000 yönde en büyük hata 0,000003°, öteki 200.000 rastgele yönde bugünkü sayılardan farkı 1e-11°'nin altında.
+
+**Bitti ölçütü:** her hazır dünya kendi ekseninde döndürülünce parçaları birbirine göre yerinde kalır; su roketi `Unsplit` listesinden çıkar.
+
+### B43. Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor (P2, Doğrulandı + Kodda)
+
+`ProjectMaterial.ToStructural` (`Analysis/Fem/ProjectMaterial.cs:67`) esneklik, akma, ısı iletimi ve ötekileri aktarıyor, **yoğunluğu aktarmıyor**; temel malzemeninki kalıyor. Gövdenin kütlesi doğru yoğunluğu kullanıyor, bu yüzden fark ancak analizde ortaya çıkıyor.
+
+200 × 20 × 10 mm çubukta ilk doğal frekans 1240 kg/m³ ile 68,2 Hz, 7000 kg/m³ ile yine 68,2 Hz; olması gereken 28,7 Hz. Koda göre aynı yoğunluk ısınma hızında, kumaşta, darbede ve ses hesabında da kullanılıyor.
+
+İkinci sorun: malzeme tablosu (`UserMaterials`) adla ve bütün program için tek. API'de iki oturum aynı adlı ama farklı değerli malzeme kullanınca sonuncusu ötekini değiştiriyor: ilk oturumun çubuğu 68,2 Hz iken ikincisi açılınca 304,9 Hz oldu. Koddaki açıklama bu durumu biliyor; çözümü açık.
+
+Yapılacak: yoğunluk da aktarılsın; tablo açık dünyaya ya da oturuma bağlansın.
+
+**Bitti ölçütü:** bir malzemenin her alanı değiştirilince onu kullanan her hesap değişir ve bunu bir test alan alan sayar; iki oturum birbirinin sonucunu değiştirmez.
+
+### B44. Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor (P2, Doğrulandı + Kodda)
+
+`ec86178b`'den beri eklemle bağlı her şey temaslarıyla birlikte çözülüyor. Birlikte çözmenin üç sınırı var: sürtünme için 21, yük için 32 temas (`PhysicsScene.ChainRows.cs:23`), bir zincirde 16 gövde (`PhysicsScene.ChainAnswers.cs:24`). Sınır aşılınca temaslar tek tek çözülüyor ve tekerleğin çekişi yüke ulaşmadan sönüyor. Koşu bunu bildirmiyor.
+
+Arabaya menteşeyle bağlı, yerde kayan 33 g'lık kutular takıldı (kutu başına 4 temas), 1,1 s sonunda:
+
+| Kutu | `e1498cc8` (önce) | `ed4246f4` | Sınırlar 72'ye çıkarılınca (denendi) |
+| --- | --- | --- | --- |
+| 5 | – | 693 mm | 693 mm |
+| 6 | 660 mm | 518 mm | 688 mm |
+| 7 | – | 313 mm | 681 mm |
+| 8 | 634 mm | **0 mm**, tekerlek 20 rad/s dönüyor | 675 mm |
+| 12 | 560 mm | **0 mm** | 650 mm |
+| 16 | 462 mm | **0 mm** | **0 mm** |
+
+Sekiz kutuda sürtünme toplam 0,4 N; araba bunu rahat çekmeli. Maliyet de artıyor: 12 kutuda katı cisimler dört çekirdekte 508 → 3.096 ms/s, yani gerçek zamandan üç kat yavaş.
+
+- **Kapsamı dar.** Aynı deney kendi tekerlekleri üzerinde dönen römorklarla yapılınca yeni sürüm eskisinden iyi: 3 ve daha çok römorkta eskisi geri gidiyor ya da yolun yarısında kalıyordu, yenisi çekiyor. Aynı kutular bilinen bir kuvvetle çekilince 1–20 kutunun hepsinde sonuç elle hesaplananla aynı.
+- **Hazır dünyalar:** 26'sında zincir başına temas sayıldı; yalnız mecanum aracı sınırı aşıyor (38), ötekiler en çok 20. Mecanum eskisi gibi 3 saniyede 1,93 m yana gidiyor, ama bu sırada 1 mm yerine 33 mm öne kayıyor ve 2° dönüyor. Sınır büyütülünce kayma azalmıyor (87 mm), yani nedeni sınır değil.
+- **Sınırı yalnız büyütmek çözüm değil:** 16 kutu öyle de yürümüyor, demek ki orada ikinci bir neden var. Tekerlekli 6 römorkta da tek çekirdekte bir saniyenin hesabı 18 saniyeye çıkıyor.
+- 4 kutuda kalkış da gecikiyor (588 mm, `ec86178b`'de 704 mm); sınırların altında olduğu için nedeni ayrı.
+
+Yapılacak: bir yüzün köşeleri ayrı temas olarak değil tek yüz olarak sayılsın (8 kutu 32 değil 8 temas sayılır; denenmedi). Sınır yine aşılırsa koşu bunu bir uyarıyla söylesin.
+
+**Bitti ölçütü:** yukarıdaki tabloda 1–24 kutunun hepsi, çekiş sürtünmeyi aştığı sürece yürür; süre kutu sayısıyla orantılı kalır.
+
+### B45. STEP yazma, katı işlemleri ve kalan küçük işler (P3, Doğrulandı)
+
+- **Küre ve halka içeren parçayı STEP'e yazmak yavaşladı.** 12.800 yüzlü küre 0,22 s yerine 3,8 s, 3.200 yüzlü 70 ms yerine 1,3 s; dosya aynı. Sürenin %83'ü `StepSweeps.FindRamps` içinde (`Formats/StepSweeps.cs:243`): sarmal yüzey araması küre tanınmadan önce çalışıyor ve deneme sınırı yalnız başarılı denemeleri sayıyor. Başarısız denemeler de sayılsın ya da küre önce tanınsın.
+- **Katı birleştirmede yüzler birbirinden milyonda bir ile yüzde bir milimetre arasında kayık ise** 10.846 çiftin 5'inde sonuç bozuk çıkıyor (açık kenar ya da yanlış hacim). Örnek: 15 mm yarıçaplı altıgen silindir ile 5 mm'lik küre, 0,000017 mm kayık. İşlemden sonra hacim ve kapalılık denetlensin, tutmazsa parçalar biraz kaydırılıp yinelensin.
+- **Kareye yakın büyüyen ama bugün küçük kalanlar:** bütün parçaları silmek (3200 parça 0,11 s), elektrik kuralı denetimi (1600 parça 0,15 s), büyük eskizi baştan kurmak (320 çizgi 0,22 s), parça belgesine teker teker şekil eklemek (3200 şekil 1,8 s). Büyüme testine eklenmeli.
+- **`main`'deki son beş tam CI koşusunun beşi de kırmızı.** Son ikisinde düşen tek test `SolverAllocationTests.TheHeatAndLiquidStepsMakeLittleGarbage`: sıvı adımı saniyede 4 MB'tan az bellek ayırmalı, burada da 4,3 MB ölçüldü. Fark küçük, ama kırmızı kalan bir koşu yeni bir hatayı gizler.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -566,8 +709,11 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B39) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B45) eklendi; her madde bu sayfaya bağlanır.
 
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
 
-1. B3: 0.8.0'a göre kalan yavaşlık.
+1. B40, B41, B42: sessizce yanlış sonuç veren üçü.
+2. B43 ve B44.
+3. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+4. B45.
