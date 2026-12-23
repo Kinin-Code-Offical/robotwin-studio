@@ -28,10 +28,11 @@ Yöntem:
 - **Dördüncü turda altı bulgu daha var (B46–B51).** İkisi ağır: parçaya pah kırılınca kayıtlı dayanım analizi başka yüzeyleri tutup yüklüyor ve 32,4 MPa yerine 0,39 MPa gösteriyor; çizilmiş bir PCB'de parçaları yeniden numaralandırmak kısa devre bırakıyor.
 - **Beşinci tur arayüzün bugünkü ekran görüntülerinden yapıldı (B52–B56).** En somutu PCB'nin otomatik rotası: dört kez deniyor ama en iyi denemeyi değil sonuncuyu saklıyor, 36–72 parçalı kartta 8–37 s sürüyor ve durdurulamıyor.
 - **Altıncı turda programın "üretime hazır" dediği kartların gerçekten hazır olup olmadığına bakıldı (B57–B60).** Kendi çizdiğiniz ayak izi projeyle birlikte gitmiyor: proje başka bilgisayarda açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor.
+- **Yedinci turda kod dosyalarına, görünürlüğe ve klavyeye bakıldı (B61–B64).** En önemlisi: Kod sayfası diskteki dosyayı yazdıkça eziyor; dosya o sırada başka bir düzenleyicide değiştiyse o değişiklik sessizce kayboluyor.
 
 Kalan en önemli üç iş:
 
-1. Sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57).
+1. Sessizce yanlış sonuç veren ya da iş kaybettiren yedi bulgu (B40, B41, B42, B46, B47, B57, B61).
 2. Malzeme yoğunluğunun analizlere girmesi ve çok temaslı yük çeken araç (B43, B44).
 3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
@@ -108,6 +109,10 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda |
 | B59 | İngilizce arayüzde Türkçe devre olayları | P2 | Görüntüde + Doğrulandı |
 | B60 | Pencerelerde düğme sırası ve küçük tutarsızlıklar | P3 | Görüntüde + Kodda |
+| B61 | Kod sayfası diskteki dosyayı sormadan eziyor | P1 | Kodda |
+| B62 | Metin kutuları ve seçili satır zor seçiliyor | P2 | Doğrulandı + Kodda |
+| B63 | 35 yer yalnız fareyle çalışıyor, tema seçimi de öyle | P2 | Kodda |
+| B64 | Dosya hataları İngilizce ve ne yapılacağını söylemiyor | P3 | Doğrulandı + Kodda |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -917,6 +922,80 @@ Hepsinin İngilizcesi olayın içinde zaten var. Dünya sayfası paket bilmiyors
 
 **Bitti ölçütü:** düğme sırasını denetleyen bir arayüz testi; öteki satırlar için yeni ekran görüntüsü.
 
+### Yedinci tur: kod dosyaları, görünürlük ve klavye (B61–B64)
+
+23 Aralık'ta aynı `main` (ed4246f4) üzerinde. Renkler kaynaktaki tema tanımlarından hesaplandı, öteki bulgular koddan okundu. [Erişilebilirlik sayfasında](ERISILEBILIRLIK.md) zaten yazılı eksikler (Windows Yüksek Karşıtlık, hareketi azaltma, ekran okuyucunun göremediği tuvaller) burada yinelenmedi.
+
+### B61. Kod sayfası diskteki dosyayı sormadan eziyor (P1, Kodda)
+
+Kılavuz diskteki bir klasörün, örneğin Arduino IDE çiziminin, Kod sayfasında açılabileceğini söylüyor. Böyle bir dosyada yazma durduktan 0,4 saniye sonra bütün metin diske yazılıyor (`CodePage.xaml.cs`, `OnTextChanged` ve `FlushDisk`).
+
+- **Dışarıdaki değişiklik kayboluyor.** Dosyanın açıldıktan sonra değişip değişmediğine bakılmıyor ve klasör izlenmiyor. Aynı dosyayı VS Code'da ya da Arduino IDE'de değiştirip Studio'da tek harf yazmak, öteki düzenleyicide yapılanı siler. `git pull` için de aynı.
+- **Yarım dosya kalabilir.** Dosya yerinde yazılıyor. Yazma sırasında program kapanırsa ya da disk dolarsa kullanıcının kodu yarım kalır. Ayarlar için bunu önleyen yazma zaten var (`Shell/SafeFile.cs`), kod dosyasında kullanılmıyor.
+- **Kılavuz başka şey söylüyor:** "Diskteki dosyalarda **Ctrl+S** kaydeder." Denemek için bir satır değiştirip kaydetmeden kapatan biri dosyasının değiştiğini bilmez.
+- **Satır sonları karışıyor.** Enter `\n` ekliyor; dosya `\r\n` kullanıyorsa yeni satırlar farklı sonla biter.
+- **Silme kalıcı.** Kod sayfasında silinen dosya ve klasör geri dönüşüm kutusuna gitmiyor (`CodeWorkspace.cs`, satır 316). Proje gezgininde gidiyor.
+
+Öneri:
+
+1. Diskteki dosya yalnız Ctrl+S ile ve derlerken kaydedilsin, sekmede kaydedilmemiş işareti olsun. Kendiliğinden kayıt istenirse ayar olarak kalsın.
+2. Yazmadan önce dosyanın tarihi ve içeriği açıldığı andakiyle karşılaştırılsın. Değiştiyse sorulsun: diskteki, benimki, karşılaştır. Studio'da değişiklik yoksa diskteki hâl kendiliğinden yüklensin.
+3. Yazma `SafeFile` üzerinden, silme geri dönüşüm kutusuna olsun; dosyanın kendi satır sonu korunsun.
+
+**Bitti ölçütü:** açık dosya dışarıda değişince Studio'da yazılan harf onu ezmiyor; test bunu ve satır sonlarını sınıyor.
+
+### B62. Metin kutuları ve seçili satır zor seçiliyor (P2, Doğrulandı + Kodda)
+
+Uygulama kendi yazılarının karşıtlığını denetliyor ve orada sorun yok. Kutu kenarı ve seçili satır gibi yazı olmayan öğeleri denetleyen bir şey yok. WCAG bunlar için en az 3:1 ister (1.4.11).
+
+| Panele göre karşıtlık | Grafit (varsayılan) | 15 tema | Yüksek karşıtlık |
+| --- | --- | --- | --- |
+| Metin kutusunun kenarı | **1,17** | 1,16–1,34 | 3,64 |
+| Metin kutusunun içi | 1,04 | 1,03–1,06 | 1,07 |
+| Listede seçili satır | **1,25** | 1,19–1,32 | 1,73 |
+
+Hangi sayının değiştirilebilir kutu, hangisinin yalnız yazı olduğu bu yüzden zor anlaşılıyor; parlak odada ya da ucuz ekranda kenar hiç görünmez. Açık temalarda bir sorun daha var: vurgu rengi küçük yazıda da kullanılıyor ("Öneri:", derleme durumu) ve 63 açık tema–vurgu eşleşmesinin 52'si 4,5:1'in altında. Beyaz temada varsayılan mavi 3,9, sarı 2,8.
+
+![Solda bugünkü, sağda önerilen kutu ve satır renkleri; koyu ve açık temada](../assets/img/inceleme-kutu-karsitlik.png)
+
+Öneri, yukarıdaki gibi:
+
+- Yalnız metin kutusu ve açılır liste için ayrı bir kenar rengi, panele karşı 3:1 (Grafit'te `#636365`, Beyaz'da `#8D8D8F`). Panel ve kart çizgileri bugünkü gibi silik kalsın, yoksa ekran kalabalıklaşır.
+- Seçili satır her listede aynı olsun: vurgu renginin soluğu ve solda 2 piksellik çizgi. Bugün ağaçlarda mavimsi, listelerde gri.
+- Açık temada vurgu rengi yazı olarak kullanıldığı yerde 4,5:1'e kadar koyulaşsın. Bunu yapan işlev var (`Themes.Readable`).
+
+**Bitti ölçütü:** karşıtlık denetimi kutu kenarını ve seçili satırı da ölçüyor, bütün temalarda 3:1'in altında kutu yok.
+
+### B63. 35 yer yalnız fareyle çalışıyor, tema seçimi de öyle (P2, Kodda)
+
+35 yerde tıklama yalnız fare olayına bağlı; Tab oraya gelmiyor, Enter çalışmıyor. Bunu çözen yardımcı sınıf zaten var (`Shell/ActivatableGrid.cs`: Tab, Enter, odak çerçevesi, ekran okuyucu adı) ama yalnız proje gezgininde ve kip çubuğunda kullanılmış. Yol haritasındaki "Ray ve kartlar klavyeyle kullanılabilsin" maddesi bitti görünüyor.
+
+| Yer | Klavyeden başka yolu |
+| --- | --- |
+| Tema ve vurgu rengi (Ayarlar) | **yok** |
+| Açılıp kapanan panel başlıkları (Parça, PCB, Devre) | **yok** |
+| Arazi katmanı, parça rengi | **yok** |
+| Dünya'da ekleme listesi | bulunamadı |
+| Başlangıçtaki şablon kartları | Yeni proje penceresi, Ctrl+K |
+| PCB katman listesi | Page Up / Page Down (yalnız katman değiştirme) |
+
+İlk satır en kötüsü: erişilebilirlik sayfası az gören kullanıcıya "Yüksek karşıtlık temasını seçin" diyor, o tema klavyeyle seçilemiyor.
+
+Öneri: bu yerler `ActivatableGrid`'e geçsin; tema ve renk kutuları ok tuşlarıyla gezilen bir seçim grubu olsun.
+
+**Bitti ölçütü:** fare olayı olup klavye odağı almayan öğeyi bulan bir test; bilerek bırakılanlar (pencere sürükleme) listeli.
+
+### B64. Dosya hataları İngilizce ve ne yapılacağını söylemiyor (P3, Doğrulandı + Kodda)
+
+98 yerde kullanıcıya istisnanın ham metni gösteriliyor, 72'sinde bu bir dosya ya da sistem hatası olabilir. .NET bu metinleri her dilde İngilizce veriyor (tr-TR ayarıyla denendi). Türkçe arayüzde görülenler:
+
+- "Kaydedilemedi: The process cannot access the file '…' because it is being used by another process."
+- "Dosya açılamadı": "End of Central Directory record could not be found." (yarım kalmış proje dosyası; denendi)
+
+Öneri: tek bir işlev sık görülen beş durumu seçilen dilde ve çözümüyle söylesin: dosya başka programda açık, yazma izni yok, disk dolu, dosya bulunamadı, dosya bozuk. Ham metin "Ayrıntı" altında kalsın.
+
+**Bitti ölçütü:** ham sistem metni doğrudan gösterilen yer kalmıyor (tarama testi).
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -984,16 +1063,16 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B60) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) eklendi; her madde bu sayfaya bağlanır.
 
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
 
 1. B46 ve B47: yanlış güvenlik katsayısı ve kısa devre. İkisinin de çözümü denendi.
-2. B57: başkasına gönderilen kart eksik üretilebilir.
+2. B57 ve B61: başkasına gönderilen kart eksik üretilebilir; kullanıcının kodu ezilebilir.
 3. B40, B41, B42: sessizce yanlış sonuç veren öteki üçü.
 4. B52 ve B58: PCB sayfasının iki işi; B52'nin çözümü denendi.
 5. B43 ve B44.
-6. Arayüz: B53, B54, B59, B50.
+6. Arayüz: B62, B53, B54, B63, B59, B50.
 7. B48 ve B49.
 8. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-9. B45, B51, B55, B56, B60 ve B18'den kalan görüntüler.
+9. B45, B51, B55, B56, B60, B64 ve B18'den kalan görüntüler.

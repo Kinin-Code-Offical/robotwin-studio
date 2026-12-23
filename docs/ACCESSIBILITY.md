@@ -13,7 +13,7 @@ The dark theme's text colours meet WCAG 2.1 AA (4.5:1) on every surface they are
 | --- | --- | --- | --- | --- |
 | Primary | `#EDEDEF` | 16.5:1 | 15.5:1 | 14.5:1 |
 | Secondary | `#B4B4BC` | 9.4:1 | 8.8:1 | 8.3:1 |
-| Muted (captions, hints) | `#8E8E97` | 5.9:1 | 5.6:1 | 5.2:1 |
+| Muted (captions, hints) | `#94949D` | 6.4:1 | 6.0:1 | 5.7:1 |
 | Disabled | `#5C5C63` | 2.9:1 | 2.7:1 | 2.6:1 |
 
 Disabled controls are intentionally dimmer (WCAG exempts inactive components). No UI text is
@@ -58,6 +58,10 @@ These are real limitations today. They are listed so you can plan around them.
   thermal camera uses the monotonic "iron" palette and shows the exact temperature under the mouse.
 - **Motion.** Renders and replays animate continuously. There is no "reduce motion" setting yet,
   but playback can always be paused.
+- **Picked with the mouse only.** Tab does not reach the theme and accent swatches, the folding panel
+  headings or the template cards on the start page. Ctrl+K finds the templates.
+- **Faint box outlines.** In every theme but High contrast, a text box's outline and the selected row of
+  a list are hard to tell from the panel.
 - **Mouse-heavy editing.** Placing and wiring parts, routing tracks and orbiting the 3D view need
   a mouse or touchpad. Keyboard alternatives exist for many commands, but not for every drag operation.
 
@@ -65,8 +69,8 @@ These are real limitations today. They are listed so you can plan around them.
 
 - **Themes.** Seventeen colour themes: dark ones (graphite, OLED black, night blue, ocean, forest,
   plum, rose night, espresso, high contrast), light ones (white, paper, pink, peach, lavender, mint,
-  sky) and a custom one. Every page's text is checked against its background in every theme (at least
-  3:1) before a release.
+  sky) and a custom one. Every page's text is checked against its background in every theme (small text at
+  least 4.5:1, large text 3:1) before a release.
 - **Language.** The interface opens in English; Turkish is built in, and further languages can be
   added as language packs (a translation file in the user's language folder).
 - **Errors in words.** A number that cannot be taken is refused with the reason under its box, a

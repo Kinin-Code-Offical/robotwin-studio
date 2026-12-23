@@ -7538,6 +7538,34 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
+  - id: b61-kod-dosyasi
+    baslik: 'Kod sayfası diskteki dosyayı sormadan ezmesin'
+    ayrinti: 'Yazma durduktan 0,4 s sonra dosyanın üstüne yazılıyor; başka düzenleyicide yapılan değişiklik sessizce kayboluyor. Ctrl+S ile kayıt, dışarıda değişen dosya için soru, yarım kalmayan yazma, geri dönüşüm kutusuna silme.'
+    alan: Arayüz
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b62-kutu-karsitligi
+    baslik: 'Metin kutuları ve seçili satır görünsün'
+    ayrinti: 'Kutu kenarı panele karşı 1,17:1, seçili satır 1,25:1; en az 3:1 olmalı. Kutular ayrı kenar rengi, seçili satır vurgu rengi ve ince çizgi alır; açık temalarda vurgu rengi yazıda koyulaşır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b63-klavye
+    baslik: 'Yalnız fareyle çalışan yerler klavyeyle de çalışsın'
+    ayrinti: '35 yerde tıklama yalnız fareye bağlı; tema seçimi ve açılıp kapanan başlıklar da öyle. Hazır ActivatableGrid kullanılır, kalanları bulan bir test yazılır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b64-hata-iletileri
+    baslik: 'Dosya hataları seçilen dilde ve çözümüyle söylensin'
+    ayrinti: '98 yerde ham istisna metni gösteriliyor, dosya hataları Türkçe arayüzde İngilizce. Sık görülen beş durum ne yapılacağıyla söylenir, ham metin Ayrıntı altında kalır.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'
     ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'
