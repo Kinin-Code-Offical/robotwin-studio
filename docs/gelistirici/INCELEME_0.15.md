@@ -778,7 +778,7 @@ Bir kartta ilk deneme 1 bağlantıyı, sonuncusu 9 bağlantıyı açık bırakı
 
 **Süre.** Kolay zincir devrede 192 parça 0,3 s. Sık bağlı kartta 36 parça 8 s, 48 parça 23 s, 72 parça 37 s. Bu sürede PCB sayfasının tuvali kapalı; ilerleme ve iptal yok, yalnız "Otomatik rota çiziliyor…" yazıyor. Sürenin yaklaşık yarısı hiç yol bulunamayan aramalara gidiyor ve her bağlantı için 13 MB bellek yeniden ayrılıyor.
 
-**Denenen çözüm.** Depo dışındaki kopyada en iyi deneme saklandı: 8 kartta çizilemeyen 67'den 29'a indi. İlk iyileşmeyen denemede durmak süreyi 38 s'den 26 s'ye indiriyor, bir kartta 1 yerine 3 bağlantı açık kalıyor.
+**Denenen çözüm.** Depo dışındaki kopyada en iyi deneme saklandı: 8 kartta çizilemeyen 67'den 29'a indi. İlk iyileşmeyen denemede durmak süreyi 38 s'den 26 s'ye indiriyor, bir kartta 1 yerine 3 bağlantı açık kalıyor. Projenin 58 PCB testi bu değişiklikle geçiyor.
 
 - En iyi deneme saklansın.
 - Durum satırında ilerleme görünsün ("2. deneme, 84 / 104 bağlantı"). Durdur, o ana kadarki en iyi sonucu bıraksın.
