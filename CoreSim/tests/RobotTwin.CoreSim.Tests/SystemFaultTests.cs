@@ -75,6 +75,8 @@ public sealed class SystemFaultTests : IDisposable
     public void ABrokenLineIsNumbered()
     {
         Says("Dosya bozuk, satır 3. Düzeltin ya da bir yedeğini açın.", "The file is damaged at line 3. Correct it, or open a backup.", Thrown(() => JsonDocument.Parse("{\n  \"a\": 1,\n  b\n}")));
+        Says("Dosya bozuk, satır 2 (Objects[0]). Düzeltin ya da bir yedeğini açın.", "The file is damaged at line 2 (Objects[0]). Correct it, or open a backup.",
+            Thrown(() => JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string, int[]>>("{\n  \"Objects\": [true]\n}")));
         Says("Dosya bozuk, satır 2. Düzeltin ya da bir yedeğini açın.", "The file is damaged at line 2. Correct it, or open a backup.", Thrown(() => XDocument.Parse("<robot>\n<link></robot>")));
     }
 

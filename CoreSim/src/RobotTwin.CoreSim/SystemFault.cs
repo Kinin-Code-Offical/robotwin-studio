@@ -47,7 +47,9 @@ namespace RobotTwin.CoreSim
                 case XmlException xml when xml.LineNumber > 0:
                     return "Dosya bozuk, satır " + xml.LineNumber + ". Düzeltin ya da bir yedeğini açın.";
                 case JsonException json when json.LineNumber is { } line:
-                    return "Dosya bozuk, satır " + (line + 1) + ". Düzeltin ya da bir yedeğini açın.";
+                    // the entry it stopped at too, when it is known ($.Objects[3].Mass): a value of the wrong kind stands in a long line
+                    return "Dosya bozuk, satır " + (line + 1) + (json.Path is { Length: > 2 } at && at.StartsWith("$.", StringComparison.Ordinal) ? " (" + at.Substring(2) + ")" : "") +
+                           ". Düzeltin ya da bir yedeğini açın.";
                 case XmlException _:
                 case JsonException _:
                     return "Dosya bozuk ya da yarım kalmış. Yeniden indirin ya da bir yedeğini açın.";

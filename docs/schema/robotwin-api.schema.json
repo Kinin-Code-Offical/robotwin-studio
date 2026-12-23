@@ -3,7 +3,7 @@
   "$id": "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json",
   "title": "RobotWin Studio API: observations, actions and events",
   "description": "What an agent reads and sends every step. A client ignores fields it does not know: a field added raises the minor version, one taken away or renamed the major.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "$defs": {
     "vec3": {
       "type": "array",
@@ -387,7 +387,7 @@
       ]
     },
     "reading_camera": {
-      "description": "camera, depth, segmentation, instance, pointcloud: the picture, base64 in data, row-major from the top-left (rgb8, 32FC1 metres, mono16 ids, or x y z float32 points: count).",
+      "description": "camera, depth, segmentation, instance, pointcloud: the picture, base64 in data, row-major from the top-left (rgb8, 32FC1 metres, mono16 ids, or x y z float32 points: count). Depth is along the optical axis; cx, cy count from the first pixel's centre.",
       "type": "object",
       "properties": {
         "valid": {
@@ -443,6 +443,42 @@
         },
         "count": {
           "type": "integer"
+        },
+        "distortion": {
+          "description": "The lens's Brown–Conrady distortion",
+          "type": "object",
+          "properties": {
+            "k1": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "k2": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "p1": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "p2": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "k1",
+            "k2",
+            "p1",
+            "p2"
+          ]
         },
         "classes": {
           "type": "array",
