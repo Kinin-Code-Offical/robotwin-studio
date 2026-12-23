@@ -398,6 +398,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>What each of a chain's contacts is to come to, for this kind of pass (as <see cref="SolvePointNormal"/>).</summary>
         private void TouchBiases(JointChain ch, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
         {
+            // [sifir-aralik] once one of its supports has gone in, the others that rest give as it does. A contact is as stiff as can be at nought and a spring
+            // a hair deeper: of the supports of a rigid thing the one that had never sunk bore whatever it was given and the others what
+            // their springs did, and a block hinged behind a car bore half of the car on one edge, or nothing, as rounding had it
+            bool gives = false;
+            for (int t = 0; t < ch.TouchCount && useBias && !gives && ch.TouchCount > 1; t++) gives = GapNow(in _contacts[ch.Touch[t]], relax) < -LinearSlop - StackTouch;
             double mean = 0;
             for (int t = 0, q = 0, face = 0; t < ch.TouchCount; t++, q += 3, face--)
             {
@@ -421,6 +426,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 double way = face > 0 ? mean : s;
                 if (way > 0) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
+                if (gives && way >= -LinearSlop && s >= -LinearSlop - StackTouch && c.Vn0 >= -BlowSpeed && !c.Firm) (ms, isc) = (massScale, impulseScale);   // (a corner in already of a face that is open stays as it is)
                 else if (useBias && way < -LinearSlop)
                 {
                     double rate;
