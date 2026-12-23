@@ -333,23 +333,13 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>Removes items from the document; returns how many were removed.</summary>
         public static int Delete(Schematic doc, IEnumerable<object> items)
         {
-            int n = 0;
-            foreach (var item in items.ToList())
-            {
-                bool removed = item switch
-                {
-                    SchematicPart p => doc.Parts.Remove(p),
-                    SchematicWire w => doc.Wires.Remove(w),
-                    NetLabel l => doc.Labels.Remove(l),
-                    NoConnectFlag nc => doc.NoConnects.Remove(nc),
-                    SchematicNote note => doc.Notes.Remove(note),
-                    SchematicShape shape => doc.Shapes.Remove(shape),   // [shapes]
-                    SchematicSheet sheet => doc.RemoveSheet(sheet) > 0,   // [sheets] with its sub-sheet
-                    _ => false
-                };
-                if (removed) n++;
-            }
-
+            // [erc-hiz] each list gone through once, not once for each item taken out of it
+            var gone = new HashSet<object>(items);
+            if (gone.Count == 0) return 0;
+            int n = doc.Parts.RemoveAll(gone.Contains) + doc.Wires.RemoveAll(gone.Contains) + doc.Labels.RemoveAll(gone.Contains) + doc.NoConnects.RemoveAll(gone.Contains)
+                + doc.Notes.RemoveAll(gone.Contains) + doc.Shapes.RemoveAll(gone.Contains);   // [shapes]
+            foreach (var sheet in gone.OfType<SchematicSheet>())
+                if (doc.RemoveSheet(sheet) > 0) n++;   // [sheets] with its sub-sheet
             return n;
         }
 
@@ -600,6 +590,54 @@ namespace RobotTwin.CoreSim.Design
             return false;
         }
 
+        /// <summary>[erc-hiz] Points of a sheet by where they lie: whether one is at a place, without asking each.</summary>
+        internal sealed class PointsAt
+        {
+            private const double Reach = 10 * GridPoint.Tolerance;
+            private readonly List<GridPoint> _points;
+            private readonly Pcb.NearGrid _near;
+
+            public PointsAt(IEnumerable<GridPoint> points)
+            {
+                _points = points.ToList();
+                _near = new Pcb.NearGrid(_points.Count, i => (_points[i].X, _points[i].Y, _points[i].X, _points[i].Y));
+            }
+
+            public bool Any(GridPoint p)
+            {
+                foreach (int i in _near.Near(p.X - Reach, p.Y - Reach, p.X + Reach, p.Y + Reach))
+                    if (_points[i].Equals(p)) return true;
+                return false;
+            }
+        }
+
+        /// <summary>[erc-hiz] Wires by where their stretches lie: whether one passes or bends at a place, without asking each.</summary>
+        internal sealed class WiresAt
+        {
+            private const double Reach = 10 * GridPoint.Tolerance;
+            private readonly List<(SchematicWire Wire, GridPoint A, GridPoint B)> _on = new List<(SchematicWire, GridPoint, GridPoint)>();
+            private readonly Pcb.NearGrid _near;
+
+            public WiresAt(IEnumerable<SchematicWire> wires)
+            {
+                foreach (var w in wires)
+                    for (int i = 0; i < Math.Max(w.Points.Count - 1, Math.Min(1, w.Points.Count)); i++) _on.Add((w, w.Points[i], w.Points[Math.Min(i + 1, w.Points.Count - 1)]));
+                _near = new Pcb.NearGrid(_on.Count, i => (Math.Min(_on[i].A.X, _on[i].B.X), Math.Min(_on[i].A.Y, _on[i].B.Y), Math.Max(_on[i].A.X, _on[i].B.X), Math.Max(_on[i].A.Y, _on[i].B.Y)));
+            }
+
+            /// <summary>Whether a wire other than this one has a corner or an end here, or passes through.</summary>
+            public bool Touch(GridPoint p, SchematicWire? but = null)
+            {
+                foreach (int i in _near.Near(p.X - Reach, p.Y - Reach, p.X + Reach, p.Y + Reach))
+                {
+                    var (wire, a, b) = _on[i];
+                    if (!ReferenceEquals(wire, but) && (a.Equals(p) || b.Equals(p) || OnSegmentInterior(p, a, b))) return true;
+                }
+
+                return false;
+            }
+        }
+
         /// <summary>
         /// Wire ends that are not attached to anything (no pin, label, no-connect, other wire,
         /// and not the other end of the same wire). Used by ERC and for the dangling-end marks.
@@ -607,26 +645,17 @@ namespace RobotTwin.CoreSim.Design
         public static List<(SchematicWire Wire, GridPoint End)> DanglingEnds(Schematic doc, PartLibrary library, string? sheet = null)
         {
             var tips = PinTips(doc, library, null, sheet);
+            var marks = new PointsAt(doc.Labels.Where(l => Schematic.SameSheet(l.Sheet, sheet)).Select(l => l.Position)
+                .Concat(doc.NoConnects.Where(n => Schematic.SameSheet(n.Sheet, sheet)).Select(n => n.Position)));
+            var wires = new WiresAt(doc.Wires.Where(w => Schematic.SameSheet(w.Sheet, sheet)));
             var result = new List<(SchematicWire, GridPoint)>();
             foreach (var w in doc.Wires)
             {
                 if (w.Points.Count < 2 || w.Bus || !Schematic.SameSheet(w.Sheet, sheet)) continue;   // [sheets] the sheet's own wires; [bus] a bus may end free
                 foreach (var end in new[] { w.Points[0], w.Points[^1] })
                 {
-                    if (tips.Contains(end) || doc.Labels.Any(l => Schematic.SameSheet(l.Sheet, sheet) && l.Position.Equals(end)) ||
-                        doc.NoConnects.Any(n => Schematic.SameSheet(n.Sheet, sheet) && n.Position.Equals(end))) continue;
-                    bool joined = false;
-                    foreach (var other in doc.Wires)
-                    {
-                        if (ReferenceEquals(other, w) || !Schematic.SameSheet(other.Sheet, sheet)) continue;
-                        for (int i = 0; i < other.Points.Count && !joined; i++)
-                        {
-                            if (other.Points[i].Equals(end)) joined = true;
-                            else if (i + 1 < other.Points.Count && OnSegmentInterior(end, other.Points[i], other.Points[i + 1])) joined = true;
-                        }
-
-                        if (joined) break;
-                    }
+                    if (tips.Contains(end) || marks.Any(end)) continue;
+                    bool joined = wires.Touch(end, w);
 
                     // A T onto its own interior counts too (a loop back onto itself).
                     if (!joined)

@@ -256,6 +256,40 @@ namespace RobotTwin.CoreSim.Tests
             return () => SchematicTidy.Apply(s, PartLibrary.Default);
         }, 4);   // the designators are looked for one by one (it was eight times)
 
+        /// <summary>
+        /// [erc-hiz] The electrical rule check: resistors in a row from ground, drawn from the far end, was the square of their number (each
+        /// round over all of them carried the supply one further), and each label was asked of every other.
+        /// </summary>
+        [Fact]
+        public void TheElectricalRuleCheckGrowsWithTheSchematic() => GrowsEvenly("electrical rules", 800, n =>
+        {
+            var lib = PartLibrary.Default;
+            var s = new Schematic();
+            var preset = lib.Presets.First(p => lib.Get(p.PartId).Pins.Count == 2 && lib.Get(p.PartId).RefPrefix == "R");
+            for (int i = 0; i < n; i++)
+            {
+                var part = s.AddPart(lib, preset.Id, new GridPoint(0, i * 40));
+                var pins = lib.Get(part.PartId).Pins;
+                s.Labels.Add(new NetLabel { Name = "N" + i, Position = part.Transform(pins[0].X, pins[0].Y) });
+                s.Labels.Add(new NetLabel { Name = i == n - 1 ? "GND" : "N" + (i + 1), Position = part.Transform(pins[1].X, pins[1].Y) });
+            }
+
+            return () => Assert.DoesNotContain(ElectricalRulesChecker.Check(s, lib), v => v.Severity == ErcSeverity.Error);
+        });
+
+        [Fact]
+        public void DeletingItemsGrowsWithThem() => GrowsEvenly("deletion", 20000, n =>
+        {
+            var s = new Schematic();
+            for (int i = 0; i < n; i++) s.Labels.Add(new NetLabel { Name = "N" + i, Position = new GridPoint(i, 0) });
+            var last = Enumerable.Reverse(s.Labels).Skip(1).Cast<object>().ToList();
+            return () =>
+            {
+                SchematicEditing.Delete(s, last);
+                Assert.Equal("N" + (n - 1), Assert.Single(s.Labels).Name);
+            };
+        }, most: 4);   // two milliseconds: the memory's own pace is in it
+
         /// <summary>Resistors on a wide grid, a supply or ground label on each pin.</summary>
         private static Schematic Labelled(int n)
         {
