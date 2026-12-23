@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Pcb;
 
 namespace RobotWin.Studio.Models3D
@@ -54,7 +55,7 @@ namespace RobotWin.Studio.Models3D
             else
             {
                 var fp = FootprintLibrary.Get(def.ResolveFootprint(p))!;
-                inst = ComponentModels.CreateOnBoard(fp, def, p, ComponentModels.ValueOf(def, p), def.RefPrefix + "1");
+                inst = ComponentModels.CreateOnBoard(fp, def, p, PartModels.ValueOf(def, p), def.RefPrefix + "1");
             }
 
             // [polarity] where each electrical pin lands on the model, for --gallery-pins
@@ -341,7 +342,7 @@ namespace RobotWin.Studio.Models3D
             }
 
             if (filter == null || "8-vehicles".Contains(filter, StringComparison.OrdinalIgnoreCase)) ExportVehicles(folder, report);
-            report.AppendLine($"templates cached: {ComponentModels.CachedModels}");
+            report.AppendLine($"templates cached: {PartModels.Kept}");
             File.WriteAllText(Path.Combine(folder, "gallery.txt"), report.ToString());
             return report.ToString();
         }
@@ -525,10 +526,10 @@ namespace RobotWin.Studio.Models3D
             if (board)
             {
                 // A piece of translucent board so the leads through it stay visible.
-                var plate = new MeshBuilder(new Frame());
+                var plate = new MeshBuilder(new RobotTwin.CoreSim.Models3D.Frame());
                 double px = Math.Max(bb.SizeX, 6) + 6, py = Math.Max(bb.SizeY, 6) + 6;
                 plate.Box(c.X, c.Y, -0.8, px, py, 1.6);
-                root.Children.Add(new GeometryModel3D(plate.ToGeometry(), Mat.Clear(Color.FromArgb(150, 0x1E, 0x56, 0x31), 0.2)));
+                root.Children.Add(new GeometryModel3D(plate.ToGeometry(), Mat.Clear(0x1E5631, 150, 0.2).ToWpf()));
             }
 
             root.Children.Insert(4, inst.Root);
@@ -538,7 +539,7 @@ namespace RobotWin.Studio.Models3D
                 double r = Math.Max(0.35, radius * 0.045);
                 foreach (var (pin, at) in pins)
                 {
-                    var mb = new MeshBuilder(new Frame());
+                    var mb = new MeshBuilder(new RobotTwin.CoreSim.Models3D.Frame());
                     mb.Box(at.X, at.Y, board ? Math.Max(at.Z, 0) + r * 1.2 : at.Z, r * 2, r * 2, r * 2);   // above the board where a lead goes through
                     root.Children.Add(new GeometryModel3D(mb.ToGeometry(), new EmissiveMaterial(new SolidColorBrush(PinColor(pin)))));
                 }

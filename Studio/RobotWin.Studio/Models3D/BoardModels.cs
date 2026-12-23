@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Pcb;
 using RobotWin.Studio.Assembly3D;
 
@@ -64,7 +65,7 @@ namespace RobotWin.Studio.Models3D
     /// </summary>
     public static class BoardModels
     {
-        public const double Thickness = ComponentModels.BoardThickness;
+        public const double Thickness = PartModels.BoardThickness;
 
         /// <summary>The populated board of a design (its layout, or an auto-placed one when it has none).</summary>
         public static Model3DGroup Build(Schematic design, PartLibrary? library = null)
@@ -130,12 +131,12 @@ namespace RobotWin.Studio.Models3D
                     foreach (var pad in fp.Pads)
                     {
                         pins[Mat.Plastic(0x1C1C1F, 0.08)].Tapered(pad.X, pad.Y, 0, 2.5, 2.5, 2.5, 0.1);
-                        pins[Mat.Gold].Box(pad.X, pad.Y, (ComponentModels.LeadTail + 11.6) / 2, 0.64, 0.64, 11.6 - ComponentModels.LeadTail);
+                        pins[Mat.Gold].Box(pad.X, pad.Y, (PartModels.LeadTail + 11.6) / 2, 0.64, 0.64, 11.6 - PartModels.LeadTail);
                     }
 
-                    var pinModel = pins.Build().Instantiate();
+                    var pinModel = ComponentModels.Instance(pins.Build());
                     group.Children.Add(pinModel.Root);
-                    var lift = Mx.T(0, 0, 11);
+                    var lift = WpfMx.T(0, 0, 11);
                     var daughter = BuildScene(inner.Board, inner, library, null, prefix + comp.RefDes + "/", depth + 1, lift * placement * toRoot);
                     daughter.Root.Transform = new MatrixTransform3D(lift);
                     group.Children.Add(daughter.Root);
@@ -158,7 +159,7 @@ namespace RobotWin.Studio.Models3D
                 root.Children.Add(group);
             }
 
-            if (!solder.IsEmpty) root.Children.Add(new GeometryModel3D(solder.ToGeometry(), Mat.Solder));
+            if (!solder.IsEmpty) root.Children.Add(new GeometryModel3D(solder.ToGeometry(), Mat.Solder.ToWpf()));
             return new BoardScene(root, parts, w, h);
         }
 
@@ -174,7 +175,7 @@ namespace RobotWin.Studio.Models3D
             bool bottom = comp.Side == CopperLayer.Bottom;
             var fpToBoard = new Matrix3D(ax.X, ax.Y, ax.Z, 0, ay.X, ay.Y, ay.Z, 0, 0, 0, bottom ? -1 : 1, 0, o.X - w / 2, h / 2 - o.Y, bottom ? 0 : t, 1);
             // Model frame is (x, −y_fp, z).
-            return Mx.S(1, -1, 1) * fpToBoard;
+            return WpfMx.S(1, -1, 1) * fpToBoard;
         }
 
         /// <summary>
@@ -222,8 +223,8 @@ namespace RobotWin.Studio.Models3D
             // PCB editor) — not a rectangle.
             var outline = OutlinePoints(board, 1.0);
             var core = new MeshBuilder(new Frame());
-            core.Extrude(outline, 0, t, false, false, false);
-            g.Children.Add(new GeometryModel3D(core.ToGeometry(), Mat.Plastic(0xB9AE7E, 0.15)));
+            core.Extrude(Outline(outline), 0, t, false, false, false);
+            g.Children.Add(new GeometryModel3D(core.ToGeometry(), Mat.Plastic(0xB9AE7E, 0.15).ToWpf()));
             var top = new ImageBrush(BoardPictures.Get(board, "top", PcbTexture.Render)) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) };
             top.Freeze();
             var topMat = new MaterialGroup();
@@ -257,6 +258,9 @@ namespace RobotWin.Studio.Models3D
             return pts;
         }
 
+        /// <summary>An outline for the core's mesh builder.</summary>
+        internal static List<RobotTwin.CoreSim.Models3D.Shapes.Point> Outline(List<Point> outline) => outline.ConvertAll(p => new RobotTwin.CoreSim.Models3D.Shapes.Point(p.X, p.Y));
+
         /// <summary>The board face inside its outline, textured like <see cref="Quad"/> (u along x, v down the layout).</summary>
         public static MeshGeometry3D OutlineCap(List<Point> outline, double w, double h, double z, bool up, double scale)
         {
@@ -269,7 +273,7 @@ namespace RobotWin.Studio.Models3D
                 m.TextureCoordinates.Add(new Point(p.X / scale / w + 0.5, 0.5 - p.Y / scale / h));
             }
 
-            foreach (var (a, b, c) in MeshBuilder.Triangulate(outline))
+            foreach (var (a, b, c) in MeshBuilder.Triangulate(Outline(outline)))
             {
                 m.TriangleIndices.Add(a);
                 m.TriangleIndices.Add(up ? b : c);

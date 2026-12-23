@@ -48,7 +48,7 @@ flowchart TB
 Temel kurallar:
 
 - **CoreSim'in arayüz bağımlılığı yoktur.** Arayüzsüz sınanabilen her şey (çözücü, yazılım, PCB, fizik, dünya derleyicisi, dosya biçimleri) oradadır ve `CoreSim/tests` ile sınanır.
-- **Çizim ve etkileşim Studio'nundur.** WPF 3B (`Viewport3D`) kartı, montajı, dünyayı ve modelleyiciyi çizer; bileşenlerin 3B modelleri dosyadan yüklenmez, kodla üretilir (`Models3D/`). Bir parçanın çarpışma gövdesi bu modelin dışbükey zarfıdır (`World/ModelHulls.cs`).
+- **Çizim ve etkileşim Studio'nundur.** WPF 3B (`Viewport3D`) kartı, montajı, dünyayı ve modelleyiciyi çizer; bileşenlerin 3B modelleri dosyadan yüklenmez, CoreSim'de kodla üretilir (`CoreSim/.../Models3D/`), `Models3D/WpfModels.cs` onları WPF geometrisine çevirir. Bir parçanın çarpışma gövdesi bu modelin dışbükey zarfıdır (`World/ModelHulls.cs`).
 - Eski CoreSim klasörleri (`Host/`, `IPC/`, `Runtime/`, `Specs/`, `Contracts/`, `Engine/`, `Infrastructure/`, `Serialization/`) 1.x tasarımından kalmadır; Studio uygulaması onları kullanmaz.
 
 ## Belgeler ve çalışma alanı

@@ -1,28 +1,26 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// Real part models shipped with the app (Models3D/Bundled/*.obj): converted from the makers'
     /// STEP files, in millimetres, already placed in the part's model frame (right-handed, z up).
     /// Smooth faces stay smooth (normals averaged over faces within 40°), edges stay sharp.
     /// </summary>
-    internal static class BundledModels
+    public static class BundledModels
     {
         private static readonly Dictionary<string, MeshModel?> Cache = new Dictionary<string, MeshModel?>(StringComparer.Ordinal);
         private static readonly object Gate = new object();
         private static readonly double Crease = Math.Cos(40 * Math.PI / 180);
 
         /// <summary>Set false to draw the generated models instead (tests, comparisons).</summary>
-        internal static bool Enabled { get; set; } = true;
+        public static bool Enabled { get; set; } = true;
 
-        internal static MeshModel? Get(string name)
+        public static MeshModel? Get(string name)
         {
             if (!Enabled) return null;
             lock (Gate)
@@ -36,7 +34,7 @@ namespace RobotWin.Studio.Models3D
 
         private static MeshModel? Read(string name)
         {
-            using var s = typeof(BundledModels).Assembly.GetManifestResourceStream("RobotWin.Studio.Models3D.Bundled." + name + ".obj");
+            using var s = typeof(BundledModels).Assembly.GetManifestResourceStream("models3d/" + name + ".obj");
             if (s == null) return null;
             try
             {
@@ -54,7 +52,7 @@ namespace RobotWin.Studio.Models3D
         /// <paramref name="material"/> may give any colour its own material (metal can, brass), and
         /// <paramref name="recolour"/> changes colours (a blue SG90 from the same case).
         /// </summary>
-        internal static bool Draw(PartBuilder b, string name, uint? bodyRgb = null, Func<Color, Material?>? material = null, Func<Color, Color>? recolour = null, double spec = 0.25)
+        public static bool Draw(PartBuilder b, string name, uint? bodyRgb = null, Func<Color, Material?>? material = null, Func<Color, Color>? recolour = null, double spec = 0.25)
         {
             var mesh = Get(name);
             if (mesh == null) return false;
@@ -121,6 +119,6 @@ namespace RobotWin.Studio.Models3D
             Math.Abs(c.R - (int)((rgb >> 16) & 0xFF)) <= 6 && Math.Abs(c.G - (int)((rgb >> 8) & 0xFF)) <= 6 && Math.Abs(c.B - (int)(rgb & 0xFF)) <= 6;
 
         /// <summary>Light neutral grey: the metal of a motor can or shaft bushing.</summary>
-        internal static bool IsBrightMetal(Color c) => c.R > 220 && c.G > 220 && c.B > 220 && Math.Abs(c.R - c.B) < 8;
+        public static bool IsBrightMetal(Color c) => c.R > 220 && c.G > 220 && c.B > 220 && Math.Abs(c.R - c.B) < 8;
     }
 }

@@ -1,19 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// [eyleyici-model] The wired parts that stand beside a board: fans, heaters, Peltier modules, pumps, solenoid valves,
     /// solenoids, holding magnets, coils and an ESC, as large as the physics takes them (CoreSim Automation/WorldGeometry.cs).
     /// The housing is the model's body, its leads hang out of it; a fan blows, a magnet pulls and a pump gives out through +Z.
     /// </summary>
-    internal static partial class Gen
+    public static partial class Gen
     {
         /// <summary>A wired actuator's own model; false for a part without one.</summary>
         internal static bool TryActuator(PartBuilder b, ModelRequest r)

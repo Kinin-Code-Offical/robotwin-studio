@@ -565,9 +565,9 @@ namespace RobotWin.Studio.World
             double w = board.Width, h = board.Height, t = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardThickness;
             // The board's own outline from the PCB editor (cut corners, arcs, notches), not a rectangle.
             var outline = Models3D.BoardModels.OutlinePoints(board, Mm);
-            var core = new Models3D.MeshBuilder(new Models3D.Frame());
-            core.Extrude(outline, 0, t * Mm, false, false, true);
-            m.Body.Children.Add(new GeometryModel3D(core.ToGeometry(), Mat(Color.FromRgb(0x1E, 0x56, 0x31), 0.08, m.Heat)));
+            var core = new RobotTwin.CoreSim.Models3D.MeshBuilder(new RobotTwin.CoreSim.Models3D.Frame());
+            core.Extrude(Models3D.BoardModels.Outline(outline), 0, t * Mm, false, false, true);
+            m.Body.Children.Add(new GeometryModel3D(Models3D.WpfModels.ToGeometry(core), Mat(Color.FromRgb(0x1E, 0x56, 0x31), 0.08, m.Heat)));
             try
             {
                 var top = Pcb.Editor3DTextures.BoardTop(board);

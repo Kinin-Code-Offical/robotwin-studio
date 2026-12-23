@@ -1,235 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
+using System.Runtime.CompilerServices;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Models3D;
 
 namespace RobotWin.Studio.Models3D
 {
-    /// <summary>
-    /// A part model under construction. Generators work in footprint coordinates
-    /// (millimetres, x right, y down the board as in the layout editor, z up away from
-    /// the board surface); the builder converts to the right-handed model frame
-    /// (x, −y, z) used by every consumer. Geometry is grouped by material.
-    /// </summary>
-    internal sealed class PartBuilder
-    {
-        private readonly List<Material> _order = new List<Material>();
-        private readonly Dictionary<Material, MeshBuilder> _meshes = new Dictionary<Material, MeshBuilder>();
-
-        public PartBuilder()
-        {
-            F = new Frame();
-            F.Push(Mx.S(1, -1, 1));
-        }
-
-        private PartBuilder(Frame shared) => F = shared;
-
-        public Frame F { get; }
-
-        public MeshBuilder this[Material m]
-        {
-            get
-            {
-                if (!_meshes.TryGetValue(m, out var mb))
-                {
-                    mb = new MeshBuilder(F);
-                    _meshes[m] = mb;
-                    _order.Add(m);
-                }
-
-                return mb;
-            }
-        }
-
-        public Frame.Scope At(Matrix3D local) => F.At(local);
-        public Frame.Scope At(double x, double y, double z) => F.At(Mx.T(x, y, z));
-
-        // ------------------------------------------------------------------ per-instance slots
-
-        public MeshBuilder? BodyMesh { get; private set; }
-        public Brush BodyBrush { get; private set; } = Brushes.Gray;
-        public Color BodyColor { get; private set; }
-        public double BodySpec { get; private set; }
-
-        /// <summary>The main body: its material is per instance (heat glow, charring).</summary>
-        public MeshBuilder Body(Color c, double spec = 0.15)
-        {
-            BodyMesh ??= new MeshBuilder(F);
-            var brush = new SolidColorBrush(c);
-            brush.Freeze();
-            BodyBrush = brush;
-            BodyColor = c;
-            BodySpec = spec;
-            return BodyMesh;
-        }
-
-        public MeshBuilder Body(uint rgb, double spec = 0.15) => Body(Mat.C(rgb), spec);
-
-        /// <summary>Textured main body (printed sleeve, label wrap); u/v as the primitive emits them.</summary>
-        public MeshBuilder Body(BitmapSource image, Color average, double spec = 0.15)
-        {
-            BodyMesh ??= new MeshBuilder(F);
-            var brush = new ImageBrush(image) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1) };
-            RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
-            brush.Freeze();
-            BodyBrush = brush;
-            BodyColor = average;
-            BodySpec = spec;
-            return BodyMesh;
-        }
-
-        public MeshBuilder? LensMesh { get; private set; }
-        public Color LensColor { get; private set; }
-        public Color LightColor { get; private set; }
-
-        /// <summary>Translucent light-emitting part (LED dome, bulb): emissive per instance.</summary>
-        public MeshBuilder Lens(Color tint, Color light)
-        {
-            LensMesh ??= new MeshBuilder(F);
-            LensColor = tint;
-            LightColor = light;
-            return LensMesh;
-        }
-
-        public MeshBuilder? HaloMesh { get; private set; }
-
-        /// <summary>Glow shell around a light (only in the scene while lit).</summary>
-        public MeshBuilder Halo() => HaloMesh ??= new MeshBuilder(F);
-
-        public MeshBuilder? ScreenMesh { get; private set; }
-        public string ScreenKind { get; private set; } = string.Empty;
-        public string ScreenStyle { get; private set; } = string.Empty;
-        public Color ScreenOff { get; private set; }
-
-        /// <summary>Live display surface (OLED / LCD); texture u/v as <see cref="MeshBuilder.TopQuad"/>.</summary>
-        public MeshBuilder Screen(string kind, string style, Color off)
-        {
-            ScreenMesh ??= new MeshBuilder(F);
-            ScreenKind = kind;
-            ScreenStyle = style;
-            ScreenOff = off;
-            return ScreenMesh;
-        }
-
-        // ------------------------------------------------------------------ moving parts, anchors
-
-        public List<(string Name, PartBuilder Builder, Point3D Pivot, Vector3D Axis, Point3D Tip)> Moving { get; } =
-            new List<(string, PartBuilder, Point3D, Vector3D, Point3D)>();
-
-        /// <summary>A rotating sub-part (servo horn, motor shaft, knob); pivot and axis in the current frame.</summary>
-        public PartBuilder Rotating(string name, Point3D pivot, Vector3D axis, Point3D? tip = null)
-        {
-            var child = new PartBuilder(F);
-            var m = F.M;
-            var a = m.Transform(axis);
-            a.Normalize();
-            Moving.Add((name, child, m.Transform(pivot), a, m.Transform(tip ?? pivot)));
-            return child;
-        }
-
-        public List<(string Pad, Point3D Position, Vector3D Direction)> Anchors { get; } = new List<(string, Point3D, Vector3D)>();
-
-        /// <summary>Where a cable attaches to a pad/pin (current frame); direction points away from the part.</summary>
-        public void Anchor(string pad, Point3D p, Vector3D dir)
-        {
-            var m = F.M;
-            var d = m.Transform(dir);
-            if (d.LengthSquared > 1e-18) d.Normalize();
-            Anchors.RemoveAll(a => string.Equals(a.Pad, pad, StringComparison.OrdinalIgnoreCase));
-            Anchors.Add((pad, m.Transform(p), d));
-        }
-
-        public Point3D? HeatCentre { get; private set; }
-
-        public void Heat(Point3D p) => HeatCentre = F.M.Transform(p);
-
-        // ------------------------------------------------------------------ output
-
-        /// <summary>Frozen geometry, split into opaque and translucent groups (translucent must be drawn last).</summary>
-        internal (Model3DGroup Opaque, Model3DGroup Clear) BuildStatic(out int triangles)
-        {
-            var opaque = new Model3DGroup();
-            var clear = new Model3DGroup();
-            triangles = 0;
-            foreach (var m in _order)
-            {
-                var mb = _meshes[m];
-                if (mb.IsEmpty) continue;
-                triangles += mb.TriangleCount;
-                var model = new GeometryModel3D(mb.ToGeometry(), m);
-                model.Freeze();
-                (Mat.IsTransparent(m) ? clear : opaque).Children.Add(model);
-            }
-
-            opaque.Freeze();
-            clear.Freeze();
-            return (opaque, clear);
-        }
-
-        public ModelTemplate Build()
-        {
-            var (opaque, clear) = BuildStatic(out int tris);
-            var t = new ModelTemplate { Opaque = opaque, Clear = clear };
-            if (BodyMesh != null && !BodyMesh.IsEmpty)
-            {
-                t.Body = BodyMesh.ToGeometry();
-                t.BodyBrush = BodyBrush;
-                t.BodyColor = BodyColor;
-                t.BodySpec = BodySpec;
-                tris += BodyMesh.TriangleCount;
-            }
-
-            if (LensMesh != null && !LensMesh.IsEmpty)
-            {
-                t.Lens = LensMesh.ToGeometry();
-                t.LensColor = LensColor;
-                t.LightColor = LightColor;
-                tris += LensMesh.TriangleCount;
-            }
-
-            if (HaloMesh != null && !HaloMesh.IsEmpty) t.Halo = HaloMesh.ToGeometry();
-            if (ScreenMesh != null && !ScreenMesh.IsEmpty)
-            {
-                t.Screen = ScreenMesh.ToGeometry();
-                t.ScreenKind = ScreenKind;
-                t.ScreenStyle = ScreenStyle;
-                t.ScreenOff = ScreenOff;
-            }
-
-            foreach (var (name, b, pivot, axis, tip) in Moving)
-            {
-                var (mo, mc) = b.BuildStatic(out int mt);
-                var content = new Model3DGroup();
-                content.Children.Add(mo);
-                content.Children.Add(mc);
-                content.Freeze();
-                tris += mt;
-                t.Moving.Add(new MovingTemplate(name, content, pivot, axis, tip));
-            }
-
-            t.Anchors.AddRange(Anchors);
-            t.Triangles = tris;
-            var bounds = Rect3D.Empty;
-            void Union(Rect3D bb)
-            {
-                if (!bb.IsEmpty) bounds.Union(bb);
-            }
-
-            Union(t.Opaque.Bounds);
-            Union(t.Clear.Bounds);
-            if (t.Body != null) Union(t.Body.Bounds);
-            if (t.Lens != null) Union(t.Lens.Bounds);
-            if (t.Screen != null) Union(t.Screen.Bounds);
-            foreach (var m in t.Moving) Union(m.Content.Bounds);
-            t.Bounds = bounds.IsEmpty ? new Rect3D(0, 0, 0, 0.1, 0.1, 0.1) : bounds;
-            t.HeatCentre = HeatCentre ?? new Point3D(t.Bounds.X + t.Bounds.SizeX / 2, t.Bounds.Y + t.Bounds.SizeY / 2, t.Bounds.Z + t.Bounds.SizeZ);
-            return t;
-        }
-    }
-
     internal sealed class MovingTemplate
     {
         public MovingTemplate(string name, Model3DGroup content, Point3D pivot, Vector3D axis, Point3D tip)
@@ -269,7 +47,61 @@ namespace RobotWin.Studio.Models3D
         public readonly List<(string Pad, Point3D Position, Vector3D Direction)> Anchors = new List<(string, Point3D, Vector3D)>();
         public Rect3D Bounds;
         public Point3D HeatCentre;
-        public int Triangles;
+
+        private static readonly ConditionalWeakTable<PartModel, ModelTemplate> Made = new ConditionalWeakTable<PartModel, ModelTemplate>();
+
+        /// <summary>The scene's geometry of a part model, made once.</summary>
+        public static ModelTemplate Of(PartModel model) => Made.GetValue(model, Make);
+
+        /// <summary>Frozen geometry, split into opaque and translucent groups (translucent must be drawn last).</summary>
+        private static (Model3DGroup Opaque, Model3DGroup Clear) Static(IReadOnlyList<PartFace> faces)
+        {
+            var opaque = new Model3DGroup();
+            var clear = new Model3DGroup();
+            foreach (var f in faces)
+            {
+                var model = new GeometryModel3D(f.Mesh.ToGeometry(), f.Material.ToWpf());
+                model.Freeze();
+                (f.Material.Clear ? clear : opaque).Children.Add(model);
+            }
+
+            opaque.Freeze();
+            clear.Freeze();
+            return (opaque, clear);
+        }
+
+        private static ModelTemplate Make(PartModel m)
+        {
+            var (opaque, clear) = Static(m.Faces);
+            Brush body;
+            if (m.BodyPicture != null) body = WpfModels.PictureBrush(m.BodyPicture);
+            else
+            {
+                body = new SolidColorBrush(m.BodyColor.ToWpf());
+                body.Freeze();
+            }
+
+            var t = new ModelTemplate
+            {
+                Opaque = opaque, Clear = clear,
+                Body = m.Body?.ToGeometry(), BodyBrush = body, BodyColor = m.BodyColor.ToWpf(), BodySpec = m.BodySpec,
+                Lens = m.Lens?.ToGeometry(), LensColor = m.LensColor.ToWpf(), LightColor = m.LightColor.ToWpf(), Halo = m.Halo?.ToGeometry(),
+                Screen = m.Screen?.ToGeometry(), ScreenKind = m.ScreenKind, ScreenStyle = m.ScreenStyle, ScreenOff = m.ScreenOff.ToWpf(),
+                Bounds = m.Bounds.ToWpf(), HeatCentre = m.HeatCentre.ToWpf()
+            };
+            foreach (var part in m.Moving)
+            {
+                var (mo, mc) = Static(part.Faces);
+                var content = new Model3DGroup();
+                content.Children.Add(mo);
+                content.Children.Add(mc);
+                content.Freeze();
+                t.Moving.Add(new MovingTemplate(part.Name, content, part.Pivot.ToWpf(), part.Axis.ToWpf(), part.Tip.ToWpf()));
+            }
+
+            t.Anchors.AddRange(m.Anchors.Select(a => (a.Pad, a.Position.ToWpf(), a.Direction.ToWpf())));
+            return t;
+        }
 
         private static Brush Solid(Color c) => new SolidColorBrush(c);
 

@@ -1,4 +1,4 @@
-"""Bakes the bundled part models (Studio/RobotWin.Studio/Models3D/Bundled/*.obj).
+"""Bakes the bundled part models (CoreSim/src/RobotTwin.CoreSim/Models3D/Bundled/*.obj).
 
 Steps, done once by a developer (nothing here runs in the app or the build):
   1. pip install cascadio==0.1.1 trimesh==5.2.0   (both MIT; cascadio wraps Open CASCADE)

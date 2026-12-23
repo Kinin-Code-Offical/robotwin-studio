@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// [objs] Ready-made wheels, casters and propellers, and free-standing light sources
@@ -14,11 +12,11 @@ namespace RobotWin.Studio.Models3D
     /// Wheels: centred on the origin, axle along +Y (the side facing away from the motor).
     /// Propellers: hub bottom on z = 0, spinning about +Z. Ball caster: standing on its ball.
     /// </summary>
-    internal static partial class Gen
+    public static partial class Gen
     {
         // ================================================================== dispatch
 
-        internal static void ReadyPart(PartBuilder b, ReadyPartSpec s, string? colour = null)
+        public static void ReadyPart(PartBuilder b, ReadyPartSpec s, string? colour = null)
         {
             double d = s.Diameter * 1000, w = s.Width * 1000;
             uint hub = ParseRgb(colour ?? s.Color, ParseRgb(s.Color, 0x2A2A2Eu));

@@ -6536,8 +6536,8 @@ asamalar:
     oncelik: P1
     kim: Ana oturum
     durum: kismen
-    tarih: 2026-12-14
-    not: 'İlk dilim: malzeme rengi, deseni, pürüzlülüğü ve metalliği uygulamayla tek tablodan (SurfacePattern), güneş ve yumuşak gölge, gökyüzü ve ortam örtülmesi, yansıma, cam ve su (RealLook, style: real). Dünyanın lambaları (sahne ışıkları ve devrenin LED ve ampulleri, akımları kadar parlak) algılayıcıların huzmeleriyle aydınlatıyor, yanan LED kendi renginde parlıyor; gün ışığı dünyanın ışık düzeyi, oda ışığıyla kısılıyor (RealLookTests: ters kare ve cos³θ %7 içinde, karanlık odada ampulün yanı 2,631 kat, hesap 2,633). Kalan: devre parçalarının 3B modelleri, uyduğu yerde varsayılan olması. Tasarım ve ölçütler: docs/gelistirici/tasarim/olgunluk-0.16.md'
+    tarih: 2026-12-23
+    not: 'İlk dilim: malzeme rengi, deseni, pürüzlülüğü ve metalliği uygulamayla tek tablodan (SurfacePattern), güneş ve yumuşak gölge, gökyüzü ve ortam örtülmesi, yansıma, cam ve su (RealLook, style: real). Dünyanın lambaları (sahne ışıkları ve devrenin LED ve ampulleri, akımları kadar parlak) algılayıcıların huzmeleriyle aydınlatıyor, yanan LED kendi renginde parlıyor; gün ışığı dünyanın ışık düzeyi, oda ışığıyla kısılıyor (RealLookTests: ters kare ve cos³θ %7 içinde, karanlık odada ampulün yanı 2,631 kat, hesap 2,633). Parça modellerinin üreticisi çekirdeğe taşındı (PartModels), uygulama ve başsız koşu aynı modeli kullanıyor. Kalan: modellerin resimde çizilmesi, uyduğu yerde varsayılan olması. Tasarım: docs/gelistirici/tasarim/parca-modelleri.md, ölçütler: docs/gelistirici/tasarim/olgunluk-0.16.md'
   - id: buhar-hava
     baslik: 'Buharı taşıyan hava çözülür'
     ayrinti: 'Görünür buhar veren sıvının çevresindeki hava bir ızgarada çözülür: buhar kapağın altından açık kenara akar, yükselir, havayı içine alarak genişler ve dağılır; ince cam ve kapak sızdırmaz, yoğuşma ve ısı bitişik hücrelerden gider, kütle son basamağına kadar kapanır.'
@@ -6608,9 +6608,9 @@ asamalar:
     alan: API ve Headless
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
-    tarih: 2026-12-18
-    not: 'Tasarım (18 Aralık): köprünün Linux derlemesi, docs/gelistirici/tasarim/step-okuma.md. Yapıldı: köprü kaynağı taşınabilir (Windows ikili arayüzü aynı), OcctBridge Linux''ta libRobotWin.Occt.so''yu dlopen ile açıyor, occt-linux iş akışı x64 ve arm64 için ilk koşuda derleyip yüklendiğini denetledi (Open CASCADE 8.0.2, eksik kitaplık yok); x64 derlemesi third_party/occt/linux-x64 altında (65 MB, tar.gz 24 MB), başsız Linux paketi onu taşıyor, köprü testleri Linux CI işinde onu buluyor. Kalan: testlerin Linux CI sonucunun görülmesi.'
+    durum: bitti
+    tarih: 2026-12-23
+    not: 'Tasarım (18 Aralık): köprünün Linux derlemesi, docs/gelistirici/tasarim/step-okuma.md. Yapıldı: köprü kaynağı taşınabilir (Windows ikili arayüzü aynı), OcctBridge Linux''ta libRobotWin.Occt.so''yu dlopen ile açıyor, occt-linux iş akışı x64 ve arm64 için ilk koşuda derleyip yüklendiğini denetledi (Open CASCADE 8.0.2, eksik kitaplık yok); x64 derlemesi third_party/occt/linux-x64 altında (65 MB, tar.gz 24 MB), başsız Linux paketi onu taşıyor, köprü testleri Linux CI işinde onu buluyor. Linux CI işinde üç köprü testi de geçti (23 Aralık).'
   - id: step-dis
     baslik: 'Diş ve dişli yanağının STEP dosyasında eğri yüzeyle yazılması'
     ayrinti: 'Vida dişi, dişli yanağı ve çekilmiş eğriler STEP dosyasına kendi eğri yüzeyleriyle yazılıyor: sekiz M6 dişli delikli bir levha 16,6 MB yerine 3,6 MB, hacmi formülüyle yüz milyonda 4 içinde.'

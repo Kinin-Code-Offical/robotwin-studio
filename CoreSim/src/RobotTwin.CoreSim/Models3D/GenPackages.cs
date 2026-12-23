@@ -2,15 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
-    internal static partial class Gen
+    public static partial class Gen
     {
         /// <summary>Pads of a single-row footprint ordered along the row, in a frame with the row on +x.</summary>
         private static Frame.Scope RowFrame(PartBuilder b, ModelRequest r, out List<double> xs)

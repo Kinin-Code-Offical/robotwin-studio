@@ -48,7 +48,7 @@ flowchart TB
 Rules of thumb:
 
 - **CoreSim has no UI dependency.** Everything that can be tested headless (solver, firmware, PCB, physics, world compiler, file formats) lives there and is covered by `CoreSim/tests`.
-- **Studio owns rendering and interaction.** WPF 3D (`Viewport3D`) draws the board, assembly, world and modeller views; 3D component models are generated in code (`Models3D/`), not loaded from asset files. A part's collision body is the convex hull of that model (`World/ModelHulls.cs`).
+- **Studio owns rendering and interaction.** WPF 3D (`Viewport3D`) draws the board, assembly, world and modeller views; 3D component models are generated in code by CoreSim (`CoreSim/.../Models3D/`), not loaded from asset files, and turned into WPF geometry by `Models3D/WpfModels.cs`. A part's collision body is the convex hull of that model (`World/ModelHulls.cs`).
 - Older CoreSim folders (`Host/`, `IPC/`, `Runtime/`, `Specs/`, `Contracts/`, `Engine/`, `Infrastructure/`, `Serialization/`) come from the 1.x design; the Studio app does not use them.
 
 ## Documents and the workspace

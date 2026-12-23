@@ -2,22 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// Model generators. All coordinates are footprint millimetres (x right, y down the
     /// board, z up from the board surface); dimensions follow the package datasheets.
     /// </summary>
-    internal static partial class Gen
+    public static partial class Gen
     {
-        private const double Tail = ComponentModels.LeadTail;
+        private const double Tail = PartModels.LeadTail;
         private static readonly Color Marking = Color.FromRgb(0xD6, 0xD6, 0xD2);
         private static readonly Color Silk = Color.FromRgb(0xF4, 0xF4, 0xF0);
 
@@ -112,19 +109,12 @@ namespace RobotWin.Studio.Models3D
         }
 
         // Drawing helpers for PCB textures (millimetre units).
-        private static Brush SilkBrush => Frozen(new SolidColorBrush(Silk));
-        private static Brush Gold => Frozen(new SolidColorBrush(Color.FromRgb(0xD8, 0xB0, 0x5A)));
+        private static SolidColorBrush SilkBrush => new SolidColorBrush(Silk);
+        private static SolidColorBrush Gold => new SolidColorBrush(Color.FromRgb(0xD8, 0xB0, 0x5A));
 
-        private static T Frozen<T>(T f) where T : Freezable
+        private static void SilkText(DrawingContext dc, string text, double x, double y, double size, bool centre = true, double angle = 0, bool bold = false, SolidColorBrush? brush = null)
         {
-            f.Freeze();
-            return f;
-        }
-
-        private static void SilkText(DrawingContext dc, string text, double x, double y, double size, bool centre = true, double angle = 0, bool bold = false, Brush? brush = null)
-        {
-            var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, bold ? FontWeights.Bold : FontWeights.SemiBold, FontStretches.Normal), size, brush ?? SilkBrush, 1.0);
+            var ft = new FormattedText(text, size, brush ?? SilkBrush, bold);
             dc.PushTransform(new TranslateTransform(x, y));
             if (angle != 0) dc.PushTransform(new RotateTransform(angle));
             dc.DrawText(ft, centre ? new Point(-ft.Width / 2, -ft.Height / 2) : new Point(0, -ft.Height / 2));
@@ -141,8 +131,8 @@ namespace RobotWin.Studio.Models3D
 
         private static void MountHole(DrawingContext dc, double x, double y, double d = 3.2)
         {
-            dc.DrawEllipse(Frozen(new SolidColorBrush(Color.FromRgb(0xC9, 0xCC, 0xD1))), null, new Point(x, y), d / 2 + 0.9, d / 2 + 0.9);
-            dc.DrawEllipse(Frozen(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10))), null, new Point(x, y), d / 2, d / 2);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0xC9, 0xCC, 0xD1)), null, new Point(x, y), d / 2 + 0.9, d / 2 + 0.9);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x10)), null, new Point(x, y), d / 2, d / 2);
         }
 
         private static void Trace(DrawingContext dc, uint mask, double width, params Point[] pts)

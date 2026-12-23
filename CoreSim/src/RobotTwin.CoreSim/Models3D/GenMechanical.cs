@@ -2,15 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
-    internal static partial class Gen
+    public static partial class Gen
     {
         // ================================================================== cables
 
@@ -446,7 +443,7 @@ namespace RobotWin.Studio.Models3D
         // ================================================================== batteries
 
         /// <summary>Print for a cell lying along x: u round the can (u = 0.25 faces up), v along the axis; text runs along the axis.</summary>
-        private static BitmapSource CellPrint(uint bg, uint fg, string text, double aspect)
+        private static ModelPicture CellPrint(uint bg, uint fg, string text, double aspect)
         {
             int h = 512, w = Math.Max(64, (int)(h * aspect));
             return Tex.Render(w, h, dc =>
@@ -467,7 +464,7 @@ namespace RobotWin.Studio.Models3D
             });
         }
 
-        private static BitmapSource WrapPrint(uint bg, uint fg, string text, double aspect, uint? band = null, bool mirror = false, double centerU = 0.5, double maxU = 0.4)
+        private static ModelPicture WrapPrint(uint bg, uint fg, string text, double aspect, uint? band = null, bool mirror = false, double centerU = 0.5, double maxU = 0.4)
         {
             int h = 256, w = Math.Max(64, (int)(h * aspect));
             return Tex.Render(w, h, dc =>
@@ -750,7 +747,7 @@ namespace RobotWin.Studio.Models3D
 
         // ================================================================== wheels and propellers
 
-        internal static void Wheel(PartBuilder b, double diameter, double width, string style)
+        public static void Wheel(PartBuilder b, double diameter, double width, string style)
         {
             double R = diameter / 2, ri = R - Math.Max(4.0, diameter * 0.11), w = width;
             using (b.At(Mx.Rx(-90)))
@@ -789,7 +786,7 @@ namespace RobotWin.Studio.Models3D
             }
         }
 
-        internal static void Propeller(PartBuilder b, double diameter, int blades, uint rgb)
+        public static void Propeller(PartBuilder b, double diameter, int blades, uint rgb)
         {
             double R = diameter / 2;
             var mat = Mat.Plastic(rgb, 0.45, 40);

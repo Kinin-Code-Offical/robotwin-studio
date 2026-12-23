@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Models3D;
 using RobotWin.Studio.Models3D;
 
 namespace RobotWin.Studio.World
@@ -43,8 +44,8 @@ namespace RobotWin.Studio.World
                 case RobotTwin.CoreSim.Design.MotionParts.StepperId:
                 {
                     double length = p.TryGetValue("length", out var ls) && double.TryParse(ls, NumberStyles.Float, CultureInfo.InvariantCulture, out double l) && l > 5 ? l : 40;
-                    var body = ComponentModels.Template(new ModelRequest("stepper-body", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperBody(b, length))).Instantiate();
-                    var shaft = ComponentModels.Template(new ModelRequest("stepper-shaft", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperShaft(b, length))).Instantiate();
+                    var body = ComponentModels.Instance(PartModels.Of(new ModelRequest("stepper-body", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperBody(b, length))));
+                    var shaft = ComponentModels.Instance(PartModels.Of(new ModelRequest("stepper-shaft", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperShaft(b, length))));
                     var m = new ObjectModel();
                     m.Body.Children.Add(Scaled(body));
                     var moving = new Model3DGroup();
@@ -93,7 +94,7 @@ namespace RobotWin.Studio.World
                 RobotTwin.CoreSim.Design.MotionParts.Tmc2209Id => 0x1C1D21u,
                 _ => 0x1B6B3Au
             };
-            return ComponentModels.Template(new ModelRequest("stepper-driver", partId, b => Gen.A4988Carrier(b, pcb))).Instantiate();
+            return ComponentModels.Instance(PartModels.Of(new ModelRequest("stepper-driver", partId, b => Gen.A4988Carrier(b, pcb))));
         }
     }
 }

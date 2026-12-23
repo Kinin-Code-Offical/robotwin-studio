@@ -31,7 +31,7 @@ teste girer. Etkileşim grafiği eksiklerinden açık su, dönen mıknatıs ile 
 | 1. Başsız resim | Her çekirdekte çizen ışın kamerası: gölge, ışığın yönü, pozlama, kesit, saydam ve patlatılmış görünüm, kadraj | Malzemenin dokusu, pürüzlülüğü, metalliği, camı ve suyu; yumuşak gölge, ortam örtülmesi, gökyüzü ışığı; GPU | `bas-isik`, `bas-gpu` |
 | 2. Video | Başsız GIF (kare hızı, ağır çekim, olayın çevresi, katmanlar), uygulamada MP4, ara kareler, nesneyi izleyen kamera | Başsız MP4 ve WebM, 24/30/60 kare, aynı anda birkaç kamera, olaya kendiliğinden yakın plan | `video-cikti`, `video-olay` |
 | 3. AI'ın görmesi | Derinlik, yüzey normali, nesne ve sınıf maskesi, malzeme kimliği, görünürlük, hareket, nokta bulutu, sıcaklık ve gerilme; kamera parametreleri ve zaman | Çarpışma geometrisi, kuvvet ve tork okları, kütle merkezi ve atalet eksenleri, eklem ve sınırları, temas noktaları aynı resimde | `ai-katman` |
-| 4. API'den CAD | Çekme, döndürme, loft, sweep, sarmal, boolean, delik, havşa, yuvarlatma, formüllü ölçüler, yerleştirme; kısıtlı eskiz, dişliler, vida dişi, desenler, standart bağlantı elemanları, gerçek yüzeyli STEP | STEP'in Linux'ta okunması, teknik resim ve tolerans | `step-okuma`, `d10-4`, `d10-12` |
+| 4. API'den CAD | Çekme, döndürme, loft, sweep, sarmal, boolean, delik, havşa, yuvarlatma, formüllü ölçüler, yerleştirme; kısıtlı eskiz, dişliler, vida dişi, desenler, standart bağlantı elemanları, gerçek yüzeyli STEP, STEP'in Linux'ta okunması | teknik resim ve tolerans | `d10-4`, `d10-12` |
 | 5. Görsel ve fiziksel geometri | Uygulamada çarpışma şekilleri görünümü, hacim ve en uzak sapma; bağlı parçalar için gömülme denetimi | Aynı ölçüler API'de, her parça için başlangıç gömülmesi ve boşluk denetimi, deliği kapanan parçanın uyarılması | `carpisma-denetim` |
 | 6. Hasar ve kırılma | Eklem, kablo, pervane, kol ve esnek gövdede kopma, akma ve yorulma; parça analizinde çatlak, delaminasyon, sünme | Katı bir parçanın canlı dünyada parçalara ayrılması ve bunun kütleye, devreye, ısıya, aerodinamiğe ve grafiğe yansıması | `canli-kirilma`, `kirilma-sonuclari`, `canli-hasar` |
 | 7. Klasik motor | Yukarıdaki tablo | Sıkışan hafif parça | `dr-sikisma` |
@@ -57,7 +57,7 @@ teste girer. Etkileşim grafiği eksiklerinden açık su, dönen mıknatıs ile 
 ## İlk iki işin tasarımı
 
 **Başsız ışık (`bas-isik`).** Işın kamerası kalır, yanına yansıma ve ışık hesabı gelir: her yüzeyin rengi, pürüzlülüğü, metalliği ve
-saydamlığı uygulamanın malzeme tablosundan (`Materials3D`) okunur; iki kopya tutulmaz, tablo çekirdeğe taşınır. Işık üç kaynaktan:
+saydamlığı uygulamanın malzeme tablosundan (`SurfacePattern`) okunur; iki kopya tutulmaz, tablo çekirdeğe taşınır. Işık üç kaynaktan:
 güneş (açısal çapı kadar yumuşak gölge), gökyüzü (yönü eşit dağılan birkaç ışınla, aynı ışınlar ortam örtülmesini verir) ve
 sahnenin ışıkları. Cam ve su kırılma ve Fresnel ile. Gürültü tohumlu ve pikselin yerine bağlı: aynı dünya, tohum ve kamera aynı
 resmi verir, bir çekirdekte de yirmi dörtte de. Eski düz resim `style: flat` ile kalır, çünkü eğitim verisi ve eski kayıtlar ona

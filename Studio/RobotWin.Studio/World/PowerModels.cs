@@ -1,4 +1,5 @@
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Models3D;
 using RobotWin.Studio.Models3D;
 
 namespace RobotWin.Studio.World
@@ -32,6 +33,6 @@ namespace RobotWin.Studio.World
 
         /// <summary>A module's model in its own frame (mm).</summary>
         public static ComponentInstance Instance(string model) =>
-            ComponentModels.Template(new ModelRequest("regulator-module", model, b => Gen.RegulatorModule(b, model))).Instantiate();
+            ComponentModels.Instance(PartModels.Of(new ModelRequest("regulator-module", model, b => Gen.RegulatorModule(b, model))));
     }
 }

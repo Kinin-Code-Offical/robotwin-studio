@@ -2,15 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
-    internal static partial class Gen
+    public static partial class Gen
     {
         private const double ModZ = 2.5;
 
@@ -235,7 +233,7 @@ namespace RobotWin.Studio.Models3D
                     MountHole(dc, 11.6, yc - 7.6, 3.0);
                     MountHole(dc, 11.6, yc + 7.6, 3.0);
                     SilkText(dc, "GY-521", 12.0, yc, 1.5, true, -90, true);
-                    var pen = Frozen(new Pen(SilkBrush, 0.25));
+                    var pen = new Pen(SilkBrush, 0.25);
                     dc.DrawLine(pen, new Point(6.5, yc + 5.5), new Point(9.5, yc + 5.5));
                     dc.DrawLine(pen, new Point(6.5, yc + 5.5), new Point(6.5, yc + 2.5));
                     SilkText(dc, "X", 10.3, yc + 5.5, 0.9);
@@ -527,7 +525,7 @@ namespace RobotWin.Studio.Models3D
             Pcb(b, -3.0, yc - 11.5, L, yc + 11.5, ModZ, 0x141416u, Keyed("soil", names), dc =>
             {
                 PinLabels(dc, pins, names, 2.8, 0.9);
-                var white = Frozen(new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEA)));
+                var white = new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEA));
                 dc.DrawRectangle(white, null, new Rect(46, yc - 9.5, L - 47, 19));
                 SilkText(dc, "Capacitive Soil Moisture Sensor v1.2", 30, yc + 9.6, 1.1);
                 SilkText(dc, "↑ max depth", 44.0, yc - 8.5, 1.0);

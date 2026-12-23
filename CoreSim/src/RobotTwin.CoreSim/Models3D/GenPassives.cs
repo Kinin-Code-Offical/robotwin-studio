@@ -2,16 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
-    internal static partial class Gen
+    public static partial class Gen
     {
         // ================================================================== axial parts
 
@@ -289,7 +286,7 @@ namespace RobotWin.Studio.Models3D
         /// Print wrapped around an axial body: u runs round the circumference, v along the axis
         /// (v = 0 at the +x end, where the band is). Text runs along the axis.
         /// </summary>
-        private static BitmapSource AxialPrint(uint body, uint band, double band0, double band1, string text, uint textRgb, double aspect)
+        private static ModelPicture AxialPrint(uint body, uint band, double band0, double band1, string text, uint textRgb, double aspect)
         {
             int h = 256, w = Math.Max(64, (int)(h * aspect));
             return Tex.Render(w, h, dc =>
@@ -365,7 +362,7 @@ namespace RobotWin.Studio.Models3D
         }
 
         /// <summary>Sleeve print: u round the can (stripe centred at u = 0.25 = the − side), v from top to bottom.</summary>
-        private static BitmapSource SleevePrint(string text, double aspectHOverW)
+        private static ModelPicture SleevePrint(string text, double aspectHOverW)
         {
             int w = 512, h = Math.Max(64, (int)(w * aspectHOverW));
             return Tex.Render(w, h, dc =>

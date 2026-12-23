@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>Transform stack shared by all meshes of a part under construction.</summary>
-    internal sealed class Frame
+    public sealed class Frame
     {
         private readonly Stack<Matrix3D> _stack = new Stack<Matrix3D>();
 
@@ -43,8 +41,8 @@ namespace RobotWin.Studio.Models3D
         }
     }
 
-    /// <summary>Matrix helpers (WPF row-vector convention: <c>a * b</c> applies a first).</summary>
-    internal static class Mx
+    /// <summary>Matrix helpers (row vectors: <c>a * b</c> applies a first).</summary>
+    public static class Mx
     {
         public static Matrix3D T(double x, double y, double z) => new Matrix3D(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1);
         public static Matrix3D S(double x, double y, double z) => new Matrix3D(x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1);
@@ -52,9 +50,7 @@ namespace RobotWin.Studio.Models3D
 
         public static Matrix3D R(Vector3D axis, double degrees)
         {
-            var m = Matrix3D.Identity;
-            if (Math.Abs(degrees) > 1e-12) m.Rotate(new Quaternion(axis, degrees));
-            return m;
+            return Math.Abs(degrees) > 1e-12 ? Matrix3D.Turn(axis, degrees) : Matrix3D.Identity;
         }
 
         public static Matrix3D Rx(double degrees) => R(new Vector3D(1, 0, 0), degrees);
@@ -83,7 +79,7 @@ namespace RobotWin.Studio.Models3D
     /// <see cref="Frame"/>; triangle winding follows the outward normals even through
     /// mirroring transforms, so models need no back material.
     /// </summary>
-    internal sealed class MeshBuilder
+    public sealed class MeshBuilder
     {
         private readonly Frame _f;
         private readonly List<Point3D> _p = new List<Point3D>();
@@ -95,19 +91,25 @@ namespace RobotWin.Studio.Models3D
 
         public int TriangleCount => _i.Count / 3;
         public bool IsEmpty => _i.Count == 0;
-        internal Frame Frame => _f;
+        public Frame Frame => _f;
 
-        public MeshGeometry3D ToGeometry()
+        public IReadOnlyList<Point3D> Positions => _p;
+        public IReadOnlyList<Vector3D> Normals => _n;
+        public IReadOnlyList<Point> TextureCoordinates => _uv;
+        public IReadOnlyList<int> Indices => _i;
+
+        /// <summary>The box round its points.</summary>
+        public Rect3D Bounds()
         {
-            var m = new MeshGeometry3D
+            if (_p.Count == 0) return Rect3D.Empty;
+            double x0 = double.PositiveInfinity, y0 = x0, z0 = x0, x1 = double.NegativeInfinity, y1 = x1, z1 = x1;
+            foreach (var p in _p)
             {
-                Positions = new Point3DCollection(_p),
-                Normals = new Vector3DCollection(_n),
-                TextureCoordinates = new PointCollection(_uv),
-                TriangleIndices = new Int32Collection(_i)
-            };
-            m.Freeze();
-            return m;
+                x0 = Math.Min(x0, p.X); y0 = Math.Min(y0, p.Y); z0 = Math.Min(z0, p.Z);
+                x1 = Math.Max(x1, p.X); y1 = Math.Max(y1, p.Y); z1 = Math.Max(z1, p.Z);
+            }
+
+            return new Rect3D(x0, y0, z0, x1 - x0, y1 - y0, z1 - z0);
         }
 
         public void Append(MeshBuilder other)

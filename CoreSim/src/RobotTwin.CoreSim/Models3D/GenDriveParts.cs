@@ -1,20 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// [drive] Gears, pulleys, bearings, shafts, lead screws and their fittings from their real geometry (mm): involute
     /// teeth, GT2 grooves, a bearing's rings and shields, a trapezoidal multi-start thread. Frame: the axis along +Z, the
     /// bottom face on z = 0; a pillow block stands on its base with the bore along Y.
     /// </summary>
-    internal static partial class Gen
+    public static partial class Gen
     {
-        internal static void DrivePart(PartBuilder b, DrivePartSpec s, string? colour = null)
+        public static void DrivePart(PartBuilder b, DrivePartSpec s, string? colour = null)
         {
             uint rgb = ParseRgb(colour ?? s.Color, ParseRgb(s.Color, 0xB8BCC2u));
             switch (s.Kind)

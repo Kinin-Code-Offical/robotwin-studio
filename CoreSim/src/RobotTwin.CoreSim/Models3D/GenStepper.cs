@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// [stepper] A NEMA 17 stepper (42.3 mm square, chamfered corners): the black anodised front and rear caps, the
@@ -13,7 +12,7 @@ namespace RobotWin.Studio.Models3D
     /// QFN chip under a finned heat sink, the current-limit trimmer, the sense resistors. Millimetres; the motor stands on
     /// its rear cap with the shaft up, the carrier lies on its pins.
     /// </summary>
-    internal static partial class Gen
+    public static partial class Gen
     {
         /// <summary>The NEMA 17 square with its corners chamfered (mm), counter-clockwise.</summary>
         private static List<Point> NemaOutline(double side = 42.3, double chamfer = 4.8)
@@ -26,7 +25,7 @@ namespace RobotWin.Studio.Models3D
             };
         }
 
-        internal static void StepperBody(PartBuilder b, double length)
+        public static void StepperBody(PartBuilder b, double length)
         {
             double cap = Math.Min(8.5, length * 0.25), stack = length - 2 * cap;
             var anodised = b[Mat.Metal(0x232428u, 0.45, 25)];
@@ -61,7 +60,7 @@ namespace RobotWin.Studio.Models3D
         }
 
         /// <summary>The Ø5 shaft above the boss, with its D flat (from the front cap, mm).</summary>
-        internal static void StepperShaft(PartBuilder b, double length)
+        public static void StepperShaft(PartBuilder b, double length)
         {
             double z0 = length + 2, z1 = length + 24;
             var steel = b[Mat.Metal(0xD4D8DDu, 0.95, 75)];
@@ -72,7 +71,7 @@ namespace RobotWin.Studio.Models3D
         }
 
         /// <summary>The A4988 carrier, 15.2 × 20.3 mm, lying on its header pins (board underside 8.5 mm up).</summary>
-        internal static void A4988Carrier(PartBuilder b, uint pcb = 0x1B6B3Au)
+        public static void A4988Carrier(PartBuilder b, uint pcb = 0x1B6B3Au)
         {
             double z0 = 8.5, t = 1.6, top = z0 + t;
             b[Mat.Plastic(pcb, 0.25, 20)].RoundedBox(0, 0, z0, 15.24, 20.32, t, 0.6);

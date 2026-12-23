@@ -1,11 +1,12 @@
 using System;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
-    internal static partial class Gen
+    public static partial class Gen
     {
         /// <summary>A regulator module's board and its four pads (mm, the board's centre at the origin, pads from IN+ round).</summary>
-        internal static (double Length, double Width, (double X, double Y)[] Pads) RegulatorBoard(string model) => Key(model) switch
+        public static (double Length, double Width, (double X, double Y)[] Pads) RegulatorBoard(string model) => Key(model) switch
         {
             "MP1584" => (22, 17, new[] { (-9.5, 6.0), (-9.5, -6.0), (9.5, 6.0), (9.5, -6.0) }),
             "MT3608" => (37, 17, new[] { (-16.5, 6.0), (-16.5, -6.0), (16.5, 6.0), (16.5, -6.0) }),
@@ -28,7 +29,7 @@ namespace RobotWin.Studio.Models3D
         /// shielded drum, or the XL4015's toroid), the electrolytic or ceramic capacitors, the Schottky diode, the blue
         /// multi-turn trimmer that sets the output, and the power LED.
         /// </summary>
-        internal static void RegulatorModule(PartBuilder b, string model)
+        public static void RegulatorModule(PartBuilder b, string model)
         {
             string key = Key(model);
             var (l, w, pads) = RegulatorBoard(model);

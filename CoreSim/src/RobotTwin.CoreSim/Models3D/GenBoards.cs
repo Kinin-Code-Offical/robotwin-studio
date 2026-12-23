@@ -2,15 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
-    internal static partial class Gen
+    public static partial class Gen
     {
         // ================================================================== Arduino Uno R3
 
@@ -80,8 +78,8 @@ namespace RobotWin.Studio.Models3D
 
         private static void UnoSilk(DrawingContext dc, IReadOnlyList<Pad> pads)
         {
-            var mask = Frozen(new SolidColorBrush(Mat.C(Mix(UnoTeal, 0xFFFFFFu, 0.1))));
-            var pen = Frozen(new Pen(mask, 0.35));
+            var mask = new SolidColorBrush(Mat.C(Mix(UnoTeal, 0xFFFFFFu, 0.1)));
+            var pen = new Pen(mask, 0.35);
             dc.DrawLine(pen, new Point(12, 20), new Point(30, 20));
             dc.DrawLine(pen, new Point(30, 20), new Point(34, 30));
             dc.DrawLine(pen, new Point(20, 30), new Point(20, 42));
@@ -92,7 +90,7 @@ namespace RobotWin.Studio.Models3D
             foreach (var p in pads) PadRing(dc, p.X, p.Y, 0.9, 0.5);
             var silk = SilkBrush;
             // Logo: the infinity sign, ARDUINO and UNO.
-            var logoPen = Frozen(new Pen(silk, 0.7));
+            var logoPen = new Pen(silk, 0.7);
             dc.DrawEllipse(null, logoPen, new Point(36.0, 20.5), 2.6, 2.1);
             dc.DrawEllipse(null, logoPen, new Point(41.0, 20.5), 2.6, 2.1);
             SilkText(dc, "—", 36.0, 20.3, 2.0, true, 0, true);
@@ -212,7 +210,7 @@ namespace RobotWin.Studio.Models3D
                 }
 
                 for (int i = 0; i < 10; i++) dc.DrawEllipse(gold, null, new Point(mx - 5.7 + i * 1.27, my1), 0.45, 0.45);
-                var ant = Frozen(new Pen(gold, 0.5) { LineJoin = PenLineJoin.Miter });
+                var ant = new Pen(gold, 0.5) { LineJoin = PenLineJoin.Miter };
                 var geo = new StreamGeometry();
                 using (var g = geo.Open())
                 {

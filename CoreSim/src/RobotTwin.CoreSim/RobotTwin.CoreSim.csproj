@@ -36,6 +36,8 @@
     <EmbeddedResource Include="..\..\native\esp32hal\**\*.h;..\..\native\esp32hal\**\*.cpp" LogicalName="esp32hal/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- [api-fis] the app's plug places (Sandbox/PinTable) -->
     <EmbeddedResource Include="Sandbox\pin-places.txt" LogicalName="pin-places.txt" />
+    <!-- [model-cekirdek] makers' part models (Models3D/BundledModels.cs) -->
+    <EmbeddedResource Include="Models3D\Bundled\*.obj" LogicalName="models3d/%(Filename)%(Extension)" />
     <!-- [api-dil] the app's English language pack: the catalogues' names in English (CatalogueEnglish.cs) -->
     <EmbeddedResource Include="..\..\..\Studio\RobotWin.Studio\Lang\en.json" LogicalName="lang-en.json" Condition="Exists('..\..\..\Studio\RobotWin.Studio\Lang\en.json')" />
     <!-- [hf-guvenilirlik] the validation page itself (Analysis/ValidationTable.cs) -->

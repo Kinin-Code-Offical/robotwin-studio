@@ -1,19 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Models3D.Shapes;
 
-namespace RobotWin.Studio.Models3D
+namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// [modul-model] The breakout boards that were drawn as a bare pin header (barometers, the high-g accelerometer, HC-05, the
     /// two CAN boards, DRV8833), and the wired things that were a small connector (the depth sensor in its bolt, bench supplies,
     /// a circuit breaker, a residual-current device, a fuse box, a hot wire, an igniter, the fault boxes), at their makers' sizes.
     /// </summary>
-    internal static partial class Gen
+    public static partial class Gen
     {
         // ================================================================== breakout boards on a header
 
@@ -96,7 +94,7 @@ namespace RobotWin.Studio.Models3D
             {
                 SilkText(dc, "HC-05", x0 + 15.4, yc - 5.6, 0.9);
                 // the antenna: a meander of the bare board's end
-                var pen = Frozen(new Pen(Gold, 0.5));
+                var pen = new Pen(Gold, 0.5);
                 double x = x1 - 5.2;
                 for (int i = 0; i < 4; i++, x += 1.2)
                 {

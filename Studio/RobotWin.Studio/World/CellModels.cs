@@ -7,7 +7,9 @@ using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Models3D;
 using RobotWin.Studio.Models3D;
+using Look = RobotTwin.CoreSim.Models3D.Shapes.Material;
 
 namespace RobotWin.Studio.World
 {
@@ -142,13 +144,13 @@ namespace RobotWin.Studio.World
 
         private sealed class Kit
         {
-            private readonly Dictionary<Material, MeshBuilder> _meshes = new Dictionary<Material, MeshBuilder>();
-            private readonly List<Material> _order = new List<Material>();
+            private readonly Dictionary<Look, MeshBuilder> _meshes = new Dictionary<Look, MeshBuilder>();
+            private readonly List<Look> _order = new List<Look>();
             public Frame F { get; } = new Frame();
 
             public MeshBuilder this[uint rgb] => Get(Mat.Plastic(rgb, 0.18, 24));
 
-            public MeshBuilder Get(Material m)
+            public MeshBuilder Get(Look m)
             {
                 if (!_meshes.TryGetValue(m, out var mb))
                 {
@@ -170,7 +172,7 @@ namespace RobotWin.Studio.World
                 {
                     var mb = _meshes[m];
                     if (mb.IsEmpty) continue;
-                    g.Children.Add(new GeometryModel3D(mb.ToGeometry(), m));
+                    g.Children.Add(new GeometryModel3D(mb.ToGeometry(), m.ToWpf()));
                 }
 
                 return new Model3DGroup { Children = { g }, Transform = new MatrixTransform3D(MmToM) };
