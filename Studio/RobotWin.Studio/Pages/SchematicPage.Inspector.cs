@@ -255,7 +255,7 @@ namespace RobotWin.Studio.Pages
                     string name = (boardBox.Text ?? string.Empty).Trim();
                     string? value = name.Length == 0 || name == mainShown || RobotTwin.CoreSim.Design.MultiBoard.IsMain(W.Schematic, name) ? null : name;
                     if (string.Equals(value, part.BoardName, StringComparison.Ordinal)) return;
-                    W.Edit(value == null ? "Ana karta taşındı" : "Karta taşındı: " + value, () => part.BoardName = value);
+                    W.Edit(value == null ? "Ana karta taşındı" : $"Karta taşındı: {Shell.Lang.Name(value)}", () => part.BoardName = value);
                 }
 
                 boardBox.LostFocus += (_, _) => SetBoard();

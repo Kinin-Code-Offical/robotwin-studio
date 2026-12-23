@@ -503,7 +503,7 @@ namespace RobotWin.Studio.Pages
             W.FlushActiveDesign();
             var pkg = W.Project;
             var world = WorldDocument.Empty((string.IsNullOrWhiteSpace(pkg.Schematic.Title) ? "Devre" : pkg.Schematic.Title) + " dünyası");
-            world.AddBoard(world.AddDesign(pkg, W.FilePath), new WorldPose());
+            WorldRobots.PlaceProject(world, pkg, Lib, W.FilePath, new WorldPose());
             _main.NewWorld(world);
         }
 

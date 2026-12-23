@@ -349,7 +349,7 @@ namespace RobotWin.Studio
             Navigate("pcb");
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                var comp = W.Schematic.Board?.Components.FirstOrDefault(c => string.Equals(c.RefDes, refDes, StringComparison.OrdinalIgnoreCase));
+                var comp = _pcb.ShowBoardOf(refDes);
                 if (comp == null)
                 {
                     W.Status = $"{refDes} PCB'de yok (önce PCB sayfasında kartı güncelleyin)";
@@ -592,6 +592,7 @@ namespace RobotWin.Studio
 
             if (fault == "versions-demo") LoadVersionsDemo();   // [versions]
             if (fault == "versions-compare") LoadVersionsDemo(true);   // [d16-9]
+            if (fault == "pcb-boards") _pcb.SnapshotBoardEdits();   // [b48-ikinci-kart]
             if (fault is "pcb-panel" or "pcb-harnesses") _pcb.SnapshotBoards(fault == "pcb-harnesses");   // [cok-kart] the front-panel example
             if (fault == "project-map") ShowProjectMap();   // [l11] the open file's folder as a map
             if (fault == "inspector-tab") _world.SnapshotInspectorTab();   // [k16] Tab out of an edited field

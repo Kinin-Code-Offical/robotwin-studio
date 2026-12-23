@@ -15,7 +15,9 @@ The **PCB** page (Alt+2) turns your circuit into a printed circuit board: you pl
 
 ## Several boards
 
-One schematic can be the circuit of several boards: a main board and a front panel, a sensor board. Select a part in the schematic and pick a board in the inspector's **Board** box, or type a new name; the part moves to that board's layout. When the project has more than one board, the PCB page's toolbar shows a board picker and a **Harnesses** button: each board has its own layout, rules and fabrication files.
+One schematic can be the circuit of several boards: a main board and a front panel, a sensor board. Select a part in the schematic and pick a board in the inspector's **Board** box, or type a new name; the part moves to that board's layout. On the PCB page, right-click the selected parts → **Move to board** does the same; their footprints go to the other board. When the project has more than one board, the PCB page's toolbar shows a board picker: each board has its own layout, rules and fabrication files.
+
+The toolbar's **…** list has **New board**, **Rename board**, **Remove board** and **Harnesses**; the same commands are on the board picker's right-click menu and in the command palette. The parts of a removed board go to the main board. The main board cannot be removed.
 
 The cables between the boards are in the **Harnesses** window. A harness joins a connector on one board to a connector on another; its wires pair the pins in the connectors' pin order (**Reversed**: A's last pin to B's first, as a ribbon cable turned over). Its length is given in millimetres.
 
@@ -30,7 +32,7 @@ A net that changes boards in the schematic must go through connector pins on bot
 | `harness-open-end` (warning) | A wire goes to a pin connected to nothing on the other board |
 | `harness-same-board`, `harness-not-connector` (warning) | Both ends on one board; an end that is not a connector |
 
-The simulation solves every board as one circuit; the harness wires are ideal connections. In the assembly every board is an object of its own, and the harness's wires are cables between the two boards' connectors, of the length and gauge written in the harness. A design placed in the world on its own shows its main board. Example: **Two boards: front panel**.
+The simulation solves every board as one circuit; the harness wires are ideal connections. In the assembly every board is an object of its own, and the harness's wires are cables between the two boards' connectors, of the length and gauge written in the harness. A project of several boards comes into a world with all of them and the harness too, linked to the project when it has a file. Example: **Two boards: front panel**.
 
 ## Board settings
 

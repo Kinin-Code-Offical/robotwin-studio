@@ -11,18 +11,166 @@ namespace RobotWin.Studio.Pages
 {
     /// <summary>
     /// [cok-kart] A project of several boards on the PCB page: a picker of the boards (shown only when there is more than one)
-    /// and the harnesses between them. The page shows one board at a time; its layout is the schematic's main Board or one of
+    /// and the harnesses between them. [b48-ikinci-kart] A board is made, renamed and taken out here, and parts go to another one. The page shows one board at a time; its layout is the schematic's main Board or one of
     /// its ExtraBoards (Design/MultiBoard.cs).
     /// </summary>
     public partial class PcbPage
     {
         private string? _boardName;   // null: the main board
         private ComboBox? _boardPicker;
-        private Button? _harnessButton;
         private bool _pickingBoard;
 
+        /// <summary>What can be done with the boards: in the … list, the picker's right-click menu and the command palette.</summary>
+        private (string Label, Action Do, Func<bool> Can)[] BoardCommands => new (string, Action, Func<bool>)[]
+        {
+            ("Yeni kart…", NewBoard, () => true),
+            ("Kartı yeniden adlandır…", RenameBoard, () => Several),
+            ("Kartı kaldır", RemoveBoard, () => Several && !MultiBoard.IsMain(W.Schematic, _boardName)),
+            ("Demetler…", ShowHarnesses, () => Several),
+        };
+
+        private bool Several => MultiBoard.IsMulti(W.Schematic) || W.Schematic.Harnesses.Count > 0;
+
+        private string BoardLabel(string name) => BoardLabel(W.Schematic, name);
+
+        /// <summary>A board's name as it is read: the project's own word as it was written, or the interface's for a main board nobody named.</summary>
+        internal static string BoardLabel(Schematic s, string name) =>
+            string.IsNullOrWhiteSpace(s.MainBoardName) && MultiBoard.IsMain(s, name) ? Shell.Lang.T(name) : Shell.Lang.Name(name);
+
+        internal void NewBoard()
+        {
+            if (AskBoardName("Yeni kart", string.Empty) is not { } name) return;
+            Edit($"Kart eklendi: {Shell.Lang.Name(name)}", () => W.Schematic.ExtraBoards.Add(new ExtraBoard { Name = name }));
+            ShowBoard(name);
+        }
+
+        internal void RenameBoard()
+        {
+            bool main = MultiBoard.IsMain(W.Schematic, _boardName);
+            string was = Shell.Lang.Unmarked(BoardLabel(main ? MultiBoard.MainName(W.Schematic) : _boardName!));
+            if (AskBoardName("Kartı yeniden adlandır", was) is not { } name || name == was) return;
+            Edit($"Kartın adı: {Shell.Lang.Name(was)} → {Shell.Lang.Name(name)}", () => MultiBoard.Rename(W.Schematic, _boardName, name));
+            if (!main) _boardName = name;
+            RefreshBoardPicker();
+        }
+
+        /// <summary>The board shown goes; its parts are the main board's from then on.</summary>
+        internal void RemoveBoard()
+        {
+            if (MultiBoard.IsMain(W.Schematic, _boardName))
+            {
+                W.Status = "Ana kart kaldırılamaz";
+                return;
+            }
+
+            string gone = _boardName!;
+            Edit($"Kart kaldırıldı: {Shell.Lang.Name(gone)}", () => MultiBoard.Remove(W.Schematic, gone));
+            ShowBoard(null);
+        }
+
+        internal void ShowHarnesses() =>
+            new HarnessWindow(W.Schematic, W.Library, (status, change) => Edit(status, change)) { Owner = Window.GetWindow(this) }.ShowDialog();
+
+        /// <summary>A name no other board has, or null when it was given up.</summary>
+        private string? AskBoardName(string title, string was)
+        {
+            if (Window.GetWindow(this) is not { } owner) return null;
+            string typed = was;
+            while (Shell.Dialog.Prompt(owner, title, "Kartın adı", typed) is { } name)
+            {
+                typed = name.Trim();
+                if (typed.Length == 0) return null;
+                if (string.Equals(typed, was, StringComparison.OrdinalIgnoreCase) || !MultiBoard.Names(W.Schematic).Any(n => string.Equals(n, typed, StringComparison.OrdinalIgnoreCase) || string.Equals(Shell.Lang.Unmarked(BoardLabel(n)), typed, StringComparison.OrdinalIgnoreCase))) return typed;
+                Shell.Dialog.Show(owner, title, Shell.Lang.T($"'{Shell.Lang.Name(typed)}' adlı bir kart zaten var"), "Tamam");
+            }
+
+            return null;
+        }
+
+        /// <summary>The boards the picked parts can go to, for the canvas's right-click menu.</summary>
+        private MenuItem BoardsMenu(IReadOnlyList<BoardComponent> parts)
+        {
+            var refs = parts.Select(c => c.RefDes).ToList();
+            var menu = new MenuItem { Header = "Karta taşı" };
+            string shown = MultiBoard.IsMain(W.Schematic, _boardName) ? MultiBoard.MainName(W.Schematic) : _boardName!;
+            foreach (string name in MultiBoard.Names(W.Schematic).Where(n => !string.Equals(n, shown, StringComparison.OrdinalIgnoreCase)))
+            {
+                var item = new MenuItem { Header = BoardLabel(name) };
+                item.Click += (_, _) => MoveToBoard(refs, name);
+                menu.Items.Add(item);
+            }
+
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            var fresh = new MenuItem { Header = "Yeni kart…" };
+            fresh.Click += (_, _) =>
+            {
+                if (AskBoardName("Yeni kart", string.Empty) is { } name) MoveToBoard(refs, name);
+            };
+            menu.Items.Add(fresh);
+            return menu;
+        }
+
+        /// <summary>Parts leave the board shown for another: their footprints and what was routed to them go from this one in the same undo step.</summary>
+        internal void MoveToBoard(IReadOnlyCollection<string> refs, string name)
+        {
+            var board = Board;
+            string? to = MultiBoard.IsMain(W.Schematic, name) ? null : name.Trim();
+            var names = new HashSet<string>(refs, StringComparer.OrdinalIgnoreCase);
+            Edit(to == null ? "Ana karta taşındı" : $"Karta taşındı: {Shell.Lang.Name(to)}", () =>
+            {
+                foreach (var p in W.Schematic.Parts.Where(p => names.Contains(p.RefDes))) p.BoardName = to;
+                BoardDocument.Synchronize(W.Schematic, W.Library, board);
+            });
+            RefreshBoardPicker();
+        }
+
+        /// <summary>Puts the board a part sits on on the screen; its footprint there, or null when it has none yet.</summary>
+        internal BoardComponent? ShowBoardOf(string refDes)
+        {
+            if (W.Schematic.FindPart(refDes) is { } part && !MultiBoard.IsOn(W.Schematic, part, _boardName)) ShowBoard(MultiBoard.BoardOf(W.Schematic, part));
+            return ShownBoard?.Components.FirstOrDefault(c => string.Equals(c.RefDes, refDes, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>Puts a board on the screen (null: the main one).</summary>
+        private void ShowBoard(string? name)
+        {
+            _boardName = MultiBoard.IsMain(W.Schematic, name) ? null : name;
+            RefreshBoardPicker();
+            ClearDrc();
+            Canvas.Board = Board;
+            BringUpToDate(false);
+            UpdatePanel();
+            Dispatcher.BeginInvoke(new Action(Canvas.Fit), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+
+        private readonly List<(Button Button, Func<bool> Can)> _boardButtons = new List<(Button, Func<bool>)>();
+
+        /// <summary>The boards' commands at the end of the … list.</summary>
+        private void AddBoardCommands(Panel list)
+        {
+            _boardButtons.Clear();
+            list.Children.Add(Shell.PageOverlays.Divider(Orientation.Vertical, stretch: true));
+            foreach (var (label, act, can) in BoardCommands)
+            {
+                var b = new Button { Content = label, Style = (Style)FindResource("Btn.Ghost"), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 2) };
+                b.Click += (_, _) =>
+                {
+                    OverflowPopup.IsOpen = false;
+                    act();
+                };
+                _boardButtons.Add((b, can));
+                list.Children.Add(b);
+            }
+        }
+
+        /// <summary>The boards' commands as they are now: what a project of one board has no use for is not shown.</summary>
+        private void RefreshBoardCommands()
+        {
+            foreach (var (b, can) in _boardButtons) b.Visibility = can() ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         /// <summary>The board shown, as it stands (null when it has no layout yet).</summary>
-        private BoardDocument? ShownBoard => MultiBoard.IsMain(W.Schematic, _boardName)
+        internal BoardDocument? ShownBoard => MultiBoard.IsMain(W.Schematic, _boardName)
             ? W.Schematic.Board
             : W.Schematic.ExtraBoards.FirstOrDefault(b => string.Equals(b.Name, _boardName, StringComparison.OrdinalIgnoreCase))?.Document;
 
@@ -49,20 +197,68 @@ namespace RobotWin.Studio.Pages
             _boardPicker.SelectionChanged += (_, _) =>
             {
                 if (_pickingBoard || (_boardPicker.SelectedItem as ComboBoxItem)?.Tag is not string name) return;
-                _boardName = MultiBoard.IsMain(W.Schematic, name) ? null : name;
-                ClearDrc();
-                Canvas.Board = Board;
-                BringUpToDate(false);
-                UpdatePanel();
-                Dispatcher.BeginInvoke(new Action(Canvas.Fit), System.Windows.Threading.DispatcherPriority.Loaded);
+                ShowBoard(name);
             };
-            _harnessButton = new Button { Content = Shell.Lang.T("Demetler"), Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(8, 2, 8, 2) };
-            _harnessButton.SetResourceReference(StyleProperty, "Btn.Ghost");
-            _harnessButton.Click += (_, _) => new HarnessWindow(W.Schematic, W.Library, (status, change) => Edit(status, change)) { Owner = Window.GetWindow(this) }.ShowDialog();
+            _boardPicker.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, Shell.Lang.T("Kart"));
+            _boardPicker.ContextMenu = new ContextMenu();
+            _boardPicker.ContextMenuOpening += (_, _) =>
+            {
+                _boardPicker.ContextMenu.Items.Clear();
+                foreach (var (label, act, can) in BoardCommands)
+                {
+                    if (!can()) continue;
+                    var item = new MenuItem { Header = label };
+                    item.Click += (_, _) => act();
+                    _boardPicker.ContextMenu.Items.Add(item);
+                }
+            };
+            Canvas.BoardsMenu = BoardsMenu;
+            OverflowPopup.Opened += (_, _) => RefreshBoardCommands();
             int at = Math.Min(3, ToolbarLeft.Children.Count);   // after undo, redo and their divider
-            ToolbarLeft.Children.Insert(at, _harnessButton);
             ToolbarLeft.Children.Insert(at, _boardPicker);
             RefreshBoardPicker();
+        }
+
+        /// <summary>
+        /// [snapshot] --fault pcb-boards, on the front-panel example: a part goes to a new board and what follows is checked: where the
+        /// footprints are, the board renamed and removed, and every step undone. What was found goes beside the picture (.txt).
+        /// </summary>
+        internal void SnapshotBoardEdits()
+        {
+            if (_boardPicker == null) BuildBoardPicker();
+            var log = new System.Text.StringBuilder();
+            int wrong = 0;
+            void Check(string what, bool ok, string found)
+            {
+                if (!ok) wrong++;
+                log.AppendLine((ok ? "OK   " : "FAIL ") + what + ": " + found);
+            }
+
+            string On(string? board) => string.Join(" ", (MultiBoard.Existing(W.Schematic, board)?.Components ?? new List<BoardComponent>()).Select(c => c.RefDes).OrderBy(r => r, StringComparer.Ordinal));
+            string Boards() => string.Join(" | ", MultiBoard.Names(W.Schematic));
+            string main = On(null), names = Boards();
+            var part = Board.Components.First(c => W.Library.Find(W.Schematic.FindPart(c.RefDes)!.PartId)?.Symbol != SymbolKind.Connector);
+            string moved = part.RefDes;
+            Canvas.Select(part);
+            Check("the menu names the other boards", BoardsMenu(new[] { part }).Items.OfType<MenuItem>().Count() == 2, string.Join(", ", BoardsMenu(new[] { part }).Items.OfType<MenuItem>().Select(i => i.Header)));
+
+            MoveToBoard(new[] { moved }, "Arka");
+            Check("it leaves this board", !On(null).Split(' ').Contains(moved), On(null));
+            Check("the routes left have a pad of their net", Board.Tracks.All(t => Board.Pads().Any(p => p.Net == t.Net)), Board.Tracks.Count + " tracks");
+            ShowBoard("Arka");
+            Check("it is on the new one", On("Arka") == moved, On("Arka"));
+            MultiBoard.Rename(W.Schematic, "Arka", "Arka panel");
+            _boardName = "Arka panel";
+            RefreshBoardPicker();
+            Check("the picker has the new name", (_boardPicker!.SelectedItem as ComboBoxItem)?.Tag as string == "Arka panel" && On("Arka panel") == moved, Boards());
+            RemoveBoard();
+            Check("removed, its part is back on the main board", On(null) == main && MultiBoard.IsMain(W.Schematic, _boardName), On(null) + " / " + Boards());
+            for (int i = 0; i < 2; i++) W.Undo();
+            string there = W.Schematic.Parts.First(p => !MultiBoard.IsOn(W.Schematic, p, null)).RefDes;
+            Check("a part looked up opens its board", ShowBoardOf(there) != null && !MultiBoard.IsMain(W.Schematic, _boardName), there + " on " + _boardName);
+            Check("undone", On(null) == main && Boards() == names, On(null) + " / " + Boards());
+            log.AppendLine(wrong == 0 ? "PASS" : wrong + " FAIL");
+            if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), log.ToString());
         }
 
         /// <summary>[snapshot] --fault pcb-panel: the second board shown; pcb-harnesses: the harness window open over the page.</summary>
@@ -85,13 +281,12 @@ namespace RobotWin.Studio.Pages
         /// <summary>The picker's boards as the schematic has them now; hidden for a project of one board.</summary>
         private void RefreshBoardPicker()
         {
-            if (_boardPicker == null || _harnessButton == null) return;
+            if (_boardPicker == null) return;
             var names = MultiBoard.Names(W.Schematic);
-            bool multi = names.Count > 1 || W.Schematic.Harnesses.Count > 0;
-            _boardPicker.Visibility = _harnessButton.Visibility = multi ? Visibility.Visible : Visibility.Collapsed;
+            _boardPicker.Visibility = Several ? Visibility.Visible : Visibility.Collapsed;
             if (_boardName != null && !names.Contains(_boardName, StringComparer.OrdinalIgnoreCase)) _boardName = null;   // its last part moved away
             _pickingBoard = true;
-            var items = names.Select(n => new ComboBoxItem { Content = Shell.Lang.T(n), Tag = n }).ToList();
+            var items = names.Select(n => new ComboBoxItem { Content = BoardLabel(n), Tag = n }).ToList();
             _boardPicker.ItemsSource = items;
             _boardPicker.SelectedItem = items.FirstOrDefault(i => MultiBoard.IsMain(W.Schematic, _boardName) ? MultiBoard.IsMain(W.Schematic, (string)i.Tag) : string.Equals((string)i.Tag, _boardName, StringComparison.OrdinalIgnoreCase));
             _pickingBoard = false;
@@ -119,8 +314,9 @@ namespace RobotWin.Studio.Pages
             ShowInTaskbar = false;
             SetResourceReference(BackgroundProperty, "B.Surface");
             SetResourceReference(ForegroundProperty, "B.Text");
-            var root = new StackPanel { Margin = new Thickness(16) };
-            root.SetResourceReference(Panel.BackgroundProperty, "B.Surface");
+            var root = new StackPanel();
+            var frame = new Border { Padding = new Thickness(16), Child = root };
+            frame.SetResourceReference(Border.BackgroundProperty, "B.Surface");
             root.Children.Add(_rows);
             var add = new Button { Content = Shell.Lang.T("Demet ekle"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(10, 3, 10, 3) };
             add.SetResourceReference(StyleProperty, "Btn.Ghost");
@@ -139,7 +335,7 @@ namespace RobotWin.Studio.Pages
             var close = new Button { Content = Shell.Lang.T("Kapat"), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(14, 4, 14, 4), IsCancel = true };
             close.SetResourceReference(StyleProperty, "Btn.Primary");
             root.Children.Add(close);
-            Content = root;
+            Content = frame;
             Fill();
         }
 
@@ -148,7 +344,7 @@ namespace RobotWin.Studio.Pages
             .Where(p => _library.Find(p.PartId)?.Symbol == SymbolKind.Connector)
             .Select(p => p.RefDes).OrderBy(r => r, Annotator.NaturalComparer).ToList();
 
-        private string Label(string refDes) => _s.FindPart(refDes) is { } p ? $"{refDes}  —  {Shell.Lang.T(MultiBoard.BoardOf(_s, p))}" : refDes;
+        private string Label(string refDes) => _s.FindPart(refDes) is { } p ? $"{refDes}  —  {PcbPage.BoardLabel(_s, MultiBoard.BoardOf(_s, p))}" : refDes;
 
         private void Fill()
         {

@@ -15,7 +15,9 @@
 
 ## Birden çok kart
 
-Bir şema birden çok kartın devresi olabilir: ana kart ve bir ön panel, bir sensör kartı. Şemada bir parçayı seçip denetçinin **Kart** kutusundan bir kart seçin ya da yeni bir ad yazın; parça o kartın düzenine geçer. Proje birden çok kart taşıyınca PCB sayfasının araç çubuğunda kart seçici ve **Demetler** düğmesi çıkar: her kartın kendi düzeni, kuralları ve üretim dosyaları vardır.
+Bir şema birden çok kartın devresi olabilir: ana kart ve bir ön panel, bir sensör kartı. Şemada bir parçayı seçip denetçinin **Kart** kutusundan bir kart seçin ya da yeni bir ad yazın; parça o kartın düzenine geçer. PCB sayfasında parçaları seçip sağ tık → **Karta taşı** da aynı işi yapar; ayak izleri öbür karta geçer. Proje birden çok kart taşıyınca PCB sayfasının araç çubuğunda kart seçici çıkar: her kartın kendi düzeni, kuralları ve üretim dosyaları vardır.
+
+Araç çubuğundaki **…** listesinde **Yeni kart**, **Kartı yeniden adlandır**, **Kartı kaldır** ve **Demetler** bulunur; aynı komutlar kart seçiciye sağ tıklayınca ve komut paletinde de çıkar. Kaldırılan kartın parçaları ana karta geçer. Ana kart kaldırılamaz.
 
 Kartlar arasındaki kablolar **Demetler** penceresindedir. Bir demet bir karttaki konnektörü öbür karttaki konnektöre bağlar; telleri pin pin, konnektörlerin pin sırasıyla eşleşir (**Ters**: A'nın son pini B'nin ilk pinine, ters çevrilmiş bir şerit kablo gibi). Uzunluğu milimetre olarak yazılır.
 
@@ -30,7 +32,7 @@ Kartlar arasındaki kablolar **Demetler** penceresindedir. Bir demet bir karttak
 | `harness-open-end` (uyarı) | Bir tel, öbür kartta hiçbir yere bağlı olmayan bir pine gidiyor |
 | `harness-same-board`, `harness-not-connector` (uyarı) | İki uç aynı kartta; bir uç konnektör değil |
 
-Simülasyon bütün kartları tek devre olarak çözer; demet telleri ideal bağlantıdır. Montaj'da her kart ayrı bir nesnedir; demetin telleri, demette yazan boyda ve kalınlıkta kablolar olarak iki kartın konnektörleri arasına takılır. Dünyaya tek başına konan bir tasarımın ana kartı görünür. Örnek: **İki Kart: Ön Panel**.
+Simülasyon bütün kartları tek devre olarak çözer; demet telleri ideal bağlantıdır. Montaj'da her kart ayrı bir nesnedir; demetin telleri, demette yazan boyda ve kalınlıkta kablolar olarak iki kartın konnektörleri arasına takılır. Birden çok kartlı bir proje dünyaya da bütün kartları ve demetiyle gelir; projesinin dosyası varsa ona bağlı kalır. Örnek: **İki Kart: Ön Panel**.
 
 ## Kart ayarları
 

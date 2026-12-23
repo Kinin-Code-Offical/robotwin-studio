@@ -32,9 +32,11 @@ Yöntem:
 
 Kalan en önemli üç iş:
 
-1. Projenin ikinci kartının Montaj'da ve dünyada seçilmesi (B48). Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B44, B46, B47, B51, B57, B58, B61) düzeltildi.
-2. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
-3. Aynı şeyin tek adı ve biçimi (B55).
+Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B44, B46, B47, B48, B51, B57, B58, B61) düzeltildi.
+
+1. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
+2. Aynı şeyin tek adı ve biçimi (B55).
+3. Küçük kalanlar (B56).
 
 ## 1. 0.8.0 bulgularının durumu
 
@@ -96,7 +98,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı; **düzeltildi** (çizim çözücüsünün büyümesi kaldı) |
 | B46 | Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor | P1 | Doğrulandı; **düzeltildi** |
 | B47 | Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor | P1 | Doğrulandı; **düzeltildi** |
-| B48 | Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor | P2 | Doğrulandı + Kodda |
+| B48 | Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B49 | Parçanın boyu değişince delik ve pah eski yerinde kalıyor | P2 | Doğrulandı; **düzeltildi** |
 | B50 | Küçük düzenleyicilerde sağ tık menüsü ve kopyala yapıştır yok | P2 | Kodda; **düzeltildi** |
 | B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda; **düzeltildi** |
@@ -734,6 +736,8 @@ Bir şema birden çok karta bölünebiliyor (`cok-kart`), ama ikinci kartı yaln
 
 **Bitti ölçütü:** İki Kart örneği Montaj'da iki kart ve aralarında bir demet olarak durur; API'de kart seçilebilir; kart yeniden adlandırılır ve silinir.
 
+**Düzeltildi (23 Aralık).** Her kart Montaj'da kendi nesnesi, demetin telleri aralarındaki kablolar; dünyaya tek başına konan çok kartlı proje de böyle geliyor. API'nin `pcb.*` işlemleri `board` alıyor, `circuit.edit` kartı yeniden adlandırıyor ve kaldırıyor. PCB sayfasında kart eklenir, adlandırılır, kaldırılır ve seçili parçalar başka karta taşınır. Demet, konnektörün adı değişince onu izliyor; yapıştırılan parça kendi kartında kalıyor. Projenin denetimi, alt çubuğun sayıları ve devreden PCB'ye geçiş de artık yalnız ana karta bakmıyor. Test: `ProjectBoardsTests`.
+
 ### B49. Parçanın boyu değişince delik ve pah eski yerinde kalıyor (P2, Doğrulandı)
 
 İşlemler parçanın ortasına göre sabit koordinatla duruyor.
@@ -1103,8 +1107,7 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60), hata iletileri (B64), boş duran paneller (B53), devre kapakları (B54), ölçüyle birlikte giden delik ve pah (B49), küçük düzenleyicilerde menü ve kopyalama (B50), çok temaslı yük (B44) ile ad değişince kopan bağlar (B51). Kalan:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60), hata iletileri (B64), boş duran paneller (B53), devre kapakları (B54), ölçüyle birlikte giden delik ve pah (B49), küçük düzenleyicilerde menü ve kopyalama (B50), çok temaslı yük (B44), ad değişince kopan bağlar (B51) ile projenin ikinci kartı (B48). Kalan:
 
-1. B48: arayüz yarısı (API yarısı bitti).
-2. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-3. B55, B56 ve B18'den kalan görüntüler.
+1. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+2. B55, B56 ve B18'den kalan görüntüler.

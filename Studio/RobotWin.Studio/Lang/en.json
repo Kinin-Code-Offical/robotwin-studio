@@ -3,6 +3,16 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Ön panel": "Front panel",
+  "Kartı yeniden adlandır": "Rename board",
+  "Kartı kaldır": "Remove board",
+  "Kartı yeniden adlandır…": "Rename board…",
+  "Yeni kart…": "New board…",
+  "Demetler…": "Harnesses…",
+  "Kartın adı": "Board name",
+  "Karta taşı": "Move to board",
+  "Ana kart kaldırılamaz": "The main board cannot be removed",
+  "demet kablo harness konnektör": "harness cable connector",
   "Kart bu arada değişti: sonuç uygulanmadı": "The board changed meanwhile: the result was not used",
   "Basamak@ladder": "Rung",
   "{0} blok seçili": "{0} blocks selected",
@@ -13117,6 +13127,10 @@
   "leke z": "spot z"
  },
  "patterns": {
+  "Kartın adı: {…} → {…}": "Board name: {0} → {1}",
+  "Kart kaldırıldı: {…}": "Board removed: {0}",
+  "Kart eklendi: {…}": "Board added: {0}",
+  "'{…}' adlı bir kart zaten var": "There is already a board called '{0}'",
   "HMI: {…} yapıştırıldı": "HMI: {0} pasted",
   "HMI: {…} kopyalandı": "HMI: {0} copied",
   "HMI: {…} hizalandı": "HMI: {0} aligned",

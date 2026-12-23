@@ -113,6 +113,7 @@ namespace RobotWin.Studio.Pages
                 OverflowList.Children.Add(b);
             }
 
+            AddBoardCommands(OverflowList);   // [b48-ikinci-kart]
             View3DToggle.Visibility = level >= 4 ? Visibility.Collapsed : Visibility.Visible;
             if (level >= 4)
             {

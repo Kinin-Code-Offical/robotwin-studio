@@ -47,16 +47,23 @@ namespace RobotWin.Studio.Shell
         public static async Task<List<ProjectIssue>> CheckAsync(ProjectPackage project, PartLibrary library)
         {
             var copy = ProjectCheck.Snapshot(project);
-            var behind = BoardBehind(project, library, "PCB");
+            var behind = BoardsBehind(project, library, "PCB");
             var issues = await Task.Run(() => ProjectCheck.Check(copy, Environment(library)));
-            if (behind != null) issues.Add(behind);
+            issues.AddRange(behind);
             return issues.OrderBy(i => i.Level).ToList();   // errors first (stable: each level as the check ordered it)
         }
 
-        private static ProjectIssue? BoardBehind(ProjectPackage project, PartLibrary library, string subject)
+        /// <summary>[b48-ikinci-kart] The boards behind the schematic; one of several says which it is.</summary>
+        private static List<ProjectIssue> BoardsBehind(ProjectPackage project, PartLibrary library, string subject)
         {
-            var board = project.Schematic.Board;
-            if (board == null) return null;
+            var s = project.Schematic;
+            var names = RobotTwin.CoreSim.Design.MultiBoard.Names(s);
+            return names.Select(n => RobotTwin.CoreSim.Design.MultiBoard.Existing(s, n) is { } board
+                ? BoardBehind(project, library, board, names.Count > 1 ? subject + ": " + n : subject) : null).Where(i => i != null).Select(i => i!).ToList();
+        }
+
+        private static ProjectIssue? BoardBehind(ProjectPackage project, PartLibrary library, RobotTwin.CoreSim.Pcb.BoardDocument board, string subject)
+        {
             try
             {
                 return ProjectCheck.BoardBehind(RobotTwin.CoreSim.Pcb.BoardSync.Preview(project.Schematic, library, board), subject);

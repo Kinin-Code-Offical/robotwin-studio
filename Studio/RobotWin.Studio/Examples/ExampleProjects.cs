@@ -73,8 +73,8 @@ namespace RobotWin.Studio.Examples
             var j1 = b.Add("hdr-1x2", 8, 0);
             var j2 = b.Add("hdr-1x2", 22, 0);
             var led = b.Add("led5-blue", 32, 2, 270);
-            j2.BoardName = led.BoardName = "Ön panel";
-            b.S.MainBoardName = "Ana kart";
+            j2.BoardName = led.BoardName = Shell.Lang.T("Ön panel");
+            b.S.MainBoardName = Shell.Lang.T("Ana kart");
             b.Rail(psu, "+", "5V");
             b.Gnd(psu, "-");
             b.Rail(r, "A", "5V");

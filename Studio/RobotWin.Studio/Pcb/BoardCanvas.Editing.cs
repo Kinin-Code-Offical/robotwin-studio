@@ -1658,6 +1658,9 @@ namespace RobotWin.Studio.Pcb
             return m;
         }
 
+        /// <summary>[b48-ikinci-kart] The project's other boards for these parts to go to; the page fills it.</summary>
+        internal Func<IReadOnlyList<BoardComponent>, MenuItem?>? BoardsMenu { get; set; }
+
         private void ShowContextMenu(double x, double y, UIElement? from = null)
         {
             var board = Board;
@@ -1717,6 +1720,7 @@ namespace RobotWin.Studio.Pcb
                     Add(Item("Döndür", "R", () => RotateSelection()));
                     Add(Item("Alt/üst yüze çevir", "F", FlipSelection));
                     Add(Item("Kilitle / kilidi aç", "L", ToggleLock));
+                    if (BoardsMenu?.Invoke(_sel.OfType<BoardComponent>().ToList()) is { } boards) Add(boards);
                 }
                 else if (_sel.Any(o => o is BoardGraphic or BoardText))
                 {
@@ -1742,6 +1746,7 @@ namespace RobotWin.Studio.Pcb
                         Add(Item("Ters yöne döndür", "Shift+R", () => RotateSelection(true), !Held(c)));
                         Add(Item(c.Side == CopperLayer.Top ? "Alt yüze çevir" : "Üst yüze çevir", "F", FlipSelection, !Held(c)));
                         Add(Item(c.Locked ? "Kilidi aç" : "Kilitle", "L", ToggleLock));
+                        if (BoardsMenu?.Invoke(new[] { c }) is { } others) Add(others);
                         Add(null);
                         Add(Item("Taşı", "M", () => BeginMove(MoveKind.Move, false, SnapX(x), SnapY(y)), !Held(c)));
                         Add(Item("Sürükle (yollarla)", "G", () => BeginMove(MoveKind.Drag, false, SnapX(x), SnapY(y)), !Held(c)));

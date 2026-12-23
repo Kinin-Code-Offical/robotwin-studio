@@ -179,6 +179,50 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(Led(w), 1.5, 3.6);
         }
 
+        /// <summary>[b48-ikinci-kart] A project put into a world by itself shows every board it has, joined by the harness; one board stays one object.</summary>
+        [Fact]
+        public void AProjectOfTwoBoardsComesIntoAWorldWithBoth()
+        {
+            using var s = FrontPanel();
+            var none = new WorldDocument { Title = "None" };
+            Assert.Single(WorldRobots.PlaceProject(none, Package(s), Lib, null, new WorldPose()));   // nothing laid out yet: the circuit as one object
+            Ok(s, "pcb.layout");
+            Ok(s, "pcb.layout", "{\"board\":\"Front panel\"}");
+
+            var w = new WorldDocument { Title = "Bench" };
+            var put = WorldRobots.PlaceProject(w, Package(s), Lib, null, new WorldPose { X = 0.4 });
+            Assert.Equal(new[] { WorldObjectKind.Board, WorldObjectKind.Board }, put.Select(o => o.Kind));
+            Assert.Equal(w.Objects.OrderBy(o => o.Id), put.OrderBy(o => o.Id));
+            Assert.Equal(2, w.Cables.Count);
+            Assert.Empty(WorldRobots.Of(w));                 // no file: nothing to follow
+            Assert.InRange(put.Average(o => o.Pose.X), 0.35, 0.45);
+            Assert.InRange(Led(w), 2.4, 3.6);
+
+            // from a file it follows the project: a third board made since comes with the update
+            string path = Path.Combine(Path.GetTempPath(), "b48-" + Guid.NewGuid().ToString("N") + ".rwproj");
+            try
+            {
+                Ok(s, "circuit.save", "{\"path\":" + JsonValue.Create(path)!.ToJsonString() + "}");
+                var linked = new WorldDocument { Title = "Bench" };
+                WorldRobots.PlaceProject(linked, ProjectPackage.Load(path), Lib, path, new WorldPose());
+                var robot = Assert.Single(WorldRobots.Of(linked));
+                Assert.Equal(RobotLinkState.UpToDate, WorldRobots.StateOf(robot, Lib, out _));
+                Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"hdr-1x2\",\"ref\":\"J3\",\"board\":\"Rear\"}]}");
+                Ok(s, "pcb.layout", "{\"board\":\"Rear\"}");
+                Ok(s, "circuit.save", "{\"path\":" + JsonValue.Create(path)!.ToJsonString() + "}");
+                Assert.Equal(RobotLinkState.SourceChanged, WorldRobots.StateOf(robot, Lib, out var source));
+                WorldRobots.Refresh(linked, robot, source!);
+                Assert.Equal(3, linked.Objects.Count(o => o.Kind == WorldObjectKind.Board));
+
+                Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"remove_board\",\"name\":\"Rear\"},{\"op\":\"remove_board\",\"name\":\"Front panel\"}]}");
+                Assert.Single(WorldRobots.PlaceProject(new WorldDocument(), Package(s), Lib, path, new WorldPose()));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         /// <summary>A battery stands beside the boards: its leads go to the board it belongs to, though its nets are on both.</summary>
         [Fact]
         public void APartOffTheBoardsIsWiredToItsOwn()

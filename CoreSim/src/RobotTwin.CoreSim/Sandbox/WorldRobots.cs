@@ -266,6 +266,24 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [b48-ikinci-kart] A circuit project put into a world. One board (or none laid out yet): one object with the whole circuit on
+        /// it. Several boards: the project's assembly, every board an object with the harness between them (one object showed the main
+        /// board only), linked to the project when it has a file. Returns what was put in, the main board first.
+        /// </summary>
+        public static List<WorldObject> PlaceProject(WorldDocument world, ProjectPackage package, PartLibrary library, string? path, WorldPose at)
+        {
+            var s = package.Schematic;
+            var boards = Design.MultiBoard.Names(s);
+            if (boards.Count < 2 || !boards.Any(n => Design.MultiBoard.Existing(s, n)?.Components.Count > 0))
+                return new List<WorldObject> { world.AddBoard(world.AddDesign(package, path), at) };
+            var source = SourceOf(package, library, path);
+            var robot = Place(world, source.Montaj, path ?? "proje" + RobotWinFormats.ProjectExtension, at, sourceHash: source.Hash);
+            var objects = ObjectsOf(world, robot.Id).OrderBy(o => o.Kind == WorldObjectKind.Board ? 0 : 1).ToList();
+            if (path == null) Unlink(world, robot.Id);   // a project without a file has nothing to follow
+            return objects;
+        }
+
+        /// <summary>
         /// [l6] A robot's source read from its file: a circuit project (its Montaj) or a robot document of its own, a world file
         /// that is a Montaj (it may take boards from several projects; they stay linked to theirs).
         /// </summary>

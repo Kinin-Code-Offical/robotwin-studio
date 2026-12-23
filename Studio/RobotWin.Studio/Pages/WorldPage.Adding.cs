@@ -90,11 +90,7 @@ namespace RobotWin.Studio.Pages
         {
             EnsureWorld();
             WorldObject? added = null;
-            Edit("Kart eklendi", () =>
-            {
-                var d = World!.AddDesign(package, path);
-                added = World.AddBoard(d, NewPose());
-            });
+            Edit("Kart eklendi", () => added = WorldRobots.PlaceProject(World!, package, Lib, path, NewPose()).FirstOrDefault());
             if (added != null)
             {
                 Scene.Select(added.Id);

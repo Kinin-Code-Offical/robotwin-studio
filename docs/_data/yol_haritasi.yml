@@ -7466,7 +7466,9 @@ asamalar:
     ayrinti: 'Çok kartlı projede ikinci kart Montaj''a ayrı parçalar olarak geliyor, API ve karşılaştırma onu görmüyor. Montaj''da iki kart ve demet; API''de kart seçimi; kartı yeniden adlandırma ve silme; yapıştırılan parça kendi kartında kalır.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'Her kart Montaj ve dünyada kendi nesnesi, demet aralarındaki kablolar; kart PCB sayfasında ve API ile eklenir, adlandırılır, kaldırılır, parçalar kartlar arasında taşınır. ProjectBoardsTests'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b49-delik-pah
     baslik: 'Delik ve pah parçanın ölçüsüyle gitsin'

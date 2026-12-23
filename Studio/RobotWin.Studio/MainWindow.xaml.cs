@@ -421,7 +421,7 @@ namespace RobotWin.Studio
                     W.Activate(doc);
                     W.FlushActiveDesign();
                     var world = WorldDocument.Empty(doc.BaseTitle + " dünyası");
-                    world.AddBoard(world.AddDesign(doc.Package, doc.FilePath), new WorldPose());
+                    WorldRobots.PlaceProject(world, doc.Package, W.Library, doc.FilePath, new WorldPose());
                     NewWorld(world);
                 }));
             }
@@ -567,7 +567,7 @@ namespace RobotWin.Studio
             }
 
             var s = W.Schematic;
-            if (_current == "pcb" && s.Board is { } board)
+            if (_current == "pcb" && _pcb.ShownBoard is { } board)   // [b48-ikinci-kart] the board on the screen
             {
                 StatsText.Text = Count(board.Components.Count, "1 parça", "{0} parça") + " · " + Count(board.Tracks.Count, "1 yol", "{0} yol") + " · " + Count(board.Vias.Count, "1 via", "{0} via");
                 return;
