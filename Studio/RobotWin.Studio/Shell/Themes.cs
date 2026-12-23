@@ -75,6 +75,9 @@ namespace RobotWin.Studio.Shell
             ("tema", "Temanın rengi", Color.FromRgb(0x6E, 0x9B, 0xFF)),
         };
 
+        /// <summary>What boxes, rows and accent text stand on (before <see cref="Current"/>, which is built from it).</summary>
+        private static readonly string[] Panels = { "Canvas", "Base", "Surface", "Raised", "Overlay" };
+
         /// <summary>The theme in use (after <see cref="Apply()"/>).</summary>
         public static ThemePalette Current { get; private set; } = Build("koyu");
 
@@ -203,6 +206,10 @@ namespace RobotWin.Studio.Shell
             colors["PrimaryHover"] = entry.Light ? Mix(text, colors["Raised"], 0.18) : Color.FromRgb(0xFF, 0xFF, 0xFF);
             colors["PrimaryPressed"] = Mix(text, colors["Raised"], 0.3);
             colors["OnPrimary"] = entry.Light ? colors["Overlay"] : colors["Base"];
+            // [b62-kutu-karsitligi] the edge of what is typed in or picked from (text boxes, combo boxes): 3:1 on every panel (WCAG 1.4.11).
+            // The lines between panels and round cards stay the hairlines they were.
+            colors["Field"] = Against(colors["BorderStrong"], colors, text, ContrastAudit.Minimum);
+            colors["FieldHover"] = Mix(colors["Field"], text, 0.35);
             var tile = entry.Light ? Hsl(hue, 0.62, 0.48) : Hsl(hue, 0.7, 0.68);
             return new ThemePalette(entry.Id, entry.Name, entry.Light, colors) { Tint = entry.Id is "koyu" or "siyah" or "karsitlik" or "acik" ? Accents[0].Color : tile };
         }
@@ -215,6 +222,35 @@ namespace RobotWin.Studio.Shell
             if (!theme.Light) return a;
             // On a light background a bright accent loses its contrast: the same hue, darker.
             return Mix(a, Color.FromRgb(0, 0, 0), 0.22);
+        }
+
+        /// <summary>
+        /// [b62-kutu-karsitligi] The accent where it is text, an icon or a thin line: the same hue, 4.5:1 on every panel and on a selected
+        /// row. On the light themes the accent as a fill reads 1.9–3.9:1 as small text.
+        /// </summary>
+        public static Color AccentText(ThemePalette theme, Color accent)
+        {
+            double tint = SelectionAlpha / 255.0;
+            var under = new Dictionary<string, Color>();
+            foreach (var s in Panels)
+            {
+                under[s] = theme[s];
+                under[s + "+"] = Mix(theme[s], accent, tint);
+            }
+
+            return Against(accent, under, theme.Light ? Color.FromRgb(0, 0, 0) : Color.FromRgb(0xFF, 0xFF, 0xFF), ContrastAudit.Normal);
+        }
+
+        /// <summary>How strong a selected row's tint is: its line tells it, and a stronger tint takes muted text under 4.5:1 on the light themes.</summary>
+        private const byte SelectionAlpha = 0x33;
+
+        /// <summary>A colour moved toward another until it stands at least <paramref name="ratio"/> against every panel in <paramref name="under"/>.</summary>
+        private static Color Against(Color c, Dictionary<string, Color> under, Color toward, double ratio)
+        {
+            var from = c;
+            for (int i = 1; i <= 50 && Panels.Any(s => ContrastAudit.Ratio(c, under[s]) < ratio || under.TryGetValue(s + "+", out var t) && ContrastAudit.Ratio(c, t) < ratio); i++)
+                c = Mix(from, toward, i * 0.02);
+            return c;
         }
 
         /// <summary>
@@ -242,7 +278,8 @@ namespace RobotWin.Studio.Shell
             var a = AccentFor(palette, accent);
             colors["Accent"] = a;
             colors["AccentSoft"] = Color.FromArgb(palette.Light ? (byte)0x2A : (byte)0x1F, a.R, a.G, a.B);
-            colors["Selection"] = Color.FromArgb(palette.Light ? (byte)0x40 : (byte)0x33, a.R, a.G, a.B);   // [tokens]
+            colors["Selection"] = Color.FromArgb(SelectionAlpha, a.R, a.G, a.B);   // [tokens]
+            colors["AccentText"] = AccentText(palette, a);
             colors["Focus"] = a;
             colors["Info"] = a;
             var canvas = colors["Canvas"];

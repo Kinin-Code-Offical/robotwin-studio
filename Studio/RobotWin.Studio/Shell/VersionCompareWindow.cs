@@ -96,7 +96,16 @@ namespace RobotWin.Studio.Shell
             DockPanel.SetDock(summaryBox, Dock.Top);
             root.Children.Add(summaryBox);
 
-            // the text side by side
+            var (columns, list) = SideBySide(rows, oldLabel, newLabel);
+            DockPanel.SetDock(columns, Dock.Top);
+            root.Children.Add(columns);
+            root.Children.Add(list);
+            Content = root;
+        }
+
+        /// <summary>Two texts in two columns: the heads (what is on the left, what on the right) and the rows.</summary>
+        internal static (FrameworkElement Heads, FrameworkElement Rows) SideBySide(List<DiffRow> rows, string oldLabel, string newLabel)
+        {
             var columns = new Grid { Margin = new Thickness(0, 0, 0, 4) };
             columns.ColumnDefinitions.Add(new ColumnDefinition());
             columns.ColumnDefinitions.Add(new ColumnDefinition());
@@ -105,8 +114,6 @@ namespace RobotWin.Studio.Shell
             Grid.SetColumn(right, 1);
             columns.Children.Add(left);
             columns.Children.Add(right);
-            DockPanel.SetDock(columns, Dock.Top);
-            root.Children.Add(columns);
             var list = new ListBox { BorderThickness = new Thickness(1), HorizontalContentAlignment = HorizontalAlignment.Stretch };
             list.SetResourceReference(BorderBrushProperty, "B.Border");
             VirtualizingPanel.SetIsVirtualizing(list, true);
@@ -116,8 +123,7 @@ namespace RobotWin.Studio.Shell
             list.ItemContainerStyle = tight;
             ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
             foreach (var r in rows) list.Items.Add(Row(r));
-            root.Children.Add(list);
-            Content = root;
+            return (columns, list);
         }
 
         private static FrameworkElement Row(DiffRow r)

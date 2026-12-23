@@ -48,8 +48,6 @@ namespace RobotWin.Studio
         /// <summary>[boards] Opens a board of the active world in the circuit / code pages (Pages/WorldPage.xaml.cs).</summary>
         public void OpenWorldBoard(RobotTwin.CoreSim.Sandbox.WorldObject board) => _world.OpenBoard(board);
 
-        private void OnLogoClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => Navigate("home");
-
         /// <summary>[ui-sablon-kadraj] The open world framed as it opens, and what of it is cut or blocked.</summary>
         internal List<string> WorldFramingProblems()
         {
@@ -424,7 +422,15 @@ namespace RobotWin.Studio
                         return;
                     }
                 }
+
+                if (!_code.ConfirmUnsaved())   // [b61-kod-dosyasi] code files on disk
+                {
+                    e.Cancel = true;
+                    return;
+                }
             }
+
+            _code.DropDrafts();
 
             W.Simulation.Stop();
             _world.StopSimulation();

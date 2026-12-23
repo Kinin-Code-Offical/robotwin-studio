@@ -134,7 +134,7 @@ Bütün biçimler, `manifest.json` (biçim, sürüm, uygulama, başlık, yazar, 
 
 | Uzantı | İçindekiler (ZIP'in içinde) |
 | --- | --- |
-| `.rwproj` (v2) | `schematic.json`, `pcb/board.json`, `mechanics/assembly.json`, `firmware/index.json`, `firmware/<RefDes>/sketch.ino` + `.hex`, `library/parts.json`, `settings.json`, `preview.png`. v1 projeler (tek JSON dosyası) hâlâ açılır. |
+| `.rwproj` (v2) | `schematic.json`, `pcb/board.json`, `mechanics/assembly.json`, `firmware/index.json`, `firmware/<RefDes>/sketch.ino` + `.hex`, `library/parts.json`, `library/footprints.json`, `settings.json`, `preview.png`. v1 projeler (tek JSON dosyası) hâlâ açılır. |
 | `.rwworld` | `world.json`, `designs/index.json`, `designs/<id>.rwproj` (gömülü kartlar), `preview.png` |
 | `.rwpart` | `part.json`: temel simülasyon modeli, parametreler, isteğe bağlı ayak izi, modül alt devresi ve 3B model |
 | `.rwlib` | `parts/<id>.json` |

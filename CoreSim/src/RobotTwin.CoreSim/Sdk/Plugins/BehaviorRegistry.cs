@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Sdk
         public string DefaultText { get; set; } = string.Empty;
         public double Min { get; set; } = double.NegativeInfinity;
         public double Max { get; set; } = double.PositiveInfinity;
+        public ParameterMeaning Means { get; set; }
     }
 
     /// <summary>A usable type from a plugin, a script or the built-ins.</summary>
@@ -218,7 +219,7 @@ namespace RobotTwin.CoreSim.Sdk
                 list.Add(new SdkParameterInfo
                 {
                     Name = p.Name, Label = string.IsNullOrEmpty(pa.Label) ? p.Name : pa.Label, Unit = pa.Unit, Description = pa.Description,
-                    ValueType = TypeName(p.PropertyType), DefaultText = def, Min = pa.Min, Max = pa.Max
+                    ValueType = TypeName(p.PropertyType), DefaultText = def, Min = pa.Min, Max = pa.Max, Means = pa.Means
                 });
             }
 

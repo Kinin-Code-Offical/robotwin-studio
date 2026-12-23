@@ -891,18 +891,18 @@ namespace RobotWin.Studio.World
                 SliceBegins();
             }
 
+            if (_run!.Faults.Count != _faultsSeen)
+            {
+                _faultsSeen = _run.Faults.Count;
+                if (AppSettings.Current.PauseOnFailure)   // something failed and the run pauses at it: the UI says it and pauses
+                {
+                    if (SimThread.OnSimThread) _stopOnThread = true;
+                    return true;
+                }
+            }
+
             if (SimThread.OnSimThread)
             {
-                if (_run!.Faults.Count != _faultsSeen)
-                {
-                    _faultsSeen = _run.Faults.Count;
-                    if (AppSettings.Current.PauseOnFailure)   // something failed and the run pauses at it: the UI says it and pauses
-                    {
-                        _stopOnThread = true;
-                        return true;
-                    }
-                }
-
                 if (SimThread.UiWaiting || HoldForCamera()) return true;   // [d15-2]
             }
             else if (CameraDue()) return true;   // [d15-2] the frame is drawn after this one, at its own simulated time

@@ -38,6 +38,14 @@ namespace RobotWin.Studio.Pages
         private void OnExport(object sender, RoutedEventArgs e)
         {
             var board = Board;
+            if (board.WithoutFootprint() is { Count: > 0 } bare)
+            {
+                // [b57-ayak-izi-projede]
+                Dialog.Show(Owner!, "Ayak izi bulunamadı", string.Join("\n", bare.Take(12).Select(c => c.RefDes + ": " + c.FootprintId)) + (bare.Count > 12 ? "\n…" : string.Empty), "Tamam");
+                Canvas.SetSelection(bare);
+                return;
+            }
+
             var unrouted = DesignRuleChecker.UnroutedNets(board);
             if (unrouted.Count > 0)
             {

@@ -33,10 +33,10 @@
                                   WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Proje gezgini (Ctrl+B)">
                         <t:Icon Data="{StaticResource I.Sidebar}" Size="16"/>
                     </ToggleButton>
-                    <StackPanel x:Name="LogoHost" Orientation="Horizontal" Background="Transparent" Cursor="Hand" ToolTip="Başlangıç (Ctrl+0)" MinHeight="30"
-                                WindowChrome.IsHitTestVisibleInChrome="True" MouseLeftButtonUp="OnLogoClick">
+                    <shell:ActivatableStack x:Name="LogoHost" Orientation="Horizontal" Background="Transparent" Cursor="Hand" AutomationProperties.Name="Başlangıç" ToolTip="Başlangıç (Ctrl+0)" MinHeight="30"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
                         <Path x:Name="LogoImage" Width="20" Height="20" Margin="3,0,3,0" VerticalAlignment="Center" Stretch="Uniform" Fill="{DynamicResource B.Text}"/>
-                    </StackPanel>
+                    </shell:ActivatableStack>
                     <Border x:Name="MenuHost" Margin="10,0,0,0" VerticalAlignment="Center"/>
                     <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0,8,0"/>
                     <StackPanel x:Name="QuickFile" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
@@ -65,20 +65,20 @@
                     <ItemsControl x:Name="Tabs" AutomationProperties.Name="Sekmeler">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal"/>
+                                <StackPanel Orientation="Horizontal" shell:ArrowGroup.On="True"/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border x:Name="TabBorder" Height="30" Margin="2,0" CornerRadius="6" Padding="10,0,4,0" Background="Transparent" Cursor="Hand"
-                                        MouseLeftButtonUp="OnTabClick" MouseUp="OnTabMiddle" MouseRightButtonUp="OnTabMenu" ToolTip="{Binding TabToolTip}">
+                                <shell:ActivatableBorder x:Name="TabBorder" AutomationProperties.Name="{Binding TabTitle}" Loaded="OnTabLoaded" Height="30" Margin="2,0" CornerRadius="6" Padding="10,0,4,0" Background="Transparent" Cursor="Hand"
+                                        MouseUp="OnTabMiddle" MouseRightButtonUp="OnTabMenu" ToolTip="{Binding TabToolTip}">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <t:Icon x:Name="TabIcon" Data="{StaticResource I.Schematic}" Size="13" Foreground="{DynamicResource B.TextMuted}" Margin="0,0,8,0"/>
                                         <TextBlock x:Name="TabText" Text="{Binding TabTitle}" MaxWidth="190" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource B.TextSecondary}" FontSize="{StaticResource T.Body}"/>
                                         <!-- a pinned tab: its pin (click to unpin) instead of the close button -->
                                         <Button x:Name="TabPin" Style="{StaticResource Btn.Icon}" Width="20" Height="20" Margin="6,0,0,0" Click="OnTabUnpin" ToolTip="Sabitlemeyi kaldır" Visibility="Collapsed">
-                                            <t:Icon Data="{StaticResource I.Pin}" Size="11" Foreground="{DynamicResource B.Accent}"/>
+                                            <t:Icon Data="{StaticResource I.Pin}" Size="11" Foreground="{DynamicResource B.AccentText}"/>
                                         </Button>
                                         <!-- unsaved: a dot where the close button is (the close button again under the pointer) -->
                                         <Button x:Name="TabClose" Style="{StaticResource Btn.Icon}" Width="20" Height="20" Margin="6,0,0,0" Click="OnTabClose" ToolTip="Kapat (Ctrl+W)">
@@ -88,12 +88,12 @@
                                             </Grid>
                                         </Button>
                                     </StackPanel>
-                                </Border>
+                                </shell:ActivatableBorder>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsActive}" Value="True">
                                         <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource B.Raised}"/>
                                         <Setter TargetName="TabText" Property="Foreground" Value="{DynamicResource B.Text}"/>
-                                        <Setter TargetName="TabIcon" Property="Foreground" Value="{DynamicResource B.Accent}"/>
+                                        <Setter TargetName="TabIcon" Property="Foreground" Value="{DynamicResource B.AccentText}"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Kind}" Value="World">
                                         <Setter TargetName="TabIcon" Property="Data" Value="{StaticResource I.World}"/>

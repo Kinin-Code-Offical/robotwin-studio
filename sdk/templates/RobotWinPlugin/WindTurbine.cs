@@ -14,7 +14,7 @@ public sealed class WindTurbine : WorldBehavior
     [Parameter("C_P en büyük", Min = 0, Max = 0.593, Description = "Betz sınırı 16/27 ≈ 0.593")] public double CpMax { get; set; } = 0.42;
     [Parameter("En iyi λ", Min = 0.5)] public double LambdaOpt { get; set; } = 6.5;
     [Parameter("Jeneratör katsayısı", Unit = "N·m·s/rad", Min = 0)] public double GeneratorK { get; set; } = 2e-4;
-    [Parameter("Mafsal kimliği (boş = ilk menteşe)")] public string Joint { get; set; } = "";
+    [Parameter("Mafsal kimliği (boş = ilk menteşe)", Means = ParameterMeaning.Joint)] public string Joint { get; set; } = "";
 
     private ISimJoint? _hinge;
 

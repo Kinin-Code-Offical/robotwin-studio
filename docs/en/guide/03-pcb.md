@@ -73,7 +73,7 @@ Drag a drawn track with **G**; its connected ends follow.
 
 ### Automatic
 
-**Route** draws every connection automatically: it searches all layers, keeps the net classes' widths and clearances, and drops vias to inner planes when needed.
+**Route** draws every connection automatically: it searches all layers, keeps the net classes' widths and clearances, and drops vias to inner planes when needed. It tries a few times and leaves the best attempt; the status bar counts the attempt and the connections routed, and **Stop** takes the best so far.
 
 ![Board settings: a 12-layer stack](../../images/en/pcb-stackup.png)
 
@@ -230,7 +230,7 @@ If you took the board to KiCad with **Export to KiCad** and placed or routed it 
 
 ## Footprints and modules
 
-- **Footprint:** the footprint editor. Draw SMD and THT pads, silkscreen, courtyard and fabrication layers and save to your user library.
+- **Footprint:** the footprint editor. Draw SMD and THT pads, silkscreen, courtyard and fabrication layers and save to your user library. A footprint you put on a board is saved with the project too, so the project gives the same board on another computer. A part whose footprint can't be found stands on the board in a dashed frame; no fabrication files are written until it has another one.
 - **Assign footprints** (command palette, Ctrl+K): every part on the board with its value, kind and footprint in one table; when a pin of the part has no pad in its footprint the row turns red and names the pins left without one. **Change…** picks another footprint.
 - **Make module**: saves this board to the library as one part. It is added to other circuits as a single part, and its inside is still fully simulated.
 

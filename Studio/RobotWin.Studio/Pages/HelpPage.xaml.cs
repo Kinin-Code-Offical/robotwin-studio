@@ -241,7 +241,7 @@ namespace RobotWin.Studio.Pages
                 {
                     Style = (Style)FindResource("Badge"),
                     Background = (Brush)FindResource("B.AccentSoft"),
-                    Child = new TextBlock { Text = badge, FontSize = 12, Foreground = (Brush)FindResource("B.Accent") },
+                    Child = new TextBlock { Text = badge, FontSize = 12, Foreground = (Brush)FindResource("B.AccentText") },
                     Margin = new Thickness(6, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center
                 };
@@ -296,7 +296,7 @@ namespace RobotWin.Studio.Pages
         }
 
         private void OnSearchFocus(object sender, KeyboardFocusChangedEventArgs e) =>
-            SearchFrame.BorderBrush = (Brush)FindResource(SearchBox.IsKeyboardFocusWithin ? "B.TextMuted" : "B.Border");
+            SearchFrame.BorderBrush = (Brush)FindResource(SearchBox.IsKeyboardFocusWithin ? "B.AccentText" : "B.Field");
 
         private void OnClearSearch(object sender, RoutedEventArgs e)
         {
@@ -636,7 +636,7 @@ namespace RobotWin.Studio.Pages
                     Background = (Brush)FindResource("B.AccentSoft"),
                     Margin = new Thickness(0, 0, 10, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock { Text = "Yeni", FontSize = 12, Foreground = (Brush)FindResource("B.Accent") }
+                    Child = new TextBlock { Text = "Yeni", FontSize = 12, Foreground = (Brush)FindResource("B.AccentText") }
                 };
                 title.Children.Add(badge);
             }

@@ -29,8 +29,7 @@ namespace RobotWin.Studio.Pages
             {
                 var l = layer;
                 bool active = l == Canvas.ActiveLayer, hidden = Canvas.HiddenLayers.Contains(l);
-                var row = new Grid { Height = 22, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 1), ToolTip = PcbLayers.DisplayName(l) };
-                row.SetResourceReference(Panel.BackgroundProperty, active ? "B.Pressed" : "B.Transparent");
+                var row = new ActivatableGrid { Chosen = active, Height = 22, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 1), ToolTip = PcbLayers.DisplayName(l) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
@@ -40,30 +39,31 @@ namespace RobotWin.Studio.Pages
                 Lang.SetKeep(name, true);
                 Grid.SetColumn(name, 1);
                 row.Children.Add(name);
-                var eye = new Border { Background = Brushes.Transparent, Width = 20, Height = 20, ToolTip = Lang.T(hidden ? "Göster" : "Gizle"), Child = new Theme.Icon { Data = (Geometry)FindResource(hidden ? "I.EyeOff" : "I.Eye"), Size = 12 } };
+                var eye = new ActivatableBorder { Background = Brushes.Transparent, Width = 20, Height = 20, ToolTip = Lang.T(hidden ? "Göster" : "Gizle"), Child = new Theme.Icon { Data = (Geometry)FindResource(hidden ? "I.EyeOff" : "I.Eye"), Size = 12 } };
                 ((Theme.Icon)eye.Child).SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextMuted");
                 System.Windows.Automation.AutomationProperties.SetName(eye, PcbLayers.DisplayName(l) + " · " + Lang.T(hidden ? "Göster" : "Gizle"));
-                eye.MouseLeftButtonUp += (_, e) =>
+                eye.Activate = () =>
                 {
                     if (Canvas.HiddenLayers.Contains(l)) Canvas.HiddenLayers.Remove(l);
                     else if (l != Canvas.ActiveLayer) Canvas.HiddenLayers.Add(l);
                     else W.Status = Lang.T("Etkin katman gizlenmez");
                     Canvas.InvalidateVisual();
                     UpdateLayersPanel();
-                    e.Handled = true;
                 };
                 Grid.SetColumn(eye, 2);
                 row.Children.Add(eye);
-                row.MouseLeftButtonUp += (_, e) =>
+                row.Describe(PcbLayers.DisplayName(l));
+                row.Activate = () =>
                 {
-                    if (e.Handled) return;
                     Canvas.HiddenLayers.Remove(l);   // the active layer is always shown
                     Canvas.ActiveLayer = l;
                     UpdateLayersPanel();
                 };
+                SelectedRow.Paint(row, active);
                 LayerBarRows.Children.Add(row);
             }
 
+            ArrowGroup.Attach(LayerBarRows);
             LayerBar.Visibility = View3D.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         }
 

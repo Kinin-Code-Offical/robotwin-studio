@@ -21,6 +21,9 @@
     <!-- Lines -->
     <Color x:Key="C.Border">#242428</Color>
     <Color x:Key="C.BorderStrong">#323237</Color>
+    <!-- [b62-kutu-karsitligi] the edge of a text or combo box, 3:1 on every panel (Shell/Themes.cs works it out per theme) -->
+    <Color x:Key="C.Field">#6C6C70</Color>
+    <Color x:Key="C.FieldHover">#99999C</Color>
 
     <!-- Text -->
     <Color x:Key="C.Text">#EDEDEF</Color>
@@ -31,6 +34,8 @@
     <!-- The one accent -->
     <Color x:Key="C.Accent">#6E9BFF</Color>
     <Color x:Key="C.AccentSoft">#1F6E9BFF</Color>
+    <!-- the accent as text, an icon or a thin line: readable on every panel -->
+    <Color x:Key="C.AccentText">#6E9BFF</Color>
 
     <!-- Semantic (text only) -->
     <!-- [tokens] selection, focus and info follow the accent in every theme (Shell/Themes.cs) -->
@@ -50,11 +55,14 @@
     <SolidColorBrush x:Key="B.Pressed" Color="{StaticResource C.Pressed}"/>
     <SolidColorBrush x:Key="B.Border" Color="{StaticResource C.Border}"/>
     <SolidColorBrush x:Key="B.BorderStrong" Color="{StaticResource C.BorderStrong}"/>
+    <SolidColorBrush x:Key="B.Field" Color="{StaticResource C.Field}"/>
+    <SolidColorBrush x:Key="B.FieldHover" Color="{StaticResource C.FieldHover}"/>
     <SolidColorBrush x:Key="B.Text" Color="{StaticResource C.Text}"/>
     <SolidColorBrush x:Key="B.TextSecondary" Color="{StaticResource C.TextSecondary}"/>
     <SolidColorBrush x:Key="B.TextMuted" Color="{StaticResource C.TextMuted}"/>
     <SolidColorBrush x:Key="B.TextDisabled" Color="{StaticResource C.TextDisabled}"/>
     <SolidColorBrush x:Key="B.Accent" Color="{StaticResource C.Accent}"/>
+    <SolidColorBrush x:Key="B.AccentText" Color="{StaticResource C.AccentText}"/>
     <SolidColorBrush x:Key="B.AccentSoft" Color="{StaticResource C.AccentSoft}"/>
     <SolidColorBrush x:Key="B.Selection" Color="{StaticResource C.Selection}"/>
     <SolidColorBrush x:Key="B.Focus" Color="{StaticResource C.Focus}"/>

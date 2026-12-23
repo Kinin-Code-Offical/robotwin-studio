@@ -199,6 +199,7 @@ namespace RobotWin.Studio.Pages
         private void OnKeys(object sender, KeyEventArgs e)
         {
             if (Keyboard.FocusedElement is TextBox) return;
+            if (Shell.Pressing.Owns(e)) return;   // [b63-klavye] a button or a row the keyboard went to keeps Enter, Space, Tab and the arrows
             if (_pie?.IsOpen == true)
             {
                 if (!e.IsRepeat) _pie.Press(e.Key == Key.System ? e.SystemKey : e.Key);

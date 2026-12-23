@@ -323,6 +323,9 @@ namespace RobotWin.Studio.Shell
         public string ProjectFolder { get; set; } =
             Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin");
 
+        /// <summary>[b61-kod-dosyasi] A code file on disk is written a moment after typing stops, not only on Ctrl+S.</summary>
+        public bool SaveCodeWhileTyping { get; set; }
+
         /// <summary>[code] Folders opened on the code page from elsewhere on disk ("Klasör aç…").</summary>
         public List<string> CodeFolders { get; set; } = new List<string>();
 

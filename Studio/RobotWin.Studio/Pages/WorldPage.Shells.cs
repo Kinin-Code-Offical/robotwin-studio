@@ -167,10 +167,8 @@ namespace RobotWin.Studio.Pages
             {
                 var colour = i.Kind is "yükseklik" or "ezilme" or "duvar" ? "B.Danger" : "B.Warning";
                 var line = StatusLine("● " + i.Message, colour);
-                line.Cursor = System.Windows.Input.Cursors.Hand;
-                line.ToolTip = null;
                 var id = i.ObjectId;
-                line.MouseLeftButtonUp += (_, _) =>
+                line.Activate = () =>
                 {
                     if (world.Cables.Any(c => c.Id == id)) Scene.SelectCable(id);
                     else Scene.Select(id);
@@ -204,9 +202,9 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>A status line in one of the theme's state colours (<paramref name="brushKey"/>: B.Success, B.Warning, B.Danger), following a theme change.</summary>
-        private static TextBlock StatusLine(string text, string brushKey)
+        private static Shell.ActivatableText StatusLine(string text, string brushKey)
         {
-            var line = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = Shell.TypeScale.Body, Margin = new Thickness(0, 1, 0, 3) };
+            var line = new Shell.ActivatableText { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = Shell.TypeScale.Body, Margin = new Thickness(0, 1, 0, 3) };
             line.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
             return line;
         }

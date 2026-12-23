@@ -9,8 +9,8 @@ namespace RobotTwin.CoreSim.Sdk.Builtins
     [Behavior("Sabit kuvvet", Description = "Her adımda sabit bir kuvvet ve tork uygular (dünya veya gövde ekseninde).")]
     public sealed class ConstantForce : WorldBehavior
     {
-        [Parameter("Kuvvet", Unit = "N")] public Vec3 Force { get; set; } = new Vec3(0, 0, 0.1);
-        [Parameter("Tork", Unit = "N·m")] public Vec3 Torque { get; set; }
+        [Parameter("Kuvvet", Unit = "N", Means = ParameterMeaning.Direction)] public Vec3 Force { get; set; } = new Vec3(0, 0, 0.1);
+        [Parameter("Tork", Unit = "N·m", Means = ParameterMeaning.Direction)] public Vec3 Torque { get; set; }
         [Parameter("Gövde ekseninde", Description = "Açıkken kuvvet nesneyle birlikte döner.")] public bool Local { get; set; }
         [Parameter("Uygulama noktası (gövde)", Unit = "m")] public Vec3 Point { get; set; }
 
@@ -37,8 +37,8 @@ namespace RobotTwin.CoreSim.Sdk.Builtins
         [Parameter("Yay sabiti k", Unit = "N/m", Min = 0)] public double K { get; set; } = 20;
         [Parameter("Sönüm c", Unit = "N·s/m", Min = 0)] public double C { get; set; } = 0.5;
         [Parameter("Serbest boy L0", Unit = "m", Min = 0)] public double RestLength { get; set; }
-        [Parameter("Diğer nesne", Description = "Boşsa sabit noktaya bağlanır.")] public string Other { get; set; } = string.Empty;
-        [Parameter("Sabit nokta", Unit = "m")] public Vec3 Anchor { get; set; }
+        [Parameter("Diğer nesne", Means = ParameterMeaning.Part, Description = "Boşsa sabit noktaya bağlanır.")] public string Other { get; set; } = string.Empty;
+        [Parameter("Sabit nokta", Unit = "m", Means = ParameterMeaning.Point)] public Vec3 Anchor { get; set; }
         [Parameter("Başlangıç konumunu sabit nokta al")] public bool AnchorAtStart { get; set; } = true;
 
         private ISimBody? _other;
@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Sdk.Builtins
     [Behavior("Manyetik çekim", Description = "İki nesne arasında mıknatıs benzeri çekme/itme: F = F₁·(1 cm / r)ⁿ (dipol–dipol için n = 4), eşit ve zıt.")]
     public sealed class MagneticAttraction : WorldBehavior
     {
-        [Parameter("Hedef nesne")] public string Target { get; set; } = string.Empty;
+        [Parameter("Hedef nesne", Means = ParameterMeaning.Part)] public string Target { get; set; } = string.Empty;
         [Parameter("1 cm'deki kuvvet", Unit = "N", Description = "Pozitif çeker, negatif iter.")] public double Strength { get; set; } = 2.0;
         [Parameter("Üs n", Min = 0, Max = 8)] public double Exponent { get; set; } = 4;
         [Parameter("En küçük mesafe", Unit = "m", Min = 1e-4)] public double MinDistance { get; set; } = 0.004;
@@ -106,7 +106,7 @@ namespace RobotTwin.CoreSim.Sdk.Builtins
         [Parameter("Rotor çapı", Unit = "m", Min = 0.01)] public double Diameter { get; set; } = 0.3;
         [Parameter("En büyük güç katsayısı C_Pmax", Min = 0, Max = 0.593)] public double CpMax { get; set; } = 0.4;
         [Parameter("En iyi uç hız oranı λ*", Min = 0.5)] public double OptimalTipSpeedRatio { get; set; } = 6;
-        [Parameter("Mafsal")] public string Joint { get; set; } = string.Empty;
+        [Parameter("Mafsal", Means = ParameterMeaning.Joint)] public string Joint { get; set; } = string.Empty;
         [Parameter("Dönüş yönü (+1 / −1)")] public double Direction { get; set; } = 1;
 
         private ISimJoint? _joint;

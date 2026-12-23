@@ -42,6 +42,9 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>The board is behind its schematic: the PCB page brings it up to date.</summary>
         OpenPcb,
 
+        /// <summary>A footprint this computer lacks: another one chosen on the PCB page, or its file brought in.</summary>
+        Footprint,
+
         /// <summary>A Montaj behind the projects it follows: bringing it up to date (opening a project's Montaj does).</summary>
         SyncMontaj
     }
@@ -162,6 +165,7 @@ namespace RobotTwin.CoreSim.Design
         {
             var copy = new ProjectPackage();
             copy.Schematic.Title = project.Schematic.Title;
+            if (project.Schematic.Board != null) copy.Schematic.Board = new Pcb.BoardDocument();   // only that it has one
             foreach (var p in project.Schematic.Parts)
                 copy.Schematic.Parts.Add(new SchematicPart { RefDes = p.RefDes, PartId = p.PartId, PresetId = p.PresetId, Parameters = new Dictionary<string, string>(p.Parameters, StringComparer.OrdinalIgnoreCase) });
             foreach (var f in project.Firmware) copy.Firmware.Add(Copy(f));
@@ -243,16 +247,15 @@ namespace RobotTwin.CoreSim.Design
                     continue;
                 }
 
-                // [ayak-izi] simulated all the same, but on the board it has no pad and no hole
-                string footprint = def.ResolveFootprint(part.Parameters);
-                if (!string.IsNullOrWhiteSpace(footprint) && Pcb.FootprintLibrary.Get(footprint) == null)
+                string footprint = def.ResolveFootprint(sch.ResolveParameters(env.Library, part));
+                if (string.IsNullOrWhiteSpace(footprint) || Pcb.FootprintLibrary.Get(footprint) != null) continue;
+                issues.Add(new ProjectIssue
                 {
-                    issues.Add(new ProjectIssue
-                    {
-                        Level = IssueLevel.Warning, Area = PartsArea, Subject = P(part.RefDes),
-                        Text = $"'{footprint}' ayak izi bu bilgisayarda yok (proje de içermiyor): parça kartta pedsiz ve deliksiz kalır. Ayak izini kütüphaneye ekleyin ya da parçaya başka bir ayak izi seçin."
-                    });
-                }
+                    // [b57-ayak-izi-projede] a project with no board yet can still be drawn and run
+                    Level = sch.Board != null ? IssueLevel.Error : IssueLevel.Note,
+                    Area = PartsArea, Subject = P(part.RefDes), Fix = IssueFix.Footprint, Argument = footprint,
+                    Text = $"'{footprint}' ayak izi bu bilgisayarda yok (proje de içermiyor): parçanın pedleri ve delikleri kartta da üretim dosyalarında da çıkmaz."
+                });
             }
 
             foreach (var fw in project.Firmware)

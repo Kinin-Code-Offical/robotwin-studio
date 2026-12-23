@@ -244,6 +244,7 @@ namespace RobotWin.Studio.Modeling
         {
             if (Mode == EditorMode.Edit && (change & ModelChange.Geometry) != 0) _editTouched = true;   // [d10-6]
             if (Mode == EditorMode.Edit) FlushEditMesh();
+            if (Doc.FollowFaces() is { Count: > 0 } lost) status = string.Join(" ", lost.Select(x => Shell.Lang.T(x.Turkish)));   // [analiz-yuzey] what the change took a surface from
             if (_pending != null)
             {
                 _undo.Add(_pending);
@@ -533,6 +534,7 @@ namespace RobotWin.Studio.Modeling
                 o.Invalidate();
             }
 
+            if (Doc.FollowFaces() is { Count: > 0 } lost) status = string.Join(" ", lost.Select(x => Shell.Lang.T(x.Turkish)));   // [analiz-yuzey]
             EditMesh = o.LocalMesh().Clone();
             SelVerts.Clear();
             SelFaces.Clear();

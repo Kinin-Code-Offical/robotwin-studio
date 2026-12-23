@@ -526,16 +526,7 @@ namespace RobotWin.Studio.Shell
         private void RestoreDesign(OpenDocument doc)
         {
             Simulation.Stop();
-            foreach (var part in doc.Package.Parts)
-            {
-                try
-                {
-                    if (Library.Find(part.Id) == null) part.Register(Library);
-                }
-                catch (InvalidDataException)
-                {
-                }
-            }
+            doc.Package.RegisterParts(Library);
 
             _design = doc;
             Project = doc.Package;
@@ -812,16 +803,7 @@ namespace RobotWin.Studio.Shell
         public void LoadPackage(ProjectPackage package, string? path)
         {
             package.Schematic.EnsureProjectId();   // [assembly]
-            foreach (var part in package.Parts)
-            {
-                try
-                {
-                    part.Register(Library);
-                }
-                catch (InvalidDataException)
-                {
-                }
-            }
+            package.RegisterParts(Library, models: true);
 
             var doc = NewDesignTab();
             doc.Package = package;

@@ -83,7 +83,7 @@ public sealed class SpringToPoint : WorldBehavior
 {
     [Parameter("Yay sabiti", Unit = "N/m")] public double K { get; set; } = 20;    // editable in the inspector
     [Parameter("Sönüm", Unit = "N·s/m")] public double C { get; set; } = 0.5;
-    [Parameter("Hedef", Unit = "m")] public Vec3 Target { get; set; }
+    [Parameter("Hedef", Unit = "m", Means = ParameterMeaning.Point)] public Vec3 Target { get; set; }   // carried along with a copy
 
     public override void OnStep(IBehaviorContext ctx, double dt)                 // every 1 ms, before the solver
     {
@@ -105,7 +105,7 @@ using RobotTwin.CoreSim.Sdk;
 [Behavior("PWM itici")]
 public sealed class PwmThruster : WorldBehavior
 {
-    [Parameter("Kart nesnesi")] public string Board { get; set; } = "O1";
+    [Parameter("Kart nesnesi", Means = ParameterMeaning.Part)] public string Board { get; set; } = "O1";
     [Parameter("En büyük itki", Unit = "N")] public double MaxThrust { get; set; } = 2.0;
 
     public override void OnStep(IBehaviorContext ctx, double dt)
@@ -117,6 +117,19 @@ public sealed class PwmThruster : WorldBehavior
     }
 }
 ```
+
+### What a setting names
+
+`Means` says what of the world a setting names. When the part is copied, or an assembly is put into a world, the setting names the copy's own part, and its point or direction goes along.
+
+| `Means` | Type | In the inspector | In a copy |
+| --- | --- | --- | --- |
+| `Part` | `string` (an id or a name) | a list of the parts | the copy's own part |
+| `Joint` | `string` (an id) | a list of the joints | the copy's own joint |
+| `Point` | `Vec3`, a place in the world | x, y, z | moves and turns with the copy |
+| `Direction` | `Vec3`, a force or a direction in the world's axes | x, y, z | turns with the assembly; not when a setting called `Local` is on |
+
+In a type with no `Means` at all, a text setting whose value is the id or the name of a copied part is renewed.
 
 ### Rules for scripts
 

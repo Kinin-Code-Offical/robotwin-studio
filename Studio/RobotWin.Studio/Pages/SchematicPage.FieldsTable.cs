@@ -65,13 +65,12 @@ namespace RobotWin.Studio.Pages
                     grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                     var parts = refs.Select(r => W.Schematic.FindPart(r)).Where(p => p != null).Select(p => p!).ToList();
                     var def = W.Library.Find(line.PartId);
-                    var link = new TextBlock
+                    var link = new ActivatableText
                     {
-                        Text = string.Join(", ", refs), Style = S("Text.Body"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
-                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 8, 2), Cursor = Cursors.Hand,
+                        Activate = () => Canvas.SelectItems(parts.Cast<object>()), Text = string.Join(", ", refs), Style = S("Text.Body"), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 8, 2),
                         ToolTip = Lang.T("Şemada seç")
                     };
-                    link.MouseLeftButtonUp += (_, _) => Canvas.SelectItems(parts.Cast<object>());
                     Cell(0, link);
                     Cell(1, new TextBlock { Text = line.Name, Style = S("Text.Body"), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 8, 2) });
                     if (def != null && !string.IsNullOrEmpty(def.ValueKey))

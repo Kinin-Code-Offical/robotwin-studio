@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Serialization;
 using RobotTwin.CoreSim.Mechanics;
@@ -56,6 +57,37 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A function of its vector: its direction changes.</summary>
         [JsonIgnore]
         public bool Turning => XOf != null || YOf != null || ZOf != null;
+
+        /// <summary>
+        /// [b41-montaj-eksiksiz] Turns its vector with what it is put on (an assembly placed turned in a world); the functions of
+        /// its parts are mixed as the numbers are.
+        /// </summary>
+        public void Turn(Quat q)
+        {
+            Vec3 a = q.Rotate(Vec3.UnitX), b = q.Rotate(Vec3.UnitY), c = q.Rotate(Vec3.UnitZ);
+            if (Turning)
+            {
+                string[] of = { Of(XOf, X), Of(YOf, Y), Of(ZOf, Z) };
+                (XOf, YOf, ZOf) = (Mix(a.X, b.X, c.X), Mix(a.Y, b.Y, c.Y), Mix(a.Z, b.Z, c.Z));
+
+                string Mix(double x, double y, double z)
+                {
+                    var sum = new List<string>();
+                    foreach (var (share, part) in new[] { (x, of[0]), (y, of[1]), (z, of[2]) })
+                    {
+                        if (Math.Abs(share) < 1e-12 || part == "0") continue;
+                        sum.Add(share == 1 ? "(" + part + ")" : "(" + share.ToString("R", CultureInfo.InvariantCulture) + ")*(" + part + ")");
+                    }
+
+                    return sum.Count == 0 ? "0" : string.Join(" + ", sum);
+                }
+            }
+
+            var v = q.Rotate(new Vec3(X, Y, Z));
+            (X, Y, Z) = (v.X, v.Y, v.Z);
+
+            static string Of(string? function, double number) => function ?? number.ToString("R", CultureInfo.InvariantCulture);
+        }
 
         /// <summary>The kinds that can follow functions: a blow has its own shape, what is given at once has no time.</summary>
         public static bool CanFollow(TimedLoadKind kind) => kind is not (TimedLoadKind.Impulse or TimedLoadKind.Twist);

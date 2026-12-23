@@ -338,6 +338,19 @@ namespace RobotWin.Studio.Pages
                     control = NumberField(label, d, v => SdkEdit(status, () => values[p.Name] = v.ToString("R", Inv)),
                         double.IsInfinity(p.Min) ? double.MinValue : p.Min, double.IsInfinity(p.Max) ? double.MaxValue : p.Max, p.ValueType == "int" ? "0" : "0.#####");
                     break;
+                case "string" when p.Means is ParameterMeaning.Part or ParameterMeaning.Joint && World is { } world:
+                {
+                    // [b40-davranis-izlesin] by id, shown by name; a name written in an older file finds its part
+                    var items = new List<(string Text, string Value)> { ("—", string.Empty) };
+                    if (p.Means == ParameterMeaning.Part) items.AddRange(world.Objects.Select(x => (x.Name, x.Id)));
+                    else items.AddRange(world.Joints.Select(j => (string.IsNullOrEmpty(j.Name) ? j.Id + "  " + world.Find(j.ObjectA)?.Name : j.Name!, j.Id)));
+                    string at = items.Any(x => string.Equals(x.Value, current.Trim(), StringComparison.OrdinalIgnoreCase)) ? current.Trim()
+                        : items.FirstOrDefault(x => string.Equals(x.Text, current.Trim(), StringComparison.OrdinalIgnoreCase)).Value ?? current;
+                    if (items.All(x => !string.Equals(x.Value, at, StringComparison.OrdinalIgnoreCase))) items.Add((current, current));   // no longer in the world
+                    control = SdkCombo(label, items.ToArray(), at, v => SdkEdit(status, () => values[p.Name] = v));
+                    break;
+                }
+
                 default:
                     var box = new TextBox { Text = current, ToolTip = p.ValueType == "vector" ? "x, y, z" : p.Description };
                     box.LostFocus += (_, _) =>

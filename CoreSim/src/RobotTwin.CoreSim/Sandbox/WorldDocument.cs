@@ -1067,36 +1067,56 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        /// <summary>Removes an object together with its cables and joints.</summary>
-        public void Remove(WorldObject o)
+        /// <summary>[b40-davranis-izlesin] Gives an object another name; what names it by its name goes on doing so.</summary>
+        public void Rename(WorldObject o, string name)
         {
-            Objects.Remove(o);
-            Cables.RemoveAll(c => c.A.ObjectId == o.Id || c.B.ObjectId == o.Id);
-            Joints.RemoveAll(j => j.ObjectA == o.Id || j.ObjectB == o.Id);
+            string was = o.Name;
+            WorldBelongings.Renamed(this, o, was, name);
+            o.Name = name;
+        }
+
+        /// <summary>Removes an object together with its cables and joints.</summary>
+        public void Remove(WorldObject o) => Remove(new[] { o });
+
+        /// <summary>Removes objects together with their cables and joints, what is put on them and what points at them.</summary>
+        public void Remove(IReadOnlyCollection<WorldObject> objects)
+        {
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var o in objects) names[o.Id] = o.Name;
+            TakeOut(objects);
+            WorldBelongings.Renumber(this, new Dictionary<string, string>(), names.ContainsKey, id => names.TryGetValue(id, out var name) ? name : null);
+        }
+
+        /// <summary>The objects out with their cables, joints, mates and ropes; what else names them is left for the caller.</summary>
+        internal void TakeOut(IReadOnlyCollection<WorldObject> objects)
+        {
+            var gone = new HashSet<string>(objects.Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
+            var these = new HashSet<WorldObject>(objects);
+            Objects.RemoveAll(these.Contains);
+            bool Gone(string? id) => id != null && gone.Contains(id);
+            Cables.RemoveAll(c => Gone(c.A.ObjectId) || Gone(c.B.ObjectId));
+            Joints.RemoveAll(j => Gone(j.ObjectA) || Gone(j.ObjectB));
             PruneCouplings();
             if (Ropes != null)
             {
                 // [dr-ip-makara] a rope tied to it goes; one round it is laid without it
-                Ropes.RemoveAll(r => r.A.ObjectId == o.Id || r.B.ObjectId == o.Id);
-                foreach (var r in Ropes) r.Wraps.RemoveAll(w => w.ObjectId == o.Id);
+                Ropes.RemoveAll(r => Gone(r.A.ObjectId) || Gone(r.B.ObjectId));
+                foreach (var r in Ropes) r.Wraps.RemoveAll(w => Gone(w.ObjectId));
                 if (Ropes.Count == 0) Ropes = null;
             }
             if (Loads != null)
             {
-                Loads.RemoveAll(l => l.Target == o.Id || l.OfJoint && Joints.All(j => j.Id != l.Target));   // [yuk-cizelgesi] [yuk-eklem]
+                var joints = new HashSet<string>(Joints.Select(j => j.Id), StringComparer.OrdinalIgnoreCase);
+                Loads.RemoveAll(l => l.OfJoint && !joints.Contains(l.Target));   // [yuk-cizelgesi] [yuk-eklem]
                 if (Loads.Count == 0) Loads = null;
             }
 
             WorldMates.Prune(this);
-            if (Explode != null)
-            {
-                // [explode] a removed part leaves its steps; a step with nothing left goes
-                foreach (var step in Explode) step.Objects.RemoveAll(id => id == o.Id);
-                Explode.RemoveAll(step => step.Objects.Count == 0);
-                if (Explode.Count == 0) Explode = null;
-            }
-
-            if (o.DesignId != null && Objects.All(x => x.DesignId != o.DesignId)) Designs.RemoveAll(d => d.Id == o.DesignId);
+            var designs = new HashSet<string>(objects.Select(o => o.DesignId).OfType<string>());
+            if (designs.Count == 0) return;
+            foreach (var o in Objects)
+                if (o.DesignId != null) designs.Remove(o.DesignId);
+            Designs.RemoveAll(d => designs.Contains(d.Id));
         }
 
         // ------------------------------------------------------------------ file format
@@ -1170,6 +1190,7 @@ namespace RobotTwin.CoreSim.Sandbox
             world.Preview = RobotWinFormats.ReadBytes(zip, "preview.png");
             world.Created = manifest.Created;
             if (RobotWinFormats.ReadBytes(zip, "terrain.bin") is { } terrain) world.Terrain = TerrainMap.FromBytes(terrain); // [terrain]
+            WorldBelongings.DropOrphans(world);
             return world;
         }
 

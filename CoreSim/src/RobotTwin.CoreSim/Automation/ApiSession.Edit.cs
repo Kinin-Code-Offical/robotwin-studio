@@ -885,7 +885,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (name.Trim().Length == 0) throw ApiException.BadParam("name", "must not be empty");
                 if (doc.Objects.Any(x => x != o && string.Equals(x.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))) throw ApiException.BadParam("name", "'" + name.Trim() + "' is taken");
-                o.Name = name.Trim();
+                doc.Rename(o, name.Trim());   // [b40-davranis-izlesin] what names it by its name follows
             }
 
             if (J.Get(op, "fixed") is { }) o.IsStatic = J.Bool(op, "fixed", false);

@@ -17,7 +17,7 @@
 # dis: dış listedeki madde numarası.
 # baglanti: isteğe bağlı başka bir bağlantı (tam adres ya da sitenin içinden bir yol).
 
-guncelleme: 2026-12-22
+guncelleme: 2026-12-23
 asamalar:
 - id: s080
   surum: 0.8.0
@@ -7093,11 +7093,11 @@ asamalar:
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
   - id: b3-dort-cekirdek
     baslik: '4 çekirdekteki hız gerilemesi'
-    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %35–38, fabrika hücresi %30–36 yavaş (main c4e2366c). İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
+    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %36 yavaş; fabrika hücresinde fark kapandı (main ed4246f4). İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
     alan: Performans
     oncelik: P1
     durum: kismen
-    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Performans artık sabit bir referansa göre izleniyor (tools/perf/reference.json: her şablonun sürüm bilgisayarındaki en iyi düzeyi, yalnız gerekçesiyle yükselir) ve on dokuz sürümün hepsi grafikte (PERFORMANS.md). Referansın en çok üstünde kalan SCARA hücresinde birbirine yaslanan parçaların temas çözümü adımın üçte birinden çoğuydu; şimdi %28 daha hızlı koşuyor, sonuçları yuvarlamaya kadar aynı. Kalan: 0.12''nin eklemelerini profille ölçmek.'
+    not: '22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Performans artık sabit bir referansa göre izleniyor (tools/perf/reference.json: her şablonun sürüm bilgisayarındaki en iyi düzeyi, yalnız gerekçesiyle yükselir) ve on dokuz sürümün hepsi grafikte (PERFORMANS.md). Referansın en çok üstünde kalan SCARA hücresinde birbirine yaslanan parçaların temas çözümü adımın üçte birinden çoğuydu; şimdi %28 daha hızlı koşuyor, sonuçları yuvarlamaya kadar aynı. 23 Aralık''ta güncel araba şablonuyla yeniden ölçüldü (ed4246f4): fabrika hücresinde fark kapandı (4,72 ve 4,59), arabada 4 çekirdekte %36 yavaş, tek çekirdekte fark yok. Önceki araba sayıları tekerleği mil ekseninden kaçık eski bir dosyayla alınmıştı. Kalan: arabada zincir yanıtının her alt adımda baştan kurulması.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b4-uzun-ad
     baslik: 'Uzun bir ad API''yi kilitlemesin'
@@ -7215,7 +7215,7 @@ asamalar:
     alan: Belgeler
     oncelik: P2
     tarih: 2026-12-22
-    kanit: 'Bütün görüntüler iki dilde bugünkü arayüzle; doc_images.py boş bir profille çalışır ve dünyanın render''ının bitmesini bekler, doc_check.py sürüm değiştikten sonra bakılmayan görüntüyü uyarır. PLC kütüphanesindeki yönerge ve Devre''deki F1 ipucu da düzeldi.'
+    kanit: 'Listedeki görüntüler iki dilde bugünkü arayüzle (listede olmayan 14 eski görüntü b56-arayuz-kucukler maddesinde); doc_images.py boş bir profille çalışır ve dünyanın render''ının bitmesini bekler, doc_check.py sürüm değiştikten sonra bakılmayan görüntüyü uyarır. PLC kütüphanesindeki yönerge ve Devre''deki F1 ipucu da düzeldi.'
     durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b19-yogunluk
@@ -7392,6 +7392,201 @@ asamalar:
     alan: Performans
     oncelik: P3
     durum: bitti
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b40-davranis-izlesin
+    baslik: 'Davranış ve hava ayarı parçayla gitsin'
+    ayrinti: 'Kopyalanan parça davranışını ve kendi hava ayarını kaybediyor; silinen parçanınki kalıyor ve aynı kimliği alan yeni parçaya geçiyor (yeni kutu 33 cm''de havada asılı kaldı). Mıknatısın adını değiştirmek çekimi kesiyor. Kopyalama ve silme iki listeyi de izlesin, hedef ad yerine kimlikle tutulsun.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'WorldBelongingsTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b41-montaj-eksiksiz
+    baslik: 'Montaj dünyaya eksiksiz gelsin'
+    ayrinti: 'Dünyaya konan montaj kendi malzemesini, davranışını, hava ayarını, zamanlı yükünü, sensörünü ve sürtünme çiftini kaybediyor. Kendi malzemesinden 7 kg''lık blok program yeniden açılınca 1,24 kg oluyor, uyarı yok. Yapıştırma ile aynı kod kullanılsın.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'WorldBelongingsTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b42-dik-aci
+    baslik: 'Tam dik duran parça doğru dönsün'
+    ayrinti: 'Eğim tam 90° iken dönme açılara yanlış çevriliyor: döndürülen su roketinin kanatçıkları 165°''ye kadar yanlış yöne bakıyor, roket yana 2,5 m sapıyor. Planör ve PS5 uçağının kuyruk borusu da öyle. Düzeltme depo dışında denendi, 220.000 yönde doğru.'
+    alan: Dünya
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'RotateAssemblyTests, TemplateSplitTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b43-malzeme-yogunluk
+    baslik: 'Proje malzemesinin yoğunluğu her hesaba girsin'
+    ayrinti: 'Yoğunluk kütleyi değiştiriyor, titreşim ve ısı hesabını değiştirmiyor: 7000 kg/m³ çubuk 28,7 yerine 68,2 Hz veriyor. Malzeme tablosu da bütün program için tek; API''de bir oturum ötekinin malzemesini değiştiriyor.'
+    alan: FEM
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b44-cok-temasli-yuk
+    baslik: 'Çok temaslı yükü araç çekebilsin'
+    ayrinti: 'Birlikte çözülen temas 32''yi geçince tekerlekler dönüyor, araç yürümüyor: arabaya bağlı 8 kayan kutuda 634 mm yerine 0 mm. ec86178b ile geldi. Bir yüzün köşeleri tek temas sayılsın, sınır aşılırsa koşu söylesin.'
+    alan: Fizik
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b45-kucuk-isler
+    baslik: 'STEP yazma ve kalan küçük işler'
+    ayrinti: 'Küre içeren parçayı STEP''e yazmak 0,2 yerine 3,8 s. Yüzleri milyonda bir ile yüzde bir mm kayık katıların birleşimi 10.846 denemenin 5''inde bozuk. Dört iş hâlâ kareye yakın büyüyor. CI''nin tam koşusu sıvının bellek testinde kırmızı.'
+    alan: Performans
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b46-analiz-yuzeyleri
+    baslik: 'Dayanım analizi doğru yüzeyi bulsun'
+    ayrinti: 'Tutulan ve yüklenen yüzeyler sıra numarasıyla saklanıyor; parçaya pah kırınca çalışma başka yüzeyleri alıyor (32,4 yerine 0,39 MPa, uyarısız). Yüzey yeriyle saklanır; bulunamazsa söylenir. Denendi: 66 takipte 64 doğru, 2 bulunamadı, 0 yanlış.'
+    alan: FEM
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'PickedSurfaceTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b47-bakir-hatti
+    baslik: 'Numaralandırınca bakır doğru hatta kalsın'
+    ayrinti: 'Çizilmiş PCB''de ortadan bir parça silip numaraları kapatmak 12 parçada 32 kısa devre bırakıyor. Bakır, hattını adına göre değil pedlerine göre izler; renk, fark çifti, uzunluk grubu ve kabul edilmiş uyarılar da yeni adla gelir. Çözüm denendi: 0 hata.'
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'RenumberedBoardTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b48-ikinci-kart
+    baslik: 'İkinci kart her yerde kart olsun'
+    ayrinti: 'Çok kartlı projede ikinci kart Montaj''a ayrı parçalar olarak geliyor, API ve karşılaştırma onu görmüyor. Montaj''da iki kart ve demet; API''de kart seçimi; kartı yeniden adlandırma ve silme; yapıştırılan parça kendi kartında kalır.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b49-delik-pah
+    baslik: 'Delik ve pah parçanın ölçüsüyle gitsin'
+    ayrinti: 'Parça uzayınca uçtaki delik içeride kapalı bir boşluk oluyor, en değişince pah kayboluyor. Delik yüzünü, pah kenarını bilir; ölçü değişince onlarla gider.'
+    alan: CAD
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b50-kucuk-duzenleyiciler
+    baslik: 'Küçük düzenleyicilere sağ tık menüsü ve kopyala yapıştır'
+    ayrinti: 'HMI, merdiven, blok diyagramı, ölçüm grafiği, footprint ve eskizde ana sayfalardaki sağ tık menüsü ve ortak tuşlar. Merdivende basamak kopyalama; HMI''da çoklu seçim, hizalama ve öne arkaya alma.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b51-kopan-baglar
+    baslik: 'Ad değişince ve silince bağlar kopmasın'
+    ayrinti: 'Kabul edilmiş ERC uyarıları, parametreye bağlı formüller, silinen parçanın dayanım çalışması ve birlikte çoğaltılan ana parça ile çocuğu.'
+    alan: Proje yapısı
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b52-otomatik-rota
+    baslik: 'Otomatik rota en iyi denemeyi saklasın ve durdurulabilsin'
+    ayrinti: 'Dört denemenin sonuncusu kalıyor: 9 kartta 45 yerine 86 bağlantı çizilemiyor. 72 parçalı sık kartta 37 s sürüyor, ilerleme ve iptal yok. En iyi deneme saklanır, ilerleme görünür, Durdur o ana kadarki en iyi sonucu bırakır. Çözüm denendi.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'AutoRouterTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b53-panel-yuksekligi
+    baslik: 'Paneller yüksekliği içeriğine göre alsın'
+    ayrinti: 'Boş Geçmiş paneli Parça sayfasının sağ kenarının üçte birini kaplıyor; Dünya''da sahne ağacı yarım panelde hiçbir nesneyi göstermiyor. Boş panel kısalır, sahne ağacı Palet''ten ayrılıp Sahne paneli olur, ekleme listesi Ekle.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b54-devre-kapaklari
+    baslik: 'Devre şablonlarının kapağı şemasının çizimi olsun'
+    ayrinti: 'Başlangıç sayfasındaki 18 devre şablonunun 16''sının kapağında yalnız dağınık parçalar ve kablolar var, hangi devre olduğu anlaşılmıyor. Kapak devrenin şeması olur; araçlar ve dünyalar 3B kalır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b55-tek-ad
+    baslik: 'Aynı şeyin tek adı ve tek biçimi olsun'
+    ayrinti: 'Parça, nesne ve gövde; hat ve ağ; eskide, gerisinde ve güncel değil aynı şey için kullanılıyor. Kısa bir terim listesi ve dil testi; Dünya ve Parça''da aynı konum alanı; birimsiz iki PCB alanına birim.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b56-arayuz-kucukler
+    baslik: 'Arayüzde kalan küçük işler'
+    ayrinti: 'Dar panelde Olaylar, olaylardaki noktalı sayılar, Parça ve Kod''daki iki alt satır, sürüm karşılaştırmasında şema çizimi, ilk açılıştaki 34 yeni haber, kapanınca bellekte kalan render penceresi, kılavuzdaki 14 eski görüntü.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b57-ayak-izi-projede
+    baslik: 'Kendi ayak izi projeyle birlikte gitsin'
+    ayrinti: 'Kullanıcının çizdiği ayak izi yalnız kendi bilgisayarında kalıyor; proje başka yerde açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor. Ayak izleri projeye yazılır, bulunamayan ayak izi hata olur.'
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'ProjectFootprintTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b58-uretim-denetimi
+    baslik: 'Üretime hazırlık denetimi kaçırdıklarını yakalasın'
+    ayrinti: 'Kaplamalı montaj deliğinin pede değmesi hata sayılmıyor (309 kısa devrenin 104''ü), vianın akımı ve yapılamayacak kadar ince katman dizilimi denetlenmiyor. Bağımsız kısa devre hesabı teste girer.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b59-olay-dili
+    baslik: 'Devre olayları seçilen dilde olsun'
+    ayrinti: 'İngilizce arayüzde devre elemanlarının en az 13 olay iletisi Türkçe kalıyor. İngilizcesi olayın içinde var; Devre sayfası ve alternatif karşılaştırması da onu kullanır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b60-pencere-duzeni
+    baslik: 'Pencerelerde düğmeler hep aynı yerde olsun'
+    ayrinti: 'Kimi pencerede önce onay, PCB pencerelerinde önce Vazgeç; Vazgeç ve İptal aynı iş için. Ortak bir düğme satırı; Tasarım alternatifleri ve Kart ayarları pencerelerinde küçük düzeltmeler; PCB''nin alt satırı kartı saysın.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b61-kod-dosyasi
+    baslik: 'Kod sayfası diskteki dosyayı sormadan ezmesin'
+    ayrinti: 'Yazma durduktan 0,4 s sonra dosyanın üstüne yazılıyor; başka düzenleyicide yapılan değişiklik sessizce kayboluyor. Ctrl+S ile kayıt, dışarıda değişen dosya için soru, yarım kalmayan yazma, geri dönüşüm kutusuna silme.'
+    alan: Arayüz
+    oncelik: P1
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'DiskTextTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b62-kutu-karsitligi
+    baslik: 'Metin kutuları ve seçili satır görünsün'
+    ayrinti: 'Kutu kenarı panele karşı 1,17:1, seçili satır 1,25:1; en az 3:1 olmalı. Kutular ayrı kenar rengi, seçili satır vurgu rengi ve ince çizgi alır; açık temalarda vurgu rengi yazıda koyulaşır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'contrast_check.py'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b63-klavye
+    baslik: 'Yalnız fareyle çalışan yerler klavyeyle de çalışsın'
+    ayrinti: '35 yerde tıklama yalnız fareye bağlı; tema seçimi ve açılıp kapanan başlıklar da öyle. Hazır ActivatableGrid kullanılır, kalanları bulan bir test yazılır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'MouseOnlyTests'
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b64-hata-iletileri
+    baslik: 'Dosya hataları seçilen dilde ve çözümüyle söylensin'
+    ayrinti: '98 yerde ham istisna metni gösteriliyor, dosya hataları Türkçe arayüzde İngilizce. Sık görülen beş durum ne yapılacağıyla söylenir, ham metin Ayrıntı altında kalır.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'

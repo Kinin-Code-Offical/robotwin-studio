@@ -12,7 +12,7 @@ Koyu temanın yazı renkleri kullanıldıkları her yüzeyde WCAG 2.1 AA'yı (4,
 | --- | --- | --- | --- | --- |
 | Birincil | `#EDEDEF` | 16,5:1 | 15,5:1 | 14,5:1 |
 | İkincil | `#B4B4BC` | 9,4:1 | 8,8:1 | 8,3:1 |
-| Soluk (açıklamalar, ipuçları) | `#8E8E97` | 5,9:1 | 5,6:1 | 5,2:1 |
+| Soluk (açıklamalar, ipuçları) | `#94949D` | 6,4:1 | 6,0:1 | 5,7:1 |
 | Devre dışı | `#5C5C63` | 2,9:1 | 2,7:1 | 2,6:1 |
 
 Devre dışı denetimler bilerek daha soluktur (WCAG etkin olmayan bileşenleri kapsam dışı tutar). Hiçbir arayüz yazısı 11,5 pikselden küçük değildir (yazı ölçeğinin açıklama boyu; sistemin ölçeğiyle büyür); Özellikler'deki etiketler kesilmek yerine alt satıra kayar.
@@ -42,13 +42,15 @@ Bunlar bugünkü gerçek sınırlamalardır; çevrelerinden dolaşabilmeniz içi
 - **Windows Yüksek Karşıtlık** kendiliğinden izlenmez: onun yerine uygulamanın kendi **Yüksek karşıtlık** temasını seçin (Ayarlar → Görünüm ve tema).
 - **Renk haritaları.** Render penceresindeki gerilme ve hız renklendirmesi maviden kırmızıya bir ölçek kullanır; bazı renk körlüğü türlerinde okunması zordur ve algısal olarak düzgün değildir. Sayılar renk çubuğunda (doğrusal ya da logaritmik, altındakini grileştiren bir eşikle), grafiklerde, denetçide ve tıklanan noktanın tam değerini gösteren render iğnelerinde vardır. Dünyanın ısı kamerası tekdüze "demir" paletini kullanır ve farenin altındaki noktanın tam sıcaklığını gösterir.
 - **Hareket.** Renderlar ve yeniden oynatmalar sürekli canlandırılır. Henüz "hareketi azalt" ayarı yoktur, ama oynatma her zaman duraklatılabilir.
+- **Yalnız fareyle seçilenler.** Tema ve vurgu rengi kutularına, açılıp kapanan panel başlıklarına ve başlangıç sayfasındaki şablon kartlarına Tab ile gelinmez. Şablonlar için Ctrl+K kullanılabilir ([B63](INCELEME_0.15.md)).
+- **Soluk kutu kenarları.** Metin kutularının kenarı ve listelerde seçili satır, Yüksek karşıtlık dışındaki temalarda panelden zor ayrılır ([B62](INCELEME_0.15.md)).
 - **Fareye dayalı düzenleme.** Parça yerleştirmek ve kablolamak, yol çizmek ve 3B görünümü döndürmek fare ya da dokunmatik yüzey ister. Birçok komutun klavye karşılığı vardır, ama her sürükleme işleminin yoktur.
 
 ## Bugün ayrıca
 
 - **Temalar.** On yedi renk teması: koyular (grafit, OLED siyah, gece mavisi, okyanus, orman, mürdüm, gül kurusu gece,
   kahve, yüksek karşıtlık), açıklar (beyaz, kâğıt, pembe, şeftali, lavanta, nane, gökyüzü) ve bir özel tema. Her sayfanın
-  yazısı her temada arka planına karşı (en az 3:1) sürümden önce denetlenir.
+  yazısı her temada arka planına karşı (küçük yazı en az 4,5:1, büyük yazı 3:1) sürümden önce denetlenir.
 - **Dil.** Arayüz İngilizce açılır; Türkçe içinde gelir, başka diller dil paketi olarak eklenebilir (kullanıcının dil
   klasöründe bir çeviri dosyası).
 - **Sözle anlatılan hatalar.** Alınamayan bir sayı kutusunun altında nedeniyle reddedilir; bir koşudaki arıza olay listesine

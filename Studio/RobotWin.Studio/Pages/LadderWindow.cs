@@ -552,8 +552,9 @@ namespace RobotWin.Studio.Pages
                     double x = Rail + c * CellW, y = r * CellH;
                     var cell = rung.At(r, c);
                     bool selected = _selected is { } s && s.Rung == k && s.Row == r && s.Col == c;
-                    var hit = new Border
+                    var hit = new Shell.ActivatableBorder
                     {
+                        Chosen = selected,
                         Width = CellW,
                         Height = CellH,
                         Background = Brushes.Transparent,
@@ -563,7 +564,8 @@ namespace RobotWin.Studio.Pages
                         ToolTip = c == CoilColumn ? "Bobin sütunu" : null
                     };
                     int rr = r, cc = c;
-                    hit.MouseLeftButtonDown += (_, _) =>
+                    hit.Describe($"{r + 1}.{c + 1}" + (cell is { Kind: not LdKind.Empty } ? $" {cell.Kind} {cell.Operand}" : string.Empty));
+                    hit.Activate = () =>
                     {
                         _selected = (k, rr, cc);
                         Redraw(keepFocus: true);
@@ -587,7 +589,7 @@ namespace RobotWin.Studio.Pages
                     canvas.Children.Add(new Line { X1 = Rail + (CoilColumn + 1) * CellW, Y1 = r * CellH + CellH / 2, X2 = width - 3, Y2 = r * CellH + CellH / 2, Stroke = line, StrokeThickness = 2 });
             }
 
-            return canvas;
+            return Shell.ArrowGroup.Attach(canvas);   // [b63-klavye] the arrow keys go between the cells, Enter picks one
         }
 
         /// <summary>While the world runs: a contact that passes, a block whose output is on, a coil that is TRUE.</summary>

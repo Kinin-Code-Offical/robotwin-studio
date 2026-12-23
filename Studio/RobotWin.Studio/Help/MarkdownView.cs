@@ -428,7 +428,7 @@ namespace RobotWin.Studio.Help
                     {
                         var link = new Hyperlink
                         {
-                            Foreground = R<Brush>("B.Accent"),
+                            Foreground = R<Brush>("B.AccentText"),
                             TextDecorations = null,
                             Cursor = System.Windows.Input.Cursors.Hand,
                             ToolTip = l.Url

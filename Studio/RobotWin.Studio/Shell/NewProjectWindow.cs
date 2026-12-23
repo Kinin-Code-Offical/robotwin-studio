@@ -210,7 +210,7 @@ namespace RobotWin.Studio.Shell
                         };
                     },
                     // [montaj-ortami] its devices as assemblies and the world they stand in (Shell/TemplateProject.cs)
-                    Make = (folder, name) => TemplateProject.Write(t.Build(), folder, name, !TemplateProject.Unsplit.Contains(t.Id)),
+                    Make = (folder, name) => TemplateProject.Write(t.Build(), folder, name),
                 });
             }
 

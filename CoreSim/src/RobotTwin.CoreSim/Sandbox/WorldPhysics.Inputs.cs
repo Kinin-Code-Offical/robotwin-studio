@@ -35,6 +35,26 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary><see cref="InputIssues"/> in both languages, in the same order.</summary>
         public IReadOnlyList<Told> InputIssuesTold => _issuesTold;
 
+        /// <summary>
+        /// [b41-montaj-eksiksiz] The parts made of a material neither the library nor the project knows run as PLA: a block of a
+        /// project's own 7000 kg/m³ metal weighed 1.24 kg for 7, and nothing said so.
+        /// </summary>
+        private void TellUnknownMaterials(WorldDocument world)
+        {
+            foreach (var g in UnknownMaterials(world))
+            {
+                string names = string.Join(", ", g.Parts.Take(3).Select(o => o.Name)) + (g.Parts.Count > 3 ? " +" + (g.Parts.Count - 3).ToString(CultureInfo.InvariantCulture) : string.Empty);
+                Issue($"'{g.Material}' malzemesi bilinmiyor ({names}); PLA alındı.", $"The material '{g.Material}' is not known ({names}); PLA is used");
+            }
+        }
+
+        /// <summary>The materials named in a world that no table knows, and the parts made of them.</summary>
+        internal static List<(string Material, List<WorldObject> Parts)> UnknownMaterials(WorldDocument world) =>
+            world.Objects.Where(o => o.Kind == WorldObjectKind.Body && !string.IsNullOrWhiteSpace(o.Material) && !Mechanics.Materials.IsKnown(o.Material)
+                                     && !Analysis.Fem.StructuralMaterial.IsKnown(o.Material) && !IsLiquid(o)
+                                     && (world.Materials == null || world.Materials.All(m => !string.Equals(m.Name, o.Material, StringComparison.OrdinalIgnoreCase))))
+                .GroupBy(o => o.Material!, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.ToList())).ToList();
+
         private void Issue(string text, string english)
         {
             if (_issues.Contains(text)) return;

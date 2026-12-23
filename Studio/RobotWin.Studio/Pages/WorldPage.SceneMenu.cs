@@ -287,7 +287,7 @@ namespace RobotWin.Studio.Pages
                 if (keep && name.Length > 0 && name != o.Name)
                 {
                     Shell.Lang.UserName(name);   // [lang] shown as written
-                    Edit(Shell.Lang.T("Ad değişti") + ": " + name, () => o.Name = name);
+                    Edit(Shell.Lang.T("Ad değişti") + ": " + name, () => World!.Rename(o, name));
                 }
                 else Dispatcher.BeginInvoke(new Action(BuildPalette));
             }

@@ -14,15 +14,18 @@ namespace RobotWin.Studio.Shell
     /// </summary>
     internal static class SafeFile
     {
-        public static void WriteAllText(string path, string text)
+        public static void WriteAllText(string path, string text) => WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text));
+
+        public static void WriteAllBytes(string path, byte[] bytes)
         {
             string full = Path.GetFullPath(path);
+            if (File.Exists(full)) full = File.ResolveLinkTarget(full, true)?.FullName ?? full;   // a link stays a link: what it points at is written
             string dir = Path.GetDirectoryName(full)!;
             Directory.CreateDirectory(dir);
             string tmp = Path.Combine(dir, "." + Path.GetFileName(full) + "." + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".tmp");
             try
             {
-                File.WriteAllText(tmp, text, new UTF8Encoding(false));
+                File.WriteAllBytes(tmp, bytes);
                 if (File.Exists(full)) File.Replace(tmp, full, null, true);
                 else File.Move(tmp, full);
             }

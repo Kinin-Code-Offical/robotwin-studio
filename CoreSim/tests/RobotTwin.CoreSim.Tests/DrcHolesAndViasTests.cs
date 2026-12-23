@@ -236,7 +236,9 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var each in sch.Parts) project.Schematic.Parts.Add(each);
             var told = Assert.Single(ProjectCheck.Check(project, new ProjectEnvironment()), i => i.Text.Contains(own));
             Assert.Equal(part.RefDes, told.Subject);
-            Assert.Equal(IssueLevel.Warning, told.Level);
+            Assert.Equal(IssueLevel.Note, told.Level);   // no board drawn yet: it can still be drawn and run
+            project.Schematic.Board = board;
+            Assert.Equal(IssueLevel.Error, Assert.Single(ProjectCheck.Check(project, new ProjectEnvironment()), i => i.Text.Contains(own)).Level);
         }
 
         [Fact]

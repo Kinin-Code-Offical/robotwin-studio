@@ -247,20 +247,25 @@ namespace RobotWin.Studio.Pages
         private bool Section(string key, string title, int count)
         {
             bool open = !_collapsed.Contains(key);
-            var head = new DockPanel { Cursor = Cursors.Hand, Margin = new Thickness(2, 6, 4, 2), Background = Brushes.Transparent };
+            var head = new Shell.ActivatableGrid { Cursor = Cursors.Hand, Margin = new Thickness(2, 6, 4, 2), Background = Brushes.Transparent };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition());
             var chevron = new Theme.Icon { Data = Geometry.Parse(open ? "M6,9 L12,15 L18,9" : "M9,6 L15,12 L9,18"), Size = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
             chevron.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextMuted");
-            DockPanel.SetDock(chevron, Dock.Left);
             head.Children.Add(chevron);
             var label = new TextBlock { Text = Shell.Lang.T(title) + "  " + count, VerticalAlignment = VerticalAlignment.Center };
             label.SetResourceReference(StyleProperty, "Text.Overline");
+            Grid.SetColumn(label, 1);
             head.Children.Add(label);
-            head.MouseLeftButtonUp += (_, e) =>
+            void Toggle()
             {
                 if (!_collapsed.Remove(key)) _collapsed.Add(key);
                 BuildPalette();
-                e.Handled = true;
-            };
+            }
+
+            head.Describe(title);
+            head.Activate = Toggle;
+            head.Fold = (open, Toggle);
             TreePanel.Children.Add(head);
             return open;
         }
@@ -453,7 +458,7 @@ namespace RobotWin.Studio.Pages
         {
             bool selected = highlight || (id != null && Scene.IsSelected(id));   // [multiselect]
             // [sahne-agaci] one line a row: what it is (its icon), its name, then a short muted note; the note in full in its tooltip
-            var row = new Grid { Cursor = Cursors.Hand, Background = selected ? (Brush)FindResource("B.AccentSoft") : Brushes.Transparent, Margin = new Thickness(0, 0, 4, 0), MinHeight = 22 };
+            var row = new Shell.ActivatableGrid { OwnClick = true, Activate = click, Chosen = selected, Cursor = Cursors.Hand, Background = Brushes.Transparent, Margin = new Thickness(0, 0, 4, 0), MinHeight = 22 };
             var obj = id != null ? World?.Find(id) : null;
             // [onizleme] its details a moment's rest away, the row itself one line
             Shell.HoverPreview.Attach(row, () => Shell.HoverPreview.Card(title, subtitle, obj == null ? null : new[]
@@ -477,6 +482,7 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(viewButtons);
             }
 
+            if (hasKids && toggle != null) row.Fold = (open, toggle);
             // Guide lines of the hierarchy.
             if (depth > 0)
             {
@@ -519,6 +525,7 @@ namespace RobotWin.Studio.Pages
             }));
             if (text.Children[0] is FrameworkElement name) DockPanel.SetDock(name, Dock.Left);
             var subLine = new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = Shell.TypeScale.Caption - 0.5 };
+            if (selected) subLine.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
             if (chip is { } c)
             {
                 // [u9] the state first: a coloured dot (its word in the tooltip), then the note
@@ -533,6 +540,7 @@ namespace RobotWin.Studio.Pages
             row.Children.Add(text);
 
             TreeRowDrag(row, id);   // [reparent] Unity's drag onto another row (Pages/WorldPage.TreeDrag.cs)
+            if (selected) Shell.SelectedRow.Paint(row, true);
             row.MouseEnter += (_, _) => { if (!selected) row.Background = (Brush)FindResource("B.Hover"); };
             row.MouseLeave += (_, _) => { if (!selected) row.Background = Brushes.Transparent; };
             row.MouseLeftButtonUp += (_, e) =>

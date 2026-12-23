@@ -278,7 +278,7 @@ namespace RobotWin.Studio.World
                 foreach (var e in items)
                 {
                     var ev = e;
-                    var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                    var row = new ActivatableDock { Activate = () => ctx.Alarms.Acknowledge(ev, ctx.Time()), Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                     var level = new Border
                     {
                         Background = ev.Alarm.Severity <= 1 ? Res("B.Danger") : ev.Alarm.Severity <= 3 ? Res("B.Warning") : Res("B.Info"),
@@ -296,7 +296,6 @@ namespace RobotWin.Studio.World
                         FontWeight = ev.Acked ? FontWeights.Normal : FontWeights.SemiBold,
                         Foreground = ev.Active ? Res("B.Text") : Res("B.TextSecondary"),
                     });
-                    row.MouseLeftButtonUp += (_, _) => ctx.Alarms.Acknowledge(ev, ctx.Time());
                     list.Children.Add(row);
                 }
             });

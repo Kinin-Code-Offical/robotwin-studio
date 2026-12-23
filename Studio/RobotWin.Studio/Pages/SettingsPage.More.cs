@@ -24,6 +24,7 @@ namespace RobotWin.Studio.Pages
                     S.AutosaveMinutes, v => S.AutosaveMinutes = v));
                 c.Children.Add(Toggle("Kaydederken önceki sürümü sakla", S.BackupOnSave, v => S.BackupOnSave = v,
                     "Bir dosyanın üstüne her kaydedişte eski hâli 'ad-önceki-tarih' adıyla yedek klasörüne kopyalanır: yanlışlıkla kaydedilen bir değişiklikten geri dönebilirsiniz."));
+                c.Children.Add(Toggle("Kod dosyalarını yazarken kaydet", S.SaveCodeWhileTyping, v => S.SaveCodeWhileTyping = v));
                 c.Children.Add(Toggle("Çökme sonrası kurtarmayı öner", S.CrashRecovery, v => S.CrashRecovery = v,
                     "Uygulama beklenmedik biçimde kapanırsa (çökme, elektrik kesintisi) bir sonraki açılışta başlangıç sayfası o çalışmada alınan yedekleri gösterir."));
                 var now = new Button { Content = "Şimdi yedekle", Style = (Style)FindResource("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left };

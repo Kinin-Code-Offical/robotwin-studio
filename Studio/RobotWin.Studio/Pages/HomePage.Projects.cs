@@ -214,16 +214,7 @@ namespace RobotWin.Studio.Pages
             if (Dialog.Show(owner, Lang.T("Silinsin mi?"), Lang.Name(name) + " → " + Lang.T("Geri Dönüşüm Kutusu"), Lang.T("Sil"), Lang.T("Vazgeç")) != 0) return;
             try
             {
-                if (folder != null)
-                {
-                    if (Unattended.Active) Directory.Delete(folder, true);
-                    else Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(folder, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                }
-                else
-                {
-                    ProjectActions.Delete(path);
-                }
-
+                ProjectActions.Delete(folder ?? path);
                 RemoveEntry(path);
                 Workspace.Current.Status = Lang.T("Geri Dönüşüm Kutusu'na gönderildi") + ": " + Lang.Name(name);
             }
@@ -336,7 +327,7 @@ namespace RobotWin.Studio.Pages
 
         private FrameworkElement ProjectLine(ProjectRow r)
         {
-            var grid = new Grid { Margin = new Thickness(0, 0, 0, 1), MinHeight = 28, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = r.Folder ?? r.Open };
+            var grid = new ActivatableGrid { Margin = new Thickness(0, 0, 0, 1), MinHeight = 28, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = r.Folder ?? r.Open };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
@@ -356,7 +347,7 @@ namespace RobotWin.Studio.Pages
             grid.Children.Add(size);
             grid.MouseEnter += (_, _) => grid.SetResourceReference(Panel.BackgroundProperty, "B.Hover");
             grid.MouseLeave += (_, _) => grid.Background = Brushes.Transparent;
-            grid.MouseLeftButtonUp += (_, _) =>
+            grid.Activate = () =>
             {
                 if (r.Folder != null) _shell.OpenProject(r.Folder, r.Open, Path.GetExtension(r.Open).Equals(".rwworld", StringComparison.OrdinalIgnoreCase) ? "world" : "schematic");
                 else _shell.OpenFile(r.Open);

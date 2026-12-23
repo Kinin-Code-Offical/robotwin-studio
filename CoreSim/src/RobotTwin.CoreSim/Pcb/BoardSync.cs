@@ -114,23 +114,23 @@ namespace RobotTwin.CoreSim.Pcb
             foreach (var c in after.Components)
                 if (!paired.Contains(c)) changes.Added.Add(c.RefDes);
 
-            // A net that is gone whose pads all went to one net of a new name is that net renamed (its copper follows it): not
-            // a change of net for its pads. Pads that joined a net that was already there did change net (a merge).
-            var netsAfter = new HashSet<string>(after.NetNames(), StringComparer.OrdinalIgnoreCase);
-            var netsBefore = new HashSet<string>(before.NetNames(), StringComparer.OrdinalIgnoreCase);
+            // A net whose pads all went to one other net is that net renamed (its copper follows it, NetRenames), though its old
+            // name may be another net's by now: not a change of net for its pads. Pads that joined a net that still has pads of
+            // its own did change net (a merge).
             var into = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var c in before.Components)
             {
                 if (same(c) is not { } now) continue;
                 foreach (var (pad, from) in c.PadNets)
                 {
-                    if (netsAfter.Contains(from) || !now.PadNets.TryGetValue(pad, out var to)) continue;
+                    if (!now.PadNets.TryGetValue(pad, out var to)) continue;
                     if (!into.TryGetValue(from, out var set)) into[from] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     set.Add(to);
                 }
             }
 
-            bool Renamed(string? from, string? to) => from != null && to != null && !netsBefore.Contains(to) && into.TryGetValue(from, out var set) && set.Count == 1 && set.Contains(to);
+            bool Renamed(string? from, string? to) => from != null && to != null && into.TryGetValue(from, out var set) && set.Count == 1 && set.Contains(to)
+                                                       && !(into.TryGetValue(to, out var own) && own.Contains(to));
 
             foreach (var c in before.Components)
             {

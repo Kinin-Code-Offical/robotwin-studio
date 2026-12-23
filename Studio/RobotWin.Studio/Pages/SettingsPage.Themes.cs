@@ -49,6 +49,7 @@ namespace RobotWin.Studio.Pages
                 c.Children.Add(Group("Vurgu rengi"));
                 var dots = new WrapPanel();
                 foreach (var (id, name, _) in Themes.Accents) dots.Children.Add(AccentDot(id, name));
+                ArrowGroup.Attach(dots);
                 c.Children.Add(dots);
             });
         }
@@ -59,6 +60,7 @@ namespace RobotWin.Studio.Pages
         {
             var wrap = new WrapPanel();
             foreach (var id in ids) wrap.Children.Add(Tile(id));
+            ArrowGroup.Attach(wrap);
             return wrap;
         }
 
@@ -86,13 +88,14 @@ namespace RobotWin.Studio.Pages
             var body = new StackPanel();
             body.Children.Add(new Border { CornerRadius = new CornerRadius(5), ClipToBounds = true, Child = picture });
             body.Children.Add(new TextBlock { Text = t.Name, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal });
-            var tile = new Border
+            var tile = new ActivatableBorder
             {
-                Child = body, Padding = new Thickness(4), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
+                Chosen = selected, Child = body, Padding = new Thickness(4), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
                 BorderThickness = new Thickness(2), BorderBrush = selected ? (Brush)FindResource("B.Accent") : Brushes.Transparent,
                 ToolTip = t.Name + (t.Light ? " · açık" : " · koyu"), Tag = "tema " + t.Name
             };
-            tile.MouseLeftButtonUp += (_, _) =>
+            tile.Describe(t.Name);
+            tile.Activate = () =>
             {
                 if (S.Theme == id) return;
                 S.Theme = id;
@@ -172,12 +175,13 @@ namespace RobotWin.Studio.Pages
             dot.Children.Add(new Ellipse { Fill = new SolidColorBrush(color), Width = 18, Height = 18 });
             // [palette] the theme's own accent marked inside its swatch; [ui-kontrast-aa] a dot, not a 10 px letter no colour reads on
             if (id == "tema") dot.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(InkOn(color)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            var ring = new Border
+            var ring = new ActivatableBorder
             {
-                Child = dot, Width = 32, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 6, 6),
+                Chosen = selected, Child = dot, Width = 32, Height = 32, CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), Margin = new Thickness(0, 0, 6, 6),
                 BorderBrush = selected ? (Brush)FindResource("B.Text") : Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = name, Tag = "vurgu " + name
             };
-            ring.MouseLeftButtonUp += (_, _) =>
+            ring.Describe(name);
+            ring.Activate = () =>
             {
                 if (S.Accent == id) return;
                 S.Accent = id;

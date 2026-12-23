@@ -29,6 +29,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>The part mesh's face indices; none for a load through the whole part (<see cref="Whole"/>), and a point load may name the faces it stays on.</summary>
         public List<int> Faces { get; set; } = new List<int>();
 
+        /// <summary>[analiz-yuzey] Where those faces are on the part, so they are found again when it changes (Modeling/PickedSurface.cs).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public PickedSurface? Surface { get; set; }
+
         /// <summary>
         /// <see cref="Force"/>: a total force spread over the faces along (X, Y, Z); <see cref="Pressure"/>: a pressure pushing
         /// on them; <see cref="Torque"/>: a torque about (X, Y, Z), right-handed; <see cref="Remote"/>: a force along (X, Y, Z)
@@ -88,7 +92,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary><see cref="At"/> in metres.</summary>
         internal Vec3? Place => At is { Length: 3 } a ? new Vec3(a[0], a[1], a[2]) * 0.001 : (Vec3?)null;
 
-        public StudyLoad Clone() => new StudyLoad { Faces = Faces.ToList(), Kind = Kind, Magnitude = Magnitude, X = X, Y = Y, Z = Z, At = (double[]?)At?.Clone(), Radius = Radius, Case = Case, FromWorld = FromWorld?.Clone(), History = History?.Select(h => new StudyLoadPoint(h.Ms, h.Factor)).ToList() };
+        public StudyLoad Clone() => new StudyLoad { Faces = Faces.ToList(), Surface = Surface?.Clone(), Kind = Kind, Magnitude = Magnitude, X = X, Y = Y, Z = Z, At = (double[]?)At?.Clone(), Radius = Radius, Case = Case, FromWorld = FromWorld?.Clone(), History = History?.Select(h => new StudyLoadPoint(h.Ms, h.Factor)).ToList() };
     }
 
     /// <summary>[fem-yukler] A load's factor at a time (ms) from the start.</summary>

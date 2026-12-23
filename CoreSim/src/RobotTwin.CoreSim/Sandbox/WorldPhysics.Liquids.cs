@@ -244,6 +244,8 @@ namespace RobotTwin.CoreSim.Sandbox
             };
         }
 
+        private readonly List<(SceneBody B, Vec3 X, Quat Q)> _stood = new List<(SceneBody, Vec3, Quat)>();   // where the bodies stand while a liquid steps against where they are going
+
         private void StepLiquids(double dt)
         {
             if (_liquids.Count == 0) return;
@@ -254,8 +256,9 @@ namespace RobotTwin.CoreSim.Sandbox
             // it was already springing back, and leapt from the floor faster than off the dry glass.
             bool any = false;
             foreach (var l in _liquids) any |= l.Pending + dt >= l.Body.SuggestedStep - 1e-12;
-            var saved = any ? new List<(SceneBody B, Vec3 X, Quat Q)>() : null;
-            if (saved != null)
+            var saved = _stood;
+            saved.Clear();
+            if (any)
                 foreach (var b in Scene.Bodies)
                 {
                     if (!b.Goes) continue;   // [hareketli-yuz]
@@ -276,12 +279,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
-            if (saved != null)
-                foreach (var (b, x, q) in saved)
-                {
-                    b.Position = x;
-                    b.Orientation = q;
-                }
+            foreach (var (b, x, q) in saved)
+            {
+                b.Position = x;
+                b.Orientation = q;
+            }
 
             foreach (var l in _liquids) l.Body.ApplyForces();   // the liquid's push acts on every physics step, between its own steps too
         }

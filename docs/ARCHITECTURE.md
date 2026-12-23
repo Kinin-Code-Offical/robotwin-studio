@@ -134,7 +134,7 @@ All formats are versioned ZIP containers with a `manifest.json` (format, version
 
 | Extension | Contents (inside the ZIP) |
 | --- | --- |
-| `.rwproj` (v2) | `schematic.json`, `pcb/board.json`, `mechanics/assembly.json`, `firmware/index.json`, `firmware/<RefDes>/sketch.ino` + `.hex`, `library/parts.json`, `settings.json`, `preview.png`. v1 projects (a single JSON file) still open. |
+| `.rwproj` (v2) | `schematic.json`, `pcb/board.json`, `mechanics/assembly.json`, `firmware/index.json`, `firmware/<RefDes>/sketch.ino` + `.hex`, `library/parts.json`, `library/footprints.json`, `settings.json`, `preview.png`. v1 projects (a single JSON file) still open. |
 | `.rwworld` | `world.json`, `designs/index.json`, `designs/<id>.rwproj` (embedded boards), `preview.png` |
 | `.rwpart` | `part.json`: base simulation model, parameters, optional footprint, module sub-circuit and 3D model |
 | `.rwlib` | `parts/<id>.json` |

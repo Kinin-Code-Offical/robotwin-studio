@@ -224,7 +224,7 @@ namespace RobotWin.Studio.Pages
                 if (name.Text.Trim().Length > 0 && name.Text != o.Name)
                 {
                     Shell.Lang.UserName(name.Text);   // [lang] shown as written ("Kol 2" stood as "Arm 2")
-                    Edit("Ad değişti", () => o.Name = name.Text.Trim());
+                    Edit("Ad değişti", () => world.Rename(o, name.Text.Trim()));
                 }
             };
             Inspector.Children.Add(ActiveHeader(o, name));   // [active] Unity's checkbox before the name (Pages/WorldPage.Active.cs)
@@ -823,7 +823,7 @@ namespace RobotWin.Studio.Pages
                 // [ui-dar] a cable a block of its own: its ends and the delete on one line, its values as a table, its gauge
                 // and length under them; side by side with the values, a narrow panel broke the values a letter a line
                 var grid = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-                var sp = new StackPanel();
+                var sp = new Shell.ActivatableStack();
                 var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 6, 0) };
                 try
                 {
@@ -856,7 +856,7 @@ namespace RobotWin.Studio.Pages
                 string cableId = c.Id;
                 sp.Background = Brushes.Transparent;
                 sp.Cursor = Cursors.Hand;
-                sp.MouseLeftButtonUp += (_, _) => Scene.SelectCable(cableId);
+                sp.Activate = () => Scene.SelectCable(cableId);
                 grid.Children.Add(sp);
                 var awg = new ComboBox { Width = 64, Margin = new Thickness(0, 0, 4, 0), ToolTip = "Kablo kesiti (AWG)" };
                 foreach (var g in new[] { 30, 28, 26, 24, 22, 20, 18, 16, 14, 12 }) awg.Items.Add(new ComboBoxItem { Content = g.ToString(CultureInfo.InvariantCulture), Tag = (double)g, IsSelected = Math.Abs(g - c.Awg) < 0.5 });
@@ -891,7 +891,7 @@ namespace RobotWin.Studio.Pages
                     _ => "sabit"
                 };
                 string port = j.ObjectA == o.Id && !string.IsNullOrEmpty(j.PortB) ? (Scene.PortOf(j.ObjectB!)?.Label ?? j.PortB) : string.Empty;
-                var grid = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var grid = new Shell.ActivatableDock { Margin = new Thickness(0, 0, 0, 4) };
                 var joint = j;
                 var del = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "Bağlantıyı çöz", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Delete"), Size = 13 } };
                 del.Click += (_, _) => Edit("Bağlantı çözüldü", () =>
@@ -912,7 +912,7 @@ namespace RobotWin.Studio.Pages
                 grid.Background = Brushes.Transparent;
                 grid.Cursor = Cursors.Hand;
                 grid.ToolTip = null;
-                grid.MouseLeftButtonUp += (_, _) =>   // the remove button handles its own click
+                grid.Activate = () =>   // the remove button handles its own click
                 {
                     Scene.HighlightJoint(Scene.HighlightedJoint == joint.Id ? null : joint.Id);
                     BuildInspector();

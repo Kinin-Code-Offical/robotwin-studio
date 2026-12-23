@@ -31,7 +31,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var draft = ModelDraft;
             var doc = ModelDocument.FromJson(draft.ToJson());
-            var result = change(doc);
+            var result = WithLost(change(doc), doc.FollowFaces());
             Remember(new EditState { Kind = "model", Model = draft.ToJson() });
             _model = doc;
             return result;

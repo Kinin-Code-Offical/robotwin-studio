@@ -83,7 +83,7 @@ public sealed class SpringToPoint : WorldBehavior
 {
     [Parameter("Yay sabiti", Unit = "N/m")] public double K { get; set; } = 20;    // denetçide düzenlenir
     [Parameter("Sönüm", Unit = "N·s/m")] public double C { get; set; } = 0.5;
-    [Parameter("Hedef", Unit = "m")] public Vec3 Target { get; set; }
+    [Parameter("Hedef", Unit = "m", Means = ParameterMeaning.Point)] public Vec3 Target { get; set; }   // kopyayla birlikte taşınır
 
     public override void OnStep(IBehaviorContext ctx, double dt)                 // her 1 ms, çözücüden önce
     {
@@ -105,7 +105,7 @@ using RobotTwin.CoreSim.Sdk;
 [Behavior("PWM itici")]
 public sealed class PwmThruster : WorldBehavior
 {
-    [Parameter("Kart nesnesi")] public string Board { get; set; } = "O1";
+    [Parameter("Kart nesnesi", Means = ParameterMeaning.Part)] public string Board { get; set; } = "O1";
     [Parameter("En büyük itki", Unit = "N")] public double MaxThrust { get; set; } = 2.0;
 
     public override void OnStep(IBehaviorContext ctx, double dt)
@@ -117,6 +117,19 @@ public sealed class PwmThruster : WorldBehavior
     }
 }
 ```
+
+### Ayarın ne gösterdiği
+
+`Means`, bir ayarın dünyada neyi gösterdiğini söyler. Parça kopyalanınca ya da montaj dünyaya konunca ayar kopyanın kendi parçasını gösterir, noktası ve yönü onunla gider.
+
+| `Means` | Tür | Denetçide | Kopyada |
+| --- | --- | --- | --- |
+| `Part` | `string` (kimlik ya da ad) | parça listesi | kopyanın kendi parçası |
+| `Joint` | `string` (kimlik) | eklem listesi | kopyanın kendi eklemi |
+| `Point` | `Vec3`, dünyada bir yer | x, y, z | kopyayla taşınır ve döner |
+| `Direction` | `Vec3`, dünya ekseninde kuvvet ya da yön | x, y, z | montajla döner; `Local` adlı ayar açıksa dönmez |
+
+Hiçbir ayarında `Means` olmayan bir türde, değeri kopyalanan bir parçanın kimliği ya da adı olan yazı ayarları yenilenir.
 
 ### Betik kuralları
 

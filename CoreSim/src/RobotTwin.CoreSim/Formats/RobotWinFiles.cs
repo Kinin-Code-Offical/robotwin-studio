@@ -286,6 +286,30 @@ namespace RobotTwin.CoreSim.Formats
         public List<FirmwareSource> Firmware { get; set; } = new List<FirmwareSource>();
         public List<CustomPart> Parts { get; set; } = new List<CustomPart>();
 
+        /// <summary>[b57-ayak-izi-projede] The footprints of its boards that the program does not make itself, as last read; written anew at each save.</summary>
+        public List<CustomFootprint> Footprints { get; set; } = new List<CustomFootprint>();
+
+        /// <summary>
+        /// Adds the parts the project carries to a library, those it does not have; a part resting on an unknown model is left out.
+        /// With <paramref name="models"/>, a part the library has still takes the 3D model the project brings.
+        /// </summary>
+        public void RegisterParts(PartLibrary library, bool models = false) => RegisterParts(Parts, library, models);
+
+        internal static void RegisterParts(IEnumerable<CustomPart> parts, PartLibrary library, bool models = false)
+        {
+            foreach (var part in parts)
+            {
+                if (!models && library.FindPreset(part.Id) != null) continue;
+                try
+                {
+                    part.Register(library, brought: true);
+                }
+                catch (InvalidDataException)
+                {
+                }
+            }
+        }
+
         /// <summary>PNG preview shown by the start page.</summary>
         public byte[]? Preview { get; set; }
 
@@ -412,6 +436,8 @@ namespace RobotTwin.CoreSim.Formats
                 }
 
                 if (Parts.Count > 0) RobotWinFormats.WriteText(zip, "library/parts.json", JsonSerializer.Serialize(Parts, RobotWinFormats.Json));
+                var footprints = ProjectFootprints.Used(this);
+                if (footprints.Count > 0) RobotWinFormats.WriteText(zip, "library/footprints.json", JsonSerializer.Serialize(footprints, RobotWinFormats.Json));
                 if (Settings != null) RobotWinFormats.WriteText(zip, "settings.json", Settings);
                 if (Preview != null) RobotWinFormats.WriteBytes(zip, "preview.png", Preview);
                 if (Montaj != null) RobotWinFormats.WriteBytes(zip, "montaj/montaj.rwworld", Montaj);
@@ -457,6 +483,13 @@ namespace RobotTwin.CoreSim.Formats
 
             var parts = RobotWinFormats.ReadText(zip, "library/parts.json");
             if (parts != null) pkg.Parts = JsonSerializer.Deserialize<List<CustomPart>>(parts, RobotWinFormats.Json) ?? new List<CustomPart>();
+            var footprints = RobotWinFormats.ReadText(zip, "library/footprints.json");
+            if (footprints != null)
+            {
+                pkg.Footprints = JsonSerializer.Deserialize<List<CustomFootprint>>(footprints, RobotWinFormats.Json) ?? new List<CustomFootprint>();
+                ProjectFootprints.Bring(pkg);
+            }
+
             pkg.Settings = RobotWinFormats.ReadText(zip, "settings.json");
             pkg.Preview = RobotWinFormats.ReadBytes(zip, "preview.png");
             pkg.Montaj = RobotWinFormats.ReadBytes(zip, "montaj/montaj.rwworld");
@@ -696,9 +729,19 @@ namespace RobotTwin.CoreSim.Formats
             };
         }
 
-        /// <summary>Adds this part (and its footprint) to a library; returns false if the id already exists.</summary>
-        public bool Register(PartLibrary library)
+        /// <summary>
+        /// Adds this part (and its footprint) to a library; returns false if the id already exists. A part a document brings
+        /// (<paramref name="brought"/>) leaves the footprints known here as they are: its own goes by another name where the two differ.
+        /// </summary>
+        public bool Register(PartLibrary library, bool brought = false)
         {
+            string? footprint = Footprint?.Id;
+            if (Footprint != null && library.FindPreset(Id) == null)
+            {
+                if (brought) footprint = ProjectFootprints.Bring(Footprint.ToFootprint());
+                else FootprintLibrary.Register(Footprint.ToFootprint());
+            }
+
             if (Module != null && library.Find(BasePartId) == null)
             {
                 library.Add(ModuleBuilder.ToDefinition(BasePartId, Name, Category, Description, Module));
@@ -706,7 +749,7 @@ namespace RobotTwin.CoreSim.Formats
 
             if (Definition != null && library.Find(BasePartId) == null) // [libs] user-defined part
             {
-                library.Add(Definition.ToDefinition(BasePartId, Name, Category, Description, Footprint?.Id ?? (Parameters.TryGetValue("footprint", out var udfp) ? udfp : string.Empty), library));
+                library.Add(Definition.ToDefinition(BasePartId, Name, Category, Description, footprint ?? (Parameters.TryGetValue("footprint", out var udfp) ? udfp : string.Empty), library));
             }
 
             if (library.Find(BasePartId) == null)
@@ -724,11 +767,7 @@ namespace RobotTwin.CoreSim.Formats
                 PartModels3D.Register(Id, Model3D);
                 parameters[PartModels3D.ParameterKey] = Id;
             }
-            if (Footprint != null)
-            {
-                FootprintLibrary.Register(Footprint.ToFootprint());
-                parameters["footprint"] = Footprint.Id;
-            }
+            if (footprint != null) parameters["footprint"] = footprint;
 
             library.AddPreset(new PartPreset(Id, Name, BasePartId, Category, Description, parameters));
             return true;

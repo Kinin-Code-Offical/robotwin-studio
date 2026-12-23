@@ -49,7 +49,14 @@ Bir klasöre ya da dosyaya sağ tıklayınca şunlar gelir:
 - **Klasörü Explorer'da göster**, **Yeniden adlandır**, **Sil**.
 - **Listeden kaldır (diskte kalır):** klasörü yalnızca listeden çıkarır.
 
-Diskteki dosyalarda **Ctrl+S** kaydeder.
+Diskteki bir dosya **Ctrl+S** ile ve derlemeden önce kaydedilir; o zamana kadar adının yanında bir nokta durur. Kapatırken kaydedilmemiş dosyalar sorulur, çökmeden sonra geri gelir. **Ayarlar → Kaydetme ve yedekleme**'de **Kod dosyalarını yazarken kaydet** açılırsa dosya yazma durunca kaydedilir.
+
+Dosyayı başka bir program (bir düzenleyici, `git pull`) değiştirirse:
+
+- burada bir şey yazmadıysanız sayfa yeni hâlini gösterir,
+- yazdıysanız başlıkta **diskte değişti** yazar ve kaydederken iki metin yan yana gelir: **Diskteki kalsın** ya da **Benimki kalsın**. İkincisinde diskteki metnin bir kopyası yedek klasöründe kalır.
+
+Dosya kendi kodlamasını ve satır sonlarını korur. Silinen dosya ve klasör Geri Dönüşüm Kutusu'na gider.
 
 ### Çok dosyalı çizimler
 

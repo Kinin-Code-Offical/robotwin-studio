@@ -129,15 +129,16 @@ namespace RobotWin.Studio.Shell
                 : e.Unreadable ? Lang.T("Okunamadı") : null;
             if (uses != null) text.Children.Add(new TextBlock { Text = uses, TextWrapping = TextWrapping.Wrap, Style = R<Style>("Text.Caption"), Margin = new Thickness(0, 2, 0, 0) });
 
-            var row = new Border { CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = text, ToolTip = e.Path };
+            var row = new ActivatableBorder { CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = text, ToolTip = e.Path };
             row.MouseEnter += (_, _) => row.Background = R<Brush>("B.Hover");
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
             if (e.Kind is "project" or "world" or "part" or "analysis" or "recording" && !e.Unreadable)
-                row.MouseLeftButtonUp += (_, _) =>
+                row.Activate = () =>
                 {
                     Close();
                     _main.OpenFile(e.Path);
                 };
+            else row.Focusable = false;
             return row;
         }
 

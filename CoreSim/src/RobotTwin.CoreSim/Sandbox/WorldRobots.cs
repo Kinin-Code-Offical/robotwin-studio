@@ -345,13 +345,21 @@ namespace RobotTwin.CoreSim.Sandbox
             var keptCables = world.Cables.Where(c => !Own(c.Robot) && (Inside(c.A.ObjectId) || Inside(c.B.ObjectId))).ToList();
             var keptMates = (world.Mates ?? new List<WorldMate>()).Where(m => !Own(m.Robot) && (Inside(m.A.Object) || Inside(m.B.Object))).ToList();
             var keptRopes = (world.Ropes ?? new List<WorldRope>()).Where(r => !Own(r.Robot) && WorldReferences.PartsOf(r).Any(Inside)).ToList();
-            var keptLoads = (world.Loads ?? new List<TimedLoad>()).Where(l => !l.OfJoint && Inside(l.Target)).ToList();
+            var links = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // its joints, by the parts they hold
+            foreach (var j in world.Joints.Where(j => Own(j.Robot)))
+                if (partOf.TryGetValue(j.ObjectA, out var held)) links[j.Id] = held + "|" + (j.ObjectB != null && partOf.TryGetValue(j.ObjectB, out var by) ? by : j.ObjectB) + "|" + j.Kind;
+            var keptLoads = (world.Loads ?? new List<TimedLoad>()).Where(l => !Own(l.Robot) && l.OfJoint && links.ContainsKey(l.Target)).ToList();
             world.Ropes?.RemoveAll(r => Own(r.Robot) || keptRopes.Contains(r));
 
             // the old copy out (its own joints, cables, mates and couplings with it), the Montaj in again
             // [ui-gecersiz] the values changed in the world on its parts, to keep on the new copy's same parts
             var overrides = old.Where(o => o.RobotPart != null).ToDictionary(o => o.RobotPart!, o => Overrides(o), StringComparer.OrdinalIgnoreCase);
-            foreach (var o in old) world.Remove(o);
+            // what its Montaj brought in the world's lists goes with it; what else names one of its parts waits for the new copy's id
+            // [b41-montaj-eksiksiz] under a name no object has: the new ids may be the old ones in another order
+            const string Waiting = "~";
+            TakeOwn(world, robot.Id);
+            WorldBelongings.Renumber(world, old.ToDictionary(o => o.Id, o => Waiting + o.Id, StringComparer.OrdinalIgnoreCase));
+            world.TakeOut(old);
             world.Joints.AddRange(keptJoints.Where(j => !world.Joints.Contains(j)));
             world.Cables.AddRange(keptCables.Where(c => !world.Cables.Contains(c)));
             if (keptMates.Count > 0) (world.Mates ??= new List<WorldMate>()).AddRange(keptMates.Where(m => !world.Mates.Contains(m)));
@@ -359,9 +367,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // [kopya-baglar] what names one of its parts names the new copy's: a controller paired with its board, a camera's host, a constraint
             var moved = partOf.Where(p => map.ContainsKey(p.Value)).ToDictionary(p => p.Key, p => map[p.Value], StringComparer.OrdinalIgnoreCase);
-            foreach (var o in world.Objects.Where(o => !Own(o.Robot))) WorldReferences.Renew(o, moved, null, oldIds.Contains);
-            foreach (var s in world.Sensors ?? new List<System.Text.Json.Nodes.JsonObject>())
-                if ((string?)s["object"] is { } on && moved.TryGetValue(on, out var now)) s["object"] = now;
+            var were = old.ToDictionary(o => Waiting + o.Id, o => o.Name, StringComparer.OrdinalIgnoreCase);
+            WorldBelongings.Renumber(world, moved.ToDictionary(p => Waiting + p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase), id => id.StartsWith(Waiting, StringComparison.Ordinal),
+                id => were.TryGetValue(id, out var name) ? name : null);
             foreach (var o in ObjectsOf(world, robot.Id))
             {
                 if (o.RobotPart == null || !overrides.TryGetValue(o.RobotPart, out var changed)) continue;
@@ -472,10 +480,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var l in keptLoads)
             {
-                string on = l.Target;
-                if (!Moved(ref on)) continue;
-                l.Target = on;
-                l.When?.Rename(id => moved.TryGetValue(id, out var now) ? now : null);
+                // (a load on one of its joints made in the world: onto the joint between the same parts)
+                string link = links[l.Target];
+                var now = world.Joints.FirstOrDefault(j => Own(j.Robot) && moved.Any(p => p.Value == j.ObjectA && link.StartsWith(partOf[p.Key] + "|", StringComparison.OrdinalIgnoreCase))
+                                                           && link.EndsWith("|" + j.Kind, StringComparison.Ordinal)
+                                                           && link.Contains("|" + (j.ObjectB == null ? string.Empty : moved.FirstOrDefault(p => p.Value == j.ObjectB).Key is { } k ? partOf[k] : "?") + "|", StringComparison.OrdinalIgnoreCase));
+                if (now == null) continue;
+                l.Target = now.Id;
+                l.When?.Rename(id => moved.TryGetValue(id.TrimStart('~'), out var part) ? part : null);
                 (world.Loads ??= new List<TimedLoad>()).Add(l);
             }
 
@@ -488,7 +500,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public static int Remove(WorldDocument world, string robotId)
         {
             var objects = ObjectsOf(world, robotId);
-            foreach (var o in objects) world.Remove(o);
+            world.Remove(objects);
+            TakeOwn(world, robotId);
             world.Robots?.RemoveAll(r => string.Equals(r.Id, robotId, StringComparison.OrdinalIgnoreCase));
             if (world.Robots is { Count: 0 }) world.Robots = null;
             return objects.Count;
@@ -512,6 +525,11 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var c in world.Cables.Where(c => Own(c.Robot))) c.Robot = null;
             foreach (var m in (world.Mates ?? new List<WorldMate>()).Where(m => Own(m.Robot))) m.Robot = null;
             foreach (var r in (world.Ropes ?? new List<WorldRope>()).Where(r => Own(r.Robot))) r.Robot = null;
+            foreach (var l in (world.Loads ?? new List<TimedLoad>()).Where(l => Own(l.Robot))) l.Robot = null;
+            foreach (var b in world.Sdk.Behaviors.Where(b => Own(b.Robot))) b.Robot = null;
+            foreach (var a in world.Sdk.ObjectAero.Where(a => Own(a.Robot))) a.Robot = null;
+            foreach (var f in world.Sdk.Fields.Where(f => Own(f.Robot))) f.Robot = null;
+            foreach (var s in (world.Sensors ?? new List<System.Text.Json.Nodes.JsonObject>()).Where(s => Own((string?)s["robot"]))) s.Remove("robot");
             world.Robots?.RemoveAll(r => string.Equals(r.Id, robotId, StringComparison.OrdinalIgnoreCase));
             if (world.Robots is { Count: 0 }) world.Robots = null;
             return objects.Count;
@@ -641,7 +659,20 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        /// <summary>The Montaj's objects, boards, parts, joints, cables, couplings and mates into the world through T(p) = q·p + t; its ids → the new ones.</summary>
+        /// <summary>[b41-montaj-eksiksiz] Takes out what a robot brought in the world's lists: its loads, behaviours, air settings, fields and sensors.</summary>
+        private static void TakeOwn(WorldDocument world, string robotId)
+        {
+            bool Own(string? tag) => string.Equals(tag, robotId, StringComparison.OrdinalIgnoreCase);
+            world.Loads?.RemoveAll(l => Own(l.Robot));
+            if (world.Loads is { Count: 0 }) world.Loads = null;
+            world.Sdk.Behaviors.RemoveAll(b => Own(b.Robot));
+            world.Sdk.ObjectAero.RemoveAll(a => Own(a.Robot));
+            world.Sdk.Fields.RemoveAll(f => Own(f.Robot));
+            world.Sensors?.RemoveAll(s => Own((string?)s["robot"]));
+            if (world.Sensors is { Count: 0 }) world.Sensors = null;
+        }
+
+        /// <summary>The Montaj's objects, boards, parts, joints, cables, couplings, mates and what belongs to them into the world through T(p) = q·p + t; its ids → the new ones.</summary>
         private static Dictionary<string, string> CopyIn(WorldDocument world, WorldDocument montaj, WorldRobot robot, Vec3 t, Quat q)
         {
             using var names = world.BeginAdding();
@@ -650,6 +681,12 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var part in montaj.Parts)
                 if (world.Parts.All(p => !string.Equals(p.Id, part.Id, StringComparison.OrdinalIgnoreCase))) world.Parts.Add(part);
 
+            // [b41-montaj-eksiksiz] what belongs to its parts, as a paste takes it: loads, sensors, behaviours, air, materials, friction
+            var own = new WorldFragment();
+            own.TakeBelongings(montaj, montaj.Objects, new HashSet<string>(montaj.Objects.Select(o => o.Id), StringComparer.OrdinalIgnoreCase),
+                new HashSet<string>(montaj.Joints.Select(j => j.Id), StringComparer.OrdinalIgnoreCase));
+            own.TakeWholes(montaj);
+            var materials = own.BringMaterials(world);
             foreach (var src in montaj.Objects)
             {
                 var o = src.Clone();
@@ -657,6 +694,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 o.Robot = robot.Id;
                 o.RobotPart = src.Id;
                 o.Name = world.UniqueName(src.Name);
+                o.Material = WorldFragment.MadeOf(o.Material, materials);
                 Transform(o.Pose, t, q);
                 if (src.DesignId != null && montaj.FindDesign(src.DesignId) is { } design)
                 {
@@ -756,6 +794,20 @@ namespace RobotTwin.CoreSim.Sandbox
                 (world.Mates ??= new List<WorldMate>()).Add(m);
             }
 
+            own.BringBelongings(world, map, joints, renamed, _ => robot.Id, t, q);
+            foreach (var src in own.Fields)
+            {
+                // a field that acts on its parts alone goes where they go
+                var f = src.Clone();
+                f.Id = world.Sdk.NextId("F");
+                f.Robot = robot.Id;
+                f.Targets = src.Targets.Where(map.ContainsKey).Select(x => map[x]).ToList();
+                var (at, along) = (q.Rotate(src.Center) + t, q.Rotate(new Vec3(src.DirX, src.DirY, src.DirZ)));
+                (f.X, f.Y, f.Z, f.DirX, f.DirY, f.DirZ) = (at.X, at.Y, at.Z, along.X, along.Y, along.Z);
+                f.Yaw = src.Yaw + q.Normalized().ToEuler().Yaw * 180 / Math.PI;
+                world.Sdk.Fields.Add(f);
+            }
+
             return map;
         }
 
@@ -765,6 +817,7 @@ namespace RobotTwin.CoreSim.Sandbox
             pose.X = at.X + 0.0;   // + 0.0: no "-0"
             pose.Y = at.Y + 0.0;
             pose.Z = at.Z + 0.0;
+            if (q.X == 0 && q.Y == 0 && q.Z == 0) return;   // not turned: its angles stay as they are written, to the bit
             var (roll, pitch, yaw) = (q * pose.Orientation).Normalized().ToEuler();
             pose.Roll = roll * 180 / Math.PI;
             pose.Pitch = pitch * 180 / Math.PI;

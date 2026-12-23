@@ -37,8 +37,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static void Renew(WorldObject o, IReadOnlyDictionary<string, string> ids, IReadOnlyDictionary<string, string>? names = null, Func<string, bool>? gone = null)
         {
-            if (names != null && o.Parameters.TryGetValue(PowerUnit, out var unit) && !double.TryParse(unit, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-                if (names.TryGetValue(unit.Trim(), out var renamed) || ids.TryGetValue(unit.Trim(), out renamed)) o.Parameters[PowerUnit] = renamed;
+            if (o.Parameters.TryGetValue(PowerUnit, out var unit) && !double.TryParse(unit, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            {
+                string? renamed = null;
+                if (names != null && names.TryGetValue(unit.Trim(), out renamed) || ids.TryGetValue(unit.Trim(), out renamed)) o.Parameters[PowerUnit] = renamed!;
+            }
+
             foreach (var key in Keys)
             {
                 Renew(o, key, ids, gone);

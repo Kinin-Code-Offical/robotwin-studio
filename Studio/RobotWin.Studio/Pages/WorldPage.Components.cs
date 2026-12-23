@@ -114,11 +114,6 @@ namespace RobotWin.Studio.Pages
 
             head.Activate = Fold;
             head.Describe(title, "Kartı aç / kapat (Enter)");
-            head.MouseLeftButtonUp += (_, e) =>
-            {
-                if (e.OriginalSource is DependencyObject d && (IsInside(d, more) || IsInside(d, help) || (drop != null && IsInside(d, drop)) || (onBox != null && IsInside(d, onBox)))) return;
-                Fold();
-            };
             more.Click += (_, _) =>
             {
                 var menu = CardMenu(title, removal);

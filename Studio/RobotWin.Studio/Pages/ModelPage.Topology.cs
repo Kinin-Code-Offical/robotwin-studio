@@ -38,8 +38,12 @@ namespace RobotWin.Studio.Pages
             _study.Children.Add(Row(Lang.T("Hacim oranı"), bar, 110));
 
             // faces kept solid (the held and loaded ones always are)
-            if (s.KeepFaces.Count > 0)
-                _study.Children.Add(ItemRow(Lang.T($"Korunan · {s.KeepFaces.Count} yüz"), () => StudyEdit("korunan yüzler kaldırıldı", st => st.KeepFaces.Clear()), () => ShowFaces(s.KeepFaces)));
+            if (s.KeepFaces.Count > 0 || s.KeepSurface != null)
+                _study.Children.Add(ItemRow(Lang.T($"Korunan · {s.KeepFaces.Count} yüz"), () => StudyEdit("korunan yüzler kaldırıldı", st =>
+                {
+                    st.KeepFaces.Clear();
+                    st.KeepSurface = null;
+                }), () => ShowFaces(s.KeepFaces)));
             _study.Children.Add(Buttons(Button(Lang.T("+ Seçili yüzleri koru"), (_, _) =>
             {
                 var faces = PickedFaces();
@@ -49,7 +53,11 @@ namespace RobotWin.Studio.Pages
                     return;
                 }
 
-                StudyEdit("korunan yüzler", st => st.KeepFaces = st.KeepFaces.Union(faces).ToList());
+                StudyEdit("korunan yüzler", st =>
+                {
+                    st.KeepFaces = st.KeepFaces.Union(faces).ToList();
+                    st.KeepSurface = null;   // [analiz-yuzey] picked again
+                });
             })));
         }
 

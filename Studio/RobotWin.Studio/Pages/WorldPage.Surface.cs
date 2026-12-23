@@ -39,8 +39,7 @@ namespace RobotWin.Studio.Pages
 
             void Row(string label, string value, string tab = "ss")
             {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
-                row.MouseLeftButtonUp += (_, _) => OpenMaterialEditor(name, tab);   // [malzeme-editor] the editor at that property
+                var row = new RobotWin.Studio.Shell.ActivatableDock { Activate = () => OpenMaterialEditor(name, tab), Margin = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };   // [malzeme-editor] the editor at that property
                 var v = new TextBlock { Text = value, Style = (Style)FindResource("Text.Mono"), HorizontalAlignment = HorizontalAlignment.Right };
                 DockPanel.SetDock(v, Dock.Right);
                 row.Children.Add(v);

@@ -121,16 +121,15 @@ namespace RobotWin.Studio.Shell
             heading.VerticalAlignment = VerticalAlignment.Center;
             var chevron = new Theme.Icon { Data = Chevron(folded), Size = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
             chevron.SetResourceReference(Theme.Icon.ForegroundProperty, "B.TextMuted");
-            var row = new DockPanel { Tag = HeadTag, DataContext = key, Margin = margin, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Lang.T("Tıkla: bölümü katla / aç") };
+            var row = new ActivatableDock { Tag = HeadTag, DataContext = key, Margin = margin, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = Lang.T("Tıkla: bölümü katla / aç") };
             row.Children.Add(chevron);
             row.Children.Add(heading);
-            row.MouseLeftButtonUp += (_, e) =>
+            row.Describe(title);
+            row.Activate = () =>   // a button or a box in a heading keeps its click
             {
-                if (e.OriginalSource is DependencyObject d && IsInsideControl(d, heading)) return;   // a button or a box in a heading keeps its click
                 bool fold = !IsFolded(key);
                 SetFolded(key, fold);
                 Apply();
-                e.Handled = true;
             };
             return row;
         }

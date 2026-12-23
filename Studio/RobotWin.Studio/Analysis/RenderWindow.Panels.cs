@@ -95,7 +95,9 @@ namespace RobotWin.Studio.Analysis
 
             void Row(string label, string? value, Action? pick = null)
             {
-                var row = new DockPanel { Margin = new Thickness(6, 1, 0, 1), Background = Brushes.Transparent };
+                DockPanel row = pick != null ? new Shell.ActivatableDock { Activate = pick } : new DockPanel();
+                row.Margin = new Thickness(6, 1, 0, 1);
+                row.Background = Brushes.Transparent;
                 if (value != null)
                 {
                     var v = new TextBlock { Text = value, Margin = new Thickness(8, 0, 0, 0) };
@@ -112,7 +114,6 @@ namespace RobotWin.Studio.Analysis
                     row.Cursor = Cursors.Hand;
                     row.MouseEnter += (_, _) => row.SetResourceReference(Panel.BackgroundProperty, "B.Hover");
                     row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-                    row.MouseLeftButtonUp += (_, _) => pick();
                 }
 
                 _tree.Children.Add(row);

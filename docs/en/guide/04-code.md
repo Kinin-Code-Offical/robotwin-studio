@@ -49,7 +49,14 @@ Right-clicking a folder or a file gives:
 - **Show the folder in Explorer**, **Rename**, **Delete**.
 - **Remove from the list (stays on disk)**.
 
-**Ctrl+S** saves files on disk.
+A file on disk is saved with **Ctrl+S** and before a build; until then a dot stands beside its name. Closing the app asks about unsaved files, and they come back after a crash. With **Settings → Saving and backup → Save code files while typing** on, a file is saved when the typing stops.
+
+When another program (an editor, `git pull`) changes the file:
+
+- if you typed nothing in it here, the page shows it as it is now,
+- if you did, the title says **changed on disk** and saving puts the two texts side by side: **Keep the disk's** or **Keep mine**. With the second, a copy of the disk's text stays in the backup folder.
+
+A file keeps its encoding and its line ends. A deleted file or folder goes to the Recycle Bin.
 
 ### Multi-file sketches
 

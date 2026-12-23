@@ -203,6 +203,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 p.Scene.AddBody(SceneBody.StaticBox("obstacle", new Vec3(ob.SizeX, ob.SizeY, ob.Height), new Vec3(ob.X, ob.Y, ob.Height / 2), Quat.Identity));
             }
 
+            p.TellUnknownMaterials(world);   // [b41-montaj-eksiksiz] Sandbox/WorldPhysics.Inputs.cs
             p.ConfigureTerrain(world); // [terrain] sculpted ground, painted layers
             var shapes = SplitHollowAhead(world, geometry);   // [kapali-ag]
             foreach (var o in world.Objects)

@@ -168,6 +168,13 @@ namespace RobotWin.Studio.Shell
                 case IssueFix.Library when issue.Argument != null:
                     return Action("Kur", $"arduino-cli ile '{issue.Argument}' kütüphanesini indirip kurar.", async () => await InstallLibrary(issue.Argument));
 
+                case IssueFix.Footprint:
+                    return Action("PCB sayfası", "Parçaya başka bir ayak izi seçin", () =>
+                    {
+                        Close();
+                        _main.Navigate("pcb");
+                    });
+
                 case IssueFix.OpenPcb:
                     return Action("PCB sayfası", "PCB sayfasını açar: yalnız ekleyen değişiklikler kendiliğinden gelir; yerleşimden bir şey götürecekse sayfa uygulamadan önce sorar.", () =>
                     {

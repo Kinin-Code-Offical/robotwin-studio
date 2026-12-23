@@ -20,10 +20,8 @@ namespace RobotWin.Studio.Pcb
             if (Board == null) return null;
             foreach (var comp in Board.Components.AsEnumerable().Reverse())
             {
-                var fp = FootprintLibrary.Get(comp.FootprintId);
-                if (fp == null) continue;
                 if (comp.Side == CopperLayer.Bottom && HiddenLayers.Contains(CopperLayer.Bottom) || comp.Side == CopperLayer.Top && HiddenLayers.Contains(CopperLayer.Top)) continue;
-                var b = comp.Courtyard(fp);
+                var b = comp.Extent();
                 if (x >= b.MinX && x <= b.MaxX && y >= b.MinY && y <= b.MaxY) return comp;
             }
 

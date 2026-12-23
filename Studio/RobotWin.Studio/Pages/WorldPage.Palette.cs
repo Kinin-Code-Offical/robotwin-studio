@@ -122,7 +122,7 @@ namespace RobotWin.Studio.Pages
         private FrameworkElement Row(string title, string? subtitle, Action click, string? pictureKey, Func<WorldDocument, WorldObject?>? make, string? tip = null)
         {
             bool pictured = make != null && pictureKey != null;
-            var border = new Border { Padding = pictured ? new Thickness(6, 3, 6, 3) : new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
+            var border = new Shell.ActivatableBorder { OwnClick = true, Activate = click, Padding = pictured ? new Thickness(6, 3, 6, 3) : new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis });
             if (!pictured && !string.IsNullOrEmpty(subtitle)) sp.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });

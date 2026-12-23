@@ -13,7 +13,7 @@
         <!-- Left: search and the topic tree -->
         <DockPanel Margin="16,26,10,14">
             <TextBlock DockPanel.Dock="Top" Text="Yardım" Style="{StaticResource Text.Title}" Margin="8,0,0,14"/>
-            <Border x:Name="SearchFrame" DockPanel.Dock="Top" Margin="0,0,6,12" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Border}"
+            <Border x:Name="SearchFrame" DockPanel.Dock="Top" Margin="0,0,6,12" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Field}"
                     BorderThickness="1" CornerRadius="{StaticResource R.Medium}">
                 <DockPanel>
                     <t:Icon DockPanel.Dock="Left" Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" VerticalAlignment="Center" Margin="10,0,2,0" IsHitTestVisible="False"/>

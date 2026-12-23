@@ -164,17 +164,8 @@ namespace RobotWin.Studio.Shell
             return copy;
         }
 
-        /// <summary>Sends a document to the recycle bin (it can be restored from there); a command-line run deletes its own files.</summary>
-        public static void Delete(string path)
-        {
-            if (Unattended.Active)
-            {
-                File.Delete(path);   // its own scratch projects: the user's recycle bin stays the user's
-                return;
-            }
-
-            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-        }
+        /// <summary>Sends a document or a project's folder to the recycle bin.</summary>
+        public static void Delete(string path) => RecycleBin.Send(path);
 
         /// <summary>Copies documents from elsewhere into the project's folder (a name taken gets a number); the new paths.</summary>
         public static List<string> Import(string folder, IEnumerable<string> files)

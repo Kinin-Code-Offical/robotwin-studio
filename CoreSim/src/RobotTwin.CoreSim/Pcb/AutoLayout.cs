@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace RobotTwin.CoreSim.Pcb
 {
@@ -292,7 +293,16 @@ namespace RobotTwin.CoreSim.Pcb
 
         public List<string> Failed { get; } = new List<string>();
         public bool Complete => Failed.Count == 0;
+
+        /// <summary>[b52-rota-en-iyi] The attempt the board has now, from 1; the connections it did not get to count as failed.</summary>
+        public int Attempt { get; internal set; }
+
+        /// <summary>[b52-rota-en-iyi] It was stopped (<see cref="AutoRouter.Stop"/>) before it was through.</summary>
+        public bool Stopped { get; internal set; }
     }
+
+    /// <summary>[b52-rota-en-iyi] How far the autorouter is: the attempt it is on, how many connections of it are drawn.</summary>
+    public sealed record RoutingProgress(int Attempt, int Attempts, int Routed, int Connections);
 
     /// <summary>
     /// Multi-layer grid maze router (A* with 45-degree moves and through vias). Pads,
@@ -302,7 +312,7 @@ namespace RobotTwin.CoreSim.Pcb
     /// by construction. Inner layers that carry a whole-board zone are treated as planes:
     /// they are not routed on, through-hole pads of the plane's net reach it directly and
     /// SMD pads get a via down to it. Failed connections are moved to the front and
-    /// everything is rerouted (rip-up and retry).
+    /// everything is rerouted (rip-up and retry); the board keeps the best attempt.
     /// </summary>
     public sealed class AutoRouter
     {
@@ -317,6 +327,8 @@ namespace RobotTwin.CoreSim.Pcb
         private readonly double _baseHalf, _minClearance;
         private int[][] _owner = Array.Empty<int[]>();
         private int[][] _core = Array.Empty<int[]>();
+        private double[] _viaRoom = Array.Empty<double>();   // the widest hole (radius) a via at the cell may have beside the holes there are
+        private int[] _joined = Array.Empty<int>();          // the net whose plated hole is at the cell: its layers are joined there already
         private readonly Dictionary<string, int> _netIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _netNames = new List<string>();
 
@@ -344,6 +356,12 @@ namespace RobotTwin.CoreSim.Pcb
         public double ViaCost { get; set; } = 12.0;
         public double BendCost { get; set; } = 0.4;
         public int Passes { get; set; } = 4;
+
+        /// <summary>[b52-rota-en-iyi] Told after each connection, on the thread that routes.</summary>
+        public Action<RoutingProgress>? Progress { get; set; }
+
+        /// <summary>[b52-rota-en-iyi] Stops the routing within a moment; the board keeps the best attempt so far, the one under way included.</summary>
+        public CancellationToken Stop { get; set; }
 
         /// <summary>Layers the router puts tracks on (planes excluded).</summary>
         public IReadOnlyList<CopperLayer> RoutingLayers => _layers;
@@ -390,10 +408,15 @@ namespace RobotTwin.CoreSim.Pcb
                 .ThenBy(c => c.Item3 == null ? 0 : Math.Abs(c.A.X - c.Item3.Value.X) + Math.Abs(c.A.Y - c.Item3.Value.Y))
                 .ToList();
 
-            RoutingResult result = new RoutingResult();
+            // [b52-rota-en-iyi] the best attempt is kept, not the last: moving the failed connections to the front often loses more
+            // than it wins on a dense board
+            RoutingResult? best = null;
+            var bestTracks = new List<Track>();
+            var bestVias = new List<Via>();
             var baseTracks = _board.Tracks.ToList();
             var baseVias = _board.Vias.ToList();
-            for (int pass = 0; pass < Math.Max(1, Passes); pass++)
+            int passes = Math.Max(1, Passes);
+            for (int pass = 0; pass < passes && (pass == 0 || !Stop.IsCancellationRequested); pass++)
             {
                 _board.Tracks.Clear();
                 _board.Tracks.AddRange(baseTracks);
@@ -401,7 +424,7 @@ namespace RobotTwin.CoreSim.Pcb
                 _board.Vias.AddRange(baseVias);
                 BuildObstacles();
 
-                result = new RoutingResult { Connections = order.Count };
+                var result = new RoutingResult { Connections = order.Count, Attempt = pass + 1 };
                 var failed = new List<(string Net, PlacedPad A, PlacedPad? B)>();
                 foreach (var conn in order)
                 {
@@ -414,6 +437,8 @@ namespace RobotTwin.CoreSim.Pcb
                     {
                         failed.Add(conn);
                     }
+
+                    if (!Stop.IsCancellationRequested) Progress?.Invoke(new RoutingProgress(pass + 1, passes, result.Routed, order.Count));
                 }
 
                 foreach (var f in failed)
@@ -423,13 +448,27 @@ namespace RobotTwin.CoreSim.Pcb
                         : $"{f.Net}: {f.A.Component.RefDes}.{f.A.Pad.Name} → {f.B.Value.Component.RefDes}.{f.B.Value.Pad.Name}");
                 }
 
+                result.TotalLength = _board.Tracks.Sum(t => t.Length);
+                result.ViasAdded = _board.Vias.Count;
+                if (best == null || result.Failed.Count < best.Failed.Count || result.Failed.Count == best.Failed.Count && Cost(result) < Cost(best))
+                {
+                    best = result;
+                    bestTracks = _board.Tracks.ToList();
+                    bestVias = _board.Vias.ToList();
+                }
+
                 if (failed.Count == 0) break;
                 order = failed.Concat(order.Except(failed)).ToList();
             }
 
-            result.TotalLength = _board.Tracks.Sum(t => t.Length);
-            result.ViasAdded = _board.Vias.Count;
-            return result;
+            _board.Tracks.Clear();
+            _board.Tracks.AddRange(bestTracks);
+            _board.Vias.Clear();
+            _board.Vias.AddRange(bestVias);
+            best!.Stopped = Stop.IsCancellationRequested && best.Failed.Count > 0;
+            return best;
+
+            double Cost(RoutingResult r) => r.TotalLength + r.ViasAdded * ViaCost * _grid;
         }
 
         private int NetId(string net)
@@ -459,6 +498,11 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             var rules = _board.Rules;
+            _viaRoom = new double[_nx * _ny];
+            _joined = new int[_nx * _ny];
+            Array.Fill(_viaRoom, double.PositiveInfinity);
+            Array.Fill(_joined, Free);
+            double widest = _board.NetClasses.Max(c => c.ViaDrill) / 2;
 
             // Board outline (inset by the edge clearance and half the narrowest track).
             var inset = PolyOffset.Offset(PolyBool.Union(new[] { _board.OutlinePolygon(0.01) }), -(rules.EdgeClearance + _baseHalf), 0.01);
@@ -496,6 +540,7 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 int net = string.IsNullOrEmpty(pad.Net) ? Blocked : NetId(pad.Net);
                 double halo = ClearanceOf(pad.Net) + _baseHalf;
+                if (pad.Pad.IsThroughHole) MarkHole(pad.X, pad.Y, pad.Pad.Drill / 2, rules.MinHoleToHole, widest, pad.Pad.NonPlated ? Blocked : net);
                 if (pad.Pad.IsThroughHole && pad.Pad.NonPlated)
                 {
                     for (int l = 0; l < L; l++) MarkRect(l, pad.X, pad.Y, pad.Pad.Drill / 2, pad.Pad.Drill / 2, rules.HoleClearance + _baseHalf, Blocked, false);
@@ -521,6 +566,7 @@ namespace RobotTwin.CoreSim.Pcb
                 double c = h.Plated ? ClearanceOf(h.Net) : rules.HoleClearance;
                 int net = h.Plated && !string.IsNullOrEmpty(h.Net) ? NetId(h.Net) : Blocked;
                 for (int l = 0; l < L; l++) MarkSegment(l, h.X, h.Y, h.X, h.Y, r, net, c);
+                MarkHole(h.X, h.Y, h.Drill / 2, rules.MinHoleToHole, widest, h.Plated ? net : Blocked);
             }
 
             // [keepout] rule areas: their sides block every layer they hold on
@@ -535,6 +581,26 @@ namespace RobotTwin.CoreSim.Pcb
 
             foreach (var t in _board.Tracks) MarkTrack(t);
             foreach (var v in _board.Vias) MarkVia(v);
+        }
+
+        /// <summary>A hole there is: no via's hole within <paramref name="gap"/> of it, its own net's either, and no need of one where it is plated.</summary>
+        private void MarkHole(double x, double y, double radius, double gap, double widest, int net)
+        {
+            double reach = radius + gap + widest;
+            int i0 = Math.Max(0, (int)Math.Floor((x - reach) / _grid)), i1 = Math.Min(_nx - 1, (int)Math.Ceiling((x + reach) / _grid));
+            int j0 = Math.Max(0, (int)Math.Floor((y - reach) / _grid)), j1 = Math.Min(_ny - 1, (int)Math.Ceiling((y + reach) / _grid));
+            for (int j = j0; j <= j1; j++)
+            {
+                for (int i = i0; i <= i1; i++)
+                {
+                    double dx = i * _grid - x, dy = j * _grid - y;
+                    double room = Math.Sqrt(dx * dx + dy * dy) - radius - gap;
+                    if (room < _viaRoom[j * _nx + i]) _viaRoom[j * _nx + i] = room;
+                }
+            }
+
+            int ci = (int)Math.Round(x / _grid), cj = (int)Math.Round(y / _grid);
+            if (net >= 0 && ci >= 0 && cj >= 0 && ci < _nx && cj < _ny) _joined[cj * _nx + ci] = net;
         }
 
         private void MarkRect(int layer, double cx, double cy, double hx, double hy, double halo, int net, bool coreToo = true)
@@ -599,6 +665,8 @@ namespace RobotTwin.CoreSim.Pcb
         private void MarkVia(Via v)
         {
             int net = NetId(v.Net);
+            bool through = _layers.All(l => v.Spans(l, _board.LayerCount));
+            MarkHole(v.X, v.Y, v.Drill / 2, _board.Rules.ViaHoleToHole, _board.NetClasses.Max(c => c.ViaDrill) / 2, through ? net : Blocked);
             for (int l = 0; l < L; l++)
             {
                 if (v.Spans(_layers[l], _board.LayerCount)) MarkSegment(l, v.X, v.Y, v.X, v.Y, v.Diameter / 2, net, ClearanceOf(v.Net));
@@ -633,8 +701,9 @@ namespace RobotTwin.CoreSim.Pcb
             return true;
         }
 
-        private bool ViaPassable(int i, int j, int net, int extra)
+        private bool ViaPassable(int i, int j, int net, int extra, double drill)
         {
+            if (_joined[j * _nx + i] != net && _viaRoom[j * _nx + i] < drill / 2 - 1e-9) return false;
             for (int l = 0; l < L; l++)
             {
                 if (!Passable(l, i, j, net, extra)) return false;
@@ -649,6 +718,7 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>Routes pad a to pad b, or (b null) pad a to a via onto its net's plane.</summary>
         private bool RouteConnection(string netName, PlacedPad a, PlacedPad? b, RoutingResult result)
         {
+            if (Stop.IsCancellationRequested) return false;
             int net = NetId(netName);
             var cls = _board.ClassFor(netName);
             double width = cls.TrackWidth;
@@ -662,12 +732,9 @@ namespace RobotTwin.CoreSim.Pcb
             int ti = toPlane ? si : (int)Math.Round(b!.Value.X / _grid), tj = toPlane ? sj : (int)Math.Round(b!.Value.Y / _grid);
 
             int n = _nx * _ny;
-            var gScore = new double[L * n];
-            var came = new int[L * n];
-            var dirOf = new sbyte[L * n];
-            Array.Fill(gScore, double.PositiveInfinity);
-            Array.Fill(came, -1);
-            var open = new PriorityQueue();
+            NewSearch(L * n);
+            var (gScore, came, dirOf, seen, open) = (_gScore, _came, _dirOf, _seen, _open);
+            int stamp = _stamp;
 
             bool targetOn(int layer) => !toPlane && b!.Value.OnLayer(_layers[layer]);
             double H(int i, int j) => toPlane ? 0 : Heuristic(i, j, ti, tj);
@@ -675,7 +742,9 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 if (!a.OnLayer(_layers[l])) continue;
                 int s = l * n + sj * _nx + si;
+                seen[s] = stamp;
                 gScore[s] = 0;
+                came[s] = -1;
                 dirOf[s] = -1;
                 open.Push(s, H(si, sj));
             }
@@ -696,13 +765,17 @@ namespace RobotTwin.CoreSim.Pcb
 
                 // Plane connection: a via can drop here (not inside the pad itself).
                 if (toPlane && (Math.Abs(ci - si) + Math.Abs(cj - sj)) * _grid > Math.Max(a.Width, a.Height) / 2 + cls.ViaDiameter / 2 + cls.Clearance &&
-                    ViaPassable(ci, cj, net, viaExtra))
+                    ViaPassable(ci, cj, net, viaExtra, cls.ViaDrill))
                 {
                     goal = cur;
                     break;
                 }
 
                 if (++expanded > maxExpand) break;
+                if ((expanded & 0xFFF) == 0 && Stop.IsCancellationRequested) return false;
+                // a search that is taking long: is there a way at all? A target shut in by other nets' copper is found out from
+                // its side in a moment, where the search would fill the whole board first
+                if (expanded == LongSearch && !toPlane && !Reachable(b!.Value, ti, tj, net, extra, viaExtra, cls.ViaDrill)) return false;
                 double g = gScore[cur];
                 int prevDir = dirOf[cur];
 
@@ -715,8 +788,9 @@ namespace RobotTwin.CoreSim.Pcb
                     if (prevDir >= 0 && prevDir != d) step += BendCost;
                     int next = layer * n + nj * _nx + ni;
                     double ng = g + step;
-                    if (ng < gScore[next] - 1e-12)
+                    if (seen[next] != stamp || ng < gScore[next] - 1e-12)
                     {
+                        seen[next] = stamp;
                         gScore[next] = ng;
                         came[next] = cur;
                         dirOf[next] = (sbyte)d;
@@ -724,16 +798,17 @@ namespace RobotTwin.CoreSim.Pcb
                     }
                 }
 
-                // Through via to any other routing layer.
-                if (L > 1 && ViaPassable(ci, cj, net, viaExtra))
+                // Through via to any other routing layer; none is needed where the net has a plated hole.
+                if (L > 1 && ViaPassable(ci, cj, net, viaExtra, cls.ViaDrill))
                 {
                     for (int other = 0; other < L; other++)
                     {
                         if (other == layer) continue;
                         int next = other * n + cell;
-                        double ng = g + ViaCost;
-                        if (ng < gScore[next] - 1e-12)
+                        double ng = _joined[cell] == net ? g : g + ViaCost;
+                        if (seen[next] != stamp || ng < gScore[next] - 1e-12)
                         {
+                            seen[next] = stamp;
                             gScore[next] = ng;
                             came[next] = cur;
                             dirOf[next] = -1;
@@ -789,8 +864,86 @@ namespace RobotTwin.CoreSim.Pcb
             return true;
         }
 
+        /// <summary>Cells a search looks at before it is asked whether its target can be reached at all.</summary>
+        private const int LongSearch = 4096;
+
+        // the search's arrays, kept from connection to connection: a cell belongs to this search when its stamp is the search's
+        private double[] _gScore = Array.Empty<double>();
+        private int[] _came = Array.Empty<int>();
+        private sbyte[] _dirOf = Array.Empty<sbyte>();
+        private int[] _seen = Array.Empty<int>();
+        private int[] _back = Array.Empty<int>();
+        private int[] _queue = Array.Empty<int>();
+        private int _stamp;
+        private readonly PriorityQueue _open = new PriorityQueue();
+
+        private void NewSearch(int states)
+        {
+            _open.Clear();
+            _stamp++;
+            if (_seen.Length == states) return;
+            _gScore = new double[states];
+            _came = new int[states];
+            _dirOf = new sbyte[states];
+            _seen = new int[states];
+            _back = new int[states];
+            _queue = new int[states];
+            _stamp = 1;
+        }
+
+        /// <summary>
+        /// Whether any way leads from what the search has seen to the target: the search's own moves taken backwards from the
+        /// target, until they meet a cell it has seen or there are no more. Its answer is the search's, sooner when it is no.
+        /// </summary>
+        private bool Reachable(PlacedPad target, int ti, int tj, int net, int extra, int viaExtra, double drill)
+        {
+            int n = _nx * _ny, head = 0, tail = 0;
+            for (int l = 0; l < L; l++)
+            {
+                if (!target.OnLayer(_layers[l])) continue;
+                int s = l * n + tj * _nx + ti;
+                if (_seen[s] == _stamp) return true;
+                if (!Passable(l, ti, tj, net, extra)) continue;
+                _back[s] = _stamp;
+                _queue[tail++] = s;
+            }
+
+            while (head < tail)
+            {
+                int cur = _queue[head++];
+                int layer = cur / n, cell = cur % n, ci = cell % _nx, cj = cell / _nx;
+                for (int d = 0; d < 8; d++)
+                {
+                    int ni = ci + Dx[d], nj = cj + Dy[d];
+                    if (ni < 0 || nj < 0 || ni >= _nx || nj >= _ny) continue;
+                    int next = layer * n + nj * _nx + ni;
+                    if (_back[next] == _stamp) continue;
+                    bool met = _seen[next] == _stamp;
+                    if (!met && !Passable(layer, ni, nj, net, extra)) continue;
+                    if (d >= 4 && (!Passable(layer, ni, cj, net, extra) || !Passable(layer, ci, nj, net, extra))) continue;
+                    if (met) return true;
+                    _back[next] = _stamp;
+                    _queue[tail++] = next;
+                }
+
+                if (L < 2 || !ViaPassable(ci, cj, net, viaExtra, drill)) continue;
+                for (int other = 0; other < L; other++)
+                {
+                    int next = other * n + cell;
+                    if (other == layer || _back[next] == _stamp) continue;
+                    if (_seen[next] == _stamp) return true;
+                    if (!Passable(other, ci, cj, net, extra)) continue;
+                    _back[next] = _stamp;
+                    _queue[tail++] = next;
+                }
+            }
+
+            return false;
+        }
+
         private void AddVia(string net, int state, int n, NetClass cls)
         {
+            if (_joined[state % n] == NetId(net)) return;   // a plated hole of the net is there
             var v = new Via
             {
                 Net = net,
@@ -832,6 +985,12 @@ namespace RobotTwin.CoreSim.Pcb
             private long _seq;
 
             public int Count => _heap.Count;
+
+            public void Clear()
+            {
+                _heap.Clear();
+                _seq = 0;
+            }
 
             public void Push(int state, double priority)
             {

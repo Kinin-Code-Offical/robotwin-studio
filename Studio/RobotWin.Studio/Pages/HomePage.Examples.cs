@@ -181,12 +181,12 @@ namespace RobotWin.Studio.Pages
             var stack = new StackPanel();
             stack.Children.Add(area);
             stack.Children.Add(title);
-            var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
+            var card = new ActivatableBorder { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
             card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             card.SetResourceReference(Border.BackgroundProperty, "B.Surface");
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
             card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
-            card.MouseLeftButtonUp += (_, _) => _shell.NewProjectDialog("empty");
+            card.Activate = () => _shell.NewProjectDialog("empty");
             return card;
         }
 
@@ -200,12 +200,12 @@ namespace RobotWin.Studio.Pages
             var stack = new StackPanel();
             stack.Children.Add(area);
             stack.Children.Add(title);
-            var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
+            var card = new ActivatableBorder { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
             card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             card.SetResourceReference(Border.BackgroundProperty, "B.Surface");
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
             card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
-            card.MouseLeftButtonUp += (_, _) => _shell.NewProjectDialog("world:" + t.Id);
+            card.Activate = () => _shell.NewProjectDialog("world:" + t.Id);
             Shell.HoverPreview.Attach(card, () => Shell.HoverPreview.Card(t.Title, t.Description, null, image.Source is { } s ? new Image { Source = s, Width = 320, Stretch = Stretch.Uniform } : null));
             image.Source = TemplateCovers.OfWorld(t);
             icon.Visibility = image.Source != null ? Visibility.Collapsed : Visibility.Visible;
@@ -223,13 +223,13 @@ namespace RobotWin.Studio.Pages
             stack.Children.Add(pictureArea);
             stack.Children.Add(title);
             stack.Children.Add(meta);
-            var card = new Border { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
+            var card = new ActivatableBorder { Child = stack, Width = 260, Margin = new Thickness(0, 0, 12, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Cursor = Cursors.Hand, ClipToBounds = true };
             Shell.HoverPreview.Attach(card, () => Shell.HoverPreview.Card(ex.Title, ex.Description, null, image.Source is { } s ? new Image { Source = s, Width = 320, Stretch = Stretch.Uniform } : null));
             card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             card.SetResourceReference(Border.BackgroundProperty, "B.Surface");
             card.MouseEnter += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
             card.MouseLeave += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "B.Border");
-            card.MouseLeftButtonUp += (_, _) => ShowExampleInfo(ex);
+            card.Activate = () => ShowExampleInfo(ex);
             // drawn once the page is up, one card at a time: the start page opens at once
             Dispatcher.BeginInvoke(new Action(() =>
             {
