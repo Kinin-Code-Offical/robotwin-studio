@@ -882,7 +882,7 @@ R3 malzeme listesinde duruyor ama kartta delikleri yok. Kart böyle sipariş edi
 
 **Yapılamayacak katman dizilimi geçiyor.** Kart ayarları penceresi 12 katman ve 1,6 mm için "Yığın en az 1,72 mm" diyor ama Tamam'a izin veriyor; üretime hazırlık listesi 12 ve 20 katmanlı 1,6 mm kartı "Geçti" gösteriyor. Hesap zaten var (`BoardStackup.MinimumThickness`), yalnız pencerede kullanılıyor.
 
-- Montaj deliği pedlerle, vialarla ve öteki deliklerle de karşılaştırılsın: kaplamalıysa hatların aralığı, kaplamasızsa delik aralığı kuralıyla.
+- Montaj deliği pedlerle, vialarla ve öteki deliklerle de karşılaştırılsın: kaplamalıysa hatların aralığı, kaplamasızsa delik aralığı kuralıyla. Depo dışındaki kopyada kaplamalı delik için denendi: aynı 600 kartta bildirilmeyen kısa devre kalmadı, projenin PCB testleri geçiyor (104 geçti, 2 atlandı).
 - Akım denetimine via girsin (delik çevresi × kaplama kalınlığı; aynı yerdeki vialar akımı paylaşır).
 - Katman dizilimi üretime hazırlık listesinde bir satır olsun.
 
