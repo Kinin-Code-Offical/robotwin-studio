@@ -309,9 +309,9 @@ namespace RobotWin.Studio.World
                     shaft.Normalize();
                     double reach = Math.Max(0.008, Math.Min(0.08, size * 0.5));
                     _techJoints.Add((pivot, pivot - shaft * reach * 0.3, pivot + shaft * reach));
-                    if (Session is { State: not Simulation.SimState.Stopped } && Session.Physics?.PortJoint(it.Object.Id) is { } rotor)
+                    if (Session is { State: not Simulation.SimState.Stopped, Physics: { } running })
                     {
-                        double t = Math.Abs(rotor.MotorTorque) > 1e-9 ? rotor.MotorTorque : rotor.DriveTorque;
+                        double t = running.ShaftTorque(it.Object.Id);
                         if (Math.Abs(t) > 1e-6)
                         {
                             torque = t;

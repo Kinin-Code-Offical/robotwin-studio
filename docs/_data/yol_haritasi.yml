@@ -7003,7 +7003,7 @@ asamalar:
     kim: Test ve API oturumu
     durum: yapilacak
     kaynak: '16.3'
-    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor. 6 Aralık (0.14 sonu): yapılmadı. İlk adım WorldSession ile WorldRunner kurulumunun tek kurucuda birleşmesi; WorldSession*.cs ana oturumun dosyaları. Ana oturumla birlikte taşınması önerilir. 0.14''ten taşındı (7 Aralık): başlanmadı; ilk adım WorldSession ile WorldRunner''ın tek kurucusu (Ana oturumla).'
+    not: '6 Aralık: 0.13''ten 0.14''e taşındı. Süreç mimarisini değiştiriyor. 6 Aralık (0.14 sonu): yapılmadı. İlk adım WorldSession ile WorldRunner kurulumunun tek kurucuda birleşmesi; WorldSession*.cs ana oturumun dosyaları. Ana oturumla birlikte taşınması önerilir. 0.14''ten taşındı (7 Aralık): başlanmadı; ilk adım WorldSession ile WorldRunner''ın tek kurucusu (Ana oturumla). 23 Aralık: tasarım yazıldı, altı adım, her biri kendi sınamasıyla. Paylaşılan bellekle gidiş dönüş 8 µs, 600 KB''lık kare 0,2 ms: taşıma darboğaz değil. İlk adım, uygulamanın WorldRunner kullanması. Tasarım: docs/gelistirici/tasarim/ayri-surec-motor.md'
   - id: basliksiz-render-kumas-kalan
     baslik: 'Başsız resmin uygulamanınkiyle eşdeğerliği (GPU kamera ve kayıt karşılaştırması)'
     ayrinti: 'Kumaş, esnek gövde, açık su ve CAD geometrisinin başsız resmi uygulamanın kaydıyla görüntü olarak karşılaştırılır (uygulamada esnek gövde düzgün ağ, başsızda parça kutuları).'

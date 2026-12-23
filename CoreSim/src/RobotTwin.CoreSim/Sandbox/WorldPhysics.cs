@@ -1206,6 +1206,15 @@ namespace RobotTwin.CoreSim.Sandbox
         public double PortAngle(string objectId) =>
             _items.TryGetValue(objectId, out var it) && it.RotorJoint != null ? it.RotorJoint.Angle : 0;
 
+        /// <summary>
+        /// [technical] The torque an object's shaft turns its load with (N·m, + about the port's axis): a motor's from its current,
+        /// behind its gears, as its own reading has it; a servo's or a stepper's from its drive. 0 for what has no shaft.
+        /// </summary>
+        public double ShaftTorque(string objectId) =>
+            !_items.TryGetValue(objectId, out var it) || it.RotorJoint is not { } rotor ? 0
+            : it.Motor is { } motor && rotor.DriveInertia > 0 ? motor.OutputTorque   // (0: something else drives its shaft)
+            : Math.Abs(rotor.MotorTorque) > 1e-9 ? rotor.MotorTorque : rotor.DriveTorque;
+
         /// <summary>[kin] The hinge of an object's servo horn / motor shaft (its angle over turns and its speed), or null.</summary>
         public SceneJoint? PortJoint(string objectId) => _items.TryGetValue(objectId, out var it) ? it.RotorJoint : null;
 
