@@ -330,8 +330,6 @@ namespace RobotWin.Studio.Pages
 
             var status = new TextBlock { Style = (Style)FindResource("Text.Caption"), Foreground = (System.Windows.Media.Brush)FindResource("B.Danger"), TextWrapping = TextWrapping.Wrap };
             var save = new Button { Style = (Style)FindResource("Btn.Primary"), Content = "Kütüphaneye kaydet", Padding = new Thickness(18, 8, 18, 8) };
-            var cancel = new Button { Content = "Vazgeç", Margin = new Thickness(8, 0, 0, 0), Style = (Style)FindResource("Btn.Ghost") };
-            cancel.Click += (_, _) => ShowDetail(basis);
             save.Click += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text))
@@ -362,16 +360,15 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
                 {
-                    status.Text = "Kaydedilemedi: " + ex.Message;
+                    status.Text = "Kaydedilemedi: " + Lang.Of(ex);
                     return;
                 }
 
                 Workspace.Current.Status = "'" + part.Name + "' kütüphaneye eklendi";
                 Refresh(part.Id);
             };
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 8) };
-            row.Children.Add(save);
-            row.Children.Add(cancel);
+            var row = RobotWin.Studio.Shell.ButtonRow.Of(new Thickness(0, 8, 0, 8), save, RobotWin.Studio.Shell.ButtonRow.Cancel(() => ShowDetail(basis), escape: false));
+            row.HorizontalAlignment = HorizontalAlignment.Left;
             Detail.Children.Add(row);
             Detail.Children.Add(status);
         }
@@ -387,7 +384,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Window.GetWindow(this), "Model okunamadı", System.IO.Path.GetFileName(dlg.FileName) + ": " + ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this), "Model okunamadı", ex, System.IO.Path.GetFileName(dlg.FileName));
                 return;
             }
 
@@ -402,7 +399,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is System.IO.InvalidDataException)
             {
-                Dialog.Show(Window.GetWindow(this), "Kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this), "Kaydedilemedi", ex);
                 return;
             }
 
@@ -423,7 +420,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Window.GetWindow(this), "Dışa aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this), "Dışa aktarılamadı", ex);
             }
         }
 
@@ -440,7 +437,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
                 {
-                    Dialog.Show(Window.GetWindow(this), "İçe aktarılamadı", System.IO.Path.GetFileName(file) + ": " + ex.Message, "Tamam");
+                    Dialog.Fail(Window.GetWindow(this), "İçe aktarılamadı", ex, System.IO.Path.GetFileName(file));
                 }
             }
 
@@ -476,7 +473,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is UnauthorizedAccessException || ex is FormatException)
             {
-                Dialog.Show(Window.GetWindow(this), "KiCad içe aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this), "KiCad içe aktarılamadı", ex);
                 return;
             }
 
@@ -491,7 +488,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
-                report.Warnings.Add("Kullanıcı kütüphanesine yazılamadı: " + ex.Message);
+                report.Warnings.Add("Kullanıcı kütüphanesine yazılamadı: " + Lang.Of(ex));
             }
 
             Workspace.Current.Status = $"KiCad: {report.Footprints.Count} footprint, {report.Symbols.Count} sembol, {added} yeni parça";
@@ -540,7 +537,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Window.GetWindow(this), "Dışa aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this), "Dışa aktarılamadı", ex);
             }
         }
     }

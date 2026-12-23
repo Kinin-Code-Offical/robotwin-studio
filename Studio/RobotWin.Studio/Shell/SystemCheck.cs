@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Shell
                         }
                         catch (Updates.UpdateException ex)
                         {
-                            Dialog.Show(Window.GetWindow(panel), "Kurulum programı açılamadı", ex.Message, "Tamam");
+                            Dialog.Fail(Window.GetWindow(panel), "Kurulum programı açılamadı", ex);
                         }
                     };
                 }

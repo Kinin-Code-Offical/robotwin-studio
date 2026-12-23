@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Pages
                     }
                     catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
                     {
-                        Workspace.Current.Fail("Klasör açılamadı: " + ex.Message);
+                        Workspace.Current.Fail("Klasör açılamadı", ex);
                     }
                 };
                 row.Children.Add(folder);
@@ -274,7 +274,7 @@ namespace RobotWin.Studio.Pages
                         }
                         catch (Updates.UpdateException ex)
                         {
-                            Dialog.Show(Window.GetWindow(this), "Kurulum programı açılamadı", ex.Message, "Tamam");
+                            Dialog.Fail(Window.GetWindow(this), "Kurulum programı açılamadı", ex);
                         }
                     };
                     row.Children.Add(modify);
@@ -727,7 +727,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is IOException)
             {
-                AssocStatus.Text = "Kaydedilemedi: " + ex.Message;
+                AssocStatus.Text = "Kaydedilemedi: " + Lang.Of(ex);
                 return;
             }
 
@@ -742,7 +742,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is IOException)
             {
-                AssocStatus.Text = "Kaldırılamadı: " + ex.Message;
+                AssocStatus.Text = "Kaldırılamadı: " + Lang.Of(ex);
                 return;
             }
 

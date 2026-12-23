@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 _accessor?.Dispose();
                 _file?.Dispose();
                 Remove();
-                throw new Esp32IsolationException("paylaşılan bellek ayrılamadı (" + ex.Message + ")", "the shared memory could not be allocated (" + ex.Message + ")");
+                throw new Esp32IsolationException("paylaşılan bellek ayrılamadı (" + Told.Of(ex).Turkish + ")", "the shared memory could not be allocated (" + Told.Of(ex).English + ")");
             }
         }
 
@@ -97,7 +97,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
-                throw new Esp32IsolationException("çizim süreci başlatılamadı (" + ex.Message + ")", "the sketch process could not start (" + ex.Message + ")");
+                throw new Esp32IsolationException("çizim süreci başlatılamadı (" + Told.Of(ex).Turkish + ")", "the sketch process could not start (" + Told.Of(ex).English + ")");
             }
 
             return Esp32Isolation.Process;   // the host says in its first answer whether it is in its sandbox

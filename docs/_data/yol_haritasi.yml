@@ -7538,21 +7538,27 @@ asamalar:
     ayrinti: 'Kaplamalı montaj deliğinin pede değmesi hata sayılmıyor (309 kısa devrenin 104''ü), vianın akımı ve yapılamayacak kadar ince katman dizilimi denetlenmiyor. Bağımsız kısa devre hesabı teste girer.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'DrcHolesAndViasTests'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b59-olay-dili
     baslik: 'Devre olayları seçilen dilde olsun'
     ayrinti: 'İngilizce arayüzde devre elemanlarının en az 13 olay iletisi Türkçe kalıyor. İngilizcesi olayın içinde var; Devre sayfası ve alternatif karşılaştırması da onu kullanır.'
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'EventLanguageTests, EventCodesTests'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b60-pencere-duzeni
     baslik: 'Pencerelerde düğmeler hep aynı yerde olsun'
     ayrinti: 'Kimi pencerede önce onay, PCB pencerelerinde önce Vazgeç; Vazgeç ve İptal aynı iş için. Ortak bir düğme satırı; Tasarım alternatifleri ve Kart ayarları pencerelerinde küçük düzeltmeler; PCB''nin alt satırı kartı saysın.'
     alan: Arayüz
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'ButtonRowTests'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b61-kod-dosyasi
     baslik: 'Kod sayfası diskteki dosyayı sormadan ezmesin'
@@ -7586,7 +7592,9 @@ asamalar:
     ayrinti: '98 yerde ham istisna metni gösteriliyor, dosya hataları Türkçe arayüzde İngilizce. Sık görülen beş durum ne yapılacağıyla söylenir, ham metin Ayrıntı altında kalır.'
     alan: Arayüz
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'SystemFaultTests, RawErrorTests'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'

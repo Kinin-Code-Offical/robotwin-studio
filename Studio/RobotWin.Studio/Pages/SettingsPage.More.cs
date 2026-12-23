@@ -73,7 +73,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
             {
-                Workspace.Current.Fail("Klasör açılamadı: " + ex.Message);
+                Workspace.Current.Fail("Klasör açılamadı", ex);
             }
         }
 
@@ -306,7 +306,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Workspace.Current.Status = "Dışa aktarılamadı: " + ex.Message;
+                Workspace.Current.Status = "Dışa aktarılamadı: " + Lang.Of(ex);
             }
         }
 
@@ -328,7 +328,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException || ex is NotSupportedException)
             {
-                Workspace.Current.Status = "İçe aktarılamadı: " + ex.Message;
+                Workspace.Current.Status = "İçe aktarılamadı: " + Lang.Of(ex);
             }
         }
     }

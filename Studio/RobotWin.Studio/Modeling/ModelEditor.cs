@@ -280,7 +280,7 @@ namespace RobotWin.Studio.Modeling
             catch (Exception ex) when (!(ex is OutOfMemoryException) && !(ex is StackOverflowException))
             {
                 CancelChange();
-                Status("İşlem yapılamadı: " + ex.Message);
+                Status("İşlem yapılamadı: " + Shell.Lang.Of(ex));
                 return;
             }
 

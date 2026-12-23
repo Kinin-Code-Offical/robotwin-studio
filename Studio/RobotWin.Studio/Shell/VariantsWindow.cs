@@ -59,14 +59,14 @@ namespace RobotWin.Studio.Shell
             row.Children.Add(add);
             _withCode = new CheckBox
             {
-                Content = "Kartların kodunu da çalıştır",
+                Content = "Kartların kodunu da çalıştır", Style = R<Style>("Switch"),
                 IsChecked = true,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 0, 0, 0),
                 ToolTip = null
             };
             row.Children.Add(_withCode);
-            _compareButton = new Button { Content = "Karşılaştır", Style = R<Style>("Btn.Ghost"), MinWidth = 110, Margin = new Thickness(8, 0, 0, 0) };
+            _compareButton = new Button { Content = "Karşılaştır", Style = R<Style>("Btn.Primary"), MinWidth = 110, Margin = new Thickness(8, 0, 0, 0) };
             _compareButton.Click += async (_, _) => await Compare();
             row.Children.Add(_compareButton);
             var close = new Button { Content = "Kapat", MinWidth = 96, Margin = new Thickness(8, 0, 0, 0), IsCancel = true, IsDefault = true };
@@ -179,7 +179,7 @@ namespace RobotWin.Studio.Shell
             }
             else
             {
-                var pick = new Button { Content = "Seç", Style = R<Style>("Btn.Primary"), MinWidth = 60 };
+                var pick = new Button { Content = "Seç", Style = R<Style>("Btn"), MinWidth = 60 };
                 string? target = v?.Name;
                 pick.Click += (_, _) =>
                 {
@@ -304,9 +304,9 @@ namespace RobotWin.Studio.Shell
                 grid.RowDefinitions.Add(new RowDefinition());
                 int row = i + 1;
                 Cell(grid, row, 0, r.Name.Length == 0 ? "Çizildiği gibi" : r.Name, false);
-                if (r.Error != null)
+                if (r.Error is { } error)
                 {
-                    var err = Cell(grid, row, 1, r.Error, false);
+                    var err = Cell(grid, row, 1, Lang.Event(error.Turkish, error.English), false);
                     Grid.SetColumnSpan(err, heads.Length - 1);
                     continue;
                 }
@@ -325,7 +325,7 @@ namespace RobotWin.Studio.Shell
                     Cell(grid, row, 6, said.Count == 0 ? "—" : string.Join("\n", said), false);
                 }
 
-                var trouble = r.Failures.Concat(r.Notes).ToList();
+                var trouble = r.Failures.Concat(r.Notes).Select(t => Lang.Event(t.Turkish, t.English)).ToList();
                 Cell(grid, row, heads.Length - 1, trouble.Count == 0 ? "—" : string.Join("\n", trouble), false);
             }
 

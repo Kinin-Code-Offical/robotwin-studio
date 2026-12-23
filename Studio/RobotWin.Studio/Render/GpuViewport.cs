@@ -169,7 +169,7 @@ namespace RobotWin.Studio.Render
                 foreach (var t in _targets) t?.Dispose();
                 Array.Clear(_targets, 0, 2);
                 _waiting = -1;
-                Failed?.Invoke(ex.Message);
+                Failed?.Invoke(Shell.Lang.Of(ex));
                 return false;
             }
         }

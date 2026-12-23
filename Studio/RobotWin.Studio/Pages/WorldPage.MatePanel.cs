@@ -154,16 +154,10 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
-            var cancel = new Button { Content = Lang.T("Vazgeç"), Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 6, 0) };
-            cancel.SetResourceReference(StyleProperty, "Btn.Ghost");
-            cancel.Click += (_, _) => CloseMatePanel();
             var ok = new Button { Content = Lang.T("Ekle"), Padding = new Thickness(14, 3, 14, 3), IsDefault = true };
             ok.SetResourceReference(StyleProperty, "Btn.Primary");
             ok.Click += (_, _) => Add();
-            buttons.Children.Add(cancel);
-            buttons.Children.Add(ok);
-            root.Children.Add(buttons);
+            root.Children.Add(ButtonRow.Of(new Thickness(0, 10, 0, 0), ok, ButtonRow.Cancel(CloseMatePanel, escape: false)));
             _matePanel = new Border
             {
                 Child = root, Padding = new Thickness(12, 10, 12, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),

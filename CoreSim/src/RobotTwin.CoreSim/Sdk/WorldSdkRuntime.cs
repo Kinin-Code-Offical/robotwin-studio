@@ -152,7 +152,7 @@ namespace RobotTwin.CoreSim.Sdk
             {
                 _sandboxFailed = true;
                 if (_events.Count < 500)
-                    _events.Add(new SdkEvent(Time, label, "Betikler korumalı süreçte çalıştırılamadı, bu yüzden çalışmıyor: " + ex.Message, SdkEventLevel.Error,
+                    _events.Add(new SdkEvent(Time, label, "Betikler korumalı süreçte çalıştırılamadı, bu yüzden çalışmıyor: " + Told.Of(ex).Turkish, SdkEventLevel.Error,
                         EventCodes.ScriptIsolationFailed, "The scripts could not be run in their protected process, so they do not run: " + ex.Message));
                 return null;
             }
@@ -404,7 +404,7 @@ namespace RobotTwin.CoreSim.Sdk
                         }
                         catch (ExpressionException ex)
                         {
-                            Report(name, "İfade derlenemedi — " + ex.Message, SdkEventLevel.Error);
+                            Report(name, "İfade derlenemedi — " + Told.Of(ex).Turkish, SdkEventLevel.Error);
                             break;
                         }
 
@@ -502,7 +502,7 @@ namespace RobotTwin.CoreSim.Sdk
                     }
                     catch (ExpressionException ex)
                     {
-                        Report(name, "İfade derlenemedi — " + ex.Message, SdkEventLevel.Error);
+                        Report(name, "İfade derlenemedi — " + Told.Of(ex).Turkish, SdkEventLevel.Error);
                     }
 
                     continue;

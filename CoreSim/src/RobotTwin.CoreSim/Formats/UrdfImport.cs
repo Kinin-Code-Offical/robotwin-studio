@@ -412,7 +412,7 @@ namespace RobotTwin.CoreSim.Formats
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is NotSupportedException || ex is FormatException)
                 {
-                    notes.Add($"{link}: {Path.GetFileName(path)} okunamadı: {ex.Message}");
+                    notes.Add($"{link}: {Path.GetFileName(path)} okunamadı: {Told.Of(ex).Turkish}");
                     loaded = null;
                 }
 

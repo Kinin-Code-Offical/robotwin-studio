@@ -172,7 +172,7 @@ namespace RobotTwin.CoreSim.Robotics
                 }
                 catch (FormatException ex)
                 {
-                    p.Errors.Add($"Satır {i + 1}: {ex.Message}");
+                    p.Errors.Add($"Satır {i + 1}: {Told.Of(ex).Turkish}");
                 }
             }
 

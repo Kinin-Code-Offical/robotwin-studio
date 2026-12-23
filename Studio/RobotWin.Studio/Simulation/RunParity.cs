@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Simulation
             int n = (int)Math.Round(seconds / Piece);
             for (int i = 0; i < n; i++) run.Step(Piece);
             var state = StateOf(world, run.Physics, run.Simulator, ((RobotTwin.CoreSim.Analysis.Recording.IProbeSource)run).ProbeBoards);
-            told = run.DrainEvents().Select(e => e.Message).Distinct().ToList();
+            told = run.DrainEvents().Select(World.WorldSession.TextOf).Distinct().ToList();
             Printed(state, ((RobotTwin.CoreSim.Analysis.Recording.IProbeSource)run).TakeSerial());
             return state;
         }

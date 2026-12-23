@@ -97,7 +97,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
-                Dialog.Show(this, Lang.T("Belge eklenemedi"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(this, Lang.T("Belge eklenemedi"), ex);
             }
         }
 
@@ -123,7 +123,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, Lang.T("İçe aktarılamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(this, Lang.T("İçe aktarılamadı"), ex);
             }
         }
 
@@ -167,7 +167,7 @@ namespace RobotWin.Studio
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is System.Text.Json.JsonException)
             {
                 if (Unattended.Active) throw;
-                Dialog.Show(this, Lang.T("Yeniden adlandırılamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(this, Lang.T("Yeniden adlandırılamadı"), ex);
                 return null;
             }
         }
@@ -183,7 +183,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException || ex is System.Text.Json.JsonException)
             {
-                Dialog.Show(this, Lang.T("Çoğaltılamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(this, Lang.T("Çoğaltılamadı"), ex);
             }
         }
 
@@ -205,7 +205,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, Lang.T("Dışa aktarılamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(this, Lang.T("Dışa aktarılamadı"), ex);
             }
         }
 
@@ -231,7 +231,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is OperationCanceledException)
             {
-                Dialog.Show(this, Lang.T("Silinemedi"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(this, Lang.T("Silinemedi"), ex);
             }
         }
 
@@ -336,7 +336,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
-                W.Status = "Gezgin örneği kurulamadı: " + ex.Message;
+                W.Status = "Gezgin örneği kurulamadı: " + Lang.Of(ex);
             }
         }
     }

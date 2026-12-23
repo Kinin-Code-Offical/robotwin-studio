@@ -303,7 +303,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             }
             catch (UaSecurityException ex)
             {
-                throw new IOException($"{Url}: sunucunun yanıtı doğrulanamadı ({ex.Message}).");
+                throw new IOException($"{Url}: sunucunun yanıtı doğrulanamadı ({Told.Of(ex).Turkish}).");
             }
 
             var r = new UaReader(inner);
@@ -463,7 +463,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 }
                 catch (UaSecurityException ex)
                 {
-                    throw new IOException($"{Url}: sunucunun iletisi doğrulanamadı ({ex.Message}).");
+                    throw new IOException($"{Url}: sunucunun iletisi doğrulanamadı ({Told.Of(ex).Turkish}).");
                 }
 
                 payload.Write(inner, 8, inner.Length - 8);

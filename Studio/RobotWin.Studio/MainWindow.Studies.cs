@@ -74,7 +74,7 @@ namespace RobotWin.Studio
                     catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is InvalidOperationException
                                                    || ex is System.Text.Json.JsonException || ex is ArgumentException)
                     {
-                        failed.Add(name + ": " + ex.Message);
+                        failed.Add(name + ": " + Lang.Of(ex));
                     }
                 }
             }

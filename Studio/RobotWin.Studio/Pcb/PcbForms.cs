@@ -85,6 +85,39 @@ namespace RobotWin.Studio.Pcb
             return box;
         }
 
+        /// <summary>
+        /// [b60-pencere-duzeni] A rule that follows another until it is given a value of its own: it shows the other's, faint,
+        /// where a 0 said "the same" to who knew. Emptied, set to 0 or to the other's value it follows again;
+        /// <paramref name="refresh"/> shows both anew (the other changed, or <paramref name="own"/> was set from outside).
+        /// </summary>
+        public static TextBox Following(Func<double> own, Func<double> other, Action<double> commit, double max, out Action refresh)
+        {
+            var box = new TextBox();
+            var check = RobotWin.Studio.Theme.NumberCheck.Attach(box, string.Empty,
+                t => t.Trim().Length == 0 ? new RobotTwin.CoreSim.Design.NumberRead(0) : RobotTwin.CoreSim.Design.NumberInput.Read(t, string.Empty, 0, max));
+            void Show()
+            {
+                check.SetQuietly(Fmt(own() > 0 ? own() : other()));
+                box.SetResourceReference(Control.ForegroundProperty, own() > 0 ? "B.Text" : "B.TextMuted");
+            }
+
+            void Commit()
+            {
+                var r = check.Take();
+                if (r.Ok) commit(Math.Abs(r.Value - other()) < 1e-9 ? 0 : r.Value);
+                Show();
+            }
+
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter) Commit();
+            };
+            box.LostKeyboardFocus += (_, _) => Commit();
+            Show();
+            refresh = Show;
+            return box;
+        }
+
         public static TextBox Text(string value, Action<string> commit)
         {
             var box = new TextBox { Text = value };
@@ -175,19 +208,17 @@ namespace RobotWin.Studio.Pcb
             };
             RobotWin.Studio.Shell.WindowPlace.FitToScreen(w);
             var root = new DockPanel { Margin = new Thickness(20, 16, 20, 18) };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
-            DockPanel.SetDock(buttons, Dock.Bottom);
+            Button? more = null;
             if (extraText != null && extra != null)
             {
-                var x = new Button { Content = extraText, Style = S("Btn.Danger"), Margin = new Thickness(0, 0, 8, 0) };
-                x.Click += (_, _) => extra();
-                buttons.Children.Add(x);
+                more = new Button { Content = extraText, Style = S("Btn.Danger") };
+                more.Click += (_, _) => extra();
             }
 
-            var cancel = new Button { Content = "Vazgeç", Margin = new Thickness(0, 0, 8, 0), IsCancel = true, Style = S("Btn") };
             ok = new Button { Content = okText, Style = S("Btn.Primary"), IsDefault = true, Padding = new Thickness(14, 6, 14, 6) };
-            if (withCancel) buttons.Children.Add(cancel);   // an information window has only its close button
-            buttons.Children.Add(ok);
+            // an information window has only its close button
+            var buttons = RobotWin.Studio.Shell.ButtonRow.Of(new Thickness(0, 16, 0, 0), ok, more, withCancel ? RobotWin.Studio.Shell.ButtonRow.Cancel() : null);
+            DockPanel.SetDock(buttons, Dock.Bottom);
             root.Children.Add(buttons);
             root.Children.Add(content);
             w.Content = root;

@@ -57,7 +57,7 @@ namespace RobotWin.Studio.Shell
             {
                 changes = new List<ProjectChange>();
                 rows = new List<DiffRow>();
-                problem = ex.Message;
+                problem = Lang.Of(ex);
             }
 
             var root = new DockPanel { Margin = new Thickness(20, 16, 20, 14) };

@@ -495,7 +495,7 @@ namespace RobotWin.Studio
 
             Simulation.SimThread.AfterUnhandledException();   // [perf] an input handler that threw gives its gate hold back
             Workspace.Current.Simulation.Stop();
-            Workspace.Current.Status = "Beklenmeyen hata: " + e.Exception.Message;
+            Workspace.Current.Status = RobotTwin.CoreSim.SystemFault.Say(e.Exception) ?? "Beklenmeyen hata: " + RobotTwin.CoreSim.Told.Of(e.Exception).Turkish;
             e.Handled = true;
         }
 

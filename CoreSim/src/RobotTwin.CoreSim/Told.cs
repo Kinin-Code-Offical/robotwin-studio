@@ -30,7 +30,9 @@ namespace RobotTwin.CoreSim
             Firmware.Esp32.Esp32IsolationException isolated => new Told(ex.Message, isolated.English),
             Sandbox.LoadSeriesException series => new Told(series.Turkish, series.Message),
             Fmi.FmuSandboxCrashedException crashed => new Told(crashed.Turkish, crashed.Message),
-            _ => new Told(ex.Message, ex.Data["english"] as string ?? CatalogueEnglish.Say(Said(ex)))
+            _ => SystemFault.Say(ex) is { } said   // [b64-hata-iletileri]
+                ? new Told(said, CatalogueEnglish.Say(said))
+                : new Told(ex.Message, ex.Data["english"] as string ?? CatalogueEnglish.Say(Said(ex)))
         };
 
         /// <summary>The message as it was written: the framework adds the parameter's name to an argument's ("… (Parameter 'id')").</summary>

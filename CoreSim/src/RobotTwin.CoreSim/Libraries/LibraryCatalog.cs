@@ -141,7 +141,7 @@ namespace RobotTwin.CoreSim.Libraries
                     {
                     }
 
-                    c.Log.Error($"kütüphane listesi ({FileName}) okunamadı: {ex.Message}. Yedeği '{Path.GetFileName(backup)}' olarak saklandı; liste dosyalardan yeniden kuruldu.");
+                    c.Log.Error($"kütüphane listesi ({FileName}) okunamadı: {Told.Of(ex).Turkish.TrimEnd('.')}. Yedeği '{Path.GetFileName(backup)}' olarak saklandı; liste dosyalardan yeniden kuruldu.");
                     c.Libraries.Clear();
                 }
             }
@@ -268,7 +268,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is JsonException || ex is UnauthorizedAccessException)
             {
-                Log.Error($"{Path.GetFileName(path)} okunamadı: {ex.Message}");
+                Log.Error($"{Path.GetFileName(path)} okunamadı: {Told.Of(ex).Turkish}");
                 if (string.IsNullOrWhiteSpace(entry.Name)) entry.Name = Path.GetFileNameWithoutExtension(path);
                 entry.Stamp = stamp;
             }

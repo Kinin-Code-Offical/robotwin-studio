@@ -68,7 +68,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                W.Status = "Otomatik yedek alınamadı: " + ex.Message;
+                W.Status = "Otomatik yedek alınamadı: " + Lang.Of(ex);
                 return;
             }
 

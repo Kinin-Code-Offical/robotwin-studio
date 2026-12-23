@@ -52,17 +52,13 @@ namespace RobotWin.Studio.Shell
             }
 
             root.Children.Add(new ScrollViewer { Content = list, MaxHeight = 260, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
-            var cancel = new Button { Content = "Vazgeç", Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
             var ok = new Button { Content = "Kütüphaneye kaydet", Style = (Style)Application.Current.FindResource("Btn.Primary"), IsDefault = true, Padding = new Thickness(14, 6, 14, 6) };
             ok.Click += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(_name.Text) || !_nets.Any(n => n.Box.IsChecked == true)) return;
                 DialogResult = true;
             };
-            buttons.Children.Add(cancel);
-            buttons.Children.Add(ok);
-            root.Children.Add(buttons);
+            root.Children.Add(ButtonRow.Of(new Thickness(0, 16, 0, 0), ok, ButtonRow.Cancel()));
             Content = root;
         }
 

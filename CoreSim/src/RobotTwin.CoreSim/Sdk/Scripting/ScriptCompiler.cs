@@ -211,7 +211,7 @@ namespace RobotTwin.CoreSim.Sdk
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                result.Summary = "Betik klasörü hazırlanamadı: " + ex.Message;
+                result.Summary = "Betik klasörü hazırlanamadı: " + Told.Of(ex).Turkish;
                 return result;
             }
 

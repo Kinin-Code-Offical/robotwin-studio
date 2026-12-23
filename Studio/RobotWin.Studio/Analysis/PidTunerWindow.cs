@@ -198,7 +198,7 @@ namespace RobotWin.Studio.Analysis
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is ApiException)
             {
-                Busy(false, "Adım testi yapılamadı: " + ex.Message);
+                Busy(false, "Adım testi yapılamadı: " + Shell.Lang.Of(ex));
                 return;
             }
 
@@ -322,7 +322,7 @@ namespace RobotWin.Studio.Analysis
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is ApiException)
             {
-                Busy(false, "Deneme yapılamadı: " + ex.Message);
+                Busy(false, "Deneme yapılamadı: " + Shell.Lang.Of(ex));
                 return;
             }
 

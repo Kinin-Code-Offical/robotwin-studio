@@ -684,7 +684,7 @@ namespace RobotWin.Studio.World
         void ISimThreadWork.FailedOnSimThread(Exception error)
         {
             Pause();
-            RaiseFault(Time, string.Empty, "çözücü", FaultArea.Solver, "Simülasyon durdu: " + error.Message, false);   // [u8]
+            RaiseFault(Time, string.Empty, "çözücü", FaultArea.Solver, "Simülasyon durdu: " + RobotTwin.CoreSim.Told.Of(error).Turkish, false);   // [u8]
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();   // recorded like any other error
         }
 

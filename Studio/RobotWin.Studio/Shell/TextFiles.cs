@@ -21,7 +21,7 @@ namespace RobotWin.Studio.Shell
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                return ex.Message;
+                return Lang.Of(ex);
             }
 
             if (bytes.Length >= 2 && ((bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF))) return null;   // UTF-16, read as such

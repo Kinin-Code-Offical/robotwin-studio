@@ -359,7 +359,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex) when (ex is IOException || ex is System.Text.Json.JsonException || ex is InvalidDataException)
                 {
-                    entry.Error = "plugin.json okunamadı: " + ex.Message;
+                    entry.Error = "plugin.json okunamadı: " + Told.Of(ex).Turkish;
                     return entry;
                 }
             }
@@ -385,7 +385,7 @@ namespace RobotTwin.CoreSim.Sdk
                 return "Türler yüklenemedi: " + (first?.Message ?? rtl.Message) + " (eklenti farklı bir SDK sürümüyle derlenmiş olabilir).";
             }
 
-            if (ex is BadImageFormatException) return "Geçerli bir .NET derlemesi değil: " + ex.Message;
+            if (ex is BadImageFormatException) return "Geçerli bir .NET derlemesi değil: " + Told.Of(ex).Turkish;
             if (ex is TargetInvocationException tie && tie.InnerException != null) return "Eklenti başlatılırken hata: " + tie.InnerException.Message;
             return ex.GetType().Name + ": " + ex.Message;
         }
@@ -500,7 +500,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex)
                 {
-                    entry.Error = $"{t.Name} parçaları eklenemedi: {ex.Message}";
+                    entry.Error = $"{t.Name} parçaları eklenemedi: {Told.Of(ex).Turkish}";
                 }
             }
 

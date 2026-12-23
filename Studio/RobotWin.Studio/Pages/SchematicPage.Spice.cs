@@ -38,10 +38,7 @@ namespace RobotWin.Studio.Pages
             stack.Children.Add(box);
             var note = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 520, Margin = new Thickness(0, 8, 0, 0) };
             stack.Children.Add(note);
-            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
             var apply = new Button { Content = "Uygula", Padding = new Thickness(12, 4, 12, 4), Style = (Style)FindResource("Btn.Primary") };
-            var cancel = new Button { Content = "Vazgeç", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(6, 0, 0, 0) };
-            cancel.Click += (_, _) => window.Close();
             apply.Click += (_, _) =>
             {
                 var model = SpiceModels.Parse(box.Text).FirstOrDefault(m => SpiceModels.Fits(m, part.PartId));
@@ -59,9 +56,7 @@ namespace RobotWin.Studio.Pages
                 window.Close();
                 BuildInspector();
             };
-            row.Children.Add(apply);
-            row.Children.Add(cancel);
-            stack.Children.Add(row);
+            stack.Children.Add(Shell.ButtonRow.Of(new Thickness(0, 10, 0, 0), apply, Shell.ButtonRow.Cancel(window.Close)));
             window.Content = stack;
             window.ShowDialog();
         }

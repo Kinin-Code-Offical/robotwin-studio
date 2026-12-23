@@ -59,11 +59,11 @@ namespace RobotWin.Studio.World
                 if (e.Code == RobotTwin.CoreSim.EventCodes.ScriptIsolationFailed)
                 {
                     // [e-ayri-surec] the scripts could not have their own process and do not run: the run's fault list says so
-                    RaiseFault(e.Time, string.Empty, "betikler", RobotTwin.CoreSim.Automation.FaultArea.Solver, e.Message, false);
+                    RaiseFault(e.Time, string.Empty, "betikler", RobotTwin.CoreSim.Automation.FaultArea.Solver, Lang.Event(e.Message, e.English), false);
                     continue;
                 }
 
-                AddLog(new SimLogEntry(e.Time, e.Source, e.Message, kind));
+                AddLog(new SimLogEntry(e.Time, e.Source, Lang.Event(e.Message, e.English), kind));
             }
         }
     }

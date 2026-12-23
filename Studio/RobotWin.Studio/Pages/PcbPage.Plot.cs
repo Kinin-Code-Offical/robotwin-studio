@@ -171,7 +171,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Window.GetWindow(this)!, "Çizim kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this)!, "Çizim kaydedilemedi", ex);
                 return false;
             }
         }

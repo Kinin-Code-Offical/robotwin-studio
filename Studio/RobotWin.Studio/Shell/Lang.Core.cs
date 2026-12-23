@@ -523,7 +523,16 @@ namespace RobotWin.Studio.Shell
         public static string Of(RobotTwin.CoreSim.Told said) => Current == "tr" ? said.Turkish : said.English;
 
         /// <summary>[api-dil] What an exception says: one that carries both languages in the one in use, another by the pack.</summary>
-        public static string Of(Exception ex) => ex is RobotTwin.CoreSim.ToldException ? Of(RobotTwin.CoreSim.Told.Of(ex)) : T(ex.Message);
+        public static string Of(Exception ex) => ex is RobotTwin.CoreSim.ToldException ? Of(RobotTwin.CoreSim.Told.Of(ex)) : T(RobotTwin.CoreSim.SystemFault.Say(ex) ?? ex.Message);
+
+        /// <summary>
+        /// [b59-olay-dili] What a run tells (a circuit's fault, a board's note, a part's reason): the engine says each in both
+        /// languages, so English reads its own English and no Turkish is left where the pack does not know a text. Another
+        /// language's pack comes first; <paramref name="packed"/> is false for a text made of the user's own names, which no
+        /// pack holds ([plc-dil]).
+        /// </summary>
+        public static string Event(string turkish, string? english, bool packed = true) =>
+            Current == "tr" || string.IsNullOrEmpty(english) || (Current != "en" && packed && T(turkish) != turkish) ? turkish : english;
 
         /// <summary>[plc-dil] Why a PLC's program stopped, as <see cref="Of"/>; null when it runs.</summary>
         public static string? FaultOf(RobotTwin.CoreSim.Industrial.StProgram? program) => Current == "tr" ? program?.Fault : program?.FaultEnglish;

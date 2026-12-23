@@ -152,7 +152,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex)
             {
-                Inspector.Children.Add(Note("Denetlenemedi: " + ex.Message));
+                Inspector.Children.Add(Note("Denetlenemedi: " + Shell.Lang.Of(ex)));
                 return;
             }
 

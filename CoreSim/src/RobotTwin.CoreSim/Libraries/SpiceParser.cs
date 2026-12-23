@@ -389,7 +389,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (FormatException ex)
             {
-                error = $"'{text}' ifadesi hesaplanamadı: {ex.Message}";
+                error = $"'{text}' ifadesi hesaplanamadı: {Told.Of(ex).Turkish}";
                 return false;
             }
         }
@@ -545,7 +545,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                lib.Log.Error("dosya okunamadı: " + ex.Message, path);
+                lib.Log.Error("dosya okunamadı: " + Told.Of(ex).Turkish, path);
             }
 
             Finish(lib);
@@ -896,7 +896,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                lib.Log.Error($"'{name}' okunamadı: {ex.Message}", fromFile, line);
+                lib.Log.Error($"'{name}' okunamadı: {Told.Of(ex).Turkish}", fromFile, line);
             }
         }
 

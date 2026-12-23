@@ -283,7 +283,7 @@ namespace RobotWin.Studio.Shell
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is System.IO.IOException)
                 {
-                    Workspace.Current.Status = cmd.Title + ": " + ex.Message;
+                    Workspace.Current.Status = cmd.Title + ": " + Lang.Of(ex);
                 }
             }));
         }

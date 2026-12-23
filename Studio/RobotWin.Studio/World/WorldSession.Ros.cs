@@ -21,7 +21,7 @@ namespace RobotWin.Studio.World
 
         /// <summary>[ikiz-golge] A core event (the real twin's twin_diverged, twin_back) in the run's events.</summary>
         public void AddRunnerEvent(RobotTwin.CoreSim.Automation.RunnerEvent e) =>
-            AddLog(new SimLogEntry(e.Time, e.Source, e.Message, e.Kind == RobotTwin.CoreSim.Automation.RunnerEventKind.Warning
+            AddLog(new SimLogEntry(e.Time, e.Source, TextOf(e), e.Kind == RobotTwin.CoreSim.Automation.RunnerEventKind.Warning
                 ? RobotTwin.CoreSim.Analog.AnalogEventKind.Warning : RobotTwin.CoreSim.Analog.AnalogEventKind.StateChange));
 
         /// <summary>Connects to rosbridge at <paramref name="address"/> (ws://host:9090); null on success, else why not.</summary>
@@ -36,7 +36,7 @@ namespace RobotWin.Studio.World
             catch (Exception ex) when (ex is System.Net.WebSockets.WebSocketException || ex is OperationCanceledException || ex is System.Net.Http.HttpRequestException || ex is ArgumentException || ex is InvalidOperationException)
             {
                 client.Dispose();
-                return ex is OperationCanceledException ? "rosbridge 5 saniyede yanıt vermedi." : ex.Message;
+                return ex is OperationCanceledException ? "rosbridge 5 saniyede yanıt vermedi." : Shell.Lang.Of(ex);
             }
 
             using (SimThread.Hold())

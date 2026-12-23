@@ -137,7 +137,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
             {
-                Dialog.Show(Window.GetWindow(this), Lang.T("Kaydedilemedi"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(Window.GetWindow(this), Lang.T("Kaydedilemedi"), ex);
             }
         }
 
@@ -206,7 +206,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Window.GetWindow(this), Lang.T("Kaydedilemedi"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(Window.GetWindow(this), Lang.T("Kaydedilemedi"), ex);
                 return false;
             }
 
@@ -234,7 +234,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Runtime.InteropServices.COMException || ex is InvalidOperationException)
             {
-                Dialog.Show(Window.GetWindow(this), Lang.T("Kayıt başlatılamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(Window.GetWindow(this), Lang.T("Kayıt başlatılamadı"), ex);
                 _videoRecording = null;
                 return;
             }

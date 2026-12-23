@@ -180,7 +180,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
                 {
-                    _ed.Status(ex.Message);
+                    _ed.Status(Lang.Of(ex));
                     return;
                 }
 

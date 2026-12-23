@@ -470,8 +470,8 @@ namespace RobotWin.Studio.Pages
             // (the world's own name, as it was written: one that is also a phrase of the interface was shown translated here and as written in the explorer)
             Inspector.Children.Add(new TextBlock { Text = Lang.Name(title), FontSize = TitleSize, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
             string? N(int n) => n > 0 ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
-            Inspector.Children.Add(InfoTable(("Nesne", world.Objects.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Kart tasarımı", N(world.Designs.Count)),
-                ("Kablo", N(world.Cables.Count)), ("Mekanik bağlantı", N(world.Joints.Count))));
+            Inspector.Children.Add(InfoTable(("Nesne sayısı", world.Objects.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Kart tasarımı sayısı", N(world.Designs.Count)),
+                ("Kablo sayısı", N(world.Cables.Count)), ("Mekanik bağlantı sayısı", N(world.Joints.Count))));
             // [ui-sade] no how-to paragraphs: the guide has them, the empty states and "?" point to it
             if (world.IsAssembly) MontajSources(world);   // [assembly] which circuits, how
             FrictionPairsSection(world);   // [surtunme-ayrinti] Pages/WorldPage.FrictionPairs.cs

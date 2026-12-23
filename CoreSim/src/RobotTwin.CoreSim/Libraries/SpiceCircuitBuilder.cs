@@ -259,7 +259,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                log.Error("alt devre kurulamadı: " + ex.Message, sub.File, sub.Line, sub.Name);
+                log.Error("alt devre kurulamadı: " + Told.Of(ex).Turkish, sub.File, sub.Line, sub.Name);
             }
 
             devices = ctx.Devices;

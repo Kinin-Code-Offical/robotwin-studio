@@ -364,6 +364,7 @@ namespace RobotWin.Studio
         /// <summary>Used by --snapshot: puts the page in a representative state.</summary>
         public void PrepareSnapshot(string page, string? simulate, string? fault = null)
         {
+            if (fault == "error-dialog") Dispatcher.BeginInvoke(new Action(() => Dialog.Fail(this, Lang.T("Kaydedilemedi"), HeldFile())), System.Windows.Threading.DispatcherPriority.Loaded);   // [b64-hata-iletileri]
             if (fault is "notices" or "notice-list") StageNoticesForSnapshot(fault == "notice-list");   // [ui-bildirim] --fault notices | notice-list
             if (page == "home" && fault == "project-manage" && App.SnapshotPath != null)   // [proje-yonetimi] Pages/HomePage.Projects.cs
             {

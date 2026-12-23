@@ -80,7 +80,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, "Açılamadı", ex.Message, "Tamam");
+                Dialog.Fail(this, "Açılamadı", ex);
             }
         }
 
@@ -122,7 +122,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, "Geri yüklenemedi", ex.Message, "Tamam");
+                Dialog.Fail(this, "Geri yüklenemedi", ex);
                 return false;
             }
 

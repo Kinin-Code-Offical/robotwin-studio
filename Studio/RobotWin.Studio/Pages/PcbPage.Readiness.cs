@@ -93,7 +93,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
                 {
-                    summary.Text = Lang.T("Denetim yapılamadı: ") + ex.Message;
+                    summary.Text = Lang.T("Denetim yapılamadı: ") + Lang.Of(ex);
                     again.IsEnabled = true;
                     return;
                 }

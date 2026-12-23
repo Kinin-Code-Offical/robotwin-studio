@@ -82,9 +82,7 @@ namespace RobotWin.Studio.Libraries
             root.Children.Add(head);
 
             var foot = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var buttons = Row(Btn("Rapor…", ShowReport, "Bütün bulguları satır satır göster"), Btn("Vazgeç", () => _w.Close(), ghost: true));
-            buttons.Children.Add(new Border { Width = 8 });
-            buttons.Children.Add(_commit);
+            var buttons = Shell.ButtonRow.Of(new Thickness(0, 4, 0, 4), Btn("Rapor…", ShowReport, "Bütün bulguları satır satır göster"), _commit, Shell.ButtonRow.Cancel(_w.Close));
             DockPanel.SetDock(buttons, Dock.Right);
             foot.Children.Add(buttons);
             _summary.Style = S("Text.Caption");
@@ -209,7 +207,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is FormatException || ex is IOException)
             {
-                _detail.Content = Caption("Önizleme oluşturulamadı: " + ex.Message);
+                _detail.Content = Caption("Önizleme oluşturulamadı: " + Lang.Of(ex));
             }
         }
 
@@ -245,7 +243,7 @@ namespace RobotWin.Studio.Libraries
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is InvalidDataException || ex is ArgumentException)
             {
                 log = new ImportLog();
-                log.Error("içe aktarma yarıda kaldı: " + ex.Message);
+                log.Error("içe aktarma yarıda kaldı: " + Lang.Of(ex));
             }
             finally
             {
@@ -852,7 +850,7 @@ namespace RobotWin.Studio.Libraries
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                     {
-                        log.Warn("kütüphane listesine yazılamadı: " + ex.Message, path);
+                        log.Warn("kütüphane listesine yazılamadı: " + Lang.Of(ex), path);
                     }
                 }
             }

@@ -152,12 +152,10 @@ namespace RobotWin.Studio.Libraries
 
             var center = new DockPanel { Margin = new Thickness(22, 18, 18, 14) };
             var nav = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-            var navRight = Row(Btn("‹ Geri", () => Go(Math.Max(0, _step - 1))), Btn("İleri ›", () => Go(Math.Min(StepNames.Length - 1, _step + 1))));
-            navRight.Children.Add(new Border { Width = 10 });
-            navRight.Children.Add(Primary("Kütüphaneye kaydet", Save));
+            var navRight = Shell.ButtonRow.Of(new Thickness(0, 4, 0, 4), Btn("‹ Geri", () => Go(Math.Max(0, _step - 1))), Btn("İleri ›", () => Go(Math.Min(StepNames.Length - 1, _step + 1))),
+                Primary("Kütüphaneye kaydet", Save), Shell.ButtonRow.Cancel(_w.Close));
             DockPanel.SetDock(navRight, Dock.Right);
             nav.Children.Add(navRight);
-            nav.Children.Add(Btn("Vazgeç", () => _w.Close(), ghost: true));
             DockPanel.SetDock(nav, Dock.Bottom);
             center.Children.Add(nav);
             center.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 10, 0) });
@@ -300,7 +298,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is KeyNotFoundException)
             {
-                log.Error("doğrulama yapılamadı: " + ex.Message);
+                log.Error("doğrulama yapılamadı: " + Lang.Of(ex));
             }
 
             return log;
@@ -688,7 +686,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is FormatException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is System.Text.Json.JsonException)
             {
-                Dialog.Show(_w, "Footprint okunamadı", Path.GetFileName(dlg.FileName) + ": " + ex.Message, "Tamam");
+                Dialog.Fail(_w, "Footprint okunamadı", ex, Path.GetFileName(dlg.FileName));
                 return;
             }
 
@@ -1109,7 +1107,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is InvalidDataException || ex is FormatException)
             {
-                p.Children.Add(Caption("3B önizleme yok: " + ex.Message));
+                p.Children.Add(Caption("3B önizleme yok: " + Lang.Of(ex)));
             }
         }
 
@@ -1136,7 +1134,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(_w, "Model okunamadı", Path.GetFileName(dlg.FileName) + ": " + ex.Message, "Tamam");
+                Dialog.Fail(_w, "Model okunamadı", ex, Path.GetFileName(dlg.FileName));
                 return;
             }
 
@@ -1206,7 +1204,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is InvalidDataException || ex is ArgumentException)
             {
-                Dialog.Show(_w, "Kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(_w, "Kaydedilemedi", ex);
                 return;
             }
 
@@ -1235,7 +1233,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(_w, "Dışa aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(_w, "Dışa aktarılamadı", ex);
             }
         }
 

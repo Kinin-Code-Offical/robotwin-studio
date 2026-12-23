@@ -219,7 +219,7 @@ namespace RobotWin.Studio.Shell
             }
             catch (Exception ex) when (ex is UpdateException || ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
             {
-                _status.Text = ex.Message;
+                _status.Text = Lang.Of(ex);
             }
         }
 

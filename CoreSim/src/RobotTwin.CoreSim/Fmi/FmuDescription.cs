@@ -105,7 +105,7 @@ namespace RobotTwin.CoreSim.Fmi
             }
             catch (System.Xml.XmlException ex)
             {
-                throw new FormatException("modelDescription.xml okunamadı: " + ex.Message, ex);
+                throw new FormatException("modelDescription.xml okunamadı: " + Told.Of(ex).Turkish, ex);
             }
 
             var root = doc.Root ?? throw new FormatException("modelDescription.xml boş.");

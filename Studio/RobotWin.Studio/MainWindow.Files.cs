@@ -165,7 +165,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, "Dosya açılamadı", ex.Message, "Tamam");
+                Dialog.Fail(this, "Dosya açılamadı", ex);
             }
         }
 
@@ -208,7 +208,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is NotSupportedException || ex is InvalidDataException || ex is FormatException)
             {
-                Dialog.Show(this, "FMU açılamadı", Path.GetFileName(path) + ": " + ex.Message, "Tamam");
+                Dialog.Fail(this, "FMU açılamadı", ex, Path.GetFileName(path));
                 return;
             }
 
@@ -246,7 +246,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, "Kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(this, "Kaydedilemedi", ex);
             }
         }
 
@@ -335,7 +335,7 @@ namespace RobotWin.Studio
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    Dialog.Show(this, "Kaydedilemedi", ex.Message, "Tamam");
+                    Dialog.Fail(this, "Kaydedilemedi", ex);
                     return false;
                 }
             }
@@ -380,7 +380,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, "Kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(this, "Kaydedilemedi", ex);
                 return false;
             }
         }

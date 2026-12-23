@@ -41,7 +41,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is TaskException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
-                W.Status = Shell.Lang.T("Görev açılamadı") + ": " + ex.Message;
+                W.Status = Shell.Lang.T("Görev açılamadı") + ": " + Shell.Lang.Of(ex);
                 return;
             }
 

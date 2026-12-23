@@ -808,7 +808,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             Halted = true;
             HaltReason = ex.Message;
-            AddFault(new RunnerEvent(Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + Told.Of(ex).English }, string.Empty);
+            AddFault(new RunnerEvent(Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + Told.Of(ex).Turkish) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + Told.Of(ex).English }, string.Empty);
         }
 
         // ================================================================ [bigscene] many AVR boards, side by side
@@ -1148,7 +1148,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is FormatException || ex is UnauthorizedAccessException)
             {
                 board.Fared(BoardInfo.LoadFailed);
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım yüklenemedi: " + ex.Message) { Code = EventCodes.FirmwareLoadFailed, English = "The firmware could not be loaded: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım yüklenemedi: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareLoadFailed, English = "The firmware could not be loaded: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1213,7 +1213,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
                 board.Fared(BoardInfo.StartFailed);
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 could not start: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 başlatılamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1252,7 +1252,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
             {
                 board.Fared(BoardInfo.StartFailed);
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1294,7 +1294,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException)
             {
                 board.Fared(BoardInfo.StartFailed);
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1410,7 +1410,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
                 board.Fared(BoardInfo.StartFailed);
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The Pico could not start: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareStartFailed, English = "The Pico could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
@@ -1445,7 +1445,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
                 board.Fared(BoardInfo.StartFailed);
-                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The STM32 could not start: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareStartFailed, English = "The STM32 could not start: " + Told.Of(ex).English });
                 return null;
             }
         }

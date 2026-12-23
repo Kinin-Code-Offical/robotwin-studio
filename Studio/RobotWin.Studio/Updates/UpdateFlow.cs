@@ -73,7 +73,7 @@ namespace RobotWin.Studio.Updates
                 }
                 catch (UpdateException ex)
                 {
-                    Dialog.Show(owner, "Başlatılamadı", ex.Message, "Tamam");
+                    Dialog.Fail(owner, "Başlatılamadı", ex);
                 }
 
                 return;
@@ -93,7 +93,7 @@ namespace RobotWin.Studio.Updates
             }
             catch (UpdateException ex)
             {
-                Dialog.Show(owner, "Güncelleme başlatılamadı", ex.Message, "Tamam");
+                Dialog.Fail(owner, "Güncelleme başlatılamadı", ex);
                 return;
             }
 
@@ -129,7 +129,7 @@ namespace RobotWin.Studio.Updates
             }
             catch (UpdateException ex)
             {
-                Dialog.Show(owner, "Kurulum başlatılamadı", ex.Message, "Tamam");
+                Dialog.Fail(owner, "Kurulum başlatılamadı", ex);
             }
         }
 
@@ -311,7 +311,7 @@ namespace RobotWin.Studio.Updates
             {
                 _cts = null;
                 _status.Foreground = R<Brush>("B.Danger");
-                _status.Text = ex.Message;
+                _status.Text = Lang.Of(ex);
                 _status.TextWrapping = TextWrapping.Wrap;
                 _bar.Width = 0;
                 _retry.Visibility = Visibility.Visible;

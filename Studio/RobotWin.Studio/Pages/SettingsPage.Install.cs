@@ -82,7 +82,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Updates.UpdateException ex)
                 {
-                    Dialog.Show(owner, "Onarım başlatılamadı", ex.Message, "Tamam");
+                    Dialog.Fail(owner, "Onarım başlatılamadı", ex);
                     return;
                 }
 
@@ -127,7 +127,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                state.Text = ex.Message;
+                state.Text = Lang.Of(ex);
                 state.Foreground = (Brush)FindResource("B.Danger");
             }
         }
@@ -158,7 +158,7 @@ namespace RobotWin.Studio.Pages
                         }
                         catch (System.ComponentModel.Win32Exception ex)
                         {
-                            Dialog.Show(Window.GetWindow(this), "Açılamadı", ex.Message, "Tamam");
+                            Dialog.Fail(Window.GetWindow(this), "Açılamadı", ex);
                         }
                     };
                     DockPanel.SetDock(open, Dock.Right);
@@ -256,7 +256,7 @@ namespace RobotWin.Studio.Pages
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        return ex.Message;
+                        return Lang.Of(ex);
                     }
                 });
                 busy = false;

@@ -144,13 +144,11 @@ namespace RobotWin.Studio.World
             root.Children.Add(bar);
 
             var foot = new DockPanel { Margin = new Thickness(12, 8, 12, 12) };
-            var cancel = new Button { Content = T("İptal"), Style = R<Style>("Btn.Ghost"), MinWidth = 96, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
             _ok = new Button { Content = T("Tamam"), Style = R<Style>("Btn.Primary"), MinWidth = 96, IsDefault = true };
             _ok.Click += (_, _) => DialogResult = true;
-            DockPanel.SetDock(cancel, Dock.Right);
-            DockPanel.SetDock(_ok, Dock.Right);
-            foot.Children.Add(cancel);
-            foot.Children.Add(_ok);
+            var row = Shell.ButtonRow.Of(default, _ok, Shell.ButtonRow.Cancel());
+            DockPanel.SetDock(row, Dock.Right);
+            foot.Children.Add(row);
             _problems.Style = R<Style>("Text.Caption");
             foot.Children.Add(_problems);
             DockPanel.SetDock(foot, Dock.Bottom);

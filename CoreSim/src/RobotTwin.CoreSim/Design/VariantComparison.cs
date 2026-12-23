@@ -34,15 +34,15 @@ namespace RobotTwin.CoreSim.Design
         public double NetV { get; set; } = double.NaN;
 
         /// <summary>Parts that failed during the run, and why.</summary>
-        public List<string> Failures { get; } = new List<string>();
+        public List<Told> Failures { get; } = new List<Told>();
 
         /// <summary>[variants-code] What each board printed over the run (its last lines), when the code ran.</summary>
         public Dictionary<string, string> Serial { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[variants-code] The run's warnings (a board's crash, a module out of its supply range …).</summary>
-        public List<string> Notes { get; } = new List<string>();
+        public List<Told> Notes { get; } = new List<Told>();
 
-        public string? Error { get; set; }
+        public Told? Error { get; set; }
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Design
                 }
                 catch (Exception ex) when (ex is AnalogSimulationException || ex is InvalidOperationException || ex is ArgumentException || ex is KeyNotFoundException || ex is Automation.ApiException)
                 {
-                    r.Error = ex.Message;
+                    r.Error = Told.Of(ex);
                 }
             }
 
@@ -91,7 +91,7 @@ namespace RobotTwin.CoreSim.Design
                 }
 
                 foreach (var e in runner.DrainEvents().Where(e => e.Kind is Automation.RunnerEventKind.Warning or Automation.RunnerEventKind.Failure))
-                    r.Notes.Add(e.Source + ": " + e.Message);
+                    r.Notes.Add(new Told(e.Source + ": " + e.Message, e.Source + ": " + e.English));
                 return;
             }
 
@@ -156,7 +156,7 @@ namespace RobotTwin.CoreSim.Design
                 r.Hottest = d.Id;
             }
 
-            foreach (var e in sim.Events.Where(e => e.Kind == AnalogEventKind.Failure)) r.Failures.Add(e.DeviceId + ": " + e.Message);
+            foreach (var e in sim.Events.Where(e => e.Kind == AnalogEventKind.Failure)) r.Failures.Add(new Told(e.DeviceId + ": " + e.Message, e.DeviceId + ": " + e.English));
         }
     }
 }

@@ -280,6 +280,7 @@ namespace RobotWin.Studio
             };
             W.DocumentChanged += (_, _) => UpdateStats();
             W.WorldChanged += (_, _) => UpdateStats();
+            _pcb.BoardCounted += (_, _) => UpdateStats();
             _model.Editor.Changed += change =>
             {
                 if ((change & Modeling.ModelChange.Geometry) != 0 || change == Modeling.ModelChange.All) UpdateStats();   // [parca-sekme] the part's count follows it
@@ -445,7 +446,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)
             {
-                W.Status = "Açılamadı: " + ex.Message;
+                W.Status = "Açılamadı: " + Lang.Of(ex);
             }
         }
 
@@ -566,6 +567,12 @@ namespace RobotWin.Studio
             }
 
             var s = W.Schematic;
+            if (_current == "pcb" && s.Board is { } board)
+            {
+                StatsText.Text = Count(board.Components.Count, "1 parça", "{0} parça") + " · " + Count(board.Tracks.Count, "1 yol", "{0} yol") + " · " + Count(board.Vias.Count, "1 via", "{0} via");
+                return;
+            }
+
             StatsText.Text = Count(s.Parts.Count, "1 parça", "{0} parça") + " · " + Count(s.Wires.Count, "1 kablo", "{0} kablo");
         }
 

@@ -152,7 +152,7 @@ namespace RobotTwin.CoreSim.Sdk
             }
             catch (BadImageFormatException ex)
             {
-                result.Error = "geçerli bir .NET derlemesi değil: " + ex.Message;
+                result.Error = "geçerli bir .NET derlemesi değil: " + Told.Of(ex).Turkish;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {

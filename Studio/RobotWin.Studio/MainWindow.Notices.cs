@@ -55,8 +55,8 @@ namespace RobotWin.Studio
             _shownNotice = n;
             NoticeToastText.Text = Lang.T(n.Text);
             NoticeToastMark.Fill = KindBrush(n.Kind);
-            NoticeToastAction.Visibility = n.CanAct ? Visibility.Visible : Visibility.Collapsed;
-            NoticeToastAction.Content = n.ActionLabel != null ? Lang.T(n.ActionLabel) : null;
+            NoticeToastAction.Visibility = n.CanAct || n.Detail != null ? Visibility.Visible : Visibility.Collapsed;
+            NoticeToastAction.Content = n.ActionLabel != null ? Lang.T(n.ActionLabel) : n.Detail != null ? Lang.T("Ayrıntı") : null;
             NoticeToast.Visibility = Visibility.Visible;
             _toastTimer!.Interval = TimeSpan.FromSeconds(n.Kind >= NoticeKind.Warning ? 15 : n.CanAct ? 10 : 6);   // a warning or an error stays to be read
             _toastTimer.Stop();
@@ -76,6 +76,12 @@ namespace RobotWin.Studio
         {
             var n = _shownNotice;
             HideNoticeToast();
+            if (n is { ActionLabel: null, Detail: { } detail })
+            {
+                Dialog.Detail(this, Lang.T(n.Text), detail);
+                return;
+            }
+
             if (n != null && !Notices.Act(n)) W.Status = "Bu artık geri alınamıyor: ardından başka bir değişiklik yapıldı";
         }
 
@@ -124,6 +130,17 @@ namespace RobotWin.Studio
                     DockPanel.SetDock(act, Dock.Right);
                     row.Children.Add(act);
                 }
+                else if (n.Detail is { } detail)
+                {
+                    var more = new Button { Content = Lang.T("Ayrıntı"), Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+                    more.Click += (_, _) =>
+                    {
+                        NoticePopup.IsOpen = false;
+                        Dialog.Detail(this, Lang.T(n.Text), detail);
+                    };
+                    DockPanel.SetDock(more, Dock.Right);
+                    row.Children.Add(more);
+                }
 
                 var text = new StackPanel();
                 text.Children.Add(new TextBlock { Text = Lang.T(n.Text), TextWrapping = TextWrapping.Wrap });
@@ -134,9 +151,30 @@ namespace RobotWin.Studio
         }
 
         /// <summary>--snapshot --fault notices: a few notices of each kind, the newest in the corner and the list open.</summary>
+        /// <summary>[b64-hata-iletileri] What the system really throws for a file another program holds (--fault error-dialog, notices).</summary>
+        internal static Exception HeldFile()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "robotwin-" + Guid.NewGuid().ToString("N"), "servo-kol.rwproj");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+            try
+            {
+                using var held = new System.IO.FileStream(path, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None);
+                System.IO.File.WriteAllText(path, string.Empty);
+                return new InvalidOperationException();
+            }
+            catch (System.IO.IOException ex)
+            {
+                return ex;
+            }
+            finally
+            {
+                System.IO.Directory.Delete(System.IO.Path.GetDirectoryName(path)!, true);
+            }
+        }
+
         internal void StageNoticesForSnapshot(bool openList)
         {
-            Notices.Show("Proje kaydedilemedi: dosya başka bir programda açık", NoticeKind.Error);
+            W.Fail("Proje kaydedilemedi", HeldFile());
             Notices.Show("R1 ile C3 serigrafisi üst üste", NoticeKind.Warning);
             Notices.Show("Kart üretime hazır", NoticeKind.Success);
             Notices.Show("3 öğe silindi", NoticeKind.Info, "Geri al", () => true);

@@ -116,10 +116,10 @@ namespace RobotWin.Studio.Pcb
             var fabInfo = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = S("Text.Caption"), Margin = new Thickness(0, 0, 0, 4) };
             var trackBox = Number(minTrack, v => minTrack = v, 0.05, 5);
             var drillBox = Number(minDrill, v => minDrill = v, 0.05, 6);
-            var ringBox = Number(ring, v => ring = v, 0, 2, true);
-            var viaRingBox = Number(viaRing, v => viaRing = v, 0, 2, true);
-            var h2hBox = Number(h2h, v => h2h = v, 0, 5, true);
-            var viaH2hBox = Number(viaH2h, v => viaH2h = v, 0, 5, true);
+            var viaRingBox = Following(() => viaRing, () => ring, v => viaRing = v, 2, out var showViaRing);
+            var viaH2hBox = Following(() => viaH2h, () => h2h, v => viaH2h = v, 5, out var showViaH2h);
+            var ringBox = Number(ring, v => { ring = v; showViaRing(); }, 0, 2, true);
+            var h2hBox = Number(h2h, v => { h2h = v; showViaH2h(); }, 0, 5, true);
             var edgeBox = Number(edge, v => edge = v, 0, 10, true);
             var applyFab = Button("Sınırları kurallara yaz", (_, _) =>
             {
@@ -127,8 +127,8 @@ namespace RobotWin.Studio.Pcb
                 if (set == null) return;
                 minTrack = set.MinTrackWidth; SetDrill(set.MinDrill); ring = set.MinPadRing; viaRing = set.MinViaRing;
                 h2h = set.MinHoleToHole; viaH2h = set.MinViaHoleToHole; edge = set.EdgeClearance;
-                trackBox.Text = Fmt(minTrack); ringBox.Text = Fmt(ring); viaRingBox.Text = Fmt(viaRing);
-                h2hBox.Text = Fmt(h2h); viaH2hBox.Text = Fmt(viaH2h); edgeBox.Text = Fmt(edge);
+                trackBox.Text = Fmt(minTrack); ringBox.Text = Fmt(ring); showViaRing();
+                h2hBox.Text = Fmt(h2h); showViaH2h(); edgeBox.Text = Fmt(edge);
             });
             void SetDrill(double v)
             {
@@ -148,7 +148,7 @@ namespace RobotWin.Studio.Pcb
             };
             var fabIds = new[] { string.Empty }.Concat(FabRules.Fabs.Select(f => f.Id)).ToList();
             right.Children.Add(Row("Kural seti", Combo(fabIds, fabIds.Contains(fab) ? fab : string.Empty, v => { fab = v; RedrawFab(); },
-                v => v.Length == 0 ? RobotWin.Studio.Shell.Lang.T("Yok (kartın kuralları)") : FabRules.Fabs.First(f => f.Id == v).Name), 140));
+                v => v.Length == 0 ? RobotWin.Studio.Shell.Lang.T("Yok (kartın kuralları)") : FabRules.Fabs.First(f => f.Id == v).Name), 200));
             right.Children.Add(fabInfo);
             right.Children.Add(Buttons(applyFab));
 

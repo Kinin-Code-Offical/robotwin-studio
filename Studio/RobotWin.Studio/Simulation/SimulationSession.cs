@@ -257,7 +257,7 @@ namespace RobotWin.Studio.Simulation
                     ToleranceRun = 0,
                     AmbientC = ambient
                 });
-                CompileWarnings.AddRange(Compiled.Warnings);
+                CompileWarnings.AddRange(Compiled.WarningsTold.Select(w => Shell.Lang.Event(w.Turkish, w.English)));
                 AttachInstruments();
                 Simulator = new AnalogSimulator(Compiled.Circuit, new AnalogOptions
                 {
@@ -279,7 +279,7 @@ namespace RobotWin.Studio.Simulation
             }
             catch (AnalogSimulationException ex)
             {
-                Fail(ex.Message);
+                Fail(RobotTwin.CoreSim.Told.Of(ex).Turkish);
                 return false;
             }
 
@@ -436,7 +436,7 @@ namespace RobotWin.Studio.Simulation
 
         void ISimThreadWork.FailedOnSimThread(Exception error)
         {
-            Fail("Simülasyon durdu: " + error.Message);
+            Fail("Simülasyon durdu: " + RobotTwin.CoreSim.Told.Of(error).Turkish);
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();   // recorded like any other error
         }
 
@@ -623,8 +623,8 @@ namespace RobotWin.Studio.Simulation
             }
             catch (AnalogSimulationException ex)
             {
-                if (onThread) _failOnThread = "Simülasyon durdu: " + ex.Message;
-                else Fail("Simülasyon durdu: " + ex.Message);
+                if (onThread) _failOnThread = "Simülasyon durdu: " + RobotTwin.CoreSim.Told.Of(ex).Turkish;
+                else Fail("Simülasyon durdu: " + RobotTwin.CoreSim.Told.Of(ex).Turkish);
             }
 
             return covered;
@@ -636,7 +636,7 @@ namespace RobotWin.Studio.Simulation
             {
                 foreach (var m in Mechanics.DrainEvents())
                 {
-                    var entry = new SimLogEntry(Time, m.Source, m.Message, m.Severe ? AnalogEventKind.Failure : AnalogEventKind.StateChange);
+                    var entry = new SimLogEntry(Time, m.Source, Shell.Lang.Event(m.Message, m.English), m.Severe ? AnalogEventKind.Failure : AnalogEventKind.StateChange);
                     AddLog(entry);
                     if (m.Severe) Failure?.Invoke(this, entry);
                 }
@@ -648,7 +648,7 @@ namespace RobotWin.Studio.Simulation
             foreach (var e in circuitEvents)
             {
                 string device = e.DeviceId == ProbeMeterId ? "Multimetre" : e.DeviceId;
-                var entry = new SimLogEntry(e.Time, device, e.Message, e.Kind);
+                var entry = new SimLogEntry(e.Time, device, Shell.Lang.Event(e.Message, e.English), e.Kind);
                 AddLog(entry);
                 if (Log.Count > 500) Log.RemoveAt(0);
                 if (e.Kind == AnalogEventKind.Failure)
@@ -702,7 +702,7 @@ namespace RobotWin.Studio.Simulation
             }
             catch (Exception ex)
             {
-                AddLog(new SimLogEntry(0, "montaj", "Mekanik model kurulamadı: " + ex.Message, AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, "montaj", "Mekanik model kurulamadı: " + RobotTwin.CoreSim.Told.Of(ex).Turkish, AnalogEventKind.Warning));
             }
         }
 
@@ -779,7 +779,7 @@ namespace RobotWin.Studio.Simulation
             foreach (var e in rec.Events)
             {
                 Enum.TryParse(e.Kind, out AnalogEventKind kind);
-                AddLog(new SimLogEntry(e.Time, e.Device, e.Message, kind));
+                AddLog(new SimLogEntry(e.Time, e.Device, e.Message, kind));   // [kayit] as the recording has it
             }
 
             _serial.Clear();
@@ -942,7 +942,7 @@ namespace RobotWin.Studio.Simulation
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is EntryPointNotFoundException || ex is System.IO.IOException || ex is InvalidOperationException)
             {
-                AddLog(new SimLogEntry(0, part.RefDes, (stm32 ? "STM32 başlatılamadı: " : rp2040 ? "Pico başlatılamadı: " : "ESP32 başlatılamadı: ") + ex.Message, AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, part.RefDes, (stm32 ? "STM32 başlatılamadı: " : rp2040 ? "Pico başlatılamadı: " : "ESP32 başlatılamadı: ") + RobotTwin.CoreSim.Told.Of(ex).Turkish, AnalogEventKind.Warning));
             }
         }
 
@@ -1013,7 +1013,7 @@ namespace RobotWin.Studio.Simulation
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
             {
-                AddLog(new SimLogEntry(0, part.RefDes, "ESP32 emülatörü başlatılamadı: " + ex.Message, AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, part.RefDes, "ESP32 emülatörü başlatılamadı: " + RobotTwin.CoreSim.Told.Of(ex).Turkish, AnalogEventKind.Warning));
                 return false;
             }
         }
@@ -1037,7 +1037,7 @@ namespace RobotWin.Studio.Simulation
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
             {
-                AddLog(new SimLogEntry(0, part.RefDes, "ESP32 emülatörü başlatılamadı: " + ex.Message, AnalogEventKind.Warning));
+                AddLog(new SimLogEntry(0, part.RefDes, "ESP32 emülatörü başlatılamadı: " + RobotTwin.CoreSim.Told.Of(ex).Turkish, AnalogEventKind.Warning));
                 return false;
             }
         }
@@ -1080,7 +1080,7 @@ namespace RobotWin.Studio.Simulation
                     }
                     catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
                     {
-                        AddLog(new SimLogEntry(0, part.RefDes, "Firmware okunamadı: " + ex.Message, AnalogEventKind.Warning));
+                        AddLog(new SimLogEntry(0, part.RefDes, "Firmware okunamadı: " + RobotTwin.CoreSim.Told.Of(ex).Turkish, AnalogEventKind.Warning));
                         continue;
                     }
                 }
@@ -1102,7 +1102,7 @@ namespace RobotWin.Studio.Simulation
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is UnauthorizedAccessException)
                 {
-                    AddLog(new SimLogEntry(0, part.RefDes, "Firmware yüklenemedi: " + ex.Message, AnalogEventKind.Warning));
+                    AddLog(new SimLogEntry(0, part.RefDes, "Firmware yüklenemedi: " + RobotTwin.CoreSim.Told.Of(ex).Turkish, AnalogEventKind.Warning));
                 }
             }
         }
@@ -1119,7 +1119,7 @@ namespace RobotWin.Studio.Simulation
         /// in the log. The fast mode's were heard by nobody.
         /// </summary>
         private void TellNotes(RobotTwin.CoreSim.Firmware.Esp32.IEsp32Board esp, string refDes) =>
-            esp.Noted += (m, warning) => AddLog(new SimLogEntry(Simulator?.Time ?? 0, refDes, m.Turkish, warning ? AnalogEventKind.Warning : AnalogEventKind.StateChange));
+            esp.Noted += (m, warning) => AddLog(new SimLogEntry(Simulator?.Time ?? 0, refDes, Shell.Lang.Event(m.Turkish, m.English), warning ? AnalogEventKind.Warning : AnalogEventKind.StateChange));
 
         /// <summary>[d8-8] The circuit's CAN buses, new with each run.</summary>
         private RobotTwin.CoreSim.Firmware.Can.CanNetwork _can = new RobotTwin.CoreSim.Firmware.Can.CanNetwork();

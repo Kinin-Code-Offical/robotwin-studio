@@ -238,7 +238,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                _total.Text = Shell.Lang.T("Kaydedilemedi: " + ex.Message);
+                _total.Text = Shell.Lang.T("Kaydedilemedi: " + Shell.Lang.Of(ex));
             }
         }
 

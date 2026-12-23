@@ -323,7 +323,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(_w, "Dışa aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(_w, "Dışa aktarılamadı", ex);
             }
         }
 
@@ -341,7 +341,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(_w, "Kaldırılamadı", ex.Message, "Tamam");
+                Dialog.Fail(_w, "Kaldırılamadı", ex);
             }
 
             Build();

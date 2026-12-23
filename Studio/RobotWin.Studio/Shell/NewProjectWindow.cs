@@ -100,16 +100,10 @@ namespace RobotWin.Studio.Shell
             pick.Children.Add(side);
             panel.Children.Add(pick);
 
-            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
             var ok = new Button { Content = Lang.T("Oluştur"), MinWidth = 96, IsDefault = true };
             ok.SetResourceReference(StyleProperty, "Btn.Primary");
-            var cancel = new Button { Content = Lang.T("Vazgeç"), MinWidth = 96, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
-            cancel.SetResourceReference(StyleProperty, "Btn");
             ok.Click += (_, _) => Create();
-            cancel.Click += (_, _) => Close();
-            row.Children.Add(ok);
-            row.Children.Add(cancel);
-            panel.Children.Add(row);
+            panel.Children.Add(ButtonRow.Of(new Thickness(0, 14, 0, 0), ok, ButtonRow.Cancel(Close)));
 
             Content = CardWindow.Card(this, panel);   // [siniflar] the dialogs' one card
 
@@ -175,8 +169,8 @@ namespace RobotWin.Studio.Shell
                         int boards = sch.Parts.Count(p => lib.Find(p.PartId)?.Symbol == SymbolKind.Board);
                         return new (string, string?)[]
                         {
-                            ("Kart", boards > 0 ? boards.ToString(CultureInfo.CurrentCulture) : null), ("Parça", sch.Parts.Count.ToString(CultureInfo.CurrentCulture)),
-                            ("Kablo", sch.Wires.Count.ToString(CultureInfo.CurrentCulture)), ("Kod", boards > 0 ? Lang.T("var") : null), ("Düzey", Lang.T(x.Level)),
+                            ("Kart sayısı", boards > 0 ? boards.ToString(CultureInfo.CurrentCulture) : null), ("Parça sayısı", sch.Parts.Count.ToString(CultureInfo.CurrentCulture)),
+                            ("Kablo sayısı", sch.Wires.Count.ToString(CultureInfo.CurrentCulture)), ("Kod", boards > 0 ? Lang.T("var") : null), ("Düzey", Lang.T(x.Level)),
                         };
                     },
                     Make = (folder, name) =>
@@ -204,9 +198,9 @@ namespace RobotWin.Studio.Shell
                         int boards = w.Objects.Count(o => o.Kind == WorldObjectKind.Board);
                         return new (string, string?)[]
                         {
-                            ("Montaj", devices.Count > 0 ? devices.Count.ToString(CultureInfo.CurrentCulture) : null), ("Nesne", w.Objects.Count.ToString(CultureInfo.CurrentCulture)),
-                            ("Kart", boards > 0 ? boards.ToString(CultureInfo.CurrentCulture) : null), ("Kablo", w.Cables.Count > 0 ? w.Cables.Count.ToString(CultureInfo.CurrentCulture) : null),
-                            ("Eklem", w.Joints.Count > 0 ? w.Joints.Count.ToString(CultureInfo.CurrentCulture) : null),
+                            ("Montaj sayısı", devices.Count > 0 ? devices.Count.ToString(CultureInfo.CurrentCulture) : null), ("Nesne sayısı", w.Objects.Count.ToString(CultureInfo.CurrentCulture)),
+                            ("Kart sayısı", boards > 0 ? boards.ToString(CultureInfo.CurrentCulture) : null), ("Kablo sayısı", w.Cables.Count > 0 ? w.Cables.Count.ToString(CultureInfo.CurrentCulture) : null),
+                            ("Eklem sayısı", w.Joints.Count > 0 ? w.Joints.Count.ToString(CultureInfo.CurrentCulture) : null),
                         };
                     },
                     // [montaj-ortami] its devices as assemblies and the world they stand in (Shell/TemplateProject.cs)
@@ -342,7 +336,7 @@ namespace RobotWin.Studio.Shell
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
             {
-                Dialog.Show(this, Lang.T("Proje oluşturulamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(this, Lang.T("Proje oluşturulamadı"), ex);
             }
         }
     }

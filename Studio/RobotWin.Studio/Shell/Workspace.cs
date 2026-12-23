@@ -678,6 +678,13 @@ namespace RobotWin.Studio.Shell
             Notices.Show(text, NoticeKind.Error);
         }
 
+        /// <summary>[b64-hata-iletileri] What could not be done and why; the system's own words open from the notice.</summary>
+        public void Fail(string what, Exception ex)
+        {
+            Status = Lang.T(what) + ": " + Lang.Of(ex);
+            Notices.Show(Status, NoticeKind.Error).Detail = RobotTwin.CoreSim.SystemFault.Detail(ex);
+        }
+
         /// <summary>
         /// [ui-geri-al] The change just made (a delete) was done without asking: its notice offers to take it back while it is
         /// still the design's last change; once another came after it, the offer is spent.

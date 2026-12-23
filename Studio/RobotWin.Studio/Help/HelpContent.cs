@@ -255,7 +255,7 @@ namespace RobotWin.Studio.Help
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                text = "# Okunamadı\n\n" + ex.Message;
+                text = "# Okunamadı\n\n" + Shell.Lang.Of(ex);
             }
 
             d = MarkdownParser.Parse(text);

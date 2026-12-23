@@ -51,7 +51,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is XmlException || ex is UnauthorizedAccessException)
             {
-                part.Log.Error("okunamadı: " + ex.Message, path);
+                part.Log.Error("okunamadı: " + Told.Of(ex).Turkish, path);
             }
 
             return part;
@@ -305,7 +305,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is XmlException || ex is FormatException || ex is InvalidOperationException || ex is NullReferenceException)
             {
-                part.Log.Warn("PCB SVG okunamadı: " + ex.Message, part.File);
+                part.Log.Warn("PCB SVG okunamadı: " + Told.Of(ex).Turkish, part.File);
                 return null;
             }
         }

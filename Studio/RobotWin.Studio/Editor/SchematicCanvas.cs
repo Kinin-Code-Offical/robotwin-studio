@@ -1302,7 +1302,7 @@ namespace RobotWin.Studio.Editor
                     foreach (var pin in new[] { "5V", "3V3" }) Add(pin, Sim.PinVoltage(part.RefDes, pin), "V");
                 }
 
-                foreach (var dev in devices.Where(x => x.IsFailed)) lines.Add("⚠ " + dev.FailureReason);
+                foreach (var dev in devices.Where(x => x.IsFailed)) lines.Add("⚠ " + Lang.Event(dev.FailureReason ?? string.Empty, dev.FailureReasonEnglish));
                 if (devices.Any(x => x.IsFailed)) lines.Add("Sağ tık: parçayı onar / değiştir");
                 if (d is Potentiometer pot) lines.Add($"Konum %{pot.Position * 100:F0} (tekerlek)");
                 if (d is Thermistor th) lines.Add($"{th.SensedTempC:F1} °C (tekerlek)");

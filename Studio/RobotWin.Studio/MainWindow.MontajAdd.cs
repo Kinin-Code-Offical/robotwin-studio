@@ -102,7 +102,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                W.Fail(Lang.T("Eklenemedi") + ": " + Path.GetFileName(path) + " · " + ex.Message);
+                W.Fail(Lang.T("Eklenemedi") + ": " + Path.GetFileName(path) + " · " + Lang.Of(ex));
                 return false;
             }
         }

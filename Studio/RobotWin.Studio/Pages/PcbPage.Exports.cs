@@ -84,7 +84,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Owner!, "Kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "Kaydedilemedi", ex);
             }
         }
 
@@ -107,7 +107,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Owner!, "Okunamadı", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "Okunamadı", ex);
                 return;
             }
 
@@ -154,7 +154,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
-                Dialog.Show(Owner!, "Dışa aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "Dışa aktarılamadı", ex);
             }
         }
 
@@ -179,7 +179,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
             {
-                Dialog.Show(Owner!, "Modül kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "Modül kaydedilemedi", ex);
             }
         }
     }

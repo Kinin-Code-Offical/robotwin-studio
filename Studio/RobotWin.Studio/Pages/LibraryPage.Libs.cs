@@ -62,7 +62,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Exception ex) when (ex is NotSupportedException || ex is System.IO.InvalidDataException || ex is FormatException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
                 {
-                    Dialog.Show(Owner ?? Application.Current.MainWindow, "FMU içe aktarılamadı", System.IO.Path.GetFileName(path) + ": " + ex.Message, "Tamam");
+                    Dialog.Fail(Owner ?? Application.Current.MainWindow, "FMU içe aktarılamadı", ex, System.IO.Path.GetFileName(path));
                 }
             }
 
@@ -92,7 +92,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is FormatException || ex is InvalidOperationException)
             {
-                Dialog.Show(Owner!, "İçe aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "İçe aktarılamadı", ex);
                 return;
             }
 
@@ -151,7 +151,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                report.Error("klasör taranamadı: " + ex.Message, folder);
+                report.Error("klasör taranamadı: " + Lang.Of(ex), folder);
             }
 
             return report;

@@ -114,7 +114,7 @@ namespace RobotWin.Studio.Shell
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
                 {
-                    r = new AreaReport { NotChecked = "Denetim yapılamadı: " + ex.Message };
+                    r = new AreaReport { NotChecked = "Denetim yapılamadı: " + Lang.Of(ex) };
                 }
 
                 all.Add((area, r));

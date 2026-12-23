@@ -162,7 +162,7 @@ namespace RobotWin.Studio.Input
                 }
                 catch (Exception ex) when (ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is System.ComponentModel.Win32Exception || ex is System.IO.IOException)
                 {
-                    LastError = ex.Message;
+                    LastError = Shell.Lang.Of(ex);
                 }
             }
         }

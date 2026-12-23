@@ -123,10 +123,7 @@ namespace RobotWin.Studio.Modeling
             DockPanel.SetDock(head, Dock.Top);
             root.Children.Add(head);
 
-            var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-            var cancel = new Button { Content = "Vazgeç", Style = R<Style>("Btn.Ghost"), MinWidth = 96, IsCancel = true };
-            cancel.Click += (_, _) => Close();
-            var ok = new Button { Content = "Uygula", Style = R<Style>("Btn.Primary"), MinWidth = 96, Margin = new Thickness(8, 0, 0, 0) };
+            var ok = new Button { Content = "Uygula", Style = R<Style>("Btn.Primary"), MinWidth = 96 };
             ok.Click += (_, _) =>
             {
                 if (_result?.State == SketchState.Conflicting) return;
@@ -134,8 +131,7 @@ namespace RobotWin.Studio.Modeling
                 _apply(_sk.Clone());
                 Close();
             };
-            footer.Children.Add(cancel);
-            footer.Children.Add(ok);
+            var footer = Shell.ButtonRow.Of(new Thickness(0, 12, 0, 0), ok, Shell.ButtonRow.Cancel(Close));
             DockPanel.SetDock(footer, Dock.Bottom);
             root.Children.Add(footer);
 

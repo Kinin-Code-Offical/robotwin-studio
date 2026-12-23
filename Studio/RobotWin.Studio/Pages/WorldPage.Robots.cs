@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                W.Fail(Lang.T("Montaj eklenemedi") + ": " + ex.Message);
+                W.Fail(Lang.T("Montaj eklenemedi"), ex);
                 return;
             }
 

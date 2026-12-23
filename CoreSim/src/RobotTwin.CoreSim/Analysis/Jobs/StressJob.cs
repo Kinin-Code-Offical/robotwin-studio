@@ -850,7 +850,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
-                result.Notes.Add("Ağ yakınsaması denetlenemedi: " + ex.Message);
+                result.Notes.Add("Ağ yakınsaması denetlenemedi: " + Told.Of(ex).Turkish);
             }
         }
 

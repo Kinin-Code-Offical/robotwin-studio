@@ -161,11 +161,8 @@ namespace RobotWin.Studio.Shell
             title.SetResourceReference(FrameworkElement.StyleProperty, "Text.Title");
             panel.Children.Add(title);
             panel.Children.Add(new ScrollViewer { Content = rows, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var ok = new Button { Content = Lang.T("Tamam"), MinWidth = 96, IsDefault = true };
             ok.SetResourceReference(FrameworkElement.StyleProperty, "Btn.Primary");
-            var cancel = new Button { Content = Lang.T("Vazgeç"), MinWidth = 96, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
-            cancel.SetResourceReference(FrameworkElement.StyleProperty, "Btn");
             ok.Click += (_, _) =>
             {
                 foreach (var key in keys)
@@ -179,10 +176,7 @@ namespace RobotWin.Studio.Shell
                 s.Save();
                 window.Close();
             };
-            cancel.Click += (_, _) => window.Close();
-            buttons.Children.Add(ok);
-            buttons.Children.Add(cancel);
-            panel.Children.Add(buttons);
+            panel.Children.Add(ButtonRow.Of(default, ok, ButtonRow.Cancel(window.Close)));
             window.Content = CardWindow.Card(window, panel);   // [siniflar] the dialogs' one card
             if (Unattended.Active)
             {

@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.Cryptography.CryptographicException)
                 {
-                    ProblemsTold.Add(($"{group.Key.Port}: OPC UA sertifikası hazırlanamadı ({ex.Message}); sunucu güvenliksiz açılmadı.",
+                    ProblemsTold.Add(($"{group.Key.Port}: OPC UA sertifikası hazırlanamadı ({Told.Of(ex).Turkish}); sunucu güvenliksiz açılmadı.",
                         $"{group.Key.Port}: the OPC UA certificate could not be prepared ({Told.Of(ex).English}); the server was not opened without security."));
                     continue;
                 }
@@ -76,7 +76,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 catch (SocketException ex)
                 {
                     server.Dispose();
-                    ProblemsTold.Add(($"{group.Key.Bind}:{group.Key.Port} açılamadı: {ex.Message}", $"{group.Key.Bind}:{group.Key.Port} could not be opened: {ex.Message}"));
+                    ProblemsTold.Add(($"{group.Key.Bind}:{group.Key.Port} açılamadı: {Told.Of(ex).Turkish}", $"{group.Key.Bind}:{group.Key.Port} could not be opened: {Told.Of(ex).English}"));
                 }
             }
 

@@ -103,12 +103,9 @@ namespace RobotWin.Studio.Pages
             grid.Children.Add(problem);
             row++;
 
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-            var connect = new Button { Content = Lang.T("Bağlan"), IsDefault = true, MinWidth = 88, Margin = new Thickness(0, 0, 8, 0) };
+            var connect = new Button { Content = Lang.T("Bağlan"), IsDefault = true, MinWidth = 88 };
             connect.SetResourceReference(StyleProperty, "Btn.Primary");
-            var cancel = new Button { Content = Lang.T("Vazgeç"), IsCancel = true, MinWidth = 88 };
-            buttons.Children.Add(connect);
-            buttons.Children.Add(cancel);
+            var buttons = Shell.ButtonRow.Of(new Thickness(0, 8, 0, 0), connect, Shell.ButtonRow.Cancel());
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetRow(buttons, row);
             Grid.SetColumnSpan(buttons, 2);

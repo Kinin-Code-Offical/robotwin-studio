@@ -614,18 +614,16 @@ namespace RobotWin.Studio.Pcb
             root.Children.Add(bar);
 
             // Buttons
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, 10, 12, 12) };
-            var cancel = new Button { Content = "Vazgeç", Style = S("Btn"), IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
-            var save = new Button { Content = "Kütüphaneye kaydet", Style = S(refDes == null ? "Btn.Primary" : "Btn"), Margin = new Thickness(0, 0, 8, 0) };
+            var save = new Button { Content = "Kütüphaneye kaydet", Style = S(refDes == null ? "Btn.Primary" : "Btn") };
             save.Click += (_, _) => Save(false);
-            buttons.Children.Add(cancel);
-            buttons.Children.Add(save);
+            Button? assign = null;
             if (refDes != null)
             {
-                var assign = new Button { Content = $"Kaydet ve {refDes} parçasına ata", Style = S("Btn.Primary"), IsDefault = true };
+                assign = new Button { Content = $"Kaydet ve {refDes} parçasına ata", Style = S("Btn.Primary"), IsDefault = true };
                 assign.Click += (_, _) => Save(true);
-                buttons.Children.Add(assign);
             }
+
+            var buttons = RobotWin.Studio.Shell.ButtonRow.Of(new Thickness(12, 10, 12, 12), assign, save, RobotWin.Studio.Shell.ButtonRow.Cancel());
 
             var bottom = new DockPanel();
             _summary.Style = S("Text.Caption");

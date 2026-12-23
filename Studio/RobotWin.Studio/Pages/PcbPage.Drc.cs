@@ -327,7 +327,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                W.Fail("DRC raporu yazılamadı: " + ex.Message);
+                W.Fail("DRC raporu yazılamadı", ex);
             }
         }
     }

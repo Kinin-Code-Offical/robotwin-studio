@@ -126,7 +126,7 @@ namespace RobotWin.Studio
                 }
                 catch (Exception ex) when (ex is InvalidDataException || ex is IOException || ex is System.Text.Json.JsonException)
                 {
-                    W.Fail("Projedeki montaj okunamadı (" + ex.Message + "); yeniden kuruluyor");
+                    W.Fail("Projedeki montaj okunamadı (" + Lang.Of(ex) + "); yeniden kuruluyor");
                 }
             }
 

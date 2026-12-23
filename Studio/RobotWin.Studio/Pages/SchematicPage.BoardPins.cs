@@ -90,7 +90,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (System.IO.InvalidDataException ex)
                 {
-                    ShowToast("Geçersiz HEX dosyası: " + ex.Message);
+                    ShowToast("Geçersiz HEX dosyası: " + Lang.Of(ex));
                     return;
                 }
 

@@ -441,7 +441,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex)
             {
-                _status.Text = Shell.Lang.T("Okunamadı: " + ex.Message);
+                _status.Text = Shell.Lang.T("Okunamadı: " + Shell.Lang.Of(ex));
                 return;
             }
 

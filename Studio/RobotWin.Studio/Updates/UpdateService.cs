@@ -235,10 +235,9 @@ namespace RobotWin.Studio.Updates
             OperationCanceledException => "GitHub zamanında yanıt vermedi (zaman aşımı). İnternet bağlantınızı denetleyip yeniden deneyin.",
             HttpRequestException { InnerException: SocketException } => "İnternete bağlanılamadı ya da GitHub'a ulaşılamıyor. Bağlantınızı denetleyin.",
             HttpRequestException { InnerException: System.Security.Authentication.AuthenticationException } => "GitHub ile güvenli bağlantı kurulamadı (sertifika sorunu). Bilgisayarın saatini ve ağ ayarlarını denetleyin.",
-            HttpRequestException h => "Ağ hatası: " + h.Message,
-            UnauthorizedAccessException => "Dosya yazılamadı: erişim reddedildi.",
-            IOException io => "Dosya yazılamadı: " + io.Message,
-            _ => ex.Message
+            HttpRequestException { StatusCode: { } answer } => $"GitHub isteği geri çevirdi ({(int)answer}). Biraz sonra yeniden deneyin.",
+            UnauthorizedAccessException or IOException => "Dosya yazılamadı: " + RobotTwin.CoreSim.Told.Of(ex).Turkish,
+            _ => RobotTwin.CoreSim.Told.Of(ex).Turkish
         };
 
         // ------------------------------------------------------------------ download

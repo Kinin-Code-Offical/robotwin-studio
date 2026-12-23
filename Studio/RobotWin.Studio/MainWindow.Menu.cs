@@ -167,7 +167,7 @@ namespace RobotWin.Studio
                 }
                 catch (Exception ex) when (ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is IOException)
                 {
-                    W.Fail("Dosya türleri kaydedilemedi: " + ex.Message);
+                    W.Fail("Dosya türleri kaydedilemedi", ex);
                 }
             }));
             m.Items.Add(new Separator());

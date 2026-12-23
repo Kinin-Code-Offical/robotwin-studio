@@ -58,7 +58,7 @@ namespace RobotWin.Studio.Editor
                 if (failed == null) continue;
                 var r = ScreenRect(part, 0.7);
                 dc.DrawRoundedRectangle(null, MakePen(red, 2, false), r, 8, 8);
-                string why = Lang.T(string.IsNullOrWhiteSpace(failed.FailureReason) ? "hasarlı" : failed.FailureReason!);
+                string why = Lang.T(string.IsNullOrWhiteSpace(failed.FailureReason) ? "hasarlı" : Lang.Event(failed.FailureReason!, failed.FailureReasonEnglish));
                 var label = Text("⚠ " + part.RefDes + ": " + why, 11, red, true, false);
                 var at = new Point(r.Left, r.Bottom + 3);
                 dc.DrawRoundedRectangle(SymbolRenderer.Brush(PanelColor), null, new Rect(at.X - 4, at.Y - 2, label.Width + 8, label.Height + 4), 4, 4);

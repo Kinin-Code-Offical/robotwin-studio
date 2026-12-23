@@ -109,7 +109,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                if (_dcResult != null) _dcResult.Text = "Devre derlenemedi: " + ex.Message;
+                if (_dcResult != null) _dcResult.Text = "Devre derlenemedi: " + Shell.Lang.Of(ex);
                 return;
             }
 
@@ -248,7 +248,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                _dcResult.Text = Shell.Lang.T("Hesaplanamadı: ") + ex.Message;
+                _dcResult.Text = Shell.Lang.T("Hesaplanamadı: ") + Shell.Lang.Of(ex);
             }
         }
 
@@ -298,7 +298,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                _dcResult.Text = Shell.Lang.T("Hesaplanamadı: ") + ex.Message;
+                _dcResult.Text = Shell.Lang.T("Hesaplanamadı: ") + Shell.Lang.Of(ex);
             }
         }
     }

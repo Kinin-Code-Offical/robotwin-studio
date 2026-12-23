@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Industrial
                 catch (SocketException ex)
                 {
                     server.Dispose();
-                    ProblemsTold.Add(($"{group.Key.Bind}:{group.Key.Port} açılamadı: {ex.Message}", $"{group.Key.Bind}:{group.Key.Port} could not be opened: {ex.Message}"));
+                    ProblemsTold.Add(($"{group.Key.Bind}:{group.Key.Port} açılamadı: {Told.Of(ex).Turkish}", $"{group.Key.Bind}:{group.Key.Port} could not be opened: {Told.Of(ex).English}"));
                 }
             }
         }

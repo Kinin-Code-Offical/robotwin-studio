@@ -120,7 +120,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is NotSupportedException)
             {
-                info.Log.Error("okunamadı: " + ex.Message);
+                info.Log.Error("okunamadı: " + Told.Of(ex).Turkish);
             }
 
             if (!info.Log.HasErrors) Check(info);
@@ -226,7 +226,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is NotSupportedException)
             {
-                info.Log.Error("okunamadı: " + ex.Message);
+                info.Log.Error("okunamadı: " + Told.Of(ex).Turkish);
                 return info;
             }
 
@@ -286,7 +286,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is NotSupportedException)
             {
-                if (ex.Message != "zip-slip") info.Log.Error("kurulamadı: " + ex.Message);
+                if (ex.Message != "zip-slip") info.Log.Error("kurulamadı: " + Told.Of(ex).Turkish);
                 try
                 {
                     if (Directory.Exists(temp)) Directory.Delete(temp, true);

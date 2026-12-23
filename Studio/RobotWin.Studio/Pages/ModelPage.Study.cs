@@ -404,7 +404,7 @@ namespace RobotWin.Studio.Pages
                 }
                 else if (t.Exception != null)
                 {
-                    _studyStatus = Lang.T("Çözülemedi: ") + Lang.T(t.Exception.InnerException?.Message ?? t.Exception.Message);
+                    _studyStatus = Lang.T("Çözülemedi: ") + Lang.Of(t.Exception.GetBaseException());
                 }
                 else if (!t.IsCanceled)
                 {

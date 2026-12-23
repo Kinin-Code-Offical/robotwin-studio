@@ -614,8 +614,8 @@ namespace RobotWin.Studio.Analysis
             }
             catch (Exception ex)   // (whatever it is: one of no known kind left the window at the share it had got to, for good)
             {
-                _status.Text = "Render alınamadı: " + ex.Message;
-                EndLoading(Shell.Lang.T("Render alınamadı: ") + ex.Message);
+                _status.Text = "Render alınamadı: " + Shell.Lang.Of(ex);
+                EndLoading(Shell.Lang.T("Render alınamadı: ") + Shell.Lang.Of(ex));
             }
             finally
             {
@@ -1221,7 +1221,7 @@ namespace RobotWin.Studio.Analysis
             }
             catch (Exception ex) when (ex is IOException || ex is FormatException || ex is UnauthorizedAccessException)
             {
-                _benchResult.Text = "Ölçüm okunamadı: " + ex.Message;
+                _benchResult.Text = "Ölçüm okunamadı: " + Shell.Lang.Of(ex);
             }
         }
 
@@ -2232,7 +2232,7 @@ namespace RobotWin.Studio.Analysis
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is System.Text.Json.JsonException)
             {
-                _status.Text = "Açılamadı: " + ex.Message;
+                _status.Text = "Açılamadı: " + Shell.Lang.Of(ex);
             }
         }
 

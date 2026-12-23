@@ -95,7 +95,7 @@ namespace RobotWin.Studio.World
                 catch (Exception ex) when (ex is System.Net.WebSockets.WebSocketException || ex is OperationCanceledException || ex is System.Net.Http.HttpRequestException || ex is ArgumentException || ex is InvalidOperationException)
                 {
                     ros.Dispose();
-                    return ex is OperationCanceledException ? "rosbridge 5 saniyede yanıt vermedi." : ex.Message;
+                    return ex is OperationCanceledException ? "rosbridge 5 saniyede yanıt vermedi." : Shell.Lang.Of(ex);
                 }
             }
             else
@@ -106,7 +106,7 @@ namespace RobotWin.Studio.World
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
-                    return "Kayıt açılamadı: " + ex.Message;
+                    return "Kayıt açılamadı: " + Shell.Lang.Of(ex);
                 }
 
                 if (recording.Count == 0) return "Kayıtta mesaj yok.";
@@ -124,7 +124,7 @@ namespace RobotWin.Studio.World
             catch (ArgumentException ex)
             {
                 ros?.Dispose();
-                return ex.Message;
+                return Shell.Lang.Of(ex);
             }
 
             _ros = ros;

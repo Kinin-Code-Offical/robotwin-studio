@@ -732,7 +732,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(Owner!, "Kaydedilemedi", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "Kaydedilemedi", ex);
                 return false;
             }
         }
@@ -815,7 +815,7 @@ namespace RobotWin.Studio.Pages
                     }
                     catch (Exception ex) when (Unreadable(ex))
                     {
-                        Dialog.Show(Owner!, "Model okunamadı", name + ": " + ex.Message, "Tamam");
+                        Dialog.Fail(Owner!, "Model okunamadı", ex, name);
                     }
                 }
             }
@@ -839,7 +839,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (Unreadable(ex))
             {
-                Dialog.Show(Owner!, "Model okunamadı", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "Model okunamadı", ex);
             }
         }
 
@@ -902,7 +902,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException)
             {
-                Dialog.Show(Owner!, "Dışa aktarılamadı", ex.Message, "Tamam");
+                Dialog.Fail(Owner!, "Dışa aktarılamadı", ex);
             }
         }
 

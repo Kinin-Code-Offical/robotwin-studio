@@ -181,7 +181,7 @@ namespace RobotWin.Studio.Updates
             }
             catch (UpdateException ex)
             {
-                error = ex.Message;
+                error = Lang.Of(ex);
             }
 
             try

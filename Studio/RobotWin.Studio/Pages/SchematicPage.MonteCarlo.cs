@@ -58,10 +58,10 @@ namespace RobotWin.Studio.Pages
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
             _mcRun = new Button { Content = "Çalıştır", Style = (Style)FindResource("Btn.Primary"), Padding = new Thickness(14, 3, 14, 3) };
             _mcRun.Click += (_, _) => RunMonteCarlo();
-            var cancel = new Button { Content = "İptal", Style = (Style)FindResource("Btn.Ghost"), Margin = new Thickness(6, 0, 0, 0) };
-            cancel.Click += (_, _) => _mcCancel?.Cancel();
+            var stop = new Button { Content = "Durdur", Style = (Style)FindResource("Btn.Ghost"), Margin = new Thickness(6, 0, 0, 0) };
+            stop.Click += (_, _) => _mcCancel?.Cancel();
             buttons.Children.Add(_mcRun);
-            buttons.Children.Add(cancel);
+            buttons.Children.Add(stop);
             McPanel.Children.Add(buttons);
             _mcProgress = new TextBlock { Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap };
             McPanel.Children.Add(_mcProgress);
@@ -147,7 +147,7 @@ namespace RobotWin.Studio.Pages
                     if (t.Exception != null)
                     {
                         _mcRun.IsEnabled = true;
-                        _mcProgress.Text = "Analiz başarısız: " + t.Exception.GetBaseException().Message;
+                        _mcProgress.Text = "Analiz başarısız: " + Lang.Of(t.Exception.GetBaseException());
                         return;
                     }
 

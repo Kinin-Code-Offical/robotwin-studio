@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Theme
             }
             catch (Exception ex) when (ex is IOException or NotSupportedException or UnauthorizedAccessException or FileFormatException or ArgumentException)
             {
-                Shell.Dialog.Show(owner!, Shell.Lang.T("Resim"), Shell.Lang.T("Resim okunamadı: ") + ex.Message, Shell.Lang.T("Tamam"));
+                Shell.Dialog.Show(owner!, Shell.Lang.T("Resim"), Shell.Lang.T("Resim okunamadı: ") + Shell.Lang.Of(ex), Shell.Lang.T("Tamam"));
                 return null;
             }
         }

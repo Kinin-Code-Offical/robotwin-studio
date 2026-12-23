@@ -146,7 +146,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is AnalogSimulationException)
             {
-                throw new ApiException(ApiException.InvalidParams, "The world's circuit could not be built: " + Told.Of(ex).English) { Turkish = "Dünya devresi kurulamadı: " + ex.Message };
+                throw new ApiException(ApiException.InvalidParams, "The world's circuit could not be built: " + Told.Of(ex).English) { Turkish = "Dünya devresi kurulamadı: " + Told.Of(ex).Turkish };
             }
 
             Options.Stage?.Invoke("devre");
@@ -179,7 +179,7 @@ namespace RobotTwin.CoreSim.Automation
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
                 Physics = null;
-                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + ex.Message) { Code = EventCodes.PhysicsSetupFailed, English = "The physics scene could not be built: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.PhysicsSetupFailed, English = "The physics scene could not be built: " + Told.Of(ex).English });
             }
 
             StartRadio();
@@ -211,7 +211,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
             {
-                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + ex.Message) { Code = EventCodes.SensorsSetupFailed, English = "The sensors could not be built: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.SensorsSetupFailed, English = "The sensors could not be built: " + Told.Of(ex).English });
                 return;
             }
 
@@ -228,7 +228,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + ex.Message) { Code = EventCodes.RadioSetupFailed, English = "The radio medium could not be built: " + Told.Of(ex).English });
+                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.RadioSetupFailed, English = "The radio medium could not be built: " + Told.Of(ex).English });
                 return;
             }
 

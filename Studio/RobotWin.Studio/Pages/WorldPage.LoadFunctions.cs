@@ -157,7 +157,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LoadSeriesException)
             {
-                string why = ex is LoadSeriesException s ? Shell.Lang.Current == "tr" ? s.Turkish : s.Message : ex.Message;
+                string why = ex is LoadSeriesException s ? Shell.Lang.Current == "tr" ? s.Turkish : s.Message : Shell.Lang.Of(ex);
                 Shell.Dialog.Show(Window.GetWindow(this)!, "Dosya okunamadı", why, "Tamam");
                 return;
             }

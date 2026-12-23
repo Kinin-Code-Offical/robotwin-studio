@@ -33,7 +33,7 @@ namespace RobotWin.Studio.Editor
             }
             catch (ArgumentException ex)
             {
-                error = ex.Message;
+                error = Shell.Lang.Of(ex);
                 return null;
             }
         }

@@ -26,6 +26,9 @@ namespace RobotWin.Studio.Shell
 
         internal Func<bool>? Action { get; set; }
 
+        /// <summary>[b64-hata-iletileri] The system's own words behind an error's text; null when there are none.</summary>
+        public string? Detail { get; internal set; }
+
         /// <summary>The action was taken, or can no longer be (its change is not the last one any more).</summary>
         public bool Spent { get; internal set; }
 

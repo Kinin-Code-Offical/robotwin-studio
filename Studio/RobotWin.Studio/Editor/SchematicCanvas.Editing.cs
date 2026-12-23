@@ -566,7 +566,7 @@ namespace RobotWin.Studio.Editor
             }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException || ex is System.Threading.ThreadStateException)
             {
-                W.Status = "Pano kullanılamıyor: " + ex.Message;
+                W.Status = "Pano kullanılamıyor: " + Lang.Of(ex);
             }
         }
 

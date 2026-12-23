@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is FormatException || ex is InvalidDataException || ex is ArgumentException)
             {
-                s.Log.Error("KiCad kütüphanesi okunamadı: " + ex.Message);
+                s.Log.Error("KiCad kütüphanesi okunamadı: " + Told.Of(ex).Turkish);
                 return s;
             }
 
@@ -383,7 +383,7 @@ namespace RobotTwin.CoreSim.Libraries
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is UnauthorizedAccessException)
                 {
-                    log.Warn($"3B model '{Path.GetFileName(path)}' okunamadı: {ex.Message}", item: item);
+                    log.Warn($"3B model '{Path.GetFileName(path)}' okunamadı: {Told.Of(ex).Turkish}", item: item);
                     model = null;
                 }
 

@@ -44,7 +44,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                UserLibrary.LoadErrors.Add("Kütüphane listesi: " + ex.Message);
+                UserLibrary.LoadErrors.Add("Kütüphane listesi: " + Lang.Of(ex));
                 return Directory.Exists(folder) ? Directory.EnumerateFiles(folder).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList() : new List<string>();
             }
         }
@@ -65,7 +65,7 @@ namespace RobotWin.Studio.Libraries
                 }
                 catch (Exception ex) when (ex is InvalidDataException || ex is InvalidOperationException || ex is ArgumentException)
                 {
-                    UserLibrary.LoadErrors.Add(part.Name + ": " + ex.Message);
+                    UserLibrary.LoadErrors.Add(part.Name + ": " + Lang.Of(ex));
                 }
             }
 
@@ -90,7 +90,7 @@ namespace RobotWin.Studio.Libraries
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
                 {
-                    log.Warn($"footprint '{fp.Id}' kaydedilemedi: {ex.Message}");
+                    log.Warn($"footprint '{fp.Id}' kaydedilemedi: {Lang.Of(ex)}");
                 }
             }
 
@@ -109,7 +109,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                log.Error("kütüphane kaydedilemedi: " + ex.Message);
+                log.Error("kütüphane kaydedilemedi: " + Lang.Of(ex));
                 return null;
             }
 
@@ -136,7 +136,7 @@ namespace RobotWin.Studio.Libraries
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
                 {
-                    UserLibrary.LoadErrors.Add(Path.GetFileName(f) + ": " + ex.Message);
+                    UserLibrary.LoadErrors.Add(Path.GetFileName(f) + ": " + Lang.Of(ex));
                     continue;
                 }
 
@@ -183,7 +183,7 @@ namespace RobotWin.Studio.Libraries
                 }
                 catch (Exception ex) when (ex is InvalidDataException || ex is InvalidOperationException || ex is ArgumentException)
                 {
-                    UserLibrary.LoadErrors.Add(part.Name + ": " + ex.Message);
+                    UserLibrary.LoadErrors.Add(part.Name + ": " + Lang.Of(ex));
                 }
             }
 
@@ -231,7 +231,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is InvalidDataException || ex is InvalidOperationException || ex is ArgumentException)
             {
-                UserLibrary.LoadErrors.Add(part.Name + ": " + ex.Message);
+                UserLibrary.LoadErrors.Add(part.Name + ": " + Lang.Of(ex));
             }
 
             Changed?.Invoke(null, EventArgs.Empty);

@@ -62,7 +62,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is OperationCanceledException)
             {
-                W.Status = ex.Message;
+                W.Status = Lang.Of(ex);
                 return false;
             }
         }
@@ -106,7 +106,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                W.Status = "Kaydedilemedi: " + ex.Message;
+                W.Status = "Kaydedilemedi: " + Lang.Of(ex);
                 return false;
             }
 

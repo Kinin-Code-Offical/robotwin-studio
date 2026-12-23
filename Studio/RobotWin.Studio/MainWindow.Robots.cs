@@ -53,7 +53,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                W.Fail(Lang.T("Montaj belgesi kaydedilemedi") + ": " + ex.Message);
+                W.Fail(Lang.T("Montaj belgesi kaydedilemedi"), ex);
                 if (Unattended.Active) throw;
                 return null;
             }

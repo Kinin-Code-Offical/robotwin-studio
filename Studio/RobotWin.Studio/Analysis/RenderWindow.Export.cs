@@ -110,7 +110,7 @@ namespace RobotWin.Studio.Analysis
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                _status.Text = Shell.Lang.T("Kaydedilemedi: " + ex.Message);
+                _status.Text = Shell.Lang.T("Kaydedilemedi: " + Shell.Lang.Of(ex));
             }
         }
 
@@ -245,7 +245,7 @@ namespace RobotWin.Studio.Analysis
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is System.Runtime.InteropServices.COMException)
             {
-                _status.Text = Shell.Lang.T("Kaydedilemedi: " + ex.Message);
+                _status.Text = Shell.Lang.T("Kaydedilemedi: " + Shell.Lang.Of(ex));
             }
             finally
             {

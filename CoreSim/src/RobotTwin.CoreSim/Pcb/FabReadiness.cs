@@ -95,7 +95,7 @@ namespace RobotTwin.CoreSim.Pcb
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is FormatException)
             {
-                items.Add(new ReadinessItem("Gerber ve delik dosyaları", ReadinessState.Fail, "Dosyalar üretilemedi: " + ex.Message));
+                items.Add(new ReadinessItem("Gerber ve delik dosyaları", ReadinessState.Fail, "Dosyalar üretilemedi: " + Told.Of(ex).Turkish));
             }
 
             // the BOM and the pick-and-place

@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Shell
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException || ex is ArgumentException)
                 {
-                    LoadErrors.Add(Path.GetFileName(file) + ": " + ex.Message);
+                    LoadErrors.Add(Path.GetFileName(file) + ": " + Lang.Of(ex));
                 }
             }
         }
@@ -68,7 +68,7 @@ namespace RobotWin.Studio.Shell
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException || ex is InvalidOperationException) // [libs] + duplicate definitions
                 {
-                    LoadErrors.Add(Path.GetFileName(file) + ": " + ex.Message);
+                    LoadErrors.Add(Path.GetFileName(file) + ": " + Lang.Of(ex));
                 }
             }
         }

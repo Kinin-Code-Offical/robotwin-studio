@@ -32,7 +32,7 @@ namespace RobotWin.Studio
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                Dialog.Show(this, "Model açılamadı", ex.Message, "Tamam");
+                Dialog.Fail(this, "Model açılamadı", ex);
                 return;
             }
 

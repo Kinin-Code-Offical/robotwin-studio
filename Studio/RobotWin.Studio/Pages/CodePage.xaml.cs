@@ -445,9 +445,9 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                Editor.Text = "// okunamadı: " + ex.Message;
+                Editor.Text = "// okunamadı: " + Lang.Of(ex);
                 Editor.IsReadOnly = true;   // [k4-k5] the note is not written over the file
-                _unreadable = ex.Message;
+                _unreadable = Lang.Of(ex);
             }
             finally
             {

@@ -550,7 +550,7 @@ namespace RobotWin.Studio.World
             }
             catch (Exception ex) when (ex is IOException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
-                _status.Text = Shell.Lang.T("Deney açılamadı: " + ex.Message);
+                _status.Text = Shell.Lang.T("Deney açılamadı: " + Shell.Lang.Of(ex));
             }
         }
 
@@ -567,7 +567,7 @@ namespace RobotWin.Studio.World
             }
             catch (Exception ex) when (ex is IOException || ex is FormatException || ex is UnauthorizedAccessException)
             {
-                _status.Text = Shell.Lang.T("Kaydedilemedi: " + ex.Message);
+                _status.Text = Shell.Lang.T("Kaydedilemedi: " + Shell.Lang.Of(ex));
                 return false;
             }
         }
@@ -701,7 +701,7 @@ namespace RobotWin.Studio.World
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                _status.Text = Shell.Lang.T("Sonuç yazılamadı: " + ex.Message);
+                _status.Text = Shell.Lang.T("Sonuç yazılamadı: " + Shell.Lang.Of(ex));
             }
         }
     }

@@ -61,7 +61,7 @@ namespace RobotWin.Studio.Libraries
             }
             catch (Exception ex) when (ex is XmlException || ex is FormatException || ex is InvalidOperationException || ex is OverflowException || ex is ArgumentException)
             {
-                error = "SVG çizilemedi: " + ex.Message;
+                error = "SVG çizilemedi: " + Shell.Lang.Of(ex);
                 return null;
             }
         }

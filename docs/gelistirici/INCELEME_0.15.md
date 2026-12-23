@@ -32,8 +32,8 @@ Yöntem:
 
 Kalan en önemli üç iş:
 
-1. PCB'nin üretime hazırlık denetimi (B58). Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B46, B47, B57, B61) düzeltildi.
-2. Malzeme yoğunluğunun analizlere girmesi ve çok temaslı yük çeken araç (B43, B44).
+1. Çok temaslı yük çeken araç (B44). Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B46, B47, B57, B58, B61) düzeltildi.
+2. Boş paneller ile küçük düzenleyicilerdeki sağ tık menüsü ve kopyalama (B53, B50).
 3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
 ## 1. 0.8.0 bulgularının durumu
@@ -91,9 +91,9 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B40 | Davranış ve kendine özgü hava ayarı parçayı izlemiyor (kopya, kes, sil, ad değiştir) | P1 | Doğrulandı; **düzeltildi** |
 | B41 | Dünyaya konan montaj malzemesini, davranışını, yükünü ve sensörünü kaybediyor | P1 | Doğrulandı; **düzeltildi** |
 | B42 | Tam dik duran parça döndürülünce yanlış yöne bakıyor | P1 | Doğrulandı; **düzeltildi** |
-| B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda |
+| B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B44 | Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor | P2 | Doğrulandı + Kodda |
-| B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı |
+| B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı; **düzeltildi** (çizim çözücüsünün büyümesi kaldı) |
 | B46 | Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor | P1 | Doğrulandı; **düzeltildi** |
 | B47 | Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor | P1 | Doğrulandı; **düzeltildi** |
 | B48 | Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor | P2 | Doğrulandı + Kodda |
@@ -106,13 +106,13 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
 | B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
 | B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P1 | Doğrulandı + Kodda; **düzeltildi** |
-| B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda |
-| B59 | İngilizce arayüzde Türkçe devre olayları | P2 | Görüntüde + Doğrulandı |
-| B60 | Pencerelerde düğme sırası ve küçük tutarsızlıklar | P3 | Görüntüde + Kodda |
+| B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda; **düzeltildi** |
+| B59 | İngilizce arayüzde Türkçe devre olayları | P2 | Görüntüde + Doğrulandı; **düzeltildi** |
+| B60 | Pencerelerde düğme sırası ve küçük tutarsızlıklar | P3 | Görüntüde + Kodda; **düzeltildi** |
 | B61 | Kod sayfası diskteki dosyayı sormadan eziyor | P1 | Kodda; **düzeltildi** |
 | B62 | Metin kutuları ve seçili satır zor seçiliyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B63 | 35 yer yalnız fareyle çalışıyor, tema seçimi de öyle | P2 | Kodda; **düzeltildi** |
-| B64 | Dosya hataları İngilizce ve ne yapılacağını söylemiyor | P3 | Doğrulandı + Kodda |
+| B64 | Dosya hataları İngilizce ve ne yapılacağını söylemiyor | P3 | Doğrulandı + Kodda; **düzeltildi** |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -925,6 +925,8 @@ Hepsinin İngilizcesi olayın içinde zaten var. Dünya sayfası paket bilmiyors
 
 **Bitti ölçütü:** İngilizcede çevirisi olmayan olay metni bırakmayan bir dil testi.
 
+**23 Aralık'ta düzeltildi.** Olay metnini bütün sayfalar tek bir işlevden alıyor (`Lang.Event`): İngilizce arayüz motorun kendi İngilizcesini gösteriyor. Devre sayfasının günlüğü, derleyici uyarıları, kart ve mekanizma notları, betikler, şemada yanan parçanın nedeni ve alternatif karşılaştırması buna geçti. Motorun her olayının İngilizcesi olduğunu `EventCodesTests`, uygulamanın onu gösterdiğini `EventLanguageTests` denetliyor.
+
 ### B60. Pencerelerde düğme sırası ve küçük tutarsızlıklar (P3, Görüntüde + Kodda)
 
 - **Onay ve vazgeçme düğmelerinin yeri değişiyor.** Dokuz pencerede önce onay ("Oluştur, Vazgeç"), bütün PCB pencerelerinde, ayak izi düzenleyicisinde ve modül kaydında önce Vazgeç. Alışkanlıkla sağdakine basan biri bir pencerede onaylar, ötekinde vazgeçer. Windows'ta yaygın sıra önce onay; tek bir ortak düğme satırı kullanılsın.
@@ -935,6 +937,8 @@ Hepsinin İngilizcesi olayın içinde zaten var. Dünya sayfası paket bilmiyors
 - **İngilizce özetlerde tekil adlar:** "Part 9", "Wire 5", "Net 25". Çoğul olmalı.
 
 **Bitti ölçütü:** düğme sırasını denetleyen bir arayüz testi; öteki satırlar için yeni ekran görüntüsü.
+
+**23 Aralık'ta düzeltildi.** Bütün pencereler tek bir düğme satırı kullanıyor (`Shell/ButtonRow.cs`): önce onay, en sonda Vazgeç. "İptal" düğmesi kalmadı; süren bir hesabı kesen düğme "Durdur" oldu. Yeni bir pencere kendi Vazgeç düğmesini yaparsa `ButtonRowTests` kırılıyor; test, listede olmayan bir pencereyi de (menü düzenleme) buldu. Kart ayarlarında boş bırakılan via kuralı, izlediği kuralın değerini soluk gösteriyor. PCB sayfasının alt satırı kartı sayıyor ("6 parts · 37 tracks · 0 vias"), İngilizce özetler çoğul.
 
 ### Yedinci tur: kod dosyaları, görünürlük ve klavye (B61–B64)
 
@@ -1016,6 +1020,8 @@ Hangi sayının değiştirilebilir kutu, hangisinin yalnız yazı olduğu bu yü
 
 **Bitti ölçütü:** ham sistem metni doğrudan gösterilen yer kalmıyor (tarama testi).
 
+**23 Aralık'ta düzeltildi.** Sistemin 20 hatası iki dilde, ne yapılacağıyla söyleniyor (`SystemFault`): "Dosya başka bir programda açık: servo-kol.rwproj. Orada kapatıp yeniden deneyin." Ham metin pencerede ve bildirimde "Ayrıntı" altında. 160 yer bu işleve geçti; motorun kendi iletileri olduğu gibi kaldı. `SystemFaultTests` hataları gerçekten çıkarıyor (kilitli, salt okunur, yarım, eksik dosya, kullanımdaki bağlantı noktası), `RawErrorTests` uygulamada ham metin gösteren yeni bir satırı buluyor.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -1085,10 +1091,10 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58) ve malzeme yoğunluğu ile şema denetiminin hızı (B43, B45). Kalan:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60) ve hata iletileri (B64). Kalan:
 
 1. B44: çok temaslı yük çeken araç.
-2. Arayüz: B53, B54, B59, B50.
+2. Arayüz: B53, B54, B50.
 3. B48 ve B49.
 4. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-5. B51, B55, B56, B60, B64 ve B18'den kalan görüntüler.
+5. B51, B55, B56 ve B18'den kalan görüntüler.

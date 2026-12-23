@@ -414,7 +414,7 @@ namespace RobotWin.Studio.Shell
             {
                 // [atomic] a broken file is kept aside before the defaults' first save writes over it, and the app says so
                 string? kept = SafeFile.SetAside(StorePath);
-                LoadProblem = "Ayarlar okunamadı (" + ex.Message + "); varsayılanlarla açıldı" + (kept != null ? ", bozuk dosya saklandı: " + kept : ".");
+                LoadProblem = "Ayarlar okunamadı" + (ex.LineNumber is { } line ? " (satır " + (line + 1) + ")" : string.Empty) + "; varsayılanlarla açıldı" + (kept != null ? ", bozuk dosya saklandı: " + kept : ".");
             }
             catch (UnauthorizedAccessException)
             {

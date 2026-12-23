@@ -196,7 +196,7 @@ namespace RobotWin.Studio.Pages
             {
                 System.Windows.Input.Keyboard.ClearFocus();   // what is being typed counts
                 if (!_history.Dirty) return;
-                int r = Shell.Dialog.Show(this, T("Kaydedilmemiş FBD"), string.Format(CultureInfo.CurrentCulture, T("'{0}' diyagramındaki değişiklikler kaydedilsin mi?"), title), T("Kaydet"), T("Kaydetme"), T("İptal"));
+                int r = Shell.Dialog.Show(this, T("Kaydedilmemiş FBD"), string.Format(CultureInfo.CurrentCulture, T("'{0}' diyagramındaki değişiklikler kaydedilsin mi?"), title), T("Kaydet"), T("Kaydetme"), T("Vazgeç"));
                 if (r == 0) SaveNow();
                 else if (r != 1) e.Cancel = true;
             };

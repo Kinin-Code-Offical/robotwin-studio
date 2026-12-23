@@ -92,10 +92,9 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>
-        /// An event's text for the log, which shows it in the language in use: the Turkish one where the language's pack reads
-        /// it, else the core's own English ([plc-dil] a PLC's error is made of its program's names: no pack holds it).
+        /// An event's text for the log, in the language in use ([plc-dil] a PLC's error is made of its program's names: no pack
+        /// holds it).
         /// </summary>
-        private static string TextOf(RunnerEvent e) =>
-            Lang.Current == "tr" || e.English.Length == 0 || (e.Code is not (EventCodes.PlcStop or EventCodes.PlcBuildFailed) && Lang.T(e.Message) != e.Message) ? e.Message : e.English;
+        internal static string TextOf(RunnerEvent e) => Lang.Event(e.Message, e.English, e.Code is not (EventCodes.PlcStop or EventCodes.PlcBuildFailed));
     }
 }

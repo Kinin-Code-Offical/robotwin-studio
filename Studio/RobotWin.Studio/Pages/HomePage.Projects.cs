@@ -122,7 +122,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
-                Dialog.Show(owner!, Lang.T("Yeniden adlandırılamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(owner!, Lang.T("Yeniden adlandırılamadı"), ex);
             }
 
             Refresh();
@@ -136,7 +136,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
             {
-                Workspace.Current.Status = ex.Message;
+                Workspace.Current.Status = Lang.Of(ex);
             }
         }
 
@@ -162,7 +162,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
             {
-                Dialog.Show(Window.GetWindow(this)!, Lang.T("Çoğaltılamadı"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(Window.GetWindow(this)!, Lang.T("Çoğaltılamadı"), ex);
             }
 
             Refresh();
@@ -220,7 +220,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is OperationCanceledException)
             {
-                Dialog.Show(owner, Lang.T("Silinemedi"), ex.Message, Lang.T("Tamam"));
+                Dialog.Fail(owner, Lang.T("Silinemedi"), ex);
             }
         }
 

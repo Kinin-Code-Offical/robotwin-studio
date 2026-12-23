@@ -393,9 +393,13 @@ namespace RobotWin.Studio.Pages
 
         private StackPanel? _selectionHost;
 
+        /// <summary>[b60-pencere-duzeni] The board's parts, tracks and vias are counted anew: the status line says them too.</summary>
+        public event EventHandler? BoardCounted;
+
         private void UpdateBoardPanel(BoardDocument board)
         {
             BoardPanel.Children.Clear();
+            BoardCounted?.Invoke(this, EventArgs.Empty);
             BoardPanel.Children.Add(Overline("Seçim", 8));
             _selectionHost = new StackPanel();
             BoardPanel.Children.Add(_selectionHost);
@@ -504,13 +508,13 @@ namespace RobotWin.Studio.Pages
                 BoardPanel.Children.Add(row);
             }
 
-            Stat("Bileşen", board.Components.Count.ToString(CultureInfo.InvariantCulture));
-            Stat("Hat", $"{board.NetNames().Count()} ({unrouted} bağlanmamış)");
+            Stat("Bileşen sayısı", board.Components.Count.ToString(CultureInfo.InvariantCulture));
+            Stat("Hat sayısı", $"{board.NetNames().Count()} ({unrouted} bağlanmamış)");
             Stat("Ratsnest", conn.Ratsnest().Count.ToString(CultureInfo.InvariantCulture));
             Stat("Yol uzunluğu", $"{board.Tracks.Sum(t => t.Length):0} mm");
-            Stat("Via", $"{board.Vias.Count}{(board.Vias.Any(v => !v.IsThrough(board.LayerCount)) ? $" ({board.Vias.Count(v => !v.IsThrough(board.LayerCount))} kör/gömülü)" : string.Empty)}");
-            Stat("Dolgu", $"{board.Zones.Count}{(board.Zones.Any(z => ZoneFiller.IsOutdated(board, z)) ? " (güncel değil)" : string.Empty)}");
-            Stat("Montaj deliği", board.MountingHoles.Count.ToString(CultureInfo.InvariantCulture));
+            Stat("Via sayısı", $"{board.Vias.Count}{(board.Vias.Any(v => !v.IsThrough(board.LayerCount)) ? $" ({board.Vias.Count(v => !v.IsThrough(board.LayerCount))} kör/gömülü)" : string.Empty)}");
+            Stat("Dolgu sayısı", $"{board.Zones.Count}{(board.Zones.Any(z => ZoneFiller.IsOutdated(board, z)) ? " (güncel değil)" : string.Empty)}");
+            Stat("Montaj deliği sayısı", board.MountingHoles.Count.ToString(CultureInfo.InvariantCulture));
 
             BoardPanel.Children.Add(Overline("Üretim kuralları (en az)"));
             var r = board.Rules;

@@ -258,7 +258,7 @@ namespace RobotWin.Studio.Pages
             {
                 _cfdCancel = null;
                 if (t.IsCanceled || t.Exception?.InnerException is OperationCanceledException) _cfdStatus = Lang.T("Durduruldu.");
-                else if (t.Exception != null) _cfdStatus = Lang.T("Çözülemedi: ") + Lang.T(t.Exception.InnerException?.Message ?? t.Exception.Message);
+                else if (t.Exception != null) _cfdStatus = Lang.T("Çözülemedi: ") + Lang.Of(t.Exception.GetBaseException());
                 else if (!double.IsFinite(t.Result.MaxSpeedMs))
                 {
                     _cfdAnswer = null;

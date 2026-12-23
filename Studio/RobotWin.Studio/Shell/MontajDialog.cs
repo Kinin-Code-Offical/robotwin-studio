@@ -138,7 +138,7 @@ namespace RobotWin.Studio.Shell
                     }
                     catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
                     {
-                        Dialog.Show(owner, "Proje okunamadı", System.IO.Path.GetFileName(f) + ": " + ex.Message, "Tamam");
+                        Dialog.Fail(owner, "Proje okunamadı", ex, System.IO.Path.GetFileName(f));
                     }
                 }
             };

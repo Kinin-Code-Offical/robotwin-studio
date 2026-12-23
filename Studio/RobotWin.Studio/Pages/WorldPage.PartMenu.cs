@@ -155,7 +155,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is ArithmeticException)
             {
-                W.Status = ex.Message;
+                W.Status = Lang.Of(ex);
                 return;
             }
 

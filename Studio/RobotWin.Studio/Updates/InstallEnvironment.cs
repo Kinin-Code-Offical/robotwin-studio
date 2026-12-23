@@ -232,7 +232,7 @@ namespace RobotWin.Studio.Updates
             }
             catch (Win32Exception ex)
             {
-                throw new UpdateException("Kurulum programı başlatılamadı: " + ex.Message, ex);
+                throw new UpdateException("Kurulum programı başlatılamadı: " + RobotTwin.CoreSim.Told.Of(ex).Turkish, ex);
             }
         }
     }

@@ -114,7 +114,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException)
                 {
-                    Dialog.Show(Window.GetWindow(this), "Kart eklenemedi", ex.Message, "Tamam");
+                    Dialog.Fail(Window.GetWindow(this), "Kart eklenemedi", ex);
                 }
             }
         }
@@ -166,7 +166,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is FormatException || ex is NotSupportedException)
             {
-                Dialog.Show(Window.GetWindow(this), "Model okunamadı", ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this), "Model okunamadı", ex);
             }
         }
 
@@ -190,7 +190,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Xml.XmlException || ex is FormatException || ex is NotSupportedException)
             {
-                Dialog.Show(Window.GetWindow(this), "Robot tanımı okunamadı", ex.Message, "Tamam");
+                Dialog.Fail(Window.GetWindow(this), "Robot tanımı okunamadı", ex);
                 return;
             }
 

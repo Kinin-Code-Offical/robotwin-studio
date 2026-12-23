@@ -249,23 +249,20 @@ namespace RobotWin.Studio.Pages
         {
             var facts = FactsOf(ex);
             var root = new DockPanel { Margin = new Thickness(20, 16, 20, 16) };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
-            var cancel = new Button { Content = Lang.T("Vazgeç"), Style = (Style)FindResource("Btn.Ghost"), Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = ButtonRow.Cancel();
             var open = new Button { Content = Lang.T("Aç"), Style = (Style)FindResource("Btn.Primary"), Padding = new Thickness(18, 4, 18, 4) };
-            buttons.Children.Add(cancel);
             // [learning] the example that starts a level of the learning path: open it with its guide on the card
             Button? guide = null;
             if (MainWindow.LearningStarts.TryGetValue(ex.Id, out int level))
             {
                 guide = new Button
                 {
-                    Content = Lang.T($"Rehberi başlat · düzey {level}"), Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(12, 4, 12, 4),
+                    Content = Lang.T($"Rehberi başlat · düzey {level}"), Padding = new Thickness(12, 4, 12, 4),
                     ToolTip = Lang.T($"Düzey {level} · {MainWindow.LearningLevelNames[level - 1]}")
                 };
-                buttons.Children.Add(guide);
             }
 
-            buttons.Children.Add(open);
+            var buttons = ButtonRow.Of(new Thickness(0, 14, 0, 0), open, guide, cancel);
             DockPanel.SetDock(buttons, Dock.Bottom);
             root.Children.Add(buttons);
             var body = new StackPanel();

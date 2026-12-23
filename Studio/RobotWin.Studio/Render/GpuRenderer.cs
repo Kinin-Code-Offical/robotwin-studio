@@ -812,7 +812,7 @@ namespace RobotWin.Studio.Render
             }
             catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException || ex is COMException || ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is InvalidOperationException)
             {
-                Failure = ex.Message;
+                Failure = Shell.Lang.Of(ex);
                 _shared1 = null;
             }
 

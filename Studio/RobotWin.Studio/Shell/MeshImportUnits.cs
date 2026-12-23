@@ -112,18 +112,13 @@ namespace RobotWin.Studio.Shell
 
             combo.SelectionChanged += (_, _) => Show();
             Show();
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
             var ok = new Button { Content = Lang.T("İçe aktar"), MinWidth = 90, IsDefault = true, Style = (Style)Application.Current.FindResource("Btn.Primary") };
-            var cancel = new Button { Content = Lang.T("İptal"), MinWidth = 90, IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };
             ok.Click += (_, _) =>
             {
                 result = combo.SelectedItem is ComboBoxItem { Tag: MeshUnits mu } ? mu : suggested;
                 window.Close();
             };
-            cancel.Click += (_, _) => window.Close();
-            buttons.Children.Add(ok);
-            buttons.Children.Add(cancel);
-            panel.Children.Add(buttons);
+            panel.Children.Add(ButtonRow.Of(new Thickness(0, 18, 0, 0), ok, ButtonRow.Cancel(window.Close)));
             var card = new Border
             {
                 Margin = new Thickness(20),

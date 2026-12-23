@@ -126,7 +126,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (ArgumentException ex)
             {
-                Props.Children.Add(new TextBlock { Text = Shell.Lang.T(ex.Message), FontSize = 12, Foreground = Res("B.Danger"), TextWrapping = TextWrapping.Wrap });
+                Props.Children.Add(new TextBlock { Text = Shell.Lang.Of(ex), FontSize = 12, Foreground = Res("B.Danger"), TextWrapping = TextWrapping.Wrap });
                 return;
             }
 

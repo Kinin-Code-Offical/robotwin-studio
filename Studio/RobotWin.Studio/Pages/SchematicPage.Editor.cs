@@ -425,18 +425,13 @@ namespace RobotWin.Studio.Pages
             var panel = new StackPanel { Margin = new Thickness(22, 18, 22, 18), Width = width };
             panel.Children.Add(new TextBlock { Text = title, Style = Res<Style>("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 12) });
             panel.Children.Add(body);
-            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             var okButton = new Button { Content = ok, MinWidth = 96, Style = Res<Style>("Btn.Primary"), IsDefault = true };
-            var cancel = new Button { Content = "Vazgeç", MinWidth = 96, Margin = new Thickness(8, 0, 0, 0), IsCancel = true };
             okButton.Click += (_, _) =>
             {
                 result = true;
                 window.Close();
             };
-            cancel.Click += (_, _) => window.Close();
-            row.Children.Add(okButton);
-            row.Children.Add(cancel);
-            panel.Children.Add(row);
+            panel.Children.Add(ButtonRow.Of(new Thickness(0, 16, 0, 0), okButton, ButtonRow.Cancel(window.Close)));
             var card = new Border
             {
                 Margin = new Thickness(20),
@@ -670,7 +665,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException)
             {
-                ShowToast("Datasheet açılamadı: " + ex.Message);
+                ShowToast("Datasheet açılamadı: " + Lang.Of(ex));
             }
         }
 
@@ -1100,7 +1095,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                ShowToast("Kaydedilemedi: " + ex.Message);
+                ShowToast("Kaydedilemedi: " + Lang.Of(ex));
             }
         }
 
@@ -1151,7 +1146,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
-                ShowToast("FMU kaydedilemedi: " + ex.Message);
+                ShowToast("FMU kaydedilemedi: " + Lang.Of(ex));
             }
         }
 
@@ -1168,7 +1163,7 @@ namespace RobotWin.Studio.Pages
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
-                ShowToast("Kaydedilemedi: " + ex.Message);
+                ShowToast("Kaydedilemedi: " + Lang.Of(ex));
             }
         }
 

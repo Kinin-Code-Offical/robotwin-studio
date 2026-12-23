@@ -634,7 +634,7 @@ namespace RobotTwin.CoreSim.Libraries
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is KeyNotFoundException || ex is NullReferenceException)
                 {
-                    log.Error("model kurulamadı: " + ex.Message, item: item);
+                    log.Error("model kurulamadı: " + Told.Of(ex).Turkish, item: item);
                 }
             }
 

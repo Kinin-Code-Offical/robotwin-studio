@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
             Closing += (_, e) =>
             {
                 if (!_editor.Dirty) return;
-                int r = RobotWin.Studio.Shell.Dialog.Show(this, "Kaydedilmemiş merdiven", $"'{title}' merdivenindeki değişiklikler kaydedilsin mi?", "Kaydet", "Kaydetme", "İptal");
+                int r = RobotWin.Studio.Shell.Dialog.Show(this, "Kaydedilmemiş merdiven", $"'{title}' merdivenindeki değişiklikler kaydedilsin mi?", "Kaydet", "Kaydetme", "Vazgeç");
                 if (r == 0) _editor.SaveNow();
                 else if (r != 1) e.Cancel = true;
             };

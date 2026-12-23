@@ -665,7 +665,7 @@ namespace RobotWin.Studio.Pages
                 }
                 catch (Exception ex) when (ex is IOException || ex is System.ComponentModel.Win32Exception || ex is UnauthorizedAccessException)
                 {
-                    W.Fail("Klasör açılamadı: " + ex.Message);
+                    W.Fail("Klasör açılamadı", ex);
                 }
             }));
             Palette.Children.Add(Action("DLL'den eklenti yükle (bu oturum)…", () =>
