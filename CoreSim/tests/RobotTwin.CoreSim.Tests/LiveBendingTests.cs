@@ -42,6 +42,39 @@ namespace RobotTwin.CoreSim.Tests
             return p;
         }
 
+        /// <summary>
+        /// [bukum-patlama] A steel ball strikes a plastic strip at 25 m/s: it bends, cracks and flies on in pieces, and no step of it makes energy. A bend
+        /// that yielded gave the light piece beside it more than the bend could hold: 80 J became 669 in one substep, and two later nothing was a number.
+        /// </summary>
+        [Fact]
+        public void ABlowOnAPlasticStripMakesNoEnergyAsItBendsAndCracks()
+        {
+            for (int start = 0; start < 4; start++)
+            {
+                var w = new WorldDocument();
+                (w.Environment.Gravity, w.Environment.AmbientC, w.Environment.Fracture, w.Sdk.Aero.Drag) = (0, 20, true, false);
+                var ball = w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = -0.05, Y = 0.02 + start * 1e-7, Z = 10.004 }, "ÇELİK");
+                w.AddBody("box", 0.004, 0.3, 0.03, new WorldPose { Z = 10 }, "PLA");
+                w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = ball.Id, Kind = TimedLoadKind.Velocity, X = 25, Start = 0 } };
+                var p = WorldPhysics.Build(w, new RobotTwin.CoreSim.Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+                p.Scene.AirDensity = 0;
+                foreach (var b in p.Scene.Bodies) b.LinearDrag = b.AngularDrag = 0;
+                p.Advance(2e-3, null);
+                double began = p.Scene.KineticEnergy(), was = began, most = 0;
+                while (p.Scene.Time < 0.03)
+                {
+                    p.Advance(p.Step, null);
+                    double now = p.Scene.KineticEnergy();
+                    Assert.True(double.IsFinite(now), $"start {start}: no number at {p.Scene.Time * 1000:F2} ms");
+                    (most, was) = (Math.Max(most, now - was), now);
+                }
+
+                _out.WriteLine($"start {start}: {began:F2} J to {was:F2}, {p.Breaks.Count} breaks, the most a step gained {most * 1000:G3} mJ");
+                Assert.True(p.Breaks.Count > 2, "it cracks");
+                Assert.True(most < 1e-5 * began, $"start {start}: a step made {most:G3} J");
+            }
+        }
+
         /// <summary>What stays of a clamped bar's bend under a tip load once it is gone, by its layers: ∫κ_p dx along it.</summary>
         private static double SetOf(StructuralMaterial m, double force, double l, double b, double h)
         {
