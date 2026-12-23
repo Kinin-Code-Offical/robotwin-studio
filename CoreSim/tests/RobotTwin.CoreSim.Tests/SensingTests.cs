@@ -472,6 +472,25 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(Math.Abs(east.Y + north.X), 0, 0.02);
         }
 
+        /// <summary>The heading shown beside a compass is where its +X points, clockwise from magnetic north: it gave 270° facing east.</summary>
+        [Theory]
+        [InlineData(90, 0)]     // +Y is north, +X east
+        [InlineData(0, 90)]
+        [InlineData(-90, 180)]
+        [InlineData(180, 270)]
+        [InlineData(53, 37)]
+        public void ACompassSaysWhereItPoints(double yawDeg, double heading)
+        {
+            var w = new WorldDocument();
+            w.Environment.Sensing = new SensingEnvironment();
+            w.AddComponent(Lib, SensingParts.CompassId, new WorldPose { X = 0.2, Z = 0.1, Yaw = yawDeg }).IsStatic = true;
+            using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w);
+            r.Step(0.2);
+            double said = Assert.Single(r.Sensing!.Sensors.OfKind<CompassReading>()).HeadingDeg;
+            double off = Math.IEEERemainder(said + w.Environment.Sensing.MagneticDeclinationDeg - heading, 360);   // its hard iron and noise: under 4°
+            Assert.True(Math.Abs(off) < 4, yawDeg + "° about the vertical: " + said + "°, " + heading + "° from true north");
+        }
+
         [Fact]
         public void Hmc5883lReportsTheFieldThroughItsRegisters()
         {

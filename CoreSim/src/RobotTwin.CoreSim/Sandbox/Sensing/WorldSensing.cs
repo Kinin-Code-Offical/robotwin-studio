@@ -821,7 +821,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             c.Device.FieldY = body.Y;
             c.Device.FieldZ = body.Z;
             c.Device.Measure();
-            double heading = (Math.Atan2(body.Y, body.X) * -180 / Math.PI + 360) % 360;
+            double heading = (Math.Atan2(body.Y, body.X) * 180 / Math.PI + 360) % 360;   // facing east it has the north on its left, its +Y
             Sensors.Publish(new CompassReading { ObjectId = c.Object.Id, Name = c.Object.Name, Time = time, Field = body, HeadingDeg = heading });
         }
 
