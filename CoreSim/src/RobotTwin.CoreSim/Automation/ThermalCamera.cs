@@ -7,8 +7,8 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Automation
 {
     /// <summary>
-    /// [termal-kamera] A thermal camera: the ray camera finds what each pixel sees, and the pixel reads that object's surface
-    /// temperature as a radiometer does: εT⁴ + (1 − ε)T_reflected⁴ (the material's emissivity, the room reflected), the
+    /// [termal-kamera] A thermal camera: the ray camera finds what each pixel sees, and the pixel reads that object's
+    /// temperature there (its own field's, where the heat runs through it) as a radiometer does: εT⁴ + (1 − ε)T_reflected⁴ (the material's emissivity, the room reflected), the
     /// ground at the ambient temperature and the sky colder. NETD noise per pixel (50 mK unless given). The reading has the
     /// temperatures as float32 °C (row-major) and a palette picture (iron, rainbow or gray) between the scale's ends.
     /// </summary>
@@ -53,7 +53,9 @@ namespace RobotTwin.CoreSim.Automation
             double ambient = (Runner as WorldRunner)?.World.Environment.AmbientC ?? 20;
             double sky = Spec.Num("sky_c", ambient - 20);
             double netd = Spec.Num("netd_k", 0.05);
-            var apparent = new Dictionary<int, double>();
+            var apparent = new Dictionary<int, (double Mean, string? Object, double Emissivity, bool There)>();
+            double fx = (double)depthFrame["fx"]!, fy = (double)depthFrame["fy"]!, cx = (double)depthFrame["cx"]!, cy = (double)depthFrame["cy"]!;
+            Vec3 Seen(int i) => p + q.Rotate(new Vec3(1, -(i % w - cx) / fx, -(i / w - cy) / fy) * depth[i]);
             double Apparent(double tc, double eps)
             {
                 double t = tc + 273.15, tr = ambient + 273.15;
@@ -72,20 +74,24 @@ namespace RobotTwin.CoreSim.Automation
                     continue;
                 }
 
-                if (!apparent.TryGetValue(id, out double tc))
+                if (!apparent.TryGetValue(id, out var what))
                 {
-                    if (!byId.TryGetValue(id, out var obj)) tc = ambient;
+                    if (!byId.TryGetValue(id, out var obj)) what = (ambient, null, 1, false);
                     else
                     {
                         double surface = physics?.ThermalDetail(obj)?.SurfaceMean ?? physics?.TemperatureOf(obj) ?? ambient;
-                        double eps = physics?.MaterialOf(obj)?.Emissivity ?? 0.95;
-                        tc = Apparent(surface, Math.Max(0.01, Math.Min(1, eps)));
-                        seen[obj] = J.N(tc);
+                        double eps = Math.Max(0.01, Math.Min(1, physics?.MaterialOf(obj)?.Emissivity ?? 0.95));
+                        // [termal-alan] the heat through a part, not one temperature for all of it; a clear one is opaque to heat
+                        // and the depth picture looks through it
+                        bool there = physics?.ThermalDetail(obj) is { Lumped: false } && !physics.BodiesOf(obj).Any(b => Optics.Of(b) > 0);
+                        what = (Apparent(surface, eps), obj, eps, there);
+                        seen[obj] = J.N(what.Mean);
                     }
 
-                    apparent[id] = tc;
+                    apparent[id] = what;
                 }
 
+                double tc = what.There && float.IsFinite(depth[i]) ? Apparent(physics!.TemperatureAt(what.Object!, Seen(i)), what.Emissivity) : what.Mean;
                 temps[i] = (float)(tc + Noise.Gaussian(netd));
             }
 
