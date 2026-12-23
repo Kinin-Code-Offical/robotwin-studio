@@ -200,7 +200,13 @@ namespace RobotTwin.CoreSim.Libraries
                     Author = "SPICE içe aktarımı",
                     Parameters = p
                 };
-                if (!string.IsNullOrWhiteSpace(item.FootprintId)) part.Parameters["footprint"] = item.FootprintId;
+                if (!string.IsNullOrWhiteSpace(item.FootprintId))
+                {
+                    part.Parameters["footprint"] = item.FootprintId;
+                    // [b57-ayak-izi-projede] one the program does not make by its name goes with the part (it was named only, and drawn nowhere)
+                    if (ResolveFootprint(item.FootprintId) is { } drawn && !FootprintLibrary.IsBuiltIn(drawn.Id)) part.Footprint = CustomFootprint.From(drawn);
+                }
+
                 return part;
             }
 

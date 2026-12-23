@@ -614,9 +614,8 @@ namespace RobotWin.Studio.Pcb
             var found = new List<object>();
             foreach (var c in board.Components)
             {
-                var fp = FootprintLibrary.Get(c.FootprintId);
-                if (fp == null || HiddenLayers.Contains(c.Side)) continue;
-                var b = c.Courtyard(fp);
+                if (HiddenLayers.Contains(c.Side)) continue;
+                var b = c.Extent();
                 if (BoxHit(b.MinX, b.MinY, b.MaxX, b.MaxY)) found.Add(c);
             }
 
@@ -1929,9 +1928,7 @@ namespace RobotWin.Studio.Pcb
 
         private static bool Contains(BoardComponent c, double x, double y)
         {
-            var fp = FootprintLibrary.Get(c.FootprintId);
-            if (fp == null) return false;
-            var b = c.Courtyard(fp);
+            var b = c.Extent();
             return x >= b.MinX && x <= b.MaxX && y >= b.MinY && y <= b.MaxY;
         }
 

@@ -1344,6 +1344,38 @@ namespace RobotWin.Studio
                 if (!measure || !blocks) failures++;
             }
 
+            // [b61-kod-dosyasi] a code file on disk is not written while typing, nor over another program's change
+            {
+                string root = Path.Combine(Path.GetTempPath(), "robotwin-selftest-code-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                string found;
+                try
+                {
+                    found = new Pages.CodePage().DiskCheck(Path.Combine(root, "cizim"), ms =>
+                    {
+                        var frame = new System.Windows.Threading.DispatcherFrame();
+                        var until = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+                        until.Tick += (_, _) => frame.Continue = false;
+                        until.Start();
+                        System.Windows.Threading.Dispatcher.PushFrame(frame);
+                        until.Stop();
+                    });
+                }
+                finally
+                {
+                    if (Directory.Exists(root)) Directory.Delete(root, true);
+                }
+
+                log.AppendLine($"code-on-disk    {(found.Length == 0 ? "OK" : "FAIL " + found)}");
+                if (found.Length > 0) failures++;
+            }
+
+            // [b63-klavye] drawn buttons, tiles and rows under real key events
+            {
+                string found = Shell.KeyboardSelfTest.Run();
+                log.AppendLine($"drawn-buttons   {(found.Length == 0 ? "OK" : "FAIL " + found)}");
+                if (found.Length > 0) failures++;
+            }
+
             // [kare-saati] the window's timer that holds a frame back comes when it is due and hurries no other timer. WPF counts
             // by a clock that steps every 15.6 ms: by itself it may let a timer go up to a step early, so the usual time is judged,
             // and the other timer by that step (taken for the first one it would come after 3 ms)

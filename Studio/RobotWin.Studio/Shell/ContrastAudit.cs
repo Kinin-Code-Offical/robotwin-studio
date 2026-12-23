@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -77,6 +78,16 @@ namespace RobotWin.Studio.Shell
                     break;
                 case TextBox box:
                     Check(box, box.Text, box.Foreground, fallback, found, Needed(box.FontSize, box.FontWeight));
+                    CheckEdge(box, fallback, found);
+                    break;
+                case ComboBox pick:
+                    CheckEdge(pick, fallback, found);
+                    break;
+                case ListBoxItem or TreeViewItem when d is Control picked && Selector.GetIsSelected(picked) | picked is TreeViewItem { IsSelected: true }:
+                    CheckSelected(picked, fallback, found);
+                    break;
+                case Border { Name: SelectedRow.LineName } line:
+                    CheckPaint(line, line, line.Background, "seçili satır", fallback, found);
                     break;
                 case FrameworkElement fe:
                     CheckDrawn(fe, fallback, found);   // text an element draws itself (3D overlays, canvases, charts)
@@ -87,6 +98,65 @@ namespace RobotWin.Studio.Shell
             {
                 int n = VisualTreeHelper.GetChildrenCount(d);
                 for (int i = 0; i < n; i++) Walk(VisualTreeHelper.GetChild(d, i), fallback, found, seen);
+            }
+        }
+
+        /// <summary>
+        /// [b62-kutu-karsitligi] The edge of what is typed in or picked from, against the panel it stands on: 3:1 (WCAG 1.4.11). A box
+        /// drawn with no edge of its own is judged by the frame round it (a search box in its bar), and left alone when
+        /// there is none (a table's cell).
+        /// </summary>
+        private static void CheckEdge(Control box, Color fallback, List<Finding> found)
+        {
+            if (!box.IsEnabled || box.ActualWidth < 1 || box.ActualHeight < 1) return;
+            var edge = Edge(box, 0);
+            FrameworkElement on = box;
+            if (edge == null)
+            {
+                DependencyObject? p = Parent(box);
+                for (int i = 0; i < 3 && p != null && edge == null; i++, p = Parent(p))
+                    if (p is Border { BorderThickness: { Left: > 0, Top: > 0 } } frame) (edge, on) = (frame, frame);
+            }
+
+            if (edge != null) CheckPaint(edge, on, edge.BorderBrush, "kutu kenarı", fallback, found);
+        }
+
+        /// <summary>The border a control's template draws round it (a combo box's is its button's).</summary>
+        private static Border? Edge(DependencyObject d, int depth)
+        {
+            if (depth > 4) return null;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+            {
+                var c = VisualTreeHelper.GetChild(d, i);
+                if (c is Border { BorderThickness: { Left: > 0, Top: > 0 } } b) return b;
+                if (Edge(c, depth + 1) is { } inner) return inner;
+            }
+
+            return null;
+        }
+
+        /// <summary>[b62-kutu-karsitligi] A selected row is told by the line at its left, not by a grey a shade off the panel.</summary>
+        private static void CheckSelected(Control row, Color fallback, List<Finding> found)
+        {
+            if (!row.IsEnabled || row.ActualWidth < 1 || row.ActualHeight < 1) return;
+            var line = row.Template?.FindName("Line", row) as Border;
+            CheckPaint(line ?? (FrameworkElement)row, row, line is { IsVisible: true } ? line.Background : Brushes.Transparent, "seçili satır", fallback, found);
+        }
+
+        /// <summary>A painted mark (an edge, a line) against what lies behind <paramref name="on"/>.</summary>
+        private static void CheckPaint(FrameworkElement mark, FrameworkElement on, Brush? paint, string what, Color fallback, List<Finding> found)
+        {
+            if (Opacity(mark) < 0.35 || paint is not null and not SolidColorBrush) return;
+            var backs = Behind(on is Border ? Parent(on) ?? on : on, fallback, new Rect(on.RenderSize), out bool scene);
+            if (backs == null) return;
+            var brush = paint as SolidColorBrush ?? Brushes.Transparent;
+            foreach (var back in backs)
+            {
+                var c = Over(brush.Color, brush.Opacity, back);
+                double ratio = Ratio(c, back);
+                if (ratio >= (Threshold ?? Minimum) - 0.005) continue;
+                found.Add(new Finding(what, ratio, c, back, Path(on) + (scene ? " (3B sahne üstünde)" : string.Empty)));
+                return;
             }
         }
 

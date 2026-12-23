@@ -157,11 +157,20 @@ namespace RobotWin.Studio.Analysis
             _loadingPhase.Text = string.Empty;
             _loadingCancel.IsEnabled = false;
             OpenLoadingLog();
-            // a click anywhere but the log lets the view back
+            // a click anywhere but the log lets the view back, and so does Esc or Enter
             _loading.MouseLeftButtonDown += Dismiss;
-            void Dismiss(object? sender, System.Windows.Input.MouseButtonEventArgs e)
+            PreviewKeyDown += DismissKey;
+            void DismissKey(object? sender, System.Windows.Input.KeyEventArgs e)
+            {
+                if (e.Key is not (System.Windows.Input.Key.Escape or System.Windows.Input.Key.Enter)) return;
+                Dismiss(sender, null);
+                e.Handled = true;
+            }
+
+            void Dismiss(object? sender, System.Windows.Input.MouseButtonEventArgs? e)
             {
                 _loading.MouseLeftButtonDown -= Dismiss;
+                PreviewKeyDown -= DismissKey;
                 _loading.Visibility = Visibility.Collapsed;
             }
         }

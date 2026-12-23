@@ -88,8 +88,8 @@ namespace RobotWin.Studio.Pages
                     menu.IsOpen = true;
                 };
                 row.Children.Add(more);
-                var name = new TextBlock { Text = (index + 1) + ". " + Shell.Lang.T(f.Name), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = Shell.Lang.T(f.Name) };
-                name.MouseLeftButtonUp += (_, _) =>
+                var name = new Shell.ActivatableText { Text = (index + 1) + ". " + Shell.Lang.T(f.Name), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = Shell.Lang.T(f.Name) };
+                name.Activate = () =>
                 {
                     _openFeature = open ? null : (o.Id, index);
                     BuildProperties();

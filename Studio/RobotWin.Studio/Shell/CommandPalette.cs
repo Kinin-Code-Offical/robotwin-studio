@@ -186,7 +186,7 @@ namespace RobotWin.Studio.Shell
                     Text = starred ? "★" : "☆", FontSize = 13, Margin = new Thickness(10, 0, 2, 0), Cursor = Cursors.Hand,
                     ToolTip = RobotWin.Studio.Shell.Lang.T(starred ? "Favorilerden çıkar (Ctrl+D)" : "Favorilere ekle (Ctrl+D)")
                 };
-                star.SetResourceReference(TextBlock.ForegroundProperty, starred ? "B.Accent" : "B.TextMuted");
+                star.SetResourceReference(TextBlock.ForegroundProperty, starred ? "B.AccentText" : "B.TextMuted");
                 int starIndex = i;
                 star.MouseLeftButtonUp += (_, e) =>
                 {
@@ -197,8 +197,7 @@ namespace RobotWin.Studio.Shell
                 row.Children.Add(star);
 
                 var border = new Border { Child = row, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Tag = i };
-                if (i == _index) border.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
-                else border.Background = Brushes.Transparent;
+                SelectedRow.Paint(border, i == _index);
                 int index = i;
                 border.MouseEnter += (_, _) =>
                 {
@@ -215,15 +214,8 @@ namespace RobotWin.Studio.Shell
         {
             foreach (var child in _list.Children.OfType<Border>())
             {
-                if ((int)child.Tag == _index)
-                {
-                    child.SetResourceReference(Border.BackgroundProperty, "B.AccentSoft");
-                    child.BringIntoView();
-                }
-                else
-                {
-                    child.Background = Brushes.Transparent;
-                }
+                SelectedRow.Paint(child, (int)child.Tag == _index);
+                if ((int)child.Tag == _index) child.BringIntoView();
             }
         }
 

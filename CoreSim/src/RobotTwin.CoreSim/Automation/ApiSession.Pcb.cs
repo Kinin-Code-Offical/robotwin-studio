@@ -89,6 +89,9 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string path = SafePath(J.ReqStr(p, "path"), ".zip");
                 var board = DraftBoard(p);
+                // [b57-ayak-izi-projede] the files would lack those parts' pads and holes, and nothing in them would say so
+                if (board.WithoutFootprint() is { Count: > 0 } bare)
+                    throw new ApiException(ApiException.InvalidParams, "no footprint is known for " + string.Join(", ", bare.Select(c => c.RefDes + " ('" + c.FootprintId + "')")) + ": give them another one (circuit.edit set footprint)", "unknown_footprint", bare[0].RefDes);
                 string name = FabName(p);
                 GerberExporter.WriteZip(board, path, name);
                 return new JsonObject { ["path"] = path, ["files"] = J.Strs(GerberExporter.Generate(board, name).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
@@ -269,14 +272,17 @@ namespace RobotTwin.CoreSim.Automation
                 case "route":
                 {
                     // the PCB page's router: a grid maze over the copper layers, rip-up and retry
-                    var router = new AutoRouter(board);
+                    using var limit = new System.Threading.CancellationTokenSource();
+                    var router = new AutoRouter(board) { Passes = J.Int(op, "attempts") ?? 4, Stop = limit.Token };
+                    if (router.Passes < 1 || router.Passes > 50) throw ApiException.BadParam("attempts", "1 to 50");
+                    if (J.Num(op, "seconds", 0.1, 3600) is { } seconds) limit.CancelAfter(TimeSpan.FromSeconds(seconds));
                     var nets = J.StrList(op, "nets");
                     foreach (var n in nets) KnownNet(board, n);
                     var result = nets.Count > 0 ? router.RouteNets(nets) : router.Route(clearExisting: false);
                     return new JsonObject
                     {
                         ["connections"] = result.Connections, ["routed"] = result.Routed, ["vias"] = result.ViasAdded,
-                        ["length_mm"] = J.N(result.TotalLength), ["failed"] = J.Strs(result.Failed)
+                        ["length_mm"] = J.N(result.TotalLength), ["failed"] = J.Strs(result.Failed), ["attempt"] = result.Attempt, ["stopped"] = result.Stopped
                     };
                 }
 

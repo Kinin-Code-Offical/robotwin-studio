@@ -128,9 +128,9 @@ namespace RobotWin.Studio.Pages
                 var layer = l;
                 bool on = brush.Layer == l.Index;
                 var image = new Image { Source = LayerPicture(l.Index), Width = 44, Height = 44, Stretch = Stretch.UniformToFill };
-                var tile = new Border
+                var tile = new ActivatableBorder
                 {
-                    Child = image, Width = 50, Height = 50, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
+                    Chosen = on, Child = image, Width = 50, Height = 50, Margin = new Thickness(0, 0, 4, 4), CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
                     BorderThickness = new Thickness(on ? 2 : 1), Padding = new Thickness(on ? 1 : 2), ClipToBounds = true
                 };
                 tile.SetResourceReference(Border.BorderBrushProperty, on ? "B.Accent" : "B.Border");
@@ -145,7 +145,8 @@ namespace RobotWin.Studio.Pages
                 if (used) facts.Add(("Arazide", "kullanımda"));
                 HoverPreview.Attach(tile, () => HoverPreview.Card(l.Name, l.Note.Length > 0 ? l.Note : null, facts,
                     new Image { Source = image.Source, Width = 160, Height = 160, Stretch = Stretch.UniformToFill }));
-                tile.MouseLeftButtonUp += (_, _) =>
+                tile.Describe(l.Name);
+                tile.Activate = () =>
                 {
                     brush.Layer = layer.Index;
                     RefreshTerrainPanel();
@@ -153,6 +154,7 @@ namespace RobotWin.Studio.Pages
                 grid.Children.Add(tile);
             }
 
+            ArrowGroup.Attach(grid);
             Inspector.Children.Add(grid);
             Inspector.Children.Add(new TextBlock { Text = TerrainLayers.Get(brush.Layer).Name, Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 0, 0, 6) });
         }

@@ -284,16 +284,14 @@ namespace RobotWin.Studio.World
 
         private void Log(string text, bool error, int line)
         {
-            var row = new TextBlock
+            var row = new Shell.ActivatableText
             {
                 Text = text, TextWrapping = TextWrapping.Wrap, FontFamily = R<FontFamily>("F.Mono"), FontSize = 12, Margin = new Thickness(0, 1, 0, 1),
                 Foreground = error ? R<Brush>("B.Danger") : R<Brush>("B.TextSecondary"),
             };
             if (line > 0)
             {
-                row.Cursor = Cursors.Hand;
-                row.ToolTip = null;
-                row.MouseLeftButtonUp += (_, _) => GoToLine(line);
+                row.Activate = () => GoToLine(line);
             }
 
             _console.Children.Add(row);

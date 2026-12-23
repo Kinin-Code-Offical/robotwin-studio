@@ -196,6 +196,7 @@ namespace RobotTwin.CoreSim.Modeling
             c.Name = o.Name;
             doc.Add(c);
             c.SetMesh(part);
+            ShareRegions(o, c);
             return c;
         }
 
@@ -222,13 +223,36 @@ namespace RobotTwin.CoreSim.Modeling
             c.Name = o.Name;
             doc.Add(c);
             c.SetMesh(front);
+            ShareRegions(o, c);
             return c;
+        }
+
+        /// <summary>[analiz-yuzey] A part in two pieces: each keeps the regions (they were copied) that have faces on it.</summary>
+        private static void ShareRegions(ModelObject one, ModelObject other)
+        {
+            if (one.Regions == null) return;
+            foreach (var o in new[] { one, other })
+            {
+                foreach (var r in o.Regions!)
+                {
+                    r.Surface = o.FollowPicked(r.Faces, r.Surface);
+                    if (r.Surface is { Lost: > 0 } && r.Faces.Count > 0) r.Surface = null;   // the rest of it went with the other piece
+                }
+            }
+
+            // one that is on neither any more stays where it was picked, and is said to be lost there
+            var here = new HashSet<string>(one.Regions.Concat(other.Regions!).Where(r => r.Faces.Count > 0).Select(r => r.Name));
+            one.Regions.RemoveAll(r => r.Faces.Count == 0 && here.Contains(r.Name));
+            other.Regions!.RemoveAll(r => r.Faces.Count == 0);
+            if (one.Regions.Count == 0) one.Regions = null;
+            if (other.Regions.Count == 0) other.Regions = null;
         }
 
         // ------------------------------------------------------------------ mirror & arrays
 
+        /// <summary>Its own mirror image, so its placement alone mirrors it: not once steps are cut into it on one side.</summary>
         private static bool IsSymmetricPrimitive(ModelObject o) =>
-            o.Primitive != null && (o.Primitive.Kind == PrimitiveKind.Box || o.Primitive.Kind == PrimitiveKind.Cylinder || o.Primitive.Kind == PrimitiveKind.Cone ||
+            o.Primitive != null && o.Features is not { Count: > 0 } && (o.Primitive.Kind == PrimitiveKind.Box || o.Primitive.Kind == PrimitiveKind.Cylinder || o.Primitive.Kind == PrimitiveKind.Cone ||
                                     o.Primitive.Kind == PrimitiveKind.Sphere || o.Primitive.Kind == PrimitiveKind.Torus || o.Primitive.Kind == PrimitiveKind.Tube);
 
         /// <summary>
@@ -250,12 +274,31 @@ namespace RobotTwin.CoreSim.Modeling
                 c.Name = o.Name;
                 doc.Add(c);
                 var world = mirror * doc.WorldMatrix(o) * localMirror;
+                MirrorPicks(doc, c, o, localMirror, studies: false);
                 if (!IsSymmetricPrimitive(o)) c.SetMesh(o.LocalMesh().Transformed(localMirror));
                 SetWorldMatrix(doc, c, world);
                 result.Add(c);
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// [analiz-yuzey] What was picked on a part that is its own mirror image: its faces kept their numbers but changed sides, so the
+        /// picks are looked for where the mirror took them. A baked part's faces are mirrored with it, numbers and all.
+        /// </summary>
+        private static void MirrorPicks(ModelDocument doc, ModelObject o, ModelObject from, Affine localMirror, bool studies)
+        {
+            if (!IsSymmetricPrimitive(from)) return;
+            PickedSurface? Follow(List<int> faces, PickedSurface? was)
+            {
+                var kept = from.FollowPicked(faces, was);
+                return kept == null ? null : o.FollowPicked(faces, PickedSurface.Moved(kept, localMirror));
+            }
+
+            foreach (var r in o.Regions ?? Enumerable.Empty<MeshRegion>()) r.Surface = Follow(r.Faces, r.Surface);
+            if (!studies) return;
+            foreach (var s in (doc.Studies ?? Enumerable.Empty<Analysis.Studies.PartStudy>()).Where(s => s.ObjectId == o.Id)) s.Follow(Follow);
         }
 
         /// <summary>Mirrors objects in place (their meshes are baked).</summary>
@@ -266,6 +309,7 @@ namespace RobotTwin.CoreSim.Modeling
             foreach (var o in objects.ToList())
             {
                 var world = mirror * doc.WorldMatrix(o) * localMirror;
+                MirrorPicks(doc, o, o, localMirror, studies: true);
                 if (!IsSymmetricPrimitive(o)) o.SetMesh(o.LocalMesh().Transformed(localMirror));
                 SetWorldMatrix(doc, o, world);
             }

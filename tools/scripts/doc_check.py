@@ -29,7 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Not files of this repository, on purpose.
 IGNORE_PATHS = {
     # entries inside a .rwproj / .rwworld container (described in the architecture docs)
-    "designs/index.json", "firmware/index.json", "library/parts.json", "mechanics/assembly.json", "pcb/board.json",
+    "designs/index.json", "firmware/index.json", "library/parts.json", "library/footprints.json", "mechanics/assembly.json", "pcb/board.json",
     # ESP-IDF's own headers, which the hardware-compatible mode's firmware includes
     "driver/mcpwm.h", "driver/ledc.h", "driver/gpio.h", "driver/uart.h", "driver/i2c.h", "driver/rmt.h", "driver/pcnt.h",
 }

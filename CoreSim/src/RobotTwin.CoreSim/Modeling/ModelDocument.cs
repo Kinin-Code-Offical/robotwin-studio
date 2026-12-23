@@ -569,6 +569,26 @@ namespace RobotTwin.CoreSim.Modeling
             return mesh;
         }
 
+        [JsonIgnore]
+        private PolyMesh? _marked;
+
+        [JsonIgnore]
+        private MeshMark _mark;
+
+        /// <summary>[analiz-yuzey] Picked face numbers brought up to date with the part as it is now; what to keep beside them.</summary>
+        internal PickedSurface? FollowPicked(List<int> faces, PickedSurface? was)
+        {
+            if (faces.Count == 0 && was == null) return null;
+            var mesh = LocalMesh();
+            if (!ReferenceEquals(_marked, mesh))
+            {
+                _mark = new MeshMark(this, mesh);
+                _marked = mesh;
+            }
+
+            return PickedSurface.Follow(faces, was, mesh, _mark);
+        }
+
         /// <summary>Replaces the geometry with an editable mesh (drops the primitive parameters).</summary>
         public void SetMesh(PolyMesh mesh)
         {
@@ -654,6 +674,35 @@ namespace RobotTwin.CoreSim.Modeling
 
         /// <summary>[part-study] The static studies set up on the part's objects (Analysis/Studies/PartStudy.cs); null when none.</summary>
         public List<Analysis.Studies.PartStudy>? Studies { get; set; }
+
+        /// <summary>
+        /// [analiz-yuzey] Everything kept by a part's faces (a study's fixtures and loads, a flexible region) brought up to date with
+        /// its shape as it is now: called after every change of a part. Returns what has just lost a surface it was on.
+        /// </summary>
+        public List<Told> FollowFaces()
+        {
+            var lost = new List<Told>();
+            foreach (var o in Objects)
+            {
+                if (o.Regions == null) continue;
+                foreach (var r in o.Regions)
+                {
+                    int was = r.Surface?.Lost ?? 0;
+                    r.Surface = o.FollowPicked(r.Faces, r.Surface);
+                    if (was == 0 && r.Surface is { Lost: > 0 }) lost.Add(new Told("'" + r.Name + "' bölgesinin yüzeyi parçada bulunamadı: yeniden seçin.", "Region '" + r.Name + "' has lost its surface on the part: pick it again."));
+                }
+            }
+
+            foreach (var s in Studies ?? Enumerable.Empty<Analysis.Studies.PartStudy>())
+            {
+                if (Find(s.ObjectId) is not { } o) continue;
+                var before = new HashSet<Told>(s.LostSurfaces());
+                s.Follow(o.FollowPicked);
+                lost.AddRange(s.LostSurfaces().Where(x => !before.Contains(x)));
+            }
+
+            return lost;
+        }
 
         [JsonIgnore]
         public byte[]? Preview { get; set; }
@@ -785,6 +834,7 @@ namespace RobotTwin.CoreSim.Modeling
             var info = RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
             var doc = FromJson(RobotWinFormats.ReadText(zip, "model.json") ?? throw new InvalidDataException("Model dosyasında model.json yok."));
             if (string.IsNullOrWhiteSpace(doc.Title)) doc.Title = info.Title;
+            doc.FollowFaces();   // [analiz-yuzey] a file from before the faces' places were kept: they are taken before anything changes the part
             doc.Preview = RobotWinFormats.ReadBytes(zip, "preview.png");
             return doc;
         }

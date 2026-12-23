@@ -151,6 +151,7 @@ namespace RobotWin.Studio.Pages
             };
 
             PreviewKeyDown += OnPreviewKey;
+            Shell.PickList.Attach(SearchBox, PartList, PlaceInView);
             Loaded += (_, _) =>
             {
                 UpdateChrome();
@@ -252,6 +253,20 @@ namespace RobotWin.Studio.Pages
 
         private void OnPartListDown(object sender, MouseButtonEventArgs e) =>
             _pressedPreset = (ItemsControl.ContainerFromElement(PartList, e.OriginalSource as DependencyObject) as ListBoxItem)?.DataContext as PartPreset;
+
+        /// <summary>[b63-klavye] Enter on the part list: the part in the middle of what is seen, picked, the arrow keys move it from there.</summary>
+        private void PlaceInView()
+        {
+            if (PartList.SelectedItem is not PartPreset preset) return;
+            if (W.Simulation.IsActive)
+            {
+                ShowToast("Parça eklemek için önce simülasyonu durdurun.");
+                return;
+            }
+
+            Canvas.DropPlace(preset.Id, new Point(Canvas.ActualWidth / 2, Canvas.ActualHeight / 2));
+            Canvas.Focus();
+        }
 
         private void OnPartListClick(object sender, MouseButtonEventArgs e)
         {

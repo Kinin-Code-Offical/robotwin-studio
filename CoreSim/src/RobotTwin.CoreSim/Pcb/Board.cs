@@ -122,6 +122,10 @@ namespace RobotTwin.CoreSim.Pcb
             var b = ToBoard(fp.CourtyardMaxX, fp.CourtyardMaxY);
             return (Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
         }
+
+        /// <summary>[b57-ayak-izi-projede] The room it takes: its footprint's, or a frame round its place when the footprint is not known here.</summary>
+        public (double MinX, double MinY, double MaxX, double MaxY) Extent() =>
+            FootprintLibrary.Get(FootprintId) is { } fp ? Courtyard(fp) : (X - 4, Y - 3, X + 4, Y + 3);
     }
 
     public sealed class Track
@@ -970,6 +974,12 @@ namespace RobotTwin.CoreSim.Pcb
             Height = Math.Round(Outline.Max(p => p.Y), 4);
         }
 
+        /// <summary>
+        /// [b57-ayak-izi-projede] The components whose footprint is not known on this computer: they have no pads and no holes here, nor in
+        /// the fabrication files.
+        /// </summary>
+        public List<BoardComponent> WithoutFootprint() => Components.Where(c => FootprintLibrary.Get(c.FootprintId) == null).ToList();
+
         public IEnumerable<PlacedPad> Pads()
         {
             foreach (var comp in Components)
@@ -1021,7 +1031,7 @@ namespace RobotTwin.CoreSim.Pcb
             var byUid = new Dictionary<string, BoardComponent>(StringComparer.Ordinal);
             foreach (var c in board.Components)
                 if (!string.IsNullOrEmpty(c.PartUid)) byUid.TryAdd(c.PartUid, c);
-            var padNetsBefore = board.Components.ToDictionary(c => c, c => new Dictionary<string, string>(c.PadNets, StringComparer.OrdinalIgnoreCase));
+            var renames = NetRenames.Before(board);
             var liveUids = new HashSet<string>(schematic.Parts.Select(p => p.Uid), StringComparer.Ordinal);
 
             foreach (var part in schematic.Parts)
@@ -1031,8 +1041,8 @@ namespace RobotTwin.CoreSim.Pcb
                 if (def == null) continue;
                 var parameters = schematic.ResolveParameters(library, part);
                 string fpId = def.ResolveFootprint(parameters);
-                var fp = FootprintLibrary.Get(fpId);
-                if (fp == null && string.IsNullOrWhiteSpace(fpId)) continue;
+                if (string.IsNullOrWhiteSpace(fpId)) continue;
+                var fp = FootprintLibrary.Get(fpId);   // null: not on this computer. Its component stays, without pads, and is told of (DRC, the project check, the canvas)
 
                 byUid.TryGetValue(part.Uid, out var comp);
                 // A component whose identity no part has any more (the part came back from an undo that predates its
@@ -1071,7 +1081,7 @@ namespace RobotTwin.CoreSim.Pcb
                 }
 
                 // Tactile buttons have two pads per side that are joined inside.
-                if (fp != null && fp.Id.StartsWith("TACT", StringComparison.OrdinalIgnoreCase))
+                if (fpId.StartsWith("TACT", StringComparison.OrdinalIgnoreCase))
                 {
                     if (comp.PadNets.TryGetValue("1", out var n1)) comp.PadNets["2"] = n1;
                     if (comp.PadNets.TryGetValue("3", out var n3)) comp.PadNets["4"] = n3;
@@ -1088,7 +1098,7 @@ namespace RobotTwin.CoreSim.Pcb
 
             if (board.Removed.Count > 64) board.Removed.RemoveRange(0, board.Removed.Count - 64);
             board.Components.RemoveAll(c => !keep.Contains(c));
-            FollowRenamedNets(board, padNetsBefore, keep);
+            renames.Follow(board);   // [integrity] a net under a new name keeps its copper and all else the board knows of it
             var liveNets = new HashSet<string>(board.NetNames(), StringComparer.OrdinalIgnoreCase);
             board.Tracks.RemoveAll(t => !liveNets.Contains(t.Net));
             board.Vias.RemoveAll(v => !liveNets.Contains(v.Net));
@@ -1125,42 +1135,6 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             return board;
-        }
-
-        /// <summary>
-        /// [integrity] A net that only changed its name keeps its copper: when the pads of a net that is gone are all on one
-        /// and the same net now, that is the net under its new name (a label renamed; an unnamed net, called after its first
-        /// pin, whose part was renamed or removed), and its tracks, vias, zones and class follow it. Before, they were
-        /// deleted as the copper of a net that no longer exists. A net whose pads went to different nets keeps the old way.
-        /// </summary>
-        private static void FollowRenamedNets(BoardDocument board, Dictionary<BoardComponent, Dictionary<string, string>> before, HashSet<BoardComponent> kept)
-        {
-            var now = new HashSet<string>(board.NetNames(), StringComparer.OrdinalIgnoreCase);
-            var into = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (comp, pads) in before)
-            {
-                if (!kept.Contains(comp)) continue;   // its part left: its pads say nothing of where the net went
-                foreach (var (pad, old) in pads)
-                {
-                    if (now.Contains(old) || !comp.PadNets.TryGetValue(pad, out var fresh)) continue;   // still there, or the pad left it
-                    if (!into.TryGetValue(old, out var set)) into[old] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    set.Add(fresh);
-                }
-            }
-
-            var renamed = into.Where(kv => kv.Value.Count == 1).ToDictionary(kv => kv.Key, kv => kv.Value.First(), StringComparer.OrdinalIgnoreCase);
-            if (renamed.Count == 0) return;
-            foreach (var t in board.Tracks)
-                if (renamed.TryGetValue(t.Net, out var n)) t.Net = n;
-            foreach (var v in board.Vias)
-                if (renamed.TryGetValue(v.Net, out var n)) v.Net = n;
-            foreach (var z in board.Zones)
-                if (renamed.TryGetValue(z.Net, out var n)) z.Net = n;
-            foreach (var (old, fresh) in renamed)
-            {
-                if (board.NetClassAssignments.TryGetValue(old, out var cls) && !board.NetClassAssignments.ContainsKey(fresh)) board.NetClassAssignments[fresh] = cls;
-                board.NetClassAssignments.Remove(old);
-            }
         }
 
         /// <summary>Pads grouped by net (only nets with two or more pads need routing).</summary>

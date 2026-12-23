@@ -174,6 +174,7 @@ namespace RobotWin.Studio.Pages
                 if (!Scene.Focus()) box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
             }
 
+            if (Shell.Pressing.Owns(e)) return;   // [b63-klavye] a button or a row the keyboard went to keeps Enter, Space, Tab and the arrows
             if (_pie?.IsOpen == true)   // [men-pasta] a number, Esc, or nothing
             {
                 if (!e.IsRepeat) _pie.Press(e.Key == Key.System ? e.SystemKey : e.Key);

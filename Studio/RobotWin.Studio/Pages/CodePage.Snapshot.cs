@@ -83,7 +83,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (fault is "explorer" or "explorer-upload")
+            if (fault is "explorer" or "explorer-upload" or "explorer-conflict")
             {
                 // A sketch of several files in a folder on disk (a temporary workspace, not the user's).
                 string dir = Path.Combine(Path.GetTempPath(), "robotwin-kod", "iki_eklemli_kol");
@@ -97,6 +97,18 @@ namespace RobotWin.Studio.Pages
                 Refresh();
                 var f = _folders.FirstOrDefault(x => x is DiskCode d && string.Equals(d.Folder, Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase));
                 if (f != null) Open(f, "src/Eklem.cpp", rebuild: true);
+                if (fault == "explorer-conflict" && f is DiskCode onDisk)
+                {
+                    // [b61-kod-dosyasi] typed here and changed by another program: the save asks
+                    string path = onDisk.FullPath("src/Eklem.cpp");
+                    string read = Editor.Text;
+                    Editor.Text = read.Replace("544, 2400", "500, 2500");
+                    File.WriteAllText(path, read.Replace("int us = map(aci, 0, 180, 544, 2400);", "aci = constrain(aci, 0, 180);\n  int us = map(aci, 0, 180, 544, 2400);"));
+                    ShowFileTitle();
+                    SaveFile(_disk.Open(path));
+                    return;
+                }
+
                 if (fault == "explorer-upload" && f != null && _target != null) UploadTo(f, _target);   // the folder onto the project's Uno
                 return;
             }

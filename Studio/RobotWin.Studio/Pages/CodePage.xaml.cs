@@ -63,7 +63,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (e.PropertyName == nameof(SimulationSession.State)) UpdateSerial();
             };
-            _saveTimer.Tick += (_, _) => FlushDisk();
+            InitDisk();   // [b61-kod-dosyasi] files on disk: saved when asked (Pages/CodePage.Disk.cs)
             PreviewKeyDown += OnKeys;
             WireDebugger();   // [debug] Pages/CodePage.Debug.cs
             InitCompletion();   // [code] Pages/CodePage.Libraries.cs
@@ -78,6 +78,7 @@ namespace RobotWin.Studio.Pages
         public void OnShown()
         {
             Refresh();
+            LookAtDisk();
             UpdateSerial();
             Editor.Focus();
         }
@@ -245,7 +246,6 @@ namespace RobotWin.Studio.Pages
 
         private void Refresh()
         {
-            FlushDisk();
             string? keepTarget = _target?.Key;
             string? keepFolder = (_folder as BoardCode)?.Target.Key ?? (_folder as DiskCode)?.Folder;
             string? keepFile = _file;
@@ -253,7 +253,7 @@ namespace RobotWin.Studio.Pages
             _targets.AddRange(FindTargets());
             _folders.Clear();
             _folders.AddRange(_targets.Select(t => new BoardCode(t)));
-            foreach (var dir in DiskFolders()) _folders.Add(new DiskCode(dir));
+            foreach (var dir in DiskFolders()) _folders.Add(new DiskCode(dir, _disk));
 
             _loading = true;
             // the box says only that there is none (its 260 px cut the long line short in English); the page's empty state and
@@ -297,6 +297,7 @@ namespace RobotWin.Studio.Pages
         private void BuildTree()
         {
             _loading = true;
+            _leaves.Clear();
             Explorer.Items.Clear();
             var boards = Group("KARTLAR");
             foreach (var f in _folders.OfType<BoardCode>()) boards.Items.Add(FolderNode(f));
@@ -306,6 +307,7 @@ namespace RobotWin.Studio.Pages
             if (disk.Items.Count == 0) disk.Items.Add(new TreeViewItem { Header = Muted("Klasör yok"), Focusable = false });
             Explorer.Items.Add(boards);
             Explorer.Items.Add(disk);
+            TryDisk(() => _shownFiles = _folder is DiskCode open ? FilesOf(open) : string.Empty);
             _loading = false;
         }
 
@@ -334,7 +336,7 @@ namespace RobotWin.Studio.Pages
         private TreeViewItem FolderNode(CodeFolder f)
         {
             var head = new StackPanel { Orientation = Orientation.Horizontal };
-            head.Children.Add(new TextBlock { Text = f is BoardCode ? "▣ " : "▤ ", Foreground = (Brush)FindResource(f is BoardCode ? "B.Accent" : "B.TextSecondary") });
+            head.Children.Add(new TextBlock { Text = f is BoardCode ? "▣ " : "▤ ", Foreground = (Brush)FindResource(f is BoardCode ? "B.AccentText" : "B.TextSecondary") });
             head.Children.Add(new TextBlock { Text = f.Title, Foreground = (Brush)FindResource("B.Text") });
             head.Children.Add(new TextBlock { Text = "  " + (f is BoardCode b ? b.Subtitle : string.Empty), Foreground = (Brush)FindResource("B.TextMuted"), FontSize = Shell.TypeScale.Caption });
             var item = new TreeViewItem { Header = head, Tag = new Node(f, null, true), ToolTip = f.Subtitle, IsExpanded = f == _folder };
@@ -367,7 +369,17 @@ namespace RobotWin.Studio.Pages
                 int slash = path.LastIndexOf('/');
                 var parent = Dir(slash < 0 ? string.Empty : path.Substring(0, slash));
                 string name = path.Substring(slash + 1);
-                var leaf = new TreeViewItem { Header = Label(path == f.MainFile ? "★ " : "   ", name), Tag = new Node(f, path, false), ToolTip = path == f.MainFile ? "Ana dosya (setup / loop)" : path };
+                var label = Label(path == f.MainFile ? "★ " : "   ", name);
+                if (f is DiskCode onDisk)
+                {
+                    var mark = new TextBlock { Foreground = (Brush)FindResource("B.AccentText") };
+                    label.Children.Add(mark);
+                    string full = onDisk.FullPath(path);
+                    _leaves[full] = mark;
+                    ShowMark(full);
+                }
+
+                var leaf = new TreeViewItem { Header = label, Tag = new Node(f, path, false), ToolTip = path == f.MainFile ? "Ana dosya (setup / loop)" : path };
                 if (f == _folder && path == _file) leaf.IsSelected = true;
                 parent.Items.Add(leaf);
             }
@@ -398,7 +410,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>Shows a file of a folder in the editor (a board's folder also picks that board to upload to).</summary>
         private void Open(CodeFolder? folder, string? file, bool rebuild = false)
         {
-            FlushDisk();
+            string? before = DiskPath;
             _folder = folder;
             _file = file;
             NoBoard.Visibility = folder == null ? Visibility.Visible : Visibility.Collapsed;
@@ -426,7 +438,8 @@ namespace RobotWin.Studio.Pages
                 }
                 else
                 {
-                    Editor.Text = folder != null && file != null ? folder.Read(file) : string.Empty;
+                    string text = folder is DiskCode && DiskPath is { } path ? _disk.Open(path).Text : folder != null && file != null ? folder.Read(file) : string.Empty;
+                    if (before == null || before != DiskPath || Editor.Text != text) Editor.Text = text;   // the file on show keeps its caret and its undo
                     Editor.IsReadOnly = folder == null || file == null;
                 }
             }
@@ -442,7 +455,8 @@ namespace RobotWin.Studio.Pages
             }
 
             ShowDiagnostics();
-            FileTitle.Text = folder == null ? string.Empty : folder.Title + "  ›  " + (file ?? string.Empty) + (_unreadable != null ? "  ·  " + Shell.Lang.T("salt okunur") : string.Empty) + "     " + folder.Subtitle;
+            ShowFileTitle();
+            WatchFolder();
             UpdateTargetText();
             UpdateBuildState();
             if (rebuild) BuildTree();
@@ -529,10 +543,19 @@ namespace RobotWin.Studio.Pages
         private void OnTextChanged(object? sender, EventArgs e)
         {
             if (_loading || _unreadable != null || _folder == null || _file == null) return;
-            if (_folder is DiskCode)
+            if (DiskPath is { } path)
             {
+                var t = _disk.Open(path);
+                bool was = t.Unsaved;
+                t.Text = Editor.Text;
+                if (was != t.Unsaved)
+                {
+                    ShowFileTitle();
+                    ShowMark(path);
+                }
+
                 _saveTimer.Stop();
-                _saveTimer.Start();   // written to disk a moment after typing stops
+                _saveTimer.Start();   // kept aside a moment after typing stops (a crash); the file itself waits for Ctrl+S
             }
             else
             {
@@ -540,20 +563,6 @@ namespace RobotWin.Studio.Pages
             }
 
             UpdateBuildState();
-        }
-
-        private void FlushDisk()
-        {
-            _saveTimer.Stop();
-            if (_loading || _unreadable != null || _folder is not DiskCode || _file == null) return;
-            try
-            {
-                _folder.Write(_file, Editor.Text);
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-            {
-                W.Status = "Kaydedilemedi: " + ex.Message;
-            }
         }
 
         private void UpdateBuildState()
@@ -633,16 +642,21 @@ namespace RobotWin.Studio.Pages
             string? name = Dialog.Prompt(OwnerWindow!, "Yeni dosya", "Dosya adı (.ino, .h, .cpp, .c, src/motor.cpp)", Lang.T("yeni") + ".h");
             if (name == null) return;
             string path = CodeFolder.Normalize((dir.Length > 0 ? dir + "/" : string.Empty) + name);
-            if (folder.Files.Contains(path))
-            {
-                W.Status = path + " zaten var";
-                return;
-            }
+            if (Taken(folder, path)) return;
 
             string ext = Path.GetExtension(path).ToLowerInvariant();
             string content = ext is ".h" or ".hpp" ? "#pragma once\n\n#include <Arduino.h>\n\n" : ext is ".cpp" or ".c" ? "#include <Arduino.h>\n\n" : string.Empty;
-            folder.Write(path, content);
-            Open(folder, path, rebuild: true);
+            if (TryDisk(() => folder.Write(path, content))) Open(folder, path, rebuild: true);
+        }
+
+        /// <summary>Whether a name is already used in a folder (said in the status line): a new file or a new name never goes over another file.</summary>
+        private static bool Taken(CodeFolder folder, string path, string? itself = null)
+        {
+            bool taken = folder is DiskCode d
+                ? !string.Equals(path, itself, StringComparison.OrdinalIgnoreCase) && (File.Exists(d.FullPath(path)) || Directory.Exists(d.FullPath(path)))
+                : path != itself && folder.Files.Contains(path);
+            if (taken) W.Status = path + " zaten var";
+            return taken;
         }
 
         private void OnNewFolder(object sender, RoutedEventArgs e)
@@ -693,28 +707,53 @@ namespace RobotWin.Studio.Pages
 
         private void ImportFiles(CodeFolder folder, string dir, IEnumerable<string> paths)
         {
-            int n = 0;
-            foreach (var src in paths)
-            {
-                if (Directory.Exists(src))
+            var coming = new List<(string Path, string Text)>();
+            string under = dir.Length > 0 ? dir + "/" : string.Empty;
+            if (!TryDisk(() =>
                 {
-                    // A whole folder: its code files under a folder of its name.
-                    foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories).Where(CodeFolder.IsCode))
+                    foreach (var src in paths)
                     {
-                        string rel = CodeFolder.Normalize((dir.Length > 0 ? dir + "/" : string.Empty) + Path.GetFileName(src) + "/" + Path.GetRelativePath(src, f));
-                        folder.Write(rel, File.ReadAllText(f));
-                        n++;
+                        if (Directory.Exists(src))
+                        {
+                            // A whole folder: its code files under a folder of its name.
+                            foreach (var f in Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories).Where(CodeFolder.IsCode))
+                                coming.Add((CodeFolder.Normalize(under + Path.GetFileName(src) + "/" + Path.GetRelativePath(src, f)), File.ReadAllText(f)));
+                        }
+                        else if (File.Exists(src) && CodeFolder.IsCode(src))
+                        {
+                            coming.Add((CodeFolder.Normalize(under + Path.GetFileName(src)), File.ReadAllText(src)));
+                        }
                     }
-                }
-                else if (File.Exists(src) && CodeFolder.IsCode(src))
-                {
-                    folder.Write(CodeFolder.Normalize((dir.Length > 0 ? dir + "/" : string.Empty) + Path.GetFileName(src)), File.ReadAllText(src));
-                    n++;
-                }
+                })) return;
+
+            // files of these names with another text: asked before they are written over
+            var held = folder.Files.ToHashSet(folder is DiskCode ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            var over = coming.Where(c => held.Contains(c.Path) && !DiskText.Same(folder.Read(c.Path), c.Text)).ToList();
+            if (over.Count > 0)
+            {
+                int answer = AskOver(over.Select(c => c.Path), "Atla");
+                if (answer is not (0 or 1)) return;
+                if (answer == 1) coming.RemoveAll(over.Contains);
             }
 
+            int n = 0;
+            TryDisk(() =>
+            {
+                foreach (var (path, text) in coming)
+                {
+                    folder.Write(path, text);
+                    n++;
+                }
+            });
             W.Status = $"{n} dosya içe aktarıldı: {folder.Title}";
             Open(folder, _file != null && folder == _folder ? _file : folder.MainFile, rebuild: true);
+        }
+
+        /// <summary>Asks before files are written over: 0 write, the last answer or closing leaves them.</summary>
+        private int AskOver(IEnumerable<string> files, params string[] others)
+        {
+            var names = files.ToList();
+            return Dialog.Show(OwnerWindow!, "Üzerine yazılsın mı?", string.Join("\n", names.Take(12)) + (names.Count > 12 ? "\n…" : string.Empty), others.Prepend("Üzerine yaz").Append("Vazgeç").ToArray());
         }
 
         private void OnExplorerDrop(object sender, DragEventArgs e)
@@ -790,16 +829,19 @@ namespace RobotWin.Studio.Pages
                 {
                     var dlg = new OpenFolderDialog { Title = RobotWin.Studio.Shell.Lang.T("Kaydedilecek yer (içinde '" + SafeName(folder.Title) + "' klasörü açılır)") };
                     if (dlg.ShowDialog(OwnerWindow) != true) return;
-                    FlushDisk();
                     string target = Path.Combine(dlg.FolderName, SafeName(folder.Title));
-                    folder.SaveTo(target);
+                    if (!TryDisk(() =>
+                        {
+                            var over = folder.WouldChange(target);
+                            if (over.Count == 0 || AskOver(over) == 0) folder.SaveTo(target);
+                            else target = string.Empty;
+                        }) || target.Length == 0) return;
                     W.Status = "Kaydedildi: " + target;
                 });
                 Add("Zip olarak dışa aktar…", () =>
                 {
                     var dlg = new SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("Zip arşivi (*.zip)|*.zip"), FileName = SafeName(folder.Title) + ".zip" };
                     if (dlg.ShowDialog(OwnerWindow) != true) return;
-                    FlushDisk();
                     folder.ZipTo(dlg.FileName, SafeName(folder.Title));
                     W.Status = "Dışa aktarıldı: " + dlg.FileName;
                 });
@@ -816,14 +858,14 @@ namespace RobotWin.Studio.Pages
                     string? name = Dialog.Prompt(OwnerWindow!, "Yeniden adlandır", old + " için yeni ad:", Path.GetFileName(old));
                     if (name == null) return;
                     string to = CodeFolder.Normalize((old.Contains('/') ? old.Substring(0, old.LastIndexOf('/') + 1) : string.Empty) + name);
-                    FlushDisk();
-                    node.Folder.Rename(old, to);
-                    Open(node.Folder, _file == old ? to : _file, rebuild: true);
+                    if (to == old || Taken(node.Folder, to, old) || !TryDisk(() => node.Folder.Rename(old, to))) return;
+                    string? open = _folder == node.Folder && _file != null && (_file == old || _file.StartsWith(old + "/", StringComparison.Ordinal)) ? to + _file.Substring(old.Length) : null;
+                    Open(node.Folder, open ?? (_folder == node.Folder ? _file : node.Folder.MainFile), rebuild: true);
                 });
                 Add("Sil", () =>
                 {
-                    if (Dialog.Show(OwnerWindow!, "Sil", $"{node.Path} silinsin mi?" + (node.Folder is DiskCode ? " Diskten silinir." : string.Empty), "Sil", "Vazgeç") != 0) return;
-                    node.Folder.Delete(node.Path!);
+                    if (Dialog.Show(OwnerWindow!, Lang.T("Silinsin mi?"), node.Path + (node.Folder is DiskCode ? " → " + Lang.T("Geri Dönüşüm Kutusu") : string.Empty), Lang.T("Sil"), Lang.T("Vazgeç")) != 0) return;
+                    if (!TryDisk(() => node.Folder.Delete(node.Path!))) return;
                     bool gone = _file == node.Path || (_file?.StartsWith(node.Path + "/", StringComparison.Ordinal) ?? false);
                     Open(node.Folder, gone ? node.Folder.MainFile : _file, rebuild: true);
                 }, node.Path != node.Folder.MainFile);
@@ -841,8 +883,15 @@ namespace RobotWin.Studio.Pages
                     }
                     else
                     {
-                        if (Dialog.Show(OwnerWindow!, "Klasörü sil", $"{disk.Folder} ve içindeki her şey silinsin mi?", "Sil", "Vazgeç") != 0) return;
-                        Directory.Delete(disk.Folder, true);
+                        if (Dialog.Show(OwnerWindow!, Lang.T("Silinsin mi?"), disk.Folder + " → " + Lang.T("Geri Dönüşüm Kutusu"), Lang.T("Sil"), Lang.T("Vazgeç")) != 0) return;
+                        if (_folder == disk)
+                        {
+                            _watcher?.Dispose();   // a watched folder is held
+                            _watcher = null;
+                        }
+
+                        if (!TryDisk(() => RecycleBin.Send(disk.Folder))) return;
+                        _disk.Forget(disk.Folder);
                     }
 
                     if (_folder == disk) _folder = null;
@@ -859,7 +908,7 @@ namespace RobotWin.Studio.Pages
 
         private async System.Threading.Tasks.Task<bool> Build(CodeFolder folder, CodeTarget? target)
         {
-            FlushDisk();
+            if (!SaveFolder(folder)) return false;
             string fqbn = target?.Fqbn ?? Fqbn;
             _build?.Cancel();
             _build = new CancellationTokenSource();
@@ -868,7 +917,7 @@ namespace RobotWin.Studio.Pages
             string bundle = fw.Bundle();
             BuildButton.IsEnabled = UploadButton.IsEnabled = false;
             BuildStatus.Text = "Derleniyor…";
-            BuildStatus.Foreground = (Brush)FindResource("B.Accent");
+            BuildStatus.Foreground = (Brush)FindResource("B.AccentText");
             _dock?.Reveal("build");
             BuildLog.Text = ArduinoCompiler.IsEsp32(fqbn) ? "ESP32 çizimi MSVC ile derleniyor (ilk derleme HAL'ı da kurar) …\n" : "arduino-cli compile --fqbn " + fqbn + " …\n";
             BuildResult result;
@@ -984,6 +1033,7 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         private async void UploadTo(CodeFolder folder, CodeTarget target)
         {
+            if (!SaveFolder(folder)) return;
             var boardCode = _folders.OfType<BoardCode>().FirstOrDefault(b => b.Target == target) ?? new BoardCode(target);
             if (folder != boardCode)
             {
@@ -991,7 +1041,6 @@ namespace RobotWin.Studio.Pages
                 // with its build (it asked first, and the old code was lost once replaced)
                 var existing = target.Firmware;
                 var kept = existing != null && existing.Source.Trim().Length > 0 && existing.Bundle() != folder.ToFirmware(target.Fqbn).Bundle() ? boardCode.Keep() : null;
-                FlushDisk();
                 boardCode.ReplaceWith(folder);
                 if (kept != null)
                 {
@@ -1092,10 +1141,9 @@ namespace RobotWin.Studio.Pages
                 OnUpload(this, new RoutedEventArgs());
                 e.Handled = true;
             }
-            else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control && _folder is DiskCode d)
+            else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control && DiskPath is { } path)
             {
-                FlushDisk();
-                W.Status = "Kaydedildi: " + Path.Combine(d.Folder, _file ?? string.Empty);
+                if (_unreadable == null && SaveFile(_disk.Open(path))) W.Status = "Kaydedildi: " + path;
                 e.Handled = true;
             }
         }

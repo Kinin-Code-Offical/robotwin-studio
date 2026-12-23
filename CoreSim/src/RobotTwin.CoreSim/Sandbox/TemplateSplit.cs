@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var montaj = template.Clone();
             var keep = new HashSet<string>(device.Ids, StringComparer.OrdinalIgnoreCase);
-            foreach (var o in montaj.Objects.Where(o => !keep.Contains(o.Id)).ToList()) montaj.Remove(o);
+            montaj.Remove(montaj.Objects.Where(o => !keep.Contains(o.Id)).ToList());
             montaj.Designs.RemoveAll(d => montaj.Objects.All(o => !string.Equals(o.DesignId, d.Id, StringComparison.OrdinalIgnoreCase)));
             montaj.IsAssembly = true;
             montaj.Title = device.Name;
@@ -100,11 +100,15 @@ namespace RobotTwin.CoreSim.Sandbox
             montaj.HmiAlarms = null;
             montaj.HmiPanel = null;
             montaj.Robots = null;
-            montaj.Sdk = new Sdk.WorldSdkSettings();
+            // its parts' behaviours and own air are its own; the wind, the fields and what runs the whole world stay the world's
+            var sdk = montaj.Sdk;
+            montaj.Sdk = new Sdk.WorldSdkSettings { ObjectAero = sdk.ObjectAero, Behaviors = sdk.Behaviors.Where(b => b.ObjectId != null).ToList(), Scripts = sdk.Scripts, EnabledPlugins = sdk.EnabledPlugins };
             montaj.DefaultParent = null;
             montaj.Preview = null;
             return montaj;
         }
+
+        private const string Held = "!";
 
         /// <summary>
         /// The world with each device put in as the assembly at <paramref name="paths"/> (same order as the devices), where
@@ -113,9 +117,19 @@ namespace RobotTwin.CoreSim.Sandbox
         public static WorldDocument WorldOf(WorldDocument template, IReadOnlyList<Device> devices, IReadOnlyList<WorldDocument> assemblies, IReadOnlyList<string> paths)
         {
             var world = template.Clone();
-            foreach (var d in devices)
-                foreach (var id in d.Ids)
-                    if (world.Find(id) is { } o) world.Remove(o);
+            var parts = new HashSet<string>(devices.SelectMany(d => d.Ids), StringComparer.OrdinalIgnoreCase);
+            world.TakeOut(world.Objects.Where(o => parts.Contains(o.Id)).ToList());
+
+            // what is on its parts comes back with each assembly; what else names one of them finds it again under its id, held
+            // meanwhile under a name of its own (a part just placed may have that id until it takes its own back)
+            WorldBelongings.Renumber(world, parts.ToDictionary(id => id, id => Held + id, StringComparer.OrdinalIgnoreCase));
+            bool OnPart(string? id) => id != null && id.StartsWith(Held, StringComparison.Ordinal);
+            world.Loads?.RemoveAll(l => OnPart(l.Target));
+            if (world.Loads is { Count: 0 }) world.Loads = null;
+            world.Sensors?.RemoveAll(s => (string?)s["object"] is { } on && (OnPart(on) || template.Objects.Any(o => o.Name == on && parts.Contains(o.Id))));
+            if (world.Sensors is { Count: 0 }) world.Sensors = null;
+            world.Sdk.Behaviors.RemoveAll(b => OnPart(b.ObjectId));
+            world.Sdk.ObjectAero.RemoveAll(a => OnPart(a.ObjectId));
             world.Designs.RemoveAll(d => world.Objects.All(o => !string.Equals(o.DesignId, d.Id, StringComparison.OrdinalIgnoreCase)));
             if (world.DefaultParent != null && world.Find(world.DefaultParent) == null) world.DefaultParent = null;
             for (int i = 0; i < devices.Count; i++)
@@ -130,6 +144,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 KeepIds(world, robot);
             }
 
+            WorldBelongings.Renumber(world, parts.ToDictionary(id => Held + id, id => id, StringComparer.OrdinalIgnoreCase));
+
+            // [b42-dik-aci] a part that names one of another assembly's (the igniter of a rocket's motor, on its pad) names it here
+            foreach (var was in template.Objects)
+            {
+                if (!parts.Contains(was.Id) || world.Find(was.Id) is not { } o) continue;
+                foreach (var p in was.Parameters)
+                    if (WorldReferences.IsReference(p.Key) && !o.Parameters.ContainsKey(p.Key) && world.Find(WorldReferences.IdOf(p.Value)) != null) o.Parameters[p.Key] = p.Value;
+            }
+
             return world;
         }
 
@@ -137,14 +161,12 @@ namespace RobotTwin.CoreSim.Sandbox
         private static void KeepIds(WorldDocument world, WorldRobot robot)
         {
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var o in world.Objects.Where(o => string.Equals(o.Robot, robot.Id, StringComparison.OrdinalIgnoreCase)).ToList())
-            {
-                if (string.IsNullOrEmpty(o.RobotPart) || string.Equals(o.Id, o.RobotPart, StringComparison.OrdinalIgnoreCase)) continue;
-                if (world.Objects.Any(x => x != o && string.Equals(x.Id, o.RobotPart, StringComparison.OrdinalIgnoreCase))) continue;
-                map[o.Id] = o.RobotPart!;
-                o.Id = o.RobotPart!;
-            }
-
+            var placed = WorldRobots.ObjectsOf(world, robot.Id);
+            var others = new HashSet<string>(world.Objects.Except(placed).Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
+            foreach (var o in placed)
+                if (!string.IsNullOrEmpty(o.RobotPart) && !others.Contains(o.RobotPart!)) map[o.Id] = o.RobotPart!;
+            foreach (var o in placed) o.Id = map.TryGetValue(o.Id, out var was) ? was : o.Id;
+            WorldBelongings.Renumber(world, map);
             string Map(string id) => map.TryGetValue(id, out var to) ? to : id;
             foreach (var j in world.Joints)
             {

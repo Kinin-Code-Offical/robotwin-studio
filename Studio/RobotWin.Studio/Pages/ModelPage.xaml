@@ -186,7 +186,7 @@
                     <TextBlock x:Name="OutlinerCount" Style="{StaticResource Text.Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="Outliner" Margin="6,0,6,8"/>
+                    <StackPanel x:Name="Outliner" sh:ArrowGroup.On="True" Margin="6,0,6,8"/>
                 </ScrollViewer>
             </DockPanel>
             <ScrollViewer x:Name="PropsPane" Grid.Column="4" VerticalScrollBarVisibility="Auto">

@@ -86,6 +86,28 @@ namespace RobotTwin.CoreSim.Sdk
         public string AttachTo { get; set; } = "object";
     }
 
+    /// <summary>
+    /// [b40-davranis-izlesin] What a parameter's value is of the world's. A copy of the parts, and an assembly put into a world,
+    /// point it at their own part or joint and carry the point or the direction along; a part's new name is followed.
+    /// </summary>
+    public enum ParameterMeaning
+    {
+        /// <summary>A number, a switch or a text: nothing of the world's.</summary>
+        Value,
+
+        /// <summary>A part, by its id or its name (a text).</summary>
+        Part,
+
+        /// <summary>A joint, by its id (a text).</summary>
+        Joint,
+
+        /// <summary>A place in the world (a vector, m).</summary>
+        Point,
+
+        /// <summary>A direction or a force in the world's axes (a vector); a behaviour whose "Local" is on gives it in its part's.</summary>
+        Direction
+    }
+
     /// <summary>Marks a public settable property (double, int, bool, string, Vec3 as "x,y,z") as a parameter editable in the UI.</summary>
     [AttributeUsage(AttributeTargets.Property)]
     public sealed class ParameterAttribute : Attribute
@@ -97,6 +119,9 @@ namespace RobotTwin.CoreSim.Sdk
         public string Description { get; set; } = string.Empty;
         public double Min { get; set; } = double.NegativeInfinity;
         public double Max { get; set; } = double.PositiveInfinity;
+
+        /// <summary>What of the world it names or places: a part or a joint (chosen from a list), a point, a direction.</summary>
+        public ParameterMeaning Means { get; set; }
     }
 
     /// <summary>What a behaviour or field sees of the running world.</summary>

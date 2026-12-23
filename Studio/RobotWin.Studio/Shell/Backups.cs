@@ -216,7 +216,7 @@ namespace RobotWin.Studio.Shell
             }
         }
 
-        private static bool IsRunning(int pid)
+        internal static bool IsRunning(int pid)
         {
             try
             {

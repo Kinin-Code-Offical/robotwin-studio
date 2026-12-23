@@ -227,6 +227,7 @@ namespace RobotWin.Studio
             };
             StartupTrace.Mark("Ana pencere", 0.3);
             InitializeComponent();
+            LogoHost.Activate = () => Navigate("home");
             LogoImage.Data = Logo.Shape;   // [logo] bare, in the text colour of the theme
             System.Windows.Automation.AutomationProperties.SetName(LogoHost, Lang.T("Başlangıç"));   // the logo has no word beside it to be read
             Icon = Logo.Render(64);
@@ -267,6 +268,7 @@ namespace RobotWin.Studio
             Loaded += (_, _) =>
             {
                 if (AppSettings.LoadProblem is { } problem) W.Status = problem;   // [atomic] the settings did not read: said, not hidden
+                _code.TakeDrafts(() => Navigate("code"));   // [b61-kod-dosyasi] code a crashed run had not saved
             };
             W.ProjectOpened += (_, _) => OnProjectOpened();   // [workspaces] a project brings its own layout back
             W.WorldPreviewProvider = doc => W.ActiveWorld == doc.World ? _world.Scene.RenderPreview() : null;   // [home] drawn from the world, not the screen
@@ -449,12 +451,15 @@ namespace RobotWin.Studio
 
         // ================================================================ tabs
 
-        private void OnTabClick(object sender, MouseButtonEventArgs e)
+        private void OnTabLoaded(object sender, RoutedEventArgs e)
         {
-            if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) != null) return;
-            if ((sender as FrameworkElement)?.DataContext is not OpenDocument doc) return;
-            if (doc == W.ActiveDocument) ShowDocumentPage(doc);   // [parca-sekme] the tab in front, clicked from another page
-            else W.Activate(doc);
+            if (sender is not ActivatableBorder tab) return;
+            tab.Activate = () =>   // the close button's click is its own
+            {
+                if (tab.DataContext is not OpenDocument doc) return;
+                if (doc == W.ActiveDocument) ShowDocumentPage(doc);   // [parca-sekme] the tab in front, clicked from another page
+                else W.Activate(doc);
+            };
         }
 
         private void OnTabMiddle(object sender, MouseButtonEventArgs e)

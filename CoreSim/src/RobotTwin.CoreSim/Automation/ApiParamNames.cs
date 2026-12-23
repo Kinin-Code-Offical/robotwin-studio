@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Automation
             "A", "dims", "fem", "fixtures", "heat", "hz", "lines", "loads", "orientation", "p", "record", "series", "stress", "supports", "temporary", "thermal",   // [api-imza] read past a helper
             "backlash", "coupling", "efficiency", "joint_a", "joint_b", "reverse", "size_a", "size_b",   // [api-bag] world.edit couple, uncouple
             "fixed_base", "self_collide",   // [api-urdf] world.edit add_urdf
+            "attempts",   // [b52-rota-en-iyi] pcb.edit route
             "results", "subject",   // [hf-guvenilirlik] analysis.trust, validation.list
             "cameras", "closeups", "most", "slow", "zoom",   // [video-olay] analysis.video, analysis.moments
             "inner_pct", "kelvin", "lumens", "lux", "range_m",   // [isik] add_light

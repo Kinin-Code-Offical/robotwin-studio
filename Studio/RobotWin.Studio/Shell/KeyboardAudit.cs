@@ -103,7 +103,7 @@ namespace RobotWin.Studio.Shell
             if (!seen.Add(d)) return;
             if (d is UIElement u && (!u.IsVisible || !u.IsEnabled)) return;
             bool listReached = d is ItemsControl && within.Contains(d);
-            if (d is Control c && Interactive(c) && !reached.Contains(c) && !listReached && !Inside(c, reached))
+            if (d is Control c && Interactive(c) && !reached.Contains(c) && !listReached && !Inside(c, reached, within))
             {
                 string why = !c.Focusable ? "odak alamaz (Focusable kapalı)" : !c.IsTabStop ? "Tab sırasında değil (IsTabStop kapalı)"
                     : KeyboardNavigation.GetTabNavigation(Parent(c) ?? c) == KeyboardNavigationMode.None ? "kapsayıcısı Tab'ı geçiriyor"
@@ -111,8 +111,23 @@ namespace RobotWin.Studio.Shell
                 found.Add(new Finding(c.GetType().Name, Label(c), why, Path(c)));
             }
 
+            // [b63-klavye] something drawn that a click does something on and no key does
+            if (d is FrameworkElement f && d is not Control && MouseOnly(f)) found.Add(new Finding(f.GetType().Name, Pressing.NameOf(f), "yalnız fareyle çalışıyor", Path(f)));
+
             int n = VisualTreeHelper.GetChildrenCount(d);
             for (int i = 0; i < n; i++) Walk(VisualTreeHelper.GetChild(d, i), reached, within, found, seen);
+        }
+
+        /// <summary>A hand cursor of its own and a click handler, and not to be focused: a drawn button for the mouse alone (a part of a row that keys work is not).</summary>
+        private static bool MouseOnly(FrameworkElement f)
+        {
+            if (f is ViewCube) return false;   // its views have their own keys and commands
+            if (f.Focusable || f.ActualWidth < 4 || f.ActualHeight < 4 || f.ReadLocalValue(FrameworkElement.CursorProperty) is not System.Windows.Input.Cursor cursor || cursor != Cursors.Hand) return false;
+            for (var p = Parent(f); p != null; p = Parent(p))
+                if (p is IActivatable || p is ButtonBase || p is ListBoxItem || p is TreeViewItem || p is MenuItem) return false;
+            var store = typeof(UIElement).GetProperty("EventHandlersStore", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(f);
+            var handlers = store?.GetType().GetMethod("GetRoutedEventHandlers");
+            return handlers != null && new[] { UIElement.MouseLeftButtonUpEvent, UIElement.MouseLeftButtonDownEvent }.Any(ev => handlers.Invoke(store, new object[] { ev }) is RoutedEventHandlerInfo[] { Length: > 0 });
         }
 
         /// <summary>A control a pointer can use: its keyboard path is what is audited (scroll bars' own parts and the like are not).</summary>
@@ -125,9 +140,11 @@ namespace RobotWin.Studio.Shell
         }
 
         /// <summary>A list's or a tree's items are reached through the list itself (arrow keys move inside it).</summary>
-        private static bool Inside(DependencyObject c, HashSet<DependencyObject> reached)
+        private static bool Inside(DependencyObject c, HashSet<DependencyObject> reached, HashSet<DependencyObject> within)
         {
             for (var p = Parent(c); p != null; p = Parent(p))
+                if (ArrowGroup.GetOn(p) && within.Contains(p)) return true;
+                else
                 if ((p is ListBox || p is TreeView || p is TabControl || p is Menu || p is ToolBar) && reached.Contains(p)) return true;
             return false;
         }

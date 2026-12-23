@@ -9,7 +9,7 @@ public sealed class DipoleMagnet : WorldBehavior
 {
     private const double Mu0 = 4e-7 * Math.PI;
 
-    [Parameter("Diğer mıknatıs")] public string Other { get; set; } = "";
+    [Parameter("Diğer mıknatıs", Means = ParameterMeaning.Part)] public string Other { get; set; } = "";
     [Parameter("Moment m₁", Unit = "A·m²")] public double Moment1 { get; set; } = 0.5;
     [Parameter("Moment m₂", Unit = "A·m²", Description = "Negatif = ters kutup (iter)")] public double Moment2 { get; set; } = 0.5;
     [Parameter("En küçük mesafe", Unit = "m", Min = 1e-4)] public double MinDistance { get; set; } = 0.005;

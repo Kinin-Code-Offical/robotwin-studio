@@ -17,6 +17,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The region's faces: polygon faces of the part's mesh (a part document), triangles of its mesh (a world).</summary>
         public List<int> Faces { get; set; } = new List<int>();
 
+        /// <summary>[analiz-yuzey] Where those faces are on the part, so they are found again when it changes (Modeling/PickedSurface.cs).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public Modeling.PickedSurface? Surface { get; set; }
+
         /// <summary>Bends (the default); false keeps it rigid with the rest of the part (a region only named).</summary>
         public bool Flexible { get; set; } = true;
 
@@ -54,6 +58,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var r in regions)
             {
                 var copy = r.Clone();
+                copy.Surface = null;   // the world's mesh is the part's as it is now
                 copy.Faces = r.Faces.Distinct().Where(byFace.ContainsKey).SelectMany(f => byFace[f]).OrderBy(t => t).ToList();
                 if (copy.Faces.Count > 0) result.Add(copy);
             }

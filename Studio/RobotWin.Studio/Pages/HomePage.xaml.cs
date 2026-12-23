@@ -104,8 +104,9 @@ namespace RobotWin.Studio.Pages
             Grid.SetColumn(level, 2);
             grid.Children.Add(level);
 
-            var row = new Border
+            var row = new ActivatableBorder
             {
+                Activate = open,
                 Child = grid,
                 Padding = new Thickness(10, 12, 10, 12),
                 BorderBrush = (Brush)FindResource("B.Border"),
@@ -116,7 +117,6 @@ namespace RobotWin.Studio.Pages
             };
             row.MouseEnter += (_, _) => row.Background = (Brush)FindResource("B.Hover");
             row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-            row.MouseLeftButtonUp += (_, _) => open();
             return row;
         }
 

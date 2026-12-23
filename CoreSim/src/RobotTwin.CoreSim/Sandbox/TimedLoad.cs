@@ -78,6 +78,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The object it is put on.</summary>
         public string Target { get; set; } = string.Empty;
 
+        /// <summary>[b41-montaj-eksiksiz] The assembly that brought it (WorldDocument.Robots); null: the world's own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Robot { get; set; }
+
         public TimedLoadKind Kind { get; set; }
 
         public double X { get; set; }

@@ -160,6 +160,11 @@ namespace RobotTwin.CoreSim.Sdk
     public sealed class AeroOverride
     {
         public string ObjectId { get; set; } = string.Empty;
+
+        /// <summary>[b41-montaj-eksiksiz] The assembly that brought it (WorldDocument.Robots); null: the world's own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Robot { get; set; }
+
         public bool Drag { get; set; } = true;
 
         /// <summary>Drag coefficient instead of the shape's (box 1.05, sphere 0.47, cylinder 0.82/1.0 …).</summary>
@@ -182,6 +187,11 @@ namespace RobotTwin.CoreSim.Sdk
     {
         public string Id { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
+
+        /// <summary>[b41-montaj-eksiksiz] The assembly that brought it (WorldDocument.Robots); null: the world's own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Robot { get; set; }
+
         public string Kind { get; set; } = "uniform";
         public bool Enabled { get; set; } = true;
 
@@ -269,6 +279,10 @@ namespace RobotTwin.CoreSim.Sdk
         public string? ObjectId { get; set; }
         public bool Enabled { get; set; } = true;
         public string Name { get; set; } = string.Empty;
+
+        /// <summary>[b41-montaj-eksiksiz] The assembly that brought it (WorldDocument.Robots); null: the world's own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Robot { get; set; }
 
         /// <summary>Program of an "expression" behaviour.</summary>
         public string Expression { get; set; } = string.Empty;

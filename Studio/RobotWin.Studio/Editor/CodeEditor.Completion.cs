@@ -405,7 +405,7 @@ namespace RobotWin.Studio.Editor
                 if (a == argument)
                 {
                     run.FontWeight = FontWeights.Bold;
-                    run.SetResourceReference(TextElement.ForegroundProperty, "B.Accent");
+                    run.SetResourceReference(TextElement.ForegroundProperty, "B.AccentText");
                 }
 
                 _sigText.Inlines.Add(run);

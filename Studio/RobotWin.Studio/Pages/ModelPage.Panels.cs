@@ -102,7 +102,7 @@ namespace RobotWin.Studio.Pages
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var icon = new Icon { Data = IconFor(o), Size = 14, Foreground = active ? Res("B.Accent") : selected ? Res("B.Text") : Res("B.TextMuted"), VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Icon { Data = IconFor(o), Size = 14, Foreground = active ? Res("B.AccentText") : selected ? Res("B.Text") : Res("B.TextMuted"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(icon, 1);
             grid.Children.Add(icon);
             var name = new TextBlock
@@ -132,15 +132,17 @@ namespace RobotWin.Studio.Pages
             };
             Grid.SetColumn(eye, 3);
             grid.Children.Add(eye);
-            var row = new Border
+            var row = new Shell.ActivatableBorder
             {
+                OwnClick = true, Activate = () => PickRow(o.Id, false), Chosen = active,
                 Child = grid,
                 CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(2, 1, 2, 1),
                 Margin = new Thickness(0, 0, 0, 1),
-                Background = active ? Res("B.Pressed") : selected ? Res("B.Hover") : Brushes.Transparent,
+                Background = Brushes.Transparent,
                 Cursor = Cursors.Hand
             };
+            if (active || selected) Shell.SelectedRow.Paint(row, true);
             row.MouseLeftButtonDown += (_, e) =>
             {
                 if (e.ClickCount == 2)
@@ -150,9 +152,7 @@ namespace RobotWin.Studio.Pages
                     return;
                 }
 
-                if (_ed.Mode == EditorMode.Edit) _ed.ToggleEditMode();
-                bool extend = Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-                _ed.Select(o.Id, extend);
+                PickRow(o.Id, Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 e.Handled = true;
             };
             row.MouseRightButtonUp += (_, e) =>
@@ -172,6 +172,12 @@ namespace RobotWin.Studio.Pages
             };
             _rows[o.Id] = (row, name);
             return row;
+        }
+
+        private void PickRow(string id, bool extend)
+        {
+            if (_ed.Mode == EditorMode.Edit) _ed.ToggleEditMode();
+            _ed.Select(id, extend);
         }
 
         private void StartRename(string? id)
@@ -916,13 +922,26 @@ namespace RobotWin.Studio.Pages
             paletteBox.SetResourceReference(Border.BackgroundProperty, "B.Raised");
             paletteBox.SetResourceReference(Border.BorderBrushProperty, "B.Border");
             palette.Child = paletteBox;
-            pick.Click += (_, _) => palette.IsOpen = true;
+            Shell.ArrowGroup.Attach(wrap);
+            pick.Click += (_, _) =>
+            {
+                palette.IsOpen = true;
+                Dispatcher.BeginInvoke(new Action(() => (wrap.Children.OfType<Shell.ActivatableBorder>().FirstOrDefault(x => x.Chosen == true) ?? wrap.Children.OfType<Shell.ActivatableBorder>().FirstOrDefault())?.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+            };
+            palette.KeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Escape) return;
+                palette.IsOpen = false;
+                pick.Focus();
+                e.Handled = true;
+            };
             foreach (var hex in Swatches.Concat(new[] { mat.Color }).Distinct())
             {
                 var c = ModelGeometry.ParseColor(hex, Colors.Gray);
                 bool current = string.Equals(hex, o.Color, StringComparison.OrdinalIgnoreCase);
-                var sw = new Border
+                var sw = new Shell.ActivatableBorder
                 {
+                    Chosen = current,
                     Width = 22,
                     Height = 22,
                     CornerRadius = new CornerRadius(11),
@@ -934,7 +953,7 @@ namespace RobotWin.Studio.Pages
                     ToolTip = hex == mat.Color ? hex + " (malzeme rengi)" : hex
                 };
                 string h = hex;
-                sw.MouseLeftButtonUp += (_, _) =>
+                sw.Activate = () =>
                 {
                     palette.IsOpen = false;
                     var objs = _ed.SelectedObjects.ToList();

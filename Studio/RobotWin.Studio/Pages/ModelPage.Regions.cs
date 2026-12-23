@@ -32,7 +32,7 @@ namespace RobotWin.Studio.Pages
             {
                 int k = i;
                 var r = regions[i];
-                int stale = r.Faces.Count(f => f < 0 || f >= faceCount);
+                bool lost = r.Surface is { Lost: > 0 };   // [analiz-yuzey] its surface is not on the part any more
                 var row = new DockPanel { Margin = new Thickness(0, i == 0 ? 0 : 8, 0, 2) };
                 var del = new Button { Content = "×", Style = (Style)FindResource("Btn.Ghost"), Padding = new Thickness(6, 0, 6, 0), ToolTip = Shell.Lang.T("Bölgeyi kaldır (yüzler parçada kalır)") };
                 del.Click += (_, _) => RegionEdit(o, Shell.Lang.T($"'{r.Name}' bölgesi kaldırıldı"), list => list.RemoveAt(k));
@@ -47,8 +47,7 @@ namespace RobotWin.Studio.Pages
                 name.Click += (_, _) => ShowRegion(o, r);
                 row.Children.Add(name);
                 Props.Children.Add(row);
-                if (stale > 0)
-                    Caption(Shell.Lang.T($"{stale} yüz artık yok"));
+                if (lost) Caption(Shell.Lang.T("Yüzeyi parçada yok"));
 
                 var host = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
                 Props.Children.Add(host);
@@ -93,11 +92,11 @@ namespace RobotWin.Studio.Pages
                 {
                     var wrap = new WrapPanel();
                     wrap.Children.Add(SmallButton(Shell.Lang.T("Seçili yüzleri ekle"), () => RegionEdit(o, Shell.Lang.T($"'{r.Name}' bölgesine {picked.Count} yüz eklendi"),
-                        list => list[k].Faces = list[k].Faces.Where(f => f >= 0 && f < faceCount).Union(picked).OrderBy(f => f).ToList())));
+                        list => Repick(list[k], list[k].Faces.Where(f => f >= 0 && f < faceCount).Union(picked)))));
                     wrap.Children.Add(SmallButton(Shell.Lang.T("Seçili yüzleri çıkar"), () => RegionEdit(o, Shell.Lang.T($"'{r.Name}' bölgesinden yüz çıkarıldı"),
-                        list => list[k].Faces = list[k].Faces.Where(f => f >= 0 && f < faceCount).Except(picked).ToList())));
+                        list => Repick(list[k], list[k].Faces.Where(f => f >= 0 && f < faceCount).Except(picked)))));
                     wrap.Children.Add(SmallButton(Shell.Lang.T("Seçili yüzler bu bölge olsun"), () => RegionEdit(o, Shell.Lang.T($"'{r.Name}' bölgesinin yüzleri yeniden seçildi"),
-                        list => list[k].Faces = picked.OrderBy(f => f).ToList())));
+                        list => Repick(list[k], picked))));
                     host.Children.Add(wrap);
                 }
             }
@@ -118,6 +117,13 @@ namespace RobotWin.Studio.Pages
             Props.Children.Add(add);
         }
 
+        /// <summary>[analiz-yuzey] The region on other faces: where it was before is forgotten.</summary>
+        private static void Repick(MeshRegion r, IEnumerable<int> faces)
+        {
+            r.Faces = faces.OrderBy(f => f).ToList();
+            r.Surface = null;
+        }
+
         /// <summary>A change to a part's regions as one undo step; the list is dropped when it becomes empty.</summary>
         private void RegionEdit(ModelObject o, string what, Action<List<MeshRegion>> change)
         {
@@ -125,7 +131,7 @@ namespace RobotWin.Studio.Pages
             {
                 var list = o.Regions ?? new List<MeshRegion>();
                 change(list);
-                list.RemoveAll(r => r.Faces.Count == 0);
+                list.RemoveAll(r => r.Faces.Count == 0 && r.Surface is not { Lost: > 0 });
                 o.Regions = list.Count > 0 ? list : null;
             }, ModelChange.View);
             _vp.Rebuild();

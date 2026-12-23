@@ -21,6 +21,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>The part mesh's face indices.</summary>
         public List<int> Faces { get; set; } = new List<int>();
 
+        /// <summary>[analiz-yuzey] Where those faces are on the part, so they are found again when it changes (Modeling/PickedSurface.cs).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public PickedSurface? Surface { get; set; }
+
         public bool X { get; set; } = true;
 
         public bool Y { get; set; } = true;
@@ -65,6 +69,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     {
         public List<int> Faces { get; set; } = new List<int>();
 
+        /// <summary>[analiz-yuzey] Where those faces are on the part, so they are found again when it changes (Modeling/PickedSurface.cs).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public PickedSurface? Surface { get; set; }
+
         /// <summary>The support's modulus (N/mm³: newtons per millimetre of give, per square millimetre).</summary>
         public double Stiffness { get; set; } = 1;
 
@@ -76,6 +84,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     public sealed class StudyTemperature
     {
         public List<int> Faces { get; set; } = new List<int>();
+
+        /// <summary>[analiz-yuzey] Where those faces are on the part, so they are found again when it changes (Modeling/PickedSurface.cs).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public PickedSurface? Surface { get; set; }
 
         public double Celsius { get; set; } = 60;
     }
@@ -187,6 +199,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[topoloji] Faces a topology study keeps solid (besides the fixed and loaded ones).</summary>
         public List<int> KeepFaces { get; set; } = new List<int>();
 
+        /// <summary>[analiz-yuzey] Where those faces are on the part, so they are found again when it changes (Modeling/PickedSurface.cs).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public PickedSurface? KeepSurface { get; set; }
+
         /// <summary>[sunme] A creep study's law, temperature and time; null: none given, and a creep study does not run.</summary>
         public StudyCreep? CreepLaw { get; set; }
 
@@ -205,16 +221,48 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>[d5-6] A knock's length (ms).</summary>
         public double PulseMs { get; set; } = 2;
 
+        /// <summary>[analiz-yuzey] Every list of picked faces of the study through <paramref name="follow"/> (the numbers, what is kept beside them → what to keep).</summary>
+        internal void Follow(Func<List<int>, PickedSurface?, PickedSurface?> follow)
+        {
+            foreach (var f in Fixtures) f.Surface = follow(f.Faces, f.Surface);
+            foreach (var u in Supports) u.Surface = follow(u.Faces, u.Surface);
+            foreach (var t in Temperatures) t.Surface = follow(t.Faces, t.Surface);
+            foreach (var l in Loads) l.Surface = follow(l.Faces, l.Surface);
+            KeepSurface = follow(KeepFaces, KeepSurface);
+        }
+
+        /// <summary>[analiz-yuzey] What of the study was on a surface that is not on the part any more, each to be picked again.</summary>
+        public List<Told> LostSurfaces()
+        {
+            var lost = new List<Told>();
+            void Each(IEnumerable<PickedSurface?> kept, string turkish, string english)
+            {
+                int k = 0;
+                foreach (var s in kept)
+                {
+                    k++;
+                    if (s is { Lost: > 0 }) lost.Add(new Told(string.Format(CultureInfo.InvariantCulture, turkish + " yüzeyi parçada bulunamadı: yeniden seçin.", k), string.Format(CultureInfo.InvariantCulture, english + " lost its surface on the part: pick it again.", k)));
+                }
+            }
+
+            Each(Fixtures.Select(f => f.Surface), "{0}. sabitlemenin", "Fixture {0} has");
+            Each(Supports.Select(u => u.Surface), "{0}. esnek mesnedin", "Elastic support {0} has");
+            Each(Temperatures.Select(t => t.Surface), "{0}. sıcaklığın", "Temperature {0} has");
+            Each(Loads.Select(l => l.Surface), "{0}. yükün", "Load {0} has");
+            Each(new[] { KeepSurface }, "Korunan yüzlerin", "What is kept solid has");
+            return lost;
+        }
+
         public PartStudy Clone() => new PartStudy
         {
             Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
             Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(), CrackSetup = CrackSetup?.Clone(),
-            VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(),
-            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), X = f.X, Y = f.Y, Z = f.Z, MoveX = f.MoveX, MoveY = f.MoveY, MoveZ = f.MoveZ, Displaces = f.Displaces }).ToList(),
+            VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(), KeepSurface = KeepSurface?.Clone(),
+            Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), Surface = f.Surface?.Clone(), X = f.X, Y = f.Y, Z = f.Z, MoveX = f.MoveX, MoveY = f.MoveY, MoveZ = f.MoveZ, Displaces = f.Displaces }).ToList(),
             Loads = Loads.Select(l => l.Clone()).ToList(),
             LoadLimits = LoadLimits, LoadCases = LoadCases, GravityCase = GravityCase, Combinations = Combinations.Select(c => c.Clone()).ToList(),
-            Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
-            Temperatures = Temperatures.Select(t => new StudyTemperature { Faces = t.Faces.ToList(), Celsius = t.Celsius }).ToList(),
+            Supports = Supports.Select(u => new StudySupport { Faces = u.Faces.ToList(), Surface = u.Surface?.Clone(), Stiffness = u.Stiffness, Axis = u.Axis }).ToList(),
+            Temperatures = Temperatures.Select(t => new StudyTemperature { Faces = t.Faces.ToList(), Surface = t.Surface?.Clone(), Celsius = t.Celsius }).ToList(),
         };
     }
 
@@ -637,18 +685,21 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             else if (!(ClosedPart.Of(part) is { } closed)) c.Warnings.Add("Parçanın yüzeyi kapalı değil: içi yaklaşık doldurulur.");
             else if (closed.Holes > 0) c.Warnings.Add(string.Format(CultureInfo.CurrentCulture, "Parçanın yüzeyindeki {0} açıklık kapatılarak çözülür.", closed.Holes));
             bool Valid(IEnumerable<int> faces) => faces.Any() && faces.All(f => f >= 0 && f < part.Faces.Count);
+            // [analiz-yuzey] a surface the part's change took away: said by its place in the list, and nothing is solved without it
+            foreach (var gone in study.LostSurfaces()) c.Errors.Add(gone.Turkish);
+            bool lostHold = study.Fixtures.Any(f => f.Surface is { Lost: > 0 }) || study.Supports.Any(u => u.Surface is { Lost: > 0 });
             // [fem-sinir-kosullari] what holds it: a fixed face, a support every way, or rollers holding each axis somewhere
             bool Holds(string axis) => study.Fixtures.Any(f => f.Faces.Count > 0 && (axis == "x" ? f.X : axis == "y" ? f.Y : f.Z)) || study.Supports.Any(u => u.Faces.Count > 0 && u.Axis == axis);
             bool anyWay = study.Supports.Any(u => u.Faces.Count > 0 && string.IsNullOrEmpty(u.Axis) && u.Stiffness > 0);
             var holding = study.Fixtures.Where(f => f.Faces.Count > 0 && (f.X || f.Y || f.Z)).ToList();
-            if (study.Free) { }   // [fem-yukler] its own inertia holds it
+            if (study.Free || lostHold) { }   // [fem-yukler] its own inertia holds it; or what held it is lost, said above
             else if (holding.Count == 0 && !anyWay)
                 c.Errors.Add(study.Loads.Any(l => l.FromWorld is { Held: true }) ? "Parça dünyada sabit duruyordu: tutulduğu yüzeyi seçin." : "Sabit yüzey yok: parça yük altında serbestçe hareket eder (en az bir yüzeyi sabitleyin).");
             else if (!anyWay && !holding.Any(f => f.HoldsAll) && !(Holds("x") && Holds("y") && Holds("z")))
                 c.Errors.Add("Parça bir eksende serbest: kayar sabitlemeler her ekseni bir yerde tutmalı.");
             else if (Turns(part, study) is { } turn)   // [fem-yukler] every axis held, yet it turns: two rollers on one line
                 c.Errors.Add(turn.Length > 0 ? "Parça " + turn + " ekseni çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı." : "Parça bir eksen çevresinde serbestçe döner: sabitlemeler dönmeyi de tutmalı.");
-            if (study.Fixtures.Any(f => f.Faces.Count > 0 && !Valid(f.Faces)) || study.Supports.Any(u => !Valid(u.Faces)) || study.Temperatures.Any(t => !Valid(t.Faces)))
+            if (study.Fixtures.Any(f => f.Faces.Count > 0 && !Valid(f.Faces)) || study.Supports.Any(u => !(u.Surface is { Lost: > 0 }) && !Valid(u.Faces)) || study.Temperatures.Any(t => !(t.Surface is { Lost: > 0 }) && !Valid(t.Faces)))
                 c.Errors.Add("Bir sabitlemenin yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
             if (study.Supports.Any(u => u.Stiffness <= 0)) c.Errors.Add("Bir esnek mesnedin yatak katsayısı sıfır.");
             bool linear = study.Kind is PartStudy.Static or PartStudy.Frequency or PartStudy.Transient && !(study.Kind == PartStudy.Static && study.LargeDisplacement);
@@ -687,7 +738,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
             foreach (var l in study.Loads)
             {
-                if (!l.Whole && !(l.Kind == StudyLoad.Point && l.Faces.Count == 0 && l.At != null) && !Valid(l.Faces)) c.Errors.Add("Bir yükün yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
+                if (!l.Whole && !(l.Surface is { Lost: > 0 }) && !(l.Kind == StudyLoad.Point && l.Faces.Count == 0 && l.At != null) && !Valid(l.Faces)) c.Errors.Add("Bir yükün yüzeyleri artık parçada yok (parça değişti): yeniden seçin.");
                 if (l.Directed && Math.Abs(l.X) + Math.Abs(l.Y) + Math.Abs(l.Z) < 1e-12) c.Errors.Add("Bir kuvvetin yönü yok.");
                 if (l.At != null && (l.At.Length != 3 || l.At.Any(v => !double.IsFinite(v)))) c.Errors.Add("Bir yükün noktası üç sayı olmalı.");
                 if (l.Kind == StudyLoad.Remote && l.At == null) c.Errors.Add("Uzak yükün noktası yok.");

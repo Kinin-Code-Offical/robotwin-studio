@@ -604,6 +604,16 @@ namespace RobotWin.Studio.Pages
                 case "multi":
                     Canvas.SetSelection(board.Components.Skip(1).Take(3).Cast<object>().Concat(board.Tracks.Take(4)));
                     break;
+                case "bare":
+                {
+                    // [b57-ayak-izi-projede] a part whose footprint this computer does not have
+                    var bare = W.Schematic.Parts.FirstOrDefault(p => board.Find(p.RefDes) != null && p.RefDes.StartsWith("R", StringComparison.Ordinal));
+                    if (bare == null) break;
+                    bare.Parameters["footprint"] = "OZEL-DIRENC";
+                    BoardDocument.Synchronize(W.Schematic, W.Library, board);
+                    Canvas.Refresh();
+                    break;
+                }
                 case "ask":
                 {
                     // [integrity] A routed part deleted from the schematic: the board waits, and asks before losing it.
@@ -710,6 +720,11 @@ namespace RobotWin.Studio.Pages
             }
         }
 
+        private System.Threading.CancellationTokenSource? _routing;
+
+        /// <summary>[b52-rota-en-iyi] The routing stops within a moment; the best attempt so far is laid on the board.</summary>
+        private void OnStopRoute(object sender, RoutedEventArgs e) => _routing?.Cancel();
+
         private async void OnRoute(object sender, RoutedEventArgs e)
         {
             if (_working) return;
@@ -717,19 +732,34 @@ namespace RobotWin.Studio.Pages
             var copy = board.Clone();
             Working(true);
             W.Status = "Otomatik rota çiziliyor…";
+            using var stop = _routing = new System.Threading.CancellationTokenSource();
+            (AutoButton.Visibility, StopRouteButton.Visibility) = (Visibility.Collapsed, Visibility.Visible);
+            var told = System.Diagnostics.Stopwatch.StartNew();
+            void Tell(RoutingProgress p)
+            {
+                if (told.ElapsedMilliseconds < 100) return;
+                told.Restart();
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_routing == stop && Board == board) W.Status = $"{p.Attempt}. deneme: {p.Routed} / {p.Connections} bağlantı";
+                }));
+            }
+
             RoutingResult result;
             List<DrcViolation> violations;
             try
             {
                 (result, violations) = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    var r = new AutoRouter(copy).Route();
+                    var r = new AutoRouter(copy) { Stop = stop.Token, Progress = Tell }.Route();
                     if (copy.Zones.Count > 0) ZoneFiller.FillAll(copy);
                     return (r, DesignRuleChecker.Check(copy));
                 });
             }
             finally
             {
+                _routing = null;
+                (AutoButton.Visibility, StopRouteButton.Visibility) = (Visibility.Visible, Visibility.Collapsed);
                 Working(false);
             }
 

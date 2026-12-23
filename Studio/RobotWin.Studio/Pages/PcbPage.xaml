@@ -41,6 +41,7 @@
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Reset}" Size="16"/><TextBlock Text="Güncelle" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
                     <Button x:Name="AutoButton" Style="{StaticResource Btn.Icon}" Click="OnAuto" Margin="6,0,0,0"/>
+                    <Button x:Name="StopRouteButton" Style="{StaticResource Btn.Icon}" Click="OnStopRoute" Margin="6,0,0,0" Visibility="Collapsed" ToolTip="Durdur"><t:Icon Data="{StaticResource I.Stop}" Size="16"/></Button>
                     <Button x:Name="DrcButton" Style="{StaticResource Btn.Icon}" Click="OnDrc" Margin="6,0,0,0" ToolTip="DRC">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Drc}" Size="16"/><TextBlock Text="DRC" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>

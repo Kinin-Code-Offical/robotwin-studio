@@ -15,9 +15,6 @@ namespace RobotWin.Studio.Shell
     /// </summary>
     public static class TemplateProject
     {
-        /// <summary>Templates whose split does not yet run as the template did (they stay one world until it does).</summary>
-        public static readonly HashSet<string> Unsplit = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "factory-cell", "water-rocket", "solid-rocket" };
-
         /// <summary>Writes the template's documents into <paramref name="folder"/>; the world's path (the document that opens).</summary>
         public static string Write(WorldDocument template, string folder, string name, bool split = true)
         {
@@ -61,12 +58,6 @@ namespace RobotWin.Studio.Shell
             {
                 try
                 {
-                    if (Unsplit.Contains(t.Id))
-                    {
-                        log.AppendLine($"OK   {t.Id}: ayrılmıyor (incelenecek), tek dünya");
-                        continue;
-                    }
-
                     var template = t.Build();
                     var devices = TemplateSplit.Devices(template, t.Id);
                     if (devices.Count == 0)

@@ -1312,11 +1312,13 @@ namespace RobotTwin.CoreSim.Mechanics
 #if NET7_0_OR_GREATER
             bool four = SimdReady;
 #endif
+            bool last = false, first = true, wide = false;
+            Action<int, int>? look = null, share = null, push = null;   // [per-takim] made once, not every round
             for (int it = 0; it < cap; it++)
             {
-                bool last = it == cap - 1, first = it == 0, wide = gathered && it == 1;   // [sivi-kaba-duzey]
+                (last, first, wide) = (it == cap - 1, it == 0, gathered && it == 1);   // [sivi-kaba-duzey]
                 _wdAt = _wd;
-                For(n, (from, to) =>
+                look ??= (from, to) =>
                 {
                     if (first && _mirrored) Look(from, to);
                     for (int i = from; i < to; i++)
@@ -1395,12 +1397,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
                         Even(i, _lam[i], sxx, syy, szz, sxy, syz, szx);
                     }
-                });
+                };
+                For(n, look);
 
                 if (wide)
                 {
                     found = Coarse(n);
-                    For(n, (from, to) =>
+                    share ??= (from, to) =>
                     {
                         for (int i = from; i < to; i++)
                         {
@@ -1410,7 +1413,8 @@ namespace RobotTwin.CoreSim.Mechanics
                             int s6 = 6 * i;
                             Even(i, _lam[i], _sAt[s6], _sAt[s6 + 1], _sAt[s6 + 2], _sAt[s6 + 3], _sAt[s6 + 4], _sAt[s6 + 5]);
                         }
-                    });
+                    };
+                    For(n, share);
                 }
 
                 if (tol > 0 && it >= iterations - 1)
@@ -1427,7 +1431,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // The correction, applied to a second copy of the positions (every particle's is computed from where the
                 // others stood), so the walls are kept up in the same pass.
                 if (_mirrored) TurnDistances();
-                For(n, (from, to) =>
+                push ??= (from, to) =>
                 {
                     for (int i = from; i < to; i++)
                     {
@@ -1510,7 +1514,8 @@ namespace RobotTwin.CoreSim.Mechanics
                         _q[k + 1] = qy;
                         _q[k + 2] = qz;
                     }
-                });
+                };
+                For(n, push);
 
                 (_p, _q) = (_q, _p);
             }

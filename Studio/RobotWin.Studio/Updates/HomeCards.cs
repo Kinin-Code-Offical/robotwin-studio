@@ -41,7 +41,7 @@ namespace RobotWin.Studio.Updates
             }
 
             var grid = new DockPanel();
-            var icon = new Icon { Data = R<Geometry>("I.Import"), Size = 20, Foreground = R<Brush>("B.Accent"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 14, 0) };
+            var icon = new Icon { Data = R<Geometry>("I.Import"), Size = 20, Foreground = R<Brush>("B.AccentText"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 14, 0) };
             grid.Children.Add(icon);
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = $"Yeni sürüm: RobotWin Studio {r.DisplayVersion}", Foreground = R<Brush>("B.Text"), FontSize = 14, FontWeight = FontWeights.SemiBold });

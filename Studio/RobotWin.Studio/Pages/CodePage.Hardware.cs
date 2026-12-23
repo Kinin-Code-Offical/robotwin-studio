@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Pages
         private async Task<bool> BuildForBoard()
         {
             if (_folder == null) return false;
-            FlushDisk();
+            if (!SaveFolder(_folder)) return false;
             string bundle = _folder.ToFirmware(ArduinoCompiler.Esp32Target).Bundle();
             if (_hardwareOut != null && _hardwareBuiltFrom == FirmwareSource.HashOf(bundle) && Directory.Exists(_hardwareOut)) return true;
             var work = Begin();
@@ -148,7 +148,7 @@ namespace RobotWin.Studio.Pages
             _hardwareWork?.Cancel();
             _hardwareWork = new CancellationTokenSource();
             HardwareButton.IsEnabled = BuildButton.IsEnabled = UploadButton.IsEnabled = false;
-            BuildStatus.Foreground = (Brush)FindResource("B.Accent");
+            BuildStatus.Foreground = (Brush)FindResource("B.AccentText");
             _dock?.Reveal("build");
             return _hardwareWork;
         }

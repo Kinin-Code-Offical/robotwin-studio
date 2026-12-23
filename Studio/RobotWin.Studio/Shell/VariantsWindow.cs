@@ -174,7 +174,7 @@ namespace RobotWin.Studio.Shell
             if (active)
             {
                 var chip = new TextBlock { Text = "Seçili", Style = R<Style>("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-                chip.SetResourceReference(TextBlock.ForegroundProperty, "B.Accent");
+                chip.SetResourceReference(TextBlock.ForegroundProperty, "B.AccentText");
                 buttons.Children.Add(chip);
             }
             else

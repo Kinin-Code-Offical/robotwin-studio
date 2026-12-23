@@ -52,17 +52,19 @@ namespace RobotWin.Studio.Pages
             return fw;
         }
 
-        /// <summary>Writes every file into a folder on disk (the main file named after the folder, as the Arduino IDE wants).</summary>
+        /// <summary>A file's place in a folder on disk (the main file named after the folder, as the Arduino IDE wants).</summary>
+        private string PlaceIn(string folder, string file) =>
+            Path.Combine(folder, (file == MainFile ? Path.GetFileName(folder) + Path.GetExtension(MainFile) : file).Replace('/', Path.DirectorySeparatorChar));
+
+        /// <summary>[b61-kod-dosyasi] The files in a folder on disk that <see cref="SaveTo"/> would write another text over.</summary>
+        public IReadOnlyList<string> WouldChange(string folder) =>
+            Files.Select(f => (File: f, Full: PlaceIn(folder, f))).Where(f => File.Exists(f.Full) && !Shell.DiskText.Same(File.ReadAllText(f.Full), Read(f.File))).Select(f => f.Full).ToList();
+
+        /// <summary>Writes every file into a folder on disk.</summary>
         public void SaveTo(string folder)
         {
             Directory.CreateDirectory(folder);
-            foreach (var f in Files)
-            {
-                string name = f == MainFile ? Path.GetFileName(folder) + Path.GetExtension(MainFile) : f;
-                string full = Path.Combine(folder, name.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                File.WriteAllText(full, Read(f), new UTF8Encoding(false));
-            }
+            foreach (var f in Files) Shell.SafeFile.WriteAllText(PlaceIn(folder, f), Read(f));
         }
 
         /// <summary>A zip with the sketch in a folder of its name (opens in the Arduino IDE as is).</summary>
@@ -240,10 +242,16 @@ namespace RobotWin.Studio.Pages
         }
     }
 
-    /// <summary>[code] A folder on disk: everything in it (build output folders left out), edited in place.</summary>
+    /// <summary>[code] A folder on disk: everything in it (build output folders left out), with what is typed in it and not saved yet (Shell/DiskText.cs).</summary>
     public sealed class DiskCode : CodeFolder
     {
-        public DiskCode(string folder) => Folder = Path.GetFullPath(folder);
+        private readonly Shell.DiskTexts _texts;
+
+        internal DiskCode(string folder, Shell.DiskTexts texts)
+        {
+            Folder = Path.GetFullPath(folder);
+            _texts = texts;
+        }
 
         public string Folder { get; }
         public override string Title => Path.GetFileName(Folder);
@@ -287,44 +295,46 @@ namespace RobotWin.Studio.Pages
                     .Select(d => Normalize(Path.GetRelativePath(Folder, d))).ToList()
                 : new List<string>();
 
-        private string Full(string path)
+        public string FullPath(string path)
         {
             string full = Path.GetFullPath(Path.Combine(Folder, path.Replace('/', Path.DirectorySeparatorChar)));
-            if (!full.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)) throw new IOException("Klasörün dışına çıkılamaz: " + path);
+            if (!full.StartsWith(Folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new IOException("Klasörün dışına çıkılamaz: " + path);
             return full;
         }
 
-        public override string Read(string path) => File.Exists(Full(path)) ? File.ReadAllText(Full(path)) : string.Empty;
+        public override string Read(string path) => _texts.TextOf(FullPath(path));
 
         /// <summary>
         /// [k4-k5] A file on disk that is not text the editor can write back as it was: binary or not UTF-8 (Shell/TextFiles.cs).
         /// It opens read-only and is never written over.
         /// </summary>
-        public override string? Unreadable(string path) => Shell.TextFiles.Unreadable(Full(path));
+        public override string? Unreadable(string path) => Shell.TextFiles.Unreadable(FullPath(path));
 
+        /// <summary>A new file, or one written over because the user said so: straight to the disk.</summary>
         public override void Write(string path, string content)
         {
-            string full = Full(path);
-            if (File.Exists(full) && File.ReadAllText(full) == content) return;
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            File.WriteAllText(full, content, new UTF8Encoding(false));
+            var t = _texts.Open(FullPath(path));
+            t.Text = content;
+            if (t.Unsaved || !File.Exists(t.Path)) t.Save();
         }
 
+        /// <summary>To the recycle bin.</summary>
         public override void Delete(string path)
         {
-            string full = Full(path);
-            if (Directory.Exists(full)) Directory.Delete(full, true);
-            else if (File.Exists(full)) File.Delete(full);
+            string full = FullPath(path);
+            if (Directory.Exists(full) || File.Exists(full)) Shell.RecycleBin.Send(full);
+            _texts.Forget(full);
         }
 
         public override void Rename(string from, string to)
         {
-            string a = Full(from), b = Full(to);
+            string a = FullPath(from), b = FullPath(to);
             Directory.CreateDirectory(Path.GetDirectoryName(b)!);
             if (Directory.Exists(a)) Directory.Move(a, b);
             else File.Move(a, b);
+            _texts.Moved(a, b);
         }
 
-        public override void AddFolder(string path) => Directory.CreateDirectory(Full(path));
+        public override void AddFolder(string path) => Directory.CreateDirectory(FullPath(path));
     }
 }

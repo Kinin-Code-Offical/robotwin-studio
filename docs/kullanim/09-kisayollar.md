@@ -28,6 +28,9 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | F1 | Kılavuz |
 | Ctrl+Alt+P | Performans göstergesi |
 | Ctrl+B | Proje gezginini göster / gizle |
+| Tab / Shift+Tab | Sonraki / önceki düğme, kutu ya da liste |
+| Enter ya da Boşluk | Odaktaki düğmeye, karta ya da satıra bas |
+| Oklar, Home, End | Bir listenin, ağacın ya da renk kutularının içinde gez; ağaçta → açar, ← kapatır |
 | Ctrl+\\ | Bölünmüş görünüm aç / kapat |
 | Ctrl+Tab / Ctrl+Shift+Tab | Sonraki / önceki sekme |
 | Ctrl+W | Sekmeyi kapat |

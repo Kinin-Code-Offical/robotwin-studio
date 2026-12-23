@@ -363,7 +363,16 @@ namespace RobotTwin.CoreSim.Pcb
             lock (Gate)
             {
                 if (Cache.TryGetValue(id, out var cached)) return cached;
-                var fp = Create(id.Trim().ToUpperInvariant());
+                Footprint? fp = null;
+                try
+                {
+                    fp = Create(id.Trim().ToUpperInvariant());
+                }
+                catch (Exception ex) when (ex is FormatException || ex is IndexOutOfRangeException || ex is ArgumentException || ex is OverflowException)
+                {
+                    // a name that only begins like one of the program's own ("DIP-14 KENDI"): not known, as any other
+                }
+
                 if (fp != null)
                 {
                     fp.Id = id;
@@ -383,6 +392,18 @@ namespace RobotTwin.CoreSim.Pcb
                 Cache[footprint.Id] = footprint;
                 // copy-on-write: readers (pickers, the importer) hold a whole set, never one being added to
                 _userIds = new HashSet<string>(_userIds, StringComparer.OrdinalIgnoreCase) { footprint.Id };
+            }
+        }
+
+        /// <summary>A registered footprint gone again, as on a computer that never had it (tests).</summary>
+        internal static void Forget(string id)
+        {
+            lock (Gate)
+            {
+                Cache.Remove(id);
+                var left = new HashSet<string>(_userIds, StringComparer.OrdinalIgnoreCase);
+                left.Remove(id);
+                _userIds = left;
             }
         }
 
@@ -414,9 +435,23 @@ namespace RobotTwin.CoreSim.Pcb
 
         private static double Num(string s) => double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
+        /// <summary>
+        /// [b57-ayak-izi-projede] A name that only begins like one of the program's own ("HDR-1x6-BENIM", "TO220-OZEL") is another
+        /// footprint, not known: it was drawn as the one it begins like, with that one's pads and holes.
+        /// </summary>
+        private static bool SaysMore(string id, string[] parts) =>
+            parts.Length > (parts[0] switch
+            {
+                "CP" => 3,
+                "AXIAL" or "RADIAL" or "LED" or "DIP" or "HDR" or "TERM" or "TACT" or "SW" or "POT" or "TRIM" or "RELAY" or "BUZZER" or "WIRE" => 2,
+                "DO35" or "DO41" or "DO201" or "LED0805" or "R0805" or "C0805" or "TO92" or "TO126" or "TO220" or "SOT23" or "SOT223" => 1,
+                _ => int.MaxValue   // whole names
+            }) && !KnownIds.Contains(id, StringComparer.OrdinalIgnoreCase);
+
         private static Footprint? Create(string id)
         {
             string[] parts = id.Split('-');
+            if (SaysMore(id, parts)) return null;
             switch (parts[0])
             {
                 case "AXIAL":

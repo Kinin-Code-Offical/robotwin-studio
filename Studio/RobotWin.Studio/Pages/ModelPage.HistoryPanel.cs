@@ -51,10 +51,9 @@ namespace RobotWin.Studio.Pages
             var list = o.Features!;
             int applied = o.RollbackAt is int r ? Math.Clamp(r, 0, list.Count) : list.Count;
             bool picked = _ed.Selected.Contains(o.Id);
-            var head = new TextBlock { Text = o.Name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 8, 4, 2), TextTrimming = TextTrimming.CharacterEllipsis, Cursor = Cursors.Hand };
+            var head = new Shell.ActivatableText { Text = o.Name, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 8, 4, 2), TextTrimming = TextTrimming.CharacterEllipsis, Activate = () => _ed.Select(o.Id) };
             head.SetResourceReference(TextBlock.ForegroundProperty, picked ? "B.Text" : "B.TextSecondary");
             Shell.Lang.SetKeep(head, true);
-            head.MouseLeftButtonUp += (_, _) => _ed.Select(o.Id);
             _historyRows.Children.Add(head);
             var baseRow = new TextBlock { Text = "◆ " + Shell.Lang.T(o.Primitive != null ? PrimitiveSchema.Name(o.Primitive.Kind) : "Düzenlenebilir ağ"), Margin = new Thickness(14, 0, 4, 0), ToolTip = Shell.Lang.T("Taban") };
             baseRow.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
@@ -68,7 +67,7 @@ namespace RobotWin.Studio.Pages
                 var f = list[i];
                 bool waiting = i >= applied;
                 string? note = i < notes.Count ? notes[i] : null;
-                var row = new DockPanel { Margin = new Thickness(14, 0, 4, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                var row = new Shell.ActivatableDock { Margin = new Thickness(14, 0, 4, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                 var on = new CheckBox { IsChecked = !f.Suppressed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), ToolTip = Shell.Lang.T("Etkin") };
                 on.Click += (_, _) => _ed.Do(f.Suppressed ? "Özellik etkinleştirildi" : "Özellik bastırıldı", () => f.Suppressed = on.IsChecked != true);
                 DockPanel.SetDock(on, Dock.Left);
@@ -91,9 +90,8 @@ namespace RobotWin.Studio.Pages
                 row.Children.Add(name);
                 row.MouseEnter += (_, _) => row.SetResourceReference(Panel.BackgroundProperty, "B.Hover");
                 row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-                row.MouseLeftButtonUp += (_, e) =>
+                row.Activate = () =>
                 {
-                    if (e.OriginalSource is DependencyObject d && IsIn(d, on)) return;
                     _openFeature = (o.Id, index);   // the part picked, the feature open in its properties' history
                     _propsTab = "history";
                     _ed.Select(o.Id);
@@ -104,13 +102,6 @@ namespace RobotWin.Studio.Pages
             }
         }
 
-        private static bool IsIn(DependencyObject d, DependencyObject container)
-        {
-            for (var x = d; x != null; x = VisualTreeHelper.GetParent(x))
-                if (ReferenceEquals(x, container)) return true;
-            return false;
-        }
-
         /// <summary>
         /// The gap before feature <paramref name="at"/> (or after the last): the rollback bar where the part stands, a thin
         /// line elsewhere that takes it there when clicked.
@@ -118,14 +109,15 @@ namespace RobotWin.Studio.Pages
         private FrameworkElement RollbackGap(ModelObject o, int at, int applied)
         {
             bool here = at == applied;
-            var gap = new Border { Height = here ? 8 : 6, Margin = new Thickness(14, 0, 4, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var gap = new Shell.ActivatableBorder { Height = here ? 8 : 6, Margin = new Thickness(14, 0, 4, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             var line = new Border { Height = here ? 3 : 1, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(1.5), Opacity = here ? 1 : 0 };
             line.SetResourceReference(Border.BackgroundProperty, here ? "B.Accent" : "B.BorderStrong");
             gap.Child = line;
             gap.ToolTip = Shell.Lang.T(here ? "Geri sarma çubuğu" : at == (o.Features?.Count ?? 0) ? "Sona al" : "Buraya geri sar");
             gap.MouseEnter += (_, _) => { if (!here) line.Opacity = 1; };
             gap.MouseLeave += (_, _) => { if (!here) line.Opacity = 0; };
-            gap.MouseLeftButtonUp += (_, _) =>
+            if (here) gap.Focusable = false;   // where the part stands already
+            gap.Activate = () =>
             {
                 if (here) return;
                 int count = o.Features?.Count ?? 0;

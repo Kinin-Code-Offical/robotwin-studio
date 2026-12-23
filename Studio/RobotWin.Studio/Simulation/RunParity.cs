@@ -16,7 +16,8 @@ namespace RobotWin.Studio.Simulation
     /// [per-surec] Every world template run twice for the same simulated time, once by the world page's session and once by
     /// the runner the API, Python and MCP use, with the bodies' shapes the page draws (<c>--run-parity report.txt
     /// [--parity-only id,id] [--parity-seconds 5]</c>): the bodies, the circuit's signals, the boards' chips and what they
-    /// printed must be the same to the last bit. Exit code 1 when a world differs.
+    /// printed must be the same to the last bit. Then what stops the page's run (<see cref="RunStops"/>). Exit code 1 when a world differs
+    /// or a stop does not hold.
     /// </summary>
     internal static class RunParity
     {
@@ -51,9 +52,17 @@ namespace RobotWin.Studio.Simulation
                 File.WriteAllText(reportPath, report.ToString(), new UTF8Encoding(false));
             }
 
+            bool stops = true;
+            if (only == null || only.Contains(RunStops.Id))
+            {
+                var lines = new List<string>();
+                stops = RunStops.Run(lines);
+                foreach (var l in lines) report.AppendLine(l);
+            }
+
             report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} dünya, {1} farklı ({2} s)", ran, differ, seconds));
             File.WriteAllText(reportPath, report.ToString(), new UTF8Encoding(false));
-            return differ == 0 ? 0 : 1;
+            return differ == 0 && stops ? 0 : 1;
         }
 
         /// <summary>The run in pieces of a frame, as the page asks for them.</summary>

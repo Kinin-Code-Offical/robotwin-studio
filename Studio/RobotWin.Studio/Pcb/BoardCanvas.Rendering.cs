@@ -326,14 +326,34 @@ namespace RobotWin.Studio.Pcb
             dc.DrawText(Text(s, size, strong ? ink.Strong : ink.Soft), new Point(c.X - half, c.Y + top));
         }
 
+        /// <summary>[b57-ayak-izi-projede] A part whose footprint is not known here: a dashed frame where it stands, its name and the footprint's in it.</summary>
+        private void DrawBare(DrawingContext dc, BoardComponent comp)
+        {
+            var e = comp.Extent();
+            Point a = S(e.MinX, e.MinY), b = S(e.MaxX, e.MaxY);
+            var pen = new Pen(SymbolRenderer.Brush(Danger), 1.4) { DashStyle = DashStyles.Dash };
+            pen.Freeze();
+            dc.DrawRectangle(null, pen, new Rect(a, b));
+            double size = Math.Max(9, Math.Min(15, 1.1 * _scale));
+            var name = Text(comp.RefDes, size, Danger);
+            dc.DrawText(name, new Point((a.X + b.X - name.Width) / 2, (a.Y + b.Y) / 2 - name.Height));
+            var missing = Text(comp.FootprintId, size * 0.8, A(Danger, 0xC0));
+            if (missing.Width < Math.Abs(b.X - a.X) - 4) dc.DrawText(missing, new Point((a.X + b.X - missing.Width) / 2, (a.Y + b.Y) / 2));
+        }
+
         private void DrawSilk(DrawingContext dc, BoardDocument board)
         {
             foreach (var comp in board.Components)
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);
-                if (fp == null) continue;
                 bool bottom = comp.Side == CopperLayer.Bottom;
                 if (bottom && HiddenLayers.Contains(CopperLayer.Bottom) || !bottom && HiddenLayers.Contains(CopperLayer.Top)) continue;
+                if (fp == null)
+                {
+                    DrawBare(dc, comp);
+                    continue;
+                }
+
                 var pen = P(A(Silk, bottom ? (byte)0x50 : (byte)0x90), Math.Max(1, board.Rules.SilkWidth * _scale));
                 foreach (var s in RobotTwin.CoreSim.Pcb.Silk.FootprintStrokes(comp, fp)) dc.DrawLine(pen, S(s.X1, s.Y1), S(s.X2, s.Y2));
                 if (_scale > 3)
@@ -436,9 +456,7 @@ namespace RobotWin.Studio.Pcb
             foreach (var comp in new[] { _hover }.Concat(_sel.OfType<BoardComponent>()))
             {
                 if (comp == null) continue;
-                var fp = FootprintLibrary.Get(comp.FootprintId);
-                if (fp == null) continue;
-                var box = comp.Courtyard(fp);
+                var box = comp.Extent();
                 var r = new Rect(S(box.MinX, box.MinY), S(box.MaxX, box.MaxY));
                 bool sel = _sel.Contains(comp);
                 dc.DrawRoundedRectangle(null, P(A(Accent, sel ? (byte)0xD0 : (byte)0x60), 1, false), r, 3, 3);

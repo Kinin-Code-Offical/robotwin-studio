@@ -56,7 +56,7 @@ namespace RobotWin.Studio.Pages
         private UIElement DiagnosisCard(Diagnosis d)
         {
             var brush = (Brush)FindResource(d.Severity == DiagnosisSeverity.Error ? "B.Danger" : d.Severity == DiagnosisSeverity.Warning ? "B.Warning" : "B.TextMuted");
-            var card = new Border
+            var card = new Shell.ActivatableBorder
             {
                 BorderBrush = (Brush)FindResource("B.Border"),
                 BorderThickness = new Thickness(0, 0, 0, 1),
@@ -77,7 +77,7 @@ namespace RobotWin.Studio.Pages
             if (!string.IsNullOrEmpty(d.Suggestion))
             {
                 var tip = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0), FontSize = 12 };
-                tip.Inlines.Add(new System.Windows.Documents.Run("Öneri: ") { Foreground = (Brush)FindResource("B.Accent") });
+                tip.Inlines.Add(new System.Windows.Documents.Run("Öneri: ") { Foreground = (Brush)FindResource("B.AccentText") });
                 tip.Inlines.Add(new System.Windows.Documents.Run(d.Suggestion) { Foreground = (Brush)FindResource("B.TextSecondary") });
                 text.Children.Add(tip);
             }
@@ -98,7 +98,8 @@ namespace RobotWin.Studio.Pages
             }
 
             card.Child = grid;
-            card.MouseLeftButtonUp += (_, _) =>
+            if (d.Parts.Count == 0) card.Focusable = false;
+            card.Activate = () =>
             {
                 if (d.Parts.Count == 0) return;
                 if (W.Simulation.IsActive && W.Simulation.Compiled != null)

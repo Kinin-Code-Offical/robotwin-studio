@@ -75,7 +75,7 @@ Kart kenarını sol araç çubuğundaki **kart kenarı** aracıyla çokgen olara
 
 ### Otomatik
 
-**Rota çiz** düğmesi tüm bağlantıları otomatik çizer: bütün katmanlarda arar, hat sınıfı genişlik ve boşluklarına uyar, gerekirse iç düzlemlere via atar.
+**Rota çiz** düğmesi tüm bağlantıları otomatik çizer: bütün katmanlarda arar, hat sınıfı genişlik ve boşluklarına uyar, gerekirse iç düzlemlere via atar. Birkaç kez dener ve en iyisini bırakır; durum çubuğu denemeyi ve çizilen bağlantıyı sayar, **Durdur** o ana kadarki en iyisini alır.
 
 ## Bakır alanlar (dolgu)
 
@@ -230,7 +230,7 @@ Kartı **KiCad'e aktar** ile KiCad'e götürüp orada yerleştirdiyseniz ya da y
 
 ## Ayak izi ve modül
 
-- **Footprint:** ayak izi düzenleyicisi. SMD ve THT pedler, serigrafi, avlu ve üretim katmanı çizip kullanıcı kütüphanenize kaydedersiniz.
+- **Footprint:** ayak izi düzenleyicisi. SMD ve THT pedler, serigrafi, avlu ve üretim katmanı çizip kullanıcı kütüphanenize kaydedersiniz. Karta koyduğunuz ayak izi projeyle birlikte de kaydedilir: proje başka bilgisayarda aynı kartı verir. Ayak izi bulunamayan parça kartta kesik çizgili çerçeveyle durur; başka bir ayak izi seçilene dek üretim dosyası yazılmaz.
 - **Ayak izi atama** (komut paleti, Ctrl+K): karttaki her parçanın değeri, türü ve ayak izi tek tabloda; parçanın her pininin ayak izinde pedi yoksa satır kırmızı olur ve hangi pinlerin pedsiz kaldığını yazar. **Değiştir…** başka bir ayak izi seçtirir.
 - **Modül yap:** bu kartı kütüphaneye tek bir parça olarak kaydeder. Başka devrelere tek parça gibi eklenir, içi yine tam simüle edilir.
 

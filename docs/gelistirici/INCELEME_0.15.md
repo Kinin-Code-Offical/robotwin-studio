@@ -29,11 +29,11 @@ Yöntem:
 - **Beşinci tur arayüzün bugünkü ekran görüntülerinden yapıldı (B52–B56).** En somutu PCB'nin otomatik rotası: dört kez deniyor ama en iyi denemeyi değil sonuncuyu saklıyor, 36–72 parçalı kartta 8–37 s sürüyor ve durdurulamıyor.
 - **Altıncı turda programın "üretime hazır" dediği kartların gerçekten hazır olup olmadığına bakıldı (B57–B60).** Kendi çizdiğiniz ayak izi projeyle birlikte gitmiyor: proje başka bilgisayarda açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor.
 - **Yedinci turda kod dosyalarına, görünürlüğe ve klavyeye bakıldı (B61–B64).** En önemlisi: Kod sayfası diskteki dosyayı yazdıkça eziyor; dosya o sırada başka bir düzenleyicide değiştiyse o değişiklik sessizce kayboluyor.
-- **Sekizinci turda `main`'in yeni düzeltmeleri aynı deneylerle denetlendi, sonra parça araması ve PCB'nin bağlantı hesabı sınandı (B65, B66).** B43 ve B58 kapandı; B44, B45, B48 ve B57 yarım. Yeni ve en ağır olanı: elle çizilen kartta kopuk kalan bir hat "hepsi bağlı" görünebiliyor.
+- **Sekizinci turda `main`'in yeni düzeltmeleri aynı deneylerle denetlendi, sonra parça araması ve PCB'nin bağlantı hesabı sınandı (B65, B66).** Akşam gelen 20 commit B40–B43, B46, B47, B52, B57, B58 ve B61–B63'ü kapattı. Yeni ve en ağır olanı: elle çizilen kartta kopuk kalan bir hat "hepsi bağlı" görünebiliyor.
 
 Kalan en önemli üç iş:
 
-1. Sessizce yanlış sonuç veren ya da iş kaybettiren yedi bulgu (B40, B41, B42, B46, B47, B61, B65).
+1. PCB'de kopuk hattın bağlı sayılması (B65). Sessizce yanlış sonuç veren ya da iş kaybettiren öteki bulgular kapandı.
 2. Arkasında sekiz ve daha çok parça çeken araç yerinde patinaj yapıyor (B44).
 3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
@@ -89,30 +89,30 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B32 | Kopyalanan kutunun kapağı asıl kutuya vidalanıyor | P1 | Doğrulandı; **düzeltildi** |
 | B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; **düzeltildi** |
 | B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
-| B40 | Davranış ve kendine özgü hava ayarı parçayı izlemiyor (kopya, kes, sil, ad değiştir) | P1 | Doğrulandı + Kodda |
-| B41 | Dünyaya konan montaj malzemesini, davranışını, yükünü ve sensörünü kaybediyor | P1 | Doğrulandı + Kodda |
-| B42 | Tam dik duran parça döndürülünce yanlış yöne bakıyor | P1 | Doğrulandı + Kodda |
-| B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda |
+| B40 | Davranış ve kendine özgü hava ayarı parçayı izlemiyor (kopya, kes, sil, ad değiştir) | P1 | Doğrulandı; **düzeltildi** |
+| B41 | Dünyaya konan montaj malzemesini, davranışını, yükünü ve sensörünü kaybediyor | P1 | Doğrulandı; **düzeltildi** |
+| B42 | Tam dik duran parça döndürülünce yanlış yöne bakıyor | P1 | Doğrulandı; **düzeltildi** |
+| B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B44 | Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor | P2 | Doğrulandı + Kodda |
 | B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı |
-| B46 | Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor | P1 | Doğrulandı + Kodda |
-| B47 | Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor | P1 | Doğrulandı + Kodda |
+| B46 | Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor | P1 | Doğrulandı; **düzeltildi** |
+| B47 | Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor | P1 | Doğrulandı; **düzeltildi** |
 | B48 | Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor | P2 | Doğrulandı + Kodda |
 | B49 | Parçanın boyu değişince delik ve pah eski yerinde kalıyor | P2 | Doğrulandı |
 | B50 | Küçük düzenleyicilerde sağ tık menüsü ve kopyala yapıştır yok | P2 | Kodda |
 | B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda |
-| B52 | Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor | P2 | Doğrulandı + Kodda |
+| B52 | Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor | P2 | Doğrulandı; **düzeltildi** |
 | B53 | Boş panel dolu panel kadar yer kaplıyor | P2 | Görüntüde + Kodda |
 | B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda |
 | B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
 | B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
-| B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P2 | Doğrulandı + Kodda |
-| B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda |
+| B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P1 | Doğrulandı + Kodda; **düzeltildi** |
+| B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B59 | İngilizce arayüzde Türkçe devre olayları | P2 | Görüntüde + Doğrulandı |
 | B60 | Pencerelerde düğme sırası ve küçük tutarsızlıklar | P3 | Görüntüde + Kodda |
-| B61 | Kod sayfası diskteki dosyayı sormadan eziyor | P1 | Kodda |
-| B62 | Metin kutuları ve seçili satır zor seçiliyor | P2 | Doğrulandı + Kodda |
-| B63 | 35 yer yalnız fareyle çalışıyor, tema seçimi de öyle | P2 | Kodda |
+| B61 | Kod sayfası diskteki dosyayı sormadan eziyor | P1 | Kodda; **düzeltildi** |
+| B62 | Metin kutuları ve seçili satır zor seçiliyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
+| B63 | 35 yer yalnız fareyle çalışıyor, tema seçimi de öyle | P2 | Kodda; **düzeltildi** |
 | B64 | Dosya hataları İngilizce ve ne yapılacağını söylemiyor | P3 | Doğrulandı + Kodda |
 | B65 | Kopuk hat bağlı, bağlı via kopuk sayılıyor | P1 | Doğrulandı + Kodda |
 | B66 | Parça araması isteneni bulmuyor | P2 | Doğrulandı + Kodda |
@@ -595,6 +595,8 @@ Yapılacak:
 
 **Bitti ölçütü:** her davranış ve hava ayarı için kopya asılla aynı yolu izler; silinen parçanın kimliğini alan yeni parça hiçbir şey devralmaz; ad değiştirmek çalışmayı değiştirmez.
 
+**Düzeltildi (23 Aralık).** Bir parçaya ait olup dünyanın bir listesinde duran her şey tek yerden taşınıyor (`Sandbox/WorldBelongings.cs`): davranışlar (betiği ve eklentisiyle), hava ayarı, zamanlı yük, sensör, malzeme, sürtünme çifti; yalnız o parçaya etki eden bir kuvvet alanı kopyaya da etki ediyor. Kopya asılla aynı yolu izliyor (son basamağa kadar). Silme bu listelerin hepsini ve parçayı gösteren her ayarı temizliyor; daha önce silinmiş parçalardan dosyada kalanlar dosya açılırken atılıyor. Davranışın hedefi denetçide listeden seçiliyor ve kimlikle saklanıyor; adla yazılmış olanlar da çalışıyor ve ad değişince onlar da değişiyor (silindirin hidrolik ünitesi de). Eklenti ve betikler ayarlarının ne gösterdiğini `[Parameter(Means = …)]` ile söyleyebiliyor. `WorldBelongingsTests` dünyanın her listesini sayıyor: yeni bir liste eklenirse ya taşınanlara ya dünyanın kendisine yazılması gerekiyor.
+
 ### B41. Dünyaya konan montaj malzemesini, davranışını, yükünü ve sensörünü kaybediyor (P1, Doğrulandı + Kodda)
 
 `WorldRobots.CopyIn` (`Sandbox/WorldRobots.cs:645`), montajı dünyaya koyarken ve yenilerken parçaları, eklemleri, kabloları ve kartları taşıyor; altı şeyi taşımıyor: davranışlar, hava ayarları, zamanlı yükler, sensörler, proje malzemeleri ve sürtünme çiftleri. Her birinden bir tane olan montaj dünyaya hiçbiri olmadan geliyor.
@@ -604,6 +606,8 @@ En ağır sonucu malzemede. Projenin kendi malzemesinden yapılmış bir blok mo
 Yapılacak: `CopyIn` da `WorldFragment`'ı kullansın. Aynı adlı ama değeri farklı bir malzeme gelirse kullanıcıya sorulsun ya da ad ayrılsın. Bilinmeyen malzeme adı dünya açılırken uyarı versin.
 
 **Bitti ölçütü:** montaj tek başına ve dünyada, program yeniden açıldıktan sonra da aynı kütleyle ve aynı yolda koşar; montajın her listesi için bir test bunu sınar.
+
+**Düzeltildi (23 Aralık).** `CopyIn` artık yapıştırmanın kodunu kullanıyor. Her listeden bir tanesi olan bir montaj dünyaya 0°, 37° ve 90° döndürülerek kondu, dünya kaydedilip açıldı: bütün parçalar tek başına koştuğu yerin 1 µm'den yakınında, kütleler aynı. Dünya eksenindeki itişler, yayların sabit uçları ve alanlar montajla birlikte dönüyor. Yenilenen montajda her biri bir kez duruyor, dünyada eklenenler kalıyor. Aynı adlı ama değeri farklı malzeme kendi adını alıyor ("Ağır karışım 2"). Bilinmeyen malzeme koşunun başında ve `project.validate`'te söyleniyor.
 
 ### B42. Tam dik duran parça döndürülünce yanlış yöne bakıyor (P1, Doğrulandı + Kodda)
 
@@ -624,6 +628,8 @@ Döndürülen su roketinin kanatçıkları şişeye 3 mm'ye kadar giriyor ve rok
 Yapılacak: eğim ±90° iken dönme tek açıya yazılsın (yuvarlanma 0, sapma öteki iki matris öğesinden). Denendi: aynı 20.000 yönde en büyük hata 0,000003°, öteki 200.000 rastgele yönde bugünkü sayılardan farkı 1e-11°'nin altında.
 
 **Bitti ölçütü:** her hazır dünya kendi ekseninde döndürülünce parçaları birbirine göre yerinde kalır; su roketi `Unsplit` listesinden çıkar.
+
+**Düzeltildi (23 Aralık).** Denenen çözüm uygulandı. Aynı hata su altı robotunun motorlarında da vardı. Hazır dünyaların hepsi 15°'lik adımlarla döndürülünce biçimini koruyor (`RotateAssemblyTests`). Döndürülmeden konan montajın açılarına hiç dokunulmuyor: mecanum aracı bölünmüşken son basamaktaki farktan 4 mm ayrılıyordu. İki roket ve fabrika hücresi de artık bölünüyor, `Unsplit` listesi kalktı: 49 şablonun hepsi bölünmüşken aynı koşuyor (en büyük fark 0 mm).
 
 ### B43. Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor (P2, Doğrulandı + Kodda)
 
@@ -677,7 +683,7 @@ Yapılacak: bir yüzün köşeleri ayrı temas olarak değil tek yüz olarak say
 **Kısmen düzeldi (23 Aralık).** 12.800 yüzlü kürenin STEP'e yazılması aynı ölçümde 5,4 s'den 0,8 s'ye indi. Yüzleri çok az kayık katılarda bozuk sonuç 7.856 çiftte 4 iken 8.520 çiftte 0. Elektrik kuralı denetimi ve toplu silme büyüme testine girdi. `main`'in CI'ı yeşil. Kalanlar:
 
 - Büyük eskizi baştan kurmak ve parça belgesine teker teker şekil eklemek (bu turda ölçülmedi).
-- Sıvı adımının bellek testi bu makinede hâlâ düşüyor: 4,5 MB/s, sınır 4.
+- Sıvı adımının bellek testi `941b2683` ile burada da geçiyor.
 - `BoardFractureTests.WhatBrokeABoardFollowsItDownAndDoesNotGrindIt` şansa bağlı. Kırılan kartın bir parçası 10 başlangıçtan 1'inde bir an için zemine gömülüyor: `ed4246f4`'te 26,7 mm, `987d66be`'de 15,2 mm. Test dört başlangıç deniyor, bu makinede yeni sürümde biri buna denk geliyor.
 
 ### Dördüncü tur: kopan bağlar ve küçük düzenleyiciler (B46–B51)
@@ -704,6 +710,8 @@ Program "hazır" diyor ve uyarı vermiyor. Aynı kutuda 11 ayrı değişiklik (b
 
 **Bitti ölçütü:** 11 değişikliğin hepsinde kayıtlı çalışma, yüzeyler elle yeniden seçilmiş gibi aynı sonucu verir ya da açıkça "yüzey bulunamadı" der.
 
+**Düzeltildi (23 Aralık).** Seçilen yüzeyler numaralarının yanında kendileriyle de saklanıyor (`Modeling/PickedSurface.cs`) ve parçadaki her değişiklikten sonra yerinde aranıyor; yalnız ölçü değiştiyse numara geçerli, taşınan düz yüzey kendi doğrultusunda bulunuyor. 66 takibin 66'sı elle yeniden seçilenle aynı (28'inde numara değişmişti). Pahlı çubukta kayıtlı çalışma ile elle seçilen aynı sonucu veriyor: 30,8 MPa ve 0,102 mm (4 mm elemanla). Delik duvarı gibi eğri yüzeyler de izleniyor: enine ikinci bir delikten sonra bütün parçaları alınıyor. Kesilip giden yüzey "1. yükün yüzeyi parçada bulunamadı" diye söyleniyor, çalışma çözülmüyor; kesik geri alınınca yüzey yeniden bulunuyor. Esnek bölgeler de aynı yoldan. Aynı işte: üstünde işlem olan simetrik parça aynalanınca delikleri aynalanmıyordu. Test: `PickedSurfaceTests`.
+
 ### B47. Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor (P1, Doğrulandı + Kodda)
 
 Etiketsiz bir hattın adı ilk pininden geliyor ("R3.A"). Numaralar kayınca "R3.A" bu kez komşu hattın adı oluyor. `BoardDocument.FollowRenamedNets` (`Pcb/Board.cs`, satır 1135) eski ad hâlâ kullanılıyorsa hattı değişmemiş sayıyor: bakır eski adla kalıyor, pedler yeni hatta geçiyor.
@@ -722,6 +730,8 @@ PCB sayfası bu durumda bir şey sormuyor ve göstermiyor, çünkü silinen iz y
 Adı değişen hattın arkasında kalanlar da taşınsın: rengi, fark çifti, uzunluk grubu ve kabul edilmiş DRC istisnaları. Bugün "N1"in adı "CLK" olunca yalnız hat sınıfı geliyor; fark çifti artık hiç denetlenmiyor ve kabul edilmiş uyarılar geri geliyor.
 
 **Bitti ölçütü:** numaralandırma ve ad takası sonrasında DRC öncekiyle aynı; renk, fark çifti, grup ve istisnalar yeni adla duruyor.
+
+**Düzeltildi (23 Aralık).** Denenen çözüm uygulandı (`Pcb/NetRenames.cs`): yol, via, dolgu, montaj deliği, hat sınıfı, renk, fark çifti, uzunluk grubu ve kabul edilmiş uyarılar hattı pedlerinden izliyor. Yukarıdaki dört işlemden sonra DRC öncekiyle aynı. PCB güncelleme önizlemesi de ad takasını silinen ve eklenen hat yerine ad değişikliği sayıyor. Test: `RenumberedBoardTests`.
 
 ### B48. Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor (P2, Doğrulandı + Kodda)
 
@@ -811,6 +821,8 @@ Bir kartta ilk deneme 1 bağlantıyı, sonuncusu 9 bağlantıyı açık bırakı
 
 **Bitti ölçütü:** sonuç hiçbir kartta ilk denemeden kötü değil; uzun süren rota bir saniye içinde durdurulabiliyor.
 
+**Düzeltildi (23 Aralık).** En iyi deneme saklanıyor (en az açık bağlantı, sonra en kısa yol ve en az via), durum satırında deneme ve çizilen bağlantı sayısı görünüyor, Durdur 10 ms içinde o ana kadarki en iyisini bırakıyor. Altı sık kartta açık bağlantı 22 → 9, 17 → 3, 35 → 18, 36 → 23, 76 → 35 ve 80 → 53; aramanın ayırdığı bellek 742 MB'tan 11 MB'a indi, süre aşağı yukarı aynı. API'de `route` deneme sayısını ve süre sınırını alıyor (`attempts`, `seconds`). Aynı işte bulunan: rota kendi hattının deliği üstüne via deliği açabiliyordu, artık açmıyor. Test: `AutoRouterTests`.
+
 ### B53. Boş panel dolu panel kadar yer kaplıyor (P2, Görüntüde + Kodda)
 
 Yan yana yığılan paneller yüksekliği içeriğe bakmadan eşit bölüşüyor (`Shell/DockManager.cs`, `Weight = 1`).
@@ -894,7 +906,7 @@ R3 malzeme listesinde duruyor ama kartta delikleri yok. Kart böyle sipariş edi
 
 **Bitti ölçütü:** kendi ayak izini kullanan proje, boş bir kullanıcı profilinde aynı Gerber dosyalarını veriyor; ayak izi silinince DRC hata veriyor.
 
-**Kısmen düzeldi (23 Aralık, `96f552b6`).** Parça artık sessizce silinmiyor: aynı proje açılınca DRC "R3 parçasının ayak izi bulunamadı" hatası veriyor, proje denetimi ve malzeme listesi de söylüyor. Bu yüzden önceliği P2'ye indi. Kalan: ayak izi hâlâ projeye yazılmıyor, yani başka bilgisayarda kart yine üretilemiyor.
+**Düzeltildi (23 Aralık).** Proje dosyası kartlarındaki yerleşik olmayan ayak izlerini taşıyor (`library/footprints.json`; ek kartlar ve modüller de), uygulamadan da API'den de kaydedilince. Boş bir bilgisayarda açılan proje aynı Gerber ve delik dosyalarını üretiyor. O bilgisayarda aynı adla başka bir ayak izi varsa projedeki kendi adıyla (`AD@…`) kalıyor, ikisi karışmıyor. Kütüphanede sonradan değişen kullanıcı parçasının projedeki kopyası her kayıtta yenileniyor; SPICE'tan gelen parça ayak izini de taşıyor. Ayak izi yine de bulunamıyorsa parça karttan silinmiyor: yerinde kesik çizgili çerçeve ve adıyla duruyor, hatları korunuyor, proje denetimi hata veriyor ve üretim dosyası yazılmıyor. "HDR-1x6-BENIM" gibi yalnız başı yerleşik bir ada benzeyen ad da artık o yerleşik ayak izi sayılmıyor. Test: `ProjectFootprintTests`. Bu incelemenin deneyi de geçti: aynı proje ayak izini tanımayan süreçte 12 pedle açılıyor.
 
 ### B58. "Üretime hazır" denetiminin kaçırdıkları (P2, Doğrulandı + Kodda)
 
@@ -963,6 +975,8 @@ Kılavuz diskteki bir klasörün, örneğin Arduino IDE çiziminin, Kod sayfası
 
 **Bitti ölçütü:** açık dosya dışarıda değişince Studio'da yazılan harf onu ezmiyor; test bunu ve satır sonlarını sınıyor.
 
+**Düzeltildi (23 Aralık).** Diskteki dosya yalnız Ctrl+S ile ve derlemeden önce kaydediliyor; kaydedilmemiş dosyanın adında nokta var, kapatırken soruluyor, çökmeden sonra geri geliyor. Yazmadan önce dosyanın içeriği okunduğu andakiyle karşılaştırılıyor: değiştiyse iki metin yan yana gösterilip hangisinin kalacağı soruluyor, burada yazılan yoksa yeni hâli kendiliğinden yükleniyor. Yazma geçici dosya üzerinden; dosyanın satır sonu ve kodlaması (UTF-8 işareti, UTF-16) korunuyor. Silinen dosya ve klasör geri dönüşüm kutusuna gidiyor. Yazarken kaydetme ayar olarak duruyor. Aynı işte kapananlar: içe aktarma, "Diske kaydet", yeni dosya ve ad değiştirme aynı adlı bir dosyanın üstüne sormadan yazabiliyordu. Test: `DiskTextTests`, sayfanın kendisinde `--selftest` (code-on-disk).
+
 ### B62. Metin kutuları ve seçili satır zor seçiliyor (P2, Doğrulandı + Kodda)
 
 Uygulama yazılarının karşıtlığını kendisi denetliyor; olağan yazı renkleri bütün temalarda yeterli. Kutu kenarı ve seçili satır gibi yazı olmayan öğeleri denetleyen bir şey yok. WCAG bunlar için en az 3:1 ister (1.4.11).
@@ -985,6 +999,8 @@ Hangi sayının değiştirilebilir kutu, hangisinin yalnız yazı olduğu bu yü
 
 **Bitti ölçütü:** karşıtlık denetimi kutu kenarını ve seçili satırı da ölçüyor, bütün temalarda 3:1'in altında kutu yok.
 
+**Düzeltildi (23 Aralık).** Metin kutusu ile açılır listenin kendi kenar rengi var; her temada zeminlerin hepsine karşı en az 3:1 olacak kadar yazı rengine yaklaştırılıyor, panel ve kart çizgileri eski silikliğinde. Seçili satır her listede ve ağaçta aynı: vurgu renginin soluğu ve solda 2 piksellik çizgi. Vurgu rengi yazıda, simgede ve ince çizgide 4,5:1'e kadar koyulaşıyor (koyu temalarda açılıyor), dolgu olarak değişmedi. Karşıtlık denetimi ikisini de ölçüyor; ilk koşusunda açık temanın en koyu zemininde 2,98:1 kalan kutuları ve seçili satırdaki 4,4:1'lik soluk notları buldu, onlar da düzeldi.
+
 ### B63. 35 yer yalnız fareyle çalışıyor, tema seçimi de öyle (P2, Kodda)
 
 35 yerde tıklama yalnız fare olayına bağlı; Tab oraya gelmiyor, Enter çalışmıyor. Bunu çözen yardımcı sınıf zaten var (`Shell/ActivatableGrid.cs`: Tab, Enter, odak çerçevesi, ekran okuyucu adı) ama yalnız proje gezgininde ve kip çubuğunda kullanılmış. Yol haritasındaki "Ray ve kartlar klavyeyle kullanılabilsin" maddesi bitti görünüyor.
@@ -1004,6 +1020,8 @@ Hangi sayının değiştirilebilir kutu, hangisinin yalnız yazı olduğu bu yü
 
 **Bitti ölçütü:** fare olayı olup klavye odağı almayan öğeyi bulan bir test; bilerek bırakılanlar (pencere sürükleme) listeli.
 
+**Düzeltildi (23 Aralık).** Tıklanınca bir şey yapan çizili öğelerin hepsi Tab ile gelinen, Enter ya da Boşluk ile basılan, ekran okuyucunun adıyla okuduğu düğmeler. Aynı türden çok öğe (temalar, vurgu renkleri, parça renkleri, arazi katmanları, PCB katmanları, sahne ve parça ağacı, Dünya'nın ekleme listesi, belge sekmeleri, merdiven hücreleri) tek Tab durağı: içinde ok tuşlarıyla gezilir, ağaçta Sağ açar, Sol kapatır. Basınca liste yeniden kurulsa da odak aynı öğede kalıyor. Şema ve PCB'nin parça listelerinde arama kutusundan Aşağı listeye iner, Enter parçayı ekler. Dünya ve Parça sayfasının kendi tuşları (Tab, Boşluk) klavyeyle gelinen bir düğmenin tuşunu artık almıyor. Testler: `MouseOnlyTests` kaynakta düz öğeye bağlı fare olayını bulur, bırakılan 20 dosyanın her biri nedeniyle listeli; `keyboard_check.py` aynısını açık pencerede arar; gerçek tuş olayları `--selftest` içinde (drawn-buttons).
+
 ### B64. Dosya hataları İngilizce ve ne yapılacağını söylemiyor (P3, Doğrulandı + Kodda)
 
 98 yerde kullanıcıya istisnanın ham metni gösteriliyor, 72'sinde bu bir dosya ya da sistem hatası olabilir. .NET bu metinleri her dilde İngilizce veriyor (tr-TR ayarıyla denendi). Türkçe arayüzde görülenler:
@@ -1017,7 +1035,25 @@ Hangi sayının değiştirilebilir kutu, hangisinin yalnız yazı olduğu bu yü
 
 ### Sekizinci tur: yeni düzeltmelerin denetimi, bağlantı hesabı ve parça araması (B65–B66)
 
-23 Aralık akşamı `main`'e 19 commit geldi (`96f552b6`, `987d66be`). Dokundukları bulgular eski deneylerle yeniden sınandı; sonuç her bulgunun altında. B47 de yeniden denendi, açık: 12 parçalı çizilmiş kart yeniden numaralandırılınca 49 hata. Sayı kutuları da sınandı ve sorun çıkmadı: virgül ve nokta aynı okunuyor, belirsiz yazım ("1.234,5") tahmin edilmek yerine geri çevriliyor.
+23 Aralık akşamı `main`'e 20 commit geldi (sonuncusu `941b2683`). Dokundukları bulgular bu incelemenin eski deneyleriyle yeniden sınandı:
+
+| Bulgu | Önce | `941b2683` | |
+| --- | --- | --- | --- |
+| B40 | havada tutulan plakanın kopyası düşüyor | kopya da aynı yükseklikte (0,301 m) | kapandı |
+| B41 | montajın altı listesi dünyaya gelmiyor | hepsinden birer tane geliyor, kütle aynı | kapandı |
+| B42 | döndürülen rokette 115 yerleşimin 64'ü yanlış | 0 | kapandı |
+| B43 | iki oturum birbirinin malzemesini değiştiriyor | her oturumun kendi malzemesi | kapandı |
+| B44 | 8 kutu çeken araba 0 mm | 5–7 kutu düzeldi, 8 ve fazlası **0 mm** | yarım |
+| B46 | 66 yüzey takibinin 27'si doğru | projenin kendi testi 66'sını da buluyor | kapandı |
+| B47 | 12 parçalı kart yeniden numaralanınca 49 hata | altı denemenin hepsinde 0 | kapandı |
+| B52 | 5 sık kartta 32 bağlantı açık | 18 | kapandı |
+| B57 | başka bilgisayarda 12 pedin 10'u | 12 | kapandı |
+| B58 | 309 kısa devrenin 104'ü bildirilmiyor | 0 | kapandı |
+| B62 | kutu kenarı 1,17:1 | en kötü temada 3,02:1 | kapandı |
+
+B61 ve B63 pencere istediği için burada yalnız mantık testleri koştu (166 test geçti). Sayı kutuları da sınandı ve sorun çıkmadı: virgül ve nokta aynı okunuyor, belirsiz yazım ("1.234,5") tahmin edilmek yerine geri çevriliyor.
+
+B62'den küçük bir artık var: seçili satırın yeni zemini üstünde soluk yazı 4,5:1'in altına iniyor. Panel üstünde 144 tema–vurgu eşleşmesinin 32'sinde böyle; varsayılan temada 4,32, sarı vurguda 3,91. Seçili satırda soluk yazı ikincil yazı rengini alırsa kapanır.
 
 ### B65. Kopuk hat bağlı, bağlı via kopuk sayılıyor (P1, Doğrulandı + Kodda)
 
@@ -1151,14 +1187,11 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B66) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), B43 ve B58; B44, B45, B48 ve B57'nin bir kısmı. Kalan:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58) ve malzeme yoğunluğu ile şema denetiminin hızı (B43, B45). Kalan:
 
-1. B46 ve B47: yanlış güvenlik katsayısı ve kısa devre. İkisinin de çözümü denendi.
-2. B65 ve B61: elle çizilen kart açık devre üretilebilir; kullanıcının kodu ezilebilir.
-3. B40, B41, B42: sessizce yanlış sonuç veren öteki üçü.
-4. B52 ve B57: PCB sayfasının iki işi; B52'nin çözümü denendi.
-5. B44: sekiz ve daha çok kutu.
-6. Arayüz: B66, B62, B53, B54, B63, B59, B50 ve B48'in düğmeleri.
-7. B48 ve B49.
-8. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-9. B45, B51, B55, B56, B60, B64 ve B18'den kalan görüntüler.
+1. B65: elle çizilen kart açık devre üretilebilir. Çözümü denendi.
+2. B44: sekiz ve daha çok kutu çeken araç.
+3. Arayüz: B66 (çözümü denendi), B53, B54, B59, B50 ve B48'in düğmeleri.
+4. B49.
+5. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+6. B45'in kalanı, B51, B55, B56, B60, B64 ve B18'den kalan görüntüler.

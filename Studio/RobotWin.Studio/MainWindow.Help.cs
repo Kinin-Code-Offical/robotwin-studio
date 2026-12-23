@@ -44,7 +44,7 @@ namespace RobotWin.Studio
                     Height = 20,
                     FontSize = 12,
                     Margin = new Thickness(0, 0, 12, 0),
-                    Foreground = (Brush)FindResource("B.Accent"),
+                    Foreground = (Brush)FindResource("B.AccentText"),
                     Visibility = Visibility.Collapsed
                 };
                 _updateBadge.Click += (_, _) =>
@@ -101,7 +101,7 @@ namespace RobotWin.Studio
                 if (!ConfirmDiscard(doc)) return false;
             }
 
-            return true;
+            return _code.ConfirmUnsaved();
         }
 
         private IEnumerable<PaletteCommand> HelpPaletteCommands()

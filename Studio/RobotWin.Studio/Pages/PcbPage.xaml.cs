@@ -148,6 +148,7 @@ namespace RobotWin.Studio.Pages
                 UpdateCursorText();
             };
             Canvas.DuplicateComponents = DuplicateParts;
+            Shell.PickList.Attach(AddPartSearch, AddPartList, PickAddPart);
             PreviewKeyDown += (_, e) =>
             {
                 if (HelpOverlay.Visibility == Visibility.Visible && e.Key == Key.Escape)
@@ -275,7 +276,9 @@ namespace RobotWin.Studio.Pages
                 .ToList();
         }
 
-        private void OnAddPartPick(object sender, MouseButtonEventArgs e)
+        private void OnAddPartPick(object sender, MouseButtonEventArgs e) => PickAddPart();
+
+        private void PickAddPart()
         {
             if (AddPartList.SelectedItem is not ComboBoxItem item) return;
             AddPartPopup.IsOpen = false;
@@ -695,7 +698,7 @@ namespace RobotWin.Studio.Pages
             {
                 var l = layer;
                 bool active = l == Canvas.ActiveLayer;
-                var row = new Grid { Background = active ? B("B.Pressed") : Brushes.Transparent, Margin = new Thickness(-6, 0, -6, 2), Cursor = Cursors.Hand };
+                var row = new Shell.ActivatableGrid { Chosen = active, Margin = new Thickness(-6, 0, -6, 2), Cursor = Cursors.Hand };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
                 row.ColumnDefinitions.Add(new ColumnDefinition());
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -717,11 +720,8 @@ namespace RobotWin.Studio.Pages
                 };
                 Grid.SetColumn(eye, 2);
                 row.Children.Add(eye);
-                row.MouseLeftButtonUp += (_, e) =>
-                {
-                    if (e.OriginalSource is DependencyObject d && IsInside(d, eye)) return;
-                    Canvas.ActiveLayer = l;
-                };
+                row.Activate = () => Canvas.ActiveLayer = l;
+                Shell.SelectedRow.Paint(row, active);
                 LayersPanel.Children.Add(row);
             }
 
@@ -779,7 +779,7 @@ namespace RobotWin.Studio.Pages
             foreach (var zone in ZoneFiller.FillOrder(board))
             {
                 var z = zone;
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+                var row = new Shell.ActivatableDock { Background = Brushes.Transparent, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 6) };
                 var edit = new Button { Content = "Düzenle", Style = S("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2), MinHeight = 24 };
                 edit.Click += (_, _) =>
                 {
@@ -796,7 +796,7 @@ namespace RobotWin.Studio.Pages
                 string state = !z.IsFilled ? "doldurulmadı" : ZoneFiller.IsOutdated(board, z) ? "güncel değil" : $"{z.FilledRegions.Count} ada";
                 info.Children.Add(new TextBlock { Text = $"{PcbLayers.DisplayName(z.Layer)} · öncelik {z.Priority} · {(z.IsWholeBoard ? "tüm kart" : "çokgen")} · {state}", Style = S("Text.Caption") });
                 row.Children.Add(info);
-                row.MouseLeftButtonUp += (_, _) => Canvas.Select(z);
+                row.Activate = () => Canvas.Select(z);
                 LayersPanel.Children.Add(row);
             }
 

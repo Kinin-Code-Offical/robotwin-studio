@@ -28,6 +28,9 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | F1 | Guide |
 | Ctrl+Alt+P | Performance overlay |
 | Ctrl+B | Show / hide the project explorer |
+| Tab / Shift+Tab | Next / previous button, box or list |
+| Enter or Space | Press the focused button, card or row |
+| Arrows, Home, End | Go about in a list, a tree or a set of colours; in a tree → opens and ← closes |
 | Ctrl+\\ | Split view on / off |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+W | Close the tab |

@@ -286,19 +286,24 @@ namespace RobotWin.Studio.Libraries
 
         /// <summary>
         /// Copies every user/imported part the design uses into the project package, so a .rwproj opens
-        /// with its parts on a computer that does not have the same libraries.
+        /// with its parts on a computer that does not have the same libraries. A part changed in the library since is taken anew:
+        /// the project kept the copy of its first save.
         /// </summary>
         public static int EmbedUsedParts(ProjectPackage project)
         {
             int added = 0;
-            var have = new HashSet<string>(project.Parts.Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
             foreach (var id in project.Schematic.Parts.Select(p => p.PresetId).Where(id => id != null && UserLibrary.PartIds.Contains(id!)).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
             {
-                if (have.Contains(id!)) continue;
                 var part = FindUserPart(id!);
                 if (part == null) continue;
+                int at = project.Parts.FindIndex(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+                if (at >= 0)
+                {
+                    project.Parts[at] = part;
+                    continue;
+                }
+
                 project.Parts.Add(part);
-                have.Add(part.Id);
                 added++;
             }
 

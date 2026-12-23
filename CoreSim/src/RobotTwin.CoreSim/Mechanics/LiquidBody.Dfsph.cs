@@ -203,7 +203,6 @@ namespace RobotTwin.CoreSim.Mechanics
             for (; it < Math.Max(least, most); it++)
             {
                 double total = 0;
-                var sums = new double[Math.Max(1, (n + 255) / 256)];
                 For(n, (from, to) =>
                 {
                     for (int i = from; i < to; i++)

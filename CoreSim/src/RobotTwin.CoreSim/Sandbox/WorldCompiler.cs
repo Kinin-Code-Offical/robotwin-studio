@@ -136,16 +136,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (world == null) throw new ArgumentNullException(nameof(world));
             if (library == null) throw new ArgumentNullException(nameof(library));
 
-            foreach (var part in world.Parts.Concat(world.Designs.SelectMany(d => d.Package.Parts)))
-            {
-                try
-                {
-                    if (library.Find(part.Id) == null) part.Register(library);
-                }
-                catch (System.IO.InvalidDataException)
-                {
-                }
-            }
+            ProjectPackage.RegisterParts(world.Parts.Concat(world.Designs.SelectMany(d => d.Package.Parts)), library);
 
             var units = new List<Unit>();
             var componentRefs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

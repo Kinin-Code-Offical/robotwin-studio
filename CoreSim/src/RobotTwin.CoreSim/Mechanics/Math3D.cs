@@ -117,12 +117,17 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Rotates a world-frame vector into the body frame.</summary>
         public Vec3 InverseRotate(Vec3 v) => Conjugate.Rotate(v);
 
-        /// <summary>Roll (about x), pitch (about y), yaw (about z) in radians.</summary>
+        /// <summary>
+        /// Roll (about x), pitch (about y), yaw (about z) in radians. [b42-dik-aci] With x straight up or down the roll and the
+        /// yaw turn about the same axis: the roll is 0 there and the yaw is what the two come to.
+        /// </summary>
         public (double Roll, double Pitch, double Yaw) ToEuler()
         {
             double sinr = 2 * (W * X + Y * Z), cosr = 1 - 2 * (X * X + Y * Y);
-            double roll = Math.Atan2(sinr, cosr);
             double sinp = 2 * (W * Y - Z * X);
+            double cosp2 = sinr * sinr + cosr * cosr;
+            if (cosp2 < 1e-14) return (0, Math.Atan2(sinp, Math.Sqrt(cosp2)), Math.Atan2(2 * (W * Z - X * Y), 1 - 2 * (X * X + Z * Z)));
+            double roll = Math.Atan2(sinr, cosr);
             double pitch = Math.Abs(sinp) >= 1 ? Math.Sign(sinp) * Math.PI / 2 : Math.Asin(sinp);
             double siny = 2 * (W * Z + X * Y), cosy = 1 - 2 * (Y * Y + Z * Z);
             return (roll, pitch, Math.Atan2(siny, cosy));

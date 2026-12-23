@@ -396,7 +396,7 @@ namespace RobotWin.Studio.Pages
             int row = 0;
             void Cell(string text, int col, Brush? fg = null, bool head = false, string? cableId = null)
             {
-                var tb = new TextBlock
+                var tb = new Shell.ActivatableText
                 {
                     Text = text,
                     Margin = new Thickness(0, 1, 18, 1),
@@ -407,8 +407,8 @@ namespace RobotWin.Studio.Pages
                 };
                 if (cableId != null)
                 {
-                    tb.Cursor = Cursors.Hand;
-                    tb.MouseLeftButtonDown += (_, _) => Scene.SelectCable(cableId);
+                    tb.Activate = () => Scene.SelectCable(cableId);
+                    if (col > 0) tb.Focusable = false;   // one stop a row
                 }
 
                 Grid.SetRow(tb, row);

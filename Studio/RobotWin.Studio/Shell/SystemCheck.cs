@@ -78,12 +78,13 @@ namespace RobotWin.Studio.Shell
                 dot.SetResourceReference(Shape.FillProperty, item.Ready ? "B.Success" : "B.Warning");
                 var text = new TextBlock { Text = item.Name + " · " + item.Value, VerticalAlignment = VerticalAlignment.Center };
                 text.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
-                var chip = new Border
+                var chip = new ActivatableBorder
                 {
                     Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 6),
                     Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { dot, text } }
                 };
                 chip.SetResourceReference(Border.BackgroundProperty, "B.Raised");
+                chip.Focusable = !item.Ready && item.Component != null && Updates.InstallEnvironment.CanModify(install);
                 chip.SetResourceReference(Border.CornerRadiusProperty, "R.Small");
                 if (!item.Ready && item.Component != null && Updates.InstallEnvironment.CanModify(install))
                 {
@@ -91,7 +92,7 @@ namespace RobotWin.Studio.Shell
                     string component = item.Component;
                     chip.Cursor = Cursors.Hand;
                     chip.ToolTip = "Kur";
-                    chip.MouseLeftButtonUp += (_, _) =>
+                    chip.Activate = () =>
                     {
                         try
                         {

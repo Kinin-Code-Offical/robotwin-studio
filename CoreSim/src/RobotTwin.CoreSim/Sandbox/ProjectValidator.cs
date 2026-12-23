@@ -100,6 +100,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 add("error", "unknown_part", part.RefDes, "'" + part.PartId + "' is not in the library nor among the project's own parts: the app shows an empty box it cannot edit");
             }
 
+            foreach (var c in new[] { project.Schematic.Board }.Concat(project.Schematic.ExtraBoards.Select(b => b.Document)).Where(b => b != null).SelectMany(b => b!.WithoutFootprint()))
+                add("error", "unknown_footprint", c.RefDes, "'" + c.FootprintId + "' is not a footprint known here nor among the project's own: the part has no pads or holes on the board");
+
             foreach (var dup in project.Schematic.Parts.Where(p => !string.IsNullOrWhiteSpace(p.RefDes)).GroupBy(p => p.RefDes, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                 add("error", "duplicate", dup.Key, dup.Count() + " parts share this reference");
 
@@ -143,6 +146,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (on != null && !ids.Contains(on) && world.Objects.All(o => o.Name != on))
                     add("error", "broken_link", (string?)s["name"] ?? "sensor", "a sensor on " + on + ", which is no object of the world");
             }
+
+            foreach (var (material, parts) in WorldPhysics.UnknownMaterials(world))
+                foreach (var o in parts) add("warning", "unknown_material", o.Name, "its material '" + material + "' is neither in the library nor among the project's own: it runs as PLA");
 
             foreach (var r in WorldRobots.Of(world))
             {

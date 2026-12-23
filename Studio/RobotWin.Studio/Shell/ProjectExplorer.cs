@@ -195,7 +195,7 @@ namespace RobotWin.Studio.Shell
         private readonly Dictionary<string, FrameworkElement> _pageRows = new Dictionary<string, FrameworkElement>();
 
         /// <summary>[proje-gezinme] Every view row (a circuit's or a world board's): its page and, for a board, its object.</summary>
-        private readonly List<(FrameworkElement Row, string Page, string? Board)> _viewRows = new List<(FrameworkElement, string, string?)>();
+        private readonly List<(Grid Row, string Page, string? Board)> _viewRows = new List<(Grid, string, string?)>();
 
         /// <summary>
         /// Marks the view shown now: its row is lit, the others not. The list itself is not built again: rebuilt twice a
@@ -208,7 +208,7 @@ namespace RobotWin.Studio.Shell
             foreach (var (row, p, b) in _viewRows)
             {
                 bool on = p == page && b == board;
-                row.SetResourceReference(Panel.BackgroundProperty, on ? "B.Selection" : "B.Transparent");
+                SelectedRow.Paint(row, on);
             }
         }
 
@@ -616,7 +616,7 @@ namespace RobotWin.Studio.Shell
                 (Lang.T("Değişti"), e.Modified.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)),
                 (Lang.T("Kullanıldığı yer"), detail ?? string.Empty),
             }));
-            void Paint(bool hover) => row.SetResourceReference(Panel.BackgroundProperty, open ? "B.Selection" : hover ? "B.Hover" : "B.Transparent");
+            void Paint(bool hover) => SelectedRow.Paint(row, open, hover ? "B.Hover" : "B.Transparent");
             Paint(false);
             row.MouseEnter += (_, _) => Paint(true);
             row.MouseLeave += (_, _) => Paint(false);
@@ -690,7 +690,7 @@ namespace RobotWin.Studio.Shell
             return row;
         }
 
-        private static FrameworkElement Start(string icon, string text, Action run, double indent = 0)
+        private static Grid Start(string icon, string text, Action run, double indent = 0)
         {
             var row = new ActivatableGrid { MinHeight = 24, Cursor = System.Windows.Input.Cursors.Hand, Activate = run, Margin = new Thickness(indent, 0, 0, 0) };
             row.Describe(text);

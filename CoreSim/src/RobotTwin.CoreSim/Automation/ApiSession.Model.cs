@@ -88,12 +88,14 @@ namespace RobotTwin.CoreSim.Automation
             if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
             var doc = ModelDocument.FromJson(draft.ToJson());
             var results = new JsonArray();
+            var lost = new List<Told>();
             for (int i = 0; i < ops.Count; i++)
             {
                 if (!(ops[i] is JsonObject op)) throw ApiException.BadParam("ops[" + i + "]", "expected an edit (an object)");
                 try
                 {
                     results.Add(ModelOp(doc, op));
+                    lost.AddRange(doc.FollowFaces());   // [analiz-yuzey] after each edit: what a study or a region was picked on
                 }
                 catch (ApiException ex)
                 {
@@ -101,12 +103,19 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["results"] = results };   // [api-atomik] checked, not applied
+            if (J.Bool(p, "dry_run", false)) return WithLost(new JsonObject { ["dry_run"] = true, ["results"] = results }, lost);   // [api-atomik] checked, not applied
             Remember(new EditState { Kind = "model", Model = draft.ToJson() });
             _model = doc;
             var json = (JsonObject)ModelJson(doc);
             json["results"] = results;
-            return json;
+            return WithLost(json, lost);
+        }
+
+        /// <summary>[analiz-yuzey] An edit's answer with what it took a picked surface from (a study's fixture or load, a flexible region), when it did.</summary>
+        private static JsonObject WithLost(JsonObject answer, List<Told> lost)
+        {
+            if (lost.Count > 0) answer["warnings"] = new JsonArray(lost.Select(x => (JsonNode)x.English).ToArray());
+            return answer;
         }
 
         private static readonly Dictionary<string, string[]> ModelFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
