@@ -164,6 +164,18 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
             {
                 if (j.Kind != JointKind.Slider || j.MotorTorque == 0 || !j.Enabled || j.Broken || j.ChildSlot < 0) continue;
+                var push = j.WorldAxis * j.MotorTorque;
+                Pushed(j.ChildSlot, push);
+                if (j.ParentSlot >= 0) Pushed(j.ParentSlot, push * -1);
+            }
+
+            // [tutucu-yuk] and so does what holds a part at a speed, with what it starts from
+            foreach (var o in Holds)
+                if (o.Enabled && !o.Angular && o.Impulse != 0 && TetherSlot(o.Body) is var held && held >= 0) Pushed(held, o.Direction * (o.Impulse / _h));
+
+            void Pushed(int slot, Vec3 push)
+            {
+                if (Bodies[slot].IsStatic) return;
                 if (!forces)
                 {
                     if (_solverForce.Length < Bodies.Count) _solverForce = new Vec3[2 * Bodies.Count];
@@ -171,9 +183,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     forces = true;
                 }
 
-                var push = j.WorldAxis * j.MotorTorque;
-                if (!Bodies[j.ChildSlot].IsStatic) _solverForce[SolverIndex(j.ChildSlot)] += push;
-                if (j.ParentSlot >= 0 && !Bodies[j.ParentSlot].IsStatic) _solverForce[SolverIndex(j.ParentSlot)] -= push;
+                _solverForce[SolverIndex(slot)] += push;
             }
 
             // what each face carried last, and for how long it has been heavy

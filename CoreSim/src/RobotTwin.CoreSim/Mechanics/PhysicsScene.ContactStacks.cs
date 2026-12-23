@@ -524,6 +524,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void SolveStack(ContactStack st, bool useBias, double biasRate, double invH, bool relax)
         {
+            if (relax)
+            {
+                bool met = false;
+                for (int q = 0; q < st.N && !met; q++) met = !_contacts[st.Contacts[q]].Ahead;
+                if (!met) return;   // [degmeden-sekme]
+            }
+
             if (StackSystem(st, true, useBias, biasRate, invH, relax)) return;
             if (!StackSystem(st, false, useBias, biasRate, invH, relax))
                 for (int q = 0; q < st.N; q++)

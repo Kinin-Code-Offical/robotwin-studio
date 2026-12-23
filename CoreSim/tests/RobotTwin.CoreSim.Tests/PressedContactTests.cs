@@ -51,6 +51,76 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(b.Velocity.Length < 1e-3, "it lies still");
         }
 
+        /// <summary>
+        /// [tutucu-yuk] What pushes a part down and goes after it at a fall's speed (<see cref="SceneHold"/>, half of a broken board under the press that broke it): it is no force
+        /// on the part but a limit on its speed, and the contacts that met it were not taken for loaded. Each substep left them going in at half a metre a second, the next
+        /// took that for a blow and began again from nothing: one half in thirty went 15 to 35 mm into the floor, and the others 0.7.
+        /// </summary>
+        [Fact]
+        public void WhatIsPushedDownAtASpeedStaysOnTheFloor()
+        {
+            const double half = 0.02, wide = 0.015, thin = 0.0008, step = 1e-3;
+            double worst = 0, fastest = 0;
+            int sank = 0, left = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var random = new Random(seed);
+                var s = new PhysicsScene { MultiRate = true };
+                var b = SceneBody.Box("half", new Vec3(2 * half, 2 * wide, 2 * thin), 0.0044, new Vec3(0, 0, 0.03), "FR4");
+                b.Orientation = (Quat.FromAxisAngle(new Vec3(0, 1, 0), (random.NextDouble() < 0.5 ? -1 : 1) * (0.6 + 0.9 * random.NextDouble())) * Quat.FromAxisAngle(new Vec3(1, 0, 0), 0.2 * (random.NextDouble() - 0.5))).Normalized();
+                s.Bodies.Add(b);
+                double press = 200 + 400 * random.NextDouble(), goes = 0;
+                var push = new SceneHold(b, new Vec3(0, 0, -1), false) { Local = new Vec3(half * (2 * random.NextDouble() - 1), wide * (random.NextDouble() - 0.5), thin), Pushes = true, Limit = press };
+                s.Holds.Add(push);
+                double deep = 0;
+                for (int i = 0; i < 400; i++)
+                {
+                    // as a broken part's is moved on: it gathers speed as it would fall, and no more than what it leans on lets it
+                    double now = -(b.Velocity + b.AngularVelocity.Cross(b.Orientation.Rotate(push.Local))).Z;
+                    if (i > 0) goes = Math.Max(0, goes - Math.Max(0, goes - now));
+                    push.SpeedFrom = goes;
+                    push.SpeedTo = goes += 9.80665 * step;
+                    push.Enabled = now <= push.SpeedTo;
+                    s.Step(step);
+                    deep = Math.Max(deep, -b.EffectiveShape!.WorldBounds(b.Position, b.Orientation).Min.Z);
+                    fastest = Math.Max(fastest, b.Velocity.Length);
+                }
+
+                if (deep > 2e-4) sank++;
+                if (!(b.Position.Z < 2 * thin)) left++;
+                worst = Math.Max(worst, deep);
+            }
+
+            _out.WriteLine($"{worst * 1000:F3} mm into the floor at most, {sank} of 60 more than 0.2 mm; {fastest:F2} m/s at most; {left} did not come to lie on it");
+            Assert.True(worst < 1e-3, $"{worst * 1000:F1} mm into the floor, {sank} of 60 more than 0.2 mm");
+            Assert.InRange(fastest, 0.1, 5);
+        }
+
+        /// <summary>
+        /// [degmeden-sekme] A ball thrown at a light plate by what brings it to its speed at once: until it is there the plate stays where it is. The push that threw it made the
+        /// contact it was coming to a loaded one, and those were solved in the relaxation as if they had met: the plate went off 3 mm before the ball came.
+        /// </summary>
+        [Fact]
+        public void APlateStaysWhereItIsUntilWhatIsThrownAtItComes()
+        {
+            var s = new PhysicsScene { MultiRate = true, Gravity = Vec3.Zero, AirDensity = 0 };
+            var ball = SceneBody.Sphere("ball", 0.02, 0.26, new Vec3(-0.05, 0, 10), "steel");
+            var plate = SceneBody.Box("plate", new Vec3(0.004, 0.06, 0.06), 0.005, new Vec3(0, 0, 10), "steel");
+            s.Bodies.Add(ball);
+            s.Bodies.Add(plate);
+            var hold = new SceneHold(ball, new Vec3(1, 0, 0), false) { SpeedFrom = 25, SpeedTo = 25 };
+            s.Holds.Add(hold);
+            s.Step(1e-3);
+            _out.WriteLine($"after the step: the ball {ball.Velocity.X:F3} m/s at {ball.Position.X * 1000:F3} mm, the plate {plate.Velocity.X:F3} m/s at {plate.Position.X * 1000:F3} mm");
+            Assert.InRange(ball.Velocity.X, 25 - 1e-6, 25 + 1e-6);
+            Assert.InRange(plate.Velocity.Length, 0, 1e-9);
+            hold.Enabled = false;
+            s.Step(1e-3);
+            _out.WriteLine($"after the next: the ball {ball.Velocity.X:F3} m/s, the plate {plate.Velocity.X:F3} m/s");
+            Assert.True(plate.Velocity.X > ball.Velocity.X && ball.Velocity.X > 20, "it is struck");
+            Assert.InRange(0.26 * ball.Velocity.X + 0.005 * plate.Velocity.X, 0.26 * 25 * (1 - 1e-6), 0.26 * 25 * (1 + 1e-6));
+        }
+
         [Fact]
         public void AThinPartHeldInAClampKeepsItsPlace()
         {
