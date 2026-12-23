@@ -519,7 +519,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     if (made.Objects.Count == 0) throw ApiException.BadParam("path", "the description has no link with a shape");
-                    foreach (var note in made.Notes) (_warnings ??= new List<string>()).Add(note);
+                    foreach (var note in made.Notes) (_warnings ??= new List<string>()).Add(CatalogueEnglish.Say(note));
                     return made.Objects[0].Id;
                 }
 

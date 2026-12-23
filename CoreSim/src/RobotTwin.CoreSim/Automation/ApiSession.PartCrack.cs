@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["front_mm"] = J.N(r.CrackFrontMm),
                     ["front"] = r.CrackFrontPhi.Length > 0 ? new JsonArray(r.CrackFrontPhi.Select((x, k) => (JsonNode)new JsonObject { ["phi_deg"] = J.N(x), ["k"] = J.N(r.CrackFrontK[k] / 1e6) }).ToArray()) : null, ["element_mm"] = J.N(r.ElementSize * 1000), ["material"] = mat.Name,
                     ["curve"] = new JsonArray(r.CrackCurveMm.Select((x, k) => (JsonNode)new JsonObject { ["length_mm"] = J.N(x), ["k"] = J.N(r.CrackCurveK[k] / 1e6) }).ToArray()),
-                    ["notes"] = new JsonArray(r.Notes.Skip(1).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
+                    ["notes"] = J.Said(r.Notes.Skip(1))
                 };
                 if (setup.DeltaForce != null)
                 {

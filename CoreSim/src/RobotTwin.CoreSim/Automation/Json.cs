@@ -331,6 +331,9 @@ namespace RobotTwin.CoreSim.Automation
             return a;
         }
 
+        /// <summary>[not-dili] What the engine says of its own result (its notes and warnings, written in Turkish as the app is), in English.</summary>
+        public static JsonArray Said(IEnumerable<string> notes) => Strs(notes.Select(CatalogueEnglish.Say));
+
         public static JsonArray Strs(IEnumerable<string> values)
         {
             var a = new JsonArray();

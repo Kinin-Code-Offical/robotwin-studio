@@ -49,8 +49,10 @@ namespace RobotTwin.CoreSim
         {
             if (Find(message) is { } known) return known;
             foreach (var s in Sentences.Value)
-                if (s.Fill(message, part => depth > 0 && part.Count(c => c == ' ') >= 2 ? Say(part, depth - 1) : part) is { } english) return english;
-            return message;
+                if (s.Fill(message, part => depth > 0 && part.Count(c => c == ' ') >= (part.Length > 0 && char.IsDigit(part[0]) ? 1 : 2) ? Say(part, depth - 1) : part) is { } english) return english;
+            // a list of things counted ("214 kumanda raporu, 2 anahtar"): each by itself, if every one of them is known
+            var counted = message.Split(new[] { ", " }, StringSplitOptions.None).Select(x => x.Length > 0 && char.IsDigit(x[0]) ? Find(x) : null).ToArray();
+            return counted.Length > 1 && counted.All(x => x != null) ? string.Join(", ", counted) : message;
         }
 
         /// <summary>A sentence of the pack with places for names and numbers.</summary>
@@ -98,6 +100,9 @@ namespace RobotTwin.CoreSim
             }
         }
 
+        /// <summary>[not-dili] A place in a pattern's key, however it is written ("{…}", "{0}", "{part.Name}"), as the app's pack reads it (Studio, Lang.Core.cs).</summary>
+        private static readonly Regex Places = new Regex(@"\{[^{}]*\}", RegexOptions.CultureInvariant);
+
         private static Dictionary<string, string> Read()
         {
             var pack = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -108,7 +113,7 @@ namespace RobotTwin.CoreSim
             using var doc = JsonDocument.Parse(bytes.ToArray(), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             foreach (string section in new[] { "strings", "patterns" })
                 foreach (var p in doc.RootElement.GetProperty(section).EnumerateObject())
-                    if (p.Value.GetString() is { Length: > 0 } english) pack[p.Name] = english;
+                    if (p.Value.GetString() is { Length: > 0 } english) pack[section == "patterns" ? Places.Replace(p.Name, "{…}") : p.Name] = english;
             return pack;
         }
     }

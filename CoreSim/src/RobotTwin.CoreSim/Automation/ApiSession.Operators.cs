@@ -97,8 +97,8 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray()),
                 ["loops"] = new JsonArray(plan.Loops.Select(l => (JsonNode)new JsonArray(l.Select(x => (JsonNode)x!).ToArray())).ToArray()),
                 ["two_way"] = new JsonArray(plan.TwoWay.Select(x => (JsonNode)new JsonObject { ["a"] = x.A, ["b"] = x.B }).ToArray()),
-                ["errors"] = new JsonArray(plan.Errors.Select(e => (JsonNode)e!).ToArray()),
-                ["warnings"] = new JsonArray(plan.Warnings.Select(w => (JsonNode)w!).ToArray())
+                ["errors"] = J.Said(plan.Errors),
+                ["warnings"] = J.Said(plan.Warnings)
             };
         }
 

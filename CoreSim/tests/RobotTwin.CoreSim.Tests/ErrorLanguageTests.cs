@@ -57,6 +57,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Empty(lacking);
         }
 
+        /// <summary>[not-dili] Every note and warning the engine puts with a result: the API reads its English out of the pack.</summary>
+        [Fact]
+        public void EveryNoteOfTheEngineHasItsEnglish()
+        {
+            var lacking = new List<string>();
+            int read = 0;
+            string src = Path.Combine(Root(), "CoreSim", "src");
+            foreach (string file in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+            {
+                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)) continue;
+                string code = File.ReadAllText(file);
+                foreach (Match m in Regex.Matches(code, @"\b(?:Notes|notes|LoadNotes|Warnings)\.Add\(\(?|\bNote\((?=[$""s])"))
+                {
+                    int at = m.Index + m.Length;
+                    var format = Regex.Match(code.Substring(at, Math.Min(80, code.Length - at)), @"^string\.Format\([A-Za-z.]+,\s*(?="")");
+                    string? text = FirstArgument(code, at + format.Length).Text;
+                    if (text == null || !Turkish.IsMatch(text)) continue;
+                    text = Regex.Replace(text, @"\{[0-9]+(?::[^}]*)?\}", "7");
+                    read++;
+                    string english = CatalogueEnglish.Say(text);
+                    if (Turkish.IsMatch(english) || english == text)
+                        lacking.Add($"{Path.GetFileName(file)}:{code.Take(m.Index).Count(c => c == '\n') + 1}: {text} -> {english}");
+                }
+            }
+
+            _out.WriteLine(read + " notes read");
+            foreach (string l in lacking) _out.WriteLine("LACKS " + l);
+            Assert.True(read > 120, "only " + read + " notes were found");
+            Assert.Empty(lacking);
+        }
+
         /// <summary>The first argument as it would read, "7" for what is put into it, and what follows it; null when it is not a text.</summary>
         private static (string? Text, string More) FirstArgument(string code, int at)
         {

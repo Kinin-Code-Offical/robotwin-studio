@@ -260,7 +260,7 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray()),
                 ["holds"] = new JsonArray(r.Holds.Select(f => (JsonNode?)J.Arr(new[] { f.X, f.Y, f.Z })).ToArray()),   // [fem-yer-degistirme]
                 ["mesh"] = new JsonObject { ["elements"] = r.Elements, ["nodes"] = r.Nodes.Length, ["element_size"] = r.ElementSize * 1000 },
-                ["notes"] = new JsonArray(r.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
+                ["notes"] = J.Said(r.Notes)
             };
             if (r.Cases.Count > 0)
             {

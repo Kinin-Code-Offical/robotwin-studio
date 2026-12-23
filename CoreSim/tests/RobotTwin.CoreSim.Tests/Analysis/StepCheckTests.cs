@@ -87,6 +87,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         public void TheCarsPathBarelyDependsOnTheSolversOrder()
         {
             var world = WorldExamples.CarDetailed(PartLibrary.Default);
+            // On the floor's own 0.9 its wheels start at the very edge of their grip (0.89 of their load), and whether one breaks loose
+            // turns on the last digits: 1.3 mm at this step, 2.7 mm at half of it, 0.006 mm at a fifth. That is not what is asked here.
+            world.Environment.Friction = 1.2;
             var s = new AnalysisSettings
             {
                 Preset = AnalysisPreset.Custom,
@@ -105,7 +108,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"step:  position {step.PositionM * 1000:F3} mm ({step.PositionObject}), worst {step.WorstRelative * 100:F2} % ({step.WorstChannel})");
             Assert.InRange(c.Seconds, 0.14, 0.16);
             Assert.True(c.PositionM < 0.01, $"{c.PositionM * 1000:F1} mm");
-            // Which solver goes first moves the car less than halving the step does (0.42 against 1.94 mm when measured):
+            // Which solver goes first moves the car less than halving the step does (0.02 against 0.16 mm when measured):
             // the order's one-slice lag is a small part of the step error. A joint's reaction force differs run to run in
             // both checks alike, so the worst channel is reported, not bounded.
             Assert.True(c.PositionM < step.PositionM, $"order {c.PositionM * 1000:F3} mm, step {step.PositionM * 1000:F3} mm");
