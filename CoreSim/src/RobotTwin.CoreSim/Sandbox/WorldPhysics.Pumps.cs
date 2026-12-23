@@ -63,6 +63,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        private readonly List<double> _overInlet = new List<double>();
+
         /// <summary>The pumps draw their liquid, lift it to their hoses' ends and give it out there.</summary>
         private void StepPumps(double dt)
         {
@@ -74,24 +76,33 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (speed <= 0) continue;
                 var body = u.It.Body;
                 var inlet = body.Position;
-                // the liquid round it, and its surface over it
+                // the liquid round it, and its surface over it: up from what is about the inlet as long as there is liquid within a spacing and a half
+                // ([sivi-degme-cizgisi] a drop that clung to the tank's wall over it was its surface, and it lifted that much less)
                 LiquidItem? from = null;
                 double surface = double.NegativeInfinity;
                 foreach (var l in _liquids)
                 {
                     var lb = l.Body;
                     double top = double.NegativeInfinity;
-                    bool wet = false;
+                    _overInlet.Clear();
                     for (int pi = 0; pi < lb.Count; pi++)
                     {
                         var x = lb.Position(pi);
                         double dx = x.X - inlet.X, dy = x.Y - inlet.Y;
                         if (dx * dx + dy * dy > u.Reach * u.Reach) continue;
-                        top = Math.Max(top, x.Z);
-                        if (!wet && (x - inlet).LengthSquared <= u.Reach * u.Reach) wet = true;
+                        if ((x - inlet).LengthSquared <= u.Reach * u.Reach) top = Math.Max(top, x.Z);
+                        _overInlet.Add(x.Z);
                     }
 
-                    if (wet && top > surface)
+                    if (double.IsNegativeInfinity(top)) continue;
+                    _overInlet.Sort();
+                    foreach (double z in _overInlet)
+                    {
+                        if (z > top + 1.5 * lb.Spacing) break;
+                        top = Math.Max(top, z);
+                    }
+
+                    if (top > surface)
                     {
                         surface = top;
                         from = l;

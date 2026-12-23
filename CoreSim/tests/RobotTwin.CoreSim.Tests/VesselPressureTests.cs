@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Tests
             double lift = LidKg * 9.81 / area;
             _out.WriteLine($"lifted {vents} times in 2 s; first at {first:F0} Pa over the room's (its weight over the headspace's {area * 1e4:F1} cm²: {lift:F0} Pa; the pressure rose by up to {rise:F0} Pa a thermal step)");
             ValidationRecord.Gather("vap.lid-pressure", 0, 3, (first, lift, (double)vents, rise), Row);   // [d21-1b]
-            Assert.InRange(first, 0.95 * lift, lift + rise);   // it lifts on the thermal step after its steam outweighs it
+            Assert.InRange(first, 0.95 * lift, 1.05 * lift + rise);   // it lifts on the thermal step after its steam outweighs it by enough to throw it up within one
             Assert.True(vents >= 3, "it rattles: lifts, lets the steam out, falls back and seals again");
         }
 

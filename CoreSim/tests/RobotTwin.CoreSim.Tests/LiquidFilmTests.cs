@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Tests
             const double s = 2e-3;
             const int side = 20;
             var scene = Floor("pla");
-            var water = new LiquidBody("w", LiquidKind.Water, s);
+            var water = new LiquidBody("w", LiquidKind.Water, s) { ContactHoldFactor = 0 };   // the middle of a wide film: no edge holds it
             var places = new List<Vec3>();
             for (int i = 0; i < side; i++)
             for (int j = 0; j < side; j++) places.Add(new Vec3((i - side / 2.0) * apart * s, (j - side / 2.0) * apart * s, s / 2));

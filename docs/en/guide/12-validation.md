@@ -538,8 +538,10 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.wall-force-->Force of 6 cm of still water on a side wall (ρgD²L/2) | 1.0576 N | 1.0531 N | −0.0045 N | −0.4 % | ±5 % |
 | <!--v:liq.slosh-->A column of water let go in one half of a closed tank, 60 s: particles / mass / interior density / its surface at rest (its volume over the floor 30.0 mm) | conserved | 3000 / 3000; exact; 0.00 % at most; 29.3 mm | — | −2.5 % | 0 / 0 / ±1 % / ±3 % |
 | <!--v:liq.slosh-period-->50 mm of water (2 mm particles) in a 100 × 20 mm glass tank, its first sloshing mode: the period (ω² = g·k·tanh(kH), k = π/L) | 374 ms | 375 ms | +1 ms | +0.2 % | ±3 % |
-| <!--v:liq.slosh-damping-->The same sloshing's damping, as a share of critical (theory: the boundary layers on the two long walls, √(2νω)/W); the rest of the simulation's is the solver's own | 1.0 % | 1.1 % | — | — | ≤ 2 % |
-| <!--v:liq.slosh-shallow-->16 mm of water (2 mm particles) in a 63 × 20 mm glass tank: its sloshing's damping, as a share of critical (theory: the boundary layers) | 1.3 % | 2.8 % | — | — | ≤ 4.5 % |
+| <!--v:liq.slosh-damping-->The same sloshing's damping, as a share of critical (theory: the boundary layers, √(2νω)/W, and the edge's hold on the glass, 4·f·∮\|η\|dl) | 1.0 % | 1.1 % | — | — | ≤ 2 % |
+| <!--v:liq.slosh-shallow-->16 mm of water (2 mm particles) in a 63 × 20 mm glass tank: its sloshing's damping, as a share of critical (theory: the boundary layers and the edge's hold on the glass) | 1.3 % | 2.8 % | — | — | ≤ 4.5 % |
+| <!--v:liq.drop-slides-->A drop of water on a PLA plate in 0.5 mm particles, the plate slowly tilted: the tilt it slides at (Furmidge, m·g·sin α = σ·w·(cos θr − cos θa)) | 28.5° | 30.0° | +1.5° | +5 % | sin: 0.8–1.35 |
+| <!--v:liq.drop-slides-ptfe-->The same drop on PTFE | 10.8° | 9.5° | −1.3° | −12 % | sin: 0.8–1.35 |
 | <!--v:liq.spin-->36 mm of water (3 mm particles) in a 72 × 72 mm tank turning at 12 rad/s: the water's rate over the tank's; its surface's curve over Ω²/2g | 1; 1 | 0.976; 0.95 | — | −2.4 %; −5 % | 0.96 … 1.02; ±10 % |
 | <!--v:liq.column-->50 mm of still water (2 mm particles): its interior density over its own; its level over that of the water it holds | 1; 1 | 1.000; 0.999 | — | 0 %; −0.1 % | ±0.2 %; ±1 % |
 | <!--v:liq.rock-->A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.01 % at most; 23.7 mm | — | −1.3 % | 0 / ±1 % / ±3 % |
@@ -593,7 +595,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:vap.conserved-->Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.023 g | 0.023 g (what is under a 3 mm puff waits) | — | ≈0 % | ±2 % |
 | <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 15.40 K | 16.60 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
-| Furmidge's threshold, water on steel (contact angle 70° ± 10°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
+| Furmidge's threshold, water on steel (advancing / receding angle 79 / 60°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
 | <!--v:vap.dew-latent-->A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room (6.9 mg of dew) | equal | 18.99 / 18.93 J | −0.07 J | −0.3 % | ±10 % |
 | <!--v:vap.dew-dries-->The same block warmed to 40 °C: the dew dried in 5 s (a 10 µm film's time constant ~64 s under still air's ~4.6 W/m²K) | 7.5 % | 8.1 % | +0.6 % | — | ≥ 5 % |
 | <!--v:vap.dew-point-->The dew point, 25 °C room at 60 % (Magnus–Sonntag: a = 17.62, b = 243.12 °C); a block 0.3 K under it gathers dew, one 0.3 K over it none | 16.693 °C | 16.713 °C | +0.020 K | — | ±0.05 K |

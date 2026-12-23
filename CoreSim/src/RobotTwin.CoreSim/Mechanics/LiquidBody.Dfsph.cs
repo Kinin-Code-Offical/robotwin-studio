@@ -158,6 +158,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _p[k + 1] = _x[k + 1] + _v[k + 1] * h;
                     _p[k + 2] = _x[k + 2] + _v[k + 2] * h;
                     Walls(scene, i, h, false);
+                    if (_holds) Hold(i, h);
                     _v[k] = (_p[k] - _x[k] - _corr[k]) / h;
                     _v[k + 1] = (_p[k + 1] - _x[k + 1] - _corr[k + 1]) / h;
                     _v[k + 2] = (_p[k + 2] - _x[k + 2] - _corr[k + 2]) / h;

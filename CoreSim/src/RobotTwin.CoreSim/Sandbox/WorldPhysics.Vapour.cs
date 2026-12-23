@@ -81,12 +81,6 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
-        /// [vapour] The contact-angle hysteresis either side of a liquid's angle on a part (rad): ordinary, not polished,
-        /// surfaces hold a drop between advancing and receding angles some 20° apart.
-        /// </summary>
-        private const double ContactHysteresis = 10 * Math.PI / 180;
-
-        /// <summary>
         /// [vapour] The condensate on the parts now (not yet dripped): where it is, its surface's normal, its mass (kg) and
         /// what it is (its liquid's vapour: water off seawater).
         /// </summary>
@@ -1282,7 +1276,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double gs = gt.Length;
                 if (gs < 1e-3) continue;   // level: it hangs (or lies) where it is
                 double theta = LiquidBody.ContactAngle(b.Material, pure) * Math.PI / 180;
-                double hold = Math.Cos(Math.Max(0, theta - ContactHysteresis)) - Math.Cos(Math.Min(Math.PI, theta + ContactHysteresis));
+                double hold = LiquidBody.ContactHold(b.Material, pure);
                 double rho = pure.Density, mu = pure.ViscosityAt(s.Temperature);
                 double width = 2 * Math.Pow(3 * s.Kg / (2 * Math.PI * rho), 1.0 / 3);
                 double push = s.Kg * gs - pure.SurfaceTension * width * hold;

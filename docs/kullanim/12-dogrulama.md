@@ -538,8 +538,10 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0531 N | −0,0045 N | −0,4 % | ±5 % |
 | <!--v:liq.slosh-->Kapalı tankın yarısındaki su sütunu bırakılır, 60 s: parçacık / kütle / iç yoğunluk / durulunca yüzey (hacmi ÷ taban 30,0 mm) | korunur | 3000 / 3000; kesin; en çok %0,00; 29,3 mm | — | −2,5 % | 0 / 0 / ±1 % / ±3 % |
 | <!--v:liq.slosh-period-->100 × 20 mm cam tankta 50 mm su (2 mm parçacık), ilk çalkalanma kipi: dönem (ω² = g·k·tanh(kH), k = π/L) | 374 ms | 375 ms | +1 ms | +0,2 % | ±3 % |
-| <!--v:liq.slosh-damping-->Aynı çalkalanmanın sönümü, kritik sönümün payı (kuram: iki uzun duvarın sınır tabakası, √(2νω)/W); benzetimin kalanı çözücünün kendisinden | %1,0 | %1,1 | — | — | ≤ %2 |
-| <!--v:liq.slosh-shallow-->63 × 20 mm cam tankta 16 mm su (2 mm parçacık): çalkalanmanın sönümü, kritik sönümün payı (kuram: sınır tabakaları) | %1,3 | %2,8 | — | — | ≤ %4,5 |
+| <!--v:liq.slosh-damping-->Aynı çalkalanmanın sönümü, kritik sönümün payı (kuram: sınır tabakaları, √(2νω)/W, ve kenarın cama tutunması, 4·f·∮\|η\|dl) | %1,0 | %1,1 | — | — | ≤ %2 |
+| <!--v:liq.slosh-shallow-->63 × 20 mm cam tankta 16 mm su (2 mm parçacık): çalkalanmanın sönümü, kritik sönümün payı (kuram: sınır tabakaları ve kenarın cama tutunması) | %1,3 | %2,8 | — | — | ≤ %4,5 |
+| <!--v:liq.drop-slides-->PLA levhada 0,5 mm parçacıkla su damlası, levha yavaşça eğilir: kaydığı eğim (Furmidge, m·g·sin α = σ·w·(cos θg − cos θi)) | 28,5° | 30,0° | +1,5° | +5 % | sin: 0,8–1,35 |
+| <!--v:liq.drop-slides-ptfe-->Aynı damla PTFE'de | 10,8° | 9,5° | −1,3° | −12 % | sin: 0,8–1,35 |
 | <!--v:liq.spin-->72 × 72 mm kapta 36 mm su (3 mm parçacık), kap 12 rad/s ile döner: suyun dönüş hızı / kabınki; yüzeyinin eğriliği / Ω²/2g | 1; 1 | 0,976; 0,95 | — | −2,4 %; −5 % | 0,96 … 1,02; ±%10 |
 | <!--v:liq.column-->50 mm derin durgun su (2 mm parçacık): iç yoğunluğu / kendi yoğunluğu; düzeyi / tuttuğu suyunki | 1; 1 | 1,000; 0,999 | — | 0 %; −0,1 % | ±0,2 %; ±1 % |
 | <!--v:liq.rock-->Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır (8 mm parçacık): parçacık / iç yoğunluk / durunca yüzey (24,0 mm) | korunur | 300 / 300; en çok %0,01; 23,7 mm | — | −1,3 % | 0 / ±1 % / ±3 % |
@@ -593,7 +595,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:vap.conserved-->Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,023 g | 0,023 g (henüz parsel olmayan 3 mm altı pay bekler) | — | ≈0 % | ±2 % |
 | <!--v:vap.lid-latent-->900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 15,40 K | 16,60 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
-| Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
+| Furmidge eşiği, çelikteki su (ilerleyen / gerileyen açı 79 / 60°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
 | <!--v:vap.dew-latent-->5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması (6,9 mg çiy) | eşit | 18,99 / 18,93 J | −0,07 J | −0,3 % | ±10 % |
 | <!--v:vap.dew-dries-->Aynı blok 40 °C'ye ısıtılınca 5 s'de kuruyan çiy (durgun havanın ~4,6 W/m²K'si altında 10 µm'lik filmin zaman sabiti ~64 s) | %7,5 | %8,1 | +%0,6 | — | ≥ %5 |
 | <!--v:vap.dew-point-->Çiy noktası, 25 °C ve %60 oda (Magnus–Sonntag: a = 17,62, b = 243,12 °C); 0,3 K altındaki blok çiy alır, 0,3 K üstündeki almaz | 16,693 °C | 16,713 °C | +0,020 K | — | ±0,05 K |
