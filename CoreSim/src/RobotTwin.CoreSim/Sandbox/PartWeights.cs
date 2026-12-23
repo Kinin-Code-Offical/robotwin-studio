@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // displays and lights
             ["lcd-i2c|"] = 37, ["lcd-i2c|lcd2004-i2c"] = 77, ["oled-ssd1306|"] = 4, ["oled-ssd1306|oled-128x32"] = 3,
             ["led-rgb|"] = 0.4, ["led|led-0805-red"] = 0.005, ["led-strip|"] = 3, ["ws2812-strip|"] = 5, ["lamp|"] = 1.5,
+            ["led-power|"] = 1.6, ["led-power|led-3w-white"] = 11, ["led-power|led-3w-red"] = 11, ["led-power|led-3w-blue"] = 11,   // the star; on its heat sink
             // power and drivers
             ["buck-module|"] = 11, ["buck-module|mp1584-module"] = 2, ["buck-module|xl4015-module"] = 21,
             ["boost-module|"] = 4, ["boost-module|xl6009-module"] = 13,

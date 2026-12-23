@@ -112,7 +112,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static Func<string, string> Words { get; set; } = s => s;
 
         /// <summary>Symbols that are not physical parts: a net's label (a ground, [ray-kutu] a supply rail: a robot carried a box for each) and the meters.</summary>
-        private static bool IsVirtual(PartDefinition def) =>
+        internal static bool IsVirtual(PartDefinition def) =>
             def.Symbol is SymbolKind.Ground or SymbolKind.PowerRail or SymbolKind.Ammeter or SymbolKind.Voltmeter or SymbolKind.Multimeter || def.Pins.Count == 0;
 
         /// <summary>Object refs of the chassis pieces a Montaj made itself ("project id/~şase" …): not circuit parts.</summary>

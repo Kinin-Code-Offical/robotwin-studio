@@ -265,6 +265,7 @@ namespace RobotTwin.CoreSim.Tests
             sch.Parts.Add(new SchematicPart { RefDes = "M1", PartId = "motor-tt", Position = new GridPoint(40, 0) });
             sch.Parts.Add(new SchematicPart { RefDes = "M2", PartId = "motor-tt", Position = new GridPoint(50, 0) });
             asm = AssemblyDocument.AutoConfigure(sch, Lib, new AssemblyDocument { Kind = VehicleKind.Rover, Arena = "empty" });
+            asm.ChassisMass += 0.4;   // heavy enough that the arm stalls against the floor: a quarter-kilogram rover is lifted by it
             asm.Links.Add(new LinkMount
             {
                 Name = "kol", X = 0.08, Y = 0, Z = 0.03, AxisY = 1, Length = 0.12, Width = 0.02, Thickness = 0.006, Mass = 0.03, ServoRefDes = servo.RefDes,
@@ -327,6 +328,31 @@ namespace RobotTwin.CoreSim.Tests
                     Assert.Contains(events, e => e.Message.Contains("kol kırıldı"));
                     Assert.True(mech.PeakAcceleration > 50 * 9.81);
                     Assert.NotEmpty(mech.Impacts);
+                }
+            }
+        }
+
+        /// <summary>
+        /// [kol-darbe] A drone that lands flat meets the floor with its four arms and its belly in one instant. Only the hardest of
+        /// the five blows was looked at, and which of five equal ones that was hung on a gram of frame: from 6 m one arm broke, or
+        /// none. Each arm goes by what struck it, so all four go past one height and none under it.
+        /// </summary>
+        [Fact]
+        public void AFlatFallBreaksEveryArmPastOneHeightAndNoneUnderIt()
+        {
+            foreach (double frame in new[] { 0, 0.001, 0.002, 0.005 })
+            {
+                foreach (double height in new[] { 0.5, 1.0, 2.5, 4.0, 6.0 })
+                {
+                    var sch = VehicleTemplates.MicroQuadcopter(Lib);
+                    sch.Assembly!.FrameMass += frame;
+                    var (_, sim, mech) = Start(sch);
+                    Run(sim, mech, 0.05);
+                    mech.Body.Position = new Vec3(0, 0, height);
+                    Run(sim, mech, Math.Sqrt(2 * height / 9.81) + 0.1);
+                    int broken = mech.Props.Count(p => p.ArmBroken);
+                    _out.WriteLine($"{mech.TotalMass * 1000:F1} g from {height} m: {broken} arms broken");
+                    Assert.Equal(height < 1.2 ? 0 : 4, broken);
                 }
             }
         }

@@ -202,6 +202,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3 _prevPos;
         private MassProperties? _baseMass;
         private double _armBreakForce = double.PositiveInfinity, _armStiffness = 1e4;
+        private readonly List<PhysicsScene.HeardImpact> _struck = new List<PhysicsScene.HeardImpact>();   // [kol-darbe] every point struck in the step
         // Push-fit hub on a D-shaft: pulls off axially at ~25 N; the plastic gearbox mount breaks radially at ~150 N.
         private double _wheelAxialHold = 25, _wheelRadialStrength = 150;
         private int _contactPointCount = -1;
@@ -269,7 +270,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var part in schematic.Parts)
             {
                 var def = library.Find(part.PartId);
-                if (def != null) mass += AssemblyDocument.PartMass(def, schematic.ResolveParameters(library, part));
+                if (def != null) mass += AssemblyDocument.PartMass(part, library);
             }
 
             var body = World.Body;
@@ -348,7 +349,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var p = schematic.FindPart(m.RefDes);
                     var d = p != null ? library.Find(p.PartId) : null;
-                    if (d != null) motorMass += AssemblyDocument.PartMass(d, schematic.ResolveParameters(library, p!));
+                    if (d != null) motorMass += AssemblyDocument.PartMass(p!, library);
                 }
 
                 double armMass = motorMass / 4 + propMass;
@@ -385,6 +386,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 body.ContactPoints.Add(new Vec3(0, 0, -RideHeight));
+                World.Scene.HearImpacts = true;
 
                 // Arms snap in bending at the motor: F = σ·Z/L with Z = b·t²/6 (6 × 4 mm section);
                 // the arm's own bending stiffness 3EI/L³ sets how hard a tip impact really hits.
@@ -496,7 +498,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var part = schematic.FindPart(m.RefDes);
                 var def = part != null ? library.Find(part.PartId) : null;
                 if (def == null) continue;
-                double mass = m.MassKg ?? AssemblyDocument.PartMass(def, schematic.ResolveParameters(library, part!));
+                double mass = m.MassKg ?? AssemblyDocument.PartMass(part!, library);
                 var mp = MassProperties.Box(mass, new Vec3(0.05, 0.035, 0.012));
                 var at = new Vec3(m.X, m.Y, a.Kind == VehicleKind.Quadcopter && def.Symbol == SymbolKind.Battery ? -0.008 : deck + 0.006);
                 Add(m.RefDes, mp, at);
@@ -510,7 +512,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (string.IsNullOrEmpty(w.Mount.RefDes)) continue;
                 var part = schematic.FindPart(w.Mount.RefDes);
                 var def = part != null ? library.Find(part.PartId) : null;
-                if (def != null) Add(w.Mount.RefDes, MassProperties.Box(AssemblyDocument.PartMass(def, schematic.ResolveParameters(library, part!)), new Vec3(0.065, 0.022, 0.019)),
+                if (def != null) Add(w.Mount.RefDes, MassProperties.Box(AssemblyDocument.PartMass(part!, library), new Vec3(0.065, 0.022, 0.019)),
                     new Vec3(w.Wheel.Mount.X + 0.015, w.Wheel.Mount.Y * 0.75, w.Wheel.Mount.Z + 0.004));
                 placed.Add(w.Mount.RefDes);
             }
@@ -522,7 +524,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var part = schematic.FindPart(p.Mount.RefDes);
                     var def = part != null ? library.Find(part.PartId) : null;
-                    if (def != null) motor = AssemblyDocument.PartMass(def, schematic.ResolveParameters(library, part!));
+                    if (def != null) motor = AssemblyDocument.PartMass(part!, library);
                     placed.Add(p.Mount.RefDes);
                 }
 
@@ -534,7 +536,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var part = schematic.FindPart(s.RefDes);
                 var def = part != null ? library.Find(part.PartId) : null;
                 if (def == null) continue;
-                Add(s.RefDes, MassProperties.Point(AssemblyDocument.PartMass(def, schematic.ResolveParameters(library, part!))), new Vec3(s.X, s.Y, s.Z + deck));
+                Add(s.RefDes, MassProperties.Point(AssemblyDocument.PartMass(part!, library)), new Vec3(s.X, s.Y, s.Z + deck));
                 placed.Add(s.RefDes);
             }
 
@@ -544,7 +546,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (placed.Contains(part.RefDes)) continue;
                 var def = library.Find(part.PartId);
-                if (def != null) loose += AssemblyDocument.PartMass(def, schematic.ResolveParameters(library, part));
+                if (def != null) loose += AssemblyDocument.PartMass(part, library);
             }
 
             if (loose > 0) Add("Diğer parçalar", MassProperties.Point(loose), new Vec3(0, 0, deck));
@@ -1091,6 +1093,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             double weight = Body.Mass * Math.Max(0.1, World.Gravity.Length);
             var body = World.VehicleBody;
+            _struck.Clear();
+            if (_props.Count > 0) World.Scene.TakeHeardImpacts(_struck);
 
             // Physics events of the vehicle's own parts (joint breaks, link impacts).
             foreach (var e in World.Scene.DrainEvents())
@@ -1164,17 +1168,20 @@ namespace RobotTwin.CoreSim.Mechanics
         private void DetectStructuralFailures(SceneBody body, double accel)
         {
             // Quadcopter arms: a tip impact loads the arm through its own bending stiffness,
-            // peak force ≈ v·√(k_arm·m_eff); it snaps when that exceeds σ·Z/L.
-            if (_props.Count > 0 && body.PeakImpactForce > 0)
+            // peak force ≈ v·√(k_arm·m_eff); it snaps when that exceeds σ·Z/L. [kol-darbe] Each arm by what struck it, m_eff what
+            // that blow stopped: a drone that lands flat meets the floor with all four and its belly at once, and only the hardest
+            // of the five was looked at, so whether an arm broke hung on which of five equal blows came out a hair above the rest.
+            foreach (var hit in _struck)
             {
-                var local = Body.Orientation.InverseRotate(body.PeakImpactPoint - Body.Position);
+                if (hit.Body != body && hit.Other != body) continue;
+                var local = Body.Orientation.InverseRotate(hit.Point - Body.Position);
                 foreach (var p in _props)
                 {
                     if (p.ArmBroken) continue;
                     var tip = p.Prop.Mount;
                     double dxy = Math.Sqrt((local.X - tip.X) * (local.X - tip.X) + (local.Y - tip.Y) * (local.Y - tip.Y));
                     if (dxy > Assembly.ArmLength * 0.4) continue;
-                    double peak = body.PeakImpactSpeed * Math.Sqrt(_armStiffness * Math.Max(1e-5, body.PeakImpactMass));
+                    double peak = hit.Speed * Math.Sqrt(_armStiffness * Math.Max(1e-5, hit.Mass));
                     if (peak > _armBreakForce) SnapArm(p, $"kol kırıldı ({peak:F0} N > {_armBreakForce:F0} N)", Invariant($"arm broke ({peak:F0} N > {_armBreakForce:F0} N)"));
                 }
             }

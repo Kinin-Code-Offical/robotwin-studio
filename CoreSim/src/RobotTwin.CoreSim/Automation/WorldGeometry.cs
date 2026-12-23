@@ -318,6 +318,9 @@ namespace RobotTwin.CoreSim.Automation
                 if (id.Contains("esp32")) return Weighing(0.010);
                 if (id.Contains("esp8266") || id.Contains("nodemcu")) return Weighing(0.009);
                 if (id.Contains("pico")) return Weighing(0.003);
+                if (def.Id == "flight-controller") return Weighing(0.003);   // a brushed F3's bare board; it weighed an Uno's 25 g, half a small drone
+                if (id.Contains("bluepill")) return Weighing(0.008);
+                if (id.Contains("nucleo")) return Weighing(0.046);
                 return Weighing(0.025);
             }
             // [cf-parca-boyutu] a part with a known package gets that package's body and mass, not the 30 × 20 × 12 mm stand-in

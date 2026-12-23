@@ -145,6 +145,54 @@ namespace RobotTwin.CoreSim.Tests
         public void AMotorWeighsWhatItsKindWeighs(string part, string preset, double least, double most) =>
             Assert.InRange(Of(Part(part, preset)).MassKg * 1e3, least, most);
 
+        /// <summary>The boards' weights (g): each but an Uno's size weighed an Uno's 25 g, a small drone's flight controller too.</summary>
+        [Theory]
+        [InlineData("flight-controller", 2.5, 4)]
+        [InlineData("arduino-uno", 23, 27)]
+        [InlineData("arduino-nano", 6, 8)]
+        [InlineData("esp32-devkitc", 9, 11)]
+        [InlineData("rpi-pico", 2.8, 3.2)]
+        [InlineData("stm32-bluepill", 6, 9)]
+        [InlineData("stm32-nucleo-f401re", 44, 48)]
+        public void ABoardWeighsWhatItWeighs(string part, double least, double most) => Assert.InRange(Of(Part(part)).MassKg * 1e3, least, most);
+
+        /// <summary>
+        /// [tek-kutle] A vehicle put together from its circuit weighs its parts as a world does. It had a rule of its own: a servo,
+        /// a relay and a resistor weighed nothing there, a lidar 3 g and a pack of four AA cells 192 g.
+        /// </summary>
+        [Fact]
+        public void AVehiclesPartsWeighAsInAWorld()
+        {
+            var sch = new Schematic();
+            double Vehicle(string preset, params (string Key, string Value)[] own)
+            {
+                var part = sch.AddPart(Lib, preset, new GridPoint(0, 0));
+                foreach (var (key, value) in own) part.Parameters[key] = value;
+                return AssemblyDocument.PartMass(part, Lib) * 1e3;
+            }
+
+            foreach (var preset in Lib.Presets)
+            {
+                double vehicle = Vehicle(preset.Id), world = Of(Part(preset.PartId, preset.Id)).MassKg * 1e3;
+                if (vehicle > 0) Assert.Equal(world, vehicle, 9);
+                else Assert.True(Lib.Find(preset.PartId)!.Pins.Count == 0 || Lib.Find(preset.PartId)!.Symbol is SymbolKind.Ground or SymbolKind.PowerRail or SymbolKind.VoltageSource or SymbolKind.CurrentSource or SymbolKind.SignalSource
+                    or SymbolKind.BenchSupply or SymbolKind.Ammeter or SymbolKind.Voltmeter or SymbolKind.Multimeter || preset.PartId is "line-fault" or "loose-contact", preset.Id);
+            }
+
+            Assert.InRange(Vehicle("servo-sg90"), 8.5, 9.5);
+            Assert.InRange(Vehicle("bat-4nimh"), 100, 125);
+            Assert.InRange(Vehicle("bat-2s-lipo", ("capacity", "4.4")), 190, 210);
+            Assert.InRange(new[] { "line-follower", "obstacle-avoider", "quadcopter" }.Select(n => Total(n)).Min(), 25, 60);
+
+            double Total(string name)
+            {
+                var s = name switch { "line-follower" => VehicleTemplates.LineFollower(Lib), "obstacle-avoider" => VehicleTemplates.ObstacleAvoider(Lib), _ => VehicleTemplates.MicroQuadcopter(Lib) };
+                double g = s.Parts.Sum(p => AssemblyDocument.PartMass(p, Lib)) * 1e3;
+                _out.WriteLine(FormattableString.Invariant($"{name}: its parts {g:0.0} g"));
+                return g;
+            }
+        }
+
         /// <summary>
         /// A model's sines end in another last bit on another processor: a corner half way between two places of the grid went to
         /// either, and the same world had another body on Linux. Every corner lies on the grid, and one half way always goes outward.
