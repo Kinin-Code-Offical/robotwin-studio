@@ -119,6 +119,13 @@ namespace RobotTwin.CoreSim.Modeling
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public double Thickness { get; set; }
 
+        /// <summary>
+        /// [islem-yuz] What the feature keeps its place from when the part changes size (Modeling/FeatureStands.cs); null until the part
+        /// first does. It says nothing of the part's shape.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<StandRef>? Stand { get; set; }
+
         [JsonIgnore]
         public Affine Placement
         {
@@ -145,7 +152,8 @@ namespace RobotTwin.CoreSim.Modeling
             Edges = (double[]?)Edges?.Clone(),
             EdgeRule = EdgeRule,
             Width = Width,
-            Segments = Segments
+            Segments = Segments,
+            Stand = Stand?.ConvertAll(r => r.Clone())
         };
     }
 
@@ -179,7 +187,7 @@ namespace RobotTwin.CoreSim.Modeling
                 try
                 {
                     mesh = f.Kind == FeatureKind.Pattern ? MakePattern(mesh, f, features, out note) : ApplyOne(mesh, f, out note);
-                    if (note == null && notes != null) note = Effect(before, mesh, f);
+                    if (note == null && notes != null) note = Effect(before, mesh, f) ?? Enclosed(before, f);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IndexOutOfRangeException)
                 {

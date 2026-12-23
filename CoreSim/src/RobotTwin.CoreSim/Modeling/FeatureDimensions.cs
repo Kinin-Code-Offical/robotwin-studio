@@ -78,8 +78,15 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Sets one of the feature's measures; returns why it cannot be, or null.</summary>
         public static string? SetDimension(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value) => SetDimensionTold(doc, o, f, key, value)?.Turkish;
 
-        /// <summary>[api-dil] As <see cref="SetDimension"/>, the reason in both languages.</summary>
+        /// <summary>[api-dil] As <see cref="SetDimension"/>, the reason in both languages. [islem-yuz] What stands on the feature goes with it.</summary>
         public static Told? SetDimensionTold(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value)
+        {
+            Told? why = null;
+            Following(o, () => why = SetMeasure(doc, o, f, key, value));
+            return why;
+        }
+
+        private static Told? SetMeasure(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value)
         {
             if (!double.IsFinite(value)) return new Told("sayı değil", "not a number");
             var world = doc.WorldMatrix(o);
@@ -192,20 +199,20 @@ namespace RobotTwin.CoreSim.Modeling
         }
 
         /// <summary>
-        /// Changes a part's base and keeps what it stands on (<see cref="ModelObject.Anchor"/>): the part's foot stays where it is and
-        /// its features where they are in the model, so a plate made thicker grows up from its bottom face.
+        /// Changes a part's base and keeps what it stands on (<see cref="ModelObject.Anchor"/>): the part's foot stays where it is, so a
+        /// plate made thicker grows up from its bottom face. [islem-yuz] Its features go with their faces and edges
+        /// (<see cref="Following"/>); one that has none to go with stays where it is in the model.
         /// </summary>
         public static void KeepFoot(ModelObject o, Action change)
         {
             if (o.Anchor != "bottom" || o.Primitive == null)
             {
-                change();
-                o.Invalidate();
+                Following(o, change);
                 return;
             }
 
             double before = PrimitiveSchema.BottomOffset(o.Primitive);
-            change();
+            var placed = Following(o, change);
             double up = PrimitiveSchema.BottomOffset(o.Primitive) - before;
             o.Invalidate();
             if (Math.Abs(up) < 1e-12) return;
@@ -213,6 +220,7 @@ namespace RobotTwin.CoreSim.Modeling
             var down = Affine.Translate(new Vec3(0, 0, -up));
             foreach (var f in o.Features ?? new List<ModelFeature>())
             {
+                if (placed.Contains(f)) continue;
                 if (f.Pattern is { Axis: { Length: >= 3 } axis }) axis[2] -= up;
                 if (f.Kind == FeatureKind.Pattern || f.EdgeRule != null) continue;
                 var moved = Placed(f, down);

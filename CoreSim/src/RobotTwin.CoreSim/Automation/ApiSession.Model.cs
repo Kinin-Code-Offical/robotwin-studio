@@ -191,7 +191,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     var o = FindModelObject(doc, J.ReqStr(op, "id"));
                     if (J.Str(op, "name") is { } n) o.Name = n;
-                    SetShapeLists(o, op);
+                    ModelFeatures.Following(o, () => SetShapeLists(o, op));
                     if (J.Get(op, "params") is JsonObject ps)
                     {
                         if (o.Primitive == null) throw ApiException.BadParam("params", o.Name + " is a mesh: it has no parameters");

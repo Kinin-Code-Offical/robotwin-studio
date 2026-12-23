@@ -101,8 +101,16 @@ namespace RobotTwin.CoreSim.Automation
             if (solved.State == SketchState.Conflicting)
                 throw ApiException.BadParam("constraints", "they contradict each other" + (solved.Culprits.Count > 0 ? "; without any one of these the rest can be met: " + string.Join(", ", solved.Culprits) : "")
                     + " (the sketch is left as it was)");
-            profile.Constrained = sketch;
-            if (!profile.ApplyConstrained()) throw ApiException.BadParam("entities", "no closed outline: every end has to meet another (a shared point, or a coincident)");
+            bool closed = false;
+            void Take()
+            {
+                profile.Constrained = sketch;
+                closed = profile.ApplyConstrained();
+            }
+
+            if (make == null) ModelFeatures.Following(part!, Take);   // [islem-yuz] what stands on it goes with its sides
+            else Take();
+            if (!closed) throw ApiException.BadParam("entities", "no closed outline: every end has to meet another (a shared point, or a coincident)");
 
             if (make != null) (part, feature) = Make(doc, part, make, profile, p);
             else

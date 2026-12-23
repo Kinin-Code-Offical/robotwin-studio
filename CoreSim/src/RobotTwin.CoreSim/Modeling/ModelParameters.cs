@@ -185,9 +185,11 @@ namespace RobotTwin.CoreSim.Modeling
                 return;
             }
 
-            profile.Constrained = trial;
-            profile.ApplyConstrained();
-            o.Invalidate();
+            ModelFeatures.Following(o, () =>
+            {
+                profile.Constrained = trial;
+                profile.ApplyConstrained();
+            });
         }
 
         /// <summary>Whether anything in the model uses a parameter (so a rename or removal can be warned about).</summary>

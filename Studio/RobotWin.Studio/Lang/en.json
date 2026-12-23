@@ -12383,6 +12383,8 @@
   "Statik": "Static",
   "Kenar değişti": "Edge changed",
   "Kenar bulunamadı: önceki bir adım onu değiştirmiş.": "Edge not found: a step before it changed it.",
+  "Delik parçanın içinde kapalı kalıyor: yüzeye açılmıyor.": "The hole is closed inside the part: it does not open at its surface.",
+  "Kesme parçanın içinde kapalı kalıyor: yüzeye açılmıyor.": "The cut is closed inside the part: it does not open at its surface.",
   "İlk robot rehberi": "First robot guide",
   "Örnek kod": "Example code",
   "Klasör aç": "Open folder",
