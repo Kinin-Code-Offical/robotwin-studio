@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Pcb;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.World;
 
@@ -17,8 +18,8 @@ namespace RobotWin.Studio.Automation
     /// </summary>
     public static class PinBake
     {
-        /// <summary>The table as the core reads it (pin-places.txt): one line a part, numbers in micrometres.</summary>
-        public static string Export(PartLibrary library)
+        /// <summary>Every part, preset and world part the tables have a line for, with its model (each key once).</summary>
+        private static IEnumerable<(string Key, WorldObject Object, ObjectModel Model)> Models(PartLibrary library)
         {
             var objects = new List<WorldObject>();
             var world = new WorldDocument();
@@ -34,11 +35,11 @@ namespace RobotWin.Studio.Automation
                     if (o.Kind == WorldObjectKind.Component && o.PartId != null) objects.Add(o);
             }
 
-            var lines = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var o in objects)
             {
                 string key = PinTable.KeyOf(o);
-                if (lines.ContainsKey(key) || library.Find(o.PartId!) == null) continue;
+                if (library.Find(o.PartId!) == null || !seen.Add(key)) continue;
                 ObjectModel m;
                 try
                 {
@@ -49,6 +50,47 @@ namespace RobotWin.Studio.Automation
                     continue;
                 }
 
+                yield return (key, o, m);
+            }
+        }
+
+        /// <summary>
+        /// [govde-zarf] The bodies' table (part-hulls.txt, Sandbox/HullTable): the hull each part's model gives the physics
+        /// (World/ModelHulls), its points in tenths of a millimetre.
+        /// </summary>
+        public static string ExportHulls(PartLibrary library)
+        {
+            var lines = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (key, o, model) in Models(library))
+                if (ReadyParts.Geometry(o) == null && DriveParts.Geometry(o) == null) lines[key] = HullTable.Line(key, ModelHulls.Of(model));
+            return Text("# [govde-zarf] made by the app's model generators (Studio Automation/PinBake, RobotWinStudio --bake-pins); the self-test keeps it current\n", lines);
+        }
+
+        /// <summary>The library's connectors and modules a cable plugs into on a board, on the footprint each comes with, and those of the built-in worlds' boards.</summary>
+        private static IEnumerable<(Footprint Footprint, PartDefinition Part, IReadOnlyDictionary<string, string>? Parameters)> OnBoards(PartLibrary library)
+        {
+            static bool Plugs(PartDefinition def) => def.Symbol is SymbolKind.Connector or SymbolKind.Board;
+            foreach (var def in library.Parts.Where(Plugs))
+                if (def.Footprint is { Length: > 0 } id && FootprintLibrary.Get(id) is { } fp) yield return (fp, def, null);
+            foreach (var name in WorldCatalog.Names)
+            {
+                if (WorldCatalog.Build(name, library) is not { } w) continue;
+                foreach (var design in w.Objects.Where(o => o.Kind == WorldObjectKind.Board).Select(o => w.FindDesign(o.DesignId)?.Package.Schematic))
+                {
+                    if (design == null || PinPlaces.BoardOf(design, library) is not { } board) continue;
+                    foreach (var on in board.Components)
+                        if (design.FindPart(on.RefDes) is { } part && library.Find(part.PartId) is { } def && Plugs(def) && FootprintLibrary.Get(on.FootprintId) is { } fp)
+                            yield return (fp, def, design.ResolveParameters(library, part));
+                }
+            }
+        }
+
+        /// <summary>The table as the core reads it (pin-places.txt): one line a part, numbers in micrometres.</summary>
+        public static string Export(PartLibrary library)
+        {
+            var lines = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (key, _, m) in Models(library))
+            {
                 if (m.Pins.Count == 0) continue;
                 var b = m.CollisionBounds.IsEmpty ? m.Bounds : m.CollisionBounds;
                 if (b.IsEmpty) continue;
@@ -64,9 +106,25 @@ namespace RobotWin.Studio.Automation
                 lines[key] = sb.ToString();
             }
 
+            // [govde-zarf] and a connector's or a module's as it sits on a design's board, by its pads
+            foreach (var (footprint, def, p) in OnBoards(library))
+            {
+                string key = PinTable.BoardKey(footprint.Id, def.Id);
+                if (lines.ContainsKey(key)) continue;
+                var pads = Models3D.ComponentModels.CreateOnBoard(footprint, def, p, string.Empty, "X1").PadAnchors
+                    .Where(a => a.Pad.Length > 0 && a.Pad.IndexOfAny(new[] { '\t', '=', ' ' }) < 0)
+                    .Select(a => a.Pad + "=" + Um(a.Position.X * 1e-3) + " " + Um(a.Position.Y * 1e-3) + " " + Um(a.Position.Z * 1e-3)).ToList();
+                if (pads.Count > 0) lines[key] = key + "\t0 0 0 0 0 0\t" + string.Join("\t", pads);
+            }
+
+            return Text("# [api-fis] made by the app's model generators (Studio Automation/PinBake, RobotWinStudio --bake-pins); the self-test keeps it current\n", lines);
+        }
+
+        private static string Text(string head, SortedDictionary<string, string> lines)
+        {
             // a preset's or a world part's line the same as the one the core falls back to (PinTable.Find) is left out
             string? Payload(string key) => lines.TryGetValue(key, out var l) ? l.Substring(l.IndexOf('\t')) : null;
-            var text = new StringBuilder("# [api-fis] made by the app's model generators (Studio Automation/PinBake, RobotWinStudio --bake-pins); the self-test keeps it current\n");
+            var text = new StringBuilder(head);
             foreach (var (key, line) in lines)
             {
                 var cells = key.Split('|');

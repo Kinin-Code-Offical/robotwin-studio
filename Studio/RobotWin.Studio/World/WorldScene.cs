@@ -931,6 +931,10 @@ namespace RobotWin.Studio.World
             if (ReadyParts.Geometry(o) is { } readyGeometry) return readyGeometry;   // [objs] World/WorldScene.Ready.cs
             if (DriveParts.Geometry(o) is { } driveGeometry) return driveGeometry;   // [drive] Sandbox/DriveParts.cs
             var g = new WorldBodyGeometry { MassKg = MassOf?.Invoke(o) ?? 0.01 };
+            // [govde-zarf] what the core knows of the part and its model does not say: what its package is made of and how large
+            // it is without its leads, and whether its body is a stand-in (its heat is its datasheet's then)
+            var known = o.Kind == WorldObjectKind.Component && World is { } world ? new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, Library).GeometryOf(o) : null;
+            if (known != null) (g.SpecificHeat, g.HeatSize, g.Assumed, g.Weighed) = (known.SpecificHeat, known.HeatSize, known.Assumed, known.Weighed);
             if (_items.TryGetValue(o.Id, out var it) && !it.Model.Bounds.IsEmpty)
             {
                 var b = it.Model.CollisionBounds.IsEmpty ? it.Model.Bounds : it.Model.CollisionBounds;
@@ -965,9 +969,19 @@ namespace RobotWin.Studio.World
                     g.Shape = "hull";
                 }
             }
-            else if ((o.Kind == WorldObjectKind.Component || o.Kind == WorldObjectKind.Board) && it != null && ModelHulls.Of(it.Model) is { } hull)
+            else if (known != null && known.Shape.StartsWith("cylinder", StringComparison.Ordinal))
             {
-                // [hull] the part's own 3D model, not its bounding box: round cans roll, boards keep their outline.
+                g.Shape = known.Shape;   // a coin cell, a coil and a round motor roll on their round, not on a hull's facets
+            }
+            else if (o.Kind == WorldObjectKind.Board && World?.FindDesign(o.DesignId)?.Package.Schematic is { } design
+                     && RobotTwin.CoreSim.Sandbox.PinPlaces.BoardOf(design, Library) is { } board && RobotTwin.CoreSim.Sandbox.BoardBody.Hull(board) is { } outline)
+            {
+                g.Hull = outline;   // [govde-zarf] its outline and what stands on it, as a run without a window has it
+                g.Shape = "hull";
+            }
+            else if (o.Kind == WorldObjectKind.Component && it != null && ModelHulls.Of(it.Model) is { } hull)
+            {
+                // [hull] the part's own 3D model, not its bounding box: round cans roll.
                 g.Hull = hull;
                 g.Shape = "hull";
             }

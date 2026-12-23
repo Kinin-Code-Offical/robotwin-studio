@@ -43,9 +43,11 @@ namespace RobotWin.Studio.Automation
 
             if (Arg("--bake-pins") is { } pinsOut)
             {
-                // [api-fis] the core's table of plug places, from the app's model generators (CoreSim Sandbox/pin-places.txt)
+                // [api-fis] the core's table of plug places, from the app's model generators (CoreSim Sandbox/pin-places.txt);
+                // [govde-zarf] beside it the bodies' (part-hulls.txt)
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 File.WriteAllText(pinsOut, PinBake.Export(PartLibrary.Default));
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(pinsOut))!, "part-hulls.txt"), PinBake.ExportHulls(PartLibrary.Default));
                 app.Shutdown(0);
                 return true;
             }

@@ -1323,6 +1323,9 @@ namespace RobotWin.Studio
                 log.AppendLine($"pin-places      parts={fresh.Count(l => l.Length > 0 && l[0] != '#')} {(stale.Count == 0 ? "OK" : "STALE " + stale.Count)}");
                 foreach (var l in stale.Take(5)) log.AppendLine("    " + (l.Length > 140 ? l.Substring(0, 140) : l));
                 if (stale.Count > 0) failures++;
+                var bodies = RobotTwin.CoreSim.Sandbox.HullTable.Differences(Automation.PinBake.ExportHulls(PartLibrary.Default), RobotTwin.CoreSim.Sandbox.HullTable.Source());
+                log.AppendLine($"part-hulls      {(bodies.Count == 0 ? "OK" : "STALE " + bodies.Count + ": " + string.Join(", ", bodies.Take(5)))}");
+                if (bodies.Count > 0) failures++;
             }
 
             // [dugum-geri-al] both node editors take a deleted node back
