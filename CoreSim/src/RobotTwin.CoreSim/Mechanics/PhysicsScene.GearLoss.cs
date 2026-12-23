@@ -19,11 +19,12 @@ namespace RobotTwin.CoreSim.Mechanics
         internal double GearFriction(SceneJoint joint, double efficiency, double dry)
         {
             double eta = Math.Max(0.05, Math.Min(1, efficiency)), drive = 0, load = 0;
-            // a joint held still (PhysicsScene.HeldJoints.cs) is not solved: what it holds is known from the train it stands in
+            // a joint held still (PhysicsScene.HeldJoints.cs) is not solved: what it holds is known from the train it stands in, or, on the
+            // ground, where that is not known joint by joint, from when it was solved last
             if (joint.Held)
             {
                 drive = joint.DriveTorque;
-                load = joint.HeldLoad + (joint.Grounded ? joint.GroundLoad : 0);
+                load = joint.StandsAsSolved ? joint.HeldGiven : joint.HeldLoad + (joint.Grounded ? joint.GroundLoad : 0);
             }
             else if (_h > 0)
             {

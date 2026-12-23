@@ -39,6 +39,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         internal bool HeldBased;
         internal double HeldOther, HeldHolds, HeldDrive, HeldBodyMass;
+        internal int HeldStops;
+
+        /// <summary>[tutulan-takim] What its drive and its friction gave together (N·m) as last solved, and whether it still gives that: its train stands on the ground as it stood.</summary>
+        internal double HeldGiven;
+        internal bool StandsAsSolved;
         internal Vec3 HeldOtherForce, HeldOtherTorque;
 
         /// <summary>[tutulan-takim] A train's first joint: how long it stands before it is held, whether it was let go by its loads and has not gone since, and for how long it has moved since.</summary>
@@ -208,6 +213,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.HeldLoad = 0;
                     j.HeldPush = PushOf(j);
                     j.HeldDrive = j.DriveTorque;
+                    j.HeldGiven = _h > 0 ? (j.Impulse[RoleDrive] + j.Impulse[RoleFriction]) / _h : 0;
+                    j.StandsAsSolved = false;
                 }
             }
         }
@@ -361,6 +368,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 var first = _hJoint[_hOrder[from]];
+                for (int q = from; q < to; q++) _hJoint[_hOrder[q]].StandsAsSolved = grounded;
                 if (!grounded)
                 {
                     first.HeldBased = false;
@@ -413,11 +421,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool StandsOnGround(int t, SceneJoint first)
         {
             int from = _tStart[t], to = _tStart[t + 1];
-            double holds = 0;
+            double holds = 0;   // what holds it, as far as that is a number,
+            int stops = 0;   // and the sides a stop holds without end
             for (int q = from; q < to; q++)
             {
                 HoldsUpTo(_hJoint[_hOrder[q]], out double up, out double down);
-                holds += up + down;
+                if (double.IsInfinity(up)) stops++; else holds += up;
+                if (double.IsInfinity(down)) stops++; else holds += down;
             }
 
             // a body that other trains have joined or left since is another body: its loads are taken anew
@@ -431,6 +441,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 first.HeldBased = true;
                 first.HeldHolds = holds;
+                first.HeldStops = stops;
                 for (int q = from; q < to; q++)
                 {
                     var j = _hJoint[_hOrder[q]];
@@ -444,18 +455,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 return true;
             }
 
-            if (holds < first.HeldHolds * (1 - 1e-9)) return false;
-            // What holds it, as far as that is a number: the measure of a joint's load that matters. And what a change in
-            // what its body is asked can do: the ground passes it on to the joints standing on it, each of which holds, of a
-            // force at the ground, its own holders over its arm there (a wheel's bearing friction over its radius), all of
-            // them together since they roll together; of a torque, that times how far from the body's centre it stands.
-            double scale = 0, bodyForce = 0, bodyTorque = 0;
+            // What holds it is the measure of a joint's load that matters, and of its own loss too: a gearbox holds by what it
+            // carries, which on four wheels is never the same to the last digit. (Let go for a billionth less of it, a standing
+            // car's wheels, shaft and motor were taken, let go the next step and solved for all but a step of every wait.)
+            if (stops < first.HeldStops || first.HeldHolds - holds > HoldJointChange * 0.5 * first.HeldHolds) return false;
+            // And what a change in what its body is asked can do: the ground passes it on to the joints standing on it, each of
+            // which holds, of a force at the ground, its own holders over its arm there (a wheel's bearing friction over its
+            // radius), all of them together since they roll together; of a torque, that times how far from the body's centre it stands.
+            double bodyForce = 0, bodyTorque = 0;
             for (int q = from; q < to; q++)
             {
                 var j = _hJoint[_hOrder[q]];
                 HoldsUpTo(j, out double up, out double down);
-                if (!double.IsInfinity(up)) scale += up;
-                if (!double.IsInfinity(down)) scale += down;
                 if (!j.Grounded) continue;
                 double own = Math.Min(up, down) / (j.Kind == JointKind.Slider ? 1 : Math.Max(1e-4, j.GroundArm));
                 bodyForce += own;
@@ -467,7 +478,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var j = _hJoint[_hOrder[q]];
                 var g = _groupOf[j.ChildSlot]!;
                 double other = j.HeldLoad + (j.Grounded ? j.GroundLoad : 0);
-                if (Math.Abs(other - j.HeldOther) > HoldJointChange * 0.5 * scale + 1e-12) return false;
+                if (Math.Abs(other - j.HeldOther) > HoldJointChange * 0.5 * holds + 1e-12) return false;
                 double force = j.HeldOtherForce.Length;
                 if ((g.OtherForce - j.HeldOtherForce).Length > bodyForce + HoldBodyChange * force + 1e-9) return false;
                 if ((g.OtherTorque - j.HeldOtherTorque).Length > bodyTorque + HoldBodyChange * (j.HeldOtherTorque.Length + force * g.Reach) + 1e-12) return false;

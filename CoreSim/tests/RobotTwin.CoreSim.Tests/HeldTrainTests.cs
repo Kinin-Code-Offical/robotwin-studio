@@ -314,6 +314,59 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// A gearbox loses by what it carries, and so holds by it: what four wheels leave to a cart's motor is never the same to the last digit (a
+        /// wire sways on the cart with 10 µN, its grease warms), and by a millionth more or less of what holds it the train stands as it stood, taken once and left so.
+        /// Losing what holds it for good, it goes: with 0.1 N on the cart (2 mN·m at the wheels) and the gearbox's dry friction and the motor's hold
+        /// turned down bit by bit, it rolls as the solved cart does; and so when a stop keeps its motor from turning back, which holds without end the other way.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACartWhoseGearboxHoldsByItsLoadStandsHeldUntilItNoLongerHoldsIt(bool stop)
+        {
+            (double Moved, int Gathered, int Steps) Run(bool hold)
+            {
+                var (scene, cart, motor, axles) = Cart(hold);
+                if (stop) motor.Lower = 0;
+                double dry = 3e-3;
+                void Step(double push, double sway)
+                {
+                    motor.Friction = scene.GearFriction(motor, 0.7, dry);
+                    cart.AddForce(new Vec3(push, 0, sway));
+                    scene.Step(1e-3);
+                }
+
+                for (int i = 0; i < 500; i++) Step(0, 0);
+                int before = scene.WeldGroupings, held = 0;
+                for (int i = 0; i < 2000; i++)
+                {
+                    dry = 3e-3 * (1 - 1e-8 * i);
+                    Step(0.02 + 1e-6 * Math.Sin(0.05 * i), 1e-5 * Math.Sin(0.03 * i));
+                    if (motor.Held && axles[0].Held && axles[3].Held) held++;
+                }
+
+                int gathered = scene.WeldGroupings - before;
+                double x0 = cart.Position.X;
+                for (int i = 0; i < 1500; i++)
+                {
+                    motor.MaxTorque = 5e-3 * Math.Max(0, 1 - i / 1000.0);
+                    dry = 3e-3 * Math.Max(0, 1 - i / 1000.0);
+                    Step(0.1, 0);
+                }
+
+                return (cart.Position.X - x0, gathered, held);
+            }
+
+            var it = Run(true);
+            var solved = Run(false);
+            _out.WriteLine($"stop {stop}, standing: held {it.Steps} of 2000 steps, gathered anew {it.Gathered} times; its hold turned down: rolled {it.Moved * 1000:F3} mm, solved {solved.Moved * 1000:F3} mm");
+            Assert.True(it.Steps > 1900, $"held {it.Steps} of 2000 steps");
+            Assert.True(it.Gathered <= 4, $"held once and left so: {it.Gathered}");
+            Assert.True(solved.Moved > 1e-3, $"{solved.Moved} m");
+            Assert.InRange(it.Moved / solved.Moved, 0.99, 1.01);
+        }
+
+        /// <summary>
         /// A wheel without friction inside the play of its belt has nothing to hold it and nothing to turn it: its load is the rounding of its
         /// train's, and the train stands held, whatever the others in it carry; the wheel's own pull lets it go the step it comes.
         /// </summary>
