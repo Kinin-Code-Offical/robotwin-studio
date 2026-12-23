@@ -2037,6 +2037,14 @@ namespace RobotTwin.CoreSim.Automation
             return Raycast(origin, direction, maxDistance, ignoreObject, out hit);
         }
 
+        /// <summary>[isin-kumas] The first cloth along a ray within <paramref name="maxDistance"/>, and its object.</summary>
+        public virtual bool RaycastCloth(Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, out string objectId)
+        {
+            hit = default;
+            objectId = string.Empty;
+            return false;
+        }
+
         /// <summary>
         /// [d19-11] How much older the bodies' state (<see cref="TryGetBody"/>) is than <see cref="Time"/>: a world's physics
         /// runs in whole steps and keeps the rest for the next; 0 where the bodies move with the clock.

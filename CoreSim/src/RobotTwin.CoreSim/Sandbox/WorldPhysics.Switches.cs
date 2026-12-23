@@ -135,6 +135,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var dir = frame.ApplyVector(local.Dir);
             var own = ph.Own;
             bool hit = Scene.Raycast(from, dir, ph.Range, out var h, x => !own.Contains(x) && x.SensorVisible, ground: true);
+            hit = OrCloth(hit, from, dir, ph.Range, ref h);
             string? fault = FaultNow(ph.Object, ph.Fault, ref ph.FaultSaid);
             double clean = fault == "lens_dirty" ? Math.Max(0, Math.Min(100, ph.Fault!.Value.Value)) / 100 : 1;
             bool present;

@@ -1136,7 +1136,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 var from = frame.Apply(new Vec3(x, -cv.Width / 2 - 0.02, cv.Height + 0.025));
                 var to = frame.Apply(new Vec3(x, cv.Width / 2 + 0.02, cv.Height + 0.025));
                 var own = cv.Own;
-                cv.SensorOn = Scene.Raycast(from, to - from, (to - from).Length, out _, b => !own.Contains(b) && !b.IsStatic, ground: false);
+                cv.SensorOn = Scene.Raycast(from, to - from, (to - from).Length, out _, b => !own.Contains(b) && !b.IsStatic, ground: false)
+                    || ClothAlong(from, to - from, (to - from).Length, out _, out _);
                 Drive(cv.SensorPin, cv.SensorOn);
             }
         }
@@ -1153,6 +1154,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var a = frame.Apply(la);
                 var b = frame.Apply(lb);
                 bool cut = Scene.Raycast(a, b - a, (b - a).Length, out var hit, x => !own.Contains(x) && x.SensorVisible, ground: false);
+                cut = OrCloth(cut, a, b - a, (b - a).Length, ref hit);
                 lc.Beams.Add((a, cut ? hit.Point : b, cut));
                 blocked |= cut;
             }

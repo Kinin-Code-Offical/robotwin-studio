@@ -137,6 +137,7 @@ namespace RobotTwin.CoreSim.Ros
         {
             double best = double.PositiveInfinity;
             if (_physics.Scene.Raycast(origin, dir, max, out var hit, filter, true)) best = hit.Distance;
+            if (_physics.ClothAlong(origin, dir, Math.Min(best, max), out var cloth, out _)) best = cloth.Distance;
             if (_room is { Walls: true } room)
             {
                 foreach (var (lo, hi) in WorldSensing.RoomWalls(room))

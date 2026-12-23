@@ -741,6 +741,15 @@ namespace RobotTwin.CoreSim.Automation
                 ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b), true, returnAngle);
         }
 
+        public override bool RaycastCloth(Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, out string objectId)
+        {
+            hit = default;
+            objectId = string.Empty;
+            if (Physics == null || !Physics.Settled().ClothAlong(origin, direction, maxDistance, out hit, out var sheet)) return false;
+            objectId = sheet.Id;
+            return true;
+        }
+
         public override Vec3 Gravity => new Vec3(0, 0, -World.Environment.RunGravity);
 
         public override RunnerFloor? Floor

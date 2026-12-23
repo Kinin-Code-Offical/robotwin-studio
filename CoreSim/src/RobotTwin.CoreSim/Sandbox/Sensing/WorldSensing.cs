@@ -387,6 +387,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 refl = LightBack(hit, through);
             }
 
+            if (_physics != null) Curtain(origin, dir, max, ref best, ref refl);
             return RoomAndFloor(origin, dir, max, best, refl);
         }
 
@@ -414,10 +415,18 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     refl = LightBack(hit, through);
                 }
 
+                Curtain(r.Origin, r.Direction, r.MaxDistance, ref best, ref refl);
                 result[i] = RoomAndFloor(r.Origin, r.Direction, r.MaxDistance, best, refl);
             }
 
             return result;
+        }
+
+        /// <summary>[isin-kumas] A ray's nearer answer from a cloth than <paramref name="best"/>, with the cloth's reflectance.</summary>
+        private void Curtain(Vec3 origin, Vec3 dir, double max, ref double best, ref double refl)
+        {
+            if (_physics!.Settled().ClothAlong(origin, dir, Math.Min(best, max), out var cloth, out _))
+                (best, refl) = (cloth.Distance, MechatronicSystem.Reflectance(cloth.Material ?? string.Empty));
         }
 
         /// <summary>A ray's nearer answer from the room's walls and the floor than <paramref name="best"/> (a body's), with its reflectance.</summary>
@@ -585,12 +594,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private (double Distance, double Reflectance) CastObjects(string ownerId, Vec3 origin, Vec3 dir, double max)
         {
-            if (_physics != null && _physics.Settled().Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
-            {
-                return (hit.Distance, LightBack(hit, through));
-            }
-
-            return (double.PositiveInfinity, 0);
+            double best = double.PositiveInfinity, refl = 0;
+            if (_physics == null) return (best, refl);
+            if (_physics.Settled().Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
+                (best, refl) = (hit.Distance, LightBack(hit, through));
+            Curtain(origin, dir, max, ref best, ref refl);
+            return (best, refl);
         }
 
         /// <summary>

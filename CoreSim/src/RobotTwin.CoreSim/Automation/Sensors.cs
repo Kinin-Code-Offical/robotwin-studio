@@ -655,7 +655,10 @@ namespace RobotTwin.CoreSim.Automation
                     var local = new Vec3(Math.Cos(el) * Math.Cos(a), Math.Cos(el) * Math.Sin(a), Math.Sin(el));
                     double r = double.PositiveInfinity;
                     // [d20-9] light: through glass to what is behind it, a pane square on sends the beam back
-                    if (Runner.RaycastOptical(p, q.Rotate(local), rmax, ignoreOwn ? Spec.Object : null, Optics.ReturnAngle, out var hit, out _))
+                    var beam = q.Rotate(local);
+                    bool met = Runner.RaycastOptical(p, beam, rmax, ignoreOwn ? Spec.Object : null, Optics.ReturnAngle, out var hit, out _);
+                    if (Runner.RaycastCloth(p, beam, met ? hit.Distance : rmax, out var cloth, out _)) (met, hit) = (true, cloth);
+                    if (met)
                     {
                         r = hit.Distance + Noise.Gaussian(sigma);
                         if (r < rmin) r = double.NegativeInfinity;
@@ -700,6 +703,8 @@ namespace RobotTwin.CoreSim.Automation
             bool hit = J.Bool(Spec.Params, "sound", false)
                 ? Runner.Raycast(p, axis, rmax, own, out var h)
                 : Runner.RaycastOptical(p, axis, rmax, own, Optics.ReturnAngle, out h, out _);
+            string? sheet = null;
+            if (Runner.RaycastCloth(p, axis, hit ? h.Distance : rmax, out var cloth, out string of)) (hit, h, sheet) = (true, cloth, of);
             double r = hit ? h.Distance + Noise.Gaussian(Spec.Num("noise", 0)) : double.NaN;
             // [sensor-check] closer than its least the sensor gives no distance (a real one reads nothing or garbage there):
             // not valid, said why; nothing within its most: valid, no distance (sensor_msgs/Range's convention)
@@ -712,7 +717,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["range"] = status == "ok" ? J.N(r) : null,
                 ["range_min"] = J.N(rmin),
                 ["range_max"] = J.N(rmax),
-                ["hit_object"] = status == "ok" ? (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id : null
+                ["hit_object"] = status == "ok" ? sheet ?? (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id : null
             };
         }
     }

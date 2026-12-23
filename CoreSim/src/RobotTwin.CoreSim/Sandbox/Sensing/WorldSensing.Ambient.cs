@@ -480,6 +480,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 };
             }
 
+            if (_physics != null && _physics.Settled().ClothAlong(origin, dir, Math.Min(s.Distance, max), out var cloth, out var sheet))   // [isin-kumas] a curtain keeps the light out
+                s = new Surface { Hit = true, Distance = cloth.Distance, Point = cloth.Point, Normal = cloth.Normal, Reflectance = MechatronicSystem.Reflectance(cloth.Material ?? string.Empty), ObjectId = sheet.Id };
+
             var env = _world.Environment;
             if (env.HasWalls)
             {

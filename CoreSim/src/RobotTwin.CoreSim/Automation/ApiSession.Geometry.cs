@@ -58,7 +58,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (double.IsPositiveInfinity(best)) throw new ApiException(ApiException.Unsupported, "No solids to measure between '" + oa.Name + "' and '" + ob.Name + "'", "unsupported", null);
                 return new JsonObject { ["a"] = oa.Id, ["b"] = ob.Id, ["distance_m"] = J.N(best), ["point_a"] = J.V(pa), ["point_b"] = J.V(pb), ["touching"] = best <= 1e-4 };
             });
-            Add("geometry.raycast", "{from[x,y,z], direction[x,y,z], max_m=10, ignore?} → {hit, object?, name?, point?, normal?, distance_m?} — the first solid (or the floor) a ray meets", p =>
+            Add("geometry.raycast", "{from[x,y,z], direction[x,y,z], max_m=10, ignore?} → {hit, object?, name?, point?, normal?, distance_m?} — the first solid or cloth (or the floor) a ray meets", p =>
             {
                 var w = WorldOnly("geometry.raycast");
                 var from = J.Vec(p, "from", 1e4) ?? throw ApiException.BadParam("from", "required [x, y, z]");
@@ -66,9 +66,17 @@ namespace RobotTwin.CoreSim.Automation
                 if (dir.Length < 1e-12) throw ApiException.BadParam("direction", "must not be nought");
                 double max = J.Num(p, "max_m", 1e-6, 1e4) ?? 10;
                 string? ignore = J.Str(p, "ignore") is { } ig ? ObjectId(ig) : null;
-                if (!w.Raycast(from, dir.Normalized(), max, ignore, out var hit)) return new JsonObject { ["hit"] = false };
+                bool met = w.Raycast(from, dir.Normalized(), max, ignore, out var hit);
+                string? sheet = null;
+                if (w.RaycastCloth(from, dir.Normalized(), met ? hit.Distance : max, out var cloth, out string of) && of != ignore) (met, hit, sheet) = (true, cloth, of);
+                if (!met) return new JsonObject { ["hit"] = false };
                 var r = new JsonObject { ["hit"] = true, ["point"] = J.V(hit.Point), ["normal"] = J.V(hit.Normal), ["distance_m"] = J.N(hit.Distance) };
-                if (hit.Body != null)
+                if (sheet != null)
+                {
+                    r["object"] = sheet;
+                    r["name"] = w.World.Find(sheet)?.Name ?? sheet;
+                }
+                else if (hit.Body != null)
                 {
                     var (_, id, name) = w.LabelOf(hit.Body);
                     r["object"] = id;

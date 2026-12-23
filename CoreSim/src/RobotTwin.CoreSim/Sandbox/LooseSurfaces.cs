@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Sandbox
     internal sealed class LooseSurfaces
     {
         private readonly PhysicsScene _scene;
-        private readonly List<MeshBvh> _trees = new List<MeshBvh>();
+        private readonly List<(MeshBvh Tree, ClothSheet? Sheet)> _trees = new List<(MeshBvh, ClothSheet?)>();
         private readonly List<WaterBody> _waters = new List<WaterBody>();
 
         private LooseSurfaces(PhysicsScene scene)
@@ -21,13 +21,13 @@ namespace RobotTwin.CoreSim.Sandbox
             _scene = scene;
         }
 
-        /// <summary>Those whose ball (middle, radius) <paramref name="near"/> takes; null when there is none.</summary>
-        public static LooseSurfaces? Of(WorldPhysics physics, Func<Vec3, double, bool> near)
+        /// <summary>Those whose ball (middle, radius) <paramref name="near"/> takes; null when there is none. A beam of light meets the cloths only.</summary>
+        public static LooseSurfaces? Of(WorldPhysics physics, Func<Vec3, double, bool> near, bool clothsOnly = false)
         {
             LooseSurfaces? all = null;
-            void Take(MeshModel mesh)
+            void Take(MeshModel mesh, ClothSheet? sheet)
             {
-                if (mesh.Indices.Count > 0) (all ??= new LooseSurfaces(physics.Scene))._trees.Add(new MeshBvh(mesh));
+                if (mesh.Indices.Count > 0) (all ??= new LooseSurfaces(physics.Scene))._trees.Add((new MeshBvh(mesh), sheet));
             }
 
             foreach (var sheet in physics.Cloths)
@@ -38,14 +38,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 var mesh = new MeshModel();
                 mesh.Vertices.AddRange(sheet.Positions);
                 foreach (var (a, b, c) in sheet.Triangles()) mesh.Indices.AddRange(new[] { a, b, c });
-                Take(mesh);
+                Take(mesh, sheet);
             }
 
+            if (clothsOnly) return all;
             foreach (var l in physics.Liquids)
             {
                 if (l.Body.Count == 0) continue;
                 var (lo, hi) = l.Body.Bounds();
-                if (near((lo + hi) * 0.5, (hi - lo).Length / 2 + l.Body.Spacing)) Take(FreeSurface(l.Body));
+                if (near((lo + hi) * 0.5, (hi - lo).Length / 2 + l.Body.Spacing)) Take(FreeSurface(l.Body), null);
             }
 
             foreach (var w in physics.Waters)
@@ -144,15 +145,20 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>The first of them along a ray within <paramref name="max"/>, and its normal toward the ray's start.</summary>
-        public bool Raycast(Vec3 origin, Vec3 direction, double max, out double distance, out Vec3 normal)
+        public bool Raycast(Vec3 origin, Vec3 direction, double max, out double distance, out Vec3 normal) =>
+            Raycast(origin, direction, max, out distance, out normal, out _);
+
+        /// <summary>The same, and the cloth when it is one.</summary>
+        public bool Raycast(Vec3 origin, Vec3 direction, double max, out double distance, out Vec3 normal, out ClothSheet? sheet)
         {
+            sheet = null;
             distance = max;
             normal = default;
             bool found = false;
-            foreach (var tree in _trees)
+            foreach (var (tree, cloth) in _trees)
             {
                 if (!tree.Raycast(origin, direction, distance, out var hit) || hit.Distance >= distance) continue;
-                (distance, normal, found) = (hit.Distance, hit.Normal, true);
+                (distance, normal, sheet, found) = (hit.Distance, hit.Normal, cloth, true);
             }
 
             foreach (var w in _waters)
@@ -169,11 +175,55 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 var at = origin + direction * t;
                 if (t <= 0 || t >= distance || !w.ContainsXY(at.X, at.Y)) continue;
-                (distance, normal, found) = (t, w.NormalAt(at.X, at.Y, _scene.Time), true);
+                (distance, normal, sheet, found) = (t, w.NormalAt(at.X, at.Y, _scene.Time), null, true);
             }
 
             if (found && normal.Dot(direction) > 0) normal = -normal;
             return found;
+        }
+    }
+
+    public sealed partial class WorldPhysics
+    {
+        private readonly object _clothRaysGate = new object();
+        private LooseSurfaces? _clothRays;
+        private double _clothRaysAt = double.NaN;
+
+        /// <summary>
+        /// [isin-kumas] The first cloth along a ray within <paramref name="max"/>: a lidar, a range finder, a light barrier and a
+        /// ray asked for looked through a curtain. The hit names no body; <paramref name="sheet"/> is what it met. The cloths are
+        /// taken as they stood at most 4 ms before.
+        /// </summary>
+        public bool ClothAlong(Vec3 origin, Vec3 direction, double max, out SceneRayHit hit, out ClothSheet sheet)
+        {
+            hit = default;
+            sheet = null!;
+            if (_cloths.Count == 0) return false;
+            LooseSurfaces? rays;
+            lock (_clothRaysGate)
+            {
+                if (!(Math.Abs(Scene.Time - _clothRaysAt) < 4e-3))
+                {
+                    _clothRays = LooseSurfaces.Of(this, (_, _) => true, true);
+                    _clothRaysAt = Scene.Time;
+                }
+
+                rays = _clothRays;
+            }
+
+            var d = direction.Normalized();
+            if (rays == null || !rays.Raycast(origin, d, max, out double t, out var n, out var met) || met == null) return false;
+            sheet = met;
+            hit = new SceneRayHit { Distance = t, Point = origin + d * t, Normal = n, Material = met.Material };
+            return true;
+        }
+
+        /// <summary>A ray cast at the bodies already: a cloth before what it met takes its place.</summary>
+        private bool OrCloth(bool met, Vec3 origin, Vec3 direction, double max, ref SceneRayHit hit)
+        {
+            if (!ClothAlong(origin, direction, met ? hit.Distance : max, out var cloth, out _)) return met;
+            hit = cloth;
+            return true;
         }
     }
 }
