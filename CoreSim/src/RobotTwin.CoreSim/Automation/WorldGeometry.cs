@@ -224,7 +224,9 @@ namespace RobotTwin.CoreSim.Automation
         private static WorldBodyGeometry BodyGeometry(WorldObject o)
         {
             // infill lightens a print only (walls and skins solid, as the part editor weighs it); a metal or wood body is solid
-            double density = o.Material == "KAUÇUK" ? MechatronicSystem.DensityOf("ABS") : MechatronicSystem.EffectiveDensity(o.Material, o.Infill);
+            // [kaucuk-agirlik] a rubber wheel is a tyre on a plastic rim: plastic's density; any other rubber body is rubber (a rubber box weighed as ABS)
+            bool tyre = o.Shape == "wheel" && Analysis.Fem.StructuralMaterial.KeyOf(o.Material) == "KAUÇUK";
+            double density = tyre ? MechatronicSystem.DensityOf("ABS") : MechatronicSystem.EffectiveDensity(o.Material, o.Infill);
             switch (o.Shape)
             {
                 case "wheel":

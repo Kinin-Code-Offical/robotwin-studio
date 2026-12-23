@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -130,6 +130,18 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The edits on a copy of the world; the copy loaded in its place only when every one of them took.</summary>
         private JsonNode Edit(JsonObject? p)
         {
+            try
+            {
+                return EditAll(p);
+            }
+            finally
+            {
+                if (Runner is WorldRunner now) Analysis.Fem.UserMaterials.Use(now.World.Materials);   // [malzeme-api] a try-out or a refused edit leaves the solvers' materials as they were
+            }
+        }
+
+        private JsonNode EditAll(JsonObject? p)
+        {
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "world.edit needs a world (load one first; a vehicle or a circuit is not edited this way)", "unsupported", null);
             if (!(J.Get(p, "ops") is JsonArray ops) || ops.Count == 0) throw ApiException.BadParam("ops", "expected a list of edits");
             if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
@@ -198,11 +210,16 @@ namespace RobotTwin.CoreSim.Automation
         /// [api-malzeme] The material an op names, if it names one: a material the world's models know (its structure's or its
         /// surface's name, in either language), or refused with the likely one.
         /// </summary>
-        internal static string? MaterialOf(JsonObject? op, string param = "material")
+        internal static string? MaterialOf(JsonObject? op, string param = "material", WorldDocument? doc = null)
         {
             if (!(J.Str(op, param) is { } m)) return null;
-            if (Analysis.Fem.StructuralMaterial.IsKnown(m) || Mechanics.Materials.IsKnown(m)) return m;
-            throw ApiException.UnknownMaterial(m, Analysis.Fem.StructuralMaterial.Names.Concat(Mechanics.Materials.Names), param);
+            // [malzeme-api] a world is given its own materials only: another open world's would be PLA once this one is saved and read alone
+            bool known = Analysis.Fem.StructuralMaterial.IsKnown(m) || Mechanics.Materials.IsKnown(m);
+            if (known && doc == null) return m;
+            if (known && doc!.OwnMaterial(m) is { } own) return own.Name;
+            if (known && Analysis.Fem.StructuralMaterial.IsLibrary(m)) return LibraryName(m);   // "steel" is kept as "ÇELİK", the name the app's list and its looks know it by
+            throw ApiException.UnknownMaterial(m, Analysis.Fem.StructuralMaterial.Names.Concat(Mechanics.Materials.Names)
+                .Concat(doc?.Materials?.Select(x => x.Name) ?? Enumerable.Empty<string>()), param);
         }
 
         private JsonNode? EditOne(WorldDocument doc, JsonObject op)
@@ -231,7 +248,7 @@ namespace RobotTwin.CoreSim.Automation
                     double radius = J.Num(op, "radius", 0.01, 1000) ?? 1.0;
                     double least = J.Num(op, "size_min", 0.002, 100) ?? 0.05, most = J.Num(op, "size_max", 0.002, 100) ?? 0.15;
                     if (most < least) throw ApiException.BadParam("size_max", "must be at least size_min");
-                    var made = WorldScatter.Scatter(doc, shape, count, at.X, at.Y, radius, least, most, J.Int(op, "seed", 1), MaterialOf(op) ?? "PLA",
+                    var made = WorldScatter.Scatter(doc, shape, count, at.X, at.Y, radius, least, most, J.Int(op, "seed", 1), MaterialOf(op, doc: doc) ?? "PLA",
                         J.Get(op, "fixed") == null || J.Bool(op, "fixed", true));
                     return J.Strs(made.Select(o => o.Id));
                 }
@@ -242,7 +259,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (!new[] { "box", "plate", "cylinder", "sphere", "wheel", "wing" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | plate | cylinder | sphere | wheel | wing (size: chord, span, thickness)");
                     var size = J.Vec(op, "size", 100) ?? new Vec3(0.1, 0.1, 0.1);
                     if (size.X <= 0 || size.Y <= 0 || size.Z <= 0) throw ApiException.BadParam("size", "every side must be above 0 (m)");
-                    var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
+                    var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), MaterialOf(op, doc: doc) ?? "PLA");
                     Common(doc, o, op);
                     return o.Id;
                 }
@@ -289,7 +306,7 @@ namespace RobotTwin.CoreSim.Automation
                     var parts = ids.Count == 0 ? part.Objects.Where(x => x.Visible && !x.IsReference).ToList() : ids.Select(id => FindModelObject(part, id)).ToList();
                     var mesh = ModelOps.ToMeshModel(part, parts, part.Title);
                     if (mesh.TriangleCount == 0) throw ApiException.BadParam("objects", "the part has no shape to put into the world");
-                    var o = doc.AddModel(mesh, string.IsNullOrWhiteSpace(part.Title) ? "Parça" : part.Title, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
+                    var o = doc.AddModel(mesh, string.IsNullOrWhiteSpace(part.Title) ? "Parça" : part.Title, Pose(op, new WorldPose()), MaterialOf(op, doc: doc) ?? "PLA");
                     Common(doc, o, op);
                     PlaceByOrigin(doc, o, mesh, op);
                     return o.Id;
@@ -585,10 +602,16 @@ namespace RobotTwin.CoreSim.Automation
                 case "friction_pair":
                 {
                     // [surtunme-ayrinti] a pair of materials' own friction and Stribeck curve (Sandbox/WorldPhysics.Friction.cs)
-                    string a = MaterialOf(op, "a") ?? throw ApiException.BadParam("a", "a material");
-                    string b = MaterialOf(op, "b") ?? throw ApiException.BadParam("b", "a material");
-                    bool Same(FrictionPair f) => (string.Equals(f.A, a, StringComparison.OrdinalIgnoreCase) && string.Equals(f.B, b, StringComparison.OrdinalIgnoreCase))
-                                                 || (string.Equals(f.A, b, StringComparison.OrdinalIgnoreCase) && string.Equals(f.B, a, StringComparison.OrdinalIgnoreCase));
+                    string a = MaterialOf(op, "a", doc) ?? throw ApiException.BadParam("a", "a material");
+                    string b = MaterialOf(op, "b", doc) ?? throw ApiException.BadParam("b", "a material");
+                    // [malzeme-api] one pair by its surfaces, whatever it is called: "steel" beside "ÇELİK" was a second pair, and taking one out left the other
+                    string sa = ObjectMaterial.SurfaceOf(a), sb = ObjectMaterial.SurfaceOf(b);
+                    bool Same(FrictionPair f)
+                    {
+                        string fa = ObjectMaterial.SurfaceOf(f.A), fb = ObjectMaterial.SurfaceOf(f.B);
+                        return (fa == sa && fb == sb) || (fa == sb && fb == sa);
+                    }
+
                     doc.FrictionPairs ??= new List<FrictionPair>();
                     doc.FrictionPairs.RemoveAll(Same);
                     if (J.Bool(op, "remove", false))
@@ -609,8 +632,11 @@ namespace RobotTwin.CoreSim.Automation
                     return a + "|" + b;
                 }
 
+                case "material":
+                    return EditMaterial(doc, op);   // [malzeme-api]
+
                 default:
-                    throw ApiException.BadParam("op", "one of add_part | add_body | move | set | remove | connect | disconnect | add_robot | refresh_robot | remove_robot | unlink_robot | refresh_board | revert | scatter | friction_pair");
+                    throw ApiException.BadParam("op", "one of " + string.Join(" | ", EditFields.Keys));
             }
         }
 
@@ -769,6 +795,11 @@ namespace RobotTwin.CoreSim.Automation
             ["revert"] = new[] { "op", "id", "field" },
             ["refresh_board"] = new[] { "op", "board" },
             ["friction_pair"] = new[] { "op", "a", "b", "static", "kinetic", "stribeck_speed", "stribeck_exponent", "viscous", "remove" },
+            ["material"] = new[]   // [malzeme-api]
+            {
+                "op", "name", "base", "rename", "remove", "density", "E_pa", "poisson", "yield_pa", "ultimate_pa", "elongation", "fatigue_pa", "endurance_limit",
+                "conductivity_w_mk", "specific_heat", "expansion_per_k", "emissivity", "stress_strain", "sn", "temperature",
+            },
         };
 
         /// <summary>[api-parametre] This edit's parameters that no body reads (kept, said in the result).</summary>
@@ -859,7 +890,7 @@ namespace RobotTwin.CoreSim.Automation
 
             if (J.Get(op, "fixed") is { }) o.IsStatic = J.Bool(op, "fixed", false);
             if (J.Num(op, "mass_g", 0, 1e9) is { } grams) o.MassKg = grams > 0 ? grams / 1000 : null;
-            if (MaterialOf(op) is { } material && o.Kind == WorldObjectKind.Body) o.Material = material;
+            if (MaterialOf(op, doc: doc) is { } material && o.Kind == WorldObjectKind.Body) o.Material = material;
             if (J.Get(op, "position") is { } || J.Get(op, "rpy_deg") is { }) o.Pose = Pose(op, o.Pose.Clone());
             if (J.Get(op, "params") is { } raw)
             {

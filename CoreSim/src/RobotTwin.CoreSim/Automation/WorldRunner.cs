@@ -1258,7 +1258,7 @@ namespace RobotTwin.CoreSim.Automation
             if (TryParseColor(o.Color, out var c)) return c;
             if (o.Kind == WorldObjectKind.Board) return (0.12, 0.34, 0.19);
             if (o.Kind == WorldObjectKind.Component) return (0.22, 0.24, 0.30);
-            switch ((o.Material ?? string.Empty).ToUpperInvariant())
+            switch (Analysis.Fem.StructuralMaterial.KeyOf(o.Material))   // [malzeme-api] by any of its names ("steel" was drawn as an unknown one)
             {
                 case "KAUÇUK":
                 case "KAUCUK":
@@ -2035,6 +2035,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["preset"] = o.PresetId,
                     ["static"] = o.IsStatic,
                     ["material"] = o.Material,
+                    ["material_en"] = World.OwnMaterial(o.Material) != null ? o.Material : CatalogueEnglish.Of(o.Material),   // [malzeme-api]
                     ["color"] = o.Color,
                     ["failed"] = Failed.Contains(o.Id)
                 };

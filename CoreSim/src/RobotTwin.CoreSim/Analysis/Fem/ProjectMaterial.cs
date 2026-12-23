@@ -75,6 +75,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (Elongation > 0) s.Elongation = Elongation;
             if (FatigueStrength > 0) s.FatigueStrength = FatigueStrength;
             s.EnduranceLimit = EnduranceLimit;
+            if (Density > 0) s.Density = Density;   // [malzeme-yogunluk] a vibration, a warm-up and a blow were its base's in weight, the body its own
             if (Conductivity > 0) s.Conductivity = Conductivity;
             if (SpecificHeat > 0) s.SpecificHeat = SpecificHeat;
             if (Alpha > 0) s.Alpha = Alpha;

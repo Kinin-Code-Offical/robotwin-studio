@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Automation
             "model",   // [hf-baglanti] world.couplings
             "brake", "buttons", "pairing", "power", "release",   // [api-kumanda] gamepad.set
             "command", "key",   // [api-ir] ir.send
+            "own", "E_pa", "conductivity_w_mk", "elongation", "emissivity", "endurance_limit", "expansion_per_k", "fatigue_pa", "poisson", "rename", "sn", "stress_strain", "temperature", "ultimate_pa", "yield_pa",   // [malzeme-api] materials.list, world.edit material
             "arc", "c", "chamfer", "circle", "clearance", "constraints", "construction", "count2", "d", "deflection_mm", "ellipse", "entities", "external", "feature", "fillet", "heights", "major", "make", "minor", "mirror", "pattern", "plane", "polyline", "rect", "replace", "search", "set", "spline", "step2", "through", "values", "x_axis",   // [api-cad] model.sketch, model.feature, model.library, model.import
             "a", "accuracy", "action_latency_ms", "actions", "actuator", "after_s", "air", "align", "all", "alpha",
             "ambient", "ambient_c", "anchor", "angle", "angle_deg", "angle_max", "angle_min", "angular_velocity", "any", "apply",

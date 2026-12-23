@@ -509,6 +509,7 @@ namespace RobotTwin.CoreSim.Automation
             AddUncertaintyMethods();   // [monte-carlo-dunya] experiment.uncertainty (Automation/ApiSession.Uncertainty.cs)
             AddDatasetMethods();   // [sentetik-veri] dataset.generate (Automation/ApiSession.Dataset.cs)
             AddFusionMethods();   // [fuzyon-ekf] fusion.ekf (Automation/ApiSession.Fusion.cs)
+            AddMaterialMethods();   // [malzeme-api] materials.list (Automation/ApiSession.Materials.cs)
             AddCalibrateMethods();   // [ikiz-kalibrasyon] [model-kalibrasyon] analysis.calibrate, material.calibrate (Automation/ApiSession.Calibrate.cs)
             AddOverlayMethods();   // [deney-csv-karsilastirma] analysis.overlay (Automation/ApiSession.Overlay.cs)
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
