@@ -209,7 +209,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             for (int k = 0; k < _jointChainCount; k++)
             {
-                AimJointChain(_jointChains[k], h, true);
+                AimFromStart(_jointChains[k], h);
                 _jointChains[k].Aimed = 0;
                 LeanJointChain(_jointChains[k], h);
             }

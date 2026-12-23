@@ -3345,14 +3345,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 var wRel = stC.W - (p >= 0 ? _state[p].W : Vec3.Zero);
                 if (j.Kind == JointKind.Slider)
                 {
-                    TakeAngle(j);
+                    TakeAngle(j, true);
                     value = j.Angle;
                     var vRel = stC.V + stC.W.Cross(rC) - (p >= 0 ? _state[p].V + _state[p].W.Cross(rP + d) : Vec3.Zero);
                     speed = vRel.Dot(axis);
                 }
                 else
                 {
-                    TakeAngle(j);
+                    TakeAngle(j, true);
                     value = j.Angle;
                     speed = wRel.Dot(axis);
                 }
@@ -3894,8 +3894,12 @@ namespace RobotTwin.CoreSim.Mechanics
             return a < 1e-12 ? r : Quat.FromAxisAngle(dth / a, a).Rotate(r);
         }
 
+        /// <summary>A body's spin as the substep began, before its pushes: a welded part's is its group's.</summary>
+        private Vec3 SpinBegun(int i) => _state[SolverIndex(i)].W0;
+
         /// <summary>The joint's coordinate from where its two bodies are now: along the axis for a slide, about it for the rest, over whole turns.</summary>
-        private void TakeAngle(SceneJoint j)
+        /// <param name="pushed">Read within a substep, once its pushes are in the bodies' velocities.</param>
+        private void TakeAngle(SceneJoint j, bool pushed = false)
         {
             int p = j.ParentSlot, c = j.ChildSlot;
             var qP = p >= 0 ? Bodies[p].Orientation : Quat.Identity;
@@ -3922,7 +3926,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double since = double.IsNaN(j.AngleAt) ? 0 : Time - j.AngleAt;
             if (since > LongestBetweenAngles || since < 0) since = 0;
             j.AngleAt = Time;
-            var spin = Bodies[c].AngularVelocity - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero);
+            // (at the speed it turned with: 6 N·m on a 3 g link behind a stop told of 25 000 rad/s before the joints held it, and the link
+            // was read two whole turns from where it stood)
+            var spin = pushed ? SpinBegun(c) - (p >= 0 ? SpinBegun(p) : Vec3.Zero) : Bodies[c].AngularVelocity - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero);
             double turned = since > 0 ? spin.Dot(Bodies[c].Orientation.Rotate(j.AxisC)) * since : 0;
             delta += 2 * Math.PI * Math.Round((turned - delta) / (2 * Math.PI));
             j.Angle += delta;
