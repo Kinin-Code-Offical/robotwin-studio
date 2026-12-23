@@ -946,7 +946,7 @@ Kılavuz diskteki bir klasörün, örneğin Arduino IDE çiziminin, Kod sayfası
 
 ### B62. Metin kutuları ve seçili satır zor seçiliyor (P2, Doğrulandı + Kodda)
 
-Uygulama kendi yazılarının karşıtlığını denetliyor ve orada sorun yok. Kutu kenarı ve seçili satır gibi yazı olmayan öğeleri denetleyen bir şey yok. WCAG bunlar için en az 3:1 ister (1.4.11).
+Uygulama yazılarının karşıtlığını kendisi denetliyor; olağan yazı renkleri bütün temalarda yeterli. Kutu kenarı ve seçili satır gibi yazı olmayan öğeleri denetleyen bir şey yok. WCAG bunlar için en az 3:1 ister (1.4.11).
 
 | Panele göre karşıtlık | Grafit (varsayılan) | 15 tema | Yüksek karşıtlık |
 | --- | --- | --- | --- |
