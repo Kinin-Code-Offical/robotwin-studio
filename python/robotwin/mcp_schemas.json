@@ -1656,7 +1656,7 @@
   }
  },
  "geometry.raycast": {
-  "help": "{from[x,y,z], direction[x,y,z], max_m=10, ignore?} → {hit, object?, name?, point?, normal?, distance_m?} — the first solid (or the floor) a ray meets",
+  "help": "{from[x,y,z], direction[x,y,z], max_m=10, ignore?} → {hit, object?, name?, point?, normal?, distance_m?} — the first solid or cloth (or the floor) a ray meets",
   "params": {
    "additionalProperties": false,
    "properties": {
