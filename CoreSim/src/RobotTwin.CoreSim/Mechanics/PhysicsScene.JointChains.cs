@@ -843,7 +843,8 @@ namespace RobotTwin.CoreSim.Mechanics
             bool first = ch.Aimed == 0;
             SolveJointChainOnce(ch, useBias, biasRate, impulseScale);
             if (!useBias || first) return;
-            for (int round = 0; round < 24 && ch.Gyrates && ch.AimMoved > SettledSpeed * 0.01; round++) SolveJointChainOnce(ch, true, biasRate, impulseScale);
+            double enough = Math.Max(SettledSpeed, ch.AimMoved) * 0.01;   // (what the pass's own rows leave of the aims is more)
+            for (int round = 0; round < 24 && ch.Gyrates && ch.AimMoved > enough; round++) SolveJointChainOnce(ch, true, biasRate, impulseScale);
             if (ch.TouchCount == 0) return;
             ch.AimTick = _aimSubstep * 4096 + 2048 + ch.Aimed;   // (as the joints leave them)
             AimTouches(ch, _pass.H);   // [iz-amac] Mechanics/PhysicsScene.ChainRows.cs

@@ -59,6 +59,26 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
+        /// [tek-zincir] Whether another pass over a chain that is all of its island would find anything to do: its rows stand and its joints held as they
+        /// pushed, so only what they and its contacts aim at, at the speeds it has now, could ask for more. (Seen from the passes' changes alone it took one
+        /// pass over to know, a fifth of a driving car's solve.)
+        /// </summary>
+        private bool AimsStand(JointChain ch, double h)
+        {
+            if (ch.Stacks.Count > 0) return false;
+            ch.AimTick = _aimSubstep * 4096 + 3072 + ch.Aimed;
+            for (int i = 0; i < ch.Count; i++)
+                if (!ch.Dropped[i] && !(Math.Abs(AimOf(ch, i, h) - ch.Aim[i]) < (ch.Units[i] is var u && u >= 0 && _rows[u].Angular ? SettledSpin : SettledSpeed))) return false;
+            if (ch.TouchCount == 0) return true;
+            Grow(ref ch.TouchAimed, ch.TouchCount);
+            for (int t = 0; t < ch.TouchCount; t++) ch.TouchAimed[t] = ch.TouchAim[2 * t + 1];
+            AimTouches(ch, h);
+            for (int t = 0; t < ch.TouchCount; t++)
+                if (!(Math.Abs(ch.TouchAim[2 * t + 1] - ch.TouchAimed[t]) < SettledSpeed)) return false;
+            return true;
+        }
+
+        /// <summary>
         /// [dayama-iten] The first aim, at the velocities the substep began with: before its pushes as well as before the warm start. With the
         /// pushes in and nothing yet to hold them, 13 N on a 3 g slide told of links turning a radian in the substep; the arcs of that
         /// were still coming down four passes later, and the joints opened by two millimetres in their first quarter of one.

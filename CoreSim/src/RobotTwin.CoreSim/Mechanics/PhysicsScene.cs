@@ -2822,7 +2822,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_answers)
                 for (int c = 0; c < _jointChainCount; c++)
                     if (_jointChains[c].TouchCount > 0 && (k < 0 || _jointChains[c].Island == k))
-                        SolveChainRows(_jointChains[c], true, relax ? 1 : Iterations, useBias, biasRate, massScale, impulseScale, invH, relax);   // [zincir-satir]
+                        SolveChainRows(_jointChains[c], true, relax && !_jointChains[c].Alone ? 1 : Iterations, useBias, biasRate, massScale, impulseScale, invH, relax);   // [zincir-satir]
             for (int t = cf; t < ct; t++)
             {
                 if (_answers && _touchOf[ci == null ? t : ci[t]] >= 0) continue;
@@ -2961,7 +2961,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (c.B >= 0) dw -= _state[c.SB].W;
                     double r1 = c.Pr1 - c.MassR1 * dw.Dot(c.T1);
                     double r2 = c.Pr2 - c.MassR2 * dw.Dot(c.T2);
-                    double max = c.Crr * c.RollR * c.Pn, len = Math.Sqrt(r1 * r1 + r2 * r2);
+                    double max = c.Crr * c.RollR * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn), len = Math.Sqrt(r1 * r1 + r2 * r2);
                     if (len > max)
                     {
                         double f = len > 0 ? max / len : 0;
@@ -3046,9 +3046,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A point the bounce has taken load from (another corner threw it up faster than its own bounce) rubs, rolls and spins by what is left.</summary>
         private void KeepInCone(ref Contact c)
         {
-            double most = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn);
+            double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn, most = c.Mu * load;
             if (c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2 > most * most * (1 + 1e-9)) ConeFriction(ref c);
-            double rolls = c.Crr * c.RollR * c.Pn;
+            double rolls = c.Crr * c.RollR * load;
             if (c.Rolling && c.Pr1 * c.Pr1 + c.Pr2 * c.Pr2 > rolls * rolls * (1 + 1e-9) || c.Ps != 0 && most == 0) RollAndSpin(ref c);
         }
 
@@ -3745,7 +3745,7 @@ namespace RobotTwin.CoreSim.Mechanics
             void SolveChain(JointChain chain)
             {
                 SolveJointChain(chain, useBias, biasRate, impulseScale);
-                SolveChainRows(chain, false, 1, useBias, biasRate, massScale, impulseScale, invH, false);   // [eksen]
+                if (!chain.Alone || chain.TouchCount == 0) SolveChainRows(chain, false, 1, useBias, biasRate, massScale, impulseScale, invH, false);   // [eksen] (alone, they come next anyway)
             }
 
             var (pf, pt, pi) = IslandRange(island, _pointCount, _islPointStart, _islPointIndex);

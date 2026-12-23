@@ -28,12 +28,12 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>The car: a 360 g body on four 6 g wheels of 30 mm, the front ones in 2.5 g knuckles 10.5 mm inboard.</summary>
-        private static Car Build()
+        private static Car Build(string tyre = "", double mass = 0.36)
         {
             const double r = 0.015;
             var car = new Car { Scene = new PhysicsScene { AirDensity = 0 } };
             var scene = car.Scene;
-            var chassis = car.Chassis = SceneBody.Box("chassis", new Vec3(0.16, 0.07, 0.02), 0.36, new Vec3(0, 0, 0.03));
+            var chassis = car.Chassis = SceneBody.Box("chassis", new Vec3(0.16, 0.07, 0.02), mass, new Vec3(0, 0, 0.03));
             scene.AddBody(chassis);
             var shaftBody = SceneBody.Cylinder("shaft", 0.0015, 0.1, 0.004, new Vec3(0, 0, r));
             shaftBody.Orientation = Quat.FromAxisAngle(Vec3.UnitY, Math.PI / 2);   // along x
@@ -50,10 +50,10 @@ namespace RobotTwin.CoreSim.Tests
             car.Horn.MaxTorque = 0.18;
             car.Horn.Lower = -0.7;
             car.Horn.Upper = 0.7;
-            car.Weight = 0.36 + 0.004 + 0.0004;
+            car.Weight = mass + 0.004 + 0.0004;
             foreach (var (name, x, y) in new[] { ("front right", 0.06, -0.045), ("front left", 0.06, 0.045), ("rear right", -0.06, -0.045), ("rear left", -0.06, 0.045) })
             {
-                var wheel = SceneBody.Cylinder(name, r, 0.013, 0.006, new Vec3(x, y, r));
+                var wheel = tyre.Length > 0 ? SceneBody.Cylinder(name, r, 0.013, 0.006, new Vec3(x, y, r), tyre) : SceneBody.Cylinder(name, r, 0.013, 0.006, new Vec3(x, y, r));
                 wheel.Orientation = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);   // its axle along y
                 scene.AddBody(wheel);
                 scene.NoCollide.Add((wheel, chassis));
@@ -130,6 +130,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(most < 3 * car.Weight, $"a wheel carried {most:F2} N of the car's {car.Weight:F2} N");
             Assert.True(lag < 0.1 * Math.PI / 180, $"{lag * 180 / Math.PI:F2}°");
             Assert.InRange(fastest, 1.85, 2.4);
+        }
+
+        /// <summary>
+        /// [tur-karisim] [eksen-yuvarlama] [koni-kesin] How much work a substep is for the car: standing, driving straight and in a bend. In a bend its
+        /// axes went round on the rounding of what the gears hold each other with, its rolling resistances turned by a thousandth of themselves a round
+        /// and its loads and its friction halved what they left each other: every pass took all the rounds it had, and driving cost six times standing.
+        /// </summary>
+        [Theory]
+        [InlineData("", 0.36)]
+        [InlineData("rubber", 0.36)]
+        [InlineData("rubber", 1.0)]
+        [InlineData("", 1.0)]
+        public void DrivingTakesFewRoundsOverTheCarsWheelsAndGears(string tyre, double mass)
+        {
+            var car = Build(tyre, mass);
+            (double Rows, double Axes) Work(int steps, int skip)
+            {
+                for (int i = 0; i < skip; i++) car.Scene.Step(1e-3);
+                var (rows, axes) = car.Scene.ChainRounds;
+                for (int i = 0; i < steps; i++) car.Scene.Step(1e-3);
+                var (rows2, axes2) = car.Scene.ChainRounds;
+                return ((rows2 - rows) / (2.0 * steps), (axes2 - axes) / (2.0 * steps));   // (two substeps a step)
+            }
+
+            var stand = Work(200, 200);
+            car.Shaft.TargetSpeed = 60;   // 0.9 m/s
+            var straight = Work(300, 300);
+            car.Horn.TargetAngle = 0.3;
+            var bend = Work(600, 100);
+            _out.WriteLine($"{tyre} {mass}: rounds a substep over the rows (over the axes in them): standing {stand.Rows:F1} ({stand.Axes:F1}), straight {straight.Rows:F1} ({straight.Axes:F1}), " +
+                           $"in a bend {bend.Rows:F1} ({bend.Axes:F1}); {car.Chassis.Velocity.Length:F2} m/s");
+            // (3.0 to 3.9, and in a bend 11 to 17 and 21 to 46 now; standing 7.3 and straight 6.2 to 6.8 before, the axes in a bend up to 332)
+            Assert.InRange(stand.Rows, 1, 5.5);
+            Assert.InRange(straight.Rows, 1, 5.5);
+            Assert.InRange(bend.Rows, 1, 25);
+            Assert.InRange(bend.Axes, 1, 70);
+            Assert.InRange(car.Chassis.Velocity.Length, 0.6, 1.0);
         }
 
         /// <summary>

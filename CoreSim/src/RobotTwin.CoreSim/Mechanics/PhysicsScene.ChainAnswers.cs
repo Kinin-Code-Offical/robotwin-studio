@@ -50,6 +50,8 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] Answer = Array.Empty<double>(), Whitened = Array.Empty<double>();
             public Vec3[] GivenP = Array.Empty<Vec3>(), GivenL = Array.Empty<Vec3>();   // what its bodies were given since its last turn
             public bool Owes;
+            public double[] TouchAimed = Array.Empty<double>();
+            public bool Alone, Stands;   // [tek-zincir] it is all of its island; its rows stood when last solved
             public readonly int[] Yielding = new int[MostAxes];   // the axes (by place) that give or hold as a push comes
             public int YieldCount, YieldFound, RowAxes;   // (those worked into its answer; with those that they hold already; its axes that are no gears)
             public readonly double[] YieldOwn = new double[MostAxes];   // and how, when its answer was worked out
@@ -356,7 +358,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// pass after a pass by more: a car of 4 g gears and wheels threw itself off the floor in two milliseconds. What begins to give
         /// waits for the next substep: counted as going on freely, it only takes a pass more.
         /// </summary>
-        private void Unyield(JointChain ch)
+        private bool Unyield(JointChain ch)
         {
             int count = 0;
             bool all = true;
@@ -364,13 +366,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Gives(ch, ch.Yielding[i], false) >= ch.YieldOwn[i]) (ch.Yielding[count], ch.YieldOwn[count++]) = (ch.Yielding[i], ch.YieldOwn[i]);
                 else all &= i >= ch.YieldCount;
             ch.YieldFound = count;
-            if (all) return;
+            if (all) return false;
             int m = 6 * ch.BodyCount;
             Array.Copy(ch.Rigid, ch.Answer, m * m);
             Yields(ch, count, false);
             Array.Clear(ch.TouchMass, 0, RowsOfContact * ch.TouchCount);
             ch.LoadsKnown = ch.GripsKnown = false;
             for (int i = 0; i < ch.BesideCount; i++) MassesThrough(ch.Beside[i]);
+            return true;
         }
 
         /// <summary>How a row goes against a push while it pushes with <paramref name="imp"/>: 0 not at all (at its bound), infinite when it holds.</summary>

@@ -98,8 +98,8 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
-        /// [phys] A tyre's tread on the ground: its points (edges and middle) hold it up and resist its rolling, and one
-        /// more contact at the patch's centre carries the friction with their whole load. Two or three rigid points cannot
+        /// [phys] A tyre's tread on the ground: its points (edges and middle) hold it up, and one
+        /// more contact at the patch's centre carries the friction and resists the rolling with their whole load. Two or three rigid points cannot
         /// share friction: one took the whole load and stuck while the others slid, so a turning wheel rolled about its
         /// edge, not its middle. The patch's centre weighs each point by how far it is pressed in, within
         /// <see cref="TreadDeflection"/> of the lowest (the middle for a level wheel, the lower edge for a cambered one).
@@ -133,10 +133,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 nw.Contacts[i].Mu = 0;
                 nw.Contacts[i].Pt1 = nw.Contacts[i].Pt2 = nw.Contacts[i].Ps = 0;
                 nw.Contacts[i].SpinR = 0;
+                // [sirt-yuvarlanma] and so is what resists its rolling: they all roll as it does, so each one's share points the same way as the others'
+                // and one couple with the whole load is all of them together. A car's four wheels had sixteen of them to work out, and four do
+                nw.Contacts[i].Rolling = false;
+                nw.Contacts[i].Pr1 = nw.Contacts[i].Pr2 = 0;
             }
 
             int count = nw.Count - first;
-            // Rolling resistance on every contact: each takes its share of the load, together the whole.
             AddContact(a, b, centre, normal, sep, featureBase + 15, t.Props, radius, h);
             ref var c = ref nw.Contacts[nw.Count - 1];
             c.TreadFirst = first;
