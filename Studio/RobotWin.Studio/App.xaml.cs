@@ -356,7 +356,7 @@ namespace RobotWin.Studio
                 string coverReport = Arg("--covers-report") ?? Path.Combine(coversFolder, "kapaklar.txt");
                 window.Dispatcher.BeginInvoke(new Action(async () =>
                 {
-                    int missing = await Shell.TemplateCovers.MakeAll(coversFolder, coverReport);
+                    int missing = await Shell.TemplateCovers.MakeAll(coversFolder, coverReport, Arg("--covers-site"));
                     window.ForceClose();
                     Shutdown(missing);
                 }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -1353,6 +1353,13 @@ namespace RobotWin.Studio
                 bool blocks = new Pages.FbdWindow(fbd, _ => { }, null, "selftest").UndoHolds();
                 log.AppendLine($"node-undo       measure graph {(measure ? "OK" : "FAIL")}, function blocks {(blocks ? "OK" : "FAIL")}");
                 if (!measure || !blocks) failures++;
+            }
+
+            // [b54-devre-kapaklari] a circuit's cover is its drawing, a robot's is in 3D
+            {
+                string wrong = Shell.TemplateCovers.Check();
+                log.AppendLine("covers          " + (wrong.Length == 0 ? "OK" : "FAIL " + wrong));
+                if (wrong.Length > 0) failures++;
             }
 
             // [b53-bos-panel] panels on a side: one with little in it is as tall as that, a dragged height stays

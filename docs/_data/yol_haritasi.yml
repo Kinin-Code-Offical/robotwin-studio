@@ -7510,7 +7510,9 @@ asamalar:
     ayrinti: 'Başlangıç sayfasındaki 18 devre şablonunun 16''sının kapağında yalnız dağınık parçalar ve kablolar var, hangi devre olduğu anlaşılmıyor. Kapak devrenin şeması olur; araçlar ve dünyalar 3B kalır.'
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: '--selftest covers: gövdesi olmayan 16 devrenin kapağı şemasının çizimi, iki aracınki 3B; koyu ve açık temada görüntüyle denetlendi, tema değişince yeniden çiziliyor'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b55-tek-ad
     baslik: 'Aynı şeyin tek adı ve tek biçimi olsun'

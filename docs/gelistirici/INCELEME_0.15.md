@@ -102,7 +102,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda |
 | B52 | Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor | P2 | Doğrulandı; **düzeltildi** |
 | B53 | Boş panel dolu panel kadar yer kaplıyor | P2 | Görüntüde + Kodda; **düzeltildi** |
-| B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda |
+| B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda; **düzeltildi** |
 | B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
 | B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
 | B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P1 | Doğrulandı + Kodda; **düzeltildi** |
@@ -838,6 +838,8 @@ Yeni kullanıcı ilk bunları görüyor. Devrenin kendisini çizen kod zaten var
 
 Öneri: gövdesi olmayan devre şablonunun kapağı **şemasının çizimi** olsun, temanın renkleriyle. Araçlar ve dünyalar 3B kalsın. Site galerisi de aynı kapakları kullanır.
 
+**Düzeltildi (23 Aralık):** gövdesi olmayan 16 devrenin kapağı artık şemasının çizimi (`TemplateCovers.Sheet`), temanın renkleriyle; Yeni proje penceresi ve site galerisi de aynısını kullanıyor. Yukarıdaki üç görsel yeni kapaklardır. Denetim: `--selftest` `covers`.
+
 **Bitti ölçütü:** başlığı kapatılan kapağa bakan biri devrenin türünü söyleyebiliyor.
 
 ### B55. Aynı şeyin birkaç adı ve birkaç biçimi var (P3, Görüntüde + Kodda)
@@ -1096,7 +1098,7 @@ Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) ekle
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60) ve hata iletileri (B64). Kalan:
 
 1. B44: çok temaslı yük çeken araç.
-2. Arayüz: B54, B50.
+2. Arayüz: B50.
 3. B48 ve B49.
 4. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
 5. B51, B55, B56 ve B18'den kalan görüntüler.

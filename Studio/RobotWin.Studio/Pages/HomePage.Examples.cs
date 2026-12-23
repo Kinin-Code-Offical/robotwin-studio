@@ -20,8 +20,6 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class HomePage
     {
-        private static readonly Dictionary<string, BitmapSource?> Pictures = new Dictionary<string, BitmapSource?>(StringComparer.Ordinal);
-
         /// <summary>What an example uses and needs, from its own circuit.</summary>
         private sealed record ExampleFacts(Schematic Circuit, List<string> Areas, List<(string Name, int Count)> Parts, string Tools);
 
@@ -123,40 +121,8 @@ namespace RobotWin.Studio.Pages
         /// <summary>The level and the areas, under a card's title.</summary>
         private static string MetaText(string level, IEnumerable<string> areas) => LevelText(level) + " · " + string.Join(", ", areas.Select(Lang.T));
 
-        /// <summary>The circuit drawn as its file's picture is (the whole sheet, no grid), to fit a box of the given size.</summary>
-        private static BitmapSource? Picture(ExampleProject ex, Schematic sch, double boxWidth = 260, double boxHeight = 150)
-        {
-            string key = ex.Id + "@" + boxWidth + "x" + boxHeight;
-            if (Pictures.TryGetValue(key, out var cached)) return cached;
-            BitmapSource? bmp = null;
-            try
-            {
-                var canvas = new Editor.SchematicCanvas { Document = sch };
-                canvas.RenderSheet(out var full, 20, clearBackground: true);
-                if (full.Width >= 1 && full.Height >= 1)
-                {
-                    double ppu = 20 * Math.Min(1, Math.Min(boxWidth / full.Width, boxHeight / full.Height));
-                    var drawing = canvas.RenderSheet(out var size, ppu, clearBackground: true);
-                    var dv = new DrawingVisual();
-                    using (var dc = dv.RenderOpen()) dc.DrawDrawing(drawing);
-                    // twice the pixels: sharp at large display scales, the same size on screen
-                    var rtb = new RenderTargetBitmap(Math.Max(1, (int)Math.Ceiling(size.Width * 2)), Math.Max(1, (int)Math.Ceiling(size.Height * 2)), 192, 192, PixelFormats.Pbgra32);
-                    rtb.Render(dv);
-                    rtb.Freeze();
-                    bmp = rtb;
-                }
-            }
-            catch (Exception e) when (e is InvalidOperationException || e is ArgumentException || e is KeyNotFoundException)
-            {
-                bmp = null;   // the card keeps its icon
-            }
-
-            Pictures[key] = bmp;
-            return bmp;
-        }
-
         /// <summary>
-        /// [kapak] A template card's top: its cover (what the template makes, in 3D) and the icon while the cover is drawn.
+        /// [kapak] A template card's top: its cover (a circuit's drawing, a robot or a world in 3D) and the icon while the cover is drawn.
         /// No kind chip: a project is a project, whatever it starts with.
         /// </summary>
         private (Grid Area, Image Image, Theme.Icon Icon) CoverArea(string iconKey)
@@ -235,10 +201,8 @@ namespace RobotWin.Studio.Pages
             {
                 var facts = FactsOf(ex);
                 meta.Text = MetaText(ex.Level, facts.Areas);
-                // [kapak] the board or the robot in 3D; its circuit's drawing when the GPU cannot draw it
-                var cover = TemplateCovers.OfExample(ex);
-                image.Stretch = cover != null ? Stretch.UniformToFill : Stretch.Uniform;
-                image.Source = cover ?? Picture(ex, facts.Circuit, 240, 120);
+                image.Source = TemplateCovers.OfExample(ex, facts.Circuit);   // [b54-devre-kapaklari] its drawing; a robot in 3D
+                Themes.Changed += () => Dispatcher.BeginInvoke(new Action(() => image.Source = TemplateCovers.OfExample(ex, facts.Circuit)), DispatcherPriority.Background);
                 icon.Visibility = image.Source != null ? Visibility.Collapsed : Visibility.Visible;
             }), DispatcherPriority.Background);
             return card;
@@ -268,7 +232,7 @@ namespace RobotWin.Studio.Pages
             var body = new StackPanel();
             body.Children.Add(new TextBlock { Text = ex.Title, Style = (Style)FindResource("Text.Title"), TextWrapping = TextWrapping.Wrap });
             body.Children.Add(new TextBlock { Text = MetaText(ex.Level, facts.Areas), Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 2, 0, 10) });
-            if (Picture(ex, facts.Circuit, 496, 156) is { } pic)
+            if (TemplateCovers.Sheet(ex.Id, facts.Circuit, 496, 156) is { } pic)
             {
                 var frame = new Border { Height = 180, Margin = new Thickness(0, 0, 0, 12), CornerRadius = new CornerRadius(6) };
                 frame.SetResourceReference(Border.BackgroundProperty, "B.Canvas");
