@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Industrial
     /// shows its value while it runs, as the ladder's rungs show their power). Links are typed: a TIME does not go into a
     /// BOOL; a variable's pin takes its declared type.
     /// </summary>
-    public sealed class FbdProgram
+    public sealed partial class FbdProgram
     {
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions
         {

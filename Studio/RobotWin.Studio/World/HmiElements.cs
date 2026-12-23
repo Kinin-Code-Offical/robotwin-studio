@@ -61,7 +61,7 @@ namespace RobotWin.Studio.World
             var dock = new DockPanel { LastChildFill = true };
             if (w.Kind != HmiWidget.Text)
             {
-                var head = new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 4) };
+                var head = Own(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 4) });
                 DockPanel.SetDock(head, Dock.Top);
                 dock.Children.Add(head);
             }
@@ -79,7 +79,7 @@ namespace RobotWin.Studio.World
 
                 case HmiWidget.Button:
                 {
-                    var button = new Button { Content = w.Label.Length > 0 ? w.Label : Lang.T("Bas"), Padding = new Thickness(10, 6, 10, 6) };
+                    var button = Own(new Button { Content = w.Label.Length > 0 ? w.Label : Lang.T("Bas"), Padding = new Thickness(10, 6, 10, 6) });
                     button.PreviewMouseLeftButtonDown += (_, _) => Write(w.Variable, 1);
                     button.PreviewMouseLeftButtonUp += (_, _) => Write(w.Variable, 0);
                     button.MouseLeave += (_, e) =>
@@ -175,7 +175,7 @@ namespace RobotWin.Studio.World
                 case HmiWidget.Navigate:
                 {
                     // [hmi-screens] a button to another screen: its label, or the screen's name
-                    var go = new Button { Content = w.Label.Length > 0 ? w.Label : w.Target.Length > 0 ? "→ " + Lang.T(w.Target) : Lang.T("Ekran yok"), Padding = new Thickness(10, 6, 10, 6) };
+                    var go = Own(new Button { Content = w.Label.Length > 0 ? w.Label : w.Target.Length > 0 ? "→ " + ScreenName(w.Target) : Lang.T("Ekran yok"), Padding = new Thickness(10, 6, 10, 6) });
                     go.Click += (_, _) =>
                     {
                         if (ctx.Live && w.Target.Length > 0) ctx.ShowScreen(w.Target);
@@ -188,7 +188,7 @@ namespace RobotWin.Studio.World
                     body = AlarmList(ctx, refresh);
                     break;
                 default:
-                    body = new TextBlock { Text = title, FontSize = TypeScale.Title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+                    body = Own(new TextBlock { Text = title, FontSize = TypeScale.Title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
                     break;
             }
 
@@ -290,17 +290,27 @@ namespace RobotWin.Studio.World
                     var time = new TextBlock { Text = ev.Raised.ToString("0.0", CultureInfo.CurrentCulture) + " s", FontSize = TypeScale.Caption, Foreground = Res("B.TextSecondary"), Margin = new Thickness(6, 0, 0, 0) };
                     DockPanel.SetDock(time, Dock.Right);
                     row.Children.Add(time);
-                    row.Children.Add(new TextBlock
+                    row.Children.Add(Own(new TextBlock
                     {
-                        Text = Lang.T(ev.Alarm.Describe()), TextTrimming = TextTrimming.CharacterEllipsis,
+                        Text = ev.Alarm.Describe(), TextTrimming = TextTrimming.CharacterEllipsis,
                         FontWeight = ev.Acked ? FontWeights.Normal : FontWeights.SemiBold,
                         Foreground = ev.Active ? Res("B.Text") : Res("B.TextSecondary"),
-                    });
+                    }));
                     list.Children.Add(row);
                 }
             });
             return dock;
         }
+
+        /// <summary>[lang] A panel's own words (labels, variables, screens, alarms) stay as they were written: "Lamba" stood as "Lamp" in the English interface.</summary>
+        internal static T Own<T>(T e) where T : DependencyObject
+        {
+            Lang.SetKeep(e, true);
+            return e;
+        }
+
+        /// <summary>A screen's name as it was given; the main screen's, when nobody named it, in the language in use.</summary>
+        internal static string ScreenName(string name) => name == HmiPanelSettings.MainScreen ? Lang.T(name) : name;
 
         /// <summary>The palette's name of a kind.</summary>
         public static string KindName(string kind) => kind switch
@@ -415,7 +425,7 @@ namespace RobotWin.Studio.World
         /// <summary>[plc-workspace] The range follows what is shown (the watch chart) instead of <see cref="Min"/> … <see cref="Max"/>.</summary>
         public bool AutoRange { get; set; }
 
-        private static readonly string[] SeriesBrushes = { "B.Accent", "B.Success", "B.Warning", "B.Info" };
+        private static readonly string[] SeriesBrushes = { "B.AccentText", "B.Success", "B.Warning", "B.Info" };
 
         public void Add(double t, double[] values)
         {

@@ -334,6 +334,12 @@ namespace RobotWin.Studio.Pages
                 var fw = OpenFbd(fbdPlc);
                 fw.Show();
                 fw.ShowForSnapshot(_snapshotModes.Contains("net2") ? 1 : 0);
+                if (_snapshotModes.Contains("menu"))
+                {
+                    fw.Canvas.Commands.SelectAll!();
+                    Shell.MenuPicture.Over(fw, fw.Canvas.Commands, new Point(620, 260));
+                }
+
                 App.SnapshotTarget = fw.Content as FrameworkElement;
                 return;
             }
@@ -346,7 +352,19 @@ namespace RobotWin.Studio.Pages
                     () => PlcBand(ladderPlc.Id), () => _session.Physics?.RestartPlc(ladderPlc.Id)) { Owner = Window.GetWindow(this) };
                 lw.Show();
                 lw.UpdateLayout();
+                if (_snapshotModes.Contains("menu"))
+                {
+                    lw.Editor.PickForCheck((0, 0, 0), null);
+                    Shell.MenuPicture.Over(lw, lw.Editor.Commands, new Point(160, 260));
+                }
+
                 App.SnapshotTarget = lw.Content as FrameworkElement;
+                return;
+            }
+
+            if (_snapshotModes.Contains("hmi-designer"))   // before the PLC's workspace: "…:plc:hmi-designer" asks for the panel of that PLC
+            {
+                OpenHmiDesignerForSnapshot();
                 return;
             }
 
@@ -361,11 +379,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (_snapshotModes.Contains("hmi-designer"))
-            {
-                OpenHmiDesignerForSnapshot();
-            }
-            else if (_snapshotModes.Contains("hmi") && _dockHmi != null)
+            if (_snapshotModes.Contains("hmi") && _dockHmi != null)
             {
                 _hmiScreenShot = _snapshotModes.Contains("screen");   // the panel alone, live, at its own size (the docs' picture)
                 RevealDock("hmi", _dockHmi);
@@ -381,6 +395,12 @@ namespace RobotWin.Studio.Pages
             if (_hmiDesigner == null) return;
             _hmiDesigner.SelectFirstForSnapshot();
             _hmiDesigner.UpdateLayout();
+            if (_snapshotModes.Contains("menu"))
+            {
+                _hmiDesigner.SelectSeveralForSnapshot(3);
+                Shell.MenuPicture.Over(_hmiDesigner, _hmiDesigner.Commands, new Point(560, 300));
+            }
+
             App.SnapshotTarget = VisualTreeHelper.GetChildrenCount(_hmiDesigner) > 0 ? VisualTreeHelper.GetChild(_hmiDesigner, 0) as FrameworkElement : _hmiDesigner.Content as FrameworkElement;
         }
     }

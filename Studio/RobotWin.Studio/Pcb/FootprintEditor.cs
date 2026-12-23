@@ -28,7 +28,8 @@ namespace RobotWin.Studio.Pcb
     /// <summary>
     /// Footprint drawing surface: pads (SMD/THT, rect/round/oval/round-rect, drills and
     /// numbers), silkscreen lines and circles, fab lines, texts and the courtyard, edited
-    /// with the mouse on a snap grid. Footprint coordinates are millimetres, Y down.
+    /// with the mouse on a snap grid. Footprint coordinates are millimetres, Y down. [b50-kucuk-duzenleyiciler] Several are
+    /// picked with Ctrl or a frame; the right-click menu and the common keys are <see cref="EditCommands"/>.
     /// </summary>
     public sealed class FootprintEditCanvas : FrameworkElement
     {
@@ -54,6 +55,74 @@ namespace RobotWin.Studio.Pcb
             Focusable = true;
             FocusVisualStyle = null;
             ClipToBounds = true;
+            Commands = new EditCommands
+            {
+                Any = () => _picked.Count > 0,
+                Copy = () => EditClipboard.Put(ClipFormat, System.Text.Json.JsonSerializer.Serialize(RobotTwin.CoreSim.Formats.CustomFootprint.From(PickedPart()))),
+                Paste = Paste,
+                CanPaste = () => EditClipboard.Has(ClipFormat),
+                Duplicate = () =>
+                {
+                    var part = PickedPart();
+                    var (x, y) = part.Corner();
+                    double step = Math.Max(Grid, 1);
+                    Put(part, x + step, y + step);
+                },
+                Delete = DeleteSelected,
+                SelectAll = () => Pick(Everything()),
+                Own = m => m.Items.Add(EditCommands.Item("Sığdır", Fit, "F"))
+            };
+        }
+
+        private const string ClipFormat = "RobotWin.Footprint";
+        private readonly List<object> _picked = new List<object>();
+        private (double X, double Y) _pasteAt;
+        private Point? _frame, _menuAt;   // a frame being drawn from here; the right button went down here and has not moved
+        private List<object> _framed = new List<object>();
+        private bool _moved, _toggled;
+
+        internal EditCommands Commands { get; }
+
+        /// <summary>Every item picked (as <see cref="Selected"/>, the last of them).</summary>
+        public IReadOnlyList<object> Picked => _picked;
+
+        private IEnumerable<object> Everything() =>
+            Footprint.Pads.Cast<object>().Concat(Footprint.Texts)
+                .Concat(Footprint.Silkscreen.Select((_, i) => (object)("silk", i)))
+                .Concat(Footprint.SilkCircles.Select((_, i) => (object)("silkc", i)))
+                .Concat(Footprint.FabLines.Select((_, i) => (object)("fab", i)));
+
+        /// <summary>What is picked as a footprint of its own.</summary>
+        private Footprint PickedPart()
+        {
+            var part = new Footprint { Id = Footprint.Id };
+            part.Pads.AddRange(Footprint.Pads.Where(_picked.Contains).Select(p => p.Clone()));
+            part.Texts.AddRange(Footprint.Texts.Where(_picked.Contains));
+            part.Silkscreen.AddRange(Footprint.Silkscreen.Where((_, i) => IsSel("silk", i)));
+            part.SilkCircles.AddRange(Footprint.SilkCircles.Where((_, i) => IsSel("silkc", i)));
+            part.FabLines.AddRange(Footprint.FabLines.Where((_, i) => IsSel("fab", i)));
+            return part;
+        }
+
+        private void Paste()
+        {
+            if (EditClipboard.Get(ClipFormat) is not { } text) return;
+            try
+            {
+                if (System.Text.Json.JsonSerializer.Deserialize<RobotTwin.CoreSim.Formats.CustomFootprint>(text) is { } part) Put(part.ToFootprint(), Snap(_pasteAt.X), Snap(_pasteAt.Y));
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        }
+
+        /// <summary>Puts a part in and picks it.</summary>
+        private void Put(Footprint part, double x, double y)
+        {
+            var before = new HashSet<object>(Everything());
+            Footprint.Insert(part, x, y);
+            Pick(Everything().Where(i => !before.Contains(i)));
+            Change();
         }
 
         public Footprint Footprint { get; }
@@ -78,9 +147,15 @@ namespace RobotWin.Studio.Pcb
             InvalidateVisual();
         }
 
-        public void Select(object? item)
+        public void Select(object? item) => Pick(item == null ? Array.Empty<object>() : new[] { item });
+
+        /// <summary>Picks these and no other.</summary>
+        public void Pick(IEnumerable<object> items)
         {
-            Selected = item;
+            var list = items.ToList();
+            _picked.Clear();
+            _picked.AddRange(list);
+            Selected = list.Count > 0 ? list[list.Count - 1] : null;
             SelectionChanged?.Invoke(this, EventArgs.Empty);
             InvalidateVisual();
         }
@@ -170,14 +245,16 @@ namespace RobotWin.Studio.Pcb
                 }
 
                 if (pad.IsThroughHole) dc.DrawEllipse(SymbolRenderer.Brush(Back), null, c, pad.Drill / 2 * _scale, pad.Drill / 2 * _scale);
-                double size = Math.Min(14, Math.Min(w, h) * 0.45);
+                // the number: dark on the pad's metal, light in a drilled pad's hole
+                bool drilled = pad.IsThroughHole;
+                double size = drilled ? Math.Min(14, pad.Drill * _scale * 0.6) : Math.Min(14, Math.Min(w, h) * 0.45);
                 if (size >= 6 && !pad.NonPlated)
                 {
-                    var ft = new FormattedText(pad.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typefaces.UiSemi, size, SymbolRenderer.Brush(Color.FromRgb(0x10, 0x10, 0x12)), dip);
+                    var ft = new FormattedText(pad.Name, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typefaces.UiSemi, size, SymbolRenderer.Brush(drilled ? SilkColor : Color.FromRgb(0x10, 0x10, 0x12)), dip);
                     dc.DrawText(ft, new Point(c.X - ft.Width / 2, c.Y - ft.Height / 2));
                 }
 
-                if (ReferenceEquals(pad, Selected)) dc.DrawRectangle(null, P(Accent, 2), new Rect(c.X - w / 2 - 3, c.Y - h / 2 - 3, w + 6, h + 6));
+                if (_picked.Contains(pad)) dc.DrawRectangle(null, P(Accent, 2), new Rect(c.X - w / 2 - 3, c.Y - h / 2 - 3, w + 6, h + 6));
             }
 
             var silk = P(SilkColor, Math.Max(1, 0.15 * _scale));
@@ -202,7 +279,7 @@ namespace RobotWin.Studio.Pcb
 
             foreach (var t in fp.Texts)
             {
-                var pen = ReferenceEquals(t, Selected) ? P(Accent, Math.Max(1.5, 0.15 * _scale)) : P(t.Layer == GraphicLayer.FabTop ? FabColor : SilkColor, Math.Max(1, 0.15 * _scale));
+                var pen = _picked.Contains(t) ? P(Accent, Math.Max(1.5, 0.15 * _scale)) : P(t.Layer == GraphicLayer.FabTop ? FabColor : SilkColor, Math.Max(1, 0.15 * _scale));
                 StrokeFont.DrawCentered((a, b, c, d, _) => dc.DrawLine(pen, S(a, b), S(c, d)), t.Text, t.X, t.Y, t.Size, 0.15, 0, false);
             }
 
@@ -222,12 +299,14 @@ namespace RobotWin.Studio.Pcb
                 }
             }
 
+            if (_frame is Point corner) dc.DrawRectangle(null, P(Accent, 1, true), new Rect(corner, S(_cursor.X, _cursor.Y)));
+
             var label = new FormattedText(RobotWin.Studio.Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "x {0:0.000}  y {1:0.000} mm · ızgara {2} mm", _cursor.X, _cursor.Y, Grid)),
-                CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typefaces.Mono, 11, SymbolRenderer.Brush(Color.FromRgb(0x6C, 0x6C, 0x74)), dip);
+                CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typefaces.Mono, 11, SymbolRenderer.Brush(Color.FromRgb(0x8C, 0x8C, 0x96)), dip);
             dc.DrawText(label, new Point(10, ActualHeight - 20));
         }
 
-        private bool IsSel(string kind, int index) => Selected is ValueTuple<string, int> s && s.Item1 == kind && s.Item2 == index;
+        private bool IsSel(string kind, int index) => _picked.Contains((kind, index));
 
         private object? Hit(double x, double y)
         {
@@ -303,6 +382,7 @@ namespace RobotWin.Studio.Pcb
                 }
 
                 _panning = true;
+                _menuAt = e.ChangedButton == MouseButton.Right ? p : (Point?)null;
                 _panAt = p;
                 _panStart = _offset;
                 return;
@@ -367,14 +447,52 @@ namespace RobotWin.Studio.Pcb
                 }
             }
 
-            Select(Hit(x, y));
-            _dragging = Selected != null;
+            bool more = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
+            var hit = Hit(x, y);
+            _moved = false;
+            _toggled = more;
             _dragFrom = (sx, sy);
+            if (hit == null)
+            {
+                _framed = more ? _picked.ToList() : new List<object>();
+                if (!more) Select(null);
+                _frame = p;
+                return;
+            }
+
+            if (more && _picked.Contains(hit))
+            {
+                Pick(_picked.Where(i => !i.Equals(hit)).ToList());
+                return;
+            }
+
+            if (more) Pick(_picked.Concat(new[] { hit }).ToList());
+            else if (!_picked.Contains(hit)) Select(hit);
+            else Pick(_picked.Where(i => !i.Equals(hit)).Concat(new[] { hit }).ToList());
+            _dragging = true;
+        }
+
+        /// <summary>Whether an item lies in a box, or touches it (footprint millimetres).</summary>
+        private bool Touches(object item, Rect box)
+        {
+            var fp = Footprint;
+            bool Line(Segment2 s) => box.IntersectsWith(new Rect(new Point(s.X1, s.Y1), new Point(s.X2, s.Y2)));
+            return item switch
+            {
+                Pad p => box.IntersectsWith(new Rect(p.X - p.Width / 2, p.Y - p.Height / 2, p.Width, p.Height)),
+                FootprintText t => box.Contains(new Point(t.X, t.Y)),
+                ValueTuple<string, int> s when s.Item1 == "silk" => Line(fp.Silkscreen[s.Item2]),
+                ValueTuple<string, int> s when s.Item1 == "fab" => Line(fp.FabLines[s.Item2]),
+                ValueTuple<string, int> s when s.Item1 == "silkc" => box.Contains(new Point(fp.SilkCircles[s.Item2].X, fp.SilkCircles[s.Item2].Y)),
+                _ => false
+            };
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             var p = e.GetPosition(this);
+            if (_menuAt is Point still && (p - still).Length < 4) return;   // not a drag yet
+            _menuAt = null;
             if (_panning)
             {
                 _offset = _panStart + (p - _panAt);
@@ -383,13 +501,21 @@ namespace RobotWin.Studio.Pcb
             }
 
             _cursor = ToFp(p);
-            if (_dragging && e.LeftButton == MouseButtonState.Pressed && Selected != null)
+            if (_frame is Point corner)
+            {
+                var (ax, ay) = ToFp(corner);
+                var box = new Rect(new Point(ax, ay), new Point(_cursor.X, _cursor.Y));
+                var now = _framed.Concat(Everything().Where(i => Touches(i, box))).Distinct().ToList();
+                if (now.Count != _picked.Count || !now.All(_picked.Contains)) Pick(now);
+            }
+            else if (_dragging && e.LeftButton == MouseButtonState.Pressed && Selected != null)
             {
                 double sx = Snap(_cursor.X), sy = Snap(_cursor.Y);
                 double dx = sx - _dragFrom.X, dy = sy - _dragFrom.Y;
                 if (Math.Abs(dx) + Math.Abs(dy) > 1e-9)
                 {
                     MoveSelected(dx, dy);
+                    _moved = true;
                     _dragFrom = (sx, sy);
                     Change();
                 }
@@ -402,14 +528,35 @@ namespace RobotWin.Studio.Pcb
         {
             ReleaseMouseCapture();
             _panning = false;
-            if (_dragging) SelectionChanged?.Invoke(this, EventArgs.Empty);
+            _frame = null;
+            bool menu = _menuAt != null && e.ChangedButton == MouseButton.Right;
+            _menuAt = null;
+            if (_dragging)
+            {
+                if (!_moved && !_toggled && _picked.Count > 1) Select(Selected);   // a click on one of several picks it alone
+                else SelectionChanged?.Invoke(this, EventArgs.Empty);
+            }
+
             _dragging = false;
+            InvalidateVisual();
+            if (!menu) return;
+            _pasteAt = ToFp(e.GetPosition(this));
+            var hit = Hit(_pasteAt.X, _pasteAt.Y);
+            if (hit == null) Select(null);
+            else if (!_picked.Contains(hit)) Select(hit);
+            Commands.Open(this);
+            e.Handled = true;
         }
 
         public void MoveSelected(double dx, double dy)
         {
+            foreach (var item in _picked) Move(item, dx, dy);
+        }
+
+        private void Move(object item, double dx, double dy)
+        {
             var fp = Footprint;
-            switch (Selected)
+            switch (item)
             {
                 case Pad pad:
                     pad.X = Math.Round(pad.X + dx, 6);
@@ -444,26 +591,15 @@ namespace RobotWin.Studio.Pcb
 
         public void DeleteSelected()
         {
+            if (_picked.Count == 0) return;
             var fp = Footprint;
-            switch (Selected)
+            fp.Pads.RemoveAll(_picked.Contains);
+            fp.Texts.RemoveAll(_picked.Contains);
+            foreach (var (kind, i) in _picked.OfType<ValueTuple<string, int>>().OrderByDescending(s => s.Item2))   // the last first: the others keep their places
             {
-                case Pad pad:
-                    fp.Pads.Remove(pad);
-                    break;
-                case FootprintText t:
-                    fp.Texts.Remove(t);
-                    break;
-                case ValueTuple<string, int> s when s.Item1 == "silk":
-                    fp.Silkscreen.RemoveAt(s.Item2);
-                    break;
-                case ValueTuple<string, int> s when s.Item1 == "fab":
-                    fp.FabLines.RemoveAt(s.Item2);
-                    break;
-                case ValueTuple<string, int> s when s.Item1 == "silkc":
-                    fp.SilkCircles.RemoveAt(s.Item2);
-                    break;
-                default:
-                    return;
+                if (kind == "silk") fp.Silkscreen.RemoveAt(i);
+                else if (kind == "fab") fp.FabLines.RemoveAt(i);
+                else fp.SilkCircles.RemoveAt(i);
             }
 
             Select(null);
@@ -472,6 +608,9 @@ namespace RobotWin.Studio.Pcb
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
+            _pasteAt = IsMouseOver ? _cursor : ToFp(new Point(ActualWidth / 2, ActualHeight / 2));
+            Commands.OnKey(this, e);
+            if (e.Handled || (Keyboard.Modifiers & ModifierKeys.Control) != 0) return;
             e.Handled = true;
             switch (e.Key)
             {
@@ -788,6 +927,12 @@ namespace RobotWin.Studio.Pcb
         private void BuildSelection()
         {
             _selection.Children.Clear();
+            if (_canvas.Picked.Count > 1)
+            {
+                Several(_canvas.Picked.OfType<Pad>().ToList());
+                return;
+            }
+
             switch (_canvas.Selected)
             {
                 case Pad pad:
@@ -850,6 +995,30 @@ namespace RobotWin.Studio.Pcb
                     break;
             }
         }
+
+        /// <summary>[b50-kucuk-duzenleyiciler] Several picked: how many, and the pads' size, shape and hole for all of them at once.</summary>
+        private void Several(List<Pad> pads)
+        {
+            _selection.Children.Add(Overline(RobotWin.Studio.Shell.Lang.T($"{_canvas.Picked.Count} öğe seçili")));
+            if (pads.Count > 0)
+            {
+                void All(Action<Pad> set)
+                {
+                    foreach (var p in pads) set(p);
+                    Edited();
+                }
+
+                var first = pads[pads.Count - 1];
+                _selection.Children.Add(Row("Şekil", Combo(new[] { PadShape.Rect, PadShape.Circle, PadShape.Oval, PadShape.RoundRect }, first.Shape, v => All(p => p.Shape = v), ShapeName), 130));
+                _selection.Children.Add(Row("Genişlik × yükseklik", PairEditor(first.Width, first.Height, v => All(p => p.Width = v), v => All(p => p.Height = v)), 130));
+                if (pads.All(p => p.IsThroughHole)) _selection.Children.Add(Row("Delik (mm)", Number(first.Drill, v => All(p => p.Drill = v), 0.05, 20)));
+            }
+
+            _selection.Children.Add(Buttons(Button("Sil", (_, _) => _canvas.DeleteSelected())));
+        }
+
+        /// <summary>For the self-test.</summary>
+        internal FootprintEditCanvas Drawing => _canvas;
 
         private void Save(bool assign)
         {

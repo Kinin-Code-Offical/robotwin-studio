@@ -192,7 +192,7 @@ namespace RobotTwin.CoreSim.Modeling
     /// from the rank of the equations, and names the constraints that repeat or contradict others. Its closed loops of
     /// lines and arcs become an extrusion profile.
     /// </summary>
-    public sealed class ConstrainedSketch
+    public sealed partial class ConstrainedSketch
     {
         public List<SketchPoint> Points { get; set; } = new List<SketchPoint>();
         public List<SketchEntity> Entities { get; set; } = new List<SketchEntity>();

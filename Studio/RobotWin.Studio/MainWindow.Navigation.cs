@@ -436,7 +436,7 @@ namespace RobotWin.Studio
             if (page == "pcb" && fault == "pcb-layers" && App.SnapshotPath != null)   // [ui-pcb-katman] Pages/PcbPage.LayerBar.cs
                 Dispatcher.BeginInvoke(new Action(() => File.WriteAllText(Path.ChangeExtension(App.SnapshotPath!, ".txt"), _pcb.LayerBarSnapshot())), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             if (fault is "problems" or "problems-notes") SnapshotProblems(fault == "problems-notes");   // [problems] the status bar's counts and the list (notes open)
-            if (page == "pcb" && fault == "fpeditor")
+            if (page == "pcb" && fault is "fpeditor" or "fpeditor-menu")
             {
                 // The footprint editor is a dialog: render it instead of the main window.
                 var editor = new RobotWin.Studio.Pcb.FootprintEditorWindow(RobotTwin.CoreSim.Pcb.FootprintLibrary.Get("DIP-8"), "U1")
@@ -445,6 +445,13 @@ namespace RobotWin.Studio
                 };
                 editor.Show();
                 editor.SelectFirstPad();
+                if (fault == "fpeditor-menu")
+                {
+                    editor.UpdateLayout();
+                    editor.Drawing.Pick(editor.Drawing.Footprint.Pads.Take(3).Cast<object>());
+                    Shell.MenuPicture.Over(editor, editor.Drawing.Commands, new Point(420, 260));
+                }
+
                 App.SnapshotTarget = editor.Content as FrameworkElement;
             }
 

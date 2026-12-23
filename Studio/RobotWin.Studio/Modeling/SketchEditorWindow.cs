@@ -203,16 +203,54 @@ namespace RobotWin.Studio.Modeling
             _canvas.MouseLeftButtonDown += OnDown;
             _canvas.MouseMove += OnMove;
             _canvas.MouseLeftButtonUp += OnUp;
+            // [b50-kucuk-duzenleyiciler] the right button pans; let go without a drag it opens the menu for what is picked
+            Commands = new Shell.EditCommands
+            {
+                Any = () => _selection.Count > 0,
+                Copy = () => Shell.EditClipboard.Put(ClipFormat, System.Text.Json.JsonSerializer.Serialize(_sk.Part(_selection))),
+                Paste = Paste,
+                CanPaste = () => Shell.EditClipboard.Has(ClipFormat),
+                Duplicate = () =>
+                {
+                    var part = _sk.Part(_selection);
+                    if (part.Points.Count > 0) Put(part, part.Points.Min(q => q.X) + 5, part.Points.Min(q => q.Y) - 5, "Çoğaltıldı");
+                },
+                Delete = Delete,
+                SelectAll = () =>
+                {
+                    SetTool(Tool.Select);
+                    _selection.Clear();
+                    _selection.UnionWith(_sk.Entities.Select(q => q.Id));
+                    Refresh();
+                },
+                Own = OwnItems
+            };
             _canvas.MouseRightButtonDown += (_, e) =>
             {
+                _menuAt = null;
                 if (_clicks.Count > 0) EndTool();
-                else _panFrom = e.GetPosition(_canvas);
+                else _panFrom = _menuAt = e.GetPosition(_canvas);
                 _canvas.CaptureMouse();
             };
-            _canvas.MouseRightButtonUp += (_, _) =>
+            _canvas.MouseRightButtonUp += (_, e) =>
             {
+                bool menu = _menuAt != null;
+                _menuAt = null;
                 _panFrom = null;
                 _canvas.ReleaseMouseCapture();
+                if (!menu) return;
+                var at = e.GetPosition(_canvas);
+                _mouse = at;
+                string? under = PointAt(at)?.Id ?? EntityAt(at)?.Id;
+                if (under == null || !_selection.Contains(under))
+                {
+                    _selection.Clear();
+                    if (under != null) _selection.Add(under);
+                    Refresh();
+                }
+
+                Commands.Open(_canvas);
+                e.Handled = true;
             };
             _canvas.MouseWheel += OnWheel;
             _canvas.SizeChanged += (_, _) =>
@@ -224,6 +262,73 @@ namespace RobotWin.Studio.Modeling
 
             SetTool(Tool.Select);
             Solve(null);
+        }
+
+        private const string ClipFormat = "RobotWin.Sketch";
+        private Point? _menuAt;   // the right button went down here and has not moved
+        internal Shell.EditCommands Commands { get; }
+
+        private void Delete() => Change("Silindi", () =>
+        {
+            foreach (var id in _selection.ToList()) _sk.Remove(id);
+            _selection.Clear();
+        });
+
+        private void Paste()
+        {
+            if (Shell.EditClipboard.Get(ClipFormat) is not { } text) return;
+            try
+            {
+                if (System.Text.Json.JsonSerializer.Deserialize<ConstrainedSketch>(text) is not { } part) return;
+                var (x, y) = Model(_mouse);
+                double step = GridStep() / 10;
+                Put(part, Math.Round(x / step) * step, Math.Round(y / step) * step, "Yapıştırıldı");
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        }
+
+        /// <summary>Puts a part in with its dimensions and picks it.</summary>
+        private void Put(ConstrainedSketch part, double x, double y, string what)
+        {
+            SetTool(Tool.Select);
+            Change(what, () =>
+            {
+                var made = _sk.Insert(part, x, y);
+                _selection.Clear();
+                _selection.UnionWith(made);
+            });
+        }
+
+        /// <summary>The relations the panel offers for what is picked, and whether it is construction geometry.</summary>
+        private void OwnItems(ContextMenu m)
+        {
+            var offered = _relations.Children.OfType<WrapPanel>().SelectMany(w => w.Children.OfType<Button>()).Where(b => b.Content is string && b.Tag as string != "pattern").ToList();
+            if (offered.Count > 0)
+            {
+                var relations = new MenuItem { Header = Shell.Lang.T("İlişki") };
+                foreach (var b in offered) relations.Items.Add(Shell.EditCommands.Item((string)b.Content, () => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))));
+                m.Items.Add(relations);
+            }
+
+            var ents = SelEntities;
+            if (ents.Count > 0)
+            {
+                bool all = ents.All(q => q.Construction);
+                var construction = Shell.EditCommands.Item("Yardımcı geometri", () => Change("Yardımcı geometri", () =>
+                {
+                    foreach (var q in SelEntities) q.Construction = !all;
+                }));
+                construction.IsChecked = all;
+                m.Items.Add(construction);
+            }
+
+            m.Items.Add(Shell.EditCommands.Item("Sığdır", () =>
+            {
+                Frame();
+                Redraw();
+            }));
         }
 
         private static T R<T>(string key) => (T)Application.Current.FindResource(key);
@@ -348,14 +453,10 @@ namespace RobotWin.Studio.Modeling
 
                 e.Handled = true;
             }
-            else if (e.Key == Key.Delete && _selection.Count > 0)
+            else
             {
-                Change("Silindi", () =>
-                {
-                    foreach (var id in _selection.ToList()) _sk.Remove(id);
-                    _selection.Clear();
-                });
-                e.Handled = true;
+                if (!_canvas.IsMouseOver) _mouse = new Point(_canvas.ActualWidth / 2, _canvas.ActualHeight / 2);
+                Commands.OnKey(_canvas, e);
             }
         }
 
@@ -742,6 +843,8 @@ namespace RobotWin.Studio.Modeling
         private void OnMove(object sender, MouseEventArgs e)
         {
             var p = e.GetPosition(_canvas);
+            if (_menuAt is { } still && (p - still).Length < 4) return;   // not a drag yet
+            _menuAt = null;
             if (_panFrom is { } from && e.RightButton == MouseButtonState.Pressed)
             {
                 _ox += p.X - from.X;
@@ -918,7 +1021,7 @@ namespace RobotWin.Studio.Modeling
             string name = centre == null ? "Doğrusal çoğalt" : "Dairesel çoğalt";
             var go = new Button
             {
-                Content = name, Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(8, 4, 8, 4),
+                Content = name, Tag = "pattern", Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(8, 4, 8, 4),
                 ToolTip = centre == null
                     ? "Seçilenleri adım adım sıralar; kopyalar ölçülerle aslına bağlı, aslı değişince izler"
                     : "Seçilenleri seçili noktanın çevresinde döndürerek çoğaltır; kopyalar açı ölçüsüyle aslını izler"

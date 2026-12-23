@@ -7471,14 +7471,18 @@ asamalar:
     ayrinti: 'Parça uzayınca uçtaki delik içeride kapalı bir boşluk oluyor, en değişince pah kayboluyor. Delik yüzünü, pah kenarını bilir; ölçü değişince onlarla gider.'
     alan: CAD
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'Delik, cep, çıkıntı ve pah konulduğu yüzle ve kenarla gider; kenara ya da ortaya yakınlığını korur, içeride kapalı kalan delik uyarı verir. FeatureStandTests'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b50-kucuk-duzenleyiciler
     baslik: 'Küçük düzenleyicilere sağ tık menüsü ve kopyala yapıştır'
     ayrinti: 'HMI, merdiven, blok diyagramı, ölçüm grafiği, footprint ve eskizde ana sayfalardaki sağ tık menüsü ve ortak tuşlar. Merdivende basamak kopyalama; HMI''da çoklu seçim, hizalama ve öne arkaya alma.'
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'Altı düzenleyicinin sağ tık menüsü ve ortak tuşları tek yerden gelir (Shell/EditCommands); kopyala, yapıştır, çoğalt, sil ve merdiven dışında çoklu seçim. Merdivende basamak ve hücre, okla gezinme; HMI hizalama, eşit dağıtma, öne arkaya alma, başka ekrana kopyalama; pedler birlikte ölçülenir; eskiz ilişki ve ölçüleriyle yapıştırılır. EditorPartsTests, --selftest editor-menus'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b51-kopan-baglar
     baslik: 'Ad değişince ve silince bağlar kopmasın'

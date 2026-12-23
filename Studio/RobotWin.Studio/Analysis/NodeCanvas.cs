@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using RobotWin.Studio.Editor;
+using RobotWin.Studio.Shell;
 
 namespace RobotWin.Studio.Analysis
 {
@@ -27,8 +28,10 @@ namespace RobotWin.Studio.Analysis
     /// [dugum] The node editor's canvas, one for the measurement graph and the PLC's FBD: nodes with typed sockets (each
     /// type its colour), links drawn from an output to an input and refused when the types do not fit, the value on each
     /// link while there is one. Drag a node to move it, drag from an output to an input to link (from a linked input to take
-    /// its link off and lay it elsewhere), Shift+A or a double-click to add, Delete to remove, the wheel to zoom, the right or
-    /// middle button to pan. The owner keeps the graph; the canvas asks it (<see cref="Connect"/>) and tells it what changed.
+    /// its link off and lay it elsewhere), Shift+A or a double-click to add, the wheel to zoom, the right or middle button to
+    /// pan. [b50-kucuk-duzenleyiciler] Several are picked with Ctrl or a frame and go together; a right click without a drag
+    /// opens the menu, with the common keys (<see cref="EditCommands"/>). The owner keeps the graph; the canvas asks it
+    /// (<see cref="Connect"/>, <see cref="CopyOf"/>, <see cref="PasteOf"/>) and tells it what changed.
     /// </summary>
     public sealed class NodeCanvas : FrameworkElement
     {
@@ -62,17 +65,45 @@ namespace RobotWin.Studio.Analysis
             TypeNames = new[] { "BOOL", Shell.Lang.T("sayı"), "TIME", Shell.Lang.T("herhangi") };
         }
 
+        /// <summary>The node picked last (null: none).</summary>
         public string? Selected { get; private set; }
 
+        /// <summary>Every node picked.</summary>
+        public IReadOnlyCollection<string> Picked => _picked;
+
+        /// <summary>The nodes given as text, to copy.</summary>
+        public Func<IReadOnlyCollection<string>, string>? CopyOf { get; set; }
+
+        /// <summary>Puts copied text in with its corner at the point (null: beside the originals); the new nodes' ids.</summary>
+        public Func<string, Point?, IReadOnlyList<string>>? PasteOf { get; set; }
+
+        /// <summary>The clipboard format of this graph's nodes.</summary>
+        public string ClipFormat { get; set; } = "RobotWin.Nodes";
+
+        /// <summary>The menu's word for adding ("Düğüm ekle").</summary>
+        public string AddText { get; set; } = "Düğüm ekle";
+
+        /// <summary>The menu and the common keys.</summary>
+        internal EditCommands Commands { get; }
+
         public event Action? SelectionChanged;
-        public event Action<string, double, double>? Moved;
-        public event Action<string>? DeleteRequested;
+
+        /// <summary>Nodes were dragged or nudged: each with its new place.</summary>
+        public event Action<IReadOnlyList<(string Id, double X, double Y)>>? Moved;
+
+        public event Action<IReadOnlyCollection<string>>? DeleteRequested;
         public event Action<Point>? AddRequested;
         public event Action<string, string>? Unlinked;
 
         private double _zoom = 1, _ox = 40, _oy = 40;
+        private readonly HashSet<string> _picked = new HashSet<string>(StringComparer.Ordinal);
         private string? _dragNode;
-        private Vector _grab;
+        private readonly Dictionary<string, Vector> _grab = new Dictionary<string, Vector>(StringComparer.Ordinal);
+        private bool _dragged;
+        private Point? _frame;   // a frame being drawn from here (the canvas's own coordinates)
+        private HashSet<string> _framed = new HashSet<string>(StringComparer.Ordinal);   // what was picked before it
+        private Point? _menuAt;   // the right button went down here and has not moved
+        private Point _pasteAt;
         private (string From, string Output)? _dragLink;
         private Point _mouse;
         private Point? _panFrom;
@@ -84,14 +115,58 @@ namespace RobotWin.Studio.Analysis
             Focusable = true;
             ClipToBounds = true;
             FocusVisualStyle = null;
+            Commands = new EditCommands
+            {
+                Any = () => _picked.Count > 0,
+                Copy = () =>
+                {
+                    if (CopyOf != null) EditClipboard.Put(ClipFormat, CopyOf(_picked));
+                },
+                Paste = () => Put(EditClipboard.Get(ClipFormat), _pasteAt),
+                CanPaste = () => EditClipboard.Has(ClipFormat),
+                Duplicate = () => Put(CopyOf?.Invoke(_picked), null),
+                Delete = () => DeleteRequested?.Invoke(_picked.ToList()),
+                SelectAll = () => Pick(Nodes.Select(n => n.Id)),
+                Own = m =>
+                {
+                    var at = _pasteAt;
+                    if (_picked.Count == 0) m.Items.Add(EditCommands.Item(AddText, () => AddRequested?.Invoke(at), "Shift+A"));
+                    m.Items.Add(EditCommands.Item("Sığdır", FitAll, "F"));
+                }
+            };
+        }
+
+        private void Put(string? text, Point? at)
+        {
+            if (text == null || PasteOf == null) return;
+            if (at is { } p) at = new Point(Math.Round(p.X / 4) * 4, Math.Round(p.Y / 4) * 4);
+            Pick(PasteOf(text, at));
+            Focus();
         }
 
         public void Select(string? id)
         {
-            if (Selected == id) return;
-            Selected = id;
+            if (Selected == id && _picked.Count == (id == null ? 0 : 1)) return;
+            Pick(id == null ? Array.Empty<string>() : new[] { id });
+        }
+
+        /// <summary>Picks these nodes and no other; the last is the one whose settings show.</summary>
+        public void Pick(IEnumerable<string> ids)
+        {
+            var list = ids.ToList();
+            _picked.Clear();
+            _picked.UnionWith(list);
+            Selected = list.Count > 0 ? list[list.Count - 1] : null;
             SelectionChanged?.Invoke();
             InvalidateVisual();
+        }
+
+        /// <summary>After the nodes were filled again: what is gone is no longer picked.</summary>
+        public void KeepPicked()
+        {
+            var there = new HashSet<string>(Nodes.Select(n => n.Id), StringComparer.Ordinal);
+            if (_picked.IsSubsetOf(there)) return;
+            Pick(_picked.Where(there.Contains).OrderBy(id => id == Selected).ToList());
         }
 
         /// <summary>A refusal shown on the canvas for a few seconds.</summary>
@@ -161,7 +236,7 @@ namespace RobotWin.Studio.Analysis
                 if (i < 0 || o < 0) continue;
                 var p0 = OutputAt(a, o);
                 var p1 = InputAt(b, i);
-                DrawLink(dc, ToScreen(p0.X, p0.Y), ToScreen(p1.X, p1.Y), TypeColor(a.Outputs[o].Type), from == Selected || to == Selected);
+                DrawLink(dc, ToScreen(p0.X, p0.Y), ToScreen(p1.X, p1.Y), TypeColor(a.Outputs[o].Type), _picked.Contains(from) || _picked.Contains(to));
                 if (ValueOf?.Invoke(from, output) is { Length: > 0 } value)
                 {
                     var s0 = ToScreen(p0.X, p0.Y);
@@ -184,7 +259,7 @@ namespace RobotWin.Studio.Analysis
             {
                 var tl = ToScreen(n.X, n.Y);
                 var box = new Rect(tl.X, tl.Y, NodeWidth * _zoom, HeightOf(n) * _zoom);
-                bool picked = n.Id == Selected;
+                bool picked = _picked.Contains(n.Id);
                 dc.DrawRoundedRectangle(surface, new Pen(picked ? accent : border, picked ? 2 : 1), box, 6 * _zoom, 6 * _zoom);
                 // the header: a strip in the output's colour (an end's in the input's), the title
                 int kind = n.Outputs.Count > 0 ? n.Outputs[0].Type : n.Inputs.Count > 0 ? n.Inputs[0].Type : 0;
@@ -216,6 +291,12 @@ namespace RobotWin.Studio.Analysis
                     dc.DrawText(Text(Clip(line, 30), muted, 11, Typefaces.Mono), lp);
                     ly += LineHeight;
                 }
+            }
+
+            if (_frame is Point f)
+            {
+                var a = ToScreen(f.X, f.Y);
+                dc.DrawRectangle(null, new Pen(accent, 1) { DashStyle = DashStyles.Dash }, new Rect(a, _mouse));
             }
 
             if (_refusal.Length > 0 && (DateTime.Now - _refusedAt).TotalSeconds < 6)
@@ -285,6 +366,7 @@ namespace RobotWin.Studio.Analysis
             if (e.ChangedButton == MouseButton.Right || e.ChangedButton == MouseButton.Middle)
             {
                 _panFrom = _mouse;
+                _menuAt = e.ChangedButton == MouseButton.Right ? _mouse : (Point?)null;
                 CaptureMouse();
                 e.Handled = true;
                 return;
@@ -316,16 +398,30 @@ namespace RobotWin.Studio.Analysis
             }
             else if (NodeUnder(_mouse) is { } n)
             {
-                Select(n.Id);
-                _dragNode = n.Id;
-                var g = ToGraph(_mouse);
-                _grab = new Vector(g.X - n.X, g.Y - n.Y);
-                Nodes.Remove(n);
-                Nodes.Add(n);   // on top
+                bool more = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
+                if (more && _picked.Contains(n.Id)) Pick(_picked.Where(id => id != n.Id).ToList());
+                else
+                {
+                    if (more) Pick(_picked.Concat(new[] { n.Id }).ToList());
+                    else if (!_picked.Contains(n.Id)) Select(n.Id);
+                    _dragNode = n.Id;
+                    _dragged = more;   // with Ctrl the others stay picked when nothing is dragged
+                    var g = ToGraph(_mouse);
+                    _grab.Clear();
+                    foreach (var o in Nodes.Where(o => _picked.Contains(o.Id)).ToList())
+                    {
+                        _grab[o.Id] = new Vector(g.X - o.X, g.Y - o.Y);
+                        Nodes.Remove(o);
+                        Nodes.Add(o);   // on top
+                    }
+                }
             }
             else
             {
-                Select(null);
+                // from an empty place: a frame that picks what it touches
+                _framed = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0 ? new HashSet<string>(_picked, StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
+                _frame = ToGraph(_mouse);
+                if (_framed.Count == 0) Select(null);
             }
 
             CaptureMouse();
@@ -336,6 +432,8 @@ namespace RobotWin.Studio.Analysis
         protected override void OnMouseMove(MouseEventArgs e)
         {
             var at = e.GetPosition(this);
+            if (_menuAt is Point still && (at - still).Length < 4) return;   // not a drag yet
+            _menuAt = null;
             if (_panFrom is Point from)
             {
                 _ox += at.X - from.X;
@@ -344,13 +442,30 @@ namespace RobotWin.Studio.Analysis
             }
             else if (_dragNode != null && Nodes.FirstOrDefault(n => n.Id == _dragNode) is { } n)
             {
+                // the one held goes by the grid, the others keep their places beside it
                 var g = ToGraph(at);
-                n.X = Math.Round((g.X - _grab.X) / 4) * 4;
-                n.Y = Math.Round((g.Y - _grab.Y) / 4) * 4;
+                double dx = Math.Round((g.X - _grab[n.Id].X) / 4) * 4 - n.X, dy = Math.Round((g.Y - _grab[n.Id].Y) / 4) * 4 - n.Y;
+                if (dx != 0 || dy != 0)
+                {
+                    _dragged = true;
+                    foreach (var o in Nodes.Where(o => _picked.Contains(o.Id)))
+                    {
+                        o.X += dx;
+                        o.Y += dy;
+                    }
+                }
             }
 
             _mouse = at;
-            if (_panFrom != null || _dragNode != null || _dragLink != null) InvalidateVisual();
+            if (_frame is Point f)
+            {
+                var r = new Rect(f, ToGraph(at));
+                var inside = Nodes.Where(o => r.IntersectsWith(new Rect(o.X, o.Y, NodeWidth, HeightOf(o)))).Select(o => o.Id);
+                var now = _framed.Concat(inside).Distinct().ToList();
+                if (now.Count != _picked.Count || !now.All(_picked.Contains)) Pick(now);
+            }
+
+            if (_panFrom != null || _dragNode != null || _dragLink != null || _frame != null) InvalidateVisual();
         }
 
         protected override void OnMouseUp(MouseButtonEventArgs e)
@@ -363,11 +478,39 @@ namespace RobotWin.Studio.Analysis
                 if (refusal != null) Refuse(refusal);
             }
 
-            if (_dragNode != null && Nodes.FirstOrDefault(n => n.Id == _dragNode) is { } moved) Moved?.Invoke(moved.Id, moved.X, moved.Y);
+            string? clicked = _dragNode != null && !_dragged ? _dragNode : null;
+            if (_dragNode != null && _dragged) TellMoved();
+            bool menu = _menuAt != null && e.ChangedButton == MouseButton.Right;
             _dragNode = null;
             _dragLink = null;
             _panFrom = null;
+            _menuAt = null;
+            _frame = null;
             ReleaseMouseCapture();
+            if (clicked != null) Select(clicked);   // a click on one of several picks it alone
+            InvalidateVisual();
+            if (!menu) return;
+            if (NodeUnder(at) is { } under)
+            {
+                if (!_picked.Contains(under.Id)) Select(under.Id);
+            }
+            else Select(null);
+            _pasteAt = ToGraph(at);
+            Commands.Open(this);
+            e.Handled = true;
+        }
+
+        private void TellMoved() => Moved?.Invoke(Nodes.Where(n => _picked.Contains(n.Id)).Select(n => (n.Id, n.X, n.Y)).ToList());
+
+        private void Nudge(double dx, double dy)
+        {
+            foreach (var n in Nodes.Where(n => _picked.Contains(n.Id)))
+            {
+                n.X += dx;
+                n.Y += dy;
+            }
+
+            TellMoved();
             InvalidateVisual();
         }
 
@@ -384,9 +527,18 @@ namespace RobotWin.Studio.Analysis
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.Key == Key.Delete && Selected != null)
+            _pasteAt = ToGraph(IsMouseOver ? _mouse : new Point(ActualWidth / 2 - NodeWidth / 2, ActualHeight / 2 - Header));
+            Commands.OnKey(this, e);
+            if (e.Handled) return;
+            double step = Keyboard.Modifiers == ModifierKeys.Shift ? 4 : 24;
+            if (_picked.Count > 0 && e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
             {
-                DeleteRequested?.Invoke(Selected);
+                Nudge(e.Key == Key.Left ? -step : e.Key == Key.Right ? step : 0, e.Key == Key.Up ? -step : e.Key == Key.Down ? step : 0);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && _picked.Count > 0)
+            {
+                Select(null);
                 e.Handled = true;
             }
             else if (e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Shift)

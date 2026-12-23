@@ -118,7 +118,7 @@ namespace RobotTwin.CoreSim.Pcb
         public double Y2 { get; set; }
     }
 
-    public sealed class Footprint
+    public sealed partial class Footprint
     {
         public string Id { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;

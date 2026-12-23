@@ -360,7 +360,7 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | --- | --- | --- | --- | --- | --- |
 | Mekanik | <!--d:mech.hinge-pendulum-->Menteşeli sarkacın periyodu | 0,89769 s | 0,89767 s | −0,003 % | ±0,5 % |
 | Mekanik | <!--d:mech.terminal-->Havada düşen kürenin son hızı | 8,5568 m/s | 8,5567 m/s | ≈0 % | ±0,5 % |
-| Mekanik | <!--d:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9715 m/s² | ≈0 % | ±5 % |
+| Mekanik | <!--d:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9714 m/s² | ≈0 % | ±5 % |
 | Esnek gövde | <!--d:flex.ruler-sag-->Çelik cetvelin kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,652 mm | −0,6 % | ±3 % |
 | Esnek gövde | <!--d:flex.plate-f1-->Konsol kare plakanın ilk frekansı (Leissa) | 42,31 Hz | 42,34 Hz | +0,08 % | ±3 % |
 | Esnek gövde | <!--d:flex.bar-held-->İki ucu tutulu çelik çubuk, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −119,97 MPa | −119,95 MPa | +0,01 % | ±1 % |

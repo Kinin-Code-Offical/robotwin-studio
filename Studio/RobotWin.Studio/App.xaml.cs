@@ -1355,6 +1355,13 @@ namespace RobotWin.Studio
                 if (!measure || !blocks) failures++;
             }
 
+            // [b50-kucuk-duzenleyiciler] the small editors' menu and common keys
+            {
+                string wrong = Automation.EditorMenusCheck.Check();
+                log.AppendLine("editor-menus    " + (wrong.Length == 0 ? "OK" : "FAIL " + wrong));
+                if (wrong.Length > 0) failures++;
+            }
+
             // [b54-devre-kapaklari] a circuit's cover is its drawing, a robot's is in 3D
             {
                 string wrong = Shell.TemplateCovers.Check();

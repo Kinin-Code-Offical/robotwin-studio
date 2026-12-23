@@ -228,7 +228,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (demo is "sketch" or "sketch-editor" or "sketch-draw" or "sketch-fillet" or "sketch-mirror" or "sketch-trim" or "sketch-pattern" or "sketch-curves")
+            if (demo is "sketch" or "sketch-editor" or "sketch-menu" or "sketch-draw" or "sketch-fillet" or "sketch-mirror" or "sketch-trim" or "sketch-pattern" or "sketch-curves")
             {
                 // [sketch] A motor bracket drawn as a dimensioned sketch: a 50 × 40 plate with a round end tangent to its
                 // sides, a bolt hole and a bearing seat round the end's centre, fully constrained; extruded 6 mm.
@@ -243,11 +243,18 @@ namespace RobotWin.Studio.Pages
                 ShowDemo(bracket);
                 _ed.Select(plate.Id);
                 _vp.FrameAll();
-                if (demo is "sketch-editor" or "sketch-draw" or "sketch-fillet" or "sketch-mirror" or "sketch-trim" or "sketch-pattern" or "sketch-curves")
+                if (demo is "sketch-editor" or "sketch-menu" or "sketch-draw" or "sketch-fillet" or "sketch-mirror" or "sketch-trim" or "sketch-pattern" or "sketch-curves")
                 {
                     var start = demo is "sketch-draw" or "sketch-fillet" or "sketch-mirror" or "sketch-trim" or "sketch-pattern" or "sketch-curves" ? new ConstrainedSketch() : plate.Primitive.Sketch.Constrained;
                     var editor = new SketchEditorWindow(Window.GetWindow(this), start, _ => { });
                     editor.Show();
+                    if (demo == "sketch-menu")
+                    {
+                        editor.UpdateLayout();
+                        editor.Commands.SelectAll!();
+                        Shell.MenuPicture.Over(editor, editor.Commands, new Point(620, 260));
+                    }
+
                     if (demo == "sketch-curves")
                     {
                         // [curves] a cam-like outline: a spline over three points closed by a line, an ellipse window in it,

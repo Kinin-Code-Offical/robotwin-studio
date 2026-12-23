@@ -60,6 +60,8 @@ Bir profili ölçülü eskizle de çizebilirsiniz. Profili seçin, denetçide **
 6. **Buda**: bir çizginin tıklanan parçası, iki yanındaki kesişimler arasında silinir; hiçbir şey kesmiyorsa çizginin tamamı gider. Daire ve yaylar da budanır: iki yerden kesilen bir daire kalan yaya döner (ölçüsü ve ilişkileri onda kalır), bir yay ucundan kısalır ya da ortası çıkarılıp eşit yarıçaplı iki yaya ayrılır; tek yerden kesilen daire budanmaz. Kesilen uç, onu kesen öğenin üstünde tutulur. **Uzat**: çizginin tıklanan yakınındaki serbest ucu, önünde kesiştiği ilk çizgi, daire ya da yaya kadar uzar. Budanan ya da uzatılan çizginin uzunluk ölçüsü kaldırılır (artık o çizgi yok).
 7. **Doğrusal çoğalt / Dairesel çoğalt**: çizgi, daire ya da yay seçince altta **Adet** (aslı dahil) ile X ve Y adımı (mm) çıkar; bir nokta da seçerseniz onun çevresinde döndürür, adımın yerine yayılma **Açı**sı gelir (360° tam tur, eşit aralık). Her kopya bir öncekine ölçüyle bağlıdır: sırada yatay ve dikey ölçü, dairede merkezden çıkan yardımcı kollar arasında eşitlik ve açı. Aslı taşınınca ya da büyüyünce bütün sıra izler; bir aralığın ölçüsünü kısıt listesinden değiştirebilirsiniz.
 
+Sağ tuşla sürüklemek görünümü kaydırır; sürüklemeden bırakınca seçilenin menüsü açılır (ilişkiler, yardımcı geometri, kopyala, çoğalt). Kopyalanan şekil kendi içindeki ilişki ve ölçüleriyle yapıştırılır.
+
 Her değişiklik hemen çözülür ve çizim ölçülere oturur. Pencerenin sağında eskizin durumu yazar:
 - kaç serbestlik kaldığı;
 - **tam kısıtlı** olduğu (her nokta ve yarıçap belirli, çizgiler yeşil);

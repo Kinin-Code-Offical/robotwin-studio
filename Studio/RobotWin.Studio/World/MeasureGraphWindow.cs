@@ -99,7 +99,6 @@ namespace RobotWin.Studio.World
             _history = new SnapshotUndo<MeasureGraph>(() => _graph.Copy(), g =>
             {
                 _graph = g.Copy();
-                if (_canvas.Selected is { } picked && _graph.Node(picked) == null) _canvas.Select(null);
                 ShowGraph();
             });
             _history.Keys(this);
@@ -185,18 +184,31 @@ namespace RobotWin.Studio.World
                 _graph.Links.RemoveAll(l => l.To == to && l.Input == input);
                 Changed();
             };
-            _canvas.Moved += (id, x, y) =>
+            _canvas.Moved += moved =>
             {
-                if (_graph.Node(id) is not { } n || (n.X == x && n.Y == y)) return;
-                n.X = x;
-                n.Y = y;
-                _history.Changed();
+                bool any = false;
+                foreach (var (id, x, y) in moved)
+                {
+                    if (_graph.Node(id) is not { } n || (n.X == x && n.Y == y)) continue;
+                    n.X = x;
+                    n.Y = y;
+                    any = true;
+                }
+
+                if (any) _history.Changed();
             };
-            _canvas.DeleteRequested += id =>
+            _canvas.DeleteRequested += Remove;
+            // [b50-kucuk-duzenleyiciler] copied nodes keep the links between them
+            _canvas.ClipFormat = "RobotWin.MeasureGraph";
+            _canvas.CopyOf = ids => _graph.Part(ids).ToJson();
+            _canvas.PasteOf = (text, at) =>
             {
-                _graph.Remove(id);
-                _canvas.Select(null);
+                var part = MeasureGraph.FromJson(text);
+                if (part.Nodes.Count == 0) return Array.Empty<string>();
+                var p = at ?? new Point(part.Nodes.Min(n => n.X) + 24, part.Nodes.Min(n => n.Y) + 48);
+                var made = _graph.Insert(part, p.X, p.Y);
                 Changed();
+                return made;
             };
             _canvas.AddRequested += at => OpenAdd(at, null);
             _canvas.SelectionChanged += ShowSettings;
@@ -247,6 +259,7 @@ namespace RobotWin.Studio.World
             }
 
             foreach (var l in _graph.Links) _canvas.Links.Add((l.From, "out", l.To, l.Input));
+            _canvas.KeepPicked();
             _canvas.InvalidateVisual();
             _plot.Series.Clear();
             int k = 0;
@@ -287,9 +300,22 @@ namespace RobotWin.Studio.World
             ShowSettings();
         }
 
+        private void Remove(IReadOnlyCollection<string> ids)
+        {
+            foreach (string id in ids) _graph.Remove(id);
+            _canvas.Select(null);
+            Changed();
+        }
+
         private void ShowSettings()
         {
             _settings.Children.Clear();
+            if (_canvas.Picked.Count > 1)
+            {
+                _settings.Children.Add(new TextBlock { Text = string.Format(CultureInfo.CurrentCulture, T("{0} düğüm seçili"), _canvas.Picked.Count), Style = R<Style>("Text.Title"), FontSize = 15 });
+                return;
+            }
+
             var n = _canvas.Selected != null ? _graph.Node(_canvas.Selected) : null;
             var kind = n != null ? MeasureGraph.KindOf(n.Kind) : null;
             if (n == null || kind == null)
@@ -341,12 +367,7 @@ namespace RobotWin.Studio.World
             }
 
             var remove = new Button { Content = T("Düğümü sil"), Style = R<Style>("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
-            remove.Click += (_, _) =>
-            {
-                _graph.Remove(n.Id);
-                _canvas.Select(null);
-                Changed();
-            };
+            remove.Click += (_, _) => Remove(new[] { n.Id });
             _settings.Children.Add(remove);
         }
 
@@ -401,6 +422,8 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>[dugum-geri-al] For the self-test: a node deleted with its links comes back by undo, goes by redo.</summary>
+        internal NodeCanvas Canvas => _canvas;
+
         internal bool UndoHolds()
         {
             int nodes = _graph.Nodes.Count, links = _graph.Links.Count;

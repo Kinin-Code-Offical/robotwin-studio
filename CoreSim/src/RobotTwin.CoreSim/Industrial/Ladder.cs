@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Industrial
     }
 
     /// <summary>[plc] A rung: a grid of cells between the left power rail and the coils on the right.</summary>
-    public sealed class LdRung
+    public sealed partial class LdRung
     {
         public string Comment { get; set; } = string.Empty;
 
@@ -99,7 +99,7 @@ namespace RobotTwin.CoreSim.Industrial
     /// from the left rail column by column; a cell passes it on according to its kind, vertical links join the power of the
     /// rows they connect (a parallel branch), and the coils at a row's end take what reaches them. Rungs run top to bottom.
     /// </summary>
-    public sealed class LdProgram
+    public sealed partial class LdProgram
     {
         private static readonly JsonSerializerOptions Json = new JsonSerializerOptions
         {
@@ -128,7 +128,7 @@ namespace RobotTwin.CoreSim.Industrial
             }
         }
 
-        private static bool IsCoil(LdKind k) => k is LdKind.Coil or LdKind.CoilNot or LdKind.Set or LdKind.Reset;
+        internal static bool IsCoil(LdKind k) => k is LdKind.Coil or LdKind.CoilNot or LdKind.Set or LdKind.Reset;
 
         private static bool IsBlock(LdKind k) => k is LdKind.Ton or LdKind.Tof or LdKind.Tp or LdKind.Ctu;
 

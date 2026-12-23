@@ -1,10 +1,11 @@
 """Finds text that cannot be read, in every theme: the studio's --contrast-report over its pages, the guide's picture
 states (dialogs, popups, tuners) and every Help chapter.
 
-    python tools/scripts/contrast_check.py <RobotWinStudio.exe> [--quick] [--out report.txt]
+    python tools/scripts/contrast_check.py <RobotWinStudio.exe> [--quick] [--part k/n] [--out report.txt]
 
 Every page goes through all 16 themes; the picture states and Help chapters through the four most unlike each other
-(graphite, light, black, pink). --quick: the pages only, in those four. Each finding is a text under WCAG AA's
+(graphite, light, black, pink). --quick: the pages only, in those four. --part 2/3: every third state from the second on,
+to run the parts side by side, each with an --out of its own. Each finding is a text under WCAG AA's
 contrast against what lies behind it: 4.5:1 for small text, 3:1 from 24 px (or 18.66 px bold) (see docs/TOOLS.md,
 --contrast-report), or a control with no style of the theme's, drawn by Windows. Exits 1 when there is any, or when a state
 ended in an error or never, and prints them grouped.
@@ -61,6 +62,9 @@ def main(argv):
     pages, more = states(quick)
     looks = [['--theme', theme] + a + ([] if '--size' in a else ['--size', '1600x1000'])
              for theme in (FULL if quick else THEMES) for a in pages + (more if theme in FULL else [])]
+    if '--part' in argv:
+        k, n = (int(x) for x in argv[argv.index('--part') + 1].split('/'))
+        looks = looks[k - 1::n]
     rows, failed = ui_runs.run(exe, '--contrast-report', looks, out)
     if not rows:
         print('every text readable' if not failed else 'not every state was looked at')

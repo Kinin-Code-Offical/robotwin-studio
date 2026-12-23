@@ -17,10 +17,11 @@ namespace RobotWin.Studio.World
     /// <summary>
     /// [hmi-designer] The operator panel's designer, laid out as HMI editors are: the palette on the left in sections
     /// (indicators, controls, alarms, general), the panel on a grid in the middle (drag an element in, drag it about, pull
-    /// a corner to size it; arrows nudge, Delete removes, Ctrl+D duplicates), the selected element's properties on the
-    /// right (label, PLC and variable, range and unit, a trend's series and window, a motor's start / stop / running /
-    /// fault variables, place and size), and the alarms in their own tab (variable, level, condition, threshold, text).
-    /// Every change is one undoable edit of the world.
+    /// a corner to size it; arrows nudge), the selected element's properties on the right (label, PLC and variable, range
+    /// and unit, a trend's series and window, a motor's start / stop / running / fault variables, place and size), and the
+    /// alarms in their own tab (variable, level, condition, threshold, text). [b50-kucuk-duzenleyiciler] Several are picked
+    /// with Ctrl or a frame: they move, line up, spread evenly, go over or under the others and to another screen together;
+    /// the right-click menu and the common keys are <see cref="EditCommands"/>. Every change is one undoable edit of the world.
     /// </summary>
     internal sealed class HmiDesigner : Window
     {
@@ -35,7 +36,14 @@ namespace RobotWin.Studio.World
         private readonly Rectangle _outline = new Rectangle { StrokeThickness = 1.5, IsHitTestVisible = false };
         private readonly Rectangle[] _handles = Enumerable.Range(0, 4).Select(_ => new Rectangle { Width = 9, Height = 9, StrokeThickness = 1, IsHitTestVisible = false }).ToArray();
         private readonly Dictionary<HmiWidget, FrameworkElement> _items = new Dictionary<HmiWidget, FrameworkElement>();
-        private HmiWidget? _selected;
+        private HmiWidget? _selected;   // the one picked last
+        private readonly List<HmiWidget> _picked = new List<HmiWidget>();   // all that are picked, that one among them
+        private readonly List<Rectangle> _marks = new List<Rectangle>();   // the outlines when they are several
+        private readonly Rectangle _frame = new Rectangle { StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private List<HmiWidget>? _framing;   // what was picked before the frame being drawn
+        private Point _pasteAt;
+        private const string ClipFormat = "RobotWin.Hmi";
+        internal EditCommands Commands { get; }
         private string _screen = string.Empty;   // [hmi-screens] the screen being designed ("": the first)
         private readonly StackPanel _screens = new StackPanel();
 
@@ -44,6 +52,8 @@ namespace RobotWin.Studio.World
         private bool _moving, _moved;
         private Point _from;
         private Rect _start;
+        private readonly Dictionary<HmiWidget, Rect> _starts = new Dictionary<HmiWidget, Rect>();
+        private bool _toggled;
 
         private HmiPanelSettings Panel => _world.HmiPanel ?? new HmiPanelSettings();
 
@@ -79,6 +89,18 @@ namespace RobotWin.Studio.World
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");
             _outline.Stroke = R<Brush>("B.Accent");
+            _frame.Stroke = R<Brush>("B.Accent");
+            Commands = new EditCommands
+            {
+                Any = () => _picked.Count > 0,
+                Copy = () => EditClipboard.Put(ClipFormat, System.Text.Json.JsonSerializer.Serialize(InOrder())),
+                Paste = Paste,
+                CanPaste = () => EditClipboard.Has(ClipFormat),
+                Duplicate = () => Put(InOrder(), Screen, _picked.Min(w => w.X) + 16, _picked.Min(w => w.Y) + 16, "çoğaltıldı"),
+                Delete = Remove,
+                SelectAll = () => Pick(OnScreen),
+                Own = OwnItems
+            };
             foreach (var h in _handles)
             {
                 h.Fill = R<Brush>("B.Surface");
@@ -117,6 +139,16 @@ namespace RobotWin.Studio.World
             _canvas.MouseLeftButtonDown += OnDown;
             _canvas.MouseMove += OnMove;
             _canvas.MouseLeftButtonUp += OnUp;
+            _canvas.MouseRightButtonUp += (_, e) =>
+            {
+                _pasteAt = e.GetPosition(_canvas);
+                var under = OnScreen.LastOrDefault(w => Bounds(w).Contains(_pasteAt));
+                if (under == null) Pick(Array.Empty<HmiWidget>());
+                else if (!_picked.Contains(under)) Pick(new[] { under });
+                Focus();
+                Commands.Open(_canvas);
+                e.Handled = true;
+            };
             var tabs = new TabControl();
             tabs.Items.Add(new TabItem { Header = Lang.T("Panel"), Content = stage });
             tabs.Items.Add(new TabItem { Header = Lang.T("Alarmlar"), Content = new ScrollViewer { Content = _alarms, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(12) } });
@@ -275,7 +307,7 @@ namespace RobotWin.Studio.World
             }
 
             _edit($"HMI: {HmiElements.KindName(kind)} eklendi", () => (_world.Hmi ??= new List<HmiWidget>()).Add(widget));
-            _selected = widget;
+            Choose(widget);
             Rebuild();
         }
 
@@ -284,22 +316,122 @@ namespace RobotWin.Studio.World
             if (e.Data.GetData("rw-hmi-kind") is string kind) Add(kind, e.GetPosition(_canvas));
         }
 
-        private void Remove(HmiWidget w)
+        private void Remove()
         {
-            _edit($"HMI: {HmiElements.KindName(w.Kind)} kaldırıldı", () => _world.Hmi?.Remove(w));
+            if (_picked.Count == 0) return;
+            _edit($"HMI: {What()} kaldırıldı", () => _world.Hmi?.RemoveAll(_picked.Contains));
             if (_world.Hmi is { Count: 0 }) _world.Hmi = null;
-            _selected = null;
+            Choose();
             Rebuild();
         }
 
-        private void Duplicate(HmiWidget w)
+        /// <summary>What is picked, in the order it is drawn.</summary>
+        private List<HmiWidget> InOrder() => Widgets.Where(_picked.Contains).ToList();
+
+        /// <summary>What an edit's name says it was done to: the kind of one, how many of several.</summary>
+        private string What() => _picked.Count == 1 ? HmiElements.KindName(_picked[0].Kind) : $"{_picked.Count} öğe";
+
+        /// <summary>Picks these and no other, without drawing (what follows builds the panel again).</summary>
+        private void Choose(params HmiWidget[] widgets)
         {
-            var copy = w.Clone();
-            copy.X = Clamp(w.X + 16, 0, Panel.Width - w.Width);
-            copy.Y = Clamp(w.Y + 16, 0, Panel.Height - w.Height);
-            _edit($"HMI: {HmiElements.KindName(w.Kind)} çoğaltıldı", () => _world.Hmi?.Add(copy));
-            _selected = copy;
+            _picked.Clear();
+            _picked.AddRange(widgets);
+            _selected = widgets.Length > 0 ? widgets[widgets.Length - 1] : null;
+        }
+
+        private void Pick(IEnumerable<HmiWidget> widgets)
+        {
+            Choose(widgets.ToArray());
+            PlaceSelection();
+            Properties();
+        }
+
+        private void Paste()
+        {
+            if (EditClipboard.Get(ClipFormat) is not { } text) return;
+            List<HmiWidget>? part;
+            try
+            {
+                part = System.Text.Json.JsonSerializer.Deserialize<List<HmiWidget>>(text);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return;
+            }
+
+            if (part is not { Count: > 0 }) return;
+            foreach (var w in part.Where(w => HmiWidget.Bound(w.Kind) && Plcs.All(p => p.Id != w.Plc))) w.Plc = Plcs.FirstOrDefault()?.Id ?? string.Empty;   // from another world
+            Put(part, Screen, HmiLayout.Snap(_pasteAt.X, Panel.Grid), HmiLayout.Snap(_pasteAt.Y, Panel.Grid), "yapıştırıldı");
+        }
+
+        /// <summary>Copies of these on a screen, picked there.</summary>
+        private void Put(IReadOnlyCollection<HmiWidget> part, string screen, double x, double y, string done)
+        {
+            var copies = HmiLayout.CopyTo(part, Panel, screen, x, y);
+            if (copies.Count == 0) return;
+            Choose(copies.ToArray());
+            _edit($"HMI: {What()} {done}", () => (_world.Hmi ??= new List<HmiWidget>()).AddRange(copies));
+            _screen = screen;
             Rebuild();
+        }
+
+        private void Arrange(string done, Action<List<HmiWidget>> change)
+        {
+            var list = InOrder();
+            _edit($"HMI: {What()} {done}", () => change(list));
+            Rebuild();
+        }
+
+        private static readonly (HmiAlign To, string Name, string Glyph)[] Edges =
+        {
+            (HmiAlign.Left, "Sola hizala", "M4,3 L4,21 M8,6 L20,6 L20,10 L8,10 Z M8,14 L15,14 L15,18 L8,18 Z"),
+            (HmiAlign.Center, "Yatayda ortala", "M12,3 L12,6 M12,10 L12,14 M12,18 L12,21 M5,6 L19,6 L19,10 L5,10 Z M8,14 L16,14 L16,18 L8,18 Z"),
+            (HmiAlign.Right, "Sağa hizala", "M20,3 L20,21 M4,6 L16,6 L16,10 L4,10 Z M9,14 L16,14 L16,18 L9,18 Z"),
+            (HmiAlign.Top, "Üste hizala", "M3,4 L21,4 M6,8 L10,8 L10,20 L6,20 Z M14,8 L18,8 L18,15 L14,15 Z"),
+            (HmiAlign.Middle, "Düşeyde ortala", "M3,12 L6,12 M10,12 L14,12 M18,12 L21,12 M6,5 L10,5 L10,19 L6,19 Z M14,8 L18,8 L18,16 L14,16 Z"),
+            (HmiAlign.Bottom, "Alta hizala", "M3,20 L21,20 M6,4 L10,4 L10,16 L6,16 Z M14,9 L18,9 L18,16 L14,16 Z"),
+        };
+
+        private static readonly (bool Across, string Name, string Glyph)[] Spreads =
+        {
+            (true, "Yatayda eşit dağıt", "M4,3 L4,21 M20,3 L20,21 M9,7 L15,7 L15,17 L9,17 Z"),
+            (false, "Düşeyde eşit dağıt", "M3,4 L21,4 M3,20 L21,20 M7,9 L17,9 L17,15 L7,15 Z"),
+        };
+
+        private void OwnItems(ContextMenu m)
+        {
+            if (_picked.Count == 0)
+            {
+                var add = new MenuItem { Header = Lang.T("Ekle") };
+                var at = _pasteAt;
+                foreach (string kind in HmiWidget.Kinds) add.Items.Add(EditCommands.Item(HmiElements.KindName(kind), () => Add(kind, at)));
+                m.Items.Add(add);
+                return;
+            }
+
+            if (_picked.Count > 1)
+            {
+                var align = new MenuItem { Header = Lang.T("Hizala") };
+                foreach (var (to, name, _) in Edges) align.Items.Add(EditCommands.Item(name, () => Arrange("hizalandı", l => HmiLayout.Align(l, to))));
+                align.Items.Add(new Separator());
+                foreach (var (across, name, _) in Spreads) align.Items.Add(EditCommands.Item(name, () => Arrange("dağıtıldı", l => HmiLayout.Distribute(l, across)), null, _picked.Count > 2));
+                m.Items.Add(align);
+            }
+
+            m.Items.Add(EditCommands.Item("Öne getir", () => Arrange("öne getirildi", l => HmiLayout.Reorder(_world.Hmi!, l, front: true))));
+            m.Items.Add(EditCommands.Item("Arkaya gönder", () => Arrange("arkaya gönderildi", l => HmiLayout.Reorder(_world.Hmi!, l, front: false))));
+            var others = Panel.ScreenNames.Where(n => n != Screen).ToList();
+            if (others.Count == 0) return;
+            var to2 = new MenuItem { Header = Lang.T("Ekrana kopyala") };
+            foreach (string name in others)
+            {
+                var i = EditCommands.Item(name, () => Put(InOrder(), name, _picked.Min(w => w.X), _picked.Min(w => w.Y), "kopyalandı"));
+                i.Header = HmiElements.ScreenName(name);
+                HmiElements.Own(i);
+                to2.Items.Add(i);
+            }
+
+            m.Items.Add(to2);
         }
 
         private static double Clamp(double v, double lo, double hi) => Math.Max(lo, Math.Min(Math.Max(lo, hi), v));
@@ -331,8 +463,10 @@ namespace RobotWin.Studio.World
                 _items[w] = item;
             }
 
-            if (_selected != null && !OnScreen.Contains(_selected)) _selected = null;
+            Choose(_picked.Where(OnScreen.Contains).ToArray());
+            _marks.Clear();
             _canvas.Children.Add(_outline);
+            _canvas.Children.Add(_frame);
             foreach (var h in _handles) _canvas.Children.Add(h);
             PlaceSelection();
             Properties();
@@ -354,21 +488,41 @@ namespace RobotWin.Studio.World
 
         private void PlaceSelection()
         {
-            bool on = _selected != null && _items.ContainsKey(_selected);
+            // several: an outline round each; one: with its corners, to size it
+            bool on = _picked.Count == 1 && _items.ContainsKey(_picked[0]);
+            int several = _picked.Count > 1 ? _picked.Count : 0;
+            while (_marks.Count < several)
+            {
+                var mark = new Rectangle { StrokeThickness = 1.5, IsHitTestVisible = false, Stroke = R<Brush>("B.Accent") };
+                _marks.Add(mark);
+                _canvas.Children.Add(mark);
+            }
+
+            for (int i = 0; i < _marks.Count; i++)
+            {
+                _marks[i].Visibility = i < several ? Visibility.Visible : Visibility.Collapsed;
+                if (i < several) Round(_marks[i], Bounds(_picked[i]));
+            }
+
             _outline.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             foreach (var h in _handles) h.Visibility = _outline.Visibility;
             if (!on) return;
             var r = Bounds(_selected!);
-            Canvas.SetLeft(_outline, r.X - 2);
-            Canvas.SetTop(_outline, r.Y - 2);
-            _outline.Width = r.Width + 4;
-            _outline.Height = r.Height + 4;
+            Round(_outline, r);
             var corners = Corners(r);
             for (int i = 0; i < 4; i++)
             {
                 Canvas.SetLeft(_handles[i], corners[i].X - 4.5);
                 Canvas.SetTop(_handles[i], corners[i].Y - 4.5);
             }
+        }
+
+        private static void Round(Rectangle mark, Rect r)
+        {
+            Canvas.SetLeft(mark, r.X - 2);
+            Canvas.SetTop(mark, r.Y - 2);
+            mark.Width = r.Width + 4;
+            mark.Height = r.Height + 4;
         }
 
         private Rect Bounds(HmiWidget w) =>
@@ -381,7 +535,9 @@ namespace RobotWin.Studio.World
             var p = e.GetPosition(_canvas);
             Focus();
             _corner = -1;
-            if (_selected != null)
+            _toggled = false;
+            bool more = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
+            if (_selected != null && _picked.Count == 1 && !more)
             {
                 var corners = Corners(Bounds(_selected));
                 for (int i = 0; i < 4; i++)
@@ -392,12 +548,31 @@ namespace RobotWin.Studio.World
             {
                 // the topmost element under the pointer (the last drawn)
                 var hit = OnScreen.LastOrDefault(w => Bounds(w).Contains(p));
-                if (!ReferenceEquals(hit, _selected))
+                _from = p;
+                if (hit == null)
                 {
-                    _selected = hit;
-                    PlaceSelection();
-                    Properties();
+                    // from an empty place: a frame that picks what it touches
+                    _framing = more ? _picked.ToList() : new List<HmiWidget>();
+                    if (!more) Pick(_framing);
+                    _canvas.CaptureMouse();
+                    e.Handled = true;
+                    return;
                 }
+
+                if (more)
+                {
+                    _toggled = true;
+                    if (_picked.Contains(hit))
+                    {
+                        Pick(_picked.Where(w => !ReferenceEquals(w, hit)).ToList());
+                        e.Handled = true;
+                        return;
+                    }
+
+                    Pick(_picked.Concat(new[] { hit }).ToList());
+                }
+                else if (!_picked.Contains(hit)) Pick(new[] { hit });
+                else _selected = hit;
             }
 
             if (_selected == null) return;
@@ -405,6 +580,8 @@ namespace RobotWin.Studio.World
             _moved = false;
             _from = p;
             _start = Bounds(_selected);
+            _starts.Clear();
+            foreach (var w in _picked) _starts[w] = Bounds(w);
             _canvas.CaptureMouse();
             e.Handled = true;
         }
@@ -412,9 +589,22 @@ namespace RobotWin.Studio.World
         private void OnMove(object sender, MouseEventArgs e)
         {
             var p = e.GetPosition(_canvas);
+            if (_framing is { } before && e.LeftButton == MouseButtonState.Pressed)
+            {
+                var r0 = new Rect(_from, p);
+                Canvas.SetLeft(_frame, r0.X);
+                Canvas.SetTop(_frame, r0.Y);
+                _frame.Width = r0.Width;
+                _frame.Height = r0.Height;
+                _frame.Visibility = Visibility.Visible;
+                var now = before.Concat(OnScreen.Where(w => Bounds(w).IntersectsWith(r0))).Distinct().ToList();
+                if (now.Count != _picked.Count || !now.All(_picked.Contains)) Pick(now);
+                return;
+            }
+
             if (!_moving || _selected == null || e.LeftButton != MouseButtonState.Pressed)
             {
-                _canvas.Cursor = _selected != null && Corners(Bounds(_selected)).Any(c => Math.Abs(p.X - c.X) <= 7 && Math.Abs(p.Y - c.Y) <= 7) ? Cursors.SizeNWSE : null;
+                _canvas.Cursor = _selected != null && _picked.Count == 1 && Corners(Bounds(_selected)).Any(c => Math.Abs(p.X - c.X) <= 7 && Math.Abs(p.Y - c.Y) <= 7) ? Cursors.SizeNWSE : null;
                 return;
             }
 
@@ -424,8 +614,18 @@ namespace RobotWin.Studio.World
             var r = _start;
             if (_corner < 0)
             {
-                r.X = Clamp(HmiLayout.Snap(_start.X + dx, g), 0, Panel.Width - r.Width);
-                r.Y = Clamp(HmiLayout.Snap(_start.Y + dy, g), 0, Panel.Height - r.Height);
+                // the one held goes by the grid, the others keep their places beside it, all of them on the panel
+                double mx = HmiLayout.Snap(_start.X + dx, g) - _start.X, my = HmiLayout.Snap(_start.Y + dy, g) - _start.Y;
+                mx = Clamp(mx, -_starts.Values.Min(s => s.X), Panel.Width - _starts.Values.Max(s => s.Right));
+                my = Clamp(my, -_starts.Values.Min(s => s.Y), Panel.Height - _starts.Values.Max(s => s.Bottom));
+                foreach (var (w, at) in _starts)
+                {
+                    Canvas.SetLeft(_items[w], at.X + mx);
+                    Canvas.SetTop(_items[w], at.Y + my);
+                }
+
+                PlaceSelection();
+                return;
             }
             else
             {
@@ -447,18 +647,34 @@ namespace RobotWin.Studio.World
 
         private void OnUp(object sender, MouseButtonEventArgs e)
         {
+            if (_framing != null)
+            {
+                _framing = null;
+                _frame.Visibility = Visibility.Collapsed;
+                _canvas.ReleaseMouseCapture();
+                return;
+            }
+
             if (!_moving) return;
             _moving = false;
             _canvas.ReleaseMouseCapture();
-            if (!_moved || _selected == null) return;
-            var w = _selected;
-            var r = Bounds(w);
-            _edit(_corner < 0 ? $"HMI: {HmiElements.KindName(w.Kind)} taşındı" : $"HMI: {HmiElements.KindName(w.Kind)} boyutlandı", () =>
+            if (_selected == null) return;
+            if (!_moved)
             {
-                w.X = r.X;
-                w.Y = r.Y;
-                w.Width = r.Width;
-                w.Height = r.Height;
+                if (!_toggled && _picked.Count > 1) Pick(new[] { _selected });   // a click on one of several picks it alone
+                return;
+            }
+
+            var places = _picked.ToDictionary(w => w, Bounds);
+            _edit(_corner < 0 ? $"HMI: {What()} taşındı" : $"HMI: {What()} boyutlandı", () =>
+            {
+                foreach (var (w, r) in places)
+                {
+                    w.X = r.X;
+                    w.Y = r.Y;
+                    w.Width = r.Width;
+                    w.Height = r.Height;
+                }
             });
             Rebuild();
         }
@@ -473,8 +689,19 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            if (_selected == null || Keyboard.FocusedElement is TextBox || Keyboard.FocusedElement is ComboBox { IsEditable: true }) return;
-            var w = _selected;
+            if (EditCommands.Typing || _moving || _framing != null) return;
+            if (!_canvas.IsVisible) return;   // the alarms' tab
+            _pasteAt = _canvas.IsMouseOver ? Mouse.GetPosition(_canvas) : _picked.Count > 0 ? new Point(_picked.Min(w => w.X) + 16, _picked.Min(w => w.Y) + 16) : new Point(16, 16);
+            Commands.OnKey(_canvas, e);
+            if (e.Handled || _picked.Count == 0) return;
+            if (e.Key == Key.Escape && _picked.Count > 0)
+            {
+                Pick(Array.Empty<HmiWidget>());   // the first Esc lets go, the next closes
+                e.Handled = true;
+                return;
+            }
+
+            if (Keyboard.FocusedElement is ComboBox or System.Windows.Controls.Primitives.ButtonBase or ListBoxItem or TabItem) return;   // the arrows are theirs
             double step = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 || Panel.Grid <= 0 ? 1 : Panel.Grid;
             (double dx, double dy) = e.Key switch
             {
@@ -486,22 +713,17 @@ namespace RobotWin.Studio.World
             };
             if (dx != 0 || dy != 0)
             {
-                _edit($"HMI: {HmiElements.KindName(w.Kind)} kaydırıldı", () =>
+                dx = Clamp(dx, -_picked.Min(w => w.X), Panel.Width - _picked.Max(w => w.X + w.Width));
+                dy = Clamp(dy, -_picked.Min(w => w.Y), Panel.Height - _picked.Max(w => w.Y + w.Height));
+                _edit($"HMI: {What()} kaydırıldı", () =>
                 {
-                    w.X = Clamp(w.X + dx, 0, Panel.Width - w.Width);
-                    w.Y = Clamp(w.Y + dy, 0, Panel.Height - w.Height);
+                    foreach (var w in _picked)
+                    {
+                        w.X += dx;
+                        w.Y += dy;
+                    }
                 });
                 Rebuild();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Delete)
-            {
-                Remove(w);
-                e.Handled = true;
-            }
-            else if (e.Key == Key.D && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
-            {
-                Duplicate(w);
                 e.Handled = true;
             }
         }
@@ -546,6 +768,12 @@ namespace RobotWin.Studio.World
                 _props.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("Öğe", Widgets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Boyut", $"{Panel.Width:0} × {Panel.Height:0} px"),
                     ("Alarm", RobotWin.Studio.Theme.InfoTable.Count(_world.HmiAlarms?.Count ?? 0))));
                 _props.Children.Add(Caption(Lang.T("Seçili öğe yok."), 8));
+                return;
+            }
+
+            if (_picked.Count > 1)
+            {
+                Several();
                 return;
             }
 
@@ -629,8 +857,37 @@ namespace RobotWin.Studio.World
             _props.Children.Add(Row(Lang.T("Genişlik"), Number(w.Width, v => Set("boyut", () => w.Width = Math.Max(40, v)), 40, 4000), 160));
             _props.Children.Add(Row(Lang.T("Yükseklik"), Number(w.Height, v => Set("boyut", () => w.Height = Math.Max(30, v)), 30, 4000), 160));
             _props.Children.Add(Buttons(
-                Button(Lang.T("Çoğalt"), (_, _) => Duplicate(w), tip: "Ctrl+D"),
-                Button(Lang.T("Sil"), (_, _) => Remove(w), tip: "Delete")));
+                Button(Lang.T("Çoğalt"), (_, _) => Commands.Duplicate!(), tip: "Ctrl+D"),
+                Button(Lang.T("Sil"), (_, _) => Remove(), tip: "Delete")));
+        }
+
+        /// <summary>[b50-kucuk-duzenleyiciler] Several picked: how many, to line them up, to spread them evenly.</summary>
+        private void Several()
+        {
+            _props.Children.Add(Overline(Lang.T($"{_picked.Count} öğe seçili"), 0));
+            WrapPanel Row(IEnumerable<(string Name, string Glyph, Action Act, bool On)> items)
+            {
+                var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
+                foreach (var (name, glyph, act, on) in items)
+                {
+                    var b = new Button
+                    {
+                        Style = R<Style>("Btn.Icon"), ToolTip = Lang.T(name), IsEnabled = on, Margin = new Thickness(0, 0, 4, 0),
+                        Content = new Path { Data = Geometry.Parse(glyph), Stroke = R<Brush>("B.Text"), StrokeThickness = 1.6, Width = 18, Height = 18, Stretch = Stretch.Uniform },
+                    };
+                    System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(name));
+                    b.Click += (_, _) => act();
+                    row.Children.Add(b);
+                }
+
+                return row;
+            }
+
+            _props.Children.Add(Row(Edges.Select(a => (a.Name, a.Glyph, (Action)(() => Arrange("hizalandı", l => HmiLayout.Align(l, a.To))), true))));
+            _props.Children.Add(Row(Spreads.Select(s => (s.Name, s.Glyph, (Action)(() => Arrange("dağıtıldı", l => HmiLayout.Distribute(l, s.Across))), _picked.Count > 2))));
+            _props.Children.Add(Buttons(
+                Button(Lang.T("Çoğalt"), (_, _) => Commands.Duplicate!(), tip: "Ctrl+D"),
+                Button(Lang.T("Sil"), (_, _) => Remove(), tip: "Delete")));
         }
 
         /// <summary>[hmi-screens] The screens as chips (the one designed is checked) and "+ Ekran".</summary>
@@ -643,13 +900,14 @@ namespace RobotWin.Studio.World
                 string n = name;
                 var chip = new System.Windows.Controls.Primitives.ToggleButton
                 {
-                    Content = n, IsChecked = n == Screen, Style = R<Style>("Chip"), Margin = new Thickness(0, 0, 4, 4),
+                    Content = HmiElements.ScreenName(n), IsChecked = n == Screen, Style = R<Style>("Chip"), Margin = new Thickness(0, 0, 4, 4),
                     ToolTip = Lang.T($"{Widgets.Count(w => Panel.ScreenOf(w) == n)} öğe"),
                 };
+                HmiElements.Own(chip);
                 chip.Click += (_, _) =>
                 {
                     _screen = n;
-                    _selected = null;
+                    Choose();
                     Rebuild();
                 };
                 wrap.Children.Add(chip);
@@ -668,7 +926,7 @@ namespace RobotWin.Studio.World
                     panel.Screens = new List<string>(panel.ScreenNames) { name };
                 });
                 _screen = name;
-                _selected = null;
+                Choose();
                 Rebuild();
             };
             wrap.Children.Add(add);
@@ -793,9 +1051,9 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            int index = _selected != null ? Widgets.IndexOf(_selected) : -1;
+            var picked = _picked.Select(w => Widgets.IndexOf(w)).ToList();
             _world = world;
-            _selected = index >= 0 && index < Widgets.Count ? Widgets[index] : null;
+            Choose(picked.Where(i => i >= 0 && i < Widgets.Count).Select(i => Widgets[i]).ToArray());
             Rebuild();
             BuildAlarms();
         }
@@ -803,8 +1061,20 @@ namespace RobotWin.Studio.World
         /// <summary>--snapshot: the designer on the world's panel, the first element selected.</summary>
         internal void SelectFirstForSnapshot()
         {
-            _selected = OnScreen.FirstOrDefault(w => w.Kind == HmiWidget.Gauge) ?? OnScreen.FirstOrDefault();
+            Choose(new[] { OnScreen.FirstOrDefault(w => w.Kind == HmiWidget.Gauge) ?? OnScreen.FirstOrDefault() }.OfType<HmiWidget>().ToArray());
             Rebuild();
         }
+
+        /// <summary>--snapshot: the first few elements picked together.</summary>
+        internal void SelectSeveralForSnapshot(int count)
+        {
+            Choose(OnScreen.Take(count).ToArray());
+            Rebuild();
+        }
+
+        internal void AddForCheck(string kind, double x, double y) => Add(kind, new Point(x, y));
+
+        /// <summary>For the self-test: what is on the screen being designed.</summary>
+        internal IReadOnlyList<HmiWidget> Shown => OnScreen;
     }
 }

@@ -15,6 +15,7 @@ namespace RobotWin.Studio.Pages
     public sealed class LadderWindow : Window
     {
         private readonly LadderEditor _editor;
+        internal LadderEditor Editor => _editor;
 
         public LadderWindow(LdProgram ladder, Action<LdProgram> save, Func<string, double>? live, string title,
             Func<(string Text, string Kind)>? status = null, Action? restart = null)
@@ -47,7 +48,7 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public sealed class LadderEditor : DockPanel
     {
-        private const int LogicColumns = 7, CoilColumn = 7;
+        private const int LogicColumns = LdProgram.CoilColumn, CoilColumn = LdProgram.CoilColumn;
         private const double CellW = 96, CellH = 56, Rail = 14;
 
         private readonly LdProgram _ladder;
@@ -63,6 +64,14 @@ namespace RobotWin.Studio.Pages
         private readonly TextBox _generated = new TextBox { IsReadOnly = true, AcceptsReturn = true, Height = 150, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         private (int Rung, int Row, int Col)? _selected;
+
+        // [b50-kucuk-duzenleyiciler] a rung picked by its heading, and what the common keys and the right-click menu do on it
+        // or on the picked cell; the arrow keys go from cell to cell and from rung to rung
+        private const string CellFormat = "RobotWin.Ladder.Cell", RungFormat = "RobotWin.Ladder.Rung";
+        private int? _rung;
+        private readonly List<(string Text, LdKind Kind)> _elements = new List<(string, LdKind)>();
+        private FrameworkElement? _spot;   // the picked cell or heading as drawn, for the keyboard
+        internal Shell.EditCommands Commands { get; }
         private bool _loading;
         private readonly List<StackPanel> _rungPanels = new List<StackPanel>();
         private string _litKey = string.Empty;
@@ -149,6 +158,7 @@ namespace RobotWin.Studio.Pages
                 if (_declarations != null) _declarations.Text = p.Declarations.Replace("\n", Environment.NewLine);
                 _loading = false;
                 _selected = null;
+                _rung = null;
                 Redraw();
                 Changed?.Invoke();
             }
@@ -173,33 +183,46 @@ namespace RobotWin.Studio.Pages
             _live = live;
             _embedded = embedded;
             if (_ladder.Rungs.Count == 0) _ladder.Rungs.Add(new LdRung());
+            Commands = new Shell.EditCommands
+            {
+                Any = () => _rung != null || Selected is { Kind: not LdKind.Empty },
+                Copy = Copy,
+                Paste = Paste,
+                CanPaste = () => Shell.EditClipboard.Has(RungFormat) || (_selected != null && Shell.EditClipboard.Has(CellFormat)),
+                Duplicate = Duplicate,
+                CanDuplicate = () => _rung != null || (Selected is { } c && _ladder.Rungs[_selected!.Value.Rung].Beside(c) != null),
+                Delete = Delete,
+                Own = OwnItems
+            };
+            _rungs.PreviewKeyDown += OnRungKey;
 
             var root = this;
             Background = Res("B.Surface");
 
             // Toolbar: the elements, placed on the selected cell.
             var tools = new WrapPanel { Margin = new Thickness(10, 8, 10, 4) };
-            void Tool(string text, string tip, Action click)
+            void Tool(string text, string tip, Action click, LdKind? kind = null)
             {
+                if (kind is { } k) _elements.Add((text, k));
                 var b = new Button { Content = text, ToolTip = tip, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 4, 4), FontFamily = Mono() };
                 b.Click += (_, _) => click();
                 tools.Children.Add(b);
             }
 
-            Tool("─[ ]─", "Normalde açık kontak: değişkeni TRUE iken güç geçer", () => Place(LdKind.Contact));
-            Tool("─[/]─", "Normalde kapalı kontak: değişkeni FALSE iken güç geçer", () => Place(LdKind.ContactNot));
-            Tool("─[P]─", "Yükselen kenar: değişken TRUE olduğu tarama boyunca geçer", () => Place(LdKind.ContactRise));
-            Tool("─[N]─", "Düşen kenar: değişken FALSE olduğu tarama boyunca geçer", () => Place(LdKind.ContactFall));
-            Tool("[ ≥ ]", "Karşılaştırma: 'Seviye' ve '>= 50' gibi bir koşul tutarken geçer", () => Place(LdKind.Compare));
-            Tool("TON", "Gecikmeli açan zamanlayıcı: güç PT süresi sürünce çıkış açılır", () => Place(LdKind.Ton));
-            Tool("TOF", "Gecikmeli kapanan zamanlayıcı", () => Place(LdKind.Tof));
-            Tool("TP", "Darbe: güç gelince PT süresince açık", () => Place(LdKind.Tp));
-            Tool("CTU", "Yukarı sayıcı: her güç gelişinde sayar, PV'ye varınca çıkış açılır; R ile sıfırlanır", () => Place(LdKind.Ctu));
-            Tool("───", "Tel: gücü olduğu gibi geçirir", () => Place(LdKind.Wire));
-            Tool("─( )─", "Bobin: değişken basamağın gücünü alır", () => Place(LdKind.Coil));
-            Tool("─(/)─", "Ters bobin", () => Place(LdKind.CoilNot));
-            Tool("─(S)─", "Set bobini: güç gelince TRUE olur ve kalır", () => Place(LdKind.Set));
-            Tool("─(R)─", "Reset bobini: güç gelince FALSE olur", () => Place(LdKind.Reset));
+            Tool("─[ ]─", "Normalde açık kontak: değişkeni TRUE iken güç geçer", () => Place(LdKind.Contact), LdKind.Contact);
+            Tool("─[/]─", "Normalde kapalı kontak: değişkeni FALSE iken güç geçer", () => Place(LdKind.ContactNot), LdKind.ContactNot);
+            Tool("─[P]─", "Yükselen kenar: değişken TRUE olduğu tarama boyunca geçer", () => Place(LdKind.ContactRise), LdKind.ContactRise);
+            Tool("─[N]─", "Düşen kenar: değişken FALSE olduğu tarama boyunca geçer", () => Place(LdKind.ContactFall), LdKind.ContactFall);
+            Tool("[ ≥ ]", "Karşılaştırma: 'Seviye' ve '>= 50' gibi bir koşul tutarken geçer", () => Place(LdKind.Compare), LdKind.Compare);
+            Tool("TON", "Gecikmeli açan zamanlayıcı: güç PT süresi sürünce çıkış açılır", () => Place(LdKind.Ton), LdKind.Ton);
+            Tool("TOF", "Gecikmeli kapanan zamanlayıcı", () => Place(LdKind.Tof), LdKind.Tof);
+            Tool("TP", "Darbe: güç gelince PT süresince açık", () => Place(LdKind.Tp), LdKind.Tp);
+            Tool("CTU", "Yukarı sayıcı: her güç gelişinde sayar, PV'ye varınca çıkış açılır; R ile sıfırlanır", () => Place(LdKind.Ctu), LdKind.Ctu);
+            Tool("───", "Tel: gücü olduğu gibi geçirir", () => Place(LdKind.Wire), LdKind.Wire);
+            Tool("─( )─", "Bobin: değişken basamağın gücünü alır", () => Place(LdKind.Coil), LdKind.Coil);
+            Tool("─(/)─", "Ters bobin", () => Place(LdKind.CoilNot), LdKind.CoilNot);
+            Tool("─(S)─", "Set bobini: güç gelince TRUE olur ve kalır", () => Place(LdKind.Set), LdKind.Set);
+            Tool("─(R)─", "Reset bobini: güç gelince FALSE olur", () => Place(LdKind.Reset), LdKind.Reset);
             Tool("│ bağ", "Seçili hücrenin sağından alt satıra dikey bağ (paralel kol): aç / kapat", ToggleLink);
             Tool("Sil", "Seçili hücreyi boşaltır", () => Place(LdKind.Empty));
             foreach (var (icon, tip, act) in new (string, string, Action)[] { ("I.Undo", "Geri al (Ctrl+Z)", Undo), ("I.Redo", "Yinele (Ctrl+Y)", Redo) })
@@ -247,6 +270,13 @@ namespace RobotWin.Studio.Pages
             _operand.TextChanged += (_, _) => Edit(c => c.Operand = _operand.Text.Trim());
             _param.TextChanged += (_, _) => Edit(c => c.Param = _param.Text.Trim());
             _reset.TextChanged += (_, _) => Edit(c => c.Reset = _reset.Text.Trim());
+            foreach (var box in new[] { _operand, _param, _reset })
+                box.KeyDown += (_, e) =>
+                {
+                    if (e.Key is not (Key.Enter or Key.Escape)) return;
+                    ToSpot();   // back to the cell, for the arrows
+                    e.Handled = true;
+                };
             DockPanel.SetDock(props, Dock.Top);
             root.Children.Add(props);
 
@@ -351,6 +381,8 @@ namespace RobotWin.Studio.Pages
 
         private static FontFamily Mono() => (FontFamily)Application.Current.FindResource("F.Mono");
 
+        private static string RungName(int k) => $"{Shell.Lang.T("Basamak", "ladder")} {k + 1}";   // the terrain's step is another word
+
         private static TextBlock Label(string text) => new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
 
         private LdCell? Selected => _selected is { } s && s.Rung < _ladder.Rungs.Count ? _ladder.Rungs[s.Rung].At(s.Row, s.Col) : null;
@@ -395,7 +427,176 @@ namespace RobotWin.Studio.Pages
 
             _selected = (s.Rung, s.Row, col);
             Redraw();
+            ToSpot();
             Changed?.Invoke();
+        }
+
+        // ---- [b50-kucuk-duzenleyiciler] the picked rung or cell: copy, paste, duplicate, delete, the menu, the arrows
+
+        private void Copy()
+        {
+            if (_rung is { } k) Shell.EditClipboard.Put(RungFormat, _ladder.Part(new[] { _ladder.Rungs[k] }).Save());
+            else if (Selected is { } cell) Shell.EditClipboard.Put(CellFormat, _ladder.Part(cell).Save());
+        }
+
+        private void Paste()
+        {
+            if (Shell.EditClipboard.Get(RungFormat) is { } rung) PutRung(rung, (_rung ?? _selected?.Rung ?? _ladder.Rungs.Count - 1) + 1);
+            else if (_selected is { } s && Shell.EditClipboard.Get(CellFormat) is { } cell && _ladder.Put(_ladder.Rungs[s.Rung], s.Row, s.Col, LdProgram.Load(cell)) is { } put)
+                Done((s.Rung, put.Row, put.Col), null);
+        }
+
+        private void PutRung(string text, int at)
+        {
+            var part = LdProgram.Load(text);
+            if (part.Rungs.Count == 0) return;
+            _ladder.Insert(at, part);
+            Done(null, at);
+        }
+
+        private void Duplicate()
+        {
+            if (_rung is { } k) PutRung(_ladder.Part(new[] { _ladder.Rungs[k] }).Save(), k + 1);
+            else if (_selected is { } s && Selected is { } cell && _ladder.Duplicate(_ladder.Rungs[s.Rung], cell) is { } made) Done((s.Rung, made.Row, made.Col), null);
+        }
+
+        private void Delete()
+        {
+            if (_rung is { } k)
+            {
+                _ladder.Rungs.RemoveAt(k);
+                if (_ladder.Rungs.Count == 0) _ladder.Rungs.Add(new LdRung());
+                Done(null, Math.Min(k, _ladder.Rungs.Count - 1));
+            }
+            else Place(LdKind.Empty);
+        }
+
+        /// <summary>The ladder changed by a command: what it made is picked, and the variables it brought are in the text.</summary>
+        private void Done((int Rung, int Row, int Col)? cell, int? rung)
+        {
+            _selected = cell;
+            _rung = rung;
+            if (_declarations.Text.Replace("\r", string.Empty) != _ladder.Declarations && _ladder.Declarations.Length > 0)
+            {
+                _loading = true;
+                _declarations.Text = _ladder.Declarations.Replace("\n", Environment.NewLine);
+                _loading = false;
+            }
+
+            Redraw();
+            ToSpot();
+            Changed?.Invoke();
+        }
+
+        /// <summary>--selftest and --snapshot: a cell or a rung picked.</summary>
+        internal void PickForCheck((int Rung, int Row, int Col)? cell, int? rung) => Pick(cell, rung);
+
+        private void Pick((int Rung, int Row, int Col)? cell, int? rung)
+        {
+            _selected = cell;
+            _rung = rung;
+            Redraw(keepFocus: true);
+            ToSpot();
+        }
+
+        /// <summary>The keyboard on the picked cell or heading.</summary>
+        private void ToSpot()
+        {
+            if (_spot is not { } spot || !IsLoaded) return;
+            spot.Focus();
+            spot.BringIntoView();
+        }
+
+        private void MoveRung(int k, int by)
+        {
+            int to = k + by;
+            if (to < 0 || to >= _ladder.Rungs.Count) return;
+            var rung = _ladder.Rungs[k];
+            _ladder.Rungs.RemoveAt(k);
+            _ladder.Rungs.Insert(to, rung);
+            Done(null, to);
+        }
+
+        private void AddRow(int k)
+        {
+            var rung = _ladder.Rungs[k];
+            rung.Cells.Add(new LdCell { Row = rung.Rows, Col = 0, Kind = LdKind.Empty });
+            Done((k, rung.Rows - 1, 0), null);
+        }
+
+        private void OwnItems(ContextMenu m)
+        {
+            if ((_rung ?? _selected?.Rung) is not { } k) return;
+            void RungItems(ItemsControl into)
+            {
+                into.Items.Add(Shell.EditCommands.Item("Satır ekle", () => AddRow(k)));
+                into.Items.Add(Shell.EditCommands.Item("Yukarı taşı", () => MoveRung(k, -1), null, k > 0));
+                into.Items.Add(Shell.EditCommands.Item("Aşağı taşı", () => MoveRung(k, 1), null, k < _ladder.Rungs.Count - 1));
+            }
+
+            if (_rung != null)
+            {
+                RungItems(m);
+                return;
+            }
+
+            var place = new MenuItem { Header = Shell.Lang.T("Yerleştir") };
+            foreach (var (text, kind) in _elements) place.Items.Add(Shell.EditCommands.Item(text, () => Place(kind)));
+            m.Items.Add(place);
+            var link = Shell.EditCommands.Item("Dikey bağ", ToggleLink);
+            link.IsChecked = Selected?.LinkDown == true;
+            m.Items.Add(link);
+            var rung = new MenuItem { Header = Shell.Lang.T("Basamak", "ladder") };
+            rung.Items.Add(Shell.EditCommands.Item("Basamağı kopyala", () => Shell.EditClipboard.Put(RungFormat, _ladder.Part(new[] { _ladder.Rungs[k] }).Save())));
+            rung.Items.Add(Shell.EditCommands.Item("Basamağı çoğalt", () => PutRung(_ladder.Part(new[] { _ladder.Rungs[k] }).Save(), k + 1)));
+            rung.Items.Add(Shell.EditCommands.Item("Basamağı sil", () =>
+            {
+                _rung = k;
+                Delete();
+            }));
+            rung.Items.Add(new Separator());
+            RungItems(rung);
+            m.Items.Add(rung);
+        }
+
+        private void OnRungKey(object sender, KeyEventArgs e)
+        {
+            if (Shell.EditCommands.Typing) return;
+            Commands.OnKey(_spot ?? this, e);
+            if (e.Handled || Keyboard.Modifiers != ModifierKeys.None) return;
+            if (e.Key == Key.Enter && ReferenceEquals(Keyboard.FocusedElement, _spot) && Selected is { Kind: not (LdKind.Empty or LdKind.Wire) })
+            {
+                _operand.Focus();
+                _operand.SelectAll();
+                e.Handled = true;
+                return;
+            }
+
+            if (Next(e.Key) is not { } to) return;
+            if (to.Row < 0) Pick(null, to.Rung);
+            else Pick((to.Rung, to.Row, to.Col), null);
+            e.Handled = true;
+        }
+
+        /// <summary>Where an arrow key goes from the picked cell or heading (row −1: a rung's heading); null when it stays.</summary>
+        private (int Rung, int Row, int Col)? Next(Key key)
+        {
+            int Rows(int k) => Math.Max(1, _ladder.Rungs[k].Rows);
+            if (_rung is { } r)
+            {
+                if (key == Key.Down) return (r, 0, 0);
+                return key == Key.Up && r > 0 ? (r - 1, Rows(r - 1) - 1, 0) : null;
+            }
+
+            if (_selected is not { } s) return null;
+            switch (key)
+            {
+                case Key.Left: return s.Col > 0 ? (s.Rung, s.Row, s.Col - 1) : null;
+                case Key.Right: return s.Col < CoilColumn ? (s.Rung, s.Row, s.Col + 1) : null;
+                case Key.Up: return s.Row > 0 ? (s.Rung, s.Row - 1, s.Col) : s.Col == 0 ? (s.Rung, -1, 0) : s.Rung > 0 ? (s.Rung - 1, Rows(s.Rung - 1) - 1, s.Col) : null;
+                case Key.Down: return s.Row < Rows(s.Rung) - 1 ? (s.Rung, s.Row + 1, s.Col) : s.Rung < _ladder.Rungs.Count - 1 ? (s.Rung + 1, 0, s.Col) : null;
+                default: return null;
+            }
         }
 
         private void ToggleLink()
@@ -463,6 +664,7 @@ namespace RobotWin.Studio.Pages
         {
             _rungs.Children.Clear();
             _rungPanels.Clear();
+            _spot = null;
             for (int k = 0; k < _ladder.Rungs.Count; k++)
             {
                 var view = RungView(k);
@@ -474,7 +676,7 @@ namespace RobotWin.Studio.Pages
             if (!keepFocus) Check();
             _loading = true;
             var cell = Selected;
-            _selectedText.Text = _selected is { } s ? $"Basamak {s.Rung + 1} · satır {s.Row + 1} · sütun {s.Col + 1}" : "Seçim yok";
+            _selectedText.Text = _selected is { } s ? $"Basamak {s.Rung + 1} · satır {s.Row + 1} · sütun {s.Col + 1}" : _rung is { } picked ? RungName(picked) : "Seçim yok";
             if (!_operand.IsKeyboardFocusWithin) _operand.Text = cell?.Operand ?? string.Empty;
             if (!_param.IsKeyboardFocusWithin) _param.Text = cell?.Param ?? string.Empty;
             if (!_reset.IsKeyboardFocusWithin) _reset.Text = cell?.Reset ?? string.Empty;
@@ -487,7 +689,22 @@ namespace RobotWin.Studio.Pages
             var rung = _ladder.Rungs[k];
             var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
-            head.Children.Add(new TextBlock { Text = $"Basamak {k + 1}", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            var name = new Shell.ActivatableBorder
+            {
+                Chosen = _rung == k, Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(0, 0, 6, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand,
+                BorderThickness = new Thickness(2), BorderBrush = _rung == k ? Res("B.Accent") : Brushes.Transparent, CornerRadius = new CornerRadius(3),
+                Child = new TextBlock { Text = RungName(k), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                Activate = () => Pick(null, k)
+            };
+            name.Describe(RungName(k));
+            name.MouseRightButtonUp += (_, e) =>
+            {
+                Pick(null, k);
+                Commands.Open(this);
+                e.Handled = true;
+            };
+            if (_rung == k) _spot = name;
+            head.Children.Add(name);
             var comment = new TextBox { Text = rung.Comment, Width = 320, ToolTip = "Basamağın açıklaması" };
             comment.TextChanged += (_, _) =>
             {
@@ -498,34 +715,17 @@ namespace RobotWin.Studio.Pages
             void HeadButton(string text, string tip, Action click)
             {
                 var b = new Button { Content = text, ToolTip = tip, Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(4, 0, 0, 0) };
-                b.Click += (_, _) =>
-                {
-                    click();
-                    Redraw();
-                    Changed?.Invoke();
-                };
+                b.Click += (_, _) => click();
                 head.Children.Add(b);
             }
 
-            HeadButton("+ Satır", "Paralel kol için bir satır ekler", () => rung.Cells.Add(new LdCell { Row = rung.Rows, Col = 0, Kind = LdKind.Empty }));
-            HeadButton("↑", "Basamağı yukarı taşır", () =>
-            {
-                if (k == 0) return;
-                _ladder.Rungs.RemoveAt(k);
-                _ladder.Rungs.Insert(k - 1, rung);
-                _selected = null;
-            });
-            HeadButton("↓", "Basamağı aşağı taşır", () =>
-            {
-                if (k >= _ladder.Rungs.Count - 1) return;
-                _ladder.Rungs.RemoveAt(k);
-                _ladder.Rungs.Insert(k + 1, rung);
-                _selected = null;
-            });
+            HeadButton("+ Satır", "Paralel kol için bir satır ekler", () => AddRow(k));
+            HeadButton("↑", "Basamağı yukarı taşır", () => MoveRung(k, -1));
+            HeadButton("↓", "Basamağı aşağı taşır", () => MoveRung(k, 1));
             HeadButton("Sil", "Basamağı siler", () =>
             {
-                _ladder.Rungs.RemoveAt(k);
-                _selected = null;
+                _rung = k;
+                Delete();
             });
             panel.Children.Add(head);
             panel.Children.Add(RungCanvas(k));
@@ -565,11 +765,14 @@ namespace RobotWin.Studio.Pages
                     };
                     int rr = r, cc = c;
                     hit.Describe($"{r + 1}.{c + 1}" + (cell is { Kind: not LdKind.Empty } ? $" {cell.Kind} {cell.Operand}" : string.Empty));
-                    hit.Activate = () =>
+                    hit.Activate = () => Pick((k, rr, cc), null);
+                    hit.MouseRightButtonUp += (_, e) =>
                     {
-                        _selected = (k, rr, cc);
-                        Redraw(keepFocus: true);
+                        Pick((k, rr, cc), null);
+                        Commands.Open(this);
+                        e.Handled = true;
                     };
+                    if (selected) _spot = hit;
                     if (cell != null) Draw(canvas, cell, x, y, Passes(cell) ? lit : line);
                     if (cell?.LinkDown == true)
                     {
@@ -614,6 +817,7 @@ namespace RobotWin.Studio.Pages
             void Text(string text, double cx, double cy, double size = 11, FontWeight? weight = null)
             {
                 var t = new TextBlock { Text = text, FontSize = size, Foreground = stroke, FontFamily = Mono(), FontWeight = weight ?? FontWeights.Normal };
+                Shell.Lang.SetKeep(t, true);   // the program's own names: the coil "Lamba" stood as "Lamp"
                 t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Canvas.SetLeft(t, cx - t.DesiredSize.Width / 2);
                 Canvas.SetTop(t, cy - t.DesiredSize.Height / 2);

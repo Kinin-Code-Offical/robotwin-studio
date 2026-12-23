@@ -52,7 +52,6 @@ namespace RobotWin.Studio.Pages
                 int at = _networks.SelectedIndex, count = _fbd.Networks.Count;
                 _fbd = FbdProgram.Load(s);
                 _declarations.Text = _fbd.Declarations;
-                if (_canvas.Selected != null) _canvas.Select(null);
                 if (_fbd.Networks.Count != count) FillNetworks(at);
                 else _comment.Text = Net.Comment;
                 ShowProgram();
@@ -156,18 +155,39 @@ namespace RobotWin.Studio.Pages
                 Net.Links.RemoveAll(l => l.To == to && l.Input == input);
                 Changed();
             };
-            _canvas.Moved += (id, x, y) =>
+            _canvas.Moved += moved =>
             {
-                if (Net.Block(id) is not { } b || (b.X == x && b.Y == y)) return;
-                b.X = x;
-                b.Y = y;
-                _history.Changed();
+                bool any = false;
+                foreach (var (id, x, y) in moved)
+                {
+                    if (Net.Block(id) is not { } b || (b.X == x && b.Y == y)) continue;
+                    b.X = x;
+                    b.Y = y;
+                    any = true;
+                }
+
+                if (any) _history.Changed();
             };
-            _canvas.DeleteRequested += id =>
+            _canvas.DeleteRequested += Remove;
+            // [b50-kucuk-duzenleyiciler] copied blocks: their links with them, a timer under a name of its own
+            _canvas.ClipFormat = "RobotWin.Fbd";
+            _canvas.AddText = "Blok ekle";
+            _canvas.CopyOf = ids =>
             {
-                FbdProgram.Remove(Net, id);
-                _canvas.Select(null);
+                _fbd.Declarations = _declarations.Text.Replace("\r", string.Empty);
+                return _fbd.Part(Net, ids).Save();
+            };
+            _canvas.PasteOf = (text, at) =>
+            {
+                var part = FbdProgram.Load(text);
+                var blocks = part.Networks.SelectMany(n => n.Blocks).ToList();
+                if (blocks.Count == 0) return Array.Empty<string>();
+                var p = at ?? new Point(blocks.Min(b => b.X) + 24, blocks.Min(b => b.Y) + 48);
+                _fbd.Declarations = _declarations.Text.Replace("\r", string.Empty);
+                var made = _fbd.Insert(Net, part, p.X, p.Y);
+                if (_declarations.Text.Replace("\r", string.Empty) != _fbd.Declarations) _declarations.Text = _fbd.Declarations;
                 Changed();
+                return made;
             };
             _canvas.AddRequested += at => OpenAdd(at, null);
             _canvas.SelectionChanged += ShowSettings;
@@ -300,6 +320,7 @@ namespace RobotWin.Studio.Pages
             }
 
             foreach (var l in net.Links) _canvas.Links.Add((l.From, l.Output, l.To, l.Input));
+            _canvas.KeepPicked();
             _canvas.InvalidateVisual();
         }
 
@@ -311,9 +332,22 @@ namespace RobotWin.Studio.Pages
             _ => k.Instance ? k.Key : T(k.Label)
         };
 
+        private void Remove(IReadOnlyCollection<string> ids)
+        {
+            foreach (string id in ids) FbdProgram.Remove(Net, id);
+            _canvas.Select(null);
+            Changed();
+        }
+
         private void ShowSettings()
         {
             _settings.Children.Clear();
+            if (_canvas.Picked.Count > 1)
+            {
+                _settings.Children.Add(new TextBlock { Text = string.Format(CultureInfo.CurrentCulture, T("{0} blok seçili"), _canvas.Picked.Count), Style = R<Style>("Text.Title") });
+                return;
+            }
+
             var b = _canvas.Selected != null ? Net.Block(_canvas.Selected) : null;
             var k = b != null ? FbdProgram.KindOf(b.Kind) : null;
             if (b == null || k == null)
@@ -355,12 +389,7 @@ namespace RobotWin.Studio.Pages
             }
 
             var remove = new Button { Content = T("Bloğu sil"), Style = R<Style>("Btn.Ghost"), HorizontalAlignment = HorizontalAlignment.Left };
-            remove.Click += (_, _) =>
-            {
-                FbdProgram.Remove(Net, b.Id);
-                _canvas.Select(null);
-                Changed();
-            };
+            remove.Click += (_, _) => Remove(new[] { b.Id });
             _settings.Children.Add(remove);
         }
 
@@ -385,6 +414,8 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>[dugum-geri-al] For the self-test: a block deleted with its links comes back by undo, goes by redo; a saved program is not asked about.</summary>
+        internal NodeCanvas Canvas => _canvas;
+
         internal bool UndoHolds()
         {
             FillNetworks(0);

@@ -102,6 +102,8 @@ namespace RobotWin.Studio.World
                 _ladderEditor.Changed += () =>
                 {
                     _dirty = true;
+                    string vars = _ladderEditor!.Ladder.Declarations.Replace("\r", string.Empty).Replace("\n", Environment.NewLine);
+                    if (_varsText.Text != vars && !_varsText.IsKeyboardFocusWithin) _varsText.Text = vars;   // [b50-kucuk-duzenleyiciler] a pasted rung brought its variables, an undo took them back
                     Check();
                 };
                 _varsText.Text = ladder.Declarations.Replace("\n", Environment.NewLine);

@@ -106,7 +106,7 @@ namespace RobotTwin.CoreSim.Automation
     /// app's node editor, the headless experiment and the AI: the experiment spec carries it in its metric.
     /// Links are typed: a number does not go where a signal is wanted; a 0/1 signal goes wherever a signal does.
     /// </summary>
-    public sealed class MeasureGraph
+    public sealed partial class MeasureGraph
     {
         public List<MeasureNode> Nodes { get; set; } = new List<MeasureNode>();
 

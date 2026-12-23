@@ -139,7 +139,7 @@ namespace RobotTwin.CoreSim.Sandbox
     }
 
     /// <summary>[hmi-designer] Places the elements that have no place yet (a panel made before the designer), row by row.</summary>
-    public static class HmiLayout
+    public static partial class HmiLayout
     {
         public static void Place(IList<HmiWidget> widgets, HmiPanelSettings panel)
         {
