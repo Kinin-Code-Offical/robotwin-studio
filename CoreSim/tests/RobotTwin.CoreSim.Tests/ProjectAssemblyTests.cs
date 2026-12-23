@@ -377,6 +377,32 @@ namespace RobotTwin.CoreSim.Tests
             Assert.DoesNotContain(w.Cables, c => c.ProjectNet!.StartsWith(b.ProjectId));
         }
 
+        /// <summary>[ray-kutu] A supply rail's label is a name on the sheet: a robot carried a 20 mm box for each, and one saved with
+        /// them loses them when it follows its circuit; the pins the rail joins are cabled as before.</summary>
+        [Fact]
+        public void ASupplyRailsLabelIsNoPartOfTheRobot()
+        {
+            var package = new ProjectPackage { Schematic = VehicleTemplates.LineFollower(Lib) };
+            SchematicTidy.Apply(package.Schematic, Lib);   // as the ready projects are drawn: every supply label a symbol
+            var rails = package.Schematic.Parts.Where(p => p.PartId == "power-rail").ToList();
+            Assert.NotEmpty(rails);
+            var robot = ProjectAssembly.Build(package, Lib);
+            Assert.DoesNotContain(robot.Objects, o => o.PartId == "power-rail");
+            var supply = package.Schematic.BuildNetlist(Lib).Nets.First(n => n.Name == "VBAT");
+            var pins = supply.Connections.Where(p => Lib.Find(package.Schematic.FindPart(p.RefDes)!.PartId)!.Symbol is not (SymbolKind.PowerRail or SymbolKind.Ground)).Select(p => p.RefDes).Distinct().ToList();
+            var ids = robot.Objects.Where(o => pins.Any(r => o.Name.StartsWith(r + " ", StringComparison.Ordinal))).Select(o => o.Id).ToHashSet();
+            Assert.Equal(pins.Count, ids.Count);
+            var wired = robot.Cables.Where(c => ids.Contains(c.A.ObjectId) && ids.Contains(c.B.ObjectId)).ToList();
+            Assert.True(wired.Count >= pins.Count - 1, wired.Count + " cables between " + pins.Count + " parts of the rail");
+
+            // one saved while a rail still had a body
+            string pid = package.Schematic.ProjectId!;
+            var box = robot.AddComponent(Lib, "rail-5v", new WorldPose { X = 0.3 });
+            box.ProjectRef = pid + "/" + rails[0].Uid;
+            ProjectAssembly.Sync(robot, package, Lib);
+            Assert.DoesNotContain(robot.Objects, o => o.PartId == "power-rail");
+        }
+
         /// <summary>
         /// Pins a part joins inside (an Uno's GND1, GND2, GND3) are one place for the cables: a servo arm drawn from
         /// scratch (each servo's ground to its own GND pin) got two jumpers from the Uno to itself.

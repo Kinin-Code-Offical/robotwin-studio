@@ -7,10 +7,10 @@ namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>
     /// [gas] What a hot jet does to whatever it hits, and the geometry the scene and the replay need to draw it.
-    /// The exhaust heats the first surface in its path that is not part of the vessel's own assembly (a launch pad,
-    /// a test-stand plate, a wall): forced convection of an impinging round jet, h = ½·(k/D)·Re^½·Pr^0.4 at the
+    /// The exhaust heats what stands in its path and is not part of the vessel's own assembly (a launch pad, a test-stand
+    /// plate, a wall), each by the share of the jet it stands in: forced convection of an impinging round jet, h = ½·(k/D)·Re^½·Pr^0.4 at the
     /// stagnation region, falling off as 6·D/H beyond the potential core, over the spot the jet has spread to
-    /// (≈ 11° half-angle). The heat goes into that part's node of the heat network.
+    /// (≈ 11° half-angle). The heat goes into those parts' nodes of the heat network.
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -64,21 +64,52 @@ namespace RobotTwin.CoreSim.Sandbox
             if (t0 < 400) return;   // a cold gas jet takes heat rather than gives it; left out
             double de = Math.Sqrt(4 * Math.Max(v.Exit, v.Throat) / Math.PI);
             var own = v.Item.Body;
-            if (!Scene.Raycast(nozzle + jet * 1e-4, jet, 40 * de, out var hit, b => b != own && !SameAssembly(own, b), false)) return;
-            if (hit.Body?.Tag is not WorldObject target) return;
             var mix = v.Mix;
-            double h = Math.Max(de, hit.Distance), ta = _ambient + 273.15;
-            double tw = (_thermal.TryGetValue(target.Id, out var tn) ? TempAt(tn, hit.Body!, hit.Point) : _ambient) + 273.15;   // [e-render-fizik] the spot's
-            _jetSpot[target.Id] = hit.Point;
-            double decay = Math.Min(1, 6 * de / h);                      // potential core ≈ 6 exit diameters
-            double tJet = ta + (0.9 * t0 - ta) * decay;                  // recovery temperature at the stagnation region
-            double mu = SolidGrain.Viscosity(mix, t0), pr = SolidGrain.Prandtl(mix), k = mu * mix.Cp / pr;
-            double re = 4 * v.MassFlow / (Math.PI * de * mu);
-            double coef = 0.5 * k / de * Math.Sqrt(re) * Math.Pow(pr, 0.4) * decay;
-            double spot = Math.PI * Math.Pow(de / 2 + 0.2 * h, 2);
-            double q = Math.Max(0, coef * spot * (tJet - tw));
-            _jetHeat[target.Id] = (_jetHeat.TryGetValue(target.Id, out var j) ? j : 0) + q * dt;
-            _jetHeatTotal[target.Id] = (_jetHeatTotal.TryGetValue(target.Id, out var tot) ? tot : 0) + q * dt;
+            double ta = _ambient + 273.15, mu = SolidGrain.Viscosity(mix, t0), pr = SolidGrain.Prandtl(mix), k = mu * mix.Cp / pr;
+            double re = 4 * v.MassFlow / (Math.PI * de * mu), stagnation = 0.5 * k / de * Math.Sqrt(re) * Math.Pow(pr, 0.4);
+            // [alev-pay] threads of equal area over the jet, opening with it: an igniter's lead under the nozzle takes its own
+            // share and the pad behind it the rest
+            var side = jet.Cross(Math.Abs(jet.Z) < 0.9 ? Vec3.UnitZ : Vec3.UnitX).Normalized();
+            var up = jet.Cross(side);
+            bool Meets(SceneBody b) => b != own && !SameAssembly(own, b);
+            _jetHits.Clear();
+            foreach (var (a, c) in JetThreads)
+            {
+                var off = side * a + up * c;
+                if (!Scene.Raycast(nozzle + jet * 1e-4 + off * (de / 2), (jet + off * 0.2).Normalized(), 41 * de, out var hit, Meets, false)) continue;
+                if (hit.Body?.Tag is not WorldObject target) continue;
+                double along = (hit.Point - nozzle).Dot(jet);
+                if (along > 40 * de) continue;
+                double h = Math.Max(de, along);
+                double tw = (_thermal.TryGetValue(target.Id, out var tn) ? TempAt(tn, hit.Body!, hit.Point) : _ambient) + 273.15;   // [e-render-fizik] the spot's
+                double decay = Math.Min(1, 6 * de / h);                      // potential core ≈ 6 exit diameters
+                double tJet = ta + (0.9 * t0 - ta) * decay;                  // recovery temperature at the stagnation region
+                double spot = Math.PI * Math.Pow(de / 2 + 0.2 * h, 2) / JetThreads.Length;
+                double q = Math.Max(0, stagnation * decay * spot * (tJet - tw));
+                int at = _jetHits.FindIndex(x => ReferenceEquals(x.Target, target));
+                if (at < 0) _jetHits.Add((target, hit.Point, 1, q));
+                else _jetHits[at] = (target, _jetHits[at].Sum + hit.Point, _jetHits[at].Threads + 1, _jetHits[at].Heat + q);
+            }
+
+            foreach (var (target, sum, threads, heat) in _jetHits)
+            {
+                _jetSpot[target.Id] = sum / threads;
+                _jetHeat[target.Id] = (_jetHeat.TryGetValue(target.Id, out var had) ? had : 0) + heat * dt;
+                _jetHeatTotal[target.Id] = (_jetHeatTotal.TryGetValue(target.Id, out var tot) ? tot : 0) + heat * dt;
+            }
+        }
+
+        private readonly List<(WorldObject Target, Vec3 Sum, int Threads, double Heat)> _jetHits = new List<(WorldObject, Vec3, int, double)>();
+
+        /// <summary>The middles of nineteen equal parts of a round jet, in its radii: one, a ring of six, a ring of twelve.</summary>
+        private static readonly (double A, double B)[] JetThreads = Threads();
+
+        private static (double A, double B)[] Threads()
+        {
+            var all = new List<(double, double)> { (0, 0) };
+            foreach (var (count, radius) in new[] { (6, Math.Sqrt(4 / 19.0)), (12, Math.Sqrt(13 / 19.0)) })   // the radius halving each ring's area
+                for (int i = 0; i < count; i++) all.Add((radius * Math.Cos(2 * Math.PI * i / count), radius * Math.Sin(2 * Math.PI * i / count)));
+            return all.ToArray();
         }
 
         /// <summary>Heat a jet put into an object since the last thermal step (W over <paramref name="h"/> seconds).</summary>

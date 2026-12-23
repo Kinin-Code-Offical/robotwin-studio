@@ -14166,6 +14166,7 @@
   "Erkek Header 1×{…}": "Male Header 1×{0}",
   "Erkek header ({…}×N / {…}×N)": "Male header ({0}×N / {1}×N)",
   "Erkek header 1×{…}": "Male header 1×{0}",
+  "{…} modülü, header 1×{…}": "{0} module, header 1×{1}",
   "Erkek header {…}×{…}, {…} mm": "Male header {0}×{1}, {2} mm",
   "Eski bir sürümü kurmak şu anki sürümün yerine geçer. Projeleriniz, dünyalarınız, ayarlarınız ve kütüphaneniz silinmez; {…}": "Installing an older version replaces the current version. Your projects, worlds, settings and library are not deleted; {0}",
   "Estiği yön (°, {…} = +X, {…} = +Y)": "Wind direction (°, {0} = +X, {1} = +Y)",

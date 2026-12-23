@@ -231,6 +231,7 @@ namespace RobotWin.Studio.Models3D
             if (r.Standalone)
             {
                 if (Gen.TryActuator(b, r)) return;   // [eyleyici-model] fans, heaters, pumps, valves, magnets, coils, ESCs (Models3D/GenActuators.cs)
+                if (Gen.TryDevice(b, r)) return;   // [modul-model] supplies, breakers, a fuse box, a hot wire, an igniter (Models3D/GenBusModules.cs)
                 switch (id)
                 {
                     case "servo": Gen.Servo(b, r); return;
@@ -259,6 +260,7 @@ namespace RobotWin.Studio.Models3D
             if (r.Fp == null) return;
 
             // Boards and modules, aligned to their footprint pads.
+            if (fp.StartsWith("HDR", StringComparison.Ordinal) && Gen.TryBreakout(b, r)) return;   // [modul-model]
             switch (id)
             {
                 case "arduino-uno" when fp.StartsWith("ARDUINO-UNO", StringComparison.Ordinal): Gen.ArduinoUno(b, r); return;

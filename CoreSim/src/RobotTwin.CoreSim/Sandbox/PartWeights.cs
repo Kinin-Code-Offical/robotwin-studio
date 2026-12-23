@@ -6,7 +6,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [parca-kutle] What the library's modules and small parts weigh, from their makers' sheets and distributors' unit
     /// weights: a rover carries a 170 g lidar, a thermistor's bead warms in seconds. Each of these weighed 10 g, in the app
-    /// and headless alike. A part standing for no one thing (a bench supply, a meter, a ground) is not here.
+    /// and headless alike. A part standing for no one thing (a fixed source, a meter, a ground) is not here.
     /// </summary>
     internal static class PartWeights
     {
@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ["lidar|"] = 170, ["lidar|lidar-ld06"] = 42, ["lidar|lidar-16ch"] = 830,
             ["camera|"] = 4, ["camera|cam-ov7670"] = 12, ["camera|cam-pi-v2"] = 3, ["camera|cam-usb720"] = 80,
             ["gps|"] = 16,                                                          // with its ceramic patch antenna
-            ["mpu6050|"] = 2.1, ["hmc5883l|"] = 1.5, ["bmp280|"] = 1.3, ["ms5611|"] = 1.3, ["ms5837|"] = 1.5, ["adxl375|"] = 1.3,
+            ["mpu6050|"] = 2.1, ["hmc5883l|"] = 1.5, ["bmp280|"] = 1.3, ["ms5611|"] = 1.3, ["ms5837|"] = 14, ["adxl375|"] = 1.3,
             ["line-tcrt5000|"] = 4, ["line-5ch|"] = 10, ["qtr-8a|"] = 3.1, ["qtr-8rc|"] = 3.1,
             ["sensor-module|"] = 3, ["sensor-module|ir-obstacle"] = 4, ["sensor-module|tcrt5000"] = 4, ["sensor-module|sound-sensor"] = 4,
             ["sensor-module|pir-hcsr501"] = 6, ["sensor-module|joystick-axis"] = 12, ["sensor-module|soil-moisture"] = 6,
@@ -32,6 +32,9 @@ namespace RobotTwin.CoreSim.Sandbox
             ["relay|"] = 10,
             // radio and buses
             ["hc-05|"] = 3.5, ["can-transceiver|"] = 2, ["mcp2515-module|"] = 6,
+            // protection and bench
+            ["mcb|"] = 125, ["rcd|"] = 200, ["fuse-box|"] = 118, ["bench-psu|"] = 3000, ["acdc-psu|"] = 3000,
+            ["e-match|"] = 1, ["bare-wire|"] = 30,                                  // (the wire on its ceramic posts)
             // small parts
             ["button|"] = 0.3, ["switch|"] = 5,                                     // (a miniature toggle)
             ["buzzer|"] = 2, ["potentiometer|"] = 1.5, ["potentiometer|trimpot-10k"] = 0.8,

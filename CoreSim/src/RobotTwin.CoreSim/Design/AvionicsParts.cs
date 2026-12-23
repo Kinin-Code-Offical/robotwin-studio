@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Design
         {
             var part = new PartDefinition
             {
-                Id = id, Name = name, Category = Category, RefPrefix = "U", Symbol = SymbolKind.Module, Footprint = "HDR-1x" + pins.Length, ValueKey = "model",
+                Id = id, Name = name, Category = Category, RefPrefix = "U", Symbol = SymbolKind.Module, Footprint = "HDR-1x" + pins.Length + (id == Ms5611Id ? "-GY-63" : id == Adxl375Id ? "-ADXL375" : string.Empty), ValueKey = "model",
                 Description = description,
                 Build = c =>
                 {

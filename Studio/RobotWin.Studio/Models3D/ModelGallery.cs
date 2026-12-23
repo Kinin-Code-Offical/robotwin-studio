@@ -197,6 +197,15 @@ namespace RobotWin.Studio.Models3D
             yield return new Item(E, "Joystick", () => Part("sensor-module", "joystick-axis"));
             yield return new Item(E, "Sound sensor", () => Part("sensor-module", "sound-sensor"));
             yield return new Item(E, "Generic sensor", () => Part("sensor-module"));
+            yield return new Item(E, "GY-BMP280", () => Part("bmp280"));
+            yield return new Item(E, "GY-63 MS5611", () => Part("ms5611"));
+            yield return new Item(E, "ADXL375", () => Part("adxl375"));
+            yield return new Item(E, "HC-05", () => Part("hc-05"));
+            yield return new Item(E, "SN65HVD230", () => Part("can-transceiver"));
+            yield return new Item(E, "MCP2515 + TJA1050", () => Part("mcp2515-module", null, "", false));
+            yield return new Item(E, "DRV8833", () => Part("drv8833"));
+            yield return new Item(E, "MCP2515 standalone", () => Part("mcp2515-module"), false);
+            yield return new Item(E, "Bar30 depth sensor", () => Part("ms5837"), false);
 
             yield return new Item(F, "SG90 (horn 30°)", () =>
             {
@@ -257,6 +266,16 @@ namespace RobotWin.Studio.Models3D
             yield return new Item(G, "Coil, 500 turns", () => Part("coil", "coil-500"), false);
             yield return new Item(G, "ESC 20 A", () => Part("esc", "esc-20a"), false);
             yield return new Item(G, "Heater pad 50 × 50", () => Part("heater", null, "body=pad-50"), false);
+            yield return new Item(G, "Circuit breaker C16", () => Part("mcb", "mcb-c16"), false);
+            yield return new Item(G, "Residual-current device", () => Part("rcd", "rcd-40-30"), false);
+            yield return new Item(G, "Fuse box, 4 ways", () => Part("fuse-box", "fuse-box-blade-4"), false);
+            yield return new Item(G, "Bench supply", () => Part("bench-psu", "bench-psu"), false);
+            yield return new Item(G, "AC supply 12 V", () => Part("acdc-psu", "ac-12v-50hz"), false);
+            yield return new Item(G, "Hot wire 100 mm", () => Part("bare-wire", "bare-wire-nichrome"), false);
+            yield return new Item(G, "Filament 30 mm", () => Part("bare-wire", "bare-wire-tungsten"), false);
+            yield return new Item(G, "Igniter", () => Part("e-match", "e-match"), false);
+            yield return new Item(G, "Loose contact", () => Part("loose-contact", "loose-contact"), false);
+            yield return new Item(G, "Line fault", () => Part("line-fault", "line-fault"), false);
             foreach (var ready in ReadyItems()) yield return ready;   // [objs]
         }
 

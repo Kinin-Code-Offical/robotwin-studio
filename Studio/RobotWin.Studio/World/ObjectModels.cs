@@ -436,6 +436,7 @@ namespace RobotWin.Studio.World
                     bool small = c.SizeX * c.SizeY < 0.3 * full.SizeX * full.SizeY;
                     if (p.TryGetValue("model", out var cm) && cm.Contains("Coreless", StringComparison.OrdinalIgnoreCase)) small = false;   // [objs] its footprint is two 30 mm wires, not body
                     if (def.Id == RobotTwin.CoreSim.Sandbox.ServoLeads.PartId) small = false;   // [servo-kablo] nor is a servo's lead, however long it is set
+                    if (def.Id == RobotTwin.CoreSim.Design.AvionicsParts.EMatchId || def.Id == RobotTwin.CoreSim.Design.AvionicsParts.Ms5837Id) small = false;   // [modul-model] an igniter is its head, a depth sensor its bolt
 
                     double z0 = Math.Min(c.Z, full.Z);
                     m.CollisionBounds = small

@@ -117,7 +117,7 @@ The tool strip stands on the board's left edge (its ≡ handle moves it to anoth
 
 - Net-class clearances, track width, hole and annular ring sizes
 - Distance to the board edge
-- Courtyard overlaps, silkscreen on pads
+- Courtyard overlaps, silkscreen on pads. The courtyard of a module on a pin header is its whole board, not the row of pins
 - Unconnected nets, dangling tracks and vias
 - Out-of-date pours
 - Track current capacity

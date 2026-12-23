@@ -37,7 +37,7 @@ namespace RobotTwin.CoreSim.Pcb
         }
 
         private static bool IsConnector(BoardComponent c) =>
-            c.FootprintId.StartsWith("HDR", StringComparison.OrdinalIgnoreCase) ||
+            c.FootprintId.StartsWith("HDR", StringComparison.OrdinalIgnoreCase) && !FootprintLibrary.IsModule(c.FootprintId) ||
             c.FootprintId.StartsWith("TERM", StringComparison.OrdinalIgnoreCase) ||
             c.FootprintId.StartsWith("WIRE", StringComparison.OrdinalIgnoreCase);
 

@@ -292,7 +292,30 @@ namespace RobotTwin.CoreSim.Pcb
             "DIP-8", "DIP-14", "DIP-16", "HDR-1x2", "HDR-1x3", "HDR-1x4", "HDR-1x6", "HDR-1x8", "TERM-2", "TERM-3",
             "TACT-6", "SW-2", "POT-RV09", "TRIM-3296", "RELAY-SRD", "BUZZER-12", "WIRE-2", "ARDUINO-UNO", "ARDUINO-NANO",
             "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO", "STM32-BLUEPILL", "STM32-NUCLEO64"
+        }.Concat(Modules.Select(m => m.Id));
+
+        /// <summary>
+        /// [modul-alan] Breakout boards that stand on a pin header: the header's pads with the board they carry as their
+        /// courtyard (mm from pad 1, y along the row) and its top over the board it is plugged into. A header alone took
+        /// 2.5 mm: the placer put parts under a module or the module over the board's edge, and no rule saw it.
+        /// </summary>
+        private static readonly (string Id, double X0, double Y0, double X1, double Y1, double Height)[] Modules =
+        {
+            ("HDR-1x6-GY-BMP280", -1.8, -1.3, 9.7, 14.0, 5.2), ("HDR-1x7-GY-63", -1.8, -1.9, 11.2, 17.1, 5.2),
+            ("HDR-1x6-ADXL375", -2.0, -6.4, 15.8, 19.1, 5.2), ("HDR-1x8-GY-521", -1.8, -1.7, 14.6, 19.5, 5.2),
+            ("HDR-1x6-ZS-040", -1.8, -1.4, 35.5, 14.1, 6.6), ("HDR-1x6-SN65HVD230", -1.8, -1.9, 11.4, 14.6, 5.7),
+            ("HDR-1x9-MCP2515", -2.0, -3.9, 38.0, 24.2, 14.4), ("HDR-1x10-DRV8833", -1.8, -1.8, 16.0, 24.7, 10.5),
+            ("HDR-1x4-TB6612", -1.3, -6.4, 19.0, 14.0, 5.7), ("HDR-1x4-L298N", -3.0, -17.7, 40.1, 25.4, 29.1),
+            ("HDR-1x4-OLED-096", -2.2, -9.8, 25.6, 17.5, 5.5), ("HDR-1x4-OLED-091", -2.0, -2.2, 36.0, 9.9, 5.3),
+            ("HDR-1x4-LCD-1602", -3.5, -5.5, 76.5, 30.5, 20.2), ("HDR-1x4-LCD-2004", -3.5, -5.5, 94.5, 54.5, 22.7),
+            ("HDR-1x4-HC-SR04", -14.9, -18.7, 1.3, 26.4, 23.2), ("HDR-1x3-SENSOR", -2.5, -5.0, 18.5, 10.1, 5.7),
+            ("HDR-1x3-FC-51", -2.5, -4.5, 34.6, 9.6, 9.6), ("HDR-1x3-TCRT5000", -2.5, -4.5, 29.8, 9.6, 12.4),
+            ("HDR-1x3-HC-SR501", -2.5, -9.5, 29.5, 14.6, 17.1), ("HDR-1x3-JOYSTICK", -2.5, -10.5, 31.5, 15.6, 23.9),
+            ("HDR-1x3-MIC", -2.5, -5.0, 32.9, 10.1, 10.9), ("HDR-1x6-FC-BRUSHED", -4.2, -6.7, 25.6, 19.4, 7.5),
         };
+
+        /// <summary>True for a board standing on its own pin header, not a header alone.</summary>
+        public static bool IsModule(string? id) => id != null && Array.Exists(Modules, m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
 
         public static Footprint? Get(string id)
         {
@@ -473,7 +496,12 @@ namespace RobotTwin.CoreSim.Pcb
                         fp.Tht((i + 1).ToString(CultureInfo.InvariantCulture), 0, i * 2.54, 1.7, 1.0, i == 0 ? PadShape.Rect : PadShape.Oval);
                     }
 
-                    return fp.Rect(-1.27, -1.27, 1.27, (n - 1) * 2.54 + 1.27);
+                    int module = Array.FindIndex(Modules, m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
+                    if (module < 0) return fp.Rect(-1.27, -1.27, 1.27, (n - 1) * 2.54 + 1.27);
+                    var on = Modules[module];
+                    fp.Description = $"{id.Substring(id.IndexOf('-', 4) + 1)} modülü, header 1×{n}";
+                    fp.Height = on.Height;
+                    return fp.Rect(on.X0, on.Y0, on.X1, on.Y1);
                 }
 
                 case "TERM":

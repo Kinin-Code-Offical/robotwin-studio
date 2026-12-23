@@ -117,7 +117,7 @@ Araç şeridi kartın sol kenarında durur (≡ tutamağından başka bir kenara
 
 - Hat sınıfı boşlukları, yol genişliği, delik ve halka boyutu
 - Kart kenarına uzaklık
-- Parça avlusu (courtyard) çakışması, ped üstünde serigrafi
+- Parça avlusu (courtyard) çakışması, ped üstünde serigrafi. Pin sırasına takılan bir modülün avlusu, sıranın değil kartının tamamıdır
 - Bağlanmamış hatlar, boşta kalan yol ve via'lar
 - Güncel olmayan dolgular
 - Yol akım kapasitesi
