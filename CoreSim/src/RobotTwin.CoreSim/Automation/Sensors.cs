@@ -722,7 +722,10 @@ namespace RobotTwin.CoreSim.Automation
         }
     }
 
-    /// <summary>Downward IR reflectance (line track) under the sensor point: 0 = black, ~0.85 = white floor.</summary>
+    /// <summary>
+    /// IR reflectance (line track) of what lies under the sensor, along its own −z: 0 = black, ~0.85 = white floor. A sheet of paper
+    /// or a ramp under it is what it reads, and with nothing within a metre no light comes back: 0, as from a black line.
+    /// </summary>
     public sealed class LineSensor : MountedSensor
     {
         public LineSensor(SimRunner runner, SensorSpec spec) : base(runner, spec)
@@ -731,8 +734,13 @@ namespace RobotTwin.CoreSim.Automation
 
         public override JsonObject Read()
         {
-            if (!TryPose(out var p, out _, out _)) return new JsonObject { ["valid"] = false };
-            double r = Runner.Floor?.Reflectance(p.X, p.Y) ?? 0.85;
+            if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
+            var down = q.Rotate(-Vec3.UnitZ);
+            double r = 0;
+            bool met = Runner.RaycastOptical(p, down, 1, Spec.Object, 0, out var hit, out double through);
+            if (!met) met = Runner.RaycastOptical(p - down * 0.02, down, 0.04, Spec.Object, 0, out hit, out through);   // the sensor's point in the floor itself
+            if (Runner.RaycastCloth(p, down, met ? hit.Distance : 1, out var cloth, out _)) r = MechatronicSystem.Reflectance(cloth.Material ?? string.Empty);
+            else if (met) r = through * (hit.Body != null ? MechatronicSystem.Reflectance(hit.Material ?? string.Empty) : Runner.Floor?.Reflectance(hit.Point.X, hit.Point.Y) ?? 0.85);
             r = Math.Max(0, Math.Min(1, r + Noise.Gaussian(Spec.Num("noise", 0))));
             return new JsonObject { ["valid"] = true, ["frame"] = Name, ["value"] = J.N(r), ["on_line"] = r < Spec.Num("threshold", 0.4) };
         }
