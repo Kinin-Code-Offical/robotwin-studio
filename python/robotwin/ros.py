@@ -121,8 +121,9 @@ def image(r: dict, t: float, frame: str = "camera_optical_frame") -> dict:
 
 def camera_info(r: dict, t: float, frame: str = "camera_optical_frame") -> dict:
     fx, fy, cx, cy = float(r["fx"]), float(r["fy"]), float(r["cx"]), float(r["cy"])
+    lens = r.get("distortion") or {}
     return {"header": header(t, frame), "height": int(r["height"]), "width": int(r["width"]),
-            "distortion_model": "plumb_bob", "d": [0.0] * 5, "k": [fx, 0, cx, 0, fy, cy, 0, 0, 1],
+            "distortion_model": "plumb_bob", "d": [float(lens.get(k) or 0.0) for k in ("k1", "k2", "p1", "p2")] + [0.0], "k": [fx, 0, cx, 0, fy, cy, 0, 0, 1],
             "r": [1.0, 0, 0, 0, 1, 0, 0, 0, 1], "p": [fx, 0, cx, 0, 0, fy, cy, 0, 0, 0, 1, 0],
             "binning_x": 0, "binning_y": 0, "roi": {"x_offset": 0, "y_offset": 0, "height": 0, "width": 0, "do_rectify": False}}
 

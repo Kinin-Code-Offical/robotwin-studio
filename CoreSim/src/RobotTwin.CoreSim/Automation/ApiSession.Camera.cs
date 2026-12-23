@@ -325,8 +325,10 @@ namespace RobotTwin.CoreSim.Automation
             reading["width"] = w;
             reading["height"] = h;
             reading["step"] = w * ch;
-            foreach (var key in new[] { "fx", "fy", "cx", "cy" })
+            foreach (var key in new[] { "fx", "fy" })
                 if (reading[key] is { } v) reading[key] = J.N((double)v / k);
+            foreach (var key in new[] { "cx", "cy" })
+                if (reading[key] is { } v) reading[key] = J.N(((double)v + 0.5) / k - 0.5);   // whole numbers are the pixels' centres
             if (reading["metres_per_pixel"] is { } m) reading["metres_per_pixel"] = J.N((double)m * k);
             reading["samples"] = k * k;
         }

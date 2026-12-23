@@ -721,7 +721,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         {
             bool powered = Supply(g.RefDes, "VCC", "GND") >= 2.7;
             var (pos, _) = PoseOf(g.Object);
-            var (vel, _) = MotionOf(g.Object);
+            var vel = _physics?.MotionOf(g.Object.Id)?.Velocity ?? Vec3.Zero;   // of the point its place is told for, the turning included
             var fault = FaultOf(g.Object, time);
             g.Receiver.Blocked = fault?.Id == "gps_no_fix";
             if (fault?.Id == "gps_multipath") pos = new Vec3(pos.X + fault.Value.Value, pos.Y, pos.Z);

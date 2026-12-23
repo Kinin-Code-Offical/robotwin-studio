@@ -125,9 +125,9 @@ namespace RobotTwin.CoreSim.Automation
                     Valid(R("range", Num()), R("range_min", Num()), R("range_max", Num()), R("hit_object", new JsonObject { ["type"] = new JsonArray("string", "null") }))),
                 ["reading_line"] = Obj("line: the floor's reflectance under it (0 black … 1 white) and whether that is the line.",
                     Valid(R("value", Num()), R("on_line", Bool()))),
-                ["reading_camera"] = Obj("camera, depth, segmentation, instance, pointcloud: the picture, base64 in data, row-major from the top-left (rgb8, 32FC1 metres, mono16 ids, or x y z float32 points: count).",
+                ["reading_camera"] = Obj("camera, depth, segmentation, instance, pointcloud: the picture, base64 in data, row-major from the top-left (rgb8, 32FC1 metres, mono16 ids, or x y z float32 points: count). Depth is along the optical axis; cx, cy count from the first pixel's centre.",
                     Valid(R("width", Int()), R("height", Int()), R("encoding", Str()), R("step", Int()), R("fx", Num()), R("fy", Num()), R("cx", Num()), R("cy", Num()),
-                          R("data", Str()), O("count", Int()),
+                          R("data", Str()), O("count", Int()), O("distortion", Obj("The lens's Brown–Conrady distortion", new[] { R("k1", Num()), R("k2", Num()), R("p1", Num()), R("p2", Num()) })),
                           O("classes", Arr(Obj("A class seen", new[] { R("id", Int()), R("name", Str()) }))),
                           O("instances", Arr(Obj("An object seen", new[] { R("id", Int()), R("object", Str()), R("name", Str()) }))))),
                 ["reading_ultrasonic"] = Obj("An HC-SR04 part in the world: the distance its beam measures (m) and the echo pulse (s) the firmware gets.", new[]

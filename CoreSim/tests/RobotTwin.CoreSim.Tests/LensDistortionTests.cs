@@ -59,6 +59,64 @@ namespace RobotTwin.CoreSim.Tests
             var (ex, _) = new LensDistortion(-0.3).Undistort(0.8, 0);
             Assert.True(ex > 0.8);
         }
+
+        /// <summary>[mercek-coz] Whatever the numbers of a lens that takes the whole picture, up to 120° wide: a pixel's way out through it comes back to the pixel.</summary>
+        [Fact]
+        public void EveryLensThatTakesThePictureIsUndone()
+        {
+            var r = new Random(11);
+            double U(double a, double b) => a + (b - a) * r.NextDouble();
+            int looked = 0;
+            for (int i = 0; i < 40000; i++)
+            {
+                double half = Math.Tan(U(30, 120) * Math.PI / 360), corner = half * 1.25, k1 = U(-0.4, 0.3), k2 = U(-0.05, 0.2);
+                // it rises all the way to the corner of a 4:3 picture
+                double q = 0, taken = 0;
+                bool rises = true;
+                for (; taken < corner && rises; q += 0.01)
+                {
+                    taken = q * (1 + k1 * q * q + k2 * q * q * q * q);
+                    rises = 1 + 3 * k1 * q * q + 5 * k2 * q * q * q * q > 0.05;
+                }
+
+                if (!rises) continue;
+                var lens = new LensDistortion(k1, k2, U(-0.005, 0.005), U(-0.005, 0.005));
+                double x = half * U(-1, 1), y = 0.75 * half * U(-1, 1);
+                Assert.True(lens.TryUndistort(x, y, out double ux, out double uy), k1 + ", " + k2 + " at " + x + ", " + y);
+                var (bx, by) = lens.Distort(ux, uy);
+                Assert.True(Math.Abs(bx - x) < 1e-9 && Math.Abs(by - y) < 1e-9, k1 + ", " + k2 + " at " + x + ", " + y + " comes back to " + bx + ", " + by);
+                looked++;
+            }
+
+            Assert.True(looked > 20000, looked + " lenses");
+        }
+
+        /// <summary>[mercek-coz] A strong barrel bends the world into a circle (r = 0.703 for k1 = −0.3): a picture reaching past it is dark there.</summary>
+        [Fact]
+        public void PastTheLenssCircleThereIsNoLight()
+        {
+            var runner = new WorldRunner(new WorldDocument(), new RunnerOptions());
+            var lens = new LensDistortion(-0.3);
+            JsonObject Look(CameraOutput output) =>
+                RayCamera.Render(runner, new Vec3(0, 0, 2), Quat.FromAxisAngle(Vec3.UnitY, Math.PI / 2), 80, 60, 100, 50, output, null, "c", lens: lens);   // straight down on the floor
+            var depth = Convert.FromBase64String((string)Look(CameraOutput.Depth)["data"]!);
+            var colour = Convert.FromBase64String((string)Look(CameraOutput.Rgb)["data"]!);
+            double f = 40 / Math.Tan(50 * Math.PI / 180);
+            int dark = 0;
+            for (int v = 0; v < 60; v++)
+                for (int u = 0; u < 80; u++)
+                {
+                    double x = (u + 0.5 - 40) / f, y = (v + 0.5 - 30) / f;
+                    bool lit = Math.Sqrt(x * x + y * y) < 2.0 / 3 / Math.Sqrt(0.9);
+                    float d = BitConverter.ToSingle(depth, 4 * (v * 80 + u));
+                    Assert.True(lit ? Math.Abs(d - 2) < 1e-5 : float.IsPositiveInfinity(d), "pixel " + u + ", " + v + ": " + d);
+                    Assert.Equal(lit, colour[3 * (v * 80 + u)] > 0);
+                    if (!lit) dark++;
+                }
+
+            Assert.InRange(dark, 2000, 3500);
+        }
+
         [Fact]
         public void AHeadlessCameraMovingDuringItsExposureBlursAndOneStillDoesNot()
         {

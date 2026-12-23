@@ -262,14 +262,13 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     double t = steps == 0 ? 0 : s / (double)steps;
                     int x = (int)Math.Round(ua + (ub - ua) * t), y = (int)Math.Round(va + (vb - va) * t);
-                    // [analiz-katmanlari-kalan] a line behind a body is hidden: its point farther along the pixel's ray than what the pixel sees
+                    // [analiz-katmanlari-kalan] a line behind a body is hidden: its point farther along the camera's axis than what the pixel sees
                     if (depth != null && x >= 0 && y >= 0 && x < w && y < h)
                     {
                         // the point on the segment at this pixel: along the line in the picture is not along it in space, so by its depth
-                        double ia = 1 / a.X, ib = 1 / b.X, inv = ia + (ib - ia) * t;
-                        var pc = (a * ia + (b * ib - a * ia) * t) / inv;
+                        double ia = 1 / a.X, ib = 1 / b.X, away = 1 / (ia + (ib - ia) * t);
                         float seen = depth[y * w + x];
-                        if (float.IsFinite(seen) && seen > 0 && pc.Length > seen + 0.004) continue;
+                        if (float.IsFinite(seen) && seen > 0 && away > seen + 0.004) continue;
                     }
 
                     for (int dy = 0; dy < thick; dy++)

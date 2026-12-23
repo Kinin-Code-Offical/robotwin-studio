@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Automation
             var (u, v) = Flat(c);
             int x = (int)Math.Round(u), y = (int)Math.Round(v);
             bool inside = x >= 0 && y >= 0 && x < _w && y < _h;
-            return (u, v, inside && !Hidden(x, y, _perPixel > 0 ? c.X : c.Length));
+            return (u, v, inside && !Hidden(x, y, c.X));
         }
 
         private bool Hidden(int x, int y, double along)
@@ -101,13 +101,8 @@ namespace RobotTwin.CoreSim.Automation
             double pad = width + 3;
             if (!Clip(-du, ua + pad) || !Clip(du, _w + pad - ua) || !Clip(-dv, va + pad) || !Clip(dv, _h + pad - va)) return;
 
-            // how far along its ray the line is at the share t of its way over the picture
-            double Along(double t, double u, double v)
-            {
-                if (_perPixel > 0) return ca.X + (cb.X - ca.X) * t;
-                double x = 1 / ((1 - t) / ca.X + t / cb.X), nx = (u + 0.5 - _w / 2.0) / _f, ny = (v + 0.5 - _h / 2.0) / _f;
-                return x * Math.Sqrt(1 + nx * nx + ny * ny);
-            }
+            // how far along the camera's axis the line is at the share t of its way over the picture
+            double Along(double t) => _perPixel > 0 ? ca.X + (cb.X - ca.X) * t : 1 / ((1 - t) / ca.X + t / cb.X);
 
             bool flat = Math.Abs(du) >= Math.Abs(dv);
             double length = Math.Sqrt(du * du + dv * dv), across = length < 1e-9 ? 1 : (flat ? Math.Abs(du) : Math.Abs(dv)) / length;
@@ -120,7 +115,7 @@ namespace RobotTwin.CoreSim.Automation
                 for (int m = (int)Math.Round(from); m <= (int)Math.Round(to); m++)
                 {
                     double t = (flat ? du : dv) is var d && Math.Abs(d) < 1e-9 ? 0 : Math.Max(lo, Math.Min(hi, (m - (flat ? ua : va)) / d));
-                    double middle = flat ? va + dv * t : ua + du * t, along = Along(t, flat ? m : middle, flat ? middle : m);
+                    double middle = flat ? va + dv * t : ua + du * t, along = Along(t);
                     for (int n = (int)Math.Floor(middle - reach); n <= (int)Math.Ceiling(middle + reach); n++)
                     {
                         double cover = Math.Min(1, radius + 0.5 - Math.Abs(n - middle) * across);

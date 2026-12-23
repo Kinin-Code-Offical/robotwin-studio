@@ -265,22 +265,77 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return (x * s + 2 * P1 * x * y + P2 * (r2 + 2 * x * x), y * s + P1 * (r2 + 2 * y * y) + 2 * P2 * x * y);
         }
 
-        /// <summary>The pinhole point a lens puts at (xd, yd): the distortion undone by fixed-point steps (exact to 1e-9 in the frame).</summary>
+        /// <summary>The pinhole point a lens puts at (xd, yd); past what the lens can bend in, the farthest it sees that way.</summary>
         public (double X, double Y) Undistort(double xd, double yd)
         {
-            double x = xd, y = yd;
-            for (int i = 0; i < 20; i++)
+            TryUndistort(xd, yd, out double x, out double y);
+            return (x, y);
+        }
+
+        /// <summary>
+        /// The pinhole point a lens puts at (xd, yd), exact to 1e-9. False when it puts none there: a barrel bends the world
+        /// into a circle, and a picture that reaches past it gets no light there (x, y: the circle's edge that way).
+        /// </summary>
+        public bool TryUndistort(double xd, double yd, out double x, out double y)
+        {
+            x = xd;
+            y = yd;
+            if (IsNone) return true;
+            // what the prism terms move is little: taken off at the last guess, the rest is one number, the distance from the middle
+            double tx = 0, ty = 0;
+            for (int i = 0; i < 60; i++)
             {
-                double r2 = x * x + y * y, s = 1 + K1 * r2 + K2 * r2 * r2;
-                if (s < 0.2) s = 0.2;   // far past a strong barrel's edge: no fold-back
-                double tx = 2 * P1 * x * y + P2 * (r2 + 2 * x * x), ty = P1 * (r2 + 2 * y * y) + 2 * P2 * x * y;
-                double nx = (xd - tx) / s, ny = (yd - ty) / s;
-                if (Math.Abs(nx - x) < 1e-12 && Math.Abs(ny - y) < 1e-12) return (nx, ny);
+                double ax = xd - tx, ay = yd - ty, r = Math.Sqrt(ax * ax + ay * ay), k = r > 0 ? Radius(r) / r : 1, nx = ax * k, ny = ay * k;
+                bool still = i > 0 && Math.Abs(nx - x) < 1e-13 && Math.Abs(ny - y) < 1e-13;
                 x = nx;
                 y = ny;
+                if (still) break;
+                double r2 = x * x + y * y;
+                tx = 2 * P1 * x * y + P2 * (r2 + 2 * x * x);
+                ty = P1 * (r2 + 2 * y * y) + 2 * P2 * x * y;
             }
 
-            return (x, y);
+            var (bx, by) = Distort(x, y);
+            return Math.Abs(bx - xd) < 1e-9 && Math.Abs(by - yd) < 1e-9;
+        }
+
+        /// <summary>The r that r (1 + k1 r² + k2 r⁴) takes to <paramref name="rd"/>, before the lens turns back; where it turns when it never gets there.</summary>
+        private double Radius(double rd)
+        {
+            // it rises until 1 + 3 k1 r² + 5 k2 r⁴ is nought
+            double turn = double.PositiveInfinity;
+            if (K2 == 0)
+            {
+                if (K1 < 0) turn = -1 / (3 * K1);
+            }
+            else
+            {
+                double under = 9 * K1 * K1 - 20 * K2;
+                if (under >= 0)
+                {
+                    double root = Math.Sqrt(under), a = (-3 * K1 - root) / (10 * K2), b = (-3 * K1 + root) / (10 * K2);
+                    if (a > 0) turn = a;
+                    if (b > 0) turn = Math.Min(turn, b);
+                }
+            }
+
+            double lo = 0, hi = Math.Sqrt(turn);
+            if (double.IsInfinity(hi))
+                for (hi = rd; hi * (1 + hi * hi * (K1 + K2 * hi * hi)) < rd; hi *= 2) lo = hi;
+            else if (hi * (1 + hi * hi * (K1 + K2 * hi * hi)) <= rd) return hi;
+            double r = Math.Min(rd, (lo + hi) / 2);
+            for (int i = 0; i < 100 && hi - lo > 1e-15 * hi; i++)
+            {
+                double r2 = r * r, off = r * (1 + r2 * (K1 + K2 * r2)) - rd;
+                if (off > 0) hi = r;
+                else lo = r;
+                double next = r - off / (1 + r2 * (3 * K1 + 5 * K2 * r2));   // Newton's step, halving when it leaves the bracket
+                if (!(next > lo && next < hi)) next = off == 0 ? r : (lo + hi) / 2;
+                if (Math.Abs(next - r) < 1e-15 * r) return next;
+                r = next;
+            }
+
+            return r;
         }
     }
 

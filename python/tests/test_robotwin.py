@@ -176,7 +176,7 @@ class ApiTests(unittest.TestCase):
         self.sim.step(dt=0.02, steps=200)
         self.assertAlmostEqual(self.sim.flight_status()["altitude"], 0.6, delta=0.15)
         fix = self.sim.read_sensor("gps")
-        self.assertAlmostEqual(fix["latitude"], 41.0082, delta=1e-3)
+        self.assertAlmostEqual(fix["latitude"], 41.0151, delta=1e-3)
 
     def test_firmware_serial_and_pins(self):
         self.sim.load(example="obstacle-avoider")

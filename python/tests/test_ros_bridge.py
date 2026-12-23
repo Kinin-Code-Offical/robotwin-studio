@@ -90,7 +90,7 @@ class BridgeTests(unittest.TestCase):
     def test_bridge_tick_produces_topics(self):
         with launch(example="car") as server:
             client = server.client()
-            bridge = ros.SimBridge(client, ros.BridgeConfig(realtime=False, camera={"width": 16, "height": 12, "every": 1}))
+            bridge = ros.SimBridge(client, ros.BridgeConfig(realtime=False, camera={"width": 16, "height": 12, "every": 1, "k1": -0.2, "k2": 0.05}))
             bridge.cmd_vel((0.2, 0, 0), (0, 0, 0))
             topics = {}
             for _ in range(5):
@@ -101,6 +101,9 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(topics["/odom"][0], "nav_msgs/msg/Odometry")
             self.assertEqual(len(topics["/scan"][1]["ranges"]), 360)
             self.assertEqual(topics["/camera/image_raw"][1]["encoding"], "rgb8")
+            info = topics["/camera/camera_info"][1]
+            self.assertEqual(info["k"][2], info["width"] / 2 - 0.5)
+            self.assertEqual(info["d"], [-0.2, 0.05, 0.0, 0.0, 0.0])
             client.close()
 
     def test_uav_cmd_vel_maps_to_flight_sticks(self):

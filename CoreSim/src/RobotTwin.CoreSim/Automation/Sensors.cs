@@ -465,11 +465,12 @@ namespace RobotTwin.CoreSim.Automation
         }
     }
 
-    /// <summary>GNSS fix from the local ENU position (x = east, y = north) around a configurable origin.</summary>
+    /// <summary>
+    /// GNSS fix from the local ENU position (x = east, y = north) on the WGS-84 ellipsoid, around the world's own origin
+    /// (<see cref="SensingEnvironment.OriginLatitude"/>…) or the one given: the place a receiver part beside it reports.
+    /// </summary>
     public sealed class GpsSensor : MountedSensor
     {
-        private const double EarthRadius = 6378137.0;
-
         public GpsSensor(SimRunner runner, SensorSpec spec) : base(runner, spec)
         {
         }
@@ -477,20 +478,25 @@ namespace RobotTwin.CoreSim.Automation
         public override JsonObject Read()
         {
             if (!TryPose(out var p, out _, out var b)) return new JsonObject { ["valid"] = false };
-            double lat0 = Spec.Num("origin_lat", 41.0082), lon0 = Spec.Num("origin_lon", 28.9784), alt0 = Spec.Num("origin_alt", 40.0);
+            var world = (Runner as WorldRunner)?.World.Environment.Sensing ?? new SensingEnvironment();
+            var origin = new SensingEnvironment
+            {
+                OriginLatitude = Spec.Num("origin_lat", world.OriginLatitude),
+                OriginLongitude = Spec.Num("origin_lon", world.OriginLongitude),
+                OriginAltitude = Spec.Num("origin_alt", world.OriginAltitude),
+            };
             double sigma = Spec.Num("noise", 0), vsigma = Spec.Num("noise_vertical", sigma * 1.5);
             double e = p.X + Noise.Gaussian(sigma), n = p.Y + Noise.Gaussian(sigma), u = p.Z + Noise.Gaussian(vsigma);
-            double lat = lat0 + n / EarthRadius * 180 / Math.PI;
-            double lon = lon0 + e / (EarthRadius * Math.Cos(lat0 * Math.PI / 180)) * 180 / Math.PI;
+            var (lat, lon, alt) = GpsReceiver.ToGeodetic(origin, e, n, u);
             return new JsonObject
             {
                 ["valid"] = true,
                 ["frame"] = Name,
                 ["latitude"] = J.N(lat),
                 ["longitude"] = J.N(lon),
-                ["altitude"] = J.N(alt0 + u),
+                ["altitude"] = J.N(alt),
                 ["position_enu"] = J.V(new Vec3(e, n, u)),
-                ["velocity_enu"] = J.V(b.Velocity),
+                ["velocity_enu"] = J.V(b.Velocity + b.AngularVelocity.Cross(p - b.Position)),   // the antenna's, the body turning under it
                 ["covariance_diagonal"] = J.Arr(new[] { sigma * sigma, sigma * sigma, vsigma * vsigma })
             };
         }
@@ -747,7 +753,8 @@ namespace RobotTwin.CoreSim.Automation
     }
 
     /// <summary>
-    /// Pinhole camera rendered by ray casting (flat colours, one light): RGB8, depth (float32 metres), [d11-9] semantic
+    /// Pinhole camera rendered by ray casting (flat colours, one light): RGB8, depth (float32 metres along the optical
+    /// axis, as a depth camera's picture and ROS's: a pixel's point is ((u − cx) / fx, (v − cy) / fy, 1) · depth), [d11-9] semantic
     /// segmentation and instance masks (mono16 ids with their legend) or [d11-3] a point cloud (float32 x, y, z in the
     /// world frame), row-major from the top-left, base64 in "data". The camera looks along the sensor's +x, +z up.
     /// Meant for learning pipelines (low resolution), not for photorealism.
@@ -775,7 +782,7 @@ namespace RobotTwin.CoreSim.Automation
             d["height"] = Height;
             d["fov_deg"] = J.N(Spec.Num("fov_deg", 60));
             d["encoding"] = Encoding(_output);
-            if (!Lens.IsNone) d["distortion"] = new JsonObject { ["k1"] = J.N(Lens.K1), ["k2"] = J.N(Lens.K2), ["p1"] = J.N(Lens.P1), ["p2"] = J.N(Lens.P2) };
+            if (!Lens.IsNone) d["distortion"] = LensOf(Lens);
             if (Spec.Num("exposure_ms", 0) > 0) d["exposure_ms"] = J.N(Spec.Num("exposure_ms", 0));
             return d;
         }
@@ -814,6 +821,8 @@ namespace RobotTwin.CoreSim.Automation
             frame["exposure_ms"] = J.N(exposure * 1000);
             return frame;
         }
+
+        private static JsonObject LensOf(LensDistortion l) => new JsonObject { ["k1"] = J.N(l.K1), ["k2"] = J.N(l.K2), ["p1"] = J.N(l.P1), ["p2"] = J.N(l.P2) };
 
         /// <summary>[d11-8] The lens's distortion from the sensor's k1, k2, p1, p2 (none when not given).</summary>
         private LensDistortion Lens => new LensDistortion(Spec.Num("k1", 0), Spec.Num("k2", 0), Spec.Num("p1", 0), Spec.Num("p2", 0));
@@ -1017,8 +1026,9 @@ namespace RobotTwin.CoreSim.Automation
             if (output == CameraOutput.Instance && runner is WorldRunner wr)
                 foreach (var o in wr.World.Objects) instances[o.Id] = (instances.Count + 1, o.Name);
             var seen = new SortedSet<int>();
-            // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits)
-            var tiles = ignore == null && !ortho && hidden == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
+            // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits);
+            // not through a bent lens: its rays are not the ones the tiles are laid out by, and it sees past the pinhole's edges
+            var tiles = ignore == null && !ortho && lens.IsNone && hidden == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
             // [basliksiz-render-kumas] cloths, liquids and open water as the app draws them this moment
             var surfaces = runner.VisualSurfaces(lifelike).Where(s => (hidden == null || !hidden.Contains(s.Key)) && !(lifelike && string.Equals(s.Key, ignore, StringComparison.OrdinalIgnoreCase))).ToList();
             var drawnAsMesh = new HashSet<string>(surfaces.Where(s => s.ReplacesBody).Select(s => s.Key), StringComparer.OrdinalIgnoreCase);
@@ -1027,12 +1037,14 @@ namespace RobotTwin.CoreSim.Automation
             // a single core draws, bit for bit; the classes seen and the points come back row by row, in order
             var rowSeen = new List<int>[h];
             var rowPoints = points != null ? new List<float>[h] : null;
+            var axis = q.Rotate(Vec3.UnitX);
             // The pixel's ray: its start, direction and reach, and where a section makes it start (its distance from the camera).
+            // No reach at all (−∞): a pixel past what the lens can bend in, no light falls on it.
             (Vec3 From, Vec3 Ray, double RayMax, double StartT) PixelRay(int u, int v)
             {
                 // [d11-8] through the lens: the pixel's pinhole direction is where the lens takes its light from
                 double nx = (u + 0.5 - w / 2.0) / f, ny = (v + 0.5 - h / 2.0) / f;
-                if (!lens.IsNone) (nx, ny) = lens.Undistort(nx, ny);
+                bool lit = lens.TryUndistort(nx, ny, out nx, out ny);
                 var ray = q.Rotate(new Vec3(1, -nx, -ny).Normalized());
                 var from = p;
                 if (ortho)
@@ -1057,7 +1069,7 @@ namespace RobotTwin.CoreSim.Automation
                     rayMax -= double.IsFinite(startT) ? startT : rayMax;
                 }
 
-                return (from, ray, rayMax, startT);
+                return (from, ray, lit ? rayMax : double.NegativeInfinity, startT);
             }
 
             // [per-gpu] a render's first rays, every pixel's at once, on the GPU (the app's: Settings → Hesap aygıtı); the rest of
@@ -1089,6 +1101,13 @@ namespace RobotTwin.CoreSim.Automation
                 for (int u = 0; u < w; u++)
                 {
                     var (from, ray, rayMax, startT) = PixelRay(u, v);
+                    if (double.IsNegativeInfinity(rayMax))
+                    {
+                        if (output == CameraOutput.Depth) PutFloats(data, (v * w + u) * bpp, double.PositiveInfinity);
+                        else if (output == CameraOutput.Normal) PutFloats(data, (v * w + u) * bpp, double.NaN, double.NaN, double.NaN);
+                        continue;   // black, nothing there
+                    }
+
                     SceneRayHit hh = default;
                     bool hit = rayMax > 0 && (first != null ? first.Hit(v * w + u, from, ray, rayMax, out hh)
                         : tiles != null ? tiles.Scene.RaycastAmong(from, ray, rayMax, out hh, tiles.At(u, v))
@@ -1134,7 +1153,7 @@ namespace RobotTwin.CoreSim.Automation
                         {
                             case CameraOutput.Depth:
                             {
-                                var bytes = BitConverter.GetBytes((float)(surfaceHit.Distance + startT));
+                                var bytes = BitConverter.GetBytes((float)((surfaceHit.Distance + startT) * ray.Dot(axis)));
                                 if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
                                 Buffer.BlockCopy(bytes, 0, data, sk, 4);
                                 continue;
@@ -1248,7 +1267,8 @@ namespace RobotTwin.CoreSim.Automation
 
                         case CameraOutput.Depth:
                         {
-                            float dist = hit ? (float)(hh.Distance + startT) : float.PositiveInfinity;   // from the camera, a section's start included
+                            // from the camera, a section's start included, along its axis: what fx, fy, cx and cy make a point of
+                            float dist = hit ? (float)((hh.Distance + startT) * ray.Dot(axis)) : float.PositiveInfinity;
                             var bytes = BitConverter.GetBytes(dist);
                             if (!BitConverter.IsLittleEndian) Array.Reverse(bytes);
                             Buffer.BlockCopy(bytes, 0, data, k, 4);
@@ -1368,9 +1388,10 @@ namespace RobotTwin.CoreSim.Automation
                 ["step"] = w * bpp,
                 ["fx"] = J.N(f),
                 ["fy"] = J.N(f),
-                ["cx"] = J.N(w / 2.0),
-                ["cy"] = J.N(h / 2.0),
+                ["cx"] = J.N(w / 2.0 - 0.5),   // a pixel's centre is at its whole number (OpenCV, ROS)
+                ["cy"] = J.N(h / 2.0 - 0.5),
             };
+            if (!lens.IsNone) reading["distortion"] = LensOf(lens);
             if (ortho)
             {
                 reading["projection"] = "orthographic";
