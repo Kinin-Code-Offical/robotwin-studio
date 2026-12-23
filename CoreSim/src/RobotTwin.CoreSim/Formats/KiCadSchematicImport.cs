@@ -218,6 +218,9 @@ namespace RobotTwin.CoreSim.Formats
         public int Generic { get; set; }
         public int Skipped { get; set; }
 
+        /// <summary>References that became a generic part: their pins carry the nets, nothing in them is simulated.</summary>
+        public List<string> GenericParts { get; } = new List<string>();
+
         /// <summary>References marked "do not populate" in KiCad: drawn, not fitted, so not simulated.</summary>
         public List<string> NotFitted { get; } = new List<string>();
 
@@ -241,11 +244,11 @@ namespace RobotTwin.CoreSim.Formats
         /// in KiCad's orientation: our resistor lies, KiCad's stands): the best of the eight, by how well each mapped pin's
         /// direction from the centre agrees.
         /// </summary>
-        private static (int Rotation, bool Mirror) Orientation(KiCadDesignSymbol symbol, CustomPart custom, PartDefinition def)
+        private static (int Rotation, bool Mirror) Orientation(KiCadDesignSymbol symbol, Counterpart custom, PartDefinition def)
         {
             var p = symbol.Placement;
             var pairs = new List<((double X, double Y) Ours, (double X, double Y) Theirs)>();
-            foreach (var (ours, number) in PinMap(custom))
+            foreach (var (ours, number) in custom.Pins)
             {
                 var mine = def.Pins.FirstOrDefault(x => string.Equals(x.Name, ours, StringComparison.OrdinalIgnoreCase));
                 var theirs = symbol.Definition?.Pins.FirstOrDefault(x => x.Number == number && (x.Unit == 0 || x.Unit == p.Unit) && x.BodyStyle <= 1);
@@ -334,8 +337,9 @@ namespace RobotTwin.CoreSim.Formats
                 s.MirrorY = mirror == "y";
                 foreach (var p in node.Children("property"))
                 {
-                    string? key = p.Text(1);
-                    if (key != null) s.Properties[key] = p.Text(2) ?? string.Empty;
+                    int at1 = KiCadLibraryImport.NameIndex(p);
+                    string? key = p.Text(at1);
+                    if (key != null) s.Properties[key] = p.Text(at1 + 1) ?? string.Empty;
                 }
 
                 foreach (var project in node.Child("instances")?.Children("project") ?? Enumerable.Empty<SExpression>())
@@ -851,7 +855,7 @@ namespace RobotTwin.CoreSim.Formats
                 .OrderBy(s => s.Reference, Comparer<string>.Create(NaturalCompare)).ThenBy(s => s.Placement.Unit).ToList();
             var placedUnits = symbols.GroupBy(s => s.Reference, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
 
-            var mapped = new List<(KiCadDesignSymbol Symbol, string RefDes, CustomPart Part, PartDefinition Def)>();
+            var mapped = new List<(KiCadDesignSymbol Symbol, string RefDes, Counterpart Part, PartDefinition Def)>();
             foreach (var s in symbols)
             {
                 if (s.Placement.DoNotPopulate)
@@ -867,6 +871,14 @@ namespace RobotTwin.CoreSim.Formats
 
                 bool split = placedUnits[s.Reference] > 1 && (s.Definition?.UnitCount ?? 1) > 1;
                 string refDes = split ? s.Reference + UnitLetter(s.Placement.Unit) : s.Reference;
+                if (OwnPart(s, library, out var ownDef, out string? changed) is { } own)
+                {
+                    result.Mapped++;
+                    result.Report.Add($"{refDes} → {library.FindPreset(own.PresetId ?? string.Empty)?.Name ?? ownDef.Name}{changed}");
+                    mapped.Add((s, refDes, own, ownDef));
+                    continue;
+                }
+
                 var instance = ForInstance(s);
                 var footprint = FindFootprint(s.Placement.Footprint);
                 var custom = KiCadLibraryImport.ToCustomPart(instance, footprint, library, false, out string report);
@@ -882,11 +894,15 @@ namespace RobotTwin.CoreSim.Formats
                     continue;
                 }
 
-                if (status == nameof(KiCadImportStatus.Generic)) result.Generic++;
+                if (status == nameof(KiCadImportStatus.Generic))
+                {
+                    result.Generic++;
+                    result.GenericParts.Add(refDes);
+                }
                 else result.Mapped++;
                 result.Report.Add($"{what} → {def.Name}" + (status == nameof(KiCadImportStatus.Generic) ? " (genel parça: elektriksel modeli yok)" : string.Empty)
                                   + (split ? $" ({s.Reference}'in {s.Placement.Unit}. birimi, ayrı parça)" : string.Empty));
-                mapped.Add((s, refDes, custom, def));
+                mapped.Add((s, refDes, new Counterpart(custom.Parameters, PinMap(custom)), def));
             }
 
             // [sheets] Each sheet instance becomes a sheet of ours, drawn where KiCad drew it; its block stands on its parent.
@@ -899,7 +915,9 @@ namespace RobotTwin.CoreSim.Formats
 
             // Our symbols are drawn larger than KiCad's: the drawing is spread by how much (the typical part's ratio), and
             // further while two of our pins still meet where KiCad's did not.
-            double scale = Spread(mapped.Select(m => (m.Symbol.Definition, m.Def)));
+            // [kicad-kimlik] A drawing of our own symbols comes back as large as it was.
+            bool ours = mapped.Count > 0 && mapped.All(m => m.Part.Own);
+            double scale = ours ? 1 : Spread(mapped.Select(m => (m.Symbol.Definition, m.Def)));
             double spreadUsed = scale;
             foreach (double step in new[] { 1.0, 1.5, 2.0, 3.0 })
             {
@@ -914,7 +932,7 @@ namespace RobotTwin.CoreSim.Formats
             // [sheets] the sub-sheets' blocks on their parents, spread as the parts were
             foreach (var inst in design.SheetInstances)
             {
-                double Gs(double mm) => Math.Round(mm * spreadUsed / (2 * MmPerGridUnit)) / 2;
+                double Gs(double mm) => Math.Round(2 * mm * spreadUsed / MmPerGridUnit) / 2;
                 double x0 = Math.Round(Gs(inst.X)), y0 = Math.Round(Gs(inst.Y));
                 result.Schematic.Sheets.Add(new SchematicSheet
                 {
@@ -929,7 +947,7 @@ namespace RobotTwin.CoreSim.Formats
             foreach (var (sheetPath, shape) in design.SheetShapes)
             {
                 var (ox, oy) = offsets.TryGetValue(sheetPath, out var o) ? o : (0, 0);
-                double G(double mm) => Math.Round(mm * spreadUsed / (2 * MmPerGridUnit)) / 2;
+                double G(double mm) => Math.Round(2 * mm * spreadUsed / MmPerGridUnit) / 2;
                 var drawn = new SchematicShape
                 {
                     Kind = shape.Kind, Width = shape.Width > 0 ? shape.Width : 0.15, Dashed = shape.Dashed, Filled = shape.Filled, ImageData = shape.ImageData,
@@ -969,13 +987,17 @@ namespace RobotTwin.CoreSim.Formats
             public KiCadNet Net = null!;
         }
 
-        private static Schematic Build(List<(KiCadDesignSymbol Symbol, string RefDes, CustomPart Part, PartDefinition Def)> mapped,
+        /// <summary>Whether a point lies on the straight level or upright wire between two others, its ends included.</summary>
+        private static bool OnWire(GridPoint p, GridPoint a, GridPoint b) =>
+            p.X >= Math.Min(a.X, b.X) - 0.01 && p.X <= Math.Max(a.X, b.X) + 0.01 && p.Y >= Math.Min(a.Y, b.Y) - 0.01 && p.Y <= Math.Max(a.Y, b.Y) + 0.01;
+
+        private static Schematic Build(List<(KiCadDesignSymbol Symbol, string RefDes, Counterpart Part, PartDefinition Def)> mapped,
             Dictionary<string, (double X, double Y)> offsets, Dictionary<(string, string), KiCadNet> netOf, PartLibrary library, double spread,
             Dictionary<string, string?> sheetUid)
         {
             var sch = new Schematic();
-            double Grid(double mm) => Math.Round(mm * spread / (2 * MmPerGridUnit)) / 2;   // half-unit steps
-            var placed = new List<(SchematicPart Part, KiCadDesignSymbol Symbol, CustomPart Custom, PartDefinition Def)>();
+            double Grid(double mm) => Math.Round(2 * mm * spread / MmPerGridUnit) / 2;   // half-unit steps
+            var placed = new List<(SchematicPart Part, KiCadDesignSymbol Symbol, Counterpart Custom, PartDefinition Def)>();
             foreach (var (symbol, refDes, custom, def) in mapped)
             {
                 var p = symbol.Placement;
@@ -986,6 +1008,7 @@ namespace RobotTwin.CoreSim.Formats
                     Uid = Schematic.NewPartUid(),
                     RefDes = refDes,
                     PartId = def.Id,
+                    PresetId = custom.PresetId,
                     Position = new GridPoint(Grid(p.X + ox), Grid(p.Y + oy)),
                     Rotation = rotation,
                     Mirror = mirror,
@@ -996,27 +1019,33 @@ namespace RobotTwin.CoreSim.Formats
                 placed.Add((part, symbol, custom, def));
             }
 
-            List<PinOut> Outs(SchematicPart part, KiCadDesignSymbol symbol, CustomPart custom, PartDefinition def)
+            List<PinOut> Outs(SchematicPart part, KiCadDesignSymbol symbol, Counterpart custom, PartDefinition def)
             {
                 var list = new List<PinOut>();
-                foreach (var (ours, number) in PinMap(custom))
+                foreach (var (ours, number) in custom.Pins)
                 {
                     var pin = def.Pins.FirstOrDefault(x => string.Equals(x.Name, ours, StringComparison.OrdinalIgnoreCase));
                     if (pin == null || !netOf.TryGetValue((symbol.Reference, number), out var net)) continue;
                     // A short wire out of the pin, away from the body, carries the label or the power symbol clear of it.
-                    double ux = Math.Abs(pin.X) >= Math.Abs(pin.Y) ? Math.Sign(pin.X) : 0, uy = ux == 0 ? Math.Sign(pin.Y) : 0;
-                    if (ux == 0 && uy == 0) uy = 1;
-                    var at = part.Transform(pin.X, pin.Y);
-                    var tip = part.Transform(pin.X + ux * StubLength, pin.Y + uy * StubLength);
+                    // [kicad-kisa] Away from the side the pin stands on (by its larger coordinate a tall chip's corner pins ran
+                    // along the row, into the next pin), and another way where one of the part's pins or wires is on it.
                     string name = OurName(net);
-                    if (tip.X < at.X - 0.1 && !net.Power && (net.Nodes.Count > 1 || net.Named))
+                    var at = part.Transform(pin.X, pin.Y);
+                    var (ox, oy) = Pcb.KiCadExporter.Outward(def, pin);
+                    GridPoint TipTo(double ux, double uy)
                     {
+                        var to = part.Transform(pin.X + ux * StubLength, pin.Y + uy * StubLength);
+                        if (!(to.X < at.X - 0.1) || net.Power || net.Nodes.Count < 2 && !net.Named) return to;
                         // A label's text runs to the right of its point: on a pin facing left the stub is as long as the
                         // text, so the label sits on its wire and ends at the pin, not on the body.
-                        double run = Math.Max(StubLength, Math.Ceiling(LabelWidth(name) * 2) / 2);
-                        tip = new GridPoint(at.X - run, at.Y);
+                        return new GridPoint(at.X - Math.Max(StubLength, Math.Ceiling(LabelWidth(name) * 2) / 2), at.Y);
                     }
 
+                    bool Free(GridPoint to) => !def.Pins.Any(q => q != pin && OnWire(part.Transform(q.X, q.Y), at, to))
+                                               && !list.Any(o => OnWire(o.Tip, at, to) || OnWire(to, o.At, o.Tip));
+                    var ways = new[] { TipTo(ox, oy), TipTo(oy, ox), TipTo(-oy, -ox), TipTo(-ox, -oy) };
+                    int way = Array.FindIndex(ways, w => Free(w));
+                    var tip = ways[Math.Max(0, way)];
                     list.Add(new PinOut { At = at, Tip = tip, Ux = tip.X - at.X, Uy = tip.Y - at.Y, Name = name, Net = net });
                 }
 
@@ -1138,12 +1167,12 @@ namespace RobotTwin.CoreSim.Formats
         }
 
         /// <summary>A pin pair of ours that lands on one net where KiCad has two, described; null when the netlists agree.</summary>
-        private static string? Clashes(Schematic sch, List<(KiCadDesignSymbol Symbol, string RefDes, CustomPart Part, PartDefinition Def)> mapped,
+        private static string? Clashes(Schematic sch, List<(KiCadDesignSymbol Symbol, string RefDes, Counterpart Part, PartDefinition Def)> mapped,
             Dictionary<(string, string), KiCadNet> netOf, PartLibrary library)
         {
             var ours = sch.BuildNetlist(library);
             foreach (var (symbol, refDes, custom, _) in mapped)
-            foreach (var (pin, number) in PinMap(custom))
+            foreach (var (pin, number) in custom.Pins)
             {
                 var net = ours.NetOf(refDes, pin);
                 if (net == null || !netOf.TryGetValue((symbol.Reference, number), out var kicad)) continue;
@@ -1151,7 +1180,7 @@ namespace RobotTwin.CoreSim.Formats
                 {
                     var other = mapped.FirstOrDefault(m => m.RefDes == c.RefDes);
                     if (other.Part == null) continue;
-                    string? otherNumber = PinMap(other.Part).Where(x => string.Equals(x.Ours, c.Pin, StringComparison.OrdinalIgnoreCase)).Select(x => x.Number).FirstOrDefault();
+                    string? otherNumber = other.Part.Pins.Where(x => string.Equals(x.Ours, c.Pin, StringComparison.OrdinalIgnoreCase)).Select(x => x.Number).FirstOrDefault();
                     if (otherNumber == null) continue;
                     if (!netOf.TryGetValue((other.Symbol.Reference, otherNumber), out var otherNet) || otherNet != kicad)
                         return $"{symbol.Reference}.{number} ile {other.Symbol.Reference}.{otherNumber} bizim yerleşimde aynı noktaya düşüyor; KiCad'de ayrı netler.";
@@ -1159,6 +1188,69 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             return null;
+        }
+
+        /// <summary>What stands for a KiCad symbol here: the parameters its part gets, and which of the symbol's pins each of our pins is.</summary>
+        private sealed class Counterpart
+        {
+            public Counterpart(Dictionary<string, string> parameters, IEnumerable<(string Ours, string Number)> pins, bool own = false, string? presetId = null)
+            {
+                Own = own;
+                Parameters = parameters;
+                Pins = pins.ToList();
+                PresetId = presetId;
+            }
+
+            public Dictionary<string, string> Parameters { get; }
+            public List<(string Ours, string Number)> Pins { get; }
+            public string? PresetId { get; }
+
+            /// <summary>Whether the symbol is one of our own export's.</summary>
+            public bool Own { get; }
+        }
+
+        /// <summary>
+        /// [kicad-kimlik] The part a symbol of our own export says it is (<see cref="Pcb.KiCadExporter.PartField"/>), with
+        /// what was set on it; null when it does not say, or this library has no such part with those pins. A value or a
+        /// footprint changed in KiCad since is taken over.
+        /// </summary>
+        private static Counterpart? OwnPart(KiCadDesignSymbol s, PartLibrary library, out PartDefinition def, out string? changed)
+        {
+            def = null!;
+            changed = null;
+            var fields = s.Placement.Properties;
+            if (!fields.TryGetValue(Pcb.KiCadExporter.PartField, out var partId) || library.Find(partId) is not { } found) return null;
+            var pins = new List<(string Ours, string Number)>();
+            foreach (var pin in s.Definition?.Pins ?? new List<KiCadPin>())
+            {
+                var ours = found.Pins.FirstOrDefault(x => string.Equals(x.Name, pin.Name, StringComparison.OrdinalIgnoreCase));
+                if (ours == null) return null;
+                pins.Add((ours.Name, pin.Number));
+            }
+
+            def = found;
+            var preset = fields.TryGetValue(Pcb.KiCadExporter.PresetField, out var presetId) ? library.FindPreset(presetId) : null;
+            if (preset != null && preset.PartId != found.Id) preset = null;
+            var own = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in fields)
+                if (kv.Key.StartsWith(Pcb.KiCadExporter.ParameterField, StringComparison.OrdinalIgnoreCase)) own[kv.Key.Substring(Pcb.KiCadExporter.ParameterField.Length)] = kv.Value;
+
+            var sent = Pcb.KiCadExporter.ExportedFields(found, library.ResolveParameters(found, preset, own));
+            string value = s.Placement.Value, footprint = s.Placement.Footprint;
+            string? sentName = s.Definition!.Properties.TryGetValue("Description", out var d) ? d : null;   // a part without a value carries its name
+            if (!string.IsNullOrEmpty(found.ValueKey) && value.Length > 0 && value != sent.Value && value != sentName)
+            {
+                own[found.ValueKey] = value;
+                changed += $" ({sent.Value} → {value})";
+            }
+
+            if (footprint.Length > 0 && footprint != sent.Footprint && FindFootprint(footprint) is { } other && pins.All(x => other.Pads.Any(p => p.Name == x.Number)))
+            {
+                own["footprint"] = other.Id;
+                changed += $" ({other.Id})";
+            }
+
+            return new Counterpart(own, pins, true, preset?.Id);
         }
 
         private static IEnumerable<(string Ours, string Number)> PinMap(CustomPart part)
@@ -1171,9 +1263,9 @@ namespace RobotTwin.CoreSim.Formats
             }
         }
 
-        /// <summary>The net's name on our single sheet: the root's local labels without KiCad's leading "/".</summary>
+        /// <summary>The net's name here: the root's local labels without KiCad's leading "/". A sub-sheet's net keeps its path, as ours are named.</summary>
         private static string OurName(KiCadNet net) =>
-            net.Name.StartsWith("/", StringComparison.Ordinal) ? net.Name.Substring(1) : net.Name;
+            net.Name.LastIndexOf('/') == 0 ? net.Name.Substring(1) : net.Name;
 
         /// <summary>The library definition with this placement's own value, footprint and fields.</summary>
         private static KiCadSymbol ForInstance(KiCadDesignSymbol s)

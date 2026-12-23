@@ -64,7 +64,10 @@ namespace RobotTwin.CoreSim.Pcb
         /// the next save. <see cref="WriteProjectZip"/> therefore passes false and lets the
         /// .kicad_pro carry the rules, which is where KiCad 8 keeps them.
         /// </summary>
-        public static string ExportPcb(BoardDocument board, string title, bool embedDesignRules = true)
+        public static string ExportPcb(BoardDocument board, string title, bool embedDesignRules = true) => ExportPcb(board, title, embedDesignRules, null);
+
+        /// <summary>[kicad-parite] With <paramref name="symbols"/>, each part's symbol in the schematic beside it (its place among the sheets, its description), so KiCad finds the two agree.</summary>
+        private static string ExportPcb(BoardDocument board, string title, bool embedDesignRules, IReadOnlyDictionary<string, (string Path, string Description)>? symbols)
         {
             if (board == null) throw new ArgumentNullException(nameof(board));
             ZoneFiller.RefillOutdated(board);   // [dolgu-kisa] as the Gerber files: the copper written is the board's as it is now
@@ -93,7 +96,7 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);
                 if (fp == null) continue;
-                root.Add(FootprintNode(fp, comp, DefaultLibrary, NetOf));
+                root.Add(FootprintNode(fp, comp, DefaultLibrary, NetOf, symbols != null && symbols.TryGetValue(comp.RefDes, out var symbol) ? symbol : ((string, string)?)null));
             }
 
             for (int i = 0; i < board.MountingHoles.Count; i++) root.Add(MountingHoleNode(board.MountingHoles[i], i, NetOf));
@@ -320,7 +323,7 @@ namespace RobotTwin.CoreSim.Pcb
         /// See the class summary for the rotation and bottom-side mapping.
         /// </summary>
         private static SNode FootprintNode(Footprint fp, BoardComponent? comp, string libName,
-            Func<string?, (int Code, string Name)>? netOf)
+            Func<string?, (int Code, string Name)>? netOf, (string Path, string Description)? symbol = null)
         {
             bool onBoard = comp != null;
             bool flip = onBoard && comp!.Side == CopperLayer.Bottom;
@@ -361,8 +364,8 @@ namespace RobotTwin.CoreSim.Pcb
                 FpProperty("Value", value, P(cx, maxY + 1.0), angle, Layer("F.Fab"), false, false, flip, 1.0, seed + ":value"),
                 FpProperty("Footprint", onBoard ? libName + ":" + fp.Id : string.Empty, P(cx, cy), angle, Layer("F.Fab"), true, true, flip, 1.27, seed + ":footprint"),
                 FpProperty("Datasheet", string.Empty, P(cx, cy), angle, Layer("F.Fab"), true, true, flip, 1.27, seed + ":datasheet"),
-                FpProperty("Description", fp.Description, P(cx, cy), angle, Layer("F.Fab"), true, true, flip, 1.27, seed + ":description"));
-            if (onBoard) node.Add(new SNode("path", Q("/" + SymbolUuid(comp!.RefDes))));
+                FpProperty("Description", symbol?.Description ?? fp.Description, P(cx, cy), angle, Layer("F.Fab"), true, true, flip, 1.27, seed + ":description"));
+            if (onBoard) node.Add(new SNode("path", Q(symbol?.Path ?? "/" + SymbolUuid(comp!.RefDes))));
             if (fp.Pads.Count > 0) node.Add(new SNode("attr", fp.Pads.Any(p => p.IsThroughHole) ? "through_hole" : "smd"));
 
             // Silkscreen: the footprint's own strokes (what the Gerber exporter plots); parts
@@ -844,6 +847,13 @@ namespace RobotTwin.CoreSim.Pcb
             return sb.Length == 0 ? "_" : sb.ToString();
         }
 
+        private static string DescriptionOf(PartLibrary library, ExportPart part) =>
+            (part.Part.PresetId != null ? library.FindPreset(part.Part.PresetId)?.Description : null) ?? part.Def.Name;
+
+        /// <summary>[sheets] Where a sheet stands among KiCad's: "/" for the root, a sub-sheet by its symbols' ids from the root down.</summary>
+        private static string SheetIds(Schematic schematic, string? sheet) =>
+            "/" + string.Concat(schematic.SheetChain(sheet).Select(x => Uuid("schematic:sheet:" + x.Uid) + "/"));
+
         /// <summary>Symbol UUID shared by the schematic symbol, the netlist tstamp and the PCB footprint path.</summary>
         private static string SymbolUuid(string refDes) => Uuid("symbol:" + refDes.ToUpperInvariant());
 
@@ -861,11 +871,26 @@ namespace RobotTwin.CoreSim.Pcb
         }
 
         /// <summary>Outward direction of a pin (away from the box) in symbol grid coordinates, Y down.</summary>
-        private static (double X, double Y) Outward(PartDefinition def, PinDefinition pin)
+        internal static (double X, double Y) Outward(PartDefinition def, PinDefinition pin)
         {
             double ox = Math.Abs(pin.X) - def.HalfWidth, oy = Math.Abs(pin.Y) - def.HalfHeight;
             if (ox >= oy) return (pin.X < 0 ? -1 : 1, 0);
             return (0, pin.Y < 0 ? -1 : 1);
+        }
+
+        /// <summary>[kicad-kimlik] The symbol's fields that say which of our parts it is, for <see cref="Formats.KiCadSchematicImport"/>: the part, the catalogue entry, and one field a parameter set on it.</summary>
+        public const string PartField = "RobotWin.Part", PresetField = "RobotWin.Preset", ParameterField = "RobotWin.Param.";
+
+        /// <summary>A hidden field of ours, private in KiCad's sense: kept with the symbol, not carried to the netlist, the parts list or the board.</summary>
+        private static SNode OwnProperty(string name, string value, double x, double y) =>
+            new SNode("property", "private", Q(name), Q(value), new SNode("at", N(x), N(y), "0"), new SNode("effects", SchFont(), new SNode("hide", "yes")));
+
+        /// <summary>The value and the footprint field a part goes out with: an import compares them to see what was changed in KiCad.</summary>
+        internal static (string Value, string Footprint) ExportedFields(PartDefinition def, IReadOnlyDictionary<string, string> parameters)
+        {
+            string id = def.ResolveFootprint(parameters);
+            var footprint = string.IsNullOrWhiteSpace(id) ? null : FootprintLibrary.Get(id);
+            return (PartValue(def, parameters), footprint == null ? string.Empty : DefaultLibrary + ":" + footprint.Id);
         }
 
         private static SNode SchFont() => new SNode("font", new SNode("size", "1.27", "1.27"));
@@ -1013,7 +1038,11 @@ namespace RobotTwin.CoreSim.Pcb
         /// (each pointing at its file, <see cref="SheetFileName"/>). The nets join across the files by their global labels,
         /// as the whole design does; only the root file carries the sheet instances.
         /// </summary>
-        public static string ExportSchematic(Schematic schematic, PartLibrary library, string? projectName, string? sheet)
+        public static string ExportSchematic(Schematic schematic, PartLibrary library, string? projectName, string? sheet) =>
+            ExportSchematic(schematic, library, projectName, sheet, null);
+
+        /// <summary>[kicad-parite] Beside one of the project's boards: the parts of its other boards are drawn, but not of this one (KiCad's "not on board").</summary>
+        private static string ExportSchematic(Schematic schematic, PartLibrary library, string? projectName, string? sheet, BoardDocument? board)
         {
             if (schematic == null) throw new ArgumentNullException(nameof(schematic));
             if (library == null) throw new ArgumentNullException(nameof(library));
@@ -1130,11 +1159,12 @@ namespace RobotTwin.CoreSim.Pcb
 
                 // Field angles are relative to the symbol: KiCad swaps them for 90/270 symbols.
                 double fieldAngle = rotation % 180 == 0 ? 0 : 90;
-                bool onBoard = p.Footprint != null;
+                bool onBoard = p.Footprint != null && (board == null || MultiBoard.IsOn(schematic, part, board.Name));
                 var preset = part.PresetId != null ? library.FindPreset(part.PresetId) : null;
                 var symbol = new SNode("symbol",
                     new SNode("lib_id", Q(DefaultLibrary + ":" + p.Symbol.Name)),
-                    new SNode("at", N(Mx(part.Position.X)), N(My(part.Position.Y)), I(rotation)),
+                    // [kicad-ayna] KiCad mirrors on the sheet after turning, ours in the symbol before: the turn goes the other way round
+                    new SNode("at", N(Mx(part.Position.X)), N(My(part.Position.Y)), I(part.Mirror ? (360 - rotation) % 360 : rotation)),
                     part.Mirror ? new SNode("mirror", "y") : null,
                     new SNode("unit", "1"),
                     new SNode("exclude_from_sim", "no"),
@@ -1144,9 +1174,13 @@ namespace RobotTwin.CoreSim.Pcb
                     new SNode("uuid", Q(SymbolUuid(part.RefDes))),
                     SchProperty("Reference", part.RefDes, cx, top, fieldAngle, false),
                     SchProperty("Value", p.Value, cx, bottom, fieldAngle, false),
-                    SchProperty("Footprint", onBoard ? DefaultLibrary + ":" + p.Footprint!.Id : string.Empty, cx, cy, 0, true),
+                    SchProperty("Footprint", p.Footprint != null ? DefaultLibrary + ":" + p.Footprint!.Id : string.Empty, cx, cy, 0, true),
                     SchProperty("Datasheet", string.Empty, cx, cy, 0, true),
-                    SchProperty("Description", preset?.Description ?? p.Def.Name, cx, cy, 0, true));
+                    SchProperty("Description", DescriptionOf(library, p), cx, cy, 0, true));
+                // [kicad-kimlik] which part this is and what is set on it: read back, the circuit is the one that went out
+                symbol.Add(OwnProperty(PartField, part.PartId, cx, cy));
+                if (preset != null) symbol.Add(OwnProperty(PresetField, preset.Id, cx, cy));
+                foreach (var kv in part.Parameters.OrderBy(x => x.Key, StringComparer.Ordinal)) symbol.Add(OwnProperty(ParameterField + kv.Key, kv.Value, cx, cy));
                 foreach (string number in p.Symbol.Pins.Select(x => x.Number).Distinct(StringComparer.Ordinal))
                 {
                     symbol.Add(new SNode("pin", Q(number), Uid("schematic:pin:" + part.RefDes.ToUpperInvariant() + ":" + number)));
@@ -1313,7 +1347,7 @@ namespace RobotTwin.CoreSim.Pcb
                         new SNode("property", new SNode("name", Q("exclude_from_board"))));
                 }
 
-                comp.Add(new SNode("sheetpath", new SNode("names", Q("/")), new SNode("tstamps", Q("/"))),
+                comp.Add(new SNode("sheetpath", new SNode("names", Q(schematic.SheetPath(p.Part.Sheet))), new SNode("tstamps", Q(SheetIds(schematic, p.Part.Sheet)))),
                     new SNode("tstamps", Q(SymbolUuid(p.Part.RefDes))));
                 components.Add(comp);
             }
@@ -1562,8 +1596,9 @@ namespace RobotTwin.CoreSim.Pcb
             var files = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [dir + name + ".kicad_pro"] = ExportProject(name, board),
-                [dir + name + ".kicad_sch"] = ExportSchematic(schematic, library, name, null),
-                [dir + name + ".kicad_pcb"] = ExportPcb(board, schematic.Title, embedDesignRules: false),
+                [dir + name + ".kicad_sch"] = ExportSchematic(schematic, library, name, null, board),
+                [dir + name + ".kicad_pcb"] = ExportPcb(board, schematic.Title, false, ExportParts(schematic, library, out _).GroupBy(p => p.Part.RefDes, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => (SheetIds(schematic, g.First().Part.Sheet) + SymbolUuid(g.Key), DescriptionOf(library, g.First())), StringComparer.OrdinalIgnoreCase)),
                 [dir + name + ".net"] = ExportNetlist(schematic, library, name),
                 [dir + name + ".cir"] = SpiceExporter.ExportSpice(schematic, library),
                 [dir + "fp-lib-table"] = FootprintLibTable(),
@@ -1597,7 +1632,7 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             foreach (var kv in GerberExporter.Generate(board, name)) files[dir + "gerber/" + kv.Key] = kv.Value;
-            foreach (var sheet in schematic.Sheets) files[dir + SheetFileName(schematic, sheet)] = ExportSchematic(schematic, library, name, sheet.Uid);   // [sheets] one file a sub-sheet
+            foreach (var sheet in schematic.Sheets) files[dir + SheetFileName(schematic, sheet)] = ExportSchematic(schematic, library, name, sheet.Uid, board);   // [sheets] one file a sub-sheet
             return files;
         }
 

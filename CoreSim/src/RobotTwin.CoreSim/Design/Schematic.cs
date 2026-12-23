@@ -924,9 +924,12 @@ namespace RobotTwin.CoreSim.Design
             return netlist;
         }
 
-        private static bool IsGroundName(string name) =>
-            string.Equals(name.Trim(), "GND", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(name.Trim(), "0", StringComparison.Ordinal);
+        private static bool IsGroundName(string name)
+        {
+            name = name.Trim();
+            if (name.StartsWith("/", StringComparison.Ordinal)) name = name.Substring(name.LastIndexOf('/') + 1);   // [kicad-kimlik] a sub-sheet's own ground by its whole name
+            return string.Equals(name, "GND", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "0", StringComparison.Ordinal);
+        }
 
         /// <summary>[ad-hiz] The wire segments of each sheet by where they lie: every point was asked of every segment, the square of the drawing's size.</summary>
         private sealed class WiresNear

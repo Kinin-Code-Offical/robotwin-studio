@@ -1028,8 +1028,9 @@ namespace RobotTwin.CoreSim.Formats
 
             foreach (var p in node.Children("property"))
             {
-                string? key = p.Text(1);
-                if (!string.IsNullOrEmpty(key)) sym.Properties[key!] = p.Text(2) ?? string.Empty;
+                int at = NameIndex(p);
+                string? key = p.Text(at);
+                if (!string.IsNullOrEmpty(key)) sym.Properties[key!] = p.Text(at + 1) ?? string.Empty;
             }
 
             var bounds = new Bounds();
@@ -2046,6 +2047,10 @@ namespace RobotTwin.CoreSim.Formats
             string s = sb.ToString().Trim('-');
             return s.Length == 0 ? "part" : s;
         }
+
+        /// <summary>Where a property's name stands: after KiCad's word for a field kept with the symbol alone, <c>(property private "name" "value" …)</c>.</summary>
+        internal static int NameIndex(SExpression property) =>
+            property.Count > 2 && !property.Items[1].IsQuoted && property.Items[1].Atom == "private" ? 2 : 1;
 
         private static void SplitLibId(string raw, out string? lib, out string name)
         {
