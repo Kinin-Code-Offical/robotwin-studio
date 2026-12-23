@@ -1530,19 +1530,32 @@ namespace RobotTwin.CoreSim.Automation
             CablePhysics = total == 0 ? "none" : placed == total ? "on" : placed == 0 ? "off" : "partial";
             if (CablesWithoutPhysics > 0)
                 AddEvent(new RunnerEvent(0, "cables", RunnerEventKind.Warning,
-                    $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
-                    "bake the world's geometry in the app (--bake-geometry) to give them their places, or plug them in at the core's pin places (cable_ropes)") { Code = EventCodes.CablesWithoutPhysics });
+                    $"{total} kablonun {CablesWithoutPhysics} tanesinin fiş yeri yok, fiziksiz çalışıyor (sarkmaz, çekmez, takılmaz): " +
+                    "dünyanın gövdelerini uygulamada yazdırın (--bake-geometry) ya da kabloları çekirdeğin pin yerlerine taktırın (cable_ropes)")
+                {
+                    Code = EventCodes.CablesWithoutPhysics,
+                    English = $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
+                              "bake the world's geometry in the app (--bake-geometry) to give them their places, or plug them in at the core's pin places (cable_ropes)"
+                });
             // [d19-9] the values the physics had to replace (a NaN or absurd size, mass, place, joint), said once at the start
             foreach (var issue in Physics?.InputIssuesTold ?? (IReadOnlyList<Told>)Array.Empty<Told>())
                 AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue.Turkish) { Code = EventCodes.InputReplaced, English = issue.English });
             // [kilit] hinges holding the same two parts on axes off each other's line: the mechanism cannot move
             foreach (var locked in Physics?.LockedJoints() ?? (IReadOnlyList<ConsistencyIssue>)Array.Empty<ConsistencyIssue>())
-                AddEvent(new RunnerEvent(0, "joints", RunnerEventKind.Warning, locked.English ?? locked.Message, locked.Amount) { Code = EventCodes.JointsLocked });
+                AddEvent(new RunnerEvent(0, "joints", RunnerEventKind.Warning, locked.Message, locked.Amount) { Code = EventCodes.JointsLocked, English = locked.English ?? string.Empty });
             if (GeometrySource == "stale")
+            {
+                string names = string.Join(", ", changed.Take(5).Select(o => o.Name is { Length: > 0 } name ? name : o.Id));
+                int more = changed.Count - 5;
                 AddEvent(new RunnerEvent(0, "geometry", RunnerEventKind.Warning,
-                    "The baked geometry was made from another state of this world (objects or cables changed since): bake it again" +
-                    (changed.Count == 0 ? string.Empty : ". Changed since, and run with the core's body: " + string.Join(", ", changed.Take(5).Select(o => o.Name is { Length: > 0 } name ? name : o.Id)) +
-                                                         (changed.Count > 5 ? $" and {changed.Count - 5} more" : string.Empty))) { Code = EventCodes.GeometryStale });
+                    "Gövde dosyası dünyanın başka bir hâlinden yazılmış (nesneler ya da kablolar sonradan değişmiş): yeniden yazdırın" +
+                    (changed.Count == 0 ? string.Empty : $". Sonradan değişen ve çekirdeğin gövdesiyle çalışan: {names}{(more > 0 ? $" ve {more} tane daha" : string.Empty)}"))
+                {
+                    Code = EventCodes.GeometryStale,
+                    English = "The baked geometry was made from another state of this world (objects or cables changed since): bake it again" +
+                              (changed.Count == 0 ? string.Empty : $". Changed since, and run with the core's body: {names}{(more > 0 ? $" and {more} more" : string.Empty)}")
+                });
+            }
         }
 
         /// <summary>

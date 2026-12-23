@@ -233,10 +233,10 @@ namespace RobotTwin.CoreSim.Tests
             ApproximateGeometry Core() => new ApproximateGeometry(world, Lib) { Pins = true };
             bool FromFile(WorldObject o) => Math.Abs(Loaded().GeometryOf(o).MassKg / Core().GeometryOf(o).MassKg - 1.001) < 1e-9;
             double Off(WorldCable c, bool a) => a ? (Loaded().PinsOf(c)!.Value.A - Core().PinsOf(c)!.Value.A).Length : (Loaded().PinsOf(c)!.Value.B - Core().PinsOf(c)!.Value.B).Length;
-            string? Told()
+            RunnerEvent? Told()
             {
                 using var r = new WorldRunner(world, new RunnerOptions { Firmware = false }, Loaded());
-                return r.DrainEvents().SingleOrDefault(e => e.Source == "geometry")?.Message;
+                return r.DrainEvents().SingleOrDefault(e => e.Source == "geometry");
             }
 
             Assert.All(new[] { board, pack, resistor }, o => Assert.True(FromFile(o)));
@@ -255,10 +255,10 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(FromFile(board));
             Assert.Equal(0, Off(toBoard, true), 8);      // its own end moved with it
             Assert.Equal(1e-4, Off(toBoard, false), 8);  // the board's has not
-            string told = Told()!;
-            _out.WriteLine(told);
-            Assert.Contains("the pack", told);
-            Assert.DoesNotContain(resistor.Name, told);
+            var told = Told()!;
+            _out.WriteLine(told.English + "\n" + told.Message);
+            Assert.EndsWith("body: the pack", told.English);
+            Assert.EndsWith("çalışan: the pack", told.Message);
 
             world.FindDesign(board.DesignId)!.Package.Schematic.Board!.Components[0].X = 20;
             Assert.False(FromFile(board));
