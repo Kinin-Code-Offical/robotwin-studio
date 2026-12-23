@@ -686,7 +686,7 @@ Etiketsiz bir hattın adı ilk pininden geliyor ("R3.A"). Numaralar kayınca "R3
 
 PCB sayfası bu durumda bir şey sormuyor ve göstermiyor, çünkü silinen iz yok (`BoardChanges.Destructive`). Bütün hatları etiketli olan devrelerde numaralandırmak sorun çıkarmıyor: çizgi izleyen ve engelden kaçan robot projeleri temiz kaldı. Silinen parçanın yerine yenisini koyup numaralandırmak da temiz; sorun, numaralar kayınca başlıyor.
 
-**Denenen çözüm.** Hattın adı pedlerine göre izlensin: eski hattın bütün pedleri tek bir hatta geçmişse, eski ad başka bir hatta kullanılsa bile bakır oraya taşınsın; sınıf atamaları da sırayla değil birlikte taşınsın. Depo dışındaki kopyada bu değişiklikle yukarıdaki dört işlemin hepsi 0 hata veriyor.
+**Denenen çözüm.** Hattın adı pedlerine göre izlensin: eski hattın bütün pedleri tek bir hatta geçmişse, eski ad başka bir hatta kullanılsa bile bakır oraya taşınsın; sınıf atamaları da sırayla değil birlikte taşınsın. Depo dışındaki kopyada bu değişiklikle yukarıdaki dört işlemin hepsi 0 hata veriyor. Kart, netlist ve şemayla ilgili 488 çekirdek testi de değişiklikle ve değişikliksiz aynı sonucu verdi (450 geçti, 28 atlandı; düşen 10'u iki durumda da aynı ve deneme makinesinin ESP32 bağlayıcısından).
 
 Adı değişen hattın arkasında kalanlar da taşınsın: rengi, fark çifti, uzunluk grubu ve kabul edilmiş DRC istisnaları. Bugün "N1"in adı "CLK" olunca yalnız hat sınıfı geliyor; fark çifti artık hiç denetlenmiyor ve kabul edilmiş uyarılar geri geliyor.
 
