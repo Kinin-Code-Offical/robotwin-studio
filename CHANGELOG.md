@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A bored face keeps its own corners.** The planes a bore was cut with ran on to the edges of the face and left a corner there each, and each was a fan of long triangles in the wireframe and in the exported file. A block with one bore has its 8 corners and the bore's two circles now; nothing else is in it [temiz-ag]
 - **Many holes are cut at once.** The copies of a pattern, a hole's own tools and a cut with several tools were taken out one by one, each from the whole part with all its holes. Tools that do not reach each other are one tool now: 100 holes in a plate took 15.8 s and take 0.4 s, 200 took 66 s and take 0.9 s; the time grows with the holes, not with their square. Tests: SolidOperationTests, GrowthTests [desen-tek]
 - **A run without a window has the app's bodies.** A part was a box round its model there, and a design's board a box round its parts, so the same world went another way than in the app: up to 30 mm in the first second. A part has the hull of its model now, without its thin legs, and a board its outline with what stands on it, in both. Of 33 ready worlds 31 stay within 0.02 mm of the app for a second [govde-zarf]
+- **Copper pours fill eight times sooner.** Each edge of an outline was cut at the height of every other corner on the board and put together again. An edge that goes straight on stays one piece now: a 100 × 80 mm board with 60 parts and 500 tracks takes 0.25 s for its two pours where it took 2.1, the copper the same. Test: `PcbPolygonTests` [dolgu-hiz]
 
 ### Fixed
 
@@ -153,6 +154,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A via too small for its net's current is an error.** Only tracks were asked. Its wall is taken as a 20 µm track (IPC-2221), vias that join the same copper share the current, and a thin branch asks no more of its via than it brings itself [via-akim].
 - **A stack that does not fit into the board is not ready for the fab.** Twelve layers in 1.6 mm passed the design rules and the readiness list [yigin].
 - **A part whose footprint is not known stays on its board.** Opened where the footprint had never been made, the project lost the part's place and its tracks, and every check passed. It keeps them, and the design rules, the readiness list and the project check say what is missing [ayak-izi].
+- **A copper pour keeps off the other nets everywhere.** Where two outlines crossed at the height of a corner, or an edge was level but for its last digits, a strip of the pour ran over another net's track, pad or via, and into the Gerber and KiCad files with it; the board check did not see it. About one random cut in thirty had one, and none of 15 000 has now. A pour saved before counts as out of date: the board check says so, and the Gerber and KiCad files fill it anew. A change of the teardrops does the same. Test: `PcbPolygonTests` [dolgu-kisa]
 
 ## [0.15.11] - 2026-12-22 (Early access)
 

@@ -256,6 +256,12 @@ namespace RobotTwin.CoreSim.Pcb
         }
 
         /// <summary>
+        /// [dolgu-kisa] Raised when the same board is poured otherwise than before, so that the pours boards were saved with are out of
+        /// date and filled anew: before 2 a strip of a pour could lie over another net's copper.
+        /// </summary>
+        private const string Way = "2";
+
+        /// <summary>
         /// Fingerprint of everything that shapes a zone's fill: its settings, the outline and
         /// rules, every copper item on its layer and the fills of higher priority zones.
         /// </summary>
@@ -265,6 +271,7 @@ namespace RobotTwin.CoreSim.Pcb
             void N(double v) => sb.Append(Math.Round(v, 5).ToString("R", CultureInfo.InvariantCulture)).Append(',');
             void S(string? v) => sb.Append(v ?? string.Empty).Append('|');
 
+            S(Way);
             S(zone.Net);
             S(zone.Layer.ToString());
             N(zone.Priority);
@@ -321,6 +328,17 @@ namespace RobotTwin.CoreSim.Pcb
                 S(p.Pad.Shape.ToString());
                 N(p.Pad.CornerRatio);
                 N(p.Pad.Drill);
+                if (p.Pad.NonPlated) S("bare");
+            }
+
+            if (board.Teardrops is { Enabled: true } drops)
+            {
+                S("teardrops");
+                N(drops.LengthRatio);
+                N(drops.MaxLength);
+                N(drops.WidthRatio);
+                N(drops.MaxWidth);
+                S((drops.Curved ? "curved" : "straight") + (drops.OnVias ? " vias" : string.Empty) + (drops.OnPads ? " pads" : string.Empty));
             }
 
             S("tracks");
