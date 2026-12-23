@@ -183,6 +183,20 @@ namespace RobotTwin.CoreSim.Tests
             return () => Assert.True(Csg.Union(a, b).IsClosed);
         });
 
+        /// <summary>[kure-step] A ball of n faces written to STEP: one of odd divisions both ways was looked at whole again from each of its faces.</summary>
+        [Fact]
+        public void WritingABallGrowsWithItsFaces() => GrowsEvenly("ball in STEP", 3000, n =>
+        {
+            int k = (int)Math.Sqrt(n) | 1;
+            var ball = PrimitiveBuilder.Sphere(20, k, k);
+            return () =>
+            {
+                var w = new RobotTwin.CoreSim.Formats.StepWriter("ball");
+                w.Add(ball, "ball", "#3B82C4");
+                Assert.Equal(2, w.Faces);
+            };
+        });
+
         /// <summary>[desen-tek] A plate with n holes cut at once: each was cut from the whole plate, holes and all.</summary>
         [Fact]
         public void BoringAPlateGrowsWithItsHoles() => GrowsEvenly("bored plate", 100, n =>

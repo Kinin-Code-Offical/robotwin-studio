@@ -163,6 +163,63 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [kati-kayik] Two solids whose faces are flush but for a millionth to a hundredth of a millimetre: closed, and the volumes add up. The first
+        /// row's pairs came open every time, for what was left thinner than the weld, or for a repair judged by the open one's own volume.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void NearlyFlushSolidsStayWhole(bool known)
+        {
+            int[] once =
+            {
+                50246, 30477, 10558, 70694, 40785, 1253, 11177, 31096, 1966, 51518, 71692, 32028, 71926, 12134, 2862, 92191, 3052, 12478,   // much of the volume missing
+                20021, 108, 20144, 221, 40202, 40249, 388, 70252, 90290, 80361, 20384, 60376
+            };
+            var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
+            System.Threading.Tasks.Parallel.ForEach(known ? once : Enumerable.Range(3000000, 1000), seed =>
+            {
+                var r = new Random(seed);
+                PolyMesh a = OnTheGrid(r), b = OnTheGrid(r);
+                double size = new[] { a.Bounds.Size, b.Bounds.Size }.Max(s => Math.Max(s.X, Math.Max(s.Y, s.Z)));
+                Vec3 lo = a.Bounds.Min, hi = a.Bounds.Max, from = b.Bounds.Min, to = b.Bounds.Max;
+                double Along(double al, double ah, double bl, double bh) => r.Next(5) switch { 0 => ah - bh, 1 => al - bl, 2 => ah - bl, 3 => 0, _ => (r.NextDouble() - 0.5) * size };
+                double x = Along(lo.X, hi.X, from.X, to.X), y = Along(lo.Y, hi.Y, from.Y, to.Y), z = Along(lo.Z, hi.Z, from.Z, to.Z);
+                double by = Math.Pow(10, -6.5 + 5 * r.NextDouble());
+                var way = new Vec3(r.Next(-1, 2), r.Next(-1, 2), r.Next(-1, 2));
+                if (r.Next(3) == 0) way = new Vec3(r.NextDouble() - 0.5, r.NextDouble() - 0.5, r.NextDouble() - 0.5);
+                b.Translate(new Vec3(x, y, z) + way * by);
+                double va = a.Volume(), vb = b.Volume(), room = 1e-5 * Math.Max(va, vb) + 4e-6 * size * size * size;
+                double Of(BooleanOp op, PolyMesh p, PolyMesh q)
+                {
+                    var m = Csg.Apply(p, q, op);
+                    if (!m.IsEmpty && !m.IsClosed) wrong.Add($"{seed}: {op} is open");
+                    return m.IsEmpty ? 0 : m.Volume();
+                }
+
+                double both = Of(BooleanOp.Union, a, b), shared = Of(BooleanOp.Intersection, a, b), less = Of(BooleanOp.Difference, a, b), rest = Of(BooleanOp.Difference, b, a);
+                if (Math.Abs(both + shared - va - vb) > room || Math.Abs(less + shared - va) > room || Math.Abs(rest + shared - vb) > room)
+                    wrong.Add($"{seed}: {va:R} and {vb:R} mm³ give a union of {both:R}, {shared:R} shared, {less:R} and {rest:R} left");
+            });
+            Assert.True(wrong.IsEmpty, string.Join(Environment.NewLine, wrong));
+        }
+
+        /// <summary>A solid of whole millimetres: its faces meet another's exactly.</summary>
+        private static PolyMesh OnTheGrid(Random r)
+        {
+            int n = new[] { 3, 4, 5, 6, 8, 12, 16, 24, 32, 48 }[r.Next(10)];
+            double a = r.Next(3, 31), b = r.Next(3, 31), c = r.Next(3, 31);
+            return r.Next(6) switch
+            {
+                0 => PrimitiveBuilder.Box(a, b, c),
+                1 or 2 => PrimitiveBuilder.Cylinder(a / 2, c, n),
+                3 => PrimitiveBuilder.Sphere(a / 2, Math.Max(6, n), Math.Max(4, n / 2)),
+                4 => PrimitiveBuilder.Cone(a / 2, b / 4, c, n),
+                _ => PrimitiveBuilder.Torus(a, Math.Min(a / 3, 3), Math.Max(8, n), Math.Max(6, n / 2))
+            };
+        }
+
         /// <summary>[desen-tek] Tools cut at once give what they give one after the other, those that run into each other too.</summary>
         [Theory]
         [InlineData(BooleanOp.Difference)]

@@ -168,21 +168,32 @@ namespace RobotTwin.CoreSim.Modeling
 
             // [api-cad] Two closed solids have to leave one. Where they did not, a sliver about as thin as the weld was closed on one side only
             // (a thread's crest running out of a face at a grazing angle): welded finer or coarser, or cut in another order, it is whole. The
-            // last resort moves the tool by a millionth or two of the part's size.
-            double volume = mesh.Volume(), near = 1e-5 * Math.Max(Math.Abs(volume), size * size * weldTol);
-            foreach (var (order, fine, move) in new[] { (0, 1.0, 0), (0, 0.1, 0), (1, 1, 0), (1, 0.1, 0), (2, 1, 0), (0, 1, 1), (0, 1, 2), (1, 1, 3) })
+            // last resort moves the tool by a few millionths of the part's size.
+            // [kati-kayik] What came open says little of the volume (what it lacks counts by how far away it lies), so another whole one is
+            // as good a witness; and what is thinner than the weld all over is nothing.
+            double volume = mesh.Volume(), whole = Math.Abs(a.Volume()), part = Math.Abs(b.Volume()), room = size * size * weldTol;
+            double least = op == BooleanOp.Union ? Math.Max(whole, part) : op == BooleanOp.Difference ? Math.Max(0, whole - part) : 0;
+            double most = op == BooleanOp.Union ? whole + part : op == BooleanOp.Difference ? whole : Math.Min(whole, part);
+            PolyMesh? other = null;
+            double others = 0;
+            foreach (var (order, fine, move) in new[] { (0, 1.0, 0.0), (0, 0.1, 0), (1, 1, 0), (1, 0.1, 0), (2, 1, 0), (0, 1, 1), (0, 1, -2), (1, 1, 3), (0, 1, 10), (1, 1, -20), (0, 1, 40), (1, 1, -60) })
             {
-                var tool = move == 0 ? b : b.Clone().Translate(new Vec3(0.61, -0.47, 0.64) * (1e-6 * size * move * (move == 2 ? -1 : 1)));
+                var tool = move == 0 ? b : b.Clone().Translate(new Vec3(0.61, -0.47, 0.64) * (1e-6 * size * move));
                 var pieces = Clipped(order, eps * fine, tool);
                 foreach (double weld in new[] { 1, 0.3, 3, 0.1, 10 })
                 {
                     if (order == 0 && fine == 1 && move == 0 && weld == 1) continue;   // that was the first
                     var again = ToMesh(pieces, weldTol * weld);
-                    if (Math.Abs(again.Volume() - volume) <= near && Whole(again)) return again;
+                    bool nothing = again.Faces.Count == 0;
+                    if (!nothing && !Whole(again)) continue;
+                    double v = nothing ? 0 : again.Volume(), near = Math.Max(1e-5 * Math.Max(Math.Abs(volume), v), room);
+                    if (v < least - near || v > most + near) continue;
+                    if (Math.Abs(v - volume) <= near || other != null && Math.Abs(v - others) <= near) return again;
+                    if (other == null) (other, others) = (again, v);
                 }
             }
 
-            return mesh;
+            return other ?? mesh;
 
             List<Poly> Clipped(int order, double eps, PolyMesh b)
             {
