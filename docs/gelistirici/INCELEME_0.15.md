@@ -14,7 +14,7 @@ Yöntem:
 - CI'ın gece koşularına bakıldı. 0.8.0'da Linux'ta kırık olan testler (OCCT köprüsü, buhar) burada da koşuldu.
 - Studio yalnız Windows'ta çalıştığı için arayüz maddeleri çalıştırılarak denenmedi. Arayüz bölümleri (B12–B25) kaynağın 0.8.0 ile karşılaştırılmasına ve depodaki ekran görüntülerine dayanıyor; görüntülerin tarihi her bulguda yazılı.
 
-İşaretler ve öncelikler 0.8.0 incelemesindekiyle aynı: **Doğrulandı** (başsız deneyle yeniden üretildi), **Kodda** (kök neden kaynakta gösterildi); **P0** emniyet ve güvenlik, **P1** yanlış sonuç ya da ciddi sorun, **P2** belirgin sorun, **P3** iyileştirme. Bu sayfa da kod içermez.
+İşaretler ve öncelikler 0.8.0 incelemesindekiyle aynı: **Doğrulandı** (başsız deneyle yeniden üretildi), **Kodda** (kök neden kaynakta gösterildi), **Görüntüde** (kılavuzun 22 Aralık ekran görüntülerinde görüldü); **P0** emniyet ve güvenlik, **P1** yanlış sonuç ya da ciddi sorun, **P2** belirgin sorun, **P3** iyileştirme. Bu sayfa da kod içermez.
 
 ## Özet
 
@@ -26,6 +26,7 @@ Yöntem:
 - **API'de tek bir uzun ad sunucuyu kilitleyip GB'larca bellek ayırtabiliyordu** (B4). Düzeltildi: 100 bin karakterlik ad artık 0,04 s'de yanıtlanıyor.
 - **23 Aralık'ta B26–B39 `main` ed4246f4 üzerinde yeniden ölçüldü:** düzeltmeler tutuyor, 51 yerleşik örneğin 50'si arızasız koşuyor (kalan biri, konusu gereği teli eriten örnek). Aynı turda altı yeni bulgu çıktı (B40–B45). Üçü sessizce yanlış sonuç veriyor: kopyalanan parça davranışını, dünyaya konan montaj kendi malzemesini kaybediyor; tam dik duran parça döndürülünce yanlış yöne bakıyor.
 - **Dördüncü turda altı bulgu daha var (B46–B51).** İkisi ağır: parçaya pah kırılınca kayıtlı dayanım analizi başka yüzeyleri tutup yüklüyor ve 32,4 MPa yerine 0,39 MPa gösteriyor; çizilmiş bir PCB'de parçaları yeniden numaralandırmak kısa devre bırakıyor.
+- **Beşinci tur arayüzün bugünkü ekran görüntülerinden yapıldı (B52–B56).** En somutu PCB'nin otomatik rotası: dört kez deniyor ama en iyi denemeyi değil sonuncuyu saklıyor, 36–72 parçalı kartta 8–37 s sürüyor ve durdurulamıyor.
 
 Kalan en önemli üç iş:
 
@@ -97,6 +98,11 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B49 | Parçanın boyu değişince delik ve pah eski yerinde kalıyor | P2 | Doğrulandı |
 | B50 | Küçük düzenleyicilerde sağ tık menüsü ve kopyala yapıştır yok | P2 | Kodda |
 | B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda |
+| B52 | Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor | P2 | Doğrulandı + Kodda |
+| B53 | Boş panel dolu panel kadar yer kaplıyor | P2 | Görüntüde + Kodda |
+| B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda |
+| B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
+| B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -306,6 +312,8 @@ Türkçe kılavuzdaki 81 görüntünün 70'i, sabit açıklama satırlarının k
 - Devre'deki "Kısayollar (F1 · ?)" ipucu yanlış: F1 kılavuzu açıyor, kısayol listesini yalnız ? açıyor (`Pages/SchematicPage.xaml`, `MainWindow.Menu.cs:392`).
 
 **Düzeltildi (22 Aralık).** Bütün görüntüler iki dilde bugünkü arayüzle çekildi, iki kalıntı temizlendi. `made.json` her görüntüye en son hangi sürümle bakıldığını tutuyor, `doc_check.py` eskiyenleri uyarıyor.
+
+**Düzeltme (23 Aralık).** "Bütün görüntüler" doğru değildi, yalnız listedekiler çekilmiş. Kılavuzda kullanılan 14 görüntü hâlâ 29 Kasım'dan (7'si Türkçe, 7'si İngilizce: `code-debug-unified`, `fmu-block`, `hmi-designer`, `hmi-panel`, `kicad-schematic-import`, `part-study`, `plc-workspace`); bazılarında kalkmış sol ray görünüyor. 17 eski görüntü de hiçbir sayfada kullanılmıyor, silinebilir. `doc_check.py` bunları görmüyor, çünkü yalnız `shots.json`'daki adlara bakıyor; sayfalarda geçen her görüntüye bakmalı.
 
 ### Pencereler ve iletişim kutuları (B20–B25)
 
@@ -752,6 +760,85 @@ Ana sayfaların sağ tık menüleri ortak bir düzende (`Shell/MenuOrder`: kes, 
 
 **Bitti ölçütü:** her satır için bir çekirdek testi ya da `--fault` denetimi.
 
+### Beşinci tur: bugünkü ekranlar (B52–B56)
+
+23 Aralık'ta aynı `main` (ed4246f4) üzerinde. Kılavuz için 22 Aralık'ta çekilen ekran görüntüleri tek tek incelendi, görülen her şey kaynakta doğrulandı. Görüntüde kuşkulu görünen ama kaynakta düzgün çıkan üç şey yazılmadı: duraklatınca durum satırı, Montaj ağacındaki besleme etiketleri (23 Aralık'ta düzeltilmiş) ve Parça'daki "G ile taşıyın" satırı (yalnız belge görüntüsünde).
+
+### B52. Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor (P2, Doğrulandı + Kodda)
+
+`AutoRouter.Route` (`Pcb/AutoLayout.cs`, satır 396) bağlantıları dört kez baştan çiziyor; her seferinde önce çizilemeyenleri deniyor. Sonunda hangi deneme iyiyse o değil, sonuncu kalıyor. Rastgele bağlanmış 9 kartta (5–8 entegre, 30–40 direnç, kart başına 92–135 bağlantı):
+
+| | Çizilemeyen bağlantı, 9 kart toplam |
+| --- | --- |
+| Yalnız ilk deneme | 58 |
+| **Bugün (dördüncü deneme)** | **86** |
+| Dördünün en iyisi | 45 |
+
+Bir kartta ilk deneme 1 bağlantıyı, sonuncusu 9 bağlantıyı açık bırakıyor. API'deki `route` da aynı yolu kullanıyor.
+
+**Süre.** Kolay zincir devrede 192 parça 0,3 s. Sık bağlı kartta 36 parça 8 s, 48 parça 23 s, 72 parça 37 s. Bu sürede PCB sayfasının tuvali kapalı; ilerleme ve iptal yok, yalnız "Otomatik rota çiziliyor…" yazıyor. Sürenin yaklaşık yarısı hiç yol bulunamayan aramalara gidiyor ve her bağlantı için 13 MB bellek yeniden ayrılıyor.
+
+**Denenen çözüm.** Depo dışındaki kopyada en iyi deneme saklandı: 8 kartta çizilemeyen 67'den 29'a indi. İlk iyileşmeyen denemede durmak süreyi 38 s'den 26 s'ye indiriyor, bir kartta 1 yerine 3 bağlantı açık kalıyor.
+
+- En iyi deneme saklansın.
+- Durum satırında ilerleme görünsün ("2. deneme, 84 / 104 bağlantı"). Durdur, o ana kadarki en iyi sonucu bıraksın.
+- Arama dizileri bağlantılar arasında yeniden kullanılsın.
+
+**Bitti ölçütü:** sonuç hiçbir kartta ilk denemeden kötü değil; uzun süren rota bir saniye içinde durdurulabiliyor.
+
+### B53. Boş panel dolu panel kadar yer kaplıyor (P2, Görüntüde + Kodda)
+
+Yan yana yığılan paneller yüksekliği içeriğe bakmadan eşit bölüşüyor (`Shell/DockManager.cs`, `Weight = 1`).
+
+- **Parça:** sağdaki üç panelin her biri 350 piksel. "Geçmiş" boşken bu yerin içinde tek satır var ("Özellik geçmişi yok"); aynı anda Parçalar'ın son satırı ve Özellikler'in Boyutlar'dan sonrası görünmüyor.
+- **Dünya:** Palet'in üst yarısı sahne ağacı, alt yarısı ekleme listesi. Panel yarım yüksekliğe yerleştirilince ağaçta yalnız Güneş, Zemin, Yerçekimi ve Fizik adımı kalıyor; altı nesnenin hiçbiri görünmüyor.
+- **Dünya'da başlık da yanıltıyor:** sahne ağacının panelinin adı "Palet".
+
+Öneri:
+
+1. İçeriği payından kısa olan panel içeriği kadar yer kaplasın, artan yer öteki panellere geçsin. Elle değiştirilen yükseklik korunsun.
+2. Sahne ağacı kendi paneli olsun (**Sahne**), ekleme listesi ayrı panel (**Ekle**).
+3. Ortam grubu ilk açılışta kapalı dursun; ağaç nesnelerle başlasın.
+
+**Bitti ölçütü:** 1080p ekranda Parça sayfasında boş Geçmiş en çok 80 piksel; Servo kol örneğinde altı nesnenin hepsi kaydırmadan görünüyor.
+
+### B54. Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor (P2, Görüntüde + Kodda)
+
+Başlangıç sayfasındaki 18 devre şablonunun kapağı, devrenin parçalarını yere dağıtıp kabloyla bağlayan bir 3B sahne (`Shell/TemplateCovers.cs`). İkisi araç olarak tanınıyor (çizgi izleyen, engelden kaçan). Kalan 16'sında koyu zemine dağılmış küçük parçalar ve kablolar var, birbirinden ayırt edilmiyor:
+
+| RC alçak geçiren filtre | NAND kapısı | Op-amp yükselteç |
+| --- | --- | --- |
+| ![RC filtre kapağı](../assets/covers/example-rc-filter.jpg) | ![NAND kapağı](../assets/covers/example-nand-logic.jpg) | ![Op-amp kapağı](../assets/covers/example-opamp-amp.jpg) |
+
+Yeni kullanıcı ilk bunları görüyor. Devrenin kendisini çizen kod zaten var (`HomePage.Examples.cs`, `Picture`), ama yalnız ekran kartı kapağı çizemediğinde kullanılıyor.
+
+Öneri: gövdesi olmayan devre şablonunun kapağı **şemasının çizimi** olsun, temanın renkleriyle. Araçlar ve dünyalar 3B kalsın. Site galerisi de aynı kapakları kullanır.
+
+**Bitti ölçütü:** başlığı kapatılan kapağa bakan biri devrenin türünü söyleyebiliyor.
+
+### B55. Aynı şeyin birkaç adı ve birkaç biçimi var (P3, Görüntüde + Kodda)
+
+- **Parça sayfası** aynı 10 şeyi tek ekranda üç adla sayıyor: listede "10 parça", sayfanın alt satırında "Nesne 1/10", pencerenin alt satırında "10 gövde".
+- **Net:** çevirisinde "net" geçen metinlerin 123'ünde "hat", 25'inde "ağ". PCB "Hatlar", DC tarama "Ağlar", sürüm karşılaştırması "Ağ değişti" diyor.
+- **Güncel olmayan belge:** "eskide" (8 metin), "gerisinde" (9), "güncel değil" (3).
+- **Konum alanı:** Dünya'da etiketsiz üç kutu ve "Dönme (°)"; Parça'da X, Y, Z harfli ve birimi içinde kutular ve "Döndürme". İkincisi hem daha açık hem bir satır kısa.
+- **Birim:** PCB'nin Kart sekmesinde "Köşe yarıçapı (mm)" var, altındaki "Yeni kenar köşe yarıçapı" ve "Delik pedi Ø" birimsiz.
+
+Öneri: kısa bir terim listesi (parça, nesne, gövde, hat, güncel değil) ve listeye uymayan metni yakalayan bir dil testi; konum ve dönüş için iki sayfada tek ortak alan.
+
+**Bitti ölçütü:** terim testi CI'da; Dünya ve Parça aynı konum alanını kullanıyor.
+
+### B56. Arayüzde kalan küçük işler (P3, Görüntüde + Kodda)
+
+- **Olaylar dar panelde okunmuyor.** Saat, kaynak ve ileti yan yana; 300 piksellik panelde iletiye 80 piksel kalıyor ve bir cümle 5–6 satıra bölünüyor. Panel darken kaynak iletinin üstüne geçsin (`Simulation/EventLogView.cs`).
+- **B14'ten kalan noktalı sayılar.** Besleme ve darbe olayları "4.76 V", "582.3 N" yazıyor (`SupplyMonitor.cs`, satır 218–223); 7 örnekte sayı içeren 17 olayın 5'i böyle. Ölçüm grafiğinde "kabul 0.5 … 1.5" yanında "0,912" duruyor.
+- **İki alt satır.** Parça ve Kod sayfalarında sayfanın kendi durum satırı ile pencerenin durum satırı üst üste. Biri yeter.
+- **Sürüm karşılaştırması** şemayı JSON satırları olarak yan yana gösteriyor. Üstteki özet iyi; altta iki şemanın çizimi olsun, eklenen ve çıkan parçalar renkle ayrılsın, metin ikinci sekmede kalsın.
+- **İlk açılışta "34 yeni haber".** Yeni kurulan programda geçmişin tamamı okunmamış sayılıyor (`UpdateManager.IsUnread`). İlk açılışta yalnız kurulu sürümün haberi yeni sayılsın.
+- **Kapanan render penceresi bellekte kalıyor.** Her pencere kendi 3B sahnesini kuruyor, sahne de program boyunca yaşayan `AppSettings.Changed` olayına bağlanıp hiç ayrılmıyor (`World/WorldScene.cs`, satır 174). Pencere açılıp kapandıkça sahneler birikir. Yalnız koddan okundu, bellek ölçülmedi.
+
+**Bitti ölçütü:** her satır için bir arayüz testi ya da yeni ekran görüntüsü.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -819,13 +906,15 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B51) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B56) eklendi; her madde bu sayfaya bağlanır.
 
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
 
 1. B46 ve B47: yanlış güvenlik katsayısı ve kısa devre. İkisinin de çözümü denendi.
 2. B40, B41, B42: sessizce yanlış sonuç veren öteki üçü.
 3. B43 ve B44.
-4. B48, B49, B50.
-5. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-6. B45 ve B51.
+4. B52: düzeltmesi birkaç satır, çözümü denendi.
+5. Arayüz: B53, B54, B50.
+6. B48 ve B49.
+7. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+8. B45, B51, B55, B56 ve B18'den kalan görüntüler.

@@ -7213,7 +7213,7 @@ asamalar:
     alan: Belgeler
     oncelik: P2
     tarih: 2026-12-22
-    kanit: 'Bütün görüntüler iki dilde bugünkü arayüzle; doc_images.py boş bir profille çalışır ve dünyanın render''ının bitmesini bekler, doc_check.py sürüm değiştikten sonra bakılmayan görüntüyü uyarır. PLC kütüphanesindeki yönerge ve Devre''deki F1 ipucu da düzeldi.'
+    kanit: 'Listedeki görüntüler iki dilde bugünkü arayüzle (listede olmayan 14 eski görüntü b56-arayuz-kucukler maddesinde); doc_images.py boş bir profille çalışır ve dünyanın render''ının bitmesini bekler, doc_check.py sürüm değiştikten sonra bakılmayan görüntüyü uyarır. PLC kütüphanesindeki yönerge ve Devre''deki F1 ipucu da düzeldi.'
     durum: bitti
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b19-yogunluk
@@ -7472,6 +7472,41 @@ asamalar:
     baslik: 'Ad değişince ve silince bağlar kopmasın'
     ayrinti: 'Kabul edilmiş ERC uyarıları, parametreye bağlı formüller, silinen parçanın dayanım çalışması ve birlikte çoğaltılan ana parça ile çocuğu.'
     alan: Proje yapısı
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b52-otomatik-rota
+    baslik: 'Otomatik rota en iyi denemeyi saklasın ve durdurulabilsin'
+    ayrinti: 'Dört denemenin sonuncusu kalıyor: 9 kartta 45 yerine 86 bağlantı çizilemiyor. 72 parçalı sık kartta 37 s sürüyor, ilerleme ve iptal yok. En iyi deneme saklanır, ilerleme görünür, Durdur o ana kadarki en iyi sonucu bırakır. Çözüm denendi.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b53-panel-yuksekligi
+    baslik: 'Paneller yüksekliği içeriğine göre alsın'
+    ayrinti: 'Boş Geçmiş paneli Parça sayfasının sağ kenarının üçte birini kaplıyor; Dünya''da sahne ağacı yarım panelde hiçbir nesneyi göstermiyor. Boş panel kısalır, sahne ağacı Palet''ten ayrılıp Sahne paneli olur, ekleme listesi Ekle.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b54-devre-kapaklari
+    baslik: 'Devre şablonlarının kapağı şemasının çizimi olsun'
+    ayrinti: 'Başlangıç sayfasındaki 18 devre şablonunun 16''sının kapağında yalnız dağınık parçalar ve kablolar var, hangi devre olduğu anlaşılmıyor. Kapak devrenin şeması olur; araçlar ve dünyalar 3B kalır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b55-tek-ad
+    baslik: 'Aynı şeyin tek adı ve tek biçimi olsun'
+    ayrinti: 'Parça, nesne ve gövde; hat ve ağ; eskide, gerisinde ve güncel değil aynı şey için kullanılıyor. Kısa bir terim listesi ve dil testi; Dünya ve Parça''da aynı konum alanı; birimsiz iki PCB alanına birim.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b56-arayuz-kucukler
+    baslik: 'Arayüzde kalan küçük işler'
+    ayrinti: 'Dar panelde Olaylar, olaylardaki noktalı sayılar, Parça ve Kod''daki iki alt satır, sürüm karşılaştırmasında şema çizimi, ilk açılıştaki 34 yeni haber, kapanınca bellekte kalan render penceresi, kılavuzdaki 14 eski görüntü.'
+    alan: Arayüz
     oncelik: P3
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
