@@ -152,6 +152,7 @@ items:
   d8-2-2: "ESP32 speed claims: Xtensa cycle estimate"
   fem-ag-iyilestirme-2: "Adaptive FEM mesh refinement by stress"
   sivi-yuzey-2: "Tuning and validating surface tension"
+  sivi-degme-cizgisi: "A drop that sticks to its surface"
   e-acilis: "Splash screen"
   e-bench: "Before-and-after measurement on every change"
   e-acilis-hizi: "Faster start-up"

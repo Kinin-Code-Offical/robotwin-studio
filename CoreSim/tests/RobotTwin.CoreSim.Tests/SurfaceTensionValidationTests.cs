@@ -7,11 +7,10 @@ using Xunit.Abstractions;
 namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
-    /// [yuzey-gerilim-dogrulama] The liquid's surface tension and wetting against the closed forms: a puddle much wider
-    /// than the capillary length l_c = √(γ/(ρg)) (2.7 mm for water) stands at h = 2·l_c·sin(θ/2) on a surface it meets at
-    /// θ (Young–Laplace for a flat puddle; de Gennes, Brochard-Wyart and Quéré, Capillarity and Wetting Phenomena, §2.1).
-    /// Measured 6 December at 0.5 mm particles: PTFE 3.29 mm (4.47 expected, −26 %), PLA 2.24 mm (3.32, −33 %); 8 December,
-    /// after the pressure push was made central (its spin no longer grows), PTFE 4.08 mm (−9 %), PLA 3.36 mm (+1 %).
+    /// [yuzey-gerilim-dogrulama] The liquid's surface tension and wetting against Young and Laplace: water put down on a surface it meets at θ
+    /// stands as high as the sessile drop of its volume, whose pressure below its top is what its two curvatures hold. A puddle much wider than
+    /// the capillary length l_c = √(γ/(ρg)) (2.7 mm for water) goes to h = 2·l_c·sin(θ/2) (de Gennes, Brochard-Wyart and Quéré, Capillarity and
+    /// Wetting Phenomena, §2.1), but from above: 1.7 mL on PLA, 29 mm across, stands 7 % higher than that, and it was that the water was held to.
     /// </summary>
     public class SurfaceTensionValidationTests
     {
@@ -23,9 +22,9 @@ namespace RobotTwin.CoreSim.Tests
         [Trait("Speed", "Slow")]   // 14 000 particles for 3 s: 16 + 13 min on Windows CI, 58 + 21 on Linux
         [InlineData("ptfe", 110.0, false)]
         [InlineData("pla", 75.0, false)]
-        [InlineData("ptfe", 110.0, true)]   // [kilcal] its surface tension solved, as in a render: 4 000 particles at a ninth of the step
+        [InlineData("ptfe", 110.0, true)]   // its pressure solved to a tolerance, as in a render
         [InlineData("pla", 75.0, true)]
-        public void APuddleStandsAtTwiceTheCapillaryLengthTimesSinHalfTheAngle(string material, double angle, bool solved)
+        public void APuddleStandsAsHighAsTheDropOfItsVolumeAndAngle(string material, double angle, bool solved)
         {
             const double s = 0.5e-3;
             double side = solved ? 0.008 : 0.012;
@@ -33,7 +32,6 @@ namespace RobotTwin.CoreSim.Tests
             var floor = new SceneBody { Shape = CollisionShape.Box(new Vec3(0.08, 0.08, 0.004)), Position = new Vec3(0, 0, -0.002), IsStatic = true, Material = material };
             scene.AddBody(floor);
             var water = new LiquidBody("w", LiquidKind.Water, s) { CompressionTolerance = solved ? 0.005 : 0 };
-            Assert.Equal(solved, water.Capillary);
             water.Add(LiquidBody.Lattice(new Vec3(-side / 2, -side / 2, s / 2), new Vec3(side / 2, side / 2, side), s, _ => true));
             double Top(out double across)
             {
@@ -55,9 +53,42 @@ namespace RobotTwin.CoreSim.Tests
             var ps = Enumerable.Range(0, water.Count).Select(water.Position).ToList();
             double radius = ps.Select(p => Math.Sqrt(p.X * p.X + p.Y * p.Y)).OrderBy(x => x).ElementAt((int)(0.95 * (ps.Count - 1)));
             double top = ps.Where(p => Math.Sqrt(p.X * p.X + p.Y * p.Y) < radius / 3).Max(p => p.Z) + s / 2;
-            double lc = Math.Sqrt(LiquidKind.Water.SurfaceTension / (998.2 * 9.81)), expected = 2 * lc * Math.Sin(angle * Math.PI / 360);
-            _out.WriteLine($"{material} ({angle}°): puddle {top * 1000:0.00} mm high, {2 * radius * 1000:0.0} mm across; 2·l_c·sin(θ/2) {expected * 1000:0.00} mm (l_c {lc * 1000:0.00} mm), {water.Count} particles");
-            Assert.InRange(top / expected, 0.8, 1.2);
+            double lc = Math.Sqrt(LiquidKind.Water.SurfaceTension / (998.2 * 9.81)), expected = lc * SessileHeight(water.Count * Math.Pow(s / lc, 3), angle * Math.PI / 180);
+            _out.WriteLine($"{material} ({angle}°): puddle {top * 1000:0.00} mm high, {2 * radius * 1000:0.0} mm across; the drop of its volume {expected * 1000:0.00} mm (a wide puddle {2 * lc * Math.Sin(angle * Math.PI / 360) * 1000:0.00} mm), {water.Count} particles");
+            Assert.InRange(top / expected, 0.9, 1.12);
+        }
+
+        /// <summary>
+        /// The height of a drop of the given volume that meets its floor at the given angle, all in capillary lengths: from its top, where both
+        /// curvatures are 1/b, the outline turns by dφ/ds = 2/b + z − sin φ/r until it stands at the angle; b is found by halving.
+        /// </summary>
+        private static double SessileHeight(double volume, double angle)
+        {
+            (double Height, double Volume) Outline(double b)
+            {
+                const double ds = 5e-4;
+                double r = 0, z = 0, phi = 0, v = 0;
+                double Turn(double r, double z, double phi) => 2 / b + z - (r > 1e-9 ? Math.Sin(phi) / r : 1 / b);
+                while (phi < angle)
+                {
+                    double half = phi + ds / 2 * Turn(r, z, phi), rm = r + ds / 2 * Math.Cos(phi), zm = z + ds / 2 * Math.Sin(phi);
+                    phi += ds * Turn(rm, zm, half);
+                    r += ds * Math.Cos(half);
+                    z += ds * Math.Sin(half);
+                    v += Math.PI * rm * rm * ds * Math.Sin(half);
+                }
+
+                return (z, v);
+            }
+
+            double small = 0.05, large = 1000;
+            for (int i = 0; i < 50; i++)
+            {
+                double b = Math.Sqrt(small * large);
+                if (Outline(b).Volume < volume) small = b; else large = b;
+            }
+
+            return Outline(large).Height;
         }
     }
 }

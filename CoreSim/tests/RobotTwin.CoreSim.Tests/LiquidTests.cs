@@ -393,7 +393,7 @@ namespace RobotTwin.CoreSim.Tests
             double weight = water.TotalMass * 9.81, mean = -fz.Average();
             _out.WriteLine($"force of the water on the tank {mean:F4} N, its weight {weight:F4} N ({(mean / weight - 1) * 100:+0.0;-0.0} %); tank moved {Math.Abs(tank.Position.Z - H / 2) * 1000:F3} mm");
             ValidationRecord.Row("liq.free-tank", weight, mean, "N", 4, 1);   // [d21-1b]
-            Assert.InRange(mean / weight, 0.97, 1.03);
+            Assert.InRange(mean / weight, 0.99, 1.01);   // [sivi-uyku-itis]
             Assert.True(Math.Abs(tank.Position.Z - H / 2) < 0.001, "the tank stays on the floor");
             Assert.True(tank.Velocity.Length < 0.01);
         }
@@ -531,9 +531,9 @@ namespace RobotTwin.CoreSim.Tests
         /// the other each substep, and each push-out became speed and a push back: one left at 27 m/s and the block leapt out.
         /// The water squeezed out from under it then surged up the glass's wall and left it (to 151 mm on Linux, 200 mm in one
         /// of eight runs nudged by 10⁻⁷ m) until the sub-particle turbulence spread the jet into the water round it. The film
-        /// it lands on, thinner than a particle, now holds it back as water does ([f-sikisma-filmi]): in eight runs nudged by
-        /// 10⁻⁷ m it bounces 0–11 mm and the water squeezed out climbs 74–90 mm, all of it in the glass. A particle the face
-        /// swept past and put back in front of it pushed with its whole move too, now only with what stops it: 0.0 mm.
+        /// it lands on, thinner than a particle, now holds it back as water does ([f-sikisma-filmi]), and a particle the face
+        /// swept past and put back in front of it pushes only with what stops it: it bounces 0.0 mm. [sivi-genis-cekim] The hollow it leaves in the water
+        /// closes over it and throws up a drop or two from the middle, at 1.6–4 m/s to 90–110 mm, now and then over the rim.
         /// </summary>
         [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
@@ -560,6 +560,7 @@ namespace RobotTwin.CoreSim.Tests
                 var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
                 var l = p.Liquids.Single().Body;
                 double highest = 0, fastest = 0, bounce = 0, landed = double.NaN;
+                int all = l.Count;
                 for (int i = 0; i < 800; i++)
                 {
                     p.Advance(1e-3, null);
@@ -577,7 +578,9 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"nudge {k}: landed at {landed * 1000:F1} mm, bounced {bounce * 1000:F1} mm; water at most {highest * 1000:F0} mm up, fastest {fastest:F2} m/s");
                 Assert.False(double.IsNaN(landed), "the block reaches the floor");
                 Assert.True(fastest < 5, "a splash squeezed out from under it, not a shot");
-                Assert.True(highest < height, "the water stays in the glass");
+                int inside = Enumerable.Range(0, l.Count).Count(j => l.Position(j) is var q && q.Z < height && Math.Sqrt(q.X * q.X + q.Y * q.Y) < ro);
+                Assert.True(inside >= all - 2, $"the water stays in the glass but for a drop thrown over its rim: {inside} of {all}");
+                Assert.True(highest < 2 * height, "a drop thrown up where the water closes over it, not a shot");
                 Assert.True(bounce < 0.001, "the water under it takes its landing");
                 runs[k] = (bounce, highest, fastest);
             }

@@ -19,25 +19,17 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private const double MirrorTouch = 0.8;
 
-        /// <summary>
-        /// [sivi-ayna-cekim] The work, in σ, of drawing the liquid off its images' pulls. In a liquid without grains it is σ (half of what two halves of the liquid
-        /// take: the image goes back as the liquid is drawn off); summed over the rest lattice with its first layer on the contact, 1.26 σ. Taken as σ,
-        /// a puddle on PLA and on PTFE stood 10 to 20 % too low, and water at a turning tank's wall was pressed so hard that some of it shot over the rim.
-        /// </summary>
-        private const double ImageAdhesion = 1.25;
-
         private bool _mirrored;                          // in this substep the flat walls are mirrors
         private int _faces = 3;                          // how many of the slots walls may take
         private double _touch;                           // the contact's distance from a wall
         private double[] _wdAt = Array.Empty<double>(), _wdSpare = Array.Empty<double>();  // the slots' distances where the round began (its corrections move its own particle's)
 
         /// <summary>
-        /// Whether the walls are mirrors: for a liquid followed live. One solved until its surface tension shapes it, and one kept free of
-        /// divergence, have their walls' shares worked into their own pressures.
+        /// Whether the walls are mirrors: one kept free of divergence has its walls' shares worked into its own pressures.
         /// </summary>
         private void ChooseWalls()
         {
-            _mirrored = !DivergenceFree && !_capillary;
+            _mirrored = !DivergenceFree;
             _faces = _mirrored ? Slots : 3;
             _touch = _mirrored ? MirrorTouch * Radius : Radius;
         }
@@ -250,14 +242,20 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!ina && !inb) continue;
                     int p = 3 * (s0 + a), q = 3 * (s0 + b);
                     double c = _wn[p] * _wn[q] + _wn[p + 1] * _wn[q + 1] + _wn[p + 2] * _wn[q + 2];
-                    if (ina && inb) w *= Math.Max(0, Math.Min(1, 1 + c));   // none behind both of two walls facing each other
-                    else if (c > 0 && (_wdAt[s0 + a] > _wdAt[s0 + b] ? ina : inb)) w *= 1 - c;   // the further of two facing the same way lies behind the nearer
+                    // [sivi-duvar-birlesimi] None behind both of two walls facing each other; at a corner of 120° the two walls' own images fill all that is
+                    // behind, wider yet each wall's reach to the plane between them
+                    if (ina && inb) w *= Math.Max(0, c > 0 ? 1 - 2 * c : 1 + c);
+                    else if (c > 0)
+                    {
+                        double its = _wdAt[s0 + (ina ? a : b)], other = _wdAt[s0 + (ina ? b : a)];
+                        w *= Math.Max(0, Math.Min(1, 0.5 + (other - (2 * c - 1) * its) / (2 * _touch)));
+                    }
                 }
 
             return w;
         }
 
-        /// <summary>Particle j's own slot on the face of slot <paramref name="ws"/> (another particle's), −1 without one.</summary>
+        /// <summary>Particle j's own slot on the face of slot <paramref name="ws"/> (another particle's), or on one that goes on in its plane (the next board of a wall), −1 without one.</summary>
         private int SlotOn(int j, int ws)
         {
             int body = _wb[ws], n = 3 * ws, s0 = j * Slots;
@@ -265,6 +263,15 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int t = 3 * (s0 + s);
                 if (_wb[s0 + s] == body && !_wfield[s0 + s] && _wdAt[s0 + s] < _h && _wn[t] * _wn[n] + _wn[t + 1] * _wn[n + 1] + _wn[t + 2] * _wn[n + 2] > 0.9) return s;
+            }
+
+            int i = ws / Slots;
+            double nx = _wn[n], ny = _wn[n + 1], nz = _wn[n + 2], off = (_p[3 * i] - _p[3 * j]) * nx + (_p[3 * i + 1] - _p[3 * j + 1]) * ny + (_p[3 * i + 2] - _p[3 * j + 2]) * nz - _wdAt[ws];
+            for (int s = 0; s < Slots && (s == 0 || _wb[s0 + s] != -1); s++)
+            {
+                int t = 3 * (s0 + s);
+                if (_wb[s0 + s] != -1 && _wb[s0 + s] != body && !_wfield[s0 + s] && _wdAt[s0 + s] < _h && _wn[t] * nx + _wn[t + 1] * ny + _wn[t + 2] * nz > 0.9999
+                    && Math.Abs(off + _wdAt[s0 + s]) < 0.02 * Spacing) return s;
             }
 
             return -1;
@@ -453,60 +460,6 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return r2;
-        }
-
-        /// <summary>[sivi-ayna-cekim] The images' share of the stress of particle i's pulls, and of how they lie to one side.</summary>
-        private void AddImages(int i, ref double xx, ref double yy, ref double zz, ref double xy, ref double yz, ref double zx, ref double gx, ref double gy, ref double gz)
-        {
-            foreach (ref var e in new Span<Seen>(_seen[_seenIn[i]], _seenFrom[i], _seenCount[i]))
-            {
-                double r2 = From(i, e, _wd, out double x, out double y, out double z);
-                if (r2 >= _h * _h || r2 < 1e-24) continue;
-                double r = Math.Sqrt(r2), f = e.There * SinPi01(r / _h) / r;
-                xx += f * x * x;
-                yy += f * y * y;
-                zz += f * z * z;
-                xy += f * x * y;
-                yz += f * y * z;
-                zx += f * z * x;
-                gx += f * x;
-                gy += f * y;
-                gz += f * z;
-            }
-        }
-
-        /// <summary>
-        /// [sivi-ayna-cekim] The images' pulls on particle i. Pushed from beyond the wall and not pulled from there, a puddle's edge was pressed outwards
-        /// with nothing to hold it, and 1.7 mL of water ran out to one layer. What of it is along their own line is the two particles'; the rest, the wall's.
-        /// </summary>
-        private void PullImages(int i, double a0, double h, ref double ax, ref double ay, ref double az)
-        {
-            int k = 3 * i, p6 = 6 * i, s0 = i * Slots;
-            double hh = h * h;
-            double ixx = 0, iyy = 0, izz = 0, ixy = 0, iyz = 0, izx = 0, jxx = 0, jyy = 0, jzz = 0, jxy = 0, jyz = 0, jzx = 0;
-            if (_pullEvened) (ixx, iyy, izz, ixy, iyz, izx) = (_evenPull[p6], _evenPull[p6 + 1], _evenPull[p6 + 2], _evenPull[p6 + 3], _evenPull[p6 + 4], _evenPull[p6 + 5]);
-            foreach (ref var e in new Span<Seen>(_seen[_seenIn[i]], _seenFrom[i], _seenCount[i]))
-            {
-                double r2 = From(i, e, _wd, out double x, out double y, out double z);
-                if (r2 >= _h * _h || r2 < 1e-24) continue;
-                int kj = 3 * e.Of, q6 = 6 * e.Of;
-                double r = Math.Sqrt(r2), f = e.There * a0 * SinPi01(r / _h) / r, vx = x, vy = y, vz = z;
-                if (_pullEvened) (jxx, jyy, jzz, jxy, jyz, jzx) = (_evenPull[q6], _evenPull[q6 + 1], _evenPull[q6 + 2], _evenPull[q6 + 3], _evenPull[q6 + 4], _evenPull[q6 + 5]);
-                Reflect(_wn, s0, e, ref vx, ref vy, ref vz);
-                double jx = jxx * vx + jxy * vy + jzx * vz, jy = jxy * vx + jyy * vy + jyz * vz, jz = jzx * vx + jyz * vy + jzz * vz;
-                Reflect(_wn, s0, e, ref jx, ref jy, ref jz);
-                double ox = f * (x + jx + ixx * x + ixy * y + izx * z);
-                double oy = f * (y + jy + ixy * x + iyy * y + iyz * z);
-                double oz = f * (z + jz + izx * x + iyz * y + izz * z);
-                ax -= ox;
-                ay -= oy;
-                az -= oz;
-                double dx = _p[k] - _p[kj], dy = _p[k + 1] - _p[kj + 1], dz = _p[k + 2] - _p[kj + 2];
-                ox -= f * (dx + (ixx + jxx) * dx + (ixy + jxy) * dy + (izx + jzx) * dz);
-                oy -= f * (dy + (ixy + jxy) * dx + (iyy + jyy) * dy + (iyz + jyz) * dz);
-                oz -= f * (dz + (izx + jzx) * dx + (iyz + jyz) * dy + (izz + jzz) * dz);
-                Give(s0, e.In, _wn, -hh * ox, -hh * oy, -hh * oz);
-            }
         }
 
         /// <summary>

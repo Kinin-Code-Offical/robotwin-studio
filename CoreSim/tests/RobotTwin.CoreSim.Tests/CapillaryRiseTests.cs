@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
-    /// [kilcal] Water that its surface tension moves, with particles fine enough for it (<see cref="LiquidBody.Capillary"/>): two narrow legs joined below
+    /// [kilcal] Water that its surface tension moves, with particles fine enough to follow it: two narrow legs joined below
     /// stand apart by 2σ·cos θ/(ρg)·(1/d₁ − 1/d₂), as Jurin's law has it for each, and a drop let go stretched goes round and rings.
     /// </summary>
     [Collection("Alone")]
@@ -44,7 +44,6 @@ namespace RobotTwin.CoreSim.Tests
             double h1 = level + start * d2 / (d1 + d2), h2 = level - start * d1 / (d1 + d2);
             var water = Water();
             water.Add(LiquidBody.Lattice(Vec3.Zero, new Vec3(whole, deep, high), Fine, p => p.Z < (p.X < d1 ? h1 : p.X > d1 + between ? h2 : under)));
-            Assert.True(water.Capillary);
             double sum = 0;
             int samples = 0, steps = (int)(seconds * 1000);
             for (int i = 1; i <= steps; i++)
@@ -70,11 +69,8 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// Let go level, and with the narrow leg 6 mm higher: on glass from level 3.4 to 4.1 mm and from 6 mm 3.0 to 4.0 over eight nudged runs (a Linux run 4.3
-        /// and 2.9), for the law's 3.0: the contact line holds and slips, and where it comes to rest hangs on the way, 0.7 mm at most between the two in those
-        /// runs (the levels stand still from some 0.3 s, and over 0.8 s the two stay as far apart); on PTFE from level to
-        /// −1.1 for −1.1, from 6 mm to −0.1. With the particles' pulls as they lay it stood where it was put: 0.5 and 5.6 mm apart on glass, −0.2 and 3.9 on
-        /// PTFE; while the surface's skin held its own shear ([sivi-deri]) 3.9 and 2.6 on glass, −0.2 and −0.1 on PTFE.
+        /// Let go level, and with the narrow leg 6 mm higher: 2.94 and 2.95 mm on glass for the law's 3.00, −1.25 on PTFE for −1.13. With a pull that reached two
+        /// spacings where the contact line came to rest hung on the way there: 3.2 to 3.8 on glass and −0.2 to −0.5 on PTFE, up to 1.4 mm apart between the two.
         /// </summary>
         [Theory]
         [InlineData("glass", 25.0)]
@@ -85,16 +81,14 @@ namespace RobotTwin.CoreSim.Tests
             double level = Apart(material, 0), above = Apart(material, 6e-3);
             _out.WriteLine($"{material} ({angle}°): {level * 1000:F2} mm apart from level, {above * 1000:F2} from 6 mm; by Jurin's law {law * 1000:F2}");
             ValidationRecord.Row(material == "glass" ? "liquid.capillary-glass" : "liquid.capillary-ptfe", law * 1000, (level + above) * 500, "mm", 2, 0);
-            Assert.InRange((level + above) / 2 - law, -1.2e-3, 1.2e-3);
-            Assert.InRange(above - level, -1.8e-3, 1.8e-3);   // (5.1 and 4.1 mm as the pulls lay; on glass −0.7 to +0.2 over eight nudged runs, −1.35 on Linux)
+            Assert.InRange((level + above) / 2 - law, -0.4e-3, 0.4e-3);
+            Assert.InRange(above - level, -0.5e-3, 0.5e-3);
         }
 
         /// <summary>
-        /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back, its swing dies away and it stays round; with the pulls as
-        /// they lay it stayed at 21 %. It rings a third faster than Rayleigh's √(8σ/ρR³) at a render's substep, 71 ms for 92 (3 and 7 mm drops 0.78 and
-        /// 0.76 of theirs), nearer the finer the step (at 16 µs 0.84, a 3 mm drop at its own): a known limit. While its surface's skin held its own shear
-        /// ([sivi-deri]) it rang at 60 ms and a 3 mm drop kept 1 % of its stretch; without the pressure's evening its packing holds shear like a soft
-        /// solid (it stays 17 % long and shakes at 60 ms, G ≈ 39 Pa).
+        /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back at Rayleigh's √(8σ/ρR³), 88 ms for 92, its swing dies away
+        /// and it stays round. With a pull that reached two spacings it rang at 71 ms, and at 60 while its surface's skin held its own shear ([sivi-deri]);
+        /// without the pressure's evening its packing holds shear like a soft solid (it stays 17 % long and shakes at 60 ms, G ≈ 39 Pa).
         /// </summary>
         [Fact]
         public void ADropLetGoStretchedRingsAndComesToRestRound()
@@ -128,7 +122,7 @@ namespace RobotTwin.CoreSim.Tests
             ValidationRecord.Row("liquid.drop-swing", rayleigh, period, "ms", 0, 0);
             Assert.True(s[least] < -0.05, "it goes past round");
             Assert.InRange(s.Skip(s.Length - (int)period).Average(), -0.015, 0.015);   // over its last whole swing: it still rings
-            Assert.InRange(period / rayleigh, 0.68, 0.9);
+            Assert.InRange(period / rayleigh, 0.9, 1.1);
         }
     }
 }

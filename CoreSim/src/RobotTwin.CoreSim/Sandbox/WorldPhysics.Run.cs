@@ -113,7 +113,7 @@ namespace RobotTwin.CoreSim.Sandbox
             On(PhysicsOperator.Pumps, () => StepPumps(Step));   // [cf-aktuator] the pumps lift their liquid to their hoses' ends
             On(PhysicsOperator.Liquids, () => StepLiquids(Step));   // [liquid] before the bodies, against where they are going: its push acts in this step
             On(PhysicsOperator.Soak, () => SoakLiquids(Step));   // [e-toprak] liquid lying on loose ground soaks into it (Sandbox/WorldPhysics.Soil.cs)
-            On(PhysicsOperator.LiquidSections, () => MeasureLiquidSections(Step));   // [sivi-olcum] the liquid crossing the measuring sections
+            On(PhysicsOperator.LiquidSections, () => MeasureLiquidSections());   // [sivi-olcum] the liquid crossing the measuring sections
             On(PhysicsOperator.Waters, () => StepWaters(Step), () =>   // [f-acik-su] open water's buoyancy, drag and waves, in this step too
             {
                 TakeForces("sıvı itişi", EnergyAccount.Fluid);
