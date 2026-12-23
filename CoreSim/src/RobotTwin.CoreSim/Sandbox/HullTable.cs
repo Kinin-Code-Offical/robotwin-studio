@@ -8,10 +8,10 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>
-    /// [govde-zarf] The body the app hands the physics for a part: the convex hull of its own 3D model, from a table the app
-    /// writes beside the pins' (Studio Automation/PinBake, RobotWinStudio --bake-pins; <see cref="PinTable"/>'s keys). A run
-    /// without a window had every part as its bounding box: a gear motor's weight lay 1.5 mm and a display's 5 mm from where
-    /// it is, and an encoder motor turned three times as hard.
+    /// [govde-zarf] The body the app hands the physics for a part it draws with a model of its own (World/*Models.cs; every other
+    /// part's comes from its model here, <see cref="Models3D.ModelBody"/>): the model's convex hull, from a table the app writes
+    /// beside the pins' (Studio Automation/PinBake, RobotWinStudio --bake-pins; <see cref="PinTable"/>'s keys). A run without a
+    /// window had every part as its bounding box: an encoder motor turned three times as hard.
     /// </summary>
     public static class HullTable
     {
@@ -33,13 +33,20 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
-        /// The part's body with its model's hull for a shape, when the two are the same body: a part its parameters made
-        /// another size than the model the table has keeps its box.
+        /// The part's body with its model's hull for a shape, when the two are the same body: a part its parameters made another
+        /// size than the model the table has keeps its box, and one of no known size takes the model's.
         /// </summary>
         public static WorldBodyGeometry Shape(WorldObject o, WorldBodyGeometry g)
         {
-            if (g.Shape != "box" || Find(o) is not { } hull) return g;
+            var hull = Find(o);
             var app = PinTable.Find(o);
+            if ((g.Max - g.Min).Length <= 0)
+            {
+                var (from, to) = app != null ? (app.Min, app.Max) : hull != null ? Bounds(hull) : (new Vec3(-0.015, -0.01, 0), new Vec3(0.015, 0.01, 0.012));
+                (g.Min, g.Max) = (from, to);
+            }
+
+            if (g.Shape != "box" || hull == null) return g;
             var (min, max) = app != null ? (app.Min, app.Max) : Bounds(hull);
             if (!Near(min, g.Min, max - min) || !Near(max, g.Max, max - min)) return g;
             if (app != null) (g.Min, g.Max) = (min, max);   // (a data sheet's size, a few hundredths off the model's: its pins stood that much away)
@@ -100,8 +107,8 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
-        /// The keys whose bodies in one table are not the other's: a point with none of the other's within the grid's step and a
-        /// hundredth of the body (a model's points lie on the grid's halves too, and round either way from one processor to another).
+        /// The keys whose bodies in one table are not the other's: a corner of one that stands out of the other by more than the
+        /// grid's step and a hundredth of the body.
         /// </summary>
         public static List<string> Differences(string fresh, string kept)
         {
@@ -109,16 +116,16 @@ namespace RobotTwin.CoreSim.Sandbox
             var b = Parse(new StringReader(kept));
             var differ = a.Keys.Except(b.Keys, StringComparer.OrdinalIgnoreCase).Concat(b.Keys.Except(a.Keys, StringComparer.OrdinalIgnoreCase)).ToList();
             foreach (var (key, one) in a)
-            {
-                if (!b.TryGetValue(key, out var two)) continue;
-                if (one.Count == 0 && two.Count == 0) continue;
-                if (one.Count == 0 || two.Count == 0) { differ.Add(key); continue; }
-                var (min, max) = Bounds(one);
-                double near = 2.5 * Unit + 0.01 * (max - min).Length;
-                if (one.Any(p => two.All(q => (p - q).Length > near)) || two.Any(p => one.All(q => (p - q).Length > near))) differ.Add(key);
-            }
-
+                if (b.TryGetValue(key, out var two) && (one.Count > 0 || two.Count > 0) && (one.Count == 0 || two.Count == 0 || Apart(one, two) > 1.5 * Unit + 0.01 * (Bounds(one).Max - Bounds(one).Min).Length)) differ.Add(key);
             return differ;
+        }
+
+        /// <summary>How far a corner of one body stands out of the other at most (m).</summary>
+        public static double Apart(IReadOnlyList<Vec3> one, IReadOnlyList<Vec3> two)
+        {
+            var a = ConvexHull.Compute(one);
+            var b = ConvexHull.Compute(two);
+            return Math.Max(one.Max(b.SignedDistance), two.Max(a.SignedDistance));
         }
     }
 }

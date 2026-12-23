@@ -8,15 +8,15 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>
-    /// [api-fis] Where the app's model generators put a part's pins: a table the app writes (Studio Automation/PinBake, kept
-    /// current by its self-test) for every library part and preset standing on its own and every part the built-in worlds
-    /// place, with the body the app hands the physics. A headless run plugs its cables at these places, carried onto the body
-    /// it has for the part (the same, for the parts the core models as the app does), not at places guessed from a footprint.
+    /// [api-fis] Where a part's cables plug in and the box of its body, as the app draws it: from the part's own model
+    /// ([govde-uretici] <see cref="Models3D.ModelBody"/>), and for the parts the app still draws with models of its own (a robot
+    /// cell's machines, line sensors, a stepper, a router ...) from a table the app writes (Studio Automation/PinBake, kept current
+    /// by its self-test). A headless run plugs its cables at these places, carried onto the body it has for the part.
     /// </summary>
     public static class PinTable
     {
         /// <summary>One part's entry: the app's body (metres, object frame) and its pins there.</summary>
-        public sealed class Entry
+        public class Entry
         {
             public Vec3 Min { get; set; }
             public Vec3 Max { get; set; }
@@ -41,26 +41,17 @@ namespace RobotTwin.CoreSim.Sandbox
         public static IReadOnlyDictionary<string, Entry> All => _table ??= Load();
 
         /// <summary>
-        /// The app's entry for this object: its own parameters' when the table has them, else its preset's, else its part's
-        /// (the generator's pins of the part as it comes, the nearest the app has); null for a part the app gives no pins.
+        /// The app's entry for this object: its model's, or for a part of the table its own parameters' when it has them, else its
+        /// preset's, else its part's (the part as it comes, the nearest there is); null for a part the app gives no pins.
         /// </summary>
-        public static Entry? Find(WorldObject o)
+        public static Entry? Find(WorldObject o, Design.PartLibrary? library = null)
         {
+            if (Models3D.ModelBody.Of(o, library ?? Design.PartLibrary.Default) is { } model) return model;
             var all = All;
             if (all.TryGetValue(KeyOf(o), out var e)) return e;
             if (o.PresetId != null && all.TryGetValue((o.PartId ?? string.Empty) + "|" + o.PresetId, out e)) return e;
             return all.TryGetValue((o.PartId ?? string.Empty) + "|", out e) ? e : null;
         }
-
-        /// <summary>[govde-zarf] The table's key for a part soldered on a board: its footprint and its part.</summary>
-        public static string BoardKey(string footprint, string part) => "@" + footprint + "|" + part;
-
-        /// <summary>
-        /// [govde-zarf] Where a wire goes into a connector or a module on a board, by its pad (metres from its footprint's origin:
-        /// x as the footprint's, y against it, z over the board's face); null when the app has no such part.
-        /// </summary>
-        public static Vec3? OnBoard(string footprint, string part, string pad) =>
-            All.TryGetValue(BoardKey(footprint, part), out var e) && e.Pins.TryGetValue(pad, out var at) ? at : null;
 
         /// <summary>
         /// A pin's place on the body the core has for the part (metres): the app's place, at the same spot of the body each way
@@ -68,12 +59,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static Vec3? PlaceOn(WorldObject o, string pin, WorldBodyGeometry body, Design.PartLibrary? library = null)
         {
-            var e = Find(o);
+            var e = Find(o, library);
             if (e == null || !e.Pins.TryGetValue(pin, out var p)) return null;
-            // [servo-kablo] a servo whose own lead is set and whose line here is its part's as it comes: the plug stands that
-            // much further out along the lead (nearer for a shorter one), where the app's model draws it
-            if (library != null && !All.ContainsKey(KeyOf(o)) && ServoLeads.Shift(o, library) is var longer && longer != 0)
-                p = new Vec3(p.X + Math.Sign(p.X) * longer, p.Y, p.Z);
             static double Map(double v, double a0, double a1, double b0, double b1)
             {
                 double size = a1 - a0;

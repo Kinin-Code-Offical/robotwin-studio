@@ -20,22 +20,27 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// A connector's or a board header's pins on a design board, in the board object's frame (mm): over the pad, 6 mm
         /// above the part's body (its footprint's height, 1–25 mm), where a jumper's plug sits on the pin; [govde-zarf] where the
-        /// app's model has them when the table does (<see cref="PinTable.OnBoard"/>: a terminal block takes its wires at the side).
+        /// part's model takes them (a terminal block its wires at the side), when it does.
         /// </summary>
         public static IEnumerable<(string Name, double X, double Y, double Z)> ConnectorPins(
             BoardComponent comp, Footprint fp, PartDefinition def, IReadOnlyDictionary<string, string>? parameters, double width, double height)
         {
             if (def.Symbol != SymbolKind.Connector && def.Symbol != SymbolKind.Board) yield break;
             double body = BodyHeight(fp);
+            var model = Models3D.PartModels.OnBoard(fp, def, parameters, string.Empty, "X1");
             foreach (var pin in def.Pins)
             {
                 string padName = parameters != null ? def.ResolvePad(pin, parameters) : pin.Pad;
                 var pad = fp.FindPad(padName);
                 if (pad == null) continue;
-                if (PinTable.OnBoard(comp.FootprintId, def.Id, padName) is { } at)
+                int taken = model.Anchors.FindIndex(a => string.Equals(a.Pad, padName, StringComparison.OrdinalIgnoreCase));
+                if (taken >= 0)
                 {
-                    var (ax, ay) = comp.ToBoard(at.X * 1e3, -at.Y * 1e3);
-                    yield return (pin.Name, ax - width / 2, height / 2 - ay, comp.Side == CopperLayer.Bottom ? -at.Z * 1e3 : BoardThickness + at.Z * 1e3);
+                    // (to the micrometre: the last bit of a model's sines is not the same on every processor)
+                    static double Micron(double mm) => Math.Round(mm * 1e3) * 1e-3;
+                    var at = model.Anchors[taken].Position;
+                    var (ax, ay) = comp.ToBoard(Micron(at.X), -Micron(at.Y));
+                    yield return (pin.Name, ax - width / 2, height / 2 - ay, comp.Side == CopperLayer.Bottom ? -Micron(at.Z) : BoardThickness + Micron(at.Z));
                     continue;
                 }
 

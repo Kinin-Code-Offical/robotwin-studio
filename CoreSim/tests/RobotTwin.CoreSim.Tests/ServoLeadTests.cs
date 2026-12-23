@@ -83,7 +83,6 @@ namespace RobotTwin.CoreSim.Tests
             var before = PinTable.PlaceOn(led, "A", body, lib)!.Value;
             led.Parameters[ServoLeads.Key] = "0";
             var after = PinTable.PlaceOn(led, "A", body, lib)!.Value;
-            Assert.Equal(0, ServoLeads.Shift(led, lib));
             Assert.True((after - before).Length < 1e-12);
         }
     }

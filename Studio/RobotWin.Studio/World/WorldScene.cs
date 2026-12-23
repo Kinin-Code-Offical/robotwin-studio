@@ -930,10 +930,17 @@ namespace RobotWin.Studio.World
         {
             if (ReadyParts.Geometry(o) is { } readyGeometry) return readyGeometry;   // [objs] World/WorldScene.Ready.cs
             if (DriveParts.Geometry(o) is { } driveGeometry) return driveGeometry;   // [drive] Sandbox/DriveParts.cs
-            var g = new WorldBodyGeometry { MassKg = MassOf?.Invoke(o) ?? 0.01 };
-            // [govde-zarf] what the core knows of the part and its model does not say: what its package is made of and how large
-            // it is without its leads, and whether its body is a stand-in (its heat is its datasheet's then)
+            // [govde-uretici] a part's body, shaft and sonar face as the core has them from the model it is drawn with; of a part
+            // drawn with a model of the app's own (World/*Models.cs), only what the model does not say: what its package is made of
+            // and how large it is without its leads, and whether its body is a stand-in (its heat is its datasheet's then)
             var known = o.Kind == WorldObjectKind.Component && World is { } world ? new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, Library).GeometryOf(o) : null;
+            if (known != null && RobotTwin.CoreSim.Models3D.ModelBody.Of(o, Library) != null)
+            {
+                known.MassKg = MassOf?.Invoke(o) ?? known.MassKg;
+                return known;
+            }
+
+            var g = new WorldBodyGeometry { MassKg = MassOf?.Invoke(o) ?? 0.01 };
             if (known != null) (g.SpecificHeat, g.HeatSize, g.Assumed, g.Weighed) = (known.SpecificHeat, known.HeatSize, known.Assumed, known.Weighed);
             if (_items.TryGetValue(o.Id, out var it) && !it.Model.Bounds.IsEmpty)
             {

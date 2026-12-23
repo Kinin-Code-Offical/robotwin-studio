@@ -38,13 +38,12 @@ namespace RobotTwin.CoreSim.Tests
         {
             var boxes = new List<string>();
             int hulls = 0;
-            foreach (var (key, hull) in HullTable.All)
+            foreach (var o in ModelBodyTests.Parts())
             {
-                var c = key.Split('|');
-                if (c.Length > 2 || hull.Count < 4) continue;
-                var g = Of(Part(c[0], c[1].Length > 0 ? c[1] : null));
+                if ((Models3D.ModelBody.Of(o, Lib)?.Hull ?? HullTable.Find(o)) == null || ReadyParts.Geometry(o) != null || DriveParts.Geometry(o) != null) continue;
+                var g = Of(o);
                 if (g.Shape == "hull") hulls++;
-                else if (!g.Shape.StartsWith("cylinder", StringComparison.Ordinal)) boxes.Add($"{key} {g.Shape} {g.Min * 1e3} {g.Max * 1e3}");
+                else if (!g.Shape.StartsWith("cylinder", StringComparison.Ordinal) && CellGeometry.For(o) == null) boxes.Add($"{PinTable.KeyOf(o)} {g.Shape} {g.Min * 1e3} {g.Max * 1e3}");
             }
 
             _out.WriteLine($"{hulls} hulls; {string.Join("; ", boxes)}");
@@ -60,9 +59,9 @@ namespace RobotTwin.CoreSim.Tests
         public void EveryHullHasItsWholeSurface()
         {
             int round = 0;
-            foreach (var (key, hull) in HullTable.All)
+            foreach (var o in ModelBodyTests.Parts())
             {
-                if (hull.Count < 4) continue;
+                if (Of(o).Hull is not { Count: >= 4 } hull) continue;
                 var whole = MassProperties.FromMesh(ConvexHull.Compute(hull).ToMesh(), 1000);
                 var body = WorldPhysics.HullBody("P", hull, 0.01, "ABS")!;
                 if (body.EffectiveShape.Vertices.Count < hull.Count) round++;
@@ -115,7 +114,8 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void ABodyOfAnotherSizeKeepsItsBox()
         {
-            var o = Part("dc-motor", "motor-tt");
+            var o = Part("stepper");
+            Assert.Equal("hull", Of(o).Shape);
             var g = new WorldBodyGeometry { Min = new Vec3(-0.05, -0.05, 0), Max = new Vec3(0.05, 0.05, 0.05) };
             Assert.Equal("box", HullTable.Shape(o, g).Shape);
         }

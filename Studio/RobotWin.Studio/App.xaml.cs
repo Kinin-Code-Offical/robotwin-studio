@@ -1326,6 +1326,9 @@ namespace RobotWin.Studio
                 var bodies = RobotTwin.CoreSim.Sandbox.HullTable.Differences(Automation.PinBake.ExportHulls(PartLibrary.Default), RobotTwin.CoreSim.Sandbox.HullTable.Source());
                 log.AppendLine($"part-hulls      {(bodies.Count == 0 ? "OK" : "STALE " + bodies.Count + ": " + string.Join(", ", bodies.Take(5)))}");
                 if (bodies.Count > 0) failures++;
+                var apart = Automation.PinBake.Apart(PartLibrary.Default);   // [govde-uretici] drawn where the core's bodies stand
+                log.AppendLine($"part-bodies     {(apart.Count == 0 ? "OK" : "APART " + apart.Count + ": " + string.Join(", ", apart.Take(5)))}");
+                if (apart.Count > 0) failures++;
             }
 
             // [dugum-geri-al] both node editors take a deleted node back

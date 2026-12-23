@@ -216,7 +216,16 @@ namespace RobotTwin.CoreSim.Tests
                 wires++;
                 var published = state.Cables[c.Id];
                 Assert.Equal(lies.Count, published.Length);
-                for (int i = 0; i < published.Length; i++) Assert.InRange((published[i] - lies[i]).Length, 0, 1e-6);   // (drawn with its first part, which may still creep)
+                // (seen from its first part: that is drawn a share of a step behind where it stands, and may still creep)
+                var stands = p.PoseOf(c.A.ObjectId)!.Value;
+                var drawn = p.RenderPoseOf(c.A.ObjectId)!.Value;
+                for (int i = 0; i < published.Length; i++)
+                {
+                    var inDrawn = drawn.Orientation.InverseRotate(published[i] - drawn.Position);
+                    var inStanding = stands.Orientation.InverseRotate(lies[i] - stands.Position);
+                    Assert.InRange((inDrawn - inStanding).Length, 0, 1e-9);
+                }
+
                 kept[c.Id] = published.ToArray();
             }
 

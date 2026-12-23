@@ -27,7 +27,15 @@
 | Kart | Devrenin kendi kartı: bakır, maske, baskı ve üzerindeki her parçanın modeli; yanan LED'i kendi yerinden aydınlatır |
 | Kablo | Fizikteki yolu; fiziksiz kablo başlangıçta bir kez serilir, fişleri pinlerin üzerinde |
 
-Çarpışma gövdesi değişmez: fizik parçayı bugünkü gövdesiyle tutar, algılayıcı ışınları onu görür.
+Resim çarpışma gövdesini değiştirmez: fizik parçayı kendi gövdesiyle tutar, algılayıcı ışınları onu görür.
+
+## Gövde ve fişler
+
+`ModelBody` bir parçanın gövdesini, milini ya da kolunu, sonar yüzünü ve fiş yerlerini `PartModels.Of`'un verdiği modelden çıkarır; uygulama da başsız koşu da bunu kullanır. Parametresi değişen parça (kurşun asitli pil, 20 × 4 ekran, 0,5 W direnç) kendi boyunu ve ağırlığını alır; tabloda yalnız kitaplıktaki hâli vardı.
+
+- Köşeler 0,1 mm'lik bir ızgaradadır. Tam ortaya düşen köşe hep dışa yuvarlanır: sinüsün son basamağı işlemciden işlemciye değişir, gövde değişmez.
+- Fişler ve miller mikrometreye yuvarlanır.
+- Uygulamanın hâlâ kendi modeliyle çizdiği parçalar (`ModelBody.HasOwnModel`) iki tabloda kalır: `part-hulls.txt` ve `pin-places.txt`, 73 ve 53 satır.
 
 ## Ölçütler
 
@@ -37,4 +45,4 @@
 
 ## Sonrası
 
-Dünya'nın öbür modelleri (`World/*Models.cs`: algılayıcılar, hücre donanımı, kumanda) aynı yoldan taşınır. Hepsi taşınınca gövdeler ve pin yerleri üreticiden okunur, tablo kalkar.
+Dünya'nın öbür modelleri (`World/*Models.cs`: algılayıcılar, hücre donanımı, kumanda) aynı yoldan taşınır. Taşınan parça `ModelBody.HasOwnModel` listesinden çıkar ve gövdesiyle fişleri üreticiden okunur; hepsi taşınınca iki tablo da kalkar.

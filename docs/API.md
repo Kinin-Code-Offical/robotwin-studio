@@ -831,17 +831,18 @@ The tools:
 * Wi-Fi, BLE and Bluetooth links between ESP32 boards and game controllers run headless too (`WorldRunner.Radio`:
   set a controller's `Input` to drive it), and so do infrared remotes (`ir.send`). Sounds and the USB-cable gating of the
   serial monitor are not part of headless runs.
-* `RobotWin.Headless` needs no baked geometry for its bodies: a library part has the convex hull of the app's own model of it
-  (`HullTable`, a table the app writes beside `PinTable` and its self-test keeps current; a coin cell, a coil and a round motor
-  are true cylinders), a design's board its outline with the parts that stand on it (`BoardBody`), and both weigh what their
-  datasheets say (`PartWeights`). Thin legs, header pins and loose leads are left out, as in the app. A part of your own library,
-  which the table does not know, is still a box or a round of its package's size. `RobotWinStudio.exe --api` or
+* `RobotWin.Headless` needs no baked geometry for its bodies: a library part, or one of your own library, has the convex hull
+  of the model it is drawn with, whatever its parameters are (`ModelBody`, over the generators in `Models3D`; a coin cell and a
+  coil are true cylinders), and its shaft, horn, knob and sonar face where the model has them. A design's board is its outline
+  with the parts that stand on it (`BoardBody`), and both weigh what their datasheets say (`PartWeights`). Thin legs, header
+  pins and loose leads are left out, as in the app. The parts the app still draws with models of its own (a robot cell's
+  machines, line sensors, a lidar, a stepper ...) have their hulls in a table the app writes (`HullTable`), which its self-test
+  keeps current. `RobotWinStudio.exe --api` or
   `--bake-geometry` give the app's bodies to the last digit. Cables are ropes (sag, pull, snag) with their plugs' places, which come from the app's models in a
   baked file; without one a cable carries its current but no physics, unless `world.load`'s `cable_ropes` asks for the
   core's pin places: a design board's headers and connectors exactly where the app's board model has them (`PinPlaces`), a
-  part's pins where the app's model generators put them (`PinTable`: a table the app writes, `RobotWinStudio --bake-pins`,
-  for every library part and preset and every part the built-in worlds place; its self-test fails when the table falls
-  behind the generators), carried onto the body the core has for the part. Off by default: on the production line the
+  part's pins where its model has them (`ModelBody`), and those of a part the app draws with a model of its own from a table
+  the app writes beside the hulls' (`PinTable`, `RobotWinStudio --bake-pins`). Off by default: on the production line the
   conveyor's ground wire runs across the moving belt, which drags it until the supply's plug pulls out (as a real wire
   would; the app lays the same wires). `sim.status` says how it is:
   `cable_physics` (`none`, `on`, `partial`, `off`, with `cables_without_physics`) and `geometry` (`baked`, `stale`,

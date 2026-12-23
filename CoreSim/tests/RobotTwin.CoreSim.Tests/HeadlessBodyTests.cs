@@ -45,14 +45,12 @@ namespace RobotTwin.CoreSim.Tests
         public void APartOfUnknownMassStillHasItsModelsSize()
         {
             int checkedParts = 0;
-            foreach (var (key, app) in PinTable.All)
+            foreach (var o in ModelBodyTests.Parts())
             {
-                var c = key.Split('|');
-                if (c.Length > 2) continue;
-                var g = Of(c[0], c[1].Length > 0 ? c[1] : null);
-                if (!g.Assumed) continue;
+                var g = new ApproximateGeometry(new WorldDocument(), Lib).GeometryOf(o);
+                if (!g.Assumed || PinTable.Find(o) is not { } app) continue;
                 checkedParts++;
-                Assert.True((g.Min - app.Min).Length < 1e-9 && (g.Max - app.Max).Length < 1e-9, key);
+                Assert.True((g.Min - app.Min).Length < 1e-9 && (g.Max - app.Max).Length < 1e-9, PinTable.KeyOf(o));
             }
 
             _out.WriteLine(checkedParts + " parts");

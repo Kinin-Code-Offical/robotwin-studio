@@ -104,7 +104,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (!_boards.TryGetValue(o.Id, out var board)) _boards[o.Id] = board = BoardGeometry(o);
                     return new WorldBodyGeometry { Min = board.Min, Max = board.Max, MassKg = board.Mass, Shape = board.Hull != null ? "hull" : "box", Hull = board.Hull };
                 case WorldObjectKind.Component:
-                    return Sandbox.HullTable.Shape(o, WithKnob(o, ComponentGeometry(o)));   // [govde-zarf]
+                    return AsDrawn(o, ComponentGeometry(o));   // [govde-zarf]
                 default:
                     return Box(0.02, 0.02, 0.01, 0.01);
             }
@@ -275,95 +275,7 @@ namespace RobotTwin.CoreSim.Automation
             var def = o.PartId != null ? _library.Find(o.PartId) : null;
             if (part == "coil") return Sandbox.WorldPhysics.CoilGeometry(o);   // [em-induksiyon] hollow, standing on its end
 
-            if (part == "dc-motor" || def?.Id == "dc-motor")
-            {
-                if (model.Contains("2212"))
-                {
-                    // [uav] 2212 outrunner (Ø28 × 32 mm, 50 g), prop shaft along +z like the 2204; its body the stator inside
-                    // the bell, as the app's model has it.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.0134, -0.0134, 0), Max = new Vec3(0.0134, 0.0134, 0.031), MassKg = 0.050,
-                        PortName = "shaft", PortPivot = new Vec3(0, 0, 0.040), PortAxis = Vec3.UnitZ
-                    };
-                }
-
-                if (model.Contains("KV") || model.Contains("BRUSHLESS") || model.Contains("2204") || model.Contains("2306"))
-                {
-                    // [esc] outrunner standing on its base, prop shaft up; its body the stator inside the bell (same as the 3D model).
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.0134, -0.0134, 0), Max = new Vec3(0.0134, 0.0134, 0.019), MassKg = 0.028,
-                        PortName = "shaft", PortPivot = new Vec3(0, 0, 0.026), PortAxis = Vec3.UnitZ
-                    };
-                }
-
-                bool coreless = model.Contains("8520") || model.Contains("0720");
-                bool tt = model.Contains("TT") || (!coreless && !model.Contains("25GA") && !model.Contains("JGA") && !model.Contains("370") && !model.Contains("N20") && !model.Contains("130"));
-                // [shared] each as the app's detailed model hands it to the physics (its world page's collision box and shaft
-                // port): a headless run sees the same motor the app does. They used to differ: a coreless can lay along its
-                // shaft here while the app stands it up (its prop's disc ran into whatever the motor stood on), and the N20's and
-                // the 25GA's shafts came out of the wrong end.
-                if (coreless)
-                {
-                    // Standing on its bottom cap, the prop shaft up out of its top.
-                    double rc = model.Contains("0720") ? 0.0035 : 0.00425;
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-rc, -rc, 0), Max = new Vec3(rc, rc, 0.020), MassKg = 0.004,
-                        PortName = "shaft", PortPivot = new Vec3(0, 0, 0.0255), PortAxis = Vec3.UnitZ
-                    };
-                }
-
-                if (tt)
-                {
-                    return new WorldBodyGeometry
-                    {
-                        // The app's detailed TT model (gearbox + can, shaft across).
-                        Min = new Vec3(-0.0387, -0.0113, 0), Max = new Vec3(0.0141, 0.0093, 0.0224), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.0227, 0.0183, 0.0112), PortAxis = Vec3.UnitY
-                    };
-                }
-
-                if (model.Contains("N20"))
-                {
-                    // Can and gearbox along x, the output shaft out of the gearbox's end (−x).
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.024, -0.006, 0), Max = new Vec3(0.0142, 0.006, 0.010), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.024, 0, 0.005), PortAxis = -Vec3.UnitX
-                    };
-                }
-
-                if (model.Contains("25GA") || model.Contains("JGA") || model.Contains("370"))
-                {
-                    // Ø25 can and gearbox along x, the output shaft out of the gearbox's end (−x); an encoder lengthens the back.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.0492, -0.0125, 0), Max = new Vec3(model.Contains("JGA") || model.Contains("ENC") ? 0.0223 : 0.022, 0.0125, 0.025), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.0492, 0, 0.0125), PortAxis = -Vec3.UnitX
-                    };
-                }
-
-                if (model.Contains("130"))
-                {
-                    // A 130 can along x lying on a flat (Ø20 across, 15 between the flats, its end cap's rim 17 high), the shaft out
-                    // of its front (−x) 7.5 mm up, terminals at the back.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.02275, -0.010, 0), Max = new Vec3(0.00725, 0.010, 0.015), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.02275, 0, 0.0075), PortAxis = -Vec3.UnitX
-                    };
-                }
-
-                double r = (coreless ? 4.25 : model.Contains("N20") ? 6 : model.Contains("130") ? 10 : 12.5) * 1e-3;
-                double len = (coreless ? 20 : model.Contains("N20") ? 24 : model.Contains("130") ? 25 : 50) * 1e-3;
-                return new WorldBodyGeometry
-                {
-                    Min = new Vec3(-len / 2, -r, 0), Max = new Vec3(len / 2, r, 2 * r), MassKg = coreless ? 0.004 : 0.03,
-                    PortName = "shaft", PortPivot = new Vec3(len / 2 + (coreless ? 0.006 : 0.012), 0, r), PortAxis = Vec3.UnitX
-                };
-            }
+            if (part == "dc-motor" || def?.Id == "dc-motor") return Weighing(MotorKg(model));   // its size and its shaft are its model's
 
             if (def?.Id == SensingParts.EncoderMotorId)
             {
@@ -396,79 +308,34 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            if (part.Contains("servo") || def?.Id == "servo")
-            {
-                bool big = model.Contains("MG996") || model.Contains("DS3218");
-                return new WorldBodyGeometry
-                {
-                    // [ekransiz-govde] with its mounting ears and its gear tower, as the app's model has it
-                    Min = big ? new Vec3(-0.027, -0.00985, 0) : new Vec3(-0.0158, -0.006, 0), Max = big ? new Vec3(0.027, 0.00985, 0.0395) : new Vec3(0.0155, 0.006, 0.02718),
-                    MassKg = big ? 0.055 : 0.009,
-                    // [kilit] an SG90's horn where the app's model has it (5.3 mm off the middle, 32.58 mm up): 0.1 mm beside it, a
-                    // hinge drawn for an arm on the app's horn locked headless where it turned in the app
-                    PortName = "horn", PortPivot = big ? new Vec3(-0.0104, 0, 0.0455) : new Vec3(-0.0053, 0, 0.03258), PortAxis = Vec3.UnitZ
-                };
-            }
-
-            if (part.Contains("sr04") || part.Contains("ultrasonic") || preset.Contains("SR04"))
-            {
-                // [ekransiz-govde] where the app's model stands and looks: its pin header's first pin at the origin, the two
-                // transducers looking along -x. It used to stand turned a quarter here, so a sonar that saw the wall in the
-                // app looked past it headless, and an assembled robot's was fixed facing sideways.
-                return new WorldBodyGeometry
-                {
-                    Min = new Vec3(-0.0149, -0.02491, -0.0029), Max = new Vec3(-0.00378, 0.01719, 0.0219), MassKg = 0.009,
-                    SensorOrigin = new Vec3(-0.0149, -0.00381, 0.01015), SensorAxis = new Vec3(-1, 0, 0)
-                };
-            }
+            if (part.Contains("servo") || def?.Id == "servo")   // MG996R 55 g, DS3218 60 g, MG90S 13.4 g, SG90 9 g
+                return Weighing(model.Contains("DS3218") ? 0.060 : Sandbox.ServoLeads.Big(model) ? 0.055 : model.Contains("MG90") ? 0.0134 : 0.009);
+            if (part.Contains("sr04") || part.Contains("ultrasonic") || preset.Contains("SR04")) return Weighing(0.009);
 
             string id = (o.PresetId ?? o.PartId ?? string.Empty).ToLowerInvariant();
-            if (def != null ? def.Symbol == SymbolKind.Battery : id.Contains("bat"))   // (a BAT54 diode is no battery)
+            var resolved = def == null ? null : _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
+            if (resolved != null && def!.Symbol == SymbolKind.Battery)   // (a BAT54 diode is no battery)
             {
-                if (id.Contains("4aa")) return Box(0.0575, 0.0616, 0.0155, 0.11);
-                if (id.Contains("2s-usbc")) return Box(0.0649, 0.0374, 0.0186, 0.1);   // [usbc] 2×18650 pack with its charge board
-                if (id.Contains("18650")) return Box(0.0649, 0.0186, 0.0186, 0.047);   // lying cell
-                if (id.Contains("aa-usbc")) return Box(0.0513, 0.0145, 0.0145, 0.022);
-                if (id.Contains("2aa")) return Box(0.058, 0.031, 0.016, 0.055);
-                if (id.Contains("9v")) return Box(0.0264, 0.0176, 0.0464, 0.045);   // stands on its end, like the 3D model
-                if (id.Contains("1s")) return Box(0.040, 0.019, 0.007, 0.009);
-                if (id.Contains("lipo"))
-                {
-                    // Same rule as the 3D model: a 2S 2200 mAh pack is 105 × 34 × 16 mm, smaller packs scale with capacity × cells.
-                    double cap = o.Parameters.TryGetValue("capacity", out var cs) && double.TryParse(cs, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cv) ? cv : 2.2;
-                    int cells = id.Contains("3s") ? 3 : id.Contains("1s") ? 1 : 2;
-                    double k = Math.Max(0.45, Math.Min(2.0, Math.Cbrt(cap * cells / 4.4)));
-                    return Box(0.105 * k, 0.034 * k, (0.0068 * cells + 0.0026) * k, 0.1 * k * k * k);
-                }
-
-                // [ekransiz-govde] these all were one 50 × 30 × 15 mm, 50 g pack, a 2.4 kg lead-acid battery and a 3 g coin cell
-                // alike; weights from the makers' sheets
-                if (id.Contains("sla")) return Box(0.151, 0.065, 0.089, 2.4);   // 12 V 7 Ah sealed lead-acid
-                if (id.Contains("lifepo4")) return new WorldBodyGeometry { Min = new Vec3(-0.03485, -0.0643, 0), Max = new Vec3(0.03485, 0.0643, 0.032), MassKg = 0.60 };   // four 32700 cells side by side
-                if (id.Contains("cr2032")) return new WorldBodyGeometry { Min = new Vec3(-0.010, -0.010, 0), Max = new Vec3(0.010, 0.010, 0.0032), MassKg = 0.003, Shape = "cylinder-z" };
-                if (id.Contains("4nimh")) return Box(0.0575, 0.0616, 0.0155, 0.12);   // four AA cells in their holder
-                if (id == "battery" || id == "bat-aa") return Box(0.0502, 0.0145, 0.0145, 0.023);   // one AA cell lying
-                return Box(0.05, 0.03, 0.015, 0.05);
+                var pack = Weighing(Sandbox.BatteryWeights.Kg(resolved));
+                if (Sandbox.BatteryWeights.IsCoin(resolved)) pack.Shape = "cylinder-z";
+                return pack;
             }
 
-            if (def?.Id == "esc") return Box(0.030, 0.016, 0.006, 0.008);   // [esc] 20 A ESC, shrink-wrapped
+            if (def?.Id == "esc") return Weighing(0.008);   // [esc] 20 A ESC, shrink-wrapped
             if (AroundTheDesk(def?.Id, id) is { } desk) return desk;
             if (def?.Symbol == SymbolKind.Board)
             {
-                // Real board outlines, in the 3D model's frame (origin at the pin-1 corner): a Nano is not an Uno.
-                if (id.Contains("nano")) return new WorldBodyGeometry { Min = new Vec3(-0.0014, -0.041, -0.0029), Max = new Vec3(0.0166, 0.0043, 0.0051), MassKg = 0.007 };
-                if (id.Contains("uno")) return new WorldBodyGeometry { Min = new Vec3(-0.0064, -0.0533, -0.0029), Max = new Vec3(0.0686, 0, 0.0084), MassKg = 0.025 };
-                if (id.Contains("mini")) return Box(0.033, 0.018, 0.006, 0.004);
-                if (id.Contains("mega")) return Box(0.1016, 0.0533, 0.012, 0.037);
-                if (id.Contains("esp32")) return AsDrawn(o, new WorldBodyGeometry { Min = new Vec3(-0.0014, -0.0396, -0.0029), Max = new Vec3(0.0269, 0.0127, 0.0072), MassKg = 0.01 });   // DevKit V1, long side along Y (a DevKitC its own)
-                if (id.Contains("esp8266") || id.Contains("nodemcu")) return Box(0.049, 0.026, 0.009, 0.009);
-                if (id.Contains("pico")) return AsDrawn(o, Box(0.051, 0.021, 0.004, 0.003));
-                return AsDrawn(o, Box(0.0686, 0.0533, 0.012, 0.025));
+                if (id.Contains("nano")) return Weighing(0.007);
+                if (id.Contains("mini")) return Weighing(0.004);
+                if (id.Contains("mega")) return Weighing(0.037);
+                if (id.Contains("esp32")) return Weighing(0.010);
+                if (id.Contains("esp8266") || id.Contains("nodemcu")) return Weighing(0.009);
+                if (id.Contains("pico")) return Weighing(0.003);
+                return Weighing(0.025);
             }
             // [cf-parca-boyutu] a part with a known package gets that package's body and mass, not the 30 × 20 × 12 mm stand-in
-            if (def != null)
+            if (resolved != null && def != null)
             {
-                var resolved = _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
                 string footprint = resolved.TryGetValue("footprint", out var fpParam) && !string.IsNullOrWhiteSpace(fpParam) ? fpParam : def.Footprint;
                 // [cf-aktuator] wired parts: a heater by its body, a Peltier module by its size (their footprint is the wires')
                 string body = def.Id == "heater" ? "HEATER-" + (resolved.TryGetValue("body", out var bp) ? bp : "cartridge-6x20")
@@ -478,27 +345,33 @@ namespace RobotTwin.CoreSim.Automation
                     : def.Id == "solenoid" ? "SOLENOID-B12"
                     : def.Id == "electromagnet" ? "ELECTROMAGNET-" + (resolved.TryGetValue("diameter", out var ed) ? ed : "20")
                     : def.Id == "pump" ? "PUMP" : footprint;
-                if (PackageBody(body, def.Id) is { } package) return ReferenceEquals(body, footprint) ? OnItsPads(o, package) : package;
+                if (PackageBody(body, def.Id) is { } package) return package;
             }
 
-            var standIn = AsDrawn(o, Box(0.03, 0.02, 0.012, 0.01));
+            var standIn = Weighing(0.01);
             standIn.Assumed = true;   // [badges] no package of its own: its size is its model's where the app has one, its heat its datasheet's
             if (Sandbox.PartWeights.Of(o) is double weight) (standIn.MassKg, standIn.Weighed) = (weight, true);
             return standIn;
         }
 
-        /// <summary>[pot-mil] The shaft, screw or lever a hand turns, where the app's model of the part has it.</summary>
-        private static WorldBodyGeometry WithKnob(WorldObject o, WorldBodyGeometry g)
+        /// <summary>A part whose size is its model's (<see cref="AsDrawn"/>) and whose weight is this (kg).</summary>
+        private static WorldBodyGeometry Weighing(double kg) => new WorldBodyGeometry { Min = Vec3.Zero, Max = Vec3.Zero, MassKg = kg };
+
+        /// <summary>
+        /// A DC motor's weight by its name (kg), from its makers' and sellers' sheets: outrunners 2212 50 g and 2204 28 g, a Ø25 mm
+        /// gear motor 93 g, an N20 10 g, an FA-130 17 g, a yellow gear motor 30 g, coreless 8520 and 0720 cans 5 and 3 g. All but
+        /// the first two and the coreless ones weighed 30 g.
+        /// </summary>
+        private static double MotorKg(string model)
         {
-            (string Name, Vec3 At, Vec3 Axis)? turns = o.PartId?.ToLowerInvariant() switch
-            {
-                "potentiometer" when string.Equals(o.PresetId, "trimpot-10k", StringComparison.OrdinalIgnoreCase) => ("screw", new Vec3(-0.51, 0, 10.6), Vec3.UnitZ),
-                "potentiometer" => ("knob", new Vec3(2.5, 4.4, 21.5), Vec3.UnitZ),
-                "sensor-module" when string.Equals(o.PresetId, "joystick-axis", StringComparison.OrdinalIgnoreCase) => ("stick", new Vec3(17.0, -2.5, 13.1), Vec3.UnitY),
-                _ => null
-            };
-            if (turns is { } t && g.PortName == null) (g.PortName, g.PortPivot, g.PortAxis) = (t.Name, t.At * 1e-3, t.Axis);
-            return g;
+            bool Is(string name) => model.Contains(name);
+            if (Is("2212")) return 0.050;
+            if (Is("KV") || Is("BRUSHLESS") || Is("2204") || Is("2306")) return 0.028;
+            if (Is("0720")) return 0.003;
+            if (Is("8520")) return 0.005;
+            if (Is("25GA") || Is("JGA") || Is("370")) return 0.093;
+            if (Is("N20")) return 0.010;
+            return Is("130") ? 0.017 : 0.030;
         }
 
         /// <summary>
@@ -523,34 +396,47 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>
-        /// [ekransiz-govde] A part's body where the app's model has it (<see cref="PinTable"/>: the box the app hands the
-        /// physics), with the mass known here; the given box for a part the table has no line of. Without it 93 of the
-        /// library's parts were the same 30 × 20 × 12 mm box about their origin headless: a display, a lidar and a motor
-        /// driver stood in and beside other parts than they do in the app.
+        /// [govde-uretici] The part as its own model has it (<see cref="Models3D.ModelBody"/>): its body's hull, the shaft, horn or
+        /// knob that turns and what a sonar looks out of. What is known here is what the model does not say: its weight and the
+        /// package its heat goes out of. A part the app draws with a model of its own has them from the app's table. The sizes were
+        /// written here beside the models', and a part whose parameters made it another size (a lead-acid battery, a 20 × 4
+        /// display, a 12 cm fan) kept the size and the weight of the one the library starts with.
         /// </summary>
-        private static WorldBodyGeometry AsDrawn(WorldObject o, WorldBodyGeometry box)
+        private WorldBodyGeometry AsDrawn(WorldObject o, WorldBodyGeometry g)
         {
-            if (Sandbox.PinTable.Find(o) is not { } app) return box;
-            box.Min = app.Min;
-            box.Max = app.Max;
-            return box;
+            if (Models3D.ModelBody.Of(o, _library) is not { } model) return Sandbox.HullTable.Shape(o, g);
+            (g.PortName, g.PortPivot, g.PortAxis) = model.Port is { } port ? port : (null, Vec3.Zero, Vec3.UnitZ);
+            (g.SensorOrigin, g.SensorAxis) = model.Sensor is { } face ? (face.Origin, face.Axis) : ((Vec3?)null, Vec3.UnitX);
+            var size = g.Max - g.Min;
+            if (size.Length > 0 && g.HeatSize == null)
+            {
+                // a leaded part's heat leaves through its package alone, turned the way its model lies
+                double ax = model.Max.X - model.Min.X, ay = model.Max.Y - model.Min.Y;
+                g.HeatSize = (ax - ay) * (size.X - size.Y) < 0 ? new Vec3(size.Y, size.X, size.Z) : size;
+            }
+
+            if (Grown(o, g, model) is { } from)
+            {
+                g.MassKg *= model.Volume / from.Volume;
+                if (g.HeatSize is { } h)
+                    g.HeatSize = new Vec3(h.X * model.Package.X / from.Package.X, h.Y * model.Package.Y / from.Package.Y, h.Z * model.Package.Z / from.Package.Z);
+            }
+
+            (g.Min, g.Max) = (model.Min, model.Max);
+            if (g.Shape == "box" && model.Hull != null) (g.Shape, g.Hull) = ("hull", model.Hull.ToList());
+            return g;
         }
 
         /// <summary>
-        /// [ekransiz-govde] A leaded part's package over its pads as the app's model stands on them (its origin is its first
-        /// pin, not its middle), turned the way its model lies; its mass stays its package's. [govde-zarf] It stands on its
-        /// leads as the model does, and its heat leaves through the package alone.
+        /// The part as it comes, when the object's own parameters gave it another size and what is known here did not follow (its
+        /// weight is still that of the part as it comes): the same stuff, more or less of it.
         /// </summary>
-        private static WorldBodyGeometry OnItsPads(WorldObject o, WorldBodyGeometry package)
+        private Models3D.ModelBody? Grown(WorldObject o, WorldBodyGeometry g, Models3D.ModelBody model)
         {
-            if (Sandbox.PinTable.Find(o) is not { } app) return package;
-            var size = package.Max - package.Min;
-            double ax = app.Max.X - app.Min.X, ay = app.Max.Y - app.Min.Y;
-            if ((ax - ay) * (size.X - size.Y) < 0) size = new Vec3(size.Y, size.X, size.Z);
-            package.HeatSize = size;
-            package.Min = app.Min;
-            package.Max = app.Max;
-            return package;
+            if (o.Parameters.Count == 0) return null;
+            var plain = new WorldObject { Id = o.Id, Kind = o.Kind, PartId = o.PartId, PresetId = o.PresetId };
+            if (Models3D.ModelBody.Of(plain, _library) is not { Volume: > 0 } from || Math.Abs(model.Volume / from.Volume - 1) < 0.05) return null;
+            return Math.Abs(ComponentGeometry(plain).MassKg - g.MassKg) < 1e-9 ? from : null;
         }
 
         /// <summary>
