@@ -533,6 +533,8 @@
   "En az iki öğe gerekli": "At least two items needed",
   "En az üç nokta gerekli": "At least three vertices needed",
   "Eşleşen ayar yok": "No matching settings",
+  "FMU sunucusu (RobotWin.Headless) bulunamadı": "the FMU host (RobotWin.Headless) was not found",
+  "FMU sunucusu başlamadı": "the FMU host did not start",
   "FMU açıldı: {0}": "FMU opened: {0}",
   "Fizikteki aşma modelden çok fazla: yük doğrusal değil (sürtünme, boşluk)": "The overshoot in physics is well above the model: the load is not linear (friction, backlash)",
   "Genişlik: oluğun öbür yüzü": "Width: the slot's other face",

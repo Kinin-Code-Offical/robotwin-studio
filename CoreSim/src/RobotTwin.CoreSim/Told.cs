@@ -29,6 +29,7 @@ namespace RobotTwin.CoreSim
             Automation.ApiException _ => new Told(ex.Message, ex.Message),
             Firmware.Esp32.Esp32IsolationException isolated => new Told(ex.Message, isolated.English),
             Sandbox.LoadSeriesException series => new Told(series.Turkish, series.Message),
+            Fmi.FmuSandboxCrashedException crashed => new Told(crashed.Turkish, crashed.Message),
             _ => new Told(ex.Message, ex.Data["english"] as string ?? CatalogueEnglish.Say(Said(ex)))
         };
 

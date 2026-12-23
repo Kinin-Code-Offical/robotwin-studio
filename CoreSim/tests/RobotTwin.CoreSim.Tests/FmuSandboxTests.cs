@@ -162,7 +162,10 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(EventCodes.FmuCrashed, block.FailureCode);
                 Assert.Equal(0, sim.NodeVoltage(output), 3);   // its output let go
                 Assert.InRange(sim.Time, 0.0999, 0.1001);       // the circuit went on to the end
-                Assert.Contains(sim.DrainEvents(), e => e.Code == EventCodes.FmuCrashed);
+                var crash = Assert.Single(sim.DrainEvents(), e => e.Code == EventCodes.FmuCrashed);
+                _out.WriteLine(crash.Message + "\n" + crash.English);
+                Assert.Contains("FMU'nun süreci 'step' sırasında kapandı (çıkış kodu 0x", crash.Message);   // each text in one language
+                Assert.Contains("the FMU's process ended during 'step' (exit code 0x", crash.English);
             }
         }
     }

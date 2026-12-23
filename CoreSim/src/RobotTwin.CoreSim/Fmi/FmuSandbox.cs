@@ -13,9 +13,10 @@ namespace RobotTwin.CoreSim.Fmi
     /// <summary>[e-ayri-surec] An FMU's process died under it: the simulation goes on, the FMU stops.</summary>
     public sealed class FmuSandboxCrashedException : InvalidOperationException
     {
-        public FmuSandboxCrashedException(string message) : base(message)
-        {
-        }
+        public FmuSandboxCrashedException(string turkish, string message) : base(message) => Turkish = turkish;
+
+        /// <summary>The same reason in Turkish: the event's Turkish text had the English one in it.</summary>
+        public string Turkish { get; }
     }
 
     /// <summary>
@@ -81,7 +82,7 @@ namespace RobotTwin.CoreSim.Fmi
         public SandboxedFmuInstance(FmuArchive fmu, byte[] packed, string instanceName, string? host)
         {
             Description = fmu.Description;
-            host ??= FindHost() ?? throw new FileNotFoundException("the FMU host (RobotWin.Headless) is not here");
+            host ??= FindHost() ?? throw new FileNotFoundException("FMU sunucusu (RobotWin.Headless) bulunamadı");
             _copy = Path.Combine(Path.GetTempPath(), "robotwin-fmu-" + Guid.NewGuid().ToString("N") + ".fmu");
             File.WriteAllBytes(_copy, packed);
             // [e-ayri-surec] where low integrity is to be had, the host lowers itself and unpacks the FMU where low processes write
@@ -98,7 +99,7 @@ namespace RobotTwin.CoreSim.Fmi
             }
 
             SandboxSecurity.Prepare(start, MemoryLimitMb);
-            _process = Process.Start(start) ?? throw new InvalidOperationException("the FMU host did not start");
+            _process = Process.Start(start) ?? throw new InvalidOperationException("FMU sunucusu başlamadı");
             _job = SandboxSecurity.Confine(_process, MemoryLimitMb);   // its memory held, and killed with this process
             _answers = new LineReader(_process.StandardOutput, "FMU sandbox " + _process.Id);   // read off the thread pool
             _process.ErrorDataReceived += (_, e) =>
@@ -116,7 +117,7 @@ namespace RobotTwin.CoreSim.Fmi
 
         private JsonObject Call(JsonObject request)
         {
-            if (_dead) throw new FmuSandboxCrashedException("the FMU's process has stopped");
+            if (_dead) throw new FmuSandboxCrashedException("FMU'nun süreci durmuş", "the FMU's process has stopped");
             string? line = null;
             try
             {
@@ -125,7 +126,9 @@ namespace RobotTwin.CoreSim.Fmi
                 if (!_answers.TryRead(TimeoutMs, out line))
                 {
                     Kill();
-                    throw new FmuSandboxCrashedException($"the FMU did not answer {request["op"]} in {TimeoutMs / 1000.0:0.#} s and was stopped");
+                    string waited = (TimeoutMs / 1000.0).ToString("0.#", CultureInfo.InvariantCulture);
+                    throw new FmuSandboxCrashedException($"FMU '{request["op"]}' isteğine {waited} s içinde yanıt vermedi ve durduruldu",
+                        $"the FMU did not answer '{request["op"]}' in {waited} s and was stopped");
                 }
             }
             catch (IOException)
@@ -138,11 +141,13 @@ namespace RobotTwin.CoreSim.Fmi
                 _dead = true;
                 _process.WaitForExit(2000);
                 string code = _process.HasExited ? "0x" + _process.ExitCode.ToString("X8", CultureInfo.InvariantCulture) : "?";
-                string message = SandboxSecurity.MemoryExceeded(_job)
-                    ? $"the FMU's process held more than {JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture)} MB and was stopped during {request["op"]}"
-                    : $"the FMU's process ended during {request["op"]} (exit code {code})";
-                lock (Messages) Messages.Add("[ölümcül] " + message);
-                throw new FmuSandboxCrashedException(message);
+                bool full = SandboxSecurity.MemoryExceeded(_job);
+                string mb = JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture);
+                string turkish = full ? $"FMU'nun süreci {mb} MB'tan fazla bellek tuttu, '{request["op"]}' sırasında durduruldu"
+                    : $"FMU'nun süreci '{request["op"]}' sırasında kapandı (çıkış kodu {code})";
+                lock (Messages) Messages.Add("[ölümcül] " + turkish);
+                throw new FmuSandboxCrashedException(turkish, full ? $"the FMU's process held more than {mb} MB and was stopped during '{request["op"]}'"
+                    : $"the FMU's process ended during '{request["op"]}' (exit code {code})");
             }
 
             var answer = JsonNode.Parse(line)!.AsObject();
