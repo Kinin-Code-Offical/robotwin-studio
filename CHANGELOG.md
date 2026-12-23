@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A wire that could lie to either side no longer chooses by its pin's last digit.** The same pin, worked out from the model or read from a table, put a drone's wires 3.5 mm apart. Pins are taken to a nanometre [uc-izgara]
 - A file of baked bodies knows what was edited after it was made. It kept a pack's old body when its capacity had changed and a board's when a part on it had been moved, and did not say so; what has another body now gets the core's, its wires' ends with it, and the run names it. A resistor's value changes no body and keeps the file's. [bayat-govde]
 - Three warnings at a run's start (cables with no plug positions, hinges locked against each other, an outdated file of baked bodies) had English in their Turkish text too (`message_tr`). [uyari-dili]
+- A sketch's `abort()`, a failed `assert()` and FreeRTOS's `configASSERT` are the chip's own panic now: the serial port says what failed and at which line, and the board starts again with the panic reset reason. The first two ended the sketch's process, and the app itself when the sketch ran in it; the third let everything through. When a sketch's process does end by itself, the serial port and the English event say why in English. [olum-dili]
 
 ## [0.15.11] - 2026-12-22 (Early access)
 

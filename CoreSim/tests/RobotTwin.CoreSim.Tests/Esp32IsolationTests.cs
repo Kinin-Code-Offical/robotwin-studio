@@ -34,7 +34,7 @@ void loop() {
 }
 ";
 
-        public const string Abort = @"
+        public const string Exit = @"
 #include <stdlib.h>
 void setup() {
   Serial.begin(115200);
@@ -42,8 +42,31 @@ void setup() {
 }
 void loop() {
   delay(100);
-  abort();   // ends the whole process at once: no panic handler gets to say anything
+  _Exit(3);   // ends the whole process at once: no panic handler gets to say anything
 }
+";
+
+        /// <summary>The three ways a sketch gives up by itself, one a boot.</summary>
+        public const string GiveUp = @"
+#include <Preferences.h>
+void setup() {
+  Serial.begin(115200);
+  Preferences p;
+  p.begin(""n"");
+  int n = p.getInt(""n"", 0);
+  p.putInt(""n"", n + 1);
+  p.end();
+  Serial.printf(""up %d reason=%d\n"", n, (int)esp_reset_reason());
+  delay(50);
+  int three = 3;
+  QueueHandle_t none = NULL;
+  if (n == 0) abort();
+  if (n == 1) assert(three == 4);
+  if (n == 2) configASSERT(none);
+  assert(three == 3);
+  Serial.println(""through"");
+}
+void loop() { delay(100); }
 ";
 
         public static string Files(string path) => @"
@@ -65,7 +88,7 @@ void loop() { delay(100); }
             Directory.CreateDirectory(OutputDir);
             SecretPath = Path.Combine(OutputDir, "secret.txt");
             File.WriteAllText(SecretPath, "user-secret");
-            var sources = new Dictionary<string, string> { ["probe"] = Probe, ["abort"] = Abort, ["files"] = Files(SecretPath) };
+            var sources = new Dictionary<string, string> { ["probe"] = Probe, ["exit"] = Exit, ["giveup"] = GiveUp, ["files"] = Files(SecretPath) };
             var compiler = new Esp32SketchCompiler();
             var results = new ConcurrentDictionary<string, Esp32BuildResult>();
             Parallel.ForEach(sources, kv => results[kv.Key] = compiler.Compile(kv.Value, Path.Combine(OutputDir, kv.Key)));
@@ -149,7 +172,7 @@ void loop() { delay(100); }
         }
 
         private (string Serial, List<(double Time, bool On)> Edges, Esp32CoSimulation Board, double Wall) Run(string dll, bool isolate, double seconds,
-            Action<Esp32CoSimulation>? after = null, bool? weaker = null, List<string>? log = null)
+            Action<Esp32CoSimulation>? after = null, bool? weaker = null, List<string>? log = null, List<Told>? notes = null)
         {
             var compiled = Circuit();
             var sim = new AnalogSimulator(compiled.Circuit);
@@ -162,6 +185,7 @@ void loop() { delay(100); }
                 _out.WriteLine("log: " + m);
                 log?.Add(m);
             };
+            board.Noted += (said, _) => notes?.Add(said);
             var led = compiled.Device<Led>("D1")!;
             var edges = new List<(double, bool)>();
             bool on = false;
@@ -252,19 +276,50 @@ void loop() { delay(100); }
         [Esp32Fact]
         public void ASketchThatEndsItsProcessOnlyRebootsItsBoard()
         {
-            var build = _fx.Build("abort");
+            var build = _fx.Build("exit");
             int boots = 0;
             string? crash = null;
+            var notes = new List<Told>();
             var run = Run(build.DllPath!, true, 0.5, b =>
             {
                 boots = b.BootCount;
                 crash = b.LastCrashMessage;
-            });
+            }, notes: notes);
             _out.WriteLine(run.Serial);
             Assert.True(boots >= 3, "boots: " + boots);   // up, abort, reboot … and the app is still here
-            Assert.Contains("beklenmedik biçimde kapandı", crash);
+            // [olum-dili] the serial port and the English event said why in Turkish
+            Assert.Contains("the sketch's process ended unexpectedly: ", crash);
+            Assert.Contains(crash!, run.Serial);
+            Assert.DoesNotContain("çizimin", run.Serial);
+            var died = notes.First(n => n.English.StartsWith("crash (panic): ", StringComparison.Ordinal));
+            _out.WriteLine(died.Turkish + "\n" + died.English);
+            Assert.EndsWith(crash!, died.English);
+            Assert.Contains("çizimin süreci beklenmedik biçimde kapandı: ", died.Turkish);
             Assert.Contains("Rebooting...", run.Serial);
             Assert.True(run.Serial.Split('\n').Count(l => l.TrimEnd('\r') == "up") >= 3);
+        }
+
+        /// <summary>
+        /// [olum-dili] abort() and a failed assert() are the chip's own panic: it says what failed and where, and starts again.
+        /// They ended the sketch's process (told as a stack overrun), the app itself when the sketch ran in it, and FreeRTOS's
+        /// configASSERT let everything through.
+        /// </summary>
+        [Esp32Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ASketchThatGivesUpPanicsAsTheChipDoes(bool isolate)
+        {
+            var build = _fx.Build("giveup");
+            int boots = 0;
+            var run = Run(build.DllPath!, isolate, 0.8, b => boots = b.BootCount);
+            _out.WriteLine(run.Serial);
+            Assert.Equal(4, boots);
+            Assert.Contains("abort() was called", run.Serial);
+            Assert.Matches(@"assert failed: setup \S+:\d+ \(three == 4\)", run.Serial);
+            Assert.Matches(@"assert failed: setup \S+:\d+ \(none\)", run.Serial);
+            for (int n = 1; n < 4; n++) Assert.Contains($"up {n} reason=4", run.Serial);
+            Assert.Contains("through", run.Serial);
+            Assert.DoesNotContain("simulator: the sketch", run.Serial);
         }
 
         [Esp32Fact]

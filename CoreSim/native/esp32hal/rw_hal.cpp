@@ -1723,6 +1723,12 @@ extern "C" void rw_esp_error_check_failed(esp_err_t rc, const char* file, int li
     rw::system_restart(ESP_RST_PANIC);
 }
 
+extern "C" void rw_assert_failed(const char* file, int line, const char* function, const char* expression) {
+    rw::log(RW_LOG_ERROR, "\r\nassert failed: %s %s:%d (%s)\r\n\r\n\r\nBacktrace: 0x40083b4d:0x3ffb21f0 0x4008a5c1:0x3ffb2210 0x400d2b71:0x3ffb2290\r\n\r\nRebooting...",
+            function, base_name(file), line, expression);
+    rw::system_restart(ESP_RST_PANIC);
+}
+
 extern "C" esp_err_t esp_sleep_enable_timer_wakeup(uint64_t time_in_us) {
     g_sleep_timer = true;
     g_sleep_timer_us = time_in_us;

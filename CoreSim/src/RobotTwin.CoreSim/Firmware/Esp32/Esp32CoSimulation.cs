@@ -565,11 +565,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 CheckMemory(end);
                 if (status == Esp32Abi.StatusWatchdog || status == Esp32Abi.StatusCrashed)
                 {
-                    string msg = _module.StatusMessage();
-                    LastCrashMessage = msg;
+                    var msg = _module.StatusMessage();
+                    LastCrashMessage = msg.English;   // as the serial port has it: the chip's lines are English
                     if (status == Esp32Abi.StatusWatchdog) WatchdogResets++;
-                    Emit(0, "\r\n" + msg + "\r\n\r\nRebooting...\r\n");
-                    Note(status == Esp32Abi.StatusWatchdog ? ("görev bekçisi (watchdog): " + msg, "watchdog: " + msg) : ("çökme (panic): " + msg, "crash (panic): " + msg), true);
+                    Emit(0, "\r\n" + msg.English + "\r\n\r\nRebooting...\r\n");
+                    Note(status == Esp32Abi.StatusWatchdog ? ("görev bekçisi (watchdog): " + msg.Turkish, "watchdog: " + msg.English) : ("çökme (panic): " + msg.Turkish, "crash (panic): " + msg.English), true);
                     Boot(end, status == Esp32Abi.StatusWatchdog ? 6 : 4);
                 }
                 else if (_pendingRestart)

@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         void PinChanged(int gpio, int level, ulong timeNs);
         int SerialRx(int port, byte[] data, int length);
         ulong Now();
-        string StatusMessage();
+        Told StatusMessage();
         (long Heap, long Stacks)? Memory();
 
         /// <summary>
@@ -141,7 +141,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private IntPtr _view;
         private ulong _now;
         private bool _dead;
-        private string _deathMessage = string.Empty;
+        private Told _deathMessage = (string.Empty, string.Empty);
 
         public Esp32Isolation Isolation { get; }
 
@@ -166,7 +166,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 SandboxNote = note;
 
                 // The host loads the sketch and says whether it could.
-                if (!WaitUp(10000)) throw new Esp32IsolationException("çizim süreci başlamadı: " + _deathMessage, "the sketch process did not start: " + _deathMessage);
+                if (!WaitUp(10000)) throw new Esp32IsolationException("çizim süreci başlamadı: " + _deathMessage.Turkish, "the sketch process did not start: " + _deathMessage.English);
                 int op = Marshal.ReadInt32(_view, OffUp + POp);
                 long status = Marshal.ReadInt64(_view, OffUp + PL0);
                 long detail = Marshal.ReadInt64(_view, OffUp + PL1);
@@ -218,17 +218,18 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>The sketch's time: of the write or request being handled, otherwise where the last command left it.</summary>
         public ulong Now() => _now;
 
-        public string StatusMessage()
+        public Told StatusMessage()
         {
             if (_dead) return _deathMessage;
             const int cap = 4096;
             if (!Command(CmdStatus, cap: cap, snapshot: false)) return _deathMessage;
             int n = (int)Math.Max(0, Math.Min(Marshal.ReadInt64(_view, OffUp + PL0), cap));
-            if (n == 0) return string.Empty;
+            if (n == 0) return (string.Empty, string.Empty);
             var bytes = new byte[n];
             Marshal.Copy(_view + OffUpData, bytes, 0, n);
             int end = Array.IndexOf(bytes, (byte)0);
-            return Encoding.UTF8.GetString(bytes, 0, end >= 0 ? end : n);
+            string said = Encoding.UTF8.GetString(bytes, 0, end >= 0 ? end : n);
+            return (said, said);   // the chip's own words
         }
 
         public (long Heap, long Stacks)? Memory()
@@ -315,7 +316,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                         break;
                     }
                     default:
-                        Kill("çizim süreci anlaşılmayan bir istek gönderdi (" + op + ")");
+                        Kill("çizim süreci anlaşılmayan bir istek gönderdi (" + op + ")", "the sketch process sent a request that makes no sense (" + op + ")");
                         return false;
                 }
             }
@@ -425,19 +426,20 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     Thread.MemoryBarrier();
                     return true;
                 case SketchLinkWait.TimedOut:
-                    Kill("çizim süreci " + timeoutMs / 1000 + " s yanıt vermedi ve durduruldu");
+                    Kill("çizim süreci " + timeoutMs / 1000 + " s yanıt vermedi ve durduruldu", "the sketch process did not answer for " + timeoutMs / 1000 + " s and was stopped");
                     return false;
                 default:
                     _dead = true;
-                    _deathMessage = "(simülatör: çizimin süreci beklenmedik biçimde kapandı: " + _link.ExitReason() + ")";
+                    var why = _link.ExitReason();
+                    _deathMessage = ("(simülatör: çizimin süreci beklenmedik biçimde kapandı: " + why.Turkish + ")", "(simulator: the sketch's process ended unexpectedly: " + why.English + ")");
                     return false;
             }
         }
 
-        private void Kill(string why)
+        private void Kill(string turkish, string english)
         {
             _dead = true;
-            _deathMessage = "(simülatör: " + why + ")";
+            _deathMessage = ("(simülatör: " + turkish + ")", "(simulator: " + english + ")");
             _link.Kill();
         }
 

@@ -8,6 +8,7 @@
 #define RW_FREERTOS_H
 #include <stdint.h>
 #include <stddef.h>
+#include "../assert.h"
 
 typedef int BaseType_t;
 typedef unsigned int UBaseType_t;
@@ -27,7 +28,7 @@ typedef void (*TaskFunction_t)(void*);
 #define configTICK_RATE_HZ 1000
 #define configMAX_PRIORITIES 25
 #define configMINIMAL_STACK_SIZE 768
-#define configASSERT(x) ((void)0)
+#define configASSERT(x) assert(x)
 #define portMAX_DELAY ((TickType_t)0xffffffffUL)
 #define portTICK_PERIOD_MS ((TickType_t)1000 / configTICK_RATE_HZ)
 #define portTICK_RATE_MS portTICK_PERIOD_MS

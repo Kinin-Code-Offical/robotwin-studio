@@ -9322,7 +9322,7 @@
   "çizim kendi sürecinde çalışıyor": "the sketch runs in its own process",
   "bellek erişim hatası (0xC0000005)": "memory access violation (0xC0000005)",
   "yığın taştı (0xC00000FD)": "stack overflow (0xC00000FD)",
-  "yığın arabelleği taştı (0xC0000409)": "stack buffer overrun (0xC0000409)",
+  "yığın arabelleği taştı ya da C kitaplığı süreci durdurdu (0xC0000409)": "a stack buffer overrun, or the C library stopped the process (0xC0000409)",
   "yığın (heap) bozuldu (0xC0000374)": "heap corrupted (0xC0000374)",
   "çizim süreci yalnızca Windows x64'te çalışır": "the sketch process runs on Windows x64 only",
   "çizim süreci beklenmeyen bir yanıt verdi": "the sketch process gave an unexpected answer",

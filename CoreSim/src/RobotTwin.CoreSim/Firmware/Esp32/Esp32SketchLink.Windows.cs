@@ -88,18 +88,20 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public bool WaitExit(int timeoutMs) => _process == null || _process.WaitOne(timeoutMs);
 
-        public string ExitReason() => ExitReason(_process != null && Native.GetExitCodeProcess(_process.Raw, out uint code) ? code : 0);
+        public Told ExitReason() => ExitReason(_process != null && Native.GetExitCodeProcess(_process.Raw, out uint code) ? code : 0);
 
-        private static string ExitReason(uint code)
+        private static Told ExitReason(uint code)
         {
             switch (code)
             {
-                case 0xC0000005: return "bellek erişim hatası (0xC0000005)";
-                case 0xC00000FD: return "yığın taştı (0xC00000FD)";
-                case 0xC0000409: return "yığın arabelleği taştı (0xC0000409)";
-                case 0xC0000017: case 0xC000012D: return "bellek sınırı aşıldı (0x" + code.ToString("X8") + ")";
-                case 0xC0000374: return "yığın (heap) bozuldu (0xC0000374)";
-                default: return "çıkış kodu " + (code >= 0x80000000 ? "0x" + code.ToString("X8") : code.ToString());
+                case 0xC0000005: return ("bellek erişim hatası (0xC0000005)", "memory access violation (0xC0000005)");
+                case 0xC00000FD: return ("yığın taştı (0xC00000FD)", "stack overflow (0xC00000FD)");
+                case 0xC0000409: return ("yığın arabelleği taştı ya da C kitaplığı süreci durdurdu (0xC0000409)", "a stack buffer overrun, or the C library stopped the process (0xC0000409)");
+                case 0xC0000017: case 0xC000012D: return ($"bellek sınırı aşıldı (0x{code:X8})", $"memory limit exceeded (0x{code:X8})");
+                case 0xC0000374: return ("yığın (heap) bozuldu (0xC0000374)", "heap corruption (0xC0000374)");
+                default:
+                    string shown = code >= 0x80000000 ? "0x" + code.ToString("X8") : code.ToString();
+                    return ("çıkış kodu " + shown, "exit code " + shown);
             }
         }
 

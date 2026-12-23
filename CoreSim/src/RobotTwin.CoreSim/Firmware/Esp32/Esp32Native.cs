@@ -204,12 +204,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return ((long)heap, (long)stacks);
         }
 
-        public string StatusMessage()
+        public Told StatusMessage()
         {
             var buffer = new byte[4096];
             int n = _statusMessage(buffer, buffer.Length);
-            if (n <= 0) return string.Empty;
-            return Encoding.UTF8.GetString(buffer, 0, Math.Min(n, buffer.Length));
+            string said = n <= 0 ? string.Empty : Encoding.UTF8.GetString(buffer, 0, Math.Min(n, buffer.Length));
+            return (said, said);
         }
 
         public bool Break(Esp32BreakOp op, int[]? where, out int at)

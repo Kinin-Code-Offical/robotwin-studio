@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         SketchLinkWait Wait(int timeoutMs);
 
         /// <summary>Why the process ended, in words.</summary>
-        string ExitReason();
+        Told ExitReason();
 
         bool WaitExit(int timeoutMs);
 
@@ -132,15 +132,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return SketchLinkWait.Answered;
         }
 
-        public string ExitReason()
+        public Told ExitReason()
         {
             int code = _process == null || !_process.HasExited ? 0 : _process.ExitCode;
             switch (code)
             {
-                case 128 + 11: case 128 + 7: return "bellek erişim hatası (sinyal " + (code - 128) + ")";
-                case 128 + 6: return "abort() çağrıldı (sinyal 6)";
-                case 128 + 9: return "sistem süreci kapattı (sinyal 9; bellek yetmemiş olabilir)";
-                default: return code > 128 ? "sinyal " + (code - 128) : "çıkış kodu " + code;
+                case 128 + 11: case 128 + 7: return ($"bellek erişim hatası (sinyal {code - 128})", $"memory access violation (signal {code - 128})");
+                case 128 + 6: return ("abort() çağrıldı (sinyal 6)", "abort() was called (signal 6)");
+                case 128 + 9: return ("sistem süreci kapattı (sinyal 9; bellek yetmemiş olabilir)", "the system ended the process (signal 9; it may have run out of memory)");
+                default: return code > 128 ? ($"sinyal {code - 128}", $"signal {code - 128}") : ($"çıkış kodu {code}", $"exit code {code}");
             }
         }
 
