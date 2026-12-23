@@ -40,7 +40,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private Edge[] _edges = Array.Empty<Edge>();   // by lasting number, as the last substep left them
         private double[] _nearHolds = Array.Empty<double>();
-        private double _groundHolds;
+        private double[] _groundHolds = new double[1];
         private bool _holds;
 
         /// <summary>
@@ -84,13 +84,14 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int at = Edges * _id[i], found = 0, e = PullWalls * i;
             for (int a = 0; a < Edges; a++) _edges[at + a] = default;
-            double reach = EdgeReach * Spacing, inv = 1 / (reach * reach);
+            double reach = EdgeReach * Spacing, inv = 1 / (reach * reach), mass = _members == null ? Mass : _members[_of[i]].Mass;
+            int its = _members == null ? 0 : _of[i];
             Span<double> mx = stackalloc double[4], my = stackalloc double[4], mz = stackalloc double[4], mt = stackalloc double[4];
             for (int a = 0; a < PullWalls && found < Edges; a++)
             {
                 int b = _pullBy[e + a], t = 7 * (e + a);
                 double d = b == -1 ? double.MaxValue : _pullPush[t + 6];
-                double holds = b == -1 ? 0 : b == -2 ? _groundHolds : _nearHolds[b];
+                double holds = b == -1 ? 0 : b == -2 ? _groundHolds[its] : _nearHolds[its * _near.Count + b];
                 if (!(d < Spacing) || holds <= 0) continue;
                 var n = new Vec3(_pullPush[t + 3], _pullPush[t + 4], _pullPush[t + 5]);
                 double all = 0, sx = 0, sy = 0, sz = 0;
@@ -130,7 +131,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (length <= 0 && lone <= 0) continue;
-                double each = 0.5 * sigma * holds * ContactHoldFactor * Spacing / Mass;
+                double each = 0.5 * sigma * holds * ContactHoldFactor * Spacing / mass;
                 double back = away > EdgeFrom ? -1 / middle.Length : 0;
                 _edges[at + found++] = new Edge
                 {

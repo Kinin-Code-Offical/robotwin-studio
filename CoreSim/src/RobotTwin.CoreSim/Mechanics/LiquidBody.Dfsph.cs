@@ -179,10 +179,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
             MaxCompression = maxComp;
             MeanInteriorDensity = interior > 0 ? sumRho / interior : rho0;
-            if (_gates.Count > 0) PassGates(n);
+            if (_gates.Count > 0) PassGates(this, n, -1);
             Array.Copy(_p, _x, 3 * n);
-            Couple(h, stepDt);
-            BookWalls(h);
+            Couple(this, -1, h, stepDt);
+            BookWalls(this, -1, h);
             _dropReason = "fallen";
             Cull(scene);
             _dropReason = "";

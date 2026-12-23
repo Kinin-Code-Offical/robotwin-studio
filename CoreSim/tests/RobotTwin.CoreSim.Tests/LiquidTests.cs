@@ -28,6 +28,21 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void ALiquidIsAsManyLayersDeepWhereverItLies()
+        {
+            // 12 mm at 4 mm are three layers; laid at 17 mm, (29 − 17) / 4 came to 2.9999999 and two of them carried the mass of three
+            int short1 = 0;
+            for (int um = 0; um < 40000; um += 50)
+            {
+                double z = um * 1e-6;
+                int n = LiquidBody.Lattice(new Vec3(0, 0, z), new Vec3(0.04, 0.04, z + 0.012), 0.004, _ => true).Count;
+                if (n != 300) short1++;
+            }
+
+            Assert.Equal(0, short1);
+        }
+
+        [Fact]
         public void WaterAtRestPressesOnTheWallWithItsHydrostaticForce()
         {
             // 6 cm of water in a 6 × 6 cm tank: on one side wall F = ρ g D² L / 2.

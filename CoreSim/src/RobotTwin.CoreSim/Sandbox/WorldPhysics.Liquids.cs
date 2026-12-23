@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox
@@ -14,14 +15,21 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Object = o;
                 Body = body;
+                Alone = new[] { this };
             }
 
             public WorldObject Object { get; }
             public LiquidBody Body { get; }
 
+            /// <summary>It by itself, as a step takes those that touch nobody.</summary>
+            internal LiquidItem[] Alone { get; }
+
             // [shared] its heat: one temperature for the whole liquid (it mixes), its heat capacity, the conductance of its free
             // surface to the air, the parts it wets with their conductance, and its temperature at the start of the thermal step
             internal double T = double.NaN, T0, Capacity, GAir;
+
+            // [sivi-karismaz] the liquids it lies against, with their conductance
+            internal readonly List<(LiquidItem With, double G)> Meets = new List<(LiquidItem, double)>();
 
             // [shared] boiling: the power going into vapour at the last sweep (W), what has boiled but is not yet a whole
             // particle (kg), and whether it is boiling now (reported once each time it starts)
@@ -148,18 +156,18 @@ namespace RobotTwin.CoreSim.Sandbox
         private void BuildLiquids(WorldDocument world, Func<WorldObject, WorldBodyGeometry> geometry)
         {
             if (Liquid.Particles <= 0) return;   // a scene built only to lay cables out
+            var spacings = LiquidSpacings(world, LiquidParticles);
+            var all = world.Objects.Where(o => IsLiquid(o) && LiquidVolume(o) > 0 && !(StartsEmpty(o) && Param(o, "liquid.flow", 0) > 0)).ToList();
             foreach (var o in world.Objects)
             {
                 if (!IsLiquid(o)) continue;
                 var kind = LiquidKind.Find(o.Parameters["liquid"]);
                 double volume = LiquidVolume(o);
-                if (volume <= 0) continue;
-                double spacing = o.Parameters.TryGetValue("liquid.spacing", out var sp) && double.TryParse(sp, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv) && sv > 0
-                    ? Math.Max(Math.Max(1e-4, Math.Pow(volume / MostParticles, 1.0 / 3)), Math.Min(0.1, sv))   // [sivi-ince-aralik] as asked
-                    : Math.Max(0.0012, Math.Min(0.03, Math.Pow(volume / Math.Max(100, LiquidParticles), 1.0 / 3)));
-                // A whole number of layers fills an upright volume to its top: the lattice holds the whole height, so the
-                // liquid has its full mass (a floored count lost up to half a layer at each end).
-                if (Math.Abs(o.Pose.Orientation.Rotate(Vec3.UnitZ).Z) > 0.999) spacing = o.SizeZ / Math.Max(1, Math.Round(o.SizeZ / spacing));
+                if (!(volume > 0)) continue;   // none, or not a number
+                double spacing = spacings[o.Id];
+                // [sivi-karismaz] where two are drawn over each other the smaller is there, and the larger has that much less
+                var over = all.Where(b => b != o && MayMeet(o, b) && (LiquidVolume(b) < volume || LiquidVolume(b) == volume && all.IndexOf(b) < all.IndexOf(o))).ToList();
+                int taken = 0, drawn = 0;
                 var liquid = new LiquidBody(o.Id, kind, spacing);
                 // The volume from the object's own size (its origin is the bottom centre, as for every primitive body),
                 // never from a drawn model: the liquid must start exactly where it was placed.
@@ -183,6 +191,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // Every lattice cell whose centre lies in the liquid's volume is a particle, so particles × spacing³ is the
                 // real volume (the cells against a wall included); only centres inside a solid are left out.
                 double clear = 0;
+                double up = Math.Abs(q.Rotate(Vec3.UnitZ).Z) > 0.999 ? o.SizeZ / Math.Max(1, Math.Round(o.SizeZ / spacing)) : spacing;   // [sivi-karismaz] whole layers at another's spacing too
                 var points = LiquidBody.Lattice(lo, hi, spacing, p =>
                 {
                     var l = q.InverseRotate(p - origin);
@@ -193,6 +202,14 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (rx * rx + ry * ry > 1) return false;
                     }
                     else if (Math.Abs(l.X) > half.X || Math.Abs(l.Y) > half.Y) return false;
+
+                    drawn++;
+                    foreach (var b in over)
+                        if (InLiquid(b, p))
+                        {
+                            taken++;
+                            return false;
+                        }
 
                     // Not inside a solid (the glass it was poured into, a stone lying in it).
                     if (Scene.GroundEnabled && p.Z < Scene.GroundHeight(p.X, p.Y)) return false;
@@ -207,7 +224,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     return true;
-                });
+                }, up);
                 if (!StartsEmpty(o) || !(Param(o, "liquid.flow", 0) > 0)) liquid.Add(points);   // [fir-sivi] a source may start with none
                 liquid.Iterations = Liquid.Iterations;
                 liquid.MaxStep = Liquid.MaxStep;
@@ -220,10 +237,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 // held to it (built at 20 °C's and warmed at the first thermal step, 99.5 °C water swelled 4 % at once and threw
                 // what was falling into it out of the glass)
                 liquid.DensityFactor = kind.DensityAt(Param(o, "temperature", world.Environment.AmbientC)) / kind.Density;
-                liquid.SetTotalMass(liquid.RestDensity * volume);
-                liquid.Settle(Scene);   // at rest, at the real density, before the world starts
+                liquid.SetTotalMass(liquid.RestDensity * volume * (drawn > 0 ? 1 - (double)taken / drawn : 1));
                 _liquids.Add(new LiquidItem(o, liquid));
             }
+
+            // at rest, at the real density, before the world starts: those that touch, together
+            foreach (var them in Touching(0))
+                if (them.Length == 1) them[0].Body.Settle(Scene);
+                else SolverOf(them).SettleMembers(Scene);
 
             if (_liquids.Count > 0) WireWetting();
             WireMedium();   // [d20-16]
@@ -256,6 +277,9 @@ namespace RobotTwin.CoreSim.Sandbox
             // it was already springing back, and leapt from the floor faster than off the dry glass.
             bool any = false;
             foreach (var l in _liquids) any |= l.Pending + dt >= l.Body.SuggestedStep - 1e-12;
+            var touching = Touching(dt);
+            foreach (var them in touching)
+                for (int i = 1; i < them.Length; i++) any |= Math.Abs(them[i].Pending - them[0].Pending) >= 1e-12;
             var saved = _stood;
             saved.Clear();
             if (any)
@@ -269,14 +293,15 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (angle > 1e-12) b.Orientation = (Quat.FromAxisAngle(w / w.Length, angle) * b.Orientation).Normalized();
                 }
 
-            foreach (var l in _liquids)
+            foreach (var them in touching)
             {
-                l.Pending += dt;
-                if (l.Pending >= l.Body.SuggestedStep - 1e-12)
-                {
-                    l.Body.Step(Scene, l.Pending);
-                    l.Pending = 0;
-                }
+                if (them.Length > 1) CatchUp(them);   // [sivi-karismaz]
+                foreach (var l in them) l.Pending += dt;
+                var solver = them.Length > 1 ? SolverOf(them) : them[0].Body;
+                if (them[0].Pending < solver.SuggestedStep - 1e-12) continue;
+                if (them.Length > 1) solver.StepMembers(Scene, them[0].Pending);
+                else solver.Step(Scene, them[0].Pending);
+                foreach (var l in them) l.Pending = 0;
             }
 
             foreach (var (b, x, q) in saved)

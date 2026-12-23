@@ -1205,7 +1205,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     return l;
             var o = new WorldObject { Id = "condensate-" + pure.Id, Name = "Yoğuşan " + pure.Name.ToLowerInvariant(), Shape = "box" };
             o.Parameters["liquid"] = pure.Id;
-            var body = new LiquidBody(o.Id, pure, 0.0025)
+            double spacing = _liquids.Where(l => l.Body.Kind.Vapour == pure.Vapour).Select(l => l.Body.Spacing).DefaultIfEmpty(0.0025).First();   // [sivi-karismaz] what it came off, if it did: it falls back into it
+            var body = new LiquidBody(o.Id, pure, spacing)
             {
                 Iterations = Liquid.Iterations,
                 MaxStep = Liquid.MaxStep,

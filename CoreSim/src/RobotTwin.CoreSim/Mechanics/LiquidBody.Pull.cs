@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private int[] _pullBy = Array.Empty<int>();            // the bodies whose walls pull it (−2 the ground, −1 none)
         private double[] _pullPush = Array.Empty<double>();    // by each: the move it gives over the substep (3), the wall's normal (3), its distance
         private double[] _nearWets = Array.Empty<double>();    // 1 + cos θ on each near body
-        private double _groundWets;
+        private double[] _groundWets = new double[1];
         private double[] _thin = Array.Empty<double>();        // how much harder each is held for lying in a layer one particle thick, over the pull's own (0: in the bulk, or under a flat surface)
         private double[] _film = Array.Empty<double>();        // how much harder the wall it lies on drags it for its layer being thinner than a particle (1: not)
 
@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Mechanics
         [ThreadStatic] private static float[]? t_pullX, t_pullY, t_pullZ, t_pullT;
 
         /// <summary>1 + cos θ on a body of that material.</summary>
-        private double Wets(string? material) => 1 + Math.Cos(ContactAngle(material, Kind) * Math.PI / 180);
+        private static double Wets(string? material, LiquidKind kind) => 1 + Math.Cos(ContactAngle(material, kind) * Math.PI / 180);
 
         /// <summary>Every particle's pull: the other particles' (not in a liquid whose own cohesion is asked for) and the walls'.</summary>
         private void Pull(int n, double h, double sigma, bool pairs)
@@ -104,8 +104,14 @@ namespace RobotTwin.CoreSim.Mechanics
             double kappa = sigma / (Spacing * _pullLack * Mass), h2 = 1 / (_pullH * _pullH);   // of an energy a particle, over its mass
             double pair = 2 * sigma * 945 / (32 * Math.PI * Math.Pow(_pullH, 5)) / (RestDensity * Spacing * _pullLack);
             int mask = GridSize(n) - 1;
-            _groundWets = Wets("concrete");
-            _groundHolds = ContactHold("concrete", Kind);
+            if (_groundWets.Length < Kinds) (_groundWets, _groundHolds) = (new double[Kinds], new double[Kinds]);
+            for (int m = 0; m < Kinds; m++)
+            {
+                var kind = _members == null ? Kind : _members[m].Kind;
+                _groundWets[m] = Wets("concrete", kind);
+                _groundHolds[m] = ContactHold("concrete", kind);
+            }
+
             _pullGround = _pullScene!.GroundEnabled;
             if (pairs) Rows(n, mask);
             float inH2 = (float)h2;
@@ -133,7 +139,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         full = filled * Fills(cx, cy, cz, count, Within(_p[k], ix), Within(_p[k + 1], iy), Within(_p[k + 2], iz), inH2);
                     }
 
-                    double slope = WallsPull(i, h, kappa, full, lack, ref ax, ref ay, ref az, out double drags);
+                    double slope = WallsPull(i, h, _members == null ? kappa : _kappas[_of[i]], full, lack, ref ax, ref ay, ref az, out double drags);
                     _pull[k] = ax;
                     _pull[k + 1] = ay;
                     _pull[k + 2] = az;
@@ -157,8 +163,9 @@ namespace RobotTwin.CoreSim.Mechanics
             For(n, (from, to) =>
             {
                 float[] cx = t_pullX ??= new float[2048], cy = t_pullY ??= new float[2048], cz = t_pullZ ??= new float[2048], ct = t_pullT ??= new float[2048];
-                int lastX = int.MinValue, lastY = 0, lastZ = 0, count = 0;
-                bool near = false;
+                float[] cq = t_pullQ ??= new float[2048];
+                int lastX = int.MinValue, lastY = 0, lastZ = 0, count = 0, weighed = -1;
+                bool near = false, apart = false;
                 for (int i = from; i < to; i++)
                 {
                     int k = 3 * i, ix = _cellAt[k], iy = _cellAt[k + 1], iz = _cellAt[k + 2];
@@ -167,6 +174,21 @@ namespace RobotTwin.CoreSim.Mechanics
                         (lastX, lastY, lastZ) = (ix, iy, iz);
                         count = Places(ix, iy, iz, mask, ref cx, ref cy, ref cz);
                         near = thin && Thins(ix, iy, iz, mask, cx.Length, ref ct);
+                        weighed = -1;
+                    }
+
+                    if (_members != null)   // [sivi-karismaz]
+                    {
+                        int its = _of[i];
+                        if (weighed != its) apart = Weighed(ix, iy, iz, mask, weighed = its, cx.Length, ref cq);
+                        if (holds) FindEdges(i, _sigmas[its], cx, cy, cz, count, Within(_p[k], ix), Within(_p[k + 1], iy), Within(_p[k + 2], iz));
+                        double by = _pairs[its], x, y, z;
+                        if (apart) Pulls(cx, cy, cz, near ? ct : null, cq, count, Within(_p[k], ix), Within(_p[k + 1], iy), Within(_p[k + 2], iz), (float)(1 + _thin[i]), inH2, out x, out y, out z);
+                        else Pulls(cx, cy, cz, near ? ct : null, count, Within(_p[k], ix), Within(_p[k + 1], iy), Within(_p[k + 2], iz), (float)(1 + _thin[i]), inH2, out x, out y, out z);
+                        _pull[k] -= by * x;
+                        _pull[k + 1] -= by * y;
+                        _pull[k + 2] -= by * z;
+                        continue;
                     }
 
                     if (holds) FindEdges(i, sigma, cx, cy, cz, count, Within(_p[k], ix), Within(_p[k + 1], iy), Within(_p[k + 2], iz));
@@ -461,11 +483,12 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int a = 0; a < PullWalls; a++) _pullBy[e + a] = -1;
             var p = new Vec3(_p[k], _p[k + 1], _p[k + 2]);
             Span<PullingWall> w = stackalloc PullingWall[2 * PullWalls];
+            int its = _members == null ? 0 : _of[i], w0 = its * _near.Count;
             if (_pullGround)
             {
                 var n = _pullScene!.GroundNormal(p.X, p.Y);
                 double d = (p.Z - _pullScene.GroundHeight(p.X, p.Y)) * n.Z;
-                if (d < _pullH) Take(w, ref m, -2, PullShare(d), _groundWets, d, n * -PullSlope(d), n);
+                if (d < _pullH) Take(w, ref m, -2, PullShare(d), _groundWets[its], d, n * -PullSlope(d), n);
             }
 
             for (int b = 0; b < _near.Count; b++)
@@ -491,7 +514,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     grows = n * -PullSlope(d);
                 }
 
-                Take(w, ref m, b, share, _nearWets[b], d, bq.Rotate(grows), bq.Rotate(n));
+                Take(w, ref m, b, share, _nearWets[w0 + b], d, bq.Rotate(grows), bq.Rotate(n));
             }
 
             if (m == 0)
@@ -613,29 +636,29 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool _pullGround;
 
         /// <summary>Newton's third law for the walls' pulls: what each drew its particle by draws its body the other way, at the particle.</summary>
-        private void CouplePulls(double scale, Vec3[] force, Vec3[] moment, bool[] touched)
+        private void CouplePulls(LiquidBody of, int only, double scale, Vec3[] force, Vec3[] moment, bool[] touched)
         {
             if (!_pulls) return;
             for (int e = 0; e < PullWalls * Count; e++)
             {
                 int b = _pullBy[e], t = 7 * e, k = 3 * (e / PullWalls);
-                if (b < 0) continue;
+                if (b < 0 || only >= 0 && _of[k / 3] != only) continue;
                 var f = new Vec3(_pullPush[t], _pullPush[t + 1], _pullPush[t + 2]) * -scale;
                 var at = new Vec3(_x[k], _x[k + 1], _x[k + 2]);
                 force[b] += f;
                 moment[b] += (at - _now[b].X).Cross(f);
                 touched[b] = true;
-                Press(b, at, new Vec3(_pullPush[t + 3], _pullPush[t + 4], _pullPush[t + 5]), _pullPush[t + 6], f, false);
+                Press(of, b, at, new Vec3(_pullPush[t + 3], _pullPush[t + 4], _pullPush[t + 5]), _pullPush[t + 6], f, false);
             }
         }
 
-        private void BookPulls(ref Vec3 moving, ref Vec3 fixedWalls, ref Vec3 ground)
+        private void BookPulls(int only, ref Vec3 moving, ref Vec3 fixedWalls, ref Vec3 ground)
         {
             if (!_pulls) return;
             for (int e = 0; e < PullWalls * Count; e++)
             {
                 int b = _pullBy[e], t = 7 * e;
-                if (b == -1) continue;
+                if (b == -1 || only >= 0 && _of[e / PullWalls] != only) continue;
                 var by = new Vec3(_pullPush[t], _pullPush[t + 1], _pullPush[t + 2]);
                 if (b == -2) ground += by;
                 else if (_near[b].IsStatic) fixedWalls += by;

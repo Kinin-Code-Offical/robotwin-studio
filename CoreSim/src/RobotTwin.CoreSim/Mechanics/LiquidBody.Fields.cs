@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool TwoSided;
         }
 
-        private readonly Dictionary<SceneBody, Field?> _fields = new Dictionary<SceneBody, Field?>();
+        private Dictionary<SceneBody, Field?> _fields = new Dictionary<SceneBody, Field?>();
 
         private Field? FieldOf(SceneBody b)
         {

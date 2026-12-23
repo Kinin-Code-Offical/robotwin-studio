@@ -367,7 +367,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The images' pushes on particle i, each as the pair's own in <see cref="Project"/>. What two particles give each other through the
         /// mirror along their own line stays between them; the rest is the wall's, booked on it.
         /// </summary>
-        private void PushImages(int i, double li, ref double ux, ref double uy, ref double uz)
+        private void PushImages(int i, double li, double light, ref double ux, ref double uy, ref double uz)
         {
             int s0 = i * Slots, p6 = 6 * i, k = 3 * i;
             double[] even = _even, imp = _imp;
@@ -377,7 +377,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var pushes = _pushes[_seenIn[i]];
             for (; a < all; a++)
             {
-                double f = pushes[a].F, own = pushes[a].Own;
+                double f = pushes[a].F * light, own = pushes[a].Own;
                 if (f == 0) continue;
                 ref var e = ref list[a];
                 int j = e.Of, q6 = 6 * j;

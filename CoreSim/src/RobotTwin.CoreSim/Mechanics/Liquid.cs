@@ -198,6 +198,12 @@ namespace RobotTwin.CoreSim.Mechanics
         public static readonly LiquidKind Glycerol = new LiquidKind("glycerol", "Gliserin", 1261, 1.41, 0.0634, 0xF2F2E6, 0.05, 2430, 7350, 5.0e-4, 290, 0.97e6);
         public static readonly LiquidKind Honey = new LiquidKind("honey", "Bal", 1420, 10, 0.050, 0xC98A1A, 0.6, 2300, 10800, 5.0e-4);
 
+        /// <summary>
+        /// [sivi-karismaz] The tension of the face between two liquids (N/m): none between those that mix, all but the oil here. Sunflower oil on water: 25.7 mN/m
+        /// purified (doi 10.3390/pr8091082), 26.6 ± 0.5 at 25 °C by a hanging drop (doi 10.3390/pr9112002).
+        /// </summary>
+        public static double TensionBetween(LiquidKind a, LiquidKind b) => a == b || (a == Oil) == (b == Oil) ? 0 : 0.026;
+
         public static IReadOnlyList<LiquidKind> All { get; } = new[] { Water, SeaWater, Ethanol, Milk, Oil, Glycerol, Honey };
 
         public static LiquidKind Find(string? id)

@@ -87,14 +87,16 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
-        public void TwoLiquidsThatCanMeetAreNotSupported()
+        public void TwoLiquidsThatWouldMixAreNotSupported()
         {
             string Glass(double x, string liquid) =>
                 "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.04,0.04,0.02],\"position\":[" + x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",0,0],\"name\":\"" + liquid + "\",\"params\":{\"liquid\":\"" + liquid + "\"}}";
-            using var s = World(Glass(0, "water") + "," + Glass(0.05, "oil"), "{\"seconds\":0.05,\"accuracy\":\"fast\"}");
+            using var s = World(Glass(0, "water") + "," + Glass(0.05, "ethanol"), "{\"seconds\":0.05,\"accuracy\":\"fast\"}");
             var o = Trust(s, "liquids");
             Assert.Equal("unsupported", (string)o["class"]!);
-            Assert.Contains("water and oil", (string)o["why"]!);
+            Assert.Contains("water and ethanol", (string)o["why"]!);
+            using var apart = World(Glass(0, "water") + "," + Glass(0.05, "oil"), "{\"seconds\":0.05,\"accuracy\":\"fast\"}");
+            Assert.NotEqual("unsupported", (string)Trust(apart, "liquids")["class"]!);   // [sivi-karismaz] these push each other and stay apart
         }
 
         [Fact]

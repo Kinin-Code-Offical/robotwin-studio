@@ -137,6 +137,17 @@ WPF'te gölgelendirici olmadığı için optik köşe başına hesaplanır:
 
 Cam ve akrilik parçalar sıvıdan sonra çizilir; bu sayede su bardağın içinden görünür.
 
+## Birden çok sıvı
+
+Değen sıvılar tek çözücüde birlikte adımlanır. Her biri kendi kütlesini, sıcaklığını, ölçümlerini ve defterlerini tutar; adımda parçacıkları bir arada durur.
+
+- **Basınç:** bütün parçacıkların hacmi aynıdır, bu yüzden kısıt kütleyi değil hacmi sayar (Solenthaler ve Pajarola 2008). Bir çiftin itişleri eşit ve terstir; her parçacık kendi sıvısının $`1/\rho`$'suyla yürür. Suyun üstündeki yağın altında taban $`\rho_1 g h_1 + \rho_2 g h_2`$'yi %0,1 içinde taşır.
+- **Aralarındaki gerilim:** iki ayrı sıvının çifti $`\sigma_1 + \sigma_2 - \sigma_{12}`$ ile çekişir; bu, onları ayırmanın işidir. $`\sigma_{12}`$ ayçiçek yağı ile ötekiler arasında 26 mN/m ([su üstünde ölçülmüş](https://doi.org/10.3390/pr9112002)), karışanlar arasında 0'dır.
+- **Akmazlık:** iki ayrı sıvının çifti, ikisinin harmonik ortalamasıyla sürüklenir.
+- **Isı:** sıvının ıslattığı parçaya geçer gibi, art arda birer filmden geçer. Yalnız açık havanın altında kalan buharlaşır.
+- **Parçacık boyu:** birlikte çözülen sıvıların aralığı tektir. 5 cm'den yakın çizilenlere dünya kurulurken ortak aralık verilir. Daha uzakta olup kendi aralıkları 1,6 kattan yakın olanlara da verilir; biri ötekine boşaltılan iki bardak gibi. Üst üste çizilen ikisinden küçüğü oradadır, büyüğü o kadar eksiktir.
+- **Verdiği:** iki yarım çizilen su, tek seferde çizilmiş gibi durur; musluk, içine aktığı suyu yükseltir; kendi kadar suyun altından bırakılan 15 mm yağ 3 saniyede üste çıkar. Birbirine ulaşmayan sıvılar, son bitine kadar tek başlarına gidecekleri gibi gider.
+
 ## Açık su (havuz, göl, deniz)
 
 `water` bir sıvıya (su, deniz suyu …) ayarlanmış bir gövde parçacık değil açık sudur: kutusunun üstünde, yüzeyi kutunun tepesinde, parçacıkla doldurulamayacak kadar büyük bir havuz. Yüzeyi doğrusal (Airy) dalgalar taşır: `water.wave` yüksekliğinde, `water.wavelength` boyunda, +x'ten `water.wavedir` derece yönde, derinliğine göre $`\omega^2 = g k \tanh(k d)`$ ile; bir de akıntı (`water.current.x`, `water.current.y`). İçindeki her parça yerel yüzeyin (eğimine yatırılmış) altında tam kırpılan hacminden Arşimet kaldırması, hareket eden suya (akıntı ve dalga yörüngesi) karşı sürükleme, dönmesine yüz yüz sönüm ve taşıdığı suyu eklenen kütle olarak ($`0.5\,\rho V`$) alır; bu sonuncusu bağlı olduğu bütün eklemli düzene göre. Oyuk bir tekne su kenarından taşana kadar su hattının altındaki bütün dış kutusu kadar su taşırır; taşınca dolar ve batar. Kuru bir teknenin içindeki şey kendi kaldırmasını almaz. Yüzeyinin altındaki pervane, parçacıklı tanktaki gibi suyun yoğunluğuyla çalışır. Aynı tekne gölde parçacıklı tanktaki kadar derin yüzer, kutu duba hidrostatik periyodunda yalpalar, küçük bir şamandıra dalgaları izler.
@@ -237,6 +248,8 @@ Pervane diskin bulunduğu ortamda çalışır (`WorldPhysics.MediumAt`): diskin 
 - **Parçacıktan ince film yok:** bir parçacıktan ince bir tabaka (kuru tabana yayılan ilk su gibi) parçalara bölünür. Canlı görüntüde parçacık 3–4 mm'dir, Hassas render'da 1,7 mm, Referans'ta 1,2 mm. Kendiliğinden 1,2 mm'den ince seçilmez; sıvının parçacık aralığı verilirse 0,1 mm'ye kadar, en çok bir milyon parçacıkla, istenen kadardır. Döken bir bardağın dış yüzünden süzülen ince film de bu yüzden görünmez. Sıvının içinde birbirine yaklaşan iki yüzeyin arasındaki film ise dışarıda kalmaz: yukarıdaki sıkışma filmi onu taşır.
 - **En küçük damlalar:** canlı görüntünün parçacıkları 3–4 mm'dir: suyu çalkalanır, damlar, duvara tırmanır; ama birkaç milimetrelik bir damla orada tek parçacıktır. Yayılan bir birikintinin kenarı iki açısının söylediğinin yaklaşık 0,6'sı, kuruyanınki 0,8'i kadar tutar. Çelik, alüminyum, ABS, ahşap, beton ve FR4 için ölçülmüş açı çifti yok; onlarınki ötekilerden geçen doğrudan gelir.
 - **Durgun su hafifçe soluk alır:** kımıldamayan bir bardakta durgun su, başlangıçtan 0,2 s sonra yaklaşık 11 mm/s, bir saniye sonra 7 mm/s rms hızını korur (yüzeyi 20 ve 16, içi 10 ve 6): 3–4 mm parçacıklarda konuma dayalı çözücünün kalıntısı, adımda parçacığın yüzde birinden az. Çalkantı değildir: bir şey taşımaz, yüzen bir gövde yerinde kalır.
+- **Sıvılar birbirinde çözünmez:** su ve etil alkol birbirini iter, ısı alıp verir, ama her biri kendi parçacıklarında kalır. Karışan iki sıvının arasındaki yüz iki üç aralık kalınlığındadır ve üstündeki dalga 3 mm parçacıkta %7 yavaş gider. Her sıvının tek sıcaklığı vardır. İki sıvının arasındaki yüzün duvara değdiği çizgi tutunmaz.
+- **İki boy parçacık birbirini itmez:** ayrı aralıklarla karşılaşan sıvılar birbirinin içinden geçer, koşu bunu bir kez söyler (`model_limit`). İkisine aynı `liquid.spacing` verilirse itişirler.
 - **Hava kabarcığı yok:** sıvının içinde hava kabarcığı oluşmaz.
 - **Açık su dalga yapmaz:** içindeki gövde dalga yaymaz; dalıp çıkması ve yalpası bu yolla enerji kaybetmez (yüksekten bırakılan tekne inip kalkmayı sürdürür, düşürülen tekne su alabilir) ve yalpaya eklenen eylemsizlik yoktur. Dalgaları doğrusal ve tek dizidir, kırılmaz. Parçacıklar ve açık su karşılaşmaz: göle dökülen parçacıklı sıvı parçacık kalır.
 - **Dar kap:** altı ile on iki parçacık genişliğindeki iki kollu bir preste 4 mm'lik parçacıklarla su, dengesinin yarım milimetre yakınında durur; parçacık küçüldükçe bu pay da küçülür.

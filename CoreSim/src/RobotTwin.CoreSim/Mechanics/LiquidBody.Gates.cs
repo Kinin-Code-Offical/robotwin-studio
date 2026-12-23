@@ -39,14 +39,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [sivi-kesit-sayimi] Each substep from where every particle stood to where it stands: the next one begins there, so none goes through twice or
         /// unseen. Reckoned back from its last speed, which the substep's end had changed, a whole layer of a tap's stream was counted twice.
         /// </summary>
-        private void PassGates(int n)
+        private void PassGates(LiquidBody of, int n, int only)
         {
-            foreach (var gate in _gates)
+            foreach (var gate in of._gates)
             {
                 Vec3 c = gate.Centre, d = gate.Normal;
                 int net = 0;
                 for (int i = 0; i < n; i++)
                 {
+                    if (only >= 0 && _of[i] != only) continue;
                     int k = 3 * i;
                     double before = (_x[k] - c.X) * d.X + (_x[k + 1] - c.Y) * d.Y + (_x[k + 2] - c.Z) * d.Z;
                     double after = (_p[k] - c.X) * d.X + (_p[k + 1] - c.Y) * d.Y + (_p[k + 2] - c.Z) * d.Z;
@@ -56,7 +57,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (at.LengthSquared <= gate.Radius * gate.Radius) net += after < 0 ? -1 : 1;
                 }
 
-                gate.Crossed += net * Mass;
+                gate.Crossed += net * of.Mass;
             }
         }
     }

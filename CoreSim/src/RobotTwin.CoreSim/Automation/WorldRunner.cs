@@ -821,11 +821,11 @@ namespace RobotTwin.CoreSim.Automation
                 if (Physics.PiecesShown(o.Id) is { } pieces) list.Add(InPieces(o, pieces));
             }
 
-            foreach (var l in Physics.Liquids)
+            foreach (var (first, xyz, velocities) in LiquidSurface.Joined(Physics.Liquids.Select(l => (l.Body.Kind.Id, l.Body.Spacing, l.Body.Snapshot(), (float[]?)l.Body.VelocitySnapshot())).ToList()))
             {
-                var xyz = l.Body.Snapshot();
+                var l = Physics.Liquids[first];   // [sivi-karismaz] with those of its kind it lies against
                 if (xyz.Length < 3) continue;
-                var surface = LiquidSurface.Build(xyz, l.Body.Spacing, 0.5, 2_000_000, l.Body.VelocitySnapshot());
+                var surface = LiquidSurface.Build(xyz, l.Body.Spacing, 0.5, 2_000_000, velocities);
                 list.Add(new VisualSurface(l.Object.Id, l.Object.Name, l.Object.Kind.ToString().ToLowerInvariant(),
                     VisualMeshes.LiquidColour(l.Body.Kind), VisualMeshes.LiquidAlpha(l.Body.Kind), VisualMeshes.Liquid(surface, 0.55 * l.Body.Spacing)));
             }
@@ -896,13 +896,15 @@ namespace RobotTwin.CoreSim.Automation
                     vertexColours: bent.VertexColours));
             }
 
-            foreach (var l in replay.Liquids)
+            var replayed = replay.Liquids.ToList();
+            foreach (var (first, positions, _) in LiquidSurface.Joined(replayed.Select(l => (l.Kind, l.Spacing, l.Positions, (float[]?)null)).ToList()))
             {
-                if (l.Positions.Length < 3) continue;
+                var l = replayed[first];
+                if (positions.Length < 3) continue;
                 var kind = LiquidKind.Find(l.Kind);
                 var o = World.Find(l.ObjectId);
                 list.Add(new VisualSurface(l.ObjectId, l.Name, (o?.Kind ?? WorldObjectKind.Body).ToString().ToLowerInvariant(), VisualMeshes.LiquidColour(kind), VisualMeshes.LiquidAlpha(kind),
-                    VisualMeshes.Liquid(LiquidSurface.Build(l.Positions, l.Spacing, 0.5, 2_000_000), 0.55 * l.Spacing)));
+                    VisualMeshes.Liquid(LiquidSurface.Build(positions, l.Spacing, 0.5, 2_000_000), 0.55 * l.Spacing)));
             }
 
             foreach (var w in Physics!.Waters)

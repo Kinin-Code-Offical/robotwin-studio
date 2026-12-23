@@ -233,6 +233,7 @@ Bir model belli bir aralıkta sınanmıştır; dışına çıkan koşu bunu kend
 | İki ucundan tutulan esnek plakalar | sehim kalınlığının altında (üç kenarı serbest plaka uzamadan silindir gibi eğilir, ne kadar olursa olsun) |
 | Sıvılar | %3'ün altında sıkışma (zayıf sıkıştırılabilir parçacıklar) |
 | Bir açıklıktan geçen sıvılar (pompanın hortumu, kaynağın ağzı) | kesitte en az 4 parçacık |
+| İç içe iki sıvı | parçacıkları aynı boyda (ayrı boydaysa birbirini itmezler) |
 | Akım taşıyan kablolar | kendi alanı onu ağırlığının binde biri kadar itebilecek biçimde kendi üstüne sarılmamış (kendi alanı hesaba katılmaz) |
 | Kanat kesitleri | veter Reynolds sayısı 20 000'in üstünde (2 m/s'den hızlı uçarken) |
 | MOSFET'ler | drain-source gerilimi ve drain akımı anma değerlerinin içinde (modelin uydurulduğu güvenli çalışma alanı) |
@@ -544,6 +545,10 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.drop-slides-ptfe-->Aynı damla PTFE'de | 11,3° | 10,0° | −1,3° | −11 % | sin: 0,8–1,35 |
 | <!--v:liq.edge-fed-->PLA'da beslenen su birikintisi: yayılan kenarının bir metresinin tuttuğu (σ·(cos θg − cos θi)/2) | 18,6 mN/m | 11,3 mN/m | −7,3 mN/m | −39 % | 0,45–1,15 katı |
 | <!--v:liq.edge-dries-->Aynı birikinti kururken: çekilen kenarının tuttuğu | 18,6 mN/m | 15,1 mN/m | −3,5 mN/m | −19 % | 0,65–1,15 katı |
+| <!--v:liq.two-pressure-->20 mm suyun üstünde 15 mm yağ, 2,5 mm parçacık: tabanlarındaki basınç (ρ₁·g·h₁ + ρ₂·g·h₂) | 331,1 Pa | 331,0 Pa | −0,1 Pa | 0 % | ±1 % |
+| <!--v:liq.two-sway-->Kapalı tankta suyun üstünde etil alkol, 3,3 mm parçacık: aralarındaki yüzün salınma hızı (ω² = g·k·(ρ₁ − ρ₂)/(ρ₁·coth kh₁ + ρ₂·coth kh₂), duvar tabakalarının aldığı çıkarılmış) | 6,94 rad/s | 6,47 rad/s | −0,47 rad/s | −6,8 % | −9 / +3 % |
+| <!--v:liq.two-tap-->Musluk, içinde 57 mL su duran bardağa 12 mL verir: ikisinin birlikte derinliği (hacimlerinden) | 24,2 mm | 24,4 mm | +0,2 mm | +0,5 % | −4 / +5 % |
+| <!--v:liq.two-heat-->12 mm 20 °C suyun üstünde 12 mm 70 °C yağ, 1 s: suyun aldığı ısı (art arda birer film, 174 W/m²K, tankın 16 cm²'si) | 13,4 J | 13,0 J | −0,4 J | −3 % | 0,8–1,5 katı |
 | <!--v:liq.spin-->72 × 72 mm kapta 36 mm su (3 mm parçacık), kap 12 rad/s ile döner: suyun dönüş hızı / kabınki; yüzeyinin eğriliği / Ω²/2g | 1; 1 | 0,977; 0,95 | — | −2,3 %; −5 % | 0,96 … 1,02; ±%10 |
 | <!--v:liq.column-->50 mm derin durgun su (2 mm parçacık): iç yoğunluğu / kendi yoğunluğu; düzeyi / tuttuğu suyunki | 1; 1 | 1,000; 0,999 | — | 0 %; −0,1 % | ±0,2 %; ±1 % |
 | <!--v:liq.rock-->Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır (8 mm parçacık): parçacık / iç yoğunluk / durunca yüzey (24,0 mm) | korunur | 300 / 300; en çok %0,01; 23,7 mm | — | −1,3 % | 0 / ±1 % / ±3 % |

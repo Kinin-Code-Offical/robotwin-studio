@@ -37,6 +37,74 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public static class LiquidSurface
     {
+        /// <summary>
+        /// [sivi-karismaz] Liquids of one kind and spacing lying against each other as one: drawn each by itself, the water a tap adds to a glass showed a skin between the
+        /// two. First: which of the given ones a body begins with.
+        /// </summary>
+        public static List<(int First, float[] Xyz, float[]? Velocities)> Joined(IReadOnlyList<(string Kind, double Spacing, float[] Xyz, float[]? Velocities)> liquids)
+        {
+            int n = liquids.Count;
+            var boxes = new (float[] Lo, float[] Hi)[n];
+            var group = new int[n];
+            for (int i = 0; i < n; i++)
+            {
+                group[i] = i;
+                float pad = (float)liquids[i].Spacing;
+                var lo = new[] { float.MaxValue, float.MaxValue, float.MaxValue };
+                var hi = new[] { float.MinValue, float.MinValue, float.MinValue };
+                var xyz = liquids[i].Xyz;
+                for (int a = 0; a + 2 < xyz.Length; a += 3)
+                    for (int c = 0; c < 3; c++) (lo[c], hi[c]) = (Math.Min(lo[c], xyz[a + c] - pad), Math.Max(hi[c], xyz[a + c] + pad));
+                boxes[i] = (lo, hi);
+            }
+
+            for (int i = 0; i < n; i++)
+                for (int k = i + 1; k < n; k++)
+                {
+                    var (a, b) = (liquids[i], liquids[k]);
+                    if (group[i] == group[k] || a.Kind != b.Kind || Math.Abs(a.Spacing - b.Spacing) > 1e-6 * a.Spacing || (a.Velocities == null) != (b.Velocities == null)) continue;
+                    bool apart = false;
+                    for (int c = 0; c < 3; c++) apart |= boxes[i].Lo[c] > boxes[k].Hi[c] || boxes[k].Lo[c] > boxes[i].Hi[c];
+                    if (apart) continue;
+                    int from = Math.Max(group[i], group[k]), to = Math.Min(group[i], group[k]);   // a group goes by its first
+                    for (int m = 0; m < n; m++)
+                        if (group[m] == from) group[m] = to;
+                }
+
+            var joined = new List<(int, float[], float[]?)>();
+            for (int i = 0; i < n; i++)
+            {
+                if (group[i] != i) continue;
+                var xyz = new List<float[]>();
+                var velocities = new List<float[]>();
+                for (int k = i; k < n; k++)
+                {
+                    if (group[k] != i) continue;
+                    xyz.Add(liquids[k].Xyz);
+                    if (liquids[k].Velocities is { } v) velocities.Add(v);
+                }
+
+                joined.Add(xyz.Count == 1 ? (i, liquids[i].Xyz, liquids[i].Velocities) : (i, Chained(xyz), velocities.Count > 0 ? Chained(velocities) : null));
+            }
+
+            return joined;
+        }
+
+        private static float[] Chained(List<float[]> parts)
+        {
+            int all = 0;
+            foreach (var p in parts) all += p.Length;
+            var one = new float[all];
+            int at = 0;
+            foreach (var p in parts)
+            {
+                Array.Copy(p, 0, one, at, p.Length);
+                at += p.Length;
+            }
+
+            return one;
+        }
+
         /// <param name="xyz">Particle positions.</param>
         /// <param name="spacing">Particle spacing at rest (m).</param>
         /// <param name="cell">Grid cell as a fraction of the spacing (0.5 live, 0.33 for a render).</param>

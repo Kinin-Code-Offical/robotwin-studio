@@ -219,7 +219,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     for (int a = 8 * i; a < 8 * i + 8; a++) _nodeR[_nodeOf[a]] -= _shares[a] * _sumLam[i];
             for (int a = 0; a < nodes; a++)
                 if (_nodeW[a] > 16) most = Math.Max(most, _nodeR[a] / _nodeW[a]);
-            return most / (_substep * _substep);
+            return most * Lightest() / (_substep * _substep);
         }
 
         /// <summary>
@@ -326,6 +326,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (cells == 0) continue;
+                if (_members != null) Lighten(G, (float)Math.Sqrt(_lights[_of[i]]));   // [sivi-karismaz]
                 g.Clear();
                 int used = 0;
                 for (int c = 0; c < 8; c++)

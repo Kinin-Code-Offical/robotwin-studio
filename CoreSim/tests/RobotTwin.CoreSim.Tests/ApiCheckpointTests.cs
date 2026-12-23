@@ -71,6 +71,32 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal((string)a["hash"]!, (string)b["hash"]!);
         }
 
+        /// <summary>[sivi-karismaz] Oil falling into water, solved as one: their solver's own state comes back with them.</summary>
+        [Fact]
+        public void LiquidsSolvedAsOneGoOnToTheBit()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+            static string Box(string size, string at, string more) =>
+                "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[" + size + "],\"position\":[" + at + "],\"material\":\"CAM\"," + more + "}";
+            Ok(s, "world.edit", "{\"ops\":[" + string.Join(",",
+                Box("0.048,0.048,0.004", "0,0,0", "\"fixed\":true"),
+                Box("0.004,0.048,0.05", "-0.022,0,0.004", "\"fixed\":true"), Box("0.004,0.048,0.05", "0.022,0,0.004", "\"fixed\":true"),
+                Box("0.04,0.004,0.05", "0,-0.022,0.004", "\"fixed\":true"), Box("0.04,0.004,0.05", "0,0.022,0.004", "\"fixed\":true"),
+                Box("0.04,0.04,0.012", "0,0,0.004", "\"params\":{\"liquid\":\"water\",\"liquid.spacing\":\"0.004\"}"),
+                Box("0.02,0.02,0.012", "0,0,0.024", "\"params\":{\"liquid\":\"oil\",\"liquid.spacing\":\"0.004\"}")) + "]}");
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":6}");
+            var at = Ok(s, "sim.checkpoint", "{\"name\":\"at\"}");
+            Assert.False((bool)at["replayed"]!);
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":6}");
+            Ok(s, "sim.checkpoint", "{\"name\":\"a\"}");
+            Ok(s, "sim.checkpoint_restore", "{\"id\":\"at\"}");
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":6}");
+            Ok(s, "sim.checkpoint", "{\"name\":\"b\"}");
+            var diff = Ok(s, "sim.checkpoint_diff", "{\"a\":\"a\",\"b\":\"b\"}");
+            Assert.True((bool)diff["equal"]!, diff["parts"]!.ToJsonString());
+        }
+
         /// <summary>A .rwstate file read in another session: the same state (its digest) and the same run on from it.</summary>
         [Theory]
         [MemberData(nameof(Worlds))]

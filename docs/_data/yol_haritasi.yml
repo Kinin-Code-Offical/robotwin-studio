@@ -7059,7 +7059,7 @@ asamalar:
     not: '0.14''e taşınması önerildi: duvar ve basınç yinelemelerinin maliyeti f-render-hiz-2''nin sıvı kısmıyla birlikte ele alınmalı. 0.13''ten taşındı (6 Aralık): başlanmadı; f-render-hiz-2''nin sıvı kısmıyla birlikte. 0.14''ten taşındı (7 Aralık): dökme maliyeti ölçüldü (~2 ms / 1 ms adım). Bağlamlar birleşti: f-render-hiz-2''nin sıvı adımı, per-simd''in SPH çekirdekleri ve per-gpu''nun sıvı ve buharı da bu maddede (DFSPH''den sonra).'
   - id: d4-12
     baslik: Çok fazlı akış ve farklı sıvıların karışması
-    ayrinti: 'Her sıvı yalnız katılara karşı adımlanıyor, iki sıvı birbirini görmüyor; hava kabarcığı yok. Yeni alan, büyük genişleme: sonra.'
+    ayrinti: 'Değen sıvılar tek çözücüde itişiyor (sivi-karismaz); birbirinde çözünmüyorlar (sivi-karisim) ve hava kabarcığı yok (sivi-kabarcik).'
     alan: Sıvı ve ısı
     oncelik: P3
     kim: Fizik oturumu
@@ -7073,8 +7073,18 @@ asamalar:
     alan: Sıvı ve ısı
     oncelik: P3
     kim: Fizik oturumu
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'CoreSim/src/RobotTwin.CoreSim/Mechanics/LiquidBody.Together.cs, CoreSim/src/RobotTwin.CoreSim/Sandbox/WorldPhysics.Together.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/LiquidsTogetherTests.cs'
+    not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık). 23 Aralık: değen sıvılar tek çözücüde. Aynı cinsten iki sıvı da birbirini görüyor: musluğun suyu bardağınkini yükseltiyor (24,4 mm, hacminden 24,2). Suyun altından bırakılan yağ 3 saniyede üstte; iki tabakanın tabanındaki basınç %0,1 içinde; aralarından geçen ısı 13,0 J, elle 13,4. Aralarındaki dalga 3,3 mm parçacıkla %7 yavaş. Parçacık boyu ayrı iki sıvı karşılaşırsa itişmiyor ve koşu bunu söylüyor (sivi-iki-boy).'
+  - id: sivi-iki-boy
+    baslik: 'Parçacık boyu ayrı iki sıvı karşılaşınca itişsin'
+    ayrinti: 'Boyları 1,6 kattan çok ayrı iki sıvı (bir havuz ile bir bardak) sonradan karşılaşınca bugün birbirinin içinden geçiyor, koşu model_limit ile uyarıyor. İncesinin değen kısmı ötekinin aralığına toplanır, kütlesi ve momentumu korunur. Bitti: bardaktan havuza dökülen su havuzun düzeyini hacmi kadar yükseltiyor.'
+    alan: Sıvı ve ısı
+    oncelik: P3
+    kim: Fizik oturumu
     durum: yapilacak
-    not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
+    not: '23 Aralık: sivi-karismaz''dan çıktı.'
   - id: sivi-kabarcik
     baslik: 'Hava kabarcıkları ve gaz cepleri'
     ayrinti: 'Sıvının içinde kaldırma kuvvetiyle yükselen kabarcıklar, pompanın emdiği hava, çalkalanan şişede köpürme; kabarcığın sıvıyla ısı alışverişi. Bitti: bir kabarcığın yükselme hızı ölçümle (ve Stokes/Clift bağıntılarıyla) karşılaştırılmış.'

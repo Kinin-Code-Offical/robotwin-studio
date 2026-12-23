@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// flexible plate held at both ends sagging further than its thickness (a Kirchhoff plate: its middle surface does not
     /// stretch; one free on three sides bends as a cylinder, which needs no stretching, however far), a liquid let
     /// through an opening fewer than four particles across (a pump's hose, a source's face: the flow there is the particles',
-    /// not the liquid's), a cable carrying a current folded on itself (its own field is not taken).
+    /// not the liquid's), two liquids in each other that are not solved together (their particles of two sizes), a cable carrying a current folded on itself (its own field is not taken).
     /// Each goes past once with a <see cref="EventCodes.ModelLimit"/> event and comes back once with
     /// <see cref="EventCodes.ModelLimitBack"/>; a little inside the range is needed to come back, so one at the edge
     /// does not chatter.
@@ -126,6 +126,20 @@ namespace RobotTwin.CoreSim.Sandbox
                     $"{l.Object.Name} %{(comp * 100).ToString("0.0", tr)} sıkışıyor: sıvı %3'e kadar sıkıştırılamaz alınıyor; basınçlar ve debiler burada güvenilmez",
                     $"{l.Object.Name} compressed {(comp * 100).ToString("0.0", inv)} %: the liquid is held incompressible to 3 %; its pressures and flows are not to be trusted there",
                     $"{l.Object.Name} yeniden %3'ün altında sıkışıyor", $"{l.Object.Name} back under 3 % compression");
+            }
+
+            // [sivi-karismaz] two liquids not solved together, their particles of two sizes: neither pushes the other
+            foreach (var (a, b) in _blind)
+            {
+                bool met = InEachOther(a.Body, b.Body);
+                if (Within(met ? 1 : 0, 0.5)) continue;
+                string first = a.Object.Name, second = b.Object.Name;
+                double sa = a.Body.Spacing * 1000, sb = b.Body.Spacing * 1000;
+                bool sizes = Math.Abs(sa - sb) > 1e-6;
+                Range("spacing:" + a.Object.Id + ":" + b.Object.Id, met ? 1 : 0, 0.5, true,
+                    $"{first} ve {second} iç içe ama birbirini itmiyor: " + (sizes ? $"parçacık boyları ayrı ({sa.ToString("0.0", tr)} ve {sb.ToString("0.0", tr)} mm); ikisine aynı liquid.spacing verilirse iterler" : "seçilen çözücü her sıvıyı ayrı çözer"),
+                    $"{first} and {second} are in each other but do not push each other: " + (sizes ? $"their particles are of two sizes ({sa.ToString("0.0", inv)} and {sb.ToString("0.0", inv)} mm); given the same liquid.spacing they do" : "the solver chosen takes each by itself"),
+                    $"{first} ve {second} yeniden ayrı", $"{first} and {second} apart again");
             }
 
             // wings: the section data's Reynolds range (laminar separation below it is not in them)

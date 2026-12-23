@@ -233,6 +233,7 @@ Each model was checked over a range, and a run that leaves it says so itself. Wh
 | Flexible plates held at both ends | sag under their thickness (a plate free on three sides bends as a cylinder, without stretching, however far) |
 | Liquids | compressed under 3 % (weakly compressible particles) |
 | Liquids through an opening (a pump's hose, a source's face) | at least 4 particles across |
+| Two liquids in each other | their particles of one size (of two sizes they do not push each other) |
 | Cables carrying a current | not folded on themselves so that their own field could push them by a thousandth of their weight (their own field is not taken) |
 | Wing sections | chord Reynolds number over 20 000 (while flying faster than 2 m/s) |
 | MOSFETs | drain-source voltage and drain current within their ratings (the safe operating area the model was fitted in) |
@@ -544,6 +545,10 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.drop-slides-ptfe-->The same drop on PTFE | 11.3° | 10.0° | −1.3° | −11 % | sin: 0.8–1.35 |
 | <!--v:liq.edge-fed-->A puddle of water fed on PLA: what a metre of its spreading edge holds with (σ·(cos θr − cos θa)/2) | 18.6 mN/m | 11.3 mN/m | −7.3 mN/m | −39 % | 0.45–1.15 times |
 | <!--v:liq.edge-dries-->The same puddle drying: what its receding edge holds with | 18.6 mN/m | 15.1 mN/m | −3.5 mN/m | −19 % | 0.65–1.15 times |
+| <!--v:liq.two-pressure-->15 mm of oil on 20 mm of water in 2.5 mm particles: the pressure on their floor (ρ₁·g·h₁ + ρ₂·g·h₂) | 331.1 Pa | 331.0 Pa | −0.1 Pa | 0 % | ±1 % |
+| <!--v:liq.two-sway-->Ethanol on water in a closed tank, 3.3 mm particles: how fast the face between them sways (ω² = g·k·(ρ₁ − ρ₂)/(ρ₁·coth kh₁ + ρ₂·coth kh₂), less what the layers at the walls take) | 6.94 rad/s | 6.47 rad/s | −0.47 rad/s | −6.8 % | −9 / +3 % |
+| <!--v:liq.two-tap-->A tap gives 12 mL into a glass that holds 57: how deep the two stand (by their volume) | 24.2 mm | 24.4 mm | +0.2 mm | +0.5 % | −4 / +5 % |
+| <!--v:liq.two-heat-->12 mm of 70 °C oil on 12 mm of 20 °C water, 1 s: the heat the water takes (a film of each in series, 174 W/m²K, over the tank's 16 cm²) | 13.4 J | 13.0 J | −0.4 J | −3 % | 0.8–1.5 times |
 | <!--v:liq.spin-->36 mm of water (3 mm particles) in a 72 × 72 mm tank turning at 12 rad/s: the water's rate over the tank's; its surface's curve over Ω²/2g | 1; 1 | 0.977; 0.95 | — | −2.3 %; −5 % | 0.96 … 1.02; ±10 % |
 | <!--v:liq.column-->50 mm of still water (2 mm particles): its interior density over its own; its level over that of the water it holds | 1; 1 | 1.000; 0.999 | — | 0 %; −0.1 % | ±0.2 %; ±1 % |
 | <!--v:liq.rock-->A closed tank rocked ±10 mm at 1 Hz for 60 s (8 mm particles): particles / interior density / its surface once still (24.0 mm) | conserved | 300 / 300; 0.01 % at most; 23.7 mm | — | −1.3 % | 0 / ±1 % / ±3 % |

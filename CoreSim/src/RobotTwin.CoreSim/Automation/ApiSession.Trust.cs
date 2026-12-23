@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
@@ -56,7 +57,7 @@ namespace RobotTwin.CoreSim.Automation
                 Rows = new[] { "aero", "avl" }, Ranges = new[] { "mach", "reynolds" } },
             new ResultKind { Name = "air_flow", Solver = "lattice Boltzmann", Operators = Array.Empty<string>(), Rows = new[] { "cfd", "air3d" }, Ranges = new[] { "mach" } },
             new ResultKind { Name = "liquids", Solver = "divergence-free smoothed particles", Operators = new[] { "liquids", "waters", "soak" },
-                Rows = new[] { "liq", "liquid", "water", "film", "pipe" }, Ranges = new[] { "liquid", "across" } },
+                Rows = new[] { "liq", "liquid", "water", "film", "pipe" }, Ranges = new[] { "liquid", "across", "spacing" } },
             new ResultKind { Name = "vapour_and_gas", Solver = "evaporation, condensation and vessels' gas by their own laws", Operators = new[] { "gas", "thermal", "lids" },
                 Rows = new[] { "vap", "gas" }, Ranges = new[] { "table" } },
             new ResultKind { Name = "hydraulics", Solver = "oil through valves and cylinders by pressure and flow", Operators = new[] { "machines" }, Rows = new[] { "hyd" } },
@@ -203,7 +204,7 @@ namespace RobotTwin.CoreSim.Automation
                 Worse("out_of_range", over.Name + " is past its yield strength, and the run goes on with it whole and unbent (environment.fracture lets parts break)");
 
             // what the engine does not compute
-            if (kind.Name == "liquids" && Mixed() is { } pair) Worse("unsupported", pair + " can meet: two liquids do not push each other");
+            if (kind.Name == "liquids" && Mixed() is { } pair) Worse("unsupported", pair + " can meet: they push each other, but one does not dissolve in the other");
 
             // the books
             if (kind.Name is "motion" or "loads" && r.EnergyAccounts.Count > 0)
@@ -230,7 +231,7 @@ namespace RobotTwin.CoreSim.Automation
             return o;
         }
 
-        /// <summary>Two liquids of different kinds standing within five centimetres of each other across; null when there are none.</summary>
+        /// <summary>Two liquids of different kinds that would dissolve in each other, standing within five centimetres of each other across; null when there are none.</summary>
         private string? Mixed()
         {
             var liquids = _analysisWorld?.Objects.Where(WorldPhysics.IsLiquid).ToList() ?? new List<WorldObject>();
@@ -238,8 +239,9 @@ namespace RobotTwin.CoreSim.Automation
                 for (int k = i + 1; k < liquids.Count; k++)
                 {
                     var (x, y) = (liquids[i], liquids[k]);
-                    if (string.Equals(x.Parameters["liquid"], y.Parameters["liquid"], StringComparison.OrdinalIgnoreCase)) continue;
-                    if (Math.Abs(x.Pose.X - y.Pose.X) < (x.SizeX + y.SizeX) / 2 + 0.05 && Math.Abs(x.Pose.Y - y.Pose.Y) < (x.SizeY + y.SizeY) / 2 + 0.05) return x.Name + " and " + y.Name;
+                    LiquidKind a = LiquidKind.Find(x.Parameters["liquid"]), b = LiquidKind.Find(y.Parameters["liquid"]);
+                    if (a == b || LiquidKind.TensionBetween(a, b) > 0) continue;   // the same, or two that stay apart
+                    if (WorldPhysics.MayMeet(x, y)) return x.Name + " and " + y.Name;
                 }
 
             return null;

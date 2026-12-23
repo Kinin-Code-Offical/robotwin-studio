@@ -1073,6 +1073,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // [shared] a liquid is a node of its own: what it holds (its mass's c_p), its free surface to the air (natural
             // convection and water's radiation, ε 0.95; the surface the area it covers from above: a glass's mouth, a puddle's
             // top. Its volume over its depth fell to 1/50 when a splash threw one particle a metre up)
+            MeetLiquids();
             foreach (var l in _liquids)
             {
                 if (double.IsNaN(l.T)) l.T = Param(l.Object, "temperature", _ambient);
@@ -1082,7 +1083,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [cf-enerji-defteri] what evaporated or boiled off took its warmth with it (c·(T − T_room) beside its latent
                 // heat), what dripped back brought its own
                 if (held > 0) Energy.Book(EnergyAccount.Thermal, EnergyAccount.Vapour, (held - l.Capacity) * (l.T - _ambient), "buharın duyulur ısısı");
-                double surface = l.Body.FootprintArea();
+                double surface = l.Surface;
                 double tk = l.T + 273.15, ta = _ambient + 273.15;
                 // [shared] natural convection over its free surface, the air over it lighter for its warmth and its vapour, and
                 // what evaporates off it (it used to lose heat to the air at a still 10.45 W/m²K and never evaporate)
@@ -1093,7 +1094,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 double column = l.Column > 0 ? l.Column : HeadspaceOf(l) is { } closed ? (closed.Top - closed.Bottom) / 2 : 0;
                 double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation, extra, column);
                 l.GAir = (hc + 0.95 * sigma * (tk * tk + ta * ta) * (tk + ta)) * surface;
-                l.Surface = surface;
                 l.Evaporation = evaporation;
                 l.EvaporationHeat = evaporation * l.Body.Kind.LatentHeatAt(l.T);
                 // [e-buhar-basinc] under a closed cover it boils at its headspace's pressure (a pressure cooker's 120 °C at 2 bar)
@@ -1114,6 +1114,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var (n, g) in _liquidWets[l])
                     {
                         num += g * WetTemperature(n, l);
+                        den += g;
+                    }
+
+                    foreach (var (with, g) in l.Meets)   // [sivi-karismaz]
+                    {
+                        num += g * (double.IsNaN(with.T) ? l.T0 : with.T);
                         den += g;
                     }
 

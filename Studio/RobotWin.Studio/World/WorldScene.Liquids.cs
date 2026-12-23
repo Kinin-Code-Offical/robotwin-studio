@@ -85,7 +85,7 @@ namespace RobotWin.Studio.World
                 int generation = ++_liquidGeneration;
                 double cell = LiquidSurfaceCell;
                 foreach (var (o, _, _, _, _) in sources) HideLiquidVolume(o.Id);
-                var jobs = sources.Select(x => (x.Kind, x.Xyz, x.Spacing, x.Vel)).ToList();
+                var jobs = Joined(sources).Select(x => (x.Kind, x.Xyz, x.Spacing, x.Vel)).ToList();
                 _liquidTask = System.Threading.Tasks.Task.Run(() =>
                 {
                     var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -100,9 +100,9 @@ namespace RobotWin.Studio.World
             _liquidBuilt = now;
             _liquidGeneration++;   // a surface built here wins over one still on its way
             var group = new Model3DGroup();
-            foreach (var (o, kind, xyz, spacing, vel) in sources)
+            foreach (var (o, _, _, _, _) in sources) HideLiquidVolume(o.Id);
+            foreach (var (o, kind, xyz, spacing, vel) in sources.Any(x => ThermalColourOf(x.Object.Id) != null) ? sources : Joined(sources))
             {
-                HideLiquidVolume(o.Id);
                 using (Shell.Perf.Measure("sıvı yüzeyi"))
                 {
                     var surface = LiquidSurface.Build(xyz, spacing, Playback != null ? (xyz.Length / 3 > 20000 ? 0.5 : 0.33) : LiquidSurfaceCell, Playback != null ? 6_000_000 : 2_000_000, vel);
@@ -129,6 +129,12 @@ namespace RobotWin.Studio.World
             _liquidVisual.Content = live;
             OrderLiquid();
         }
+
+        /// <summary>[sivi-karismaz] Those of one kind lying against each other as one body (<see cref="LiquidSurface.Joined"/>).</summary>
+        private static List<(WorldObject Object, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)> Joined(List<(WorldObject Object, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)> sources) =>
+            sources.Count < 2 ? sources
+                : LiquidSurface.Joined(sources.Select(x => (x.Kind.Id, x.Spacing, x.Xyz, x.Vel)).ToList())
+                    .Select(j => (sources[j.First].Object, sources[j.First].Kind, j.Xyz, sources[j.First].Spacing, j.Velocities)).ToList();
 
         private void HideLiquidVolume(string id)
         {
