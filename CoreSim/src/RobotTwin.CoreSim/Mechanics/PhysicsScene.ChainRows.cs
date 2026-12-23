@@ -41,6 +41,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool LoadsKnown, GripsKnown;
             public ulong Slides;   // which of them slid when last worked out, this substep
             public double[] TouchAim = Array.Empty<double>();   // by contact: its bias alone, and what it is to come to besides (AimTouches)
+            public double[] TouchSofter = Array.Empty<double>();   // by contact: how much it gives, as speed for each push (0: not at all)
             public double[] TouchBias = Array.Empty<double>(), TouchHad = Array.Empty<double>();   // by contact: its bias and its softness (3); its impulses as the pass found them, and where its friction acted (9)
         }
 
@@ -95,6 +96,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Grow(ref ch.TouchAlone, RowsOfContact * n);
                 Grow(ref ch.TouchGives, w * RowsOfContact * n);
                 Grow(ref ch.TouchBias, 3 * n);
+                Grow(ref ch.TouchSofter, n);
                 Grow(ref ch.TouchAim, 2 * n);
                 Grow(ref ch.TouchHad, HadOfContact * n);
                 Array.Clear(ch.TouchMass, 0, RowsOfContact * n);
@@ -402,7 +404,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double way = face > 0 ? mean : s;
-                if (way > 0) bias = s * invH;
+                if (way > 0) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
                 else if (useBias && way < -LinearSlop)
                 {
                     double rate;
@@ -411,8 +413,40 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 (ch.TouchBias[q], ch.TouchBias[q + 1], ch.TouchBias[q + 2]) = (bias, ms, isc);
+                ch.TouchSofter[t] = isc > 0 ? isc / (ms * SoftMass(ch, t, in c)) : 0;
                 ch.TouchAim[2 * t] = bias;
             }
+        }
+
+        /// <summary>
+        /// [dayali-kol] The mass a contact gives with as a spring of its own frequency: what it feels with the chain's joints holding and all their axes
+        /// free, so that it is one spring whatever their friction, drives and stops do. By what it felt with them, an arm its motor pressed on a stop sank as
+        /// one of its own weight until its friction could hold it; then the same few micrometres pushed as under a hundredfold, and the arm left
+        /// its stop at 0.3 rad/s and came back, over and over.
+        /// </summary>
+        private double SoftMass(JointChain ch, int t, in Contact c)
+        {
+            int at = 12 * RowsOfContact * t, m = 6 * ch.BodyCount;
+            var j = ch.TouchJac;
+            var answer = ch.YieldFound > 0 ? ch.Rigid : ch.Answer;
+            double alone = 0, k = 0;
+            for (int e = 0; e < 2; e++)
+            {
+                int b = ch.TouchBody[2 * t + e], row = at + 6 * e;
+                if (b < 0) continue;
+                ref var s = ref _state[e == 0 ? c.SA : c.SB];
+                var turn = new Vec3(j[row + 3], j[row + 4], j[row + 5]);
+                alone += (j[row] * j[row] + j[row + 1] * j[row + 1] + j[row + 2] * j[row + 2]) * s.InvMass + turn.Dot(s.InvI * turn);
+                for (int f = 0; f < 2; f++)
+                {
+                    int d = ch.TouchBody[2 * t + f];
+                    if (d < 0) continue;
+                    for (int q = 0; q < 6; q++)
+                        if (j[row + q] is var v && v != 0) k += v * BandRows.Dot(ref answer[(b + q) * m + d], ref j[at + 6 * f], 6);
+                }
+            }
+
+            return alone > 0 ? Math.Min(Felt(alone + k, alone), MostWeight(in c) / alone) : double.Epsilon;
         }
 
         /// <summary>How far apart a contact's bodies are at its point (in the relaxation, after their step).</summary>
@@ -499,9 +533,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int t = 0; t < n; t++)
                 {
                     if ((on >> t & 1) == 0) continue;
-                    double mass = Math.Min(MassOf(ch, t, 0), MostWeight(in _contacts[ch.Touch[t]]) / ch.TouchAlone[RowsOfContact * t]);
+                    MassOf(ch, t, 0);
                     alone = Math.Max(alone, ch.TouchAlone[RowsOfContact * t]);
-                    double softer = ch.TouchBias[3 * t + 2] > 0 ? ch.TouchBias[3 * t + 2] / (ch.TouchBias[3 * t + 1] * mass) : 0;
+                    double softer = ch.TouchSofter[t];
                     own[m] = softer;
                     r[m] = -v[t] - softer * _contacts[ch.Touch[t]].Pn;
                     fastest = Math.Max(fastest, Math.Abs(r[m]));
@@ -607,7 +641,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double vn = ch.TouchFree[row] + Across(ch.TouchJac, 12 * row, ch.TouchBody[2 * t], ch.TouchBody[2 * t + 1], ref ch.Speed[0]), bias = ch.TouchBias[3 * t];
             if (c.Pn == 0 && !(vn + bias < 0)) return 0;
             double mass = MassOf(ch, t, 0);
-            double pn = Math.Max(c.Pn - mass * ch.TouchBias[3 * t + 1] * (vn + bias) - ch.TouchBias[3 * t + 2] * c.Pn, 0), more = pn - c.Pn;
+            double softer = ch.TouchSofter[t], pn = Math.Max(c.Pn - (softer > 0 ? (vn + bias + softer * c.Pn) / (1 / mass + softer) : mass * (vn + bias)), 0), more = pn - c.Pn;
             c.Pn = pn;
             if (pn > c.MaxPn) c.MaxPn = pn;
             if (more == 0) return 0;

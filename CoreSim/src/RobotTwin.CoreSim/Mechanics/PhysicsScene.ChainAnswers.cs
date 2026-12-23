@@ -162,7 +162,10 @@ namespace RobotTwin.CoreSim.Mechanics
         private void MassesThrough(int i)
         {
             ref var c = ref _contacts[i];
-            c.MassN = Math.Min(Along(in c, c.RA, c.RB, c.N), MostWeight(in c) / (Alone(c.SA, c.N, c.RA.Cross(c.N)) + Alone(c.SB, -c.N, -c.RB.Cross(c.N))));
+            Vec3 na = c.RA.Cross(c.N), nb = -c.RB.Cross(c.N);
+            double alone = Alone(c.SA, c.N, na) + Alone(c.SB, -c.N, nb), most = MostWeight(in c) / alone;
+            c.MassN = Math.Min(Along(in c, c.RA, c.RB, c.N), most);
+            c.MassG = Math.Min(Felt(Coupled(c.SA, c.N, na, c.SB, -c.N, nb, c.SA, c.N, na, c.SB, -c.N, nb, true), alone), most);
             if (c.Mu > 0)
             {
                 c.MassT1 = Along(in c, c.RA + c.In, c.RB + c.In, c.T1);
@@ -387,13 +390,13 @@ namespace RobotTwin.CoreSim.Mechanics
             return x;
         }
 
-        /// <summary>J·M⁻¹·J'ᵀ between two rows on at most two bodies each, less what their chains take of it.</summary>
-        private double Coupled(int p, Vec3 lp, Vec3 ap, int c, Vec3 lc, Vec3 ac, int p2, Vec3 lp2, Vec3 ap2, int c2, Vec3 lc2, Vec3 ac2)
-            => Between(p, lp, ap, p2, lp2, ap2) + Between(p, lp, ap, c2, lc2, ac2) + Between(c, lc, ac, p2, lp2, ap2) + Between(c, lc, ac, c2, lc2, ac2);
+        /// <summary>J·M⁻¹·J'ᵀ between two rows on at most two bodies each, less what their chains take of it (<paramref name="free"/>: their joints alone, all their axes free).</summary>
+        private double Coupled(int p, Vec3 lp, Vec3 ap, int c, Vec3 lc, Vec3 ac, int p2, Vec3 lp2, Vec3 ap2, int c2, Vec3 lc2, Vec3 ac2, bool free = false)
+            => Between(p, lp, ap, p2, lp2, ap2, free) + Between(p, lp, ap, c2, lc2, ac2, free) + Between(c, lc, ac, p2, lp2, ap2, free) + Between(c, lc, ac, c2, lc2, ac2, free);
 
         private double Alone(int body, Vec3 l, Vec3 a) => Moves(body) ? l.LengthSquared * _state[body].InvMass + a.Dot(_state[body].InvI * a) : 0;
 
-        private double Between(int x, Vec3 lx, Vec3 ax, int y, Vec3 ly, Vec3 ay)
+        private double Between(int x, Vec3 lx, Vec3 ax, int y, Vec3 ly, Vec3 ay, bool free)
         {
             if (!Moves(x) || !Moves(y)) return 0;
             double k = 0;
@@ -407,7 +410,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (chain < 0 || chain != _answerChain[y]) return k;
             var ch = _jointChains[chain];
             int m = 6 * ch.BodyCount, at = 6 * _answerAt[x] * m + 6 * _answerAt[y];
-            var a = ch.Answer;
+            var a = free && ch.YieldFound > 0 ? ch.Rigid : ch.Answer;
             double Row(int r) => a[at + r * m] * ly.X + a[at + r * m + 1] * ly.Y + a[at + r * m + 2] * ly.Z + a[at + r * m + 3] * ay.X + a[at + r * m + 4] * ay.Y + a[at + r * m + 5] * ay.Z;
             return k + lx.X * Row(0) + lx.Y * Row(1) + lx.Z * Row(2) + ax.X * Row(3) + ax.Y * Row(4) + ax.Z * Row(5);
         }

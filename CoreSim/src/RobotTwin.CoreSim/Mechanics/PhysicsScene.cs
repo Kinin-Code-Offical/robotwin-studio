@@ -609,6 +609,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Nearer;   // and that as a share of the way to the middle of its face's load
             public double Left;   // [kalan-aralik] how far apart they are at its point after the positions
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
+            public double MassG;   // [dayali-kol] on a chain's part, the mass it gives with (0: MassN)
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Borne;   // [agir-yuk] how long (s) its face has carried a load far over the weight of what it holds
             public double Began;   // [agir-yuk] how deep it was as it came to be: two parts put a little into each other
@@ -2602,6 +2603,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             c.MassN = k > 0 ? 1 / k : 0;
+            c.MassG = 0;
             double vn = dv.Dot(n);
             var vt = dv - n * vn;
             double vtl = vt.Length;
@@ -2899,6 +2901,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double lambda = -c.MassN * ms * (vn + bias) - isc * c.Pn;
+                if (isc > 0 && c.MassG > 0)
+                {
+                    double softer = isc / (ms * c.MassG);
+                    lambda = -(vn + bias + softer * c.Pn) / (1 / c.MassN + softer);
+                }
+
                 double pn = Math.Max(c.Pn + lambda, 0);
                 lambda = pn - c.Pn;
                 c.Pn = pn;
