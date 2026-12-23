@@ -598,12 +598,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 g.V = st.V;
                 g.W = st.W;
                 var x0 = g.X;
-                bool rotor = _turnParent[g.Rep] >= 0;   // [rotor-girdap] with its frame, then about its hinge
+                bool rotor = _onShaft[g.Rep];   // [rotor-girdap] with its frame, then about its hinge
                 var w = Turning(g.Rep);   // [rotor-girdap] a frame's and its rotors' midpoint
                 g.Q = rotor ? (_turn[g.Rep] * g.Q).Normalized() : g.Q.Spun(w, h);
                 g.X += Moving(g.Rep) * h;
                 st.DX = g.X - x0;
-                st.DTheta = rotor ? RotationVector(_turn[g.Rep]) : w * h;
+                st.DTheta = _turnParent[g.Rep] >= 0 ? RotationVector(_turn[g.Rep]) : w * h;
                 SyncGroupMembers(g, true);
             }
         }

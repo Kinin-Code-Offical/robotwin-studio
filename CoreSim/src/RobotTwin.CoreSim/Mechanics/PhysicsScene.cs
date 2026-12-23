@@ -1404,7 +1404,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.Velocity = st.V;
                 b.AngularVelocity = st.W;
                 var x0 = b.Position;
-                bool rotor = _turnParent[i] >= 0, mid = _mid[i];   // [rotor-girdap] a frame and its fast rotors
+                bool rotor = _onShaft[i], mid = _mid[i];   // [rotor-girdap] a frame and its fast rotors
                 if (rotor || mid)
                 {
                     b.Position += RigidBody.Unlocked(Moving(i), b.LockPosition) * h;
@@ -1419,7 +1419,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 st.DX = b.Position - x0;
-                st.DTheta = rotor ? RotationVector(_turn[i]) : mid ? Turning(i) * h : st.W * h;
+                st.DTheta = _turnParent[i] >= 0 ? RotationVector(_turn[i]) : mid ? Turning(i) * h : st.W * h;
             }
 
             IntegrateWeldPositions(h);   // [weld]

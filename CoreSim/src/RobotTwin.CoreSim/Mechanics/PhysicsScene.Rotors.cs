@@ -34,9 +34,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool[] _spinHeld = new bool[16];
         private readonly List<(int Frame, int Rotor, Vec3 Axis)> _rotors = new List<(int, int, Vec3)>();
-        private readonly List<(SceneJoint Joint, Vec3 V, Vec3 L)> _rotorHeld = new List<(SceneJoint, Vec3, Vec3)>();   // [ai-katman] beside _rotors: its hinge, its motion before
+        private readonly List<(SceneJoint Joint, Vec3 V, Vec3 L, int On)> _rotorHeld = new List<(SceneJoint, Vec3, Vec3, int)>();   // [ai-katman] beside _rotors: its hinge, its motion before; what it is fixed on (−1: its hinge)
+        private readonly List<SceneJoint> _fixedTies = new List<SceneJoint>();   // [hizli-sabit] the fixed joints that are solved: those that can break
         private int[] _turnParent = new int[16];   // by solver body: the frame a fast rotor turns with, else −1
         private Quat[] _turn = new Quat[16];
+        private bool[] _onShaft = new bool[16];   // [mil-donusu] by solver body: a fast rotor or what is fixed on one, on a still frame too; its shaft, a point of it and whether its hinge gives
+        private (Vec3 Axis, Vec3 At, bool Whirls)[] _shaft = new (Vec3, Vec3, bool)[16];
+        private bool _shafts;
+        private readonly List<(int Rotor, SceneJoint Joint)> _bearings = new List<(int, SceneJoint)>();   // [iki-yatak] the hinges of the rotors that turn with a frame
         private bool[] _mid = new bool[16];   // by solver body: moved by the midpoint of its velocities (a frame and its rotors)
         private Vec3[] _midV = new Vec3[16], _midW = new Vec3[16];
 
@@ -53,6 +58,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 _spinHeld = new bool[n];
                 _turnParent = new int[n];
                 _turn = new Quat[n];
+                _onShaft = new bool[n];
+                _shaft = new (Vec3, Vec3, bool)[n];
                 _mid = new bool[n];
                 _midV = new Vec3[n];
                 _midW = new Vec3[n];
@@ -60,11 +67,16 @@ namespace RobotTwin.CoreSim.Mechanics
 
             Array.Clear(_spinHeld, 0, count);
             Array.Clear(_mid, 0, count);
+            Array.Clear(_onShaft, 0, count);
+            _shafts = false;
             _rotors.Clear();
             _rotorHeld.Clear();
+            _fixedTies.Clear();
+            _bearings.Clear();
             foreach (var j in Joints)
             {
                 j.Whirls = false;
+                if (j.Kind == JointKind.Fixed && j.Enabled && !j.Broken && j.ChildSlot >= 0 && j.ParentSlot >= 0 && !SameWeldGroup(j.ParentSlot, j.ChildSlot)) _fixedTies.Add(j);
                 if (!j.Enabled || j.Broken || j.Kind != JointKind.Hinge || j.ChildSlot < 0) continue;
                 int c = j.ChildSlot, p = j.ParentSlot;
                 if (SameWeldGroup(p, c)) continue;
@@ -85,14 +97,60 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!still && Math.Abs((wc - wp).Dot(axis)) * h < 0.2 && !RoundAbout(sc, axis)) continue;   // (a propeller at thousands of rad/s is round on the whole)
                 _spinHeld[sc] = true;
                 j.Whirls = Math.Abs((wc - wp).Dot(axis)) > WhirlShare * 2 * Math.PI * JointHertz;
+                _onShaft[sc] = _shafts = true;
+                _shaft[sc] = (sc == SolverIndex(c) ? axis : Bodies[p].Orientation.Rotate(j.AxisP).Normalized(), j.WorldAnchor, j.Whirls);
                 if (still) continue;
                 _spinHeld[sp] = true;   // the frame's own momentum is turned with its rotors'
+                _bearings.Add((sc, j));
+                if (TurnsWith(sp, sc)) continue;   // [iki-yatak] in another bearing of it already
                 _rotors.Add((sp, sc, axis));
-                _rotorHeld.Add((j, Vec3.Zero, Vec3.Zero));
+                _rotorHeld.Add((j, Vec3.Zero, Vec3.Zero, -1));
             }
+
+            while (_shafts && TieToRotors()) { }
 
             for (int i = 0; i < count; i++) _turnParent[i] = -1;
             foreach (var (frame, rotor, _) in _rotors) _turnParent[rotor] = _turnParent[rotor] == -1 ? frame : -2;
+        }
+
+        private bool TurnsWith(int frame, int rotor)
+        {
+            foreach (var q in _rotors)
+                if (q.Rotor == rotor && q.Frame == frame) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// [hizli-sabit] What is fixed on a fast rotor by a joint that can break, round about the same shaft, turns with it as if they were one. Left to its own
+        /// gyroscopic step it went round by its own spin while the shaft went with the frame, and the joint dragged it back: a 28 g ball at
+        /// 3065 rad/s on a floating 0.2 kg frame lost half of its spin in 0.3 s. True: it took one in.
+        /// </summary>
+        private bool TieToRotors()
+        {
+            bool any = false;
+            for (int t = _fixedTies.Count - 1; t >= 0; t--)
+            {
+                var j = _fixedTies[t];
+                int a = SolverIndex(j.ParentSlot), b = SolverIndex(j.ChildSlot);
+                if (_onShaft[a] == _onShaft[b]) continue;
+                _fixedTies.RemoveAt(t);
+                var (rotor, body) = _onShaft[a] ? (a, b) : (b, a);
+                if (_spinHeld[body] || Bodies[body].IsStatic || Asleep(body) || _groupOf[body] is { Anchored: true }) continue;
+                var (axis, at, whirls) = _shaft[rotor];
+                if (!RoundAbout(body, axis) || MassOf(body) * Across(CentreOf(body) - at, axis).LengthSquared > 0.05 * axis.Dot(InertiaOf(body) * axis)) continue;
+                _spinHeld[body] = _onShaft[body] = any = true;
+                _shaft[body] = _shaft[rotor];
+                j.Whirls = whirls;
+                for (int k = 0; k < _rotors.Count; k++)
+                {
+                    if (_rotors[k].Rotor != rotor) continue;
+                    _rotors.Add((_rotors[k].Frame, body, _rotors[k].Axis));
+                    _rotorHeld.Add((j, Vec3.Zero, Vec3.Zero, k));
+                    break;
+                }
+            }
+
+            return any;
         }
 
         /// <summary>Whether a body turns alike whichever way its shaft <paramref name="axis"/> has turned it: its inertia across it the same all round, within a tenth, and the axis one of its own.</summary>
@@ -117,7 +175,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _rotors.Count; k++)
             {
                 int r = _rotors[k].Rotor;
-                _rotorHeld[k] = (_rotorHeld[k].Joint, _state[r].V, InertiaOf(r) * _state[r].W);
+                _rotorHeld[k] = (_rotorHeld[k].Joint, _state[r].V, InertiaOf(r) * _state[r].W, _rotorHeld[k].On);
             }
 
             for (int k = 0; k < _rotors.Count; k++)
@@ -221,20 +279,32 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// After the solve: a fast rotor turns as its frame does and then about its hinge by the difference,
-        /// exp(ω_P·h)·exp((ω_C − ω_P)·h), as a tree of joints moves, so its shaft stays on the hinge's axis. Turned by its own
+        /// exp(ω_P·h)·(its turn beside its frame), as a tree of joints moves, so its shaft stays on the hinge's axis. Turned by its own
         /// spin, exp(ω_C·h), a rotor turning a radian a substep on a frame turning across it turned about an axis tilted off
         /// its shaft.
         /// </summary>
         private void PlanRotorTurns(int count, double h)
         {
-            if (_rotors.Count == 0) return;
+            if (!_shafts) return;
             for (int i = 0; i < count; i++)
             {
+                if (!_onShaft[i]) continue;
                 int p = _turnParent[i];
-                if (p < 0) continue;
-                var wp = Turning(p);
-                _turn[i] = (Quat.Identity.Spun(wp, h) * Quat.Identity.Spun(Turning(i) - wp, h)).Normalized();
+                var wp = p >= 0 ? Turning(p) : Vec3.Zero;
+                _turn[i] = (Quat.Identity.Spun(wp, h) * OnShaft(i, Turning(i) - wp, h)).Normalized();
             }
+        }
+
+        /// <summary>
+        /// [mil-donusu] A fast rotor's turn beside its frame: about its shaft, and then what little its joint turns it aside. As one turn about the sum of the two
+        /// what it is turned aside by went round with the spin; past 1.7 rad a substep (3500 rad/s) what the joint asked for
+        /// moved the shaft another way than it was asked to, further each round, and a ball on a motor's shaft left it.
+        /// </summary>
+        private Quat OnShaft(int i, Vec3 by, double h)
+        {
+            var axis = _shaft[i].Axis;
+            var about = axis * by.Dot(axis);
+            return Quat.Identity.Spun(by - about, h) * Quat.Identity.Spun(about, h);
         }
 
         /// <summary>
@@ -263,16 +333,45 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void NoteRotorLoads()
         {
+            foreach (var held in _rotorHeld) held.Joint.RotorForce = held.Joint.RotorTorque = Vec3.Zero;
+            foreach (var b in _bearings) b.Joint.RotorForce = b.Joint.RotorTorque = Vec3.Zero;
             for (int k = 0; k < _rotors.Count; k++)
             {
-                var (j, v, l) = _rotorHeld[k];
+                var (_, v, l, _) = _rotorHeld[k];
                 int r = _rotors[k].Rotor;
                 if (_turnParent[r] != _rotors[k].Frame) continue;
                 var push = (_state[r].V - v) * MassOf(r);
-                var turn = InertiaOf(r) * _state[r].W - l - (j.WorldAnchor - CentreOf(r)).Cross(push);
-                double sign = SolverIndex(j.ChildSlot) == r ? 1 : -1;
-                j.RotorForce = push * sign;
-                j.RotorTorque = turn * sign;
+                var turn = InertiaOf(r) * _state[r].W - l;
+                // (what is fixed on a rotor hangs on its joint, and on all between it and the frame)
+                int on = k;
+                for (; _rotorHeld[on].On >= 0; on = _rotorHeld[on].On) Bears(_rotorHeld[on].Joint, _rotors[on].Rotor, push, turn + (CentreOf(r) - _rotorHeld[on].Joint.WorldAnchor).Cross(push));
+                Share(_rotors[on].Rotor, _rotors[on].Axis, CentreOf(r), push, turn);
+            }
+
+            void Bears(SceneJoint j, int rotor, Vec3 push, Vec3 turn)
+            {
+                double sign = SolverIndex(j.ChildSlot) == rotor ? 1 : -1;
+                j.RotorForce += push * sign;
+                j.RotorTorque += turn * sign;
+            }
+
+            // [iki-yatak] bearings apart on one shaft take what turns it aside by pushing against each other
+            void Share(int rotor, Vec3 axis, Vec3 at, Vec3 push, Vec3 turn)
+            {
+                int n = 0;
+                Vec3 middle = Vec3.Zero;
+                foreach (var b in _bearings)
+                    if (b.Rotor == rotor) (n, middle) = (n + 1, middle + b.Joint.WorldAnchor);
+                if (n == 0) return;
+                middle *= 1.0 / n;
+                double apart = 0;
+                foreach (var b in _bearings)
+                    if (b.Rotor == rotor) apart += (b.Joint.WorldAnchor - middle).LengthSquared;
+                turn += (at - middle).Cross(push);
+                var by = apart > 1e-12 ? Across(turn, axis) * (1 / apart) : Vec3.Zero;
+                turn -= by * apart;
+                foreach (var b in _bearings)
+                    if (b.Rotor == rotor) Bears(b.Joint, rotor, (push * (1.0 / n)) + by.Cross(b.Joint.WorldAnchor - middle), turn * (1.0 / n));
             }
         }
 

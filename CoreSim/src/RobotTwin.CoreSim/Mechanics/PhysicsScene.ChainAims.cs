@@ -127,9 +127,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3 Turned(JointChain ch, int slot, Vec3 r, double h)
         {
             var by = TurnsBy(ch, slot, h);
-            if (!_spinHeld[slot] || _turnParent[slot] < 0) return SpunArm(by, h, r);
-            var frame = TurnsBy(ch, _turnParent[slot], h);
-            return SpunArm(frame, h, SpunArm(by - frame, h, r));
+            if (!_onShaft[slot]) return SpunArm(by, h, r);
+            var frame = _turnParent[slot] >= 0 ? TurnsBy(ch, _turnParent[slot], h) : Vec3.Zero;
+            return SpunArm(frame, h, OnShaft(slot, by - frame, h).Rotate(r));
         }
 
         /// <summary>What a body goes by beyond its velocity: a frame and its fast rotors turn as one about their common centre.</summary>
