@@ -88,14 +88,59 @@ namespace RobotTwin.CoreSim.Automation
             Add("pcb.gerber", "{path, board?} → {path, files[]} — writes the Gerber, drill and placement files as a .zip", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ".zip");
-                var board = DraftBoard(p);
-                // [b57-ayak-izi-projede] the files would lack those parts' pads and holes, and nothing in them would say so
-                if (board.WithoutFootprint() is { Count: > 0 } bare)
-                    throw new ApiException(ApiException.InvalidParams, "no footprint is known for " + string.Join(", ", bare.Select(c => c.RefDes + " ('" + c.FootprintId + "')")) + ": give them another one (circuit.edit set footprint)", "unknown_footprint", bare[0].RefDes);
+                var board = FabBoard(p);
                 string name = FabName(p);
                 GerberExporter.WriteZip(board, path, name);
                 return new JsonObject { ["path"] = path, ["files"] = J.Strs(GerberExporter.Generate(board, name).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
             });
+            // [kicad-api] the draft and one of its boards as a KiCad project, and the board worked on there brought back
+            Add("pcb.export_kicad", "{path, board?} → {path, files[]} — writes the circuit and its board as a KiCad 8 project in a .zip: schematic, board, netlist, libraries, SPICE and Gerber", p =>
+            {
+                string path = SafePath(J.ReqStr(p, "path"), ".zip");
+                var board = FabBoard(p);
+                string name = FabName(p);
+                KiCadExporter.WriteProjectZip(path, Draft.Schematic, _host.Library, board, name);
+                return new JsonObject { ["path"] = path, ["files"] = J.Strs(KiCadExporter.GenerateProject(Draft.Schematic, _host.Library, board, name).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
+            });
+            Add("pcb.import_kicad", "{path, board?, dry_run?} → {applied, changes[{what, text, x, y, applies}], warnings[]} — takes the placement, tracks, vias, zones, holes and size of a .kicad_pcb worked on in KiCad; dry_run: only what would change", p =>
+            {
+                string path = SafePath(J.ReqStr(p, "path"), ".kicad_pcb");
+                if (!File.Exists(path)) throw ApiException.Missing("file", path);
+                var board = DraftBoard(p);
+                KiCadLayout layout;
+                try
+                {
+                    layout = KiCadBoardImport.Read(File.ReadAllText(path));
+                }
+                catch (FormatException ex)
+                {
+                    throw ApiException.BadParam("path", "is not a KiCad board: " + CatalogueEnglish.Say(ex.Message));
+                }
+
+                var changes = BoardDiff.Compare(board, layout);
+                bool dry = J.Bool(p, "dry_run", false);
+                int applied = dry ? 0 : changes.Count(c => c.Applies);
+                if (applied > 0) BoardDiff.Apply(board, layout);
+                return new JsonObject
+                {
+                    ["applied"] = applied,
+                    ["changes"] = new JsonArray(changes.Select(c => (JsonNode)new JsonObject
+                    {
+                        ["what"] = c.What, ["text"] = CatalogueEnglish.Say(c.Text), ["x"] = J.N(c.X), ["y"] = J.N(c.Y), ["applies"] = c.Applies
+                    }).ToArray()),
+                    ["warnings"] = J.Strs(layout.Warnings.Select(CatalogueEnglish.Say)),
+                };
+            });
+        }
+
+        /// <summary>A board to be written for a fabricator or another program: one whose footprints are all known here.</summary>
+        private BoardDocument FabBoard(JsonObject? p)
+        {
+            var board = DraftBoard(p);
+            // [b57-ayak-izi-projede] the files would lack those parts' pads and holes, and nothing in them would say so
+            if (board.WithoutFootprint() is { Count: > 0 } bare)
+                throw new ApiException(ApiException.InvalidParams, "no footprint is known for " + string.Join(", ", bare.Select(c => c.RefDes + " ('" + c.FootprintId + "')")) + ": give them another one (circuit.edit set footprint)", "unknown_footprint", bare[0].RefDes);
+            return board;
         }
 
         /// <summary>[via-akim] The currents the check holds the board's tracks and vias to, by net.</summary>

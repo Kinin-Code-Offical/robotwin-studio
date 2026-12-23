@@ -481,6 +481,7 @@ def _api_schemas() -> Dict[str, dict]:
 API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("project_map", "project.map", "What a project holds", True),
     ("project_validate", "project.validate", "Whether a project's documents open whole and editable in the app, and what is wrong", True),
+    ("circuit_open", "circuit.open", "Open a project or a KiCad schematic as the circuit", False),
     ("circuit_netlist", "circuit.netlist", "The circuit's netlist", True),
     ("circuit_voltage", "circuit.voltage", "A net's voltage", True),
     ("circuit_sweep", "circuit.param_sweep", "Sweep a circuit part's value", False),
@@ -490,6 +491,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("pcb_drc", "pcb.drc", "Check the board's design rules", True),
     ("pcb_readiness", "pcb.readiness", "Whether the board can go to the fab, check by check", True),
     ("pcb_gerber", "pcb.gerber", "Write the board's Gerber files", False),
+    ("pcb_export_kicad", "pcb.export_kicad", "Write the circuit and its board as a KiCad project", False),
+    ("pcb_import_kicad", "pcb.import_kicad", "Bring back a board worked on in KiCad", False),
     ("model_get", "model.get", "A part model's features and size", True),
     ("model_edit", "model.edit", "Edit a part model", False),
     ("model_export", "model.export", "Export a part model", False),

@@ -747,6 +747,19 @@
    "type": "object"
   }
  },
+ "circuit.open": {
+  "help": "{path?} → draft — opens a .rwproj or a KiCad schematic (.kicad_sch, with its sub-sheets), or the loaded circuit when no path is given, as the draft; from KiCad also kicad: {mapped, generic[], left_out[], not_fitted[], warnings[]}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path?",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
  "circuit.param_sweep": {
   "help": "{ref, param, from, to, points=21, log?, nets?[], ambient?} → {ref, param, values[], nets{name: []}, current[], failed}",
   "params": {
@@ -2001,6 +2014,26 @@
    "type": "object"
   }
  },
+ "pcb.export_kicad": {
+  "help": "{path, board?} → {path, files[]} — writes the circuit and its board as a KiCad 8 project in a .zip: schematic, board, netlist, libraries, SPICE and Gerber",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
+    "path": {
+     "description": "path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
  "pcb.gerber": {
   "help": "{path, board?} → {path, files[]} — writes the Gerber, drill and placement files as a .zip",
   "params": {
@@ -2009,6 +2042,30 @@
     "board": {
      "description": "board?",
      "type": "string"
+    },
+    "path": {
+     "description": "path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
+ "pcb.import_kicad": {
+  "help": "{path, board?, dry_run?} → {applied, changes[{what, text, x, y, applies}], warnings[]} — takes the placement, tracks, vias, zones, holes and size of a .kicad_pcb worked on in KiCad; dry_run: only what would change",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
+    "dry_run": {
+     "description": "dry_run?",
+     "type": "boolean"
     },
     "path": {
      "description": "path",

@@ -703,7 +703,7 @@ class RobotWinClient:
         return self.call("circuit.new", **({"title": title} if title else {}))
 
     def open_circuit(self, path: Optional[str] = None) -> dict:
-        """Opens a .rwproj as the draft, or (no path) the circuit loaded now."""
+        """Opens a .rwproj or a KiCad schematic (.kicad_sch) as the draft, or (no path) the circuit loaded now."""
         return self.call("circuit.open", **({"path": path} if path else {}))
 
     def circuit_edit(self, ops: List[dict]) -> dict:

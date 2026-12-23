@@ -35,13 +35,14 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.open", "{path?} → draft — opens a .rwproj, or the loaded circuit when no path is given, as the draft", p =>
+            Add("circuit.open", "{path?} → draft — opens a .rwproj or a KiCad schematic (.kicad_sch, with its sub-sheets), or the loaded circuit when no path is given, as the draft; from KiCad also kicad: {mapped, generic[], left_out[], not_fitted[], warnings[]}", p =>
             {
                 ProjectPackage pkg;
                 if (J.Str(p, "path") is { } path)
                 {
-                    path = SafePath(path, ".rwproj", ".rwpkg");
+                    path = SafePath(path, ".rwproj", ".rwpkg", ".kicad_sch");
                     if (!File.Exists(path)) throw ApiException.Missing("file", path);
+                    if (path.EndsWith(".kicad_sch", StringComparison.OrdinalIgnoreCase)) return OpenKiCad(path);
                     pkg = ProjectPackage.Load(path);
                 }
                 else if (Runner is CircuitRunner cr)
@@ -181,6 +182,39 @@ namespace RobotTwin.CoreSim.Automation
                 Draft.Save(path);
                 return path;
             });
+        }
+
+        /// <summary>[kicad-api] A KiCad schematic as the draft, as the app's File ▸ Open makes a circuit of it.</summary>
+        private JsonNode OpenKiCad(string path)
+        {
+            string? ReadBeside(string name)
+            {
+                string file = SafePath(Path.Combine(Path.GetDirectoryName(path)!, name));   // a sheet's file is named in the drawing: inside the workspace like any other
+                return File.Exists(file) ? File.ReadAllText(file) : null;
+            }
+
+            KiCadSchematicImportResult read;
+            try
+            {
+                read = KiCadSchematicImport.Import(File.ReadAllText(path), _host.Library, ReadBeside, ReadBeside(Path.ChangeExtension(Path.GetFileName(path), ".kicad_pro")));
+            }
+            catch (FormatException ex)
+            {
+                throw ApiException.BadParam("path", "is not a KiCad schematic: " + CatalogueEnglish.Say(ex.Message));
+            }
+
+            if (read.Design.Root.Title.Length == 0) read.Schematic.Title = Path.GetFileNameWithoutExtension(path);
+            var pkg = new ProjectPackage().WithSchematic(read.Schematic);
+            pkg.Schematic.EnsureProjectId();
+            pkg.Schematic.EnsurePartUids();
+            _draft = pkg;
+            var draft = (JsonObject)DraftJson(pkg);
+            draft["kicad"] = new JsonObject
+            {
+                ["mapped"] = read.Mapped, ["generic"] = J.Strs(read.GenericParts), ["left_out"] = J.Strs(read.Missing), ["not_fitted"] = J.Strs(read.NotFitted),
+                ["warnings"] = J.Strs(read.Design.Warnings.Select(CatalogueEnglish.Say)),
+            };
+            return draft;
         }
 
         private static ProjectPackage CopyOf(ProjectPackage pkg) => ProjectPackage.FromBytes(pkg.ToBytes());
