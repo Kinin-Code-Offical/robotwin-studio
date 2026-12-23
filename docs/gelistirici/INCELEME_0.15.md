@@ -27,10 +27,11 @@ Yöntem:
 - **23 Aralık'ta B26–B39 `main` ed4246f4 üzerinde yeniden ölçüldü:** düzeltmeler tutuyor, 51 yerleşik örneğin 50'si arızasız koşuyor (kalan biri, konusu gereği teli eriten örnek). Aynı turda altı yeni bulgu çıktı (B40–B45). Üçü sessizce yanlış sonuç veriyor: kopyalanan parça davranışını, dünyaya konan montaj kendi malzemesini kaybediyor; tam dik duran parça döndürülünce yanlış yöne bakıyor.
 - **Dördüncü turda altı bulgu daha var (B46–B51).** İkisi ağır: parçaya pah kırılınca kayıtlı dayanım analizi başka yüzeyleri tutup yüklüyor ve 32,4 MPa yerine 0,39 MPa gösteriyor; çizilmiş bir PCB'de parçaları yeniden numaralandırmak kısa devre bırakıyor.
 - **Beşinci tur arayüzün bugünkü ekran görüntülerinden yapıldı (B52–B56).** En somutu PCB'nin otomatik rotası: dört kez deniyor ama en iyi denemeyi değil sonuncuyu saklıyor, 36–72 parçalı kartta 8–37 s sürüyor ve durdurulamıyor.
+- **Altıncı turda programın "üretime hazır" dediği kartların gerçekten hazır olup olmadığına bakıldı (B57–B60).** Kendi çizdiğiniz ayak izi projeyle birlikte gitmiyor: proje başka bilgisayarda açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor.
 
 Kalan en önemli üç iş:
 
-1. Sessizce yanlış sonuç veren beş bulgu (B40, B41, B42, B46, B47).
+1. Sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57).
 2. Malzeme yoğunluğunun analizlere girmesi ve çok temaslı yük çeken araç (B43, B44).
 3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
@@ -103,6 +104,10 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda |
 | B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
 | B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
+| B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P1 | Doğrulandı + Kodda |
+| B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda |
+| B59 | İngilizce arayüzde Türkçe devre olayları | P2 | Görüntüde + Doğrulandı |
+| B60 | Pencerelerde düğme sırası ve küçük tutarsızlıklar | P3 | Görüntüde + Kodda |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -839,6 +844,79 @@ Yeni kullanıcı ilk bunları görüyor. Devrenin kendisini çizen kod zaten var
 
 **Bitti ölçütü:** her satır için bir arayüz testi ya da yeni ekran görüntüsü.
 
+### Altıncı tur: üretime hazırlık ve İngilizce arayüz (B57–B60)
+
+23 Aralık'ta aynı `main` (ed4246f4) üzerinde. PCB denetimi iki yoldan sınandı: temiz bir karta tek tek hata konup DRC'nin ne dediğine bakıldı; sonra 600 rastgele kartta bakır, programın kendi uzaklık hesabı kullanılmadan nokta nokta çizilip DRC ile karşılaştırıldı.
+
+İyi haber: yol, ped, via ve dolgu arasındaki 366 kısa devrenin **hepsini** DRC buldu. Kaçanlar aşağıda.
+
+### B57. Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor (P1, Doğrulandı + Kodda)
+
+PCB sayfasındaki "Footprint'i düzenle…" yeni ayak izini kullanıcı klasörüne kaydediyor, parçaya yalnız adını yazıyor (`PcbPage.xaml.cs`, `AssignFootprint`). Proje kaydedilirken gömülen şey kullanıcı parçaları (`LibraryManager.EmbedUsedParts`); ayak izleri gömülmüyor. SPICE modelinden içe aktarılan parça da ayak izinin yalnız adını taşıyor (`SpiceImportSession.cs`, satır 203).
+
+Altı dirençli bir kartta R3'e kendi ayak izi atandı, proje kaydedildi ve ayak izini tanımayan ikinci bir süreçte açıldı:
+
+| | Kendi bilgisayarında | Başka bilgisayarda |
+| --- | --- | --- |
+| Karttaki ped | 12 | **10** |
+| Delik dosyasındaki delik | 12 | **10** |
+| Proje denetimi | sorun yok | sorun yok |
+| DRC | Geçti | **Geçti** |
+| Bağlantı bütünlüğü | Geçti | **Geçti** |
+| Gerber ve delik dosyaları | Geçti | **Geçti** |
+| Malzeme listesi | 6 parça | 6 parça |
+
+R3 malzeme listesinde duruyor ama kartta delikleri yok. Kart böyle sipariş edilirse parça takılamaz. Aynı şey bilgisayar değiştirince ya da kullanıcı klasörü silinince de olur.
+
+- Kaydederken karttaki yerleşik olmayan her ayak izi projeye yazılsın, açarken oradan okunsun.
+- Ayak izi bulunamayan parça sessizce atlanmasın: DRC'de hata, proje denetiminde "Eksik", tuvalde kesikli bir çerçeve ve parçanın adı.
+- Projedeki eski kopya da yenilensin: `EmbedUsedParts` parça projede varsa ona dokunmuyor, sonradan düzeltilen parça karşı tarafa eski hâliyle gidiyor (koddan okundu).
+
+**Bitti ölçütü:** kendi ayak izini kullanan proje, boş bir kullanıcı profilinde aynı Gerber dosyalarını veriyor; ayak izi silinince DRC hata veriyor.
+
+### B58. "Üretime hazır" denetiminin kaçırdıkları (P2, Doğrulandı + Kodda)
+
+**Kaplamalı montaj deliği ile ped arası denetlenmiyor.** `Drc.cs` montaj deliğini yalnız yollarla karşılaştırıyor. 600 rastgele kartta montaj deliği ile ped arasında 309 kısa devre oluştu, 104'ü bildirilmedi. 13 kartta kısa devreye karşın listede tek hata yok; yalnız "Gövde çakışması" uyarısı var. Örnek: GND'ye bağlı 6 mm'lik delik R1'in N1 pedine değiyor, sonuç "0 hata, 2 uyarı". Kaplamasız delik pedin 0,05 mm yanına açılınca da yalnız bu uyarı çıkıyor.
+
+**Vianın akımı denetlenmiyor.** 5 A geçen hatta yollar 5 mm, aradaki via 0,3 mm delikli: 0 hata. Aynı akım 0,3 mm yolda hata veriyor. 25 µm kaplamalı böyle bir via kaba hesapla 1–2 A taşır.
+
+**Yapılamayacak katman dizilimi geçiyor.** Kart ayarları penceresi 12 katman ve 1,6 mm için "Yığın en az 1,72 mm" diyor ama Tamam'a izin veriyor; üretime hazırlık listesi 12 ve 20 katmanlı 1,6 mm kartı "Geçti" gösteriyor. Hesap zaten var (`BoardStackup.MinimumThickness`), yalnız pencerede kullanılıyor.
+
+- Montaj deliği pedlerle, vialarla ve öteki deliklerle de karşılaştırılsın: kaplamalıysa hatların aralığı, kaplamasızsa delik aralığı kuralıyla.
+- Akım denetimine via girsin (delik çevresi × kaplama kalınlığı; aynı yerdeki vialar akımı paylaşır).
+- Katman dizilimi üretime hazırlık listesinde bir satır olsun.
+
+**Bitti ölçütü:** rastgele kart karşılaştırması teste giriyor ve DRC'nin bildirmediği kısa devre sayısı 0.
+
+### B59. İngilizce arayüzde Türkçe devre olayları (P2, Görüntüde + Doğrulandı)
+
+"Design alternatives" penceresinin Failure sütununda aynı arızanın yarısı Türkçe: "Q1: Vds 70.0 V, anma değerinin (55 V) üstünde…", altında "Q1: drain-source avalanche breakdown at 70 V". Çekirdekteki olay metinleri uygulamanın kendi çeviricisinden geçirildi: devre elemanlarının en az 13 iletisi İngilizce pakette yok.
+
+| Eleman | Türkçe kalan ileti |
+| --- | --- |
+| MOSFET | anma gerilimi, anma akımı, yeniden değerlerin içinde |
+| Devre kesici, kaçak akım rölesi | manyetik atma, ısıl atma, kaçak akımla atma |
+| Kontak ve röle | ark söndü, kontak aşındı, aralık delindi |
+| Kopan tel | ark başladı, ark söndü |
+| Adım motoru, pil | sargı yandı, pil soğukta tükendi |
+
+Hepsinin İngilizcesi olayın içinde zaten var. Dünya sayfası paket bilmiyorsa onu gösteriyor (`WorldSession.Events.cs`, `TextOf`); Devre sayfası (`SimulationSession.cs`, satır 651) ve alternatif karşılaştırması (`VariantComparison.cs`, satır 94 ve 159) göstermiyor.
+
+Öneri: `TextOf` ortak olsun, bütün sayfalar onu kullansın.
+
+**Bitti ölçütü:** İngilizcede çevirisi olmayan olay metni bırakmayan bir dil testi.
+
+### B60. Pencerelerde düğme sırası ve küçük tutarsızlıklar (P3, Görüntüde + Kodda)
+
+- **Onay ve vazgeçme düğmelerinin yeri değişiyor.** Dokuz pencerede önce onay ("Oluştur, Vazgeç"), bütün PCB pencerelerinde, ayak izi düzenleyicisinde ve modül kaydında önce Vazgeç. Alışkanlıkla sağdakine basan biri bir pencerede onaylar, ötekinde vazgeçer. Windows'ta yaygın sıra önce onay; tek bir ortak düğme satırı kullanılsın.
+- **Aynı düğme iki adla:** 15 yerde "Vazgeç", 4 yerde "İptal".
+- **Tasarım alternatifleri:** pencerenin asıl işi olan Karşılaştır en silik düğme, Seç ise her satırda beyaz. Karşılaştır öne çıksın, Seç sıradan düğme olsun. "Kartların kodunu da çalıştır" onay kutusu da öteki sayfalardaki gibi anahtar olsun.
+- **Kart ayarları:** üretici listesi "None (the board's" diye kesiliyor. "Via ring" ve "Via hole to hole" 0 gösteriyor; anlamı "öteki kuralla aynı". 0 yerine geçerli değer soluk yazılsın.
+- **PCB sayfasının alt satırı şemayı sayıyor:** kartta 6 parça varken "13 parts · 12 wires" yazıyor (`MainWindow.xaml.cs`, satır 569). Kartın parça, yol ve via sayısı yazılsın.
+- **İngilizce özetlerde tekil adlar:** "Part 9", "Wire 5", "Net 25". Çoğul olmalı.
+
+**Bitti ölçütü:** düğme sırasını denetleyen bir arayüz testi; öteki satırlar için yeni ekran görüntüsü.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -906,15 +984,16 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B56) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B60) eklendi; her madde bu sayfaya bağlanır.
 
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
 
 1. B46 ve B47: yanlış güvenlik katsayısı ve kısa devre. İkisinin de çözümü denendi.
-2. B40, B41, B42: sessizce yanlış sonuç veren öteki üçü.
-3. B43 ve B44.
-4. B52: düzeltmesi birkaç satır, çözümü denendi.
-5. Arayüz: B53, B54, B50.
-6. B48 ve B49.
-7. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-8. B45, B51, B55, B56 ve B18'den kalan görüntüler.
+2. B57: başkasına gönderilen kart eksik üretilebilir.
+3. B40, B41, B42: sessizce yanlış sonuç veren öteki üçü.
+4. B52 ve B58: PCB sayfasının iki işi; B52'nin çözümü denendi.
+5. B43 ve B44.
+6. Arayüz: B53, B54, B59, B50.
+7. B48 ve B49.
+8. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+9. B45, B51, B55, B56, B60 ve B18'den kalan görüntüler.

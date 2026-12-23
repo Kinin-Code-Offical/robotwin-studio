@@ -7510,6 +7510,34 @@ asamalar:
     oncelik: P3
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
+  - id: b57-ayak-izi-projede
+    baslik: 'Kendi ayak izi projeyle birlikte gitsin'
+    ayrinti: 'Kullanıcının çizdiği ayak izi yalnız kendi bilgisayarında kalıyor; proje başka yerde açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor. Ayak izleri projeye yazılır, bulunamayan ayak izi hata olur.'
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b58-uretim-denetimi
+    baslik: 'Üretime hazırlık denetimi kaçırdıklarını yakalasın'
+    ayrinti: 'Kaplamalı montaj deliğinin pede değmesi hata sayılmıyor (309 kısa devrenin 104''ü), vianın akımı ve yapılamayacak kadar ince katman dizilimi denetlenmiyor. Bağımsız kısa devre hesabı teste girer.'
+    alan: Devre ve PCB
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b59-olay-dili
+    baslik: 'Devre olayları seçilen dilde olsun'
+    ayrinti: 'İngilizce arayüzde devre elemanlarının en az 13 olay iletisi Türkçe kalıyor. İngilizcesi olayın içinde var; Devre sayfası ve alternatif karşılaştırması da onu kullanır.'
+    alan: Arayüz
+    oncelik: P2
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b60-pencere-duzeni
+    baslik: 'Pencerelerde düğmeler hep aynı yerde olsun'
+    ayrinti: 'Kimi pencerede önce onay, PCB pencerelerinde önce Vazgeç; Vazgeç ve İptal aynı iş için. Ortak bir düğme satırı; Tasarım alternatifleri ve Kart ayarları pencerelerinde küçük düzeltmeler; PCB''nin alt satırı kartı saysın.'
+    alan: Arayüz
+    oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
     baslik: 'Sonsuz taban'
     ayrinti: 'Dünyanın tabanı sınırlı ya da sonsuz: malzemesi, karoları ve algılayıcıların gördüğü zemin her yerde sürer, duvarı yoktur. Ekleme menüsünde, sahne ağacının Zemin satırında ve API''de (environment.endless). Yeni dünyalar sonsuz tabanla başlar.'
