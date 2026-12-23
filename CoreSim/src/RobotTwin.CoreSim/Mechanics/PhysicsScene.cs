@@ -1690,6 +1690,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double margin = Margin(a, -1, h);
             double top = Terrain == null ? 0 : Terrain.HeightRange.Max;
             if (body.Position.Z - shape.BoundingRadius > top + margin) return;
+            // [arazi-kose] what is over the ground right under it, and the corners that are (not of a body sunk in loose ground: its floor is its own)
+            double clear = Terrain == null || nw.GroundSoil != null ? double.PositiveInfinity : Terrain.ClearAbove(body.Position.X, body.Position.Y, shape.BoundingRadius, margin);
+            if (body.Position.Z - shape.BoundingRadius > clear) return;
             var q = body.Orientation;
             var x = body.Position;
             switch (shape.Kind)
@@ -1742,6 +1745,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
                         else
                         {
+                            if (p.Z > clear) continue;
                             double sep = TerrainSeparation(p, out var n);
                             if (sep >= margin) continue;
                             var props = GroundProperties(body.MaterialIndex, p.X, p.Y, caster[i]);

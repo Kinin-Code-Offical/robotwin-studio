@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public override (double Dx, double Dy) Gradient(double x, double y) => Map.Gradient(x, y);
         public override Vec3 Normal(double x, double y) => Map.Normal(x, y);
         public override (double Min, double Max) HeightRange => Map.HeightRange;
+        internal override double ClearAbove(double x, double y, double reach, double margin) => Map.ClearAbove(x, y, reach, margin);
 
         public override double Raycast(Vec3 origin, Vec3 dir, double maxDistance) =>
             Map.Raycast(origin, dir, maxDistance, out double t) ? t : -1;
