@@ -29,11 +29,12 @@ Yöntem:
 - **Beşinci tur arayüzün bugünkü ekran görüntülerinden yapıldı (B52–B56).** En somutu PCB'nin otomatik rotası: dört kez deniyor ama en iyi denemeyi değil sonuncuyu saklıyor, 36–72 parçalı kartta 8–37 s sürüyor ve durdurulamıyor.
 - **Altıncı turda programın "üretime hazır" dediği kartların gerçekten hazır olup olmadığına bakıldı (B57–B60).** Kendi çizdiğiniz ayak izi projeyle birlikte gitmiyor: proje başka bilgisayarda açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor.
 - **Yedinci turda kod dosyalarına, görünürlüğe ve klavyeye bakıldı (B61–B64).** En önemlisi: Kod sayfası diskteki dosyayı yazdıkça eziyor; dosya o sırada başka bir düzenleyicide değiştiyse o değişiklik sessizce kayboluyor.
+- **Sekizinci turda `main`'in yeni düzeltmeleri aynı deneylerle denetlendi, sonra parça araması ve PCB'nin bağlantı hesabı sınandı (B65, B66).** B43 ve B58 kapandı; B44, B45, B48 ve B57 yarım. Yeni ve en ağır olanı: elle çizilen kartta kopuk kalan bir hat "hepsi bağlı" görünebiliyor.
 
 Kalan en önemli üç iş:
 
-1. Sessizce yanlış sonuç veren ya da iş kaybettiren yedi bulgu (B40, B41, B42, B46, B47, B57, B61).
-2. Malzeme yoğunluğunun analizlere girmesi ve çok temaslı yük çeken araç (B43, B44).
+1. Sessizce yanlış sonuç veren ya da iş kaybettiren yedi bulgu (B40, B41, B42, B46, B47, B61, B65).
+2. Arkasında sekiz ve daha çok parça çeken araç yerinde patinaj yapıyor (B44).
 3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
 ## 1. 0.8.0 bulgularının durumu
@@ -105,7 +106,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda |
 | B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
 | B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
-| B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P1 | Doğrulandı + Kodda |
+| B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P2 | Doğrulandı + Kodda |
 | B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda |
 | B59 | İngilizce arayüzde Türkçe devre olayları | P2 | Görüntüde + Doğrulandı |
 | B60 | Pencerelerde düğme sırası ve küçük tutarsızlıklar | P3 | Görüntüde + Kodda |
@@ -113,6 +114,8 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B62 | Metin kutuları ve seçili satır zor seçiliyor | P2 | Doğrulandı + Kodda |
 | B63 | 35 yer yalnız fareyle çalışıyor, tema seçimi de öyle | P2 | Kodda |
 | B64 | Dosya hataları İngilizce ve ne yapılacağını söylemiyor | P3 | Doğrulandı + Kodda |
+| B65 | Kopuk hat bağlı, bağlı via kopuk sayılıyor | P1 | Doğrulandı + Kodda |
+| B66 | Parça araması isteneni bulmuyor | P2 | Doğrulandı + Kodda |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -634,6 +637,8 @@ Yapılacak: yoğunluk da aktarılsın; tablo açık dünyaya ya da oturuma bağl
 
 **Bitti ölçütü:** bir malzemenin her alanı değiştirilince onu kullanan her hesap değişir ve bunu bir test alan alan sayar; iki oturum birbirinin sonucunu değiştirmez.
 
+**Düzeltildi (23 Aralık).** Kendi malzemesinin yoğunluğu her analize giriyor: aynı çubukta frekans 7000 kg/m³ ile 28,7 Hz. Her oturum, koşu ve analiz kendi dünyasının malzemesini kullanıyor. `ProjectMaterialTests` ve `ApiMaterialsTests` burada da geçti.
+
 ### B44. Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor (P2, Doğrulandı + Kodda)
 
 `ec86178b`'den beri eklemle bağlı her şey temaslarıyla birlikte çözülüyor. Birlikte çözmenin üç sınırı var: sürtünme için 21, yük için 32 temas (`PhysicsScene.ChainRows.cs:23`), bir zincirde 16 gövde (`PhysicsScene.ChainAnswers.cs:24`). Sınır aşılınca temaslar tek tek çözülüyor ve tekerleğin çekişi yüke ulaşmadan sönüyor. Koşu bunu bildirmiyor.
@@ -660,12 +665,20 @@ Yapılacak: bir yüzün köşeleri ayrı temas olarak değil tek yüz olarak say
 
 **Bitti ölçütü:** yukarıdaki tabloda 1–24 kutunun hepsi, çekiş sürtünmeyi aştığı sürece yürür; süre kutu sayısıyla orantılı kalır.
 
+**Kısmen düzeldi (23 Aralık, `96f552b6`).** Aynı deneyde 5, 6 ve 7 kutu artık 700, 694 ve 688 mm gidiyor (eskiden 693, 518, 313) ve hesap gerçek zamana yakın. **8, 12, 16 ve 24 kutuda araba hâlâ 0 mm gidiyor**, tekerlekler 21 rad/s dönüyor. Yeni `TowingTests` 24 bloğa kadar geçiyor, çünkü orada sade bir araba blokları küresel mafsallı kısa bir okla çekiyor; hazır araba örneği ve menteşeyle bağlı kutular teste girmeli. Sınırlar kodda aynı duruyor (`MostGrips` 21, `MostLoads` 32).
+
 ### B45. STEP yazma, katı işlemleri ve kalan küçük işler (P3, Doğrulandı)
 
 - **Küre ve halka içeren parçayı STEP'e yazmak yavaşladı.** 12.800 yüzlü küre 0,22 s yerine 3,8 s, 3.200 yüzlü 70 ms yerine 1,3 s; dosya aynı. Sürenin %83'ü `StepSweeps.FindRamps` içinde (`Formats/StepSweeps.cs:243`): sarmal yüzey araması küre tanınmadan önce çalışıyor ve deneme sınırı yalnız başarılı denemeleri sayıyor. Başarısız denemeler de sayılsın ya da küre önce tanınsın.
 - **Katı birleştirmede yüzler birbirinden milyonda bir ile yüzde bir milimetre arasında kayık ise** 10.846 çiftin 5'inde sonuç bozuk çıkıyor (açık kenar ya da yanlış hacim). Örnek: 15 mm yarıçaplı altıgen silindir ile 5 mm'lik küre, 0,000017 mm kayık. İşlemden sonra hacim ve kapalılık denetlensin, tutmazsa parçalar biraz kaydırılıp yinelensin.
 - **Kareye yakın büyüyen ama bugün küçük kalanlar:** bütün parçaları silmek (3200 parça 0,11 s), elektrik kuralı denetimi (1600 parça 0,15 s), büyük eskizi baştan kurmak (320 çizgi 0,22 s), parça belgesine teker teker şekil eklemek (3200 şekil 1,8 s). Büyüme testine eklenmeli.
 - **`main`'deki son beş tam CI koşusunun beşi de kırmızı.** Son ikisinde düşen tek test `SolverAllocationTests.TheHeatAndLiquidStepsMakeLittleGarbage`: sıvı adımı saniyede 4 MB'tan az bellek ayırmalı, burada da 4,3 MB ölçüldü. Fark küçük, ama kırmızı kalan bir koşu yeni bir hatayı gizler.
+
+**Kısmen düzeldi (23 Aralık).** 12.800 yüzlü kürenin STEP'e yazılması aynı ölçümde 5,4 s'den 0,8 s'ye indi. Yüzleri çok az kayık katılarda bozuk sonuç 7.856 çiftte 4 iken 8.520 çiftte 0. Elektrik kuralı denetimi ve toplu silme büyüme testine girdi. `main`'in CI'ı yeşil. Kalanlar:
+
+- Büyük eskizi baştan kurmak ve parça belgesine teker teker şekil eklemek (bu turda ölçülmedi).
+- Sıvı adımının bellek testi bu makinede hâlâ düşüyor: 4,5 MB/s, sınır 4.
+- `BoardFractureTests.WhatBrokeABoardFollowsItDownAndDoesNotGrindIt` şansa bağlı. Kırılan kartın bir parçası 10 başlangıçtan 1'inde bir an için zemine gömülüyor: `ed4246f4`'te 26,7 mm, `987d66be`'de 15,2 mm. Test dört başlangıç deniyor, bu makinede yeni sürümde biri buna denk geliyor.
 
 ### Dördüncü tur: kopan bağlar ve küçük düzenleyiciler (B46–B51)
 
@@ -721,6 +734,8 @@ Bir şema birden çok karta bölünebiliyor (`cok-kart`), ama ikinci kartı yaln
 - **Demet:** iki ucunu parça adıyla tutuyor. J1'in adı J9 olunca demet kopuyor ve ERC iki hata veriyor. Numaralar yer değiştirirse demet sessizce başka konnektörlere geçebilir. Uçlar parçanın kimliğiyle (`Uid`) tutulsun.
 
 **Bitti ölçütü:** İki Kart örneği Montaj'da iki kart ve aralarında bir demet olarak durur; API'de kart seçilebilir; kart yeniden adlandırılır ve silinir.
+
+**Kısmen düzeldi (23 Aralık, `987d66be`).** API'nin PCB işlemleri `board` alıyor, Montaj her kartı ayrı nesne ve demeti kablo olarak gösteriyor, sürüm karşılaştırması bütün kartlara bakıyor, kopya kendi kartında kalıyor, demet ad değişince konnektörü izliyor. `ProjectBoardsTests` burada da geçti. Kalan: kartı yeniden adlandırmak ve silmek çekirdekte ve API'de var, **arayüzde düğmesi yok**.
 
 ### B49. Parçanın boyu değişince delik ve pah eski yerinde kalıyor (P2, Doğrulandı)
 
@@ -879,6 +894,8 @@ R3 malzeme listesinde duruyor ama kartta delikleri yok. Kart böyle sipariş edi
 
 **Bitti ölçütü:** kendi ayak izini kullanan proje, boş bir kullanıcı profilinde aynı Gerber dosyalarını veriyor; ayak izi silinince DRC hata veriyor.
 
+**Kısmen düzeldi (23 Aralık, `96f552b6`).** Parça artık sessizce silinmiyor: aynı proje açılınca DRC "R3 parçasının ayak izi bulunamadı" hatası veriyor, proje denetimi ve malzeme listesi de söylüyor. Bu yüzden önceliği P2'ye indi. Kalan: ayak izi hâlâ projeye yazılmıyor, yani başka bilgisayarda kart yine üretilemiyor.
+
 ### B58. "Üretime hazır" denetiminin kaçırdıkları (P2, Doğrulandı + Kodda)
 
 **Kaplamalı montaj deliği ile ped arası denetlenmiyor.** `Drc.cs` montaj deliğini yalnız yollarla karşılaştırıyor. 600 rastgele kartta montaj deliği ile ped arasında 309 kısa devre oluştu, 104'ü bildirilmedi. 13 kartta kısa devreye karşın listede tek hata yok; yalnız "Gövde çakışması" uyarısı var. Örnek: GND'ye bağlı 6 mm'lik delik R1'in N1 pedine değiyor, sonuç "0 hata, 2 uyarı". Kaplamasız delik pedin 0,05 mm yanına açılınca da yalnız bu uyarı çıkıyor.
@@ -892,6 +909,8 @@ R3 malzeme listesinde duruyor ama kartta delikleri yok. Kart böyle sipariş edi
 - Katman dizilimi üretime hazırlık listesinde bir satır olsun.
 
 **Bitti ölçütü:** rastgele kart karşılaştırması teste giriyor ve DRC'nin bildirmediği kısa devre sayısı 0.
+
+**Düzeltildi (23 Aralık, `96f552b6`).** Aynı 600 kartta bildirilmeyen kısa devre 0. 3 A geçen hatta 0,3 mm delikli via hata veriyor (en çok 1,6 A), yan yana vialar akımı paylaşıyor. 12 ve 20 katmanlı 1,6 mm kart "Kaldı" gösteriyor. `main` aynı sırada dolgunun başka hattın üstüne binmesini de düzeltti; burada bağımsız çizimle önce 584 karttan 1'inde görülüyordu, şimdi 827 kartta yok.
 
 ### B59. İngilizce arayüzde Türkçe devre olayları (P2, Görüntüde + Doğrulandı)
 
@@ -996,6 +1015,73 @@ Hangi sayının değiştirilebilir kutu, hangisinin yalnız yazı olduğu bu yü
 
 **Bitti ölçütü:** ham sistem metni doğrudan gösterilen yer kalmıyor (tarama testi).
 
+### Sekizinci tur: yeni düzeltmelerin denetimi, bağlantı hesabı ve parça araması (B65–B66)
+
+23 Aralık akşamı `main`'e 19 commit geldi (`96f552b6`, `987d66be`). Dokundukları bulgular eski deneylerle yeniden sınandı; sonuç her bulgunun altında. B47 de yeniden denendi, açık: 12 parçalı çizilmiş kart yeniden numaralandırılınca 49 hata. Sayı kutuları da sınandı ve sorun çıkmadı: virgül ve nokta aynı okunuyor, belirsiz yazım ("1.234,5") tahmin edilmek yerine geri çevriliyor.
+
+### B65. Kopuk hat bağlı, bağlı via kopuk sayılıyor (P1, Doğrulandı + Kodda)
+
+İkisi de `Pcb/Connectivity.cs`'te. Bağlantısı eksik hat çizgileri, DRC ve üretime hazırlık listesi bu hesaba dayanıyor.
+
+**Kopuk hat bağlı görünüyor.** Aynı parçanın aynı hattaki iki pedi, arada bakır olmasa da birleşik sayılıyor (satır 218). Bu, içeriden bağlı bir düğme için doğru; pin başlığı, klemens ve röle için yanlış.
+
+Deney: GND R1'den bir pin başlığının 1. pinine geliyor, 4. pinden R2'ye gidiyor, iki pin arasında bakır yok.
+
+| | Sonuç |
+| --- | --- |
+| GND'nin gerçek bakır parçası | **2** |
+| Bağlanmamış hat çizgisi | yok |
+| DRC | 0 hata |
+| Bağlantı bütünlüğü | Geçti, "2 hattın hepsi bakırla bağlı" |
+
+Kart üretilince R2'nin toprağı havada kalır; benzetim şemaya baktığı için çalışıyor görünür. Üç uçlu klemenste de aynı. **Otomatik rota etkilenmiyor**, bütün pedleri kendisi bağlıyor: 18 hazır devrenin çizilen kartlarında 330 hattın hiçbirinde böyle kopukluk yok. Sorun elle çizilen kartta.
+
+**Bağlı via kopuk görünüyor.** Yolun orta çizgisi vianın dışında kalırsa via o yola bağlı sayılmıyor (satır 249), yol ne kadar geniş olursa olsun.
+
+| Yol genişliği | 0,6 mm'lik via bakırın tamamen içinde | Bağlı sayıldığı uzaklık |
+| --- | --- | --- |
+| 1 mm | merkezden 0,2 mm'ye kadar | 0,3 mm |
+| 2 mm | 0,7 mm | 0,3 mm |
+| 5 mm | **2,2 mm** | **0,3 mm** |
+
+Akım için geniş yola yan yana via koyan kullanıcı "hiçbir pede bağlanmayan bakır" hatası alıyor. Yeni via akımı denetimi de o viayı saymıyor.
+
+- İki ped yalnız numarası aynıysa ya da parça tanımı içeride bağlı diyorsa birleşik sayılsın.
+- Vianın merkezi yolun bakırının içindeyse bağlı sayılsın.
+
+**Denenen çözüm.** İkisi de depo dışındaki kopyada (`987d66be`) uygulandı. Kopuk başlık ve klemens artık "1 hat bağlanmamış: GND" diyor, via yolun bakırı boyunca bağlı sayılıyor, 18 hazır devrenin kartları değişmeden geçiyor. Projenin PCB, KiCad ve Gerber testleri de geçiyor (158 geçti, 2 atlandı).
+
+**Bitti ölçütü:** rastgele kartlarda hesap, bakırı nokta nokta birleştiren bağımsız bir sayımla aynı sonucu veriyor (teste girer).
+
+### B66. Parça araması isteneni bulmuyor (P2, Doğrulandı + Kodda)
+
+Devre, Kütüphane, PCB ve Dünya'daki parça araması yazılanı metnin içinde arıyor; sonuçları sıralamıyor. Kütüphanedeki 388 parçaya kullanıcıların yazacağı türden sorgular soruldu ve beklenen parça ilk üçte mi diye bakıldı (beklenen parçayı bu incelemede biz seçtik):
+
+| | Türkçe, 55 sorgu | İngilizce, 49 sorgu |
+| --- | --- | --- |
+| Hiçbir şey bulunmuyor | 21 | 12 |
+| Beklenen parça ilk üçte, bugün | **29** | **32** |
+| Beklenen parça ilk üçte, denenen aramayla | **51** | **45** |
+
+Örnekler:
+
+| Yazılan | Bugün | Beklenen |
+| --- | --- | --- |
+| arduino | IRLZ44N, PWM 490 Hz | Arduino Uno |
+| röle | Buton 6×6 mm, Otomatik sigorta | Röle |
+| 100nf, 10kΩ, 4k7, 1uf | hiçbir şey | o değerdeki parça |
+| kondansator, dugme, guc, kirmizi led | hiçbir şey | Türkçe harfli karşılığı |
+| düğme | CR2032 pil | Buton |
+| hcsr04, opamp | hiçbir şey | HC-SR04, op-amp |
+
+**Dört arama dört ayrı kuralla çalışıyor.** Devre açıklamaya da bakıyor, PCB bakmıyor: "diyot", "transistör", "mosfet" ve "kondansatör" PCB'de sıfır sonuç. Dünya sözcükleri ayırmıyor: "servo sg90" ve "kırmızı led" orada sıfır, Devre'de var. Türkçe arayüzde Dünya'da "irlz44n" de bulunmuyor, çünkü I harfi ı'ya çevriliyor. Ctrl+K paletinde Türkçe harf eşleme zaten var (`Shell/PaletteMatch.cs`), bu dört kutuda yok.
+
+**Denenen çözüm.** Tek bir arama: harfler eşlenir, sayı ve birim değer olarak okunur ("0.1uf" ile "100 nF" aynı), adı tutan parça öne, açıklamada geçen sona gelir, birkaç eş anlamlı var (düğme, batarya, opamp gibi). "9v pil" ile "voltage regulator"ü hâlâ bulamıyor. "transistör" ve "ekran"da doğru türden parça geliyor ama beklediğimiz değil.
+
+Öneri: arama çekirdekte tek işlev olsun, dört kutu da onu kullansın. Sorgu listesi teste girsin.
+
+**Bitti ölçütü:** listedeki sorguların en az %90'ında beklenen parça ilk üçte; dört sayfa aynı sorguya aynı sırayı veriyor.
+
 ## 3. Yerleşik örnekler
 
 51 örneğin her biri `--run 5 --example <ad>` ile koşuldu (ESP32, Pico ve STM32 çizimleri g++-multilib ile derlendi). 48'i çıkış kodu 0 ile bitti. Üçü arızayla bitti:
@@ -1063,16 +1149,16 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 ## 5. Önerilen sıradaki işler
 
-Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) eklendi; her madde bu sayfaya bağlanır.
+Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B66) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), B43 ve B58; B44, B45, B48 ve B57'nin bir kısmı. Kalan:
 
 1. B46 ve B47: yanlış güvenlik katsayısı ve kısa devre. İkisinin de çözümü denendi.
-2. B57 ve B61: başkasına gönderilen kart eksik üretilebilir; kullanıcının kodu ezilebilir.
+2. B65 ve B61: elle çizilen kart açık devre üretilebilir; kullanıcının kodu ezilebilir.
 3. B40, B41, B42: sessizce yanlış sonuç veren öteki üçü.
-4. B52 ve B58: PCB sayfasının iki işi; B52'nin çözümü denendi.
-5. B43 ve B44.
-6. Arayüz: B62, B53, B54, B63, B59, B50.
+4. B52 ve B57: PCB sayfasının iki işi; B52'nin çözümü denendi.
+5. B44: sekiz ve daha çok kutu.
+6. Arayüz: B66, B62, B53, B54, B63, B59, B50 ve B48'in düğmeleri.
 7. B48 ve B49.
 8. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
 9. B45, B51, B55, B56, B60, B64 ve B18'den kalan görüntüler.

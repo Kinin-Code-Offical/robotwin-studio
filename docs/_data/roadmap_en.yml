@@ -163,6 +163,8 @@ items:
   b62-kutu-karsitligi: "Text boxes and the selected row can be seen"
   b63-klavye: "What only the mouse can press takes the keyboard too"
   b64-hata-iletileri: "File errors say what to do, in the chosen language"
+  b65-baglanti-hesabi: "A broken net reads as broken and a joined via as joined"
+  b66-parca-aramasi: "The part search finds what you mean first"
   sonsuz-taban: "Endless ground"
   zemin-gorunum: "The ground to the horizon"
   kamera-takip: "The follow camera"

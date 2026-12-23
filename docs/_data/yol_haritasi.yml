@@ -7419,21 +7419,27 @@ asamalar:
     ayrinti: 'Yoğunluk kütleyi değiştiriyor, titreşim ve ısı hesabını değiştirmiyor: 7000 kg/m³ çubuk 28,7 yerine 68,2 Hz veriyor. Malzeme tablosu da bütün program için tek; API''de bir oturum ötekinin malzemesini değiştiriyor.'
     alan: FEM
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/ProjectMaterialTests.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/ApiMaterialsTests.cs'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b44-cok-temasli-yuk
     baslik: 'Çok temaslı yükü araç çekebilsin'
     ayrinti: 'Birlikte çözülen temas 32''yi geçince tekerlekler dönüyor, araç yürümüyor: arabaya bağlı 8 kayan kutuda 634 mm yerine 0 mm. ec86178b ile geldi. Bir yüzün köşeleri tek temas sayılsın, sınır aşılırsa koşu söylesin.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-23
+    not: '23 Aralık: hazır araba 5–7 kutuyu artık çekiyor (688–700 mm); 8 ve daha çok kutuda hâlâ yerinde patinaj yapıyor. Kendi testi (TowingTests) başka bir sahneyle geçiyor.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b45-kucuk-isler
     baslik: 'STEP yazma ve kalan küçük işler'
     ayrinti: 'Küre içeren parçayı STEP''e yazmak 0,2 yerine 3,8 s. Yüzleri milyonda bir ile yüzde bir mm kayık katıların birleşimi 10.846 denemenin 5''inde bozuk. Dört iş hâlâ kareye yakın büyüyor. CI''nin tam koşusu sıvının bellek testinde kırmızı.'
     alan: Performans
     oncelik: P3
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-23
+    not: '23 Aralık: STEP yazma ve yüzleri çok az kayık katılar düzeldi, elektrik kuralı denetimi hızlandı. Kalan: büyük eskiz ve şekil ekleme süresi, sıvı adımının belleği, bir an zemine gömülen kırık kart parçası.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b46-analiz-yuzeyleri
     baslik: 'Dayanım analizi doğru yüzeyi bulsun'
@@ -7454,7 +7460,9 @@ asamalar:
     ayrinti: 'Çok kartlı projede ikinci kart Montaj''a ayrı parçalar olarak geliyor, API ve karşılaştırma onu görmüyor. Montaj''da iki kart ve demet; API''de kart seçimi; kartı yeniden adlandırma ve silme; yapıştırılan parça kendi kartında kalır.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: kismen
+    tarih: 2026-12-23
+    not: '23 Aralık: API, Montaj, sürüm karşılaştırması, kopya ve demet tamam. Kalan: kartı yeniden adlandırma ve silme arayüzde yok.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b49-delik-pah
     baslik: 'Delik ve pah parçanın ölçüsüyle gitsin'
@@ -7516,15 +7524,19 @@ asamalar:
     baslik: 'Kendi ayak izi projeyle birlikte gitsin'
     ayrinti: 'Kullanıcının çizdiği ayak izi yalnız kendi bilgisayarında kalıyor; proje başka yerde açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor. Ayak izleri projeye yazılır, bulunamayan ayak izi hata olur.'
     alan: Devre ve PCB
-    oncelik: P1
-    durum: yapilacak
+    oncelik: P2
+    durum: kismen
+    tarih: 2026-12-23
+    not: '23 Aralık: bulunamayan ayak izi artık DRC''de, proje denetiminde ve malzeme listesinde hata. Kalan: ayak izi projeye yazılmıyor.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b58-uretim-denetimi
     baslik: 'Üretime hazırlık denetimi kaçırdıklarını yakalasın'
     ayrinti: 'Kaplamalı montaj deliğinin pede değmesi hata sayılmıyor (309 kısa devrenin 104''ü), vianın akımı ve yapılamayacak kadar ince katman dizilimi denetlenmiyor. Bağımsız kısa devre hesabı teste girer.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'CoreSim/tests/RobotTwin.CoreSim.Tests/DrcHolesAndViasTests.cs, CoreSim/src/RobotTwin.CoreSim/Pcb/ViaCurrents.cs'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b59-olay-dili
     baslik: 'Devre olayları seçilen dilde olsun'
@@ -7566,6 +7578,20 @@ asamalar:
     ayrinti: '98 yerde ham istisna metni gösteriliyor, dosya hataları Türkçe arayüzde İngilizce. Sık görülen beş durum ne yapılacağıyla söylenir, ham metin Ayrıntı altında kalır.'
     alan: Arayüz
     oncelik: P3
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b65-baglanti-hesabi
+    baslik: 'PCB''de kopuk hat kopuk, bağlı via bağlı görünsün'
+    ayrinti: 'Pin başlığının aynı hattaki iki pini arada bakır olmasa da bağlı sayılıyor ve bütün denetimler geçiyor; geniş yolun içindeki via ise merkezden 0,3 mm ötede kopuk sayılıyor. Yalnız elle çizilen kartı etkiler. Bağımsız bakır sayımı teste girer.'
+    alan: Devre ve PCB
+    oncelik: P1
+    durum: yapilacak
+    baglanti: gelistirici/INCELEME_0.15.md
+  - id: b66-parca-aramasi
+    baslik: 'Parça araması isteneni ilk sırada bulsun'
+    ayrinti: 'Türkçe 55 sorgunun 29''unda beklenen parça ilk üçte; denenen aramayla 51''inde. ''arduino'' bir MOSFET, ''100nf'' hiçbir şey bulmuyor. Dört sayfa tek arama kullanır: harf eşleme, değer okuma, ada göre sıralama.'
+    alan: Arayüz
+    oncelik: P2
     durum: yapilacak
     baglanti: gelistirici/INCELEME_0.15.md
   - id: sonsuz-taban
