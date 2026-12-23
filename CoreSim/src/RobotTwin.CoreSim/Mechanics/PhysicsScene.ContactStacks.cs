@@ -82,6 +82,10 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>[zincir-yigin] A chain of joints answers what it pushes (Mechanics/PhysicsScene.ChainAnswers.cs).</summary>
             public bool Answered;
 
+            /// <summary>[yigin-yanit] By contact, where its two bodies stand in <see cref="Bodies"/> (−1: it moves nothing there); by row, what a push of one along it gives each of them (6).</summary>
+            public readonly int[] At = new int[2 * MostChainPoints];
+            public double[] Gives = Array.Empty<double>();
+
             /// <summary>[dr-zincir-temas] The joint chains on its bodies (Mechanics/PhysicsScene.ChainContacts.cs).</summary>
             public readonly List<int> Chains = new List<int>();
 
@@ -413,16 +417,99 @@ namespace RobotTwin.CoreSim.Mechanics
         /// K_ij of two contacts' rows along <paramref name="da"/> and <paramref name="db"/>, through the bodies they share; a
         /// friction row's arms end where its friction acts (<paramref name="ia"/>, <paramref name="ib"/> from its point).
         /// </summary>
-        private double StackCoupling(ref Contact a, Vec3 da, Vec3 ia, ref Contact b, Vec3 db, Vec3 ib, bool answered)
+        private double StackCoupling(ref Contact a, Vec3 da, Vec3 ia, ref Contact b, Vec3 db, Vec3 ib)
         {
             int ab = a.B >= 0 ? a.SB : -1, bb = b.B >= 0 ? b.SB : -1;
-            if (answered) return Coupled(a.SA, da, (a.RA + ia).Cross(da), ab, -da, -(a.RB + ia).Cross(da), b.SA, db, (b.RA + ib).Cross(db), bb, -db, -(b.RB + ib).Cross(db));
             double k = 0;
             if (a.SA == b.SA) k += Coupling(a.SA, a.RA + ia, da, b.RA + ib, db);
             if (a.SA == bb) k -= Coupling(a.SA, a.RA + ia, da, b.RB + ib, db);
             if (ab >= 0 && ab == b.SA) k -= Coupling(ab, a.RB + ia, da, b.RA + ib, db);
             if (ab >= 0 && ab == bb) k += Coupling(ab, a.RB + ia, da, b.RB + ib, db);
             return k;
+        }
+
+        /// <summary>
+        /// [yigin-yanit] K of a stack whose parts joints hold: what each row's push gives the stack's bodies, through their chains, once, and every row's
+        /// speed from that. Asked pair by pair, the three hundred of a gripped block's eight points went through the arm's joints four times each: a
+        /// third of the cell's step.
+        /// </summary>
+        private void CoupleAnswered(ContactStack st, double[] full, int s, int rows)
+        {
+            int n = st.N, w = 6 * st.BodyCount;
+            if (st.Gives.Length < rows * w) st.Gives = new double[2 * rows * w];
+            Array.Clear(st.Gives, 0, rows * w);
+            for (int q = 0; q < n; q++)
+            {
+                ref var c = ref _contacts[st.Contacts[q]];
+                (st.At[2 * q], st.At[2 * q + 1]) = (Place(c.SA), c.B >= 0 ? Place(c.SB) : -1);
+            }
+
+            for (int b = 0; b < rows; b++)
+            {
+                var (d, la, lb) = Lines(b, out int q);
+                ref var c = ref _contacts[st.Contacts[q]];
+                if (st.At[2 * q] >= 0) Give(c.SA, d, la, b * w);
+                if (st.At[2 * q + 1] >= 0) Give(c.SB, -d, lb, b * w);
+            }
+
+            Span<double> j = stackalloc double[6];
+            for (int a = 0; a < rows; a++)
+            {
+                var (d, la, lb) = Lines(a, out int q);
+                for (int e = 0; e < 2; e++)
+                {
+                    int at = st.At[2 * q + e];
+                    if (e == 0) for (int b = 0; b <= a; b++) full[a * s + b] = 0;
+                    if (at < 0) continue;
+                    var (l, t) = e == 0 ? (d, la) : (-d, lb);
+                    (j[0], j[1], j[2], j[3], j[4], j[5]) = (l.X, l.Y, l.Z, t.X, t.Y, t.Z);
+                    for (int b = 0; b <= a; b++) full[a * s + b] += BandRows.Dot(ref j[0], ref st.Gives[b * w + 6 * at], 6);
+                }
+
+                for (int b = 0; b < a; b++) full[b * s + a] = full[a * s + b];
+            }
+
+            int Place(int body)
+            {
+                for (int i = 0; i < st.BodyCount; i++) if (st.Bodies[i] == body) return i;
+                return -1;
+            }
+
+            (Vec3 Along, Vec3 A, Vec3 B) Lines(int row, out int q)
+            {
+                var d = StackDirection(st, row, out q);
+                ref var c = ref _contacts[st.Contacts[q]];
+                var at = row < n ? Vec3.Zero : c.In;
+                return (d, (c.RA + at).Cross(d), -(c.RB + at).Cross(d));
+            }
+
+            void Give(int from, Vec3 l, Vec3 t, int to)
+            {
+                int chain = Answers(from) ? _answerChain[from] : -1;
+                var ch = chain >= 0 ? _jointChains[chain] : null;
+                int wide = chain >= 0 ? 6 * ch!.BodyCount : 0;
+                for (int i = 0; i < st.BodyCount; i++, to += 6)
+                {
+                    int body = st.Bodies[i];
+                    if (body == from)
+                    {
+                        ref var state = ref _state[body];
+                        var turn = state.InvI * t;
+                        st.Gives[to] += l.X * state.InvMass;
+                        st.Gives[to + 1] += l.Y * state.InvMass;
+                        st.Gives[to + 2] += l.Z * state.InvMass;
+                        st.Gives[to + 3] += turn.X;
+                        st.Gives[to + 4] += turn.Y;
+                        st.Gives[to + 5] += turn.Z;
+                    }
+
+                    if (chain < 0 || !Answers(body) || _answerChain[body] != chain) continue;
+                    int r = 6 * _answerAt[from] * wide + 6 * _answerAt[body];   // (its answer is symmetric: the speeds by rows, the push down them)
+                    var x = ch!.Answer;
+                    for (int k = 0; k < 6; k++, r++)
+                        st.Gives[to + k] += x[r] * l.X + x[r + wide] * l.Y + x[r + 2 * wide] * l.Z + x[r + 3 * wide] * t.X + x[r + 4 * wide] * t.Y + x[r + 5 * wide] * t.Z;
+                }
+            }
         }
 
         private double Coupling(int body, Vec3 ra, Vec3 na, Vec3 rb, Vec3 nb)
@@ -655,8 +742,12 @@ namespace RobotTwin.CoreSim.Mechanics
             var sys = friction ? st.Full : st.Normals;
             if (!sys.Ready)
             {
-                if (st.Answered) st.Least = LeastAnswered(st);
-                for (int a = 0; a < m; a++)
+                if (st.Answered)
+                {
+                    st.Least = LeastAnswered(st);
+                    CoupleAnswered(st, sys.Full, s, m);
+                }
+                else for (int a = 0; a < m; a++)
                 {
                     var da = StackDirection(st, a, out int qa);
                     for (int b = 0; b <= a; b++)
@@ -664,7 +755,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         var db = StackDirection(st, b, out int qb);
                         ref var ca = ref _contacts[st.Contacts[qa]];
                         ref var cb = ref _contacts[st.Contacts[qb]];
-                        double k = StackCoupling(ref ca, da, a < n ? Vec3.Zero : ca.In, ref cb, db, b < n ? Vec3.Zero : cb.In, st.Answered);
+                        double k = StackCoupling(ref ca, da, a < n ? Vec3.Zero : ca.In, ref cb, db, b < n ? Vec3.Zero : cb.In);
                         sys.Full[a * s + b] = sys.Full[b * s + a] = k;
                     }
                 }
@@ -705,6 +796,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!SweepNormals(w, n)) return false;
             }
 
+            bool answered = _answers && st.Answered && st.Chains.Count == 0;
+            Span<Vec3> pushed = stackalloc Vec3[answered ? 2 * st.BodyCount : 0];   // [yigin-yanit] by body, what its joints are to pass on, and its moment
+            pushed.Clear();
             for (int r = 0; r < m; r++)
             {
                 var d = StackDirection(st, r, out int q);
@@ -720,9 +814,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (lambda == 0) continue;
                 var at = r < n ? Vec3.Zero : c.In;
                 if (st.Chains.Count > 0) GiveImpulse(c.SA, c.SB, c.RA + at, c.RB + at, d * lambda);   // (its chains are given it all at once below)
+                else if (answered)
+                {
+                    var p = d * lambda;
+                    GiveImpulse(c.SA, c.SB, c.RA + at, c.RB + at, p);
+                    if (st.At[2 * q] is var a && a >= 0) (pushed[2 * a], pushed[2 * a + 1]) = (pushed[2 * a] + p, pushed[2 * a + 1] + (c.RA + at).Cross(p));
+                    if (st.At[2 * q + 1] is var b && b >= 0) (pushed[2 * b], pushed[2 * b + 1]) = (pushed[2 * b] - p, pushed[2 * b + 1] - (c.RB + at).Cross(p));
+                }
                 else ApplyImpulse(c.SA, c.SB, c.RA + at, c.RB + at, d * lambda);
             }
 
+            for (int i = 0; 2 * i < pushed.Length; i++) Hand(st.Bodies[i], pushed[2 * i], pushed[2 * i + 1]);
             if (st.Chains.Count > 0) AnswerChains(st, w, m);
 
             return true;

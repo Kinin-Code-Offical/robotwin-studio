@@ -235,8 +235,24 @@ namespace RobotTwin.CoreSim.Design
             var sch = project.Schematic;
             foreach (var part in sch.Parts)
             {
-                if (string.IsNullOrEmpty(part.PartId) || env.Library.Find(part.PartId) != null) continue;
-                issues.Add(UnknownPart(P(part.RefDes), part.PartId));
+                if (string.IsNullOrEmpty(part.PartId)) continue;
+                var def = env.Library.Find(part.PartId);
+                if (def == null)
+                {
+                    issues.Add(UnknownPart(P(part.RefDes), part.PartId));
+                    continue;
+                }
+
+                // [ayak-izi] simulated all the same, but on the board it has no pad and no hole
+                string footprint = def.ResolveFootprint(part.Parameters);
+                if (!string.IsNullOrWhiteSpace(footprint) && Pcb.FootprintLibrary.Get(footprint) == null)
+                {
+                    issues.Add(new ProjectIssue
+                    {
+                        Level = IssueLevel.Warning, Area = PartsArea, Subject = P(part.RefDes),
+                        Text = $"'{footprint}' ayak izi bu bilgisayarda yok (proje de içermiyor): parça kartta pedsiz ve deliksiz kalır. Ayak izini kütüphaneye ekleyin ya da parçaya başka bir ayak izi seçin."
+                    });
+                }
             }
 
             foreach (var fw in project.Firmware)

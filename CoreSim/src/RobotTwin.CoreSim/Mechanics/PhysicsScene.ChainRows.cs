@@ -41,6 +41,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool LoadsKnown, GripsKnown;
             public ulong Slides;   // which of them slid when last worked out, this substep
             public double[] TouchAim = Array.Empty<double>();   // by contact: its bias alone, and what it is to come to besides (AimTouches)
+            public double[] TouchSofter = Array.Empty<double>();   // by contact: how much it gives, as speed for each push (0: not at all)
             public double[] TouchBias = Array.Empty<double>(), TouchHad = Array.Empty<double>();   // by contact: its bias and its softness (3); its impulses as the pass found them, and where its friction acted (9)
         }
 
@@ -95,6 +96,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Grow(ref ch.TouchAlone, RowsOfContact * n);
                 Grow(ref ch.TouchGives, w * RowsOfContact * n);
                 Grow(ref ch.TouchBias, 3 * n);
+                Grow(ref ch.TouchSofter, n);
                 Grow(ref ch.TouchAim, 2 * n);
                 Grow(ref ch.TouchHad, HadOfContact * n);
                 Array.Clear(ch.TouchMass, 0, RowsOfContact * n);
@@ -258,9 +260,15 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             double last = 0;
+            bool mixed = false;   // [tur-karisim]
+            double ease = useBias && ch.Aimed == 1 ? 100 : 1;   // (the first pass's aims are the substep's start: the next one's move it by more than that)
+            ch.Stands = n == 0;
+            ch.MixCount = 0;
             Span<byte> holds = stackalloc byte[Math.Min(n, MostGrips)];
             for (int round = 0; round < rounds; round++)
             {
+                bool moved = false;
+                ch.RoundsDone++;
                 if (rounds > 1) Array.Copy(speed, ch.SpeedWas, m);
                 // what it stands on first, to the end, then what rubs: a wheel set down before the others tips the car, and what that rubs
                 // off the floor stayed in its gears, one wheel's pull against the next
@@ -270,18 +278,24 @@ namespace RobotTwin.CoreSim.Mechanics
                     {
                         if (ch.YieldCount > 0) TakeGivenAxes(ch, speed.AsSpan(m, ch.YieldCount));
                         SolveAxes(ch, speed, useBias, biasRate, invH);
-                        if (ch.YieldCount > 0) Unyield(ch);
+                        if (ch.YieldCount > 0) moved |= Unyield(ch);
                     }
 
-                    bool moved = n > 0 && SolveLoads(ch, n, w, relax);
-                    if (!moved || sweep == MostLoadSweeps || ch.AxisCount == 0) break;
+                    bool loaded = n > 0 && SolveLoads(ch, n, w, relax);
+                    if (!loaded || sweep == MostLoadSweeps || ch.AxisCount == 0) break;
                 }
 
-                CentreFaces(ch, n, w);
+                moved |= CentreFaces(ch, n, w);
                 holds.Clear();
                 if (n <= MostGrips) SolveGrips(ch, n, w, holds);
                 for (int t = 0; t < n; t++) SolveTouch(ch, t, w, n > MostGrips ? 0 : holds[t]);
-                if (rounds > 1 && Stand(speed, ch.SpeedWas, m, ref last)) break;
+                if (rounds > 1 && Stand(speed, ch.SpeedWas, m, ref last, mixed ? 0.5 : 0.1, ease))
+                {
+                    ch.Stands = true;
+                    break;
+                }
+
+                if (n > 0 && round + 1 < rounds) mixed |= MixRounds(ch, n, m, w, moved);
             }
 
             for (int b = 0, at = 0; b < bodies; b++, at += 6)
@@ -315,7 +329,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 to.GivenL[at] += l * _answerSoft;
             }
 
-            static bool Stand(double[] now, double[] was, int m, ref double last)
+            static bool Stand(double[] now, double[] was, int m, ref double last, double least, double ease)
             {
                 const double byV = 1 / (SettledSpeed * SettledSpeed), byW = 1 / (SettledSpin * SettledSpin);
                 double most = 0;
@@ -326,15 +340,16 @@ namespace RobotTwin.CoreSim.Mechanics
                     most = Math.Max(most, Math.Max((x * x + y * y + z * z) * byV, (p * p + q * q + r * r) * byW));
                 }
 
-                double change = Math.Sqrt(most), rate = last > 0 ? Math.Min(0.99, Math.Max(0.1, change / last)) : 0.99;
+                double change = Math.Sqrt(most), rate = last > 0 ? Math.Min(0.99, Math.Max(least, change / last)) : 0.99;
                 last = change;
-                return change * rate < 1 - rate;
+                return change * rate < (1 - rate) * ease;
             }
         }
 
         /// <summary>[yuz-surtunme] As <see cref="CentreFaceFriction"/>, for the faces that touch a chain: about the middle of the load they came to; what they rubbed so far with it.</summary>
-        private void CentreFaces(JointChain ch, int n, int w)
+        private bool CentreFaces(JointChain ch, int n, int w)
         {
+            bool moved = false;
             for (int t = 0, run; t < n; t += run)
             {
                 ref var first = ref _contacts[ch.Touch[t]];
@@ -355,6 +370,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var by = middle * (first.Nearer / load) - first.In;
                 by -= first.N * by.Dot(first.N);
                 if (by.LengthSquared < 1e-18) continue;
+                moved = true;
                 double turn = by.Cross(rub).Dot(first.N);
                 int spin = RowsOfContact * t + 5;
                 if (turn != 0)
@@ -375,6 +391,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
             }
+
+            return moved;
         }
 
         /// <summary>What each of a chain's contacts is to come to, for this kind of pass (as <see cref="SolvePointNormal"/>).</summary>
@@ -402,7 +420,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double way = face > 0 ? mean : s;
-                if (way > 0) bias = s * invH;
+                if (way > 0) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
                 else if (useBias && way < -LinearSlop)
                 {
                     double rate;
@@ -411,8 +429,40 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 (ch.TouchBias[q], ch.TouchBias[q + 1], ch.TouchBias[q + 2]) = (bias, ms, isc);
+                ch.TouchSofter[t] = isc > 0 ? isc / (ms * SoftMass(ch, t, in c)) : 0;
                 ch.TouchAim[2 * t] = bias;
             }
+        }
+
+        /// <summary>
+        /// [dayali-kol] The mass a contact gives with as a spring of its own frequency: what it feels with the chain's joints holding and all their axes
+        /// free, so that it is one spring whatever their friction, drives and stops do. By what it felt with them, an arm its motor pressed on a stop sank as
+        /// one of its own weight until its friction could hold it; then the same few micrometres pushed as under a hundredfold, and the arm left
+        /// its stop at 0.3 rad/s and came back, over and over.
+        /// </summary>
+        private double SoftMass(JointChain ch, int t, in Contact c)
+        {
+            int at = 12 * RowsOfContact * t, m = 6 * ch.BodyCount;
+            var j = ch.TouchJac;
+            var answer = ch.YieldFound > 0 ? ch.Rigid : ch.Answer;
+            double alone = 0, k = 0;
+            for (int e = 0; e < 2; e++)
+            {
+                int b = ch.TouchBody[2 * t + e], row = at + 6 * e;
+                if (b < 0) continue;
+                ref var s = ref _state[e == 0 ? c.SA : c.SB];
+                var turn = new Vec3(j[row + 3], j[row + 4], j[row + 5]);
+                alone += (j[row] * j[row] + j[row + 1] * j[row + 1] + j[row + 2] * j[row + 2]) * s.InvMass + turn.Dot(s.InvI * turn);
+                for (int f = 0; f < 2; f++)
+                {
+                    int d = ch.TouchBody[2 * t + f];
+                    if (d < 0) continue;
+                    for (int q = 0; q < 6; q++)
+                        if (j[row + q] is var v && v != 0) k += v * BandRows.Dot(ref answer[(b + q) * m + d], ref j[at + 6 * f], 6);
+                }
+            }
+
+            return alone > 0 ? Math.Min(Felt(alone + k, alone), MostWeight(in c) / alone) : double.Epsilon;
         }
 
         /// <summary>How far apart a contact's bodies are at its point (in the relaxation, after their step).</summary>
@@ -499,9 +549,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int t = 0; t < n; t++)
                 {
                     if ((on >> t & 1) == 0) continue;
-                    double mass = Math.Min(MassOf(ch, t, 0), MostWeight(in _contacts[ch.Touch[t]]) / ch.TouchAlone[RowsOfContact * t]);
+                    MassOf(ch, t, 0);
                     alone = Math.Max(alone, ch.TouchAlone[RowsOfContact * t]);
-                    double softer = ch.TouchBias[3 * t + 2] > 0 ? ch.TouchBias[3 * t + 2] / (ch.TouchBias[3 * t + 1] * mass) : 0;
+                    double softer = ch.TouchSofter[t];
                     own[m] = softer;
                     r[m] = -v[t] - softer * _contacts[ch.Touch[t]].Pn;
                     fastest = Math.Max(fastest, Math.Abs(r[m]));
@@ -607,7 +657,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double vn = ch.TouchFree[row] + Across(ch.TouchJac, 12 * row, ch.TouchBody[2 * t], ch.TouchBody[2 * t + 1], ref ch.Speed[0]), bias = ch.TouchBias[3 * t];
             if (c.Pn == 0 && !(vn + bias < 0)) return 0;
             double mass = MassOf(ch, t, 0);
-            double pn = Math.Max(c.Pn - mass * ch.TouchBias[3 * t + 1] * (vn + bias) - ch.TouchBias[3 * t + 2] * c.Pn, 0), more = pn - c.Pn;
+            double softer = ch.TouchSofter[t], pn = Math.Max(c.Pn - (softer > 0 ? (vn + bias + softer * c.Pn) / (1 / mass + softer) : mass * (vn + bias)), 0), more = pn - c.Pn;
             c.Pn = pn;
             if (pn > c.MaxPn) c.MaxPn = pn;
             if (more == 0) return 0;
@@ -636,7 +686,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn;
                 for (int kind = 0; kind < GripsOfContact; kind++)
                 {
-                    double at = Reckoned(in c, 2 * kind), bound = at > 0 ? kind == 0 ? c.Mu * load : kind == 1 ? c.Crr * c.Pn : c.Mu * load * SpinArm(in c, load) / at : 0;
+                    double at = Reckoned(in c, 2 * kind), bound = at > 0 ? kind == 0 ? c.Mu * load : kind == 1 ? c.Crr * load : c.Mu * load * SpinArm(in c, load) / at : 0;
                     if (!(bound > 0)) continue;
                     var (p1, p2) = Grip(in c, kind);
                     {
@@ -787,6 +837,39 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>How far from its middle a contact's face rubs as it spins.</summary>
         private static double SpinArm(in Contact c, double load) => c.SpinK > 0 ? Math.Min(c.SpinR, c.SpinK * Math.Cbrt(Math.Max(0, load))) : c.SpinR;
 
+        /// <summary>
+        /// [koni-kesin] What two rows of one contact push with, within <paramref name="most"/>: its bodies give <paramref name="k1"/>, <paramref name="cross"/>
+        /// and <paramref name="k2"/> to a push of one, and pushed as they are they go at (<paramref name="v1"/>, <paramref name="v2"/>). What holds stops them;
+        /// what slides pushes straight against how they then slip, |push(μ)| = most with (K + μ)·push = K·had − v, μ the slip over the most. Taken row by
+        /// row and cut back to the circle, a wheel that rolled slowly turned its rolling resistance the way it rolled by a thousandth of itself a round:
+        /// tilting it takes five hundred times the mass of turning it, and a driving car's solve took all its rounds in every pass.
+        /// </summary>
+        internal static (double, double) InCone(double k1, double cross, double k2, double had1, double had2, double v1, double v2, double most)
+        {
+            if (!(most > 0) || double.IsInfinity(k1 + k2)) return (0, 0);   // (nothing to hold with, or nothing that moves)
+            double limit = Math.Sqrt(k1 * k2) * (1 - 1e-9);
+            cross = Math.Max(-limit, Math.Min(limit, cross));
+            double g1 = k1 * had1 + cross * had2 - v1, g2 = cross * had1 + k2 * had2 - v2, l1 = 0, l2 = 0;
+            double mu = 0;
+            for (int step = 0; ; step++)
+            {
+                double a = k1 + mu, b = k2 + mu, det = a * b - cross * cross;
+                (l1, l2) = ((b * g1 - cross * g2) / det, (a * g2 - cross * g1) / det);
+                double len = Math.Sqrt(l1 * l1 + l2 * l2);
+                if (len <= most * (1 + 1e-14) || step == 20)
+                {
+                    if (len > most) (l1, l2) = (l1 * most / len, l2 * most / len);
+                    return (l1, l2);
+                }
+
+                // Newton's on 1/|push|, near a line in μ: from below, never past it
+                double turn = (b * l1 * l1 - 2 * cross * l1 * l2 + a * l2 * l2) / det;   // push·(K + μ)⁻¹·push
+                double more = len * len / turn * (len - most) / most;
+                if (!(more > 1e-15 * mu)) return (l1 * most / len, l2 * most / len);
+                mu += more;
+            }
+        }
+
         /// <summary>One contact with a chain: its friction's cone, its rolling and its spin, as <see cref="SolvePoint"/> takes them.</summary>
         private void SolveTouch(JointChain ch, int t, int w, int holds)
         {
@@ -796,14 +879,12 @@ namespace RobotTwin.CoreSim.Mechanics
             double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn;
             if ((holds & 1) == 0 && c.Mu > 0 && (load > 0 || c.Pt1 != 0 || c.Pt2 != 0))
             {
-                double m1 = MassOf(ch, t, 1), m2 = MassOf(ch, t, 2);
-                (c.Pt1, c.Pt2) = Two(1, c.Pt1 - m1 * At(1), c.Pt2 - m2 * At(2), c.Mu * load, c.Pt1, c.Pt2);
+                (c.Pt1, c.Pt2) = Two(1, MassOf(ch, t, 1), MassOf(ch, t, 2), c.Mu * load, c.Pt1, c.Pt2);
             }
 
-            if ((holds & 2) == 0 && c.Rolling && (c.Pn > 0 || c.Pr1 != 0 || c.Pr2 != 0))
+            if ((holds & 2) == 0 && c.Rolling && (load > 0 || c.Pr1 != 0 || c.Pr2 != 0))
             {
-                double m1 = MassOf(ch, t, 3), m2 = MassOf(ch, t, 4);
-                (c.Pr1, c.Pr2) = Two(3, c.Pr1 - m1 * At(3), c.Pr2 - m2 * At(4), c.Crr * c.RollR * c.Pn, c.Pr1, c.Pr2);
+                (c.Pr1, c.Pr2) = Two(3, MassOf(ch, t, 3), MassOf(ch, t, 4), c.Crr * c.RollR * load, c.Pr1, c.Pr2);
             }
 
             if ((holds & 4) == 0 && c.SpinR > 0 && (load > 0 || c.Ps != 0))   // [phys]
@@ -818,16 +899,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
             void Push(int d, double by) => BandRows.Take(ref speed[0], ref gives[(o + d) * w], -by, w);
 
-            (double, double) Two(int d, double l1, double l2, double most, double had1, double had2)
+            (double, double) Two(int d, double m1, double m2, double most, double had1, double had2)
             {
-                double len = Math.Sqrt(l1 * l1 + l2 * l2);
-                if (len > most)
-                {
-                    double f = len > 0 ? most / len : 0;
-                    l1 *= f;
-                    l2 *= f;
-                }
-
+                double cross = Across(j, 12 * (o + d), a, b, ref gives[(o + d + 1) * w]);
+                var (l1, l2) = InCone(1 / m1, cross, 1 / m2, had1, had2, At(d), At(d + 1), most);
                 if (l1 != had1) Push(d, l1 - had1);
                 if (l2 != had2) Push(d + 1, l2 - had2);
                 return (l1, l2);

@@ -59,7 +59,7 @@ namespace RobotTwin.CoreSim.Automation
             if (y.Length == 0)
             {
                 o["value"] = null;
-                o["unit"] = c.Unit;
+                o["unit"] = c.UnitEnglish;
                 return o;
             }
 
@@ -72,7 +72,7 @@ namespace RobotTwin.CoreSim.Automation
                 return ChannelQuery.Window(time, w.ToArray(), from, to);
             }
 
-            string unit = c.Unit;
+            string unit = c.UnitEnglish;
             switch (op)
             {
                 case "min":
@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "rms": o["value"] = J.N(ChannelQuery.Rms(t, y)); break;
                 case "integral":
                     o["value"] = J.N(ChannelQuery.Integral(t, y));
-                    unit = Times(c.Unit, "s");
+                    unit = Times(c.UnitEnglish, "s");
                     break;
                 case "derivative":
                 {
@@ -97,7 +97,7 @@ namespace RobotTwin.CoreSim.Automation
                     o["time"] = J.Arr(keep.Select(i => t[i]));
                     o["values"] = J.Arr(keep.Select(i => d[i]));
                     o["every"] = every;
-                    unit = Per(c.Unit, "s");
+                    unit = Per(c.UnitEnglish, "s");
                     break;
                 }
 
@@ -133,7 +133,7 @@ namespace RobotTwin.CoreSim.Automation
                     var peaks = ChannelQuery.Peaks(t, y, J.Int(p, "max_peaks") is int k ? Math.Max(1, Math.Min(50, k)) : 5);
                     o["peaks"] = new JsonArray(peaks.Select(x => (JsonNode)new JsonObject { ["hz"] = J.N(x.Hz), ["amplitude"] = J.N(x.Amplitude) }).ToArray());
                     o["value"] = peaks.Count > 0 ? J.N(peaks[0].Hz) : null;
-                    o["amplitude_unit"] = c.Unit;
+                    o["amplitude_unit"] = c.UnitEnglish;
                     unit = "Hz";
                     break;
                 }

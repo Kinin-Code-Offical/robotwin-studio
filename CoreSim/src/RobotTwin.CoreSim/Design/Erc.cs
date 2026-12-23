@@ -162,8 +162,8 @@ namespace RobotTwin.CoreSim.Design
                 pinInfo[part.RefDes + "." + pin.Name] = (part, library.Get(part.PartId), pin, pos);
             }
 
-            var flags = doc.NoConnects.Select(n => n.Position).ToList();
-            bool Flagged(GridPoint p) => flags.Any(f => f.Equals(p));
+            var flags = new SchematicEditing.PointsAt(doc.NoConnects.Select(n => n.Position));
+            bool Flagged(GridPoint p) => flags.Any(p);
             var wireNets = new HashSet<string>(netlist.WireNets.Where(n => n != null)!, StringComparer.OrdinalIgnoreCase);
             var labelNets = new HashSet<string>(netlist.LabelNets.Where(n => n != null)!, StringComparer.OrdinalIgnoreCase);
 
@@ -186,21 +186,29 @@ namespace RobotTwin.CoreSim.Design
             // Propagate "driven" through switches, fuses, resistors and diodes.
             var netOfPin = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var net in netlist.Nets) foreach (var c in net.Connections) netOfPin[c.RefDes + "." + c.Pin] = net.Name;
-            bool grew = true;
-            while (grew)
+            var beyond = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);   // [erc-hiz] what each net reaches through one part
+            void Reaches(string from, string to)
             {
-                grew = false;
-                foreach (var part in doc.Parts)
-                {
-                    var def = library.Find(part.PartId);
-                    if (def == null || !Conducts(def)) continue;
-                    netOfPin.TryGetValue(part.RefDes + "." + def.Pins[0].Name, out var a);
-                    netOfPin.TryGetValue(part.RefDes + "." + def.Pins[1].Name, out var b);
-                    if (a == null || b == null) continue;
-                    if (driven.Contains(a) && driven.Add(b)) grew = true;
-                    if (driven.Contains(b) && driven.Add(a)) grew = true;
-                }
+                if (!beyond.TryGetValue(from, out var l)) beyond[from] = l = new List<string>();
+                l.Add(to);
             }
+
+            foreach (var part in doc.Parts)
+            {
+                var def = library.Find(part.PartId);
+                if (def == null || !Conducts(def)) continue;
+                netOfPin.TryGetValue(part.RefDes + "." + def.Pins[0].Name, out var a);
+                netOfPin.TryGetValue(part.RefDes + "." + def.Pins[1].Name, out var b);
+                if (a == null || b == null) continue;
+                Reaches(a, b);
+                Reaches(b, a);
+            }
+
+            var supplied = new Queue<string>(driven);
+            while (supplied.Count > 0)
+                if (beyond.TryGetValue(supplied.Dequeue(), out var next))
+                    foreach (var net in next)
+                        if (driven.Add(net)) supplied.Enqueue(net);
 
             foreach (var net in netlist.Nets)
             {
@@ -268,6 +276,18 @@ namespace RobotTwin.CoreSim.Design
             }
 
             // Wiring, sheet by sheet ([sheets]: a point on one sheet is nowhere on another).
+            // [erc-hiz] asked once for all the labels: the names they share, those of the supply symbols, the nets by name and each label's place
+            var named = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var l in doc.Labels.Where(l => !l.Hierarchical)) named[l.Name.Trim()] = named.TryGetValue(l.Name.Trim(), out int times) ? times + 1 : 1;
+            var rails = new HashSet<string>(doc.Parts.Where(p => library.Find(p.PartId)?.Symbol == SymbolKind.PowerRail)
+                .Select(p => doc.ResolveParameters(library, p).TryGetValue("net", out var n) ? n.Trim() : ""), StringComparer.OrdinalIgnoreCase);
+            var nets = new Dictionary<string, Net>(StringComparer.OrdinalIgnoreCase);
+            foreach (var net in netlist.Nets)
+                if (!nets.ContainsKey(net.Name)) nets[net.Name] = net;
+            var places = new Dictionary<NetLabel, int>();
+            for (int i = 0; i < doc.Labels.Count; i++)
+                if (!places.ContainsKey(doc.Labels[i])) places[doc.Labels[i]] = i;
+
             var sheetIds = new List<string?> { null };
             sheetIds.AddRange(doc.Sheets.Select(x => (string?)x.Uid));
             foreach (var sheetId in sheetIds)
@@ -278,12 +298,10 @@ namespace RobotTwin.CoreSim.Design
                 }
 
                 var tips = SchematicEditing.PinTips(doc, library, null, sheetId);
-                var wires = doc.Wires.Where(w => Schematic.SameSheet(w.Sheet, sheetId)).ToList();
+                var wires = new SchematicEditing.WiresAt(doc.Wires.Where(w => Schematic.SameSheet(w.Sheet, sheetId)));
                 foreach (var label in doc.Labels.Where(l => Schematic.SameSheet(l.Sheet, sheetId)))
                 {
-                    bool onSomething = tips.Contains(label.Position) || wires.Any(w =>
-                        w.Points.Any(p => p.Equals(label.Position)) ||
-                        Enumerable.Range(0, Math.Max(0, w.Points.Count - 1)).Any(i => SchematicEditing.OnSegmentInterior(label.Position, w.Points[i], w.Points[i + 1])));
+                    bool onSomething = tips.Contains(label.Position) || wires.Touch(label.Position);
                     if (label.IsDirective)
                     {
                         // [directive] a class flag names nothing: it only has to touch the net it gives the class to
@@ -297,13 +315,11 @@ namespace RobotTwin.CoreSim.Design
                         result.Add(new ErcViolation(ErcSeverity.Warning, "label-unconnected", $"'{label.Name}' etiketi hiçbir kabloya veya pine değmiyor.", label.Position, null, label.Name) { Sheet = sheetId });
                     }
                     else if (!label.Hierarchical && Formats.KiCadBusNames.Members(label.Name.Trim()) == null &&   // [bus] a bus's label names its members
-                             doc.Labels.Count(l => !l.Hierarchical && string.Equals(l.Name.Trim(), label.Name.Trim(), StringComparison.OrdinalIgnoreCase)) == 1 &&
-                             !doc.Parts.Any(p => library.Find(p.PartId)?.Symbol == SymbolKind.PowerRail &&
-                                                 string.Equals(doc.ResolveParameters(library, p).TryGetValue("net", out var n) ? n.Trim() : "", label.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
+                             named[label.Name.Trim()] == 1 && !rails.Contains(label.Name.Trim()))
                     {
-                        int li = doc.Labels.IndexOf(label);
+                        int li = places[label];
                         string? labelNet = label.Sheet != null && li >= 0 && li < netlist.LabelNets.Count ? netlist.LabelNets[li] : null;   // a sub-sheet's net is /Sheet/name
-                        var net = netlist.Nets.FirstOrDefault(x => string.Equals(x.Name, labelNet ?? label.Name.Trim(), StringComparison.OrdinalIgnoreCase));
+                        nets.TryGetValue(labelNet ?? label.Name.Trim(), out var net);
                         if (net != null && net.Connections.Count <= 1 && !net.IsGround)
                         {
                             result.Add(new ErcViolation(ErcSeverity.Warning, "label-single", $"'{label.Name}' etiketi tek başına: aynı adda başka etiket yok ve hatta tek pin var.", label.Position, null, label.Name) { Sheet = sheetId });
@@ -345,9 +361,12 @@ namespace RobotTwin.CoreSim.Design
             // [cok-kart] more than one board: the nets that cross between them, and the harnesses they cross by
             if (MultiBoard.IsMulti(doc) || doc.Harnesses.Count > 0) result.AddRange(MultiBoard.Check(doc, library, netlist));
 
+            var partOf = new Dictionary<string, SchematicPart>(StringComparer.OrdinalIgnoreCase);
+            foreach (var part in doc.Parts)
+                if (!partOf.ContainsKey(part.RefDes)) partOf[part.RefDes] = part;
             foreach (var v in result)
                 if (v.Sheet == null && v.RefDes != null)
-                    v.Sheet = doc.FindPart(v.RefDes)?.Sheet;   // [sheets] a part's violation is on its sheet
+                    v.Sheet = partOf.TryGetValue(v.RefDes, out var on) ? on.Sheet : null;   // [sheets] a part's violation is on its sheet
 
             return result
                 .OrderBy(v => v.Severity)

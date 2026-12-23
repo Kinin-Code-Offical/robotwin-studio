@@ -488,6 +488,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("circuit_noise", "circuit.noise", "A circuit's noise and where it comes from", True),
     ("pcb_layout", "pcb.layout", "Lay out the board", False),
     ("pcb_drc", "pcb.drc", "Check the board's design rules", True),
+    ("pcb_readiness", "pcb.readiness", "Whether the board can go to the fab, check by check", True),
     ("pcb_gerber", "pcb.gerber", "Write the board's Gerber files", False),
     ("model_get", "model.get", "A part model's features and size", True),
     ("model_edit", "model.edit", "Edit a part model", False),

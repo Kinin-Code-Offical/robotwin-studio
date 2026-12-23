@@ -76,7 +76,7 @@ namespace RobotTwin.CoreSim.Automation
                 var (v, at) = of == "max" ? ChannelQuery.Max(tt, yy) : ChannelQuery.Min(tt, yy);
                 double offset = J.Num(pk, "offset_s", -1e6, 1e6) ?? J.Num(p, "offset_s", -1e6, 1e6) ?? 0;
                 t = at - store.Time(0) + offset;
-                moment = new JsonObject { ["peak"] = new JsonObject { ["channel"] = c.Name, ["of"] = of, ["time"] = J.N(at), ["value"] = J.N(v), ["unit"] = c.Unit }, ["offset_s"] = J.N(offset) };
+                moment = new JsonObject { ["peak"] = new JsonObject { ["channel"] = c.Name, ["of"] = of, ["time"] = J.N(at), ["value"] = J.N(v), ["unit"] = c.UnitEnglish }, ["offset_s"] = J.N(offset) };
             }
             else t = J.Num(p, "time", -1e9, 1e9) ?? 0;
 

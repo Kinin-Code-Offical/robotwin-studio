@@ -86,14 +86,40 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(Regions(board) + 1, regionsOn);   // one region more: the teardrop
 
             board.Teardrops.Enabled = true;
-            var zone = new Zone { Net = "GND", Layer = CopperLayer.Top, Outline = { new PcbPoint(2, 2), new PcbPoint(38, 2), new PcbPoint(38, 28), new PcbPoint(2, 28) } };
+            var zone = new Zone { Net = "GND", Layer = CopperLayer.Top, IslandRemoval = IslandRemoval.Never, Outline = { new PcbPoint(2, 2), new PcbPoint(38, 2), new PcbPoint(38, 28), new PcbPoint(2, 28) } };
             board.Zones.Add(zone);
             ZoneFiller.Fill(board, zone);
             var drop = Assert.Single(Teardrops.Of(board));
             double clearance = board.ClearanceBetween("SIG", "GND");
-            foreach (var region in zone.FilledRegions)
-            foreach (var contour in region.Contours())
-                Assert.True(Teardrops.PolygonToPolygon(contour, drop.Outline) >= clearance - 0.02, "the pour comes too close");
+            Assert.NotEmpty(zone.FilledRegions);
+            foreach (var p in drop.Outline)
+            {
+                Assert.False(Polygon.AnyContains(zone.FilledRegions, p.X, p.Y), "the pour is over the teardrop");
+                Assert.All(zone.FilledRegions, region => Assert.True(Polygon.DistanceToEdges(region, p.X, p.Y) >= clearance - 0.02, "the pour comes too close"));
+            }
+
+            // [dolgu-kisa] a pour made for other teardrops, or none, is an old one
+            Assert.False(ZoneFiller.IsOutdated(board, zone));
+            board.Teardrops.MaxLength *= 0.5;
+            Assert.True(ZoneFiller.IsOutdated(board, zone));
+            ZoneFiller.Fill(board, zone);
+            board.Teardrops.Enabled = false;
+            Assert.True(ZoneFiller.IsOutdated(board, zone));
+        }
+
+        /// <summary>[dolgu-kisa] A track laid through a pour after it was made is kept clear of in the KiCad file, as in the Gerber files.</summary>
+        [Fact]
+        public void TheKiCadFileHasThePoursOfTheBoardAsItIsNow()
+        {
+            var board = Board();
+            var zone = new Zone { Net = "GND", Layer = CopperLayer.Top, IslandRemoval = IslandRemoval.Never };
+            board.Zones.Add(zone);
+            ZoneFiller.Fill(board, zone);
+            Assert.True(Polygon.AnyContains(zone.FilledRegions, 20, 25));
+            board.Tracks.Add(new Track { Net = "SIG", Layer = CopperLayer.Top, X1 = 15, Y1 = 25, X2 = 25, Y2 = 25, Width = 0.5 });
+            KiCadExporter.ExportPcb(board, "x");
+            Assert.False(ZoneFiller.IsOutdated(board, zone));
+            Assert.False(Polygon.AnyContains(zone.FilledRegions, 20, 25));
         }
     }
 }

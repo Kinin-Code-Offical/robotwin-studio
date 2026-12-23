@@ -697,7 +697,7 @@ namespace RobotTwin.CoreSim.Automation
             return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase)) && (code == null || e.Code == code)).Take(max)
                 .Select(e => (JsonNode)new JsonObject
                 {
-                    ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code,
+                    ["time"] = J.N(e.Time), ["source"] = RunnerEvent.SourceEnglish(e.Source), ["kind"] = e.Kind, ["code"] = e.Code,
                     ["message"] = e.English.Length > 0 ? e.English : e.Message, ["message_tr"] = e.Message, ["value"] = J.N(e.Value),
                 }).ToArray());
         }

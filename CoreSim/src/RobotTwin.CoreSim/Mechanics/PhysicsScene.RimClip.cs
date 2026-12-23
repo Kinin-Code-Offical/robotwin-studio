@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 face = Math.Max(face, normal.Dot(corners[c]));
             }
 
-            int sides = Outline(corners, sk.Verts.Length, normal, face, outline, acrossLast: true);   // [kose-sirasi]
+            int sides = Outline(corners, sk.Verts.Length, normal, face, outline);   // [kose-sirasi]
             if (sides < 3) return;
             for (int e = 0; e < sides; e++)
             {

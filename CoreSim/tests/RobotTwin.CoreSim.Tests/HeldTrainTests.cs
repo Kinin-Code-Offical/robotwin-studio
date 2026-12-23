@@ -340,7 +340,9 @@ namespace RobotTwin.CoreSim.Tests
 
             rig.Run(0.05, idler, 1e-6);
             Assert.False(free.Held, "a pull on the free wheel turns it");
-            Assert.InRange(free.Angle / (0.5 * 1e-6 / idler.Inertia.Z * 0.05 * 0.05), 0.9, 1.01);
+            // [adim-basi-tarti] from the step it comes, and the frame with the other two back under it: half a substep more than ½·α·t² (it stood a step, 2 % short)
+            double alpha = 1e-6 * (1 / idler.Inertia.Z + 1 / (rig.Frame.Inertia.Z + 2 * 0.05 * 0.08 * 0.08));
+            Assert.InRange(free.Angle / (0.5 * alpha * 0.05 * (0.05 + 0.5e-3)), 1 - 1e-4, 1 + 1e-4);
         }
 
         /// <summary>

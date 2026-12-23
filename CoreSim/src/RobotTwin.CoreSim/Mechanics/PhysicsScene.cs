@@ -609,6 +609,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Nearer;   // and that as a share of the way to the middle of its face's load
             public double Left;   // [kalan-aralik] how far apart they are at its point after the positions
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
+            public double MassG;   // [dayali-kol] on a chain's part, the mass it gives with (0: MassN)
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Borne;   // [agir-yuk] how long (s) its face has carried a load far over the weight of what it holds
             public double Began;   // [agir-yuk] how deep it was as it came to be: two parts put a little into each other
@@ -2233,8 +2234,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     var p = poly[i];
                     var q = poly[(i + 1) % count];
                     double fp = d.Dot(p) - limit, fq = d.Dot(q) - limit;
-                    if (fp <= 0) next[m++] = p;
-                    if ((fp <= 0) != (fq <= 0)) next[m++] = p + (q - p) * (fp / (fp - fq));
+                    if (fp <= OnTheLine) next[m++] = p;   // [ayni-kenar] Mechanics/PhysicsScene.FaceClip.cs
+                    if (Math.Min(fp, fq) < -OnTheLine && Math.Max(fp, fq) > OnTheLine) next[m++] = p + (q - p) * (fp / (fp - fq));
                 }
 
                 count = m;
@@ -2602,6 +2603,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             c.MassN = k > 0 ? 1 / k : 0;
+            c.MassG = 0;
             double vn = dv.Dot(n);
             var vt = dv - n * vn;
             double vtl = vt.Length;
@@ -2820,7 +2822,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_answers)
                 for (int c = 0; c < _jointChainCount; c++)
                     if (_jointChains[c].TouchCount > 0 && (k < 0 || _jointChains[c].Island == k))
-                        SolveChainRows(_jointChains[c], true, relax ? 1 : Iterations, useBias, biasRate, massScale, impulseScale, invH, relax);   // [zincir-satir]
+                        SolveChainRows(_jointChains[c], true, relax && !_jointChains[c].Alone ? 1 : Iterations, useBias, biasRate, massScale, impulseScale, invH, relax);   // [zincir-satir]
             for (int t = cf; t < ct; t++)
             {
                 if (_answers && _touchOf[ci == null ? t : ci[t]] >= 0) continue;
@@ -2899,6 +2901,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double lambda = -c.MassN * ms * (vn + bias) - isc * c.Pn;
+                if (isc > 0 && c.MassG > 0)
+                {
+                    double softer = isc / (ms * c.MassG);
+                    lambda = -(vn + bias + softer * c.Pn) / (1 / c.MassN + softer);
+                }
+
                 double pn = Math.Max(c.Pn + lambda, 0);
                 lambda = pn - c.Pn;
                 c.Pn = pn;
@@ -2953,7 +2961,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (c.B >= 0) dw -= _state[c.SB].W;
                     double r1 = c.Pr1 - c.MassR1 * dw.Dot(c.T1);
                     double r2 = c.Pr2 - c.MassR2 * dw.Dot(c.T2);
-                    double max = c.Crr * c.RollR * c.Pn, len = Math.Sqrt(r1 * r1 + r2 * r2);
+                    double max = c.Crr * c.RollR * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn), len = Math.Sqrt(r1 * r1 + r2 * r2);
                     if (len > max)
                     {
                         double f = len > 0 ? max / len : 0;
@@ -3038,9 +3046,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A point the bounce has taken load from (another corner threw it up faster than its own bounce) rubs, rolls and spins by what is left.</summary>
         private void KeepInCone(ref Contact c)
         {
-            double most = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn);
+            double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn, most = c.Mu * load;
             if (c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2 > most * most * (1 + 1e-9)) ConeFriction(ref c);
-            double rolls = c.Crr * c.RollR * c.Pn;
+            double rolls = c.Crr * c.RollR * load;
             if (c.Rolling && c.Pr1 * c.Pr1 + c.Pr2 * c.Pr2 > rolls * rolls * (1 + 1e-9) || c.Ps != 0 && most == 0) RollAndSpin(ref c);
         }
 
@@ -3345,14 +3353,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 var wRel = stC.W - (p >= 0 ? _state[p].W : Vec3.Zero);
                 if (j.Kind == JointKind.Slider)
                 {
-                    TakeAngle(j);
+                    TakeAngle(j, true);
                     value = j.Angle;
                     var vRel = stC.V + stC.W.Cross(rC) - (p >= 0 ? _state[p].V + _state[p].W.Cross(rP + d) : Vec3.Zero);
                     speed = vRel.Dot(axis);
                 }
                 else
                 {
-                    TakeAngle(j);
+                    TakeAngle(j, true);
                     value = j.Angle;
                     speed = wRel.Dot(axis);
                 }
@@ -3737,7 +3745,7 @@ namespace RobotTwin.CoreSim.Mechanics
             void SolveChain(JointChain chain)
             {
                 SolveJointChain(chain, useBias, biasRate, impulseScale);
-                SolveChainRows(chain, false, 1, useBias, biasRate, massScale, impulseScale, invH, false);   // [eksen]
+                if (!chain.Alone || chain.TouchCount == 0) SolveChainRows(chain, false, 1, useBias, biasRate, massScale, impulseScale, invH, false);   // [eksen] (alone, they come next anyway)
             }
 
             var (pf, pt, pi) = IslandRange(island, _pointCount, _islPointStart, _islPointIndex);
@@ -3894,8 +3902,12 @@ namespace RobotTwin.CoreSim.Mechanics
             return a < 1e-12 ? r : Quat.FromAxisAngle(dth / a, a).Rotate(r);
         }
 
+        /// <summary>A body's spin as the substep began, before its pushes: a welded part's is its group's.</summary>
+        private Vec3 SpinBegun(int i) => _state[SolverIndex(i)].W0;
+
         /// <summary>The joint's coordinate from where its two bodies are now: along the axis for a slide, about it for the rest, over whole turns.</summary>
-        private void TakeAngle(SceneJoint j)
+        /// <param name="pushed">Read within a substep, once its pushes are in the bodies' velocities.</param>
+        private void TakeAngle(SceneJoint j, bool pushed = false)
         {
             int p = j.ParentSlot, c = j.ChildSlot;
             var qP = p >= 0 ? Bodies[p].Orientation : Quat.Identity;
@@ -3922,7 +3934,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double since = double.IsNaN(j.AngleAt) ? 0 : Time - j.AngleAt;
             if (since > LongestBetweenAngles || since < 0) since = 0;
             j.AngleAt = Time;
-            var spin = Bodies[c].AngularVelocity - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero);
+            // (at the speed it turned with: 6 N·m on a 3 g link behind a stop told of 25 000 rad/s before the joints held it, and the link
+            // was read two whole turns from where it stood)
+            var spin = pushed ? SpinBegun(c) - (p >= 0 ? SpinBegun(p) : Vec3.Zero) : Bodies[c].AngularVelocity - (p >= 0 ? Bodies[p].AngularVelocity : Vec3.Zero);
             double turned = since > 0 ? spin.Dot(Bodies[c].Orientation.Rotate(j.AxisC)) * since : 0;
             delta += 2 * Math.PI * Math.Round((turned - delta) / (2 * Math.PI));
             j.Angle += delta;

@@ -1103,6 +1103,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 _nearField = new Field?[nn];
                 _nearCurved = new bool[nn];
                 _nearWets = new double[nn];
+                _nearHolds = new double[nn];
                 _nearLo = new Vec3[nn];
                 _nearHi = new Vec3[nn];
             }
@@ -1117,6 +1118,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 _nearCurved[b] = Curved(shape) || _near[b].Pieces is { } pieces && Array.Exists(System.Linq.Enumerable.ToArray(pieces), Curved);
                 (_nearLo[b], _nearHi[b]) = LocalBounds(shape, field);
                 _nearWets[b] = Wets(_near[b].Material);
+                _nearHolds[b] = ContactHold(_near[b].Material, Kind);
             }
 
             if (before.Count != nn) _restTime = -1;
@@ -1216,6 +1218,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = from; i < to; i++)
                 {
                     Walls(scene, i, h, false);
+                    if (_holds) Hold(i, h);
                     int k = 3 * i;
                     // [liquid] the move less what only freed it from an overlap
                     _v[k] = (_p[k] - _x[k] - _corr[k]) / h;
@@ -2451,7 +2454,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int n = Count;
             double nu = Kind.KinematicViscosity * ViscosityFactor, sigma = Kind.SurfaceTension * SurfaceTensionFactor;
-            _pulls = false;
+            _pulls = _holds = false;
             if (nu <= 0 && sigma <= 0) return;
             if (nu > 0) Array.Copy(_v, _vsrc, 3 * n);
             // [liquid] the flow finer than the particles: at a few millimetres and metres a second water is turbulent below

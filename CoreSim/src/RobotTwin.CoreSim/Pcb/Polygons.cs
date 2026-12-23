@@ -241,11 +241,18 @@ namespace RobotTwin.CoreSim.Pcb
     {
         private const double Eps = 1e-9;
 
+        /// <summary>[dolgu-kisa] Heights closer than this (mm; a nanometre) are one height, and crossings closer to a beam's bottom than <see cref="Meet"/> are at it.</summary>
+        private const double SameHeight = 1e-6, Meet = 1e-10;
+
         private sealed class Edge
         {
             public double X0, Y0, X1, Y1, Slope;
             public int Wind, Cls;
             public double Xb, Xt;
+
+            /// <summary>The outline piece along this edge that the last beam left open, and the side of the copper it is on.</summary>
+            public int Open = -1;
+            public bool OpenRight;
 
             public double XAt(double y) => y == Y0 ? X0 : y == Y1 ? X1 : X0 + (y - Y0) * Slope;
         }
@@ -254,6 +261,7 @@ namespace RobotTwin.CoreSim.Pcb
         {
             public double LXb, LXt, RXb, RXt;
             public int Id;
+            public Edge L, R;
         }
 
         private struct Seg
@@ -294,10 +302,29 @@ namespace RobotTwin.CoreSim.Pcb
             int w = 0;
             for (int i = 0; i < ys.Count; i++)
             {
-                if (w == 0 || ys[i] != ys[w - 1]) ys[w++] = ys[i];
+                if (w == 0 || ys[i] - ys[w - 1] >= SameHeight) ys[w++] = ys[i];
             }
 
             ys.RemoveRange(w, ys.Count - w);
+
+            // [dolgu-kisa] An edge that is level but for its last digits would be a beam of its own, no height and the length of the
+            // edge: copper as thin as nothing right across what it should keep clear of, until an offset makes it as wide as a track.
+            // Its ends take one height and it is level.
+            double Level(double y)
+            {
+                int at = ys.BinarySearch(y);
+                return ys[at >= 0 ? at : ~at - 1];
+            }
+
+            foreach (var e in edges)
+            {
+                double y0 = Level(e.Y0), y1 = Level(e.Y1);
+                if (y0 == e.Y0 && y1 == e.Y1) continue;
+                (e.Y0, e.Y1) = (y0, y1);
+                e.Slope = y1 > y0 ? (e.X1 - e.X0) / (y1 - y0) : 0;
+            }
+
+            edges.RemoveAll(e => e.Y1 <= e.Y0);
 
             bool Filled(int ws, int wc)
             {
@@ -324,6 +351,7 @@ namespace RobotTwin.CoreSim.Pcb
             var prevSpans = new List<Span>();
             double prevTop = double.NaN;
             var spans = new List<Span>();
+            var levels = new List<(double X, int D, int Id)>();
             int next = 0;
 
             void EmitBeam(double ya, double yb)
@@ -343,7 +371,7 @@ namespace RobotTwin.CoreSim.Pcb
                     }
                     else if (inside && !now)
                     {
-                        var s = new Span { LXb = left!.Xb, LXt = left.Xt, RXb = e.Xb, RXt = e.Xt };
+                        var s = new Span { LXb = left!.Xb, LXt = left.Xt, RXb = e.Xb, RXt = e.Xt, L = left, R = e };
                         if (spans.Count > 0)
                         {
                             var last = spans[spans.Count - 1];
@@ -351,6 +379,7 @@ namespace RobotTwin.CoreSim.Pcb
                             {
                                 last.RXb = s.RXb;
                                 last.RXt = s.RXt;
+                                last.R = s.R;
                                 spans[spans.Count - 1] = last;
                                 inside = now;
                                 continue;
@@ -369,8 +398,6 @@ namespace RobotTwin.CoreSim.Pcb
                     s.Id = parent.Count;
                     parent.Add(s.Id);
                     spans[i] = s;
-                    segs.Add(new Seg { AX = s.RXb, AY = ya, BX = s.RXt, BY = yb, Island = s.Id });
-                    segs.Add(new Seg { AX = s.LXt, AY = yb, BX = s.LXb, BY = ya, Island = s.Id });
                 }
 
                 if (prevTop == ya)
@@ -391,13 +418,47 @@ namespace RobotTwin.CoreSim.Pcb
                         if (a.RXt < b.RXb) i++;
                         else j++;
                     }
+                }
 
-                    Horizontal(ya, prevSpans, spans, segs);
+                // [dolgu-hiz] A side that goes on along the same edge is the last beam's piece made longer, not one more piece: a board's
+                // pour has some tens of thousands of beams, and nearly every edge goes straight through most of those it crosses.
+                foreach (var s in spans)
+                {
+                    int open = s.R.Open;
+                    if (open >= 0 && s.R.OpenRight && segs[open].BY == ya && segs[open].BX == s.RXb && Find(segs[open].Island) == Find(s.Id))
+                    {
+                        var seg = segs[open];
+                        (seg.BX, seg.BY) = (s.RXt, yb);
+                        segs[open] = seg;
+                    }
+                    else
+                    {
+                        (s.R.Open, s.R.OpenRight) = (segs.Count, true);
+                        segs.Add(new Seg { AX = s.RXb, AY = ya, BX = s.RXt, BY = yb, Island = s.Id });
+                    }
+
+                    open = s.L.Open;
+                    if (open >= 0 && !s.L.OpenRight && segs[open].AY == ya && segs[open].AX == s.LXb && Find(segs[open].Island) == Find(s.Id))
+                    {
+                        var seg = segs[open];
+                        (seg.AX, seg.AY) = (s.LXt, yb);
+                        segs[open] = seg;
+                    }
+                    else
+                    {
+                        (s.L.Open, s.L.OpenRight) = (segs.Count, false);
+                        segs.Add(new Seg { AX = s.LXt, AY = yb, BX = s.LXb, BY = ya, Island = s.Id });
+                    }
+                }
+
+                if (prevTop == ya)
+                {
+                    Horizontal(ya, prevSpans, spans, segs, levels);
                 }
                 else
                 {
-                    if (!double.IsNaN(prevTop)) Horizontal(prevTop, prevSpans, null, segs);
-                    Horizontal(ya, null, spans, segs);
+                    if (!double.IsNaN(prevTop)) Horizontal(prevTop, prevSpans, null, segs, levels);
+                    Horizontal(ya, null, spans, segs, levels);
                 }
 
                 (prevSpans, spans) = (spans, prevSpans);
@@ -437,6 +498,9 @@ namespace RobotTwin.CoreSim.Pcb
                         active[j + 1] = e;
                     }
 
+                    // [dolgu-kisa] Two edges that cross at the beam's bottom itself (the last beam ended where they met) stand there in
+                    // the order rounding gave them, and above it in the other: they change places, or the whole beam between them is
+                    // taken for its opposite and a pour runs over another net.
                     double yc = y1;
                     for (int i = 0; i + 1 < active.Count; i++)
                     {
@@ -446,10 +510,18 @@ namespace RobotTwin.CoreSim.Pcb
                         double d0 = b.Xb - a.Xb, d1 = b.Xt - a.Xt;
                         double t = d0 / (d0 - d1);
                         double yy = ya + t * (y1 - ya);
-                        if (yy > ya + Eps && yy < yc) yc = yy;
+                        if (yy > ya + Meet)
+                        {
+                            if (yy < yc) yc = yy;
+                            continue;
+                        }
+
+                        active[i] = b;
+                        active[i + 1] = a;
+                        i = Math.Max(-1, i - 2);   // its new neighbour below is looked at again; every change brings the tops nearer to their order, so it ends
                     }
 
-                    if (yc < y1 - Eps)
+                    if (yc < y1 - Meet)
                     {
                         foreach (var e in active) e.Xt = e.XAt(yc);
                         EmitBeam(ya, yc);
@@ -463,7 +535,7 @@ namespace RobotTwin.CoreSim.Pcb
                 }
             }
 
-            if (!double.IsNaN(prevTop)) Horizontal(prevTop, prevSpans, null, segs);
+            if (!double.IsNaN(prevTop)) Horizontal(prevTop, prevSpans, null, segs, levels);
             return Build(segs, Find);
         }
 
@@ -496,29 +568,35 @@ namespace RobotTwin.CoreSim.Pcb
         /// Using signed coverage rather than a boolean XOR keeps every vertex balanced even
         /// when rounding makes neighbouring intervals overlap by a few ulps.
         /// </summary>
-        private static void Horizontal(double y, List<Span>? below, List<Span>? above, List<Seg> segs)
+        private static void Horizontal(double y, List<Span>? below, List<Span>? above, List<Seg> segs, List<(double X, int D, int Id)> ev)
         {
-            var ev = new List<(double X, int D, int Id)>();
-            if (below != null)
+            // Both rows run left to right already, so they are merged; what rounding put out of order by an ulp is sorted.
+            ev.Clear();
+            int nb = 2 * (below?.Count ?? 0), na = 2 * (above?.Count ?? 0), ib = 0, ia = 0;
+            double xBelow = 0, xAbove = 0, before = double.NegativeInfinity;
+            bool ordered = true;
+            while (ib < nb || ia < na)
             {
-                foreach (var s in below)
+                if (ib < nb) xBelow = (ib & 1) == 0 ? below![ib >> 1].LXt : below![ib >> 1].RXt;
+                if (ia < na) xAbove = (ia & 1) == 0 ? above![ia >> 1].LXb : above![ia >> 1].RXb;
+                if (ia >= na || (ib < nb && xBelow <= xAbove))
                 {
-                    ev.Add((s.LXt, -1, s.Id));
-                    ev.Add((s.RXt, +1, s.Id));
+                    ordered &= xBelow >= before;
+                    before = xBelow;
+                    ev.Add((xBelow, (ib & 1) == 0 ? -1 : +1, below![ib >> 1].Id));
+                    ib++;
                 }
-            }
-
-            if (above != null)
-            {
-                foreach (var s in above)
+                else
                 {
-                    ev.Add((s.LXb, +1, s.Id));
-                    ev.Add((s.RXb, -1, s.Id));
+                    ordered &= xAbove >= before;
+                    before = xAbove;
+                    ev.Add((xAbove, (ia & 1) == 0 ? +1 : -1, above![ia >> 1].Id));
+                    ia++;
                 }
             }
 
             if (ev.Count == 0) return;
-            ev.Sort((a, b) => a.X.CompareTo(b.X));
+            if (!ordered) ev.Sort((a, b) => a.X.CompareTo(b.X));
             int net = 0, island = ev[0].Id;
             for (int k = 0; k < ev.Count; k++)
             {
@@ -552,12 +630,13 @@ namespace RobotTwin.CoreSim.Pcb
 
         private static List<PolyRegion> Build(List<Seg> segs, Func<int, int> find)
         {
-            var outgoing = new Dictionary<Key, List<int>>();
-            for (int i = 0; i < segs.Count; i++)
+            var outgoing = new Dictionary<Key, int>(segs.Count);   // the first piece that starts at a point, and after each the next one there
+            var after = new int[segs.Count];
+            for (int i = segs.Count - 1; i >= 0; i--)
             {
                 var k = new Key(segs[i].AX, segs[i].AY);
-                if (!outgoing.TryGetValue(k, out var list)) outgoing[k] = list = new List<int>(2);
-                list.Add(i);
+                after[i] = outgoing.TryGetValue(k, out int first) ? first : -1;
+                outgoing[k] = i;
             }
 
             var used = new bool[segs.Count];
@@ -576,9 +655,9 @@ namespace RobotTwin.CoreSim.Pcb
                     double dx = c.BX - c.AX, dy = c.BY - c.AY;
                     int best = -1;
                     double bestAngle = double.NegativeInfinity;
-                    if (outgoing.TryGetValue(at, out var cands))
+                    if (outgoing.TryGetValue(at, out int start))
                     {
-                        foreach (int o in cands)
+                        for (int o = start; o >= 0; o = after[o])
                         {
                             if (used[o] && o != s0) continue;
                             var n = segs[o];

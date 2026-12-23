@@ -134,7 +134,7 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>The DRC rules a fab's limits stand for: its spacing, widths, holes, rings and edge.</summary>
         private static readonly HashSet<string> FabDrc = new HashSet<string>(StringComparer.Ordinal)
         {
-            "Yol-yol aralığı", "Yol-ped aralığı", "Yol-delik aralığı", "Ped-ped aralığı", "Via-yol aralığı", "Via-ped aralığı", "Via-via aralığı",
+            "Yol-yol aralığı", "Yol-ped aralığı", "Yol-delik aralığı", "Ped-ped aralığı", "Ped-delik aralığı", "Via-yol aralığı", "Via-ped aralığı", "Via-via aralığı", "Via-delik aralığı",
             "Minimum yol genişliği", "Minimum delik", "Halka genişliği", "Delik aralığı", "Delik-delik aralığı", "Kart kenarı", "Kör/gömülü via",
         };
 

@@ -521,7 +521,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>A train held at rest moves the step a load past what holds it comes, as the solved one does.</summary>
-        [Fact(Skip = "[tutulan-takim] open: a held train is weighed after its step and let go the step after")]
+        [Fact]
         public void AHeldTrainMovesTheStepItsLoadComes()
         {
             double Turned(bool hold)

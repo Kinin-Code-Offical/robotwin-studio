@@ -105,6 +105,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double pair = 2 * sigma * 945 / (32 * Math.PI * Math.Pow(_pullH, 5)) / (RestDensity * Spacing * _pullLack);
             int mask = GridSize(n) - 1;
             _groundWets = Wets("concrete");
+            _groundHolds = ContactHold("concrete", Kind);
             _pullGround = _pullScene!.GroundEnabled;
             if (pairs) Rows(n, mask);
             float inH2 = (float)h2;
@@ -145,8 +146,14 @@ namespace RobotTwin.CoreSim.Mechanics
             });
 
             if (!pairs) return;
-            bool thin = thins;
+            bool thin = thins, holds = _holds = ContactHoldFactor > 0;
             if (thin) RowsThin(mask);
+            if (holds)
+            {
+                int ids = 0;
+                for (int i = 0; i < n; i++) ids = Math.Max(ids, _id[i] + 1);
+                if (_edges.Length < Edges * ids) Array.Resize(ref _edges, Edges * (ids + ids / 4));
+            }
             For(n, (from, to) =>
             {
                 float[] cx = t_pullX ??= new float[2048], cy = t_pullY ??= new float[2048], cz = t_pullZ ??= new float[2048], ct = t_pullT ??= new float[2048];
@@ -162,6 +169,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         near = thin && Thins(ix, iy, iz, mask, cx.Length, ref ct);
                     }
 
+                    if (holds) FindEdges(i, sigma, cx, cy, cz, count, Within(_p[k], ix), Within(_p[k + 1], iy), Within(_p[k + 2], iz));
                     Pulls(cx, cy, cz, near ? ct : null, count, Within(_p[k], ix), Within(_p[k + 1], iy), Within(_p[k + 2], iz), (float)(1 + _thin[i]), inH2, out double sx, out double sy, out double sz);
                     _pull[k] -= pair * sx;
                     _pull[k + 1] -= pair * sy;

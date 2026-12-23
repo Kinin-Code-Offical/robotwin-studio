@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Automation;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -160,6 +163,70 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Single(back.Materials!);
             Assert.Equal(190e9, StructuralMaterial.For(copy.Name).E);
             Assert.Equal(2, back.Materials![0].Temperature!.Count);
+        }
+
+        /// <summary>[malzeme-yogunluk] No field stays behind: each one changed alone changes what the solvers are given (the density did not).</summary>
+        [Fact]
+        public void EveryFieldReachesTheSolvers()
+        {
+            string Solvers(ProjectMaterial m)
+            {
+                var s = m.ToStructural();
+                var values = typeof(StructuralMaterial).GetProperties().Where(p => p.CanWrite && p.GetIndexParameters().Length == 0)
+                    .Select(p => p.Name + "=" + JsonSerializer.Serialize(p.GetValue(s), p.PropertyType, new JsonSerializerOptions { IncludeFields = true, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals }));
+                return string.Join(";", values) + ";" + s.ModulusFactor(150).ToString("R", CultureInfo.InvariantCulture) + ";" + s.YieldFactor(150).ToString("R", CultureInfo.InvariantCulture);
+            }
+
+            string was = Solvers(ProjectMaterial.From("ÇELİK", "Deneme"));
+            foreach (var p in typeof(ProjectMaterial).GetProperties().Where(p => p.CanWrite))
+            {
+                var m = ProjectMaterial.From("ÇELİK", "Deneme");
+                if (p.PropertyType == typeof(double)) p.SetValue(m, (double)p.GetValue(m)! * 1.25);
+                else if (p.PropertyType == typeof(bool)) p.SetValue(m, !(bool)p.GetValue(m)!);
+                else if (p.Name == nameof(ProjectMaterial.Name)) m.Name = "Deneme 2";
+                else if (p.Name == nameof(ProjectMaterial.Base)) m.Base = "ALÜMİNYUM";
+                else if (p.Name == nameof(ProjectMaterial.StressStrain)) m.StressStrain = new List<double[]> { new[] { 0.0, 0 }, new[] { 0.001, 2e8 }, new[] { 0.2, 4e8 } };
+                else if (p.Name == nameof(ProjectMaterial.SN)) m.SN = new List<double[]> { new[] { 1e3, 4e8 }, new[] { 1e6, 1e8 } };
+                else if (p.Name == nameof(ProjectMaterial.Temperature)) m.Temperature = new List<double[]> { new[] { 20.0, 1, 1 }, new[] { 200.0, 0.5, 0.4 } };
+                else Assert.Fail("a new field, " + p.Name + ": give it a value here");
+                Assert.True(Solvers(m) != was, p.Name + " changes nothing the solvers read");
+            }
+        }
+
+        /// <summary>[malzeme-yogunluk] A bar's natural frequency falls with the root of its own material's density.</summary>
+        [Fact]
+        public void ABarsFrequencyFollowsItsDensity()
+        {
+            string id = Guid.NewGuid().ToString("N").Substring(0, 8);
+            var light = ProjectMaterial.From("PLA", "Hafif " + id);
+            var heavy = ProjectMaterial.From("PLA", "Ağır " + id);
+            light.Density = 1240;
+            heavy.Density = 7000;
+            UserMaterials.Use(new[] { light, heavy });
+
+            using var api = new ApiSession();
+            System.Text.Json.Nodes.JsonNode Call(string method, string p)
+            {
+                var r = System.Text.Json.Nodes.JsonNode.Parse(api.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + p + "}")!)!;
+                Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+                return r["result"]!;
+            }
+
+            Call("model.new", "{}");
+            Call("model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":200,\"y\":20,\"z\":10}}]}");
+            double First(string material) => (double)Call("part.random_vibration",
+                "{\"fixed\":\"-x\",\"psd\":[[5,0.001],[2000,0.001]],\"axis\":\"z\",\"modes\":3,\"element_size\":5,\"material\":\"" + material + "\"}")["frequencies"]![0]!;
+            double f1 = First(light.Name), f2 = First(heavy.Name);
+            double beam = 1.8751 * 1.8751 / (2 * Math.PI) * Math.Sqrt(3.5e9 * 0.01 * 0.01 / 12 / 1240) / (0.2 * 0.2);   // Euler–Bernoulli, clamped and free
+            Assert.InRange(f1, beam * 0.97, beam * 1.03);
+            Assert.Equal(Math.Sqrt(7000.0 / 1240), f1 / f2, 4);
+        }
+
+        /// <summary>[malzeme-yogunluk] A material weighs one thing, in a body and in an analysis (ABS and brass had two densities).</summary>
+        [Fact]
+        public void AMaterialHasOneDensity()
+        {
+            foreach (string name in StructuralMaterial.Names) Assert.Equal((name, MechatronicSystem.DensityOf(name)), (name, StructuralMaterial.Library(name).Density));
         }
     }
 }

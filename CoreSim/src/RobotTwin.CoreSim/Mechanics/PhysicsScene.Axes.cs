@@ -335,6 +335,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             for (int round = 0; round < MostAxisRounds; round++)
             {
+                ch.AxisRoundsDone++;
                 double most = 0;
                 for (int a = 0; a < n; a++)
                 {
@@ -354,7 +355,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
                     foreach (ref var law in of) push += law.Push;
                     total[a] += push;
-                    most = Math.Max(most, Math.Abs(push * k) / (1 + Math.Abs(x[a])));
+                    // [eksen-yuvarlama] against what adds up to its speed, not the speed alone: gears that hold each other by pushes a thousand times
+                    // what they turn by never came nearer than those pushes' own rounding, and went all forty rounds of it at every pass
+                    if (Math.Abs(push * k) is var more && more > most * (1 + Math.Abs(x[a])))
+                    {
+                        double of1 = 1 + Math.Abs(x[a]);
+                        for (int b = 0; b < n; b++) of1 += Math.Abs(ch.Couple[a * n + b] * total[b]);
+                        most = Math.Max(most, more / of1);
+                    }
+
                     for (int b = 0; b < n; b++)
                         if (b != a || !stuck) x[b] += ch.Couple[a * n + b] * push;
                 }

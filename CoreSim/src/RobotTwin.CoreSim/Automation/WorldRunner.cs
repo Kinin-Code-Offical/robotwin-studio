@@ -98,6 +98,7 @@ namespace RobotTwin.CoreSim.Automation
             : base(options ?? new RunnerOptions())
         {
             World = world ?? throw new ArgumentNullException(nameof(world));
+            using var own = OwnMaterials().Enter();
             if (world.Objects.Any(o => DriveParts.Of(o) != null)) Mechanism = DriveAssembly.Assemble(world);   // [drive]
             Geometry = geometry ?? new ApproximateGeometry(world, Library);
             if (Geometry is ApproximateGeometry approx && Options.CableRopes) approx.Pins = true;   // [api-fis]
@@ -105,6 +106,8 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         public WorldDocument World { get; }
+
+        private Analysis.Fem.UserMaterials.Table OwnMaterials() => Analysis.Fem.UserMaterials.Own(World.Materials);   // [malzeme-oturum]
 
         /// <summary>
         /// [drive] How the machine parts in it (shafts, bearings, couplers, gears, screws, belts) were joined by where they stand,
@@ -127,6 +130,8 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void Build()
         {
+            Materials = World.Materials is { Count: > 0 } ? OwnMaterials() : null;   // as they are at this start
+            using var own = Materials?.Enter() ?? default;
             _ports.Clear();
             _floor = null;
             _floorKnown = false;
@@ -1258,7 +1263,7 @@ namespace RobotTwin.CoreSim.Automation
             if (TryParseColor(o.Color, out var c)) return c;
             if (o.Kind == WorldObjectKind.Board) return (0.12, 0.34, 0.19);
             if (o.Kind == WorldObjectKind.Component) return (0.22, 0.24, 0.30);
-            switch ((o.Material ?? string.Empty).ToUpperInvariant())
+            switch (Analysis.Fem.StructuralMaterial.KeyOf(o.Material))   // [malzeme-api] by any of its names ("steel" was drawn as an unknown one)
             {
                 case "KAUÇUK":
                 case "KAUCUK":
@@ -2035,6 +2040,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["preset"] = o.PresetId,
                     ["static"] = o.IsStatic,
                     ["material"] = o.Material,
+                    ["material_en"] = World.OwnMaterial(o.Material) != null ? o.Material : CatalogueEnglish.Of(o.Material),   // [malzeme-api]
                     ["color"] = o.Color,
                     ["failed"] = Failed.Contains(o.Id)
                 };

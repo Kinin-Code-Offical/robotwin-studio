@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Automation
                     inChain.Add(e);
                     chain.Add(new JsonObject
                     {
-                        ["time"] = J.N(e.Time), ["code"] = e.Code, ["source"] = e.Source, ["message"] = e.English.Length > 0 ? e.English : e.Message,
+                        ["time"] = J.N(e.Time), ["code"] = e.Code, ["source"] = RunnerEvent.SourceEnglish(e.Source), ["message"] = e.English.Length > 0 ? e.English : e.Message,
                         ["relation"] = relation, ["before_s"] = J.N(target.Time - e.Time)
                     });
                 }
@@ -112,7 +112,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["run_id"] = id,
                 ["failed_run"] = Ref(bad),
                 ["reference_run"] = Ref(good),
-                ["event"] = target == null ? null : new JsonObject { ["time"] = J.N(target.Time), ["code"] = target.Code, ["source"] = target.Source, ["message"] = target.English.Length > 0 ? target.English : target.Message },
+                ["event"] = target == null ? null : new JsonObject { ["time"] = J.N(target.Time), ["code"] = target.Code, ["source"] = RunnerEvent.SourceEnglish(target.Source), ["message"] = target.English.Length > 0 ? target.English : target.Message },
                 ["chain"] = chain,
                 ["causes"] = causes,
                 ["verified"] = verify

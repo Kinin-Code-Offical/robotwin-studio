@@ -126,5 +126,59 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(Polygon.Winding(pad, 1.19, 0) != 0);
             Assert.True(Polygon.Winding(pad, 1.21, 0) == 0);
         }
+
+        /// <summary>
+        /// [dolgu-kisa] What a pour does with other nets' copper (cut it out grown by the gap and half the least width, then grow the rest
+        /// back), held to the plain distance from the copper at random points: no copper nearer than the gap, none missing farther off.
+        /// </summary>
+        [Fact]
+        public void CopperIsCutAwayFromRandomTracksAndGrownBackWithoutCrossingThem()
+        {
+            const double r = 0.125, tol = 0.002;
+            for (int seed = 0; seed < 500; seed++)
+            {
+                var rnd = new Random(100000 + seed);
+                var core = PolyOffset.Offset(PolyBool.Union(new[] { Shapes.Rect(0, 0, 20, 16) }), -r, tol);
+                var tracks = new List<(double X1, double Y1, double X2, double Y2, double R)>();
+                for (int i = 0, n = 3 + rnd.Next(12); i < n; i++)
+                {
+                    double x = 20 * rnd.NextDouble(), y = 16 * rnd.NextDouble(), length = rnd.Next(2) * 8 * rnd.NextDouble();
+                    double a = rnd.Next(3) == 0 ? Math.PI / 4 * rnd.Next(8) : 6.3 * rnd.NextDouble();
+                    if (rnd.Next(3) == 0) (x, y) = (Math.Round(x * 2) / 2, Math.Round(y * 2) / 2);
+                    tracks.Add((x, y, x + length * Math.Cos(a), y + length * Math.Sin(a), 0.3 + 1.2 * rnd.NextDouble()));
+                }
+
+                double Off(double x, double y) => tracks.Min(q => Geometry.PointSegmentDistance(x, y, q.X1, q.Y1, q.X2, q.Y2) - q.R);
+                var cut = PolyBool.Difference(core, tracks.Select(q => (IReadOnlyList<PcbPoint>)Shapes.Stadium(q.X1, q.Y1, q.X2, q.Y2, q.R + r, tol)));
+                var pour = PolyOffset.Offset(cut, r, tol);
+                for (int k = 0; k < 600; k++)
+                {
+                    double x = 0.2 + 19.6 * rnd.NextDouble(), y = 0.2 + 15.6 * rnd.NextDouble(), off = Off(x, y);
+                    if (Math.Abs(off - r) > 0.01) Assert.True(off > r == Polygon.AnyContains(cut, x, y), $"cut, seed {seed}: {off:0.000} mm from the copper at {x:0.000}, {y:0.000}");
+                    if (off < -0.01) Assert.False(Polygon.AnyContains(pour, x, y), $"pour, seed {seed}: over the copper at {x:0.000}, {y:0.000}");
+                    if (off > r + 0.01) Assert.True(Polygon.AnyContains(pour, x, y), $"pour, seed {seed}: missing at {x:0.000}, {y:0.000}");
+                }
+            }
+        }
+
+        /// <summary>[dolgu-kisa] An edge level but for its last digits is level: it leaves no copper of no height across the hole.</summary>
+        [Theory]
+        [InlineData(1e-15)]
+        [InlineData(1e-12)]
+        [InlineData(1e-9)]
+        [InlineData(3e-7)]
+        public void NearlyLevelEdgesLeaveNoSliverForAnOffsetToWiden(double tilt)
+        {
+            var one = new List<PcbPoint> { new PcbPoint(2, 2), new PcbPoint(8, 2), new PcbPoint(8, 6 + tilt), new PcbPoint(2, 6) };
+            var two = new List<PcbPoint> { new PcbPoint(1, 6 + tilt), new PcbPoint(7, 6), new PcbPoint(7, 9), new PcbPoint(1, 9) };
+            var left = PolyBool.Difference(PolyBool.Union(new[] { Sq(0, 0, 10) }), new[] { one, two });
+            Assert.Equal(100 - 24 - 18, Area(left), 4);
+            var grown = PolyOffset.Offset(left, 0.2);
+            for (double x = 2.3; x < 6.75; x += 0.05)
+            {
+                Assert.False(Polygon.AnyContains(grown, x, 5.9), $"copper at {x:0.00}, 5.90");
+                Assert.False(Polygon.AnyContains(grown, x, 6.1), $"copper at {x:0.00}, 6.10");
+            }
+        }
     }
 }

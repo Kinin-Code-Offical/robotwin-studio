@@ -15,6 +15,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The most contacts a face pair keeps: the ones that span it.</summary>
         private const int MostFaceContacts = 8;
 
+        /// <summary>
+        /// [ayni-kenar] A corner this near a side's line (m) is on it. Two parts of one size set square on each other have their sides on one
+        /// line: a corner 1e-17 m in and the next as much out told of a crossing anywhere between them, another at every step, and it took
+        /// its share of the load: two halves of a bar leaning on each other as an arch bore 10.2 N in one step and 8.8 in the next.
+        /// </summary>
+        private const double OnTheLine = 1e-7;
+
         private void PolyFaces(int a, int b, CollisionShape sa, CollisionShape sb, int nva, int npa, bool[] skipA, int nvb, int npb, bool[] skipB, Vec3 n, double margin, in ContactProperties props, double h)
         {
             var nw = Narrow;
@@ -43,8 +50,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     var p = poly[i];
                     var q = poly[(i + 1) % count];
                     double fp = side.Dot(p - from), fq = side.Dot(q - from);
-                    if (fp <= 0 && m < next.Length) next[m++] = p;
-                    if ((fp <= 0) != (fq <= 0) && m < next.Length) next[m++] = p + (q - p) * (fp / (fp - fq));
+                    if (fp <= OnTheLine && m < next.Length) next[m++] = p;
+                    if (Math.Min(fp, fq) < -OnTheLine && Math.Max(fp, fq) > OnTheLine && m < next.Length) next[m++] = p + (q - p) * (fp / (fp - fq));
                 }
 
                 count = m;
@@ -88,7 +95,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>A face's corners, counter-clockwise about its normal: the solid's corners on its plane. Their number.</summary>
-        internal static int Outline(Vec3[] verts, int count, Vec3 normal, double offset, Span<Vec3> into, bool acrossLast = false)
+        internal static int Outline(Vec3[] verts, int count, Vec3 normal, double offset, Span<Vec3> into)
         {
             int n = 0;
             var centre = Vec3.Zero;
@@ -105,15 +112,15 @@ namespace RobotTwin.CoreSim.Mechanics
             var v = normal.Cross(u);
             Span<double> angle = stackalloc double[MostFaceCorners];
             // [kose-sirasi] The corner across the middle from the first lies at π, where atan2 gives +π or −π by the last bit of
-            // its coordinates, and the outline began with it or ended with it by that bit. Asked (acrossLast), it is always at +π
+            // its coordinates, and the outline began with it or ended with it by that bit. It is always at +π
             // and ends the outline: a cylinder's end keeps the crossings of a face's edges with its rim in the outline's order, as
             // many as the face's eight contacts leave room for, and a rubber block grown by heat on an upright cylinder kept two
             // other edges' in one order of the world than in another; the cylinder lay flat in one and tipped over in the other.
-            // (Faces clipped against faces keep the order they had: only their contacts' numbers follow it, not where they are.)
+            // And of a face of more corners than the contacts there are, every so many are kept, from the first.
             for (int i = 0; i < n; i++)
             {
                 double a = Math.Atan2((into[i] - centre).Dot(v), (into[i] - centre).Dot(u));
-                angle[i] = acrossLast && a <= -Math.PI + 1e-9 ? Math.PI : a;
+                angle[i] = a <= -Math.PI + 1e-9 ? Math.PI : a;
             }
 
             for (int i = 1; i < n; i++)

@@ -28,7 +28,8 @@ namespace RobotTwin.CoreSim.Automation
                 "size_a size_b size_max size_min size_mm size_x size_y slow slow_ms smagorinsky specific_heat speed speed_m_s start static step step_s stiffness " +
                 "stribeck_exponent stribeck_speed supply surface_length_mm swing target_altitude temperature_c thickness_m thickness_mm thread_friction threshold " +
                 "threshold_m threshold_rad throttle tightening time timeout_ms timeout_s to tolerance torque_nm track track_scale turn_deg uncertainty_runs unit " +
-                "upper_mm value velocity_m_s viscosity viscous volume w wait_s wheel_radius width_mm x x_mm y y_mm yaw yaw_deg z zoom",
+                "upper_mm value velocity_m_s viscosity viscous volume w wait_s wheel_radius width_mm x x_mm y y_mm yaw yaw_deg z zoom " +
+                "E_pa conductivity_w_mk elongation emissivity expansion_per_k fatigue_pa poisson ultimate_pa yield_pa",
             ["integer"] =
                 "after_ply colour_seed command count cycle depth elements fmi_version height index layers max max_frames max_iterations max_notes max_peaks max_points " +
                 "max_steps modes most nelx nely nelz network nu nv per_decade per_source points repeat runs samples seed segments steps substeps tones width",
@@ -37,18 +38,18 @@ namespace RobotTwin.CoreSim.Automation
                 "distribution event example experiment_id expr face fastening field file file_name filter fit fix folder format formula fqbn frame geometry gps " +
                 "gravity_case group hex hole_material host id ignore imu inputs joint joints_topic key kind language layer lidar make material material_a material_b method " +
                 "mode model name net new_ref node object odom of op out output overlay palette param part part_material path pin plane plc point port pose_topic prefix " +
-                "preset project_data projection purpose quantity query queue_id ref reference resume robot rope run_id runtime schema_version search severity " +
+                "rename preset project_data projection purpose quantity query queue_id ref reference resume robot rope run_id runtime schema_version search severity " +
                 "shaft_material shape side source space stress_unit style subject target tcp template test text time_column title to_face topic type units url view " +
                 "with world world_data world_json zone",
             ["boolean"] =
                 "again air all apply armed bodies cable_ropes cache circuit clear clear_obstacles colours construction contacts damage determinism dry_run earth " +
                 "electrical_only enabled ends events experiment external firmware fixed flexible follow gravity heading hidden holes joints keep keep_tools " +
                 "keep_velocity labels large_displacement light limits locked log map mesh_check modal nodes occlude order_check pairing positions power realtime " +
-                "release replace replay reset reverse shadow shadows stop_on_failure three_d tied time_step_check truth tunnel verify wait_hello whole world_solids",
+                "endurance_limit own release replace replay reset reverse shadow shadows stop_on_failure three_d tied time_step_check truth tunnel verify wait_hello whole world_solids",
             ["array"] =
                 "anchor angular_velocity at buttons center chamfer channels codes combinations constraints corner direction entities eye fillet fixtures front ghost " +
                 "hide kinds layer_objects left loads mirror names nets normal objects observe offset orientation origin outputs pattern plots position probe remove " +
-                "right rotation rpy_deg sections sensors spin supports t tools topics u v velocity x_axis",
+                "right rotation rpy_deg sections sensors spin supports t tools topics u v velocity x_axis sn stress_strain temperature",
         };
 
         private static readonly Dictionary<string, string> Kinds =

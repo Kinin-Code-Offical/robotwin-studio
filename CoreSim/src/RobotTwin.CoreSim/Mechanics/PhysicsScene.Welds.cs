@@ -79,6 +79,12 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>[tutulan-takim] What all but the ground asked of the group this step (its momentum's change less the ground's push), about its centre, and its size.</summary>
             public Vec3 OtherForce, OtherTorque;
             public double Reach;
+
+            /// <summary>[adim-basi-tarti] Its held joints were weighed as the last step ended.</summary>
+            public bool Weighed;
+
+            /// <summary>[adim-basi-tarti] What pushes its parts from outside has changed since then.</summary>
+            public bool Ahead;
         }
 
         private readonly List<WeldGroup> _weldGroups = new List<WeldGroup>();
@@ -698,6 +704,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     subH[u] += subH[v];
                     g.GroundAt[u] += g.GroundAt[v];
                     g.GroundWeight[u] += g.GroundWeight[v];
+                }
+
+                g.Weighed = held;
+                for (int n = 0; n < m && held; n++)
+                {
+                    var b = Bodies[g.Members[n]];
+                    (b.WeighedForce, b.WeighedTorque) = (b.ExternalForce, b.ExternalTorque);
                 }
 
                 if (held)

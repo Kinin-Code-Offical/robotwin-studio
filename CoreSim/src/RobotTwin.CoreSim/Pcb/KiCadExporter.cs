@@ -67,6 +67,7 @@ namespace RobotTwin.CoreSim.Pcb
         public static string ExportPcb(BoardDocument board, string title, bool embedDesignRules = true)
         {
             if (board == null) throw new ArgumentNullException(nameof(board));
+            ZoneFiller.RefillOutdated(board);   // [dolgu-kisa] as the Gerber files: the copper written is the board's as it is now
             var nets = BoardNets(board);
             var codes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             for (int i = 1; i < nets.Count; i++) codes[nets[i]] = i;

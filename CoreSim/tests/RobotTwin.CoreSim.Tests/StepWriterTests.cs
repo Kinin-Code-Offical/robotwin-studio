@@ -60,6 +60,7 @@ namespace RobotTwin.CoreSim.Tests
             yield return new object[] { "cone", Math.PI * 20 * (64 + 8 * 3 + 9) / 3, 4, 2 };
             yield return new object[] { "spike", Math.PI * 64 * 20 / 3, 3, 2 };
             yield return new object[] { "ball", 4.0 / 3 * Math.PI * 1000, 2, 2 };
+            yield return new object[] { "odd ball", 4.0 / 3 * Math.PI * 1000, 2, 2 };   // [kure-step] no great circle of edges parts it
             yield return new object[] { "tube", Math.PI * (100 - 49) * 15, 6, 4 };
             yield return new object[] { "plate", 60 * 40 * 5 - 4 * Math.PI * 4 * 5 - (4 - Math.PI) * 25 * 5, 18, 12 };
             yield return new object[] { "countersunk", double.NaN, 10, 4 };
@@ -71,6 +72,7 @@ namespace RobotTwin.CoreSim.Tests
             yield return new object[] { "shoulder", double.NaN, 9, 6 };
             yield return new object[] { "rounded", 20 * 14 * 8 + 2 * 2 * (20 * 14 + 20 * 8 + 14 * 8) + Math.PI * 4 * (20 + 14 + 8) + 4.0 / 3 * Math.PI * 8, 26, 20 };
             yield return new object[] { "hollow", 8000 - 4.0 / 3 * Math.PI * 125, 8, 2 };
+            yield return new object[] { "odd hollow", 8000 - 4.0 / 3 * Math.PI * 125, 8, 2 };
         }
 
         internal static PolyMesh Make(string part)
@@ -82,6 +84,7 @@ namespace RobotTwin.CoreSim.Tests
                 case "cone": return PrimitiveBuilder.Cone(8, 3, 20, 48);
                 case "spike": return PrimitiveBuilder.Cone(8, 0, 20, 48);
                 case "ball": return PrimitiveBuilder.Sphere(10, 48, 24);
+                case "odd ball": return PrimitiveBuilder.Sphere(10, 33, 21).Transform(Affine.Rotate(new Vec3(1, 2, 3), 40));
                 case "tube": return PrimitiveBuilder.Tube(10, 7, 15, 64);
                 case "plate": return PrimitiveBuilder.Plate(60, 40, 5, 5, 4, 8, null, 48);
                 case "countersunk":
@@ -107,6 +110,7 @@ namespace RobotTwin.CoreSim.Tests
                 }
 
                 case "rounded": return PrimitiveBuilder.RoundedBox(24, 18, 12, 2, 6, false);
+                case "odd hollow": return Csg.Difference(PrimitiveBuilder.Box(20, 20, 20), PrimitiveBuilder.Sphere(5, 27, 17));
                 default: return Csg.Difference(PrimitiveBuilder.Box(20, 20, 20), PrimitiveBuilder.Sphere(5, 48, 24));
             }
         }

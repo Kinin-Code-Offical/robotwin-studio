@@ -351,10 +351,9 @@ namespace RobotTwin.CoreSim.Tests
                     }
             }
 
-            // what its contact line holds: m·g·sin α = σ·w·(cos(θ − 10°) − cos(θ + 10°)), w = 2·(3m/2πρ)^⅓
+            // what its contact line holds: m·g·sin α = σ·w·(cos θ_r − cos θ_a), w = 2·(3m/2πρ)^⅓
             var water = LiquidKind.Water;
-            double theta = LiquidBody.ContactAngle("steel", water) * Math.PI / 180, ten = 10 * Math.PI / 180;
-            double hold = Math.Cos(Math.Max(0, theta - ten)) - Math.Cos(Math.Min(Math.PI, theta + ten));
+            double hold = LiquidBody.ContactHold("steel", water);
             double held = Math.Pow(water.SurfaceTension * 2 * Math.Pow(3 / (2 * Math.PI * water.Density), 1.0 / 3) * hold / (9.81 * Math.Sin(tilt * Math.PI / 180)), 1.5);
             // the heaviest away from the edge; one on its way there may be over it: a second to get there
             double Heaviest() => p.Condensate.Where(c => c.Position.Z > lid.Pose.Z - 0.05 * Math.Sin(tilt * Math.PI / 180) && Along(c.Position) < 0.05).Select(c => c.Kg).DefaultIfEmpty(0).Max();
@@ -375,7 +374,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(l.Condensed > 0, "and drips off it");
             _out.WriteLine($"a drop holds up to {held * 1e6:F1} mg there; the heaviest away from the edge {stays * 1e6:F1} mg");
             ValidationRecord.Cells("vap.sloped-lid", ValidationRecord.Cell.Of($"≤ {held * 1e6:0} mg"), ValidationRecord.Cell.Of($"{stays * 1e6:0} mg; %{ran * 100:0}", $"{stays * 1e6:0} mg; {ran * 100:0} %"), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));   // [d21-1b]
-            Assert.InRange(held, 26e-6, 29e-6);
+            Assert.InRange(held, 24e-6, 28e-6);
             Assert.True(stays < 1.05 * held, $"what its contact line does not hold has run to the edge ({stays * 1e6:F1} mg stays)");
             Assert.True(ran > 0.35, "and that is a good part of it");
         }

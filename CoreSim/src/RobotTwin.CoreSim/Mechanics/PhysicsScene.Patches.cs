@@ -80,6 +80,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public int N, First;
             public bool Flat, Ok, Ready;
             public readonly double[] Full, V, Eig;
+            public bool Given, GivenOk;   // [dayali-kol] on a chain's part: with what it gives as a spring, for the soft passes
+            public double GivenBy;
+            public double[] Gives = Array.Empty<double>(), WithGives = Array.Empty<double>(), GivenV = Array.Empty<double>(), GivenEig = Array.Empty<double>();
 
             public PatchCache(int size = MaxPatch)
             {
@@ -134,6 +137,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 pc.Full[a * MaxPatch + b] = pc.Full[b * MaxPatch + a] = k;
             }
 
+            if (OnChain(in _contacts[i])) NoHeavier(pc, pc.Full, false);
             for (int a = 0; a < run; a++)
             for (int b = 0; b < run; b++)
                 w.K[a * MaxPatch + b] = pc.Full[a * MaxPatch + b];
@@ -145,6 +149,66 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             pc.Ready = true;
+            pc.Given = false;
+        }
+
+        private bool OnChain(in Contact c) => _answers && (Answers(c.SA) || Answers(c.SB));
+
+        /// <summary>
+        /// [iki-kol] A face between parts their chains hold still, as heavy as <see cref="Heaviest"/> times the heavier of the two by itself and no
+        /// more (<paramref name="both"/>: than the two together, what a single point weighs at most). What holds them may be a joint's friction, and that holds up to its bound: two arms pressed on each other hardly moved each other as
+        /// long as it did, what was left of K was rounding, and what it asked for threw them round at 10¹⁴ rad/s.
+        /// </summary>
+        private void NoHeavier(PatchCache pc, double[] full, bool both)
+        {
+            int i = pc.First, run = pc.N;
+            double moves = 0, ownA = 0, ownB = 0;
+            for (int a = 0; a < run; a++) (moves, ownA, ownB) = (moves + full[a * MaxPatch + a], ownA + Own(0, a, a), ownB + Own(1, a, a));
+            bool ofA = ownA > 0 && (both || !(ownB > 0) || ownA <= ownB), ofB = ownB > 0 && (both || !ofA);
+            double least = (ofA ? ownA : 0) + (ofB ? ownB : 0), most = MostWeight(in _contacts[i]), share = (1 - moves * most / least) / most;
+            if (!(least > 0) || !(share > 0)) return;
+            for (int a = 0; a < run; a++)
+                for (int b = 0; b <= a; b++)
+                    full[b * MaxPatch + a] = full[a * MaxPatch + b] += share * ((ofA ? Own(0, a, b) : 0) + (ofB ? Own(1, a, b) : 0));
+
+            double Own(int side, int a, int b)
+            {
+                ref var ca = ref _contacts[i + a];
+                ref var cb = ref _contacts[i + b];
+                int body = side == 0 ? ca.SA : ca.SB;
+                if (!Moves(body)) return 0;
+                ref var s = ref _state[body];
+                return s.InvMass * ca.N.Dot(cb.N) + (side == 0 ? ca.RA : ca.RB).Cross(ca.N).Dot(s.InvI * (side == 0 ? cb.RA : cb.RB).Cross(cb.N));
+            }
+        }
+
+        /// <summary>
+        /// [dayali-kol] A face on a chain's part with what it gives as a spring of its own (<paramref name="by"/>: how much, for what it feels with the
+        /// chain's axes free): one spring whatever its axes' friction and drives do (<see cref="SoftMass"/>).
+        /// </summary>
+        private void ReadyToGive(PatchCache pc, PatchWork w, double by)
+        {
+            if (pc.Given && pc.GivenBy == by) return;
+            int i = pc.First, run = pc.N;
+            Grow(ref pc.Gives, MaxPatch * MaxPatch);
+            Grow(ref pc.WithGives, MaxPatch * MaxPatch);
+            Grow(ref pc.GivenV, MaxPatch * MaxPatch);
+            Grow(ref pc.GivenEig, MaxPatch);
+            for (int a = 0; a < run; a++)
+                for (int b = 0; b <= a; b++)
+                    pc.Gives[a * MaxPatch + b] = pc.Gives[b * MaxPatch + a] = PatchCoupling(ref _contacts[i + a], _contacts[i + a].N, ref _contacts[i + b], _contacts[i + b].N, true);
+            NoHeavier(pc, pc.Gives, true);   // (as its points one by one do: a face is solved whole or by its points as its gaps have it, and it is one spring)
+            for (int a = 0; a < run; a++)
+                for (int b = 0; b < run; b++)
+                    w.K[a * MaxPatch + b] = pc.WithGives[a * MaxPatch + b] = pc.Full[a * MaxPatch + b] + (pc.Gives[a * MaxPatch + b] *= by);
+            pc.GivenOk = Decompose(w, run);
+            if (pc.GivenOk)
+            {
+                Array.Copy(w.V, pc.GivenV, MaxPatch * MaxPatch);
+                Array.Copy(w.Eig, pc.GivenEig, MaxPatch);
+            }
+
+            (pc.Given, pc.GivenBy) = (true, by);
         }
 
         /// <summary>The substep's system of the patch starting at contact <paramref name="first"/> with <paramref name="n"/> points, if worked out.</summary>
@@ -204,10 +268,10 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>K_ij of two normal (or any) rows of contacts i and j of one patch.</summary>
-        private double PatchCoupling(ref Contact a, Vec3 na, ref Contact b, Vec3 nb)
+        private double PatchCoupling(ref Contact a, Vec3 na, ref Contact b, Vec3 nb, bool free = false)
         {
             if (_answers && (Answers(a.SA) || Answers(a.SB)))   // [zincir-yanit]
-                return Coupled(a.SA, na, a.RA.Cross(na), a.SB, -na, -a.RB.Cross(na), b.SA, nb, b.RA.Cross(nb), b.SB, -nb, -b.RB.Cross(nb));
+                return Coupled(a.SA, na, a.RA.Cross(na), a.SB, -na, -a.RB.Cross(na), b.SA, nb, b.RA.Cross(nb), b.SB, -nb, -b.RB.Cross(nb), free);
             ref var sa = ref _state[a.SA];
             double k = sa.InvMass * na.Dot(nb) + a.RA.Cross(na).Dot(sa.InvI * b.RA.Cross(nb));
             if (a.SB >= 0)
@@ -241,6 +305,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 1; q < n && cache != null; q++)
                 if (Idx(q) != Idx(0) + q) cache = null;   // an island lists the patch's points as the scene does, or no cache
             if (!(cache?.Flat ?? FlatPatch(t, n, index))) return false;
+            bool chained = OnChain(in _contacts[Idx(0)]);
+            if (chained && cache == null) return false;
             double lo = double.MaxValue, hi = double.MinValue;
             for (int q = 0; q < n; q++)
             {
@@ -259,7 +325,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var c = ref _contacts[Idx(q)];
                 double s = w.B[q], bias = 0, ms = 1, isc = 0;
-                if (gap) bias = s * invH;
+                if (gap) bias = Math.Max(s, 0) * invH;   // ([egik-yuz] what of an open face is in already stays: closed as a gap is, it was thrown out whole in one substep)
                 else if (soft)
                 {
                     bias = Math.Max(biasRate * (s + LinearSlop), -MaxPushout);
@@ -291,7 +357,20 @@ namespace RobotTwin.CoreSim.Mechanics
                 Array.Copy(cache.Full, w.Full, MaxPatch * MaxPatch);
             }
 
-            if (!ActiveSet(w, n, cache)) return false;
+            bool gives = chained && soft && impulseScale > 0;
+            if (gives)
+            {
+                ReadyToGive(cache!, w, impulseScale / massScale);
+                for (int q = 0; q < n; q++)
+                {
+                    for (int j = 0; j < n; j++) w.Rhs[q] -= cache!.Gives[q * MaxPatch + j] * w.Acc[j];
+                    (w.Ms[q], w.Isc[q]) = (1, 0);
+                }
+
+                Array.Copy(cache!.WithGives, w.Full, MaxPatch * MaxPatch);
+            }
+
+            if (!ActiveSet(w, n, cache, gives)) return false;
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[Idx(q)];
@@ -312,7 +391,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// soft-step scaling are set (<c>Full</c>, <c>Rhs</c>, <c>Ms</c>,
         /// <c>Isc</c>, <c>Acc</c>).
         /// </summary>
-        private static bool ActiveSet(PatchWork w, int n, PatchCache? cache = null)
+        private static bool ActiveSet(PatchWork w, int n, PatchCache? cache = null, bool gives = false)
         {
             for (int q = 0; q < n; q++) w.On[q] = true;
             for (int round = 0; round <= n; round++)
@@ -333,7 +412,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 // all the points on: the substep's eigenvectors of K, worked out once (the same arithmetic as PseudoSolve)
-                if (m == n && cache != null ? !Apply(w, m, w.B, cache.Ok ? cache.V : null, cache.Eig) : !PseudoSolve(w, m, w.B)) return false;
+                if (m == n && cache != null ? !(gives ? Apply(w, m, w.B, cache.GivenOk ? cache.GivenV : null, cache.GivenEig) : Apply(w, m, w.B, cache.Ok ? cache.V : null, cache.Eig)) : !PseudoSolve(w, m, w.B)) return false;
                 // no more than the points would take one by one, many times over: a patch whose points' gaps no rigid motion
                 // fits (a flexible body's light piece) asked the pseudo-inverse for huge impulses along a weak direction
                 double alone = 0;

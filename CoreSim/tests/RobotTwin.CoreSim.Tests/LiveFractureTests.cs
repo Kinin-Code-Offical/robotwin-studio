@@ -319,8 +319,11 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var piece in p.PiecesOf(bar.Id)!) Assert.True(piece.Body.Position.Z < 1, $"{piece.Body.Position}");
         }
 
-        /// <summary>Its hinges on its middle line instead, the halves of the bar lean on each other's upper edges above that line and stand, an arch of two stones:
-        /// each half's weight about its hinge is the thrust between them over half the bar's height.</summary>
+        /// <summary>
+        /// Its hinges on its middle line instead, the halves of the bar lean on each other above that line and stand, an arch of two stones: each
+        /// half's weight about its hinge is the thrust between them times how high it passes. Their faces are flat and square on each other, so
+        /// how high is for them to share: from their upper edges alone, as of two rigid stones, to all of the upper half, as of two that give.
+        /// </summary>
         [Fact]
         public void TheHalvesOfABarHingedOnItsMiddleLineStandAsAnArch()
         {
@@ -334,14 +337,17 @@ namespace RobotTwin.CoreSim.Tests
             while (p.Breaks.Count == 0 && p.Scene.Time < 2) p.Advance(p.Step, null);
             Assert.NotEmpty(p.Breaks);
             p.SetTimedLoads(null);
-            for (int i = 0; i < 1500; i++) p.Advance(p.Step, null);
+            for (int i = 0; i < 300; i++) p.Advance(p.Step, null);
             var pieces = p.PiecesOf(bar.Id)!;
-            double thrust = pieces[0].Body.Mass * 9.81 * (out_ - l / 4) / (h / 2);
-            foreach (var j in p.Scene.Joints)
-            {
-                _out.WriteLine($"{j.Id}: {j.ReactionForce} N; the arch asks {thrust:F3} N across");
-                Assert.Equal(thrust, Math.Abs(j.ReactionForce.X), 0.01 * thrust);
-            }
+            double turns = pieces[0].Body.Mass * 9.81 * (out_ - l / 4);   // each half's weight about its hinge
+            var met = new List<ContactSample>();
+            p.Scene.CopyContacts(met);
+            double thrust = met.Sum(c => Math.Abs(c.ForceOnA.X)), about = met.Sum(c => Math.Abs(c.ForceOnA.X) * (c.Point.Z - (1 + h / 2)));
+            _out.WriteLine($"thrust {thrust:F3} N, {about / thrust * 1e3:F2} mm above the hinges; {about * 1e3:F3} N·mm of the {turns * 1e3:F3} the weight asks");
+            Assert.Equal(turns, about, 0.005 * turns);
+            Assert.InRange(thrust, turns / (h / 2) * 0.995, turns / (h / 3) * 1.005);
+            foreach (var j in p.Scene.Joints) Assert.Equal(thrust, Math.Abs(j.ReactionForce.X), 0.005 * thrust);
+            for (int i = 0; i < 1200; i++) p.Advance(p.Step, null);
 
             foreach (var piece in pieces) Assert.InRange(piece.Body.Position.Z, 1 + h / 2 - 1e-4, 1 + h / 2 + 1e-4);
         }

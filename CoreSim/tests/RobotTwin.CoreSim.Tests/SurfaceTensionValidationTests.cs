@@ -31,7 +31,8 @@ namespace RobotTwin.CoreSim.Tests
             var scene = new PhysicsScene { GroundEnabled = false };
             var floor = new SceneBody { Shape = CollisionShape.Box(new Vec3(0.08, 0.08, 0.004)), Position = new Vec3(0, 0, -0.002), IsStatic = true, Material = material };
             scene.AddBody(floor);
-            var water = new LiquidBody("w", LiquidKind.Water, s) { CompressionTolerance = solved ? 0.005 : 0 };
+            // [sivi-degme-cizgisi] its edge holding nothing, so that it comes to the one angle its wall's pull gives (DropHoldTests: between two when it holds)
+            var water = new LiquidBody("w", LiquidKind.Water, s) { CompressionTolerance = solved ? 0.005 : 0, ContactHoldFactor = 0 };
             water.Add(LiquidBody.Lattice(new Vec3(-side / 2, -side / 2, s / 2), new Vec3(side / 2, side / 2, side), s, _ => true));
             double Top(out double across)
             {

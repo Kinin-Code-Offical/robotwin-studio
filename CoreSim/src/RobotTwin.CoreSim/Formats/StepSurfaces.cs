@@ -631,9 +631,10 @@ namespace RobotTwin.CoreSim.Formats
 
         private void FindBalls()
         {
+            var flat = new HashSet<int>();   // [kure-step] of a ball nothing parts: not found again from each of its flats
             for (int seed = 0; seed < _faces.Count; seed++)
             {
-                if (_final[seed] >= 0) continue;
+                if (_final[seed] >= 0 || flat.Contains(seed)) continue;
                 var ring = Smooth(seed).ToList();
                 if (ring.Count < 3) continue;
                 var corners = new HashSet<int>(new[] { seed }.Concat(ring).SelectMany(i => _faces[i]).SelectMany(f => _m.Faces[f]));
@@ -667,28 +668,73 @@ namespace RobotTwin.CoreSim.Formats
                     continue;
                 }
 
-                // parted along a great circle its flats have their edges on; without one it stays flat
-                var across = Halves(list, s.At);
-                if (across is not { } n) continue;
-                Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) >= 0).ToList(), s);
-                Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) < 0).ToList(), s);
+                // parted along a circle its flats have their edges on, a great one or the nearest to it; without one it stays flat
+                if (Halves(list, s.At) is not var (n, at))
+                {
+                    flat.UnionWith(list);
+                    continue;
+                }
+
+                Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) >= at).ToList(), s);
+                Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) < at).ToList(), s);
             }
         }
 
-        /// <summary>The normal of a plane through a ball's middle that cuts none of its flats, or null.</summary>
-        private Vec3? Halves(List<int> flats, Vec3 middle)
+        /// <summary>
+        /// A plane that cuts none of a ball's flats, by its normal and how far from the middle it lies: through the middle when there
+        /// is one, else the nearest to it that a ring of edges lies in (a ball of odd divisions both ways has no great circle of them).
+        /// </summary>
+        private (Vec3 Normal, double At)? Halves(List<int> flats, Vec3 middle)
         {
-            foreach (int i in flats.Take(40))
-                foreach (var shared in _beside[i].Values)
+            var corners = flats.Select(k => _faces[k].SelectMany(f => _m.Faces[f]).Distinct().Select(v => _m.Vertices[v] - middle).ToArray()).ToList();
+            bool Parts(Vec3 n, double at)
+            {
+                bool above = false, below = false;   // a flat's own plane cuts none either, all the others behind it
+                foreach (var c in corners)
                 {
-                    var n = (_m.Vertices[shared[0].A] - middle).Cross(_m.Vertices[shared[0].B] - middle);
-                    if (n.LengthSquared < 1e-18) continue;
+                    double low = double.PositiveInfinity, high = double.NegativeInfinity;
+                    foreach (var x in c)
+                    {
+                        double off = x.Dot(n) - at;
+                        low = Math.Min(low, off);
+                        high = Math.Max(high, off);
+                    }
+
+                    if (low <= -20 * _tol && high >= 20 * _tol) return false;
+                    above |= high >= 20 * _tol;
+                    below |= low <= -20 * _tol;
+                }
+
+                return above && below;
+            }
+
+            var edges = flats.Take(40).SelectMany(i => _beside[i].Values).Select(e => (A: _m.Vertices[e[0].A] - middle, B: _m.Vertices[e[0].B] - middle)).ToList();
+            foreach (var (a, b) in edges)
+            {
+                var n = a.Cross(b);
+                if (n.LengthSquared < 1e-18) continue;
+                n = n.Normalized();
+                if (Parts(n, 0)) return (n, 0);
+            }
+
+            // two edges that meet lie in one ring's plane; the rings beside it lie across the same way
+            foreach (var (a, b) in edges)
+                foreach (var (c, d) in edges)
+                {
+                    var on = (c - b).LengthSquared < 1e-18 ? d : (d - b).LengthSquared < 1e-18 ? c : a;
+                    var n = (b - a).Cross(on - b);
+                    if (n.LengthSquared < 1e-12 * (b - a).LengthSquared * (on - b).LengthSquared || n.LengthSquared < 1e-18) continue;
                     n = n.Normalized();
-                    if (flats.All(k =>
-                        {
-                            var off = _faces[k].SelectMany(f => _m.Faces[f]).Select(v => (_m.Vertices[v] - middle).Dot(n)).ToList();
-                            return off.Min() > -20 * _tol || off.Max() < 20 * _tol;
-                        })) return n;
+                    if (!Parts(n, b.Dot(n))) continue;
+                    double last = double.NaN;
+                    foreach (double at in corners.SelectMany(x => x).Select(x => x.Dot(n)).OrderBy(Math.Abs))
+                    {
+                        if (Math.Abs(at - last) < 20 * _tol) continue;   // the same ring's next corner
+                        last = at;
+                        if (Parts(n, at)) return (n, at);
+                    }
+
+                    return (n, b.Dot(n));
                 }
 
             return null;

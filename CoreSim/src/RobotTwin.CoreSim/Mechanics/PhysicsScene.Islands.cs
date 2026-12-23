@@ -290,6 +290,43 @@ namespace RobotTwin.CoreSim.Mechanics
             return change * rate < 1 - rate;   // (not a number: goes on)
         }
 
+        /// <summary>
+        /// [tek-zincir] The chain of joints island <paramref name="k"/> is all of, when nothing in it is solved apart from that chain: no other joint, no
+        /// coupling, no rope, no contact beside. Its joints are solved all at once and its axes, loads and friction round after round until they stand,
+        /// with the joints holding whatever they push: only its aims are left for another pass to take up, and the relaxation has none.
+        /// </summary>
+        private JointChain? OneChain(int k)
+        {
+            JointChain? only = null;
+            for (int c = 0; c < _jointChainCount; c++)
+            {
+                var ch = _jointChains[c];
+                if (ch.Count == 0 || k >= 0 && ch.Island != k) continue;
+                ch.Alone = false;
+                if (only != null) return null;
+                only = ch;
+            }
+
+            if (only == null || !_answers || _ropeCount > 0 || _flexBlockCount > 0 || _answerChain[only.Bodies[0]] is var at && at < 0) return null;
+            var (cf, ct, _) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            if (ct - cf != only.TouchCount) return null;
+            var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
+            for (int t = pf; t < pt; t++)
+                if (_jointChainOfPoint[pi == null ? t : pi[t]] != at) return null;
+            var (rf, rt, ri) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            for (int t = rf; t < rt; t++)
+            {
+                int r = ri == null ? t : ri[t];
+                if (_jointChainOfRow[r] != at && !(_axisOfRow[r] >= 0 && _axes[_axisOfRow[r]].Chain == at)) return null;
+            }
+
+            var (gf, gt, gi) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
+            for (int t = gf; t < gt; t++)
+                if (!_couplingRows[gi == null ? t : gi[t]].InChain) return null;
+            only.Alone = true;
+            return only;
+        }
+
         /// <summary>The velocity iterations of island <paramref name="k"/> (all: −1), after its warm start.</summary>
         private void IterateIsland(int k)
         {
@@ -297,6 +334,7 @@ namespace RobotTwin.CoreSim.Mechanics
             WarmStart(k);
             if (k < 0 && _ropeCount > 0) WarmRopes();   // [dr-ip-makara]
             StartPasses(k);
+            var only = OneChain(k);
             double last = 0;
             for (int it = 0; it < Iterations; it++)
             {
@@ -304,7 +342,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 SolveCouplings(true, p.JBias, 1, 0, k);   // [sert-bag] a rigid coupling without the soft step's give (Mechanics/PhysicsScene.Couplings.cs)
                 if (k < 0 && _ropeCount > 0) SolveRopes();
                 SolveContacts(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
-                if (HasSettled(k, ref last) && it > 0) break;   // (a chain takes its aim anew in the second pass)
+                if ((HasSettled(k, ref last) || only is { Stands: true } && it > 0 && AimsStand(only, _pass.H)) && it > 0) break;   // (a chain takes its aim anew in the second pass)
             }
 
             TakeAllGiven(k);   // [zincir-yanit]
@@ -315,6 +353,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var p = _pass;
             StartPasses(k);
+            var only = OneChain(k);
             double last = 0;
             for (int it = 0; it < RelaxIterations; it++)
             {
@@ -322,7 +361,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 SolveCouplings(false, p.JBias, p.JMass, p.JImp, k);
                 if (k < 0 && _ropeCount > 0) SolveRopes();   // [dr-ip-makara]
                 SolveContacts(false, p.CBias, p.CMass, p.CImp, p.H, true, k);
-                if (HasSettled(k, ref last)) break;
+                if (HasSettled(k, ref last) || only is { Stands: true }) break;
             }
 
             TakeAllGiven(k);

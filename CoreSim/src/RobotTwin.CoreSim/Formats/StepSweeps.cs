@@ -254,8 +254,11 @@ namespace RobotTwin.CoreSim.Formats
                         if (Math.Abs(Turn(f, next[i]) - Turn(f, next[j])) > 1e-5 || Ramp(next[i], f, next[j]) is not { } h) continue;
                         tried++;
                         done = Wind(h) && _final[f] >= 0;
+                        _further = null;   // what it took is nobody's neighbour now
                     }
             }
+
+            _further = null;
         }
 
         /// <summary>
@@ -325,13 +328,18 @@ namespace RobotTwin.CoreSim.Formats
             return seen >= 24 && met >= 0.4 * seen ? new Helix { Axis = axis, At = at, U = Vec3.Zero, Lead = rise / angle, Once = true } : null;
         }
 
+        /// <summary>[kure-step] The free flats one or two steps from each, kept while none is taken: a ball asked for the same ones thousands of times.</summary>
+        private List<int>?[]? _further;
+
         private List<int> Further(int f)
         {
+            _further ??= new List<int>?[_faces.Count];
+            if (_further[f] is { } known) return known;
             var near = Smooth(f).ToList();
             var next = new HashSet<int>(near);
             foreach (int g in near) next.UnionWith(Smooth(g));
             next.Remove(f);
-            return next.OrderBy(i => i).ToList();
+            return _further[f] = next.OrderBy(i => i).ToList();
         }
 
         /// <summary>The screw three flats and those that lead on from them step along, or null.</summary>
@@ -353,6 +361,8 @@ namespace RobotTwin.CoreSim.Formats
             for (int end = 0; end < 2; end++)
                 while (run.Count < 64)
                 {
+                    // [kure-step] seven say what sixty would: off any screw (more than the least squares of all could mend), or cleanly without a rise (a ball)
+                    if (run.Count == 7 && Wound(run) is { } so && (so.Worst > Math.Sqrt(7) * 20 * _tol || (so.Worst < _tol && Math.Abs(so.X[2]) * by < 10 * _tol))) return null;
                     int last = end == 0 ? run[run.Count - 1] : run[0];
                     double to = end == 0 ? by : -by;
                     int on = Further(last).Where(g => !run.Contains(g) && Math.Abs(_normal[g].Dot(a) - lean) < 1e-6 && Math.Abs(Math.IEEERemainder(Angle(g) - Angle(last) - to, 2 * Math.PI)) < 1e-5).DefaultIfEmpty(-1).First();
@@ -362,21 +372,28 @@ namespace RobotTwin.CoreSim.Formats
                 }
 
             if (run.Count < 7) return null;
-            // n·x = d for a plane carried round the axis at c, L along it for each radian: d = n·c + lean·L·angle + a constant
-            var m = new double[4, 5];
-            for (int i = 0; i < run.Count; i++)
-            {
-                var row = new[] { _normal[run[i]].Dot(u), _normal[run[i]].Dot(v), lean * (i - run.Count / 2) * by, 1, _d[run[i]] };
-                for (int p = 0; p < 4; p++)
-                    for (int q = 0; q < 5; q++) m[p, q] += row[p] * row[q];
-            }
+            if (Wound(run) is not { } fit || fit.Worst > 20 * _tol) return null;
+            return Math.Abs(fit.X[2]) * by < 50 * _tol ? null : new Helix { Axis = a, At = u * fit.X[0] + v * fit.X[1], U = Vec3.Zero, Lead = fit.X[2] };
 
-            var x = new double[4];
-            if (!Solved(m, x)) return null;
-            double tol = 20 * _tol;
-            for (int i = 0; i < run.Count; i++)
-                if (Math.Abs(_normal[run[i]].Dot(u) * x[0] + _normal[run[i]].Dot(v) * x[1] + lean * (i - run.Count / 2) * by * x[2] + x[3] - _d[run[i]]) > tol) return null;
-            return Math.Abs(x[2]) * by < 50 * _tol ? null : new Helix { Axis = a, At = u * x[0] + v * x[1], U = Vec3.Zero, Lead = x[2] };
+            // the screw through these flats, in order, by least squares, and how far the worst of them lies from it
+            (double[] X, double Worst)? Wound(List<int> run)
+            {
+                // n·x = d for a plane carried round the axis at c, L along it for each radian: d = n·c + lean·L·angle + a constant
+                var m = new double[4, 5];
+                for (int i = 0; i < run.Count; i++)
+                {
+                    var row = new[] { _normal[run[i]].Dot(u), _normal[run[i]].Dot(v), lean * (i - run.Count / 2) * by, 1, _d[run[i]] };
+                    for (int p = 0; p < 4; p++)
+                        for (int q = 0; q < 5; q++) m[p, q] += row[p] * row[q];
+                }
+
+                var x = new double[4];
+                if (!Solved(m, x)) return null;
+                double worst = 0;
+                for (int i = 0; i < run.Count; i++)
+                    worst = Math.Max(worst, Math.Abs(_normal[run[i]].Dot(u) * x[0] + _normal[run[i]].Dot(v) * x[1] + lean * (i - run.Count / 2) * by * x[2] + x[3] - _d[run[i]]));
+                return (x, worst);
+            }
         }
 
         private static bool Solved(double[,] m, double[] x)
