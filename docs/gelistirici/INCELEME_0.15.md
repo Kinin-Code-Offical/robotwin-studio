@@ -32,9 +32,9 @@ Yöntem:
 
 Kalan en önemli üç iş:
 
-1. Çok temaslı yük çeken araç (B44). Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B46, B47, B57, B58, B61) düzeltildi.
-2. Projenin ikinci kartının Montaj'da ve dünyada seçilmesi (B48).
-3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
+1. Projenin ikinci kartının Montaj'da ve dünyada seçilmesi (B48). Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B44, B46, B47, B51, B57, B58, B61) düzeltildi.
+2. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
+3. Aynı şeyin tek adı ve biçimi (B55).
 
 ## 1. 0.8.0 bulgularının durumu
 
@@ -92,14 +92,14 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B41 | Dünyaya konan montaj malzemesini, davranışını, yükünü ve sensörünü kaybediyor | P1 | Doğrulandı; **düzeltildi** |
 | B42 | Tam dik duran parça döndürülünce yanlış yöne bakıyor | P1 | Doğrulandı; **düzeltildi** |
 | B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda; **düzeltildi** |
-| B44 | Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor | P2 | Doğrulandı + Kodda |
+| B44 | Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı; **düzeltildi** (çizim çözücüsünün büyümesi kaldı) |
 | B46 | Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor | P1 | Doğrulandı; **düzeltildi** |
 | B47 | Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor | P1 | Doğrulandı; **düzeltildi** |
 | B48 | Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor | P2 | Doğrulandı + Kodda |
 | B49 | Parçanın boyu değişince delik ve pah eski yerinde kalıyor | P2 | Doğrulandı; **düzeltildi** |
 | B50 | Küçük düzenleyicilerde sağ tık menüsü ve kopyala yapıştır yok | P2 | Kodda; **düzeltildi** |
-| B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda |
+| B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda; **düzeltildi** |
 | B52 | Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor | P2 | Doğrulandı; **düzeltildi** |
 | B53 | Boş panel dolu panel kadar yer kaplıyor | P2 | Görüntüde + Kodda; **düzeltildi** |
 | B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda; **düzeltildi** |
@@ -664,6 +664,8 @@ Sekiz kutuda sürtünme toplam 0,4 N; araba bunu rahat çekmeli. Maliyet de art�
 
 Yapılacak: bir yüzün köşeleri ayrı temas olarak değil tek yüz olarak sayılsın (8 kutu 32 değil 8 temas sayılır; denenmedi). Sınır yine aşılırsa koşu bunu bir uyarıyla söylesin.
 
+**Düzeltildi (23 Aralık, 4cf865a45):** 1–24 kutunun hepsi, arkadan ve önden çekilince yürüyor. Sınırın ötesindeki temaslar tek tek çözülse de sonuç doğru çıktığı için uyarı eklenmedi.
+
 **Bitti ölçütü:** yukarıdaki tabloda 1–24 kutunun hepsi, çekiş sürtünmeyi aştığı sürece yürür; süre kutu sayısıyla orantılı kalır.
 
 ### B45. STEP yazma, katı işlemleri ve kalan küçük işler (P3, Doğrulandı)
@@ -781,6 +783,8 @@ Ana sayfaların sağ tık menüleri ortak bir düzende (`Shell/MenuOrder`: kes, 
 - **Silinen parçanın dayanım çalışması** belgede kalıyor. Kimlik yeniden verildiği için sonra eklenen parça bu çalışmayı devralıyor (`ModelDocument.NextId`).
 - **Birlikte çoğaltılan ana parça ve çocuğu:** kopyanın çocuğu asıl parçaya bağlı kalıyor, kopya taşınınca gelmiyor (`ModelOps.Duplicate`). Ayna kopyası ve desen çocukları hiç almıyor.
 - **PCB çizilirken geri al:** otomatik çizim sürerken Ctrl+Z'ye basılırsa sonuç atılıyor ve durum satırı "Otomatik rota çiziliyor…" yazısında kalıyor (`PcbPage.Lifecycle.cs`, `if (Board != board) return;`). Durum satırı sonucun atıldığını söylesin.
+
+**Düzeltildi (23 Aralık):** beş satırın beşi de (`KeptLinksTests`, `--page pcb --fault route-undone`). Aynı nedenden iki hata daha kapandı: silinen parçanın numarası yeni parçaya verilince dünyadaki bağlı cisim de ona dönüşüyordu; yerinde aynalanan grubun çocukları aynalanmıyordu.
 
 **Bitti ölçütü:** her satır için bir çekirdek testi ya da `--fault` denetimi.
 
@@ -1099,9 +1103,8 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60), hata iletileri (B64), boş duran paneller (B53), devre kapakları (B54), ölçüyle birlikte giden delik ve pah (B49) ile küçük düzenleyicilerde menü ve kopyalama (B50). Kalan:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60), hata iletileri (B64), boş duran paneller (B53), devre kapakları (B54), ölçüyle birlikte giden delik ve pah (B49), küçük düzenleyicilerde menü ve kopyalama (B50), çok temaslı yük (B44) ile ad değişince kopan bağlar (B51). Kalan:
 
-1. B44: çok temaslı yük çeken araç.
-2. B48: arayüz yarısı (API yarısı bitti).
-3. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-4. B51, B55, B56 ve B18'den kalan görüntüler.
+1. B48: arayüz yarısı (API yarısı bitti).
+2. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+3. B55, B56 ve B18'den kalan görüntüler.

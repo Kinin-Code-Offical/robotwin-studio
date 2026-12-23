@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Pages
                 Working(false);
             }
 
-            if (Board != board) return;
+            if (!Kept(board)) return;
             Edit(Lang.T($"{net} hattı yeniden çizildi"), () => TakeCopper(board, copy, tracks: true));
             SetDrc(violations);
             W.Status = Lang.T(result.Complete

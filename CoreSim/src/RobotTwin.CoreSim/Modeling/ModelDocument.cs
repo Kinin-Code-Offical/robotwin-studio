@@ -728,16 +728,23 @@ namespace RobotTwin.CoreSim.Modeling
             return result;
         }
 
+        /// <summary>
+        /// [b51-kopan-baglar] The highest number an object has had. A deleted object's number is not given again: what still names
+        /// it (a study, a world's link to the part) would take the next object for it.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int LastNumber { get; set; }
+
         public string NextId()
         {
-            int max = 0;
-            foreach (var o in Objects)
-            {
-                if (o.Id.StartsWith("M", StringComparison.Ordinal) && int.TryParse(o.Id.Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) max = Math.Max(max, n);
-            }
-
+            int max = LastNumber;
+            foreach (var o in Objects) max = Math.Max(max, Math.Max(NumberOf(o.Id), NumberOf(o.ParentId)));
+            foreach (var s in Studies ?? Enumerable.Empty<Analysis.Studies.PartStudy>()) max = Math.Max(max, NumberOf(s.ObjectId));   // files saved before it was kept
             return "M" + (max + 1).ToString(CultureInfo.InvariantCulture);
         }
+
+        private static int NumberOf(string? id) =>
+            id != null && id.StartsWith("M", StringComparison.Ordinal) && int.TryParse(id.Substring(1), NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
 
         public string UniqueName(string baseName)
         {
@@ -748,6 +755,7 @@ namespace RobotTwin.CoreSim.Modeling
         public ModelObject Add(ModelObject o)
         {
             o.Id = NextId();
+            LastNumber = NumberOf(o.Id);
             o.Name = UniqueName(string.IsNullOrWhiteSpace(o.Name) ? "Nesne" : o.Name);
             Objects.Add(o);
             return o;
@@ -788,7 +796,10 @@ namespace RobotTwin.CoreSim.Modeling
                 ModelOps.SetWorldMatrix(this, c, world);
             }
 
+            LastNumber = Math.Max(LastNumber, NumberOf(o.Id));
             Objects.Remove(o);
+            Studies?.RemoveAll(s => s.ObjectId == o.Id);   // [b51-kopan-baglar] a study is of its part
+            if (Studies is { Count: 0 }) Studies = null;
         }
 
         // ------------------------------------------------------------------ files

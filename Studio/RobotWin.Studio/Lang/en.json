@@ -3,6 +3,7 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Kart bu arada değişti: sonuç uygulanmadı": "The board changed meanwhile: the result was not used",
   "Basamak@ladder": "Rung",
   "{0} blok seçili": "{0} blocks selected",
   "{0} düğüm seçili": "{0} nodes selected",
@@ -16888,7 +16889,6 @@
   "'{0}' bilinmiyor": "'{0}' is unknown",
   "{0}: formül kaldırıldı": "{0}: formula removed",
   "'{0}' ad olamaz: harfle başlar; harf, rakam ve _ içerir": "'{0}' cannot be a name: it starts with a letter and has letters, digits and _",
-  "'{0}' kullanılıyor: ona bağlı formüller artık '{1}' adını bulamaz": "'{0}' is in use: the formulas bound to it will not find '{1}'",
   "'{0}' kullanılıyordu: ona bağlı formüller çözülemeyecek": "'{0}' was in use: the formulas bound to it will not work out",
   "giriş aşırı gerilimi {0} V (en çok {1} V): anahtar kısa devre oldu": "input overvoltage {0} V (at most {1} V): the switch shorted",
   "ısıl kapanma: {0} °C ({1} W kayıp)": "thermal shutdown: {0} °C ({1} W lost)",

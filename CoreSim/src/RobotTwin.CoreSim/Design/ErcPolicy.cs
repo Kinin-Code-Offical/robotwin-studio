@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace RobotTwin.CoreSim.Design
@@ -17,7 +18,8 @@ namespace RobotTwin.CoreSim.Design
 
     /// <summary>
     /// [erc-policy] An ERC marker the user accepted (KiCad's ERC exclusion), by what it is about rather than where it is:
-    /// the rule, the part and the net. It holds while the same rule finds the same thing on them, wherever they are moved.
+    /// the rule, the part and the net. It holds while the same rule finds the same thing on them, wherever they are moved and
+    /// whatever they are called (<see cref="Parts"/>).
     /// </summary>
     public sealed class ErcExclusion
     {
@@ -30,6 +32,13 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>Why it was accepted.</summary>
         public string Comment { get; set; } = string.Empty;
+
+        /// <summary>
+        /// [b51-kopan-baglar] The parts it names, designator → <see cref="SchematicPart.Uid"/>: a renamed part keeps what was
+        /// accepted on it, and a new part that takes a deleted one's name does not get it. Null in files saved before it existed.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, string>? Parts { get; set; }
     }
 
     /// <summary>[erc-policy] One ERC rule: its id, its name, what it reports by default (null: depends on the case) and what it looks at.</summary>
@@ -89,7 +98,9 @@ namespace RobotTwin.CoreSim.Design
 
         public static ErcResult Apply(Schematic s, IEnumerable<ErcViolation> violations)
         {
+            Follow(s);
             var result = new ErcResult();
+            var held = s.ErcExclusions.Where(e => !IsLeftOver(s, e)).ToList();
             foreach (var v in violations)
             {
                 var setting = SeverityOf(s, v.Code);
@@ -107,12 +118,46 @@ namespace RobotTwin.CoreSim.Design
                     _ => v.Severity
                 };
                 var shown = level == v.Severity ? v : new ErcViolation(level, v.Code, v.Message, v.Location, v.RefDes, v.Net);
-                if (s.ErcExclusions.FirstOrDefault(e => Matches(e, v)) is { } ex) result.Excluded.Add((shown, ex));
+                if (held.FirstOrDefault(e => Matches(e, v)) is { } ex) result.Excluded.Add((shown, ex));
                 else result.Shown.Add(shown);
             }
 
             return result;
         }
+
+        /// <summary>
+        /// [b51-kopan-baglar] What was accepted is told by the parts' names, and they change: every accepted marker's words are
+        /// brought to the names its parts have now. Markers from before identities take their parts' by name.
+        /// </summary>
+        public static void Follow(Schematic s)
+        {
+            if (s.ErcExclusions.Count == 0) return;
+            s.EnsurePartUids();
+            var names = s.Parts.ToDictionary(p => p.Uid, p => p.RefDes, StringComparer.Ordinal);
+            foreach (var e in s.ErcExclusions)
+            {
+                e.Parts ??= PartsNamed(s, e);
+                var moved = e.Parts.Where(kv => names.TryGetValue(kv.Value, out var now) && now != kv.Key).ToDictionary(kv => kv.Key, kv => names[kv.Value], StringComparer.OrdinalIgnoreCase);
+                if (moved.Count == 0) continue;
+                var renamed = NameWords.Renamer(moved);
+                e.RefDes = e.RefDes == null ? null : renamed(e.RefDes);
+                e.Net = e.Net == null ? null : renamed(e.Net);   // a net without a label is named after its first pin ("R1.2")
+                e.Message = renamed(e.Message);
+                e.Parts = e.Parts.GroupBy(kv => moved.TryGetValue(kv.Key, out var now) ? now : kv.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.Ordinal);
+            }
+        }
+
+        /// <summary>The parts a marker names, by identity; a name two parts share says neither.</summary>
+        private static Dictionary<string, string> PartsNamed(Schematic s, ErcExclusion e)
+        {
+            string text = (e.RefDes ?? string.Empty) + " " + (e.Net ?? string.Empty) + " " + e.Message;
+            return s.Parts.Where(p => p.RefDes.Length > 0 && NameWords.Has(text, p.RefDes)).GroupBy(p => p.RefDes, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() == 1).ToDictionary(g => g.First().RefDes, g => g.First().Uid, StringComparer.Ordinal);
+        }
+
+        /// <summary>Whether the part it was accepted on has been deleted: another part under its name does not take it over.</summary>
+        private static bool IsLeftOver(Schematic s, ErcExclusion e) =>
+            e.RefDes != null && e.Parts != null && e.Parts.TryGetValue(e.RefDes, out var uid) && s.Parts.All(p => p.Uid != uid);
 
         /// <summary>Same rule, same part, same net and the same message apart from its numbers.</summary>
         public static bool Matches(ErcExclusion e, ErcViolation v) =>
@@ -123,17 +168,24 @@ namespace RobotTwin.CoreSim.Design
 
         public static ErcExclusion Exclude(Schematic s, ErcViolation v, string comment = "")
         {
-            if (s.ErcExclusions.FirstOrDefault(e => Matches(e, v)) is { } existing)
+            Follow(s);
+            if (s.ErcExclusions.FirstOrDefault(e => Matches(e, v) && !IsLeftOver(s, e)) is { } existing)
             {
                 if (comment.Length > 0) existing.Comment = comment;
                 return existing;
             }
 
             var e = new ErcExclusion { Code = v.Code, RefDes = v.RefDes, Net = v.Net, Message = v.Message, Comment = comment };
+            s.EnsurePartUids();
+            e.Parts = PartsNamed(s, e);
             s.ErcExclusions.Add(e);
             return e;
         }
 
-        public static bool Include(Schematic s, ErcViolation v) => s.ErcExclusions.RemoveAll(e => Matches(e, v)) > 0;
+        public static bool Include(Schematic s, ErcViolation v)
+        {
+            Follow(s);
+            return s.ErcExclusions.RemoveAll(e => Matches(e, v)) > 0;
+        }
     }
 }

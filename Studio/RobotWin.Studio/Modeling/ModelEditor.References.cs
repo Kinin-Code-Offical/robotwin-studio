@@ -85,7 +85,7 @@ namespace RobotWin.Studio.Modeling
                 var copies = ModelReferences.MirrorCopy(Doc, objs, plane);
                 Selected.Clear();
                 Selected.AddRange(copies.Select(c => c.Id));
-                ActiveId = copies.Last().Id;
+                ActiveId = ModelOps.TopOf(copies).Last().Id;
             }, ModelChange.All);
         }
 

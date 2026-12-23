@@ -75,7 +75,7 @@ After the window closes, the dimensions stay in the inspector. Change one and th
 
 With nothing selected, the inspector has a **Parameters** section. Define named values there: `genislik = 80`, `yukseklik = genislik / 2`, `delik_x = genislik * 3 / 4`. A parameter is a number or a formula of other parameters. Whatever order the list is in, they are worked out in the order they need each other. A loop (a = b, b = a), an unknown name and a name defined twice are reported by name.
 
-Type a formula such as `=genislik` into a part's dimension (thickness, diameter…) or a dimensioned sketch's dimension to bind it to the parameter. A bound value shows **ƒ** before its name, and clicking its box shows the formula. When a parameter changes, the bound dimensions and the sketches are solved again. Typing a plain number into the value removes the binding.
+Type a formula such as `=genislik` into a part's dimension (thickness, diameter…) or a dimensioned sketch's dimension to bind it to the parameter. A bound value shows **ƒ** before its name, and clicking its box shows the formula. When a parameter changes, the bound dimensions and the sketches are solved again. Typing a plain number into the value removes the binding. Renaming a parameter renames it in every formula that uses it.
 
 Formulas can use:
 - `+ − * / % ^` and brackets;
@@ -136,7 +136,7 @@ To split an object in two, select it and press **K** (or **Slice**). Click the s
 
 ![A sliced tube, a bevelled block and a solidified tray](../../images/en/modeler-cut.png)
 
-Other object operations: **Ctrl+J** join, mirror copy (X / Y / Z), linear and circular array, **Ctrl+P** set parent, **Alt+P** clear parent, **Shift+D** duplicate, **H** hide, **Alt+H** show all.
+Other object operations: **Ctrl+J** join, mirror copy (X / Y / Z), linear and circular array, **Ctrl+P** set parent, **Alt+P** clear parent, **Shift+D** duplicate, **H** hide, **Alt+H** show all. A duplicate, a mirror and an array take what is parented under the object too; a copy's children hang on the copy.
 
 **Reference geometry**: **Add** (Shift+A) ▸ **Reference plane**, **Reference axis** or **Reference point** is made from what is selected. A plane: through three points selected in edit mode, 20 mm from a selected plane, half way between two selected parallel planes, or square to a selected axis. An axis: through two points, along a selected round part (cylinder, cone, tube, torus, revolve), or where two selected planes meet. A point: at a selected point or at the middle of the selected parts. With nothing selected, a level plane, an upright axis or a point comes at the middle of the view. References have no solid: they stay out of export, mass and the assembly; each is drawn as a thin frame, a dashed axis line or a cross, with its name, and is selected by clicking its line. Moving, turning and parenting work as on any object; the inspector shows only its place and drawn size. With a plane selected together with parts, right-click ▸ **Mirror copy · across Plane1** mirrors the parts in that plane; with an axis selected, **Circular array…** spreads the copies round that axis.
 

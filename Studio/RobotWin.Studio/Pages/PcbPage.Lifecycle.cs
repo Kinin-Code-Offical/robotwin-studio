@@ -478,6 +478,10 @@ namespace RobotWin.Studio.Pages
                 case "dock-left":   // [dock-min] the properties panel moved to the left
                     if (_dock?.Items.FirstOrDefault(i => i.Key == "properties") is { } props) _dock.Dock(props, DockPlace.Left);
                     break;
+                case "route-undone":   // [b51-kopan-baglar] the autorouter at work while the board is taken back
+                    OnRoute(this, new RoutedEventArgs());
+                    W.Schematic.Board = board.Clone();
+                    break;
                 case "stats":   // [board-stats] the statistics dialog over the routed board
                     UpdatePanel();
                     OnStatistics(this, new RoutedEventArgs());
@@ -679,7 +683,7 @@ namespace RobotWin.Studio.Pages
                 Working(false);
             }
 
-            if (Board != board) return;
+            if (!Kept(board)) return;
             Edit("Otomatik yerleşim", () =>
             {
                 board.Tracks.Clear();
@@ -708,6 +712,17 @@ namespace RobotWin.Studio.Pages
         {
             _working = on;
             Canvas.IsEnabled = AutoButton.IsEnabled = DrcButton.IsEnabled = !on;
+        }
+
+        /// <summary>
+        /// [b51-kopan-baglar] Whether the board a worker was given is still the one on the screen. One undone, closed or replaced
+        /// meanwhile takes no result, and the status line says so instead of going on "working".
+        /// </summary>
+        private bool Kept(BoardDocument board)
+        {
+            if (Board == board) return true;
+            W.Status = "Kart bu arada değişti: sonuç uygulanmadı";
+            return false;
         }
 
         /// <summary>The copper a worker laid on a copy of the board: its tracks, vias and zone fills.</summary>
@@ -747,7 +762,9 @@ namespace RobotWin.Studio.Pages
                 told.Restart();
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    if (_routing == stop && Board == board) W.Status = $"{p.Attempt}. deneme: {p.Routed} / {p.Connections} bağlantı";
+                    if (_routing != stop) return;
+                    if (Board != board) stop.Cancel();   // undone meanwhile: nothing will take the result
+                    else W.Status = $"{p.Attempt}. deneme: {p.Routed} / {p.Connections} bağlantı";
                 }));
             }
 
@@ -769,7 +786,7 @@ namespace RobotWin.Studio.Pages
                 Working(false);
             }
 
-            if (Board != board) return;   // another project's board is open now: the result belongs to none
+            if (!Kept(board)) return;
             Edit("Otomatik rota", () => TakeCopper(board, copy, tracks: true));
             SetDrc(violations);
             W.Status = result.Complete
@@ -808,7 +825,7 @@ namespace RobotWin.Studio.Pages
                 Working(false);
             }
 
-            if (Board != board) return;
+            if (!Kept(board)) return;
             if (refilled > 0)
             {
                 TakeCopper(board, copy, tracks: false);

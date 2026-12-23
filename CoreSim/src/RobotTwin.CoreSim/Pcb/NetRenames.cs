@@ -98,9 +98,8 @@ namespace RobotTwin.CoreSim.Pcb
             if (board.DrcExclusions.Count == 0 || nets.Count + refs.Count == 0) return;
             var words = new Dictionary<string, string>(refs, StringComparer.OrdinalIgnoreCase);
             foreach (var (old, fresh) in nets) words[old] = fresh;   // "R3.1" the net before "R3" the part
-            var any = new Regex(@"(?<![\w])(?:" + string.Join("|", words.Keys.OrderByDescending(w => w.Length).Select(Regex.Escape)) + @")(?![\w])",
-                RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-            foreach (var e in board.DrcExclusions) e.Message = any.Replace(e.Message, m => words.TryGetValue(m.Value, out var w) ? w : m.Value);
+            var renamed = Design.NameWords.Renamer(words);
+            foreach (var e in board.DrcExclusions) e.Message = renamed(e.Message);
         }
     }
 }

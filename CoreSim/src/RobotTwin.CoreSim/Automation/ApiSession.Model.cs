@@ -226,7 +226,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (J.Has(op, "step") == (J.Has(op, "axis") || J.Has(op, "center"))) throw ApiException.BadParam("step", "a step for a row, or an axis and a center for a ring");
                     var copies = J.Has(op, "step") ? ModelOps.ArrayLinear(doc, new[] { o }, count, Point(op, "step")!.Value)
                         : ModelOps.ArrayCircular(doc, new[] { o }, count, J.Num(op, "angle", -360, 360) ?? 360, AxisOf(op, "axis", Vec3.UnitZ), Point(op, "center") ?? Vec3.Zero);
-                    return J.Strs(copies.Select(c => c.Id));
+                    return J.Strs(ModelOps.TopOf(copies).Select(c => c.Id));   // what hangs on a copy goes with it
                 }
 
                 case "duplicate":

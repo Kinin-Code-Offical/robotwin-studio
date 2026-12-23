@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddModelFeatureMethods()
         {
             Add("model.feature", "{id, kind: hole|pocket|boss|thread|fillet|chamfer|\"boolean\"|pattern|mirror|set|suppress|unsuppress|remove|move, name?, at? [x,y,z] | [[x,y,z]…] (hole, pocket, boss, thread; each a number or a formula), direction? [x,y,z]=[0,0,-1] (into the part), size?=M3 (M6, M8x1), type?: clearance|counterbore|countersink|tapped|threaded|insert, fit?: close|normal|loose, depth?: number | formula (0: through), shape?: rect|round (pocket, boss), width?: number | formula, length?: number | formula, diameter?: number | formula, external?: bool, clearance? (thread), edges?: all|vertical|[[x,y,z]…] (fillet, chamfer), radius?: number | formula, segments?, tools?[], mode?: cut|join|intersect (boolean), of?[] (pattern, mirror: the features by id, name or place), count?: number | formula, step? [x,y,z], count2?: number | formula, step2? [x,y,z], axis?: x|y|z|[x,y,z], center? [x,y,z], angle?: number | formula (pattern), plane?: x|y|z, normal? (mirror), feature?: name | integer | index?: integer, values? {<measure>: number|formula} (set), to?: integer (move)} → {id, made[], features[{index, id, name, kind, suppressed, values{}, formulas?, note}], volume_mm3, size}", ModelFeatureOp);
-            Add("model.constrain", "{parameters? {<name>: formula}, bind? [{id, param, formula}], place? [{id, face: top|bottom|left|right|front|back, to: id, to_face?, offset?: number | formula (mm), center? [x|y|z…]}]} → {parameters[{name, expression, value}], objects[]}", ModelConstrain);
+            Add("model.constrain", "{rename? {<name>: new_name} (first; the formulas follow), parameters? {<name>: formula}, bind? [{id, param, formula}], place? [{id, face: top|bottom|left|right|front|back, to: id, to_face?, offset?: number | formula (mm), center? [x|y|z…]}]} → {parameters[{name, expression, value}], objects[]}", ModelConstrain);
         }
 
         /// <summary>A model edit made on a copy, kept only when all of it works.</summary>
@@ -505,6 +505,16 @@ namespace RobotTwin.CoreSim.Automation
         {
             return ModelChange(doc =>
             {
+                if (J.Get(p, "rename") is { } names)   // [b51-kopan-baglar]
+                {
+                    if (!(names is JsonObject ns)) throw ApiException.BadParam("rename", "expected {name: new_name}");
+                    foreach (var kv in ns)
+                    {
+                        var parameter = doc.Parameters?.FirstOrDefault(x => x.Name == kv.Key) ?? throw ApiException.Missing("parameter", kv.Key, (doc.Parameters ?? new List<ModelParameter>()).Select(x => x.Name));
+                        if (ModelParameters.Rename(doc, parameter, J.ReqStr(ns, kv.Key).Trim()) is { } why) throw ApiException.BadParam("rename." + kv.Key, why.English);
+                    }
+                }
+
                 if (J.Get(p, "parameters") is { } raw)
                 {
                     if (!(raw is JsonObject ps)) throw ApiException.BadParam("parameters", "expected {name: formula}");

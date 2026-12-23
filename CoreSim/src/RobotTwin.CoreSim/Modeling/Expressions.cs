@@ -72,6 +72,10 @@ namespace RobotTwin.CoreSim.Modeling
             return !Functions.Contains(name.ToLowerInvariant()) && name.ToLowerInvariant() != "pi";
         }
 
+        /// <summary>[b51-kopan-baglar] The formula with one name replaced by another; the rest of its text stays as it was typed.</summary>
+        public static string Renamed(string text, string from, string to) =>
+            System.Text.RegularExpressions.Regex.Replace(text, @"(?<![\w.])" + System.Text.RegularExpressions.Regex.Escape(from) + @"(?!\w)", _ => to, System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
         private static readonly HashSet<string> Functions = new HashSet<string>(StringComparer.Ordinal)
         {
             "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sqrt", "abs", "min", "max", "round", "floor", "ceil", "hypot"

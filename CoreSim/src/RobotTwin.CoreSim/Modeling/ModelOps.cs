@@ -92,19 +92,67 @@ namespace RobotTwin.CoreSim.Modeling
             return doc.Add(o);
         }
 
-        /// <summary>Copies objects (with the same parent); returns the copies in order.</summary>
-        public static List<ModelObject> Duplicate(ModelDocument doc, IEnumerable<ModelObject> objects)
+        /// <summary>Copies objects where they stand, what is parented under them with them; returns the copies, the asked ones' first.</summary>
+        public static List<ModelObject> Duplicate(ModelDocument doc, IEnumerable<ModelObject> objects) => CopyGroups(doc, objects).ConvertAll(x => x.Copy);
+
+        /// <summary>
+        /// [b51-kopan-baglar] Copies of whole groups: an object's children are copied with it and hang on its copy (one left on the
+        /// original stayed behind when the copy moved). An asked object keeps its own parent unless that is copied too.
+        /// </summary>
+        private static List<(ModelObject From, ModelObject Copy)> CopyGroups(ModelDocument doc, IEnumerable<ModelObject> objects)
         {
-            var copies = new List<ModelObject>();
-            foreach (var o in objects.ToList())
+            var pairs = new List<(ModelObject From, ModelObject Copy)>();
+            var copyOf = new Dictionary<string, ModelObject>(StringComparer.Ordinal);
+            foreach (var o in doc.WithDescendants(objects.ToList()))
             {
                 var c = o.Clone();
                 c.Name = o.Name;
                 doc.Add(c);
-                copies.Add(c);
+                copyOf[o.Id] = c;
+                pairs.Add((o, c));
             }
 
+            foreach (var (_, c) in pairs)
+                if (c.ParentId != null && copyOf.TryGetValue(c.ParentId, out var parent)) c.ParentId = parent.Id;
+            return pairs;
+        }
+
+        /// <summary>The copies whose parent is not one of them: the rest go where these go.</summary>
+        public static List<ModelObject> TopOf(IReadOnlyCollection<ModelObject> objects)
+        {
+            var ids = new HashSet<string>(objects.Select(o => o.Id), StringComparer.Ordinal);
+            return objects.Where(o => o.ParentId == null || !ids.Contains(o.ParentId)).ToList();
+        }
+
+        /// <summary>Copies of groups laid elsewhere in the world by a rigid move.</summary>
+        private static List<ModelObject> CopiesAt(ModelDocument doc, IEnumerable<ModelObject> objects, Affine move)
+        {
+            var pairs = CopyGroups(doc, objects);
+            var copies = pairs.ConvertAll(x => x.Copy);
+            var top = new HashSet<ModelObject>(TopOf(copies));
+            foreach (var (from, copy) in pairs)
+                if (top.Contains(copy)) SetWorldMatrix(doc, copy, move * doc.WorldMatrix(from));
             return copies;
+        }
+
+        /// <summary>Where a group's objects go when it is mirrored: every one its own way, parents before what hangs on them.</summary>
+        private static void MirrorGroup(ModelDocument doc, List<(ModelObject From, ModelObject To)> pairs, Affine mirror, bool studies)
+        {
+            var localMirror = Affine.Scale(new Vec3(-1, 1, 1));
+            var worlds = pairs.ToDictionary(x => x.To, x => mirror * doc.WorldMatrix(x.From) * localMirror);
+            int Depth(ModelObject o)
+            {
+                int n = 0;
+                for (var p = doc.Find(o.ParentId); p != null && n <= doc.Objects.Count; p = doc.Find(p.ParentId)) n++;
+                return n;
+            }
+
+            foreach (var (from, to) in pairs.OrderBy(x => Depth(x.To)).ToList())
+            {
+                MirrorPicks(doc, to, from, localMirror, studies);
+                if (!from.IsReference && !IsSymmetricPrimitive(from)) to.SetMesh(from.LocalMesh().Transformed(localMirror));
+                SetWorldMatrix(doc, to, worlds[to]);
+            }
         }
 
         // ------------------------------------------------------------------ combine
@@ -265,22 +313,9 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>[refgeom] Mirrored copies across any plane: through <paramref name="center"/>, square to <paramref name="normal"/>.</summary>
         public static List<ModelObject> MirrorCopy(ModelDocument doc, IEnumerable<ModelObject> objects, Vec3 normal, Vec3 center)
         {
-            var mirror = Affine.Mirror(normal.Normalized(), center);
-            var localMirror = Affine.Scale(new Vec3(-1, 1, 1));
-            var result = new List<ModelObject>();
-            foreach (var o in objects.ToList())
-            {
-                var c = o.Clone();
-                c.Name = o.Name;
-                doc.Add(c);
-                var world = mirror * doc.WorldMatrix(o) * localMirror;
-                MirrorPicks(doc, c, o, localMirror, studies: false);
-                if (!IsSymmetricPrimitive(o)) c.SetMesh(o.LocalMesh().Transformed(localMirror));
-                SetWorldMatrix(doc, c, world);
-                result.Add(c);
-            }
-
-            return result;
+            var pairs = CopyGroups(doc, objects);
+            MirrorGroup(doc, pairs, Affine.Mirror(normal.Normalized(), center), studies: false);
+            return pairs.ConvertAll(x => x.Copy);
         }
 
         /// <summary>
@@ -304,15 +339,7 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Mirrors objects in place (their meshes are baked).</summary>
         public static void MirrorInPlace(ModelDocument doc, IEnumerable<ModelObject> objects, Axis axis, Vec3 center)
         {
-            var mirror = Affine.Mirror(AxisVector(axis), center);
-            var localMirror = Affine.Scale(new Vec3(-1, 1, 1));
-            foreach (var o in objects.ToList())
-            {
-                var world = mirror * doc.WorldMatrix(o) * localMirror;
-                MirrorPicks(doc, o, o, localMirror, studies: true);
-                if (!IsSymmetricPrimitive(o)) o.SetMesh(o.LocalMesh().Transformed(localMirror));
-                SetWorldMatrix(doc, o, world);
-            }
+            MirrorGroup(doc, doc.WithDescendants(objects.ToList()).ConvertAll(o => (o, o)), Affine.Mirror(AxisVector(axis), center), studies: true);
         }
 
         /// <summary><paramref name="count"/> − 1 copies, each moved by <paramref name="offset"/> (mm) from the previous one.</summary>
@@ -320,17 +347,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             var result = new List<ModelObject>();
             var src = objects.ToList();
-            for (int i = 1; i < Math.Max(1, count); i++)
-            {
-                foreach (var o in src)
-                {
-                    var c = o.Clone();
-                    c.Name = o.Name;
-                    doc.Add(c);
-                    SetWorldMatrix(doc, c, Affine.Translate(offset * i) * doc.WorldMatrix(o));
-                    result.Add(c);
-                }
-            }
+            for (int i = 1; i < Math.Max(1, count); i++) result.AddRange(CopiesAt(doc, src, Affine.Translate(offset * i)));
 
             return result;
         }
@@ -352,14 +369,7 @@ namespace RobotTwin.CoreSim.Modeling
             for (int i = 1; i < count; i++)
             {
                 var rot = Affine.Translate(center) * Affine.Rotate(axis.Normalized(), step * i) * Affine.Translate(-center);
-                foreach (var o in src)
-                {
-                    var c = o.Clone();
-                    c.Name = o.Name;
-                    doc.Add(c);
-                    SetWorldMatrix(doc, c, rot * doc.WorldMatrix(o));
-                    result.Add(c);
-                }
+                result.AddRange(CopiesAt(doc, src, rot));
             }
 
             return result;

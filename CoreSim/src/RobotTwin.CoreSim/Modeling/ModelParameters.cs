@@ -198,6 +198,54 @@ namespace RobotTwin.CoreSim.Modeling
             doc.Objects.Any(o => (o.Primitive != null && Uses(o.Primitive, name)) ||
                                  (o.Features?.Any(f => f.Expressions?.Values.Any(e => Expression.Names(e).Contains(name)) == true || (f.Primitive != null && Uses(f.Primitive, name))) ?? false));
 
+        /// <summary>
+        /// [b51-kopan-baglar] Gives a parameter another name, and every formula that uses it the new name with it. Returns why it
+        /// cannot be called that (<see cref="WhyNot"/>), or null.
+        /// </summary>
+        public static Told? Rename(ModelDocument doc, ModelParameter parameter, string name)
+        {
+            string old = parameter.Name;
+            if (name == old) return null;
+            if (WhyNot(doc, parameter, name) is { } no) return no;
+            var list = doc.Parameters ?? new List<ModelParameter>();
+            parameter.Name = name;
+            if (list.Any(p => p.Name == old)) return null;   // two had the name: the formulas go on with the other
+
+            string New(string formula) => Expression.Renamed(formula, old, name);
+            void All(Dictionary<string, string>? formulas)
+            {
+                if (formulas != null)
+                    foreach (string key in formulas.Keys.ToList()) formulas[key] = New(formulas[key]);
+            }
+
+            void Shape(PrimitiveSpec? spec)
+            {
+                if (spec == null) return;
+                All(spec.Expressions);
+                foreach (var c in Sketches(spec).SelectMany(x => x.Constrained?.Constraints ?? new List<SketchConstraint>()))
+                    if (c.Expression != null) c.Expression = New(c.Expression);
+            }
+
+            foreach (var p in list) p.Expression = New(p.Expression);
+            foreach (var o in doc.Objects)
+            {
+                Shape(o.Primitive);
+                foreach (var f in o.Features ?? new List<ModelFeature>())
+                {
+                    All(f.Expressions);
+                    Shape(f.Primitive);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Why a parameter cannot have this name, or null.</summary>
+        public static Told? WhyNot(ModelDocument doc, ModelParameter parameter, string name) =>
+            !Expression.IsName(name) ? ($"'{name}' ad olamaz: harfle başlar; harf, rakam ve _ içerir", $"'{name}' cannot be a name: it starts with a letter and has letters, digits and _")
+            : doc.Parameters?.Any(p => p != parameter && p.Name == name) == true ? ($"'{name}' adlı bir parametre zaten var", $"there is already a parameter called '{name}'")
+            : (Told?)null;
+
         private static bool Uses(PrimitiveSpec spec, string name) =>
             spec.Expressions?.Values.Any(e => Expression.Names(e).Contains(name)) == true ||
             Sketches(spec).Any(x => x.Constrained?.Constraints.Any(c => c.Expression != null && Expression.Names(c.Expression).Contains(name)) == true);

@@ -749,8 +749,19 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            sk.Constrained = trial;
-            sk.ApplyConstrained();
+            Reshape(sk, () =>
+            {
+                sk.Constrained = trial;
+                sk.ApplyConstrained();
+            });
+        }
+
+        /// <summary>[islem-yuz] A drawn outline changes: the holes and bevels of the part drawn with it go with its sides.</summary>
+        private void Reshape(Sketch2D sk, Action change)
+        {
+            var o = _ed.Doc.Objects.FirstOrDefault(x => x.Primitive?.Sketch == sk || x.Features?.Any(f => f.Primitive?.Sketch == sk) == true);
+            if (o != null) ModelFeatures.Following(o, change);
+            else change();
         }
 
         private void OpenSketch(Sketch2D sk, ConstrainedSketch start)
@@ -758,8 +769,13 @@ namespace RobotWin.Studio.Pages
             var owner = Window.GetWindow(this);
             var editor = new SketchEditorWindow(owner, start, result => _ed.Do("Eskiz değişti", () =>
             {
-                sk.Constrained = result;
-                if (!sk.ApplyConstrained()) _ed.Status("Eskizde kapalı döngü yok: profil değişmedi.");
+                bool closed = false;
+                Reshape(sk, () =>
+                {
+                    sk.Constrained = result;
+                    closed = sk.ApplyConstrained();
+                });
+                if (!closed) _ed.Status("Eskizde kapalı döngü yok: profil değişmedi.");
             }));
             editor.ShowDialog();
         }
@@ -1203,17 +1219,16 @@ namespace RobotWin.Studio.Pages
                 {
                     string n = name.Text.Trim();
                     if (n == param.Name) return;
-                    if (!RobotTwin.CoreSim.Modeling.Expression.IsName(n))
+                    if (ModelParameters.WhyNot(doc, param, n) is { } no)
                     {
-                        _ed.Status($"'{n}' ad olamaz: harfle başlar; harf, rakam ve _ içerir");
+                        _ed.Status(Shell.Lang.Of(no));
                         name.Text = param.Name;
                         return;
                     }
 
-                    if (ModelParameters.IsUsed(doc, param.Name)) _ed.Status($"'{param.Name}' kullanılıyor: ona bağlı formüller artık '{n}' adını bulamaz");
                     _ed.Do("Parametre adı", () =>
                     {
-                        param.Name = n;
+                        ModelParameters.Rename(doc, param, n);   // [b51-kopan-baglar] the formulas follow
                         ReportParameters(ModelParameters.Apply(doc));
                     });
                 }

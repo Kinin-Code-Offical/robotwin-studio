@@ -7432,7 +7432,9 @@ asamalar:
     ayrinti: 'Birlikte çözülen temas 32''yi geçince tekerlekler dönüyor, araç yürümüyor: arabaya bağlı 8 kayan kutuda 634 mm yerine 0 mm. ec86178b ile geldi. Bir yüzün köşeleri tek temas sayılsın, sınır aşılırsa koşu söylesin.'
     alan: Fizik
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'Çok temaslı yük birlikte çözülüyor; 1–24 kutunun hepsi arkadan ve önden çekilince yürüyor (fizik altyapısı, 4cf865a45).'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b45-kucuk-isler
     baslik: 'STEP yazma ve kalan küçük işler'
@@ -7489,7 +7491,9 @@ asamalar:
     ayrinti: 'Kabul edilmiş ERC uyarıları, parametreye bağlı formüller, silinen parçanın dayanım çalışması ve birlikte çoğaltılan ana parça ile çocuğu.'
     alan: Proje yapısı
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'Kabul edilmiş ERC uyarısı parçanın kimliğiyle gider, silinen parçanınkini yeni parça almaz. Parametre adı değişince formüller de değişir (`model.constrain` `rename`). Silinen parçanın çalışması gider, numarası yeniden verilmez. Çoğaltma, ayna ve dizi çocukları da alır. Rota çizilirken geri alınca durum satırı sonucun uygulanmadığını söyler. KeptLinksTests; `--fault route-undone`'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b52-otomatik-rota
     baslik: 'Otomatik rota en iyi denemeyi saklasın ve durdurulabilsin'

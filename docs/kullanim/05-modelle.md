@@ -75,7 +75,7 @@ Pencere kapandıktan sonra ölçüler denetçide de durur. Bir ölçüyü deği�
 
 Hiçbir şey seçili değilken denetçide **Parametreler** bölümü vardır. Burada adlı değerler tanımlayın: `genislik = 80`, `yukseklik = genislik / 2`, `delik_x = genislik * 3 / 4`. Bir parametre sayı ya da öteki parametrelerden bir formül olabilir. Liste hangi sırada yazılırsa yazılsın, parametreler birbirine gereken sırayla hesaplanır. Döngü (a = b, b = a), tanımsız ad ve iki kez tanımlanan ad adıyla yazılır.
 
-Bir parçanın ölçüsüne (kalınlık, çap…) ya da ölçülü eskizin bir ölçüsüne `=genislik` gibi bir formül yazınca o ölçü parametreye bağlanır. Bağlı ölçünün adının önünde **ƒ** görünür; kutuya tıklayınca formülü gösterir. Parametre değişince bağlı ölçüler de, eskizler de yeniden çözülür. Ölçüye düz bir sayı yazmak bağı kaldırır.
+Bir parçanın ölçüsüne (kalınlık, çap…) ya da ölçülü eskizin bir ölçüsüne `=genislik` gibi bir formül yazınca o ölçü parametreye bağlanır. Bağlı ölçünün adının önünde **ƒ** görünür; kutuya tıklayınca formülü gösterir. Parametre değişince bağlı ölçüler de, eskizler de yeniden çözülür. Ölçüye düz bir sayı yazmak bağı kaldırır. Parametrenin adı değişince onu kullanan bütün formüllerdeki ad da değişir.
 
 Formüllerde şunlar kullanılabilir:
 - `+ − * / % ^` ve parantez;
@@ -136,7 +136,7 @@ Bir nesneyi iki parçaya ayırmak için nesneyi seçin ve **K**'ye (ya da **Dili
 
 ![Dilimlenmiş boru, pah kırılmış blok, kalınlık verilmiş tepsi](../images/modeler-cut.png)
 
-Diğer nesne işlemleri: **Ctrl+J** birleştir, ayna kopya (X / Y / Z), doğrusal ve dairesel dizi, **Ctrl+P** ebeveyn yap, **Alt+P** ebeveyni kaldır, **Shift+D** çoğalt, **H** gizle, **Alt+H** hepsini göster.
+Diğer nesne işlemleri: **Ctrl+J** birleştir, ayna kopya (X / Y / Z), doğrusal ve dairesel dizi, **Ctrl+P** ebeveyn yap, **Alt+P** ebeveyni kaldır, **Shift+D** çoğalt, **H** gizle, **Alt+H** hepsini göster. Çoğaltma, ayna ve diziler nesneye bağlı çocukları da alır; kopyanın çocuğu kopyaya bağlıdır.
 
 **Referans geometri**: **Ekle** (Shift+A) ▸ **Referans düzlem**, **Referans eksen** ya da **Referans nokta** seçime göre yapılır. Düzlem: düzenleme kipinde seçili üç noktadan, seçili bir düzlemden 20 mm uzakta, seçili iki paralel düzlemin ortasında ya da seçili bir eksene dik. Eksen: iki noktadan, seçili yuvarlak bir parçanın (silindir, koni, boru, simit, döner gövde) ekseninde ya da seçili iki düzlemin kesiştiği yerde. Nokta: seçili noktada ya da seçili parçaların ortasında. Seçim yoksa görünümün ortasında yatay bir düzlem, dik bir eksen ya da bir nokta gelir. Referansların katısı yoktur: dışa aktarmaya, kütleye ve montaja girmez; ince bir çerçeve, kesik bir eksen çizgisi ya da bir artı olarak adıyla çizilir ve çizgisine tıklanarak seçilir. Taşıma, döndürme ve ebeveyn bağı her nesnedeki gibidir; denetçide yalnız yeri ve çizim boyu vardır. Bir düzlem parçalarla birlikte seçiliyken sağ tık ▸ **Ayna kopyası · Düzlem1 düzlemine göre** parçaları o düzleme göre aynalar; bir eksen seçiliyken **Dairesel dizi…** kopyaları o eksenin çevresinde dağıtır.
 

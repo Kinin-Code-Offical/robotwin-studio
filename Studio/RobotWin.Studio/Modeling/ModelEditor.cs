@@ -808,7 +808,7 @@ namespace RobotWin.Studio.Modeling
             var copies = ModelOps.Duplicate(Doc, objs);
             Selected.Clear();
             Selected.AddRange(copies.Select(c => c.Id));
-            ActiveId = copies.Last().Id;
+            ActiveId = ModelOps.TopOf(copies).Last().Id;
             Changed?.Invoke(ModelChange.All);
             return true;
         }
@@ -893,7 +893,7 @@ namespace RobotWin.Studio.Modeling
                 var copies = ModelOps.MirrorCopy(Doc, objs, axis, Vec3.Zero);
                 Selected.Clear();
                 Selected.AddRange(copies.Select(c => c.Id));
-                ActiveId = copies.Last().Id;
+                ActiveId = ModelOps.TopOf(copies).Last().Id;
             }, ModelChange.All);
         }
 
@@ -901,7 +901,7 @@ namespace RobotWin.Studio.Modeling
         {
             var objs = SelectedRoots();
             if (objs.Count == 0) return;
-            var pivot = ModelOps.WorldBounds(Doc, objs).Center;
+            var pivot = ModelOps.WorldBounds(Doc, Doc.WithDescendants(objs)).Center;
             Do($"{axis} ekseninde aynalandı", () => ModelOps.MirrorInPlace(Doc, objs, axis, pivot), ModelChange.All);
         }
 
