@@ -19,7 +19,10 @@ namespace RobotTwin.CoreSim.Automation
         {
             _run = run;
             _world = run.Physics ?? throw new InvalidOperationException("the run has no world");
+            View = new PhysicsView(_world);
         }
+
+        public IEngineView View { get; }
 
         // ---------------------------------------------------------------- where things stand
 
@@ -54,6 +57,12 @@ namespace RobotTwin.CoreSim.Automation
         public void SetTimedLoads(IEnumerable<TimedLoad>? loads) => _world.SetTimedLoads(loads);
         public int TimedLoadCount => _world.TimedLoads.Count;
         public double? TimedLoadEventAt(string id) => _world.TimedLoadEventAt(id);
+        public (Vec3 Force, Vec3 Torque, Vec3 Point, double Level)? TimedLoadNow(string id) => _world.TimedLoadNow(id);
+        public Vec3? TimedLoadValue(string id) => _world.TimedLoadValue(id);
+        public bool BeginPull(string objectId, Vec3 point) => _world.BeginPull(objectId, point);
+        public void MovePull(Vec3 target) => _world.MovePull(target);
+        public TimedLoad? EndPull() => _world.EndPull();
+        public PullReading? Pull => _world.Pull is { } p ? new PullReading(p.ObjectId, p.Point, p.Target, p.Force) : null;
         public void SetFracture(bool on) => _world.Fracture = on;
         public FlexReading? FlexStateOf(string objectId) => _world.FlexStateOf(objectId);
 

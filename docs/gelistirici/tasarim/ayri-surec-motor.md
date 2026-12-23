@@ -105,8 +105,13 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
      diyagramı). Halat, makine, gövde gibi bir motor nesnesi dışarı verilmez. `RunnerEngineTests.OnlyValuesCross` bütün üyelerin
      türlerini gezip bunu denetler. Okunan kayıt o anındır, koşu ilerleyince değişmez.
    - **Yer ve hareket** ayrı, küçük bir arayüzdedir (`IWorldState`): kolun ve aracın kinematiği yalnız onu ister, fiziği tanımaz.
-   - **Sıra.** 2a denetçi panelleri, PLC, HMI, kol kumandası (**yapıldı, 24 Aralık**: sayfalarda 60 yerden 9'u kaldı); 2b sahnenin
-     çizdikleri (3. adımın karesiyle birlikte); 2c görevler, ikiz, betikler ve sınama raporları; 2d devre (`Simulator`, `Circuit`).
+   - **Çizim** `IEngineView`'dedir (`IEngine.View`): parçalar, kırıklar, kumaş, sıvılar, buhar, jetler, alan çizgileri, çarpışma şekilleri.
+     Karşılığı `PhysicsView` bir `WorldPhysics` üstünde durur; uygulamanın koşu yokken kendi kurduğu dünyayı da o gösterir. Büyük
+     alanlar çağırana ait dizilerdir. Tek istisna buhar havasıdır (`Steam`): dört ısı adımı sonra yeniden yazılır, çizen önce alır.
+     Yayımlanan duruş karesi (`RenderState`) 3. adıma kaldı.
+   - **Sıra.** 2a denetçi panelleri, PLC, HMI, kol kumandası (**yapıldı, 24 Aralık**); 2b sahnenin çizdikleri (**yapıldı, 24 Aralık**:
+     on dört dünyanın resmi önce ve sonra aynı; bütün uygulamada 21 yer kaldı); 2c görevler, ikiz, betikler ve sınama raporları; 2d devre
+     (`Simulator`, `Circuit`).
 3. **Düz kare.** `RenderState` sabit yerleşimli belleğe yazılır, hâlâ aynı süreçte.
    Sınama: okuyan hiç yarım kare görmez (yazan ve okuyan tam hızda, her karenin sağlaması); yayın yığında bayt ayırmaz.
 4. **Ayrı süreç, seçimle.** `--engine` kipi ve `EngineClient`. Ayar kapalı gelir.

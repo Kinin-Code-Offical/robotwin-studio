@@ -22,6 +22,33 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>A liquid body: its particles and their spacing (m), the most it is pressed together, whether it lies still.</summary>
     public sealed record LiquidReading(int Particles, double Spacing, double MaxCompression, bool Asleep, int Substeps);
 
+    // ---------------------------------------------------------------- what is drawn
+
+    /// <summary>A body as it moves: m, m/s, kg; whether it can move at all.</summary>
+    public sealed record BodyReading(Vec3 Centre, Vec3 Velocity, double Mass, bool Moves);
+
+    /// <summary>A cloth's particles, <paramref name="Nx"/> by <paramref name="Ny"/>, three numbers each (m).</summary>
+    public sealed record SheetReading(int Nx, int Ny, float[] Xyz);
+
+    /// <summary>A liquid's particles, three numbers each (m, m/s), its kind and their spacing (m).</summary>
+    public sealed record LiquidParticles(string ObjectId, string Kind, double Spacing, float[] Positions, float[] Velocities);
+
+    /// <summary>A puff of vapour: m, kg/m³ over the room's, 0–1 across its middle, °C.</summary>
+    public readonly record struct PuffReading(Vec3 Position, double Radius, string Species, double VapourDensity, double MistDensity, double Opacity, double Temperature);
+
+    /// <summary>What blows out of a vessel's nozzle and what the nozzle does meanwhile: m, m/s, kg/s, N.</summary>
+    public sealed record JetReading(
+        Vec3 At, Vec3 Direction, Vec3 NozzleVelocity, double ExitDiameter, double MassFlow, double ExitVelocity, double Thrust, double SmokeRate, bool Hot, bool Water);
+
+    /// <summary>A shape bodies touch with, in its body's frame.</summary>
+    public sealed record ShapeReading(ShapeKind Kind, Vec3 HalfExtents, double Radius, double HalfHeight, IReadOnlyList<Vec3> Vertices);
+
+    /// <summary>A body's shape: one, or the convex pieces a hollow one was cut into (<paramref name="Cut"/>).</summary>
+    public sealed record CollisionReading(string BodyId, bool Fixed, bool Cut, IReadOnlyList<ShapeReading> Shapes, Vec3 Position, Quat Orientation);
+
+    /// <summary>A part pulled by hand: where it is held, where that point is wanted (m) and the force on it (N).</summary>
+    public sealed record PullReading(string ObjectId, Vec3 Point, Vec3 Target, Vec3 Force);
+
     // ---------------------------------------------------------------- the cell's machines
 
     /// <summary>A robot arm: its controller's state, its axes as measured (rad / m) and each drive's load (0–1).</summary>

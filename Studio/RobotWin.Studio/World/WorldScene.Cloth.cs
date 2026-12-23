@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotWin.Studio.World
@@ -43,13 +44,13 @@ namespace RobotWin.Studio.World
         private readonly List<(Item It, float[] Xyz, int Nx, int Ny)> _clothTake = new List<(Item, float[], int, int)>();
         private bool _clothTaken;
 
-        private void UpdateCloths(WorldPhysics? physics)
+        private void UpdateCloths(IEngineView? run)
         {
-            TakeCloths(physics);
+            TakeCloths(run);
             if (!_inFrame) BuildCloths();
         }
 
-        private void TakeCloths(WorldPhysics? physics)
+        private void TakeCloths(IEngineView? run)
         {
             _clothTake.Clear();
             _clothTaken = World != null;
@@ -64,19 +65,7 @@ namespace RobotWin.Studio.World
                 {
                     if (pb.ClothAt(o.Id) is { } rec) (xyz, nx, ny) = rec;
                 }
-                else if (physics?.ClothOf(o.Id) is { } sheet)
-                {
-                    var ps = sheet.Positions;
-                    nx = sheet.Nx;
-                    ny = sheet.Ny;
-                    xyz = new float[ps.Count * 3];
-                    for (int k = 0; k < ps.Count; k++)
-                    {
-                        xyz[3 * k] = (float)ps[k].X;
-                        xyz[3 * k + 1] = (float)ps[k].Y;
-                        xyz[3 * k + 2] = (float)ps[k].Z;
-                    }
-                }
+                else if (run?.SheetOf(o.Id) is { } sheet) (nx, ny, xyz) = sheet;
 
                 if (xyz == null || nx < 2 || ny < 2 || xyz.Length != 3 * nx * ny) continue;
                 _clothTake.Add((it, xyz, nx, ny));

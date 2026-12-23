@@ -12,20 +12,15 @@ namespace RobotWin.Studio.World
     public sealed partial class WorldScene
     {
         private readonly ModelVisual3D _clumpVisual = new ModelVisual3D();
-        private List<Vec3>? _clumpsTaken;
+        private IReadOnlyList<Vec3>? _clumpsTaken;
         private Color _clumpColour = Color.FromRgb(0xD2, 0xBC, 0x8C);
 
         /// <summary>Takes the clumps' places (gate held).</summary>
         private void SoilFrame()
         {
-            var scene = Session?.Physics?.Scene;
-            var taken = new List<Vec3>();
-            if (scene != null)
-                foreach (var b in scene.SoilClumps)
-                    taken.Add(b.Position);
-            if (Session?.Physics?.TerrainRun?.SoilLayer is { } layer)
-                _clumpColour = Color.FromRgb((byte)(layer.ColorArgb >> 16), (byte)(layer.ColorArgb >> 8), (byte)layer.ColorArgb);
-            _clumpsTaken = taken;
+            var run = Session?.Engine?.View;
+            if (run?.SoilColour is { } colour) _clumpColour = Color.FromRgb((byte)(colour >> 16), (byte)(colour >> 8), (byte)colour);
+            _clumpsTaken = run?.SoilClumps() ?? System.Array.Empty<Vec3>();
             if (!_inFrame) BuildClumps();
         }
 

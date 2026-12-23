@@ -15,6 +15,9 @@ namespace RobotTwin.CoreSim.Automation
         IEngineArms Arms { get; }
         IEnginePlcs Plcs { get; }
 
+        /// <summary>What a scene draws of it.</summary>
+        IEngineView View { get; }
+
         // ---------------------------------------------------------------- what the run was built with
 
         /// <summary>[d19-9] The typed values the run could not use as they are and what it used for them.</summary>
@@ -51,6 +54,22 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>When a load that waits for an event began (s); null before.</summary>
         double? TimedLoadEventAt(string id);
+
+        /// <summary>What a load does now: N, N·m, where, and how much of its value is on (−1 … 1); null when it is not on.</summary>
+        (Vec3 Force, Vec3 Torque, Vec3 Point, double Level)? TimedLoadNow(string id);
+
+        /// <summary>A load's value now, in its unit, along the world's axes; null when it is not on.</summary>
+        Vec3? TimedLoadValue(string id);
+
+        /// <summary>Takes hold of an object at a point of the world; false when it cannot move. One pull at a time.</summary>
+        bool BeginPull(string objectId, Vec3 point);
+
+        void MovePull(Vec3 target);
+
+        /// <summary>Lets go: the pull as a timed load, its force as it was; null when nothing was pulled.</summary>
+        TimedLoad? EndPull();
+
+        PullReading? Pull { get; }
 
         /// <summary>Whether what is struck hard enough breaks, from now on.</summary>
         void SetFracture(bool on);

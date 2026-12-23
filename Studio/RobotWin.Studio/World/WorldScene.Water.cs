@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Fluids;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
@@ -45,7 +46,7 @@ namespace RobotWin.Studio.World
         /// its own) and its time; its box steps aside now, as the frame places the boxes before the waves are built. The waves'
         /// mesh is built after the gate (<see cref="BuildWaters"/>), at once outside a frame.
         /// </summary>
-        private void UpdateWaters(WorldPhysics? physics)
+        private void UpdateWaters(IEngineView? run)
         {
             if (World == null) return;
             var bodies = new List<(WaterBody Body, double Time)>();
@@ -54,9 +55,9 @@ namespace RobotWin.Studio.World
                 foreach (var o in World.Objects)
                     if (WorldPhysics.IsOpenWater(o)) bodies.Add((WaterOf(o), pb.Time));
             }
-            else if (physics != null)
+            else if (run != null)
             {
-                foreach (var w in physics.Waters) bodies.Add((w.Snapshot(), physics.Scene.Time));
+                foreach (var w in run.Waters()) bodies.Add((w, run.Time));
             }
 
             if (bodies.Count == 0)

@@ -20,8 +20,8 @@ namespace RobotWin.Studio.World
 
         private void HeatPathFrame()
         {
-            var physics = Session?.Physics;
-            if (_thermalAt == null || physics == null || Session!.State == Simulation.SimState.Stopped)
+            var run = Live;
+            if (_thermalAt == null || run == null)
             {
                 _heatTaken = new List<(Point3D, Point3D, double)>();
                 if (!_inFrame) BuildHeatPaths();
@@ -29,12 +29,7 @@ namespace RobotWin.Studio.World
             }
 
             var taken = new List<(Point3D, Point3D, double)>();
-            foreach (var (from, to, flow) in physics.HeatPaths())
-            {
-                if (flow < LeastHeatShown) break;   // largest first
-                if (physics.PoseOf(from) is not { } a || physics.PoseOf(to) is not { } b) continue;
-                taken.Add((new Point3D(a.Position.X, a.Position.Y, a.Position.Z), new Point3D(b.Position.X, b.Position.Y, b.Position.Z), flow));
-            }
+            foreach (var (a, b, flow) in run.View.HeatPaths(LeastHeatShown)) taken.Add((new Point3D(a.X, a.Y, a.Z), new Point3D(b.X, b.Y, b.Z), flow));
 
             _heatTaken = taken;
             if (!_inFrame) BuildHeatPaths();

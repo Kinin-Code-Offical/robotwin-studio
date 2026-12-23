@@ -150,17 +150,16 @@ namespace RobotWin.Studio.World
                 return (list, now);
             }
 
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
-            if (physics == null) return null;
+            var run = Live?.View;
+            if (run == null) return null;
             foreach (var o in World.Objects)
             {
-                if (!WorldPhysics.IsVessel(o) || physics.GasOf(o.Id) is not { } g || physics.NozzleOf(o.Id) is not { } n || g.MassFlow <= 1e-6) continue;
-                var src = physics.VelocityAt(o.Id, n.Point);
-                list.Add(new JetSource(new Vector3D(n.Point.X, n.Point.Y, n.Point.Z), new Vector3D(n.Direction.X, n.Direction.Y, n.Direction.Z), new Vector3D(src.X, src.Y, src.Z),
-                    Math.Max(0.002, physics.NozzleExitDiameter(o.Id)), g.MassFlow, g.ExitVelocity, g.Thrust, g.SmokeRate, n.Hot, n.Water));
+                if (!WorldPhysics.IsVessel(o) || run.JetOf(o.Id) is not { } j) continue;
+                list.Add(new JetSource(new Vector3D(j.At.X, j.At.Y, j.At.Z), new Vector3D(j.Direction.X, j.Direction.Y, j.Direction.Z), new Vector3D(j.NozzleVelocity.X, j.NozzleVelocity.Y, j.NozzleVelocity.Z),
+                    Math.Max(0.002, j.ExitDiameter), j.MassFlow, j.ExitVelocity, j.Thrust, j.SmokeRate, j.Hot, j.Water));
             }
 
-            return (list, physics.Scene.Time);
+            return (list, run.Time);
         }
 
         // [per-kilit] the nozzles the frame took under the gate, for BuildPlume after it

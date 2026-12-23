@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 
@@ -22,13 +23,13 @@ namespace RobotWin.Studio.World
 
         private readonly Dictionary<string, BrokenLook> _brokenLooks = new Dictionary<string, BrokenLook>(StringComparer.OrdinalIgnoreCase);
 
-        private void UpdateBroken(WorldPhysics? physics)
+        private void UpdateBroken(IEngineView? run)
         {
             // a replay's pieces as they were recorded, a running world's as its physics has them now
-            var broken = Playback is { } shown ? shown.BrokenIds : physics?.PartedIds.ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
-            List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? Pieces(string id)
+            var broken = Playback is { } shown ? shown.BrokenIds : run?.PartedIds ?? Array.Empty<string>();
+            IReadOnlyList<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? Pieces(string id)
             {
-                if (Playback is not { } replay) return physics?.PiecesLocal(id);
+                if (Playback is not { } replay) return run?.PiecesLocal(id);
                 if (replay.BrokenAt(id) is not { } world || replay.PoseOf(id) is not { } pose) return null;
                 var back = pose.Orientation.Conjugate;
                 return world.Select(p => (p.Mesh, back.Rotate(p.Position - pose.Position), (back * p.Orientation).Normalized())).ToList();

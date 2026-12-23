@@ -148,8 +148,8 @@ namespace RobotWin.Studio.World
                 }
             }
 
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
-            if (physics == null)
+            var run = Live?.View;
+            if (run == null)
             {
                 ClearSteam();
                 return true;
@@ -157,19 +157,19 @@ namespace RobotWin.Studio.World
 
             // the live run: each air's last step, made beside the interface; and the puffs outside as one more
             var due = new List<(double Time, Func<SteamVolume?, SteamVolume?> Make)>();
-            foreach (var air in physics.Steam)
+            foreach (var air in run.Steam)
             {
                 var colours = SteamColours(air.Species, out string look);
                 due.Add((air.Time + look.GetHashCode() % 1000 * 1e6, spent => SteamVolume.Of(air, sun, colours, spent)));
                 if (_showVapourDensity) Dense(air.Species, air.Vapour.Max());
             }
 
-            var loose = physics.Vapour.Skip(physics.SolvedVapour).ToList();
+            var loose = run.Puffs(true);
             foreach (var group in loose.GroupBy(p => p.Species))
             {
                 var colours = SteamColours(group.Key, out string look);
-                if (colours == null && group.All(p => p.Mist <= 0)) continue;
-                double at = Math.Floor(physics.Scene.Time / 0.05) * 0.05;
+                if (colours == null && group.All(p => p.MistDensity <= 0)) continue;
+                double at = Math.Floor(run.Time / 0.05) * 0.05;
                 var own = group.Select(p => new SteamFrame.Puff(p.Position, p.Radius, p.MistDensity, p.VapourDensity, p.Temperature)).ToList();
                 due.Add((at + look.GetHashCode() % 1000 * 1e6, spent => SteamFrame.FromPuffs(own, ambient, at, group.Key) is { } view ? SteamVolume.Of(view, sun, colours, spent) : null));
                 if (_showVapourDensity) Dense(group.Key, group.Max(p => p.VapourDensity));

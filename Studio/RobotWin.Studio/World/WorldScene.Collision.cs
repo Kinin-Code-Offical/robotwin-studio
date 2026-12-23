@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using M = RobotWin.Studio.Assembly3D.Mesh;
@@ -17,14 +18,15 @@ namespace RobotWin.Studio.World
     public sealed partial class WorldScene
     {
         private readonly ModelVisual3D _collisionVisual = new ModelVisual3D();
-        private readonly List<(SceneBody Body, MatrixTransform3D Transform)> _collisionBodies = new List<(SceneBody, MatrixTransform3D)>();
+        private readonly List<(string BodyId, MatrixTransform3D Transform)> _collisionBodies = new List<(string, MatrixTransform3D)>();
+        private IEngineView? _collisionOf;
         private bool _collisionAttached;
 
         /// <summary>[d10-3] An object's built 3D model (its pieces in the object frame), or null when it has none.</summary>
         public ObjectModel? ModelOf(string objectId) => _items.TryGetValue(objectId, out var it) ? it.Model : null;
 
-        /// <summary>Shows the bodies of <paramref name="physics"/>, or hides the view when null.</summary>
-        public void SetCollisionShapes(WorldPhysics? physics)
+        /// <summary>Shows the bodies of <paramref name="world"/>, or hides the view when null.</summary>
+        public void SetCollisionShapes(IEngineView? world)
         {
             if (!_collisionAttached)
             {
@@ -33,7 +35,8 @@ namespace RobotWin.Studio.World
             }
 
             _collisionBodies.Clear();
-            if (physics == null)
+            _collisionOf = world;
+            if (world == null)
             {
                 _collisionVisual.Content = null;
                 return;
@@ -42,24 +45,27 @@ namespace RobotWin.Studio.World
             var group = new Model3DGroup();
             var moving = Material(Color.FromArgb(0x66, 0x3C, 0xD0, 0xFF));
             var fixedMat = Material(Color.FromArgb(0x55, 0xF2, 0xA3, 0x3B));
-            foreach (var b in physics.Scene.Bodies)
+            foreach (var b in world.CollisionShapes())
             {
-                if (b.IsStatic && b.Tag is not WorldObject) continue;   // floor, obstacles and terrain are not parts
-                var mesh = b.Pieces is { Length: > 0 } pieces ? PiecesMesh(pieces) : ShapeMesh(b.EffectiveShape);
-                if (mesh == null) continue;
-                var tf = new MatrixTransform3D(BodyMatrix(b));
-                var mat = b.IsStatic ? fixedMat : moving;
+                var tf = new MatrixTransform3D(BodyMatrix(b.Position, b.Orientation));
+                _collisionBodies.Add((b.BodyId, tf));
+                if ((b.Cut ? PiecesMesh(b.Shapes) : b.Shapes.Count > 0 ? ShapeMesh(b.Shapes[0]) : null) is not { } mesh) continue;
+                var mat = b.Fixed ? fixedMat : moving;
                 group.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat, Transform = tf });
-                _collisionBodies.Add((b, tf));
             }
 
             _collisionVisual.Content = group;
         }
 
-        /// <summary>Moves the drawn shapes to the bodies' current poses.</summary>
+        /// <summary>Moves the drawn shapes to the bodies' current poses; other bodies than those drawn (a part broke, a carton came) are drawn anew.</summary>
         public void UpdateCollisionShapes()
         {
-            foreach (var (b, tf) in _collisionBodies) tf.Matrix = BodyMatrix(b);
+            if (_collisionOf?.CollisionPoses() is not { } now) return;
+            bool same = now.Count == _collisionBodies.Count;
+            for (int i = 0; same && i < now.Count; i++) same = now[i].BodyId == _collisionBodies[i].BodyId;
+            if (!same) SetCollisionShapes(_collisionOf);
+            else
+                for (int i = 0; i < now.Count; i++) _collisionBodies[i].Transform.Matrix = BodyMatrix(now[i].Position, now[i].Orientation);
         }
 
         public bool CollisionShapesShown => _collisionVisual.Content != null;
@@ -75,19 +81,18 @@ namespace RobotWin.Studio.World
             return mat;
         }
 
-        private static Matrix3D BodyMatrix(SceneBody b)
+        private static Matrix3D BodyMatrix(Vec3 at, Quat q)
         {
-            var q = b.Orientation;
             var m = Matrix3D.Identity;
             m.Scale(new Vector3D(1.004, 1.004, 1.004));   // a hair outside the model's own surface: no z-fighting
             m.Rotate(new Quaternion(q.X, q.Y, q.Z, q.W));
-            m.Translate(new Vector3D(b.Position.X, b.Position.Y, b.Position.Z));
+            m.Translate(new Vector3D(at.X, at.Y, at.Z));
             return m;
         }
 
         /// <summary>The collision shape as a mesh in the body frame.</summary>
         /// <summary>A concave body's convex pieces in one mesh (body frame): the tray's floor and walls, the tube's wedges.</summary>
-        private static MeshGeometry3D? PiecesMesh(CollisionShape[] pieces)
+        private static MeshGeometry3D? PiecesMesh(IReadOnlyList<ShapeReading> pieces)
         {
             var mesh = new MeshGeometry3D();
             foreach (var p in pieces)
@@ -114,9 +119,8 @@ namespace RobotWin.Studio.World
             return mesh.Positions.Count == 0 ? null : Frozen(mesh);
         }
 
-        private static MeshGeometry3D? ShapeMesh(CollisionShape? s)
+        private static MeshGeometry3D? ShapeMesh(ShapeReading s)
         {
-            if (s == null) return null;
             switch (s.Kind)
             {
                 case ShapeKind.Box:

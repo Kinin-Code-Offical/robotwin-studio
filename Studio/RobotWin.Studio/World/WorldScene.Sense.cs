@@ -47,8 +47,7 @@ namespace RobotWin.Studio.World
         /// <summary>World matrix of an object right now (from the physics while it runs, so it is correct between screen frames).</summary>
         private Matrix3D CurrentMatrix(Item it)
         {
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
-            if (physics?.PoseOf(it.Object.Id) is { } pose)
+            if (Live?.PoseOf(it.Object.Id) is { } pose)
             {
                 var m = Matrix3D.Identity;
                 m.Rotate(new Quaternion(pose.Orientation.X, pose.Orientation.Y, pose.Orientation.Z, pose.Orientation.W));

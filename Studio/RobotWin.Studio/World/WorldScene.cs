@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Assembly3D;
@@ -182,6 +183,9 @@ namespace RobotWin.Studio.World
 
         public WorldDocument? World { get; private set; }
         public PartLibrary Library { get; set; } = PartLibrary.Default;
+        /// <summary>[per-surec] The world that runs or stands still between two steps; null when nothing runs.</summary>
+        private IEngine? Live => Session is { State: not Simulation.SimState.Stopped } s ? s.Engine : null;
+
         public WorldSession? Session
         {
             get => _session;
@@ -1573,27 +1577,28 @@ namespace RobotWin.Studio.World
             if (World == null) return false;
             // [per-kilit] a running world on the simulation thread publishes what the frame draws: read here, not computed
             var published = Playback == null ? Session?.DrawState() : null;   // [suzul] between the published states, by the frame's clock
+            var run = Live;
+            bool live = Session != null && Session.State != Simulation.SimState.Stopped;
             foreach (var it in _items.Values)
             {
-                bool live = Session != null && Session.State != Simulation.SimState.Stopped;
                 double angle = Playback != null ? Playback.PortAngle(it.Object.Id)
                     : !live ? PreviewAngle(it.Object.Id)
                     : published != null && published.PortAngles.TryGetValue(it.Object.Id, out double pa) ? pa
-                    : Session!.Physics != null ? Session.Physics.PortAngle(it.Object.Id) : Session.PortAngle(it.Object);
+                    : run != null ? run.PortAngle(it.Object.Id) : Session!.PortAngle(it.Object);
                 it.PortAngle = angle;
                 // [aero] elevator / rudder / ailerons follow the live deflection
                 it.FlapAngle = it.Model.Flaps.Count == 0 ? 0
                     : Playback != null ? (Playback.Value("aero/" + it.Object.Id + "/delta") is var kept && double.IsNaN(kept) ? 0 : kept)
                     : published != null && published.Wings.TryGetValue(it.Object.Id, out double wd) ? wd
-                    : live && Session!.Physics != null ? Session.Physics.WingDeflection(it.Object.Id) : RobotTwin.CoreSim.Sandbox.WorldPhysics.RestDeflection(it.Object);
+                    : run != null ? run.WingDeflection(it.Object.Id) : RobotTwin.CoreSim.Sandbox.WorldPhysics.RestDeflection(it.Object);
             }
 
             var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
+            var view = run?.View;
             Func<string, (RobotTwin.CoreSim.Mechanics.Vec3 Position, RobotTwin.CoreSim.Mechanics.Quat Orientation)?>? poseOf =
                 Playback != null ? Playback.PoseOf
-                : published != null ? id => published.Poses.TryGetValue(id, out var p) ? p : physics!.RenderPoseOf(id)
-                : physics != null ? physics.RenderPoseOf : null;   // [interpolate] drawn between steps
+                : published != null ? id => published.Poses.TryGetValue(id, out var p) ? p : view!.DrawnPoseOf(id)
+                : view != null ? view.DrawnPoseOf : null;   // [interpolate] drawn between steps
             if (poseOf != null)
             {
                 foreach (var it in _items.Values)
@@ -1612,10 +1617,10 @@ namespace RobotWin.Studio.World
             {
                 foreach (var it in _items.Values) Resolve(it, done, 0);
             }
-            UpdateBroken(physics);   // [canli-kirilma] World/WorldScene.Broken.cs
-            UpdateFlex(physics);   // [flex] flexible bodies bend (World/WorldScene.Flex.cs)
-            UpdateCloths(physics);   // [kumas-zar] cloths and sheets as their particles stand (World/WorldScene.Cloth.cs)
-            UpdateWaters(physics);   // [f-acik-su] open water's waves (World/WorldScene.Water.cs)
+            UpdateBroken(view);   // [canli-kirilma] World/WorldScene.Broken.cs
+            UpdateFlex(view);   // [flex] flexible bodies bend (World/WorldScene.Flex.cs)
+            UpdateCloths(view);   // [kumas-zar] cloths and sheets as their particles stand (World/WorldScene.Cloth.cs)
+            UpdateWaters(view);   // [f-acik-su] open water's waves (World/WorldScene.Water.cs)
             UpdateCell();   // [arm] arm links, tools on flanges, belts, feeder cartons (World/WorldScene.Cell.cs)
             return published != null;
         }
@@ -1865,8 +1870,8 @@ namespace RobotWin.Studio.World
         /// <summary>Ultrasonic beams: a thin line to what the sensor sees, a dot where it hits, coloured by distance.</summary>
         private void UpdateBeams()
         {
-            var physics = Session?.Physics;
-            if (physics == null || Session!.State == Simulation.SimState.Stopped)
+            var run = Live?.View;
+            if (run == null)
             {
                 _beamsTaken = null;
                 if (_beams.Content != null) _beams.Content = null;
@@ -1876,7 +1881,7 @@ namespace RobotWin.Studio.World
             // [per-kilit] the beams are read under the frame's gate and built after it (FrameBuild → BuildBeams)
             var taken = new List<(RobotTwin.CoreSim.Mechanics.Vec3 From, RobotTwin.CoreSim.Mechanics.Vec3 To, double Range)>();
             foreach (var it in _items.Values)
-                if (it.Model.Sensor != null && physics.SonarBeam(it.Object.Id) is { } beam) taken.Add((beam.From, beam.To, beam.Range));
+                if (it.Model.Sensor != null && run.SonarBeam(it.Object.Id) is { } beam) taken.Add((beam.From, beam.To, beam.Range));
             _beamsTaken = taken;
             if (!_inFrame) BuildBeams();
         }
@@ -1913,20 +1918,21 @@ namespace RobotWin.Studio.World
         {
             _faultPulse = (_faultPulse + dt * 2 * Math.PI * 0.8) % (2 * Math.PI);
             UpdateBeams();
+            var run = Session!.Engine;
             foreach (var it in _items.Values)
             {
-                double t = Session!.Temperature(it.Object);
+                double t = Session.Temperature(it.Object);
                 bool failed = Session.IsBurnt(it.Object.Id);   // [u8] burnt: charred
                 // [u8] any other failure (a broken joint, a machine's fault): a slow red pulse that stays until the next run
-                bool faulted = !failed && Session.FaultOf(it.Object.Id) != null && Session.Physics?.PiecesOf(it.Object.Id) == null;   // [canli-kirilma] a part in pieces shows it itself
+                bool faulted = !failed && Session.FaultOf(it.Object.Id) != null && run?.View.IsParted(it.Object.Id) != true;   // [canli-kirilma] a part in pieces shows it itself
                 // Red-hot tint from 70 °C, full at 250 °C; plastics glow from just below their glass
                 // transition (where they start to sag) and are fully lit at their melting point.
                 double heat = double.IsNaN(t) ? 0 : Math.Max(0, Math.Min(1, (t - 70) / 180));
-                if (Session.Physics is { } thermalPhysics)   // [thermal] part temperature from the world's heat network
+                var softening = run?.View.SofteningOf(it.Object.Id);
+                if (run != null)   // [thermal] part temperature from the world's heat network
                 {
-                    double tb = thermalPhysics.TemperatureOf(it.Object.Id);
-                    var mat = thermalPhysics.MaterialOf(it.Object.Id);
-                    if (mat != null && !double.IsNaN(mat.GlassTransition) && !double.IsNaN(mat.MeltingPoint))
+                    double tb = run.TemperatureOf(it.Object.Id);
+                    if (softening is { } mat && !double.IsNaN(mat.GlassTransition) && !double.IsNaN(mat.MeltingPoint))
                         heat = Math.Max(heat, Math.Max(0, Math.Min(1, (tb - (mat.GlassTransition - 10)) / (mat.MeltingPoint - mat.GlassTransition + 10))));
                     else heat = Math.Max(heat, Math.Max(0, Math.Min(1, (tb - 70) / 180)));
                 }
@@ -1976,7 +1982,7 @@ namespace RobotWin.Studio.World
 
                 // [buhar-hacim] a plain body smokes only if it chars (plastic, wood): a red-hot steel block does not, and under water
                 // its painted smoke covered the steam and whatever stood before it
-                bool chars = failed || it.Object.Kind is WorldObjectKind.Component or WorldObjectKind.Board || Session.Physics?.MaterialOf(it.Object.Id) is not { MeltingPoint: > 400 };
+                bool chars = failed || it.Object.Kind is WorldObjectKind.Component or WorldObjectKind.Board || softening is not { MeltingPoint: > 400 };
                 if (chars && (failed || heat > 0.55))
                 {
                     var bb = it.Visual.Transform.TransformBounds(it.Visual.Content.Bounds);

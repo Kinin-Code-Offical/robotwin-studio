@@ -285,7 +285,7 @@ namespace RobotWin.Studio.World
             foreach (var it in _items.Values)
             {
                 if (ReadyModels.VisualOf(it.Model) is not { Blur: not null } rv) continue;
-                double w = live && s!.Physics != null ? s.Physics.HubSpeed(it.Object.Id) : 0;
+                double w = live && s!.Engine is { } run ? run.HubSpeed(it.Object.Id) : 0;
                 rv.ShowSpeed(double.IsNaN(w) ? 0 : w * 60 / (2 * Math.PI));
             }
 

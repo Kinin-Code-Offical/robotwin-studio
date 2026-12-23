@@ -42,11 +42,11 @@ namespace RobotWin.Studio.World
         private void LiquidFrame(bool force = false)
         {
             if (World == null) return;
-            var sources = new List<(WorldObject Object, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)>();
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
+            var sources = new List<(string Id, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)>();
+            var run = Live?.View;
             // [per-kilit] live, the particles are copied (under the frame's gate) only when a new surface is due: 30 a second,
             // none while the last is still being meshed
-            if (!force && Playback == null && physics != null && physics.Liquids.Count > 0
+            if (!force && Playback == null && run is { LiquidCount: > 0 }
                 && ((DateTime.Now - _liquidBuilt).TotalMilliseconds < 33 || _liquidTask is { IsCompleted: false })) return;
             if (Playback is { } pb)
             {
@@ -54,15 +54,15 @@ namespace RobotWin.Studio.World
                 _liquidPlaybackTime = pb.Time;
                 foreach (var o in World.Objects)
                     if (WorldPhysics.IsLiquid(o) && pb.LiquidAt(o.Id) is { } rec)
-                        sources.Add((o, LiquidKind.Find(rec.Kind), rec.Positions, rec.Spacing, rec.Velocities));
+                        sources.Add((o.Id, LiquidKind.Find(rec.Kind), rec.Positions, rec.Spacing, rec.Velocities));
                 // [vapour] a liquid the run made (the room's dew fallen): no object of the world
                 foreach (var id in pb.MadeLiquidIds)
                     if (pb.LiquidAt(id) is { } made)
-                        sources.Add((new WorldObject { Id = id, Name = id }, LiquidKind.Find(made.Kind), made.Positions, made.Spacing, made.Velocities));
+                        sources.Add((id, LiquidKind.Find(made.Kind), made.Positions, made.Spacing, made.Velocities));
             }
-            else if (physics != null)
+            else if (run != null)
             {
-                foreach (var l in physics.Liquids) sources.Add((l.Object, l.Body.Kind, l.Body.Snapshot(), l.Body.Spacing, l.Body.VelocitySnapshot()));
+                foreach (var l in run.Liquids()) sources.Add((l.ObjectId, LiquidKind.Find(l.Kind), l.Positions, l.Spacing, l.Velocities));
             }
 
             if (sources.Count == 0)
@@ -84,7 +84,7 @@ namespace RobotWin.Studio.World
                 _liquidBuilt = now;
                 int generation = ++_liquidGeneration;
                 double cell = LiquidSurfaceCell;
-                foreach (var (o, _, _, _, _) in sources) HideLiquidVolume(o.Id);
+                foreach (var (id, _, _, _, _) in sources) HideLiquidVolume(id);
                 var jobs = Joined(sources).Select(x => (x.Kind, x.Xyz, x.Spacing, x.Vel)).ToList();
                 _liquidTask = System.Threading.Tasks.Task.Run(() =>
                 {
@@ -100,14 +100,14 @@ namespace RobotWin.Studio.World
             _liquidBuilt = now;
             _liquidGeneration++;   // a surface built here wins over one still on its way
             var group = new Model3DGroup();
-            foreach (var (o, _, _, _, _) in sources) HideLiquidVolume(o.Id);
-            foreach (var (o, kind, xyz, spacing, vel) in sources.Any(x => ThermalColourOf(x.Object.Id) != null) ? sources : Joined(sources))
+            foreach (var (id, _, _, _, _) in sources) HideLiquidVolume(id);
+            foreach (var (id, kind, xyz, spacing, vel) in sources.Any(x => ThermalColourOf(x.Id) != null) ? sources : Joined(sources))
             {
                 using (Shell.Perf.Measure("sıvı yüzeyi"))
                 {
                     var surface = LiquidSurface.Build(xyz, spacing, Playback != null ? (xyz.Length / 3 > 20000 ? 0.5 : 0.33) : LiquidSurfaceCell, Playback != null ? 6_000_000 : 2_000_000, vel);
                     // [render] under the thermal camera, in its temperature's colour (World/WorldScene.ColourModes.cs)
-                    var look = ThermalColourOf(o.Id) is System.Windows.Media.Color hot ? TintMaterial(hot) : LiquidLookOf(kind);
+                    var look = ThermalColourOf(id) is System.Windows.Media.Color hot ? TintMaterial(hot) : LiquidLookOf(kind);
                     group.Children.Add(new GeometryModel3D(LiquidLook.Mesh(surface, 0.55 * spacing, eye), look));
                 }
             }
@@ -131,10 +131,10 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>[sivi-karismaz] Those of one kind lying against each other as one body (<see cref="LiquidSurface.Joined"/>).</summary>
-        private static List<(WorldObject Object, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)> Joined(List<(WorldObject Object, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)> sources) =>
+        private static List<(string Id, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)> Joined(List<(string Id, LiquidKind Kind, float[] Xyz, double Spacing, float[]? Vel)> sources) =>
             sources.Count < 2 ? sources
                 : LiquidSurface.Joined(sources.Select(x => (x.Kind.Id, x.Spacing, x.Xyz, x.Vel)).ToList())
-                    .Select(j => (sources[j.First].Object, sources[j.First].Kind, j.Xyz, sources[j.First].Spacing, j.Velocities)).ToList();
+                    .Select(j => (sources[j.First].Id, sources[j.First].Kind, j.Xyz, sources[j.First].Spacing, j.Velocities)).ToList();
 
         private void HideLiquidVolume(string id)
         {

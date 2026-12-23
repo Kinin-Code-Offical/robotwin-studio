@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Shell;
 using M = RobotWin.Studio.Assembly3D.Mesh;
@@ -309,9 +310,9 @@ namespace RobotWin.Studio.World
                     shaft.Normalize();
                     double reach = Math.Max(0.008, Math.Min(0.08, size * 0.5));
                     _techJoints.Add((pivot, pivot - shaft * reach * 0.3, pivot + shaft * reach));
-                    if (Session is { State: not Simulation.SimState.Stopped, Physics: { } running })
+                    if (Live is { } run)
                     {
-                        double t = running.ShaftTorque(it.Object.Id);
+                        double t = run.View.ShaftTorque(it.Object.Id);
                         if (Math.Abs(t) > 1e-6)
                         {
                             torque = t;
@@ -478,17 +479,17 @@ namespace RobotWin.Studio.World
         private (Point3D Com, double Mass, double? Speed) BodyOf(Item it, Rect3D bounds)
         {
             double mass = it.Object.MassKg ?? (EstimatedMassGrams?.Invoke(it.Object) ?? 0) / 1000;
-            var body = Session?.Physics?.Scene.FindBody(it.Object.Id);
+            var body = Session?.Engine?.View.BodyOf(it.Object.Id);
             bool asBuilt = false;
             if (body == null && !CablesSettling)
             {
-                body = _cableLayout?.Scene.FindBody(it.Object.Id);
+                body = _cableLayout == null ? null : new PhysicsView(_cableLayout).BodyOf(it.Object.Id);
                 asBuilt = body != null;   // the stopped world's layout: the part where it is built
             }
 
             if (body != null)
             {
-                var p = new Point3D(body.Position.X, body.Position.Y, body.Position.Z);
+                var p = new Point3D(body.Centre.X, body.Centre.Y, body.Centre.Z);
                 // [kin] shown elsewhere (an arm's preview turns it): the mark goes with the part
                 if (asBuilt && it.Current != it.Placed && it.Placed.HasInverse)
                 {
@@ -497,8 +498,7 @@ namespace RobotWin.Studio.World
                     p = (back * it.Current).Transform(p);
                 }
 
-                bool moving = !body.IsStatic && body.Mass > 0 && !double.IsInfinity(body.Mass);
-                return (p, moving ? body.Mass : mass, moving ? body.Velocity.Length : null);
+                return (p, body.Moves ? body.Mass : mass, body.Moves ? body.Velocity.Length : null);
             }
 
             return (new Point3D(bounds.X + bounds.SizeX / 2, bounds.Y + bounds.SizeY / 2, bounds.Z + bounds.SizeZ / 2), mass, null);

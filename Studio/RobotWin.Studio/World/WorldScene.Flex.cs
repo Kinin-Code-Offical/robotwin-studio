@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Models3D;
@@ -115,7 +116,7 @@ namespace RobotWin.Studio.World
             }
         }
 
-        private void UpdateFlex(WorldPhysics? physics)
+        private void UpdateFlex(IEngineView? run)
         {
             FollowSelectedPieces();
             foreach (var it in _items.Values)
@@ -123,12 +124,12 @@ namespace RobotWin.Studio.World
                 if (it.FlexParts == null || it.FlexHolder == null) continue;
                 if (it.RegionBands != null)
                 {
-                    UpdateRegionParts(it, physics);   // [mesh-bolge] World/WorldScene.Regions.cs
+                    UpdateRegionParts(it, run);   // [mesh-bolge] World/WorldScene.Regions.cs
                     continue;
                 }
 
                 // a replay bends it as recorded; a running world as its physics has it now
-                var pieces = Playback != null ? Playback.FlexPiecesLocal(it.Object.Id) : physics?.FlexPiecesLocal(it.Object.Id);
+                var pieces = Playback != null ? Playback.FlexPiecesLocal(it.Object.Id) : run?.FlexPiecesLocal(it.Object.Id);
                 if (Playback != null && pieces != null && pieces.Count != it.FlexParts.Count && it.FlexGroup is { } drawn && WorldPhysics.FlexPieceSizes(it.Object, pieces.Count) is { } cut) CutFlexParts(it, drawn, cut);
                 if (pieces == null || pieces.Count != it.FlexParts.Count)
                 {

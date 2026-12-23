@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
@@ -29,17 +30,17 @@ namespace RobotWin.Studio.World
         {
             if (World == null) return;
             bool live = Session != null && Session.State != Simulation.SimState.Stopped;
-            var physics = live ? Session!.Physics : null;
-            var pb = physics == null ? Playback : null;   // [analysis] a render's replay: the machines' recorded channels
+            var run = live ? Session!.Engine?.View : null;
+            var pb = run == null ? Playback : null;   // [analysis] a render's replay: the machines' recorded channels
             foreach (var it in _items.Values)
             {
                 if (it.Model.Instance is not { } inst || !CellParts.IsCellPart(it.Object.PartId)) continue;
-                var state = pb != null ? CellState.Recorded(it.Object, key => pb.Value("machine/" + it.Object.Id + "/" + key)) : CellState.Of(it.Object, physics);
+                var state = pb != null ? CellState.Recorded(it.Object, key => pb.Value("machine/" + it.Object.Id + "/" + key)) : run != null ? run.CellOf(it.Object.Id) : CellState.Of(it.Object, null);
                 if (state != null) ObjectModels.PlacePieces(inst, state);
             }
 
-            if (physics == null) SeatToolVisuals();
-            TakeCellExtras(physics, pb);
+            if (run == null) SeatToolVisuals();
+            TakeCellExtras(run, pb);
             if (!_inFrame) BuildCellExtras();
         }
 
@@ -84,12 +85,17 @@ namespace RobotWin.Studio.World
         private readonly List<CellScene.Beam> _beamShown = new List<CellScene.Beam>();
         private bool _cellExtrasTaken;
 
-        private void TakeCellExtras(WorldPhysics? physics, IScenePlayback? pb)
+        private void TakeCellExtras(IEngineView? run, IScenePlayback? pb)
         {
             _cellExtrasTaken = true;
             _cartonTake.Clear();
             _beamTake.Clear();
-            if (physics != null) CellScene.Take(physics, _cartonTake, _beamTake);
+            if (run != null)
+            {
+                var (cartons, beams) = run.CellExtras();
+                _cartonTake.AddRange(cartons);
+                _beamTake.AddRange(beams);
+            }
             else if (pb != null)
                 CellScene.Take(World!.Objects, pb.SpawnIds, pb.Value, id => pb.PoseOf(id) is { } at ? new Transform3(at.Position, at.Orientation) : (Transform3?)null, _cartonTake, _beamTake);
         }

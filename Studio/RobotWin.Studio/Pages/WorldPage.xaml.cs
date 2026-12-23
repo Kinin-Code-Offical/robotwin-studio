@@ -543,6 +543,7 @@ namespace RobotWin.Studio.Pages
             OnShown();
             Scene.FrameAll();
             if (select != null && World?.Objects.FirstOrDefault(o => o.Name == select) is { } chosen) Scene.Select(chosen.Id);
+            if (Environment.GetCommandLineArgs().Contains("--collision")) SetCollisionView(true);   // (before the run: the shapes follow what breaks in it)
             if (simulate != null && double.TryParse(simulate, NumberStyles.Float, CultureInfo.InvariantCulture, out double secs))
             {
                 Run();

@@ -114,7 +114,7 @@ namespace RobotWin.Studio.World
             if (World == null) return;
             var puffs = new List<DrawnPuff>();
             var drops = new List<RobotTwin.CoreSim.Analysis.VapourTrack.Drop>();
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
+            var run = Live?.View;
             if (Playback is { } pb)
             {
                 if (!force && pb.Time == _vapourPlaybackTime) return;
@@ -127,20 +127,15 @@ namespace RobotWin.Studio.World
                         puffs.Add(new DrawnPuff(p.Position, p.Radius, p.Species, p.VapourDensity, p.Opacity, p.Temperature));
                 if (pb.DropsNow is { } held) drops.AddRange(held);
             }
-            else if (physics != null)
+            else if (run != null)
             {
                 bool volume = TakeSteam(force);   // [buhar-hacim] each frame: the picture goes from one step to the next
                 var now = DateTime.Now;
                 if (!force && (now - _vapourBuilt).TotalMilliseconds < 50) return;   // the puffs move at the thermal step (20 Hz)
                 _vapourBuilt = now;
-                var list = physics.Vapour;
-                for (int i = 0; i < list.Count && !volume; i++)
-                {
-                    var v = list[i];
-                    puffs.Add(new DrawnPuff(v.Position, v.Radius, v.Species, v.VapourDensity, v.Opacity, v.Temperature));
-                }
-
-                foreach (var c in physics.Condensate) drops.Add(new RobotTwin.CoreSim.Analysis.VapourTrack.Drop(c.Position, c.Normal, (float)c.Kg, c.Species));
+                if (!volume)
+                    foreach (var v in run.Puffs(false)) puffs.Add(new DrawnPuff(v.Position, v.Radius, v.Species, v.VapourDensity, v.Opacity, v.Temperature));
+                foreach (var c in run.Condensate) drops.Add(new RobotTwin.CoreSim.Analysis.VapourTrack.Drop(c.Position, c.Normal, (float)c.Kg, c.Species));
             }
 
             else if (_airs.Count > 0) ClearSteam();

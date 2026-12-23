@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 
@@ -129,9 +130,9 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>A split model's pieces where the physics (or the replay) has them, its bands bent between them; stopped, the one model.</summary>
-        private void UpdateRegionParts(Item it, WorldPhysics? physics)
+        private void UpdateRegionParts(Item it, IEngineView? run)
         {
-            var pieces = Playback != null ? Playback.RegionPiecesLocal(it.Object.Id) : physics?.RegionPiecesLocal(it.Object.Id)?.ToList();
+            var pieces = Playback != null ? Playback.RegionPiecesLocal(it.Object.Id) : run?.RegionPiecesLocal(it.Object.Id);
             if (pieces == null || it.FlexParts == null || it.FlexHolder == null || pieces.Count != it.FlexParts.Count)
             {
                 if (it.FlexHolder != null) ((MatrixTransform3D)it.FlexHolder.Transform).Matrix = Matrix3D.Identity;

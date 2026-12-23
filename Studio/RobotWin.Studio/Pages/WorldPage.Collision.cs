@@ -35,12 +35,12 @@ namespace RobotWin.Studio.Pages
         private void UpdateCollisionView()
         {
             if (!CollisionView || World is not { } world) return;
-            var running = _session.State == SimState.Stopped ? null : _session.Physics;
+            var running = _session.State == SimState.Stopped ? null : _session.Engine;
             object source = (object?)running ?? world;
             if (!ReferenceEquals(source, _collisionSource))
             {
                 _collisionSource = source;
-                Scene.SetCollisionShapes(running ?? RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(world, Scene.GeometryOf, null));
+                Scene.SetCollisionShapes(running?.View ?? new RobotTwin.CoreSim.Automation.PhysicsView(WorldPhysics.Build(world, Scene.GeometryOf, null)));
             }
             else
             {

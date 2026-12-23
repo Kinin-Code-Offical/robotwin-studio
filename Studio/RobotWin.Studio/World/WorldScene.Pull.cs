@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 
@@ -25,7 +26,7 @@ namespace RobotWin.Studio.World
         /// <summary>A pull has ended: its force as it was, for the timeline.</summary>
         public event Action<TimedLoad>? Pulled;
 
-        private WorldPhysics? Pullable => !ReadOnly && Playback == null && Session is { } s && (s.State == Simulation.SimState.Running || App.IsSnapshot && s.State != Simulation.SimState.Stopped) ? s.Physics : null;
+        private IEngine? Pullable => !ReadOnly && Playback == null && Session is { } s && (s.State == Simulation.SimState.Running || App.IsSnapshot && s.State != Simulation.SimState.Stopped) ? s.Engine : null;
 
         private bool PullPress(string id, Point p)
         {
@@ -41,7 +42,7 @@ namespace RobotWin.Studio.World
             if (_pullDown is not { } down) return false;
             _pullCursor = p;
             if (_pulling || (p - down.Screen).Length < 4) return true;
-            if (Pullable is not { } physics) return true;
+            if (Pullable is not { } run) return true;
             using (Simulation.SimThread.Hold())
             {
                 // where it is by now: the part went on while the button was pressed
@@ -49,7 +50,7 @@ namespace RobotWin.Studio.World
                 var look = _camera.LookDirection;
                 look.Normalize();
                 _pullDepth = Vector3D.DotProduct(at - _camera.Position, look);
-                _pulling = physics.BeginPull(down.Id, new Vec3(at.X, at.Y, at.Z));
+                _pulling = run.BeginPull(down.Id, new Vec3(at.X, at.Y, at.Z));
             }
 
             Cursor = _pulling ? Cursors.SizeAll : Cursors.No;   // (what is fixed does not come)
@@ -80,7 +81,7 @@ namespace RobotWin.Studio.World
             _pulling = false;
             Cursor = null;
             TimedLoad? load;
-            using (Simulation.SimThread.Hold()) load = Session?.Physics?.EndPull();
+            using (Simulation.SimThread.Hold()) load = Session?.Engine?.EndPull();
             if (load != null) Pulled?.Invoke(load);
             return true;
         }
@@ -89,7 +90,7 @@ namespace RobotWin.Studio.World
         private void PullFrame()
         {
             if (!_pulling) return;
-            if (Session?.Physics is not { Pull: not null } physics)
+            if (Session?.Engine is not { Pull: not null } run)
             {
                 // the run stopped, or started again, under the hand
                 _pulling = false;
@@ -104,14 +105,14 @@ namespace RobotWin.Studio.World
             double along = Vector3D.DotProduct(way, look);
             if (along < 1e-3) return;
             var to = eye + way * (_pullDepth / along);
-            physics.MovePull(new Vec3(to.X, to.Y, to.Z));
+            run.MovePull(new Vec3(to.X, to.Y, to.Z));
         }
 
         /// <summary>The line from the held point to the cursor, and the force on it.</summary>
         private void PlacePull()
         {
             _loadMarks.Pull = null;
-            if (!_pulling || Session?.Physics?.Pull is not { } pull) return;
+            if (!_pulling || Session?.Engine?.Pull is not { } pull) return;
             var (from, _, seen) = Project(new Point3D(pull.Point.X, pull.Point.Y, pull.Point.Z));
             if (!seen) return;
             double n = pull.Force.Length;
@@ -133,7 +134,7 @@ namespace RobotWin.Studio.World
                 if (!advance(0.02)) return "the run stopped";
             }
 
-            string told = _pulling && Session?.Physics?.Pull is { } pull ? $"held {pull.ObjectId}, {(pull.Point - pull.Target).Length * 1000:F1} mm behind the cursor, {pull.Force.Length:F1} N" : "not pulling";
+            string told = _pulling && Session?.Engine?.Pull is { } pull ? $"held {pull.ObjectId}, {(pull.Point - pull.Target).Length * 1000:F1} mm behind the cursor, {pull.Force.Length:F1} N" : "not pulling";
             PlacePull();
             _loadMarks.InvalidateVisual();
             return told;

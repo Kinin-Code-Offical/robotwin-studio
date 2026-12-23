@@ -99,7 +99,7 @@ namespace RobotWin.Studio.Pages
             Scene.ShowMagneticField = true;
             ToggleRun();
             await System.Threading.Tasks.Task.Delay(1500);
-            if (_session.Physics is { } physics) Scene.RefreshMagneticField(physics);
+            if (_session.Engine is { } run) Scene.RefreshMagneticField(run.View);
             string report = $"lines {Scene.FieldLinesShown}, map {Scene.FieldMapShown}";
             if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), report);
         }

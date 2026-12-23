@@ -122,8 +122,8 @@ namespace RobotWin.Studio.World
         /// <summary>Per frame: every body with a parachute, as far open as the physics (or the replayed run) says.</summary>
         private void ChuteFrame()
         {
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
-            if (World == null || physics == null && Playback == null)
+            var run = Live;
+            if (World == null || run == null && Playback == null)
             {
                 if (_chutes.Count > 0) ClearParachutes();
                 return;
@@ -145,7 +145,7 @@ namespace RobotWin.Studio.World
                 }
                 else
                 {
-                    if (physics!.ParachuteOf(o.Id) is not { } c) continue;
+                    if (run!.ParachuteOf(o.Id) is not { } c) continue;
                     open = c.Deployed ? Math.Max(0.05, c.Open) : 0;
                     attach = new Point3D(c.Attach.X, c.Attach.Y, c.Attach.Z);
                     pull = new Vector3D(c.Pull.X, c.Pull.Y, c.Pull.Z);

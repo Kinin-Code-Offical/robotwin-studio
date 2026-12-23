@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Fluids;
 using RobotTwin.CoreSim.Industrial;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Robotics;
@@ -112,12 +113,54 @@ namespace RobotTwin.CoreSim.Tests
         private static readonly HashSet<Type> Plain = new HashSet<Type>
         {
             typeof(string), typeof(Vec3), typeof(Quat), typeof(Transform3), typeof(FlexReading), typeof(ArmModel), typeof(StError),
-            typeof(TimedLoad), typeof(LdProgram), typeof(FbdProgram)
+            typeof(TimedLoad), typeof(LdProgram), typeof(FbdProgram), typeof(MeshModel),
+            typeof(CellState),               // a machine at one moment, never written again
+            typeof(WaterBody),               // a copy (WaterBody.Snapshot)
+            typeof(WorldPhysics.SteamView)   // written again four heat steps later (IEngineView.Steam says so): too big to copy each time
         };
+
+        /// <summary>What a scene draws, taken at one moment, stays as it was while the world goes on; a pull goes through the boundary both ways.</summary>
+        [Fact]
+        public void WhatIsDrawnIsTakenAtOneMoment()
+        {
+            var world = new WorldDocument();
+            var glass = world.AddBody("cylinder", 0.08, 0.08, 0.1, new WorldPose { Z = 0.05 });
+            glass.Parameters["liquid"] = "ethanol";
+            var box = world.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { X = 0.4, Z = 1 });
+            using var run = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            IEngine engine = new RunnerEngine(run);
+            var view = engine.View;
+
+            var liquid = Assert.Single(view.Liquids());
+            var place = view.DrawnPoseOf(box.Id)!.Value;
+            var shapes = view.CollisionShapes();
+            var (particles, height) = (liquid.Positions.ToArray(), shapes.Single(s => s.BodyId == box.Id).Position.Z);
+            Assert.Equal((glass.Id, "ethanol", 1), (liquid.ObjectId, liquid.Kind, view.LiquidCount));
+            Assert.Equal(liquid.Positions.Length, liquid.Velocities.Length);
+            Assert.Equal(shapes.Select(s => s.BodyId), view.CollisionPoses().Select(p => p.BodyId));
+
+            Assert.True(engine.BeginPull(box.Id, place.Position));
+            engine.MovePull(place.Position + new Vec3(0.2, 0, 0));
+            run.Step(0.2);
+            Assert.True(engine.Pull!.Force.Length > 0);
+            var given = engine.EndPull();
+            Assert.Equal(box.Id, given!.Target);
+            Assert.Null(engine.Pull);
+
+            Assert.Equal(particles, liquid.Positions);   // what was taken is not the engine's own
+            Assert.Equal(height, shapes.Single(s => s.BodyId == box.Id).Position.Z);
+            Assert.True(view.DrawnPoseOf(box.Id)!.Value.Position.X > place.Position.X + 0.05);
+            Assert.True(view.BodyOf(box.Id)!.Moves);
+            Assert.InRange(view.Time, 0.19, 0.21);
+            Assert.False(view.IsParted(box.Id));
+            Assert.Null(view.SheetOf(box.Id));
+            Assert.Null(view.JetOf(box.Id));
+            Assert.Null(view.CellOf(box.Id));
+        }
 
         /// <summary>
         /// A rope, a machine or a body handed out of the engine would tie the app to its process: every type that crosses is a
-        /// number, a list, a tuple or a record of these.
+        /// number, a list, an array of numbers, a tuple, or a record or read-only structure of these.
         /// </summary>
         [Fact]
         public void OnlyValuesCross()
@@ -129,6 +172,12 @@ namespace RobotTwin.CoreSim.Tests
                 if (type.IsByRef || type.IsPointer) wrong.Add($"{where}: {type}");
                 type = Nullable.GetUnderlyingType(type) ?? type;
                 if (type.IsPrimitive || type.IsEnum || type == typeof(void) || Plain.Contains(type) || !seen.Add(type)) return;
+                if (type.IsArray)
+                {
+                    if (!type.GetElementType()!.IsPrimitive) wrong.Add($"{where}: {type}");
+                    return;
+                }
+
                 if (type.IsGenericType)
                 {
                     var open = type.GetGenericTypeDefinition();
@@ -138,16 +187,14 @@ namespace RobotTwin.CoreSim.Tests
                     return;
                 }
 
-                bool record = type.GetMethod("<Clone>$") != null;
+                bool record = type.GetMethod("<Clone>$") != null || type.IsValueType && type.IsDefined(typeof(System.Runtime.CompilerServices.IsReadOnlyAttribute), false);
                 if (!record) wrong.Add($"{where}: {type.Name}");
                 foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)) Look(p.PropertyType, type.Name + "." + p.Name);
             }
 
-            foreach (var face in new[] { typeof(IWorldState), typeof(IEngine) })
-                foreach (var m in face.GetMethods().Where(m => m.ReturnType != typeof(IEngineArms) && m.ReturnType != typeof(IEnginePlcs)))
-                    Cross(m);
-            foreach (var face in new[] { typeof(IEngineArms), typeof(IEnginePlcs) })
-                foreach (var m in face.GetMethods())
+            var faces = new[] { typeof(IWorldState), typeof(IEngine), typeof(IEngineArms), typeof(IEnginePlcs), typeof(IEngineView) };
+            foreach (var face in faces)
+                foreach (var m in face.GetMethods().Where(m => !faces.Contains(m.ReturnType)))
                     Cross(m);
 
             void Cross(MethodInfo m)

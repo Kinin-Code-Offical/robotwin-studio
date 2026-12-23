@@ -53,9 +53,9 @@ namespace RobotWin.Studio.World
         {
             _ropeWays.Clear();
             _ropeWaysTaken = false;
-            if (World?.Ropes is not { Count: > 0 } ropes || Session?.Physics is not { } physics) return;
+            if (World?.Ropes is not { Count: > 0 } ropes || Session?.Engine is not { } run) return;
             foreach (var r in ropes)
-                if (physics.RopeWay(r.Id) is { Count: > 1 } way)
+                if (run.View.RopeWay(r.Id) is { Count: > 1 } way)
                     _ropeWays[r.Id] = way.Select(v => new Point3D(v.X, v.Y, v.Z)).ToArray();
             _ropeWaysTaken = true;
         }

@@ -58,13 +58,13 @@ namespace RobotWin.Studio.World
             PlacePull();   // [elle-cekme] World/WorldScene.Pull.cs
             _loadMarks.Marks.Clear();
             _loadMarks.Box = LoadHeldOver != null ? ScreenBox(LoadHeldOver) : null;
-            var physics = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Physics : null;
+            var run = Live;
             if (World?.Loads is { Count: > 0 } loads && Playback == null)
             {
                 foreach (var l in loads)
                 {
                     bool picked = l.Id == PickedLoad;
-                    var now = physics?.TimedLoadNow(l.Id);
+                    var now = run?.TimedLoadNow(l.Id);
                     if (l.Off || (now == null && !picked) || !_items.TryGetValue(l.Target, out var it)) continue;
                     var b = it.Model.Bounds;
                     var local = l.Point is { } at ? new Point3D(at.X, at.Y, at.Z) : b.IsEmpty ? new Point3D() : new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
@@ -74,7 +74,7 @@ namespace RobotWin.Studio.World
                     if (l.HasFunctions)
                     {
                         // [yuk-formul] the way and the size its functions give now; while it waits, where they are largest
-                        var v = now != null ? physics!.TimedLoadValue(l.Id) ?? Vec3.Zero : l.LargestVector();
+                        var v = now != null ? run!.TimedLoadValue(l.Id) ?? Vec3.Zero : l.LargestVector();
                         way = new Vector3D(v.X, v.Y, v.Z);
                         if (l.Local && now == null) way = it.Current.Transform(way);
                         value = level > 1e-9 && now != null ? way.Length / level : way.Length;
