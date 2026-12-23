@@ -74,6 +74,17 @@ namespace RobotWin.Studio.Shell
         internal Thickness HomeMargin;
         internal int Order;
         internal double Weight = 1;
+
+        /// <summary>[b53-bos-panel] The user gave it its height (Shell/DockManager.Fit.cs); else it is as tall as its content at most.</summary>
+        internal bool Sized;
+
+        /// <summary>It stood at its content's height when a line was taken.</summary>
+        internal bool Capped;
+
+        /// <summary>Its content is one of several tabs': the tallest shown so far counts, so its tabs stay under the pointer.</summary>
+        public bool Steady { get; init; }
+
+        internal double Tallest;
         internal Rect FloatRect = Rect.Empty;
         internal DockWindow? Window;
         internal DockPanel? Frame;
@@ -132,6 +143,8 @@ namespace RobotWin.Studio.Shell
             _leftCol = leftCol;
             _rightCol = rightCol;
             _tabStrip = tabStrip;
+            FollowContent(_leftStack);   // [b53-bos-panel]
+            FollowContent(_rightStack);
             _tabHost = tabHost;
             _bottomArea = bottomArea;
             _bottomRow = bottomRow;
@@ -419,6 +432,7 @@ namespace RobotWin.Studio.Shell
                 var others = _items.Where(i => i != it && i.Place == place).ToList();
                 it.Order = others.Select(i => i.Order).DefaultIfEmpty(-1).Max() + 1;
                 it.Weight = others.Count > 0 ? others.Average(i => i.Weight) : 1;
+                it.Sized = false;
             }
 
             it.Place = place;
@@ -509,6 +523,8 @@ namespace RobotWin.Studio.Shell
                 it.LastDocked = DockItem.IsDocked(it.Home) ? it.Home : DockPlace.Right;
                 it.Order = i;
                 it.Weight = 1;
+                it.Sized = false;
+                it.Tallest = 0;
                 it.FloatRect = Rect.Empty;
             }
 
@@ -630,9 +646,33 @@ namespace RobotWin.Studio.Shell
                         Margin = new Thickness(0, -3, 0, -3), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
                         Background = Brushes.Transparent, ResizeDirection = GridResizeDirection.Rows, ResizeBehavior = GridResizeBehavior.PreviousAndNext
                     };
-                    split.DragCompleted += (_, _) =>
+                    // [b53-bos-panel] the rows are let go of before the drag begins, and keep what they were given
+                    var above = list[k - 1];
+                    split.PreviewMouseLeftButtonDown += (_, e) =>
                     {
-                        CaptureWeights();
+                        HoldRows(side);
+                        if (e.ClickCount != 2) return;
+                        LetGo(side, above, it);
+                        e.Handled = true;
+                    };
+                    split.DragCompleted += (_, e) =>
+                    {
+                        if (e.VerticalChange != 0) KeepDragged(side, above, it);
+                        else Share(side);
+                        ScheduleSave();
+                    };
+                    split.PreviewKeyDown += (_, e) =>
+                    {
+                        if (e.Key is Key.Up or Key.Down) HoldRows(side);
+                    };
+                    split.LostKeyboardFocus += (_, _) =>
+                    {
+                        if (_held && !split.IsDragging) KeepDragged(side, above, it);
+                    };
+                    split.KeyUp += (_, e) =>
+                    {
+                        if (e.Key is not (Key.Up or Key.Down)) return;
+                        KeepDragged(side, above, it);
                         ScheduleSave();
                     };
                     Grid.SetRow(split, r);
@@ -640,7 +680,7 @@ namespace RobotWin.Studio.Shell
                     stack.Children.Add(split);
                 }
 
-                var row = new RowDefinition { Height = new GridLength(Math.Max(0.05, it.Weight), GridUnitType.Star), MinHeight = 90 };
+                var row = new RowDefinition { Height = new GridLength(Math.Max(0.05, it.Weight), GridUnitType.Star), MinHeight = LeastHeight };
                 stack.RowDefinitions.Add(row);
                 it.Row = row;
                 var frame = FrameOf(it);
@@ -654,6 +694,8 @@ namespace RobotWin.Studio.Shell
                 Grid.SetRow(frame, stack.RowDefinitions.Count - 1);
                 stack.Children.Add(frame);
             }
+
+            FitLater();   // [b53-bos-panel]
         }
 
         /// <summary>[dock-min] A minimized side's strip: a button per panel with its name read downwards; any of them opens the side again.</summary>
@@ -747,7 +789,9 @@ namespace RobotWin.Studio.Shell
         {
             foreach (var side in new[] { DockPlace.Left, DockPlace.Right })
             {
-                var list = _items.Where(i => i.Place == side && i.Row != null && i.Row.ActualHeight > 1).ToList();
+                // [b53-bos-panel] only heights the user gave are remembered; the others follow their contents
+                if (!_items.Any(i => i.Place == side && i.Sized)) continue;
+                var list = _items.Where(i => i.Place == side && i.Row is { ActualHeight: > 1 } r && !i.Capped && r.ActualHeight < r.MaxHeight - 0.5).ToList();
                 double total = list.Sum(i => i.Row!.ActualHeight);
                 if (list.Count < 2 || total <= 0) continue;
                 foreach (var it in list) it.Weight = it.Row!.ActualHeight / total * list.Count;
@@ -1275,7 +1319,7 @@ namespace RobotWin.Studio.Shell
             {
                 s.Items[it.Key] = new DockItemState
                 {
-                    Place = it.Place.ToString(), LastDocked = it.LastDocked.ToString(), Order = it.Order, Weight = it.Weight,
+                    Place = it.Place.ToString(), LastDocked = it.LastDocked.ToString(), Order = it.Order, Weight = it.Weight, Sized = it.Sized,
                     X = it.FloatRect.IsEmpty ? 0 : it.FloatRect.X, Y = it.FloatRect.IsEmpty ? 0 : it.FloatRect.Y,
                     W = it.FloatRect.IsEmpty ? 0 : it.FloatRect.Width, H = it.FloatRect.IsEmpty ? 0 : it.FloatRect.Height
                 };
@@ -1342,6 +1386,7 @@ namespace RobotWin.Studio.Shell
                 if (Enum.TryParse(st.LastDocked, out DockPlace l) && DockItem.IsDocked(l) && (l != DockPlace.Bottom || it.CanBottom)) it.LastDocked = l;
                 it.Order = st.Order;
                 it.Weight = st.Weight > 0 ? st.Weight : 1;
+                it.Sized = st.Sized ?? Math.Abs(it.Weight - 1) > 0.05;   // a layout saved before: a height other than its share was dragged
                 if (st.W > 100 && st.H > 80) it.FloatRect = new Rect(st.X, st.Y, st.W, st.H);
             }
 
@@ -1396,6 +1441,9 @@ namespace RobotWin.Studio.Shell
         public int Order { get; set; }
 
         public double Weight { get; set; } = 1;
+
+        /// <summary>[b53-bos-panel] The user gave it its height; null in a layout saved before that was kept.</summary>
+        public bool? Sized { get; set; }
 
         public double X { get; set; }
 

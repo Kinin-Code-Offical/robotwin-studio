@@ -33,7 +33,7 @@ Yöntem:
 Kalan en önemli üç iş:
 
 1. Çok temaslı yük çeken araç (B44). Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B46, B47, B57, B58, B61) düzeltildi.
-2. Boş paneller ile küçük düzenleyicilerdeki sağ tık menüsü ve kopyalama (B53, B50).
+2. Küçük düzenleyicilerdeki sağ tık menüsü ve kopyalama (B50).
 3. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
 
 ## 1. 0.8.0 bulgularının durumu
@@ -101,7 +101,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B50 | Küçük düzenleyicilerde sağ tık menüsü ve kopyala yapıştır yok | P2 | Kodda |
 | B51 | Ad değişince ve silince kopan öteki bağlar | P3 | Doğrulandı + Kodda |
 | B52 | Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor | P2 | Doğrulandı; **düzeltildi** |
-| B53 | Boş panel dolu panel kadar yer kaplıyor | P2 | Görüntüde + Kodda |
+| B53 | Boş panel dolu panel kadar yer kaplıyor | P2 | Görüntüde + Kodda; **düzeltildi** |
 | B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda |
 | B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
 | B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
@@ -822,6 +822,8 @@ Yan yana yığılan paneller yüksekliği içeriğe bakmadan eşit bölüşüyor
 2. Sahne ağacı kendi paneli olsun (**Sahne**), ekleme listesi ayrı panel (**Ekle**).
 3. Ortam grubu ilk açılışta kapalı dursun; ağaç nesnelerle başlasın.
 
+**Düzeltildi (23 Aralık):** `Shell/DockManager.Fit.cs`. Boş Geçmiş 1080p'de 70 piksel; Servo kol örneğinde altı nesne ve bağlantılar kaydırmadan görünüyor. Sürüklenen yükseklik kalıyor, çizgiye çift tık geri veriyor. Kendi sekmeleri olan Ekle paneli o ana kadar gösterdiği en uzun sekmeye göre yer tutuyor; sekmeleri imlecin altından kaymıyor. Ortam grubu dünyada nesne yokken açık. Denetim: `--selftest` `panel-heights`.
+
 **Bitti ölçütü:** 1080p ekranda Parça sayfasında boş Geçmiş en çok 80 piksel; Servo kol örneğinde altı nesnenin hepsi kaydırmadan görünüyor.
 
 ### B54. Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor (P2, Görüntüde + Kodda)
@@ -1094,7 +1096,7 @@ Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) ekle
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60) ve hata iletileri (B64). Kalan:
 
 1. B44: çok temaslı yük çeken araç.
-2. Arayüz: B53, B54, B50.
+2. Arayüz: B54, B50.
 3. B48 ve B49.
 4. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
 5. B51, B55, B56 ve B18'den kalan görüntüler.

@@ -69,7 +69,7 @@ namespace RobotWin.Studio
                 },
                 new GuideStep
                 {
-                    Title = "İki parça koyun", Text = "Paletten bir kutu ve bir silindir sürükleyin.",
+                    Title = "İki parça koyun", Text = "Ekle panelinden bir kutu ve bir silindir sürükleyin.",
                     DoText = "Koy", Done = () => W.ActiveWorld is { IsAssembly: true } w && w.Objects.Count >= 2,
                     Do = () =>
                     {
@@ -120,7 +120,7 @@ namespace RobotWin.Studio
             {
                 GuideTemplate("cloth", "Kumaş şablonunu açın", "Masaya serilen bir örtü ve rüzgârda dalgalanan bir bayrak."),
                 RunStep("▶ Dünyayı çalıştır'a basın: örtü masaya düşer, bayrak dalgalanır."),
-                GuideManual("Rüzgârı değiştirin", "Paletin Ortam sekmesinde rüzgârın hızını değiştirip yeniden çalıştırın: bayrağın dalgalanması değişir."),
+                GuideManual("Rüzgârı değiştirin", "Ekle panelinin Ortam sekmesinde rüzgârın hızını değiştirip yeniden çalıştırın: bayrağın dalgalanması değişir."),
                 TutorialTask("Örtüyü daha ağır bir kumaşla değiştirin ve masanın kenarından sarkışını karşılaştırın.")
             },
             "hava" => new List<GuideStep>

@@ -37,7 +37,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("pose NaN", true)]
         [InlineData("pose huge", true)]
         [InlineData("yaw NaN", true)]
-        [InlineData("material unknown", false)]
+        [InlineData("material unknown", true)]
         [InlineData("temperature NaN", false)]
         [InlineData("temperature huge", false)]
         [InlineData("cylinder zero", false)]

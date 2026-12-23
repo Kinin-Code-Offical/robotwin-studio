@@ -7,7 +7,7 @@ using RobotWin.Studio.Shell;
 namespace RobotWin.Studio.Pages
 {
     /// <summary>
-    /// [dock] The world page's movable panels: the palette, the inspector and every bottom tab (events, serial
+    /// [dock] The world page's movable panels: the scene tree, what can be added, the inspector and every bottom tab (events, serial
     /// monitor, cables, RF, sensors) can sit on the left or right (stacked, resizable), be a bottom tab, open in
     /// its own window (drag its header or tab off) or be hidden. The layout is remembered between sessions.
     /// </summary>
@@ -21,7 +21,8 @@ namespace RobotWin.Studio.Pages
         private void InitLayout()
         {
             _dock = new DockManager("world", this, PageRoot, MainArea, 0, 4, DockTabs, DockHost, BottomArea, DockRow, DockLineRow, DockSplitter, DockLine);
-            _dock.Add(new DockItem("palette", "Palet", PalettePane, DockPlace.Left) { FramedMargin = new Thickness(10, 8, 4, 0) });
+            _dock.Add(new DockItem("scene", "Sahne", ScenePane, DockPlace.Left) { FramedMargin = new Thickness(10, 8, 4, 0) });
+            _dock.Add(new DockItem("palette", "Ekle", PalettePane, DockPlace.Left) { FramedMargin = new Thickness(10, 8, 4, 0), Steady = true });
             _dock.Add(new DockItem("inspector", "Özellikler", InspectorPane, DockPlace.Right));   // [robot-test] the same name on every page
             var framed = new Thickness(10, 6, 10, 8);
             _dock.Add(new DockItem("log", "Olaylar", LogList, DockPlace.Bottom) { CanBottom = true, Group = "Koşu", Chip = DockLog, FramedMargin = framed });

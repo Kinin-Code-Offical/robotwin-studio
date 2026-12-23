@@ -331,7 +331,7 @@ namespace RobotWin.Studio.Pages
                     SetTool(WorldTool.Select);
                     break;
                 case Key.F when mods == ModifierKeys.Control:   // [ortak-tus]
-                    _dock?.Reveal("palette");
+                    _dock?.Reveal("scene");
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         TreeSearch.Focus();

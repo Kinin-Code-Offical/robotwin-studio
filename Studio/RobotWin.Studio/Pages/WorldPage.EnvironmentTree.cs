@@ -43,7 +43,8 @@ namespace RobotWin.Studio.Pages
                 : Lang.T("sabit")));
             var views = world.CameraViews ?? new List<WorldCameraView>();
             for (int i = 0; i < views.Count; i++) rows.Add(("camera:" + i.ToString(Inv), Kind.Camera, Lang.Name(views[i].Name), Lang.T("kamera")));
-            if (!Section("§env", "Ortam", rows.Count)) return;
+            // [b53-bos-panel] folded until it is asked for, so the tree begins with the objects; with none it is all there is
+            if (!Section(world.Objects.Count > 0 ? "§env" : "§env-only", "Ortam", rows.Count)) return;
             foreach (var (key, kind, title, note) in rows)
             {
                 string k = key;
@@ -58,6 +59,7 @@ namespace RobotWin.Studio.Pages
             _treeLink = null;
             ForgetRopePick();   // [ip-cizim]
             _envPick = key;
+            _collapsed.Remove("§env");
             if (CameraOf(key) is { } view) GoToCameraView(view);
             ShowEnvironmentArrow();
             BuildTree();

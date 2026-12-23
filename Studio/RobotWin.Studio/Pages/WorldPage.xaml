@@ -146,26 +146,17 @@
                     <ColumnDefinition Width="300" MinWidth="220"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Palette: [montaj-ortami] the document's own content (its scene tree) on top, the ready palettes below; the
-                     line between them moves -->
-                <Grid x:Name="PalettePane" Grid.Column="0" Margin="12,12,6,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" MinHeight="80"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*" MinHeight="80"/>
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0">
-                        <Grid DockPanel.Dock="Top" Margin="0,0,6,8">
-                            <TextBox x:Name="TreeSearch" Tag="Sahnede ara" Padding="28,4,8,4" TextChanged="OnTreeSearch"/>
-                            <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
-                        </Grid>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel x:Name="TreePanel" s:ArrowGroup.On="True" Margin="0,0,6,8"/>
-                        </ScrollViewer>
-                    </DockPanel>
-                    <GridSplitter Grid.Row="1" Height="9" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
-                    <Border Grid.Row="1" Height="1" Margin="0,4" Background="{DynamicResource B.Border}" IsHitTestVisible="False"/>
-                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                <!-- [b53-bos-panel] the document's own content (its scene tree) and what can be added to it: a panel each -->
+                <DockPanel x:Name="ScenePane" Grid.Column="0" Margin="12,12,6,0">
+                    <Grid DockPanel.Dock="Top" Margin="0,0,6,8">
+                        <TextBox x:Name="TreeSearch" Tag="Sahnede ara" Padding="28,4,8,4" TextChanged="OnTreeSearch"/>
+                        <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
+                    </Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="TreePanel" s:ArrowGroup.On="True" Margin="0,0,6,8"/>
+                    </ScrollViewer>
+                </DockPanel>
+                <DockPanel x:Name="PalettePane" Grid.Column="0" Margin="12,8,6,0">
                     <!-- [dunya-duzenleme] the libraries, one row of icons (the terrain is a mode of the view's tools, not a tab) -->
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
                         <RadioButton x:Name="TabBoards" Style="{StaticResource Chip}" GroupName="pal" IsChecked="True" Margin="0,0,2,0" Click="OnPaletteTab" ToolTip="Kartlar">
@@ -192,8 +183,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="Palette" s:ArrowGroup.On="True" Margin="0,0,6,12"/>
                     </ScrollViewer>
-                    </DockPanel>
-                </Grid>
+                </DockPanel>
                 <Border Grid.Column="1" Background="{DynamicResource B.Border}"/>
 
                 <w:WorldScene x:Name="Scene" Grid.Column="2"/>

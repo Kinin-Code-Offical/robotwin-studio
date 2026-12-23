@@ -166,7 +166,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            W.Schematic.Board = Board;
+            MainBoard();   // [cok-kart] a module is the design with its own board: the one on the screen may be another of the project's
             var dlg = new ModuleDialog(W.Schematic, W.Library) { Owner = Owner };
             if (dlg.ShowDialog() != true) return;
             try

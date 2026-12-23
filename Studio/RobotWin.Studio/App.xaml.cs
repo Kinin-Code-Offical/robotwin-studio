@@ -1242,6 +1242,17 @@ namespace RobotWin.Studio
         }
 
         /// <summary>Headless end-to-end check of every example: compile, simulate, lay out a PCB, run DRC.</summary>
+        /// <summary>The dispatcher runs for so many milliseconds (timers, layout, a file watcher's news).</summary>
+        private static void Pump(int ms)
+        {
+            var frame = new DispatcherFrame();
+            var until = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+            until.Tick += (_, _) => frame.Continue = false;
+            until.Start();
+            Dispatcher.PushFrame(frame);
+            until.Stop();
+        }
+
         private static int SelfTest(string? outPath)
         {
             var log = new StringBuilder();
@@ -1344,21 +1355,20 @@ namespace RobotWin.Studio
                 if (!measure || !blocks) failures++;
             }
 
+            // [b53-bos-panel] panels on a side: one with little in it is as tall as that, a dragged height stays
+            {
+                string wrong = Shell.DockManager.ShareCheck(Pump);
+                log.AppendLine("panel-heights   " + (wrong.Length == 0 ? "OK" : "FAIL " + wrong));
+                if (wrong.Length > 0) failures++;
+            }
+
             // [b61-kod-dosyasi] a code file on disk is not written while typing, nor over another program's change
             {
                 string root = Path.Combine(Path.GetTempPath(), "robotwin-selftest-code-" + Guid.NewGuid().ToString("N").Substring(0, 8));
                 string found;
                 try
                 {
-                    found = new Pages.CodePage().DiskCheck(Path.Combine(root, "cizim"), ms =>
-                    {
-                        var frame = new System.Windows.Threading.DispatcherFrame();
-                        var until = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-                        until.Tick += (_, _) => frame.Continue = false;
-                        until.Start();
-                        System.Windows.Threading.Dispatcher.PushFrame(frame);
-                        until.Stop();
-                    });
+                    found = new Pages.CodePage().DiskCheck(Path.Combine(root, "cizim"), Pump);
                 }
                 finally
                 {

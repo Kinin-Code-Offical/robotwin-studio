@@ -17,7 +17,7 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class WorldPage
     {
-        private readonly HashSet<string> _collapsed = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _collapsed = new HashSet<string>(StringComparer.Ordinal) { "§env" };
 
         /// <summary>[k16] What the scene tree last showed (0: something else, or a search's list).</summary>
         private int _sceneTreeShown;

@@ -46,7 +46,7 @@ namespace RobotWin.Studio.Shell
             new Builtin("Kod", "code", "Kartların kodu, derleme ve hata ayıklama"),
             new Builtin("PCB", "pcb", "Kart yerleşimi, yönlendirme ve DRC; araç şeridi açık", Strips: "tools=open,draw=closed"),
             new Builtin("Mekanik", "model", "Parça modelleme; araç şeridi açık", Strips: "tools=open"),
-            new Builtin("Dünya", "world", "Sahne, palet ve denetçi; araçlar, ızgara ve yakalama açık: dünyayı kurma", false, null, "tools=open,grid=open"),
+            new Builtin("Dünya", "world", "Sahne ağacı, Ekle ve Özellikler; araçlar, ızgara ve yakalama açık: dünyayı kurma", false, null, "tools=open,grid=open"),
             new Builtin("Dünya simülasyonu", "world", "Sahne ve altta kablolar ve ölçümler; araçlar katlı, ızgara kapalı: çalışan dünyayı izleme", true, "cables", "tools=folded,grid=closed"),
             // [d14-3] measuring a run and reporting it: the sensors' log below, the analysis window beside
             new Builtin("Analiz", "world", "Sahne, altta sensör kayıtları ve analiz penceresi: koşuyu ölçme, grafikler ve rapor", true, "sensors", "tools=folded,grid=closed", Opens: "analysis"),

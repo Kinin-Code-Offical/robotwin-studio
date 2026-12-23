@@ -412,7 +412,7 @@ namespace RobotWin.Studio.Pages
             close.Click += (_, _) => SetStudio(false);
             DockPanel.SetDock(close, Dock.Right);
             row.Children.Add(close);
-            var panels = _studioPanelsBox = new CheckBox { Content = "Paneller", Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = "Palet, denetçi ve alt paneli göster" };
+            var panels = _studioPanelsBox = new CheckBox { Content = "Paneller", Style = (Style)FindResource("Switch"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = "Sahne, Ekle, Özellikler ve alt paneli göster" };
             panels.Click += (_, _) =>
             {
                 _studioPanels = panels.IsChecked == true;

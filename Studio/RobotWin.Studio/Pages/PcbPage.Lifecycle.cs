@@ -33,16 +33,22 @@ namespace RobotWin.Studio.Pages
             get
             {
                 if (!RobotTwin.CoreSim.Design.MultiBoard.IsMain(W.Schematic, _boardName)) return ExtraBoard();   // [cok-kart] Pages/PcbPage.Boards.cs
-                if (W.Schematic.Board == null)
-                {
-                    var board = BoardDocument.Synchronize(W.Schematic, W.Library);
-                    SizeBoardToContent(board);
-                    AutoPlacer.Place(board);
-                    W.Schematic.Board = board;
-                }
-
-                return W.Schematic.Board;
+                return MainBoard();
             }
+        }
+
+        /// <summary>The design's own board, whichever of the project's boards is on the screen; made when it has none yet.</summary>
+        private BoardDocument MainBoard()
+        {
+            if (W.Schematic.Board == null)
+            {
+                var board = BoardDocument.Synchronize(W.Schematic, W.Library);
+                SizeBoardToContent(board);
+                AutoPlacer.Place(board);
+                W.Schematic.Board = board;
+            }
+
+            return W.Schematic.Board;
         }
 
         /// <summary>

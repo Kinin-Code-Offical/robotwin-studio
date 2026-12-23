@@ -78,17 +78,17 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 
 ### Panelleri yerleştirme
 
-Palet, denetçi ve alt sekmelerin her biri (Olaylar, Seri monitör, Kablolar ve ölçümler, RF, Sensörler) taşınabilir bir paneldir:
+**Sahne** (dünyadaki nesnelerin ağacı), **Ekle** (eklenebilecek parçalar), **Özellikler** ve alt sekmelerin her biri (Olaylar, Seri monitör, Kablolar ve ölçümler, RF, Sensörler) taşınabilir bir paneldir:
 
 - **Ayrı pencereye almak:** Panelin başlığını ya da alttaki sekmesini tutup sürükleyin. Panel kendi penceresine kopar ve fareyle birlikte gelir; başlıktaki pencere düğmesi de aynı işi yapar. Pencereyi ikinci ekrana taşıyabilirsiniz. Ayrı penceredeki panel de simülasyon sırasında canlı güncellenir.
 - **Kenara yerleştirmek:** Ayrı pencereyi başlığından sürükleyip ana pencerenin üzerine getirince **Sol**, **Sağ** ve **Alt** kılavuzları çıkar. Fare bir kenara yaklaşınca panelin oturacağı alan vurgulanır, bırakınca panel oraya yerleşir. Ortada bırakılan pencere ayrı kalır. Pencerenin üstündeki **Sola / Sağa / Alta** düğmeleri sürüklemeden yerleştirir. Pencereyi kapatmak paneli son durduğu yere geri koyar.
-- **Aynı kenarda birden çok panel:** Aynı kenara konan paneller üst üste dizilir. Aralarındaki çizgiyi sürükleyerek yüksekliklerini, kenar çizgisini sürükleyerek sütun genişliğini ayarlayın. Örneğin Seri monitörü denetçinin altına, Olaylar'ı paletin altına alıp alt bölmeyi kapatarak sahneyi büyütebilirsiniz.
-- **Panel menüsü:** Başlıktaki **⋯** düğmesi ya da başlığa veya sekmeye sağ tık: **Solda**, **Sağda**, **Alt bölmede (sekme)**, **Ayrı pencerede**, **Yukarı / Aşağı taşı**, **Gizli**. Palet ve denetçi alt bölmeye konamaz.
+- **Aynı kenarda birden çok panel:** Aynı kenara konan paneller üst üste dizilir. İçeriği kısa olan panel yalnız içeriği kadar yer tutar, kalanı ötekiler alır. Aralarındaki çizgiyi sürükleyince yükseklikler sizin verdiğiniz gibi kalır; çizgiye çift tıklayınca yeniden içeriğe göre ayarlanır. Kenar çizgisini sürükleyerek sütun genişliğini ayarlayın. Örneğin Seri monitörü Özellikler'in altına, Olaylar'ı Ekle'nin altına alıp alt bölmeyi kapatarak sahneyi büyütebilirsiniz.
+- **Panel menüsü:** Başlıktaki **⋯** düğmesi ya da başlığa veya sekmeye sağ tık: **Solda**, **Sağda**, **Alt bölmede (sekme)**, **Ayrı pencerede**, **Yukarı / Aşağı taşı**, **Gizli**. Sahne, Ekle ve Özellikler alt bölmeye konamaz.
 - **Görünüm** (araç çubuğunun sağ ucundaki düğme) ya da **Görünüm → Dünya panelleri:** her panelin nerede olduğunu gösterir ve değiştirir. Gizlenen paneller buradan geri açılır. Ayrıca **Alt bölmeyi göster**, **Sol ve sağ panelleri yer değiştir**, **Ayrı pencereleri geri yerleştir** ve **Düzeni sıfırla** buradadır.
 
 Düzen, ayrı pencerelerin konumu ve boyutu dahil saklanır; programı kapatıp açtığınızda aynen gelir. Sahne + Oyun görünümünde (G) **Paneller** kapalıyken kenar sütunları ve alt bölme gizlenir, ayrı penceredeki paneller açık kalır.
 
-![Denetçi ve Seri monitör solda, Palet ve Olaylar sağda; Kablolar ve ölçümler altta](../images/world-panels.png)
+![Özellikler ve Seri monitör solda, Sahne, Ekle ve Olaylar sağda; Kablolar ve ölçümler altta](../images/world-panels.png)
 
 ![Ayrı pencere sürüklenirken çıkan yerleştirme kılavuzları; sol kenar seçili, panelin oturacağı alan vurgulu](../images/world-panel-guides.png)
 
@@ -369,7 +369,7 @@ Kök bağlantı ROS'taki `world` ise ona sabit bağlanan parça tabana vidalanı
 
 ### ROS 2 bağlantısı (rosbridge)
 
-Dünya, ROS 2 tarafında çalışan `rosbridge_server`'a bağlanabilir (ROS 2'de: `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`, WSL ya da başka bir bilgisayar olabilir). Paletin **Ortam** sekmesinde **ROS 2 (rosbridge)** bölümüne adresi yazın (öntanımlı `ws://localhost:9090`) ve **ROS 2'ye bağlan**'a basın. Dünya çalışırken:
+Dünya, ROS 2 tarafında çalışan `rosbridge_server`'a bağlanabilir (ROS 2'de: `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`, WSL ya da başka bir bilgisayar olabilir). Ekle panelinin **Ortam** sekmesinde **ROS 2 (rosbridge)** bölümüne adresi yazın (öntanımlı `ws://localhost:9090`) ve **ROS 2'ye bağlan**'a basın. Dünya çalışırken:
 
 | Konu | Yön | Tür | İçerik |
 | --- | --- | --- | --- |

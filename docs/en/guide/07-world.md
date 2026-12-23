@@ -78,17 +78,17 @@ The inspector is made of component cards: **Position and orientation**, **Physic
 
 ### Arranging the panels
 
-The palette, the inspector and each bottom tab (events, serial monitor, cables and measurements, RF, sensors) are movable panels:
+**Scene** (the tree of what is in the world), **Add** (the parts that can be added), **Properties** and each bottom tab (events, serial monitor, cables and measurements, RF, sensors) are movable panels:
 
 - **Into its own window:** drag a panel's header or its bottom tab. The panel tears off into its own window and follows the mouse; the window button in the header does the same. Move the window to a second screen if you like. A panel in its own window keeps updating live while the world runs.
 - **Docking:** drag the window by its title over the main window and the **Left**, **Right** and **Bottom** guides appear. Near an edge, the area the panel will take is highlighted; release to dock it there. A window released in the middle stays a window. The **To the left / To the right / To the bottom** buttons at the top of the window dock it without dragging. Closing the window puts the panel back where it last was.
-- **Several panels on one side:** panels docked on the same side stack. Drag the line between them to share the height, and the edge line to set the column width. For example, put the serial monitor under the inspector and the events under the palette, then hide the bottom panel to give the scene more room.
-- **Panel menu:** the **⋯** button in the header, or a right click on the header or tab: **On the left**, **On the right**, **In the bottom pane (tab)**, **In a separate window**, **Move up** / **Move down**, **Hidden**. The palette and the inspector cannot go in the bottom panel.
+- **Several panels on one side:** panels docked on the same side stack. A panel with little in it takes only the room its content needs and the others get the rest. Drag the line between them and the heights stay as you left them; a double click on the line lets them follow their contents again. Drag the edge line to set the column width. For example, put the serial monitor under Properties and the events under Add, then hide the bottom panel to give the scene more room.
+- **Panel menu:** the **⋯** button in the header, or a right click on the header or tab: **On the left**, **On the right**, **In the bottom pane (tab)**, **In a separate window**, **Move up** / **Move down**, **Hidden**. Scene, Add and Properties cannot go in the bottom panel.
 - **View** (the button at the right end of the toolbar) or **View → World panels**: shows and changes where each panel is. Hidden panels come back from here. It also has **Show bottom pane**, **Swap the left and right panels**, **Dock separate windows back** and **Reset layout**.
 
 The layout is kept, including the position and size of each panel window, and comes back the next time you start the program. In the Scene + Game view (G) with **Panels** off, the side columns and the bottom panel are hidden; panels in their own windows stay open.
 
-![The inspector and serial monitor on the left, the palette and events on the right; cables and measurements at the bottom](../../images/en/world-panels.png)
+![Properties and the serial monitor on the left, Scene, Add and events on the right; cables and measurements at the bottom](../../images/en/world-panels.png)
 
 ![The docking guides shown while a panel window is dragged; the left edge is picked and the area the panel will take is highlighted](../../images/en/world-panel-guides.png)
 
@@ -369,7 +369,7 @@ When the root link is ROS's `world`, the part fixed to it is bolted down as the 
 
 ### ROS 2 connection (rosbridge)
 
-A world can connect to `rosbridge_server` running on the ROS 2 side (in ROS 2: `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`, in WSL or on another computer). In the palette's **Environment** tab, type the address in **ROS 2 (rosbridge)** (by default `ws://localhost:9090`) and press **Connect to ROS 2**. While the world runs:
+A world can connect to `rosbridge_server` running on the ROS 2 side (in ROS 2: `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`, in WSL or on another computer). In the Add panel's **Environment** tab, type the address in **ROS 2 (rosbridge)** (by default `ws://localhost:9090`) and press **Connect to ROS 2**. While the world runs:
 
 | Topic | Direction | Type | Content |
 | --- | --- | --- | --- |

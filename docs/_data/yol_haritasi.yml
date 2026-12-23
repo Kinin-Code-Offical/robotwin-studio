@@ -7501,7 +7501,9 @@ asamalar:
     ayrinti: 'Boş Geçmiş paneli Parça sayfasının sağ kenarının üçte birini kaplıyor; Dünya''da sahne ağacı yarım panelde hiçbir nesneyi göstermiyor. Boş panel kısalır, sahne ağacı Palet''ten ayrılıp Sahne paneli olur, ekleme listesi Ekle.'
     alan: Arayüz
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: '--selftest panel-heights: üç panelden neredeyse boş olanı içeriği kadar, sürüklenen yükseklik içerik değişince kalıyor, çift tık geri veriyor. 1920×1080 görüntüde boş Geçmiş 70 piksel; Servo kol örneğinin altı nesnesi, dört bağlantısı ve kabloları kaydırmadan görünüyor'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b54-devre-kapaklari
     baslik: 'Devre şablonlarının kapağı şemasının çizimi olsun'
