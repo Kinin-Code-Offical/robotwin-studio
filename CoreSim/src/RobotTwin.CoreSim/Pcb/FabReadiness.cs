@@ -41,9 +41,16 @@ namespace RobotTwin.CoreSim.Pcb
                       + (stats.Width > 500 || stats.Height > 500 ? " · çoğu üreticinin 500 mm sınırını aşıyor" : string.Empty)
                     : "Kart kenarı kapalı değil: üretici kartın biçimini bilemez"));
 
+            // [yigin] whether the layers fit into the board's thickness
+            double thinnest = board.Stackup.MinimumThickness(board.Rules.CopperThicknessUm);
+            items.Add(new ReadinessItem("Katman dizilimi", board.Stackup.Thickness < thinnest - 1e-9 ? ReadinessState.Fail : ReadinessState.Pass,
+                board.Stackup.Thickness < thinnest - 1e-9
+                    ? string.Format(Inv, "{0} katman {1:0.##} mm kalınlığa sığmıyor: yığın en az {2:0.00} mm", board.LayerCount, board.Stackup.Thickness, thinnest)
+                    : string.Format(Inv, "{0} katman {1:0.##} mm kalınlığa sığıyor (yığın en az {2:0.00} mm)", board.LayerCount, board.Stackup.Thickness, thinnest)));
+
             // the design rules (what is not a connection: that has its own line)
             var drc = DesignRuleChecker.Check(board);
-            var rules = drc.Where(v => DrcRuleCatalog.CategoryOf(v.Rule) != DrcRuleCatalog.Unconnected && v.Rule is not ("Dolgu güncel değil" or "Dolgu yapılmamış")).ToList();
+            var rules = drc.Where(v => DrcRuleCatalog.CategoryOf(v.Rule) != DrcRuleCatalog.Unconnected && v.Rule is not ("Dolgu güncel değil" or "Dolgu yapılmamış" or "Katman dizilimi")).ToList();
             int errors = rules.Count(v => v.Severity == DrcSeverity.Error), warnings = rules.Count - errors;
             items.Add(new ReadinessItem("Tasarım kuralları (DRC)",
                 errors > 0 ? ReadinessState.Fail : warnings > 0 ? ReadinessState.Warning : ReadinessState.Pass,
@@ -93,7 +100,7 @@ namespace RobotTwin.CoreSim.Pcb
 
             // the BOM and the pick-and-place
             var noValue = board.Components.Where(c => string.IsNullOrWhiteSpace(c.Value)).Select(c => c.RefDes).ToList();
-            var noFootprint = board.Components.Where(c => string.IsNullOrWhiteSpace(c.FootprintId)).Select(c => c.RefDes).ToList();
+            var noFootprint = board.Components.Where(c => FootprintLibrary.Get(c.FootprintId) == null).Select(c => c.RefDes).ToList();   // [ayak-izi] none chosen, or one not known here
             int bomLines = Math.Max(0, GerberExporter.Bom(board).Split('\n').Count(l => l.Trim().Length > 0) - 1);
             items.Add(new ReadinessItem("Malzeme listesi (BOM)",
                 noFootprint.Count > 0 ? ReadinessState.Fail : noValue.Count > 0 ? ReadinessState.Warning : ReadinessState.Pass,

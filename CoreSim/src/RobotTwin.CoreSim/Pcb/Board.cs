@@ -1002,7 +1002,8 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>
         /// Creates or refreshes the board from a schematic: adds new parts, removes
         /// deleted ones, keeps the placement of the ones that stay, and refreshes all
-        /// pad nets. Parts without a footprint (ground symbols, meters) are skipped.
+        /// pad nets. Parts without a footprint (ground symbols, meters) are skipped; one whose footprint is named but not known
+        /// here keeps its place, its nets and its tracks, and the design rule check says so [ayak-izi].
         /// </summary>
         public static BoardDocument Synchronize(Schematic schematic, PartLibrary library, BoardDocument? existing = null)
         {
@@ -1031,7 +1032,7 @@ namespace RobotTwin.CoreSim.Pcb
                 var parameters = schematic.ResolveParameters(library, part);
                 string fpId = def.ResolveFootprint(parameters);
                 var fp = FootprintLibrary.Get(fpId);
-                if (fp == null) continue;
+                if (fp == null && string.IsNullOrWhiteSpace(fpId)) continue;
 
                 byUid.TryGetValue(part.Uid, out var comp);
                 // A component whose identity no part has any more (the part came back from an undo that predates its
@@ -1066,11 +1067,11 @@ namespace RobotTwin.CoreSim.Pcb
                     var net = netlist.NetOf(part.RefDes, pin.Name);
                     if (net == null) continue;
                     string pad = def.ResolvePad(pin, parameters);
-                    if (fp.FindPad(pad) != null) comp.PadNets[pad] = net.Name;
+                    if (fp == null || fp.FindPad(pad) != null) comp.PadNets[pad] = net.Name;
                 }
 
                 // Tactile buttons have two pads per side that are joined inside.
-                if (fp.Id.StartsWith("TACT", StringComparison.OrdinalIgnoreCase))
+                if (fp != null && fp.Id.StartsWith("TACT", StringComparison.OrdinalIgnoreCase))
                 {
                     if (comp.PadNets.TryGetValue("1", out var n1)) comp.PadNets["2"] = n1;
                     if (comp.PadNets.TryGetValue("3", out var n3)) comp.PadNets["4"] = n3;
@@ -1243,6 +1244,16 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>IPC-2221 current capacity of a track on a given layer (inner layers: inner copper, internal factor).</summary>
         public double CurrentCapacity(double widthMm, CopperLayer layer) =>
             PcbLayers.IsOuter(layer) ? CurrentCapacity(widthMm) : CurrentCapacity(widthMm, false, Stackup.InnerCopperUm);
+
+        /// <summary>[via-akim] The copper on a hole's wall (µm): the least average IPC-6012 asks of class 1 and 2 boards.</summary>
+        public const double HolePlatingUm = 20;
+
+        /// <summary>
+        /// [via-akim] What a via carries by IPC-2221: its wall unrolled is a track as wide as the hole is round and as thick as the
+        /// plating. One that reaches an outer layer sheds its heat there; a buried one counts as an inner track.
+        /// </summary>
+        public double CurrentCapacity(Via via) =>
+            CurrentCapacity(Math.PI * (via.Drill + HolePlatingUm / 1000), PcbLayers.IsOuter(via.StartLayer) || PcbLayers.IsOuter(via.EndLayer), HolePlatingUm);
 
         /// <summary>IPC-2221 external-layer current capacity for a track width.</summary>
         public double CurrentCapacity(double widthMm, bool external = true, double copperUm = 0)

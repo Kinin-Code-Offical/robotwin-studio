@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Automation
             "replay",   // [gercek-checkpoint] sim.checkpoint_restore
             "surface_length_mm",   // [kirilma-mekanigi-2] part.crack
             "bottom", "elements", "height_mm", "panel", "top", "width_mm", "x_mm", "y_mm", "after_ply", "delamination", "mm", "push", "strength_mpa", "toughness_j_m2",   // [kompozit-2] part.laminate panel
+            "currents", "thickness",   // [uretim-api] pcb.drc, pcb.edit
             "model",   // [hf-baglanti] world.couplings
             "brake", "buttons", "pairing", "power", "release",   // [api-kumanda] gamepad.set
             "command", "key",   // [api-ir] ir.send

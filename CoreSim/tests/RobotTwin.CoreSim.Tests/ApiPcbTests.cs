@@ -83,6 +83,42 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void HolesPoursCurrentsAndTheFabsQuestions()
+        {
+            using var s = Led();
+            Ok(s, "pcb.layout", "{\"width\":60,\"height\":45}");
+            var made = Ok(s, "pcb.edit", "{\"ops\":[{\"op\":\"route\"},{\"op\":\"hole\",\"x\":4,\"y\":4,\"drill\":3.2,\"diameter\":6,\"net\":\"GND\"},{\"op\":\"pour\",\"net\":\"GND\"}]}");
+            Assert.Equal(1, (int)made["holes"]!);
+            Assert.Equal(1, (int)made["pours"]!);
+            Assert.Equal(1.6, (double)made["thickness"]!);
+            Assert.Contains("ring", Error(s, "pcb.edit", "{\"ops\":[{\"op\":\"hole\",\"x\":9,\"y\":9,\"net\":\"GND\"}]}"));   // bare: no copper to carry a net
+            Assert.Contains("drill", Error(s, "pcb.edit", "{\"ops\":[{\"op\":\"hole\",\"x\":9,\"y\":9,\"drill\":3,\"diameter\":2}]}"));
+
+            var ready = Ok(s, "pcb.readiness");
+            foreach (var c in (JsonArray)ready["checks"]!) _out.WriteLine(c!["state"] + " · " + c["name"] + ": " + c["detail"]);
+            Assert.DoesNotContain((JsonArray)ready["checks"]!, c => (string)c!["state"]! == "fail");
+            Assert.True((bool)ready["ready"]!);
+            Assert.Contains((JsonArray)ready["checks"]!, c => (string)c!["name"]! == "Layer stack");   // in English, as the rest of the API
+
+            // a hole on another net's pads is a short, and the board is not ready
+            var r1 = ((JsonArray)Ok(s, "pcb.get")["components"]!).First(c => (string)c!["ref"]! == "R1")!;
+            Ok(s, "pcb.edit", "{\"ops\":[{\"op\":\"hole\",\"x\":" + r1["x"]!.ToJsonString() + ",\"y\":" + r1["y"]!.ToJsonString() + ",\"drill\":3,\"diameter\":14,\"net\":\"GND\"}]}");
+            foreach (var v in (JsonArray)Ok(s, "pcb.drc")["violations"]!)
+            {
+                string said = v!["rule"] + ": " + v["message"];
+                _out.WriteLine(said);
+                Assert.True(!said.Any(c => "çğıöşüÇĞİÖŞÜ".Contains(c)) && !said.Contains("en az") && !said.Contains("Alt "), said);   // nothing left in Turkish
+            }
+            Assert.Contains((JsonArray)Ok(s, "pcb.drc")["violations"]!, v => (string)v!["rule"]! == "Short circuit" && ((string)v["message"]!).Contains("mounting hole"));
+            Assert.False((bool)Ok(s, "pcb.readiness")["ready"]!);
+
+            // the nets' currents, when given, are asked of the copper
+            Assert.DoesNotContain((JsonArray)Ok(s, "pcb.drc", "{\"currents\":{\"VBAT\":0.02}}")["violations"]!, v => (string)v!["rule"]! == "Current capacity");
+            Assert.Contains((JsonArray)Ok(s, "pcb.drc", "{\"currents\":{\"VBAT\":30}}")["violations"]!, v => (string)v!["rule"]! == "Current capacity");
+            Assert.Contains("did you mean", Error(s, "pcb.drc", "{\"currents\":{\"VBATT\":1}}"));
+        }
+
+        [Fact]
         public void PartsAreMovedAndTracksDrawnByHandAllOrNone()
         {
             using var s = Led();

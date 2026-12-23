@@ -1981,10 +1981,15 @@
   }
  },
  "pcb.drc": {
-  "help": "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check",
+  "help": "{currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too",
   "params": {
    "additionalProperties": false,
-   "properties": {},
+   "properties": {
+    "currents": {
+     "description": "currents?: {<net>: A}",
+     "type": "object"
+    }
+   },
    "type": "object"
   }
  },
@@ -2027,6 +2032,14 @@
      "type": "number"
     }
    },
+   "type": "object"
+  }
+ },
+ "pcb.readiness": {
+  "help": "→ {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
    "type": "object"
   }
  },

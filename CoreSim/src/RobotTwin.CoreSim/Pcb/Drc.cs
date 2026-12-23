@@ -44,7 +44,8 @@ namespace RobotTwin.CoreSim.Pcb
     /// Design rule check: per-net-class copper clearances on every layer, widths, drills,
     /// annular rings, hole-to-hole, board-edge clearance against the real outline,
     /// courtyard overlaps, silkscreen over pads, connectivity (zone fills included),
-    /// dangling tracks and vias, outdated zone fills, via types and current capacity.
+    /// dangling tracks and vias, outdated zone fills, via types, current capacity of tracks and vias,
+    /// parts whose footprint is not known and a stack that cannot be made.
     /// </summary>
     public static class DesignRuleChecker
     {
@@ -57,6 +58,23 @@ namespace RobotTwin.CoreSim.Pcb
             var pads = board.Pads().ToList();
             int layerCount = board.LayerCount;
             var layers = board.CopperLayers();
+
+            // ---------------------------------------------------------- [ayak-izi] a part with no footprint has no pad or hole on the board
+            foreach (var c in board.Components)
+            {
+                if (FootprintLibrary.Get(c.FootprintId) != null) continue;
+                v.Add(new DrcViolation(DrcSeverity.Error, "Ayak izi yok", string.IsNullOrWhiteSpace(c.FootprintId)
+                    ? $"{c.RefDes} parçasının ayak izi seçilmemiş: kartta pedi ve deliği yok"
+                    : $"{c.RefDes} parçasının '{c.FootprintId}' ayak izi bulunamadı: kartta pedi ve deliği yok", c.X, c.Y));
+            }
+
+            // ---------------------------------------------------------- [yigin] more copper and prepreg than the board is thick
+            double thinnest = board.Stackup.MinimumThickness(rules.CopperThicknessUm);
+            if (board.Stackup.Thickness < thinnest - 1e-9)
+            {
+                v.Add(new DrcViolation(DrcSeverity.Error, "Katman dizilimi",
+                    $"{layerCount} katman {board.Stackup.Thickness:0.##} mm kalınlığa sığmıyor: yığın en az {thinnest:0.00} mm", 0, 0));
+            }
 
             // ---------------------------------------------------------- items on missing layers, widths, drills
             foreach (var t in board.Tracks)
@@ -174,6 +192,42 @@ namespace RobotTwin.CoreSim.Pcb
                     }
                 }
 
+                // [montaj-deligi] a plated hole's ring is copper like any other: against the pads, the vias and the other holes
+                for (int i = 0; i < holes.Count; i++)
+                {
+                    var h = holes[i];
+                    double r = h.PadDiameter / 2 + reach;
+                    foreach (int j in nearPads.Near(h.X - r, h.Y - r, h.X + r, h.Y + r))
+                    {
+                        var p = layerPads[j];
+                        if (SameNet(h.Net, p.Net)) continue;
+                        double need = board.ClearanceBetween(h.Net, p.Net);
+                        double d = PadSegmentDistance(p, h.X, h.Y, h.X, h.Y) - h.PadDiameter / 2;
+                        if (d < need - Eps)
+                        {
+                            v.Add(Clearance(d < 0 ? "Kısa devre" : "Ped-delik aralığı", $"{p.Component.RefDes}.{p.Pad.Name}", "montaj deliği", d, need, h.X, h.Y, l, copper: false));
+                        }
+                    }
+
+                    foreach (int j in nearVias.Near(h.X - r, h.Y - r, h.X + r, h.Y + r))
+                    {
+                        var via = vias[j];
+                        if (SameNet(h.Net, via.Net)) continue;
+                        double need = board.ClearanceBetween(h.Net, via.Net);
+                        double d = Math.Sqrt((h.X - via.X) * (h.X - via.X) + (h.Y - via.Y) * (h.Y - via.Y)) - (h.PadDiameter + via.Diameter) / 2;
+                        if (d < need - Eps) v.Add(Clearance(d < 0 ? "Kısa devre" : "Via-delik aralığı", via.Net, "montaj deliği", d, need, h.X, h.Y, l));
+                    }
+
+                    for (int j = i + 1; j < holes.Count; j++)
+                    {
+                        var k = holes[j];
+                        if (SameNet(h.Net, k.Net)) continue;
+                        double need = board.ClearanceBetween(h.Net, k.Net);
+                        double d = Math.Sqrt((h.X - k.X) * (h.X - k.X) + (h.Y - k.Y) * (h.Y - k.Y)) - (h.PadDiameter + k.PadDiameter) / 2;
+                        if (d < need - Eps) v.Add(Clearance(d < 0 ? "Kısa devre" : "Ped-delik aralığı", "montaj deliği", "montaj deliği", d, need, h.X, h.Y, l, copper: false));
+                    }
+                }
+
                 for (int i = 0; i < layerPads.Count; i++)
                 {
                     var a = layerPads[i];
@@ -278,6 +332,14 @@ namespace RobotTwin.CoreSim.Pcb
                 {
                     double d = Math.Sqrt((h.X - via.X) * (h.X - via.X) + (h.Y - via.Y) * (h.Y - via.Y)) - h.Drill / 2 - via.Diameter / 2;
                     if (d < rules.HoleClearance - Eps) v.Add(new DrcViolation(DrcSeverity.Error, "Delik aralığı", $"{via.Net} viası montaj deliğine {Math.Max(0, d):0.###} mm", h.X, h.Y));
+                }
+
+                // [montaj-deligi] and the pads the drill would cut into (a pad without copper is a hole of its own: hole to hole)
+                foreach (var p in pads)
+                {
+                    if (p.Pad.NonPlated) continue;
+                    double d = PadSegmentDistance(p, h.X, h.Y, h.X, h.Y) - h.Drill / 2;
+                    if (d < rules.HoleClearance - Eps) v.Add(new DrcViolation(DrcSeverity.Error, "Delik aralığı", $"{p.Component.RefDes}.{p.Pad.Name} pedi montaj deliğine {Math.Max(0, d):0.###} mm", h.X, h.Y));
                 }
             }
 
@@ -478,6 +540,8 @@ namespace RobotTwin.CoreSim.Pcb
                             (t.X1 + t.X2) / 2, (t.Y1 + t.Y2) / 2, t.Layer));
                     }
                 }
+
+                v.AddRange(ViaCurrents.Check(board, netCurrents));   // [via-akim]
             }
 
             // ---------------------------------------------------------- [pairs] the board's differential pairs and length groups

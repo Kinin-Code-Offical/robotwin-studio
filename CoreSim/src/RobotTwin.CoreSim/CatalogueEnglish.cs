@@ -50,6 +50,9 @@ namespace RobotTwin.CoreSim
             if (Find(message) is { } known) return known;
             foreach (var s in Sentences.Value)
                 if (s.Fill(message, part => depth > 0 && part.Count(c => c == ' ') >= (part.Length > 0 && char.IsDigit(part[0]) ? 1 : 2) ? Say(part, depth - 1) : part) is { } english) return english;
+            // remarks put side by side ("R1.1 ↔ montaj deliği: 0,1 mm (en az 0,2 mm) · Üst bakır"): each by itself
+            if (depth > 0 && message.Contains(" · ", StringComparison.Ordinal))
+                return string.Join(" · ", message.Split(new[] { " · " }, StringSplitOptions.None).Select(x => Say(x, depth - 1)));
             // a list of things counted ("214 kumanda raporu, 2 anahtar"): each by itself, if every one of them is known
             var counted = message.Split(new[] { ", " }, StringSplitOptions.None).Select(x => x.Length > 0 && char.IsDigit(x[0]) ? Find(x) : null).ToArray();
             return counted.Length > 1 && counted.All(x => x != null) ? string.Join(", ", counted) : message;

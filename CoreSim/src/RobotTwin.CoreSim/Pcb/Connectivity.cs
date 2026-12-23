@@ -134,7 +134,9 @@ namespace RobotTwin.CoreSim.Pcb
         }
 
         /// <summary>[kirilma-kart] With a broken board's cuts each piece's copper is joined on its own (<see cref="BoardCuts.Net"/> names a net on a piece).</summary>
-        internal static BoardConnectivity Build(BoardDocument board, bool useZones, BoardCuts? cuts)
+        internal static BoardConnectivity Build(BoardDocument board, bool useZones, BoardCuts? cuts) => Build(board, useZones, cuts, true);
+
+        private static BoardConnectivity Build(BoardDocument board, bool useZones, BoardCuts? cuts, bool useVias)
         {
             var c = new BoardConnectivity(board);
             NetGraph G(string net)
@@ -160,7 +162,7 @@ namespace RobotTwin.CoreSim.Pcb
 
             foreach (var v in board.Vias)
             {
-                if (!string.IsNullOrEmpty(v.Net)) G(cuts == null ? v.Net : BoardCuts.Net(v.Net, cuts.PieceAt(v.X, v.Y))).Vias.Add(v);
+                if (useVias && !string.IsNullOrEmpty(v.Net)) G(cuts == null ? v.Net : BoardCuts.Net(v.Net, cuts.PieceAt(v.X, v.Y))).Vias.Add(v);
             }
 
             foreach (var h in board.MountingHoles)
@@ -323,6 +325,43 @@ namespace RobotTwin.CoreSim.Pcb
                     var h = g.Holes[k];
                     if (!Near(h.X, h.Y, h.X, h.Y, h.PadDiameter)) continue;
                     if (RegionTouchesSegment(region, h.X, h.Y, h.X, h.Y, h.PadDiameter / 2)) g.Union(zi, g.HoleBase + k);
+                }
+            }
+        }
+
+        /// <summary>[via-akim] The copper as it is joined without its vias: <see cref="Meeting"/> tells which pieces each via joins.</summary>
+        internal static BoardConnectivity BuildWithoutVias(BoardDocument board) => Build(board, true, null, false);
+
+        /// <summary>
+        /// [via-akim] What a via meets on its layers: the piece of copper it belongs to, the conductor (one is met once, however
+        /// many layers it is on) and the layer. A pour is a <see cref="PolyRegion"/>.
+        /// </summary>
+        internal IEnumerable<(int Piece, object Copper, CopperLayer Layer)> Meeting(Via v)
+        {
+            if (string.IsNullOrEmpty(v.Net) || !_nets.TryGetValue(v.Net, out var g)) yield break;
+            int layers = _board.LayerCount;
+            double r = v.Diameter / 2;
+            foreach (var l in _board.CopperLayers())
+            {
+                if (!v.Spans(l, layers)) continue;
+                for (int i = 0; i < g.Tracks.Count; i++)
+                    if (g.Tracks[i] is var t && t.Layer == l && Geometry.PointSegmentDistance(v.X, v.Y, t.X1, t.Y1, t.X2, t.Y2) <= r + 1e-6) yield return (g.Find(g.TrackBase + i), t, l);
+                for (int p = 0; p < g.Pads.Count; p++)
+                {
+                    if (!g.Pads[p].OnLayer(l)) continue;
+                    double dx = Math.Max(0, Math.Abs(v.X - g.Pads[p].X) - g.Pads[p].Width / 2), dy = Math.Max(0, Math.Abs(v.Y - g.Pads[p].Y) - g.Pads[p].Height / 2);
+                    if (Math.Sqrt(dx * dx + dy * dy) <= r) yield return (g.Find(p), g.Pads[p], l);
+                }
+
+                for (int k = 0; k < g.Holes.Count; k++)
+                    if (g.Holes[k] is var h && Math.Sqrt((v.X - h.X) * (v.X - h.X) + (v.Y - h.Y) * (v.Y - h.Y)) <= r + h.PadDiameter / 2) yield return (g.Find(g.HoleBase + k), h, l);
+                for (int z = 0; z < g.Islands.Count; z++)
+                {
+                    var (zone, region) = g.Islands[z];
+                    if (zone.Layer != l) continue;
+                    var b = region.Bounds();
+                    if (v.X + r < b.MinX || v.X - r > b.MaxX || v.Y + r < b.MinY || v.Y - r > b.MaxY) continue;
+                    if (RegionTouchesSegment(region, v.X, v.Y, v.X, v.Y, r)) yield return (g.Find(g.IslandBase + z), region, l);
                 }
             }
         }

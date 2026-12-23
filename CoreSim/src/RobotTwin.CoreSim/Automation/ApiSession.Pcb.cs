@@ -46,19 +46,38 @@ namespace RobotTwin.CoreSim.Automation
                 sch.Board = board;
                 return PcbJson(board);
             });
-            Add("pcb.edit", "{ops:[{op: place|track|via|board|route|clear, …}], dry_run?} → pcb.get — all or nothing", PcbEdit);
-            Add("pcb.get", "→ {width, height, layers, components[{ref, footprint, x, y, rotation, side}], nets[{name, pads, routed}], tracks, vias, unrouted[]}", p => PcbJson(DraftBoard()));
-            Add("pcb.drc", "→ {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check", p =>
+            Add("pcb.edit", "{ops:[{op: place|track|via|hole|pour|board|route|clear, …}], dry_run?} → pcb.get — all or nothing", PcbEdit);
+            Add("pcb.get", "→ {width, height, layers, thickness, components[{ref, footprint, x, y, rotation, side}], nets[{name, pads, routed}], tracks, vias, holes, pours, unrouted[]}", p => PcbJson(DraftBoard()));
+            Add("pcb.drc", "{currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too", p =>
             {
-                var v = DesignRuleChecker.Check(DraftBoard());
+                var board = DraftBoard();
+                var v = DesignRuleChecker.Check(board, NetCurrents(p, board));
+                // the board's own words inside a message (a layer, "montaj deliği"), which a message takes for names
+                var words = board.CopperLayers().Select(PcbLayers.DisplayName).Append("montaj deliği").Select(w => (Said: w, English: CatalogueEnglish.Of(w))).OrderByDescending(w => w.Said.Length).ToList();
+                string Say(string message) => words.Aggregate(CatalogueEnglish.Say(message), (m, w) => m.Replace(w.Said, w.English));
                 return new JsonObject
                 {
                     ["errors"] = v.Count(x => x.Severity == DrcSeverity.Error),
                     ["warnings"] = v.Count(x => x.Severity == DrcSeverity.Warning),
                     ["violations"] = new JsonArray(v.Select(x => (JsonNode)new JsonObject
                     {
-                        ["severity"] = x.Severity == DrcSeverity.Error ? "error" : "warning", ["rule"] = x.Rule, ["message"] = x.Message,
+                        ["severity"] = x.Severity == DrcSeverity.Error ? "error" : "warning", ["rule"] = CatalogueEnglish.Say(x.Rule), ["message"] = Say(x.Message),
                         ["x"] = J.N(x.X), ["y"] = J.N(x.Y), ["net"] = x.Net
+                    }).ToArray())
+                };
+            });
+            Add("pcb.readiness", "→ {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list", p =>
+            {
+                string name = string.IsNullOrWhiteSpace(Draft.Schematic.Title) ? "robotwin" : Draft.Schematic.Title;
+                var items = FabReadiness.Check(DraftBoard(), name);
+                return new JsonObject
+                {
+                    ["ready"] = FabReadiness.Ready(items),
+                    ["checks"] = new JsonArray(items.Select(i => (JsonNode)new JsonObject
+                    {
+                        ["name"] = CatalogueEnglish.Say(i.Name),
+                        ["state"] = i.State switch { ReadinessState.Pass => "pass", ReadinessState.Warning => "warning", ReadinessState.Fail => "fail", _ => "not_checked" },
+                        ["detail"] = CatalogueEnglish.Say(i.Detail)
                     }).ToArray())
                 };
             });
@@ -70,6 +89,23 @@ namespace RobotTwin.CoreSim.Automation
                 GerberExporter.WriteZip(board, path, name);
                 return new JsonObject { ["path"] = path, ["files"] = J.Strs(GerberExporter.Generate(board, name).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
             });
+        }
+
+        /// <summary>[via-akim] The currents the check holds the board's tracks and vias to, by net.</summary>
+        private static Dictionary<string, double>? NetCurrents(JsonObject? p, BoardDocument board)
+        {
+            var given = J.Get(p, "currents");
+            if (given == null) return null;
+            if (!(given is JsonObject byNet)) throw ApiException.BadParam("currents", "expected {net: amperes}");
+            var nets = new HashSet<string>(board.NetNames(), StringComparer.OrdinalIgnoreCase);
+            var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in byNet)
+            {
+                if (!nets.Contains(kv.Key)) throw ApiException.Missing("net", kv.Key, nets);
+                result[kv.Key] = J.ReqNum(byNet, kv.Key);
+            }
+
+            return result;
         }
 
         private BoardDocument DraftBoard() =>
@@ -109,7 +145,9 @@ namespace RobotTwin.CoreSim.Automation
             ["place"] = new[] { "op", "ref", "x", "y", "rotation", "side", "locked" },
             ["track"] = new[] { "op", "net", "points", "layer", "width" },
             ["via"] = new[] { "op", "net", "x", "y", "diameter", "drill" },
-            ["board"] = new[] { "op", "width", "height", "layers", "corner_radius" },
+            ["hole"] = new[] { "op", "x", "y", "drill", "diameter", "net" },
+            ["pour"] = new[] { "op", "net", "layer" },
+            ["board"] = new[] { "op", "width", "height", "layers", "corner_radius", "thickness" },
             ["route"] = new[] { "op", "nets" },
             ["clear"] = new[] { "op", "net" },
         };
@@ -167,8 +205,38 @@ namespace RobotTwin.CoreSim.Automation
                     return board.Vias.Count;
                 }
 
+                case "hole":
+                {
+                    // a mounting hole; with a ring round it (diameter) it is plated and may carry a net
+                    var h = new MountingHole { X = J.ReqNum(op, "x", -1000, 3000), Y = J.ReqNum(op, "y", -1000, 3000) };
+                    if (J.Num(op, "drill", 0.2, 50) is { } drill) h.Drill = drill;
+                    if (J.Num(op, "diameter", 0.2, 80) is { } ring)
+                    {
+                        if (ring <= h.Drill) throw ApiException.BadParam("diameter", "larger than the drill");
+                        h.PadDiameter = ring;
+                    }
+
+                    if (J.Str(op, "net") is { } on)
+                    {
+                        if (!h.Plated) throw ApiException.BadParam("net", "needs a plated hole: give its ring's diameter");
+                        h.Net = KnownNet(board, on);
+                    }
+
+                    board.MountingHoles.Add(h);
+                    return board.MountingHoles.Count;
+                }
+
+                case "pour":
+                {
+                    // the net's copper over the whole layer, filled round what is there now; all pours are filled again
+                    board.Zones.Add(new Zone { Net = KnownNet(board, J.ReqStr(op, "net")), Layer = LayerOf(board, J.Str(op, "layer") ?? "bottom") });
+                    ZoneFiller.FillAll(board);
+                    return board.Zones.Count;
+                }
+
                 case "board":
                 {
+                    if (J.Num(op, "thickness", 0.1, 10) is { } thick) board.Stackup.Thickness = thick;
                     if (J.Num(op, "width", 5, 2000) is { } w) board.Width = w;
                     if (J.Num(op, "height", 5, 2000) is { } h) board.Height = h;
                     if (J.Num(op, "corner_radius", 0, 100) is { } cr) board.CornerRadius = cr;
@@ -231,7 +299,7 @@ namespace RobotTwin.CoreSim.Automation
             var open = new HashSet<string>(unrouted.Select(u => u.Net), StringComparer.OrdinalIgnoreCase);
             return new JsonObject
             {
-                ["width"] = J.N(board.Width), ["height"] = J.N(board.Height), ["layers"] = board.LayerCount,
+                ["width"] = J.N(board.Width), ["height"] = J.N(board.Height), ["layers"] = board.LayerCount, ["thickness"] = J.N(board.Stackup.Thickness),
                 ["components"] = new JsonArray(board.Components.Select(c => (JsonNode)new JsonObject
                 {
                     ["ref"] = c.RefDes, ["footprint"] = c.FootprintId, ["x"] = J.N(c.X), ["y"] = J.N(c.Y), ["rotation"] = c.Rotation,
@@ -243,6 +311,8 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray()),
                 ["tracks"] = board.Tracks.Count,
                 ["vias"] = board.Vias.Count,
+                ["holes"] = board.MountingHoles.Count,
+                ["pours"] = board.Zones.Count,
                 ["unrouted"] = J.Strs(open.OrderBy(n => n, StringComparer.Ordinal))
             };
         }
