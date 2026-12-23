@@ -216,7 +216,7 @@ namespace RobotWin.Studio.Pages
 
             if (follows) FunctionFields(load, unit, Add, Set);
             if (load.OfJoint && !follows) Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.X, v => Set("Değer değişti", l => l.X = v), -1e9, 1e9, "0.#####"));
-            if (load.Track == null && !follows && !load.OfJoint) Add(Vector3Row($"X · Y · Z ({unit})", load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), "0.#####"));
+            if (load.Track == null && !follows && !load.OfJoint) Add(Vector3Row("Bileşenler", unit, load.X, load.Y, load.Z, (x, y, z) => Set("Değer değişti", l => l.Vector = new Vec3(x, y, z)), 5));
             if (!follows && !load.OfJoint) Add(NumberField(Shell.Lang.T("Değer") + $" ({unit})", load.Vector.Length, v => Set("Değer değişti", l =>
             {
                 double n = l.Vector.Length;
@@ -240,7 +240,7 @@ namespace RobotWin.Studio.Pages
                     BuildInspector();
                 }));
                 if (load.Point is { } at)
-                    Add(Vector3Row("Etki noktası (mm) X · Y · Z", at.X * 1000, at.Y * 1000, at.Z * 1000, (x, y, z) => Set("Etki noktası değişti", l => l.Point = new Vec3(x, y, z) / 1000), "0.###"));
+                    Add(Vector3Row("Etki noktası", "mm", at.X * 1000, at.Y * 1000, at.Z * 1000, (x, y, z) => Set("Etki noktası değişti", l => l.Point = new Vec3(x, y, z) / 1000), 3));
             }
 
             if (load.IsSpeed && !load.AtOnce || load.Kind is TimedLoadKind.JointSpeed or TimedLoadKind.JointPosition)

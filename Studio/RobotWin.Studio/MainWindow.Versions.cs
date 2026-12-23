@@ -95,7 +95,7 @@ namespace RobotWin.Studio
                 window.ShowActivated = false;
                 window.Show();
                 window.UpdateLayout();
-                App.SnapshotTarget = window.Content as FrameworkElement;
+                App.SnapshotTarget = VisualTreeHelper.GetChildrenCount(window) > 0 ? VisualTreeHelper.GetChild(window, 0) as FrameworkElement : null;
                 return;
             }
 
@@ -181,11 +181,23 @@ namespace RobotWin.Studio
 
             if (compare)
             {
-                // [d16-9] "versions-compare": the saved file changed since its oldest copy (a value, a part taken out), the two compared
+                // [d16-9] "versions-compare": the saved file changed since its oldest copy, the two compared: a motor taken out with
+                // its wires and ground, a servo added in its place, a pack of another size
                 var doc = W.DesignDocument;
                 var sch = doc.Package.Schematic;
-                if (sch.Parts.FirstOrDefault(p => p.Parameters.ContainsKey("resistance") || p.PartId.Contains("resistor")) is { } r) r.Parameters["resistance"] = "4k7";
-                if (sch.Parts.Count > 3) sch.Parts.RemoveAt(sch.Parts.Count - 1);
+                var pins = sch.PinPositions(W.Library).ToList();
+                if (sch.FindPart("M2") is { } motor)
+                {
+                    var ends = pins.Where(p => p.Part == motor).Select(p => p.Position).ToList();
+                    var wires = sch.Wires.Where(w => w.Points.Count > 0 && ends.Any(e => e.Equals(w.Points[0]) || e.Equals(w.Points[^1]))).ToList();
+                    ends.AddRange(wires.SelectMany(w => new[] { w.Points[0], w.Points[^1] }));
+                    sch.Wires.RemoveAll(wires.Contains);
+                    sch.Labels.RemoveAll(l => ends.Any(e => e.Equals(l.Position)));
+                    sch.Parts.RemoveAll(p => p == motor || (p.RefDes.StartsWith("#", StringComparison.Ordinal) && pins.Any(q => q.Part == p && ends.Any(e => e.Equals(q.Position)))));
+                    sch.AddPart(W.Library, "servo-sg90", motor.Position).RefDes = "M3";
+                }
+
+                if (sch.FindPart("BT1") is { } pack) pack.Parameters["capacity"] = "3";
                 doc.Package.Save(doc.FilePath!);
                 var active = W.ActiveDocument;
                 var oldest = Backups.VersionsOf(Backups.KeyOf(active.FilePath, active.BaseTitle, active.BackupId), RobotWinFormats.ProjectExtension).LastOrDefault();

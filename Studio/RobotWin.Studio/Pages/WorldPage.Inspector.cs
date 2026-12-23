@@ -253,10 +253,10 @@ namespace RobotWin.Studio.Pages
             SketchPlaceNotes(o);   // [k25] where a running board's code runs
 
             Inspector.Children.Add(Caption("Konum ve yön"));
-            Inspector.Children.Add(Vector3Row("Konum (mm) X · Y · Z", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
+            Inspector.Children.Add(Vector3Row("Konum", "mm", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
                 Edit("Konum değişti", () => world.MoveAssembly(o, x / 1000 - o.Pose.X, y / 1000 - o.Pose.Y,
                     (world.Terrain != null ? OverGround(world, o.Pose, x, y, z) : Math.Max(0, z / 1000)) - o.Pose.Z))));
-            Inspector.Children.Add(Vector3Row("Dönme (°) X · Y · Z", o.Pose.Roll, o.Pose.Pitch, o.Pose.Yaw, (r, p, yw) =>
+            Inspector.Children.Add(Vector3Row("Döndürme", "°", o.Pose.Roll, o.Pose.Pitch, o.Pose.Yaw, (r, p, yw) =>
                 Edit("Yön değişti", () => TurnTo(world, o, r, p, yw))));   // [gizmo] what is mounted on it turns too
 
             if (o.Kind == WorldObjectKind.Empty)
@@ -354,13 +354,13 @@ namespace RobotWin.Studio.Pages
             if (o.Kind == WorldObjectKind.Body)
             {
                 Inspector.Children.Add(Caption("Boyut"));
-                Inspector.Children.Add(Vector3Row(o.Shape == "wheel" || o.Shape == "cylinder" ? "Çap · — · uzunluk (mm)" : "X · Y · Z (mm)", o.SizeX * 1000, o.SizeY * 1000, o.SizeZ * 1000, (x, y, z) =>
+                Inspector.Children.Add(Vector3Row("Boyut", "mm", o.SizeX * 1000, o.SizeY * 1000, o.SizeZ * 1000, (x, y, z) =>
                     Edit("Boyut değişti", () =>
                     {
                         o.SizeX = Math.Max(0.001, x / 1000);
                         o.SizeY = Math.Max(0.001, y / 1000);
                         o.SizeZ = Math.Max(0.0005, z / 1000);
-                    })));
+                    }), letters: o.Shape == "wheel" || o.Shape == "cylinder" ? "Ø L" : null));
             }
 
             SurfaceSection(o);   // [surface] colour swatches, finish (look + emissivity)
@@ -522,49 +522,29 @@ namespace RobotWin.Studio.Pages
             return grid;
         }
 
-        private FrameworkElement Vector3Row(string label, double a, double b, double c, Action<double, double, double> set, string format = "0.##")
+        /// <summary>[b55-tek-ad] A vector's row, the Part page's: a field per axis with its letter and unit (<see cref="Modeling.AxisRow"/>); an untouched field keeps its exact value.</summary>
+        private FrameworkElement Vector3Row(string name, string unit, double a, double b, double c, Action<double, double, double> set, int decimals = 2, string? letters = null)
         {
-            var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-            sp.Children.Add(new TextBlock { Text = label, Foreground = (Brush)FindResource("B.TextSecondary"), Margin = new Thickness(0, 0, 0, 3) });
-            var grid = new UniformGrid { Columns = 3 };
-            var exact = new[] { a, b, c };
-            // a value that rounds to nothing reads 0, not "-0" (a part turned by a robot's placement, -1e-17 m)
-            string Shown(double v) => v.ToString(format, CultureInfo.CurrentCulture) is { } s && s.StartsWith("-", StringComparison.Ordinal) && s.Trim('-', '0', '.', ',').Length == 0 ? s.Substring(1) : v.ToString(format, CultureInfo.CurrentCulture);
-            // each box names its axis on hover too (the three read alike)
-            var boxes = exact.Select((v, i) => new TextBox { Text = Shown(v), Margin = new Thickness(0, 0, 4, 0), HorizontalContentAlignment = HorizontalAlignment.Right, ToolTip = "XYZ"[i].ToString() }).ToArray();
-            // [k10-k14] each a number box from the start: the first click takes the box and its whole value (a click after
-            // picking the object in the scene tree left the caret out, and the typed digits went nowhere)
-            foreach (var bx in boxes) Theme.NumberCheck.Of(bx);
-            var shown = boxes.Select(x => x.Text).ToArray();
+            double step = unit switch { "mm" => 1, "°" => 5, _ => 0.1 };
+            var was = new[] { a, b, c };
+            // "Ø L": a round thing has no middle size; its row has two fields and the third stays as it is
+            string[] marks = (letters ?? "X Y Z").Split(' ');
+            int[] at = marks.Length == 3 ? new[] { 0, 1, 2 } : new[] { 0, 2 };
+            var fields = marks.Select((m, i) => new Modeling.NumberField(m, was[at[i]], unit, step, decimals)).ToList();
             void Apply()
             {
-                var vals = new double[3];
-                for (int i = 0; i < 3; i++)
-                {
-                    if (boxes[i].Text == shown[i])
-                    {
-                        vals[i] = exact[i];   // an untouched box keeps the exact value, not the rounded one it shows
-                        continue;
-                    }
-
-                    if (!Theme.NumberCheck.TryTake(boxes[i], out vals[i])) return;   // [k10-k14] the reason under the box
-                }
-
-                if (Math.Abs(vals[0] - a) > 1e-9 || Math.Abs(vals[1] - b) > 1e-9 || Math.Abs(vals[2] - c) > 1e-9) set(vals[0], vals[1], vals[2]);
+                var v = (double[])was.Clone();
+                for (int i = 0; i < fields.Count; i++) v[at[i]] = fields[i].Value;
+                if (v.Zip(was, (x, y) => Math.Abs(x - y)).Any(d => d > 1e-9)) set(v[0], v[1], v[2]);
             }
 
-            foreach (var box in boxes)
+            foreach (var f in fields)
             {
-                box.LostFocus += (_, _) => Apply();
-                box.KeyDown += (_, e) =>
-                {
-                    if (e.Key == Key.Enter) Apply();
-                };
-                grid.Children.Add(box);
+                f.Committed += _ => Apply();
+                f.ScrubEnded += _ => Apply();
             }
 
-            sp.Children.Add(grid);
-            return sp;
+            return new Modeling.AxisRow(Lang.T(name), fields);
         }
 
         /// <summary>

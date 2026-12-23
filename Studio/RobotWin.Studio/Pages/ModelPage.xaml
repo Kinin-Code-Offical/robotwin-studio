@@ -52,7 +52,6 @@
             <RowDefinition Height="*"/>
             <RowDefinition x:Name="DockLineRow" Height="0"/>
             <RowDefinition x:Name="DockRow" Height="0"/>
-            <RowDefinition Height="28"/>
         </Grid.RowDefinitions>
 
         <!-- ================= Toolbar ================= -->
@@ -209,13 +208,5 @@
             <StackPanel x:Name="DockTabs" DockPanel.Dock="Top" Orientation="Horizontal"/>
             <Grid x:Name="DockHost"/>
         </DockPanel>
-
-        <!-- ================= Status bar ================= -->
-        <Border Grid.Row="4" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,1,0,0">
-            <Grid Margin="12,0">
-                <TextBlock x:Name="StatusText" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,420,0"/>
-                <TextBlock x:Name="HintText" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource B.TextMuted}"/>
-            </Grid>
-        </Border>
     </Grid>
 </UserControl>

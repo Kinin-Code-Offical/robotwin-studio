@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
@@ -39,6 +40,34 @@ namespace RobotTwin.CoreSim.Tests
         private string P(string name) => Path.Combine(_dir, name);
 
         private static string Q(string path) => JsonValue.Create(path)!.ToJsonString();
+
+        /// <summary>[b56-arayuz-kucukler] What the comparison's drawings mark, each item once, and the details in Turkish beside the English ones.</summary>
+        [Fact]
+        public void TwoDrawingsAreMarkedWhereTheyDiffer()
+        {
+            static SchematicPart Part(string name, string id, double x) => new SchematicPart { RefDes = name, PartId = id, Position = new GridPoint(x, 0) };
+            static SchematicWire Wire(double x) => new SchematicWire { Points = { new GridPoint(x, 0), new GridPoint(x + 5, 0) } };
+            var a = new Schematic { Parts = { Part("R1", "resistor", 0), Part("D1", "led", 10), Part("C1", "capacitor", 20) }, Wires = { Wire(2), Wire(12) } };
+            var b = new Schematic { Parts = { Part("R1", "resistor", 3), Part("D1", "led", 10), Part("L1", "inductor", 40) }, Wires = { Wire(12), Wire(30) } };
+            var marks = ProjectDiff.Marks(a, b, PartLibrary.Default);
+            Assert.Equal(new object[] { a.Parts[2], a.Wires[0] }, marks.Removed);
+            Assert.Equal(new object[] { b.Parts[2], b.Wires[1] }, marks.Added);
+            Assert.Equal((a.Parts[0], b.Parts[0]), Assert.Single(marks.Changed));
+            Assert.False(ProjectDiff.Marks(a, a, PartLibrary.Default).Any);
+
+            var moved = ProjectDiff.Projects(new ProjectPackage { Schematic = a }, new ProjectPackage { Schematic = b }, PartLibrary.Default).Single(c => c.Kind == "part_changed");
+            _out.WriteLine(moved.Detail + " | " + moved.Turkish);
+            Assert.StartsWith("moved", moved.Detail);
+            Assert.StartsWith("taşındı", moved.Turkish);
+
+            b.Parts[0].Position = a.Parts[0].Position;   // a value that was the part's own kind's until now
+            b.Parts[0].Parameters["resistance"] = "4k7";
+            var value = ProjectDiff.Projects(new ProjectPackage { Schematic = a }, new ProjectPackage { Schematic = b }, PartLibrary.Default).Single(c => c.Kind == "part_changed");
+            _out.WriteLine(value.Detail + " | " + value.Turkish);
+            string own = PartLibrary.Default.Get("resistor").Parameters.Single(d => d.Key == "resistance").DefaultValue;
+            Assert.Equal("resistance " + own + " → 4k7", value.Detail);
+            Assert.StartsWith("Direnç " + own + " → 4k7", value.Turkish);
+        }
 
         [Fact]
         public void TwoVersionsOfAProjectAreToldApartInItsWords()

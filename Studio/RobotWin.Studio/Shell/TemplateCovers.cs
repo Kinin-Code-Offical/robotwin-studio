@@ -51,7 +51,7 @@ namespace RobotWin.Studio.Shell
             BitmapSource? bmp = null;
             try
             {
-                var canvas = new Editor.SchematicCanvas { Document = circuit };
+                var canvas = new Editor.SchematicCanvas(live: false) { Document = circuit };
                 canvas.RenderSheet(out var full, 20, clearBackground: true);
                 if (full.Width >= 1 && full.Height >= 1)
                 {

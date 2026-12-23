@@ -446,7 +446,7 @@ namespace RobotWin.Studio.Shell
             _title.ToolTip = _folder;
             int stale = _entries.Sum(e => e.Uses.Count(u => u.State == RobotLinkState.SourceChanged));
             _note.Text = _entries.Count == 0 ? Lang.T("Proje boş")
-                : Count(_entries.Count, "1 belge", "{0} belge") + (stale > 0 ? " · " + Count(stale, "1 montaj ya da kart eskide", "{0} montaj ya da kart eskide") : string.Empty);
+                : Count(_entries.Count, "1 belge", "{0} belge") + (stale > 0 ? " · " + Count(stale, "1 montaj ya da kart güncel değil", "{0} montaj ya da kart güncel değil") : string.Empty);
             if (_entries.Count == 0)
             {
                 // an empty project: its first document, one click away
@@ -753,7 +753,7 @@ namespace RobotWin.Studio.Shell
                     if (assemblies > 0) where.Add(Count(assemblies, "1 montajda", "{0} montajda"));
                     if (worlds > 0) where.Add(Count(worlds, "1 dünyada", "{0} dünyada"));
                     string text = string.Join(" · ", where);
-                    return stale ? (RailSeverity.Warning, text + ", " + Lang.T("eskide"), detail) : (RailSeverity.Ok, text, detail);
+                    return stale ? (RailSeverity.Warning, text + ", " + Lang.T("güncel değil"), detail) : (RailSeverity.Ok, text, detail);
                 }
 
                 case "world":
@@ -762,7 +762,7 @@ namespace RobotWin.Studio.Shell
                     string detail = Lang.T("İçindekiler") + ": " + string.Join(", ", e.Uses.Select(u => u.Name + " (" + ProjectMapWindow.Use(u) + ")"));
                     if (e.Uses.Any(u => u.State != RobotLinkState.UpToDate && u.State != RobotLinkState.SourceChanged))
                         return (RailSeverity.Error, Lang.T("kaynağı yok"), detail);
-                    if (e.Uses.Any(u => u.State == RobotLinkState.SourceChanged)) return (RailSeverity.Warning, Lang.T("eskide kaldı"), detail);
+                    if (e.Uses.Any(u => u.State == RobotLinkState.SourceChanged)) return (RailSeverity.Warning, Lang.T("güncel değil"), detail);
                     // [montaj-ortami] a Montaj holds circuits and parts ("assembly"), a world assemblies, boards and parts
                     static bool Circuit(ProjectUse u) => u.Project.EndsWith(".rwproj", StringComparison.OrdinalIgnoreCase);
                     int robots = e.Uses.Count(u => u.As == "robot"), boards = e.Uses.Count(u => u.As == "board");

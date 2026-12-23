@@ -23,7 +23,7 @@ namespace RobotWin.Studio.World
             Brush.Hardness = Clamp(s.BrushHardness, 0, 1, 0.35);
             TapeWidth = Clamp(s.TapeWidth, 0.005, 0.1, 0.019);
             SelectBrushRadius = Clamp(s.SelectBrushPx, 8, 300, 40);
-            Dispatcher.ShutdownStarted += (_, _) => SaveBrushes();
+            WhileShown.AtTheEnd(this, SaveBrushes);
         }
 
         private static double Clamp(double v, double min, double max, double fallback) =>
@@ -32,7 +32,7 @@ namespace RobotWin.Studio.World
         /// <summary>The brushes' settings into the app's settings (when it closes; a command-line run keeps none).</summary>
         public void SaveBrushes()
         {
-            if (Unattended.Active) return;
+            if (Unattended.Active || ReadOnly) return;   // a replay's scene has the brushes as they were when it opened
             var s = AppSettings.Current;
             if (s.BrushRadius == Brush.Radius && s.BrushStrength == Brush.Strength && s.BrushHardness == Brush.Hardness
                 && s.TapeWidth == TapeWidth && s.SelectBrushPx == SelectBrushRadius) return;

@@ -16,10 +16,14 @@ namespace RobotWin.Studio.Simulation
     /// [u8] The run's event list as one view for the world and the circuit: each line with a dot in its kind's colour
     /// (failure, warning, the rest) and a failure's text in bold; above it, toggles that show or hide each kind with its
     /// count (as an IDE's error list), a toggle that groups the lines by their source, and a search over the source and the
-    /// text. A failure's line selects the object it hit. The list stays the dock's own element, so it moves with its panel.
+    /// text. A failure's line selects the object it hit. In a narrow panel the source stands above the message, which then has the
+    /// panel's width. The list stays the dock's own element, so it moves with its panel.
     /// </summary>
     public static class EventLogView
     {
+        /// <summary>Narrower than this the clock and the source take a line of their own (a 300 px panel left the message 80).</summary>
+        internal const double Narrow = 460;
+
         private const string Presentation = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
 
         private static readonly string TemplateXaml = $@"
@@ -32,7 +36,7 @@ namespace RobotWin.Studio.Simulation
   </DockPanel>
 </ControlTemplate>";
 
-        private static readonly string ItemXaml = $@"
+        private static string ItemXaml(bool narrow) => $@"
 <DataTemplate {Presentation}>
   <Grid>
     <Grid.ColumnDefinitions>
@@ -41,10 +45,14 @@ namespace RobotWin.Studio.Simulation
       <ColumnDefinition Width=""Auto""/>
       <ColumnDefinition Width=""*""/>
     </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height=""Auto""/>
+      <RowDefinition Height=""Auto""/>
+    </Grid.RowDefinitions>
     <Ellipse x:Name=""Dot"" Width=""6"" Height=""6"" VerticalAlignment=""Top"" Margin=""0,6,0,0"" HorizontalAlignment=""Left"" Fill=""{{DynamicResource B.TextMuted}}""/>
     <TextBlock Grid.Column=""1"" Text=""{{Binding ClockText, Mode=OneWay}}"" MinWidth=""72"" Margin=""0,0,10,0"" FontFamily=""{{DynamicResource F.Mono}}"" FontSize=""12"" Foreground=""{{DynamicResource B.TextMuted}}""/>
     <TextBlock Grid.Column=""2"" Text=""{{Binding Device, Mode=OneWay}}"" Margin=""0,0,10,0"" FontSize=""12"" Foreground=""{{DynamicResource B.TextSecondary}}""/>
-    <TextBlock x:Name=""Msg"" Grid.Column=""3"" Text=""{{Binding Message, Mode=OneWay}}"" FontSize=""12"" TextWrapping=""Wrap"" Foreground=""{{DynamicResource B.Text}}""/>
+    <TextBlock x:Name=""Msg"" {(narrow ? @"Grid.Row=""1"" Grid.Column=""1"" Grid.ColumnSpan=""3""" : @"Grid.Column=""3""")} Text=""{{Binding Message, Mode=OneWay}}"" FontSize=""12"" TextWrapping=""Wrap"" Foreground=""{{DynamicResource B.Text}}""/>
   </Grid>
   <DataTemplate.Triggers>
     <DataTrigger Binding=""{{Binding KindKey}}"" Value=""failure"">
@@ -82,12 +90,22 @@ namespace RobotWin.Studio.Simulation
                     || e.Message.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0;
             };
             list.Template = (ControlTemplate)XamlReader.Parse(TemplateXaml);
-            list.ItemTemplate = (DataTemplate)XamlReader.Parse(ItemXaml);
+            DataTemplate wide = (DataTemplate)XamlReader.Parse(ItemXaml(false)), narrow = (DataTemplate)XamlReader.Parse(ItemXaml(true));
+            list.ItemTemplate = wide;
+            list.SizeChanged += (_, _) =>
+            {
+                var fits = list.ActualWidth < Narrow ? narrow : wide;
+                if (!ReferenceEquals(list.ItemTemplate, fits)) list.ItemTemplate = fits;
+            };
             VirtualizingPanel.SetIsVirtualizingWhenGrouping(list, true);
             list.ItemsSource = view;
 
             // the bar: a toggle per kind with its count, the grouping, the search
-            var bar = new StackPanel { Orientation = Orientation.Horizontal };
+            var bar = new Grid();
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 158 });   // the search takes what is left, less in a narrow panel
+            var toggles = new StackPanel { Orientation = Orientation.Horizontal };
+            bar.Children.Add(toggles);
             ToggleButton Kind(string brush, string tip, Action<bool> set)
             {
                 var count = new TextBlock { Text = "0", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -106,7 +124,7 @@ namespace RobotWin.Studio.Simulation
                     set(t.IsChecked == true);
                     view.Refresh();
                 };
-                bar.Children.Add(t);
+                toggles.Children.Add(t);
                 return t;
             }
 
@@ -125,14 +143,15 @@ namespace RobotWin.Studio.Simulation
                     view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SimLogEntry.Device)));
                 }
             };
-            bar.Children.Add(group);
-            var find = new TextBox { Width = 150, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Shell.Lang.T("Kaynakta ya da iletide ara") };
+            toggles.Children.Add(group);
+            var find = new TextBox { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = Shell.Lang.T("Kaynakta ya da iletide ara") };
             find.TextChanged += (_, _) =>
             {
                 search = find.Text.Trim();
                 view.Refresh();
             };
-            bar.Children.Add(new ContentControl { Content = Icon("I.Search"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
+            toggles.Children.Add(new ContentControl { Content = Icon("I.Search"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
+            Grid.SetColumn(find, 1);
             bar.Children.Add(find);
 
             int nFailure = 0, nWarning = 0, nInfo = 0;

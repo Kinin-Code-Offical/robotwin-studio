@@ -281,10 +281,8 @@ namespace RobotWin.Studio
             W.DocumentChanged += (_, _) => UpdateStats();
             W.WorldChanged += (_, _) => UpdateStats();
             _pcb.BoardCounted += (_, _) => UpdateStats();
-            _model.Editor.Changed += change =>
-            {
-                if ((change & Modeling.ModelChange.Geometry) != 0 || change == Modeling.ModelChange.All) UpdateStats();   // [parca-sekme] the part's count follows it
-            };
+            _model.Counted += (_, _) => UpdateStats();   // [parca-sekme] the part's count follows it
+            _code.Counted += (_, _) => UpdateStats();
             UpdateTitle();
             UpdateStats();
             UpdateSimDot();
@@ -551,6 +549,12 @@ namespace RobotWin.Studio
                 return;
             }
 
+            if (_current == "code")
+            {
+                StatsText.Text = _code.Counts;
+                return;
+            }
+
             var world = W.ActiveWorld;
             if (world != null)
             {
@@ -561,8 +565,7 @@ namespace RobotWin.Studio
             if (doc.Kind == DocumentKind.Part || _current == "model")
             {
                 // [parca-sekme] the part's own count (it showed the circuit's parts and wires behind it)
-                int bodies = _model.Editor.Doc.Objects.Count(o => o.ParentId == null);
-                StatsText.Text = bodies == 1 ? Lang.T("1 gövde") : Lang.T($"{bodies} gövde");
+                StatsText.Text = _model.Counts;
                 return;
             }
 

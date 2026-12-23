@@ -82,21 +82,21 @@ namespace RobotWin.Studio.Pages
                 v * 1e6, kind.Density * v * 1000, kind.Density, kind.Viscosity * 1000, kind.SurfaceTension * 1000)));
 
             Inspector.Children.Add(Caption("Hacim"));
-            Inspector.Children.Add(Vector3Row("Konum (mm) X · Y · Z", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
+            Inspector.Children.Add(Vector3Row("Konum", "mm", o.Pose.X * 1000, o.Pose.Y * 1000, o.Pose.Z * 1000, (x, y, z) =>
                 Edit("Konum değişti", () =>
                 {
                     o.Pose.X = x / 1000;
                     o.Pose.Y = y / 1000;
                     o.Pose.Z = Math.Max(0, z / 1000);
                 })));
-            Inspector.Children.Add(Vector3Row(o.Shape == "cylinder" ? "Çap · — · yükseklik (mm)" : "X · Y · Z (mm)", o.SizeX * 1000, o.SizeY * 1000, o.SizeZ * 1000, (x, y, z) =>
+            Inspector.Children.Add(Vector3Row("Boyut", "mm", o.SizeX * 1000, o.SizeY * 1000, o.SizeZ * 1000, (x, y, z) =>
                 Edit("Boyut değişti", () =>
                 {
                     o.SizeX = Math.Max(0.002, x / 1000);
                     o.SizeY = o.Shape == "cylinder" ? o.SizeX : Math.Max(0.002, y / 1000);
                     o.SizeZ = Math.Max(0.002, z / 1000);
                     o.MassKg = LiquidKind.Find(o.Parameters["liquid"]).Density * WorldPhysics.LiquidVolume(o);
-                })));
+                }), letters: o.Shape == "cylinder" ? "Ø H" : null));
             double spacing = o.Parameters.TryGetValue("liquid.spacing", out var sp) && double.TryParse(sp, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv) ? sv : 0;
             Inspector.Children.Add(NumberField("Parçacık aralığı (mm)", spacing * 1000, val => Edit("Parçacık aralığı değişti", () =>
             {

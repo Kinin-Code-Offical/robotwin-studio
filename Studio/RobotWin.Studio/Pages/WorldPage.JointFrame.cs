@@ -58,7 +58,7 @@ namespace RobotWin.Studio.Pages
             row.Children.Insert(0, buttons);
             if (axis.Length > 1e-9) row.ToolTip = string.Format(CultureInfo.CurrentCulture, "{0:0.###}, {1:0.###}, {2:0.###}", j.AxisX, j.AxisY, j.AxisZ);
             Inspector.Children.Add(row);
-            var point = Vector3Row("Nokta (mm) X · Y · Z", j.AnchorX * 1000, j.AnchorY * 1000, j.AnchorZ * 1000, (x, y, z) => Edit(Lang.T("Eklemin noktası değişti"), () =>
+            var point = Vector3Row("Eklem noktası", "mm", j.AnchorX * 1000, j.AnchorY * 1000, j.AnchorZ * 1000, (x, y, z) => Edit(Lang.T("Eklemin noktası değişti"), () =>
             {
                 j.AnchorX = x / 1000;
                 j.AnchorY = y / 1000;

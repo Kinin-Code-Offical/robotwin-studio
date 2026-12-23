@@ -520,7 +520,7 @@ namespace RobotWin.Studio.Shell
         public static string Of(RobotTwin.CoreSim.Industrial.StError error) => Current == "tr" ? error.ToString() : error.InEnglish();
 
         /// <summary>[api-dil] What the engine says in both languages, in the one in use.</summary>
-        public static string Of(RobotTwin.CoreSim.Told said) => Current == "tr" ? said.Turkish : said.English;
+        public static string Of(RobotTwin.CoreSim.Told said) => Numbers(Current == "tr" ? said.Turkish : said.English);
 
         /// <summary>[api-dil] What an exception says: one that carries both languages in the one in use, another by the pack.</summary>
         public static string Of(Exception ex) => ex is RobotTwin.CoreSim.ToldException ? Of(RobotTwin.CoreSim.Told.Of(ex)) : T(RobotTwin.CoreSim.SystemFault.Say(ex) ?? ex.Message);
@@ -532,7 +532,21 @@ namespace RobotWin.Studio.Shell
         /// pack holds ([plc-dil]).
         /// </summary>
         public static string Event(string turkish, string? english, bool packed = true) =>
-            Current == "tr" || string.IsNullOrEmpty(english) || (Current != "en" && packed && T(turkish) != turkish) ? turkish : english;
+            Numbers(Current == "tr" || string.IsNullOrEmpty(english) || (Current != "en" && packed && T(turkish) != turkish) ? turkish : english);
+
+        /// <summary>
+        /// [b56-arayuz-kucukler] A text of the engine with its numbers as the language writes them: "4.76 V" is "4,76 V" in Turkish. The engine, files
+        /// and the API write a point. What is no number stays: a version (0.15.11), an address (192.168.4.1), a pin (J1.1, 3.3V).
+        /// </summary>
+        public static string Numbers(string text)
+        {
+            string mark = Culture.NumberFormat.NumberDecimalSeparator;
+            if (mark == "." || text.IndexOf('.') < 0) return text;
+            return DecimalPoint.Replace(text, m => m.Value.Replace(".", mark, StringComparison.Ordinal));
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex DecimalPoint =
+            new System.Text.RegularExpressions.Regex(@"(?<![\p{L}\d_,/\\]|\p{L}-|\d\.)\d+\.\d+(?![\p{L}\d_/\\]|\.\d)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         /// <summary>[plc-dil] Why a PLC's program stopped, as <see cref="Of"/>; null when it runs.</summary>
         public static string? FaultOf(RobotTwin.CoreSim.Industrial.StProgram? program) => Current == "tr" ? program?.Fault : program?.FaultEnglish;

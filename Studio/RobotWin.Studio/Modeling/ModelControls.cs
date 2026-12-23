@@ -183,9 +183,29 @@ namespace RobotWin.Studio.Modeling
 
         private void Show() => _check.SetQuietly(Shown());
 
-        private string Shown() => IsLength && !Integer
+        private string Shown() => _showUnit || ShownUnit.Length == 0 ? TextWithUnit : TextWithUnit.Substring(0, TextWithUnit.Length - ShownUnit.Length).TrimEnd();
+
+        /// <summary>The value as the box shows it with its unit after it.</summary>
+        internal string TextWithUnit => IsLength && !Integer
             ? RobotWin.Studio.Shell.LengthUnits.Format(_value, Decimals, CultureInfo.CurrentCulture)
             : Format(_value) + (Unit.Length > 0 ? " " + Unit : string.Empty);
+
+        /// <summary>The unit read in the box: the chosen length unit for a length.</summary>
+        internal string ShownUnit => IsLength && !Integer ? RobotWin.Studio.Shell.LengthUnits.Suffix.Trim() : Unit;
+
+        private bool _showUnit = true;
+
+        /// <summary>[b55-tek-ad] Whether the unit stands in the box; a row of axes writes it beside its name (<see cref="AxisRow"/>).</summary>
+        internal bool ShowUnit
+        {
+            get => _showUnit;
+            set
+            {
+                if (_showUnit == value) return;
+                _showUnit = value;
+                if (!_box.IsKeyboardFocused) Show();
+            }
+        }
 
         /// <summary>[k10-k14] The box's text as this field reads it (a formula being typed is not read here).</summary>
         private NumberRead ReadTyped(string text)
@@ -206,7 +226,7 @@ namespace RobotWin.Studio.Modeling
             return NumberInput.Read(raw, Unit, Min, Max, Integer);
         }
 
-        private string Format(double v) => Integer ? v.ToString("0", CultureInfo.CurrentCulture) : v.ToString("0." + new string('#', Math.Max(1, Decimals)), CultureInfo.CurrentCulture);
+        private string Format(double v) => RobotWin.Studio.Shell.LengthUnits.NoMinusZero(Integer ? v.ToString("0", CultureInfo.CurrentCulture) : v.ToString("0." + new string('#', Math.Max(1, Decimals)), CultureInfo.CurrentCulture));
 
         private void CommitText()
         {

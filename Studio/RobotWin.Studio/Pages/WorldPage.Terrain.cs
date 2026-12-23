@@ -422,7 +422,7 @@ namespace RobotWin.Studio.Pages
             if (WorldBuilding.PropOf(o) is { } def)
             {
                 var size = TerrainProps.SizeOf(o.Parameters, def);
-                Inspector.Children.Add(Vector3Row("Boyut X · Y · Z (mm)", size.X * 1000, size.Y * 1000, size.Z * 1000, (x, y, z) =>
+                Inspector.Children.Add(Vector3Row("Boyut", "mm", size.X * 1000, size.Y * 1000, size.Z * 1000, (x, y, z) =>
                     Edit($"{o.Name} boyutu değişti", () => WorldBuilding.ResizeProp(o, new Vec3(x / 1000, y / 1000, z / 1000)))));
             }
 

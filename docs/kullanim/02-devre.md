@@ -134,7 +134,7 @@ Gerçek hayatta yanacak bir devre burada da yanar: dirençsiz LED, aşırı akı
 - **Otomatik sigorta (B, C, D):** simülasyonda tıklanınca anahtar gibi açılır ve kapanır. Isıl açtırma aşırı yükte bimetalle (2,55·In'de 1–60 s içinde), manyetik açtırma kısa devrede eğrisinin eşiğinde (B 3–5, C 5–10, D 10–20 kat) atar. Attıktan sonra bimetal bir süre ılık kalır.
 - **Kaçak akım rölesi:** hattan çıkan akımla nötrden dönen akımı karşılaştırır. Fark (topraktan kaçan) anma kaçak akımını (30 mA) geçince iki kutbu birden açar: yarısında açmaz, anmasında 300 ms'de, beş katında 40 ms'de açar. Tıklanınca iki kutup birlikte açılıp kapanır.
 
-### Hatlar (ağ gezgini)
+### Hatlar (hat gezgini)
 
 Seç aracının grubundaki göz biçimli **Hattı vurgula** aracıyla (Seç düğmesini basılı tutun ya da sağ tıklayın) bir pine, tele ya da etikete tıklamak o hattı şemada ve kartta öne çıkarır; aynı hatta ya da boşa tıklamak kaldırır (1 tuşunun solundaki tuş imleçtekini vurgular).
 
@@ -203,7 +203,7 @@ Devre sayfasından şunları dışa aktarabilirsiniz (araç çubuğunda **…** 
 
 **FMU (FMI 2.0 / 3.0 ortak benzetim, .fmu)…** devreyi (etkin seçeneğini) başka araçların (Modelica araçları, Simulink, Python'un FMPy'si, başka bir RobotWin) blok olarak çalıştırdığı bir FMU olarak kaydeder. Sürüm kayıt penceresindeki dosya türüyle seçilir: FMI 2.0 en çok araçta açılır, FMI 3.0'da zaman bağımsız değişken olarak da okunur. İki sürüm de FMPy'nin doğrulamasından sorunsuz geçer ve bir RC süzgeci RC eğrisini 0,02 V içinde izler.
 
-- **Uçları** kök sayfadaki **giriş** ya da **çıkış** biçimli etiketlerdir. Giriş etiketinin ağı, açan aracın verdiği değerde ideal bir kaynakla GND'ye göre sürülür (her iletişim adımı boyunca tutulur); çıkış etiketi ağının GND'ye göre gerilimini verir. İkisi de volttur.
+- **Uçları** kök sayfadaki **giriş** ya da **çıkış** biçimli etiketlerdir. Giriş etiketinin hattı, açan aracın verdiği değerde ideal bir kaynakla GND'ye göre sürülür (her iletişim adımı boyunca tutulur); çıkış etiketi hattının GND'ye göre gerilimini verir. İkisi de volttur.
 - FMU şemayı ve RobotWin'in kendi çözücüsünü 64 bit Windows ikilisi olarak taşır: açan tarafta hiçbir şey kurulu olmak zorunda değildir.
 - Yalnız yerleşik parçalar dışa aktarılır (kütüphane dışı parçalar, dışa aktarma reddedilirken adlarıyla söylenir) ve kartların yazılımı FMU'da çalışmaz: FMU devrenin elektriksel modelini taşır.
 

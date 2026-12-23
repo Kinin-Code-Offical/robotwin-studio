@@ -76,7 +76,7 @@ namespace RobotWin.Studio.Editor
                 UndoLimit = 500
             };
             _box.Template = PlainTemplate();
-            Shell.Themes.Changed += () =>
+            Shell.WhileShown.Theme(this, () =>
             {
                 // [theme] the paper, the caret and the colours of the code follow the theme
                 Background = new SolidColorBrush(Shell.CanvasColors.Paper);
@@ -84,7 +84,8 @@ namespace RobotWin.Studio.Editor
                 _box.SelectionBrush = new SolidColorBrush(Shell.CanvasColors.Accent);
                 _layer?.InvalidateVisual();
                 _gutter?.InvalidateVisual();
-            };            _layer = new HighlightLayer(this) { IsHitTestVisible = false };
+            });
+            _layer = new HighlightLayer(this) { IsHitTestVisible = false };
             _gutter = new Gutter(this);
             SetColumn(_layer, 1);
             SetColumn(_box, 1);

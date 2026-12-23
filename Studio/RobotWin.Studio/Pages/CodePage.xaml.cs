@@ -47,7 +47,7 @@ namespace RobotWin.Studio.Pages
             TemplateBox.ItemsSource = new[] { "Şablon seç…" }.Concat(SketchTemplates.All.Select(t => t.Name)).ToList();
             TemplateBox.SelectedIndex = 0;
             Editor.TextChanged += OnTextChanged;
-            Editor.Box.SelectionChanged += (_, _) => CaretText.Text = $"Satır {Editor.CaretLine}, Sütun {Editor.CaretColumn}";
+            Editor.Box.SelectionChanged += (_, _) => ShowCaret(null);
             InitPinProbe();   // [crossprobe] the pin under the caret and what it is wired to (Pages/CodePage.PinProbe.cs)
             W.DocumentReplaced += (_, _) => Dispatcher.BeginInvoke(new Action(Refresh));
             W.ActiveDocumentChanged += (_, _) =>
@@ -463,6 +463,18 @@ namespace RobotWin.Studio.Pages
             UpdateDebug();   // [debug] this file's breakpoints, the stopped line
         }
 
+        /// <summary>[b56-arayuz-kucukler] The caret's place (and the pin under it) for the window's status line.</summary>
+        internal string Counts { get; private set; } = string.Empty;
+
+        internal event EventHandler? Counted;
+
+        private void ShowCaret(string? pin)
+        {
+            Counts = NoBoard.Visibility == Visibility.Visible ? string.Empty   // no code open: there is no caret
+                : Lang.T($"Satır {Editor.CaretLine}, Sütun {Editor.CaretColumn}") + (pin != null ? " · " + pin : string.Empty);
+            Counted?.Invoke(this, EventArgs.Empty);
+        }
+
         private void UpdateTargetText()
         {
             string fqbn = Fqbn;
@@ -472,7 +484,7 @@ namespace RobotWin.Studio.Pages
             if (ArduinoCompiler.IsStm32(fqbn))
             {
                 // [stm32] a Blue Pill or a Nucleo: the HAL model built as that STM32's
-                TargetText.Text = fqbn == ArduinoCompiler.Stm32NucleoF401Target
+                ModeBadge.ToolTip = fqbn == ArduinoCompiler.Stm32NucleoF401Target
                     ? Lang.T("STM32F401RE (Nucleo-64) · hızlı simülasyon: MSVC ile yerel derleme · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)")
                     : Lang.T("STM32F103C8 (Blue Pill) · hızlı simülasyon: MSVC ile yerel derleme · STM32duino API (GPIO, ADC, PWM, HardwareTimer, I²C, SPI, USART)");
                 ModeBadgeText.Text = Lang.T("Hızlı simülasyon");
@@ -482,21 +494,21 @@ namespace RobotWin.Studio.Pages
             if (ArduinoCompiler.IsRp2040(fqbn))
             {
                 // [rp2040] a Pico: the HAL model built as an RP2040's
-                TargetText.Text = Lang.T(fqbn == ArduinoCompiler.Rp2040WTarget
+                ModeBadge.ToolTip = Lang.T(fqbn == ArduinoCompiler.Rp2040WTarget
                     ? "RP2040 (Raspberry Pi Pico W) · hızlı simülasyon: MSVC ile yerel derleme · Arduino-Pico API (GPIO, ADC, PWM, I²C, SPI, iki çekirdek, Wi-Fi)"
                     : "RP2040 (Raspberry Pi Pico) · hızlı simülasyon: MSVC ile yerel derleme · Arduino-Pico API (GPIO, ADC, PWM, I²C, SPI, iki çekirdek)");
                 ModeBadgeText.Text = Lang.T("Hızlı simülasyon");
                 return;
             }
 
-            TargetText.Text = Lang.T(!esp ? $"{fqbn} · avr-gcc (arduino-cli) · ATmega328P @ 16 MHz emülasyonu"
+            string chip = Lang.T(!esp ? $"{fqbn} · avr-gcc (arduino-cli) · ATmega328P @ 16 MHz emülasyonu"
                 : hardware ? "ESP32 · donanım uyumlu: Espressif araç zinciriyle gerçek yonga derlemesi, RobotWin'in Xtensa emülatöründe"
                 : "ESP32 · hızlı simülasyon: MSVC ile yerel derleme · Arduino-ESP32 API (GPIO, ADC, LEDC, I²C, SPI, FreeRTOS, Wi-Fi ve BLE taklidi)");
             // [mode-badge] how this board runs, always in sight beside it (the roadmap's "çalışma modu rozeti")
             ModeBadgeText.Text = Lang.T(!esp ? "AVR emülasyonu" : hardware ? "Donanım uyumlu" : "Hızlı simülasyon");
             // [d21-3] the fast simulation runs the code natively: its timing is not the chip's instruction by instruction
-            ModeBadge.ToolTip = esp && !hardware ? Lang.T("Hızlı simülasyon · zamanlama deneysel") : null;
-            ModeBadge.ToolTip = Lang.T(!esp
+            if (esp && !hardware) chip += "\n" + Lang.T("Hızlı simülasyon · zamanlama deneysel");
+            ModeBadge.ToolTip = chip + "\n" + Lang.T(!esp
                 ? "ATmega328P'nin kendisi emüle edilir: derlenen .hex komut komut çalışır"
                 : hardware
                     ? "Donanım uyumlu: çizim gerçek yonga için derlenir ve Xtensa emülatöründe çalışır (yavaş, gerçeğe en yakın). Tıklayın: hızlı simülasyona geç"

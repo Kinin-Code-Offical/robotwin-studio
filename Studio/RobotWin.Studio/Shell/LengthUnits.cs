@@ -72,7 +72,10 @@ namespace RobotWin.Studio.Shell
 
         /// <summary>A length in the chosen unit with its suffix ("12.5 mm", "0.492 in").</summary>
         public static string Format(double mm, int mmDecimals = 2, IFormatProvider? culture = null) =>
-            ToShown(mm).ToString("0." + new string('#', Math.Max(1, Decimals(mmDecimals))), culture ?? CultureInfo.CurrentCulture) + Suffix;
+            NoMinusZero(ToShown(mm).ToString("0." + new string('#', Math.Max(1, Decimals(mmDecimals))), culture ?? CultureInfo.CurrentCulture)) + Suffix;
+
+        /// <summary>A value that rounds to nothing reads 0, not "-0" (a part turned by a robot's placement, -1e-17 m).</summary>
+        internal static string NoMinusZero(string number) => number.Length > 1 && number[0] == '-' && number.Trim('-', '0', '.', ',').Length == 0 ? number.Substring(1) : number;
 
         /// <summary>
         /// Reads a typed length into millimetres: a number (or arithmetic, through <paramref name="eval"/>) and an optional

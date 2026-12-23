@@ -7529,14 +7529,18 @@ asamalar:
     ayrinti: 'Parça, nesne ve gövde; hat ve ağ; eskide, gerisinde ve güncel değil aynı şey için kullanılıyor. Kısa bir terim listesi ve dil testi; Dünya ve Parça''da aynı konum alanı; birimsiz iki PCB alanına birim.'
     alan: Arayüz
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-24
+    kanit: 'TermTests: arayüz metinleri terim listesiyle karşılaştırılıyor; konum alanı iki sayfada ortak, tek alt satır; görüntüyle denetlendi'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b56-arayuz-kucukler
     baslik: 'Arayüzde kalan küçük işler'
     ayrinti: 'Dar panelde Olaylar, olaylardaki noktalı sayılar, Parça ve Kod''daki iki alt satır, sürüm karşılaştırmasında şema çizimi, ilk açılıştaki 34 yeni haber, kapanınca bellekte kalan render penceresi, kılavuzdaki 14 eski görüntü.'
     alan: Arayüz
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-24
+    kanit: 'SmallRestTests, ProjectDiffTests, --selftest closed-window ve version-drawing; dar panelde Olaylar ve kılavuzun 14 eski görüntüsü yeniden çekildi'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b57-ayak-izi-projede
     baslik: 'Kendi ayak izi projeyle birlikte gitsin'

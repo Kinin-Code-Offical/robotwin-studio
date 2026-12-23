@@ -130,7 +130,7 @@ namespace RobotWin.Studio.Pages
                 if (key == WorldConstraints.RotationKey && source != null)
                 {
                     var r = WorldConstraints.TryVector(o.Parameters.TryGetValue(WorldConstraints.RotationOffsetKey, out var s) ? s : null) ?? Vec3.Zero;
-                    Inspector.Children.Add(Vector3Row("Açı farkı (°) X · Y · Z", r.X, r.Y, r.Z, (x, y, z) => Edit("Açı farkı değişti", () =>
+                    Inspector.Children.Add(Vector3Row("Açı farkı", "°", r.X, r.Y, r.Z, (x, y, z) => Edit("Açı farkı değişti", () =>
                         o.Parameters[WorldConstraints.RotationOffsetKey] = WorldConstraints.Text(new Vec3(x, y, z)))));
                 }
 
@@ -229,7 +229,7 @@ namespace RobotWin.Studio.Pages
 
             Inspector.Children.Add(row);
             var off = WorldConstraints.TryVector(o.Parameters.TryGetValue(WorldConstraints.PositionOffsetKey, out var t) ? t : null) ?? Vec3.Zero;
-            Inspector.Children.Add(Vector3Row("Uzaklık (mm) X · Y · Z", off.X * 1000, off.Y * 1000, off.Z * 1000, (x, y, z) => Edit("Uzaklık değişti", () =>
+            Inspector.Children.Add(Vector3Row("Uzaklık", "mm", off.X * 1000, off.Y * 1000, off.Z * 1000, (x, y, z) => Edit("Uzaklık değişti", () =>
                 o.Parameters[WorldConstraints.PositionOffsetKey] = WorldConstraints.Text(new Vec3(x, y, z) / 1000))));
         }
     }

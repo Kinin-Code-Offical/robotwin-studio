@@ -119,8 +119,8 @@ namespace RobotTwin.CoreSim.Design
                 Subject = subject,
                 Fix = IssueFix.OpenPcb,
                 Text = (changes.Destructive
-                    ? "PCB şemanın gerisinde; güncellemek yerleşimden bir şeyler siler, PCB sayfası uygulamadan önce sorar:\n"
-                    : "PCB şemanın gerisinde; PCB sayfası açılınca kart şemaya göre güncellenir:\n") + changes.Summary()
+                    ? "PCB güncel değil; güncellemek yerleşimden bir şeyler siler, PCB sayfası uygulamadan önce sorar:\n"
+                    : "PCB güncel değil; PCB sayfası açılınca kart şemaya göre güncellenir:\n") + changes.Summary()
             };
         }
 
@@ -137,7 +137,7 @@ namespace RobotTwin.CoreSim.Design
                 Area = ConsistencyArea,
                 Subject = subject,
                 Fix = IssueFix.SyncMontaj,
-                Text = "Montaj projenin gerisinde; montaj açılınca projeye göre güncellenir:\n" + string.Join("\n", report.Lines(done: false))
+                Text = "Montaj güncel değil; montaj açılınca projeye göre güncellenir:\n" + string.Join("\n", report.Lines(done: false))
             };
         }
 

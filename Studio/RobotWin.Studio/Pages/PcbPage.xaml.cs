@@ -459,9 +459,9 @@ namespace RobotWin.Studio.Pages
                 })),
                 Button("L şekli", (_, _) => Shape("L", (w, h) =>
                     new List<OutlinePoint> { new(0, 0), new(w * 0.45, 0), new(w * 0.45, h * 0.55), new(w, h * 0.55), new(w, h), new(0, h) }))));
-            BoardPanel.Children.Add(Row("Yeni kenar köşe yarıçapı", Number(Canvas.OutlineCornerRadius, v => Canvas.OutlineCornerRadius = v, 0, 50, true), tip: null));
+            BoardPanel.Children.Add(Row("Yeni kenar köşe yarıçapı (mm)", Number(Canvas.OutlineCornerRadius, v => Canvas.OutlineCornerRadius = v, 0, 50, true), tip: null));
             BoardPanel.Children.Add(Row("Montaj deliği Ø (mm)", Number(Canvas.HoleDrill, v => Canvas.HoleDrill = v, 0.3, 20)));
-            BoardPanel.Children.Add(Row("Delik pedi Ø", Number(Canvas.HolePad, v => Canvas.HolePad = v, 0, 30, true)));
+            BoardPanel.Children.Add(Row("Delik pedi Ø (mm)", Number(Canvas.HolePad, v => Canvas.HolePad = v, 0, 30, true)));
 
             BoardPanel.Children.Add(Overline("Izgara ve birim"));
             var units = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };

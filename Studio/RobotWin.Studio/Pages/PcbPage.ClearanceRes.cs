@@ -55,14 +55,14 @@ namespace RobotWin.Studio.Pages
             Line("Birinci", $"{ItemName(items[0])} · {r.NetA} · {r.ClassA} ({Mm(r.ClearanceA)})");
             Line("İkinci", $"{ItemName(items[1])} · {r.NetB} · {r.ClassB} ({Mm(r.ClearanceB)})");
             panel.Children.Add(Overline(Lang.T("Kural"), 10));
-            Line("Gereken aralık", r.SameNet ? Lang.T("yok (aynı ağ)") : Mm(r.Required));
+            Line("Gereken aralık", r.SameNet ? Lang.T("yok (aynı hat)") : Mm(r.Required));
             Line("Nereden", Lang.T(r.Source));
             panel.Children.Add(Overline(Lang.T("Katmanlarda"), 10));
             if (r.Layers.Count == 0) Line("Ortak katman", Lang.T("yok: aynı bakır katmanında değiller, aralık sorun olmaz"));
             foreach (var (layer, actual) in r.Layers)
             {
                 bool ok = r.SameNet || actual >= r.Required - 1e-9;
-                string verdict = r.SameNet ? Lang.T("aynı ağ") : ok ? Lang.T("uygun") : Lang.T("KURAL DIŞI");
+                string verdict = r.SameNet ? Lang.T("aynı hat") : ok ? Lang.T("uygun") : Lang.T("KURAL DIŞI");
                 Line(PcbLayers.DisplayName(layer), $"{Mm(actual)} · {verdict}", ok ? null : (Brush)FindResource("B.Danger"));
             }
 

@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
                 MinHeight = 24,
                 Padding = new Thickness(0),
                 Content = chip,
-                ToolTip = Lang.T(now != null ? "Ağın rengi" : "Ağa renk ver")
+                ToolTip = Lang.T(now != null ? "Hattın rengi" : "Hattı renklendir")
             };
             button.Click += (_, _) =>
             {
@@ -60,8 +60,8 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(none);
                 if (board.NetColors.Count > 0)
                 {
-                    var all = new MenuItem { Header = Lang.T("Bütün ağ renklerini kaldır") };
-                    all.Click += (_, _) => Edit(Lang.T("Ağ renkleri kaldırıldı"), () => board.NetColors.Clear());
+                    var all = new MenuItem { Header = Lang.T("Bütün hat renklerini kaldır") };
+                    all.Click += (_, _) => Edit(Lang.T("Hat renkleri kaldırıldı"), () => board.NetColors.Clear());
                     menu.Items.Add(all);
                 }
 

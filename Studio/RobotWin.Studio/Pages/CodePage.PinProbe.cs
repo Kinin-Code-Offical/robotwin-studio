@@ -37,7 +37,7 @@ namespace RobotWin.Studio.Pages
         private void ProbePin()
         {
             _pinProbeText = PinWiring(out var part);
-            CaretText.Text = Lang.T($"Satır {Editor.CaretLine}, Sütun {Editor.CaretColumn}") + (_pinProbeText != null ? "  ·  " + _pinProbeText : string.Empty);
+            ShowCaret(_pinProbeText);
             if (part != null) CrossProbe.SelectPart(this, part.Uid, part.RefDes);
         }
 

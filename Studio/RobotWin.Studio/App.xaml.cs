@@ -1393,6 +1393,13 @@ namespace RobotWin.Studio
                 if (found.Length > 0) failures++;
             }
 
+            // [b56-arayuz-kucukler] a closed render window leaves memory; two versions of a circuit compared as drawings
+            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)) })
+            {
+                log.AppendLine($"{name,-15} {(found.Length == 0 ? "OK" : "FAIL " + found)}");
+                if (found.Length > 0) failures++;
+            }
+
             // [b63-klavye] drawn buttons, tiles and rows under real key events
             {
                 string found = Shell.KeyboardSelfTest.Run();

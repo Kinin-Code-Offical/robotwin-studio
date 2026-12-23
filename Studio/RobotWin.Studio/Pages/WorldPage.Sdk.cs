@@ -229,7 +229,7 @@ namespace RobotWin.Studio.Pages
             sp.Children.Add(name);
             sp.Children.Add(Note(kindText + (f.Targets.Count > 0 ? $" · yalnızca {f.Targets.Count} nesne" : " · tüm hareketli nesneler")));
             sp.Children.Add(SdkSwitch("Etkin", f.Enabled, v => SdkEdit("Alan açıldı/kapandı", () => f.Enabled = v)));
-            sp.Children.Add(Vector3Row("Merkez (mm)", f.X * 1000, f.Y * 1000, f.Z * 1000, (x, y, z) => SdkEdit("Alan taşındı", () =>
+            sp.Children.Add(Vector3Row("Merkez", "mm", f.X * 1000, f.Y * 1000, f.Z * 1000, (x, y, z) => SdkEdit("Alan taşındı", () =>
             {
                 f.X = x / 1000;
                 f.Y = y / 1000;
@@ -239,7 +239,7 @@ namespace RobotWin.Studio.Pages
             if (!alwaysBoxed) sp.Children.Add(SdkSwitch("Bir kutu bölgesiyle sınırla", f.Bounded, v => SdkEdit("Alan sınırı değişti", () => f.Bounded = v)));
             if (alwaysBoxed || f.Bounded)
             {
-                sp.Children.Add(Vector3Row("Bölge boyutu (mm)", f.SizeX * 1000, f.SizeY * 1000, f.SizeZ * 1000, (x, y, z) => SdkEdit("Alan boyutu değişti", () =>
+                sp.Children.Add(Vector3Row("Bölge boyutu", "mm", f.SizeX * 1000, f.SizeY * 1000, f.SizeZ * 1000, (x, y, z) => SdkEdit("Alan boyutu değişti", () =>
                 {
                     f.SizeX = Math.Max(0.001, x / 1000);
                     f.SizeY = Math.Max(0.001, y / 1000);
@@ -248,7 +248,7 @@ namespace RobotWin.Studio.Pages
                 sp.Children.Add(NumberField("Bölge dönüşü (°)", f.Yaw, v => SdkEdit("Alan döndürüldü", () => f.Yaw = v), -360, 360, "0.#"));
             }
 
-            FrameworkElement Dir(string label) => Vector3Row(label, f.DirX, f.DirY, f.DirZ, (x, y, z) => SdkEdit("Alan yönü değişti", () =>
+            FrameworkElement Dir(string label) => Vector3Row(label, string.Empty, f.DirX, f.DirY, f.DirZ, (x, y, z) => SdkEdit("Alan yönü değişti", () =>
             {
                 f.DirX = x;
                 f.DirY = y;

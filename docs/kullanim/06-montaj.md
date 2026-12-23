@@ -72,7 +72,7 @@ Denetçide, hiçbir şey seçili değilken, **Montajdaki projeler** bölümü bu
 
 ## Robot belgesi
 
-Robot kendi belgesi de olabilir: kendi Montajı olan bir dosya. Proje gezgininde **+** menüsündeki **Yeni robot** boş bir robot belgesi açar; bir devrenin sağ tıkında **Montajı robot belgesi olarak kaydet** projenin Montajını robot belgesi yapar (proje kendi Montajını da korur). Robot belgesi birden çok projenin kartını ve parçasını alabilir; her biri kendi projesine bağlı kalır. Gezginde **Robotlar** altında durur; tıklanınca Montaj olarak açılır. Sağ tıkta **Açık dünyaya robot olarak koy** onu dünyaya robot olarak koyar: robot belgesine bağlıdır, belge değişince dünyada eskide görünür ve yerinde güncellenir (bir projenin robotu gibi).
+Robot kendi belgesi de olabilir: kendi Montajı olan bir dosya. Proje gezgininde **+** menüsündeki **Yeni robot** boş bir robot belgesi açar; bir devrenin sağ tıkında **Montajı robot belgesi olarak kaydet** projenin Montajını robot belgesi yapar (proje kendi Montajını da korur). Robot belgesi birden çok projenin kartını ve parçasını alabilir; her biri kendi projesine bağlı kalır. Gezginde **Robotlar** altında durur; tıklanınca Montaj olarak açılır. Sağ tıkta **Açık dünyaya robot olarak koy** onu dünyaya robot olarak koyar: robot belgesine bağlıdır, belge değişince dünyada "güncel değil" diye görünür ve yerinde güncellenir (bir projenin robotu gibi).
 
 ## Parça sayfasından gelen parçalar
 

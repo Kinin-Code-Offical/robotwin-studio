@@ -137,7 +137,7 @@ namespace RobotWin.Studio.Shell
         {
             _layoutKey = layoutKey;
             _owner = owner;
-            Tips.Changed += CountTips;   // [u18] a panel's "?" shows while it has explanations
+            WhileShown.Follow(owner, a => Tips.Changed += a, a => Tips.Changed -= a, CountTips);   // [u18] a panel's "?" shows while it has explanations
             _overlayHost = overlayHost;
             _main = main;
             _leftCol = leftCol;
@@ -181,11 +181,12 @@ namespace RobotWin.Studio.Shell
                 Save();
             };
             owner.IsVisibleChanged += (_, _) => OnOwnerVisible();
-            owner.Dispatcher.ShutdownStarted += (_, _) =>
+            WhileShown.AtTheEnd(owner, () =>
             {
+                _saveTimer.Stop();
                 if (!_shutdown) Save();
-                _shutdown = true;
-            };
+                _shutdown |= owner.Dispatcher.HasShutdownStarted;
+            });
         }
 
         /// <summary>Off for snapshots, so docs pictures always show the default layout (unless ROBOTWIN_LAYOUT names a test file).</summary>

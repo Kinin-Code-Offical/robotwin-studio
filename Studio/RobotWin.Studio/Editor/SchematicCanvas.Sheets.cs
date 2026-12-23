@@ -23,6 +23,9 @@ namespace RobotWin.Studio.Editor
         /// <summary>[sheets] The sheet shown and edited (null: the root).</summary>
         public string? CurrentSheet { get; private set; }
 
+        /// <summary>[b56-arayuz-kucukler] The sheet a picture is made of (<see cref="RenderSheet"/>).</summary>
+        internal void PictureOf(string? sheet) => CurrentSheet = sheet;
+
         /// <summary>[sheets] Raised when another sheet is shown (the page's path bar follows).</summary>
         public event EventHandler? SheetChanged;
 

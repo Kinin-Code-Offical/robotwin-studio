@@ -4,13 +4,15 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 
 namespace RobotWin.Studio.Shell
 {
     /// <summary>
     /// [d16-9] Two versions of a project or a world side by side: first what changed in the project's own words (parts
-    /// added or removed, a value, a net's pins, a board's code; in a world its objects and cables), then the project's
+    /// added or removed, a value, a net's pins, a board's code; in a world its objects and cables), then a project's two
+    /// schematics drawn with what changed marked (Shell/SchematicCompareView.cs) and, in a second tab, the
     /// stable text (each file inside it by name, its JSON indented, the save time left out) in two columns, the old on the
     /// left, a changed line beside its old one, the unchanged stretches folded to three lines round each change. The same
     /// text git shows with the textconv driver, so a comparison here and one in git read alike.
@@ -21,16 +23,28 @@ namespace RobotWin.Studio.Shell
 
         private static string T(string s) => Lang.T(s);
 
+        /// <summary>A part's kind by its name in the library ("TT Redüktörlü Motor 1:48") where the difference has its id.</summary>
+        private static string Named(string detail)
+        {
+            var library = Workspace.Current.Library;
+            string? Name(string id) => (library.FindPreset(id)?.Name ?? library.Find(id)?.Name) is { } name ? Lang.T(name) : null;
+            return string.Join("; ", detail.Split("; ").Select(one =>
+            {
+                var names = one.Split(" → ").Select(Name).ToList();
+                return names.Contains(null) ? one : string.Join(" → ", names);
+            }));
+        }
+
         private static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>
         {
             ["part_added"] = "Parça eklendi", ["part_removed"] = "Parça çıkarıldı", ["part_changed"] = "Parça değişti",
-            ["net_added"] = "Ağ eklendi", ["net_removed"] = "Ağ silindi", ["net_changed"] = "Ağ değişti",
+            ["net_added"] = "Hat eklendi", ["net_removed"] = "Hat silindi", ["net_changed"] = "Hat değişti",
             ["firmware_added"] = "Kod eklendi", ["firmware_removed"] = "Kod çıkarıldı", ["firmware_changed"] = "Kod değişti",
             ["object_added"] = "Nesne eklendi", ["object_removed"] = "Nesne silindi", ["object_changed"] = "Nesne değişti",
             ["cable_added"] = "Kablo eklendi", ["cable_removed"] = "Kablo çıkarıldı", ["title_changed"] = "Başlık değişti", ["entry_changed"] = "Dosya değişti",
         };
 
-        public VersionCompareWindow(Window owner, string oldPath, string newPath, string oldLabel, string newLabel)
+        public VersionCompareWindow(Window? owner, string oldPath, string newPath, string oldLabel, string newLabel)
         {
             Owner = owner;
             Title = T("Sürüm karşılaştırması");
@@ -47,11 +61,17 @@ namespace RobotWin.Studio.Shell
 
             List<ProjectChange> changes;
             List<DiffRow> rows;
+            (Schematic Old, Schematic New)? drawn = null;
             string? problem = null;
             try
             {
                 changes = ProjectDiff.Compare(oldPath, newPath, Workspace.Current.Library);
                 rows = TextDiff.SideBySide(ProjectText.Canonical(oldPath), ProjectText.Canonical(newPath));
+                if (oldPath.EndsWith(RobotWinFormats.ProjectExtension, StringComparison.OrdinalIgnoreCase))
+                {
+                    var (was, now) = (ProjectPackage.Load(oldPath).Schematic, ProjectPackage.Load(newPath).Schematic);
+                    if (was.Parts.Count + now.Parts.Count > 0) drawn = (was, now);
+                }
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
@@ -81,14 +101,15 @@ namespace RobotWin.Studio.Shell
             // what changed, in the project's words
             var summary = new StackPanel();
             if (changes.Count == 0 && problem == null)
-                summary.Children.Add(new TextBlock { Text = T(rows.Count == 0 ? "İki sürüm aynı." : "Projenin parçalarında, ağlarında ve kodunda değişiklik yok; metindeki farklar aşağıda."), Style = R<Style>("Text.Caption") });
+                summary.Children.Add(new TextBlock { Text = T(rows.Count == 0 ? "İki sürüm aynı." : "Projenin parçalarında, hatlarında ve kodunda değişiklik yok; metindeki farklar aşağıda."), Style = R<Style>("Text.Caption") });
             foreach (var c in changes)
             {
                 var line = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
                 var kind = new TextBlock { Text = T(Kinds.TryGetValue(c.Kind, out var k) ? k : c.Kind), Width = 130, FontWeight = FontWeights.SemiBold, FontSize = 12 };
                 kind.SetResourceReference(TextBlock.ForegroundProperty, c.Kind.EndsWith("_added", StringComparison.Ordinal) ? "B.Success" : c.Kind.EndsWith("_removed", StringComparison.Ordinal) ? "B.Danger" : "B.Warning");
                 line.Children.Add(kind);
-                line.Children.Add(new TextBlock { Text = c.Subject + (c.Detail.Length > 0 ? " · " + c.Detail : string.Empty), FontSize = 12, TextWrapping = TextWrapping.Wrap });
+                string subject = c.Kind == "entry_changed" && Entries.TryGetValue(c.Subject, out var e) ? T(e) : Lang.Name(c.Subject);
+                line.Children.Add(new TextBlock { Text = subject + (c.Detail.Length > 0 ? " · " + Named(Lang.Event(c.Turkish, c.Detail, packed: false)) : string.Empty), FontSize = 12, TextWrapping = TextWrapping.Wrap });
                 summary.Children.Add(line);
             }
 
@@ -98,10 +119,35 @@ namespace RobotWin.Studio.Shell
 
             var (columns, list) = SideBySide(rows, oldLabel, newLabel);
             DockPanel.SetDock(columns, Dock.Top);
-            root.Children.Add(columns);
-            root.Children.Add(list);
+            if (drawn is { } both)
+            {
+                columns.Margin = new Thickness(0, 8, 0, 4);
+                var text = new DockPanel();
+                text.Children.Add(columns);
+                text.Children.Add(list);
+                Tabs = new TabControl();
+                Tabs.Items.Add(new TabItem { Header = T("Şema"), Content = Drawing = new SchematicCompareView(both.Old, both.New, oldLabel, newLabel) });
+                Tabs.Items.Add(new TabItem { Header = T("Metin"), Content = text });
+                root.Children.Add(Tabs);
+            }
+            else
+            {
+                root.Children.Add(columns);
+                root.Children.Add(list);
+            }
+
             Content = root;
         }
+
+        /// <summary>The project's files that have no words of their own, as the interface names them.</summary>
+        private static readonly Dictionary<string, string> Entries = new Dictionary<string, string>
+        {
+            ["pcb"] = "PCB", ["harnesses"] = "Demetler", ["assembly"] = "Montaj", ["montaj"] = "Montaj", ["library"] = "Kütüphane", ["settings"] = "Ayarlar",
+        };
+
+        internal TabControl? Tabs { get; }
+
+        internal SchematicCompareView? Drawing { get; }
 
         /// <summary>Two texts in two columns: the heads (what is on the left, what on the right) and the rows.</summary>
         internal static (FrameworkElement Heads, FrameworkElement Rows) SideBySide(List<DiffRow> rows, string oldLabel, string newLabel)

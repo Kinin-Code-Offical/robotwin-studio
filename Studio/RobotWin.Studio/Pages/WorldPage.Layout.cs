@@ -18,6 +18,18 @@ namespace RobotWin.Studio.Pages
         /// <summary>[workspaces] The page's panels (a workspace saves and restores their layout); null before the page is built.</summary>
         public DockManager? Panels => _dock;
 
+        /// <summary>[b56-arayuz-kucukler] For a picture: the events of a supply that sags and an axle that is struck, in a side panel.</summary>
+        internal void SnapshotEvents()
+        {
+            foreach (var (t, who, tr, en, kind) in new[]
+            {
+                (0.012, "U1", "V+ 4.98 V, çalışma aralığında (en az 4.80 V)", "V+ 4.98 V, within its working range (at least 4.80 V)", RobotTwin.CoreSim.Analog.AnalogEventKind.StateChange),
+                (1.25, "Servo sürücü", "V+ 4.76 V'a düştü, çalışma sınırının altında (en az 4.80 V); son uyarıdan beri 11 kez daha düşmüştü", "V+ fell to 4.76 V, below its working limit (at least 4.80 V); 11 more times since the last warning", RobotTwin.CoreSim.Analog.AnalogEventKind.Warning),
+                (2.408, "Ön dingil", "Darbeyle kırıldı: 582.3 N, sınırı 410.0 N", "Broke at a blow: 582.3 N, its limit is 410.0 N", RobotTwin.CoreSim.Analog.AnalogEventKind.Failure),
+            }) _session.Log.Add(new Simulation.SimLogEntry(t, who, Lang.Event(tr, en, packed: false), kind));
+            _dock.DockTo("log", DockPlace.Right);
+        }
+
         private void InitLayout()
         {
             _dock = new DockManager("world", this, PageRoot, MainArea, 0, 4, DockTabs, DockHost, BottomArea, DockRow, DockLineRow, DockSplitter, DockLine);

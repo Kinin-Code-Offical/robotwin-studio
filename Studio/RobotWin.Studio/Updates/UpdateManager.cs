@@ -100,7 +100,7 @@ namespace RobotWin.Studio.Updates
 
         public int UnreadCount => News.Count(IsUnread);
 
-        public bool IsUnread(NewsItem n) => !_state.ReadNews.Contains(n.Id);
+        public bool IsUnread(NewsItem n) => _state.NewsInitialized && !_state.ReadNews.Contains(n.Id);
 
         public void MarkRead(IEnumerable<NewsItem> items)
         {
@@ -213,13 +213,12 @@ namespace RobotWin.Studio.Updates
             // [kurulum-yan-yana] a copy beside the main installation stays the version it is: no update is offered to it
             Available = Install.SideBySide ? null : UpdateLogic.FindUpdate(Releases, CurrentVersion, s.IncludePrereleases, s.SkippedUpdateVersion);
             News = NewsParser.Merge(_announcements, Releases.Where(r => s.IncludePrereleases || !r.IsPrerelease));
-            if (!_state.NewsInitialized && Releases.Count > 0)
+            if (!_state.NewsInitialized && Releases.Count > 0 && _announcements.Count > 0)
             {
-                // First run: notes of versions older than this one are history, not news.
-                foreach (var r in Releases.Where(r => r.Version != null && r.Version < CurrentVersion))
+                // First run, both lists read: what is older than this version is history, not news.
+                foreach (var n in UpdateLogic.HistoryAtFirstRun(NewsParser.Merge(_announcements, Releases), CurrentVersion))
                 {
-                    string id = NewsParser.ReleaseNewsId(r);
-                    if (!_state.ReadNews.Contains(id)) _state.ReadNews.Add(id);
+                    if (!_state.ReadNews.Contains(n.Id)) _state.ReadNews.Add(n.Id);
                 }
 
                 _state.NewsInitialized = true;

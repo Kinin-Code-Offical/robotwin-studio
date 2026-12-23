@@ -23,21 +23,21 @@ namespace RobotWin.Studio.Pages
 
             if (OffCard(o, key, "Sabit kuvvet", "Sabit kuvvet kaldırıldı", Remove)) return;
             Inspector.Children.Add(FeatureHeader("Sabit kuvvet", "Sabit kuvvet kaldırıldı", Remove, toggle: key));
-            VectorParam(o, key, "Kuvvet (N) X · Y · Z", "Kuvvet değişti");
+            VectorParam(o, key, "Kuvvet", "N", "Kuvvet değişti");
             Inspector.Children.Add(LocalAxes(o, WorldPhysics.ConstantForceLocalKey, "Kuvvet parçanın kendi eksenlerinde", "İşaretliyse kuvvet parçanın eksenlerindedir ve parça dönünce onunla döner."));
-            VectorParam(o, WorldPhysics.ConstantTorqueKey, "Tork (N·m) X · Y · Z", "Tork değişti");
+            VectorParam(o, WorldPhysics.ConstantTorqueKey, "Tork", "N·m", "Tork değişti");
             Inspector.Children.Add(LocalAxes(o, WorldPhysics.ConstantTorqueLocalKey, "Tork parçanın kendi eksenlerinde", "İşaretliyse tork parçanın eksenlerindedir."));
         }
 
-        private void VectorParam(WorldObject o, string key, string label, string undo)
+        private void VectorParam(WorldObject o, string key, string label, string unit, string undo)
         {
             WorldPhysics.TryVector(o.Parameters.TryGetValue(key, out var s) ? s : null, out var v);
-            Inspector.Children.Add(Vector3Row(label, v.X, v.Y, v.Z, (x, y, z) => Edit(undo, () =>
+            Inspector.Children.Add(Vector3Row(label, unit, v.X, v.Y, v.Z, (x, y, z) => Edit(undo, () =>
             {
                 var n = new Vec3(x, y, z);
                 if (key == WorldPhysics.ConstantForceKey || n.Length > 0) o.Parameters[key] = WorldPhysics.VectorText(n);   // the push is also the switch
                 else o.Parameters.Remove(key);
-            }), "0.####"));
+            }), 4));
         }
 
         private CheckBox LocalAxes(WorldObject o, string key, string text, string tip)

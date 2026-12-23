@@ -100,11 +100,12 @@ namespace RobotTwin.CoreSim.Formats
     /// <summary>[d16-9] One difference between two versions of a project or a world.</summary>
     public sealed class ProjectChange
     {
-        public ProjectChange(string kind, string subject, string detail)
+        public ProjectChange(string kind, string subject, string detail, string? turkish = null)
         {
             Kind = kind;
             Subject = subject;
             Detail = detail;
+            Turkish = turkish ?? detail;
         }
 
         /// <summary>part_added, part_removed, part_changed, net_added, net_removed, net_changed, firmware_added, firmware_removed,
@@ -114,7 +115,25 @@ namespace RobotTwin.CoreSim.Formats
         public string Subject { get; }
         public string Detail { get; }
 
+        /// <summary>[b56-arayuz-kucukler] <see cref="Detail"/> in Turkish.</summary>
+        public string Turkish { get; }
+
         public override string ToString() => Kind + " " + Subject + (Detail.Length > 0 ? ": " + Detail : string.Empty);
+    }
+
+    /// <summary>[b56-arayuz-kucukler] What two schematics have that the other has not, for a drawing of each: parts, wires and labels.</summary>
+    public sealed class SchematicMarks
+    {
+        /// <summary>Of the old one, not in the new one.</summary>
+        public List<object> Removed { get; } = new List<object>();
+
+        /// <summary>Of the new one, not in the old one.</summary>
+        public List<object> Added { get; } = new List<object>();
+
+        /// <summary>The parts in both that are not the same: as they were, as they are.</summary>
+        public List<(SchematicPart Old, SchematicPart New)> Changed { get; } = new List<(SchematicPart, SchematicPart)>();
+
+        public bool Any => Removed.Count + Added.Count + Changed.Count > 0;
     }
 
     /// <summary>
@@ -134,6 +153,27 @@ namespace RobotTwin.CoreSim.Formats
 
         private static string N(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 
+        /// <summary>What an object's line says, in both languages.</summary>
+        private sealed class Said
+        {
+            private readonly List<string> _english = new List<string>(), _turkish = new List<string>();
+
+            public void Add(string english, string? turkish = null)
+            {
+                _english.Add(english);
+                _turkish.Add(turkish ?? english);
+            }
+
+            public void AddRange(IEnumerable<string> both)
+            {
+                foreach (string x in both) Add(x);
+            }
+
+            public bool Any => _english.Count > 0;
+
+            public ProjectChange Of(string kind, string subject) => new ProjectChange(kind, subject, string.Join("; ", _english), string.Join("; ", _turkish));
+        }
+
         private static IEnumerable<string> Params(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b)
         {
             foreach (var key in a.Keys.Union(b.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
@@ -145,7 +185,95 @@ namespace RobotTwin.CoreSim.Formats
             }
         }
 
+        /// <summary>[b56-arayuz-kucukler] A part's changed values: one not written on the part is its kind's own, and Turkish has the value's name and unit.</summary>
+        private static void Values(Said what, SchematicPart old, SchematicPart now, PartLibrary library)
+        {
+            foreach (var (key, was, value) in Values(old, now, library))
+            {
+                var def = library.Find(now.PartId)?.Parameters.FirstOrDefault(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase));
+                what.Add(key + " " + was + " → " + value, (def?.Label ?? key) + " " + was + " → " + value + (def?.Unit.Any(char.IsLetter) == true ? " " + def.Unit : string.Empty));
+            }
+        }
+
+        private static IEnumerable<(string Key, string Was, string Is)> Values(SchematicPart old, SchematicPart now, PartLibrary library)
+        {
+            string Of(SchematicPart p, string key) =>
+                p.Parameters.TryGetValue(key, out var own) ? own
+                : p.PresetId != null && library.FindPreset(p.PresetId)?.Parameters.TryGetValue(key, out var preset) == true ? preset
+                : library.Find(p.PartId)?.Parameters.FirstOrDefault(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase))?.DefaultValue ?? "–";
+            foreach (var key in old.Parameters.Keys.Union(now.Parameters.Keys, StringComparer.OrdinalIgnoreCase).OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+            {
+                old.Parameters.TryGetValue(key, out var x);
+                now.Parameters.TryGetValue(key, out var y);
+                if (x == y) continue;
+                string was = Of(old, key), value = Of(now, key);
+                if (was != value) yield return (key, was, value);   // its kind's own value written on it changes nothing
+            }
+        }
+
         // ------------------------------------------------------------------ projects
+
+        /// <summary>The parts of the new schematic with what each was in the old one: the same part by its identity (it survives a rename), then by its
+        /// designator (files from before identities). <paramref name="left"/>: the old ones that are gone.</summary>
+        private static Dictionary<SchematicPart, SchematicPart> Match(Schematic sa, Schematic sb, out List<SchematicPart> left)
+        {
+            var match = new Dictionary<SchematicPart, SchematicPart>();
+            var rest = left = new List<SchematicPart>(sa.Parts);
+            foreach (var p in sb.Parts.Where(p => p.Uid.Length > 0))
+                if (rest.FirstOrDefault(x => x.Uid == p.Uid) is { } old)
+                {
+                    match[p] = old;
+                    rest.Remove(old);
+                }
+
+            foreach (var p in sb.Parts.Where(p => !match.ContainsKey(p)))
+                if (rest.FirstOrDefault(x => string.Equals(x.RefDes, p.RefDes, StringComparison.OrdinalIgnoreCase)) is { } old)
+                {
+                    match[p] = old;
+                    rest.Remove(old);
+                }
+
+            return match;
+        }
+
+        /// <summary>[b56-arayuz-kucukler] What to mark on the drawings of two versions of a schematic. A wire is its path on its sheet, a label its name and place.</summary>
+        public static SchematicMarks Marks(Schematic a, Schematic b, PartLibrary library)
+        {
+            var marks = new SchematicMarks();
+            var match = Match(a, b, out var gone);
+            foreach (var both in match)
+            {
+                SchematicPart now = both.Key, was = both.Value;
+                if (was.RefDes != now.RefDes || was.PartId != now.PartId || was.PresetId != now.PresetId || !was.Position.Equals(now.Position) || was.Rotation != now.Rotation
+                    || was.Mirror != now.Mirror || Values(was, now, library).Any()) marks.Changed.Add((was, now));
+            }
+
+            marks.Removed.AddRange(gone);
+            marks.Added.AddRange(b.Parts.Where(p => !match.ContainsKey(p)));
+
+            static string Path(SchematicWire w)
+            {
+                var points = w.Points.Select(p => N(p.X) + "," + N(p.Y)).ToList();
+                string there = string.Join(" ", points);
+                points.Reverse();
+                string back = string.Join(" ", points);   // drawn from its other end it is the same wire
+                return w.Sheet + ":" + (string.CompareOrdinal(there, back) < 0 ? there : back);
+            }
+
+            static string Tag(NetLabel l) => l.Sheet + ":" + l.Name + "@" + N(l.Position.X) + "," + N(l.Position.Y);
+
+            void Apart<T>(IEnumerable<T> old, IEnumerable<T> now, Func<T, string> key) where T : class
+            {
+                var before = new HashSet<string>(old.Select(key), StringComparer.Ordinal);
+                var after = new HashSet<string>(now.Select(key), StringComparer.Ordinal);
+                marks.Removed.AddRange(old.Where(x => !after.Contains(key(x))));
+                marks.Added.AddRange(now.Where(x => !before.Contains(key(x))));
+            }
+
+            Apart(a.Wires, b.Wires, Path);
+            Apart(a.Labels, b.Labels, Tag);
+            return marks;
+        }
 
         public static List<ProjectChange> Projects(ProjectPackage a, ProjectPackage b, PartLibrary library)
         {
@@ -153,23 +281,7 @@ namespace RobotTwin.CoreSim.Formats
             Schematic sa = a.Schematic, sb = b.Schematic;
             if (sa.Title != sb.Title) changes.Add(new ProjectChange("title_changed", sb.Title, sa.Title + " → " + sb.Title));
 
-            // parts: the same part by its identity (it survives a rename), then by its designator (files from before identities)
-            var match = new Dictionary<SchematicPart, SchematicPart>();   // new → old
-            var left = new List<SchematicPart>(sa.Parts);
-            foreach (var p in sb.Parts.Where(p => p.Uid.Length > 0))
-                if (left.FirstOrDefault(x => x.Uid == p.Uid) is { } old)
-                {
-                    match[p] = old;
-                    left.Remove(old);
-                }
-
-            foreach (var p in sb.Parts.Where(p => !match.ContainsKey(p)))
-                if (left.FirstOrDefault(x => string.Equals(x.RefDes, p.RefDes, StringComparison.OrdinalIgnoreCase)) is { } old)
-                {
-                    match[p] = old;
-                    left.Remove(old);
-                }
-
+            var match = Match(sa, sb, out var left);   // new → old
             foreach (var p in left) changes.Add(new ProjectChange("part_removed", p.RefDes, p.PresetId ?? p.PartId));
             foreach (var p in sb.Parts)
             {
@@ -179,16 +291,20 @@ namespace RobotTwin.CoreSim.Formats
                     continue;
                 }
 
-                var what = new List<string>();
-                if (old.RefDes != p.RefDes) what.Add("renamed from " + old.RefDes);
+                var what = new Said();
+                if (old.RefDes != p.RefDes) what.Add("renamed from " + old.RefDes, "önceki adı " + old.RefDes);
                 if (old.PartId != p.PartId || old.PresetId != p.PresetId) what.Add((old.PresetId ?? old.PartId) + " → " + (p.PresetId ?? p.PartId));
-                what.AddRange(Params(old.Parameters, p.Parameters));
+                Values(what, old, p, library);
                 string boardWas = Design.MultiBoard.BoardOf(sa, old), boardIs = Design.MultiBoard.BoardOf(sb, p);   // [kart-secimi]
-                if (boardWas != boardIs && !(Design.MultiBoard.IsMain(sa, boardWas) && Design.MultiBoard.IsMain(sb, boardIs))) what.Add("board " + boardWas + " → " + boardIs);
+                if (boardWas != boardIs && !(Design.MultiBoard.IsMain(sa, boardWas) && Design.MultiBoard.IsMain(sb, boardIs))) what.Add("board " + boardWas + " → " + boardIs, "kart " + boardWas + " → " + boardIs);
                 if (!old.Position.Equals(p.Position) || old.Rotation != p.Rotation || old.Mirror != p.Mirror)
-                    what.Add("moved (" + N(old.Position.X) + ", " + N(old.Position.Y) + ") → (" + N(p.Position.X) + ", " + N(p.Position.Y) + ")"
-                             + (old.Rotation != p.Rotation ? ", turned " + old.Rotation + "° → " + p.Rotation + "°" : string.Empty));
-                if (what.Count > 0) changes.Add(new ProjectChange("part_changed", p.RefDes, string.Join("; ", what)));
+                {
+                    bool turned = old.Rotation != p.Rotation;
+                    string way = "(" + N(old.Position.X) + ", " + N(old.Position.Y) + ") → (" + N(p.Position.X) + ", " + N(p.Position.Y) + ")", turn = old.Rotation + "° → " + p.Rotation + "°";
+                    what.Add("moved " + way + (turned ? ", turned " + turn : string.Empty), "taşındı " + way + (turned ? ", döndürüldü " + turn : string.Empty));
+                }
+
+                if (what.Any) changes.Add(what.Of("part_changed", p.RefDes));
             }
 
             changes.AddRange(Nets(sa, sb, library, match));
@@ -205,17 +321,17 @@ namespace RobotTwin.CoreSim.Formats
                     continue;
                 }
 
-                var what = new List<string>();
+                var what = new Said();
                 if (old.FileName != f.FileName) what.Add(old.FileName + " → " + f.FileName);
                 if (old.Source != f.Source)
                 {
                     var (plus, minus) = Lines(old.Source, f.Source);
-                    what.Add("sketch +" + plus + " −" + minus + " lines");
+                    what.Add("sketch +" + plus + " −" + minus + " lines", "çizim +" + plus + " −" + minus + " satır");
                 }
 
-                if (old.Hex != f.Hex) what.Add(f.Hex == null ? "built code removed" : old.Hex == null ? "built" : "built again");
+                if (old.Hex != f.Hex) what.Add(f.Hex == null ? "built code removed" : old.Hex == null ? "built" : "built again", f.Hex == null ? "derlenmiş kod silindi" : old.Hex == null ? "derlendi" : "yeniden derlendi");
                 if (old.Target != f.Target) what.Add(old.Target + " → " + f.Target);
-                if (what.Count > 0) changes.Add(new ProjectChange("firmware_changed", f.BoardRefDes, string.Join("; ", what)));
+                if (what.Any) changes.Add(what.Of("firmware_changed", f.BoardRefDes));
             }
 
             // what has no words of its own here: compared as its text
@@ -223,7 +339,7 @@ namespace RobotTwin.CoreSim.Formats
             {
                 string tx = x == null ? string.Empty : JsonSerializer.Serialize(x, x.GetType());
                 string ty = y == null ? string.Empty : JsonSerializer.Serialize(y, y.GetType());
-                if (tx != ty) changes.Add(new ProjectChange("entry_changed", name, tx.Length == 0 ? "added" : ty.Length == 0 ? "removed" : "changed"));
+                if (tx != ty) changes.Add(new ProjectChange("entry_changed", name, tx.Length == 0 ? "added" : ty.Length == 0 ? "removed" : "changed", tx.Length == 0 ? "eklendi" : ty.Length == 0 ? "silindi" : "değişti"));
             }
 
             Entry("pcb", sa.Board, sb.Board);
@@ -313,11 +429,11 @@ namespace RobotTwin.CoreSim.Formats
                 used.Add(best);
                 var gained = pins.Where(p => !olds[best].Pins.Contains(p)).Select(Show).OrderBy(x => x, Annotator.NaturalComparer).ToList();
                 var lost = olds[best].Pins.Where(p => !pins.Contains(p)).Select(Show).OrderBy(x => x, Annotator.NaturalComparer).ToList();
-                var what = new List<string>();
-                if (!string.Equals(olds[best].Name, name, StringComparison.Ordinal)) what.Add("was " + olds[best].Name);
+                var what = new Said();
+                if (!string.Equals(olds[best].Name, name, StringComparison.Ordinal)) what.Add("was " + olds[best].Name, "önceki adı " + olds[best].Name);
                 if (gained.Count > 0) what.Add("+ " + string.Join(", ", gained));
                 if (lost.Count > 0) what.Add("− " + string.Join(", ", lost));
-                if (what.Count > 0) yield return new ProjectChange("net_changed", name, string.Join("; ", what));
+                if (what.Any) yield return what.Of("net_changed", name);
             }
 
             for (int i = 0; i < olds.Count; i++)
@@ -342,27 +458,40 @@ namespace RobotTwin.CoreSim.Formats
                     continue;
                 }
 
-                var what = new List<string>();
-                if (old.Name != o.Name) what.Add("renamed from " + old.Name);
+                var what = new Said();
+                if (old.Name != o.Name) what.Add("renamed from " + old.Name, "önceki adı " + old.Name);
                 if (old.PartId != o.PartId || old.PresetId != o.PresetId) what.Add((old.PresetId ?? old.PartId) + " → " + (o.PresetId ?? o.PartId));
                 WorldPose p = old.Pose, q = o.Pose;
                 if (Math.Abs(p.X - q.X) > 1e-9 || Math.Abs(p.Y - q.Y) > 1e-9 || Math.Abs(p.Z - q.Z) > 1e-9)
-                    what.Add("moved (" + N(p.X) + ", " + N(p.Y) + ", " + N(p.Z) + ") → (" + N(q.X) + ", " + N(q.Y) + ", " + N(q.Z) + ") m");
+                {
+                    string way = "(" + N(p.X) + ", " + N(p.Y) + ", " + N(p.Z) + ") → (" + N(q.X) + ", " + N(q.Y) + ", " + N(q.Z) + ") m";
+                    what.Add("moved " + way, "taşındı " + way);
+                }
+
                 if (Math.Abs(p.Roll - q.Roll) > 1e-9 || Math.Abs(p.Pitch - q.Pitch) > 1e-9 || Math.Abs(p.Yaw - q.Yaw) > 1e-9)
-                    what.Add("turned (" + N(p.Roll) + ", " + N(p.Pitch) + ", " + N(p.Yaw) + ") → (" + N(q.Roll) + ", " + N(q.Pitch) + ", " + N(q.Yaw) + ")");
+                {
+                    string way = "(" + N(p.Roll) + ", " + N(p.Pitch) + ", " + N(p.Yaw) + ") → (" + N(q.Roll) + ", " + N(q.Pitch) + ", " + N(q.Yaw) + ")";
+                    what.Add("turned " + way, "döndürüldü " + way);
+                }
+
                 if (old.Shape != o.Shape || old.SizeX != o.SizeX || old.SizeY != o.SizeY || old.SizeZ != o.SizeZ)
-                    what.Add("size " + N(old.SizeX) + " × " + N(old.SizeY) + " × " + N(old.SizeZ) + " → " + N(o.SizeX) + " × " + N(o.SizeY) + " × " + N(o.SizeZ) + " m");
-                if (old.Material != o.Material) what.Add("material " + old.Material + " → " + o.Material);
-                if (old.MassKg != o.MassKg) what.Add("mass " + (old.MassKg is double m0 ? N(m0) : "auto") + " → " + (o.MassKg is double m1 ? N(m1) : "auto") + " kg");
-                if (old.IsStatic != o.IsStatic) what.Add(o.IsStatic ? "fixed" : "free");
+                {
+                    string way = N(old.SizeX) + " × " + N(old.SizeY) + " × " + N(old.SizeZ) + " → " + N(o.SizeX) + " × " + N(o.SizeY) + " × " + N(o.SizeZ) + " m";
+                    what.Add("size " + way, "boyut " + way);
+                }
+
+                if (old.Material != o.Material) what.Add("material " + old.Material + " → " + o.Material, "malzeme " + old.Material + " → " + o.Material);
+                string Mass(string auto) => (old.MassKg is double m0 ? N(m0) : auto) + " → " + (o.MassKg is double m1 ? N(m1) : auto) + " kg";
+                if (old.MassKg != o.MassKg) what.Add("mass " + Mass("auto"), "kütle " + Mass("otomatik"));
+                if (old.IsStatic != o.IsStatic) what.Add(o.IsStatic ? "fixed" : "free", o.IsStatic ? "yerinde sabit" : "serbest");
                 what.AddRange(Params(old.Parameters, o.Parameters));
                 if ((old.Firmware?.Source ?? string.Empty) != (o.Firmware?.Source ?? string.Empty))
                 {
                     var (plus, minus) = Lines(old.Firmware?.Source ?? string.Empty, o.Firmware?.Source ?? string.Empty);
-                    what.Add("sketch +" + plus + " −" + minus + " lines");
+                    what.Add("sketch +" + plus + " −" + minus + " lines", "çizim +" + plus + " −" + minus + " satır");
                 }
 
-                if (what.Count > 0) changes.Add(new ProjectChange("object_changed", Label(o), string.Join("; ", what)));
+                if (what.Any) changes.Add(what.Of("object_changed", Label(o)));
             }
 
             string Ends(WorldCable c) => string.Join(" – ", new[] { c.A.ToString(), c.B.ToString() }.OrderBy(x => x, StringComparer.Ordinal));

@@ -98,8 +98,8 @@ namespace RobotWin.Studio.Pages
             });
             Inspector.Children.Add(box);
             if (!kinematic) return;
-            VectorParam(o, WorldPhysics.KinematicVelocityKey, "Hız (m/s) X · Y · Z", "Kinematik hız değişti");
-            VectorParam(o, WorldPhysics.KinematicSpinKey, "Dönüş (°/s) X · Y · Z", "Kinematik dönüş değişti");
+            VectorParam(o, WorldPhysics.KinematicVelocityKey, "Hız", "m/s", "Kinematik hız değişti");
+            VectorParam(o, WorldPhysics.KinematicSpinKey, "Dönüş", "°/s", "Kinematik dönüş değişti");
         }
 
         /// <summary>
@@ -122,8 +122,8 @@ namespace RobotWin.Studio.Pages
             });
             Inspector.Children.Add(centre);
             if (manualCentre && WorldPhysics.TryVector(o.Parameters[WorldPhysics.RigidbodyCentreKey], out var c))
-                Inspector.Children.Add(Vector3Row("Kütle merkezi (mm) X · Y · Z", c.X * 1000, c.Y * 1000, c.Z * 1000, (x, y, z) => Edit("Kütle merkezi değişti", () =>
-                    o.Parameters[WorldPhysics.RigidbodyCentreKey] = WorldPhysics.VectorText(new Vec3(x, y, z) / 1000)), "0.##"));
+                Inspector.Children.Add(Vector3Row("Kütle merkezi", "mm", c.X * 1000, c.Y * 1000, c.Z * 1000, (x, y, z) => Edit("Kütle merkezi değişti", () =>
+                    o.Parameters[WorldPhysics.RigidbodyCentreKey] = WorldPhysics.VectorText(new Vec3(x, y, z) / 1000))));
 
             bool manualInertia = o.Parameters.ContainsKey(WorldPhysics.RigidbodyInertiaKey);
             var inertia = new CheckBox
@@ -138,10 +138,10 @@ namespace RobotWin.Studio.Pages
             });
             Inspector.Children.Add(inertia);
             if (manualInertia && WorldPhysics.TryVector(o.Parameters[WorldPhysics.RigidbodyInertiaKey], out var i))
-                Inspector.Children.Add(Vector3Row("Eylemsizlik (g·cm²) X · Y · Z", i.X * 1e7, i.Y * 1e7, i.Z * 1e7, (x, y, z) => Edit("Eylemsizlik değişti", () =>
+                Inspector.Children.Add(Vector3Row("Eylemsizlik", "g·cm²", i.X * 1e7, i.Y * 1e7, i.Z * 1e7, (x, y, z) => Edit("Eylemsizlik değişti", () =>
                 {
                     if (x > 0 && y > 0 && z > 0) o.Parameters[WorldPhysics.RigidbodyInertiaKey] = WorldPhysics.VectorText(new Vec3(x, y, z) * 1e-7);
-                }), "0.###"));
+                }), 3));
         }
 
         /// <summary>The centre of mass (the part's frame, m) and the moments of inertia about its axes (kg·m²) its shape and mass give.</summary>

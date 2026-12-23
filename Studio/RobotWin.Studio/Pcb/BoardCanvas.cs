@@ -137,7 +137,7 @@ namespace RobotWin.Studio.Pcb
             Focusable = true;
             FocusVisualStyle = null;
             ClipToBounds = true;
-            Shell.Themes.Changed += InvalidateVisual;   // [theme] the board and its ink
+            Shell.WhileShown.Theme(this, InvalidateVisual);   // [theme] the board and its ink
         }
 
         // ================================================================ public state

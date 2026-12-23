@@ -1095,6 +1095,9 @@ namespace RobotWin.Studio.Editor
 
         // ================================================================ export
 
+        /// <summary>[b56-arayuz-kucukler] Where the grid's origin stands on the last sheet drawn (pixels).</summary>
+        internal Vector SheetOrigin { get; private set; }
+
         /// <summary>Renders the whole sheet (no grid, hover or selection) for PNG/SVG/print export.</summary>
         public DrawingGroup RenderSheet(out Size size, double pixelsPerUnit = 20, bool clearBackground = false)
         {
@@ -1139,6 +1142,7 @@ namespace RobotWin.Studio.Editor
             {
                 _exporting = false;
                 _clearBackground = false;
+                SheetOrigin = _offset;
                 (_scale, _offset, _hover, _hoverPin, _netHighlight, _ercMarkers) = saved;
                 foreach (var s in selection) _selection.Add(s);
                 _labelRects.Clear();

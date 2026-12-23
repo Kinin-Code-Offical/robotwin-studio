@@ -52,7 +52,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(new TextBlock { Text = Lang.Name(robot.Name), FontSize = TitleSize, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = robot.SourcePath });
             Inspector.Children.Add(Note(Lang.T("Montaj") + " · " + Lang.T($"{parts.Count} parça")));
             Inspector.Children.Add(Caption("Konum ve yön"));
-            Inspector.Children.Add(Vector3Row("Konum (mm) X · Y · Z", lead.Pose.X * 1000, lead.Pose.Y * 1000, lead.Pose.Z * 1000, (x, y, z) =>
+            Inspector.Children.Add(Vector3Row("Konum", "mm", lead.Pose.X * 1000, lead.Pose.Y * 1000, lead.Pose.Z * 1000, (x, y, z) =>
                 Edit(Lang.T("Montaj taşındı"), () => MoveWhole(world, parts, lead, x / 1000 - lead.Pose.X, y / 1000 - lead.Pose.Y, OverGround(world, lead.Pose, x, y, z) - lead.Pose.Z))));
             if (!string.IsNullOrEmpty(robot.SourcePath) && System.IO.File.Exists(robot.SourcePath))
             {

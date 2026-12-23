@@ -171,7 +171,7 @@ namespace RobotWin.Studio.World
             UpdateHint();
             UpdateCamera();
             ApplyQuality();
-            Shell.AppSettings.Changed += (_, _) => ApplyQuality();
+            Shell.WhileShown.Settings(this, ApplyQuality);   // [b56-arayuz-kucukler] a closed render window goes with its scene
         }
 
         /// <summary>Ayarlar → 3D kalitesi: low turns edge antialiasing off.</summary>

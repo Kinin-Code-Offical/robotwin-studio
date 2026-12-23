@@ -122,7 +122,7 @@ namespace RobotWin.Studio.Pages
         private void AskToUpdate(BoardChanges changes)
         {
             MarkSyncButton();
-            W.Status = "Kart şemanın gerisinde: güncellemek yerleşimden bir şeyler siler.";
+            W.Status = "Kart güncel değil: güncellemek yerleşimden bir şeyler siler.";
             if (Window.GetWindow(this) is not MainWindow main) return;
             main.ShowNotice("Şema değişti. Kartı güncellemek şunları yapacak:\n" + changes.Summary(done: false), "Kartı güncelle",
                 () => OnSync(this, new RoutedEventArgs()));
@@ -139,7 +139,7 @@ namespace RobotWin.Studio.Pages
             }
 
             SyncButton.Style = (Style)FindResource("Btn.Primary");
-            SyncButton.ToolTip = "Kart şemanın gerisinde\n" + string.Join("\n", _pending.Lines(done: false));
+            SyncButton.ToolTip = "Kart güncel değil\n" + string.Join("\n", _pending.Lines(done: false));
         }
 
         /// <summary>Used by --snapshot: auto-routes the example and puts the editor in a representative state.</summary>

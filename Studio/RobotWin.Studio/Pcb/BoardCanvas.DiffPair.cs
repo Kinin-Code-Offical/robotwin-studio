@@ -53,7 +53,7 @@ namespace RobotWin.Studio.Pcb
                 var pads = DiffPairRouting.PadsNear(board, pair, hit.X, hit.Y);
                 if (pads is not { } two)
                 {
-                    Say($"Fark çifti {pair}: çiftin öbür ağının pedi kartta yok");
+                    Say($"Fark çifti {pair}: çiftin öbür hattının pedi kartta yok");
                     return;
                 }
 

@@ -119,7 +119,7 @@ namespace RobotTwin.CoreSim.Pcb
                 if (!rp.PathClear(layer, pPts) || !rn.PathClear(layer, nPts))
                 {
                     route.Clear = false;
-                    route.Problem = "Çift başka bir ağın bakırına çok yakın";
+                    route.Problem = "Çift başka bir hattın bakırına çok yakın";
                 }
             }
 

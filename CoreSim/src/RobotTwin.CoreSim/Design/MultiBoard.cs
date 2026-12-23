@@ -187,7 +187,7 @@ namespace RobotTwin.CoreSim.Design
                     var na = netlist.NetOf(h.A, pinA);
                     var nb = netlist.NetOf(h.B, pinB);
                     if (na != null && nb != null && !string.Equals(na.Name, nb.Name, StringComparison.OrdinalIgnoreCase))
-                        result.Add(new ErcViolation(ErcSeverity.Error, "harness-shorts-nets", $"{name}: {h.A}.{pinA} ({na.Name}) ile {h.B}.{pinB} ({nb.Name}) aynı tele bağlı; iki ayrı ağ kısa devre olur.", pa.Position, pa.RefDes, na.Name));
+                        result.Add(new ErcViolation(ErcSeverity.Error, "harness-shorts-nets", $"{name}: {h.A}.{pinA} ({na.Name}) ile {h.B}.{pinB} ({nb.Name}) aynı tele bağlı; iki ayrı hat kısa devre olur.", pa.Position, pa.RefDes, na.Name));
                     else if ((na == null) != (nb == null))
                         result.Add(new ErcViolation(ErcSeverity.Warning, "harness-open-end", $"{name}: {(na != null ? h.A + "." + pinA : h.B + "." + pinB)} ({(na ?? nb)!.Name}) demetle öbür kartta bağlı olmayan bir pine gidiyor.", pa.Position, pa.RefDes, (na ?? nb)!.Name));
                     else if (na != null) bridges.Add((na.Name, ba, bb));
@@ -214,7 +214,7 @@ namespace RobotTwin.CoreSim.Design
                 var cut = boards.Where(b => !reached.Contains(b)).ToList();
                 if (cut.Count == 0) continue;
                 var first = net.Connections.Select(c => s.FindPart(c.RefDes)).FirstOrDefault(p => p != null && cut.Contains(BoardOf(s, p!), StringComparer.OrdinalIgnoreCase));
-                result.Add(new ErcViolation(ErcSeverity.Error, "net-crosses-boards", $"{net.Name} ağı {boards[0]} ile {string.Join(", ", cut)} arasında bir demetten geçmeden kart değiştiriyor.", first?.Position ?? default, first?.RefDes, net.Name));
+                result.Add(new ErcViolation(ErcSeverity.Error, "net-crosses-boards", $"{net.Name} hattı {boards[0]} ile {string.Join(", ", cut)} arasında bir demetten geçmeden kart değiştiriyor.", first?.Position ?? default, first?.RefDes, net.Name));
             }
 
             return result;

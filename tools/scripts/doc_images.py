@@ -76,11 +76,12 @@ def picture(exe, name, spec, lang, target, base, raws):
     """One picture into target's place; 'same', 'new', or None when the app made none."""
     from PIL import Image
     args = [a.replace('{images}', images) for a in (spec if isinstance(spec, list) else spec['args'])]
+    first = [os.path.normpath(spec['open'].replace('{images}', images))] if isinstance(spec, dict) and 'open' in spec else []
     moving = isinstance(spec, dict) and spec.get('gif', False)
     raw = os.path.join(raws, (lang or 'tr') + '-' + name + ('.gif' if moving else '.png'))   # beside the docs a build took them for docs
     env = dict(base, **spec.get('env', {})) if isinstance(spec, dict) else base   # a window the app opens on a variable
     try:
-        subprocess.run([exe, '--snapshot', raw] + args + (['--lang', lang] if lang else []), timeout=900,
+        subprocess.run([exe] + first + ['--snapshot', raw] + args + (['--lang', lang] if lang else []), timeout=900,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     except subprocess.TimeoutExpired:
         return None

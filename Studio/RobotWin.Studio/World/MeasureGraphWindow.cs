@@ -250,7 +250,7 @@ namespace RobotWin.Studio.World
                     string v = n.Param(s);
                     if (v.Length == 0) continue;
                     item.Lines.Add(s == "source" || s == "name" ? v : s == "op" ? (ChoiceLabels.TryGetValue(v, out var l) ? l : v)
-                        : LineLabels.TryGetValue(s, out var head) ? string.Format(CultureInfo.InvariantCulture, T(head), Theme.NumberText.Shown(v)) : v);
+                        : LineLabels.TryGetValue(s, out var head) ? string.Format(CultureInfo.InvariantCulture, T(head), Shell.Lang.Numbers(Theme.NumberText.Shown(v))) : v);
                 }
 
                 if (_result != null && n.Kind == "criterion" && _result.Criteria.FirstOrDefault(c => c.Node == n.Id) is { Node: not null } c && c.Holds is bool holds)
@@ -409,7 +409,7 @@ namespace RobotWin.Studio.World
                 Rebuild();
                 var c = _result.Criteria.FirstOrDefault();
                 _problems.Text = c.Node == null ? T("Denendi.")
-                    : $"{T("Denendi")}: {c.Name} = {Format(c.Value)}" + (c.Holds is bool h ? " · " + T(h ? "geçti" : "kaldı") + " (" + c.Accept + ")" : string.Empty);
+                    : $"{T("Denendi")}: {c.Name} = {Format(c.Value)}" + (c.Holds is bool h ? " · " + T(h ? "geçti" : "kaldı") + " (" + Shell.Lang.Numbers(c.Accept) + ")" : string.Empty);
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is ApiException)
             {

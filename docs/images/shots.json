@@ -1,5 +1,5 @@
 {
-  "note": "How each guide picture is made: RobotWinStudio.exe --snapshot <file> <args>. tools/scripts/doc_images.py renders them in Turkish (docs/images/) and English (docs/images/en/, with --lang en). crop = [x0, y0, x1, y1] in the rendered picture's pixels; resize = [w, h] after the crop.",
+  "note": "How each guide picture is made: RobotWinStudio.exe --snapshot <file> <args>. tools/scripts/doc_images.py renders them in Turkish (docs/images/) and English (docs/images/en/, with --lang en). crop = [x0, y0, x1, y1] in the rendered picture's pixels; resize = [w, h] after the crop. open = a file the app opens first (worlds/lowpass.fmu has its description and an empty library: enough for the block, nothing to run).",
   "shots": {
     "home": ["--page", "home", "--size", "1600x960", "--wait", "3"],
     "example-info": ["--page", "home", "--fault", "example-info:esp32-dimmer", "--size", "1600x960", "--wait", "2"],
@@ -83,6 +83,17 @@
     "part-frequency": {"args": ["--page", "model", "--fault", "study:freq:end", "--size", "1600x1000", "--wait", "3"], "crop": [0, 75, 280, 1195]},
     "part-transient": {"args": ["--page", "model", "--fault", "study:transient:end", "--size", "1600x1000", "--wait", "3"], "crop": [0, 75, 280, 1195]},
     "world-render-force-flow": {"args": ["--page", "world", "--example", "servo-arm", "--analysis", "--render-preset", "quick", "--render-seconds", "2", "--render-at", "1.5", "--render-loadpath", "--size", "1600x1000", "--wait", "2"], "crop": [376, 0, 1582, 885]},
-    "new-project": ["--page", "home", "--fault", "new-project", "--size", "1600x1000", "--wait", "2"]
+    "new-project": ["--page", "home", "--fault", "new-project", "--size", "1600x1000", "--wait", "2"],
+    "code-debug-unified": ["--page", "code", "--fault", "debug-unified", "--size", "1600x960", "--wait", "60"],
+    "kicad-schematic-import": {"open": "{images}/../../CoreSim/tests/RobotTwin.CoreSim.Tests/Fixtures/kicad/led-divider.kicad_sch", "args": ["--page", "schematic", "--size", "1600x960", "--wait", "2"]},
+    "fmu-block": {"open": "{images}/worlds/lowpass.fmu", "args": ["--page", "schematic", "--size", "1600x960", "--wait", "2"], "crop": [296, 380, 1690, 830]},
+    "part-study": ["--page", "model", "--fault", "study", "--size", "1600x1000", "--wait", "3"],
+    "plc-workspace": ["--page", "world", "--fault", "empty:plc:vars", "--simulate", "1.3", "--size", "1400x800"],
+    "hmi-designer": ["--page", "world", "--fault", "empty:hmi-designer", "--simulate", "1.3", "--size", "1400x800"],
+    "hmi-panel": ["--page", "world", "--fault", "empty:hmi:screen", "--simulate", "1.3", "--size", "1400x800"]
+  },
+  "others": {
+    "world-break": "render.frame of a run through the API: before, at and 0.4 s after the break",
+    "world-break-surface": "render.frame through the API: a wooden and a glass bar, whole and broken"
   }
 }

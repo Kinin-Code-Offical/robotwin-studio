@@ -38,14 +38,13 @@ namespace RobotWin.Studio.Pages
             _vp.ContextMenuRequested += p => ShowContextMenu();
             _vp.ViewChanged += () => { };
             _ed.Changed += OnEditorChanged;
-            _ed.StatusChanged += s => StatusText.Text = s;
+            _ed.StatusChanged += s => Workspace.Current.Status = s;   // [b56-arayuz-kucukler] the window's status line: a second one stood over it
             PreviewKeyDown += OnKeys;
             PreviewKeyUp += OnKeysUp;   // [parca-pasta]
             BuildLibrary();
             HookLibraryDrop();   // [model-kutuphane] a tile dropped on the view is added there
             InitBars();   // [b19-yogunluk] Pages/ModelPage.Bars.cs
             OnEditorChanged(ModelChange.All);
-            StatusText.Text = string.Empty;
             Loaded += (_, _) =>
             {
                 if (_ed.Doc.Objects.Count == 0 && !_loadedOnce)
@@ -118,6 +117,19 @@ namespace RobotWin.Studio.Pages
             else if (_studyOn) DrawLoads();   // [yuk-oklari] the part moved or another one is picked
         }
 
+        /// <summary>[b55-tek-ad] The part's counts for the window's status line: its parts (and the objects under them), what is picked, its triangles.</summary>
+        internal string Counts { get; private set; } = string.Empty;
+
+        internal event EventHandler? Counted;
+
+        /// <summary>"10 parts", or "3 parts · 12 objects" when some have others under them: every place counts them alike.</summary>
+        private string PartsText()
+        {
+            int all = _ed.Doc.Objects.Count, parts = _ed.Doc.Objects.Count(o => o.ParentId == null);   // [assembly] every root is a part of its own
+            string text = parts == 1 ? Lang.T("1 parça") : Lang.T($"{parts} parça");
+            return parts == all ? text : text + " · " + Lang.T($"{all} nesne");
+        }
+
         private void UpdateHint()
         {
             int tris = 0;
@@ -128,9 +140,9 @@ namespace RobotWin.Studio.Pages
 
             string sel = _ed.Mode == EditorMode.Edit && _ed.EditMesh != null
                 ? Lang.T($"Nokta {_ed.SelectedVertexSet().Count}/{_ed.EditMesh.Vertices.Count} · Yüz {_ed.SelectedFaceList().Count}/{_ed.EditMesh.Faces.Count}")
-                : Lang.T($"Nesne {_ed.Selected.Count}/{_ed.Doc.Objects.Count}");
-            string file = _ed.FilePath != null ? Path.GetFileName(_ed.FilePath) : _ed.Doc.Title;
-            HintText.Text = $"{sel}   ·   {Lang.T($"Üçgen {tris:N0}")}   ·   {file}{(_ed.IsDirty ? " •" : string.Empty)}";
+                : PartsText() + (_ed.Selected.Count > 0 ? " · " + Lang.T($"{_ed.Selected.Count} seçili") : string.Empty);
+            Counts = sel + " · " + Lang.T($"Üçgen {tris:N0}");
+            Counted?.Invoke(this, EventArgs.Empty);
             SyncTab();
         }
 

@@ -24,7 +24,7 @@ public class EventLanguageTests
         try
         {
             Lang.Load("tr");
-            Assert.Equal(Turkish, Lang.Event(Turkish, English));
+            Assert.Equal(Turkish.Replace("70.0", "70,0"), Lang.Event(Turkish, English));   // and its numbers as Turkish writes them
 
             Lang.LoadJson("en", """{ "strings": { "Ark söndü": "The arc is out" } }""");
             Assert.Equal(English, Lang.Event(Turkish, English));
@@ -33,7 +33,7 @@ public class EventLanguageTests
 
             Lang.LoadJson("de", """{ "strings": { "Ark söndü": "Lichtbogen erloschen" } }""");
             Assert.Equal("Ark söndü", Lang.Event("Ark söndü", "the arc went out"));          // the log translates it with the pack
-            Assert.Equal(English, Lang.Event(Turkish, English));                             // not in the pack: English, no Turkish
+            Assert.Equal(English.Replace("70.0", "70,0"), Lang.Event(Turkish, English));     // not in the pack: English, no Turkish; the numbers as German writes them
             Assert.Equal("the arc went out", Lang.Event("Ark söndü", "the arc went out", packed: false));
         }
         finally

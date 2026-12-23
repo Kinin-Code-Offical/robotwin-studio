@@ -128,13 +128,20 @@ namespace RobotWin.Studio.Editor
         private readonly HashSet<string> _highlight = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private double _highlightUntil;
 
-        public SchematicCanvas()
+        public SchematicCanvas() : this(true)
+        {
+        }
+
+        /// <summary><paramref name="live"/> false: a circuit's picture is made with it (<see cref="Document"/>), so it follows neither the open document nor the run.
+        /// Each template's cover left a canvas behind that did, drawn again at every step of a run.</summary>
+        internal SchematicCanvas(bool live)
         {
             Focusable = true;
             FocusVisualStyle = null;
             ClipToBounds = true;
             SnapsToDevicePixels = true;
             Cursor = Cursors.Arrow;
+            if (!live) return;
             W.DocumentChanged += (_, _) => Refresh();
             Shell.Themes.Changed += Refresh;   // [theme] the paper and its ink
             W.DocumentReplaced += (_, _) =>
@@ -173,7 +180,7 @@ namespace RobotWin.Studio.Editor
         public Schematic? Document { get; set; }
         private PartLibrary Lib => W.Library;
         private SimulationSession Sim => W.Simulation;
-        private bool Simulating => Sim.IsActive;
+        private bool Simulating => Document == null && Sim.IsActive;   // the run is the open circuit's
 
         public EditorTool Tool
         {

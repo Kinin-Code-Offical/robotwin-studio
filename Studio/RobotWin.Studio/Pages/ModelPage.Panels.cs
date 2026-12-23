@@ -57,8 +57,7 @@ namespace RobotWin.Studio.Pages
             Outliner.Children.Clear();
             _rows.Clear();
             var doc = _ed.Doc;
-            int parts = doc.Objects.Count(o => o.ParentId == null);   // [assembly] every root is a part of its own
-            OutlinerCount.Text = doc.Objects.Count == 0 ? string.Empty : parts == doc.Objects.Count ? $"{parts} parça" : $"{parts} parça · {doc.Objects.Count} nesne";
+            OutlinerCount.Text = doc.Objects.Count == 0 ? string.Empty : PartsText();
             if (doc.Objects.Count == 0)
             {
                 Outliner.Children.Add(new TextBlock
@@ -306,30 +305,16 @@ namespace RobotWin.Studio.Pages
         private void Triple(Panel host, string label, string unit, string undo, double step, int decimals,
             (double Value, Action<double> Set) x, (double Value, Action<double> Set) y, (double Value, Action<double> Set) z, string[]? letters = null)
         {
-            var g = new Grid { Margin = new Thickness(0, 0, 0, 4) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
-            for (int i = 0; i < 3; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.Children.Add(new TextBlock
-            {
-                Text = Shell.Lang.T(label), FontSize = 12, Foreground = Res("B.TextSecondary"), VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = Shell.Lang.T(label) + (unit.Length > 0 ? " (" + unit + ")" : string.Empty)
-            });
             // [kompozit] the letters are the axes' unless named (a laminate's x, y and the shear xy)
             var parts = new[] { (letters?[0] ?? "X", x), (letters?[1] ?? "Y", y), (letters?[2] ?? "Z", z) };
-            for (int i = 0; i < 3; i++)
+            var fields = parts.Select(p =>
             {
-                var cell = new StackPanel { Margin = new Thickness(i == 0 ? 0 : 4, 0, 0, 0) };
-                Grid.SetColumn(cell, i + 1);
-                g.Children.Add(cell);
-                var f = Num(cell, parts[i].Item1, parts[i].Item2.Value, unit, parts[i].Item2.Set, undo, false, step, decimals);
-                f.Margin = new Thickness(0);
-                f.ColumnDefinitions[0].Width = GridLength.Auto;
-                f.ColumnDefinitions[1].Width = new GridLength(1, GridUnitType.Star);
-                if (f.Children.OfType<TextBlock>().FirstOrDefault() is { } letter) letter.Margin = new Thickness(0, 0, 4, 0);
-                if (f.Children.OfType<TextBox>().FirstOrDefault() is { } box) box.Padding = new Thickness(3, 2, 3, 2);
-            }
-
-            host.Children.Add(g);
+                var cell = new StackPanel();
+                var f = Num(cell, p.Item1, p.Item2.Value, unit, p.Item2.Set, undo, false, step, decimals);
+                cell.Children.Clear();
+                return f;
+            }).ToList();
+            host.Children.Add(new AxisRow(Shell.Lang.T(label), fields));
         }
 
         private Button SmallButton(string text, Action click, string? tip = null)
@@ -513,7 +498,7 @@ namespace RobotWin.Studio.Pages
         private void TransformSection(ModelObject o)
         {
             var t = o.Transform;
-            Section("Dönüşüm", "mm · derece");
+            Section("Dönüşüm");
             var host = new StackPanel();
             Props.Children.Add(host);
             // [props-tabs] one row each, X · Y · Z side by side (Unity's Transform), each axis letter dragged to scrub

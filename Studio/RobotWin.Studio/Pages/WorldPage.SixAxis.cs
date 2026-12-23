@@ -116,12 +116,12 @@ namespace RobotWin.Studio.Pages
             double perDegree = 1000 * Math.PI / 180;   // N·m/rad → N·mm/°
             Inspector.Children.Add(NumberField("Kayma yayı (N/mm)", joint.LinearDriveStiffness / 1000, v => Edit("Sürücü değişti", () => joint.LinearDriveStiffness = v * 1000), 0, 1e7, "0.###"));
             Inspector.Children.Add(NumberField("Kayma sönümü (N·s/m)", joint.LinearDriveDamping, v => Edit("Sürücü değişti", () => joint.LinearDriveDamping = v), 0, 1e7, "0.###"));
-            Inspector.Children.Add(Vector3Row("Hedef konum X / Y / Z (mm)", joint.TargetX * 1000, joint.TargetY * 1000, joint.TargetZ * 1000,
+            Inspector.Children.Add(Vector3Row("Hedef konum", "mm", joint.TargetX * 1000, joint.TargetY * 1000, joint.TargetZ * 1000,
                 (x, y, z) => Edit("Sürücü hedefi değişti", () => (joint.TargetX, joint.TargetY, joint.TargetZ) = (x / 1000, y / 1000, z / 1000))));
             Inspector.Children.Add(NumberField("Dönme yayı (N·mm/°)", joint.AngularDriveStiffness * perDegree, v => Edit("Sürücü değişti", () => joint.AngularDriveStiffness = v / perDegree), 0, 1e7, "0.###"));
             Inspector.Children.Add(NumberField("Dönme sönümü (N·mm·s/°)", joint.AngularDriveDamping * perDegree, v => Edit("Sürücü değişti", () => joint.AngularDriveDamping = v / perDegree), 0, 1e7, "0.###"));
-            Inspector.Children.Add(Vector3Row("Hedef burulma / salınım 1 / 2 (°)", joint.TargetTwist, joint.TargetSwing1, joint.TargetSwing2,
-                (x, y, z) => Edit("Sürücü hedefi değişti", () => (joint.TargetTwist, joint.TargetSwing1, joint.TargetSwing2) = (x, y, z))));
+            Inspector.Children.Add(Vector3Row("Hedef burulma / salınım 1 / 2", "°", joint.TargetTwist, joint.TargetSwing1, joint.TargetSwing2,
+                (x, y, z) => Edit("Sürücü hedefi değişti", () => (joint.TargetTwist, joint.TargetSwing1, joint.TargetSwing2) = (x, y, z)), letters: "B S1 S2"));
         }
     }
 }

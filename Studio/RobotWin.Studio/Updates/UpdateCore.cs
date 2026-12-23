@@ -469,6 +469,24 @@ namespace RobotWin.Studio.Updates
 
     public static class UpdateLogic
     {
+        /// <summary>
+        /// [b56-arayuz-kucukler] What is history at a new installation's first run: every item but those of the installed version and what came after
+        /// them. The whole past was counted ("34 new"). A copy no item speaks of (a build of one's own) has nothing new.
+        /// </summary>
+        public static IEnumerable<NewsItem> HistoryAtFirstRun(IReadOnlyList<NewsItem> news, SemVersion installed)
+        {
+            bool Own(NewsItem n)
+            {
+                if (n.Release != null) return installed.Equals(n.Release.Version);
+                var m = System.Text.RegularExpressions.Regex.Match(n.Id, @"-v(\d+)-(\d+)-(\d+)$");   // docs/news.json: "2026-12-v0-15-11"
+                return m.Success && installed.Equals(SemVersion.Parse(m.Groups[1].Value + "." + m.Groups[2].Value + "." + m.Groups[3].Value));
+            }
+
+            var own = news.Where(Own).ToList();
+            var since = own.Count > 0 ? own.Max(n => n.Date) : DateTimeOffset.MaxValue;
+            return news.Where(n => !own.Contains(n) && n.Date <= since);
+        }
+
         /// <summary>How the installer recorded itself: an uninstall entry (HKCU / HKLM) whose InstallLocation is the app folder, else Uninstall.exe alone = portable.</summary>
         public static InstallMode DetectMode(string appDir, string? perUserLocation, string? allUsersLocation, bool hasUninstaller)
         {

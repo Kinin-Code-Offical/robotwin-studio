@@ -150,7 +150,7 @@ namespace RobotWin.Studio.World
             };
             _plot.MouseWheel += OnWheel;
             SizeChanged += (_, _) => Draw();
-            Themes.Changed += Draw;
+            WhileShown.Theme(this, Draw);
         }
 
         // ------------------------------------------------------------------ what the page gives it

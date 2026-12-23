@@ -25,16 +25,16 @@ Proje, bu bilgisayarda olmayan bir şeye ihtiyaç duyuyor: kodunu derleyecek Ard
 **Proje denetimi "şema, PCB ve montaj arasında … tutarsızlık var" diyor.**
 Şema, kartı ya da montajı geride bırakmış. Kart yerleşimden bir şey götürecek bir değişikliği bekliyorsa PCB sayfası onu uygulamadan önce sorar (**PCB sayfası** düğmesi oraya götürür). Montaj açılınca projesine göre güncellenir; denetim neyin değişeceğini önceden söyler (eklenecek ve kaldırılacak parçalar, hangileri) ve **Montajı güncelle** bunu hemen yapar. Montajın izlediği proje dosyası taşınmış ya da silinmişse onu da söyler.
 
-![Montaj projesinin gerisinde](../images/project-check-montaj.png)
+![Montaj güncel değil](../images/project-check-montaj.png)
 
 **Bir dosyanın önceki hâline nasıl dönerim?**
 **Dosya → Önceki sürümler…** açık belgenin yedek klasöründeki kopyalarını en yenisi üstte listeler: birkaç dakikada bir alınan otomatik kayıtlar ve her kaydetmeden önceki hâli. **Kopya olarak aç** o sürümü yanında yeni bir sekmede açar (karşılaştırmak ya da bir parçayı almak için), **Geri yükle** dosyayı o sürüme döndürür; şu anki hâli de önceki sürüm olarak saklandığından bu adım da aynı yoldan geri alınabilir. Kaç kopya tutulacağı ve klasörün boyutu **Ayarlar → Kaydetme ve yedekleme**'dedir.
 
 ![Önceki sürümler](../images/versions.png)
 
-**Karşılaştır** o sürümü dosyanın kaydedilmiş hâliyle yan yana gösterir. Üstte değişenler projenin sözleriyle durur: eklenen ya da çıkarılan parçalar, değişen değerler, ağların pinleri, kartların kodu; dünyada nesneler ve kablolar. Altta projenin kararlı metni iki sütundadır: eski solda, değişen satır eskisinin yanında, aynı kalan kısımlar her değişikliğin çevresinde üçer satıra katlanır. Bu, git'in aşağıdaki textconv sürücüsüyle gösterdiği metnin aynısıdır.
+**Karşılaştır** o sürümü dosyanın kaydedilmiş hâliyle yan yana gösterir. Üstte değişenler projenin sözleriyle durur: eklenen ya da çıkarılan parçalar, değişen değerler, hatların pinleri, kartların kodu; dünyada nesneler ve kablolar. Altta iki sürümün şeması yan yana çizilir: çıkarılan solda kırmızı ve −, eklenen sağda yeşil ve +, değişen ikisinde de sarı ve ~ ile işaretlidir. Fare tekerleği ikisini birlikte yakınlaştırır, sürüklemek ikisini birlikte kaydırır; klavyede oklar, + ve −, Home aynısını yapar. Devrenin birden çok sayfası varsa sayfa üstteki listeden seçilir. **Metin** sekmesinde (dünyada yalnız o vardır) projenin kararlı metni iki sütundadır: eski solda, değişen satır eskisinin yanında, aynı kalan kısımlar her değişikliğin çevresinde üçer satıra katlanır. Bu, git'in aşağıdaki textconv sürücüsüyle gösterdiği metnin aynısıdır.
 
-![Sürüm karşılaştırması: bir motor çıkarılmış, iki ağdan pini düşmüş](../images/versions-compare.png)
+![Sürüm karşılaştırması: bir motor kablolarıyla çıkarılmış, yerine bir servo gelmiş, pilin kapasitesi değişmiş](../images/versions-compare.png)
 
 ## Kod ve derleme
 
@@ -116,7 +116,7 @@ echo "*.rwworld diff=robotwin" >> .gitattributes
 
 Artık `git diff` ve `git log -p` değişen satırları gösterir (içindeki her dosya, JSON girintili, kayıt zamanı dışarıda).
 `RobotWin.Headless --diff ESKI.rwproj YENI.rwproj` bunu projenin kendi sözleriyle söyler: eklenen ya da adı değişen
-parça, değişen değer, bir ağın kazandığı ya da kaybettiği pinler, bir kartın kodunun satırları; bir dünyada taşınan,
+parça, değişen değer, bir hattın kazandığı ya da kaybettiği pinler, bir kartın kodunun satırları; bir dünyada taşınan,
 değişen, eklenen nesneler ve kablolar. `--json` aynısını liste olarak verir; API'de `project.diff` de verir.
 
 ## Hata bildirme

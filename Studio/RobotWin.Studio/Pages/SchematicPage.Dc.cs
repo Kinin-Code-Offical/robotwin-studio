@@ -61,7 +61,7 @@ namespace RobotWin.Studio.Pages
             _dcFrom = new TextBox { Text = "0", Width = 70 };
             _dcTo = new TextBox { Text = "5", Width = 70 };
             _dcPoints = new TextBox { Text = "51", Width = 70, ToolTip = "Adım sayısı (2 … 10001)" };
-            _dcNets = new ListBox { SelectionMode = SelectionMode.Multiple, MaxHeight = 140, Margin = new Thickness(0, 0, 0, 6), ToolTip = "Çizilen ağlar (birden çok seçilebilir)" };
+            _dcNets = new ListBox { SelectionMode = SelectionMode.Multiple, MaxHeight = 140, Margin = new Thickness(0, 0, 0, 6), ToolTip = "Çizilen hatlar (birden çok seçilebilir)" };
             _dcCurrent = new CheckBox { Content = "Kaynağın akımı", IsChecked = true, Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
             left.Children.Add(_dcMode);
             _dcSourceLabel = new TextBlock { Text = "Taranan kaynak" };
@@ -83,7 +83,7 @@ namespace RobotWin.Studio.Pages
             steps.Children.Add(new TextBlock { Text = "Adım", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             steps.Children.Add(_dcPoints);
             left.Children.Add(steps);
-            left.Children.Add(new TextBlock { Text = "Ağlar" });
+            left.Children.Add(new TextBlock { Text = "Hatlar" });
             left.Children.Add(_dcNets);
             left.Children.Add(_dcCurrent);
             var run = new Button { Content = "Hesapla", Padding = new Thickness(12, 4, 12, 4), HorizontalAlignment = HorizontalAlignment.Left, Style = (Style)FindResource("Btn.Primary") };

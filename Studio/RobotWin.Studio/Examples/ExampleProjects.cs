@@ -55,7 +55,7 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("rc-filter", "RC Alçak Geçiren Filtre", "1 kHz kare dalga, 1 kΩ ve 1 µF: zaman sabitini osiloskopta görün.", "Başlangıç", "I.Scope", RcFilter),
             new ExampleProject("relay-lamp", "Röle ile Lamba", "Buton → 2N2222 → röle bobini; röle kontağı 12 V lambayı yakar. Flyback diyodu dahil.", "Orta", "I.Pcb", RelayLamp),
             new ExampleProject("nand-logic", "NAND Kapısı", "İki anahtar, pull-down dirençleri ve 74HC00. Doğruluk tablosunu deneyin.", "Başlangıç", "I.Chip", NandLogic),
-            new ExampleProject("front-panel", "İki Kart: Ön Panel", "Ana karttaki 5 V kaynak ve 330 Ω direnç, ön paneldeki LED'i iki pinli bir kablo demetiyle (J1 ⇄ J2) yakar. PCB sayfasında kartlar arasında geçin; ERC her ağın kart değiştirirken demetten geçtiğine bakar.", "Orta", "I.Chip", FrontPanel),
+            new ExampleProject("front-panel", "İki Kart: Ön Panel", "Ana karttaki 5 V kaynak ve 330 Ω direnç, ön paneldeki LED'i iki pinli bir kablo demetiyle (J1 ⇄ J2) yakar. PCB sayfasında kartlar arasında geçin; ERC her hattın kart değiştirirken demetten geçtiğine bakar.", "Orta", "I.Chip", FrontPanel),
             new ExampleProject("line-follower", "Araç: Çizgi İzleyen", "İki TCRT5000, 74HC04 ve TB6612 ile analog çizgi izleyen araba. 3D pistte sürüşü, motor akımını ve ısınmayı izleyin.", "İleri", "I.Cube",
                 () => VehicleTemplates.LineFollower(PartLibrary.Default), "assembly"),
             new ExampleProject("obstacle-avoider", "Araç: Engelden Kaçan (Arduino)", "Uno gerçek derlenmiş yazılımla HC-SR04'ü okur, iki TB6612 kanalıyla motorları sürer. Kodu Kod sayfasında değiştirip yeniden yükleyin.", "İleri", "I.Cube",

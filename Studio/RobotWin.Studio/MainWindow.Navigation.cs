@@ -595,6 +595,7 @@ namespace RobotWin.Studio
             if (fault == "pcb-boards") _pcb.SnapshotBoardEdits();   // [b48-ikinci-kart]
             if (fault is "pcb-panel" or "pcb-harnesses") _pcb.SnapshotBoards(fault == "pcb-harnesses");   // [cok-kart] the front-panel example
             if (fault == "project-map") ShowProjectMap();   // [l11] the open file's folder as a map
+            if (fault == "events-narrow") _world.SnapshotEvents();   // [b56-arayuz-kucukler] the events in a side panel
             if (fault == "inspector-tab") _world.SnapshotInspectorTab();   // [k16] Tab out of an edited field
             if (fault == "add-search") _world.SnapshotAddSearch();   // [men-bos] the World's Add menu, searched
             if (fault == "tape-brush") _world.SnapshotTapeBrush();   // [fir-serit] a tape drawn with the track brush

@@ -210,6 +210,8 @@ namespace RobotWin.Studio.Analysis
 
         public AnalysisResult? Result => _result;
 
+        internal WorldScene SceneForTest => _scene;
+
         /// <summary>Colour mode of the replay (0 stress, 1 none, 2 speed, 3 temperature, 4 electrical, 5 fluid pressure).</summary>
         /// <summary>[r-grafikler] The charts tab for a picture: the spectra or the time series, with the A/B cursors at a and b.</summary>
         public void ShowChartsForSnapshot(bool spectrum, double? a, double? b, bool twin = false)

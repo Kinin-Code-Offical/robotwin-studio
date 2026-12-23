@@ -491,7 +491,7 @@ namespace RobotWin.Studio.Simulation
                     // [theme] a yellow CH1 read 1.1:1 on the light themes; the colour follows one the user picks
                     void Paint() => b.Foreground = new SolidColorBrush(Shell.Themes.Readable(index < 4 ? ScopeView.ColorOf(index) : ScopeView.MathColor));
                     Paint();
-                    Shell.Themes.Changed += Paint;
+                    Shell.WhileShown.Theme(b, Paint);
                     _refresh.Add(Paint);
                 }
 

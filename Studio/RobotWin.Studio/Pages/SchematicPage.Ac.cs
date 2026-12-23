@@ -42,13 +42,13 @@ namespace RobotWin.Studio.Pages
             _acPane.ColumnDefinitions.Add(new ColumnDefinition());
             var left = new StackPanel { Margin = new Thickness(14, 8, 10, 10) };
             _acSource = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = null };
-            _acOut = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Kazancı ölçülen ağ" };
+            _acOut = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Kazancı ölçülen hat" };
             _acRef = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = "Çıkışın referansı (öntanımlı toprak)" };
             _acFrom = new TextBox { Text = "10", Width = 80 };
             _acTo = new TextBox { Text = "1e6", Width = 80 };
             left.Children.Add(new TextBlock { Text = "Giriş kaynağı" });
             left.Children.Add(_acSource);
-            left.Children.Add(new TextBlock { Text = "Çıkış ağı" });
+            left.Children.Add(new TextBlock { Text = "Çıkış hattı" });
             left.Children.Add(_acOut);
             left.Children.Add(new TextBlock { Text = "Referans" });
             left.Children.Add(_acRef);

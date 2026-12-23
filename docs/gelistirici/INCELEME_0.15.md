@@ -35,8 +35,6 @@ Kalan en önemli üç iş:
 Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B44, B46, B47, B48, B51, B57, B58, B61) düzeltildi.
 
 1. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
-2. Aynı şeyin tek adı ve biçimi (B55).
-3. Küçük kalanlar (B56).
 
 ## 1. 0.8.0 bulgularının durumu
 
@@ -105,8 +103,8 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B52 | Otomatik rota en iyi denemeyi değil sonuncuyu saklıyor, durdurulamıyor | P2 | Doğrulandı; **düzeltildi** |
 | B53 | Boş panel dolu panel kadar yer kaplıyor | P2 | Görüntüde + Kodda; **düzeltildi** |
 | B54 | Devre şablonlarının kapağından hangi devre olduğu anlaşılmıyor | P2 | Görüntüde + Kodda; **düzeltildi** |
-| B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda |
-| B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda |
+| B55 | Aynı şeyin birkaç adı ve birkaç biçimi var | P3 | Görüntüde + Kodda; **düzeltildi** |
+| B56 | Arayüzde kalan küçük işler | P3 | Görüntüde + Kodda; **düzeltildi** |
 | B57 | Kendi ayak izi projeyle gitmiyor, parça karttan sessizce siliniyor | P1 | Doğrulandı + Kodda; **düzeltildi** |
 | B58 | "Üretime hazır" denetiminin kaçırdıkları | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B59 | İngilizce arayüzde Türkçe devre olayları | P2 | Görüntüde + Doğrulandı; **düzeltildi** |
@@ -326,6 +324,8 @@ Türkçe kılavuzdaki 81 görüntünün 70'i, sabit açıklama satırlarının k
 **Düzeltildi (22 Aralık).** Bütün görüntüler iki dilde bugünkü arayüzle çekildi, iki kalıntı temizlendi. `made.json` her görüntüye en son hangi sürümle bakıldığını tutuyor, `doc_check.py` eskiyenleri uyarıyor.
 
 **Düzeltme (23 Aralık).** "Bütün görüntüler" doğru değildi, yalnız listedekiler çekilmiş. Kılavuzda kullanılan 14 görüntü hâlâ 29 Kasım'dan (7'si Türkçe, 7'si İngilizce: `code-debug-unified`, `fmu-block`, `hmi-designer`, `hmi-panel`, `kicad-schematic-import`, `part-study`, `plc-workspace`); bazılarında kalkmış sol ray görünüyor. 17 eski görüntü de hiçbir sayfada kullanılmıyor, silinebilir. `doc_check.py` bunları görmüyor, çünkü yalnız `shots.json`'daki adlara bakıyor; sayfalarda geçen her görüntüye bakmalı.
+
+**Düzeltildi (24 Aralık).** 14 görüntü yeniden çekildi ve `shots.json`'a girdi, hiçbir sayfanın kullanmadığı 17 görüntü silindi. `doc_check.py` artık sayfalarda geçen her görüntüye bakıyor: listede olmayan ya da nasıl yapıldığı yazılmayan görüntü hata.
 
 ### Pencereler ve iletişim kutuları (B20–B25)
 
@@ -864,6 +864,13 @@ Yeni kullanıcı ilk bunları görüyor. Devrenin kendisini çizen kod zaten var
 
 Öneri: kısa bir terim listesi (parça, nesne, gövde, hat, güncel değil) ve listeye uymayan metni yakalayan bir dil testi; konum ve dönüş için iki sayfada tek ortak alan.
 
+**Düzeltildi (24 Aralık):**
+
+- Terim listesi yazıldı ([TERIMLER.md](TERIMLER.md)): parça, nesne, hat, güncel değil. `TermTests` arayüzün bütün metinlerini bu listeyle karşılaştırıyor.
+- "Ağ" ve "net" diyen metinler "hat", "eskide" ve "gerisinde" diyenler "güncel değil" oldu; kılavuzlar da.
+- Dünya ve Parça aynı konum alanını kullanıyor (`Modeling/AxisRow.cs`): X, Y, Z harfli üç kutu, birim adın yanında.
+- Parça sayısı tek yerde, pencerenin alt satırında: "10 parça · 1 seçili". İki PCB alanının birimi yazıldı.
+
 **Bitti ölçütü:** terim testi CI'da; Dünya ve Parça aynı konum alanını kullanıyor.
 
 ### B56. Arayüzde kalan küçük işler (P3, Görüntüde + Kodda)
@@ -874,6 +881,17 @@ Yeni kullanıcı ilk bunları görüyor. Devrenin kendisini çizen kod zaten var
 - **Sürüm karşılaştırması** şemayı JSON satırları olarak yan yana gösteriyor. Üstteki özet iyi; altta iki şemanın çizimi olsun, eklenen ve çıkan parçalar renkle ayrılsın, metin ikinci sekmede kalsın.
 - **İlk açılışta "34 yeni haber".** Yeni kurulan programda geçmişin tamamı okunmamış sayılıyor (`UpdateManager.IsUnread`). İlk açılışta yalnız kurulu sürümün haberi yeni sayılsın.
 - **Kapanan render penceresi bellekte kalıyor.** Her pencere kendi 3B sahnesini kuruyor, sahne de program boyunca yaşayan `AppSettings.Changed` olayına bağlanıp hiç ayrılmıyor (`World/WorldScene.cs`, satır 174). Pencere açılıp kapandıkça sahneler birikir. Yalnız koddan okundu, bellek ölçülmedi.
+
+**Düzeltildi (24 Aralık):**
+
+- **Olaylar:** 460 pikselden dar panelde ileti, saat ve kaynağın altında kendi satırında; arama kutusu da panele sığıyor.
+- **Sayılar:** olaylarda ve ölçüm grafiğinde dilin ayırıcısı (`Lang.Numbers`); motor, dosya ve API noktalı kaldı.
+- **Alt satır:** Parça ve Kod sayfalarının kendi satırı kalktı, ileti ve sayılar pencereninkinde.
+- **Sürüm karşılaştırması:** iki şema yan yana, çıkan, eklenen ve değişen işaretli; metin ikinci sekmede. Türkçe arayüzde İngilizce yazılan ayrıntılar da Türkçe oldu.
+- **Haberler:** ilk açılışta yalnız kurulu sürümün haberi okunmamış sayılıyor.
+- **Render penceresi:** bellekte kaldığı doğrulandı. Pencereyi üç yer tutuyordu: ayarları dinleyen sahne, ipuçlarını dinleyen paneller ve programın kapanışını bekleyen kayıtlar. Hepsi artık pencereyle birlikte bırakıyor. Aynı hata şablon kapaklarında da vardı: her kapak, koşunun her adımında yeniden çizilen bir şema bırakıyordu.
+
+Denetim: `SmallRestTests`, `ProjectDiffTests`, `--selftest` `closed-window` ve `version-drawing`.
 
 **Bitti ölçütü:** her satır için bir arayüz testi ya da yeni ekran görüntüsü.
 
@@ -1110,4 +1128,3 @@ Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) ekle
 22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60), hata iletileri (B64), boş duran paneller (B53), devre kapakları (B54), ölçüyle birlikte giden delik ve pah (B49), küçük düzenleyicilerde menü ve kopyalama (B50), çok temaslı yük (B44), ad değişince kopan bağlar (B51) ile projenin ikinci kartı (B48). Kalan:
 
 1. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
-2. B55, B56 ve B18'den kalan görüntüler.

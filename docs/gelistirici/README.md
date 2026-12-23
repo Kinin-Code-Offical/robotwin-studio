@@ -9,6 +9,7 @@ RobotWin Studio'yu kaynaktan derleyenler, betikleyenler ya da fiziğini genişle
 | [Mimari](MIMARI.md) | Studio ↔ CoreSim katmanları, simülasyon döngüsü, yazılım eş simülasyonu, dünya hattı, dosya biçimleri, veri konumları |
 | [Windows'ta kurulum](KURULUM.md) | Kurulacak araçlar, kaynaktan derleme ve çalıştırma |
 | [Proje yapısı](PROJE_YAPISI.md) | Depoda ne nerede |
+| [Arayüz terimleri](TERIMLER.md) | Arayüzde her şeyin tek adı ve İngilizcesi; bir test metinleri bu listeyle karşılaştırır |
 | [Testler](TESTLER.md) | Birim testleri, `--selftest`, ekran görüntüsü çizimi, CI |
 | [Sürümden sürüme performans](PERFORMANS.md) | Her dünya şablonunun puanı sürüm sürüm, grafik ve tablo; yeni sürümün noktasını eklemek |
 | [Derleme ve sürüm](DERLEME.md) | Kurulum paketlerini derlemek, kurulum seçenekleri, sürüm iş akışı |

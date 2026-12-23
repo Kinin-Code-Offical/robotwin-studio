@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Pcb
             r.ZoneClearance = Math.Max(a is Zone za ? za.Clearance : 0, b is Zone zb ? zb.Clearance : 0);
             string Mm(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
             r.Source = r.SameNet
-                ? "Aynı ağ: aralık kuralı yok"
+                ? "Aynı hat: aralık kuralı yok"
                 : ca.Clearance >= cb.Clearance
                     ? $"{ca.Name} sınıfı ({first.Net}) {Mm(ca.Clearance)} mm ≥ {cb.Name} sınıfı ({second.Net}) {Mm(cb.Clearance)} mm"
                     : $"{cb.Name} sınıfı ({second.Net}) {Mm(cb.Clearance)} mm > {ca.Name} sınıfı ({first.Net}) {Mm(ca.Clearance)} mm";

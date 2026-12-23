@@ -68,6 +68,7 @@ tr:
       - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 incelemesi }
       - { path: gelistirici/YOL_HARITASI.md, title: Eski yol haritası }
       - { path: gelistirici/ARAC_ENVANTERI.md, title: Araç envanteri }
+      - { path: gelistirici/TERIMLER.md, title: Arayüz terimleri }
 
 en:
   - title: User guide
@@ -132,3 +133,4 @@ en:
       - { path: gelistirici/INCELEME_0.8.0.md, title: 0.8.0 review }
       - { path: gelistirici/YOL_HARITASI.md, title: Old roadmap }
       - { path: gelistirici/ARAC_ENVANTERI.md, title: Tool inventory }
+      - { path: gelistirici/TERIMLER.md, title: Interface terms }

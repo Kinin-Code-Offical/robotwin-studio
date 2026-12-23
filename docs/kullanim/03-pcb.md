@@ -11,7 +11,7 @@
 3. Şemayı sonradan değiştirirseniz PCB sayfasına döndüğünüzde kart kendiliğinden güncellenir, yerleşiminiz korunur. Değişiklik yerleşimden bir şey götürecekse (karttan kalkan ya da ayak izi değişen parça, artık olmayan hatlardaki iz ve via'lar) kart olduğu gibi kalır ve sayfanın üstünde ne olacağı söylenir: **Kartı güncelle** ile uygulanır. O zamana kadar **Güncelle** düğmesi vurgulu durur, üzerine gelince her değişikliği listeler. Karttan kalkan parçanın yeri hatırlanır; şemaya geri dönerse oraya konur. Kart parçaları adlarıyla değil kimlikleriyle izler: bir parçanın adını değiştirmek (R1 → R7) onu yerinde bırakır. Bir hattın adı değişince (etiketi yeniden adlandırmak, ya da adsız bir hattın adını aldığı parçanın adı değişince) izleri, via'ları ve dolguları yeni adıyla kalır; eskiden artık olmayan hattın bakırı diye silinirdi.
 4. **Parça ekle** ile kütüphaneden doğrudan karta parça koyabilirsiniz; parça şemaya da eklenir.
 
-![Kart şemanın gerisinde: güncellemeden önce soruyor](../images/pcb-ask.png)
+![Kart güncel değil: güncellemeden önce soruyor](../images/pcb-ask.png)
 
 ## Birden çok kart
 
@@ -21,12 +21,12 @@ Araç çubuğundaki **…** listesinde **Yeni kart**, **Kartı yeniden adlandır
 
 Kartlar arasındaki kablolar **Demetler** penceresindedir. Bir demet bir karttaki konnektörü öbür karttaki konnektöre bağlar; telleri pin pin, konnektörlerin pin sırasıyla eşleşir (**Ters**: A'nın son pini B'nin ilk pinine, ters çevrilmiş bir şerit kablo gibi). Uzunluğu milimetre olarak yazılır.
 
-Şemada kart değiştiren bir ağ, iki karttaki konnektör pinlerinden geçmelidir; ERC bunu denetler:
+Şemada kart değiştiren bir hat, iki karttaki konnektör pinlerinden geçmelidir; ERC bunu denetler:
 
 | Kural | Ne zaman |
 | --- | --- |
-| `net-crosses-boards` (hata) | Bir ağ iki kartta pin taşıyor ama o ağın hiçbir demet teli bu kartları birleştirmiyor |
-| `harness-shorts-nets` (hata) | Bir demet teli iki ayrı ağı birleştiriyor (örneğin ters takılmış bir kablo) |
+| `net-crosses-boards` (hata) | Bir hat iki kartta pin taşıyor ama o hattın hiçbir demet teli bu kartları birleştirmiyor |
+| `harness-shorts-nets` (hata) | Bir demet teli iki ayrı hattı birleştiriyor (örneğin ters takılmış bir kablo) |
 | `harness-pin-count` (hata) | Demetin iki ucundaki konnektörlerin pin sayısı farklı |
 | `harness-end-missing` (hata) | Demetin ucundaki parça şemada yok |
 | `harness-open-end` (uyarı) | Bir tel, öbür kartta hiçbir yere bağlı olmayan bir pine gidiyor |
@@ -88,7 +88,7 @@ Dolgu, boşluk, ısıl bağlantı (thermal relief), öncelik ve ada temizleme ku
 
 ## Damla (teardrop)
 
-Araç çubuğundaki **Damla** düğmesi damlaları açar: ince bir hattın ped ya da via'ya girdiği yerde bakır pedden hatta doğru genişler, böylece delik kayarsa, aşındırma yerse ya da kart esnerse bağlantı kopmaz. Paneldeki ayarlar: pedlerde ve via'larda ayrı ayrı, eğri ya da düz kenar, uzunluk ve genişlik pedin boyutunun yüzdesi olarak (varsayılan %50 ve %100) ve en fazla uzunluk / genişlik (mm). Damla hattın kendi çizgisi boyunca durur; hat pedin ortasından girmese de onunla hizalıdır ve pedin kenarından taşmaz. Başka bir ağa kural aralığından yakın düşecek damla önce daraltılır, olmuyorsa hiç konmaz; bu yüzden DRC'yi bozmaz. Damlalar saklanmaz, hatlardan her an yeniden çıkar: çizimde, Gerber bakır katmanlarında (bölge olarak) ve başka ağların dökümlerinde (çevrelerinde aralık bırakılır) hep güncel haliyle bulunur. Ayar değişince dökümler yeniden doldurulur. KiCad'e verilen dosyaya damlalar yazılmaz; KiCad'de kendi damla ayarıyla yeniden üretilir.
+Araç çubuğundaki **Damla** düğmesi damlaları açar: ince bir hattın ped ya da via'ya girdiği yerde bakır pedden hatta doğru genişler, böylece delik kayarsa, aşındırma yerse ya da kart esnerse bağlantı kopmaz. Paneldeki ayarlar: pedlerde ve via'larda ayrı ayrı, eğri ya da düz kenar, uzunluk ve genişlik pedin boyutunun yüzdesi olarak (varsayılan %50 ve %100) ve en fazla uzunluk / genişlik (mm). Damla hattın kendi çizgisi boyunca durur; hat pedin ortasından girmese de onunla hizalıdır ve pedin kenarından taşmaz. Başka bir hatta kural aralığından yakın düşecek damla önce daraltılır, olmuyorsa hiç konmaz; bu yüzden DRC'yi bozmaz. Damlalar saklanmaz, hatlardan her an yeniden çıkar: çizimde, Gerber bakır katmanlarında (bölge olarak) ve başka hatların dökümlerinde (çevrelerinde aralık bırakılır) hep güncel haliyle bulunur. Ayar değişince dökümler yeniden doldurulur. KiCad'e verilen dosyaya damlalar yazılmaz; KiCad'de kendi damla ayarıyla yeniden üretilir.
 
 ## Çizim araçları ve via
 
@@ -135,7 +135,7 @@ Listenin üstündeki **Hatalar**, **Uyarılar** ve **İstisnalar** düğmeleri s
 
 ### Aralık çözümlemesi
 
-Ctrl+tık ile iki öğe seçin (hat, via, parça ya da dolgu) ve komut paletinden (Ctrl+K) **Aralık çözümlemesi**ni açın. Pencere iki öğenin ağını ve ağ sınıfını, aralarında geçerli olan aralığı ve bunun hangi sınıftan geldiğini (iki sınıftan büyüğü; dolgunun kendi aralığı daha büyükse o) ve paylaştıkları her bakır katmanında bakırlarının gerçek uzaklığını yazar; kuralın altındaki katman **KURAL DIŞI** diye kırmızı görünür. Bir parça seçildiğinde öteki öğeye en yakın, başka ağdaki pedi hesaba katılır.
+Ctrl+tık ile iki öğe seçin (hat, via, parça ya da dolgu) ve komut paletinden (Ctrl+K) **Aralık çözümlemesi**ni açın. Pencere iki öğenin hattını ve hat sınıfını, aralarında geçerli olan aralığı ve bunun hangi sınıftan geldiğini (iki sınıftan büyüğü; dolgunun kendi aralığı daha büyükse o) ve paylaştıkları her bakır katmanında bakırlarının gerçek uzaklığını yazar; kuralın altındaki katman **KURAL DIŞI** diye kırmızı görünür. Bir parça seçildiğinde öteki öğeye en yakın, başka hattaki pedi hesaba katılır.
 
 ### Üretim ve test (DFM/DFT)
 
@@ -182,7 +182,7 @@ Bir yolun karakteristik empedansı katman yapısından hesaplanır: dış katman
 
 **Uzunluk ayarı (menderes):** yol aracının grubundadır (yol düğmesini basılı tutun). Kısa kalan hattın uzun, düz bir parçasına tıklayın; parça 45° köşeli kıvrımlarla, çiftinin öteki yarısının ya da uzunluk grubunun en uzun hattının uzunluğuna getirilir. Kıvrımlar hat sınıfının aralığını başka bakıra ve kart kenarına karşı korur; sığmazsa nedenini söyler (hangi yola ya da pede yakın). Seçenek çubuğundan hedef (çift / grup ya da elle mm), genlik, en çok genlik, bacak aralığı ve köşe tipi seçilir. Geri alınabilir. Bir fark çiftinin yarısında eğikliği (skew) ayarlar: kıvrımlar küçük genlikle (yol genişliğinin 1,5 katından) ve eşinden uzak yana atılır, böylece iki yol yan yana kalır; sonuçta kalan eğiklik çiftin izin verdiğiyle birlikte yazılır.
 
-**Fark çifti yolu:** yol aracının grubundadır (yol düğmesini basılı tutun). Bir çiftin (D+/D−, `_P`/`_N`, CAN H/L) pedine tıklayın: iki pedi birden alır. Her tıklama çiftin orta hattına bir bacak ekler (önce düz, sonra 45°); iki yol bu hattın iki yanından çiftin **Aralık**'ıyla, köşelerde gönyeli olarak birlikte gider, pedlerinden 45° ile çıkıp çifte katılır. İmlecin yanında iki uzunluk ve farkları görünür. Karşı uçtaki çift pedlerine tıklayınca yollar yerine konur; **Enter** ya da çift tık olduğu yerde bitirir, **Geri** son bacağı alır, **Esc** bırakır. Başka bir ağın bakırına fazla yaklaşan ya da uçları ters sırada olan (yollar kesişir) çift kırmızı çizilir ve konmaz. Adından bulunan çift, yol konunca kartın çiftlerine eklenir; DRC onu aralığına ve farkına göre denetler. Köşelerde iç yol kısa kalır: fark sınırı aşarsa uzunluk ayarı eşitler. Seçenek çubuğundan genişlik ve katman seçilir.
+**Fark çifti yolu:** yol aracının grubundadır (yol düğmesini basılı tutun). Bir çiftin (D+/D−, `_P`/`_N`, CAN H/L) pedine tıklayın: iki pedi birden alır. Her tıklama çiftin orta hattına bir bacak ekler (önce düz, sonra 45°); iki yol bu hattın iki yanından çiftin **Aralık**'ıyla, köşelerde gönyeli olarak birlikte gider, pedlerinden 45° ile çıkıp çifte katılır. İmlecin yanında iki uzunluk ve farkları görünür. Karşı uçtaki çift pedlerine tıklayınca yollar yerine konur; **Enter** ya da çift tık olduğu yerde bitirir, **Geri** son bacağı alır, **Esc** bırakır. Başka bir hattın bakırına fazla yaklaşan ya da uçları ters sırada olan (yollar kesişir) çift kırmızı çizilir ve konmaz. Adından bulunan çift, yol konunca kartın çiftlerine eklenir; DRC onu aralığına ve farkına göre denetler. Köşelerde iç yol kısa kalır: fark sınırı aşarsa uzunluk ayarı eşitler. Seçenek çubuğundan genişlik ve katman seçilir.
 
 ## Isı katmanı
 
@@ -238,7 +238,7 @@ Kartı **KiCad'e aktar** ile KiCad'e götürüp orada yerleştirdiyseniz ya da y
 
 ## Görünüm
 
-**Ağ renkleri**: **Hatlar** sekmesinin **Hat atamaları** listesinde her ağın yanındaki kutucuğa tıklayıp bir renk seçin; o ağın bakırı (hatlar, damlalar, dökümler, via halkası) her katmanda bu renkte görünür, böylece bir besleme ya da bir yol kart boyunca izlenir. **Renk yok** katmanın rengine döndürür; **Bütün ağ renklerini kaldır** hepsini siler. Renkler kartla kaydedilir ve yalnız görünüştür: Gerber, delik ve KiCad dosyaları değişmez.
+**Hat renkleri**: **Hatlar** sekmesinin **Hat atamaları** listesinde her hattın yanındaki kutucuğa tıklayıp bir renk seçin; o hattın bakırı (hatlar, damlalar, dökümler, via halkası) her katmanda bu renkte görünür, böylece bir besleme ya da bir yol kart boyunca izlenir. **Renk yok** katmanın rengine döndürür; **Bütün hat renklerini kaldır** hepsini siler. Renkler kartla kaydedilir ve yalnız görünüştür: Gerber, delik ve KiCad dosyaları değişmez.
 
 Tuvalin sağ üstündeki araç kutusundaki ızgara düğmesi ızgarayı gösterir ya da gizler (yakalama değişmez; seçim saklanır).
 

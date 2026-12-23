@@ -202,7 +202,7 @@ namespace RobotWin.Studio.Pages
                 var facts = FactsOf(ex);
                 meta.Text = MetaText(ex.Level, facts.Areas);
                 image.Source = TemplateCovers.OfExample(ex, facts.Circuit);   // [b54-devre-kapaklari] its drawing; a robot in 3D
-                Themes.Changed += () => Dispatcher.BeginInvoke(new Action(() => image.Source = TemplateCovers.OfExample(ex, facts.Circuit)), DispatcherPriority.Background);
+                WhileShown.Theme(image, () => Dispatcher.BeginInvoke(new Action(() => image.Source = TemplateCovers.OfExample(ex, facts.Circuit)), DispatcherPriority.Background));
                 icon.Visibility = image.Source != null ? Visibility.Collapsed : Visibility.Visible;
             }), DispatcherPriority.Background);
             return card;

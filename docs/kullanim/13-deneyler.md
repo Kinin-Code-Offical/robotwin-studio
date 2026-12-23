@@ -66,7 +66,7 @@ Kampanyanın raporu koşuları tek tek değil birlikte okur: her ölçütün ort
 | `<nesne>.roll`, `.pitch`, `.yaw` | Duruşu (°) |
 | `<nesne>.tilt` | Kendi yukarısının düşeyden ne kadar eğildiği (°): bir kâğıdın düz yatmaktan eğimi, hangi yöne olursa |
 | `<nesne>.temperature` | Sıcaklığı (°C) |
-| `node:<ağ ya da parça.pin>` | Gerilimi (V) |
+| `node:<hat ya da parça.pin>` | Gerilimi (V) |
 | `machine:<nesne>.<büyüklük>` | Bir makinenin büyüklüğü, API'deki `machine.get` anahtarlarıyla: silindirin `x` (m), `v`, `pa`, `pb` (bar), ünitenin `p` … |
 | `pin:<kart>.<pin>` | Bir kart pininin gerilimi (V) |
 | `pose:<nesne>.x` … | `<nesne>.x` ile aynı (API'deki adı) |

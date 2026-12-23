@@ -60,7 +60,7 @@ namespace RobotWin.Studio.Pages
             // Ters kinematik: a target typed in or clicked in the scene.
             var q = ArmQ();
             var target = _armTarget ?? arm.Tip(q);
-            Inspector.Children.Add(Vector3Row("Hedef nokta (mm) X · Y · Z", target.X * 1000, target.Y * 1000, target.Z * 1000, (x, y, z) =>
+            Inspector.Children.Add(Vector3Row("Hedef nokta", "mm", target.X * 1000, target.Y * 1000, target.Z * 1000, (x, y, z) =>
             {
                 _armTarget = new Vec3(x, y, z) / 1000;
                 SolveArm();

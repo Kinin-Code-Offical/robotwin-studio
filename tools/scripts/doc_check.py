@@ -255,6 +255,15 @@ def main():
     made = json.loads((pictures / "made.json").read_text(encoding="utf-8")) if (pictures / "made.json").exists() else {}
     names = [n + (".gif" if isinstance(s, dict) and s.get("gif") else ".png") for n, s in json.loads((pictures / "shots.json").read_text(encoding="utf-8"))["shots"].items()]
     old = [n for n in names + ["en/" + n for n in names] if made.get(n) != now]
+    # every picture a page shows is one doc_images.py makes, or "others" of shots.json tells how it was made
+    others = json.loads((pictures / "shots.json").read_text(encoding="utf-8")).get("others", {})
+    known_pictures = set(names) | {"en/" + n for n in names} | {n + ".png" for n in others}
+    for page in DOCS:
+        rel = page.relative_to(ROOT).as_posix()
+        for shown in sorted(set(re.findall(r"\]\([^)\s]*?docs/images/([\w./-]+)|\]\((?:\.\./)+images/([\w./-]+)", page.read_text(encoding="utf-8")))):
+            picture = shown[0] or shown[1]
+            if picture.endswith((".png", ".gif")) and picture not in known_pictures:
+                problems.append(f"{rel}: picture '{picture}' is not in docs/images/shots.json (how is it made again?)")
     if old:
         print(("::warning::" if check else "") + f"{len(old)} of the guide's {2 * len(names)} pictures not looked at with {now}: run tools/scripts/doc_images.py")
 

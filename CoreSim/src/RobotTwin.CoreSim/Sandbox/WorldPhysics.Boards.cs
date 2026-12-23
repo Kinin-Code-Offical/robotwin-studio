@@ -216,7 +216,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 GiveDevices(b);
                 string names = string.Join(", ", opened.Take(6)) + (opened.Count > 6 ? " …" : string.Empty);
                 Scene.Report(new PhysicsEvent(Scene.Time, id, PhysicsEventKind.Information, EventCodes.BoardNetsOpened,
-                    $"bakır koptu, açılan ağlar: {names}", $"copper broke, nets opened: {names}", opened.Count, true));
+                    $"bakır koptu, açılan hatlar: {names}", $"copper broke, nets opened: {names}", opened.Count, true));
             }
         }
 

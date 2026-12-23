@@ -53,8 +53,8 @@ namespace RobotWin.Studio.Pages
                 _cfdAnswer = null;   // the answer was the set-up's before this change
             });
 
-            Palette.Children.Add(CfdTriple(Lang.T("Köşe 1 (mm)"), c.Min, (i, v) => Cfd("kutu", x => x.Min[i] = v)));
-            Palette.Children.Add(CfdTriple(Lang.T("Köşe 2 (mm)"), c.Max, (i, v) => Cfd("kutu", x => x.Max[i] = v)));
+            Palette.Children.Add(CfdTriple(Lang.T("Köşe 1"), c.Min, (i, v) => Cfd("kutu", x => x.Min[i] = v)));
+            Palette.Children.Add(CfdTriple(Lang.T("Köşe 2"), c.Max, (i, v) => Cfd("kutu", x => x.Max[i] = v)));
             Palette.Children.Add(NumberField(Lang.T("Hücre (mm)"), c.CellMm, v => Cfd("hücre", x => x.CellMm = v), 0, 1000, "0.###"));
             var size = new Vec3(Math.Abs(c.Max[0] - c.Min[0]), Math.Abs(c.Max[1] - c.Min[1]), Math.Abs(c.Max[2] - c.Min[2]));
             double cell = c.Cell();
@@ -136,8 +136,8 @@ namespace RobotWin.Studio.Pages
                 head.Children.Add(del);
                 head.Children.Add(new TextBlock { Text = Lang.T(r.Kind == FlowRegion.Porous ? "Gözenekli bölge" : "Katı bölge"), VerticalAlignment = VerticalAlignment.Center });
                 Palette.Children.Add(head);
-                Palette.Children.Add(CfdTriple(Lang.T("Köşe 1 (mm)"), r.Min, (a, v) => Cfd("bölge", x => x.Regions[k].Min[a] = v)));
-                Palette.Children.Add(CfdTriple(Lang.T("Köşe 2 (mm)"), r.Max, (a, v) => Cfd("bölge", x => x.Regions[k].Max[a] = v)));
+                Palette.Children.Add(CfdTriple(Lang.T("Köşe 1"), r.Min, (a, v) => Cfd("bölge", x => x.Regions[k].Min[a] = v)));
+                Palette.Children.Add(CfdTriple(Lang.T("Köşe 2"), r.Max, (a, v) => Cfd("bölge", x => x.Regions[k].Max[a] = v)));
                 if (r.Kind == FlowRegion.Porous)
                     Palette.Children.Add(NumberField(Lang.T("Direnç μ/K (Pa·s/m²)"), r.Resistance, v => Cfd("bölgenin direnci", x => x.Regions[k].Resistance = v), 0, 1e15, "G4"));
             }
@@ -218,23 +218,14 @@ namespace RobotWin.Studio.Pages
         /// <summary>A point's three numbers on one row (shown and typed in mm, kept in metres).</summary>
         private FrameworkElement CfdTriple(string label, double[] metres, Action<int, double> set)
         {
-            var g = new Grid { Margin = new Thickness(0, 0, 0, 4) };
-            g.ColumnDefinitions.Add(new ColumnDefinition());
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(156) });
-            g.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (System.Windows.Media.Brush)FindResource("B.TextSecondary") });
-            var boxes = new UniformGrid { Columns = 3 };
-            for (int a = 0; a < 3; a++)
+            var fields = Enumerable.Range(0, 3).Select(k =>
             {
-                int k = a;
-                var box = Pcb.PcbForms.Number(k < metres.Length ? Math.Round(metres[k] * 1000, 3) : 0, v => set(k, v / 1000), -1e7, 1e7, true);
-                box.Margin = new Thickness(0, 0, k < 2 ? 3 : 0, 0);
-                box.Padding = new Thickness(3, 4, 3, 4);
-                boxes.Children.Add(box);
-            }
-
-            Grid.SetColumn(boxes, 1);
-            g.Children.Add(boxes);
-            return g;
+                var f = new Modeling.NumberField("XYZ"[k].ToString(), k < metres.Length ? Math.Round(metres[k] * 1000, 3) : 0, "mm", 1, 3);
+                f.Committed += v => set(k, v / 1000);
+                f.ScrubEnded += v => set(k, v / 1000);
+                return f;
+            }).ToList();
+            return new Modeling.AxisRow(label, fields);
         }
 
         /// <summary>The flow solved in the background, the world's parts as they stand in the document; Stop ends it.</summary>
