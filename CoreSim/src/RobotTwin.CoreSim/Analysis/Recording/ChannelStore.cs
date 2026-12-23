@@ -27,6 +27,9 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
         public string Unit { get; }
 
+        /// <summary>[kanal-dili] The unit as a program reads it ("dev/dk" is "rpm").</summary>
+        internal string UnitEnglish => CatalogueEnglish.Of(Unit);
+
         /// <summary>Tree group ("Gövdeler/Şase", "Devre/Düğümler" …).</summary>
         public string Group { get; }
 

@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var ch = r.Channels.Find(names[i]) ?? throw ApiException.Missing("channel", names[i], r.Channels.Channels.Select(c => c.Name));
                 chart.Lines.Add(new Analysis.Reports.OverlayChart.Series { Name = ch.Name, Time = t, Values = ch.ToArray(), Colour = ScopeColours[i % ScopeColours.Length] });
-                units.Add(ch.Unit);
+                units.Add(ch.UnitEnglish);
             }
 
             chart.Title = string.Join(", ", names);

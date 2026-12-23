@@ -82,12 +82,15 @@ namespace RobotTwin.CoreSim.Automation
             ["çözücü"] = "solver", ["montaj"] = "assembly",
         };
 
+        /// <summary>[kanal-dili] A source as the API names it.</summary>
+        internal static string SourceEnglish(string source) => Sources.TryGetValue(source, out var en) ? en : source;
+
         public JsonObject ToJson()
         {
             var o = new JsonObject
             {
                 ["time"] = J.N(Time),
-                ["source"] = Sources.TryGetValue(Source, out var en) ? en : Source,
+                ["source"] = SourceEnglish(Source),
                 ["kind"] = Kind.ToString().ToLowerInvariant(),
                 ["code"] = Code.Length > 0 ? Code : Kind.ToString().ToLowerInvariant(),
                 ["message"] = English.Length > 0 ? English : Message,

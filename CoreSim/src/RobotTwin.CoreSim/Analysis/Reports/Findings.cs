@@ -59,7 +59,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             FromEvents(r, list);
             Yield(r, list);
             Stalls(r.Channels, list);
-            Oscillations(r.Channels, list);
+            Oscillations(r.Channels, list, ChannelEnglish.Of(r));
             foreach (var a in r.AeroFrames.Where(a => !a.Converged).Take(1))
                 list.Add(new Finding { Code = "nonconvergence", Time = a.Time, Severity = Info, Objects = { a.ObjectId }, Message = "the air flow round " + a.Name + " did not settle (its force still changing)" });
             return list.OrderBy(f => f.Time).ThenBy(f => Rank(f.Severity)).ToList();
@@ -161,7 +161,9 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         /// least in each half of the run) is half as large again in the second half as in the first, and larger than 0.01 rad
         /// or 1 mm. The halves are detrended first, so a fall or a steady turn is not taken for a swing.
         /// </summary>
-        public static void Oscillations(ChannelStore store, List<Finding> list)
+        public static void Oscillations(ChannelStore store, List<Finding> list) => Oscillations(store, list, new ChannelEnglish(Array.Empty<string>()));
+
+        private static void Oscillations(ChannelStore store, List<Finding> list, ChannelEnglish english)
         {
             if (store.Count < 64) return;
             var t = store.TimeArray();
@@ -187,7 +189,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 list.Add(new Finding
                 {
                     Code = "oscillation", Time = tt[e.Length - half], Until = tt[^1], Severity = Warning, Objects = { id }, Value = b.Frequency[k], Unit = "Hz",
-                    Message = c.Label + " swings at " + b.Frequency[k].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " Hz with a growing amplitude ("
+                    Message = english.Label(c.Label) + " swings at " + b.Frequency[k].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " Hz with a growing amplitude ("
                               + a.Amplitude[k].ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " → " + b.Amplitude[k].ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " " + c.Unit + ")",
                 });
             }

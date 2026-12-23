@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Automation
             // [api-secenek] each of them: one that is not there was left out of the file as long as another was
             string? missing = asked.FirstOrDefault(a => !chosen.Any(c => c.Name.StartsWith(a, StringComparison.Ordinal)));
             if (missing != null || chosen.Count == 0) throw ApiException.Missing("channel", missing ?? "", r.Channels.Channels.Select(c => c.Name));
-            foreach (var c in chosen) metadata["unit:" + c.Name] = c.Unit;
+            foreach (var c in chosen) metadata["unit:" + c.Name] = c.UnitEnglish;
 
             double from = J.Num(p, "from", 0, 1e9) ?? 0, to = J.Num(p, "to", 0, 1e9) ?? double.PositiveInfinity;
             if (level == "region" && J.Get(p, "from") == null && J.Get(p, "to") == null) throw ApiException.BadParam("from", "a region needs from and/or to (s)");

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis;
+using RobotTwin.CoreSim.Analysis.Recording;
 using RobotTwin.CoreSim.Analysis.Reports;
 using RobotTwin.CoreSim.Formats;
 
@@ -115,6 +116,8 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var channels = r.Channels.Channels.Where(c => !c.Derived && c.Count > 0).ToList();
+            var english = ChannelEnglish.Of(r, world);   // [kanal-dili] the report is in English, its channels too
+            string Named(Channel c) => c.Label.Length > 0 ? english.Label(c.Label) : c.Name;
             if (wanted.Contains("measurements"))
             {
                 var part = new ReportPart { Key = "measurements", Title = "Measurements" };
@@ -123,7 +126,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     var v = c.ToArray().Where(double.IsFinite).ToList();
                     if (v.Count == 0) continue;
-                    part.Table.Add(new[] { c.Label.Length > 0 ? c.Label : c.Name, c.Unit, G(v.Min()), G(v.Max()), G(v[v.Count - 1]) });
+                    part.Table.Add(new[] { Named(c), c.UnitEnglish, G(v.Min()), G(v.Max()), G(v[v.Count - 1]) });
                 }
 
                 if (channels.Count > 40) part.Paragraphs.Add(channels.Count - 40 + " more channels are in the recording (analysis.channels).");
@@ -139,9 +142,9 @@ namespace RobotTwin.CoreSim.Automation
                 var t = r.Channels.TimeArray();
                 foreach (var c in chosen)
                 {
-                    var chart = new OverlayChart { Title = c.Name, Unit = c.Unit };
-                    chart.Lines.Add(new OverlayChart.Series { Name = c.Label.Length > 0 ? c.Label : c.Name, Time = t, Values = c.ToArray(), Colour = OverlayChart.Simulated });
-                    part.Pictures.Add((c.Label.Length > 0 ? c.Label + " (" + c.Unit + ")" : c.Name, chart.Pixels(640, 260), 640, 260, chart.Svg(640, 260)));
+                    var chart = new OverlayChart { Title = c.Name, Unit = c.UnitEnglish };
+                    chart.Lines.Add(new OverlayChart.Series { Name = Named(c), Time = t, Values = c.ToArray(), Colour = OverlayChart.Simulated });
+                    part.Pictures.Add((c.Label.Length > 0 ? Named(c) + " (" + c.UnitEnglish + ")" : c.Name, chart.Pixels(640, 260), 640, 260, chart.Svg(640, 260)));
                 }
 
                 if (chosen.Count == 0) part.Paragraphs.Add("No channel chosen (plots: [channel]).");

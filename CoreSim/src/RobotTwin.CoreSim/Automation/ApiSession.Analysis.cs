@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using RobotTwin.CoreSim.Analysis;
+using RobotTwin.CoreSim.Analysis.Recording;
 using RobotTwin.CoreSim.Analysis.Reports;
 using RobotTwin.CoreSim.Sandbox;
 
@@ -30,19 +31,24 @@ namespace RobotTwin.CoreSim.Automation
             Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step, the meshes of the parts that work hard, the flexible bodies' pieces and the steaming air's cells; the answer's step says which, and what it leaves), refine=1 (0.5 to 4: so many times finer flexible bodies and steaming air; auto sets its own), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), device?: auto|cpu|gpu (where the airflow runs), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume), inputs?: \"session\" | path (replayed at their instants: the session's own gamepad.set, serial.write and switch.set since the world was loaded, or an input journal's .json; the answer's inputs {events, kinds, last_s, after_end})} → {run_id, samples, simulated_s, took_s, step, events, groups[], channels, halted, cancelled?, stress?, thermal?, provenance, …}", RunAnalysis);
             Add("analysis.resume", "{path, inputs?: session|path} → analysis.run's answer — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings; a run that replayed inputs is carried on with the same inputs)", ResumeAnalysis);
             Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {<column>: channel}, tolerance?: {<column>: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
-            Add("analysis.channels", "{prefix?, group?, max?} → [{name, label, unit, group, count}] — all of them, or the first max", p =>
+            Add("analysis.channels", "{prefix?, group?, max?} → [{name, label, label_en, unit, group, group_en, count}] — all of them, or the first max; group is a part of either name", p =>
             {
                 var r = AnalysisOrThrow();
                 string? prefix = J.Str(p, "prefix"), group = J.Str(p, "group");
                 int max = J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue;   // [kesik-liste]
+                var english = ChannelEnglish.Of(r, _analysisWorld);   // [kanal-dili]
                 return new JsonArray(r.Channels.Channels
                     .Where(c => prefix == null || c.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    .Where(c => group == null || c.Group.IndexOf(group, StringComparison.OrdinalIgnoreCase) >= 0)
+                    .Where(c => group == null || c.Group.IndexOf(group, StringComparison.OrdinalIgnoreCase) >= 0 || english.Group(c.Group).IndexOf(group, StringComparison.OrdinalIgnoreCase) >= 0)
                     .Take(max)
-                    .Select(c => (JsonNode)new JsonObject { ["name"] = c.Name, ["label"] = c.Label, ["unit"] = c.Unit, ["group"] = c.Group, ["count"] = c.Count })
+                    .Select(c => (JsonNode)new JsonObject
+                    {
+                        ["name"] = c.Name, ["label"] = c.Label, ["label_en"] = english.Label(c.Label), ["unit"] = c.UnitEnglish,
+                        ["group"] = c.Group, ["group_en"] = english.Group(c.Group), ["count"] = c.Count
+                    })
                     .ToArray());
             });
-            Add("analysis.channel", "{name | names[], from?, to?, max=2000} → {time[], channels:[{name, label, unit, values[], min, max, mean, last}]}", p =>
+            Add("analysis.channel", "{name | names[], from?, to?, max=2000} → {time[], channels:[{name, label, label_en, unit, values[], min, max, mean, last}]}", p =>
             {
                 var r = AnalysisOrThrow();
                 var names = J.StrList(p, "names");
@@ -59,6 +65,7 @@ namespace RobotTwin.CoreSim.Automation
                 var at = picked.Where((_, k) => k % every == 0).ToList();
                 if (picked.Count > 0 && at[at.Count - 1] != picked[picked.Count - 1]) at.Add(picked[picked.Count - 1]);   // the last sample always
                 var channels = new JsonArray();
+                var english = ChannelEnglish.Of(r, _analysisWorld);   // [kanal-dili]
                 foreach (var name in names)
                 {
                     var c = store.Find(name) ?? throw ApiException.Missing("channel", name);
@@ -66,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
                     var finite = picked.Where(i => i < c.Count).Select(i => c[i]).Where(double.IsFinite).ToList();
                     channels.Add(new JsonObject
                     {
-                        ["name"] = c.Name, ["label"] = c.Label, ["unit"] = c.Unit,
+                        ["name"] = c.Name, ["label"] = c.Label, ["label_en"] = english.Label(c.Label), ["unit"] = c.UnitEnglish,
                         ["values"] = J.Arr(values),
                         ["min"] = J.N(finite.Count > 0 ? finite.Min() : double.NaN),
                         ["max"] = J.N(finite.Count > 0 ? finite.Max() : double.NaN),
@@ -138,7 +145,7 @@ namespace RobotTwin.CoreSim.Automation
                         }),
                         ["impacts"] = Rows(RenderReports.Impacts(r), e => new JsonObject
                         {
-                            ["time"] = J.N(e.Time), ["source"] = e.Source, ["code"] = e.Code, ["message"] = e.Message,
+                            ["time"] = J.N(e.Time), ["source"] = RunnerEvent.SourceEnglish(e.Source), ["code"] = e.Code, ["message"] = e.English.Length > 0 ? e.English : e.Message, ["message_tr"] = e.Message,
                             ["peak_force_n"] = J.N(e.Value), ["duration_s"] = J.N(e.Data != null && e.Data.TryGetValue("duration_s", out var d) ? d : double.NaN),
                             ["impulse_ns"] = J.N(e.Data != null && e.Data.TryGetValue("impulse_ns", out var imp) ? imp : double.NaN),
                         }),
@@ -226,7 +233,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["reports"] = Report(r, null),
                     ["events"] = new JsonArray(r.Events.Select(e => (JsonNode)new JsonObject
                     {
-                        ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code,
+                        ["time"] = J.N(e.Time), ["source"] = RunnerEvent.SourceEnglish(e.Source), ["kind"] = e.Kind, ["code"] = e.Code,
                         ["message"] = e.English.Length > 0 ? e.English : e.Message, ["message_tr"] = e.Message, ["value"] = J.N(e.Value),
                     }).ToArray()),
                     ["experiment"] = extras.Experiment != null ? ExperimentJson(extras.Experiment, extras.ExperimentWorld, null) : null,
@@ -265,7 +272,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["warnings"] = s.Warnings,
                 ["findings"] = new JsonArray(s.Findings.Select(f =>
                 {
-                    var o = new JsonObject { ["severity"] = f.Severity, ["time"] = J.N(f.Time), ["source"] = f.Source, ["code"] = f.Code, ["text"] = f.Text, ["count"] = f.Count };
+                    var o = new JsonObject { ["severity"] = f.Severity, ["time"] = J.N(f.Time), ["source"] = RunnerEvent.SourceEnglish(f.Source), ["code"] = f.Code, ["text"] = f.Text, ["count"] = f.Count };
                     if (f.Cause.Length > 0) o["cause"] = f.Cause;
                     if (double.IsFinite(f.Value)) o["value"] = J.N(f.Value);
                     if (f.Unit.Length > 0) o["unit"] = f.Unit;
@@ -319,7 +326,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["passed"] = rows.Any(x => x.Passed != null) ? rows.All(x => x.Passed != false) : null,
                 ["channels"] = new JsonArray(rows.Select(x => (JsonNode)new JsonObject
                 {
-                    ["column"] = x.Column, ["channel"] = x.Channel, ["unit"] = x.Unit, ["samples"] = x.Samples,
+                    ["column"] = x.Column, ["channel"] = x.Channel, ["unit"] = CatalogueEnglish.Of(x.Unit), ["samples"] = x.Samples,
                     ["bias"] = J.N(x.Bias), ["rms"] = J.N(x.Rms), ["max_error"] = J.N(x.MaxError), ["max_error_time"] = J.N(x.MaxErrorTime),
                     ["nrms"] = J.N(x.NormalisedRms), ["correlation"] = J.N(x.Correlation), ["lag_s"] = J.N(x.Lag),
                     ["tolerance"] = J.N(x.Tolerance), ["passed"] = x.Passed,
@@ -416,6 +423,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var r = _analysis;
+            var english = ChannelEnglish.Of(r, _analysisWorld);   // [kanal-dili]
             if (r.Settings.Stress) AnalysisRun.ReturnMemory();
             provenance["took_s"] = J.N(r.WallSeconds);
             provenance["compute_device"] = r.ComputeDevice;   // [per-gpu]
@@ -438,7 +446,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["halted"] = r.HaltReason.Length > 0 ? r.HaltReason : null,
                 ["samples"] = r.Channels.Count,
                 ["channels"] = r.Channels.Channels.Count,
-                ["groups"] = J.Strs(r.Channels.Channels.Select(c => c.Group).Distinct().OrderBy(g => g, StringComparer.Ordinal)),
+                ["groups"] = J.Strs(r.Channels.Channels.Select(c => english.Group(c.Group)).Distinct().OrderBy(g => g, StringComparer.Ordinal)),
                 ["stress"] = J.Strs(r.Stress.Select(s => s.ObjectId)),
                 ["thermal"] = J.Strs(r.Thermal.Select(t => t.ObjectId)),
                 ["events"] = r.Events.Count,

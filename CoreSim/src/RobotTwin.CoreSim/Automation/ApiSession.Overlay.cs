@@ -31,8 +31,8 @@ namespace RobotTwin.CoreSim.Automation
             var t = r.Channels.TimeArray();
             var y = ch.ToArray();
             string? figure = J.Str(p, "path") is { } fp ? SafePath(fp, ".svg", ".png") : null;
-            var chart = new OverlayChart { Title = name, Unit = ch.Unit };
-            var result = new JsonObject { ["channel"] = name, ["unit"] = ch.Unit, ["samples"] = t.Length };
+            var chart = new OverlayChart { Title = name, Unit = ch.UnitEnglish };
+            var result = new JsonObject { ["channel"] = name, ["unit"] = ch.UnitEnglish, ["samples"] = t.Length };
 
             // the spread of runs with other seeds (sensor noise, tolerances), as mean ± 1.96 σ on the run's own times
             double[]? low = null, high = null;
