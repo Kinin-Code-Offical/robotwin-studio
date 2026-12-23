@@ -24,7 +24,8 @@
 | Baskı | Yüzün resmi, uzaktan bakışta pikselin boyuna göre ortalanmış |
 | Işık | Yanan LED'in ve ampulün yalnız merceği parlar |
 | Dönen parça | Servo kolu ve motor mili o anki açısında |
-| Kart | Devrenin kendi kartı: bakır, maske, baskı ve üzerindeki her parçanın modeli |
+| Kart | Devrenin kendi kartı: bakır, maske, baskı ve üzerindeki her parçanın modeli; yanan LED'i kendi yerinden aydınlatır |
+| Kablo | Fizikteki yolu; fiziksiz kablo başlangıçta bir kez serilir, fişleri pinlerin üzerinde |
 
 Çarpışma gövdesi değişmez: fizik parçayı bugünkü gövdesiyle tutar, algılayıcı ışınları onu görür.
 

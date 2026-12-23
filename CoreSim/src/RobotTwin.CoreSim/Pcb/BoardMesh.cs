@@ -60,7 +60,7 @@ namespace RobotTwin.CoreSim.Pcb
             Enumerable.Range(0, n).Select(i => (cx + r * Math.Cos(2 * Math.PI * i / n), cy + r * Math.Sin(2 * Math.PI * i / n))).ToList();
 
         /// <summary>A pad's shape in its footprint's frame (mm).</summary>
-        private static List<(double, double)> PadShapeOf(Pad p)
+        internal static List<(double, double)> PadShapeOf(Pad p)
         {
             double w = p.Width, h = p.Height;
             switch (p.Shape)

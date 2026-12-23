@@ -4,7 +4,7 @@ using RobotWin.Studio.Models3D;
 
 namespace RobotWin.Studio.World
 {
-    /// <summary>[smps] World models of the switching regulator modules (Models3D/GenPower.cs): each pad a cable end.</summary>
+    /// <summary>[smps] World models of the switching regulator modules: each pad a cable end.</summary>
     public static class PowerModels
     {
         private const double Mm = 0.001;
@@ -18,7 +18,7 @@ namespace RobotWin.Studio.World
             if (def == null) return null;
             var preset = o.PresetId != null ? library.FindPreset(o.PresetId) : null;
             var p = library.ResolveParameters(def, preset, o.Parameters);
-            string model = p.TryGetValue("model", out var m) && !string.IsNullOrWhiteSpace(m) ? m : "LM2596";
+            string model = WorldModels.RegulatorModel(p);
             var inst = Instance(model);
             var g = new Model3DGroup { Transform = new MatrixTransform3D(new Matrix3D(Mm, 0, 0, 0, 0, Mm, 0, 0, 0, 0, Mm, 0, 0, 0, 0, 1)) };
             g.Children.Add(inst.Root);
@@ -32,7 +32,6 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>A module's model in its own frame (mm).</summary>
-        public static ComponentInstance Instance(string model) =>
-            ComponentModels.Instance(PartModels.Of(new ModelRequest("regulator-module", model, b => Gen.RegulatorModule(b, model))));
+        public static ComponentInstance Instance(string model) => ComponentModels.Instance(WorldModels.Regulator(model));
     }
 }

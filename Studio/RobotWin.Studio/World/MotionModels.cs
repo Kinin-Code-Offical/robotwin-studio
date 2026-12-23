@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Models3D;
 using RobotWin.Studio.Models3D;
@@ -9,7 +8,7 @@ namespace RobotWin.Studio.World
 {
     /// <summary>
     /// [stepper] World models of the stepper motor (its shaft turns, the shaft's tip is its port) and the A4988 carrier
-    /// (each header pin a cable end), from Models3D/GenStepper.cs.
+    /// (each header pin a cable end).
     /// </summary>
     public static class MotionModels
     {
@@ -43,9 +42,9 @@ namespace RobotWin.Studio.World
             {
                 case RobotTwin.CoreSim.Design.MotionParts.StepperId:
                 {
-                    double length = p.TryGetValue("length", out var ls) && double.TryParse(ls, NumberStyles.Float, CultureInfo.InvariantCulture, out double l) && l > 5 ? l : 40;
-                    var body = ComponentModels.Instance(PartModels.Of(new ModelRequest("stepper-body", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperBody(b, length))));
-                    var shaft = ComponentModels.Instance(PartModels.Of(new ModelRequest("stepper-shaft", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperShaft(b, length))));
+                    double length = WorldModels.StepperLength(p);
+                    var body = ComponentModels.Instance(WorldModels.StepperBody(length));
+                    var shaft = ComponentModels.Instance(WorldModels.StepperShaft(length));
                     var m = new ObjectModel();
                     m.Body.Children.Add(Scaled(body));
                     var moving = new Model3DGroup();
@@ -86,15 +85,6 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>A driver carrier's model in its own frame (mm).</summary>
-        public static ComponentInstance CarrierInstance(string partId)
-        {
-            uint pcb = partId switch
-            {
-                RobotTwin.CoreSim.Design.MotionParts.Drv8825Id => 0x4B2A7Au,
-                RobotTwin.CoreSim.Design.MotionParts.Tmc2209Id => 0x1C1D21u,
-                _ => 0x1B6B3Au
-            };
-            return ComponentModels.Instance(PartModels.Of(new ModelRequest("stepper-driver", partId, b => Gen.A4988Carrier(b, pcb))));
-        }
+        public static ComponentInstance CarrierInstance(string partId) => ComponentModels.Instance(WorldModels.DriverCarrier(partId));
     }
 }

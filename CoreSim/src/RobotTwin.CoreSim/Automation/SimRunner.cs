@@ -1821,7 +1821,7 @@ namespace RobotTwin.CoreSim.Automation
         /// [basliksiz-render-kumas] What a camera sees besides the bodies, built for one frame as the app draws it: cloths,
         /// liquids, open water. None for a runner without them.
         /// </summary>
-        public virtual IReadOnlyList<VisualSurface> VisualSurfaces() => Array.Empty<VisualSurface>();
+        public virtual IReadOnlyList<VisualSurface> VisualSurfaces(bool lifelike = false) => Array.Empty<VisualSurface>();
 
         /// <summary>[basliksiz-render-kumas] A ray among the bodies <paramref name="keep"/> keeps (past a part's hull, to its own mesh).</summary>
         public virtual bool RaycastWhere(Vec3 origin, Vec3 direction, double maxDistance, Func<SceneBody, bool> keep, out SceneRayHit hit) =>

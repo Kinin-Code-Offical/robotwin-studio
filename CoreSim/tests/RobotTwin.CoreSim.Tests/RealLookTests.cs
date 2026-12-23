@@ -132,7 +132,7 @@ namespace RobotTwin.CoreSim.Tests
             double near = look.Light(8, 8, (u, v) => (new Vec3(at.X + (u - 3.5) * 0.002, at.Y + (v - 3.5) * 0.002, 0.3), -Vec3.UnitZ, 1, 0), false).Average(c => c.Light);
             double far = look.Light(8, 8, (u, v) => (new Vec3(0.9 + (u - 3.5) * 0.002, 0.9 + (v - 3.5) * 0.002, 0.3), -Vec3.UnitZ, 1, 0), false).Average(c => c.Light);
             double lux = 0;
-            foreach (var (e, from, axis, _) in r.Sensing!.LightsNow())
+            foreach (var (e, from, axis, _, _) in r.Sensing!.LightsNow())
             {
                 var to = from - at;
                 double d = to.Length, cos = to.Z / d;

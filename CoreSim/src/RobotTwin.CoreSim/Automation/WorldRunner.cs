@@ -8,6 +8,7 @@ using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Firmware.Esp32;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sandbox.Radio;
 
@@ -127,6 +128,10 @@ namespace RobotTwin.CoreSim.Automation
             _ports.Clear();
             _floor = null;
             _floorKnown = false;
+            // [bas-isik] a part's colour, a board or a cable may have been changed since the last run
+            _laid = null;
+            _looks.Clear();
+            _cableLooks.Clear();
             try
             {
                 Circuit = WorldCompiler.Compile(World, Library, Geometry.CableLength, Options.Tolerances, Options.ToleranceRun);
@@ -713,13 +718,14 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[basliksiz-render-kumas] A recording's moment this world is replaying (analysis.frame, analysis.video), or null for the live world.</summary>
         public ReplayMoment? Replay { get; set; }
 
-        public override IReadOnlyList<VisualSurface> VisualSurfaces()
+        /// <param name="lifelike">[bas-isik] Parts, boards and ready wheels by their own models (<see cref="WorldModels"/>), where a plain picture shows their bodies.</param>
+        public override IReadOnlyList<VisualSurface> VisualSurfaces(bool lifelike = false)
         {
             var list = new List<VisualSurface>();
             if (Physics == null) return list;
             if (Replay is { } replay)
             {
-                ReplaySurfaces(replay, list);
+                ReplaySurfaces(replay, list, lifelike);
                 return list;
             }
 
@@ -745,7 +751,8 @@ namespace RobotTwin.CoreSim.Automation
                     VisualMeshes.LiquidColour(l.Body.Kind), VisualMeshes.LiquidAlpha(l.Body.Kind), VisualMeshes.Liquid(surface, 0.55 * l.Body.Spacing)));
             }
 
-            ModelSurfaces(list);
+            ModelSurfaces(list, lifelike);
+            if (lifelike) CableSurfaces(list, id => Physics.CablePoints(id));
             foreach (var w in Physics.Waters)
             {
                 var o = World.Find(w.Id);
@@ -767,9 +774,10 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[basliksiz-render-kumas] What a recording kept at its moment: cloths, flexible bodies, liquids, the water's waves then.</summary>
-        private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list)
+        private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list, bool lifelike)
         {
-            ModelSurfaces(list);
+            ModelSurfaces(list, lifelike);
+            if (lifelike) CableSurfaces(list, replay.Cable);
             foreach (var o in World.Objects)
             {
                 string cls = o.Kind.ToString().ToLowerInvariant();
@@ -817,11 +825,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[basliksiz-render-kumas] Each CAD part by its own mesh where it stands.</summary>
-        private void ModelSurfaces(List<VisualSurface> list)
+        private void ModelSurfaces(List<VisualSurface> list, bool lifelike)
         {
             foreach (var o in World.Objects)
             {
-                if (o.Kind == WorldObjectKind.Board && Physics.PoseOf(o.Id) is { } place && Physics.PiecesOf(o.Id) == null && BoardLook(o) is { } board)
+                if (lifelike && Lifelike(o, list)) continue;
+                if (o.Kind == WorldObjectKind.Board && Physics.PoseOf(o.Id) is { } place && Physics.PiecesOf(o.Id) == null && BoardMeshOf(o) is { } board)
                 {
                     list.Add(Coloured(o, new[] { (board, place.Position, place.Orientation) }));   // [video-olay]
                     continue;
@@ -829,27 +838,168 @@ namespace RobotTwin.CoreSim.Automation
 
                 // a CAD part's own mesh, where the physics holds it by its hull: its pockets, holes and fillets
                 if (o.Kind != WorldObjectKind.Model || o.Mesh == null || Physics.PoseOf(o.Id) is not { } pose || Physics.PiecesOf(o.Id) != null) continue;
-                if (!_visualMeshes.TryGetValue(o.Id, out var local))
+                if (!_modelTrees.TryGetValue(o.Id, out var local))
                 {
                     try
                     {
-                        local = VisualMeshes.Centred(MeshModel.FromEmbedded(o.Mesh));
+                        local = new MeshBvh(VisualMeshes.Centred(MeshModel.FromEmbedded(o.Mesh)));
                     }
                     catch (Exception ex) when (ex is FormatException || ex is System.IO.InvalidDataException)
                     {
                         local = null;
                     }
 
-                    _visualMeshes[o.Id] = local;
+                    _modelTrees[o.Id] = local;
                 }
 
                 if (local == null || local.TriangleCount == 0) continue;
-                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, VisualMeshes.Placed(local, pose.Position, pose.Orientation), replacesBody: true));
+                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), local, pose.Position, pose.Orientation));
             }
         }
 
+        /// <summary>[bas-isik] Each cable along its rope, or hanging between its pins where the run gave it none.</summary>
+        private void CableSurfaces(List<VisualSurface> list, Func<string, IReadOnlyList<Vec3>?> rope)
+        {
+            foreach (var c in World.Cables)
+            {
+                List<Vec3> path;
+                if (rope(c.Id) is { Count: > 1 } points) path = CableLook.Smooth(points);
+                else if (Replay == null && Laid(c) is { } laid) path = CableLook.Smooth(laid);
+                else if (PinOf(c.A) is { } a && PinOf(c.B) is { } b && (b - a).Length > 1e-6) path = CableLook.Hanging(a, b);
+                else continue;
+                var wire = Replay == null && Circuit != null && Circuit.CableDevices.TryGetValue(c.Id, out var r) ? r : null;
+                var own = TryParseColor(c.Color, out var colour) ? colour : (1, 0.27, 0);
+                var covering = CableLook.Covering(own, wire as Analog.Devices.HeatedWire, wire is { IsFailed: true });
+                // (one that lies as it lay is the tube it was)
+                if (!_cableLooks.TryGetValue(c.Id, out var last) || last.Colour != covering.Colour || last.Glow != covering.Glow || !last.Path.SequenceEqual(path))
+                    _cableLooks[c.Id] = last = (path, covering.Colour, covering.Glow, CableLook.Of(path, CableLook.Radius(c.Awg), covering));
+                list.Add(new VisualSurface(c.Id, c.Name, "cable", covering.Colour, last.Look, Vec3.Zero, Quat.Identity));
+            }
+        }
+
+        private readonly Dictionary<string, (List<Vec3> Path, (double, double, double) Colour, (double, double, double) Glow, LookMesh Look)> _cableLooks =
+            new Dictionary<string, (List<Vec3>, (double, double, double), (double, double, double), LookMesh)>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// A cable the run has no rope for, as it lies in the world as it was set up (round its parts and over them, laid once as the
+        /// editor lays it), each point carried by the parts at its two ends by how near it is to each.
+        /// </summary>
+        private IReadOnlyList<Vec3>? Laid(WorldCable cable)
+        {
+            if (_laid == null)
+            {
+                _laid = new Dictionary<string, (Vec3[], Vec3[], double[])>(StringComparer.Ordinal);
+                try
+                {
+                    var still = WorldPhysics.Build(World, Geometry.GeometryOf, null, new WorldPhysics.LiquidQuality { Particles = 0 });
+                    CablePins? Plugs(WorldCable c) => Geometry.PinsOf(c) ?? (World.Find(c.A.ObjectId) is { } a && World.Find(c.B.ObjectId) is { } b ? new CablePins(CorePins.PinPlace(a, c.A.Pin), CorePins.PinPlace(b, c.B.Pin)) : (CablePins?)null);
+                    still.AttachCables(World, Plugs, 320);
+                    foreach (var c in World.Cables)
+                    {
+                        if (still.CablePoints(c.Id) is not { Count: > 1 } way || still.PoseOf(c.A.ObjectId) is not { } a || still.PoseOf(c.B.ObjectId) is not { } b) continue;
+                        double run = 0;
+                        var along = new double[way.Count];
+                        for (int i = 1; i < along.Length; i++) along[i] = run += (way[i] - way[i - 1]).Length;
+                        _laid[c.Id] = (way.Select(p => a.Orientation.InverseRotate(p - a.Position)).ToArray(), way.Select(p => b.Orientation.InverseRotate(p - b.Position)).ToArray(), along.Select(l => run > 0 ? l / run : 0).ToArray());
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
+                {
+                    // (a world its cables cannot be laid in: they hang between their pins)
+                }
+            }
+
+            if (!_laid.TryGetValue(cable.Id, out var lies) || Physics.PoseOf(cable.A.ObjectId) is not { } from || Physics.PoseOf(cable.B.ObjectId) is not { } to) return null;
+            var points = new Vec3[lies.Along.Length];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = (from.Position + from.Orientation.Rotate(lies.InA[i])) * (1 - lies.Along[i]) + (to.Position + to.Orientation.Rotate(lies.InB[i])) * lies.Along[i];
+            return points;
+        }
+
+        private Dictionary<string, (Vec3[] InA, Vec3[] InB, double[] Along)>? _laid;
+
+        /// <summary>Where a cable's end is plugged in, in the world.</summary>
+        private Vec3? PinOf(CableEnd end) =>
+            World.Find(end.ObjectId) is { } o && Physics.PoseOf(o.Id) is { } pose ? pose.Position + pose.Orientation.Rotate(CorePins.PinPlace(o, end.Pin)) : (Vec3?)null;
+
+        private ApproximateGeometry CorePins => _pinPlaces ??= Geometry as ApproximateGeometry ?? new ApproximateGeometry(World, Library);
+
+        private ApproximateGeometry? _pinPlaces;
+
+        /// <summary>[bas-isik] An object by its own model, each face of what it is made of; false where it has none (its body or its CAD mesh is drawn).</summary>
+        private bool Lifelike(WorldObject o, List<VisualSurface> list)
+        {
+            if (Physics.PiecesOf(o.Id) != null || Physics.PoseOf(o.Id) is not { } pose) return false;   // (broken: its pieces are drawn)
+            string cls = o.Kind.ToString().ToLowerInvariant();
+            if (!_looks.TryGetValue(o.Id, out var parts)) _looks[o.Id] = parts = LooksOf(o);
+            foreach (var (look, pivot, axis) in parts)
+            {
+                var (at, turned) = (pose.Position, pose.Orientation);
+                if (axis is { } about)
+                {
+                    // what turns on it: its shaft, a servo's horn
+                    var turn = Quat.FromAxisAngle(about, Physics.PortAngle(o.Id));
+                    at += turned.Rotate(pivot - turn.Rotate(pivot));
+                    turned *= turn;
+                }
+
+                list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), look, at, turned));
+            }
+
+            return parts.Count > 0;
+        }
+
+        private List<(LookMesh Look, Vec3 Pivot, Vec3? Axis)> LooksOf(WorldObject o)
+        {
+            var parts = new List<(LookMesh, Vec3, Vec3?)>();
+            if (o.Kind == WorldObjectKind.Board)
+            {
+                if (World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { } board && BoardLook.Of(board, design, Library) is { } look)
+                    parts.Add((look, Vec3.Zero, null));
+                return parts;
+            }
+
+            foreach (var standing in WorldModels.Of(o, Library)) parts.AddRange(LookParts(standing));
+            return parts;
+        }
+
+        /// <summary>[bas-isik] A model's still faces as one mesh and each part that turns as its own, made once for every place it stands in.</summary>
+        private static IReadOnlyList<(LookMesh Look, Vec3 Pivot, Vec3? Axis)> LookParts(StandingModel standing)
+        {
+            var place = Mx.T(0, 0, standing.Lift);
+            List<(LookMesh, Vec3, Vec3?)> Make(PartModel model)
+            {
+                var parts = new List<(LookMesh, Vec3, Vec3?)>();
+                var still = new LookMesh.Builder();
+                still.Add(model, place, string.Empty);
+                if (!still.IsEmpty) parts.Add((still.Build(), Vec3.Zero, standing.Turns ? Vec3.UnitZ : null));
+                // the first of these turns with the object's shaft; a knob or a lever stands as it was made
+                int spins = Math.Max(0, model.Moving.FindIndex(m => m.Name is "horn" or "shaft"));
+                for (int i = 0; i < model.Moving.Count; i++)
+                {
+                    var m = model.Moving[i];
+                    var turning = new LookMesh.Builder();
+                    turning.Add(m.Faces, place);
+                    if (turning.IsEmpty) continue;
+                    parts.Add((turning.Build(), new Vec3(m.Pivot.X, m.Pivot.Y, m.Pivot.Z + standing.Lift) * 1e-3, i == spins ? new Vec3(m.Axis.X, m.Axis.Y, m.Axis.Z) * (m.Axis.Y < -0.9 ? -1 : 1) : null));   // (a gearbox's shaft comes out both ends: its +Y one is the port)
+                }
+
+                return parts;
+            }
+
+            return standing.Lift == 0 && !standing.Turns ? KnownLooks.GetValue(standing.Model, Make) : Make(standing.Model);
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?)>> KnownLooks =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?)>>();
+
+        private readonly Dictionary<string, List<(LookMesh Look, Vec3 Pivot, Vec3? Axis)>> _looks = new Dictionary<string, List<(LookMesh, Vec3, Vec3?)>>(StringComparer.Ordinal);
+
+        /// <summary>[bas-isik] Each CAD part's mesh in its own frame, its tree built once.</summary>
+        private readonly Dictionary<string, MeshBvh?> _modelTrees = new Dictionary<string, MeshBvh?>(StringComparer.Ordinal);
+
         /// <summary>[video-olay] A board as it is made: its outline, copper, print and parts, not the box the physics holds it by.</summary>
-        private MeshModel? BoardLook(WorldObject o)
+        private MeshModel? BoardMeshOf(WorldObject o)
         {
             if (_visualMeshes.TryGetValue(o.Id, out var known)) return known;
             var board = World.FindDesign(o.DesignId)?.Package.Schematic.Board;

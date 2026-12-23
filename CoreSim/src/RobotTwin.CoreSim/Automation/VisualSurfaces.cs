@@ -32,7 +32,48 @@ namespace RobotTwin.CoreSim.Automation
             Opacity = Math.Max(0, Math.Min(1, opacity));
             _bvh = new MeshBvh(mesh);
             TriangleCount = mesh.TriangleCount;
+            Bounds = _bvh.Bounds;
         }
+
+        /// <summary>
+        /// [bas-isik] A mesh kept in its own frame with its tree built once, where it stands now: rays are taken into its frame, and
+        /// nothing is built again however many places it stands in or pictures are made.
+        /// </summary>
+        public VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, MeshBvh own, Vec3 position, Quat orientation)
+            : this(key, name, cls, colour, own, position, orientation, null)
+        {
+        }
+
+        /// <summary>[bas-isik] A part's model with what each of its faces is made of.</summary>
+        internal VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, LookMesh look, Vec3 position, Quat orientation)
+            : this(key, name, cls, colour, look.Bvh, position, orientation, look)
+        {
+        }
+
+        private VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, MeshBvh own, Vec3 position, Quat orientation, LookMesh? look)
+        {
+            (Key, Name, Class, Colour, Opacity, ReplacesBody, Look) = (key, name, cls, colour, 1, true, look);
+            (_bvh, _position, _orientation, _placed, TriangleCount) = (own, position, orientation, true, own.TriangleCount);
+            var b = own.Bounds;
+            var box = Aabb.Empty;
+            if (!b.IsEmpty)
+                for (int c = 0; c < 8; c++)
+                    box = box.Include(position + orientation.Rotate(new Vec3((c & 1) == 0 ? b.Min.X : b.Max.X, (c & 2) == 0 ? b.Min.Y : b.Max.Y, (c & 4) == 0 ? b.Min.Z : b.Max.Z)));
+            Bounds = box;
+        }
+
+        private readonly bool _placed;
+        private readonly Vec3 _position;
+        private readonly Quat _orientation = Quat.Identity;
+
+        /// <summary>[bas-isik] What each of its faces is made of, or null for one colour and its object's material.</summary>
+        internal LookMesh? Look { get; }
+
+        /// <summary>The box round it in the world.</summary>
+        public Aabb Bounds { get; }
+
+        /// <summary>A direction of its own frame in the world.</summary>
+        internal Vec3 Turned(Vec3 own) => _placed ? _orientation.Rotate(own) : own;
 
         /// <summary>The object it is (its id), for an instance picture.</summary>
         public string Key { get; }
@@ -70,8 +111,14 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The nearest crossing of the ray, seen from either side.</summary>
-        public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out RayHit hit) =>
-            _bvh.Raycast(origin, direction, maxDistance, out hit);
+        public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out RayHit hit)
+        {
+            if (!_placed) return _bvh.Raycast(origin, direction, maxDistance, out hit);
+            if (!_bvh.Raycast(_orientation.InverseRotate(origin - _position), _orientation.InverseRotate(direction), maxDistance, out hit)) return false;
+            hit.Point = _position + _orientation.Rotate(hit.Point);
+            hit.Normal = _orientation.Rotate(hit.Normal);
+            return true;
+        }
     }
 
     /// <summary>
@@ -81,6 +128,9 @@ namespace RobotTwin.CoreSim.Automation
     public sealed class ReplayMoment
     {
         public double Time { get; set; }
+
+        /// <summary>[bas-isik] A cable's rope then, or null where none was recorded.</summary>
+        public Func<string, IReadOnlyList<Vec3>?> Cable { get; set; } = _ => null;
 
         public Func<string, (float[] Positions, int Nx, int Ny)?> Cloth { get; set; } = _ => null;
 

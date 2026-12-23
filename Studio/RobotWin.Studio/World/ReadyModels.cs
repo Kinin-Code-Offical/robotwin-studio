@@ -64,7 +64,7 @@ namespace RobotWin.Studio.World
 
         /// <summary>Model of a ready part in its model frame (mm; wheels centred on the hub, propellers on the hub bottom).</summary>
         public static ComponentInstance Instance(ReadyPartSpec spec, string? colour = null) =>
-            ComponentModels.Instance(PartModels.Of(new ModelRequest("ready", spec.Id + "|" + (colour ?? spec.Color), b => Gen.ReadyPart(b, spec, colour))));
+            ComponentModels.Instance(WorldModels.Ready(spec, colour));
 
         public static ReadyVisual? VisualOf(ObjectModel m) => Visuals.TryGetValue(m, out var v) ? v : null;
 

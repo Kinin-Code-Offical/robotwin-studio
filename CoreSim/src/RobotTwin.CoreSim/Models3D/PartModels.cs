@@ -43,6 +43,17 @@ namespace RobotTwin.CoreSim.Models3D
             return Of(new ModelRequest(def, parameters, FootprintLibrary.Get(fpId), fpId, ValueOf(def, parameters), def.RefPrefix + "?", standalone));
         }
 
+        /// <summary>[bas-isik] A part's model frame in its board's frame (centred, z = 0 at the bottom face), millimetres.</summary>
+        public static Matrix3D Placement(BoardComponent comp, double w, double h, double t)
+        {
+            var o = comp.ToBoard(0, 0);
+            var ex = comp.ToBoard(1, 0);
+            var ey = comp.ToBoard(0, 1);
+            bool bottom = comp.Side == CopperLayer.Bottom;
+            // (a footprint's y runs down the board, a model's up)
+            return Mx.S(1, -1, 1) * new Matrix3D(ex.X - o.X, o.Y - ex.Y, 0, 0, ey.X - o.X, o.Y - ey.Y, 0, 0, 0, 0, bottom ? -1 : 1, 0, o.X - w / 2, h / 2 - o.Y, bottom ? 0 : t, 1);
+        }
+
         /// <summary>A part as mounted on a board's footprint (the footprint decides where its leads stand; off-board devices show their wires or plug).</summary>
         public static PartModel OnBoard(Footprint footprint, PartDefinition? def, IReadOnlyDictionary<string, string>? parameters, string value, string refDes) =>
             Of(new ModelRequest(def, parameters ?? new Dictionary<string, string>(), footprint, footprint.Id, value, refDes, false));

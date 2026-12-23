@@ -40,6 +40,45 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     _emitters.Add(new LightUnit { Object = o, Emitter = WorldLights.SceneEmitter(o) });
         }
 
+        /// <summary>
+        /// [bas-isik] The LEDs and lamps on the design boards, each where its lens is on its board: only a part standing on its own
+        /// lit the world, a board's LED lit neither an LDR beside it nor a picture.
+        /// </summary>
+        private void BindBoardLights(WorldCircuit circuit)
+        {
+            if (_physics == null) return;
+            // (to the micrometre: the last bit of a model's sines is not the same on every processor)
+            static double Micron(double mm) => Math.Round(mm * 1e3) * 1e-6;
+            var library = PartLibrary.Default;
+            foreach (var o in _world.Objects)
+            {
+                if (o.Kind != WorldObjectKind.Board || _world.FindDesign(o.DesignId)?.Package.Schematic is not { } design) continue;
+                Pcb.BoardDocument? board = null;
+                foreach (var part in design.Parts)
+                {
+                    if (library.Find(part.PartId) is not { } def || !WorldLights.IsLight(def)) continue;
+                    var p = design.ResolveParameters(library, part);
+                    var lights = WorldLights.EmittersOf(def, p, circuit.DevicesOf(o.Id, part.RefDes));
+                    if (lights.Count == 0) continue;
+                    board ??= PinPlaces.BoardOf(design, library);
+                    if (board?.Components.FirstOrDefault(c => c.RefDes == part.RefDes) is not { } at || Pcb.FootprintLibrary.Get(at.FootprintId) is not { } footprint) continue;
+                    var place = Models3D.PartModels.Placement(at, board.Width, board.Height, PinPlaces.BoardThickness);
+                    var lens = Models3D.PartModels.OnBoard(footprint, def, p, at.Value, at.RefDes).Lens?.Positions;
+                    double x = 0, y = 0, top = lens == null ? PinPlaces.BodyHeight(footprint) : 0, low = double.PositiveInfinity;
+                    foreach (var v in lens ?? new List<Models3D.Shapes.Point3D>()) (x, y, top, low) = (x + v.X / lens!.Count, y + v.Y / lens.Count, Math.Max(top, v.Z), Math.Min(low, v.Z));
+                    foreach (var e in lights)
+                    {
+                        // out of its lens' top, or out of the middle of one that shines all round
+                        var o1 = place.Transform(new Models3D.Shapes.Point3D(x, y, e.Exponent < 0 && low < top ? (low + top) / 2 : top));
+                        _emitters.Add(new LightUnit
+                        {
+                            Object = o, Emitter = e, Part = part.RefDes, Out = new Vec3(Micron(o1.X), Micron(o1.Y), Micron(o1.Z)), Up = at.Side == Pcb.CopperLayer.Bottom ? -Vec3.UnitZ : Vec3.UnitZ
+                        });
+                    }
+                }
+            }
+        }
+
         private void BindAmbient(WorldObject o, string refDes, Dictionary<string, string> p, IReadOnlyList<AnalogDevice> devices)
         {
             if (_physics == null) return;   // a world without its physics keeps the values its parts were given
@@ -230,6 +269,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public WorldObject Object = null!;
             public WorldLights.Emitter Emitter = null!;
             public Vec3 Position, Axis;
+
+            /// <summary>[bas-isik] The part it is on a board (its reference), empty for a part on its own; where its light comes out in the board's frame, and the way it points there.</summary>
+            public string Part = string.Empty;
+            public Vec3 Out, Up = Vec3.UnitZ;
         }
 
         /// <summary>[hf-cizge] Each light lighting an LDR's face: the light's object, the sensor's and the light's share there (lx).</summary>
@@ -294,18 +337,18 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 return;
             }
 
-            e.Axis = q.Rotate(Vec3.UnitZ);
-            e.Position = e.Emitter.Exponent < 0 ? CentreOf(e.Object, pos) : FacePoint(e.Object, e.Axis, 0);
+            e.Axis = q.Rotate(e.Up);
+            e.Position = e.Part.Length > 0 ? pos + q.Rotate(e.Out) : e.Emitter.Exponent < 0 ? CentreOf(e.Object, pos) : FacePoint(e.Object, e.Axis, 0);
         }
 
-        /// <summary>[bas-isik] The world's lights as they shine now (the scene lights and the circuit's LEDs and lamps): each one, where it shines from, where it points and its object.</summary>
-        internal List<(WorldLights.Emitter Emitter, Vec3 Position, Vec3 Axis, string ObjectId)> LightsNow()
+        /// <summary>[bas-isik] The world's lights as they shine now (the scene lights and the circuit's LEDs and lamps): each one, where it shines from, where it points, its object and its part on a board.</summary>
+        internal List<(WorldLights.Emitter Emitter, Vec3 Position, Vec3 Axis, string ObjectId, string Part)> LightsNow()
         {
-            var list = new List<(WorldLights.Emitter, Vec3, Vec3, string)>(_emitters.Count);
+            var list = new List<(WorldLights.Emitter, Vec3, Vec3, string, string)>(_emitters.Count);
             foreach (var e in _emitters)
             {
                 Place(e);
-                list.Add((e.Emitter, e.Position, e.Axis, e.Object.Id));
+                list.Add((e.Emitter, e.Position, e.Axis, e.Object.Id, e.Part));
             }
 
             return list;

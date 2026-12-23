@@ -13,7 +13,7 @@ namespace RobotWin.Studio.World
 
         /// <summary>Model of a part in its own frame (mm; the axis along +Z from z = 0).</summary>
         public static ComponentInstance Instance(DrivePartSpec spec, string? colour = null) =>
-            ComponentModels.Instance(PartModels.Of(new ModelRequest("drive", spec.Id + "|" + (colour ?? spec.Color), b => Gen.DrivePart(b, spec, colour))));
+            ComponentModels.Instance(WorldModels.Drive(spec, colour));
 
         public static ObjectModel? TryBuild(WorldObject o)
         {

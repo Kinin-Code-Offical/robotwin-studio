@@ -89,6 +89,7 @@ namespace RobotTwin.CoreSim.Automation
                 Cloth = id => AnalysisRun.RecordedCloth(store, id, i),
                 FlexPieces = id => AnalysisRun.RecordedFlexPieces(store, id, i),
                 Broken = id => r.Breaks?.At(id, time + 1e-9),
+                Cable = id => r.Cables.Find(c => c.CableId == id)?.At(time)?.Points,
                 Liquids = liquids,
             };
             return _replay;
