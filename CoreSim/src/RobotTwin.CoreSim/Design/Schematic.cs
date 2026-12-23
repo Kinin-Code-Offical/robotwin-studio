@@ -997,6 +997,7 @@ namespace RobotTwin.CoreSim.Design
 
             doc.NoConnects ??= new List<NoConnectFlag>();
             doc.Sheets ??= new List<SchematicSheet>();   // [sheets]
+            MovedPins.Follow(doc);   // [sembol-govde]
             return doc;
         }
 

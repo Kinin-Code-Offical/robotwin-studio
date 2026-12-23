@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using RobotTwin.CoreSim.Design;
@@ -430,6 +431,10 @@ namespace RobotWin.Studio.Editor
                 case SymbolKind.Connector:
                 case SymbolKind.Module:
                 case SymbolKind.Servo:
+                    // [sembol-govde] straight to the box: across from a side, down or up from an end
+                    inner = new Point(Math.Max(-def.HalfWidth, Math.Min(def.HalfWidth, pin.X)), Math.Max(-def.HalfHeight, Math.Min(def.HalfHeight, pin.Y)));
+                    if (inner == tip) return;
+                    break;
                 case SymbolKind.Relay when pin.X > 0:
                     inner = new Point(pin.X - Math.Sign(pin.X) * 1.0, pin.Y);
                     break;
@@ -502,6 +507,17 @@ namespace RobotWin.Studio.Editor
         }
 
         // ---------------------------------------------------------------- bodies
+
+        /// <summary>The circle a round symbol is drawn as (its centre's x on the symbol, its radius); null for the others.</summary>
+        internal static (double X, double Radius)? Disc(SymbolKind kind) => kind switch
+        {
+            SymbolKind.VoltageSource or SymbolKind.CurrentSource or SymbolKind.SignalSource => (0, 1.7),
+            SymbolKind.Motor => (0, 1.8),
+            SymbolKind.Lamp => (0, 1.5),
+            SymbolKind.Ammeter or SymbolKind.Voltmeter => (0, 1.6),
+            SymbolKind.Npn or SymbolKind.Pnp or SymbolKind.Darlington or SymbolKind.Nmos or SymbolKind.Pmos => (0.3, 2.1),
+            _ => null
+        };
 
         private static void Resistor(Ctx c) =>
             c.Dc.DrawRoundedRectangle(c.Fill, c.Line, new Rect(-2, -0.65, 4, 1.3), 0.15, 0.15);
@@ -688,15 +704,87 @@ namespace RobotWin.Studio.Editor
         {
             double w = def.HalfWidth, h = def.HalfHeight;
             c.Dc.DrawRoundedRectangle(c.Fill, c.Line, new Rect(-w, -h, 2 * w, 2 * h), 0.3, 0.3);
-            // [lang] translated first, then cut to the box: a cut Turkish title is no text the pack knows, and the centring
-            // goes by the length of what is drawn
-            string shown = Shorten(RobotWin.Studio.Shell.Lang.T(title), (int)Math.Max(3, (2 * w - 2.6) / 0.42));
-            Text(c, shown, 0.6 - 0.21 * shown.Length, -0.45, 0.75);
-            foreach (var pin in def.Pins)
+            foreach (var pin in def.Pins) PinName(c, def, pin, 0.75);
+            Title(c, def, RobotWin.Studio.Shell.Lang.T(title));   // [lang] translated first, then cut to the box: a cut Turkish title is no text the pack knows
+        }
+
+        private static double Wide(string text, double size) =>
+            new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typefaces.Ui, size, Brushes.Black, 1.0).Width;
+
+        /// <summary>[sembol-govde] A box's pin by its name inside the box: at its side, or centred over a pin of the top or the bottom.</summary>
+        private static void PinName(Ctx c, PartDefinition def, PinDefinition pin, double size, Brush? ink = null)
+        {
+            double w = def.HalfWidth, h = def.HalfHeight, wide = Wide(pin.Name, size);
+            bool end = AtAnEnd(def, pin);
+            double x = end ? pin.X - wide / 2 : pin.X < 0 ? -w + 0.35 : w - 0.35 - wide;
+            double y = !end ? pin.Y - 0.6 * size : pin.Y < 0 ? -h + 0.2 : h - 0.2 - 1.3 * size;
+            Text(c, pin.Name, x, y, size, ink);
+        }
+
+        private static bool AtAnEnd(PartDefinition def, PinDefinition pin) => Math.Abs(pin.X) < def.HalfWidth - 1e-9 && Math.Abs(pin.Y) >= def.HalfHeight - 1e-9;
+
+        /// <summary>
+        /// [sembol-govde] A box's title clear of its pins' names: in up to three lines, where the least of it is cut and nearest the
+        /// middle, between the names of the two sides or in a stretch without any.
+        /// </summary>
+        private static void Title(Ctx c, PartDefinition def, string title)
+        {
+            var key = new HashCode();
+            key.Add(title);
+            key.Add(def.HalfWidth);
+            key.Add(def.HalfHeight);
+            foreach (var p in def.Pins) key.Add((p.Name, p.X, p.Y));
+            foreach (var (text, x, y) in Titles.GetOrAdd((title, key.ToHashCode()), _ => TitleLines(def, title))) Text(c, text, x, y, TitleSize);
+        }
+
+        /// <summary>Where a title's lines go, by the title and the box it is in (measured once: a circuit is drawn again on every move).</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, int), List<(string Text, double X, double Y)>> Titles =
+            new System.Collections.Concurrent.ConcurrentDictionary<(string, int), List<(string Text, double X, double Y)>>();
+
+        private const double TitleSize = 0.75;
+
+        private static List<(string Text, double X, double Y)> TitleLines(PartDefinition def, string title)
+        {
+            const double size = TitleSize, line = 1.0;
+            double w = def.HalfWidth, h = def.HalfHeight;
+            double top = -h + (def.Pins.Any(p => AtAnEnd(def, p) && p.Y < 0) ? 1.3 : 0.2), bottom = h - (def.Pins.Any(p => AtAnEnd(def, p) && p.Y > 0) ? 1.3 : 0.2);
+            var sides = def.Pins.Where(p => !AtAnEnd(def, p)).Select(p => (p.X, p.Y, Wide: Wide(p.Name, size))).ToList();
+            (double Cost, double X, double Y, List<string> Lines) best = (double.PositiveInfinity, 0, 0, new List<string>());
+            for (int n = 1; n <= 3; n++)
+                for (double away = 0; away <= h; away += 0.5)
+                    foreach (double y in away == 0 ? new[] { 0.0 } : new[] { -away, away })
+                    {
+                        double half = n * line / 2, reach = half + 0.5;
+                        if (n > 1 && (y - half < top || y + half > bottom)) continue;
+                        double left = -w + 0.35, right = w - 0.35;
+                        foreach (var (px, py, wide) in sides)
+                            if (Math.Abs(py - y) < reach) (left, right) = px < 0 ? (Math.Max(left, -w + 0.85 + wide), right) : (left, Math.Min(right, w - 0.85 - wide));
+                        var (lines, cut) = Wrapped(title, n, right - left, size);
+                        double cost = cut + 0.35 * away + 0.6 * (n - 1);
+                        if (cost < best.Cost - 1e-9) best = (cost, (left + right) / 2, y, lines);
+                    }
+
+            return best.Lines.Select((text, i) => (text, best.X - Wide(text, size) / 2, best.Y + (i - (best.Lines.Count - 1) / 2.0) * line - 0.6 * size)).ToList();
+        }
+
+        /// <summary>A text in at most <paramref name="most"/> lines of a width, and how many of its letters are left out.</summary>
+        private static (List<string> Lines, int Cut) Wrapped(string text, int most, double width, double size)
+        {
+            var lines = new List<string>();
+            var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            int at = 0, cut = 0;
+            while (at < words.Length && lines.Count < most)
             {
-                double x = pin.X < 0 ? -w + 0.35 : w - 0.35 - 0.48 * pin.Name.Length;
-                Text(c, pin.Name, x, pin.Y - 0.45, 0.75);
+                string line = words[at++];
+                if (lines.Count == most - 1) while (at < words.Length) line += " " + words[at++];   // the last line takes the rest
+                else while (at < words.Length && Wide(line + " " + words[at], size) <= width) line += " " + words[at++];
+                string whole = line;
+                while (line.Length > 1 && Wide(line, size) > width) line = line.TrimEnd('…').Substring(0, Math.Max(0, line.TrimEnd('…').Length - 1)).TrimEnd() + "…";
+                if (line != whole) cut += whole.Length - line.Length + 1;
+                lines.Add(line);
             }
+
+            return (lines, cut);
         }
 
         private static void Connector(Ctx c, PartDefinition def)
@@ -731,8 +819,7 @@ namespace RobotWin.Studio.Editor
             }
             foreach (var pin in def.Pins)
             {
-                double x = pin.X < 0 ? -w + 0.4 : w - 0.4 - 0.5 * pin.Name.Length;
-                Text(c, pin.Name, x, pin.Y - 0.45, 0.8);
+                PinName(c, def, pin, 0.8);
             }
         }
 
@@ -792,8 +879,7 @@ namespace RobotWin.Studio.Editor
             var light = Brush(Color.FromRgb(0xC8, 0xC8, 0xCE));   // printed on the black board in every theme
             foreach (var pin in def.Pins)
             {
-                double x = pin.X < 0 ? -w + 0.35 : w - 0.35 - 0.48 * pin.Name.Length;
-                Text(c, pin.Name, x, pin.Y - 0.45, 0.75, light);
+                PinName(c, def, pin, 0.75, light);
             }
 
             int count = strip?.Strip.Count ?? (int)Math.Max(1, Math.Min(1024, double.TryParse(parameters.TryGetValue("count", out var cs) ? cs : "8",
@@ -1075,7 +1161,6 @@ namespace RobotWin.Studio.Editor
         private static string? SiValue(string raw) =>
             RobotTwin.CoreSim.Design.SiValue.TryParse(raw, out double v) ? v.ToString("0.##", CultureInfo.InvariantCulture) : null;
 
-        private static string Shorten(string s, int max) => s.Length <= max ? s : s.Substring(0, Math.Max(1, max - 1)) + "…";
     }
 
     internal static class Typefaces

@@ -814,6 +814,13 @@ namespace RobotWin.Studio.Editor
 
             string value = ValueText(def, parameters);
             var b = PartBounds(part);
+            if (SymbolRenderer.Disc(def.Symbol) is { } disc)
+            {
+                // [sembol-govde] a round symbol is wider than its box: the names stand clear of the circle
+                var middle = part.Transform(disc.X, 0);
+                b.Union(new Rect(middle.X - disc.Radius, middle.Y - disc.Radius, 2 * disc.Radius, 2 * disc.Radius));
+            }
+
             var r = new Rect(ToScreen(b.Left, b.Top), ToScreen(b.Right, b.Bottom));
             double size = Math.Max(9, Math.Min(12, _scale * 0.62));   // [sema-yogunluk] a reference and a value in small type
             var refText = Text(part.RefDes, size, ghost ? MutedText : LabelColor, false);
@@ -832,6 +839,9 @@ namespace RobotWin.Studio.Editor
                 double width = refText.Width + (valText != null ? valText.Width + 6 : 0);
                 double x = r.Left + (r.Width - width) / 2;
                 double y = r.Top - refText.Height - 1;
+                // [sembol-govde] a pin that leaves at the top has its wire there: the names stand to the right of it
+                foreach (double at in def.Pins.Select(p => part.Transform(p.X, p.Y)).Where(p => p.Y <= b.Top + 1e-6).Select(p => ToScreen(p).X).OrderBy(px => px))
+                    if (at > x - 3 && at < x + width + 3) x = at + 5;
                 dc.DrawText(refText, new Point(x, y));
                 if (valText != null) dc.DrawText(valText, new Point(x + refText.Width + 6, y + (refText.Height - valText.Height) / 2));
                 if (!ghost) RememberLabelRects(part, new Rect(x, y, refText.Width, refText.Height), valText == null ? null : new Rect(x + refText.Width + 6, y + (refText.Height - valText.Height) / 2, valText.Width, valText.Height));

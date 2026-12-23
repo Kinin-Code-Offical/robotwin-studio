@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 
@@ -236,11 +237,13 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(new ControlledSource(c.Sub(ao), c.Pin(ao), vana, gnd, false) { Level = 0, OutputResistance = 10, SupplyCurrent = 1e-3 });
             };
             AddPins(modbus, ModbusInputs, ModbusOutputs);
-            modbus.Pins.Add(new PinDefinition("RX", "19", -2, 8));
-            modbus.Pins.Add(new PinDefinition("TX", "20", 2, 8));
+            modbus.Pins.Remove(modbus.Pins.First(p => p.Name == "GND"));
+            modbus.Pins.Add(new PinDefinition("GND", "17", 0, 22));   // [sembol-govde] under the analog rows
+            modbus.Pins.Add(new PinDefinition("RX", "19", -2, 22));
+            modbus.Pins.Add(new PinDefinition("TX", "20", 2, 22));
             for (int i = 0; i < ModbusAnalogInputs.Length; i++) modbus.Pins.Add(new PinDefinition(ModbusAnalogInputs[i], (21 + i).ToString(System.Globalization.CultureInfo.InvariantCulture), -6, 12 + i * 2));
             for (int i = 0; i < ModbusAnalogOutputs.Length; i++) modbus.Pins.Add(new PinDefinition(ModbusAnalogOutputs[i], (25 + i).ToString(System.Globalization.CultureInfo.InvariantCulture), 6, 12 + i * 2));
-            modbus.HalfHeight = 19;
+            modbus.HalfHeight = 20;
             Preset(lib, "modbus-io-8di8do", "Modbus TCP Uzak G/Ç · 8 DI / 8 DO", ModbusIoId, "DIN raya takılır; PLC ve SCADA için port 5020");
             Preset(lib, "modbus-rtu-io-8di8do", "Modbus RTU Uzak G/Ç · 8 DI / 8 DO", ModbusIoId, "5 V TTL seri (RX/TX), 9600 baud 8E1, adres 1", "bus=rtu");
 
@@ -539,8 +542,8 @@ namespace RobotTwin.CoreSim.Design
         private static void AddSupplyPins(PartDefinition part)
         {
             int pad = part.Pins.Count + 1;
-            part.Pins.Add(new PinDefinition(SupplyLine, pad.ToString(System.Globalization.CultureInfo.InvariantCulture), -2, -part.HalfHeight));
-            part.Pins.Add(new PinDefinition(SupplyNeutral, (pad + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), 2, -part.HalfHeight));
+            part.Pins.Add(new PinDefinition(SupplyLine, pad.ToString(System.Globalization.CultureInfo.InvariantCulture), -2, -part.HalfHeight - 1));
+            part.Pins.Add(new PinDefinition(SupplyNeutral, (pad + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), 0, -part.HalfHeight - 1));   // clear of the first output's name
         }
 
         private static void BuildMotorSupply(PartBuildContext c) =>
@@ -551,8 +554,10 @@ namespace RobotTwin.CoreSim.Design
             int pad = 1;
             for (int i = 0; i < inputs.Count; i++) part.Pins.Add(new PinDefinition(inputs[i], (pad++).ToString(System.Globalization.CultureInfo.InvariantCulture), -6, -6 + i * 2));
             for (int i = 0; i < outputs.Count; i++) part.Pins.Add(new PinDefinition(outputs[i], (pad++).ToString(System.Globalization.CultureInfo.InvariantCulture), 6, -6 + i * 2));
-            part.Pins.Add(new PinDefinition("GND", (pad++).ToString(System.Globalization.CultureInfo.InvariantCulture), 0, 8));
-            part.HalfHeight = Math.Max(4, Math.Max(inputs.Count, outputs.Count) + 3);
+            // [sembol-govde] the body holds the pins of its two sides, GND stands below it (it was sized as if they were centred: the first
+            // pins hung in the air above a small part, GND lay inside a tall one)
+            part.HalfHeight = Math.Max(7, 2 * Math.Max(inputs.Count, outputs.Count) - 7);
+            part.Pins.Add(new PinDefinition("GND", (pad++).ToString(System.Globalization.CultureInfo.InvariantCulture), 0, part.HalfHeight > 7 ? part.HalfHeight + 2 : 8));
         }
 
         private static void Preset(PartLibrary lib, string id, string name, string partId, string description, string parameters = "")

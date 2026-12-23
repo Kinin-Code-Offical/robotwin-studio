@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The names of motors, lamps, sources and transistors stand clear of their circles** on the Circuit page. [sembol-govde]
+- **Box symbols are drawn whole.** Their leads reach the box, a pin at the top or the bottom is drawn straight up or down with its name inside, and the title runs over up to three lines clear of the pins' names instead of being cut and written across them. [sembol-govde]
+- **Symbols of the cell's machines hold their pins.** On the Circuit page the GND of the PLC and the remote I/O lay inside their boxes, and the first pins of the conveyor, the light curtain, the photo sensor, the cylinders and the compressor hung in the air above theirs. Circuits drawn before keep their connections. Test: `SymbolBodyTests` [sembol-govde]
 - **A renamed or removed material is followed everywhere it is named.** The material window changed only the bodies' own material: flexible regions, second layers and friction pairs kept the old name and fell back to the library's. With two worlds open whose materials share a name, the panels show the values of the world on screen. [malzeme-oturum]
 - **The render window names its channels in the language it is shown in.** Chart legends, spectra, measured comparisons, units and the CSV's headings stood in Turkish in the English interface; a part whose name holds " · " or "/" keeps it whole. Test: `EventLanguageTests` [kanal-dili]
 - **Mecanum wheels are named for the right corners.** The library put type A at the front left and rear right, and the ready car had them so: it slid sideways but turned on the difference of half its length and half its width, 13 mm for 123, and drifted 9° in a metre. Type A goes to the front right and rear left; the ready car is built so and drifts 1.6°. A car whose A and B wheels are changed over is told so where its drive is shown. Test: `WorldVehicleTests` [mekanum-dizilis]
