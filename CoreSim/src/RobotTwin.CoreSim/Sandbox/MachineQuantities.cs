@@ -9,7 +9,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// API (<c>machine.list</c>, <c>machine.get</c>, observe <c>machine:&lt;object&gt;</c>). Pneumatic and hydraulic cylinders
     /// (position, speed, chamber pressures, force, air or oil flow, valve), compressors and hydraulic units (pressure, pump and
     /// relief flow, motor, oil temperature), grippers and vacuum cups, conveyors, light curtains (and each beam's reach),
-    /// photoelectric sensors, limit switches, PLCs (step, scan time), robot arms (axis angles), pressure vessels and wings.
+    /// photoelectric sensors, limit switches, PLCs (step, scan time), robot arms (axis angles, controller state), emergency stops, safety relays, pressure vessels and wings.
     /// Pressures are gauge, in bar.
     /// </summary>
     public static class MachineQuantities
@@ -101,6 +101,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Add(t.Object, "hold", "parça tutuyor", "", () => B(t.Holding));
                 Add(t.Object, "finger", "parmak yolu", "m", () => t.FingerTravel.Length > 0 ? t.FingerTravel[0] : 0);
+                if (t.FingerTravel.Length > 1) Add(t.Object, "finger2", "ikinci parmak yolu", "m", () => t.FingerTravel[1]);   // [hucre-model]
                 Add(t.Object, "cup", "vantuz yolu", "m", () => t.CupTravel);
                 Add(t.Object, "cmd", "komut", "", () => B(t.Command));
                 if (t.IsVacuum)
@@ -157,11 +158,23 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             foreach (var arm in ph.Arms)
+            {
                 for (int i = 0; i < arm.Model.Dof; i++)
                 {
                     int axis = i;
                     Add(arm.Object, "q" + (i + 1), $"eksen {i + 1}", "rad", () => arm.Measured[axis]);
                 }
+
+                Add(arm.Object, "state", "kontrolör durumu", "", () => (int)arm.Controller.State);   // [hucre-model] ArmState
+            }
+
+            foreach (var m in ph.ModbusDevices) Add(m.Object, "run", "çalışıyor", "", () => 1);
+            foreach (var o in world.Objects)
+            {
+                // [hucre-model] the safety circuit: what an emergency stop's and a relay's lamp shows
+                if (o.PartId == Design.CellParts.EstopId && ph.EmergencyStopPressed(o) != null) Add(o, "pressed", "basılı", "", () => B(ph.EmergencyStopPressed(o) == true));
+                if (o.PartId == Design.CellParts.SafetyRelayId && ph.SafetyRelayOf(o) is { } relay) Add(o, "state", "röle durumu", "", () => (int)relay.State);
+            }
 
             foreach (string id in ph.GasObjectIds)
             {

@@ -133,6 +133,12 @@ namespace RobotTwin.CoreSim.Automation
     {
         public double Time { get; set; }
 
+        /// <summary>[hucre-model] A recorded channel's value then, NaN for one that has none; what a cell's machines and cartons are drawn by.</summary>
+        public Func<string, double> Value { get; set; } = _ => double.NaN;
+
+        /// <summary>[hucre-model] The cartons the feeders brought in anywhere in the recording.</summary>
+        public IReadOnlyList<string> Spawned { get; set; } = Array.Empty<string>();
+
         /// <summary>[bas-isik] A cable's rope then, or null where none was recorded.</summary>
         public Func<string, IReadOnlyList<Vec3>?> Cable { get; set; } = _ => null;
 

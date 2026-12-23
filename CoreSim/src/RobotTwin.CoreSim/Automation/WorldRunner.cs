@@ -9,6 +9,7 @@ using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Firmware.Esp32;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Models3D;
+using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sandbox.Radio;
 
@@ -131,6 +132,7 @@ namespace RobotTwin.CoreSim.Automation
             // [bas-isik] a part's colour, a board or a cable may have been changed since the last run
             _laid = null;
             _looks.Clear();
+            _pieces = null;
             _cableLooks.Clear();
             try
             {
@@ -709,6 +711,7 @@ namespace RobotTwin.CoreSim.Automation
         public WorldObject? ObjectOf(SceneBody? body) => body == null ? null : body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
 
         public override (string Class, string Id, string Name) LabelOf(SceneBody body) =>
+            body.Tag is SpawnedPart ? ("object", body.Id, body.Id) :   // [hucre-model] a feeder's carton is itself, not the conveyor it came from
             ObjectOf(body) is { } o ? (o.Kind.ToString().ToLowerInvariant(), o.Id, o.Name) : ("object", body.Id, body.Id);
 
         /// <summary>
@@ -754,6 +757,9 @@ namespace RobotTwin.CoreSim.Automation
             ModelSurfaces(list, lifelike);
             if (lifelike)
             {
+                var cartons = new List<CellScene.Carton>();
+                CellScene.Take(Physics, cartons, null);
+                CartonSurfaces(list, cartons, true);
                 CableSurfaces(list, id => Physics.CablePoints(id));
                 UsbSurfaces(list);
             }
@@ -782,6 +788,9 @@ namespace RobotTwin.CoreSim.Automation
         private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list, bool lifelike)
         {
             ModelSurfaces(list, lifelike);
+            var cartons = new List<CellScene.Carton>();
+            CellScene.Take(World.Objects, replay.Spawned, replay.Value, id => Physics.PoseOf(id) is { } at ? new Transform3(at.Position, at.Orientation) : (Transform3?)null, cartons, null);
+            CartonSurfaces(list, cartons, lifelike);
             if (lifelike) CableSurfaces(list, replay.Cable);
             foreach (var o in World.Objects)
             {
@@ -860,6 +869,16 @@ namespace RobotTwin.CoreSim.Automation
                 if (local == null || local.TriangleCount == 0) continue;
                 list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), local, pose.Position, pose.Orientation));
             }
+        }
+
+        /// <summary>[hucre-model] The cartons the feeders brought in: a picture as they are, or their plain boxes where the world has no bodies of them (a recording).</summary>
+        private static void CartonSurfaces(List<VisualSurface> list, IReadOnlyList<CellScene.Carton> cartons, bool lifelike)
+        {
+            foreach (var c in cartons)
+                if (lifelike)
+                    foreach (var part in LookParts(new StandingModel(WorldModels.Carton(c.Size.X * 1000, c.Size.Y * 1000, c.Size.Z * 1000))))
+                        list.Add(new VisualSurface(c.Id, c.Id, "object", Cardboard, part.Look, c.At.P, c.At.Q));
+                else list.Add(new VisualSurface(c.Id, c.Id, "object", Cardboard, 1, VisualMeshes.Boxes(new[] { (c.At.P, c.At.Q, c.Size) }), replacesBody: true));
         }
 
         /// <summary>[bas-isik] Each cable along its rope, or hanging between its pins where the run gave it none.</summary>
@@ -964,39 +983,65 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics.PiecesOf(o.Id) != null || Physics.PoseOf(o.Id) is not { } pose) return false;   // (broken: its pieces are drawn)
             string cls = o.Kind.ToString().ToLowerInvariant();
             if (!_looks.TryGetValue(o.Id, out var parts)) _looks[o.Id] = parts = LooksOf(o);
-            foreach (var (look, pivot, axis, lamps) in parts)
+            var cell = parts.Count == 0 ? null : Replay is { } then ? CellState.Recorded(o, key => then.Value("machine/" + o.Id + "/" + key)) : CellState.Of(o, Physics);   // [hucre-model]
+            foreach (var part in parts)
             {
                 var (at, turned) = (pose.Position, pose.Orientation);
-                if (axis is { } about)
+                if (cell != null && part.Piece.Length > 0)
+                {
+                    var moved = cell.Of(part.Piece);
+                    at += turned.Rotate(moved.P);
+                    turned *= moved.Q;
+                }
+                else if (part.Axis is { } about)
                 {
                     // what turns on it: its shaft, a servo's horn
                     var turn = Quat.FromAxisAngle(about, Physics.PortAngle(o.Id));
-                    at += turned.Rotate(pivot - turn.Rotate(pivot));
+                    at += turned.Rotate(part.Pivot - turn.Rotate(part.Pivot));
                     turned *= turn;
                 }
 
-                list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), look, at, turned, LampsOf(o, lamps)));
+                list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), part.Look, at, turned, LampsOf(o, part.Lamps, cell)));
             }
 
             return parts.Count > 0;
         }
 
         /// <summary>[bas-isik] The colours its model's lamps shine in now; null while all are dark.</summary>
-        private (byte R, byte G, byte B)[]? LampsOf(WorldObject o, IReadOnlyList<PartLamp> lamps)
+        private (byte R, byte G, byte B)[]? LampsOf(WorldObject o, IReadOnlyList<PartLamp> lamps, CellState? cell)
         {
             if (lamps.Count == 0) return null;
+            if (cell != null) return cell.Lamp == (0, 0, 0) ? null : lamps.Select(_ => cell.Lamp).ToArray();
             var colours = new (byte, byte, byte)[lamps.Count];
             var devices = Circuit?.ComponentRef(o.Id) is { } r ? Compiled?.DevicesOf(r) : null;
             return PartLamps.Read(o.PartId, lamps, devices, Radio?.Find(o.Id), Radio?.Time ?? 0, colours) ? colours : null;
         }
 
-        private List<(LookMesh Look, Vec3 Pivot, Vec3? Axis, IReadOnlyList<PartLamp> Lamps)> LooksOf(WorldObject o)
+        /// <summary>[bas-isik] A piece of a part's model: what it looks like, what it turns about and what lamps are on it.</summary>
+        private sealed class LookPart
         {
-            var parts = new List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>();
+            public LookPart(LookMesh look, Vec3 pivot = default, Vec3? axis = null, IReadOnlyList<PartLamp>? lamps = null, string piece = "") => (Look, Pivot, Axis, Lamps, Piece) = (look, pivot, axis, lamps ?? Array.Empty<PartLamp>(), piece);
+
+            public LookMesh Look { get; }
+
+            public Vec3 Pivot { get; }
+
+            /// <summary>What it turns about with the object's shaft; null for what stands still.</summary>
+            public Vec3? Axis { get; }
+
+            public IReadOnlyList<PartLamp> Lamps { get; }
+
+            /// <summary>Its name in the model, empty for the still part (<see cref="CellState.Of(string)"/> places a machine's by it).</summary>
+            public string Piece { get; }
+        }
+
+        private List<LookPart> LooksOf(WorldObject o)
+        {
+            var parts = new List<LookPart>();
             if (o.Kind == WorldObjectKind.Board)
             {
                 if (World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { } board && BoardLook.Of(board, design, Library) is { } look)
-                    parts.Add((look, Vec3.Zero, null, Array.Empty<PartLamp>()));
+                    parts.Add(new LookPart(look));
                 return parts;
             }
 
@@ -1012,15 +1057,15 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[bas-isik] A model's still faces as one mesh and each part that turns as its own, made once for every place it stands in.</summary>
-        private static IReadOnlyList<(LookMesh Look, Vec3 Pivot, Vec3? Axis, IReadOnlyList<PartLamp> Lamps)> LookParts(StandingModel standing)
+        private static IReadOnlyList<LookPart> LookParts(StandingModel standing)
         {
             var place = Mx.T(0, 0, standing.Lift);
-            List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)> Make(PartModel model)
+            List<LookPart> Make(PartModel model)
             {
-                var parts = new List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>();
+                var parts = new List<LookPart>();
                 var still = new LookMesh.Builder();
                 still.Add(model, place, string.Empty);
-                if (!still.IsEmpty) parts.Add((still.Build(), Vec3.Zero, standing.Turns ? Vec3.UnitZ : null, model.Lamps));
+                if (!still.IsEmpty) parts.Add(new LookPart(still.Build(), Vec3.Zero, standing.Turns ? Vec3.UnitZ : null, model.Lamps));
                 // the first of these turns with the object's shaft; a knob or a lever stands as it was made
                 int spins = Math.Max(0, model.Moving.FindIndex(m => m.Name is "horn" or "shaft"));
                 for (int i = 0; i < model.Moving.Count; i++)
@@ -1029,7 +1074,7 @@ namespace RobotTwin.CoreSim.Automation
                     var turning = new LookMesh.Builder();
                     turning.Add(m.Faces, place);
                     if (turning.IsEmpty) continue;
-                    parts.Add((turning.Build(), new Vec3(m.Pivot.X, m.Pivot.Y, m.Pivot.Z + standing.Lift) * 1e-3, i == spins ? new Vec3(m.Axis.X, m.Axis.Y, m.Axis.Z) * (m.Axis.Y < -0.9 ? -1 : 1) : null, Array.Empty<PartLamp>()));   // (a gearbox's shaft comes out both ends: its +Y one is the port)
+                    parts.Add(new LookPart(turning.Build(), new Vec3(m.Pivot.X, m.Pivot.Y, m.Pivot.Z + standing.Lift) * 1e-3, i == spins ? new Vec3(m.Axis.X, m.Axis.Y, m.Axis.Z) * (m.Axis.Y < -0.9 ? -1 : 1) : null, piece: m.Name));   // (a gearbox's shaft comes out both ends: its +Y one is the port)
                 }
 
                 return parts;
@@ -1038,10 +1083,10 @@ namespace RobotTwin.CoreSim.Automation
             return standing.Lift == 0 && !standing.Turns ? KnownLooks.GetValue(standing.Model, Make) : Make(standing.Model);
         }
 
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>> KnownLooks =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<LookPart>> KnownLooks =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<LookPart>>();
 
-        private readonly Dictionary<string, List<(LookMesh Look, Vec3 Pivot, Vec3? Axis, IReadOnlyList<PartLamp> Lamps)>> _looks = new Dictionary<string, List<(LookMesh, Vec3, Vec3?, IReadOnlyList<PartLamp>)>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<LookPart>> _looks = new Dictionary<string, List<LookPart>>(StringComparer.Ordinal);
 
         /// <summary>[bas-isik] Each CAD part's mesh in its own frame, its tree built once.</summary>
         private readonly Dictionary<string, MeshBvh?> _modelTrees = new Dictionary<string, MeshBvh?>(StringComparer.Ordinal);
@@ -1079,10 +1124,13 @@ namespace RobotTwin.CoreSim.Automation
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {
             if (body == null) return (0.55, 0.55, 0.57);
+            if (body.Tag is SpawnedPart) return Cardboard;
             var o = body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
             if (o == null) return body.Id == "obstacle" ? (0.62, 0.36, 0.25) : (0.6, 0.6, 0.62);
             return ColorOfObject(o);
         }
+
+        private static readonly (double R, double G, double B) Cardboard = (0.72, 0.54, 0.34);
 
         private static (double R, double G, double B) ColorOfObject(WorldObject o)
         {
@@ -1143,6 +1191,50 @@ namespace RobotTwin.CoreSim.Automation
                     b.AngularVelocity = Vec3.Zero;
                 }
             }
+        }
+
+        /// <summary>
+        /// [hucre-model] Every object where a recording had it, and a machine's moving pieces (an arm's links, a gripper's fingers, a
+        /// piston's rod) where its channels have them: <paramref name="poseOf"/> an object's pose, <paramref name="value"/> a channel's value.
+        /// </summary>
+        public void PlaceRecorded(Func<string, (Vec3 Position, Quat Orientation)?> poseOf, Func<string, double> value)
+        {
+            _pieces ??= World.Objects.Where(o => o.Kind == WorldObjectKind.Component && CellParts.IsCellPart(o.PartId)).SelectMany(PiecesAsBuilt).ToList();
+            var placed = World.Objects.Where(o => TryGetBody(o.Id, out _)).Select(o => (o.Id, At: poseOf(o.Id))).Where(p => p.At != null).Select(p => (p.Id, At: p.At!.Value)).ToList();
+            // what is fastened to an object and is no object of its own goes where it goes …
+            foreach (var (id, at) in placed) SetPose(id, at.Position, at.Orientation, true);
+            // … and then each is where it was recorded: the arm a tool hangs on stood still while the tool moved
+            foreach (var (id, at) in placed)
+            {
+                if (Physics.PoseOf(id) is not { } now || ((now.Position - at.Position).Length < 1e-12 && now.Orientation.Equals(at.Orientation))) continue;
+                var turn = (at.Orientation * now.Orientation.Conjugate).Normalized();
+                foreach (var b in Physics.BodiesOf(id))
+                {
+                    b.Position = at.Position + turn.Rotate(b.Position - now.Position);
+                    b.Orientation = (turn * b.Orientation).Normalized();
+                }
+            }
+
+            foreach (var machine in _pieces.GroupBy(p => p.Machine))
+            {
+                if (Physics.PoseOf(machine.Key.Id) is not { } at || CellState.Recorded(machine.Key, key => value("machine/" + machine.Key.Id + "/" + key)) is not { } state) continue;
+                foreach (var p in machine)
+                {
+                    var there = new Transform3(at.Position, at.Orientation) * state.Of(p.Piece) * p.Own;
+                    (p.Body.Position, p.Body.Orientation, p.Body.Velocity, p.Body.AngularVelocity) = (there.P, there.Q, Vec3.Zero, Vec3.Zero);
+                }
+            }
+        }
+
+        private List<(WorldObject Machine, string Piece, SceneBody Body, Transform3 Own)>? _pieces;
+
+        /// <summary>A machine's moving bodies as the world was built, each in its piece's own frame.</summary>
+        private IEnumerable<(WorldObject, string, SceneBody, Transform3)> PiecesAsBuilt(WorldObject o)
+        {
+            if (Physics.PoseOf(o.Id) is not { } at || CellState.Of(o, Physics) is not { } state) yield break;
+            var from = new Transform3(at.Position, at.Orientation);
+            foreach (var (piece, body) in Physics.MachinePieces(o.Id))
+                yield return (o, piece, body, (from * state.Of(piece)).Inverse() * new Transform3(body.Position, body.Orientation));
         }
 
         public override void SetVelocity(string objectId, Vec3? linear, Vec3? angular)

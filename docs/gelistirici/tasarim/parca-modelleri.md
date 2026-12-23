@@ -25,6 +25,8 @@
 | Işık | Yanan LED'in ve ampulün yalnız merceği parlar |
 | Lamba | Modelin adıyla bilinen, rengi koşudan gelen ışığı: şeridin LED'leri, kumandanın ışık çubuğu, algılayıcı kartının kendi LED'i. Rengi iki tarafta da `PartLamps` söyler |
 | Dönen parça | Servo kolu ve motor mili o anki açısında |
+| Makine | Robot kolunun eksenleri, tutucunun parmakları, vantuz, bant, piston ve tabla o anki yerinde; lambası makinenin durumunu gösterir. Yer ve renk canlı dünyadan ya da kayıttan tek sınıfla okunur (`CellState`) |
+| Koli | Besleyicinin getirdiği her koli kendi yerinde, kayıtta da |
 | Kart | Devrenin kendi kartı: bakır, maske, baskı ve üzerindeki her parçanın modeli; yanan LED'i kendi yerinden aydınlatır |
 | Kablo | Fizikteki yolu; fiziksiz kablo başlangıçta bir kez serilir, fişleri pinlerin üzerinde |
 
@@ -36,8 +38,9 @@ Resim çarpışma gövdesini değiştirmez: fizik parçayı kendi gövdesiyle tu
 
 - Köşeler 0,1 mm'lik bir ızgaradadır. Tam ortaya düşen köşe hep dışa yuvarlanır: sinüsün son basamağı işlemciden işlemciye değişir, gövde değişmez.
 - Fişler ve miller mikrometreye yuvarlanır.
-- Uygulamanın hâlâ kendi modeliyle çizdiği parçalar (`ModelBody.HasOwnModel`) iki tabloda kalır: `part-hulls.txt` ve `pin-places.txt`, 52 ve 38 satır.
+- Uygulamanın hâlâ kendi modeliyle çizdiği parçalar (`ModelBody.HasOwnModel`) iki tabloda kalır: `part-hulls.txt` ve `pin-places.txt`, 13'er satır (step motor, sürücüleri, regülatör modülleri).
 - Gövdesinin kutusunu kendisi söyleyen model (`PartBuilder.Solid`: algılayıcı kartı, kumanda, dizüstü) pinleri ve kablosu dışında o kutunun içindedir.
+- Bir makinenin gövdesi duran kısmıdır: kolun halkaları, parmaklar, piston kolu ve vantuz fizikte kendi gövdeleridir. Kutusu ve ağırlığı `CellGeometry` ve `CellParts` tablosundandır, modeli o kutuya çizilir.
 - Birbirine yumuşak birleşen kabuklar `Blend` ile çizilir: her biçim noktanın ona uzaklığıdır, birleşim ve kesim yuvarlatılır, uzaklığın sıfır olduğu yüzey üçgenlenir. Alanı ve hacmi kapalı biçimle sınanır.
 
 ## Ölçütler
@@ -48,4 +51,4 @@ Resim çarpışma gövdesini değiştirmez: fizik parçayı kendi gövdesiyle tu
 
 ## Sonrası
 
-Algılayıcılar, kameralar, lidarlar, kumandalar, bilgisayar ve ağ cihazları, LED şerit ve düz tekerlek taşındı. Kalan: hücre donanımı (`World/CellModels.cs`), kanat ve sahne ışıkları. Taşınan parça `ModelBody.HasOwnModel` listesinden çıkar ve gövdesiyle fişleri üreticiden okunur; hepsi taşınınca iki tablo da kalkar.
+Algılayıcılar, kameralar, lidarlar, kumandalar, bilgisayar ve ağ cihazları, LED şerit, düz tekerlek ve robot hücresinin donanımı taşındı. Kalan: step motor, sürücüleri ve regülatör modülleri, kanat ve sahne ışıkları. Taşınan parça `ModelBody.HasOwnModel` listesinden çıkar ve gövdesiyle fişleri üreticiden okunur; hepsi taşınınca iki tablo da kalkar.

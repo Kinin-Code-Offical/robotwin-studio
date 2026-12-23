@@ -6,6 +6,7 @@ using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Assembly3D;
 using M = RobotWin.Studio.Assembly3D.Mesh;
@@ -121,7 +122,7 @@ namespace RobotWin.Studio.World
             var model = o.Kind switch
             {
                 WorldObjectKind.Board => DetailedBoard(o, world, library) ?? BuildBoard(o, world, library),
-                WorldObjectKind.Component => MotionModels.TryBuild(o, library) ?? PowerModels.TryBuild(o, library) ?? CellModels.TryBuild(o, library) ?? DetailedComponent(o, library) ?? BuildComponent(o, library),   // [stepper] World/MotionModels.cs   // [arm] World/CellModels.cs
+                WorldObjectKind.Component => MotionModels.TryBuild(o, library) ?? PowerModels.TryBuild(o, library) ?? DetailedComponent(o, library) ?? BuildComponent(o, library),   // [stepper] World/MotionModels.cs
                 WorldObjectKind.Model => BuildMesh(o),
                 WorldObjectKind.Empty => BuildEmpty(),   // [empty]
                 _ => BuildBody(o)
@@ -405,6 +406,19 @@ namespace RobotWin.Studio.World
                 root.Children.Add(inst.Root);
                 m.Body.Children.Add(root);
                 m.Bounds = Scale(inst.Bounds);
+                var machine = CellState.Of(o, null);   // [hucre-model] a cell's machine as it stands when the world starts
+                if (machine != null)
+                {
+                    PlacePieces(inst, machine);
+                    m.Bounds = m.Body.Bounds;
+                }
+
+                if (def.Id == CellParts.ArmId)
+                {
+                    var flange = ArmKinematics.Forward(CellGeometry.ModelOf(o), CellGeometry.StartJoints(o));
+                    m.Port = new PortFrame("flange", "Robot flanşı", new Point3D(flange.P.X, flange.P.Y, flange.P.Z), new Vector3D(flange.ZAxis.X, flange.ZAxis.Y, flange.ZAxis.Z));
+                }
+
                 if (inst.Glow != null) m.Heat = inst.Glow;
 
                 // Physics body: the box the model names itself, else its main shell only (no cable pigtail, leads, horn or shaft).
@@ -434,7 +448,7 @@ namespace RobotWin.Studio.World
                         : new Rect3D(c.X, c.Y, z0, c.SizeX, c.SizeY, c.Z + c.SizeZ - z0);
                 }
 
-                var spin = inst.Moving.FirstOrDefault(x => x.Name == "horn" || x.Name == "shaft") ?? inst.Moving.FirstOrDefault();
+                var spin = machine != null ? null : inst.Moving.FirstOrDefault(x => x.Name == "horn" || x.Name == "shaft") ?? inst.Moving.FirstOrDefault();
                 if (spin != null)
                 {
                     // The port sits where things attach (horn top, shaft end) and points out of the part.
@@ -491,6 +505,32 @@ namespace RobotWin.Studio.World
             {
                 return null;
             }
+        }
+
+        /// <summary>[hucre-model] A machine's moving pieces and its lamp as <paramref name="state"/> has them; a piece where it was is left alone.</summary>
+        internal static void PlacePieces(Models3D.ComponentInstance inst, CellState state)
+        {
+            foreach (var piece in inst.Moving)
+            {
+                var at = MatrixOf(state.Of(piece.Name), 1000);
+                if (piece.Group.Transform is not MatrixTransform3D t) piece.Group.Transform = new MatrixTransform3D(at);
+                else if (t.Matrix != at) t.Matrix = at;
+            }
+
+            if (inst.Lamps.Count == 0) return;
+            OneLamp[0] = state.Lamp;
+            inst.ShowLamps(OneLamp);
+        }
+
+        private static readonly (byte R, byte G, byte B)[] OneLamp = new (byte, byte, byte)[1];   // (the scene's thread's)
+
+        /// <summary>A pose as the scene turns and moves by it, its lengths times <paramref name="scale"/>.</summary>
+        internal static Matrix3D MatrixOf(Transform3 t, double scale = 1)
+        {
+            var m = Matrix3D.Identity;
+            m.Rotate(new Quaternion(t.Q.X, t.Q.Y, t.Q.Z, t.Q.W));
+            m.Translate(new Vector3D(t.P.X * scale, t.P.Y * scale, t.P.Z * scale));
+            return m;
         }
 
         /// <summary>User board from its PCB layout with every part as a detailed model.</summary>

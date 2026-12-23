@@ -333,7 +333,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>[d9-11] A cylinder's push plate (m): "120x70" or "120"; (0, 0) without one.</summary>
-        public static (double W, double H) PlateSize(Dictionary<string, string> p)
+        public static (double W, double H) PlateSize(IReadOnlyDictionary<string, string> p)
         {
             if (!p.TryGetValue("plate", out var s) || string.IsNullOrWhiteSpace(s)) return (0, 0);
             var parts = s.ToLowerInvariant().Replace('×', 'x').Split('x');

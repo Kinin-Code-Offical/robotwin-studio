@@ -395,14 +395,15 @@ namespace RobotTwin.CoreSim.Automation
             (g.PortName, g.PortPivot, g.PortAxis) = model.Port is { } port ? port : (null, Vec3.Zero, Vec3.UnitZ);
             (g.SensorOrigin, g.SensorAxis) = model.Sensor is { } face ? (face.Origin, face.Axis) : ((Vec3?)null, Vec3.UnitX);
             var size = g.Max - g.Min;
-            if (size.Length > 0 && g.HeatSize == null)
+            bool machine = Design.CellParts.IsCellPart(o.PartId);   // [hucre-model] a machine's weight at each size is its data sheet's (CellParts.MassOf)
+            if (size.Length > 0 && g.HeatSize == null && !machine)
             {
                 // a leaded part's heat leaves through its package alone, turned the way its model lies
                 double ax = model.Max.X - model.Min.X, ay = model.Max.Y - model.Min.Y;
                 g.HeatSize = (ax - ay) * (size.X - size.Y) < 0 ? new Vec3(size.Y, size.X, size.Z) : size;
             }
 
-            if (Grown(o, g, model) is { } from)
+            if (!machine && Grown(o, g, model) is { } from)
             {
                 g.MassKg *= model.Volume / from.Volume;
                 if (g.HeatSize is { } h)

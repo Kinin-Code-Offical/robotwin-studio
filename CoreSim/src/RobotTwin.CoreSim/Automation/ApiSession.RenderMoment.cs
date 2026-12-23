@@ -112,18 +112,50 @@ namespace RobotTwin.CoreSim.Automation
             double w = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
             if (!(w > 1e-6)) return false;
             w = Math.Min(1, w);
-            foreach (var o in replay.World.Objects)
+            if (replay.Replay is { } moment) moment.Value = name => RecordedValue(store, name, i, w);
+            PlaceAt(store, replay, i, w);
+            return true;
+        }
+
+        /// <summary>[hucre-model] The recorded bodies and machines at sample <paramref name="i"/>, or <paramref name="w"/> of the way to the next.</summary>
+        private static void PlaceAt(Analysis.Recording.ChannelStore store, WorldRunner replay, int i, double w)
+        {
+            (Vec3, Quat)? PoseOf(string id)
             {
-                if (AnalysisRun.RecordedPose(store, o.Id, i) is not { } a || AnalysisRun.RecordedPose(store, o.Id, i + 1) is not { } b || !replay.TryGetBody(o.Id, out _)) continue;
+                if (AnalysisRun.RecordedPose(store, id, i) is not { } a) return null;
+                if (!(w > 0) || AnalysisRun.RecordedPose(store, id, i + 1) is not { } b) return (a.Position, a.Orientation);
                 var qa = a.Orientation;
                 var qb = b.Orientation;
                 double dot = qa.W * qb.W + qa.X * qb.X + qa.Y * qb.Y + qa.Z * qb.Z, s = dot < 0 ? -1 : 1;
                 var q = new Quat(qa.W + (s * qb.W - qa.W) * w, qa.X + (s * qb.X - qa.X) * w, qa.Y + (s * qb.Y - qa.Y) * w, qa.Z + (s * qb.Z - qa.Z) * w);
                 double norm = Math.Sqrt(q.W * q.W + q.X * q.X + q.Y * q.Y + q.Z * q.Z);
-                replay.SetPose(o.Id, a.Position + (b.Position - a.Position) * w, norm > 1e-12 ? q.Normalized() : qa, true);
+                return (a.Position + (b.Position - a.Position) * w, norm > 1e-12 ? q.Normalized() : qa);
             }
 
-            return true;
+            replay.PlaceRecorded(PoseOf, name => RecordedValue(store, name, i, w));
+        }
+
+        /// <summary>
+        /// [hucre-model] A channel at sample <paramref name="i"/>, or <paramref name="w"/> of the way to the next one: a carton's or a
+        /// machine's place between the two, a switch as it was at the first. NaN where nothing was recorded.
+        /// </summary>
+        private static double RecordedValue(Analysis.Recording.ChannelStore store, string name, int i, double w)
+        {
+            if (store.Find(name) is not { } c || i < 0 || i >= c.Count) return double.NaN;
+            double a = c[i];
+            if (!(w > 0) || i + 1 >= c.Count || double.IsNaN(c[i + 1])) return a;
+            if (name.StartsWith("machine/", StringComparison.Ordinal) && Sandbox.CellState.Steps(name.Substring(name.LastIndexOf('/') + 1))) return a;
+            return a + (c[i + 1] - a) * w;
+        }
+
+        private IReadOnlyList<string>? _replaySpawned;
+
+        /// <summary>[hucre-model] The parts the feeders brought in during a recording, by their names.</summary>
+        private static List<string> SpawnedIn(Analysis.Recording.ChannelStore store)
+        {
+            const string first = "spawn/", last = "/px";
+            return store.Channels.Select(c => c.Name).Where(n => n.StartsWith(first, StringComparison.Ordinal) && n.EndsWith(last, StringComparison.Ordinal))
+                .Select(n => n.Substring(first.Length, n.Length - first.Length - last.Length)).ToList();
         }
 
         /// <summary>The overlays asked for: overlay (one) or overlays [{kind, alpha}].</summary>

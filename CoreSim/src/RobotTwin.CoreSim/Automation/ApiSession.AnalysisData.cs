@@ -66,11 +66,8 @@ namespace RobotTwin.CoreSim.Automation
                 _replay?.Dispose();
                 _replay = new WorldRunner(_analysisWorld.Clone(), new RunnerOptions { Firmware = false });
                 _replayFor = r;
+                _replaySpawned = null;
             }
-
-            foreach (var o in _replay.World.Objects)
-                if (AnalysisRun.RecordedPose(r.Channels, o.Id, i) is { } pose && _replay.TryGetBody(o.Id, out _))
-                    _replay.SetPose(o.Id, pose.Position, pose.Orientation, true);
 
             // [basliksiz-render-kumas] what the recording kept besides the poses: cloths, flexible bodies, liquids, the time
             double time = r.Channels.Count > 0 ? r.Channels.Time(i) : 0;
@@ -91,7 +88,10 @@ namespace RobotTwin.CoreSim.Automation
                 Broken = id => r.Breaks?.At(id, time + 1e-9),
                 Cable = id => r.Cables.Find(c => c.CableId == id)?.At(time)?.Points,
                 Liquids = liquids,
+                Value = name => RecordedValue(store, name, i, 0),
+                Spawned = _replaySpawned ??= SpawnedIn(store),
             };
+            PlaceAt(store, _replay, i, 0);
             return _replay;
         }
 

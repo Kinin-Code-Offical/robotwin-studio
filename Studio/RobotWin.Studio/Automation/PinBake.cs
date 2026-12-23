@@ -70,7 +70,8 @@ namespace RobotWin.Studio.Automation
                 var b = drawn.CollisionBounds.IsEmpty ? drawn.Bounds : drawn.CollisionBounds;
                 bool Off(RobotTwin.CoreSim.Mechanics.Vec3 a, double x, double y, double z) => Math.Abs(a.X - x) > 2e-6 || Math.Abs(a.Y - y) > 2e-6 || Math.Abs(a.Z - z) > 2e-6;
                 if (Off(core.Min, b.X, b.Y, b.Z) || Off(core.Max, b.X + b.SizeX, b.Y + b.SizeY, b.Z + b.SizeZ)) apart.Add(PinTable.KeyOf(o) + " box");
-                if ((core.Port == null) != (drawn.Port == null) || core.Port is { } port && drawn.Port is { } at && Off(port.Pivot, at.Pivot.X, at.Pivot.Y, at.Pivot.Z)) apart.Add(PinTable.KeyOf(o) + " output");
+                bool machine = CellParts.IsCellPart(o.PartId);   // [hucre-model] an arm's flange is its last link's, no output of its body
+                if (!machine && (core.Port == null) != (drawn.Port == null) || core.Port is { } port && drawn.Port is { } at && Off(port.Pivot, at.Pivot.X, at.Pivot.Y, at.Pivot.Z)) apart.Add(PinTable.KeyOf(o) + " output");
                 if (drawn.Pins.Count != core.Pins.Count || drawn.Pins.Any(p => !core.Pins.TryGetValue(p.Pin, out var plug) || Off(plug, p.Local.X, p.Local.Y, p.Local.Z))) apart.Add(PinTable.KeyOf(o) + " pins");
             }
 

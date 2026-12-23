@@ -11,7 +11,7 @@ roadmap. When a gap closes, its row moves to "Closed".
 
 | Area | On the desktop | Headless | Item |
 |---|---|---|---|
-| Camera | The camera part is drawn on the GPU, lit and textured. | `render.frame`, `render.record`, `analysis.frame` and `analysis.video` draw real materials, sun, sky, lamps, shadows and reflections with `style: real` (up to 4096 pixels); circuit parts, boards and cables are the app's own models, while a cell's machines are still boxes, and the camera part's own pictures (a sensor's, an ESP32 sketch's) are flat colours with shadows. | `basliksiz-render-kumas-kalan` |
+| Camera | The camera part is drawn on the GPU, lit and textured. | `render.frame`, `render.record`, `analysis.frame` and `analysis.video` draw real materials, sun, sky, lamps, shadows and reflections with `style: real` (up to 4096 pixels); circuit parts, boards, cables and a robot cell's machines are the app's own models, and the camera part's own pictures (a sensor's, an ESP32 sketch's) are flat colours with shadows. | `basliksiz-render-kumas-kalan` |
 | Physics | The app builds the world in its own session. | The headless runner builds the subsystems itself: both paths must give the same result; a subsystem forgotten in one makes the results part. | `per-surec` |
 
 ## Linux and Windows headless packages
@@ -27,6 +27,7 @@ roadmap. When a gap closes, its row moves to "Closed".
 | The ESP32's camera | 22 December: a sketch that reads a camera with `esp_camera.h` gets its frames in a headless run (raw formats and JPEG), drawn when each one is due, with the exposure, noise, blur and lens the app's have (`Esp32HeadlessCameraTests`). |
 | Tapes on the floor | 22 December: the tapes a world's line sensors follow are in the headless pictures and under the API's line sensor too. |
 | Parts' bodies | 22 December: a library part has the size, the place and the weight of the app's model in a headless run without baked geometry, and an HC-SR04 looks the same way (`HeadlessBodyTests`); its legs and small overhangs stay out. 23 December: so do a wing's two panels, a design's board with its parts (`WingBodyTests`, `BoardWeightTests`), a coil's bore and a potentiometer's knob (`KnobShaftTests`). And every part has the hull of its model, not the box round it, and a board its outline with what stands on it (`PartHullTests`): of 33 ready worlds, 31 run within 0.02 mm of the app after a second. |
+| A robot cell in pictures | 23 December: arms, grippers, conveyors, cylinders, light curtains, fences and the control cabinet's parts are the app's models, in a recording's frames too: links on their recorded axes, fingers, rods, belts and cartons where they were (`CellModelTests`). |
 | Radio and infrared | 22 December: what happens on the air is an event, `radio.list` gives the networks, links and gamepads, `ir.list` and `ir.send` press an infrared remote's keys (`ApiRadioTests`, `ApiIrTests`). |
 | Sensor modules on a board's bus | 22 December: the compass and the IMU modules answer in a headless run; the boards of a circuit without a world reach their SPI devices and CAN bus. |
 | Start-up warnings | 22 December: parts that start inside each other, a cable shorter than its way and one that runs through a part are events at the start, as in the app's log. |

@@ -64,12 +64,11 @@ namespace RobotTwin.CoreSim.Models3D
 
         public static string RegulatorModel(IReadOnlyDictionary<string, string> p) => p.TryGetValue("model", out var m) && !string.IsNullOrWhiteSpace(m) ? m : "LM2596";
 
-        /// <summary>
-        /// A part the app draws with a scene model of its own (a cell's machines), which is not made here yet.
-        /// </summary>
-        public static bool HasOwnScene(string? partId) => CellParts.IsCellPart(partId);
+        /// <summary>[hucre-model] A feeder's carton (mm; centred).</summary>
+        public static PartModel Carton(double sx, double sy, double sz) =>
+            PartModels.Of(new ModelRequest("carton", string.Format(CultureInfo.InvariantCulture, "{0:0.##}x{1:0.##}x{2:0.##}", sx, sy, sz), b => Gen.Carton(b, sx, sy, sz)));
 
-        /// <summary>The models an object is drawn by, or none: a plain body, a CAD part, a board, or a part of <see cref="HasOwnScene"/>.</summary>
+        /// <summary>The models an object is drawn by, or none: a plain body, a CAD part, a board.</summary>
         public static IReadOnlyList<StandingModel> Of(WorldObject o, PartLibrary library)
         {
             if (o.Kind == WorldObjectKind.Body)
@@ -79,7 +78,7 @@ namespace RobotTwin.CoreSim.Models3D
                 return Array.Empty<StandingModel>();
             }
 
-            if (o.Kind != WorldObjectKind.Component || o.PartId == null || HasOwnScene(o.PartId) || library.Find(o.PartId) is not { } def) return Array.Empty<StandingModel>();
+            if (o.Kind != WorldObjectKind.Component || o.PartId == null || library.Find(o.PartId) is not { } def) return Array.Empty<StandingModel>();
             if (MotionParts.IsDriver(o.PartId)) return new[] { new StandingModel(DriverCarrier(def.Id)) };
             var p = library.ResolveParameters(def, o.PresetId != null ? library.FindPreset(o.PresetId) : null, o.Parameters);
             if (o.PartId == MotionParts.StepperId)

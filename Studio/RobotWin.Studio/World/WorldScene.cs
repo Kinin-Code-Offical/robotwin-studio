@@ -1948,7 +1948,7 @@ namespace RobotWin.Studio.World
                     ((SolidColorBrush)kv.Value.Brush).Color = Color.FromRgb((byte)(255 * b), (byte)(90 * b), (byte)(70 * b));
                 }
 
-                if (it.Model.Instance is { Lamps.Count: > 0 } lit) ShowLamps(it.Object, lit, Session);   // [bas-isik] a strip's LEDs, a light bar, a module's own LEDs
+                if (it.Model.Instance is { Lamps.Count: > 0 } lit && !CellParts.IsCellPart(it.Object.PartId)) ShowLamps(it.Object, lit, Session);   // [bas-isik] a strip's LEDs, a light bar, a module's own LEDs
 
                 if (it.Model.Screen != null)
                 {
@@ -1998,7 +1998,7 @@ namespace RobotWin.Studio.World
             {
                 ((SolidColorBrush)it.Model.Heat.Brush).Color = Colors.Black;
                 foreach (var l in it.Model.Lights.Values) ((SolidColorBrush)l.Brush).Color = Colors.Black;
-                if (it.Model.Instance is { Lamps.Count: > 0 } lit) ShowLamps(it.Object, lit, null);
+                if (it.Model.Instance is { Lamps.Count: > 0 } lit && !CellParts.IsCellPart(it.Object.PartId)) ShowLamps(it.Object, lit, null);
                 it.Model.Instance?.SetCharred(false);
                 it.Model.Instance?.SetBrightness(0);
                 foreach (var (_, part) in it.Model.Parts)

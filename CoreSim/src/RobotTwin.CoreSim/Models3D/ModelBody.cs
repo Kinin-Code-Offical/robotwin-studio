@@ -44,12 +44,11 @@ namespace RobotTwin.CoreSim.Models3D
         public double Volume { get; private set; }
 
         /// <summary>
-        /// Parts whose body and plugs are the app's to tell (its two tables): those with a scene model of their own
-        /// (<see cref="WorldModels.HasOwnScene"/>), a stepper, its drivers and the regulator modules, which the app puts together
-        /// from models of several pieces, and the three it has no model for and draws a plain block.
+        /// Parts whose body and plugs are the app's to tell (its two tables): a stepper, its drivers and the regulator modules, which
+        /// the app puts together from models of several pieces, and the three it has no model for and draws a plain block.
         /// </summary>
         public static bool HasOwnModel(string? part) =>
-            part == null || WorldModels.HasOwnScene(part) || part == MotionParts.StepperId || MotionParts.IsDriver(part) || PowerParts.IsModule(part)
+            part == null || part == MotionParts.StepperId || MotionParts.IsDriver(part) || PowerParts.IsModule(part)
             || part is "multimeter" or "ground" or "power-rail";
 
         /// <summary>The body of a part standing on its own in the world; null when its model is not one of the generators'.</summary>
@@ -93,11 +92,12 @@ namespace RobotTwin.CoreSim.Models3D
             var shell = model.Solid ?? (own is { } b ? OnItsFeet(chip ? full : b, b, full) : (Rect3D?)null);   // (one that names its body stands on it)
             var box = shell ?? full;
             (body.Min, body.Max) = (Place(new Point3D(box.X, box.Y, box.Z)), Place(new Point3D(box.X + box.SizeX, box.Y + box.SizeY, box.Z + box.SizeZ)));
-            body.Hull = HullOf(model, shell == null ? ((Vec3, Vec3)?)null : (body.Min, body.Max));
+            bool machine = CellParts.IsCellPart(def.Id);
+            body.Hull = HullOf(model, shell == null ? ((Vec3, Vec3)?)null : (body.Min, body.Max), !machine);   // (a machine's links, rods and fingers are bodies of their own)
             if (body.Hull != null) body.Volume = MassProperties.FromMesh(ConvexHull.Compute(body.Hull).ToMesh(), 1).Volume;
             var package = own == null || chip ? full : own.Value;
             body.Package = new Vec3(package.SizeX * Mm, package.SizeY * Mm, package.SizeZ * Mm);
-            body.Port = PortOf(model);
+            if (!machine) body.Port = PortOf(model);
             if (def.Id.IndexOf("sr04", StringComparison.OrdinalIgnoreCase) >= 0 || def.Name.IndexOf("HC-SR04", StringComparison.OrdinalIgnoreCase) >= 0 || def.Id.IndexOf("ultrason", StringComparison.OrdinalIgnoreCase) >= 0)
                 body.Sensor = Face(body.Pins.Values, Place(new Point3D(full.X, full.Y, full.Z)), Place(new Point3D(full.X + full.SizeX, full.Y + full.SizeY, full.Z + full.SizeZ)));
             return body;
@@ -162,7 +162,7 @@ namespace RobotTwin.CoreSim.Models3D
 
         // ------------------------------------------------------------------ the hull
 
-        private static List<Vec3>? HullOf(PartModel model, (Vec3 Min, Vec3 Max)? clip)
+        private static List<Vec3>? HullOf(PartModel model, (Vec3 Min, Vec3 Max)? clip, bool moving)
         {
             var meshes = model.Faces.Select(f => f.Mesh).ToList();
             foreach (var m in new[] { model.Body, model.Lens, model.Screen })
@@ -170,7 +170,7 @@ namespace RobotTwin.CoreSim.Models3D
             meshes.AddRange(model.Lamps.Select(l => l.Mesh));
             var output = Output(model);
             foreach (var part in model.Moving)
-                if (part != output) meshes.AddRange(part.Faces.Select(f => f.Mesh));
+                if (moving && part != output) meshes.AddRange(part.Faces.Select(f => f.Mesh));
 
             var pieces = meshes.SelectMany(Pieces).ToList();
             var corners = new List<Vec3>();

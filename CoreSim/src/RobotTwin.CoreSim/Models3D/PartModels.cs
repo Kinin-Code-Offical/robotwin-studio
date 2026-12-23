@@ -118,6 +118,7 @@ namespace RobotTwin.CoreSim.Models3D
 
             if (r.Standalone)
             {
+                if (Gen.TryCell(b, r)) return;   // [hucre-model] a robot cell's machines, fences and pallets (GenCell.cs)
                 if (Gen.TryActuator(b, r)) return;   // [eyleyici-model] fans, heaters, pumps, valves, magnets, coils, ESCs (GenActuators.cs)
                 if (Gen.TryDevice(b, r)) return;   // [modul-model] supplies, breakers, a fuse box, a hot wire, an igniter (GenBusModules.cs)
                 if (Gen.TrySensing(b, r)) return;   // [bas-isik] line sensors, cameras, LiDARs, GPS, compass, encoder motors (GenSensing.cs)
@@ -347,10 +348,12 @@ namespace RobotTwin.CoreSim.Models3D
         private string MakeKey()
         {
             var sb = new StringBuilder();
+            bool cell = CellParts.IsCellPart(Def?.Id);
             sb.Append(Standalone ? 'S' : 'B').Append('|').Append(Def?.Id).Append('|').Append(FpId).Append('|').Append(Value).Append('|');
             foreach (var kv in P.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
             {
                 if (kv.Key == "position" || kv.Key == "closed" || kv.Key == "soc" || kv.Key == "load") continue;
+                if (cell && kv.Key != PartModels3D.ParameterKey && !Gen.ShapesCell(kv.Key)) continue;   // (a PLC's program changes nothing of its looks)
                 sb.Append(kv.Key).Append('=').Append(kv.Value).Append(';');
             }
 

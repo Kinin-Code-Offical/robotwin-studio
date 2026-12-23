@@ -210,7 +210,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var verts = new List<Vec3>();
                 var idx = new List<int>();
-                foreach (var b in replay.Physics?.BodiesOf(o.Id) ?? Array.Empty<SceneBody>())
+                foreach (var b in replay.Physics == null ? Array.Empty<SceneBody>() : replay.Physics.BodiesOf(o.Id).Concat(replay.Physics.MachinePieces(o.Id).Select(p => p.Body)))   // [hucre-model] an arm's links too
                 {
                     var shapes = b.Pieces is { Length: > 0 } pieces ? pieces.Select(x => (x, b.Position, b.Orientation)) : b.EffectiveShape != null ? new[] { (b.EffectiveShape, b.Position, b.Orientation) } : Array.Empty<(CollisionShape, Vec3, Quat)>();
                     foreach (var (shape, pos, rot) in shapes)

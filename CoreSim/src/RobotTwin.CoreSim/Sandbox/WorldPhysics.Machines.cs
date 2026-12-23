@@ -1096,6 +1096,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     box.Velocity = frame.ApplyVector(Vec3.UnitX) * cv.Speed;
                     Scene.AddBody(box);
                     _spawned.Add(new SpawnedPart { Id = id, Body = box, Size = cv.BoxSize, Source = cv.ObjectId });
+                    box.Tag = _spawned[_spawned.Count - 1];
                     cv.NextFeed = Scene.Time + cv.FeedPeriod;
                 }
                 else
