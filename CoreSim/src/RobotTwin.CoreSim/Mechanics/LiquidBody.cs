@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private double Sigma => Kind.SurfaceTension * SurfaceTensionFactor;
 
         /// <summary>The longest substep it may take: what it was given, or what its surface tension bears (<see cref="WaveStep"/>).</summary>
-        private double LongestStep() => Math.Min(MaxStep, Bears * WaveStep());
+        private double LongestStep() => Math.Min(Math.Min(MaxStep, Bears * WaveStep()), PressedStep());
 
         /// <summary>
         /// [sivi-ince-adim] The time of a capillary wave on one particle, √(ρs³/2πσ) (s): the pulls are stepped explicitly, and past it they boil the liquid. Water:
@@ -1293,13 +1293,14 @@ namespace RobotTwin.CoreSim.Mechanics
             // whole only pushes. The first gives a share of what the last substep came to. Each substep from nothing, and every round
             // only pushing, still water was pressed by its weight and thrown back a thousand times a second. (A liquid solved to a
             // tolerance goes on until it is there, and keeps its rounds.)
-            bool gathered = tol <= 0;
+            bool gathered = tol <= 0, found = false;
             if (gathered)
             {
                 int ids = 0;
                 for (int i = 0; i < n; i++) ids = Math.Max(ids, _id[i] + 1);
                 if (_lastLam.Length < ids) Array.Resize(ref _lastLam, ids + ids / 4);
                 if (_sumLam.Length < n) _sumLam = new double[_x.Length / 3];
+                if (_cAt.Length < n) (_cAt, _softAt, _gAt, _sAt) = (new double[_x.Length / 3], new double[_x.Length / 3], new double[_x.Length], new double[2 * _x.Length]);
             }
 
             if (_mirrored) MirrorsFor(n);
@@ -1310,7 +1311,7 @@ namespace RobotTwin.CoreSim.Mechanics
 #endif
             for (int it = 0; it < cap; it++)
             {
-                bool last = it == cap - 1, first = it == 0;
+                bool last = it == cap - 1, first = it == 0, wide = gathered && it == 1;   // [sivi-kaba-duzey]
                 _wdAt = _wd;
                 For(n, (from, to) =>
                 {
@@ -1372,9 +1373,18 @@ namespace RobotTwin.CoreSim.Mechanics
 
                         _rho[i] = rho;
                         double c = rho / rho0 - 1, soft = g2 + gx * gx + gy * gy + gz * gz + eps;
+                        if (wide)
+                        {
+                            (_cAt[i], _softAt[i]) = (c, soft);
+                            (_gAt[k], _gAt[k + 1], _gAt[k + 2]) = (gx, gy, gz);
+                            int s6 = 6 * i;
+                            (_sAt[s6], _sAt[s6 + 1], _sAt[s6 + 2], _sAt[s6 + 3], _sAt[s6 + 4], _sAt[s6 + 5]) = (sxx, syy, szz, sxy, syz, szx);
+                            continue;
+                        }
+
                         if (gathered)
                         {
-                            double had = first ? 0 : _sumLam[i], now = Math.Min(0, first ? begin * _lastLam[_id[i]] : had - Eased[(it - 1) % Eased.Length] * c / soft);
+                            double had = first ? 0 : _sumLam[i], now = Math.Min(0, first ? begin * _lastLam[_id[i]] : had - Eased[(found ? it - 2 : it - 1) % Eased.Length] * c / soft);
                             _lam[i] = now - had;
                             _sumLam[i] = now;
                         }
@@ -1383,6 +1393,22 @@ namespace RobotTwin.CoreSim.Mechanics
                         Even(i, _lam[i], sxx, syy, szz, sxy, syz, szx);
                     }
                 });
+
+                if (wide)
+                {
+                    found = Coarse(n);
+                    For(n, (from, to) =>
+                    {
+                        for (int i = from; i < to; i++)
+                        {
+                            double had = _sumLam[i], now = Math.Min(0, had + (found ? _wide[i] : -Eased[0] * _cAt[i] / _softAt[i]));
+                            _lam[i] = now - had;
+                            _sumLam[i] = now;
+                            int s6 = 6 * i;
+                            Even(i, _lam[i], _sAt[s6], _sAt[s6 + 1], _sAt[s6 + 2], _sAt[s6 + 3], _sAt[s6 + 4], _sAt[s6 + 5]);
+                        }
+                    });
+                }
 
                 if (tol > 0 && it >= iterations - 1)
                 {
@@ -1486,6 +1512,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 (_p, _q) = (_q, _p);
             }
 
+            _pressed = found ? Pressed(n) : 0;
             if (gathered) for (int i = 0; i < n; i++) _lastLam[_id[i]] = _sumLam[i];
         }
 
@@ -1495,7 +1522,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// quiver grows from a share of 0.6 on (the pressure lags behind the flow and feeds it), and the rounds run away at 0.7.
         /// [sivi-sikisma] What it does not begin with is found anew each substep, from how far the water stands pressed together: the more its rounds take, the
         /// less that is. A larger share, then a small one and a middling one (as Chebyshev's steps: each quiets what the one before stirred) leave 50 mm of
-        /// water in 2 mm particles 1.6 % too dense for 2.0. With 1, 0.4 and 0.7 it is 1.2 %, but a puddle of 1.7 mL quivers for a second and a half.
+        /// water in 2 mm particles 1.6 % too dense for 2.0. With 1, 0.4 and 0.7 it is 1.2 %, but a puddle of 1.7 mL quivers for a second and a half. [sivi-kaba-duzey]
+        /// The wide part of it no share could take is found on coarse nodes now (Coarse), and what is left to these is rough.
         /// </summary>
         private const double BeginWith = 0.4;
 

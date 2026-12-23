@@ -168,8 +168,90 @@ namespace RobotTwin.CoreSim.Tests
             ValidationRecord.Cells("liq.column", ValidationRecord.Cell.Of("1; 1"),
                 ValidationRecord.Text("{0}; {1}", "{0}; {1}", ValidationRecord.Num(dense, "0.000"), ValidationRecord.Num(level, "0.000")), ValidationRecord.Cell.Of("—"),
                 ValidationRecord.Text("{0} %; {1} %", "{0} %; {1} %", ValidationRecord.Num((dense - 1) * 100, "+0.0"), ValidationRecord.Num((level - 1) * 100, "+0.0")));
-            Assert.InRange(dense, 0.99, 1.02);
-            Assert.InRange(level, 0.97, 1.02);
+            Assert.InRange(dense, 0.998, 1.002);
+            Assert.InRange(level, 0.99, 1.01);
+        }
+
+        /// <summary>
+        /// [sivi-kaba-duzey] The pressure's rounds reach a few particles each, so deep water stood 1 to 8 % too dense and bobbed: its wide part is found on coarse nodes now,
+        /// and the substep follows the pressure (200 mm in 2 mm particles flew apart at 1 ms).
+        /// </summary>
+        [Theory]
+        [InlineData(2, 100, 1)]
+        [InlineData(2, 200, 2)]
+        [InlineData(1, 16, 0)]
+        [InlineData(4, 200, 1)]
+        public void DeepWaterStandsAtItsOwnDensity(double size, double depth, int substeps)
+        {
+            double s = size * 1e-3, L = 10 * s, H = depth * 1e-3;
+            var scene = new PhysicsScene { GroundEnabled = false };
+            Tank(scene, L, L, H + 0.02).IsStatic = true;
+            var water = Fill(scene, L, L, H, s);
+            double dense = 0, level = 0, still = 0;
+            for (int i = 1; i <= 250; i++)
+            {
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                if (i <= 150) continue;
+                dense += water.MeanInteriorDensity / water.RestDensity / 100;
+                level += 2 * Enumerable.Range(0, water.Count).Average(k => water.Position(k).Z) / H / 100;
+                still += Math.Sqrt(Enumerable.Range(0, water.Count).Average(k => water.Velocity(k).LengthSquared)) / 100;
+            }
+
+            _out.WriteLine($"{depth} mm of water in {size} mm particles: {(dense - 1) * 100:F3} % too dense, its level {level:F4} of what it holds, {still * 1000:F1} mm/s, {water.LastSubsteps} substep(s)");
+            Assert.InRange(dense, 0.999, 1.001);
+            Assert.InRange(level, 0.99, 1.01);
+            Assert.InRange(still, 0, 0.03);
+            if (substeps > 0) Assert.Equal(substeps, water.LastSubsteps);
+        }
+
+        /// <summary>[sivi-kaba-duzey] A vessel full to its lid: the same pressure everywhere moves nothing, so no equation holds it. The water stays in, still and at its density.</summary>
+        [Fact]
+        public void AVesselFullToItsLidHoldsItsWater()
+        {
+            const double s = 0.002, L = 10 * s, H = 15 * s, t = 0.004;
+            var scene = new PhysicsScene { GroundEnabled = false };
+            Tank(scene, L, L, H).IsStatic = true;
+            scene.AddBody(new SceneBody { Shape = CollisionShape.Box(new Vec3(L + 4 * t, L + 4 * t, t)), Position = new Vec3(L / 2, L / 2, H + t / 2), IsStatic = true });
+            var water = Fill(scene, L, L, H, s);
+            double dense = 0, still = 0;
+            for (int i = 1; i <= 500; i++)
+            {
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                dense = Math.Max(dense, water.MeanInteriorDensity / water.RestDensity);
+                still = Math.Max(still, Math.Sqrt(Enumerable.Range(0, water.Count).Average(k => water.Velocity(k).LengthSquared)));
+            }
+
+            _out.WriteLine($"full to the lid: at most {(dense - 1) * 100:F2} % too dense, {still * 1000:F1} mm/s");
+            Assert.All(Enumerable.Range(0, water.Count), k => Assert.InRange(water.Position(k).Z, 0, H));
+            Assert.InRange(dense, 0.99, 1.002);
+            Assert.InRange(still, 0, 0.06);
+        }
+
+        [Fact]
+        public void DeepWaterGoesTheSameWayOnAnyNumberOfCores()
+        {
+            float[] Run(int cores)
+            {
+                const double s = 0.003;
+                var scene = new PhysicsScene { GroundEnabled = false };
+                Tank(scene, 0.06, 0.03, 0.1).IsStatic = true;
+                var water = Fill(scene, 0.04, 0.03, 0.06, s);
+                water.Cores = cores;
+                for (int i = 0; i < 60; i++)
+                {
+                    scene.Step(1e-3);
+                    water.Step(scene, 1e-3);
+                    water.ApplyForces();
+                }
+
+                return water.Snapshot();
+            }
+
+            Assert.Equal(Run(1), Run(6));
         }
     }
 }
