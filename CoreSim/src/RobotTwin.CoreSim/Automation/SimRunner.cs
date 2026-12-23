@@ -2037,6 +2037,18 @@ namespace RobotTwin.CoreSim.Automation
             return Raycast(origin, direction, maxDistance, ignoreObject, out hit);
         }
 
+        /// <summary>
+        /// [yanki-konisi] The echo a sonar of this range hears first, its distance and what sent it back ("": no object); false when
+        /// it hears none. A world's sound leaves in the module's beam; elsewhere the ray stands for it.
+        /// </summary>
+        public virtual bool Echo(Vec3 origin, Vec3 direction, double range, string? ignoreObject, out double distance, out string? objectId)
+        {
+            bool met = Raycast(origin, direction, range, ignoreObject, out var hit);
+            distance = met ? hit.Distance : double.PositiveInfinity;
+            objectId = met ? hit.Body?.Id : null;
+            return met;
+        }
+
         /// <summary>[isin-kumas] The first cloth along a ray within <paramref name="maxDistance"/>, and its object.</summary>
         public virtual bool RaycastCloth(Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, out string objectId)
         {

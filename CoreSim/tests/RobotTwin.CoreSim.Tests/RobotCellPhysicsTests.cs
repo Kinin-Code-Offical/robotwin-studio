@@ -328,6 +328,20 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(reach, r => r == 1);                // the beams above it go through
         }
 
+        /// <summary>[isin-kumas] A cloth hung in a light curtain cuts its beams: they went through it.</summary>
+        [Fact]
+        public void AClothCutsALightCurtain()
+        {
+            var w = new WorldDocument();
+            var lc = w.AddComponent(Lib, "light-curtain-900", new WorldPose { X = 1.5 });
+            lc.IsStatic = true;
+            var cloth = w.AddBody("box", 0.4, 0.4, 0.001, new WorldPose { X = 1.5, Z = 0.6, Roll = 90 });
+            cloth.Parameters["cloth"] = "true";
+            var p = WorldPhysics.Build(w, Geometry, null);
+            Run(p, 0.05);
+            Assert.True(p.CurtainOf(lc.Id)!.Blocked);
+        }
+
         [Fact]
         public void LightCurtainStopsTheArm()
         {

@@ -741,6 +741,16 @@ namespace RobotTwin.CoreSim.Automation
                 ignore == null || ignore.Count == 0 ? null : b => !ignore.Contains(b), true, returnAngle);
         }
 
+        public override bool Echo(Vec3 origin, Vec3 direction, double range, string? ignoreObject, out double distance, out string? objectId)
+        {
+            distance = double.PositiveInfinity;
+            objectId = null;
+            if (Physics == null) return false;
+            var (r, _, body, sheet) = Physics.Settled().Echo(origin, direction, range, RayFilter(ignoreObject) ?? (_ => true));
+            (distance, objectId) = (r, sheet ?? (body?.Tag as WorldObject)?.Id ?? body?.Id);
+            return !double.IsPositiveInfinity(r);
+        }
+
         public override bool RaycastCloth(Vec3 origin, Vec3 direction, double maxDistance, out SceneRayHit hit, out string objectId)
         {
             hit = default;

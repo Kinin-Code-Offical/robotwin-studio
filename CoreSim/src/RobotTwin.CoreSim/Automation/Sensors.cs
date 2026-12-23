@@ -330,7 +330,7 @@ namespace RobotTwin.CoreSim.Automation
                     foreach (var d in w.Compiled!.DevicesOf(r))
                     {
                         if (d is UltrasonicSensor us) yield return new UltrasonicPartSensor(w, o, us);
-                        if (d is DcMotor || d is Servo) yield return new EncoderSensor(w, o);
+                        if (d is DcMotor || d is Servo) yield return new EncoderSensor(w, o, w.Compiled.DevicesOf(r).OfType<QuadratureEncoder>().FirstOrDefault(), d as DcMotor);
                     }
                 }
             }
@@ -697,15 +697,21 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
             double rmax = Spec.Num("range_max", 4.0), rmin = Spec.Num("range_min", 0.02);
-            // [d20-9] an IR or ToF beam is light: through glass (a pane square on returns it); "sound": true, an echo off anything
+            // [d20-9] an IR or ToF beam is light: through glass (a pane square on returns it); "sound": true, the first echo of a sonar's beam
             string? own = J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null;
             var axis = q.Rotate(Vec3.UnitX);
-            bool hit = J.Bool(Spec.Params, "sound", false)
-                ? Runner.Raycast(p, axis, rmax, own, out var h)
-                : Runner.RaycastOptical(p, axis, rmax, own, Optics.ReturnAngle, out h, out _);
-            string? sheet = null;
-            if (Runner.RaycastCloth(p, axis, hit ? h.Distance : rmax, out var cloth, out string of)) (hit, h, sheet) = (true, cloth, of);
-            double r = hit ? h.Distance + Noise.Gaussian(Spec.Num("noise", 0)) : double.NaN;
+            bool hit;
+            double far;
+            string? met;
+            if (J.Bool(Spec.Params, "sound", false)) hit = Runner.Echo(p, axis, rmax, own, out far, out met);
+            else
+            {
+                hit = Runner.RaycastOptical(p, axis, rmax, own, Optics.ReturnAngle, out var h, out _);
+                (far, met) = (h.Distance, (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id);
+                if (Runner.RaycastCloth(p, axis, hit ? far : rmax, out var cloth, out string sheet)) (hit, far, met) = (true, cloth.Distance, sheet);
+            }
+
+            double r = hit ? far + Noise.Gaussian(Spec.Num("noise", 0)) : double.NaN;
             // [sensor-check] closer than its least the sensor gives no distance (a real one reads nothing or garbage there):
             // not valid, said why; nothing within its most: valid, no distance (sensor_msgs/Range's convention)
             string status = !hit || r > rmax ? "no_return" : r < rmin ? "below_min" : "ok";
@@ -717,7 +723,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["range"] = status == "ok" ? J.N(r) : null,
                 ["range_min"] = J.N(rmin),
                 ["range_max"] = J.N(rmax),
-                ["hit_object"] = status == "ok" ? sheet ?? (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id : null
+                ["hit_object"] = status == "ok" ? met : null
             };
         }
     }
@@ -1490,7 +1496,7 @@ namespace RobotTwin.CoreSim.Automation
             ["label"] = _object.Name,
             ["range_min"] = J.N(_device.MinRange),
             ["range_max"] = J.N(_device.MaxRange),
-            ["field_of_view"] = J.N(0.26)
+            ["field_of_view"] = J.N(0.68)   // where an echo comes back at half its strength
         };
 
         public JsonObject Read()
@@ -1521,18 +1527,23 @@ namespace RobotTwin.CoreSim.Automation
     {
         private readonly WorldRunner _runner;
         private readonly WorldObject _object;
+        private readonly QuadratureEncoder? _own;
+        private readonly double _cpr;
 
-        public EncoderSensor(WorldRunner runner, WorldObject o)
+        /// <summary>With <paramref name="own"/>, the motor's own encoder: its counts, not a 1440 a turn that the part does not have.</summary>
+        public EncoderSensor(WorldRunner runner, WorldObject o, QuadratureEncoder? own = null, DcMotor? motor = null)
         {
             _runner = runner;
             _object = o;
+            _own = motor != null ? own : null;
+            _cpr = _own != null ? _own.PulsesPerRevolution * 4 * motor!.GearRatio : 1440;
         }
 
         public string Name => _object.Id + ".encoder";
         public string Type => "encoder";
         public string? Object => _object.Id;
 
-        public JsonObject Describe() => new JsonObject { ["label"] = _object.Name, ["cpr"] = 1440 };
+        public JsonObject Describe() => new JsonObject { ["label"] = _object.Name, ["cpr"] = J.N(_cpr) };
 
         public JsonObject Read()
         {
@@ -1544,7 +1555,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["valid"] = true,
                 ["angle"] = J.N(s.Value.Angle),
                 ["velocity"] = J.N(s.Value.Speed),
-                ["ticks"] = (long)Math.Floor(s.Value.Angle / (2 * Math.PI) * 1440)
+                ["ticks"] = _own?.Count ?? (long)Math.Floor(s.Value.Angle / (2 * Math.PI) * _cpr)
             };
         }
     }

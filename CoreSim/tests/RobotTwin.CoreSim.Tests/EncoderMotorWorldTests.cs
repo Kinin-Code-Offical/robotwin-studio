@@ -94,5 +94,28 @@ namespace RobotTwin.CoreSim.Tests
             // (a little over it at times: slowing, the rotor gives the shaft what it had as well; 810 against 794 mN·m on Linux)
             Assert.InRange(load, 0.7 * gives, 1.1 * gives);
         }
+
+        /// <summary>
+        /// [enkoder-sayim] The motor's encoder reading in the API is its own encoder's count and counts a turn (it said 1440 for every
+        /// motor); the counts follow the shaft's angle, and the wheel's.
+        /// </summary>
+        [Fact]
+        public void TheEncodersReadingIsThePartsOwnCount()
+        {
+            var (w, plate, left) = Rover(0.1);
+            using var runner = new WorldRunner(WorldDocument.FromJson(w.ToJson()), new RunnerOptions { Firmware = false });
+            var body = runner.Physics!.Scene.Bodies.Single(b => b.Id == plate.Id);
+            var motor = runner.Circuit!.DevicesOf(left.Id, "M1").OfType<RobotTwin.CoreSim.Analog.Devices.DcMotor>().Single();
+            while (runner.Time < 1 - 1e-9) runner.Step(0.01);
+            var sensor = runner.Sensors.All.Single(s => s.Name == left.Id + ".encoder");
+            double cpr = (double)sensor.Describe()["cpr"]!;
+            var r = sensor.Read();
+            double angle = (double)r["angle"]!, turned = motor.OutputAngle;
+            long ticks = (long)r["ticks"]!;
+            _out.WriteLine($"cpr {cpr:0.0} açı {angle:0.000} milde {turned:0.000} sayım {ticks}");
+            Assert.True(Math.Abs(turned) > 1);
+            Assert.InRange(ticks, turned / (2 * Math.PI) * cpr - 4, turned / (2 * Math.PI) * cpr + 4);   // the disc is read once a slice of the circuit
+            Assert.InRange(angle, turned - 0.05, turned + 0.05);   // the shaft joint's
+        }
     }
 }

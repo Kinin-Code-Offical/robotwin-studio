@@ -79,7 +79,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 double max = it.Sonar.MaxRange + 0.5, air = Sdk?.TemperatureC ?? _ambient;   // [air] the world's air
                 bool scan = it.SonarTurn++ % SonarScanEvery == 0;
                 if (!scan && !double.IsPositiveInfinity(it.SonarRange)) scan = !FollowEcho(it, from, max);
-                if (scan) FindEcho(it, from, axis, max, air);
+                if (scan)
+                {
+                    (it.SonarRange, it.SonarWay, it.SonarLoose) = FindEcho(from, axis, max, it.Sonar.MaxRange, air, b => HearsIn(it, b));
+                    it.SonarHit = from + it.SonarWay * Math.Min(it.SonarRange, max);
+                }
+
                 it.Sonar.Distance = Math.Min(it.SonarRange, max);
                 it.Sonar.AirTemperatureC = air;
             }
@@ -99,7 +104,19 @@ namespace RobotTwin.CoreSim.Sandbox
             return true;
         }
 
-        private void FindEcho(Item it, Vec3 from, Vec3 axis, double max, double air)
+        /// <summary>
+        /// The echo a module at <paramref name="from"/> looking along <paramref name="axis"/> hears first, when a wide wall is heard
+        /// to <paramref name="rated"/> metres: its distance (infinite: none within that), the way to it and what sent it back.
+        /// </summary>
+        public (double Range, Vec3 Way, SceneBody? Body, string? Cloth) Echo(Vec3 from, Vec3 axis, double rated, Func<SceneBody, bool> hears)
+        {
+            var (r, way, loose) = FindEcho(from, axis.Normalized(), rated, rated, Sdk?.TemperatureC ?? _ambient, hears);
+            if (double.IsPositiveInfinity(r)) return (r, way, null, null);
+            if (loose != null && loose.Raycast(from, way, r + 1e-6, out _, out _, out var sheet)) return (r, way, null, sheet?.Id);
+            return (r, way, Scene.Raycast(from, way, r + 1e-6, out var hit, hears) ? hit.Body : null, null);
+        }
+
+        private (double Range, Vec3 Way, LooseSurfaces? Loose) FindEcho(Vec3 from, Vec3 axis, double max, double rated, double air, Func<SceneBody, bool> hears)
         {
             var (fan, round, step) = SonarFanRays.Value;
             bool InBeam(Vec3 middle, double radius)
@@ -109,10 +126,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 return d <= radius || (d - radius <= max && Math.Acos(Math.Max(-1, Math.Min(1, v.Dot(axis) / d))) - Math.Asin(radius / d) <= SonarFan + 2 * step);
             }
 
-            it.SonarLoose = LooseSurfaces.Of(this, InBeam);
-            var view = new SonarView { Scene = Scene, From = from, Max = max, Loose = it.SonarLoose };
+            var loose = LooseSurfaces.Of(this, InBeam);
+            var view = new SonarView { Scene = Scene, From = from, Max = max, Loose = loose };
             foreach (var b in Scene.Bodies)
-                if (b.EffectiveShape is { } shape && InBeam(b.Position, shape.BoundingRadius) && HearsIn(it, b)) view.Near.Add(b);
+                if (b.EffectiveShape is { } shape && InBeam(b.Position, shape.BoundingRadius) && hears(b)) view.Near.Add(b);
             if (view.Near.Count > 6)
             {
                 var near = new HashSet<SceneBody>(view.Near);
@@ -134,7 +151,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 return Math.Abs(normal[i].Dot(to)) < 0.3 * to.Length;
             }
 
-
             var places = new List<int>();
             for (int i = 0; i < fan.Length; i++)
             {
@@ -147,7 +163,7 @@ namespace RobotTwin.CoreSim.Sandbox
             places.Sort((a, b) => range[a] != range[b] ? range[a].CompareTo(range[b]) : a.CompareTo(b));
             double wave = RobotTwin.CoreSim.Sdk.Atmosphere.SpeedOfSound(air) / SonarFrequency, loss = AirLoss(SonarFrequency, air);
             double Heard(double r, double angle) => Math.Pow(10, -(2 * loss * r + 12 * (angle / SonarHalfAngle) * (angle / SonarHalfAngle)) / 20);
-            double least0 = 0.95 / (2 * it.Sonar!.MaxRange) * Heard(it.Sonar.MaxRange, 0);
+            double least0 = 0.95 / (2 * rated) * Heard(rated, 0);
             var seen = new List<Vec3>();
             double best = double.PositiveInfinity;
             var way = axis;
@@ -165,9 +181,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 (best, way) = (r, u);
             }
 
-            it.SonarRange = best;
-            it.SonarWay = way;
-            it.SonarHit = from + way * Math.Min(best, max);
+            return (best, way, loose);
         }
 
         /// <summary>From a direction to the one round it in which the way to the surface is shortest.</summary>

@@ -53,6 +53,29 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(met, (string)ray["object"]!);
         }
 
+        /// <summary>
+        /// [yanki-konisi] The API's range with "sound" hears as the module does: water and a pole beside its axis, not a wall that leans
+        /// the sound away.
+        /// </summary>
+        [Fact]
+        public void ASoundRangeHearsAnEcho()
+        {
+            const string bodies = "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[1,1,0.2],\"position\":[0,0,0],\"params\":{\"water\":\"true\"}},"
+                + "{\"op\":\"add_body\",\"shape\":\"cylinder\",\"size\":[0.05,0.05,1],\"position\":[4,0.1,1],\"fixed\":true,\"name\":\"Direk\"},"
+                + "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.01,1,1],\"position\":[-4,0,1],\"rpy_deg\":[0,0,50],\"fixed\":true}";
+            using var s = World(bodies);
+            Ok(s, "sensor.add", "{\"name\":\"su\",\"type\":\"range\",\"sound\":true,\"offset\":[0,0,0.6],\"rpy_deg\":[0,90,0]}");
+            Ok(s, "sensor.add", "{\"name\":\"direk\",\"type\":\"range\",\"sound\":true,\"offset\":[3.3,0,1.5]}");
+            Ok(s, "sensor.add", "{\"name\":\"egik\",\"type\":\"range\",\"sound\":true,\"offset\":[-4.8,0,1.5],\"range_max\":1}");
+            Ok(s, "sim.step", "{\"dt\":0.005}");
+            Assert.InRange((double)Ok(s, "sensor.read", "{\"name\":\"su\"}")["range"]!, 0.39, 0.41);
+            var pole = Ok(s, "sensor.read", "{\"name\":\"direk\"}");
+            double want = Math.Sqrt(0.7 * 0.7 + 0.1 * 0.1) - 0.025;
+            Assert.InRange((double)pole["range"]!, want - 0.003, want + 0.003);
+            Assert.Equal(((WorldRunner)s.Runner!).World.Objects.Single(o => o.Name == "Direk").Id, (string)pole["hit_object"]!);
+            Assert.Equal("no_return", (string)Ok(s, "sensor.read", "{\"name\":\"egik\"}")["status"]!);
+        }
+
         /// <summary>The line sensor under test at (x, y, height) over a floor with a black tape along x = 0.</summary>
         private static double Line(ApiSession s, double x, double z, string rpy = "[0,0,0]")
         {
