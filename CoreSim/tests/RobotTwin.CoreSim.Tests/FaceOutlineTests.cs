@@ -26,8 +26,8 @@ namespace RobotTwin.CoreSim.Tests
             var two = Corners(-0.009984562656709465, 0.02061415709943725, -0.021276555409824056, 0.021328398617177707, 0.013932505186836683, 0.03296434417715757);
             var down = new Vec3(0, 0, -1);
             Span<Vec3> a = stackalloc Vec3[48], b = stackalloc Vec3[48];
-            int na = PhysicsScene.Outline(one, one.Length, down, -one[0].Z, a, acrossLast: true);
-            int nb = PhysicsScene.Outline(two, two.Length, down, -two[0].Z, b, acrossLast: true);
+            int na = PhysicsScene.Outline(one, one.Length, down, -one[0].Z, a);
+            int nb = PhysicsScene.Outline(two, two.Length, down, -two[0].Z, b);
             Assert.Equal(4, na);
             Assert.Equal(4, nb);
             for (int i = 0; i < na; i++)
