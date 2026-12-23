@@ -496,6 +496,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         // circuit, and it has the rotor's own inertia (54 g·cm² for a 17HS4401).
                         it.Stepper = st;
                         st.MechanicallyDriven = true;
+                        it.RotorJoint.SpringDamping = st.ViscousFriction;   // [adim-durma] its bearings' drag, growing with speed: it was left out, and a rotor let go ran a third longer
                         if (it.Rotor != null) it.Rotor.Inertia = new Vec3(Math.Max(it.Rotor.Inertia.X, st.Inertia / 2), Math.Max(it.Rotor.Inertia.Y, st.Inertia / 2), st.Inertia);
                     }
                 }

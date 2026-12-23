@@ -43,6 +43,58 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(Math.Abs(rise), 0.0075, 0.0082);   // 8 mm a turn
         }
 
+        /// <summary>
+        /// [adim-durma] A bare rotor let go at 200 rad/s with no current stops as J·dω/dt = −(T_c + b·ω) says, t = J/b·ln(1 + b·ω/T_c): on the
+        /// bench and in a world alike. The world left out the drag that grows with speed, and its rotor ran 36 % longer.
+        /// </summary>
+        [Fact]
+        public void LetGoItRunsDownAlikeOnTheBenchAndInAWorld()
+        {
+            const double from = 200, h = 1e-4;
+            var w = new WorldDocument { Title = "step" };
+            var lib = RobotTwin.CoreSim.Design.PartLibrary.Default;
+            var motor = w.AddComponent(lib, "nema17-17hs4401", new WorldPose { Z = 0.1 });
+            motor.IsStatic = true;
+            motor.Parameters["detent"] = "0";
+            var open = w.AddComponent(lib, "resistor", new WorldPose { X = 0.15, Z = 0.1 });
+            open.IsStatic = true;
+            open.Parameters["resistance"] = "1e9";
+            w.Connect(new CableEnd { ObjectId = open.Id, Pin = "1" }, new CableEnd { ObjectId = motor.Id, Pin = "A+" }, 22, "#E5484D");
+            w.Connect(new CableEnd { ObjectId = open.Id, Pin = "2" }, new CableEnd { ObjectId = motor.Id, Pin = "A-" }, 22, "#2B2B2B");
+            using var runner = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            var st = runner.Circuit!.Compiled.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single();
+            var shaft = runner.Physics!.Scene.Joints.Single(j => j.Id.EndsWith(":shaft", StringComparison.Ordinal));
+            shaft.B!.AngularVelocity = shaft.WorldAxis * from;
+            double world = 0;
+            do
+            {
+                runner.Step(1e-3);
+                world += 1e-3;
+            }
+            while (world < 0.4 && Math.Abs(shaft.Speed) > 1e-3);
+
+            var c = new RobotTwin.CoreSim.Analog.AnalogCircuit();
+            int[] n = new[] { "a1", "a2", "b1", "b2" }.Select(c.Node).ToArray();
+            foreach (int node in n) c.Add(new RobotTwin.CoreSim.Analog.Devices.Resistor("R" + node, node, 0, 1e9));
+            var bare = c.Add(new RobotTwin.CoreSim.Analog.Devices.StepperMotor("M1", n[0], n[1], n[2], n[3]) { DetentTorque = 0, Inertia = st.Inertia });
+            var sim = new RobotTwin.CoreSim.Analog.AnalogSimulator(c, new RobotTwin.CoreSim.Analog.AnalogOptions { MaxStep = h });
+            sim.Initialize();
+            bare.Drive(0, from);
+            double bench = 0, heat = 0;
+            while (bench < 0.4 && bare.AngularVelocity != 0)
+            {
+                sim.Step(h);
+                bench += h;
+                heat += bare.FrictionLoss * h;
+            }
+
+            double theory = st.Inertia / st.ViscousFriction * Math.Log(1 + st.ViscousFriction * from / st.CoulombFriction), had = 0.5 * st.Inertia * from * from;
+            _out.WriteLine($"stops after {theory * 1e3:F1} ms by theory, {bench * 1e3:F1} ms on the bench, {world * 1e3:F0} ms in a world; its {had * 1e3:F2} mJ turned to {heat * 1e3:F2} mJ of heat");
+            Assert.InRange(bench, theory - 3 * h, theory + 3 * h);
+            Assert.InRange(world, theory - 2e-3, theory + 2e-3);
+            Assert.InRange(heat / had, 0.99, 1.01);
+        }
+
         [Fact]
         public void AnArduinoSketchRampsTheAxisUpFortyMillimetres()
         {

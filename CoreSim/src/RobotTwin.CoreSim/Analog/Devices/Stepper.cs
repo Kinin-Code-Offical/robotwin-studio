@@ -85,6 +85,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The electromagnetic torque on the rotor right now (N·m).</summary>
         public double Torque { get; private set; }
 
+        /// <summary>[adim-durma] What its bearings' dry and viscous friction turned to heat over the last step (W); none when the physics turns the shaft.</summary>
+        public double FrictionLoss { get; private set; }
+
         /// <summary>Full steps the shaft has turned from where it started (1.8° each for 50 teeth).</summary>
         public double FullSteps => Angle * 2 * RotorTeeth / Math.PI;
 
@@ -114,6 +117,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _ia = _ib = _w = _wDot = _va = _vb = 0;
             Angle = 0;
             Torque = 0;
+            FrictionLoss = 0;
             Thermal.Reset(25.0);
         }
 
@@ -127,8 +131,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             // The angle is implicit: a rotor held at 1.7 A rings near 300 Hz (ω·h ≈ 2 at a 1 ms step), and its angle fixed at
             // the step's predicted middle put energy in every cycle; it rang at ±300 rpm for ever while holding still, and
-            // the windings' back-EMF pumped a bench supply (which cannot sink) off its regulation. The Coulomb friction is
-            // implicit too: its slope at rest (0.1 N·m·s) is twenty times J/h, and taken explicitly it flipped every step.
+            // the windings' back-EMF pumped a bench supply (which cannot sink) off its regulation. The dry friction is
+            // implicit too (Stamp): taken explicitly it flipped every step.
             _theta0 = Angle;
             _w0 = _w;
             _beta = step.IsDc ? 0 : step.Trapezoidal ? 0.5 * step.Dt : step.Dt;
@@ -210,17 +214,27 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
-            // f = (J·α + b)·ω − K·(−sin·i_A + cos·i_B) + T_d·sin(4Nθ) + T_c·tanh(ω/0.05) = J·history − load, each term at the
-            // step's end angle and speed, linearised about the iterate
-            double th = Math.Tanh(ws / 0.05);
-            double f = (TotalInertia * _alpha + ViscousFriction) * ws - k * (-ias * s + ibs * c) + DetentTorque * Math.Sin(4 * e) + CoulombFriction * th;
-            double dfw = TotalInertia * _alpha + ViscousFriction - k * (-ias * c - ibs * s) * de + 4 * DetentTorque * Math.Cos(4 * e) * de
-                + CoulombFriction * (1 - th * th) / 0.05;
+            // f = (J·α + b)·ω − K·(−sin·i_A + cos·i_B) + T_d·sin(4Nθ) = J·history − load − friction, each term at the step's
+            // end angle and speed, linearised about the iterate
+            double f = (TotalInertia * _alpha + ViscousFriction) * ws - k * (-ias * s + ibs * c) + DetentTorque * Math.Sin(4 * e);
+            double dfw = TotalInertia * _alpha + ViscousFriction - k * (-ias * c - ibs * s) * de + 4 * DetentTorque * Math.Cos(4 * e) * de;
+            // [adim-durma] Dry friction is whatever leaves the rotor standing at the step's end, up to T_c; past that it slides
+            // against all of it. As a curve through zero (T_c·tanh(ω/0.05)) it held nothing: a motor without current crept under
+            // a load its magnets and its bearings hold, over the magnets' top, and ran away.
+            double stops = _wHist - LoadTorque - f + dfw * ws;
+            if (Math.Abs(stops) <= CoulombFriction)
+            {
+                ctx.AddMatrix(kw, kw, 1.0);
+                ctx.AddMatrix(kw, ka, 0.0);
+                ctx.AddMatrix(kw, kb, 0.0);
+                return;
+            }
+
             double dfa = k * s, dfb = -k * c;
             ctx.AddMatrix(kw, kw, dfw);
             ctx.AddMatrix(kw, ka, dfa);
             ctx.AddMatrix(kw, kb, dfb);
-            ctx.AddRhs(kw, _wHist - LoadTorque - f + dfw * ws + dfa * ias + dfb * ibs);
+            ctx.AddRhs(kw, stops - Math.Sign(stops) * CoulombFriction + dfa * ias + dfb * ibs);
         }
 
         public override void Accept(AcceptContext ctx)
@@ -234,7 +248,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _sin = Math.Sin(e);
             _cos = Math.Cos(e);
             double torque = k * (-ia * _sin + ib * _cos);
-            double friction = CoulombFriction * Math.Tanh(w / 0.05) + LoadTorque;
+            // the friction the step was solved with (all of it while it slides, what it took to stand at rest)
+            double rubs = ctx.IsDc || MechanicallyDriven ? 0 : _wHist - LoadTorque - (TotalInertia * _alpha + ViscousFriction) * w + torque - DetentTorque * Math.Sin(4 * e);
+            rubs = Math.Max(-CoulombFriction, Math.Min(CoulombFriction, rubs));
+            FrictionLoss = ctx.IsDc || MechanicallyDriven ? 0 : Math.Abs(rubs * 0.5 * (w + _w)) + ViscousFriction * w * w;
             if (ctx.IsDc)
             {
                 _wDot = 0;
@@ -242,7 +259,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else
             {
-                _wDot = MechanicallyDriven ? 0 : TotalInertia > 0 ? (torque - ViscousFriction * w - friction - DetentTorque * Math.Sin(4 * e)) / TotalInertia : 0;
+                // (at rest the stop's own deceleration is over)
+                _wDot = MechanicallyDriven || w == 0 || !(TotalInertia > 0) ? 0 : (torque - ViscousFriction * w - rubs - LoadTorque - DetentTorque * Math.Sin(4 * e)) / TotalInertia;
                 // The inductances' voltages, for the trapezoidal history.
                 _va = ctx.V(A1, A2) - r * ia + k * _sin * w;
                 _vb = ctx.V(B1, B2) - r * ib - k * _cos * w;
@@ -253,7 +271,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _w = w;
             Torque = torque;
             if (ctx.IsDc) return;
-            Thermal.Advance((ia * ia + ib * ib) * r + Math.Abs(friction * w), ctx.Dt, ctx.AmbientTempC);
+            Thermal.Advance((ia * ia + ib * ib) * r + FrictionLoss, ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
                 Fail(FailureMode.Open, EventCodes.StepperWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)",
                     Invariant($"winding burnt out at {Thermal.TemperatureC:F0} °C ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)"), ctx);
@@ -270,8 +288,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "T", Thermal.TemperatureC);
             // [cf-enerji-defteri] its windings' copper and, turning itself, its bearings' friction: what heats it (the
             // world's physics takes the friction when it turns the shaft)
-            double friction = MechanicallyDriven ? 0 : Math.Abs(CoulombFriction * Math.Tanh(_w / 0.05) * _w) + ViscousFriction * _w * _w;
-            sink.Write(Id, "PLOSS", (_ia * _ia + _ib * _ib) * HotResistance + friction);
+            sink.Write(Id, "PLOSS", (_ia * _ia + _ib * _ib) * HotResistance + FrictionLoss);
         }
     }
 

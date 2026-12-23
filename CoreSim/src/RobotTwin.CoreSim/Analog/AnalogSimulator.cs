@@ -41,10 +41,14 @@ namespace RobotTwin.CoreSim.Analog
         /// two steps (every voltage within <see cref="VoltageTol"/>, every current within <see cref="CurrentTol"/>, a
         /// millionth of their size aside) is not held to <see cref="MaxStep"/>, since there is nothing between the steps to
         /// resolve; the first step that changes anything, and any discontinuity, brings it back to <see cref="MaxStep"/>. What
-        /// the host changes between calls is still taken at every call (a part steps at least once per call). A world's idle
+        /// the host changes between calls is still taken at every call (a part steps at least once per call), and when it wakes
+        /// the part (<see cref="Wakes"/>) that call's long step is taken again in short ones. A world's idle
         /// boards and their circuits took five solves per millisecond at the 0.2 ms default to get the same numbers.
         /// </summary>
         public double QuietMaxStep { get; set; } = 1e-2;
+
+        /// <summary>[uyanma] Times the tolerance a part at rest has to change by to have been woken, rather than to drift.</summary>
+        internal const double Wakes = 100;
 
         /// <summary>Step used right after a discontinuity (switch, edge, device failure).</summary>
         public double RestartStep { get; set; } = 1e-7;
@@ -467,6 +471,17 @@ namespace RobotTwin.CoreSim.Analog
                     }
                 }
 
+                // [uyanma] A part at rest woken by what its host changed (a load put on a motor's shaft) was let take that step whole,
+                // up to ten milliseconds of a rotor's swing in one: from its rest again, in steps of the usual length.
+                if (p.Quiet && !forced && h > Options.MaxStep * (1 + 1e-9) && Woke(p))
+                {
+                    stats.RejectedSteps++;
+                    p.Quiet = false;
+                    p.QuietSteps = 0;
+                    p.HNext = Options.MaxStep;
+                    continue;
+                }
+
                 if (iterations > 12) growth = Math.Min(growth, 1.0);
                 bool damped = p.Damping > 0;
                 if (damped)
@@ -568,6 +583,19 @@ namespace RobotTwin.CoreSim.Analog
             }
 
             p.Time = tEnd;
+        }
+
+        private bool Woke(Part p)
+        {
+            var u = p.Unknowns;
+            for (int i = 0; i < u.Length; i++)
+            {
+                int k = u[i];
+                double change = Math.Abs(_xNew[k] - _x[k]), size = Math.Max(Math.Abs(_xNew[k]), Math.Abs(_x[k]));
+                if (change > AnalogOptions.Wakes * ((i < p.NodeCount ? Options.VoltageTol : Options.CurrentTol) + 1e-6 * size)) return true;
+            }
+
+            return false;
         }
 
         /// <summary>
