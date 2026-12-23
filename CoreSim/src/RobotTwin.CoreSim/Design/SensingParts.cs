@@ -173,6 +173,7 @@ namespace RobotTwin.CoreSim.Design
                 {
                     var m = c.Add(new DcMotor(c.RefDes, c.Pin("M1"), c.Pin("M2")));
                     m.SetFromDatasheet(c.Num("voltage", 6), c.Num("rpm", 300), c.Num("i0", 0.04), c.Num("istall", 0.36), Math.Max(1, c.Num("gear", 100)), c.Num("inductance", 0.5e-3));
+                    m.GearEfficiency = Mechanics.Gearbox.EfficiencyOf(c.Num("efficiency", 0), m.GearRatio, c.Text("model"));   // [disli-verim]
                     var motor = m;
                     c.Add(new QuadratureEncoder(c.Sub("ENC"), c.Pin("C1"), c.Pin("C2"), c.Pin("VCC"), c.Pin("GND"), () => motor.OutputAngle * motor.GearRatio)
                     {
@@ -180,7 +181,7 @@ namespace RobotTwin.CoreSim.Design
                     });
                 },
                 P("model", "Model", "N20 1:100 enkoderli"), P("voltage", "Nominal gerilim", "6", "V"), P("rpm", "Yüksüz devir (çıkış)", "300", "rpm"),
-                P("i0", "Yüksüz akım", "0.04", "A"), P("istall", "Kilitlenme akımı", "0.36", "A"), P("gear", "Dişli oranı", "100"),
+                P("i0", "Yüksüz akım", "0.04", "A"), P("istall", "Kilitlenme akımı", "0.36", "A"), P("gear", "Dişli oranı", "100"), P("efficiency", "Dişli verimi", "0", "%"),
                 P("inductance", "Endüktans", "0.5m", "H"), P("ppr", "Enkoder darbe/tur (motor mili)", "7"));
             em.Pin("M1", "1", -4, -5).Pin("GND", "2", -4, -3).Pin("C1", "3", -4, -1).Pin("C2", "4", -4, 1).Pin("VCC", "5", -4, 3).Pin("M2", "6", -4, 5).Size(3, 6);
             Preset(lib, "motor-n20-encoder", "N20 Enkoderli Motor 1:100 (7 PPR → 700/tur)", EncoderMotorId, StandardParts.Electromechanical,

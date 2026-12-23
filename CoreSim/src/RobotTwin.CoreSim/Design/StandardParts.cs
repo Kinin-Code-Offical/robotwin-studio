@@ -941,13 +941,14 @@ namespace RobotTwin.CoreSim.Design
                     var m = c.Add(new DcMotor(c.RefDes, c.Pin("A"), c.Pin("B")));
                     m.SetFromDatasheet(c.Num("voltage", 6), c.Num("rpm", 200), c.Num("i0", 0.15), c.Num("istall", 1.5),
                         Math.Max(1, c.Num("gear", 48)), c.Num("inductance", 1e-3));
+                    m.GearEfficiency = Mechanics.Gearbox.EfficiencyOf(c.Num("efficiency", 0), m.GearRatio, c.Text("model"));   // [disli-verim]
                     m.LoadTorque = c.Num("load", 0);
                     if (c.Num("inertia", 0) > 0) m.Inertia = c.Num("inertia", 0);
                     if (c.Num("rth", 0) > 0) m.Thermal.ThermalResistance = c.Num("rth", 0);
                     if (c.Num("cth", 0) > 0) m.Thermal.ThermalCapacitance = c.Num("cth", 0);
                 },
                 P("model", "Model", "TT Motor 1:48"), P("voltage", "Nominal gerilim", "6", "V"), P("rpm", "Yüksüz devir (çıkış)", "200", "rpm"),
-                P("i0", "Yüksüz akım", "0.15", "A"), P("istall", "Kilitlenme akımı", "1.5", "A"), P("gear", "Dişli oranı", "48"),
+                P("i0", "Yüksüz akım", "0.15", "A"), P("istall", "Kilitlenme akımı", "1.5", "A"), P("gear", "Dişli oranı", "48"), P("efficiency", "Dişli verimi", "0", "%"),
                 P("variant", "Üretim", "datasheet", "", "datasheet", "klon"),
                 P("inductance", "Endüktans", "1m", "H"), P("load", "Yük torku", "0", "N·m"), P("inertia", "Rotor ataleti", "0", "kg·m²"),
                 P("rth", "Isıl direnç", "0", "K/W"), P("cth", "Isıl kapasite", "0", "J/K"),

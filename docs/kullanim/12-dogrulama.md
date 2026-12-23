@@ -586,7 +586,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:water.buoy-heave-->Suyun yarı yoğunluğunda 100 mm küre, 3 m boyunda 40 mm Airy dalgalarında: dalga frekansındaki dalıp çıkması, A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp))'ye göre | 44,52 mm | 44,61 mm | +0,09 mm | +0,2 % | ±10 % |
 | <!--v:liq.orifice-->Tank tabanındaki 16 mm'lik yarıktan boşalma (Torricelli): 4 / 5,3 parçacık genişliğinde boşalma katsayısı Cd ve inceldikçe | 0,61 (keskin kenarlı) | 0,568 / 0,578 → 0,609 | — | %0 | 0,58 … 0,66 |
 | <!--v:liq.gap-->Parçacıktan dar aralık, 4 mm parçacık, 0,5 s: 2 mm / 3 mm (gerçek su 3 mm'den Torricelli'nin 0,61'iyle akar) | tutar; ≤ 653 | 0; 277 / 4200 dışarıda | — | — | ≤ %1; ≤ Torricelli |
-| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,318 m/s | ×814; 0,046 / 0,088 / 0,242 m/s; 1374 / 25750 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
+| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,318 m/s | ×814; 0,047 / 0,089 / 0,244 m/s; 1374 / 25750 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
 | <!--v:vap.mist-->95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 8,9 g/m³ | −1,2 g/m³ | −12 % | ±15 % |
 | <!--v:vap.plume-->Isıtılan diskten yükselen hava kolonu (kaldırma akısı 2·10⁻³ m⁴/s³), diskten 0,8 m yukarıda: yarı genişliği ve hızı, 0,34 m'den sonra Morton, Taylor ve Turner'ın denklemleri ölçülen hava alımıyla (α 0,11; 0,10–0,12) izlenince | 127 mm; 0,301 m/s | 122 mm; 0,310 m/s (α 0,101) | — | −%4,4; +%3,0 | ±%10 |
 | <!--v:vap.thermal-->Bırakılan 40 mm yarıçaplı sıcak hava topu: yükseldikçe genişlemesi dr/dz (Scorer ve sonrası); yüksekliğinin karesinin zamanla düzgünlüğü (R²) | 0,2–0,35; 1 | 0,26; 1,000 | — | — | 0,18–0,36; > 0,99 |
@@ -657,9 +657,9 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.no-load-->TT motorun (1:48) yüksüz devri ve akımı, 6 V (parçanın veri sayfası) | 200 rpm / 0,15 A | 200 rpm / 0,15 A | — | 0 / 0 % | ±2 / ±10 % |
 | <!--v:el.energy-->Dişli motorun enerji bilançosu, 3 s: kaynağın verdiği = kablo + sargı + sürtünme + dişli + yüke iş + depolanan (volan, sargının alanı) | 8,309 J | 8,309 J (0,434 + 3,482 + 1,040 + 0,937 + 2,187 + 0,229) | — | ≈0 % | ±0,5 % |
 | <!--v:el.winding-heat-->Aynı motorda sargı ısısı = kendi sıcaklık artışı + gövdesine geçen | 3,482 J | 2,995 + 0,487 J | — | −2·10⁻⁴ J | 10⁻³ J |
-| <!--v:el.slope-current-->10° eğimde motor akımı artışı | 0,059 A | 0,054 A | −0,005 A | −8 % | ±25 % |
-| <!--v:el.box-current-->Kutu iterken akım artışı | 0,052 A | 0,052 A | +0,001 A | +1 % | ±35 % |
-| <!--v:el.encoder-->Enkoder kenarları: motorun verdiği / ESP32 PCNT'nin dörtlü çözüp saydığı | 1582 | 1583 | +1 | +0,1 % | ±2 kenar |
+| <!--v:el.slope-current-->10° eğimde motor akımı artışı | 0,048 A | 0,045 A | −0,004 A | −8 % | ±25 % |
+| <!--v:el.box-current-->Kutu iterken akım artışı | 0,052 A | 0,053 A | +0,002 A | +3 % | ±35 % |
+| <!--v:el.encoder-->Enkoder kenarları: motorun verdiği / ESP32 PCNT'nin dörtlü çözüp saydığı | 1582 | 1582 | 0 | ≈0 % | ±2 kenar |
 | <!--v:el.inrush-peak-->DC motorun kalkış akımı, tepe (6 V, 2 Ω, 1 mH, k 0,01; sargı ve rotor denklemlerinin ince adımlı çözümü) | 2,7906 A | 2,7913 A | +0,0007 A | +0,02 % | ±2 % |
 | <!--v:el.inrush-time-->Aynı, tepeye varış | 1,90 ms | 1,90 ms | 0 ms | ≈0 % | ±0,2 ms |
 | <!--v:el.mosfet-vth-->MOSFET açılışı, kapı yükü devresi (R_g 10 Ω, C_gs 1,3 nF, C_gd 0,2 nF, 10 A kenetli): kapının eşiğe varışı R_g·C_iss·ln(V/(V − V_th)) | 5,350 ns | 5,350 ns | 0 ns | ≈0 % | ±3 % |
@@ -674,9 +674,9 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.noise-opamp-->Aynı, NE5532 eviremeyen ×11 (1 kΩ / 10 kΩ), 1 kHz: gürültü kazancı formülü, veri sayfasının 5 nV/√Hz ve 0,7 pA/√Hz'i | 69,89 nV/√Hz | 69,89 nV/√Hz | −0,01 nV/√Hz | −0,01 % | ±1 % |
 | <!--v:el.stepper-sudden-->Step motor, ani yükte adım kaçırma torku (enerji yöntemi: 0,7245·K·I) | 0,1206 N·m | 0,1227 N·m | +0,0021 N·m | +1,7 % | −6 / +8 % |
 | <!--v:el.l298n-->L298N, 12 V, tam görev, 10 Ω / 5 Ω yük: köprünün düşümü (veri sayfası tipik: 1 A'de 2,55 V, 2 A'de 3,7 V) | 2,492 / 3,378 V | 2,492 / 3,378 V | 0 / 0 V | — | ±0,1 V |
-| <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,5 | — | — | > %50 / boştakinin yarısından az |
+| <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,4 | — | — | > %50 / boştakinin yarısından az |
 | <!--v:el.drv-decay-->Aynı, yarım görev: yavaş sönüm / hızlı sönüm, tam hıza oranı | ≈ %50 / daha hızlı | %47,1 / %89,1 | — | — | %42–55 / yavaşın 1,2 katından fazla |
-| <!--v:el.two-boards-->İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,8 / 1,1 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
+| <!--v:el.two-boards-->İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,8 / 0,0 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
 | <!--v:el.latency-->Bir Uno'nun D2'yi D9'a kopyalayan döngüsü, DRV8833, TT motor; 0,5 Hz kare dalganın iki yükselen kenarında gecikme ölçütleri: kod / köprünün yarı iletimi (2 ms süzgeç: τ·ln 2) / akımın durma akımının yarısı / motorun yarı hızı | ≤ bir adım; 1,386 ms; köprüden sonra; akımdan sonra | 0,050; 1,365; 1,9; 19,1 ms | — | — | ≤ 50 µs; ±1 adım; sıralı, her kenarda aynı |
 | <!--v:el.stepper-slow-->Aynı, yavaş artan yükte (K·I ± detent) | 0,144–0,188 N·m | 0,1854 N·m | — | aralıkta | aralık |
 | <!--v:el.reg-load-->LM7805 yük regülasyonu, 5 mA → 1,5 A (TI veri sayfası: tipik 10, en çok 25 mV) | 10 mV | 11,96 mV | +1,96 mV | +20 % | en çok 25 mV |

@@ -82,11 +82,12 @@ namespace RobotTwin.CoreSim.Automation
             public ServoMotor? Servo;
             public SceneJoint? Joint;
 
-            /// <summary>[pid] Voltage mode: the output shaft's speed the motor's own rotor has reached (rad/s).</summary>
-            public double Omega = double.NaN;
+            /// <summary>[pid] Voltage mode: the motor's rotor is in the joint (<see cref="SceneJoint.DriveInertia"/>) and has begun where the shaft was.</summary>
+            public bool Turning;
 
-            /// <summary>[actuator-state] Voltage mode: the winding's current at that speed, (V − k·ω·G) / R (A).</summary>
-            public double Current;
+            /// <summary>[actuator-state] Voltage mode: the winding's current at the rotor's speed, (V − k·ω·G) / R (A).</summary>
+            public double Current => Motor == null || Joint == null ? 0
+                : (Value - Motor.MotorConstant * (Turning ? Joint.DriveRun : Joint.Speed) * Motor.GearRatio) / Math.Max(1e-9, Motor.Resistance);
         }
 
         private readonly Dictionary<string, PortCommand> _ports = new Dictionary<string, PortCommand>(StringComparer.OrdinalIgnoreCase);
@@ -1373,6 +1374,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (motor != null)
                 {
                     a["gear_ratio"] = J.N(motor.GearRatio);
+                    a["gear_efficiency"] = J.N(motor.GearEfficiency);   // [disli-verim] a stall holds η·k·I·G
                     a["motor_constant"] = J.N(motor.MotorConstant);
                     a["resistance"] = J.N(motor.Resistance);
                 }
@@ -1566,36 +1568,23 @@ namespace RobotTwin.CoreSim.Automation
             {
                 case PortMode.Voltage:
                 {
-                    // [pid] A DC motor on a bench supply, as the circuit's motor model drives its shaft: the torque–speed
-                    // line at this voltage (no-load speed V/k, stall torque k·V/R at the gearbox output) accelerates the
-                    // rotor, whose inertia the gearbox multiplies by the ratio squared, against the torque the mechanism took
-                    // last step; the shaft is then held at the rotor's speed. Without the rotor a small gear motor spun up
-                    // in 3 ms instead of its tens of milliseconds.
+                    // [pid] A DC motor on a bench supply, as the circuit's motor model drives its shaft: the torque–speed line at
+                    // this voltage (no-load speed V/k, stall torque k·V/R through the ratio) accelerates the rotor, whose inertia
+                    // the gearbox multiplies by the ratio squared. [rotor-satir] The rotor is solved with the bodies, as a
+                    // circuit's is; its line's slope and its viscous friction over the step are as more of its inertia (implicit:
+                    // stable for any step however light the rotor), and its dry friction and its gears' loss are the shaft's.
                     var m = cmd.Motor!;
-                    double w0 = cmd.Value / Math.Max(1e-9, m.MotorConstant) / Math.Max(1e-9, m.GearRatio);
-                    double stall = StallTorque(m, cmd.Value);
-                    double h = Physics?.Step ?? 1e-3;
-                    double rotor = Math.Max(1e-12, m.Inertia * m.GearRatio * m.GearRatio);
-                    if (double.IsNaN(cmd.Omega)) cmd.Omega = joint.Speed;
-                    // The line's slope, stall torque over no-load speed: k²·G²·η/R, the same at any voltage and always
-                    // positive (|stall| / w0 turned it negative for a negative voltage: reversing a turning motor ran it
-                    // away instead of braking it).
-                    double slope = Math.Abs(StallTorque(m, 1.0)) * m.MotorConstant * m.GearRatio;
-                    double load = joint.Drive == JointDrive.Velocity ? joint.DriveTorque : 0;
-                    // [motor-friction] the rotor's own friction, as the circuit's motor model has it (fitted to the part's no-load
-                    // current: Coulomb plus viscous), at the output: without it an API-driven motor ran at the frictionless
-                    // V/(k·G), 5–12 % above the no-load speed of the datasheet the part was built from, and drew no current
-                    double g = m.GearRatio, eta = m.GearEfficiency;
-                    double viscousOut = m.ViscousFriction * g * g * eta;
-                    double coulombOut = m.CoulombFriction * Math.Tanh(cmd.Omega * g / 0.5) * g * eta;
-                    // Implicit in the line's slope and the viscous part: stable for any step however light the rotor.
-                    cmd.Omega = (rotor * cmd.Omega + h * (slope * w0 - coulombOut - load)) / (rotor + h * (slope + viscousOut));
-                    cmd.Current = (cmd.Value - m.MotorConstant * cmd.Omega * g) / Math.Max(1e-9, m.Resistance);
+                    double h = Physics?.Step ?? 1e-3, g = m.GearRatio, k = m.MotorConstant * g;
+                    if (!cmd.Turning) joint.DriveRun = joint.SpinGiven = joint.Speed;
+                    cmd.Turning = true;
+                    double rotor = Math.Max(1e-12, m.Inertia * g * g), slope = k * k / Math.Max(1e-6, m.Resistance);
+                    joint.DriveInertia = rotor + h * (slope + m.ViscousFriction * g * g);
+                    joint.DriveSpin = m.OutputSpin;
                     joint.Drive = JointDrive.Velocity;
-                    joint.TargetSpeed = cmd.Omega;
+                    joint.TargetSpeed = (rotor * joint.DriveRun + h * k * cmd.Value / Math.Max(1e-6, m.Resistance)) / joint.DriveInertia;
                     joint.Damping = 0;
-                    joint.MaxTorque = 3 * Math.Abs(stall) + 1e-4;
-                    joint.Friction = 0;
+                    joint.MaxTorque = double.PositiveInfinity;
+                    joint.Friction = Physics?.Scene.GearFriction(joint, m.GearEfficiency, m.CoulombFriction * g) ?? 0;   // [disli-verim]
                     break;
                 }
 

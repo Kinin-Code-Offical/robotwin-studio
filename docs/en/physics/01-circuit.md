@@ -69,10 +69,12 @@ The electrical and mechanical equations are solved together:
 
 ```math
 V = R(T)\,I + L\frac{dI}{dt} + K_e\,\omega, \qquad
-J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\tanh\!\left(\frac{\omega}{\omega_0}\right) - \frac{T_\text{load}}{N}
+J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\,\mathrm{sgn}(\omega) - \lambda\,\frac{T_\text{load}}{N}
 ```
 
-The winding resistance follows copper's temperature coefficient: $`R(T) = R_{25}\,[1 + 0.00393\,(T - 25)]`$. The winding temperature comes from the [heat network](03-heat.md); the load torque $`T_\text{load}`$ from the [rigid body](02-mechanics.md) on the shaft.
+The winding resistance follows copper's temperature coefficient: $`R(T) = R_{25}\,[1 + 0.00393\,(T - 25)]`$. The winding temperature comes from the [heat network](03-heat.md); the load torque $`T_\text{load}`$ from the [rigid body](02-mechanics.md) on the shaft. The dry friction $`T_c`$ of the brushes and bearings is against the motion; at rest it is whatever keeps the rotor still, up to $`T_c`$: a car parked on a slope stays where it is.
+
+A gearbox takes its share of what passes it, whichever side drives: $`\lambda = 1/\eta`$ while the motor drives the load, $`\lambda = \eta`$ while the load drives the motor (a weight coming down, a car running on). The rest is heat in the gearbox. In a world this share is friction on the motor's shaft, $`1-\eta`$ of the larger of what the rotor gives and what the load takes, and the bodies' solve finds which way it acts. The rotor's dry friction $`T_c`$ is there too. An arm that the motor presses on a stop presses with $`\eta (K_t I - T_c) N`$, a weight it has lifted stays up until it reaches $`(K_t I + T_c) N/\eta`$, and a motor without current holds $`T_c N/\eta`$ without moving: 27 mN·m on a yellow 1:48 motor. On a vehicle the change from one side to the other takes a fifth of a radian of the rotor, and at rest the gears hold with any share between the two. The part's **Gear efficiency** sets $`\eta`$. At 0 it is the usual one for the ratio: a stage for each 4:1, 90 % through plastic gears and 92 % through metal ones (73 % for a yellow 1:48 motor). A direct motor loses nothing.
 
 ### Motor drivers
 

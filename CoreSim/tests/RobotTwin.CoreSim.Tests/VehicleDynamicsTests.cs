@@ -208,7 +208,7 @@ namespace RobotTwin.CoreSim.Tests
             Run(sim, mech, 2.0);
             double crept = (mech.Body.Position - p0).Length;
             _out.WriteLine($"crept {crept * 1000:F2} mm in 2 s on 8°");
-            Assert.True(crept < 3e-3, $"crept {crept * 1000:F1} mm");
+            Assert.True(crept < 1e-5, $"crept {crept * 1000:F3} mm");   // [motor-durma]
         }
 
         /// <summary>Two TT motors wired straight to a 4×NiMH pack: drives regardless of what the floor looks like.</summary>

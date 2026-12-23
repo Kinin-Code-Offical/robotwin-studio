@@ -69,10 +69,12 @@ Elektrik ve mekanik denklemler birlikte çözülür:
 
 ```math
 V = R(T)\,I + L\frac{dI}{dt} + K_e\,\omega, \qquad
-J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\tanh\!\left(\frac{\omega}{\omega_0}\right) - \frac{T_\text{yük}}{N}
+J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\,\mathrm{sgn}(\omega) - \lambda\,\frac{T_\text{yük}}{N}
 ```
 
-Sargı direnci bakırın sıcaklık katsayısıyla ısınır: $`R(T) = R_{25}\,[1 + 0{,}00393\,(T - 25)]`$. Sargı sıcaklığı [ısı ağından](03-isi.md) gelir; yük torku $`T_\text{yük}`$ milin bağlı olduğu [katı cisimden](02-mekanik.md) gelir.
+Sargı direnci bakırın sıcaklık katsayısıyla ısınır: $`R(T) = R_{25}\,[1 + 0{,}00393\,(T - 25)]`$. Sargı sıcaklığı [ısı ağından](03-isi.md) gelir; yük torku $`T_\text{yük}`$ milin bağlı olduğu [katı cisimden](02-mekanik.md) gelir. Fırçaların ve yatakların kuru sürtünmesi $`T_c`$ harekete karşıdır; dururken rotoru yerinde tutan neyse odur, en çok $`T_c`$: yokuşa park edilen araba olduğu yerde kalır.
+
+Dişli kutusu, hangi taraf sürerse sürsün içinden geçenden payını alır: motor yükü sürerken $`\lambda = 1/\eta`$, yük motoru sürerken (inen bir ağırlık, kendi hızıyla giden bir araba) $`\lambda = \eta`$. Aradaki fark dişli kutusunda ısıya döner. Dünyada bu pay motor milindeki sürtünmedir: rotorun verdiği ile yükün aldığından büyük olanın $`1-\eta`$ katı. Hangi yöne etki edeceğini gövdelerin çözümü bulur. Rotorun kuru sürtünmesi $`T_c`$ de oradadır. Motorun bir engele dayadığı kol $`\eta (K_t I - T_c) N`$ ile bastırır; kaldırdığı ağırlık $`(K_t I + T_c) N/\eta`$ değerine ulaşana kadar yukarıda kalır; akımsız motor $`T_c N/\eta`$ kadar yükü hiç kaymadan tutar (sarı 1:48 motorda 27 mN·m). Araçta bir taraftan ötekine geçiş rotorun beşte bir radyan dönmesiyle olur; dururken dişliler ikisinin arasındaki herhangi bir payla tutar. $`\eta`$'yı parçanın **Dişli verimi** değeri verir. 0 iken orana göre alışılmış değer kullanılır: her 4:1 için bir kademe, plastik dişlide % 90, metal dişlide % 92 (sarı 1:48 motorda % 73). Dişlisiz motor kayıpsızdır.
 
 ### Motor sürücüleri
 

@@ -354,7 +354,7 @@ namespace RobotTwin.CoreSim.Sandbox
             string model = ((o.Parameters.TryGetValue("model", out var m) ? m : string.Empty) + " " + (o.PresetId ?? o.PartId ?? string.Empty)).ToUpperInvariant();
             bool outrunner = model.Contains("KV") || model.Contains("BRUSHLESS") || model.Contains("BLDC") || model.Contains("2204") || model.Contains("2212");
             bool coreless = model.Contains("8520") || model.Contains("0720") || model.Contains("CORELESS");
-            bool metalGear = model.Contains("N20") || model.Contains("25GA") || model.Contains("JGA") || model.Contains("370");
+            bool metalGear = Gearbox.IsMetal(model);
             bool tt = !outrunner && !coreless && !metalGear;
             var copper = StructuralMaterial.For("BAKIR");
             var steel = StructuralMaterial.For("ÇELİK");
@@ -896,12 +896,23 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [e-render-fizik] where it turns: the cells at its anchor
                 var atA = sj.Through != null ? sj.WorldAnchor : sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA);
                 var atB = sj.B != null ? sj.B.Position + sj.B.Orientation.Rotate(sj.LocalAnchorB) : atA;
-                if (na != null && nb != null)
+                if (na != null && nb != null && !sj.FrictionInParent)
                 {
                     HeatAt(na, sj.Through ?? sj.A, atA, w / 2);
                     HeatAt(nb, sj.B!, atB, w / 2);
                 }
-                else if (na != null) HeatAt(na, sj.Through ?? sj.A, atA, w);
+                else if (na != null)
+                {
+                    // [rotor-kuru] a motor's shaft: what its brushes and bearings make of it is in its can, the gears' in the gearbox
+                    if (sj.FrictionInParent && _motorThermal.Find(m => m.Mount == na) is { } mt && mt.Can != na)
+                    {
+                        double dry = Math.Min(w, mt.Motor.CoulombFriction * Math.Abs(mt.Motor.AngularVelocity)) * (1 - mt.GearShare);
+                        mt.Can.Power += dry;
+                        w -= dry;
+                    }
+
+                    HeatAt(na, sj.Through ?? sj.A, atA, w);
+                }
                 else if (nb != null) HeatAt(nb, sj.B!, atB, w);
             }
 

@@ -316,7 +316,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         motor.LoadInertia += link.WheelInertia + gearTrain;
                         link.BaseLoadInertia = motor.LoadInertia;
                         bool metal = mount.RefDes.Length > 0 && IsMetalGearbox(schematic, library, mount.RefDes);
-                        double eta = mount.GearEfficiency ?? Gearbox.TypicalEfficiency(motor.GearRatio, metal);
+                        double eta = mount.GearEfficiency ?? motor.GearEfficiency;   // [disli-verim] the part's own
                         motor.GearEfficiency = Math.Max(0.05, Math.Min(1, eta));
                         link.Gearbox.Efficiency = motor.GearEfficiency;
                         double backlashDeg = mount.BacklashDeg ?? (motor.GearRatio > 1.0001 ? (metal ? 1.0 : 2.0) : 0.0);
@@ -439,8 +439,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (part == null || def == null) return false;
             var p = schematic.ResolveParameters(library, part);
             string model = p.TryGetValue("model", out var m) ? m : def.Name;
-            return model.IndexOf("N20", StringComparison.OrdinalIgnoreCase) >= 0 || model.IndexOf("25GA", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   model.IndexOf("JGA", StringComparison.OrdinalIgnoreCase) >= 0 || model.IndexOf("metal", StringComparison.OrdinalIgnoreCase) >= 0;
+            return Gearbox.IsMetal(model);
         }
 
         // ------------------------------------------------------------------ mass model
@@ -906,9 +905,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 w.LastGearSpeed = gear;
                 if (gb.Coupled && wasCoupled)
                 {
-                    // Power flowing back from the wheel passes the gears with losses the other way.
-                    double load = reaction * gear >= 0 ? reaction : reaction * gb.Efficiency * gb.Efficiency;
-                    w.Motor.LoadTorque = sign * load;
+                    w.Motor.LoadTorque = sign * reaction;   // [disli-verim] the motor knows which of the two drives the gears
                     w.Motor.LoadInertia = w.BaseLoadInertia;
                 }
                 else

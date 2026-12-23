@@ -524,6 +524,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Coulomb friction torque (force) in the joint.</summary>
         public double Friction { get; set; }
 
+        /// <summary>[disli-verim] The friction is a gearbox's in the parent (<see cref="PhysicsScene.GearFriction"/>): its heat stays there.</summary>
+        internal bool FrictionInParent;
+
         /// <summary>[d20-17] The friction (N·m) of a shaft grown into its bush (Sandbox/WorldPhysics.Expansion.cs).</summary>
         internal double FitFriction;
 

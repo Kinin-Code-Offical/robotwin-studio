@@ -55,14 +55,14 @@ namespace RobotTwin.CoreSim.Tests
             var body = runner.Physics!.Scene.Bodies.Single(b => b.Id == plate.Id);
             var start = body.Position;
             var motor = runner.Circuit!.DevicesOf(left.Id, "M1").OfType<RobotTwin.CoreSim.Analog.Devices.DcMotor>().Single();
-            double load = 0, gives = 0;   // over the second half: what its shaft takes and what its winding's current gives there
+            double load = 0, gives = 0;   // over the second half: what its gears take of the rotor and what its winding's current gives there (at the output's speed)
             int half = 0;
             while (runner.Time < seconds - 1e-9)
             {
                 runner.Step(0.01);
                 if (runner.Time < seconds / 2) continue;
                 load += Math.Abs(motor.LoadTorque);
-                gives += Math.Abs(motor.OutputTorque);
+                gives += Math.Abs(motor.HotConstant * motor.Current * motor.GearRatio);
                 half++;
             }
 
@@ -77,9 +77,10 @@ namespace RobotTwin.CoreSim.Tests
         public void EncoderMotorsDriveTheirWheelsHeadless()
         {
             // 6 V on a 12 V, 100 rpm motor: about 50 rpm at the wheel, 0.17 m/s on 65 mm wheels.
+            // The rotor's own dry friction is in the load it carries (17 of 54 mN·m).
             var (travel, load, _) = Drive(0.15, 1.0);
             Assert.InRange(travel, 0.10, 0.25);
-            Assert.InRange(Math.Abs(load), 0, 0.05);
+            Assert.InRange(Math.Abs(load), 0, 0.07);
         }
 
         [Fact]

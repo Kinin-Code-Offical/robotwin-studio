@@ -608,7 +608,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 WorldJointKind.Character or WorldJointKind.Configurable => JointKind.Configurable,   // [d6]
                 _ => JointKind.Fixed
             };
-            kind = CasterKind(kind, child, parent, j.ObjectB != null && _items.TryGetValue(j.ObjectB, out var po) ? po.Object : null); // [phys] a ball held in a socket rolls freely
+            Item? po = null;
+            if (j.ObjectB != null) _items.TryGetValue(j.ObjectB, out po);
+            if (po?.RotorJoint == null || po.RotorJoint.ChildBody != parent)   // [mil-kure] what a shaft carries turns with it
+                kind = CasterKind(kind, child, parent, po?.Object); // [phys] a ball held in a socket rolls freely
             if (kind == JointKind.Ball && j.Kind == WorldJointKind.Fixed) anchor = child.Body.Position;   // its socket holds it by its middle (an anchor left beside it by an old move would swing it)
             // Parent first so Angle measures the child.
             var joint = parent != null ? Scene.AddJoint(kind, parent, childBody, anchor, axis.Normalized(), j.Id) : Scene.AddJoint(kind, childBody, null, anchor, axis.Normalized(), j.Id);
@@ -924,11 +927,17 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var it in _items.Values)
             {
                 if (it.RotorJoint == null) continue;
+                it.RotorJoint.DriveInertia = 0;
                 if (DriveOverride != null && DriveOverride(it.Object.Id, it.RotorJoint))   // [api] automation drives this port directly
                 {
-                    it.RotorJoint.DriveInertia = 0;
+                    bool rotor = it.RotorJoint.DriveInertia > 0;   // the motor's own, on a supply of its own
+                    if (!rotor) it.RotorJoint.DriveRun = it.RotorJoint.SpinGiven = it.RotorJoint.Speed;   // where the rotor is when it is let go
+                    if (it.Motor == null) continue;
+                    it.Motor.GearsInShaft = it.RotorJoint.FrictionInParent = rotor;
+                    it.MotorStood = it.Motor.AngularVelocity / Math.Max(1e-9, it.Motor.GearRatio);
                     continue;
                 }
+
                 if (it.Servo != null && it.ServoMotor != null)
                 {
                     var m = it.ServoMotor;
@@ -946,7 +955,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     // from the shaft's speed, and the joint carries its inertia (Mechanics/PhysicsScene.cs, DriveInertia). Where
                     // the shaft ends and what it takes go back to the model (FeedBack), whether that comes before the circuit's
                     // next step or beside it. With no circuit run the shaft holds the model's speed.
+                    it.Motor.GearsInShaft = true;   // [disli-verim] the gears' loss is the shaft's friction
                     double gear = Math.Max(1e-9, it.Motor.GearRatio), rotor = it.Motor.OutputInertia;
+                    it.RotorJoint.Friction = Scene.GearFriction(it.RotorJoint, it.Motor.GearEfficiency, it.Motor.CoulombFriction * gear);
+                    it.RotorJoint.FrictionInParent = true;
                     if (begin)
                     {
                         // the shaft's speed from the bodies themselves: the joint has not been solved yet and reads none

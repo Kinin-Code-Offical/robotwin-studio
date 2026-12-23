@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private static PartLibrary Lib => PartLibrary.Default;
 
-        private sealed class Rig
+        internal sealed class Rig
         {
             public WorldDocument World = null!;
             public WorldObject Motor = null!, Ball = null!;
@@ -41,7 +41,8 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>A motor on a fixed block with a ball on its shaft, <paramref name="off"/> metres off the axis (up): fed from a battery or left open.</summary>
-        private static Rig Build(string preset, string? battery, double ballMass, double ballDiameter, double off)
+        private static Rig Build(string preset, string? battery, double ballMass, double ballDiameter, double off, Action<WorldObject>? with = null,
+            Action<WorldDocument, WorldObject, Vec3>? around = null)
         {
             WorldDocument Make(Vec3? at, out WorldObject motor, out WorldObject? ball)
             {
@@ -49,6 +50,7 @@ namespace RobotTwin.CoreSim.Tests
                 var block = w.AddBody("box", 0.04, 0.04, 0.02, new WorldPose { Z = 0 }, "ÇELİK");
                 block.IsStatic = true;
                 motor = w.AddComponent(Lib, preset, new WorldPose { Z = 0.2 });
+                with?.Invoke(motor);
                 w.Joints.Add(new WorldJoint { Id = "J1", ObjectA = motor.Id, ObjectB = block.Id });
                 ball = null;
                 if (at is { } p)
@@ -79,6 +81,7 @@ namespace RobotTwin.CoreSim.Tests
             var rig = new Rig();
             rig.World = Make(tip, out rig.Motor, out var b);
             rig.Ball = b!;
+            around?.Invoke(rig.World, b!, along);
             rig.Circuit = WorldCompiler.Compile(rig.World, Lib, c => 0.25);
             rig.Sim = new AnalogSimulator(rig.Circuit.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
             rig.Sim.Initialize(InitialState.OperatingPoint);
@@ -87,6 +90,10 @@ namespace RobotTwin.CoreSim.Tests
             rig.Shaft = rig.Physics.PortJoint(rig.Motor.Id)!;
             return rig;
         }
+
+        /// <summary>[disli-verim] The same rig with the ball hanging off the axis, an arm for the motor to lift (<see cref="GearLossTests"/>).</summary>
+        internal static Rig Hang(string preset, string? battery, double ballMass, double ballDiameter, double off, Action<WorldObject> with,
+            Action<WorldDocument, WorldObject, Vec3>? around = null) => Build(preset, battery, ballMass, ballDiameter, off, with, around);
 
         /// <summary>What turns with the shaft, about its axis (kg·m²): the shaft's own body and the ball.</summary>
         private static double Carried(Rig rig)
@@ -114,7 +121,7 @@ namespace RobotTwin.CoreSim.Tests
             var sim = new AnalogSimulator(circuit.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
             sim.Initialize(InitialState.OperatingPoint);
             var motor = circuit.Compiled.DevicesOf(circuit.ComponentRef(like.Motor.Id)).OfType<DcMotor>().First();
-            motor.LoadInertia = carried / Math.Max(motor.GearEfficiency, 0.05);   // the model divides the load by its gear's efficiency
+            motor.LoadInertia = carried / Math.Max(motor.GearEfficiency, 0.05);   // what it turns pulls on it through its gears
             motor.Shaft(-motor.AngularVelocity / motor.GearRatio, 0);
             motor.TakeFreeGain();
             var speeds = new double[steps];
@@ -186,10 +193,11 @@ namespace RobotTwin.CoreSim.Tests
             double carried = Carried(rig), rotor = rig.Device.Inertia, weight = 0.010 * 9.81 * 0.008;
             var ball = rig.Physics.Scene.FindBody(rig.Ball.Id)!;
             double Energy() => 0.5 * (carried + rotor) * rig.Shaft.Speed * rig.Shaft.Speed + 0.010 * 9.81 * ball.Position.Z;
-            // the weight starts straight above the axis: a nudge to one side sets it falling
-            rig.Shaft.ChildBody.AngularVelocity = rig.Shaft.WorldAxis * 0.5;
-            ball.AngularVelocity = rig.Shaft.WorldAxis * 0.5;
-            double start = Energy(), top = start, most = 0, apart = 0;
+            // the weight starts straight above the axis, where the brushes' friction holds it within 12° of the top: a push past that sets it falling
+            rig.Shaft.ChildBody.AngularVelocity = rig.Shaft.WorldAxis * 10;
+            ball.AngularVelocity = rig.Shaft.WorldAxis * 10;
+            ball.Velocity = ball.AngularVelocity.Cross(ball.Position - rig.Shaft.WorldAnchor);
+            double start = Energy() + 0.5 * carried * 10 * 10, top = start, most = 0, apart = 0;
             for (int i = 0; i < 3000; i++)
             {
                 rig.Step();
