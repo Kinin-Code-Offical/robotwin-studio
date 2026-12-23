@@ -55,7 +55,7 @@ namespace RobotTwin.CoreSim.Design
             ["relay"] = new[] { "Kontak sıçraması (bounce) ve kontak aşınması yok." },
             ["limit-switch"] = new[] { "Kontak sıçraması (bounce) yok: geçiş temizdir." },
             ["lamp"] = new[] { "Flaman düz bir tel sayılır: sarmalın kendini örtmesi ve dolgu gazının iletimi yok; ömrü (tungstenin buharlaşması) yok." },
-            ["hc-sr04"] = new[] { "Ölçüm tek bir ışınla yapılır: ses konisinin genişliği ve yüzeyin açısına göre yankı kaybı sadeleştirilmiş." },
+            ["hc-sr04"] = new[] { "Yumuşak ve gözenekli yüzeylerin sesi yutması ile birden çok kez seken yankılar yok." },
             ["arduino-uno"] = new[] { "ATmega328P komut düzeyinde çalışır; bazı çevre birimlerinin analog ayrıntıları (ADC örnekleme kapasitesi, saat sapması) sadeleştirilmiş." },
             ["arduino-nano"] = new[] { "ATmega328P komut düzeyinde çalışır; bazı çevre birimlerinin analog ayrıntıları (ADC örnekleme kapasitesi, saat sapması) sadeleştirilmiş." },
             ["esp32-devkit-v1"] = new[] { "Hızlı kipte Arduino API'si modellenir; donanım kipinde çekirdek öykünülür. Wi-Fi ve BLE radyosu iki kipte de bir modeldir." },

@@ -320,7 +320,7 @@ Başlangıç sayfasındaki **Dünyalar** listesinde 34 hazır dünya vardır. He
 | Arduino ile iki eksenli servo kol | Uno iki SG90'ı sürer; kol kendi ağırlığıyla durur |
 | Arduino, LCD ve OLED | I²C ekranlar 3B modelde canlı |
 | İki tekerlekli araba | TT motorlar, sarhoş teker, zeminde gerçek sürtünme |
-| Ultrasonik mesafe sensörü | HC-SR04 dünyaya ışın atarak ölçer |
+| Ultrasonik mesafe sensörü | HC-SR04 dünyada yankısını duyduğu en yakın şeyi ölçer |
 | Pil, motor ve tekerlek | Test sehpasında dönen tekerlek |
 | Fabrika hücresi | 6 eksenli kol, vakum tutucu, konveyör |
 | SCARA al-bırak | Paralel tutucuyla blok taşıma |
@@ -499,7 +499,7 @@ Ayrıntılı anlatım: [docs/kullanim/07-dunya.md](docs/kullanim/07-dunya.md).
 
   ![Katı yakıtlı roket: ateşlemeden 0,1 s sonra 24 bar, 1275 °C, 100 N](docs/images/world-rocket-ignite.png)
 - **Sıvılar:** su, deniz suyu, alkol, süt, yağ, gliserin, bal; gerçek yoğunluk, viskozite ve yüzey gerilimiyle parçacık olarak akar (konum tabanlı akışkan). Duvarlara gerçek basıncını uygular; kap suyun ağırlığını taşır, içindeki parçalar kaldırma kuvveti görür. Cam ve akrilik saydam çizilir, su yüzeyi Fresnel yansımasıyla görünür. Render'da sıvı tam hesaplanır (30 000 parçacığa kadar). **Su bardağı** şablonunda servo bardağı devirip suyu kâseye döker.
-- **Sensörler:** HC-SR04 ultrasonik sensör dünyadaki nesnelere ışın izleme ile gerçekten ölçer; I²C ekranlar 3D model üzerinde canlı görünür.
+- **Sensörler:** HC-SR04 ultrasonik sensör ses demetinde yankısı duyulan en yakın şeyi (cisim, su, kumaş) ölçer; I²C ekranlar 3D model üzerinde canlı görünür.
 - **Radyo ve USB:** 2.4 GHz ortamı (BLE, Wi-Fi, Bluetooth Classic kumandalar), uzaklık ve engelle zayıflama, IR (NEC) kumanda; DualSense/DualShock 4/Xbox kumandalar (gerçek kumanda veya ekrandaki sanal kumanda); bilgisayar + USB kablosu ile besleme ve seri monitör.
 - **Sahne ağacı**, olay günlüğü, kablo ölçümleri, RF paneli; simülasyon sesleri (motor, servo, buzzer, röle, yanma).
 - **Kayıt ve render** (Dünya araç çubuğunda ● Kayıt, Ctrl+R; ya da Simülasyon › Render, Ctrl+F5): kaydı bitirdiğinizde o süre ekrandan bağımsız olarak, seçtiğiniz doğrulukta (0,05 ms'ye kadar fizik adımı) baştan hesaplanır: her parçanın konumu, hızı, kuvvetleri, tüm akım/gerilim/güç sinyalleri; video kare hızında **her parçada FEM gerilmesi** (dörtyüzlü ya da kiriş elemanlar), **tüm montajın etrafında 3B hava akışı** (lattice-Boltzmann, montaja etkiyen kuvvet ve Cd) ve **ısınma**. Ardından aynı 3B sahnede video gibi oynatılır: zaman çizelgesinde gezinin, ağır çekim izleyin, her parçayı gerilmesine göre renklendirin (deformasyon büyütülmüş), temas ve eklem kuvvetlerini ok olarak, hava akışını kesit olarak görün; grafiğe tıklayınca o saniyeye atlanır. Sonuçlar `.rwanalysis` ya da CSV olarak saklanır.
