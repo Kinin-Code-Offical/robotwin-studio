@@ -18,11 +18,12 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 public ulong Key;
                 public int Rank;
-                public double[] L = Array.Empty<double>(), S = Array.Empty<double>();   // K's factor (a row a push), as wide as its rank, and that of its square
+                public double[] Y = Array.Empty<double>();   // L·(Lᵀ·L)⁻¹ of K's factor L, by columns
             }
 
             private readonly Set?[] _sets = new Set?[Most];
             private int _count, _next;
+            private double[] _f = Array.Empty<double>();   // (while one is made)
             public double[] K = Array.Empty<double>();   // NaN: not worked out yet
             public int Wide;
 
@@ -37,14 +38,31 @@ namespace RobotTwin.CoreSim.Mechanics
 
             public void Forget() => _count = _next = 0;
 
-            /// <summary>A push goes another way now.</summary>
-            public void Changed(int row)
+            /// <summary>The same, its <see cref="K"/> to be filled in for the rows of a set before that is asked for.</summary>
+            public void Restart(int wide)
             {
-                for (int i = 0; i < Wide; i++) K[row * Wide + i] = K[i * Wide + row] = double.NaN;
+                Wide = wide;
+                Grow(ref K, wide * wide);
                 Forget();
             }
 
             public bool Knows(ulong key) => Find(key) != null;
+
+            /// <summary>What of the push <paramref name="p"/> gives any speed, into <paramref name="x"/>: the least that gives what it does. Whether some of it gave none.</summary>
+            public bool Least(ulong key, Span<int> rows, double least, Span<double> p, Span<double> x)
+            {
+                int m = rows.Length;
+                Span<double> r = stackalloc double[m];
+                for (int i = 0; i < m; i++)
+                {
+                    double s = 0;
+                    for (int j = 0; j < m; j++) s += K[rows[i] * Wide + rows[j]] * p[j];
+                    r[i] = s;
+                }
+
+                Solve(key, rows, default, least, r, x);
+                return Find(key)!.Rank < m;
+            }
 
             private Set? Find(ulong key)
             {
@@ -55,7 +73,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>
             /// The least push <paramref name="x"/> along <paramref name="rows"/> that leaves the least of the speed <paramref name="r"/> to give. K = L·Lᵀ, L as wide
-            /// as what these pushes can move (what rounding leaves of the rest would be taken for a speed a huge push gives): x = L·(Lᵀ·L)⁻²·Lᵀ·r.
+            /// as what these pushes can move (what rounding leaves of the rest would be taken for a speed a huge push gives): x = L·(Lᵀ·L)⁻²·Lᵀ·r,
+            /// and that is Y·Yᵀ·r with Y = L·(Lᵀ·L)⁻¹: made once, two short runs a column each time.
             /// What no push of theirs can give, a gear closing its error under wheels that stand, is left, and winds up nothing.
             /// Each gives by <paramref name="own"/> besides (none: rigid); what gives less than <paramref name="least"/> is nothing but rounding.
             /// </summary>
@@ -71,72 +90,64 @@ namespace RobotTwin.CoreSim.Mechanics
                     Factor(set, rows, own, least);
                 }
 
-                int k = set.Rank;
-                double[] l = set.L, f = set.S;
-                Span<double> y = stackalloc double[k];
-                y.Clear();
-                for (int i = 0; i < m; i++)
-                    if (r[i] != 0) for (int c = 0; c < k; c++) y[c] += l[i * k + c] * r[i];
-                for (int twice = 0; twice < 2; twice++)
+                x.Slice(0, m).Clear();
+                for (int c = 0; c < set.Rank; c++)
                 {
-                    for (int a = 0; a < k; a++)
-                    {
-                        double s = y[a];
-                        for (int b = 0; b < a; b++) s -= f[a * k + b] * y[b];
-                        y[a] = s * f[a * k + a];
-                    }
-
-                    for (int a = k - 1; a >= 0; a--)
-                    {
-                        double s = y[a];
-                        for (int b = a + 1; b < k; b++) s -= f[b * k + a] * y[b];
-                        y[a] = s * f[a * k + a];
-                    }
-                }
-
-                for (int i = 0; i < m; i++)
-                {
-                    double s = 0;
-                    for (int c = 0; c < k; c++) s += l[i * k + c] * y[c];
-                    x[i] = s;
+                    ref double y = ref set.Y[c * m];
+                    BandRows.Take(ref x[0], ref y, -BandRows.Dot(ref y, ref r[0], m), m);
                 }
             }
 
             private void Factor(Set to, Span<int> rows, Span<double> own, double least)
             {
                 int m = rows.Length, k = 0;
-                Grow(ref to.L, 2 * m * m);
-                Grow(ref to.S, m * m);
-                double[] l = to.L, f = to.S;
+                Grow(ref to.Y, m * m);
+                Grow(ref _f, m * m);
+                double[] l = to.Y, f = _f;
                 Span<double> left = stackalloc double[m];
                 for (int i = 0; i < m; i++) left[i] = K[rows[i] * (Wide + 1)] + (own.Length > 0 ? own[i] : 0);
-                for (int o = m * m; k < m; k++)   // (as columns of m, behind; by the stiffest left each time)
+                for (; k < m; k++)   // (L, by columns; by the stiffest left each time)
                 {
                     int at = 0;
                     for (int i = 1; i < m; i++) if (left[i] > left[at]) at = i;
                     if (!(left[at] > least)) break;
                     double over = 1 / Math.Sqrt(left[at]);
+                    var column = l.AsSpan(k * m, m);
+                    var gives = K.AsSpan(rows[at] * Wide, Wide);
+                    for (int i = 0; i < m; i++) column[i] = gives[rows[i]];
+                    if (own.Length > 0) column[at] += own[at];
+                    for (int c = 0; c < k; c++) BandRows.Take(ref column[0], ref l[c * m], l[c * m + at], m);
                     for (int i = 0; i < m; i++)
                     {
-                        double s = K[rows[i] * Wide + rows[at]] + (i == at && own.Length > 0 ? own[i] : 0);
-                        for (int c = 0; c < k; c++) s -= l[o + c * m + i] * l[o + c * m + at];
-                        l[o + k * m + i] = s * over;
-                        left[i] -= s * over * s * over;
+                        column[i] *= over;
+                        left[i] -= column[i] * column[i];
                     }
 
                     left[at] = 0;
                 }
 
-                for (int i = 0; i < m; i++)
-                    for (int c = 0; c < k; c++) l[i * k + c] = l[m * m + c * m + i];
-                for (int a = 0; a < k; a++)
+                for (int a = 0; a < k; a++)   // F·Fᵀ = Lᵀ·L (1 over its pivots), and L·F⁻ᵀ
+                {
+                    ref double column = ref l[a * m];
                     for (int b = 0; b <= a; b++)
                     {
-                        double s = 0;
-                        for (int i = 0; i < m; i++) s += l[i * k + a] * l[i * k + b];
-                        for (int c = 0; c < b; c++) s -= f[a * k + c] * f[b * k + c];
-                        f[a * k + b] = a == b ? 1 / Math.Sqrt(s) : s * f[b * k + b];
+                        double s = BandRows.Dot(ref l[a * m], ref l[b * m], m);   // (against what is made already: L·F⁻ᵀ, so F's own entry)
+                        if (b < a)
+                        {
+                            f[a * k + b] = s;
+                            BandRows.Take(ref column, ref l[b * m], s, m);
+                        }
+                        else f[a * k + a] = 1 / Math.Sqrt(s);
                     }
+
+                    for (int i = 0; i < m; i++) l[a * m + i] *= f[a * k + a];
+                }
+
+                for (int a = k - 1; a >= 0; a--)   // and that by F⁻¹: L·(Lᵀ·L)⁻¹
+                {
+                    for (int b = a + 1; b < k; b++) BandRows.Take(ref l[a * m], ref l[b * m], f[b * k + a], m);
+                    for (int i = 0; i < m; i++) l[a * m + i] *= f[a * k + a];
+                }
 
                 to.Rank = k;
             }

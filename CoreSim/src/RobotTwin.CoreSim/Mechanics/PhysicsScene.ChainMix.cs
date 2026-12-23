@@ -74,6 +74,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
             double had = ch.MixLeft;
             ch.MixLeft = left;
+            if (left < StillMet * StillMet)
+            {
+                ch.MixCount = 0;   // (they stand: what is left between them is rounding, and goes nowhere)
+                return false;
+            }
+
             if (ch.MixCount > 1 && !(left < 4 * had)) ch.MixCount = 1;   // (what held slides now, or the other way: they went another way before)
             int older = ch.MixCount - 1;
             if (older < 1) return false;

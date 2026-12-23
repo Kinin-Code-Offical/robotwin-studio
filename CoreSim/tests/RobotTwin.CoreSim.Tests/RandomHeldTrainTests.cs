@@ -436,6 +436,49 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [en-az-tutus] Four wheels geared to one shaft hold a cart in more ways than one: the front pair may push the back pair with any pull and nothing moves. What they
+        /// push each other with was what the solver's way there had left, at the first step of the drive, and stayed for good: at a steady speed, where nothing pulls the cart
+        /// at all, its wheels pushed one another with 130 mN, and the gears lost fifteen times what they had to. Of all the ways to hold it they hold it with the least.
+        /// </summary>
+        [Fact]
+        public void TheWheelsOfAGearedCartDoNotPushEachOther()
+        {
+            double worst = 0, off = 0;
+            for (int seed = 0; seed < 12; seed++)
+            {
+                double Drive(bool hold, out double squeeze)
+                {
+                    var rnd = new Random(seed);
+                    double eta = 0.5 + 0.45 * rnd.NextDouble(), ratio = (rnd.Next(2) == 0 ? -1 : 1) * (0.5 + rnd.NextDouble()), torque = 0.01 + 0.01 * rnd.NextDouble();
+                    var (scene, cart, motor, _, _) = GearedCart(hold, eta, ratio, torque);
+                    var contacts = new List<ContactSample>();
+                    for (int k = 0, until = 300 + rnd.Next(300); k < 2600; k++)
+                    {
+                        if (k == until)
+                        {
+                            motor.TargetSpeed = (rnd.NextDouble() * 2 - 1) * 10;
+                            until = k < 1600 ? k + 50 + rnd.Next(300) : int.MaxValue;
+                        }
+
+                        scene.Step(1e-3);
+                    }
+
+                    scene.CopyContacts(contacts);
+                    squeeze = contacts.Max(c => Math.Abs(c.ForceOnA.X));
+                    return cart.Position.X;
+                }
+
+                double held = Drive(true, out _), solved = Drive(false, out double squeeze);
+                _out.WriteLine($"seed {seed}: went {solved * 1000:F2} mm, held {held * 1000:F2} mm; its wheels push each other with {squeeze * 1000:F3} mN at a steady speed");
+                worst = Math.Max(worst, squeeze);
+                off = Math.Max(off, Math.Abs(solved - held));
+            }
+
+            Assert.True(worst < 1e-3, $"{worst * 1000:F1} mN");
+            Assert.True(off < 1e-3, $"{off * 1000:F2} mm");
+        }
+
+        /// <summary>
         /// [zincir-unutma] While a train is held none of its joints is solved, and there are no chains. Let go, its joints and
         /// its couplings are found in their chains again, as in the cart that was never held (they were solved one by one
         /// from then on: the step without joints left the old chains "known" and none in them).

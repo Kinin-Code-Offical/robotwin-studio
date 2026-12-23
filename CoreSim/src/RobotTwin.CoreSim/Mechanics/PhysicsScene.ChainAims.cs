@@ -23,6 +23,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private long[] _turnsAt = Array.Empty<long>(), _aimInertiaAt = Array.Empty<long>();
         private Vec3[] _turnsBy = Array.Empty<Vec3>(), _turnsAside = Array.Empty<Vec3>();
         private Mat3[] _aimInertia = Array.Empty<Mat3>();
+        private long[] _turnedAt = Array.Empty<long>();   // [bir-donus] by body: when its turn was last worked out; and that turn, with the one about its shaft before it
+        private Quat[] _turned = Array.Empty<Quat>(), _turnedOn = Array.Empty<Quat>();
 
         /// <summary>
         /// A chain's units aim at where they will be at the substep's end. The first pass aims at the velocities the substep starts
@@ -66,7 +68,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool AimsStand(JointChain ch, double h)
         {
             if (ch.Stacks.Count > 0) return false;
-            ch.AimTick = _aimSubstep * 4096 + 3072 + ch.Aimed;
+            ch.AimTick = _aimSubstep * 4096 + 3072 + ch.AimsAsked++;
             for (int i = 0; i < ch.Count; i++)
                 if (!ch.Dropped[i] && !(Math.Abs(AimOf(ch, i, h) - ch.Aim[i]) < (ch.Units[i] is var u && u >= 0 && _rows[u].Angular ? SettledSpin : SettledSpeed))) return false;
             if (ch.TouchCount == 0) return true;
@@ -127,19 +129,19 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3 Turned(JointChain ch, int slot, Vec3 r, double h)
         {
             var by = TurnsBy(ch, slot, h);
-            if (!_onShaft[slot]) return SpunArm(by, h, r);
-            var frame = _turnParent[slot] >= 0 ? TurnsBy(ch, _turnParent[slot], h) : Vec3.Zero;
-            return SpunArm(frame, h, OnShaft(slot, by - frame, h).Rotate(r));
+            bool on = _onShaft[slot], known = _turnedAt[slot] == ch.AimTick;   // (once for all its arms)
+            _turnedAt[slot] = ch.AimTick;
+            var frame = !on ? by : _turnParent[slot] >= 0 ? TurnsBy(ch, _turnParent[slot], h) : Vec3.Zero;
+            if (!known && on) _turnedOn[slot] = OnShaft(slot, by - frame, h);
+            if (on) r = _turnedOn[slot].Rotate(r);
+            double w = frame.Length;
+            if (w * h < 1e-9) return r + frame.Cross(r) * h;
+            if (!known) _turned[slot] = Quat.FromAxisAngle(frame / w, w * h);
+            return _turned[slot].Rotate(r);
         }
 
         /// <summary>What a body goes by beyond its velocity: a frame and its fast rotors turn as one about their common centre.</summary>
         private Vec3 Aside(int slot) => slot >= 0 && _spinHeld[slot] ? _turnsAside[slot] : Vec3.Zero;
-
-        private static Vec3 SpunArm(Vec3 by, double h, Vec3 r)
-        {
-            double w = by.Length;
-            return w * h < 1e-9 ? r + by.Cross(r) * h : Quat.FromAxisAngle(by / w, w * h).Rotate(r);
-        }
 
         /// <summary>A rigid row's aim: a hinge's axis off its parent's, a slide's anchor off its line, any other turn about a line its parent carries.</summary>
         private double RowAim(JointChain ch, in Row r, double h)

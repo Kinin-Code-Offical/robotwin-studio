@@ -51,7 +51,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3[] GivenP = Array.Empty<Vec3>(), GivenL = Array.Empty<Vec3>();   // what its bodies were given since its last turn
             public bool Owes;
             public double[] TouchAimed = Array.Empty<double>();
-            public bool Alone, Stands;   // [tek-zincir] it is all of its island; its rows stood when last solved
+            public bool Alone, Stands, Loose;   // [tek-zincir] it is all of its island; its rows stood when last solved; and only as nearly as aims that are still to come ask for
             public readonly int[] Yielding = new int[MostAxes];   // the axes (by place) that give or hold as a push comes
             public int YieldCount, YieldFound, RowAxes;   // (those worked into its answer; with those that they hold already; its axes that are no gears)
             public readonly double[] YieldOwn = new double[MostAxes];   // and how, when its answer was worked out
@@ -76,6 +76,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var ch = _jointChains[k];
                 ch.BodyCount = ch.AxisCount = ch.YieldCount = ch.BesideCount = 0;
+                ch.Starts = true;
                 if (ch.Count == 0) continue;
                 for (int i = 0; i < ch.Count; i++)
                 {
@@ -228,13 +229,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 int at = i * m, row = i * w + b - i;
                 if (q.MovesP) Put(at + 6 * _answerAt[q.P], q.LP * q.InvMassP, q.IAP);
                 if (q.MovesC) Put(at + 6 * _answerAt[q.C], q.LC * q.InvMassC, q.IAC);
-                for (int j = Math.Max(0, i - b); j < i; j++)
-                    if (ch.Factor[row + j] is var f && f != 0) BandRows.Take(ref white[at], ref white[j * m], f, m);
+                int from = Math.Max(0, i - b);
+                BandRows.TakeRows(ref white[at], ref white[from * m], ref ch.Factor[row + from], i - from, m);
                 double over = ch.Factor[row + i];
-                for (int k = 0; k < m; k++) white[at + k] *= over;
-                for (int k = 0; k < m; k++)
-                    if (white[at + k] is var v && v != 0) BandRows.Take(ref answer[k * m], ref white[at], v, m);
+                BandRows.Scale(ref white[at], over, m);
             }
+
+            BandRows.TakeSquare(ref answer[0], ref white[0], n, m);
 
             void Put(int at, Vec3 l, Vec3 a)
             {
@@ -258,7 +259,8 @@ namespace RobotTwin.CoreSim.Mechanics
             double soft = _answerSoft;
             if (n == 0)
             {
-                for (int i = 0; i < m * m; i++) answer[i] *= soft;
+                BandRows.Scale(ref answer[0], soft, m * m);
+                ch.MovedKnown = false;
                 return;
             }
 
@@ -279,8 +281,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     int to = ch.AxisBody[q];
                     if (to < 0) continue;
                     ref var j = ref ch.AxisJac[6 * q];
-                    for (int c = 0; c < 6; c++)
-                        if (Unsafe.Add(ref j, c) is var v && v != 0) BandRows.Take(ref ch.Turns[at], ref answer[(to + c) * m], -v, m);
+                    BandRows.Add(ref ch.Turns[at], ref answer[to * m], ref j, 6, m);
                     ref var s = ref _state[ch.Bodies[to / 6]];
                     var t = new Vec3(Unsafe.Add(ref j, 3), Unsafe.Add(ref j, 4), Unsafe.Add(ref j, 5));
                     var it = s.InvI * t;
@@ -302,17 +303,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (ch.AxisStuck[a]) ch.Couple[a * n + a] = 0.01 * raw;   // (one the joints hold altogether turns nothing, whatever pushes)
             }
 
-            for (int i = 0; i < m * m; i++) answer[i] *= soft;
+            BandRows.Scale(ref answer[0], soft, m * m);
             int count = 0;
             for (int q = 0; q < n; q++)
-                if (((q + ch.RowAxes) % n) is var a && Gives(ch, a, _answersFirst) > 0) ch.Yielding[count++] = a;
+                if (((q + ch.RowAxes) % n) is var a && SlopeAtStart(ch, a) > 0) ch.Yielding[count++] = a;   // [gecis-basi] Mechanics/PhysicsScene.PassStarts.cs
             if (count > 0)
             {
                 if (ch.Rigid.Length < m * m) ch.Rigid = new double[m * m];
                 Array.Copy(answer, ch.Rigid, m * m);
             }
 
-            Yields(ch, count, _answersFirst);
+            Yields(ch, count, true);
         }
 
         /// <summary>How an axis goes against a push, its rows pushing with what they do (<paramref name="first"/>: with what the substep before left them, before they have it).</summary>
@@ -320,19 +321,20 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             ref var ax = ref _axes[ch.Axes[axis]];
             double slope = ax.Coupling > 0 ? SlopeOfCoupling(ax.Coupling - 1) : 0;
-            for (int i = ax.First; i >= 0; i = _axisNext[i]) slope += Slope(in _rows[i], first ? RowImpulse(_rows[i]) : _rows[i].Acc);
+            for (int i = ax.First; i >= 0; i = _axisNext[i]) slope += first ? Slope(in _rows[i], RowImpulse(_rows[i]), RubsAt) : Slope(in _rows[i], _rows[i].Acc);
             return slope;
         }
 
         /// <summary>The first <paramref name="count"/> of its <see cref="JointChain.Yielding"/> axes into a chain's answer.</summary>
-        private void Yields(JointChain ch, int count, bool first)
+        private void Yields(JointChain ch, int count, bool starts)
         {
             int m = 6 * ch.BodyCount;
             var answer = ch.Answer;
+            ch.MovedKnown = false;
             Span<double> own = stackalloc double[count];
             for (int i = 0; i < count; i++)
             {
-                double slope = Gives(ch, ch.Yielding[i], first);
+                double slope = starts ? SlopeAtStart(ch, ch.Yielding[i]) : Gives(ch, ch.Yielding[i], false);
                 own[i] = double.IsInfinity(slope) ? 0 : 1 / slope;
             }
 
@@ -346,41 +348,81 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 Array.Copy(ch.Turns, ch.Yielding[i] * m, ch.Yield, i * m, m);
                 for (int j = 0; j < i; j++) BandRows.Take(ref ch.Yield[i * m], ref ch.Yield[j * m], ch.YieldL[i * count + j], m);
-                for (int c = 0; c < m; c++) ch.Yield[i * m + c] *= ch.YieldL[i * count + i];
-                for (int c = 0; c < m; c++)
-                    if (ch.Yield[i * m + c] is var v && v != 0) BandRows.Take(ref answer[c * m], ref ch.Yield[i * m], v, m);
+                BandRows.Scale(ref ch.Yield[i * m], ch.YieldL[i * count + i], m);
             }
+
+            BandRows.TakeSquare(ref answer[0], ref ch.Yield[0], count, m);
         }
 
         /// <summary>
         /// After a chain's axes were solved: those its answer counts on that give no more (a stop left, a drive at its bound, a gear in its
         /// play) taken out of it. A push from outside met what they had held, and moved the chain by more than it was worked out from, and a
-        /// pass after a pass by more: a car of 4 g gears and wheels threw itself off the floor in two milliseconds. What begins to give
-        /// waits for the next substep: counted as going on freely, it only takes a pass more.
+        /// pass after a pass by more: a car of 4 g gears and wheels threw itself off the floor in two milliseconds. [disli-tutar] And those that
+        /// begin to give put into it, once each a pass (a gear that took up its play as the car drove off, its tooth now holding whatever
+        /// comes: counted as going on freely, it and the loads went after each other for up to eight rounds, in half of all passes).
         /// </summary>
-        private bool Unyield(JointChain ch)
+        private bool Reyield(JointChain ch, ref ulong begun, bool begins)
         {
-            int count = 0;
-            bool all = true;
+            int count = 0, m = 6 * ch.BodyCount, had = ch.YieldCount;
+            bool gone = false, more = false;
+            ulong known = 0;
             for (int i = 0; i < ch.YieldFound; i++)
-                if (Gives(ch, ch.Yielding[i], false) >= ch.YieldOwn[i]) (ch.Yielding[count], ch.YieldOwn[count++]) = (ch.Yielding[i], ch.YieldOwn[i]);
-                else all &= i >= ch.YieldCount;
+            {
+                int a = ch.Yielding[i];
+                if (Gives(ch, a, false) >= ch.YieldOwn[i] * (1 - 1e-9))
+                {
+                    known |= 1ul << a;
+                    (ch.Yielding[count], ch.YieldOwn[count++]) = (a, ch.YieldOwn[i]);
+                }
+                else gone |= i < ch.YieldCount;
+            }
+
+            int room = ch.Width - m;
+            begins &= ch.BesideCount == 0;   // (what touches it from outside the chain is solved with it by turns: its give changed at every turn, and two arms pressed together never came to rest)
+            for (int q = 0; begins && q < ch.AxisCount && count < room; q++)
+            {
+                int a = q + ch.RowAxes < ch.AxisCount ? q + ch.RowAxes : q + ch.RowAxes - ch.AxisCount;
+                if (((known | begun) >> a & 1) != 0 || ch.AxisStuck[a] || !(Gives(ch, a, false) > 0)) continue;
+                begun |= 1ul << a;
+                if (ch.YieldFound == 0 && count == 0)
+                {
+                    if (ch.Rigid.Length < m * m) ch.Rigid = new double[m * m];
+                    Array.Copy(ch.Answer, ch.Rigid, m * m);
+                }
+
+                ch.Yielding[count++] = a;
+                more = true;
+            }
+
             ch.YieldFound = count;
-            if (all) return false;
-            int m = 6 * ch.BodyCount;
+            if (!gone && !more) return false;
+            for (int i = 0, gears = 0; i < count; i++)   // (the gears first, as at the start: FreeGrips)
+            {
+                if (ch.Yielding[i] < ch.RowAxes) continue;
+                var (a, own) = (ch.Yielding[i], ch.YieldOwn[i]);
+                for (int q = i; q > gears; q--) (ch.Yielding[q], ch.YieldOwn[q]) = (ch.Yielding[q - 1], ch.YieldOwn[q - 1]);
+                (ch.Yielding[gears], ch.YieldOwn[gears++]) = (a, own);
+            }
+
             Array.Copy(ch.Rigid, ch.Answer, m * m);
             Yields(ch, count, false);
+            if (!gone && ch.YieldCount == had) return false;   // (what holds already holds that too)
             Array.Clear(ch.TouchMass, 0, RowsOfContact * ch.TouchCount);
+            ch.AllMet = false;
             ch.LoadsKnown = ch.GripsKnown = false;
             for (int i = 0; i < ch.BesideCount; i++) MassesThrough(ch.Beside[i]);
             return true;
         }
 
-        /// <summary>How a row goes against a push while it pushes with <paramref name="imp"/>: 0 not at all (at its bound), infinite when it holds.</summary>
-        private static double Slope(in Row r, double imp)
+        /// <summary>
+        /// How a row goes against a push while it pushes with <paramref name="imp"/>: 0 not at all (at its bound, or past <paramref name="near"/> of it), infinite when it holds.
+        /// [kayan-surtunme] What was left by the substep before is taken for at its bound from a thousandth under it, as what a contact rubs with is: a bearing's friction goes
+        /// with its load, and one that slid, its bound a hair higher now, counted as holding until it was solved, and all that was worked out from that again.
+        /// </summary>
+        private static double Slope(in Row r, double imp, double near = 1)
         {
             bool stop = r.Type == RowType.Limit;
-            if (!(imp > (stop ? 0 : r.Lo)) || !stop && !(imp < r.Hi)) return 0;
+            if (!(imp > (stop ? 0 : near * r.Lo)) || !stop && !(imp < near * r.Hi)) return 0;
             return r.Gamma > 0 && r.Type != RowType.Motor ? 1 / r.Gamma : double.PositiveInfinity;
         }
 
@@ -520,6 +562,29 @@ namespace RobotTwin.CoreSim.Mechanics
                     for (int r = first; r >= 0; r = _axisNext[r]) _rows[r].Acc += _axisSide[r] * d * Slope(in _rows[r], _rows[r].Acc) / sum;
             }
         }
+
+        /// <summary>
+        /// [en-az-tutus] Whether the axes a chain's answer counts on can hold all that they were given since they were solved. What they take moves nothing, so no speed tells: a contact
+        /// that let go of its friction left it to the joint, and that held by a few hundredths more than it can.
+        /// </summary>
+        private bool AxesHold(JointChain ch, Span<double> z)
+        {
+            TakeGivenAxes(ch, z);
+            for (int k = 0; k < ch.YieldCount; k++)
+            {
+                ref var ax = ref _axes[ch.Axes[ch.Yielding[k]]];
+                for (int i = ax.First; i >= 0; i = _axisNext[i])
+                {
+                    ref var r = ref _rows[i];
+                    var (least, most) = BoundsOf(in r);
+                    if (r.Acc < least - HoldsPast * Math.Abs(least) || r.Acc > most + HoldsPast * Math.Abs(most)) return false;
+                }
+            }
+
+            return true;
+        }
+
+        private const double HoldsPast = 1e-6;   // of what it can hold: no more than that past it
 
         /// <summary>After the passes over an island (all: −1): what its chains were given last, into their joints' rows.</summary>
         private void TakeAllGiven(int k)

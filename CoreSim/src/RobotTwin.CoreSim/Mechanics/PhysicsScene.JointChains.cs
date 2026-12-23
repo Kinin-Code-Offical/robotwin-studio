@@ -31,6 +31,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double AimMoved;   // by how much its aim changed when it was last taken
             public bool Gyrates;   // it holds a frame and its fast rotors
             public long AimTick, DriftTick;
+            public int AimsAsked;   // (this substep: AimsStand)
             public int DriftOf;   // the point the drift was found for last
             public Vec3 Drift;
             public int Aimed;   // the biased passes since the substep's aim
@@ -205,12 +206,13 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int most = 2 * Bodies.Count;
                 (_turnsAt, _aimInertiaAt, _turnsBy, _turnsAside, _aimInertia) = (new long[most], new long[most], new Vec3[most], new Vec3[most], new Mat3[most]);
+                (_turnedAt, _turned, _turnedOn) = (new long[most], new Quat[most], new Quat[most]);
             }
 
             for (int k = 0; k < _jointChainCount; k++)
             {
                 AimFromStart(_jointChains[k], h);
-                _jointChains[k].Aimed = 0;
+                _jointChains[k].Aimed = _jointChains[k].AimsAsked = 0;
                 LeanJointChain(_jointChains[k], h);
             }
             // A hinge's limit, drive or spring is solved on its own point's manifold (a Schur mass and a compensating push on
@@ -685,6 +687,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             Array.Clear(c.LastPivot, 0, count);
+            foreach (var was in c.Began) (was.Axes, was.Touches, was.Step) = (0, 0, 0);
             return c;
         }
 

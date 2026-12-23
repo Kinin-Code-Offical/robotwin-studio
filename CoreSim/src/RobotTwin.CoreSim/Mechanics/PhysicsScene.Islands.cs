@@ -342,7 +342,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 SolveCouplings(true, p.JBias, 1, 0, k);   // [sert-bag] a rigid coupling without the soft step's give (Mechanics/PhysicsScene.Couplings.cs)
                 if (k < 0 && _ropeCount > 0) SolveRopes();
                 SolveContacts(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
-                if ((HasSettled(k, ref last) || only is { Stands: true } && it > 0 && AimsStand(only, _pass.H)) && it > 0) break;   // (a chain takes its aim anew in the second pass)
+                // (a chain takes its aim anew in the second pass; where the first one's are what it would aim at now, there is nothing for it to do)
+                if (HasSettled(k, ref last) && it > 0 || only is { Stands: true, Loose: false } && AimsStand(only, _pass.H)) break;
             }
 
             TakeAllGiven(k);   // [zincir-yanit]
