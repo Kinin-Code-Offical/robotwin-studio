@@ -28,6 +28,7 @@ namespace RobotWin.Studio.Shell
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.WidthAndHeight;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            WindowPlace.FitToScreen(this);
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");

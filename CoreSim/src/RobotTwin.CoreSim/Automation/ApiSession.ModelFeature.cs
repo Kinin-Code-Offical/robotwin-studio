@@ -175,8 +175,9 @@ namespace RobotTwin.CoreSim.Automation
             if (value is JsonValue v && v.TryGetValue(out string? text) && !string.IsNullOrWhiteSpace(text))
             {
                 ModelParameters.Evaluate(doc);
-                if (ModelParameters.TryValue(doc, text!, out double at, out string? error) && J.IsFinite(at)) return (at, text!.Trim());
-                throw ApiException.BadParam(where, "the formula '" + text + "' has no value: " + (error ?? "not a number") + KnownNames(doc));
+                var error = ModelParameters.ValueOf(doc, text!, out double at);
+                if (error == null && J.IsFinite(at)) return (at, text!.Trim());
+                throw ApiException.BadParam(where, "the formula '" + text + "' has no value: " + (error?.English ?? "not a number") + KnownNames(doc));
             }
 
             throw ApiException.BadParam(where, "expected a number or a formula");
@@ -253,12 +254,12 @@ namespace RobotTwin.CoreSim.Automation
             var choice = f.Primitive == null ? null : PrimitiveSchema.For(f.Primitive).FirstOrDefault(x => x.Choices != null && string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
             if (choice != null) (v, formula) = ChoiceOf(doc, choice, value, where);
             else (v, formula) = NumberOrFormula(doc, value, where);
-            string? why = ModelFeatures.SetDimension(doc, o, f, key, v);
+            var why = ModelFeatures.SetDimensionTold(doc, o, f, key, v);
             if (why != null)
             {
                 var known = ModelFeatures.Dimensions(doc, o, f).Select(d => d.Key).ToList();
                 if (!known.Contains(key, StringComparer.OrdinalIgnoreCase)) throw ApiException.Missing("measure", key, known);
-                throw ApiException.BadParam(where, why);
+                throw ApiException.BadParam(where, why.Value.English);
             }
 
             string name = key.Trim().ToLowerInvariant() is "width" or "size" && f.Kind == FeatureKind.Bevel ? "radius" : key.Trim();
@@ -458,7 +459,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (string name in new[] { "count", "count2", "angle" })
                 if (J.Has(p, name)) SetFeature(doc, o, made, name, J.Get(p, name), name);
             made.Name = pattern.Describe();
-            if (o.FeatureNotes[o.Features!.IndexOf(made)] is { } note && note.StartsWith("Uygulanamadı", StringComparison.Ordinal)) throw ApiException.BadParam("of", note);
+            if (o.FeatureNotesTold[o.Features!.IndexOf(made)] is { } note && ModelFeatures.SaysFailed(note)) throw ApiException.BadParam("of", note.English);
         }
 
         private static T Parse<T>(string text, string name, T fallback) where T : struct, Enum =>
@@ -474,7 +475,7 @@ namespace RobotTwin.CoreSim.Automation
         private static JsonObject FeatureJson(ModelDocument doc, ModelObject o)
         {
             var mesh = o.LocalMesh();
-            var notes = o.FeatureNotes;
+            var notes = o.FeatureNotesTold;
             var s = o.Transform.Scale;
             var b = ModelOps.WorldBounds(doc, new[] { o });
             var features = new JsonArray();
@@ -485,7 +486,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     ["index"] = i, ["id"] = f.Id, ["name"] = f.Name, ["kind"] = f.Kind.ToString().ToLowerInvariant(), ["suppressed"] = f.Suppressed,
                     ["values"] = new JsonObject(ModelFeatures.Dimensions(doc, o, f).GroupBy(d => d.Key).Select(g => new KeyValuePair<string, JsonNode?>(g.Key, J.N(g.First().Value)))),
-                    ["note"] = i < notes.Count ? notes[i] : null
+                    ["note"] = i < notes.Count ? notes[i]?.English : null
                 };
                 if (f.Pattern != null) j["of"] = J.Strs(f.Pattern.Sources);
                 if (f.Expressions is { Count: > 0 }) j["formulas"] = new JsonObject(f.Expressions.Select(kv => new KeyValuePair<string, JsonNode?>(kv.Key, kv.Value)));
@@ -538,8 +539,8 @@ namespace RobotTwin.CoreSim.Automation
                     }
                 }
 
-                var problems = ModelParameters.Apply(doc);
-                if (problems.Count > 0) throw ApiException.BadParam("parameters", string.Join("; ", problems));
+                var problems = ModelParameters.ApplyTold(doc);
+                if (problems.Count > 0) throw ApiException.BadParam("parameters", string.Join("; ", problems.Select(x => x.English)));
 
                 if (J.Get(p, "place") is { } praw)
                 {
@@ -574,7 +575,7 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Get(pl, "offset") is JsonValue ov)
             {
                 if (ov.TryGetValue(out double d)) offset = d;
-                else if (ov.TryGetValue(out string? f) && !ModelParameters.TryValue(doc, f ?? "", out offset, out var err)) throw ApiException.BadParam(at + ".offset", err ?? "a formula of the parameters");
+                else if (ov.TryGetValue(out string? f) && ModelParameters.ValueOf(doc, f ?? "", out offset) is { } err) throw ApiException.BadParam(at + ".offset", err.English);
             }
 
             var a = ModelOps.WorldBounds(doc, new[] { o });

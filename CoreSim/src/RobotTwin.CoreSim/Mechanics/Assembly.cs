@@ -359,45 +359,18 @@ namespace RobotTwin.CoreSim.Mechanics
 
         // ------------------------------------------------------------------ masses
 
-        /// <summary>Approximate mass of a part in kilograms (for the vehicle's weight and inertia).</summary>
-        public static double PartMass(PartDefinition def, IReadOnlyDictionary<string, string> parameters)
+        /// <summary>
+        /// [tek-kutle] What a part of the vehicle's circuit weighs (kg): as the same part does in a world. The vehicle had a rule of
+        /// its own, where a servo, a relay and everything soldered weighed nothing and a lidar 3 g. A label, a meter, a fault put in
+        /// a line and a supply on the bench are no weight on the vehicle.
+        /// </summary>
+        public static double PartMass(SchematicPart part, PartLibrary library)
         {
-            string model = parameters.TryGetValue("model", out var m) ? m : def.Name;
-            switch (def.Symbol)
-            {
-                case SymbolKind.Board:
-                    if (def.Id == "flight-controller") return 0.004;
-                    if (def.Id.IndexOf("nano", StringComparison.OrdinalIgnoreCase) >= 0) return 0.007;
-                    if (def.Id.IndexOf("esp32", StringComparison.OrdinalIgnoreCase) >= 0) return 0.010;
-                    return 0.025;
-                case SymbolKind.Battery:
-                {
-                    double cap = Num(parameters, "capacity", 1.0);
-                    int cells = (int)Num(parameters, "cells", 1);
-                    parameters.TryGetValue("chemistry", out var chem);
-                    double perAh = chem == "LithiumIon" ? 0.024 : chem == "LiFePO4" ? 0.035 : chem == "LeadAcid" ? 0.33 : chem == "NiMH" ? 0.012 : 0.010;
-                    if (chem == "LithiumIon" && cap >= 1.5) perAh = 0.019; // 18650 class cells
-                    return Math.Max(0.003, perAh * cap * cells * (chem == "LithiumIon" || chem == "LiFePO4" || chem == "LeadAcid" ? 1.0 : 2.0));
-                }
-
-                case SymbolKind.Motor:
-                {
-                    if (model.IndexOf("Coreless", StringComparison.OrdinalIgnoreCase) >= 0) return model.StartsWith("07") ? 0.0021 : 0.0045;
-                    if (model.IndexOf("N20", StringComparison.OrdinalIgnoreCase) >= 0) return 0.010;
-                    if (model.IndexOf("TT", StringComparison.OrdinalIgnoreCase) >= 0) return 0.030;
-                    if (model.IndexOf("25", StringComparison.OrdinalIgnoreCase) >= 0) return 0.095;
-                    return 0.020;
-                }
-
-                case SymbolKind.Module:
-                    return def.Id == "hc-sr04" ? 0.009 : 0.003;
-                default:
-                    if (def.Id == "motor-driver") return model.IndexOf("L298", StringComparison.OrdinalIgnoreCase) >= 0 ? 0.030 : 0.003;
-                    return 0.0;
-            }
+            if (library.Find(part.PartId) is not { } def || Sandbox.ProjectAssembly.IsVirtual(def)) return 0;
+            if (def.Symbol is SymbolKind.VoltageSource or SymbolKind.CurrentSource or SymbolKind.SignalSource or SymbolKind.BenchSupply || def.Id is "line-fault" or "loose-contact") return 0;
+            var o = new Sandbox.WorldObject { Kind = Sandbox.WorldObjectKind.Component, PartId = part.PartId, PresetId = part.PresetId };
+            foreach (var own in part.Parameters) o.Parameters[own.Key] = own.Value;
+            return new Automation.ApproximateGeometry(new Sandbox.WorldDocument(), library).MassOf(o);
         }
-
-        private static double Num(IReadOnlyDictionary<string, string> p, string key, double fallback) =>
-            p.TryGetValue(key, out var s) && SiValue.TryParse(s, out var v) ? v : fallback;
     }
 }

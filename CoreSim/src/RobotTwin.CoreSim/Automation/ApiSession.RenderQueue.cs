@@ -120,7 +120,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex)   // on a thread of its own nothing above would take it: it is the picture's answer
                 {
-                    lock (_renderQueues) q.Errors.Add(path + ": " + ex.Message);
+                    lock (_renderQueues) q.Errors.Add(path + ": " + Told.Of(ex).English);
                 }
                 finally
                 {

@@ -157,7 +157,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (InvalidOperationException ex)
             {
-                throw ApiException.BadParam("panel.edges", ex.Message);
+                throw ApiException.BadParam("panel.edges", Told.Of(ex).English);
             }
 
             int deepest = 0;

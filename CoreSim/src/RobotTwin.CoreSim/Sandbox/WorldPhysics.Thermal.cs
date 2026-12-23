@@ -201,7 +201,7 @@ namespace RobotTwin.CoreSim.Sandbox
                            (string.IsNullOrWhiteSpace(o.Material) || string.Equals(o.Material, "ABS", StringComparison.OrdinalIgnoreCase))
                     ? it.SpecificHeat : mat.SpecificHeat;
                 var node = new ThermalNode { Item = it, Material = mat, Capacity = Math.Max(1e-5, mass * cp), Area = Math.Max(1e-8, area), Across = Middle(size), T = Param(o, "temperature", _ambient) };
-                var shape = it.Flex != null || it.Walls != null ? null : it.Body.EffectiveShape;
+                var shape = it.Flex != null || it.Walls != null ? null : it.HeatSize is { } package ? CollisionShape.Box(package * 0.5) : it.Body.EffectiveShape;
                 (node.Rest, node.Ball) = (RestOver(size, shape, node.Area), shape?.Kind == ShapeKind.Sphere);
                 node.Solids.UnionWith(solids);
                 if (_circuit != null)
@@ -278,6 +278,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!double.IsInfinity(sj.BreakForce)) _baseBreak[sj] = sj.BreakForce;
 
             Scene.ContactHeatShare = _thermalNodes.Count > 0 ? ContactHeatSplit : null;   // [contact-heat]
+            Scene.ContactHeatCell = ContactHeatCellOf;
+            foreach (var (b, n) in _thermalByBody) KeepContactHeatByCells(n, b);   // [temas-isisi-yeri]
 
             BuildRadiation();   // [d4-11] parts that see each other (Sandbox/WorldPhysics.Radiation.cs)
 
@@ -352,7 +354,7 @@ namespace RobotTwin.CoreSim.Sandbox
             string model = ((o.Parameters.TryGetValue("model", out var m) ? m : string.Empty) + " " + (o.PresetId ?? o.PartId ?? string.Empty)).ToUpperInvariant();
             bool outrunner = model.Contains("KV") || model.Contains("BRUSHLESS") || model.Contains("BLDC") || model.Contains("2204") || model.Contains("2212");
             bool coreless = model.Contains("8520") || model.Contains("0720") || model.Contains("CORELESS");
-            bool metalGear = model.Contains("N20") || model.Contains("25GA") || model.Contains("JGA") || model.Contains("370");
+            bool metalGear = Gearbox.IsMetal(model);
             bool tt = !outrunner && !coreless && !metalGear;
             var copper = StructuralMaterial.For("BAKIR");
             var steel = StructuralMaterial.For("ÇELİK");
@@ -586,7 +588,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>[shared] The part's extent for its heat: a flexible body's whole length, not its first piece.</summary>
-        private static Vec3 ThermalSize(Item it) => it.Flex != null ? FlexSize(it.Object) : SizeOf(it.Body);
+        private static Vec3 ThermalSize(Item it) => it.Flex != null ? FlexSize(it.Object) : it.HeatSize ?? SizeOf(it.Body);
 
         private static double BoxArea(Vec3 s) => 2 * (s.X * s.Y + s.Y * s.Z + s.Z * s.X);
 
@@ -597,6 +599,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static double SkinOf(Item it, SceneBody body)
         {
             var o = it.Object;
+            if (it.HeatSize is { } package && ReferenceEquals(body, it.Body)) return BoxArea(package);   // [govde-zarf] not its leads
             double box = BoxArea(SizeOf(body));
             if (ReferenceEquals(body, it.Body) && it.Broken == null)
             {
@@ -758,7 +761,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var body = n.Item.Body;
             var p = body.Position;
             var flow = water?.Velocity ?? Scene.WindAt(p);
-            double v = body.IsStatic ? flow.Length : (body.Velocity - flow).Length;
+            double v = ((body.Goes ? body.Velocity : Vec3.Zero) - flow).Length;
             double rho = water?.Density ?? Scene.AirDensity;
             if (rho <= 0) return 0;
             foreach (var pr in Scene.Propellers)
@@ -893,12 +896,23 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [e-render-fizik] where it turns: the cells at its anchor
                 var atA = sj.Through != null ? sj.WorldAnchor : sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA);
                 var atB = sj.B != null ? sj.B.Position + sj.B.Orientation.Rotate(sj.LocalAnchorB) : atA;
-                if (na != null && nb != null)
+                if (na != null && nb != null && !sj.FrictionInParent)
                 {
                     HeatAt(na, sj.Through ?? sj.A, atA, w / 2);
                     HeatAt(nb, sj.B!, atB, w / 2);
                 }
-                else if (na != null) HeatAt(na, sj.Through ?? sj.A, atA, w);
+                else if (na != null)
+                {
+                    // [rotor-kuru] a motor's shaft: what its brushes and bearings make of it is in its can, the gears' in the gearbox
+                    if (sj.FrictionInParent && _motorThermal.Find(m => m.Mount == na) is { } mt && mt.Can != na)
+                    {
+                        double dry = Math.Min(w, mt.Motor.CoulombFriction * Math.Abs(mt.Motor.AngularVelocity)) * (1 - mt.GearShare);
+                        mt.Can.Power += dry;
+                        w -= dry;
+                    }
+
+                    HeatAt(na, sj.Through ?? sj.A, atA, w);
+                }
                 else if (nb != null) HeatAt(nb, sj.B!, atB, w);
             }
 
@@ -909,13 +923,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!(b.ContactHeat > 0)) continue;   // a soft contact's give-back still to net against its heat
                 if (_thermalByBody.TryGetValue(b, out var n))
                 {
-                    HeatAt(n, b, b.ContactHeatAt / b.ContactHeatWeight, b.ContactHeat / h);
+                    TakeContactHeat(n, b, h);
                     intoBodies += b.ContactHeat;
                 }
 
                 b.ContactHeat = 0;
-                b.ContactHeatAt = Vec3.Zero;
-                b.ContactHeatWeight = 0;
+                if (b.ContactHeatCells != null) Array.Clear(b.ContactHeatCells, 0, b.ContactHeatCells.Length);
             }
 
             BookContacts(intoBodies);   // [cf-enerji-defteri]

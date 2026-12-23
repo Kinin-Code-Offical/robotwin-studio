@@ -198,8 +198,8 @@ namespace RobotTwin.CoreSim.Tests
             spec.Factors[1].From = 0;   // log from 0
             spec.Sampling = "sobol";
             var ex = Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(spec, w));
-            Assert.Contains(ex.Problems, p => p.Contains("sobol"));
-            Assert.Contains(ex.Problems, p => p.Contains("log"));
+            Assert.Contains(ex.Problems, p => p.Turkish.Contains("sobol"));
+            Assert.Contains(ex.Problems, p => p.Turkish.Contains("log"));
         }
     }
 }

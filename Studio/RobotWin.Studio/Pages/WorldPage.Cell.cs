@@ -213,15 +213,15 @@ namespace RobotWin.Studio.Pages
                 if (a.Controller.State == ArmState.Paused || a.Controller.State == ArmState.SafetyStop) a.Controller.Resume();
                 else a.Controller.Start();
                 UpdateCellLive();
-            }, "Programı başlatır / devam ettirir (dünya durmuşsa önce dünyayı çalıştırır)", true));
-            run.Children.Add(Small("⏸ Duraklat", () => LiveArm(o.Id)?.Controller.Pause(), "Yolda yavaşlayarak durur; Başlat ile devam eder"));
+            }, null, true));
+            run.Children.Add(Small("⏸ Duraklat", () => LiveArm(o.Id)?.Controller.Pause()));
             run.Children.Add(Small("Adım", () =>
             {
                 if (_session.State == SimState.Stopped) Run();
                 LiveArm(o.Id)?.Controller.Step();
-            }, "Bir program satırını çalıştırıp durur"));
-            run.Children.Add(Small("■ Durdur", () => LiveArm(o.Id)?.Controller.Stop(), "Programı durdurur, ilk satıra döner"));
-            run.Children.Add(Small("Sıfırla", () => LiveArm(o.Id)?.Controller.Reset(), "Arızayı temizler"));
+            }));
+            run.Children.Add(Small("■ Durdur", () => LiveArm(o.Id)?.Controller.Stop()));
+            run.Children.Add(Small("Sıfırla", () => LiveArm(o.Id)?.Controller.Reset()));
             Inspector.Children.Add(run);
 
             var loop = new CheckBox { Content = "Döngü", IsChecked = CellParts.Flag(ParamsOf(o), "loop", true), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6) };
@@ -261,9 +261,6 @@ namespace RobotWin.Studio.Pages
 
             // ---- jog
             Inspector.Children.Add(Caption("Elle hareket (jog)"));
-            Inspector.Children.Add(Note(_session.State == SimState.Stopped
-                ? "Dünya dururken jog başlangıç pozunu değiştirir (q0). Çalışırken kol gerçek sürücülerle hareket eder."
-                : "Çalışırken jog kolu gerçek sürücüleriyle hareket ettirir; program çalışıyorsa önce durdurun."));
             var step = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
             foreach (var (label, value) in new[] { ("İnce · 1° / 1 mm", 1.0), ("Orta · 5° / 10 mm", 5.0), ("Kaba · 15° / 50 mm", 15.0) })
             {
@@ -297,7 +294,7 @@ namespace RobotWin.Studio.Pages
             {
                 var dd = d;
                 double rr = rz;
-                cart.Children.Add(Small(label, () => JogCartesian(o, dd, rr), "TCP'yi robot taban ekseninde doğrusal hareket ettirir"));
+                cart.Children.Add(Small(label, () => JogCartesian(o, dd, rr)));
             }
 
             Inspector.Children.Add(cart);
@@ -319,7 +316,7 @@ namespace RobotWin.Studio.Pages
             var teach = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             teach.Children.Add(Small("Eksen konumunu kaydet", () => TeachPoint(o, name.Text, false), "J(...) : eksen açıları"));
             teach.Children.Add(Small("TCP'yi kaydet (kartezyen)", () => TeachPoint(o, name.Text, true), "C(x, y, z, rx, ry, rz) : taban ekseninde mm ve derece"));
-            teach.Children.Add(Small("Noktaya git", () => GoToPoint(o, name.Text), "Seçili noktaya eksen hareketiyle gider"));
+            teach.Children.Add(Small("Noktaya git", () => GoToPoint(o, name.Text)));
             Inspector.Children.Add(teach);
 
             // ---- program
@@ -352,7 +349,7 @@ namespace RobotWin.Studio.Pages
                 });
                 var a = LiveArm(o.Id);
                 if (a != null && a.Controller.State != ArmState.Running) a.Controller.Load(ArmProgram.Parse(program.Text, points.Text, model));
-            }, "Dünya çalışıyorsa program kontrolöre de yüklenir (çalışmıyorken)", true));
+            }, null, true));
             progRow.Children.Add(Small("Doğrula", Validate));
             Inspector.Children.Add(progRow);
             Inspector.Children.Add(check);
@@ -506,7 +503,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(Note($"{cups} × Ø{d * 1000:0} mm · −{kpa:0} kPa · tutma ≈ {hold:0} N ({hold / 9.81 / 1.5:0.#} kg, ×1.5 pay)"));
             }
 
-            Inspector.Children.Add(Note(arm != null ? $"'{arm.Name}' flanşına takılı. Komut: robot programındaki KAVRA / BIRAK." : "Bir robot flanşına takılı değil: kolu seçip öğretme panelinden takın."));
+            Inspector.Children.Add(Note(arm != null ? $"Kol: {arm.Name}" : "Kola takılı değil"));
             StatusBlock();
         }
 
@@ -524,7 +521,7 @@ namespace RobotWin.Studio.Pages
         {
             Inspector.Children.Add(Caption("Güvenlik ışık perdesi"));
             StatusBlock();
-            Inspector.Children.Add(Small("Test: perdeye el sok (2 s)", () => _session.InterruptCurtain(o.Id, 2.0), "Bir kişinin perdeden geçmesini taklit eder"));
+            Inspector.Children.Add(Small("Test: perdeye el sok (2 s)", () => _session.InterruptCurtain(o.Id, 2.0)));
         }
 
         // ================================================================ live readout

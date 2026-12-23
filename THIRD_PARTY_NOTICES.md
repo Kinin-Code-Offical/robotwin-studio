@@ -35,7 +35,7 @@ They are downloaded at build time from arduino.cc by `tools/build-installer.ps1`
 - Project: Adafruit_CAD_Parts
 - Source: https://github.com/adafruit/Adafruit_CAD_Parts
 - License: MIT, Copyright (c) 2016 Adafruit Industries
-- Used in: `Studio/RobotWin.Studio/Models3D/Bundled/*.obj`, converted from these STEP files
+- Used in: `CoreSim/src/RobotTwin.CoreSim/Models3D/Bundled/*.obj`, converted from these STEP files
   (tessellated, coloured, moved into each part's model frame; geometry otherwise unchanged):
   - `3777 TT Motor/3777 TT Motor.step` → `tt-motor.obj`, `tt-motor-shaft.obj`
   - `711 DC Toy Motor/711 DC Toy Motor.step` → `motor-130.obj`

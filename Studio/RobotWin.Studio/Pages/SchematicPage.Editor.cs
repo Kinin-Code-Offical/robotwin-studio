@@ -1038,7 +1038,7 @@ namespace RobotWin.Studio.Pages
 
             var stack = new StackPanel();
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-            head.Children.Add(new TextBlock { Text = "Esc / F1 kapat", Style = Res<Style>("Text.Caption"), VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new TextBlock { Text = "Esc: kapat", Style = Res<Style>("Text.Caption"), VerticalAlignment = VerticalAlignment.Center });
             DockPanel.SetDock(head.Children[0], Dock.Right);
             head.Children.Add(new TextBlock { Text = "Kısayollar", Style = Res<Style>("Text.Title"), FontSize = Shell.TypeScale.Heading });
             stack.Children.Add(head);
@@ -1049,7 +1049,7 @@ namespace RobotWin.Studio.Pages
             card.Focusable = true;
             card.KeyDown += (_, e) =>
             {
-                if (e.Key == Key.Escape || e.Key == Key.F1)
+                if (e.Key == Key.Escape)   // F1 is the guide's, here as everywhere
                 {
                     RemoveOverlay(ref _helpPanel);
                     e.Handled = true;

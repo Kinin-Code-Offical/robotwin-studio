@@ -26,6 +26,7 @@ namespace RobotWin.Studio.World
     {
         private WorldDocument _world;
         private readonly Action<string, Action> _edit;
+        private readonly Action<bool> _steps;
         private readonly Canvas _canvas = new Canvas { ClipToBounds = true };
         private readonly Border _paper = new Border();
         private readonly ScaleTransform _zoom = new ScaleTransform(1, 1);
@@ -58,19 +59,22 @@ namespace RobotWin.Studio.World
 
         private static T R<T>(string key) => (T)Application.Current.FindResource(key);
 
-        public HmiDesigner(Window? owner, WorldDocument world, Action<string, Action> edit)
+        /// <param name="steps">[hmi-geri-al] The world's own undo (false) and redo (true): every change here is a step of it.</param>
+        public HmiDesigner(Window? owner, WorldDocument world, Action<string, Action> edit, Action<bool> steps)
         {
             _world = world;
             _edit = edit;
+            _steps = steps;
             Owner = owner;
             Title = Lang.T("HMI tasarımcısı");
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
             ResizeMode = ResizeMode.CanResizeWithGrip;
-            Width = Math.Min(1360, SystemParameters.WorkArea.Width - 24);   // a laptop's screen too
-            Height = Math.Min(860, SystemParameters.WorkArea.Height - 24);
+            Width = 1360;
+            Height = 860;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "hmi");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");
@@ -461,6 +465,14 @@ namespace RobotWin.Studio.World
 
         private void OnKey(object sender, KeyEventArgs e)
         {
+            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0, shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
+            if (ctrl && e.Key is Key.Z or Key.Y && Keyboard.FocusedElement is not TextBox && !_moving)
+            {
+                _steps(e.Key == Key.Y || shift);
+                e.Handled = true;
+                return;
+            }
+
             if (_selected == null || Keyboard.FocusedElement is TextBox || Keyboard.FocusedElement is ComboBox { IsEditable: true }) return;
             var w = _selected;
             double step = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 || Panel.Grid <= 0 ? 1 : Panel.Grid;

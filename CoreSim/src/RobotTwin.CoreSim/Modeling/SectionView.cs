@@ -81,6 +81,47 @@ namespace RobotTwin.CoreSim.Modeling
             return (cut, caps);
         }
 
+        /// <summary>
+        /// The cut faces' hatching: lines <paramref name="pitch"/> apart (mm, world) at an angle on the plane (degrees), each
+        /// in the object's own coordinates. Beside each other two parts hatched at different angles are told apart.
+        /// </summary>
+        public static List<(Vec3 A, Vec3 B)> Hatch(PolyMesh cut, HashSet<int> caps, Affine world, SectionPlane plane, double pitch, double angle)
+        {
+            var lines = new List<(Vec3, Vec3)>();
+            if (!(pitch > 0)) return lines;
+            Vec3 n = plane.AxisVector, t1 = n.AnyPerpendicular(), t2 = n.Cross(t1);
+            double c = Math.Cos(angle * Math.PI / 180), s = Math.Sin(angle * Math.PI / 180);
+            Vec3 along = t1 * c + t2 * s, across = t2 * c - t1 * s;
+            var inv = world.Inverse();
+            var at = new List<double>();
+            foreach (int f in caps)
+            {
+                var face = cut.Faces[f].Select(i => world.Apply(cut.Vertices[i])).Select(v => (U: v.Dot(along), V: v.Dot(across))).ToArray();
+                double lo = face.Min(p => p.V), hi = face.Max(p => p.V);
+                for (double k = Math.Ceiling(lo / pitch); k * pitch < hi; k++)
+                {
+                    // where the line crosses the face's outline, in order: it is inside between the first and the second, and so on
+                    double v = k * pitch;
+                    at.Clear();
+                    for (int i = 0; i < face.Length; i++)
+                    {
+                        var (a, b) = (face[i], face[(i + 1) % face.Length]);
+                        if (a.V <= v != b.V <= v) at.Add(a.U + (b.U - a.U) * (v - a.V) / (b.V - a.V));
+                    }
+
+                    at.Sort();
+                    for (int i = 0; i + 1 < at.Count; i += 2)
+                    {
+                        if (at[i + 1] - at[i] < pitch * 1e-6) continue;
+                        Vec3 foot = n * plane.Offset + across * v;
+                        lines.Add((inv.Apply(foot + along * at[i]), inv.Apply(foot + along * at[i + 1])));
+                    }
+                }
+            }
+
+            return lines;
+        }
+
         /// <summary>The span (mm, world) the document's visible objects cover along an axis: the slider's range.</summary>
         public static (double Min, double Max) Range(ModelDocument doc, SectionAxis axis)
         {

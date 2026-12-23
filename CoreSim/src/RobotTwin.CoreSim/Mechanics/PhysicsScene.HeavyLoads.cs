@@ -82,7 +82,11 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _heavySeps = new double[64];
         private Vec3[] _solverForce = Array.Empty<Vec3>();   // by solver body: the step's forces from outside (N), its weight not among them
 
-        /// <summary>By the pair of bodies: how deep they were in each other as they came to touch (less as they part), the force between them (N), and when they last did (s).</summary>
+        /// <summary>
+        /// By the pair of bodies: how deep they were in each other as they came to touch (less as they part), the force between them (N), and when they last did (s).
+        /// [gomulu-cift] The pair's, wherever it touches: a coupling drawn 1.4 mm too narrow for its shaft wanders on it, and each point it met on the way, shallow
+        /// at first, counted as one that had come to touch like any other. Soon all did, the two were taken for a heavy load, held without softness, and pushed with 1.7 MN.
+        /// </summary>
         private readonly Dictionary<long, (double Began, double Force, double Until)> _began = new Dictionary<long, (double, double, double)>();
 
         private static long TouchKey(int a, int b) => PairKey(a, b < 0 ? int.MaxValue : b);
@@ -102,12 +106,11 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount;)
             {
                 int a = _contacts[i].A, b = _contacts[i].B;
-                double deep = 0, force = 0, began = double.PositiveInfinity;
+                double deep = 0, force = 0, began = BeganOf(a, b);
                 for (; i < _contactCount && _contacts[i].A == a && _contacts[i].B == b; i++)
                 {
                     deep = Math.Max(deep, -_contacts[i].Sep);
                     force += _contacts[i].Pn / h;
-                    if (-_contacts[i].Sep > BuiltIn) began = Math.Min(began, _contacts[i].Began);
                 }
 
                 _began[TouchKey(a, b)] = (Math.Min(deep, began), force, until);

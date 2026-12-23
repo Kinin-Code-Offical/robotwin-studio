@@ -317,15 +317,15 @@ namespace RobotTwin.CoreSim.Modeling
 
             Vertices.Clear();
             Vertices.AddRange(pos);
-            for (int fi = Faces.Count - 1; fi >= 0; fi--)
+            int kept = 0;
+            for (int fi = 0; fi < Faces.Count; fi++)
             {
                 var f = Faces[fi];
                 for (int k = 0; k < f.Length; k++) f[k] = remap[f[k]];
-                var clean = CleanLoop(f);
-                if (clean == null) Faces.RemoveAt(fi);
-                else Faces[fi] = clean;
+                if (CleanLoop(f) is { } clean) Faces[kept++] = clean;
             }
 
+            Faces.RemoveRange(kept, Faces.Count - kept);
             RemoveUnusedVertices();
             return before - Vertices.Count;
         }
@@ -362,6 +362,101 @@ namespace RobotTwin.CoreSim.Modeling
             }
 
             return l.Count >= 3 ? l.ToArray() : null;
+        }
+
+        /// <summary>
+        /// Takes a face that comes to a corner twice apart there, and drops what only goes along an edge and back: a strip with no width folds
+        /// on itself like that once its corners are on both its long sides. Every other edge stays as it is. Then two faces that are each
+        /// other's back go too. Returns the number of faces changed.
+        /// </summary>
+        internal int Unfold()
+        {
+            int changed = 0;
+            var at = new Dictionary<int, int>();
+            var way = new List<int>();
+            List<int[]>? parts = null;
+            for (int fi = 0; fi < Faces.Count; fi++)
+            {
+                var f = Faces[fi];
+                at.Clear();
+                foreach (int v in f) at[v] = 0;
+                if (at.Count == f.Length)
+                {
+                    parts?.Add(f);
+                    continue;
+                }
+
+                changed++;
+                parts ??= Faces.GetRange(0, fi);
+                at.Clear();
+                way.Clear();
+                foreach (int v in f)
+                {
+                    if (at.TryGetValue(v, out int from))
+                    {
+                        // from this corner round to it again: a face of its own, or there and back
+                        if (way.Count - from >= 3) parts.Add(way.GetRange(from, way.Count - from).ToArray());
+                        for (int i = from + 1; i < way.Count; i++) at.Remove(way[i]);
+                        way.RemoveRange(from + 1, way.Count - from - 1);
+                        continue;
+                    }
+
+                    at[v] = way.Count;
+                    way.Add(v);
+                }
+
+                if (way.Count >= 3) parts.Add(way.ToArray());
+            }
+
+            if (parts != null)
+            {
+                Faces.Clear();
+                Faces.AddRange(parts);
+            }
+
+            // back to back
+            var first = new Dictionary<(int, int, int), int>();
+            HashSet<int>? gone = null;
+            for (int fi = 0; fi < Faces.Count; fi++)
+            {
+                var f = Faces[fi];
+                int k = 0;
+                for (int i = 1; i < f.Length; i++)
+                    if (f[i] < f[k]) k = i;
+                int next = f[(k + 1) % f.Length], last = f[(k - 1 + f.Length) % f.Length];
+                if (first.TryGetValue((f[k], last, next), out int other) && Back(f, k, Faces[other]))
+                {
+                    gone ??= new HashSet<int>();
+                    gone.Add(fi);
+                    gone.Add(other);
+                    first.Remove((f[k], last, next));
+                }
+                else
+                {
+                    first[(f[k], next, last)] = fi;
+                }
+            }
+
+            if (gone != null)
+            {
+                int kept = 0;
+                for (int fi = 0; fi < Faces.Count; fi++)
+                    if (!gone.Contains(fi)) Faces[kept++] = Faces[fi];
+                Faces.RemoveRange(kept, Faces.Count - kept);
+                changed += gone.Count;
+            }
+
+            if (changed > 0) RemoveUnusedVertices();
+            return changed;
+
+            static bool Back(int[] f, int k, int[] g)
+            {
+                if (f.Length != g.Length) return false;
+                int at = Array.IndexOf(g, f[k]);
+                for (int i = 0; i < f.Length; i++)
+                    if (f[(k + i) % f.Length] != g[(at - i + g.Length) % g.Length]) return false;
+                return true;
+            }
         }
 
         /// <summary>Removes faces with (almost) no area.</summary>
@@ -581,120 +676,184 @@ namespace RobotTwin.CoreSim.Modeling
                 l.Add(i);
             }
 
-            int merged = 0;
-            var newFaces = new List<int[]>(fc);
+            // a region's border; none where it is not a plain ring or rings, and its faces stay
+            var regions = new List<(List<int> Faces, List<List<int>> Loops)>(groups.Count);
             foreach (var g in groups.Values)
             {
                 if (g.Count == 1)
                 {
-                    newFaces.Add(Faces[g[0]]);
+                    regions.Add((g, new List<List<int>> { new List<int>(Faces[g[0]]) }));
                     continue;
                 }
 
                 var loops = BoundaryLoops(g, out bool simple);
-                if (!simple || loops.Count == 0)
-                {
-                    foreach (int f in g) newFaces.Add(Faces[f]);
-                    continue;
-                }
-
-                var n = Vec3.Zero;
-                foreach (int f in g) n += FaceNormalRaw(f);
-                if (loops.Count == 1)
-                {
-                    newFaces.Add(loops[0].ToArray());
-                    merged += g.Count - 1;
-                    continue;
-                }
-
-                // Outer loop = the one with the largest area along the region normal.
-                int outerIdx = 0;
-                double best = double.NegativeInfinity;
-                for (int i = 0; i < loops.Count; i++)
-                {
-                    double a = NewellNormal(loops[i], Vertices).Dot(n.Normalized());
-                    if (a > best)
-                    {
-                        best = a;
-                        outerIdx = i;
-                    }
-                }
-
-                var pieces = TriangulateRegion(loops, outerIdx, n.Normalized());
-                if (pieces == null)
-                {
-                    foreach (int f in g) newFaces.Add(Faces[f]);
-                    continue;
-                }
-
-                newFaces.AddRange(pieces);
-                merged += g.Count - pieces.Count;
+                regions.Add((g, simple ? loops : new List<List<int>>()));
             }
+
+            // [temiz-ag] without the corners in the middle of a straight border first, as they were where a region cannot be filled without them
+            int merged = 0;
+            var newFaces = new List<int[]>(fc);
+            var middle = StraightCorners(regions, distanceTolerance);
+            if (middle.Count == 0 || !Filled(middle)) Filled(null);
 
             Faces.Clear();
             Faces.AddRange(newFaces);
             RemoveUnusedVertices();
             return merged;
+
+            bool Filled(HashSet<int>? without)
+            {
+                merged = 0;
+                newFaces.Clear();
+                foreach (var (g, whole) in regions)
+                {
+                    var loops = whole;
+                    bool fewer = without != null && whole.Exists(l => l.Exists(without.Contains));
+                    if (fewer) loops = whole.ConvertAll(l => l.FindAll(v => !without!.Contains(v)));
+                    if (fewer && loops.Exists(l => l.Count < 3)) return false;
+                    if (loops.Count == 1 && loops[0].Distinct().Count() == loops[0].Count)
+                    {
+                        newFaces.Add(loops[0].ToArray());
+                        merged += g.Count - 1;
+                        continue;
+                    }
+
+                    var pieces = loops.Count == 0 ? null : FillRings(g, loops);
+                    if (pieces == null && fewer) return false;
+                    if (pieces == null)
+                    {
+                        foreach (int f in g) newFaces.Add(Faces[f]);
+                        continue;
+                    }
+
+                    newFaces.AddRange(pieces);
+                    merged += g.Count - pieces.Count;
+                }
+
+                return true;
+            }
         }
 
-        /// <summary>Directed boundary loops of a face set; <paramref name="simple"/> is false when a vertex has several outgoing boundary edges.</summary>
+        private List<int[]>? FillRings(List<int> region, List<List<int>> loops)
+        {
+            var n = Vec3.Zero;
+            foreach (int f in region) n += FaceNormalRaw(f);
+            return FillRings(n.Normalized(), loops);
+        }
+
+        /// <summary>The convex pieces of a flat face with holes from its border loops; null when they cannot be filled.</summary>
+        internal List<int[]>? FillRings(Vec3 n, List<List<int>> loops)
+        {
+            // Outer loop = the one with the largest area along the region normal.
+            int outerIdx = 0;
+            double best = double.NegativeInfinity;
+            for (int i = 0; i < loops.Count; i++)
+            {
+                double a = NewellNormal(loops[i], Vertices).Dot(n);
+                if (a > best)
+                {
+                    best = a;
+                    outerIdx = i;
+                }
+            }
+
+            return TriangulateRegion(loops, outerIdx, n);
+        }
+
+        /// <summary>
+        /// [temiz-ag] The corners two regions alone share, in the middle of a straight stretch of their border: a cut left them there, and each
+        /// is a needless fan of triangles in a face with a hole. The border loses them on both its sides, so it stays closed.
+        /// </summary>
+        private HashSet<int> StraightCorners(List<(List<int> Faces, List<List<int>> Loops)> regions, double tolerance)
+        {
+            var uses = new int[Vertices.Count];
+            var first = new (int Region, int Before, int After)[Vertices.Count];
+            var second = new (int Region, int Before, int After)[Vertices.Count];
+            for (int r = 0; r < regions.Count; r++)
+            {
+                if (regions[r].Loops.Count == 0)
+                {
+                    foreach (int f in regions[r].Faces)
+                        foreach (int v in Faces[f]) uses[v] = 3;
+                    continue;
+                }
+
+                foreach (var l in regions[r].Loops)
+                    for (int k = 0; k < l.Count; k++)
+                    {
+                        int v = l[k];
+                        var use = (r, l[(k + l.Count - 1) % l.Count], l[(k + 1) % l.Count]);
+                        if (uses[v] == 0) first[v] = use;
+                        else if (uses[v] == 1) second[v] = use;
+                        uses[v]++;
+                    }
+            }
+
+            var middle = new HashSet<int>();
+            for (int v = 0; v < uses.Length; v++)
+            {
+                if (uses[v] != 2 || first[v].Region == second[v].Region || first[v].Before != second[v].After || first[v].After != second[v].Before) continue;
+                Vec3 come = Vertices[v] - Vertices[first[v].Before], go = Vertices[first[v].After] - Vertices[v];
+                double a = come.Length, b = go.Length, off = come.Cross(go).Length;
+                // straight by the turn as well as by the distance: a fine circle's corners are near their neighbours' chord too
+                if (come.Dot(go) > 0 && off <= 1e-4 * a * b && off <= tolerance * (a + b)) middle.Add(v);
+            }
+
+            return middle;
+        }
+
+        /// <summary>
+        /// Directed boundary loops of a face set, each walked round the set's own faces: a loop passes a corner twice where the set touches
+        /// itself there, as a face does with a round boss that reaches its edge. <paramref name="simple"/> is false when two of the faces run
+        /// along one edge the same way.
+        /// </summary>
         internal List<List<int>> BoundaryLoops(IEnumerable<int> faceSet, out bool simple)
         {
             simple = true;
-            var directed = new HashSet<long>();
+            var sides = new Dictionary<long, (int Face, int At)>();
             var faces = faceSet.ToList();
             foreach (int fi in faces)
             {
                 var f = Faces[fi];
-                for (int k = 0; k < f.Length; k++) directed.Add(Directed(f[k], f[(k + 1) % f.Length]));
-            }
-
-            var next = new Dictionary<int, int>();
-            foreach (int fi in faces)
-            {
-                var f = Faces[fi];
                 for (int k = 0; k < f.Length; k++)
-                {
-                    int a = f[k], b = f[(k + 1) % f.Length];
-                    if (directed.Contains(Directed(b, a))) continue;
-                    if (next.ContainsKey(a))
+                    if (!sides.TryAdd(Directed(f[k], f[(k + 1) % f.Length]), (fi, k)))
                     {
                         simple = false;
                         return new List<List<int>>();
                     }
-
-                    next[a] = b;
-                }
             }
 
             var loops = new List<List<int>>();
-            var visited = new HashSet<int>();
-            foreach (int start in next.Keys)
-            {
-                if (visited.Contains(start)) continue;
-                var loop = new List<int>();
-                int cur = start;
-                int guard = 0;
-                while (visited.Add(cur))
+            var walked = new HashSet<(int Face, int At)>();
+            foreach (int fi in faces)
+                for (int k = 0; k < Faces[fi].Length; k++)
                 {
-                    loop.Add(cur);
-                    if (!next.TryGetValue(cur, out cur) || ++guard > next.Count + 1)
+                    if (sides.ContainsKey(Back(fi, k)) || walked.Contains((fi, k))) continue;
+                    var loop = new List<int>();
+                    var (face, at) = (fi, k);
+                    while (walked.Add((face, at)))
                     {
-                        simple = false;
-                        return new List<List<int>>();
+                        loop.Add(Faces[face][at]);
+                        // round the next corner, over the set's faces, to the side with none of them beyond it
+                        at = (at + 1) % Faces[face].Length;
+                        for (int guard = 0; sides.TryGetValue(Back(face, at), out var over); guard++)
+                        {
+                            if (guard > sides.Count)
+                            {
+                                simple = false;
+                                return new List<List<int>>();
+                            }
+
+                            (face, at) = (over.Face, (over.At + 1) % Faces[over.Face].Length);
+                        }
                     }
-                }
 
-                if (cur != start)
-                {
-                    simple = false;
-                    return new List<List<int>>();
+                    if (loop.Count >= 3) loops.Add(loop);
                 }
-
-                if (loop.Count >= 3) loops.Add(loop);
-            }
 
             return loops;
+
+            long Back(int face, int at) => Directed(Faces[face][(at + 1) % Faces[face].Length], Faces[face][at]);
         }
 
         private static long Directed(int a, int b) => PairKeys.Way(a, b);
@@ -723,7 +882,7 @@ namespace RobotTwin.CoreSim.Modeling
             double expected = 0;
             foreach (var l in loops) expected += NewellNormal(l, Vertices).Dot(normal) / 2;
             double got = polys.Sum(p => NewellNormal(p, Vertices).Dot(normal) / 2);
-            if (Math.Abs(expected - got) > 1e-6 * Math.Max(1, Math.Abs(expected))) return null;
+            if (Math.Abs(expected - got) > 1e-6 * Math.Abs(expected)) return null;   // (of the area itself: a model in metres has square millimetres in a millionth)
             MergeConvex(polys, normal);
             return polys.Select(p => p.ToArray()).ToList();
         }

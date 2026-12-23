@@ -165,7 +165,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (StateFile.Unwritable ex)
                 {
-                    why = ex.Message;
+                    why = Told.Of(ex).English;
                 }
 
             var load = c.State?.Session.LoadParams ?? c.Replay?.Load;
@@ -230,7 +230,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is System.IO.InvalidDataException || ex is System.Text.Json.JsonException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
-                throw new ApiException(ApiException.InvalidParams, "Not a checkpoint file: " + ex.Message, "bad_checkpoint", null);
+                throw new ApiException(ApiException.InvalidParams, "Not a checkpoint file: " + Told.Of(ex).English, "bad_checkpoint", null);
             }
 
             string id = (string?)manifest["id"] ?? System.IO.Path.GetFileNameWithoutExtension(path);
@@ -246,7 +246,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is System.IO.InvalidDataException || ex is System.IO.EndOfStreamException || ex is InvalidCastException || ex is ArgumentException || ex is TypeLoadException || ex is TargetInvocationException)
                 {
-                    throw new ApiException(ApiException.InvalidParams, "The checkpoint's state cannot be read: " + ex.Message, "bad_checkpoint", null);
+                    throw new ApiException(ApiException.InvalidParams, "The checkpoint's state cannot be read: " + Told.Of(ex).English, "bad_checkpoint", null);
                 }
 
                 Apply(s, world);
@@ -281,7 +281,7 @@ namespace RobotTwin.CoreSim.Automation
                 catch (StateCopy.NotCopyable ex)
                 {
                     c.State = null;
-                    c.ReplayReason = ex.Message;
+                    c.ReplayReason = Told.Of(ex).English;
                     c.Replay = new Snapshot
                     {
                         Id = id, Time = r.Time, Load = (JsonObject)_loadParams.DeepClone(), File = _loadedFile, Taken = c.Taken,

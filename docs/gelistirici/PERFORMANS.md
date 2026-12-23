@@ -4,60 +4,69 @@ Her sürümde bütün dünya şablonları başsız çalıştırılır ve simüla
 
 Kalibrasyon yükü motordan bağımsızdır. Önceden 64 kutunun 1 s fiziğiydi: fizik yavaşladıkça kalibrasyon da yavaşladı (0.8.0'dan bu yana 134 ms'den 841 ms'ye) ve daha yavaş bir motor puanıyla daha hızlı göründü. Eski kalibrasyonla kaydedilmiş bir ölçüm yalnız aynı bilgisayarda ham sürelerle karşılaştırılır.
 
-Her gönderimde CI aynı ölçümü `tools/perf/baseline.json`'a karşı yapar ve yavaşlayan şablonu uyarı olarak yazar; buradaki geçmiş ise sürüm başına tek bir nokta tutar (`tools/perf/history.json`).
+Her gönderimde CI aynı ölçümü `tools/perf/reference.json`'a karşı yapar ve yavaşlayan şablonu uyarı olarak yazar; buradaki geçmiş ise sürüm başına tek bir nokta tutar (`tools/perf/history.json`).
+
+Referans her şablonun sürüm bilgisayarındaki en iyi düzeyidir (en hızlı beş sürümünün ortası) ve yerinde durur: yavaşlamadan sonra yeniden ölçülen bir taban yavaşlamayı içine alır, sürümden sürüme yüzde birkaçlık adımlar da hiç göze çarpmaz. Yalnız gerekçesi yazılarak yükseltilir. Bir koşunun bütünü, düştüğü makineye göre beşte bir hızlı ya da yavaş çıkabilir; bütün şablonların ortak payı önce ayrılır ve ayrıca yazılır.
+
+Puanlar çekirdek sayısı aynı bilgisayarlar arasında karşılaştırılır. 0.8.0 ve 0.11.0 24 çekirdekte, sonraki sürümler sürüm iş akışının 4 çekirdeğinde ölçüldü; grafikte öbür bilgisayarın çizgisi gri. Tablo her ara sürümün son sayısını gösterir, hepsi grafikte ve `history.json`'dadır.
 
 ![Sürümden sürüme her şablonun puanı, her biri kendi küçük grafiğinde](../images/perf-history.svg)
 
-Her sürümün puanı ve bir önceki sürüme göre değişimi:
+Her sürümün puanı ve aynı çekirdek sayısındaki bir önceki sürüme göre değişimi:
 
 <!-- perf-history:begin -->
 
-| Şablon | 0.8.0 | 0.11.0 |
-| --- | ---: | ---: |
-| arazi-parkuru | 1,91 | 3,33 (+74 %) |
-| buhar-kapak | — | 18,2 |
-| camera-line | 2,09 | 2,49 (+19 %) |
-| car | 1,44 | 2,41 (+67 %) |
-| containers | 0,529 | 3,81 (+620 %) |
-| displays | 5,39 | 5,86 (+9 %) |
-| empty | 0,0203 | 0,0339 (+67 %) |
-| esnek-govdeler | — | 140 |
-| esp32-espnow | — | 8,14 |
-| esp32-internet | — | 6,87 |
-| esp32-mdns | — | 4,81 |
-| esp32-neopixel | 1,53 | 2,95 (+94 %) |
-| esp32-quad | 7,07 | 19,3 (+172 %) |
-| factory-cell | 4,83 | 7,24 (+50 %) |
-| glider | 4,14 | 7,98 (+93 %) |
-| hydraulic-press | — | 1,78 |
-| kagit-dusurme | — | 35 |
-| kapali-atolye | 1,71 | 2,94 (+72 %) |
-| kapali-gezgin | 6,8 | 9,95 (+46 %) |
-| lights | 2,04 | 2,27 (+11 %) |
-| line-follower | 15,6 | 17,2 (+10 %) |
-| mecanum | 2,1 | 5,55 (+164 %) |
-| mini-drone | 3,38 | 10,5 (+209 %) |
-| motor-glider | 7,42 | 13 (+76 %) |
-| motor-wheel | 0,696 | 1,35 (+95 %) |
-| production-line | — | 12 |
-| prop-stand | 1,09 | 3,08 (+183 %) |
-| ps5-car | 3,53 | 6,43 (+82 %) |
-| ps5-plane | 11,2 | 20,6 (+84 %) |
-| sarkac | 0,184 | 0,568 (+209 %) |
-| scara-cell | 1,54 | 4,42 (+188 %) |
-| sensor-rover | 7,12 | 8,38 (+18 %) |
-| servo-arm | 4,92 | 7,07 (+44 %) |
-| shell-box | 0,963 | 1,02 (+6 %) |
-| solid-rocket | 2,48 | 2,92 (+18 %) |
-| sonar | 0,422 | 0,504 (+20 %) |
-| su-bardagi | 26,1 | 42,6 (+63 %) |
-| sugar-motor | 0,186 | 0,199 (+7 %) |
-| surfaces | 0,0449 | 0,188 (+319 %) |
-| trafik-isigi | 3,96 | 5,69 (+44 %) |
-| two-boards | 0,288 | 0,309 (+7 %) |
-| water-rocket | 0,294 | 0,466 (+58 %) |
-| wind-lab | 0,267 | 0,976 (+265 %) |
-| z-axis | 24,2 | 38,4 (+59 %) |
+| Şablon | 0.8.0 | 0.11.0 | 0.12.0 | 0.14.4 | 0.15.11 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| arazi-parkuru | 1,91 | 3,33 (+74 %) | 3,91 | 6,25 (+60 %) | 6,69 (+7 %) |
+| buhar-kapak | — | 18,2 | 67,3 | 64,2 (−5 %) | 78,6 (+22 %) |
+| camera-line | 2,09 | 2,49 (+19 %) | 3,85 | 2,64 (−31 %) | 3,16 (+20 %) |
+| car | 1,44 | 2,41 (+67 %) | 3,13 | 3,01 (−4 %) | 3 (−0 %) |
+| cloth | — | — | 48,4 | 46,3 (−4 %) | 22 (−52 %) |
+| containers | 0,529 | 3,81 (+620 %) | 1,44 | 1,2 (−16 %) | 1,54 (+28 %) |
+| displays | 5,39 | 5,86 (+9 %) | 9,94 | 7,45 (−25 %) | 8,46 (+14 %) |
+| empty | 0,0203 | 0,0339 (+67 %) | 0,0381 | 0,0864 (+127 %) | 0,185 (+114 %) |
+| esnek-govdeler | — | 140 | 134 | 43,5 (−68 %) | 14,6 (−67 %) |
+| esp32-espnow | — | 8,14 | 7,5 | 4,91 (−35 %) | 5,47 (+11 %) |
+| esp32-internet | — | 6,87 | 4,82 | 3,88 (−20 %) | 4,57 (+18 %) |
+| esp32-mdns | — | 4,81 | 4,86 | 4,03 (−17 %) | 4,21 (+4 %) |
+| esp32-neopixel | 1,53 | 2,95 (+94 %) | 2,08 | 1,95 (−6 %) | 2,47 (+27 %) |
+| esp32-quad | 7,07 | 19,3 (+172 %) | 15,4 | 12,3 (−20 %) | 13,1 (+6 %) |
+| factory-cell | 4,83 | 7,24 (+50 %) | 8,28 | 4,23 (−49 %) | 2,73 (−35 %) |
+| glider | 4,14 | 7,98 (+93 %) | 4,37 | 4,05 (−7 %) | 2,13 (−47 %) |
+| hydraulic-press | — | 1,78 | 2,95 | 2,86 (−3 %) | 2,76 (−4 %) |
+| kagit-dusurme | — | 35 | 9,78 | 6,83 (−30 %) | 5,14 (−25 %) |
+| kapali-atolye | 1,71 | 2,94 (+72 %) | 3,76 | 5,85 (+55 %) | 6,07 (+4 %) |
+| kapali-gezgin | 6,8 | 9,95 (+46 %) | 9,87 | 8,24 (−17 %) | 8,15 (−1 %) |
+| kizaran-tel | — | — | — | 1,49 | 1,98 (+33 %) |
+| lake | — | — | 0,298 | 0,739 (+148 %) | 0,767 (+4 %) |
+| lights | 2,04 | 2,27 (+11 %) | 4,29 | 4,06 (−5 %) | 4,11 (+1 %) |
+| line-follower | 15,6 | 17,2 (+10 %) | 27,2 | 21,8 (−20 %) | 19,7 (−9 %) |
+| mecanum | 2,1 | 5,55 (+164 %) | 6,86 | 5,74 (−16 %) | 5,25 (−9 %) |
+| mini-drone | 3,38 | 10,5 (+209 %) | 5,13 | 14 (+173 %) | 6,68 (−52 %) |
+| motor-glider | 7,42 | 13 (+76 %) | 13,6 | 7,55 (−45 %) | 7,79 (+3 %) |
+| motor-wheel | 0,696 | 1,35 (+95 %) | 1,47 | 1,27 (−14 %) | 1,48 (+17 %) |
+| production-line | — | 12 | 27,3 | 11,4 (−58 %) | 8,15 (−28 %) |
+| prop-stand | 1,09 | 3,08 (+183 %) | 3,83 | 4,5 (+17 %) | 3,84 (−15 %) |
+| ps5-car | 3,53 | 6,43 (+82 %) | 6,52 | 4,97 (−24 %) | 6,15 (+24 %) |
+| ps5-plane | 11,2 | 20,6 (+84 %) | 23,3 | 16,7 (−29 %) | 12 (−28 %) |
+| sarkac | 0,184 | 0,568 (+209 %) | 0,624 | 0,564 (−10 %) | 0,641 (+14 %) |
+| scara-cell | 1,54 | 4,42 (+188 %) | 4,13 | 3,05 (−26 %) | 7,98 (+162 %) |
+| sensor-rover | 7,12 | 8,38 (+18 %) | 13,7 | 11,7 (−15 %) | 11,2 (−4 %) |
+| servo-arm | 4,92 | 7,07 (+44 %) | 10,7 | 8,79 (−18 %) | 10,4 (+18 %) |
+| shell-box | 0,963 | 1,02 (+6 %) | 1,02 | 0,474 (−54 %) | 0,726 (+53 %) |
+| solid-rocket | 2,48 | 2,92 (+18 %) | 2,73 | 1,99 (−27 %) | 1,8 (−9 %) |
+| sonar | 0,422 | 0,504 (+20 %) | 0,513 | 0,641 (+25 %) | 1,27 (+98 %) |
+| su-alti-robotu | — | — | 1,91 | 3,15 (+64 %) | 6,11 (+94 %) |
+| su-bardagi | 26,1 | 42,6 (+63 %) | 94,6 | 90,3 (−5 %) | 22,9 (−75 %) |
+| sugar-motor | 0,186 | 0,199 (+7 %) | 0,238 | 0,349 (+47 %) | 0,434 (+24 %) |
+| surfaces | 0,0449 | 0,188 (+319 %) | 1 | 0,503 (−50 %) | 0,376 (−25 %) |
+| toprak-alani | — | — | — | 6,27 | 7,11 (+13 %) |
+| trafik-isigi | 3,96 | 5,69 (+44 %) | 6,37 | 5,22 (−18 %) | 5,21 (−0 %) |
+| two-boards | 0,288 | 0,309 (+7 %) | 0,336 | 0,295 (−12 %) | 0,35 (+19 %) |
+| water-rocket | 0,294 | 0,466 (+58 %) | 0,37 | 0,812 (+120 %) | 0,819 (+1 %) |
+| wind-lab | 0,267 | 0,976 (+265 %) | 0,563 | 0,482 (−14 %) | 0,771 (+60 %) |
+| z-axis | 24,2 | 38,4 (+59 %) | 38,5 | 39 (+1 %) | 26,1 (−33 %) |
 
 <!-- perf-history:end -->
 
@@ -129,11 +138,12 @@ Sürüm iş akışı (`.github/workflows/release.yml`) ölçümü kendisi yapar 
 
 ```powershell
 RobotWinStudio.exe --perf-check perf.txt --perf-json perf-run.json
-python tools/scripts/perf_history.py add perf-run.json --version 0.15.10
+python tools/scripts/perf_history.py add perf-run.json --version 0.15.11
 python tools/scripts/perf_history.py render
-python tools/scripts/perf_history.py check --tolerance 25
+python tools/scripts/perf_history.py check
+python tools/scripts/perf_history.py accept car --reason "neden yavaşladığı"
 ```
 
-`add` koşuyu geçmişe ekler (aynı sürüm varsa yerine koyar), `render` bu sayfanın tablosunu ve grafiğini iki dilde yeniden yazar, `check` en yeni sürümü bir öncekiyle karşılaştırır ve toleranstan çok yavaşlayan şablonları adıyla yazar (çıkış kodu 1).
+`add` koşuyu geçmişe ekler (aynı sürüm varsa yerine koyar), `render` bu sayfanın tablosunu ve grafiğini iki dilde yeniden yazar, `check` en yeni sürümü (ya da verilen bir koşuyu) referansla karşılaştırır ve %35'ten çok yavaşlayan şablonları adıyla yazar (çıkış kodu 1; sınır `--tolerance` ile değişir). Yavaşlamanın karşılığı varsa `accept` o şablonun yeni düzeyini gerekçesiyle referansa yazar.
 
 İlk nokta (0.8.0) 28 Kasım'da, 0.8.0 yayımlanmadan iki gün önce bu bilgisayarda (24 çekirdek) ölçülen sürelerdir; puanı aynı bilgisayarda ölçülen yeni kalibrasyonla (49,7 ms) hesaplandı (`perf_history.py add … --calibration 49.69`). 0.11.0 noktası 2 Aralık'ta, 0.11.0'dan sonraki ana daldan (commit `28262da`) aynı bilgisayarda ölçüldü. İkisi arasında 44 şablonun 26'sı %25'ten çok yavaşladı; en çok `containers` (+%620), `surfaces` (+%319), `wind-lab` (+%265), `mini-drone` (+%209) ve `sarkac` (+%209).

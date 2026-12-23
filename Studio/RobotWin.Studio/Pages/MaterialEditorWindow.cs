@@ -33,11 +33,27 @@ namespace RobotWin.Studio.Pages
         private string? _original;   // the project material being edited (its saved name); null: a library one, saved as a new copy
         private string _libraryKey = "PLA";
         private bool _filling;
+        private object? _shown;   // the list row of the shown material, picked again when the change to another is taken back
+        private readonly Shell.SnapshotUndo<ProjectMaterial> _history;   // [malzeme-sor]
 
         public MaterialEditorWindow(Window owner, Func<WorldDocument> world, Action<string, Action> edit, string? select, string tab = "ss")
         {
             _world = world;
             _edit = edit;
+            _history = new Shell.SnapshotUndo<ProjectMaterial>(() => _working.Copy(), m =>
+            {
+                _working = m.Copy();
+                _chart.Material = _working;
+                _chart.InvalidateVisual();
+                Fill();
+                ShowFit();
+            });
+            Shell.SnapshotUndoWindow.Keys(_history, this);
+            Closing += (_, e) =>
+            {
+                _list.Focus();   // a value still being typed is taken first
+                if (!MayLeave("Kaydetmeden kapat")) e.Cancel = true;
+            };
             Owner = owner;
             Title = "Malzemeler";
             WindowStyle = WindowStyle.None;
@@ -47,6 +63,7 @@ namespace RobotWin.Studio.Pages
             Width = 1180;
             Height = 700;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "materials");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");
@@ -58,6 +75,10 @@ namespace RobotWin.Studio.Pages
             close.Click += (_, _) => Close();
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
+            var steps = Shell.SnapshotUndoWindow.Buttons(_history);
+            steps.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(steps, Dock.Right);
+            head.Children.Add(steps);
             head.Children.Add(new TextBlock { Text = "Malzemeler", Style = R<Style>("Text.Title"), FontSize = Shell.TypeScale.Heading });
             head.MouseLeftButtonDown += (_, e) =>
             {
@@ -76,7 +97,22 @@ namespace RobotWin.Studio.Pages
             grid.Children.Add(listPane);
             _list.SelectionChanged += (_, _) =>
             {
-                if (_filling || _list.SelectedItem is not ListBoxItem { Tag: (bool project, string key) }) return;
+                if (_filling || _list.SelectedItem is not ListBoxItem { Tag: (bool project, string key) } row) return;
+                if (!MayLeave("Kaydetmeden geç"))
+                {
+                    _filling = true;
+                    _list.SelectedItem = _shown;
+                    _filling = false;
+                    return;
+                }
+
+                if (!ReferenceEquals(_list.SelectedItem, row))   // it was saved: the list was made again with that one picked
+                {
+                    Refresh(key);
+                    return;
+                }
+
+                _shown = row;
                 Choose(project, key);
             };
 
@@ -93,6 +129,7 @@ namespace RobotWin.Studio.Pages
             {
                 Fill();
                 ShowFit();
+                _history.Changed();
             };
             var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
             var import = new Button { Content = "CSV içe al…", Margin = new Thickness(8, 0, 0, 0) };
@@ -207,6 +244,7 @@ namespace RobotWin.Studio.Pages
 
             chosen ??= _list.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag != null);
             _list.SelectedItem = chosen;
+            _shown = chosen;
             _filling = false;
             if (chosen?.Tag is (bool p, string k)) Choose(p, k);
         }
@@ -231,7 +269,15 @@ namespace RobotWin.Studio.Pages
             _status.Text = string.Empty;
             Fill();
             ShowFit();
+            _history.Reset();
         }
+
+        /// <summary>[malzeme-sor] The shown material may go: unchanged, saved in the project now, or dropped by choice.</summary>
+        private bool MayLeave(string leave) => Shell.SnapshotUndoWindow.MayClose(_history, this, "Malzeme", "Projeye kaydet", () =>
+        {
+            Save();
+            return true;
+        }, leave);
 
         /// <summary>A name no library material and no other project material has: the wanted one, else with a number.</summary>
         private string Unique(string wanted, string? except)
@@ -251,7 +297,11 @@ namespace RobotWin.Studio.Pages
             var m = _working;
             _fields.Children.Clear();
             var name = new TextBox { Text = m.Name, Margin = new Thickness(0, 0, 0, 4) };
-            name.LostFocus += (_, _) => m.Name = name.Text.Trim();
+            name.TextChanged += (_, _) =>
+            {
+                m.Name = name.Text.Trim();
+                _history.Changed();
+            };
             _fields.Children.Add(Caption("Ad"));
             _fields.Children.Add(name);
             var from = new TextBlock { Text = Shell.Lang.T("Temel") + ": " + Shell.Lang.T(StructuralMaterial.Library(m.Base).Name), Style = R<Style>("Text.Caption"), Margin = new Thickness(0, 0, 0, 6) };
@@ -270,6 +320,7 @@ namespace RobotWin.Studio.Pages
             {
                 m.EnduranceLimit = endurance.IsChecked == true;
                 _chart.InvalidateVisual();
+                _history.Changed();
             };
             _fields.Children.Add(endurance);
             Field("Yoğunluk (kg/m³)", m.Density, v => m.Density = v, 1, 30000, "0");
@@ -339,6 +390,7 @@ namespace RobotWin.Studio.Pages
                 set(v);
                 _chart.InvalidateVisual();
                 ShowFit();
+                _history.Changed();
             }
 
             void Apply()
@@ -451,6 +503,7 @@ namespace RobotWin.Studio.Pages
             _chart.InvalidateVisual();
             Fill();
             ShowFit();
+            _history.Changed();
         }
 
         private void ClearMeasured()
@@ -464,6 +517,7 @@ namespace RobotWin.Studio.Pages
 
             _chart.InvalidateVisual();
             ShowFit();
+            _history.Changed();
         }
 
         // ------------------------------------------------------------------ saving

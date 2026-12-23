@@ -71,6 +71,13 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            string[] words = Shell.Lang.Fold(OutlinerSearch.Text).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length > 0)   // [ortak-tus] the rows whose name has every word, without their tree
+            {
+                foreach (var o in doc.Objects.Where(o => words.All(w => Shell.Lang.Fold(o.Name).Contains(w, StringComparison.Ordinal)))) Outliner.Children.Add(OutlinerRow(o, 0));
+                return;
+            }
+
             var ids = new HashSet<string>(doc.Objects.Select(o => o.Id));
             void Add(ModelObject o, int depth, HashSet<string> seen)
             {
@@ -83,6 +90,8 @@ namespace RobotWin.Studio.Pages
             foreach (var o in doc.Objects.Where(o => o.ParentId == null || !ids.Contains(o.ParentId))) Add(o, 0, visited);
             foreach (var o in doc.Objects.Where(o => !visited.Contains(o.Id))) Add(o, 0, visited);
         }
+
+        private void OnOutlinerSearch(object sender, TextChangedEventArgs e) => BuildOutliner();
 
         private Border OutlinerRow(ModelObject o, int depth)
         {

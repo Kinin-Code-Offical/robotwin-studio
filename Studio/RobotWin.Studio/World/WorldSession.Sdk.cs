@@ -10,7 +10,7 @@ namespace RobotWin.Studio.World
 {
     /// <summary>
     /// [sdk] Environment, force fields, plugins and scripts of a running world. WorldSession.cs
-    /// only calls PrepareSdk (before the physics is built), StopSdk and DrainSdkEvents.
+    /// only calls PrepareSdk (before the run is built), StopSdk and DrainSdkEvents.
     /// </summary>
     public sealed partial class WorldSession
     {

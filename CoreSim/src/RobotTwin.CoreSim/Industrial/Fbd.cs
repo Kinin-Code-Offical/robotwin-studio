@@ -172,6 +172,13 @@ namespace RobotTwin.CoreSim.Industrial
             _ => "herhangi"
         };
 
+        private static string TypeNameEnglish(FbdType t) => t switch
+        {
+            FbdType.Num => "a number",
+            FbdType.Any => "any",
+            _ => TypeName(t)
+        };
+
         /// <summary>A variable's or address's type as the declarations give it (Any when it is not declared).</summary>
         public FbdType TypeOfVariable(string name)
         {
@@ -245,7 +252,7 @@ namespace RobotTwin.CoreSim.Industrial
 
         public FbdBlock Add(FbdNetwork net, string kind, double x = 0, double y = 0, string name = "", string value = "")
         {
-            var k = KindOf(kind) ?? throw new ArgumentException($"'{kind}' bir blok türü değil.");
+            var k = KindOf(kind) ?? throw new ToldException($"'{kind}' bir blok türü değil.", $"'{kind}' is not a kind of block.");
             if (value.Length == 0 && k.Inputs.Any(i => i.Default == "VALUE")) value = k.Key is "CTU" or "CTD" ? "5" : "T#1s";
             var b = new FbdBlock { Id = NewId(net, k.Key), Kind = k.Key, X = x, Y = y, Name = name, Value = value };
             net.Blocks.Add(b);
@@ -255,16 +262,16 @@ namespace RobotTwin.CoreSim.Industrial
         /// <summary>Links an output to an input (replacing what that input had); refused when the types do not fit or it closes a loop.</summary>
         public FbdLink Connect(FbdNetwork net, string from, string output, string to, string input)
         {
-            var a = net.Block(from) ?? throw new ArgumentException($"'{from}' adlı blok yok.");
-            var b = net.Block(to) ?? throw new ArgumentException($"'{to}' adlı blok yok.");
+            var a = net.Block(from) ?? throw new ToldException($"'{from}' adlı blok yok.", $"There is no block '{from}'.");
+            var b = net.Block(to) ?? throw new ToldException($"'{to}' adlı blok yok.", $"There is no block '{to}'.");
             var ka = KindOf(a.Kind)!;
             var kb = KindOf(b.Kind)!;
-            if (!ka.Outputs.Any(o => o.Key == output)) throw new ArgumentException($"'{a.Id}' bloğunun '{output}' çıkışı yok.");
-            if (!kb.Inputs.Any(i => i.Key == input)) throw new ArgumentException($"'{b.Id}' bloğunun '{input}' girişi yok ({string.Join(", ", kb.Inputs.Select(i => i.Key))}).");
+            if (!ka.Outputs.Any(o => o.Key == output)) throw new ToldException($"'{a.Id}' bloğunun '{output}' çıkışı yok.", $"The block '{a.Id}' has no output '{output}'.");
+            if (!kb.Inputs.Any(i => i.Key == input)) throw new ToldException($"'{b.Id}' bloğunun '{input}' girişi yok ({string.Join(", ", kb.Inputs.Select(i => i.Key))}).", $"The block '{b.Id}' has no input '{input}' ({string.Join(", ", kb.Inputs.Select(i => i.Key))}).");
             var ot = OutputType(net, a, output);
             var it = InputType(b, input);
-            if (!Fits(ot, it)) throw new ArgumentException($"{TypeName(ot)} {TypeName(it)} girişine bağlanmaz ('{a.Id}.{output}' → '{b.Id}.{input}').");
-            if (from == to || Reaches(net, to, from)) throw new ArgumentException($"'{a.Id}' → '{b.Id}' bir geri besleme kurar: değeri bir değişkene yazıp yeniden okuyun.");
+            if (!Fits(ot, it)) throw new ToldException($"{TypeName(ot)} {TypeName(it)} girişine bağlanmaz ('{a.Id}.{output}' → '{b.Id}.{input}').", $"{TypeNameEnglish(ot)} cannot go into {TypeNameEnglish(it)} ('{a.Id}.{output}' → '{b.Id}.{input}').");
+            if (from == to || Reaches(net, to, from)) throw new ToldException($"'{a.Id}' → '{b.Id}' bir geri besleme kurar: değeri bir değişkene yazıp yeniden okuyun.", $"'{a.Id}' → '{b.Id}' would feed back: write the value to a variable and read it again.");
             net.Links.RemoveAll(l => l.To == to && l.Input == input);
             var link = new FbdLink { From = from, Output = output, To = to, Input = input };
             net.Links.Add(link);
@@ -273,6 +280,7 @@ namespace RobotTwin.CoreSim.Industrial
 
         private static bool Reaches(FbdNetwork net, string from, string to)
         {
+            var after = net.Links.ToLookup(l => l.From);
             var seen = new HashSet<string>();
             var stack = new Stack<string>();
             stack.Push(from);
@@ -281,7 +289,7 @@ namespace RobotTwin.CoreSim.Industrial
                 string at = stack.Pop();
                 if (at == to) return true;
                 if (!seen.Add(at)) continue;
-                foreach (var l in net.Links) if (l.From == at) stack.Push(l.To);
+                foreach (var l in after[at]) stack.Push(l.To);
             }
 
             return false;
@@ -299,15 +307,19 @@ namespace RobotTwin.CoreSim.Industrial
 
         private static List<FbdBlock>? Order(FbdNetwork net)
         {
-            var indegree = net.Blocks.ToDictionary(b => b.Id, b => net.Links.Count(l => l.To == b.Id && net.Block(l.From) != null));
+            var blocks = net.Blocks.ToDictionary(b => b.Id);
+            var after = net.Links.ToLookup(l => l.From);
+            var indegree = net.Blocks.ToDictionary(b => b.Id, _ => 0);
+            foreach (var l in net.Links)
+                if (blocks.ContainsKey(l.From) && indegree.ContainsKey(l.To)) indegree[l.To]++;
             var ready = new Queue<FbdBlock>(net.Blocks.Where(b => indegree[b.Id] == 0).OrderBy(b => b.Y).ThenBy(b => b.X));
             var order = new List<FbdBlock>();
             while (ready.Count > 0)
             {
                 var b = ready.Dequeue();
                 order.Add(b);
-                foreach (var l in net.Links.Where(l => l.From == b.Id))
-                    if (indegree.ContainsKey(l.To) && --indegree[l.To] == 0) ready.Enqueue(net.Block(l.To)!);
+                foreach (var l in after[b.Id])
+                    if (indegree.ContainsKey(l.To) && --indegree[l.To] == 0) ready.Enqueue(blocks[l.To]);
             }
 
             return order.Count == net.Blocks.Count ? order : null;
@@ -345,49 +357,55 @@ namespace RobotTwin.CoreSim.Industrial
                 var order = Order(net);
                 if (order == null)
                 {
-                    found.Add(new StError(line, $"{line}. ağda geri besleme var: bir bloğun çıkışı kendi girişine dönüyor; değeri bir değişkene yazıp yeniden okuyun."));
+                    found.Add(new StError(line, $"{line}. ağda geri besleme var: bir bloğun çıkışı kendi girişine dönüyor; değeri bir değişkene yazıp yeniden okuyun.",
+                        $"Network {line} feeds back: a block's output returns to its own input; write the value to a variable and read it again."));
                     continue;
                 }
 
                 // each output's expression, read through its hidden variable once computed
                 var expr = new Dictionary<(string, string), string>();
                 var exprType = new Dictionary<(string, string), string>();
+                var into = net.Links.ToLookup(l => (l.To, l.Input));
+                var linked = new HashSet<(string, string)>(net.Links.Select(l => (l.From, l.Output)));
                 foreach (var b in order)
                 {
                     var k = KindOf(b.Kind);
                     if (k == null)
                     {
-                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{b.Kind}' bir blok türü değil."));
+                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{b.Kind}' bir blok türü değil.",
+                            $"Network {line}, '{b.Id}': '{b.Kind}' is no block type."));
                         continue;
                     }
 
                     string? In(string key)
                     {
-                        var l = net.Links.FirstOrDefault(x => x.To == b.Id && x.Input == key);
+                        var l = into[(b.Id, key)].FirstOrDefault();
                         if (l != null) return expr.TryGetValue((l.From, l.Output), out var e) ? e : null;
                         var spec = k.Inputs.First(i => i.Key == key);
                         if (spec.Default == "VALUE")
                         {
                             if (b.Value.Trim().Length > 0) return b.Value.Trim();
-                            found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} bağlı değil ve değeri yazılmamış."));
+                            found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} bağlı değil ve değeri yazılmamış.",
+                                $"Network {line}, '{b.Id}' ({k.Key}): {key} is not connected and has no value."));
                             return null;
                         }
 
                         if (spec.Default != null) return spec.Default;
-                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil."));
+                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil.",
+                            $"Network {line}, '{b.Id}' ({k.Key}): the input {key} is not connected."));
                         return null;
                     }
 
                     string? TypeIn(string key)
                     {
-                        var l = net.Links.FirstOrDefault(x => x.To == b.Id && x.Input == key);
+                        var l = into[(b.Id, key)].FirstOrDefault();
                         return l != null && exprType.TryGetValue((l.From, l.Output), out var t) ? t : null;
                     }
 
                     void Result(string output, string e, string stType)
                     {
                         // a linked output lands in its hidden variable, so the link can show it and later blocks read it once
-                        if (net.Links.Any(l => l.From == b.Id && l.Output == output))
+                        if (linked.Contains((b.Id, output)))
                         {
                             string h = Hidden(n, b.Id, output);
                             hidden.Add((h, stType));
@@ -410,7 +428,8 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Name.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': okunacak değişkenin adını yazın."));
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': okunacak değişkenin adını yazın.",
+                                    $"Network {line}, '{b.Id}': write the name of the variable to read."));
                                 continue;
                             }
 
@@ -423,7 +442,8 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Value.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': sabitin değerini yazın (TRUE, 5, 2.5, T#2s)."));
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': sabitin değerini yazın (TRUE, 5, 2.5, T#2s).",
+                                    $"Network {line}, '{b.Id}': write the constant's value (TRUE, 5, 2.5, T#2s)."));
                                 continue;
                             }
 
@@ -436,7 +456,8 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Name.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': yazılacak değişkenin adını yazın."));
+                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': yazılacak değişkenin adını yazın.",
+                                    $"Network {line}, '{b.Id}': write the name of the variable to write."));
                                 continue;
                             }
 
@@ -491,7 +512,8 @@ namespace RobotTwin.CoreSim.Industrial
                             if (!declared.Contains(inst))
                             {
                                 if (instances.TryGetValue(inst, out var other) && other != k.Key)
-                                    found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{inst}' adı başka bir blok türünde ({other}) kullanılmış."));
+                                    found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{inst}' adı başka bir blok türünde ({other}) kullanılmış.",
+                                        $"Network {line}, '{b.Id}': the name '{inst}' is used for another block type ({other})."));
                                 instances[inst] = k.Key;
                             }
 

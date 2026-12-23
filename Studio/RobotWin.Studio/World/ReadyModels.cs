@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Models3D;
 using RobotWin.Studio.Models3D;
 using M = RobotWin.Studio.Assembly3D.Mesh;
 
@@ -63,7 +64,7 @@ namespace RobotWin.Studio.World
 
         /// <summary>Model of a ready part in its model frame (mm; wheels centred on the hub, propellers on the hub bottom).</summary>
         public static ComponentInstance Instance(ReadyPartSpec spec, string? colour = null) =>
-            ComponentModels.Template(new ModelRequest("ready", spec.Id + "|" + (colour ?? spec.Color), b => Gen.ReadyPart(b, spec, colour))).Instantiate();
+            ComponentModels.Instance(WorldModels.Ready(spec, colour));
 
         public static ReadyVisual? VisualOf(ObjectModel m) => Visuals.TryGetValue(m, out var v) ? v : null;
 

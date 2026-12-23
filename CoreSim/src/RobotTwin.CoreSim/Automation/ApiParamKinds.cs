@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["number"] =
                 "A after_s alpha ambient ambient_c angle angle_deg area_m2 arrow_scale awg backlash band baud beams before_s bins board_alpha_ppm brake budget cable_hz " +
-                "camera_m cell_mm cells celsius check_every_s clearance convection_h cores corner_radius crease_deg cycles cycles_per_day damping deflection_mm " +
+                "camera_m cell_mm cells celsius check_every_s clearance clock convection_h cores corner_radius crease_deg cycles cycles_per_day damping deflection_mm " +
                 "deform_scale delta_force delta_t delta_t_c dense_factor dense_window_s density determinism_s diameter direction_deg distance drill dt duration " +
                 "duration_s duty e_inf_mpa efficiency element_mm element_size elevation_deg every every_s exploded exposure extend_s extent_m face_friction fall " +
                 "fov_deg fps frames frequency frequency_hz friction from fx fy fz ghost_alpha gps_hz gps_sigma grasp_max_m grip_mm head head_friction heat_hz height_mm " +
@@ -30,12 +30,12 @@ namespace RobotTwin.CoreSim.Automation
                 "threshold_m threshold_rad throttle tightening time timeout_ms timeout_s to tolerance torque_nm track track_scale turn_deg uncertainty_runs unit " +
                 "upper_mm value velocity_m_s viscosity viscous volume w wait_s wheel_radius width_mm x x_mm y y_mm yaw yaw_deg z zoom",
             ["integer"] =
-                "after_ply colour_seed count cycle depth elements fmi_version height index layers max max_frames max_iterations max_notes max_peaks max_points " +
+                "after_ply colour_seed command count cycle depth elements fmi_version height index layers max max_frames max_iterations max_notes max_peaks max_points " +
                 "max_steps modes most nelx nely nelz network nu nv per_decade per_source points repeat runs samples seed segments steps substeps tones width",
             ["string"] =
                 "a accuracy align arena axes axis b background base board by c cable camera case category channel class code color column coupling def device " +
                 "distribution event example experiment_id expr face fastening field file file_name filter fit fix folder format formula fqbn frame geometry gps " +
-                "gravity_case group hex hole_material host id ignore imu inputs joint joints_topic kind language layer lidar make material material_a material_b method " +
+                "gravity_case group hex hole_material host id ignore imu inputs joint joints_topic key kind language layer lidar make material material_a material_b method " +
                 "mode model name net new_ref node object odom of op out output overlay palette param part part_material path pin plane plc point port pose_topic prefix " +
                 "preset project_data projection purpose quantity query queue_id ref reference resume robot rope run_id runtime schema_version search severity " +
                 "shaft_material shape side source space stress_unit style subject target tcp template test text time_column title to_face topic type units url view " +

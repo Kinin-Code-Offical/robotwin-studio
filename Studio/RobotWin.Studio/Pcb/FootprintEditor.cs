@@ -539,6 +539,7 @@ namespace RobotWin.Studio.Pcb
             MinWidth = 820;
             MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "footprint");
             Background = B("B.Base");
             Foreground = B("B.Text");
             ShowInTaskbar = false;

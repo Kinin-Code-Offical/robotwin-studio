@@ -279,7 +279,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [api-safe] a file or a value that is not what it was said to be (a world, a geometry, a number): the
                 // client's mistake, answered as such
-                return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + ex.Message, "invalid_data");
+                return notification ? null : Error(id, ApiException.InvalidParams, ex.GetType().Name + ": " + Told.Of(ex).English, "invalid_data");
             }
             catch (PathTooLongException)
             {
@@ -289,7 +289,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [api-safe] Whatever a method throws is an answer, never the server's end: one client's bad request took the
                 // whole process down (a non-world file given to world.load, H5 of the 0.8.0 review).
-                return notification ? null : Error(id, ApiException.InternalError, ex.GetType().Name + ": " + ex.Message);
+                return notification ? null : Error(id, ApiException.InternalError, ex.GetType().Name + ": " + Told.Of(ex).English);
             }
         }
 
@@ -373,7 +373,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["commit"] = BuildInfo.Commit,
                     ["platform"] = BuildInfo.Platform,
                     ["runtime"] = BuildInfo.Runtime,
-                    ["protocol"] = "JSON-RPC 2.0, satır başına bir JSON nesnesi (UTF-8, \\n)",
+                    ["protocol"] = "JSON-RPC 2.0, one JSON object a line (UTF-8, \\n)",
                     ["backend"] = _host.Backend,
                     ["loaded"] = Runner != null,
                     ["sensor_types"] = J.Strs(SensorRegistry.Types),
@@ -450,7 +450,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, clock? (Unix s), firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -513,6 +513,8 @@ namespace RobotTwin.CoreSim.Automation
             AddOverlayMethods();   // [deney-csv-karsilastirma] analysis.overlay (Automation/ApiSession.Overlay.cs)
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
             AddGamepadMethods();   // [api-kumanda] gamepad.* (Automation/ApiSession.Gamepad.cs)
+            AddIrMethods();   // [api-ir] ir.* (Automation/ApiSession.Ir.cs)
+            AddRadioMethods();   // [api-radyo] radio.list (Automation/ApiSession.Radio.cs)
             AddTwinMethods();   // [ikiz-ros-canli] twin.* (Automation/ApiSession.Twin.cs)
             AddLifeMethods();   // [rulman-asinma] world.life (Automation/ApiSession.Life.cs)
             AddPhaseMethods();   // [faz-degisim-izleme] world.phase, world.vessel (Automation/ApiSession.Phase.cs)
@@ -581,7 +583,7 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var g in Machines().GroupBy(q => q.Object))
                 {
                     var qs = new JsonArray();
-                    foreach (var q in g) qs.Add(new JsonObject { ["key"] = q.Key, ["label"] = q.Label, ["unit"] = q.Unit });
+                    foreach (var q in g) qs.Add(new JsonObject { ["key"] = q.Key, ["label"] = CatalogueEnglish.Of(q.Label), ["unit"] = CatalogueEnglish.Of(q.Unit) });
                     a.Add(new JsonObject { ["id"] = g.Key.Id, ["name"] = g.Key.Name, ["part"] = g.Key.PartId, ["quantities"] = qs });
                 }
 
@@ -918,7 +920,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
             Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → its current, temperature and faults", p =>
                 R.PartState(R is WorldRunner wr ? wr.PartRef(J.ReqStr(p, "ref")) : J.ReqStr(p, "ref")));
-            Add("circuit.signals", "{prefix, max=500} → the solver's signals", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, Count(p, "max", 500)));
+            Add("circuit.signals", "{prefix?, max?} → {name: value} — the solver's signals, all of them or the first max", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue));   // [kesik-liste]
         }
 
         // ================================================================ load / reset / step
@@ -958,6 +960,7 @@ namespace RobotTwin.CoreSim.Automation
                 StartAtRest = start == "rest",
                 Library = _host.Library,
                 Seed = J.Int(p, "seed", 0),
+                Clock = J.Num(p, "clock", 0, 4.29e9),   // [per-surec] the date and time it starts at
                 Firmware = J.Bool(p, "firmware", true),
                 CableRopes = J.Bool(p, "cable_ropes", false),   // [api-fis] the cables as ropes from the core's pin places
                 Network = J.Bool(p, "network", false),   // [e-modbus-basliksiz] the world's Modbus TCP and OPC UA servers
@@ -1002,7 +1005,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is JsonException || ex is IOException)
                 {
-                    throw new ApiException(ApiException.InvalidParams, "'project_data': " + ex.Message, "invalid_project", "project_data");
+                    throw new ApiException(ApiException.InvalidParams, "'project_data': " + Told.Of(ex).English, "invalid_project", "project_data");
                 }
 
                 runner = ProjectRunner(pkg, options, p);
@@ -1018,7 +1021,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is FormatException || ex is InvalidDataException || ex is JsonException || ex is IOException)
                 {
-                    throw new ApiException(ApiException.InvalidParams, "'world_data': " + ex.Message, "invalid_world", "world_data");
+                    throw new ApiException(ApiException.InvalidParams, "'world_data': " + Told.Of(ex).English, "invalid_world", "world_data");
                 }
 
                 ApplyEnvironment(world, p);
@@ -1033,7 +1036,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is JsonException || ex is InvalidDataException)
                 {
-                    throw new ApiException(ApiException.InvalidParams, "'world_json': " + ex.Message, "invalid_world", "world_json");
+                    throw new ApiException(ApiException.InvalidParams, "'world_json': " + Told.Of(ex).English, "invalid_world", "world_json");
                 }
 
                 ApplyEnvironment(world, p);
@@ -1095,9 +1098,10 @@ namespace RobotTwin.CoreSim.Automation
             NoteUnused(runner, p);
             Runner?.Dispose();
             Runner = runner;
-            _inputs = new InputJournal();   // [api-girdi-oynat] another run: nothing given to it yet
+            _inputs = new InputJournal { Clock = runner.Clock };   // [api-girdi-oynat] another run: nothing given to it yet
             _task = null;   // [ai-gorev-kalan] another world: the task is closed (task.open sets it after loading)
             _loadParams = (JsonObject)p.DeepClone();
+            _loadParams["clock"] = runner.Clock;   // built again for a snapshot, an edit: the same start
             _loadedFile = read;
         }
 
@@ -1726,7 +1730,7 @@ namespace RobotTwin.CoreSim.Automation
             if (R is WorldRunner w && w.Physics?.PlcOf(id) is { } plc)
             {
                 // [machine-events] why a PLC is in STOP (a fault while running, or a program that did not compile)
-                o["fault"] = plc.Program?.Fault ?? (plc.Errors.Count > 0 ? string.Join("; ", plc.Errors.Select(e => e.ToString())) : null);
+                o["fault"] = plc.Program?.FaultEnglish ?? (plc.Errors.Count > 0 ? string.Join("; ", plc.Errors.Select(e => e.InEnglish())) : null);
             }
             return o;
         }
@@ -1746,8 +1750,10 @@ namespace RobotTwin.CoreSim.Automation
             ["makara çekişi"] = "roller traction", ["makineler"] = "machines", ["betik"] = "script", ["fırlatma"] = "launch",
             ["kanatlar"] = "wings", ["gaz"] = "gas", ["paraşüt"] = "parachute", ["sabit kuvvet"] = "constant force", ["zamanlı yük"] = "timed load",
             ["esnek gövdeler"] = "flexible bodies", ["sıvı itişi"] = "liquid push", ["kablo çekişi"] = "cable pull",
-            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop"
+            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop", ["pil yaşlanması"] = "battery aging"
         };
+
+        private static string SiteEnglish(string site) => EnergySiteEnglish.TryGetValue(site, out var english) ? english : CatalogueEnglish.Of(site);
 
         private static string AccountName(EnergyAccount a) => a.ToString().ToLowerInvariant();
 
@@ -1794,7 +1800,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var (site, from, to, joules) in ledger.Sites)
                 sites.Add(new JsonObject
                 {
-                    ["site"] = EnergySiteEnglish.TryGetValue(site, out var en) ? en : site, ["site_tr"] = site,
+                    ["site"] = SiteEnglish(site), ["site_tr"] = site,
                     ["from"] = AccountName(from), ["to"] = AccountName(to), ["joules"] = J.N(joules)
                 });
             double total = ledger.TotalFlow;
@@ -1803,7 +1809,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["accounts"] = accounts, ["flows"] = flows, ["sites"] = sites, ["total_flow_j"] = J.N(total),
                 // a world where next to nothing moves (a box at rest: 16 mJ) reads its millijoule as a share of at least 10 mJ
                 ["unaccounted_share"] = J.N(worst / Math.Max(total, 0.01)),
-                ["muted"] = J.Strs(ledger.Muted.Select(s => EnergySiteEnglish.TryGetValue(s, out var en) ? en : s))
+                ["muted"] = J.Strs(ledger.Muted.Select(SiteEnglish))
             };
         }
 
@@ -1870,7 +1876,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private static string? PlcFault(MachinePlc m) =>
-            m.Program?.Fault ?? (m.Errors.Count > 0 ? string.Join("; ", m.Errors.Select(e => e.ToString())) : m.Program == null ? "no program" : null);
+            m.Program?.FaultEnglish ?? (m.Errors.Count > 0 ? string.Join("; ", m.Errors.Select(e => e.InEnglish())) : m.Program == null ? "no program" : null);
 
         /// <summary>
         /// [h12] A PLC now: running or why not, its scans and clock, the 8 inputs and 8 outputs its pins carry (%IX0.0–0.7,

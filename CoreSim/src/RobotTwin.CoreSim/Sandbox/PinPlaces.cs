@@ -19,18 +19,31 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// A connector's or a board header's pins on a design board, in the board object's frame (mm): over the pad, 6 mm
-        /// above the part's body (its footprint's height, 1–25 mm), where a jumper's plug sits on the pin.
+        /// above the part's body (its footprint's height, 1–25 mm), where a jumper's plug sits on the pin; [govde-zarf] where the
+        /// part's model takes them (a terminal block its wires at the side), when it does.
         /// </summary>
         public static IEnumerable<(string Name, double X, double Y, double Z)> ConnectorPins(
             BoardComponent comp, Footprint fp, PartDefinition def, IReadOnlyDictionary<string, string>? parameters, double width, double height)
         {
             if (def.Symbol != SymbolKind.Connector && def.Symbol != SymbolKind.Board) yield break;
             double body = BodyHeight(fp);
+            var model = Models3D.PartModels.OnBoard(fp, def, parameters, string.Empty, "X1");
             foreach (var pin in def.Pins)
             {
                 string padName = parameters != null ? def.ResolvePad(pin, parameters) : pin.Pad;
                 var pad = fp.FindPad(padName);
                 if (pad == null) continue;
+                int taken = model.Anchors.FindIndex(a => string.Equals(a.Pad, padName, StringComparison.OrdinalIgnoreCase));
+                if (taken >= 0)
+                {
+                    // (to the micrometre: the last bit of a model's sines is not the same on every processor)
+                    static double Micron(double mm) => Math.Round(mm * 1e3) * 1e-3;
+                    var at = model.Anchors[taken].Position;
+                    var (ax, ay) = comp.ToBoard(Micron(at.X), -Micron(at.Y));
+                    yield return (pin.Name, ax - width / 2, height / 2 - ay, comp.Side == CopperLayer.Bottom ? -Micron(at.Z) : BoardThickness + Micron(at.Z));
+                    continue;
+                }
+
                 var bp = comp.ToBoard(pad.X, pad.Y);
                 yield return (pin.Name, bp.X - width / 2, height / 2 - bp.Y, BoardThickness + body + 6);
             }
@@ -38,6 +51,22 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>A footprint's part body height on the board as the board models draw it (mm).</summary>
         public static double BodyHeight(Footprint fp) => Math.Max(1.0, Math.Min(fp.Height, 25));
+
+        /// <summary>
+        /// [kart-kutle] How high a board stands (mm): its laminate and its tallest part's body. A toggle's lever or a socketed
+        /// module's pins do not raise the box the whole board collides as, and only the wires of a battery beside it are on it.
+        /// </summary>
+        public static double BoardHeight(BoardDocument? board)
+        {
+            double top = 0;
+            foreach (var on in board?.Components ?? new List<BoardComponent>())
+            {
+                if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;
+                if (FootprintLibrary.Get(on.FootprintId) is { } footprint) top = Math.Max(top, BodyHeight(footprint));
+            }
+
+            return BoardThickness + top;
+        }
 
         /// <summary>
         /// The board a design shows in the world: its PCB, or when it has none laid out yet, its parts synchronised and placed

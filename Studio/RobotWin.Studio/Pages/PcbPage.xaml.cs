@@ -150,7 +150,7 @@ namespace RobotWin.Studio.Pages
             Canvas.DuplicateComponents = DuplicateParts;
             PreviewKeyDown += (_, e) =>
             {
-                if (HelpOverlay.Visibility == Visibility.Visible && (e.Key == Key.Escape || e.Key == Key.F1))
+                if (HelpOverlay.Visibility == Visibility.Visible && e.Key == Key.Escape)
                 {
                     HelpOverlay.Visibility = Visibility.Collapsed;
                     e.Handled = true;

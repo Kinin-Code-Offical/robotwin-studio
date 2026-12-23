@@ -117,7 +117,7 @@ def collect(sim, out_dir: str, samples: int = 100, width: int = 320, height: int
                centre[1] + distance * math.cos(pitch) * math.sin(azimuth),
                centre[2] + distance * math.sin(pitch)]
         view = {"eye": eye, "target": centre, "width": width, "height": height, "fov_deg": fov_deg}
-        look: Dict[str, Any] = {"shadows": shadows}
+        look: Dict[str, Any] = {"shadows": shadows, "style": "flat"}
         if vary_light:   # the light from anywhere above, 25–80° high, the picture a little brighter or darker
             az, el = rnd.uniform(0, 2 * math.pi), math.radians(rnd.uniform(25, 80))
             look["light"] = [math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)]

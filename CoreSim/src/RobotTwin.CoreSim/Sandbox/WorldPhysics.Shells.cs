@@ -19,11 +19,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public static bool IsShell(WorldObject o) =>
             o.Kind == WorldObjectKind.Body && o.Parameters.TryGetValue("shell", out var s) && (s == "true" || s == "1");
 
-        public static double WallOf(WorldObject o) => Math.Max(0.0005, Param(o, "wall", 0.002));
+        public static double WallOf(WorldObject o) => Within(o, "wall", 0.002);
 
         /// <summary>Material volume of a body (m³): a shell is its floor and its walls without their holes, not the solid box.</summary>
         public static double MaterialVolume(WorldObject o)
         {
+            if (IsWing(o)) return WingShape.Volume(o);   // [kanat-govde] its section's area along the span: its box is half as much again
             double solid = o.SizeX * o.SizeY * o.SizeZ;
             var size = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
             return IsShell(o) && WallBoxes(o, size) is { Count: > 0 } walls ? FloorVolume(o, size) + walls.Sum(w => VolumeOf(w.Size)) : solid;
@@ -86,7 +87,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double t = Math.Min(WallOf(o), Math.Min(size.X, size.Y) / 2), h = size.Z - t;
             double len = wall < 2 ? size.Y : size.X - 2 * t;
             string side = ShellSides[wall];
-            double s = Math.Max(0.002, Math.Min(Param(o, "hole." + side + ".size", Param(o, "hole", 0.010)), 0.8 * Math.Min(len, h)));
+            double s = Math.Min(Within(o, "hole." + side + ".size", Within(o, "hole", 0.010)), 0.8 * Math.Min(len, h));
             double zc = Math.Max(s / 2, Math.Min(h - s / 2, Param(o, "hole." + side + ".z", Param(o, "hole.z", h / 2))));
             double u = Math.Max(-len / 2 + s / 2, Math.Min(len / 2 - s / 2, Param(o, "hole." + side + ".u", Param(o, "hole.u", 0))));
             return (s, t + zc, u);
@@ -258,15 +259,19 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static bool Flag(WorldObject o, string key) => o.Parameters.TryGetValue(key, out var s) && (s == "true" || s == "1");
 
-        /// <summary>Lids sitting on their shell's rim with "screwed" = true are screwed down (welded to the shell).</summary>
+        /// <summary>
+        /// Lids sitting on a shell's rim with "screwed" = true are screwed down (welded to the shell). A screw goes into what is
+        /// under it: a lid that names another box than the one it sits on (a copy made before its link was copied with it) is
+        /// screwed to the one it sits on.
+        /// </summary>
         private void ScrewLids()
         {
             foreach (var lid in _items.Values)
             {
-                if (LidOf(lid.Object) is not { } sid || !_items.TryGetValue(sid, out var shell) || shell.Walls == null) continue;
-                if (!Flag(lid.Object, "screwed")) continue;
-                var (gap, _) = LidGap(shell, lid);
-                if (Math.Abs(gap) > 0.003) continue;   // not seated on the rim: the screws do not reach
+                if (LidOf(lid.Object) is not { } sid || !Flag(lid.Object, "screwed")) continue;
+                bool On(Item box) => box.Walls != null && Over(box, lid) && Math.Abs(LidGap(box, lid).Gap) <= 0.003;   // off the rim the screws do not reach
+                var shell = _items.TryGetValue(sid, out var named) && On(named) ? named : _items.Values.FirstOrDefault(On);
+                if (shell == null) continue;
                 var joint = Scene.AddJoint(JointKind.Fixed, shell.Body, lid.Body, lid.Body.Position, Vec3.UnitZ, lid.Object.Id + ":vida");
                 joint.Weld = true;   // [weld] screwed down: the lid moves with the box
                 _shellJoints.Add(joint);
@@ -291,6 +296,15 @@ namespace RobotTwin.CoreSim.Sandbox
             Vec3 ex = q.Rotate(Vec3.UnitX), ey = q.Rotate(Vec3.UnitY), ez = q.Rotate(Vec3.UnitZ);
             double E(Vec3 u) => half.X * Math.Abs(axes[0].Dot(u)) + half.Y * Math.Abs(axes[1].Dot(u)) + half.Z * Math.Abs(axes[2].Dot(u));
             return new Vec3(E(ex), E(ey), E(ez));
+        }
+
+        /// <summary>[kopya-baglar] Whether a lid lies over a shell, not beside it: half of the smaller one's width on both of the shell's sides.</summary>
+        private bool Over(Item shell, Item lid)
+        {
+            var size = _shellSize[shell.Object.Id].Size;
+            Vec3 at = ToShell(shell, lid.Body.Position), half = ExtentIn(shell, lid.Body);
+            static bool Covers(double box, double c, double h) => Math.Min(box, c + h) - Math.Max(-box, c - h) >= Math.Min(box, h);
+            return Covers(size.X / 2, at.X, half.X) && Covers(size.Y / 2, at.Y, half.Y);
         }
 
         /// <summary>Gap between the lid's underside and the rim (m; negative = pushed into the shell) and the underside height.</summary>
@@ -320,7 +334,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (lid != null)
                 {
                     var (gap, _) = LidGap(shell, lid);
-                    lidClosed = gap < 0.01;   // within 1 cm of the rim counts as "being closed"
+                    lidClosed = gap < 0.01 && Over(shell, lid);   // within 1 cm of the rim counts as "being closed"
                     if (lidClosed && gap > 0.0005)
                         issues.Add(new ShellFitIssue(sid, lid.Object.Id, "kapak", gap, $"{NameOf(lid.Object)} kenara oturmuyor: {gap * 1000:0.0} mm aralık"));
                     if (lidClosed && Flag(lid.Object, "screwed") && !_screwedLids.Contains(lid.Object.Id))

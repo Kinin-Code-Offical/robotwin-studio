@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <process.h>
 #include <malloc.h>
+#include <signal.h>
 #else
 #include <errno.h>
 #include <pthread.h>
@@ -27,7 +28,7 @@
 namespace rw {
 namespace os {
 
-enum class Fault { Load, Store, Fetch, Divide, Stack, Illegal, Other };
+enum class Fault { Load, Store, Fetch, Divide, Stack, Illegal, Abort, Other };
 
 struct FaultInfo {
     Fault kind = Fault::Other;
@@ -53,6 +54,9 @@ inline void describe(const FaultInfo& f, const char* task, char* out, size_t siz
         break;
     case Fault::Illegal:
         snprintf(out, size, "Guru Meditation Error: Core  1 panic'ed (IllegalInstruction). Exception was unhandled.");
+        break;
+    case Fault::Abort:
+        snprintf(out, size, "abort() was called on core 1");
         break;
     default:
         snprintf(out, size, "Guru Meditation Error: Core  1 panic'ed (Unhandled exception 0x%08lX).", f.code);
@@ -166,6 +170,21 @@ struct Thread {
     }
 };
 
+/* [olum-dili] abort(), a failed terminate(): the C library ends the process at once, the app's own when the sketch runs in it.
+   In a task it is a crash of the chip like the others. */
+const DWORD kAborted = 0xE0525742;
+
+inline bool& in_task() {
+    static thread_local bool in = false;
+    return in;
+}
+
+inline void __cdecl on_abort(int) {
+    if (!in_task()) return;   // not the sketch's: abort() goes on as it would have
+    signal(SIGABRT, on_abort);   // (each abort() takes the handler off)
+    RaiseException(kAborted, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+}
+
 inline int fault_filter(EXCEPTION_POINTERS* ep, FaultInfo* out) {
     DWORD code = ep->ExceptionRecord->ExceptionCode;
     if (code == 0xE06D7363) return EXCEPTION_CONTINUE_SEARCH;  // C++ exception: handled by catch blocks
@@ -177,6 +196,7 @@ inline int fault_filter(EXCEPTION_POINTERS* ep, FaultInfo* out) {
         out->kind = kind == 1 ? Fault::Store : kind == 8 ? Fault::Fetch : Fault::Load;
         break;
     }
+    case kAborted: out->kind = Fault::Abort; break;
     case EXCEPTION_INT_DIVIDE_BY_ZERO: out->kind = Fault::Divide; break;
     case EXCEPTION_STACK_OVERFLOW: out->kind = Fault::Stack; break;
     case EXCEPTION_ILLEGAL_INSTRUCTION:
@@ -190,6 +210,8 @@ inline int fault_filter(EXCEPTION_POINTERS* ep, FaultInfo* out) {
 /* Runs fn(arg); a crash in it is described by on_fault and ends it. False: the thread was ended from outside (kill()). */
 template <class T> bool guarded(void (*fn)(T*), T* arg, const Counter*, void (*on_fault)(T*, const FaultInfo&)) {
     FaultInfo f;
+    signal(SIGABRT, on_abort);
+    in_task() = true;
     __try {
         fn(arg);
     } __except (fault_filter(GetExceptionInformation(), &f)) {
@@ -197,6 +219,7 @@ template <class T> bool guarded(void (*fn)(T*), T* arg, const Counter*, void (*o
         on_fault(arg, f);
     }
 
+    in_task() = false;
     return true;
 }
 
@@ -365,7 +388,9 @@ inline void on_signal(int sig, siginfo_t* info, void* context) {
 
     FaultInfo f;
     f.code = (unsigned long)sig;
-    if (sig == SIGFPE) {
+    if (sig == SIGABRT) {
+        f.kind = Fault::Abort;
+    } else if (sig == SIGFPE) {
         f.kind = Fault::Divide;
     } else if (sig == SIGILL) {
         f.kind = Fault::Illegal;
@@ -395,7 +420,7 @@ inline void install_signals() {
     a.sa_sigaction = on_signal;
     a.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigemptyset(&a.sa_mask);
-    const int signals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, kill_signal()};
+    const int signals[] = {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, kill_signal()};
     for (int s : signals) sigaction(s, &a, nullptr);
 }
 

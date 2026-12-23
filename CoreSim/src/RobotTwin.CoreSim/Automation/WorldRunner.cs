@@ -8,6 +8,8 @@ using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Firmware.Esp32;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
+using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sandbox.Radio;
 
@@ -29,10 +31,10 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>
     /// Headless run of a <see cref="WorldDocument"/> (.rwworld): the same compiled circuit, ATmega328P /
     /// ESP32 firmware co-simulation, I²C modules and <see cref="WorldPhysics"/> the app's world page runs,
-    /// stepped deterministically. Radio links (IR/RF/Wi-Fi between boards), sounds and the USB-cable
-    /// serial gating of the app are not part of the headless run.
+    /// stepped deterministically, its radio (Wi-Fi, Bluetooth, controllers) and infrared links with them. Sounds and the
+    /// USB-cable serial gating of the app are not part of the headless run.
     /// </summary>
-    public sealed class WorldRunner : SimRunner, RobotTwin.CoreSim.Analysis.Recording.IProbeSource, RobotTwin.CoreSim.Ros.ITwinHost   // [ikiz-golge]
+    public sealed partial class WorldRunner : SimRunner, RobotTwin.CoreSim.Analysis.Recording.IProbeSource, RobotTwin.CoreSim.Ros.ITwinHost   // [ikiz-golge]
     {
         // [unified-timeline] the probe's view of the run's boards: one ProbeBoard for each, kept
         private readonly Dictionary<BoardInfo, RobotTwin.CoreSim.Analysis.Recording.ProbeBoard> _probeBoards =
@@ -80,15 +82,17 @@ namespace RobotTwin.CoreSim.Automation
             public ServoMotor? Servo;
             public SceneJoint? Joint;
 
-            /// <summary>[pid] Voltage mode: the output shaft's speed the motor's own rotor has reached (rad/s).</summary>
-            public double Omega = double.NaN;
+            /// <summary>[pid] Voltage mode: the motor's rotor is in the joint (<see cref="SceneJoint.DriveInertia"/>) and has begun where the shaft was.</summary>
+            public bool Turning;
 
-            /// <summary>[actuator-state] Voltage mode: the winding's current at that speed, (V − k·ω·G) / R (A).</summary>
-            public double Current;
+            /// <summary>[actuator-state] Voltage mode: the winding's current at the rotor's speed, (V − k·ω·G) / R (A).</summary>
+            public double Current => Motor == null || Joint == null ? 0
+                : (Value - Motor.MotorConstant * (Turning ? Joint.DriveRun : Joint.Speed) * Motor.GearRatio) / Math.Max(1e-9, Motor.Resistance);
         }
 
         private readonly Dictionary<string, PortCommand> _ports = new Dictionary<string, PortCommand>(StringComparer.OrdinalIgnoreCase);
-        private Arena? _floor;
+        private RunnerFloor? _floor;
+        private bool _floorKnown;
 
         public WorldRunner(WorldDocument world, RunnerOptions? options = null, IWorldGeometry? geometry = null)
             : base(options ?? new RunnerOptions())
@@ -125,42 +129,59 @@ namespace RobotTwin.CoreSim.Automation
         {
             _ports.Clear();
             _floor = null;
+            _floorKnown = false;
+            // [bas-isik] a part's colour, a board or a cable may have been changed since the last run
+            _laid = null;
+            _looks.Clear();
+            _pieces = null;
+            _cableLooks.Clear();
             try
             {
                 Circuit = WorldCompiler.Compile(World, Library, Geometry.CableLength, Options.Tolerances, Options.ToleranceRun);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is AnalogSimulationException)
             {
-                throw new ApiException(ApiException.InvalidParams, "The world's circuit could not be built: " + ex.Message);
+                throw new ApiException(ApiException.InvalidParams, "The world's circuit could not be built: " + Told.Of(ex).English) { Turkish = "Dünya devresi kurulamadı: " + ex.Message };
             }
 
+            Options.Stage?.Invoke("devre");
             Compiled = Circuit.Compiled;
-            foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w) { Code = EventCodes.CompilerWarning });
+            SeedCircuit(Compiled);
+            foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, World.Environment.AmbientC, split: true);   // [split] as the app's world
+            Options.Stage?.Invoke("çalışma noktası");
             AttachFirmware();
+            Options.Stage?.Invoke("yazılım");
             try
             {
                 using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(Options.IsolateScripts))   // [e-ayri-surec]
                     Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
                     Physics.FollowCircuit(Simulator);   // [devre-defteri]
                 Physics.Fast = Options.Fast;   // [h13]
+                Physics.DrawsBreaksAhead = Options.DrawsBreaksAhead;   // [kirik-yuzey]
                 ApplySideBySide();   // [yan-yana]
+                Options.Stage?.Invoke("fizik");
                 // [route] With the app's pin positions (a baked geometry file) the cables are the same physical ropes as in
                 // the app: routed, laid, settled, colliding and pulling on their plugs.
                 if (World.Cables.Any(c => Geometry.PinsOf(c) != null)) Physics.AttachCables(World, Geometry.PinsOf, WorldPhysics.StartRelaxSteps);
+                Options.Stage?.Invoke("kablolar");
                 NoteCables();
+                NoteFit();
+                Options.Stage?.Invoke("denetim");
                 Physics.DriveOverride = DrivePort;
                 BindMotionSensors();
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
             {
                 Physics = null;
-                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + ex.Message) { Code = EventCodes.PhysicsSetupFailed, English = "The physics scene could not be built: " + ex.Message });
+                AddEvent(new RunnerEvent(0, "fizik", RunnerEventKind.Warning, "Fizik sahnesi kurulamadı: " + ex.Message) { Code = EventCodes.PhysicsSetupFailed, English = "The physics scene could not be built: " + Told.Of(ex).English });
             }
 
             StartRadio();
+            AttachCameras();   // [esp-kamera] in front of the radio's link: esp_camera.h's requests go to the world's cameras
             StartSupply();
             StartNetwork();
+            Options.Stage?.Invoke("sensörler");
 
             AddEvent(new RunnerEvent(0, "dünya", RunnerEventKind.Info,
                 $"{World.Objects.Count} nesne, {World.Cables.Count} kablo, {Compiled.DevicesByPart.Count} parça tek devrede çözülüyor")
@@ -185,16 +206,11 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
             {
-                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + ex.Message) { Code = EventCodes.SensorsSetupFailed, English = "The sensors could not be built: " + ex.Message });
+                AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensörler kurulamadı: " + ex.Message) { Code = EventCodes.SensorsSetupFailed, English = "The sensors could not be built: " + Told.Of(ex).English });
                 return;
             }
 
-            var bound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var kv in I2cDevices)
-            {
-                string objectId = kv.Key.Split('/')[0];
-                if (kv.Value is Firmware.Devices.Mpu6050 mpu && bound.Add(objectId)) Sensing.BindMpu6050(objectId, mpu);
-            }
+            Sensing.BindModules(I2cDevices);
         }
 
         /// <summary>[radio] The world's radio medium with every running ESP32 attached (as the app's world session does).</summary>
@@ -203,20 +219,30 @@ namespace RobotTwin.CoreSim.Automation
             Radio = null;
             try
             {
-                Radio = WorldRadio.Build(World, Circuit, Library, o => RadioPose(o).Position, o => RadioPose(o).Orientation, Physics);
+                Radio = WorldRadio.Build(World, Circuit, Library, o => RadioPose(o).Position, o => RadioPose(o).Orientation, Physics, Clock);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + ex.Message) { Code = EventCodes.RadioSetupFailed, English = "The radio medium could not be built: " + ex.Message });
+                AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Warning, "Radyo ortamı kurulamadı: " + ex.Message) { Code = EventCodes.RadioSetupFailed, English = "The radio medium could not be built: " + Told.Of(ex).English });
                 return;
             }
 
+            Radio.Ir.PowerFrom(node => Simulator?.NodeVoltage(node) ?? 0);   // [api-ir] as in the app: a receiver without its supply sees nothing
             foreach (var prog in Circuit!.Programmables)
             {
                 var board = Boards.FirstOrDefault(b => b.ObjectId == prog.ObjectId && b.RefDes == prog.RefDes);
                 if (board?.Esp != null && WorldRadio.NodeOf(Radio, prog, World) is { } node) Esp32RadioBridge.Attach(Radio, node, board.Esp);
                 else if (board?.Esp32 is Esp32EmulatedBoard emulated && WorldRadio.NodeOf(Radio, prog, World) is { } chipNode) MediumWifiNetwork.Attach(Radio, chipNode, emulated);
             }
+
+            int nodes = Radio.Nodes.Count, senders = Radio.Ir.Emitters.Count, eyes = Radio.Ir.Receivers.Count;
+            if (nodes + senders + eyes == 0) return;
+            int pads = Radio.Nodes.OfType<GamepadNode>().Count(), walls = Radio.Propagation.Obstacles.Count;
+            AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Info,
+                $"Radyo ortamı: {nodes} verici/alıcı ({pads} kumanda), {senders} IR verici, {eyes} IR alıcı, {walls} engel")
+            {
+                Code = EventCodes.RadioStarted, English = $"Radio: {nodes} transceivers ({pads} controllers), {senders} IR senders, {eyes} IR receivers, {walls} obstacles"
+            });
         }
 
         /// <summary>[nvs] The flash its world object kept (see <see cref="Esp32FlashKeeping"/>), said in the events.</summary>
@@ -225,7 +251,20 @@ namespace RobotTwin.CoreSim.Automation
             if (World.Find(board.ObjectId)?.Flash is not { } kept || !kept.TryGetValue(board.InnerRefDes, out var flash)) return;
             if (esp is Esp32CoSimulation fast) Esp32FlashKeeping.Restore(fast, flash);
             else if (esp is Esp32EmulatedBoard emulated) Esp32FlashKeeping.Restore(emulated, flash);
-            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Flash önceki çalışmadan: " + flash.Summary()) { Code = EventCodes.FlashRestored, English = "Flash from the previous run: " + flash.Summary() });
+            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Flash önceki çalışmadan: " + flash.Summary()) { Code = EventCodes.FlashRestored, English = "Flash from the previous run: " + string.Join(", ", flash.SummaryParts(true)) });
+        }
+
+        /// <summary>
+        /// [per-surec] The last end of the run left the boards' or the radio modules' flash other than the world had it: the
+        /// document changed (a host with an open file marks it).
+        /// </summary>
+        public bool FlashChanged { get; private set; }
+
+        private static bool Same(BoardFlash? a, BoardFlash? b)
+        {
+            if (a == null || b == null) return a == null && b == null;
+            bool fast = (a.Fast == null && b.Fast == null) || (a.Fast != null && b.Fast != null && a.Fast.Count == b.Fast.Count && a.Fast.All(kv => b.Fast.TryGetValue(kv.Key, out var v) && v == kv.Value));
+            return fast && a.Sectors == b.Sectors && a.WifiSta == b.WifiSta && a.WifiAp == b.WifiAp;
         }
 
         /// <summary>[nvs] At the end of the run each ESP32's flash goes back into its world object, as through a power cut.</summary>
@@ -247,6 +286,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (before == null) continue;
                     // the mode that ran left nothing: what the other mode kept stays
                     bool fastRan = board.Esp32 is Esp32CoSimulation;
+                    FlashChanged |= fastRan ? before.Fast != null : before.Sectors != null || before.WifiSta != null || before.WifiAp != null;
                     if (fastRan) before.Fast = null;
                     else before.Sectors = before.WifiSta = before.WifiAp = null;
                     if (before.IsEmpty) obj.Flash!.Remove(board.InnerRefDes);
@@ -265,6 +305,8 @@ namespace RobotTwin.CoreSim.Automation
                     }
                 }
 
+                if (Same(before, now)) continue;
+                FlashChanged = true;
                 obj.Flash ??= new Dictionary<string, BoardFlash>(StringComparer.Ordinal);
                 obj.Flash[board.InnerRefDes] = now;
             }
@@ -283,14 +325,14 @@ namespace RobotTwin.CoreSim.Automation
             if (Physics.OpcUaImages.Count > 0)
             {
                 OpcUa = new Industrial.OpcUa.OpcUaHost(Physics.OpcUaImages);
-                foreach (string where in OpcUa.Listening) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Info, "OPC UA dinleniyor: " + where) { Code = EventCodes.OpcUaListening, English = "OPC UA listening: " + where });
-                foreach (string problem in OpcUa.Problems) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Warning, problem) { Code = EventCodes.OpcUaProblem });
+                foreach (var where in OpcUa.ListeningTold) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Info, "OPC UA dinleniyor: " + where.Turkish) { Code = EventCodes.OpcUaListening, English = "OPC UA listening: " + where.English });
+                foreach (var problem in OpcUa.ProblemsTold) AddEvent(new RunnerEvent(0, "OPC UA", RunnerEventKind.Warning, problem.Turkish) { Code = EventCodes.OpcUaProblem, English = problem.English });
             }
 
             if (Physics.ModbusDevices.Count == 0) return;
             Modbus = new Industrial.ModbusHost(Physics.ModbusDevices);
             foreach (string where in Modbus.Listening) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Info, "Modbus TCP dinleniyor: " + where) { Code = EventCodes.ModbusListening, English = "Modbus TCP listening: " + where });
-            foreach (string problem in Modbus.Problems) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Warning, problem) { Code = EventCodes.ModbusProblem });
+            foreach (var problem in Modbus.ProblemsTold) AddEvent(new RunnerEvent(0, "Modbus", RunnerEventKind.Warning, problem.Turkish) { Code = EventCodes.ModbusProblem, English = problem.English });
         }
 
         private void StopNetwork()
@@ -303,7 +345,9 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void Teardown()
         {
+            FlashChanged = false;
             KeepFlash();   // [nvs] before the boards are disposed
+            if (Radio != null && WorldRadio.KeepModuleSettings(Radio, World)) FlashChanged = true;   // [hc05-at] what AT commands set in an HC-05's flash
             StopNetwork();   // [e-modbus-basliksiz] the ports close with the run
             base.Teardown();
             Radio = null;
@@ -333,13 +377,28 @@ namespace RobotTwin.CoreSim.Automation
                 Boards.Add(board);
                 if (!Options.Firmware)
                 {
-                    board.Firmware = "(kapalı)";
+                    board.Firmware = "(off)";
+                    board.Fared(BoardInfo.Off);
                     continue;
                 }
 
                 prog.Parameters.TryGetValue("firmware", out var fw);
                 if (IsHalModelPart(prog.Definition.Id))
                 {
+                    // [d8-3] a program built with ESP-IDF (its .elf, its project folder): the real chip's build on the emulator
+                    if (IsEsp32Part(prog.Definition.Id) && !string.IsNullOrEmpty(fw) && !fw!.StartsWith("project", StringComparison.OrdinalIgnoreCase)
+                        && EspIdfProject.Find(Options.ResolveFirmware(fw)) is { } idf)
+                    {
+                        board.Firmware = System.IO.Path.GetFileName(idf.Elf);
+                        if (AttachEsp32Elf(board, idf.Elf, idf.Image) is { } built)
+                        {
+                            AttachI2c(built.I2c, prog.RefDes, World.Environment.RunGravity);
+                            AttachSpi(built, prog.RefDes);
+                        }
+
+                        continue;
+                    }
+
                     string? source = prog.Firmware?.Bundle();   // [code] every file of the sketch
                     if (string.IsNullOrWhiteSpace(source) && !string.IsNullOrEmpty(fw))
                     {
@@ -527,7 +586,10 @@ namespace RobotTwin.CoreSim.Automation
             if (Sensing != null && Simulator != null)
             {
                 if (Sensing.ReadsBodies) Physics?.WaitBodies();   // [yan-yana] the readings are the bodies' own
+                long since = System.Diagnostics.Stopwatch.GetTimestamp();
                 Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
+                SensorSeconds += (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency;
+                DrawCameras();   // [esp-kamera]
             }
         }
 
@@ -539,6 +601,15 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void DrainMechanicsEvents()
         {
+            // [ekransiz-telsiz] what happens on the air, as the app's log shows it: a run without a window never heard that a
+            // board was refused by its network, or that a link broke
+            if (Radio is { HasEvents: true } radio)
+                foreach (var said in radio.DrainEvents())
+                    AddEvent(new RunnerEvent(said.Time, World.Find(said.NodeId)?.Name ?? radio.Find(said.NodeId)?.Name ?? said.NodeId, said.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, said.Message)
+                    {
+                        Code = said.Code, English = said.English, ObjectId = said.NodeId
+                    });
+
             if (Physics == null || Physics.BodiesRunning) return;   // [yan-yana] a step under way says what it has to say when it ends
             // [machine-events] What the machines say (a PLC in STOP, a compile error, an injected fault, a cylinder with no
             // unit), as the app's run log shows it: a fault is a failure event and its object is failed. They stayed in the
@@ -546,9 +617,14 @@ namespace RobotTwin.CoreSim.Automation
             // [api-olaylar] each with its own code and English (a cylinder at its end, a PLC in STOP, a light curtain broken)
             foreach (var m in Physics.DrainMachineMessages())
             {
-                if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
-                else AddEvent(new RunnerEvent(m.Time, m.ObjectId, m.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English });
+                if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English, ObjectId = m.ObjectId }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
+                else AddEvent(new RunnerEvent(m.Time, m.ObjectId, m.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English, ObjectId = m.ObjectId });
             }
+
+            // [opcua-sec] a client the servers turned away: the app's log had it, a run without a window never said it
+            if (OpcUa != null)
+                foreach (var said in OpcUa.TakeNoticesTold())
+                    AddEvent(new RunnerEvent(Physics.Scene.Time, "OPC UA", RunnerEventKind.Warning, said.Turkish) { Code = EventCodes.OpcUaRefused, English = said.English });
 
             // [e-ayri-surec] the behaviours' events that carry a code (the scripts' process that could not be had)
             if (Physics.Sdk is { } sdk && sdk.HasCodedEvents)
@@ -562,12 +638,12 @@ namespace RobotTwin.CoreSim.Automation
                 if (pe.Code == EventCodes.ModelLimit)
                 {
                     // [gecerlilik] past where a model was checked: a warning (Sandbox/WorldPhysics.Limits.cs)
-                    AddEvent(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Warning, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data });
+                    AddEvent(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Warning, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data, ObjectId = pe.Source });
                     continue;
                 }
 
-                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English, Data = pe.Data }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
-                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data });
+                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English, Data = pe.Data, ObjectId = pe.Source }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
+                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data, ObjectId = pe.Source });
             }
         }
 
@@ -662,15 +738,16 @@ namespace RobotTwin.CoreSim.Automation
 
         public override Vec3 Gravity => new Vec3(0, 0, -World.Environment.RunGravity);
 
-        public override Arena? Floor
+        public override RunnerFloor? Floor
         {
             get
             {
-                if (_floor == null && (World.Environment.Track != "none" || World.Environment.Lines.Count > 0))
+                if (!_floorKnown)
                 {
+                    _floorKnown = true;
                     try
                     {
-                        _floor = World.Environment.ToArena();
+                        _floor = RunnerFloor.Of(World.Environment);   // [zemin-bant]
                     }
                     catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
                     {
@@ -686,6 +763,7 @@ namespace RobotTwin.CoreSim.Automation
         public WorldObject? ObjectOf(SceneBody? body) => body == null ? null : body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
 
         public override (string Class, string Id, string Name) LabelOf(SceneBody body) =>
+            body.Tag is SpawnedPart ? ("object", body.Id, body.Id) :   // [hucre-model] a feeder's carton is itself, not the conveyor it came from
             ObjectOf(body) is { } o ? (o.Kind.ToString().ToLowerInvariant(), o.Id, o.Name) : ("object", body.Id, body.Id);
 
         /// <summary>
@@ -695,13 +773,14 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[basliksiz-render-kumas] A recording's moment this world is replaying (analysis.frame, analysis.video), or null for the live world.</summary>
         public ReplayMoment? Replay { get; set; }
 
-        public override IReadOnlyList<VisualSurface> VisualSurfaces()
+        /// <param name="lifelike">[bas-isik] Parts, boards and ready wheels by their own models (<see cref="WorldModels"/>), where a plain picture shows their bodies.</param>
+        public override IReadOnlyList<VisualSurface> VisualSurfaces(bool lifelike = false)
         {
             var list = new List<VisualSurface>();
             if (Physics == null) return list;
             if (Replay is { } replay)
             {
-                ReplaySurfaces(replay, list);
+                ReplaySurfaces(replay, list, lifelike);
                 return list;
             }
 
@@ -727,7 +806,22 @@ namespace RobotTwin.CoreSim.Automation
                     VisualMeshes.LiquidColour(l.Body.Kind), VisualMeshes.LiquidAlpha(l.Body.Kind), VisualMeshes.Liquid(surface, 0.55 * l.Body.Spacing)));
             }
 
-            ModelSurfaces(list);
+            ModelSurfaces(list, lifelike);
+            foreach (var o in World.Objects)
+            {
+                // [kanat-model] what bends is drawn by its pieces' own shapes where a box or a hull is not it: a wing's skin, a bent part's arc
+                if ((WorldPhysics.IsFlexWing(o) || WorldPhysics.FlexCurve(o) != null) && Physics.PiecesOf(o.Id) == null && Physics.FlexPiecesLocal(o.Id) is { } bends) Bending(o, bends, list);
+            }
+
+            if (lifelike)
+            {
+                var cartons = new List<CellScene.Carton>();
+                CellScene.Take(Physics, cartons, null);
+                CartonSurfaces(list, cartons, true);
+                CableSurfaces(list, id => Physics.CablePoints(id));
+                UsbSurfaces(list);
+            }
+
             foreach (var w in Physics.Waters)
             {
                 var o = World.Find(w.Id);
@@ -749,9 +843,13 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[basliksiz-render-kumas] What a recording kept at its moment: cloths, flexible bodies, liquids, the water's waves then.</summary>
-        private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list)
+        private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list, bool lifelike)
         {
-            ModelSurfaces(list);
+            ModelSurfaces(list, lifelike);
+            var cartons = new List<CellScene.Carton>();
+            CellScene.Take(World.Objects, replay.Spawned, replay.Value, id => Physics.PoseOf(id) is { } at ? new Transform3(at.Position, at.Orientation) : (Transform3?)null, cartons, null);
+            CartonSurfaces(list, cartons, lifelike);
+            if (lifelike) CableSurfaces(list, replay.Cable);
             foreach (var o in World.Objects)
             {
                 string cls = o.Kind.ToString().ToLowerInvariant();
@@ -762,13 +860,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 else if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
                     list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.ClothGrid(cloth.Positions, cloth.Nx, cloth.Ny)));
-                else if (replay.FlexPieces(o.Id) is { } pieces && WorldPhysics.FlexPieceSizes(o, pieces.Count) is { } sizes && Physics!.PoseOf(o.Id) is { } pose)
-                {
-                    var boxes = new List<(Vec3, Quat, Vec3)>(pieces.Count);
-                    for (int k = 0; k < pieces.Count; k++)
-                        boxes.Add((pose.Position + pose.Orientation.Rotate(pieces[k].Position), pose.Orientation * pieces[k].Orientation, sizes[k]));
-                    list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.Boxes(boxes), replacesBody: true));
-                }
+                else if (replay.FlexPieces(o.Id) is { } pieces) Bending(o, pieces, list);
             }
 
             foreach (var o in World.Objects)
@@ -798,12 +890,81 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[kanat-model] A flexible body by its pieces' shapes (<see cref="FlexShape"/>) where they are in its frame, a wing's control surfaces turned on them.</summary>
+        private void Bending(WorldObject o, List<(Vec3 Position, Quat Orientation, double Length)> pieces, List<VisualSurface> list)
+        {
+            if (Physics!.PoseOf(o.Id) is not { } pose) return;
+            if (!_bends.TryGetValue(o.Id, out var looks) || looks.Count != pieces.Count)
+            {
+                if (WorldPhysics.FlexPieceSizes(o, pieces.Count) is not { } sizes) return;
+                _bends[o.Id] = looks = FlexShape.Pieces(o, sizes).Select(p => OwnLooks(p.Mesh, p.Flaps)).ToList();
+            }
+
+            double flap = WorldPhysics.IsWing(o) ? DeflectionOf(o) : 0;
+            for (int k = 0; k < pieces.Count; k++)
+                PutOwn(o, looks[k], pose.Position + pose.Orientation.Rotate(pieces[k].Position), pose.Orientation * pieces[k].Orientation, flap, list);
+        }
+
+        /// <summary>[kanat-model] A shape in the object's own material: its still faces, then each control surface on its hinge.</summary>
+        private static List<LookPart> OwnLooks(MeshBuilder still, IEnumerable<WingShape.Flap> flaps)
+        {
+            var parts = new List<LookPart>();
+            void Add(MeshBuilder faces, Vec3 hinge, Vec3? axis)
+            {
+                var look = new LookMesh.Builder();
+                look.Add(faces, new LookMaterial { Own = true }, Mx.T(0, 0, 0));
+                if (!look.IsEmpty) parts.Add(new LookPart(look.Build(), hinge, axis));
+            }
+
+            Add(still, Vec3.Zero, null);
+            foreach (var f in flaps) Add(f.Mesh, f.Hinge, f.Axis);
+            return parts;
+        }
+
+        private void PutOwn(WorldObject o, List<LookPart> parts, Vec3 position, Quat orientation, double degrees, List<VisualSurface> list)
+        {
+            foreach (var part in parts)
+            {
+                var (at, turned) = (position, orientation);
+                if (part.Axis is { } hinge)
+                {
+                    var turn = Quat.FromAxisAngle(hinge, degrees * Math.PI / 180);
+                    at += turned.Rotate(part.Pivot - turn.Rotate(part.Pivot));
+                    turned *= turn;
+                }
+
+                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), part.Look, at, turned));
+            }
+        }
+
+        /// <summary>A wing's control surface now, or as recorded (degrees).</summary>
+        private double DeflectionOf(WorldObject o) =>
+            Replay is { } then ? (then.Value("aero/" + o.Id + "/delta") is var d && double.IsNaN(d) ? 0 : d) : Physics!.WingDeflection(o.Id);
+
+        private readonly Dictionary<string, List<List<LookPart>>> _bends = new Dictionary<string, List<List<LookPart>>>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, List<LookPart>> _wingLooks = new Dictionary<string, List<LookPart>>(StringComparer.Ordinal);
+
         /// <summary>[basliksiz-render-kumas] Each CAD part by its own mesh where it stands.</summary>
-        private void ModelSurfaces(List<VisualSurface> list)
+        private void ModelSurfaces(List<VisualSurface> list, bool lifelike)
         {
             foreach (var o in World.Objects)
             {
-                if (o.Kind == WorldObjectKind.Board && Physics.PoseOf(o.Id) is { } place && Physics.PiecesOf(o.Id) == null && BoardLook(o) is { } board)
+                if (lifelike && Lifelike(o, list)) continue;
+                if (WorldPhysics.IsWing(o) && !WorldPhysics.IsFlexible(o) && Physics.PoseOf(o.Id) is { } wing && Physics.PiecesOf(o.Id) == null)
+                {
+                    // [kanat-model] a wing by its own section, its control surfaces where they are turned to
+                    if (!_wingLooks.TryGetValue(o.Id, out var parts))
+                    {
+                        var (skin, flaps) = WingShape.Drawn(o);
+                        _wingLooks[o.Id] = parts = OwnLooks(skin, flaps);
+                    }
+
+                    PutOwn(o, parts, wing.Position, wing.Orientation, DeflectionOf(o), list);
+                    continue;
+                }
+
+                if (o.Kind == WorldObjectKind.Board && Physics.PoseOf(o.Id) is { } place && Physics.PiecesOf(o.Id) == null && BoardMeshOf(o) is { } board)
                 {
                     list.Add(Coloured(o, new[] { (board, place.Position, place.Orientation) }));   // [video-olay]
                     continue;
@@ -811,27 +972,248 @@ namespace RobotTwin.CoreSim.Automation
 
                 // a CAD part's own mesh, where the physics holds it by its hull: its pockets, holes and fillets
                 if (o.Kind != WorldObjectKind.Model || o.Mesh == null || Physics.PoseOf(o.Id) is not { } pose || Physics.PiecesOf(o.Id) != null) continue;
-                if (!_visualMeshes.TryGetValue(o.Id, out var local))
+                if (!_modelTrees.TryGetValue(o.Id, out var local))
                 {
                     try
                     {
-                        local = VisualMeshes.Centred(MeshModel.FromEmbedded(o.Mesh));
+                        local = new MeshBvh(VisualMeshes.Centred(MeshModel.FromEmbedded(o.Mesh)));
                     }
                     catch (Exception ex) when (ex is FormatException || ex is System.IO.InvalidDataException)
                     {
                         local = null;
                     }
 
-                    _visualMeshes[o.Id] = local;
+                    _modelTrees[o.Id] = local;
                 }
 
                 if (local == null || local.TriangleCount == 0) continue;
-                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, VisualMeshes.Placed(local, pose.Position, pose.Orientation), replacesBody: true));
+                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), local, pose.Position, pose.Orientation));
             }
         }
 
+        /// <summary>[hucre-model] The cartons the feeders brought in: a picture as they are, or their plain boxes where the world has no bodies of them (a recording).</summary>
+        private static void CartonSurfaces(List<VisualSurface> list, IReadOnlyList<CellScene.Carton> cartons, bool lifelike)
+        {
+            foreach (var c in cartons)
+                if (lifelike)
+                    foreach (var part in LookParts(new StandingModel(WorldModels.Carton(c.Size.X * 1000, c.Size.Y * 1000, c.Size.Z * 1000))))
+                        list.Add(new VisualSurface(c.Id, c.Id, "object", Cardboard, part.Look, c.At.P, c.At.Q));
+                else list.Add(new VisualSurface(c.Id, c.Id, "object", Cardboard, 1, VisualMeshes.Boxes(new[] { (c.At.P, c.At.Q, c.Size) }), replacesBody: true));
+        }
+
+        /// <summary>[bas-isik] Each cable along its rope, or hanging between its pins where the run gave it none.</summary>
+        private void CableSurfaces(List<VisualSurface> list, Func<string, IReadOnlyList<Vec3>?> rope)
+        {
+            foreach (var c in World.Cables)
+            {
+                List<Vec3> path;
+                if (rope(c.Id) is { Count: > 1 } points) path = CableLook.Smooth(points);
+                else if (Replay == null && Laid(c) is { } laid) path = CableLook.Smooth(laid);
+                else if (PinOf(c.A) is { } a && PinOf(c.B) is { } b && (b - a).Length > 1e-6) path = CableLook.Hanging(a, b);
+                else continue;
+                var wire = Replay == null && Circuit != null && Circuit.CableDevices.TryGetValue(c.Id, out var r) ? r : null;
+                var own = TryParseColor(c.Color, out var colour) ? colour : (1, 0.27, 0);
+                var covering = CableLook.Covering(own, wire as Analog.Devices.HeatedWire, wire is { IsFailed: true });
+                // (one that lies as it lay is the tube it was)
+                if (!_cableLooks.TryGetValue(c.Id, out var last) || last.Colour != covering.Colour || last.Glow != covering.Glow || !last.Path.SequenceEqual(path))
+                    _cableLooks[c.Id] = last = (path, covering.Colour, covering.Glow, CableLook.Of(path, CableLook.Radius(c.Awg), covering));
+                list.Add(new VisualSurface(c.Id, c.Name, "cable", covering.Colour, last.Look, Vec3.Zero, Quat.Identity));
+            }
+        }
+
+        private static readonly LookMaterial UsbSheath = new LookMaterial { Colour = LookMaterial.Share(Models3D.Shapes.Color.FromRgb(0x24, 0x24, 0x28)), Rough = 0.55 };
+
+        /// <summary>[bas-isik] A computer's USB cable, from its port to the jack of the board it is plugged into; pulled out, it lies beside the port.</summary>
+        private void UsbSurfaces(List<VisualSurface> list)
+        {
+            foreach (var (host, targetId, _, plugged) in WorldUsb.Hosts(World))
+            {
+                if (Physics.PoseOf(host.Id) is not { } at || WorldModels.Of(host, Library).Select(m => m.Model).FirstOrDefault() is not { } pc) continue;
+                var port = pc.Anchors.Where(a => a.Pad == Gen.UsbPort).Select(a => new Vec3(a.Position.X, a.Position.Y, a.Position.Z) * 1e-3).DefaultIfEmpty(new Vec3(0, 0, 0.01)).First();
+                var from = at.Position + at.Orientation.Rotate(port);
+                Vec3 to;
+                if (plugged && World.Find(targetId) is { } board && Physics.PoseOf(targetId) is { } there)
+                {
+                    // (Arduino and ESP32 boards have their jack in the middle of their short −X side)
+                    var body = CorePins.GeometryOf(board);
+                    to = there.Position + there.Orientation.Rotate(new Vec3(body.Min.X - 0.006, (body.Min.Y + body.Max.Y) / 2, 0.004));
+                }
+                else
+                {
+                    var aside = from + at.Orientation.Rotate(new Vec3(0.12, 0, 0));
+                    to = new Vec3(aside.X, aside.Y, 0.004);
+                }
+
+                list.Add(new VisualSurface(host.Id + "/usb", host.Name, "cable", UsbSheath.Colour, CableLook.Of(CableLook.Hanging(from, to), 0.0018, UsbSheath, new Vec3(12, 12, 7)), Vec3.Zero, Quat.Identity));
+            }
+        }
+
+        private readonly Dictionary<string, (List<Vec3> Path, (double, double, double) Colour, (double, double, double) Glow, LookMesh Look)> _cableLooks =
+            new Dictionary<string, (List<Vec3>, (double, double, double), (double, double, double), LookMesh)>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// A cable the run has no rope for, as it lies in the world as it was set up (round its parts and over them, laid once as the
+        /// editor lays it), each point carried by the parts at its two ends by how near it is to each.
+        /// </summary>
+        private IReadOnlyList<Vec3>? Laid(WorldCable cable)
+        {
+            if (_laid == null)
+            {
+                _laid = new Dictionary<string, (Vec3[], Vec3[], double[])>(StringComparer.Ordinal);
+                try
+                {
+                    var still = WorldPhysics.Build(World, Geometry.GeometryOf, null, new WorldPhysics.LiquidQuality { Particles = 0 });
+                    CablePins? Plugs(WorldCable c) => Geometry.PinsOf(c) ?? (World.Find(c.A.ObjectId) is { } a && World.Find(c.B.ObjectId) is { } b ? new CablePins(CorePins.PinPlace(a, c.A.Pin), CorePins.PinPlace(b, c.B.Pin)) : (CablePins?)null);
+                    still.AttachCables(World, Plugs, 320);
+                    foreach (var c in World.Cables)
+                    {
+                        if (still.CablePoints(c.Id) is not { Count: > 1 } way || still.PoseOf(c.A.ObjectId) is not { } a || still.PoseOf(c.B.ObjectId) is not { } b) continue;
+                        double run = 0;
+                        var along = new double[way.Count];
+                        for (int i = 1; i < along.Length; i++) along[i] = run += (way[i] - way[i - 1]).Length;
+                        _laid[c.Id] = (way.Select(p => a.Orientation.InverseRotate(p - a.Position)).ToArray(), way.Select(p => b.Orientation.InverseRotate(p - b.Position)).ToArray(), along.Select(l => run > 0 ? l / run : 0).ToArray());
+                    }
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
+                {
+                    // (a world its cables cannot be laid in: they hang between their pins)
+                }
+            }
+
+            if (!_laid.TryGetValue(cable.Id, out var lies) || Physics.PoseOf(cable.A.ObjectId) is not { } from || Physics.PoseOf(cable.B.ObjectId) is not { } to) return null;
+            var points = new Vec3[lies.Along.Length];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = (from.Position + from.Orientation.Rotate(lies.InA[i])) * (1 - lies.Along[i]) + (to.Position + to.Orientation.Rotate(lies.InB[i])) * lies.Along[i];
+            return points;
+        }
+
+        private Dictionary<string, (Vec3[] InA, Vec3[] InB, double[] Along)>? _laid;
+
+        /// <summary>Where a cable's end is plugged in, in the world.</summary>
+        private Vec3? PinOf(CableEnd end) =>
+            World.Find(end.ObjectId) is { } o && Physics.PoseOf(o.Id) is { } pose ? pose.Position + pose.Orientation.Rotate(CorePins.PinPlace(o, end.Pin)) : (Vec3?)null;
+
+        private ApproximateGeometry CorePins => _pinPlaces ??= Geometry as ApproximateGeometry ?? new ApproximateGeometry(World, Library);
+
+        private ApproximateGeometry? _pinPlaces;
+
+        /// <summary>[bas-isik] An object by its own model, each face of what it is made of; false where it has none (its body or its CAD mesh is drawn).</summary>
+        private bool Lifelike(WorldObject o, List<VisualSurface> list)
+        {
+            if (Physics.PiecesOf(o.Id) != null || Physics.PoseOf(o.Id) is not { } pose) return false;   // (broken: its pieces are drawn)
+            string cls = o.Kind.ToString().ToLowerInvariant();
+            if (!_looks.TryGetValue(o.Id, out var parts)) _looks[o.Id] = parts = LooksOf(o);
+            var cell = parts.Count == 0 ? null : Replay is { } then ? CellState.Recorded(o, key => then.Value("machine/" + o.Id + "/" + key)) : CellState.Of(o, Physics);   // [hucre-model]
+            foreach (var part in parts)
+            {
+                var (at, turned) = (pose.Position, pose.Orientation);
+                if (cell != null && part.Piece.Length > 0)
+                {
+                    var moved = cell.Of(part.Piece);
+                    at += turned.Rotate(moved.P);
+                    turned *= moved.Q;
+                }
+                else if (part.Axis is { } about)
+                {
+                    // what turns on it: its shaft, a servo's horn
+                    double turns = Replay is { } recorded ? recorded.Value("pose/" + o.Id + "/port") : Physics.PortAngle(o.Id);
+                    var turn = Quat.FromAxisAngle(about, double.IsNaN(turns) ? 0 : turns);
+                    at += turned.Rotate(part.Pivot - turn.Rotate(part.Pivot));
+                    turned *= turn;
+                }
+
+                list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), part.Look, at, turned, LampsOf(o, part.Lamps, cell)));
+            }
+
+            return parts.Count > 0;
+        }
+
+        /// <summary>[bas-isik] The colours its model's lamps shine in now; null while all are dark.</summary>
+        private (byte R, byte G, byte B)[]? LampsOf(WorldObject o, IReadOnlyList<PartLamp> lamps, CellState? cell)
+        {
+            if (lamps.Count == 0) return null;
+            if (cell != null) return cell.Lamp == (0, 0, 0) ? null : lamps.Select(_ => cell.Lamp).ToArray();
+            var colours = new (byte, byte, byte)[lamps.Count];
+            var devices = Circuit?.ComponentRef(o.Id) is { } r ? Compiled?.DevicesOf(r) : null;
+            return PartLamps.Read(o.PartId, lamps, devices, Radio?.Find(o.Id), Radio?.Time ?? 0, colours) ? colours : null;
+        }
+
+        /// <summary>[bas-isik] A piece of a part's model: what it looks like, what it turns about and what lamps are on it.</summary>
+        private sealed class LookPart
+        {
+            public LookPart(LookMesh look, Vec3 pivot = default, Vec3? axis = null, IReadOnlyList<PartLamp>? lamps = null, string piece = "") => (Look, Pivot, Axis, Lamps, Piece) = (look, pivot, axis, lamps ?? Array.Empty<PartLamp>(), piece);
+
+            public LookMesh Look { get; }
+
+            public Vec3 Pivot { get; }
+
+            /// <summary>What it turns about with the object's shaft; null for what stands still.</summary>
+            public Vec3? Axis { get; }
+
+            public IReadOnlyList<PartLamp> Lamps { get; }
+
+            /// <summary>Its name in the model, empty for the still part (<see cref="CellState.Of(string)"/> places a machine's by it).</summary>
+            public string Piece { get; }
+        }
+
+        private List<LookPart> LooksOf(WorldObject o)
+        {
+            var parts = new List<LookPart>();
+            if (o.Kind == WorldObjectKind.Board)
+            {
+                if (World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { } board && BoardLook.Of(board, design, Library) is { } look)
+                    parts.Add(new LookPart(look));
+                return parts;
+            }
+
+            foreach (var standing in WorldModels.Of(o, Library)) parts.AddRange(LookParts(standing));
+            if (parts.Count == 0 && o.Kind == WorldObjectKind.Body && o.Shape == "wheel" && o.SizeX > 0 && o.SizeZ > 0)
+            {
+                var (r, g, b) = ColorOfObject(o);
+                uint rgb = (uint)Math.Round(r * 255) << 16 | (uint)Math.Round(g * 255) << 8 | (uint)Math.Round(b * 255);
+                parts.AddRange(LookParts(new StandingModel(WorldModels.PlainWheel(o.SizeX * 1000, o.SizeZ * 1000, rgb), o.SizeX * 500)));
+            }
+
+            return parts;
+        }
+
+        /// <summary>[bas-isik] A model's still faces as one mesh and each part that turns as its own, made once for every place it stands in.</summary>
+        private static IReadOnlyList<LookPart> LookParts(StandingModel standing)
+        {
+            var place = Mx.T(0, 0, standing.Lift);
+            List<LookPart> Make(PartModel model)
+            {
+                var parts = new List<LookPart>();
+                var still = new LookMesh.Builder();
+                still.Add(model, place, string.Empty);
+                if (!still.IsEmpty) parts.Add(new LookPart(still.Build(), Vec3.Zero, null, model.Lamps));
+                // the first of these turns with the object's shaft; a knob or a lever stands as it was made
+                int spins = Math.Max(0, model.Moving.FindIndex(m => m.Name is "horn" or "shaft"));
+                for (int i = 0; i < model.Moving.Count; i++)
+                {
+                    var m = model.Moving[i];
+                    var turning = new LookMesh.Builder();
+                    turning.Add(m.Faces, place);
+                    if (turning.IsEmpty) continue;
+                    parts.Add(new LookPart(turning.Build(), new Vec3(m.Pivot.X, m.Pivot.Y, m.Pivot.Z + standing.Lift) * 1e-3, i == spins ? new Vec3(m.Axis.X, m.Axis.Y, m.Axis.Z) * (m.Axis.Y < -0.9 ? -1 : 1) : null, piece: m.Name));   // (a gearbox's shaft comes out both ends: its +Y one is the port)
+                }
+
+                return parts;
+            }
+
+            return standing.Lift == 0 ? KnownLooks.GetValue(standing.Model, Make) : Make(standing.Model);
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<LookPart>> KnownLooks =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<LookPart>>();
+
+        private readonly Dictionary<string, List<LookPart>> _looks = new Dictionary<string, List<LookPart>>(StringComparer.Ordinal);
+
+        /// <summary>[bas-isik] Each CAD part's mesh in its own frame, its tree built once.</summary>
+        private readonly Dictionary<string, MeshBvh?> _modelTrees = new Dictionary<string, MeshBvh?>(StringComparer.Ordinal);
+
         /// <summary>[video-olay] A board as it is made: its outline, copper, print and parts, not the box the physics holds it by.</summary>
-        private MeshModel? BoardLook(WorldObject o)
+        private MeshModel? BoardMeshOf(WorldObject o)
         {
             if (_visualMeshes.TryGetValue(o.Id, out var known)) return known;
             var board = World.FindDesign(o.DesignId)?.Package.Schematic.Board;
@@ -863,10 +1245,13 @@ namespace RobotTwin.CoreSim.Automation
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {
             if (body == null) return (0.55, 0.55, 0.57);
+            if (body.Tag is SpawnedPart) return Cardboard;
             var o = body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
             if (o == null) return body.Id == "obstacle" ? (0.62, 0.36, 0.25) : (0.6, 0.6, 0.62);
             return ColorOfObject(o);
         }
+
+        private static readonly (double R, double G, double B) Cardboard = (0.72, 0.54, 0.34);
 
         private static (double R, double G, double B) ColorOfObject(WorldObject o)
         {
@@ -927,6 +1312,50 @@ namespace RobotTwin.CoreSim.Automation
                     b.AngularVelocity = Vec3.Zero;
                 }
             }
+        }
+
+        /// <summary>
+        /// [hucre-model] Every object where a recording had it, and a machine's moving pieces (an arm's links, a gripper's fingers, a
+        /// piston's rod) where its channels have them: <paramref name="poseOf"/> an object's pose, <paramref name="value"/> a channel's value.
+        /// </summary>
+        public void PlaceRecorded(Func<string, (Vec3 Position, Quat Orientation)?> poseOf, Func<string, double> value)
+        {
+            _pieces ??= World.Objects.Where(o => o.Kind == WorldObjectKind.Component && CellParts.IsCellPart(o.PartId)).SelectMany(PiecesAsBuilt).ToList();
+            var placed = World.Objects.Where(o => TryGetBody(o.Id, out _)).Select(o => (o.Id, At: poseOf(o.Id))).Where(p => p.At != null).Select(p => (p.Id, At: p.At!.Value)).ToList();
+            // what is fastened to an object and is no object of its own goes where it goes …
+            foreach (var (id, at) in placed) SetPose(id, at.Position, at.Orientation, true);
+            // … and then each is where it was recorded: the arm a tool hangs on stood still while the tool moved
+            foreach (var (id, at) in placed)
+            {
+                if (Physics.PoseOf(id) is not { } now || ((now.Position - at.Position).Length < 1e-12 && now.Orientation.Equals(at.Orientation))) continue;
+                var turn = (at.Orientation * now.Orientation.Conjugate).Normalized();
+                foreach (var b in Physics.BodiesOf(id))
+                {
+                    b.Position = at.Position + turn.Rotate(b.Position - now.Position);
+                    b.Orientation = (turn * b.Orientation).Normalized();
+                }
+            }
+
+            foreach (var machine in _pieces.GroupBy(p => p.Machine))
+            {
+                if (Physics.PoseOf(machine.Key.Id) is not { } at || CellState.Recorded(machine.Key, key => value("machine/" + machine.Key.Id + "/" + key)) is not { } state) continue;
+                foreach (var p in machine)
+                {
+                    var there = new Transform3(at.Position, at.Orientation) * state.Of(p.Piece) * p.Own;
+                    (p.Body.Position, p.Body.Orientation, p.Body.Velocity, p.Body.AngularVelocity) = (there.P, there.Q, Vec3.Zero, Vec3.Zero);
+                }
+            }
+        }
+
+        private List<(WorldObject Machine, string Piece, SceneBody Body, Transform3 Own)>? _pieces;
+
+        /// <summary>A machine's moving bodies as the world was built, each in its piece's own frame.</summary>
+        private IEnumerable<(WorldObject, string, SceneBody, Transform3)> PiecesAsBuilt(WorldObject o)
+        {
+            if (Physics.PoseOf(o.Id) is not { } at || CellState.Of(o, Physics) is not { } state) yield break;
+            var from = new Transform3(at.Position, at.Orientation);
+            foreach (var (piece, body) in Physics.MachinePieces(o.Id))
+                yield return (o, piece, body, (from * state.Of(piece)).Inverse() * new Transform3(body.Position, body.Orientation));
         }
 
         public override void SetVelocity(string objectId, Vec3? linear, Vec3? angular)
@@ -996,6 +1425,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (motor != null)
                 {
                     a["gear_ratio"] = J.N(motor.GearRatio);
+                    a["gear_efficiency"] = J.N(motor.GearEfficiency);   // [disli-verim] a stall holds η·k·I·G
                     a["motor_constant"] = J.N(motor.MotorConstant);
                     a["resistance"] = J.N(motor.Resistance);
                 }
@@ -1189,36 +1619,23 @@ namespace RobotTwin.CoreSim.Automation
             {
                 case PortMode.Voltage:
                 {
-                    // [pid] A DC motor on a bench supply, as the circuit's motor model drives its shaft: the torque–speed
-                    // line at this voltage (no-load speed V/k, stall torque k·V/R at the gearbox output) accelerates the
-                    // rotor, whose inertia the gearbox multiplies by the ratio squared, against the torque the mechanism took
-                    // last step; the shaft is then held at the rotor's speed. Without the rotor a small gear motor spun up
-                    // in 3 ms instead of its tens of milliseconds.
+                    // [pid] A DC motor on a bench supply, as the circuit's motor model drives its shaft: the torque–speed line at
+                    // this voltage (no-load speed V/k, stall torque k·V/R through the ratio) accelerates the rotor, whose inertia
+                    // the gearbox multiplies by the ratio squared. [rotor-satir] The rotor is solved with the bodies, as a
+                    // circuit's is; its line's slope and its viscous friction over the step are as more of its inertia (implicit:
+                    // stable for any step however light the rotor), and its dry friction and its gears' loss are the shaft's.
                     var m = cmd.Motor!;
-                    double w0 = cmd.Value / Math.Max(1e-9, m.MotorConstant) / Math.Max(1e-9, m.GearRatio);
-                    double stall = StallTorque(m, cmd.Value);
-                    double h = Physics?.Step ?? 1e-3;
-                    double rotor = Math.Max(1e-12, m.Inertia * m.GearRatio * m.GearRatio);
-                    if (double.IsNaN(cmd.Omega)) cmd.Omega = joint.Speed;
-                    // The line's slope, stall torque over no-load speed: k²·G²·η/R, the same at any voltage and always
-                    // positive (|stall| / w0 turned it negative for a negative voltage: reversing a turning motor ran it
-                    // away instead of braking it).
-                    double slope = Math.Abs(StallTorque(m, 1.0)) * m.MotorConstant * m.GearRatio;
-                    double load = joint.Drive == JointDrive.Velocity ? joint.DriveTorque : 0;
-                    // [motor-friction] the rotor's own friction, as the circuit's motor model has it (fitted to the part's no-load
-                    // current: Coulomb plus viscous), at the output: without it an API-driven motor ran at the frictionless
-                    // V/(k·G), 5–12 % above the no-load speed of the datasheet the part was built from, and drew no current
-                    double g = m.GearRatio, eta = m.GearEfficiency;
-                    double viscousOut = m.ViscousFriction * g * g * eta;
-                    double coulombOut = m.CoulombFriction * Math.Tanh(cmd.Omega * g / 0.5) * g * eta;
-                    // Implicit in the line's slope and the viscous part: stable for any step however light the rotor.
-                    cmd.Omega = (rotor * cmd.Omega + h * (slope * w0 - coulombOut - load)) / (rotor + h * (slope + viscousOut));
-                    cmd.Current = (cmd.Value - m.MotorConstant * cmd.Omega * g) / Math.Max(1e-9, m.Resistance);
+                    double h = Physics?.Step ?? 1e-3, g = m.GearRatio, k = m.MotorConstant * g;
+                    if (!cmd.Turning) joint.DriveRun = joint.SpinGiven = joint.Speed;
+                    cmd.Turning = true;
+                    double rotor = Math.Max(1e-12, m.Inertia * g * g), slope = k * k / Math.Max(1e-6, m.Resistance);
+                    joint.DriveInertia = rotor + h * (slope + m.ViscousFriction * g * g);
+                    joint.DriveSpin = m.OutputSpin;
                     joint.Drive = JointDrive.Velocity;
-                    joint.TargetSpeed = cmd.Omega;
+                    joint.TargetSpeed = (rotor * joint.DriveRun + h * k * cmd.Value / Math.Max(1e-6, m.Resistance)) / joint.DriveInertia;
                     joint.Damping = 0;
-                    joint.MaxTorque = 3 * Math.Abs(stall) + 1e-4;
-                    joint.Friction = 0;
+                    joint.MaxTorque = double.PositiveInfinity;
+                    joint.Friction = Physics?.Scene.GearFriction(joint, m.GearEfficiency, m.CoulombFriction * g) ?? 0;   // [disli-verim]
                     break;
                 }
 
@@ -1503,7 +1920,8 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[h11] Says when cables run without physics and when the geometry is older than the world, once at the start.</summary>
         private void NoteCables()
         {
-            GeometrySource = Geometry is BakedGeometry b ? (b.WorldKey != null && b.WorldKey != BakedGeometry.KeyOf(World) ? "stale" : "baked")
+            var changed = Geometry is BakedGeometry file ? World.Objects.Where(file.Changed).ToList() : new List<WorldObject>();   // [bayat-govde]
+            GeometrySource = Geometry is BakedGeometry b ? (changed.Count > 0 || b.WorldKey != null && b.WorldKey != BakedGeometry.KeyOf(World) ? "stale" : "baked")
                 : Geometry is ApproximateGeometry ? "approximate" : "app";
             // [yalniz-elektrik] a cable told to carry its current alone has no rope by choice: counted as off, and no warning for it
             int total = World.Cables.Count, placed = World.Cables.Count(c => !c.ElectricalOnly && Geometry.PinsOf(c) != null);
@@ -1511,17 +1929,69 @@ namespace RobotTwin.CoreSim.Automation
             CablePhysics = total == 0 ? "none" : placed == total ? "on" : placed == 0 ? "off" : "partial";
             if (CablesWithoutPhysics > 0)
                 AddEvent(new RunnerEvent(0, "cables", RunnerEventKind.Warning,
-                    $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
-                    "bake the world's geometry in the app (--bake-geometry) to give them their places, or plug them in at the core's pin places (cable_ropes)") { Code = EventCodes.CablesWithoutPhysics });
+                    $"{total} kablonun {CablesWithoutPhysics} tanesinin fiş yeri yok, fiziksiz çalışıyor (sarkmaz, çekmez, takılmaz): " +
+                    "dünyanın gövdelerini uygulamada yazdırın (--bake-geometry) ya da kabloları çekirdeğin pin yerlerine taktırın (cable_ropes)")
+                {
+                    Code = EventCodes.CablesWithoutPhysics,
+                    English = $"{CablesWithoutPhysics} of {total} cables have no plug positions and run without physics (no sag, pull or snag): " +
+                              "bake the world's geometry in the app (--bake-geometry) to give them their places, or plug them in at the core's pin places (cable_ropes)"
+                });
             // [d19-9] the values the physics had to replace (a NaN or absurd size, mass, place, joint), said once at the start
-            foreach (var issue in Physics?.InputIssues ?? (IReadOnlyList<string>)Array.Empty<string>())
-                AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue) { Code = EventCodes.InputReplaced });
+            foreach (var issue in Physics?.InputIssuesTold ?? (IReadOnlyList<Told>)Array.Empty<Told>())
+                AddEvent(new RunnerEvent(0, "inputs", RunnerEventKind.Warning, issue.Turkish) { Code = EventCodes.InputReplaced, English = issue.English });
             // [kilit] hinges holding the same two parts on axes off each other's line: the mechanism cannot move
             foreach (var locked in Physics?.LockedJoints() ?? (IReadOnlyList<ConsistencyIssue>)Array.Empty<ConsistencyIssue>())
-                AddEvent(new RunnerEvent(0, "joints", RunnerEventKind.Warning, locked.English ?? locked.Message, locked.Amount) { Code = EventCodes.JointsLocked });
+                AddEvent(new RunnerEvent(0, "joints", RunnerEventKind.Warning, locked.Message, locked.Amount) { Code = EventCodes.JointsLocked, English = locked.English ?? string.Empty });
             if (GeometrySource == "stale")
+            {
+                string names = string.Join(", ", changed.Take(5).Select(o => o.Name is { Length: > 0 } name ? name : o.Id));
+                int more = changed.Count - 5;
                 AddEvent(new RunnerEvent(0, "geometry", RunnerEventKind.Warning,
-                    "The baked geometry was made from another state of this world (objects or cables changed since): bake it again") { Code = EventCodes.GeometryStale });
+                    "Gövde dosyası dünyanın başka bir hâlinden yazılmış (nesneler ya da kablolar sonradan değişmiş): yeniden yazdırın" +
+                    (changed.Count == 0 ? string.Empty : $". Sonradan değişen ve çekirdeğin gövdesiyle çalışan: {names}{(more > 0 ? $" ve {more} tane daha" : string.Empty)}"))
+                {
+                    Code = EventCodes.GeometryStale,
+                    English = "The baked geometry was made from another state of this world (objects or cables changed since): bake it again" +
+                              (changed.Count == 0 ? string.Empty : $". Changed since, and run with the core's body: {names}{(more > 0 ? $" and {more} more" : string.Empty)}")
+                });
+            }
+        }
+
+        /// <summary>
+        /// [baslangic-denetimi] What could not be built as it stands, said once at the start as the app says it: parts that
+        /// start inside each other (free ones fly apart in the first step, and a program saw only that), cables shorter than
+        /// their way or run through a part. The deepest twenty of a kind; world.check lists them all.
+        /// </summary>
+        private void NoteFit()
+        {
+            if (Physics == null) return;
+            string Named(string id) => World.Find(id)?.Name is { Length: > 0 } name ? name : id;
+            void Tell(string source, string code, List<(Told Text, double Amount)> found)
+            {
+                foreach (var (text, amount) in found.OrderByDescending(x => x.Amount).Take(20))
+                    AddEvent(new RunnerEvent(0, source, RunnerEventKind.Warning, text.Turkish, amount) { Code = code, English = text.English });
+                if (found.Count > 20)
+                    AddEvent(new RunnerEvent(0, source, RunnerEventKind.Warning, $"… ve {found.Count - 20} tane daha", found.Count - 20) { Code = code, English = $"... and {found.Count - 20} more (world.check lists them all)" });
+            }
+
+            var parts = Physics.FindInterpenetrations(0.001).Select(o => (new Told(
+                $"{Named(o.A)} ile {Named(o.B)} iç içe başlıyor ({o.Depth * 1000:F1} mm); konumlarını ayırın.",
+                FormattableString.Invariant($"{Named(o.A)} and {Named(o.B)} start {o.Depth * 1000:F1} mm inside each other and are pushed apart: move them apart")), o.Depth)).ToList();
+            foreach (var i in Physics.JoinedOverlaps()) parts.Add((new Told(i.Message, i.English ?? i.Message), i.Amount));
+            Tell("fizik", EventCodes.PartsOverlap, parts);
+            var cables = Physics.ShortCables.Select(c => (ShortCable(c.CableId, c.Span, c.Length), c.Span - c.Length)).ToList();
+            foreach (var i in Physics.CableCrossings()) cables.Add((new Told(i.Message, i.English ?? i.Message), i.Amount));
+            Tell("cables", EventCodes.CableMisfit, cables);
+        }
+
+        /// <summary>A cable shorter than its way between its plugs, in words.</summary>
+        internal Told ShortCable(string cableId, double way, double length)
+        {
+            var c = World.Cables.FirstOrDefault(x => x.Id == cableId);
+            string End(CableEnd e) => $"{World.Find(e.ObjectId)?.Name ?? e.ObjectId} {e.Pin}";
+            string ends = c == null ? cableId : $"{End(c.A)} – {End(c.B)}";
+            return new Told($"Kablo kısa: {ends} {length * 1000:F0} mm, parçaların arasından geçen yolu {way * 1000:F0} mm. Gerçekte takılamaz; gergin başlar ve parçaları çeker. Uzunluğu artırın ya da boş bırakın (otomatik).",
+                FormattableString.Invariant($"cable {ends} is {length * 1000:F0} mm long and its way between the parts is {way * 1000:F0} mm: it could not be plugged in, so it starts taut and pulls on the parts; make it longer or leave its length out"));
         }
 
         protected override void StatusMore(JsonObject status)
@@ -1529,7 +1999,7 @@ namespace RobotTwin.CoreSim.Automation
             status["cable_physics"] = CablePhysics;
             if (CablesWithoutPhysics > 0) status["cables_without_physics"] = CablesWithoutPhysics;
             status["geometry"] = GeometrySource;
-            if (Physics?.InputIssues is { Count: > 0 } issues) status["input_issues"] = J.Strs(issues);   // [d19-9]
+            if (Physics?.InputIssuesTold is { Count: > 0 } issues) status["input_issues"] = J.Strs(issues.Select(i => i.English));   // [d19-9]
             if (Physics?.ModelLimits is { Count: > 0 } limits) status["model_limits"] = J.Strs(limits);   // [gecerlilik]
             // [d1-4] the poses are the mechanics' last whole 1 ms step: the rest of a call's dt waits for the next call
             status["mechanics_time"] = J.N(Physics?.Scene.Time ?? double.NaN);
@@ -1667,7 +2137,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["floor_material"] = env.FloorMaterial,   // [api-ortam] null: the friction alone
                     ["track"] = env.Track,
                     ["ambient_c"] = J.N(env.AmbientC),
-                    ["start"] = Floor is { } a ? J.Arr(new[] { a.StartX, a.StartY, a.StartYaw }) : null,
+                    ["start"] = Floor != null && env.ToArena() is { } a ? J.Arr(new[] { a.StartX, a.StartY, a.StartYaw }) : null,
                     ["obstacles"] = new JsonArray(env.Obstacles.Select(ob => (JsonNode)new JsonObject
                     {
                         ["x"] = J.N(ob.X), ["y"] = J.N(ob.Y), ["size_x"] = J.N(ob.SizeX), ["size_y"] = J.N(ob.SizeY), ["height"] = J.N(ob.Height)

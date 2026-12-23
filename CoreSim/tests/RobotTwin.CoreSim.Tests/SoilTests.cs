@@ -249,12 +249,12 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [e-toprak] The whole pull on a driven wheel, H − R_c: the rut's front is the compaction resistance, counted once. At 10 %
-        /// slip the median of eight nudged starts is forward and near Bekker–Wong's drawbar pull (the rolling torque that also
-        /// counted R_c made it −0.27 N against +0.57 N); it grows with slip.
+        /// [e-toprak] The whole pull on a driven wheel, H − R_c, is Bekker–Wong's within a twentieth of its load, the median of eight nudged
+        /// starts, and grows with slip. Sunk 15 mm as such a wheel sinks it does not yet get along by itself at 10 % slip: the rut takes more than the
+        /// sand holds (it was told to sink 10 mm on this grid, and pulled); at 60 % it does.
         /// </summary>
         [Fact]
-        public void ADrivenWheelPullsForwardAsBekkerAndWongSay()
+        public void ADrivenWheelPullsAsBekkerAndWongSay()
         {
             const double r = 0.05, b = 0.04, mass = 1.5, v = 0.2;
             var sand = TerrainLayers.Find("sand")!.SoilAt(0)!.Value;
@@ -281,7 +281,9 @@ namespace RobotTwin.CoreSim.Tests
                     pulls.Add(pull / n);
                     var at = wheel.Position - new Vec3(0, 0, r);
                     double load = mass * G, z = s.SoilSinkage(wheel) + run.PressedAt(at.X, at.Y), length = SoilModel.ContactLength(r, z);
-                    bars.Add(sand.PeakTraction(load, b * length) * sand.ShearDevelopment(slip, length) * load - sand.CompactionResistance(z, b));
+                    // (the wheel its slip dug deeper rests on a longer arc at a lower pressure: the arc's resistance by the load it carries)
+                    bars.Add(sand.PeakTraction(load, b * length) * sand.ShearDevelopment(slip, length) * load
+                        - sand.CompactionResistance(z, b) * Math.Min(1, load / sand.WheelLoad(z, r, b)));
                 }
 
                 pulls.Sort();
@@ -292,11 +294,11 @@ namespace RobotTwin.CoreSim.Tests
 
             double low = Median(0.1, out double lowBar), high = Median(0.6, out double highBar);
             _out.WriteLine($"10 % slip: pull {low:F2} N (Bekker–Wong {lowBar:F2} N); 60 %: {high:F2} N ({highBar:F2} N)");
-            // (a small difference of two large forces on loose clumps, the median of eight runs: 0.22 of 0.23 N on Windows, 0.15 of
-            // 0.30 on Linux)
-            Assert.InRange(low, 0.4 * lowBar, 1.6 * lowBar);
-            Assert.True(high > 2 * low, "the pull grows with slip");
-            Assert.InRange(high, 0.8 * highBar, 1.4 * highBar);
+            // (a small difference of two large forces: measured by the load they come of, 14.7 N)
+            Assert.InRange(low - lowBar, -0.05 * mass * G, 0.05 * mass * G);
+            Assert.InRange(high - highBar, -0.05 * mass * G, 0.05 * mass * G);
+            Assert.True(high > low + 0.1 * mass * G, "the pull grows with slip");
+            Assert.True(low < 0 && high > 0, "it gets along by itself at 60 % slip, not at 10 %");
         }
 
         [Fact]

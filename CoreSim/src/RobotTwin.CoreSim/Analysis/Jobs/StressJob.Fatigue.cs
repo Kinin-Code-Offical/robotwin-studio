@@ -55,9 +55,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             public readonly HardBlow? Blow;
             public readonly double Share;
 
-            public double[] VectorOn(ElasticModel em, bool relief)
+            public double[] VectorOn(ElasticModel em, bool relief, double[]? into)
             {
-                var f = em.LoadVector(CaseOf(Loads, relief, joints: true), out _, out _);
+                var f = em.LoadVector(CaseOf(Loads, relief, joints: true), out _, out _, into);
                 if (Blow == null) return f;
                 var lc = CaseOf(Blow.Loads, relief, joints: true);
                 if (Blow.More != null) lc.Include(Blow.More);
@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var share = new double[count][];
             var warm = new double[count];   // what the part's warmth takes off each normal stress (a held part's thermal stress)
             const int block = 64;
-            var f = new double[block][];
+            var f = new double[block][];   // [render-bellek] a block's own, written over by the next
             var mat = model.Material;
             double left = 0;
             for (int from = 0; from < count; from += block)
@@ -250,7 +250,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     var em = model.Beside();
                     var moment = moments[start + i];
                     at(em, moment.Loads);
-                    f[i] = moment.VectorOn(em, relief);
+                    f[i] = moment.VectorOn(em, relief, f[i]);
                     warm[start + i] = (3 * mat.Lame + 2 * mat.ShearModulus) * em.ThermalStrain;
                 });
                 for (int i = 0; i < size; i++)
@@ -299,6 +299,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             Shared((nodes + 63) / 64, s, cancel, b =>
             {
                 var stress = new double[6 * count];
+                var room = new StressCycles.Room();
                 for (int n = 64 * b; n < Math.Min(nodes, 64 * b + 64); n++)
                 {
                     for (int k = 0; k < count; k++)
@@ -312,7 +313,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         }
                     }
 
-                    worn[n] = Worn(mat, stress, count, samples, run.Every);
+                    worn[n] = Worn(mat, stress, count, samples, run.Every, room);
                 }
             });
             Tell(mat, worn, moments, result, left);
@@ -337,6 +338,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             Shared(worn.Length, s, cancel, n =>
             {
                 var stress = new double[6 * count];
+                var room = new StressCycles.Room();
                 foreach (var (y, z) in fibres)
                 {
                     for (int k = 0; k < count; k++)
@@ -346,7 +348,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         stress[6 * k + 3] = g[6 * n + 3] * section.TorsionStressPerTorque;
                     }
 
-                    var w = Worn(mat, stress, count, samples, run.Every);
+                    var w = Worn(mat, stress, count, samples, run.Every, room);
                     if (w.Damage > worn[n].Damage || worn[n].Damage == w.Damage && w.Amplitude > worn[n].Amplitude) worn[n] = w;
                 }
             });
@@ -358,13 +360,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             run.Every == 1 ? Array.Empty<int>() : Enumerable.Range(0, run.Moments.Count).Where(k => !run.Moments[k].Between).ToArray();
 
         /// <summary>A point's wear over the run: what the turns looked at add to the samples' own, as many times as there are turns like them.</summary>
-        private static StressCycles.Worn Worn(StructuralMaterial mat, double[] stress, int count, int[] samples, int every)
+        private static StressCycles.Worn Worn(StructuralMaterial mat, double[] stress, int count, int[] samples, int every, StressCycles.Room room)
         {
-            var all = StressCycles.Of(mat, stress, count);
+            var all = StressCycles.Of(mat, stress, count, room);
             if (samples.Length == 0) return all;
-            var own = new double[6 * samples.Length];
+            var own = room.Own(6 * samples.Length);
             for (int k = 0; k < samples.Length; k++) Array.Copy(stress, 6 * samples[k], own, 6 * k, 6);
-            var slow = StressCycles.Of(mat, own, samples.Length);
+            var slow = StressCycles.Of(mat, own, samples.Length, room);
             return new StressCycles.Worn(slow.Damage + every * Math.Max(0, all.Damage - slow.Damage), all.Amplitude, slow.Cycles + every * Math.Max(0, all.Cycles - slow.Cycles));
         }
 

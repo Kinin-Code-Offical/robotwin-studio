@@ -17,6 +17,10 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public string Name { get; set; } = string.Empty;
 
+        /// <summary>[l1-l2] The robot that brought it (<see cref="WorldRobot.Id"/>); null for the world's own.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Robot { get; set; }
+
         public WorldRopeEnd A { get; set; } = new WorldRopeEnd();
 
         public WorldRopeEnd B { get; set; } = new WorldRopeEnd();
@@ -33,6 +37,15 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Its material's Young's modulus (Pa): about 2 GPa for a nylon cord, 200 GPa for a steel wire.</summary>
         public double Modulus { get; set; } = 2e9;
+
+        public WorldRope Clone()
+        {
+            var r = (WorldRope)MemberwiseClone();
+            r.A = A.Clone();
+            r.B = B.Clone();
+            r.Wraps = Wraps.ConvertAll(w => w.Clone());
+            return r;
+        }
     }
 
     /// <summary>[dr-ip-makara] A rope's end: a point in a part's own frame (m), or in the world when the part is none.</summary>
@@ -46,6 +59,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public double Y { get; set; }
 
         public double Z { get; set; }
+
+        public WorldRopeEnd Clone() => (WorldRopeEnd)MemberwiseClone();
     }
 
     /// <summary>
@@ -89,6 +104,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>A rope's friction on a pulley, a drum or a peg when none is given.</summary>
         public const double DefaultFriction = 0.25;
+
+        public WorldRopeWrap Clone() => (WorldRopeWrap)MemberwiseClone();
     }
 
     /// <summary>

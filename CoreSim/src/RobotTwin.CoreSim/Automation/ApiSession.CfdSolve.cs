@@ -114,7 +114,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam(J.Get(p, "box") == null && cfd.Faces.Count > 0 ? "box" : "cell_mm", ex.Message);
+                throw ApiException.BadParam(J.Get(p, "box") == null && cfd.Faces.Count > 0 ? "box" : "cell_mm", Told.Of(ex).English);
             }
 
             var faceJson = new JsonObject();
@@ -130,7 +130,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["faces"] = faceJson, ["steps"] = result.Steps, ["converged"] = result.Converged, ["max_speed_m_s"] = J.N(result.MaxSpeedMs),
                 ["reynolds"] = J.N(result.Reynolds), ["time_step_s"] = J.N(result.TimeStepS), ["cell_mm"] = J.N(result.CellMm),
-                ["notes"] = new JsonArray(result.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
+                ["notes"] = J.Said(result.Notes)
             };
             if (!double.IsNaN(result.PressureDropPa)) o2["pressure_drop_pa"] = J.N(result.PressureDropPa);
             if (result.ProbeAt != null)

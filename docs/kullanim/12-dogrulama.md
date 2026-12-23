@@ -44,8 +44,8 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.pendulum-energy-->Sarkaç enerjisinin korunması | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Çarpışan iki serbest gövde (1 ve 3 kg, yerçekimsiz): toplam momentumlarının değişimi | 0,000000 % | 0,000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Zemine düşen çelik kutu, 1,5 s: hiçbir kaynağın yazmadığı momentum, yazılanların hepsine göre | 0,000000 % | 0,000000 % | 0 % | — | ±10⁻⁴ % |
-| <!--v:mom.blow-break-->15 m/s ile serbest cam şeride çarpıp onu 47 kez kıran çelik bilye: temasların yazdığı ısı, hareketin kaybettiğine göre | 0,7842 J | 0,7842 J | 0 J | ≈0 % | her adımda bilyenin enerjisinin ±10⁻⁸'i |
-| <!--v:mom.blow-bend-->Bir ucu tutulu PLA çubuğa 0,62 m'den düşüp onu büken ve kıran 0,5 kg: yazılan enerji, hareketin ve yüksekliğin kaybettiğine göre | 5,195 J | 5,195 J | 0 J | ≈0 % | düşüşünkinin ±%0,3'ü |
+| <!--v:mom.blow-break-->15 m/s ile serbest cam şeride çarpıp onu 47 kez kıran çelik bilye: temasların yazdığı ısı, hareketin kaybettiğine göre | 0,8269 J | 0,8269 J | 0 J | ≈0 % | her adımda bilyenin enerjisinin ±10⁻⁸'i |
+| <!--v:mom.blow-bend-->Bir ucu tutulu PLA çubuğa 0,62 m'den düşüp onu büken ve kıran 0,5 kg: yazılan enerji, hareketin ve yüksekliğin kaybettiğine göre | 5,491 J | 5,491 J | 0 J | ≈0 % | düşüşünkinin ±%0,3'ü |
 | <!--v:mech.bounce-->Sekme yüksekliği e²·h | 0,4232 m | 0,4228 m | −0,0004 m | −0,10 % | ±5 % |
 | <!--v:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9715 m/s² | 0 m/s² | ≈0 % | ±5 % |
 | <!--v:mech.slope-slide-->Eğimde kayma ivmesi | 2,356 m/s² | 2,356 m/s² | 0 m/s² | ≈0 % | ±5 % |
@@ -57,40 +57,40 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.weld-weight-->Kaynağın taşıdığı ağırlık (0,5 kg) | 4,905 N | 4,905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Kaynakta eğilme momenti | 0,1962 N·m | 0,1962 N·m | 0 N·m | ≈0 % | ±5 % |
 | <!--v:mech.weld-group-->Serbest dönen kaynaklı grup, açısal momentum | korunur | ≈0 % | — | ≈0 % | ±1,5 % |
-| <!--v:mech.wire-momentum-->Tel ile blok arasında momentum (etki-tepki) | 0 | 3,4·10⁻⁵ kg·m/s | +3,4·10⁻⁵ kg·m/s | iç alışverişe göre ≈%4,0 | 5·10⁻⁵ |
+| <!--v:mech.wire-momentum-->Tel ile blok arasında momentum (etki-tepki) | 0 | 2,2·10⁻⁵ kg·m/s | +2,2·10⁻⁵ kg·m/s | iç alışverişe göre ≈%2,6 | 5·10⁻⁵ |
 | <!--v:mech.headon-momentum-->Kafa kafaya çarpışma, toplam momentum (çelik, 1 kg ile 3 kg) | korunur | 4·10⁻¹⁶ kg·m/s fark | — | ≈0 | 4·10⁻⁹ |
 | <!--v:mech.headon-restitution-->Ayrılma / yaklaşma hızı (Newton'un çarpışma yasası, e = 0,92) | 0,9200 | 0,9200 | 0 | ≈0 % | ±0,02 |
 | <!--v:mech.restitution-->0,5 m'den bırakılan 20 mm'lik top: geri sekme hızı / çarpma hızı. Çelik bloğa çelik (sertleştirilmiş çelik 0,9–0,95; masa tenisi topu ITTF'nin çelik bloğunda 0,89–0,92), ahşaba ve betona kauçuk (dolu kauçuk top 0,70–0,85), beton zemine çelik (rulman bilyesi: 0,60 ölçülmüş), ahşaba çelik | 0,9–0,95; 0,70–0,85; 0,70–0,85; 0,60; 0,45–0,62 | 0,920; 0,775; 0,791; 0,624; 0,535 | — | — | aralıklar; çiftin e'si −0,02 / +0,01 |
 | <!--v:mech.headon-energy-->Çarpışmada kaybolan enerji, (1 − e²)·½μv² | 0,5184 J | 0,5184 J | 0 J | ≈0 % | ±2 % |
-| <!--v:mech.strip-stands-->2 m/s ile iki ayak üstündeki 3 mm alüminyum şeride düşen 0,26 kg çelik bilye: geri fırlatıldığı hız, şeridin kendi kiplerine göre | 1,692 m/s | 1,661 m/s | −0,031 m/s | −1,9 % | ±0,1 m/s |
+| <!--v:mech.strip-stands-->2 m/s ile iki ayak üstündeki 3 mm alüminyum şeride düşen 0,26 kg çelik bilye: geri fırlatıldığı hız, şeridin kendi kiplerine göre | 1,692 m/s | 1,659 m/s | −0,033 m/s | −1,9 % | ±0,1 m/s |
 | <!--v:mech.strip-spring-->Aynısı bir ucundan tutulu şeridin ucunda, ayrı bir sonlu eleman kirişine göre | 1,803 m/s | 1,820 m/s | +0,017 m/s | +1,0 % | ±0,1 m/s |
 | <!--v:mech.strip-free-->Aynısı boşlukta serbest şeritte: bilyenin yoluna devam ettiği hız | 1,077 m/s | 1,081 m/s | +0,004 m/s | +0,4 % | ±0,1 m/s |
 | <!--v:mech.hertz-->Çelik bloğa 0,5 m'den düşen 20 mm'lik bilye, darbesi Hertz temasının verdiği gibi ((4/3)·E*·√R·δ^(3/2), 2,87·(m²/(R·E*²·v))^⅕): çelik / kauçuk | 56,2 µs'de 6738 N / 1255,2 µs'de 42 N | 56,2 µs'de 6744 N / 1255,1 µs'de 42 N | +6 N; 0 | +%0,1; %0 | ±%5 |
 | <!--v:mech.material-damping-->300 × 25 × 2 mm esnek konsolun sönerek salınması (18 Hz, 1 ms adım): modelin kendisininkinin (0,0095–0,010) üstündeki sönüm oranı malzemesinin η/2'sine göre, PLA / çelik | 0,0150 / 0,0003 | 0,0148 / 0,0003 | 0 / 0 | −%2 / — | ±%40 ± 0,001 |
-| <!--v:mech.contact-heat-->Sürtünme ve çarpmalar yüzeyleri ısıtır: betonda 3 m/s'den duruncaya kayan 1 kg'lık çelik kutu / betonda seken çelik bilye (½mv²(1 − e²), e 0,624) / 2 s duran kutu / betonda 5 m/s'den kayan 0,2 kg'lık alüminyum bloğun ortalama ısınması (ısının %92,3'ü efüzyon payı) | 4,5000 J; 98,885 mJ; 0; 12,79 mK | 4,5000 J; 98,922 mJ; −1·10⁻²¹ J; 12,74 mK | — | 0 %; +0,04 %; —; −0,4 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
-| <!--v:mech.stack-heat-->25 mm'den birlikte düşüp 1 s duran 1 / 2 / 10 kutuluk yığın (1 kg, 5 cm): temasların ısısı / yığının kaybettiği enerji | 1 | 0,998 / 1,000 / 1,001 | — | −%0,17 / −%0,03 / +%0,15 (sekmelerindeki serbest uçuşta tümlevin kendisi) | %2 / %1,5 / %0,5 |
+| <!--v:mech.contact-heat-->Sürtünme ve çarpmalar yüzeyleri ısıtır: betonda 3 m/s'den duruncaya kayan 1 kg'lık çelik kutu / betonda seken çelik bilye (½mv²(1 − e²), e 0,624) / 2 s duran kutu / betonda 5 m/s'den kayan 0,2 kg'lık alüminyum bloğun ortalama ısınması (ısının %92,3'ü efüzyon payı) | 4,5000 J; 98,885 mJ; 0; 12,79 mK | 4,5000 J; 98,922 mJ; 1·10⁻¹⁸ J; 12,74 mK | — | 0 %; +0,04 %; —; −0,4 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
+| <!--v:mech.stack-heat-->25 mm'den birlikte düşüp 1 s duran 1 / 2 / 10 kutuluk yığın (1 kg, 5 cm): temasların ısısı / yığının kaybettiği enerji | 1 | 0,999 / 1,000 / 1,000 | — | −%0,06 / +%0,02 / +%0,04 (sekmelerindeki serbest uçuşta tümlevin kendisi) | %2 / %1,5 / %0,5 |
 | <!--v:mech.ramp-heat-->30° çelik rampada 0,82 m kayan 1 kg çelik blok (μk 0,57, tan 30° = 0,577), 1,000 → 1,050 m/s: kaybettiği potansiyel enerji eksi hız kazancı / ısı | eşit | 3,9709 / 3,9708 J | −0,0001 J | %0 | ±%2 |
 | <!--v:mech.off-centre-->Merkez dışı vuruş: momentum ve açısal momentum | korunur | 6·10⁻¹⁶ (‖L‖ 0,225) | — | ≈0 | %1 |
-| <!--v:mech.flat-drop-->1 m'den düz bırakılan 10 cm'lik kutu, sekip durana dek 1,5 s (0°, 45°, yan yüzünde): en büyük yan hız / dönme / durduğu yerin kayması (temas yaması tek sistem) | 0 / 0 / 0 | 1,0·10⁻¹³ m/s / 2,7·10⁻¹³ rad/s / 1,6·10⁻¹⁴ m (nokta nokta: 0,26 m/s / 0,83 rad/s / 102 mm) | — | — | 10⁻⁹ |
+| <!--v:mech.flat-drop-->1 m'den düz bırakılan 10 cm'lik kutu, sekip durana dek 1,5 s (0°, 45°, yan yüzünde): en büyük yan hız / dönme / durduğu yerin kayması (temas yaması tek sistem) | 0 / 0 / 0 | 7,8·10⁻¹⁴ m/s / 2,0·10⁻¹³ rad/s / 1,4·10⁻¹⁴ m (nokta nokta: 0,26 m/s / 0,83 rad/s / 102 mm) | — | — | 10⁻⁹ |
 | <!--v:mech.face-spin-->Ahşabın üstünde 10 rad/s ile dönen çelik blok (μ 0,4975), 60 × 60 / 100 × 20 mm / 60 mm disk: durana dek döndüğü açı (yüze düzgün yayılan basınç, ω²·I / (2·μ·N·r̄)) | 15,34 / 19,53 / 13,21° | 15,34 / 19,53 / 13,21° | — | — | ±%3 |
 | <!--v:mech.dzhanibekov-l-->Serbest kutu ara ekseninde (Dzhanibekov): devrilir, ‖L‖ 6 s'de | korunur | 0 %, yönü 0,00° | — | ≈0 % | ±2 %, 1° |
 | <!--v:mech.dzhanibekov-e-->Aynı kutunun dönme enerjisi, 6 s | korunur | ≈0 % | — | ≈0 % | ±3 % |
 | <!--v:mech.major-axis-->Büyük ekseninde dönen serbest kutu, 120 s: ‖L‖ / enerji | korunur | 0 % / 0 % | — | — | ±0,5 % / ±1 % |
 | <!--v:mech.gyro-nutation-->Menteşesinde 0,3 kg'lık disk 2000 rad/s dönen, 3,2 rad/s yalpalayan 1 kg'lık çerçeve, boşlukta, 0,5 / 0,1 ms alt adımla 1 s: nütasyonun frekansı, h/√(I₁I₂) | 64,26 Hz | 64,0 / 64,5 Hz | −0,26 / +0,24 Hz | −%0,4 / +%0,4 | ±%2 |
-| <!--v:mech.gyro-across-->Aynı: çerçevenin diskin eksenine dik dönüşü (I₁ω₁² + I₂ω₂² korunur) | 2,266 … 3,343 rad/s | 2,268 … 3,352 / 2,267 … 3,345 rad/s | — | en çok +%0,3 | −3 … +%1 |
-| <!--v:mech.gyro-kept-->Aynı: ‖L‖ / enerji / diskin kendi dönüşü | korunur | %0,13 / %0,03 kaydı; −%0,00004 / −%0,00001; 2000,5000 rad/s | — | — | %0,5 / %0,001 / 0,01 rad/s |
-| <!--v:mech.gyro-precession-->Aynı disk duran çerçevede, eksenine dik sabit 0,05 N·m altında 1 s: ekseninin döndüğü açı (τ/h hızında presesyon) | 46,263 mrad | 46,230 mrad (0,011 mrad yana) | −0,033 mrad | −%0,07 | ±%1 |
+| <!--v:mech.gyro-across-->Aynı: çerçevenin diskin eksenine dik dönüşü (I₁ω₁² + I₂ω₂² korunur) | 2,266 … 3,343 rad/s | 2,267 … 3,343 / 2,267 … 3,343 rad/s | — | en çok %0 | −3 … +%1 |
+| <!--v:mech.gyro-kept-->Aynı: ‖L‖ / enerji / diskin kendi dönüşü | korunur | %0,00 / %0,00 kaydı; %0 / %0; 2000,5000 rad/s | — | — | %0,5 / %0,001 / 0,01 rad/s |
+| <!--v:mech.gyro-precession-->Aynı disk duran çerçevede, eksenine dik sabit 0,05 N·m altında 1 s: ekseninin döndüğü açı (τ/h hızında presesyon) | 46,263 mrad | 46,230 mrad (0,012 mrad yana) | −0,033 mrad | −%0,07 | ±%1 |
 | <!--v:mech.gyro-drone-->Dört pervanesi ±2500 rad/s dönen, 5 rad/s yuvarlanan 30 g'lık drone, 0,5 / 0,1 ms'de 1 s: yuvarlanması / enerjisi | 5 rad/s; korunur | 5,0000 rad/s; +%0,00017 | 0 | %0 | ±%0,2; %0,001 |
 | <!--v:mech.gyro-motor-->Serbest çerçevede diski döndüren motor (0,1 N·m, 0,5 s, diskin jirostat olarak adımlandığı hızın üstüne): ikisinin açısal momentumu / enerji ve motorun işi | 0; eşit | 6·10⁻¹⁶ N·m·s (diskinki 0,050); 2,5906 / 2,5906 J | — | %0 | diskinkinin %0,1'i; ±%0,5 |
-| <!--v:mech.wheel-precession-->0,2 m'lik ucundan mafsallı aks üstünde 2000 rad/s dönen 0,5 kg'lık tekerlek, 0,1 / 0,5 ms'de 1 s: mafsal çevresinde dönme hızı (m·g·r/(I·ω)); ne kadar sarkıyor | 0,800 rad/s; ~5 mm (2·τ·I/L²) | 0,794 / 0,785 rad/s; 5,4 / 5,8 mm | −0,006 / −0,016 rad/s | −%0,8 / −%2,0 | ±%5; < 10 mm |
-| <!--v:mech.wheel-burnout-->Kayan arabada kauçuk tekerlek zemine karşı 1,5 N·m ile 0,2 s döndürülüyor (patinaj): sırtın kayma ısısı, motorun işinden tekerleğin ve arabanın tuttuğu çıkınca | 69,813 J | 69,808 J | −0,005 J | %0 | ±%3 |
+| <!--v:mech.wheel-precession-->0,2 m'lik ucundan mafsallı aks üstünde 2000 rad/s dönen 0,5 kg'lık tekerlek, 0,1 / 0,5 ms'de 1 s: mafsal çevresinde dönme hızı (m·g·r/(I·ω)); ne kadar sarkıyor | 0,800 rad/s; ~5 mm (2·τ·I/L²) | 0,812 / 0,812 rad/s; 5,3 / 5,3 mm | +0,011 / +0,012 rad/s | +%1,4 / +%1,4 | ±%5; < 10 mm |
+| <!--v:mech.wheel-burnout-->Kayan arabada kauçuk tekerlek zemine karşı 1,5 N·m ile 0,2 s döndürülüyor (patinaj): sırtın kayma ısısı, motorun işinden tekerleğin ve arabanın tuttuğu çıkınca | 69,916 J | 69,915 J | 0 J | %0 | ±%3 |
 | <!--v:mech.chain-rest-->10 g'lık iki menteşeli halkadan asılı yük, 2 s: eklemlerin dururken açılması (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; eklem zinciri tek sistem) | 0 | her oranda en çok 0,0000 mm | +0,0000 mm | — | 0,01 mm |
 | <!--v:mech.chain-swing-->Aynı 1000:1 yük 60°'den bırakılınca 2 s: menteşelerin en çok açılması / salınım enerjisinin değişimi | 0 / 0 | 0,000 mm / −%0,13 (tek tek: 18 mm / −%80) | — | −%0,13 | 0,05 mm / −%0,5 … +%0,1 |
 | <!--v:mech.parallelogram-->10 g'lık iki krank üstünde 10 kg'lık çubuk (paralelkenar, kapalı döngü), 45°'den 2 s: menteşelerin açılması / çubuğun eğilmesi / enerji | 0 / 0 / 0 | 0,0000 mm / 0,0000° / −%0,09 (tek tek: 3,8 mm / −%20) | — | −%0,09 | 0,05 mm / 0,01° / −%1 … +%0,1 |
 | <!--v:scale.slide-->1 / 10 / 100 g, 30° ahşap eğimde kayma ivmesi / teori | 1 | 1,0000 / 0,9993 / 1,0000 | — | en çok −0,07 % | ±2 % |
 | <!--v:scale.stop-->1 / 10 / 100 g, çelik bloğun betonda durma yolu / teori (1,5·√k m/s'den) | 1 | 0,9985 / 0,9987 / 0,9985 | — | en çok −0,15 % | ±2 % |
 | <!--v:mech.wet-glass-->20° cam rampada çelik blok: kuruyken 0,3 s'de ne kadar kayıyor; ıslakken 0,3 s'de ne kadar kayıyor (μk 0,40 × 0,49, ½·g·(sin θ − μk·cos θ)·t²); kuruyunca 2 s sonra hızı | 0; 69,70 mm; 0 | 0,040 mm; 68,32 mm; 0,000 mm/s | −1,38 mm | −%2,0 (5 mm/s yapışma hızının altındaki ilk 8 ms'si ıslak statik sürtünmede) | 1 mm; −4 / 0 %; 1 mm/s |
-| <!--v:mech.stick-slip-->Yapış-kay: ahşap üstünde 1 kg'lık ahşap blok (μs 0,50, μk 0,30) 50 N/m'lik yayla 10 mm/s'de sürükleniyor, 25 s: koptuğu andaki yay kuvveti (μs·m·g); bir kaymada yay kuvvetinin düşüşü (2(μs − μk)·m·g); her döngü aynı | 4,905 N; 3,924 N | 4,931 N; 3,983 N, 2 döngüde de | +0,026 N; +0,059 N | +%0,5; +%1,5 | −1 / +%2; ±%3 |
+| <!--v:mech.stick-slip-->Yapış-kay: ahşap üstünde 1 kg'lık ahşap blok (μs 0,50, μk 0,30) 50 N/m'lik yayla 10 mm/s'de sürükleniyor, 25 s: koptuğu andaki yay kuvveti (μs·m·g); bir kaymada yay kuvvetinin düşüşü (2(μs − μk)·m·g); her döngü aynı | 4,905 N; 3,924 N | 4,931 N; 3,982 N, 2 döngüde de | +0,026 N; +0,058 N | +%0,5; +%1,5 | −1 / +%2; ±%3 |
 | <!--v:fric.stop-->Dünyanın kendi çifti (μs 0,50, μk 0,30): 1 m/s'lik 1 kg blok v²/(2·μk·g)'de durur | 169,89 mm | 169,64 mm | −0,25 mm | −0,15 % | ±1 % |
 | <!--v:fric.stick-slip-->Aynısı 10 mm/s'lik bantta 200 N/m yaya karşı: yayın çekişi μk·m·g − k·√(Δ² + (v_b/ω)²) ile μs·m·g arasında | 0,976…4,905 N | 0,963…4,912 N | −0,013 / +0,007 N | +0,1 % | ±2 %; ±0,1 N |
 | <!--v:fric.stribeck-->Temasının v_s'de kayarken sürtünmesi (10 mm/s, σv 0,5 s/m): μk + (μs − μk)/e + σv·v | 0,3786 μ | 0,3786 μ | 0 μ | ≈0 % | ±2 % |
@@ -103,8 +103,8 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.rotor-work-->Aynı rotor, kararlı salınımın son saniyesinde motorun verdiği iş / sönümleyicinin aldığı | 1 | 0,9990 / 0,9992 / 0,9992 | — | — | ±%1 |
 | <!--v:mech.rotor-offset-->Sürtünmesiz menteşede serbest dönen, kütle merkezi eksenden 1 mm kaçık disk, 500 / 2000 rad/s'de 1 s (0,5 ms alt adım): enerji | korunur | 0,0000 / 0,0000 % | — | — | ±%0,1 |
 | <!--v:mech.rotor-tilted-->Aynı disk ortalanmış ama milinde 1° eğik (dinamik dengesiz), 500 / 2000 rad/s'de 1 s: enerji / dönüş | korunur | 0,0000 / 0,0000 %; 500,000 / 2000,000 rad/s | — | — | ±%0,01 |
-| <!--v:mech.hinged-pair-->Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 3·10⁻¹⁴ / 0,0 % / 0 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
-| <!--v:mech.double-pendulum-->Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,16 %, en az −0,17 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %2 kayıp |
+| <!--v:mech.hinged-pair-->Uzayda dönen menteşeli çift, 60 s: momentum / açısal momentum / enerji | korunur | 1·10⁻¹⁴ / 0,0 % / 0 % | — | — | 10⁻⁶ / ±3 % / ±1 % |
+| <!--v:mech.double-pendulum-->Yatay bırakılan sürtünmesiz çift sarkaç, 60 s (kaotik, 1 ms adım): enerji | korunur | en çok +0,17 %, en az −0,17 % (salınım enerjisinin) | — | — | yaratmaz; ≤ %2 kayıp |
 | <!--v:mech.boxes-rest-->Zeminde ve 15° kauçuk yokuşta duran kutular, 120 s: kayma / en hızlı | 0 | 0,0 µm / 0,000 mm/s | 0 | — | ≤ 0,1 mm (zemin), 1 mm (yokuş) |
 | <!--v:mech.vacuum-energy-->Boşlukta atılan cismin mekanik enerjisi, 2 s | korunur | en çok %0,087 | — | 0,087 % | ±0,2 % |
 | <!--v:mech.passivity-->Sekmelerde enerji artışı (pasiflik) | 0 | 0 J | 0 J | ≈0 | başlangıcın %1'i |
@@ -139,8 +139,8 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | <!--v:flex.ruler-stress-->Cetvelin kök gerilmesi (6·M/(b·h²)) | 20,79 MPa | 20,74 MPa | −0,05 MPa | −0,3 % | ±3 % |
 | <!--v:flex.yield-set-->400 × 10 × 10 mm, 20 parçalı S235 esnek konsol ucundan ilk akmasının 1,2 katına yüklenip bırakılınca: tuttuğu kalıcı şekil (kiriş teorisi, iki doğrulu çelik) | 160,1 µm | 171,8 µm | +11,7 µm | +7,3 % | ±%15 |
 | <!--v:flex.large-bend-->Ucunda 2·EI/a² ölü yük taşıyan 200 × 10 × 1 mm, 20 parçalı PLA esnek şerit: ucunun yer değiştirmesi (elastika) | 104,4 mm | 104,3 mm | −0,1 mm | −0,1 % | ±%2 |
-| <!--v:flex.over-edge-->Bir kenarından tutulan 200 × 60 × 1 mm alüminyum sac, 10 mm ötede bir ayağın kenarına yaslanır; yatay bırakılınca kenarın taşıdığı en büyük kuvvet, durağanının iki katına karşı, kendi 10 mm'lik parçalarının zincirinde elle: 2·M/a | 6,0 N | 5,9 N | −0,2 N | −3 % | ±10 % |
-| <!--v:flex.simply-supported-->Aralarında 380 mm olan iki bıçak ağzına konan 400 × 25 × 1 mm çelik cetvel: aradaki sehimi, q·L²·(5L² − 24a²)/(384·E·I)'ya göre | 1,250 mm | 1,248 mm | −0,003 mm | −0,2 % | ±5 % |
+| <!--v:flex.over-edge-->Bir kenarından tutulan 200 × 60 × 1 mm alüminyum sac, 10 mm ötede bir ayağın kenarına yaslanır; yatay bırakılınca kenarın taşıdığı en büyük kuvvet, durağanının iki katına karşı, kendi 10 mm'lik parçalarının zincirinde elle: 2·M/a | 6,0 N | 5,9 N | −0,1 N | −2 % | ±10 % |
+| <!--v:flex.simply-supported-->Aralarında 380 mm olan iki bıçak ağzına konan 400 × 25 × 1 mm çelik cetvel: aradaki sehimi, q·L²·(5L² − 24a²)/(384·E·I)'ya göre | 1,250 mm | 1,247 mm | −0,003 mm | −0,3 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,08 % | ±3 % |
 | <!--v:flex.plate-f2-->Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,73 Hz | −3,56 Hz | −3,4 % | ±5 % |
 | <!--v:flex.plate-sag-->Aynı plakanın serbest kenar ortası sehimi: geniş plaka q·a⁴/(8D) ile şerit q·a⁴/(8D(1−ν²)) arasında | 0,2116–0,2310 mm | 0,2147 mm | — | aralıkta | aralık |
@@ -172,7 +172,7 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | <!--v:flex.plate-set-->Aynı plaka yükü kalkınca: serbest kenarının kalıcı sehimi, mafsallarının tuttuğu dönüşlere göre | 40,20 mm | 39,97 mm | −0,23 mm | −0,6 % | ±10 % |
 | <!--v:cloth.peirce-->Düz tutulan ve eğilme boyunun iki katı taşan pamuklu şerit (150 g/m², eğilme rijitliği 10⁻⁴ N·m): kirişin açısından Peirce'ın c = l·[cos(θ/2)/(8·tan θ)]^⅓ ile bulunan eğilme boyu, (B/w)^⅓'e göre | 40,81 mm | 40,60 mm | −0,21 mm | −0,5 % | ±5 % |
 | <!--v:cloth.stretch-->0,5 kg'lık blok taşıyan 200 × 50 mm pamuklu şerit (5 kN/m): uzaması, F·L/(Y·W)'ye göre | 3,930 mm | 3,926 mm | −0,004 mm | −0,1 % | ±5 % |
-| <!--v:cloth.paper-fall-->Düz bırakılan 200 × 150 mm kâğıt (80 g/m²): düşme hızı, √(2·m·g/(ρ·C_n·A))'ya göre, C_n 1,17 | 1,046 m/s | 1,035 m/s | −0,011 m/s | −1,1 % | ±10 % |
+| <!--v:cloth.paper-fall-->Düz bırakılan 200 × 150 mm kâğıt (80 g/m²): düşme hızı, √(2·m·g/(ρ·C_n·A))'ya göre, C_n 1,17 | 1,046 m/s | 1,046 m/s | 0 m/s | ≈0 % | ±10 % |
 | <!--v:shell.dome-point-->Tepesine 2 N basılan, kenarından tutulan çelik küresel kabuk (R 0,5 m, t 1 mm, 160 mm kare): çökmesi, Reissner'ın P·R·√(3(1 − ν²))/(4·E·t²)'sine göre | 2,07 µm | 2,20 µm | +0,13 µm | +6,3 % | ±15 % |
 | <!--v:hinge.sag-->80 × 20 × 2 mm PP şerit, ortasında 0,4 × 1,5 mm canlı menteşe, bir yarısı tutulu: öbür yarısının ağırlığıyla bandın eğilmesi (M/k, k = E·w·t³/(12·L)) | 2,713 mrad | 2,718 mrad | +0,005 mrad | +0,2 % | ±2 % |
 | <!--v:hinge.plastic-->Aynı bant 90° katlanınca taşıdığı moment (elastik-plastik kesit: σy·w·t²/4·(1 − (κy/κ)²/3)) | 26,302 mN·m | 26,293 mN·m | −0,010 mN·m | −0,04 % | ±1 % |
@@ -206,11 +206,11 @@ Yavaş sürünme ve kayma ancak zamanla görünür: her adımda biraz kaybeden b
 | Ölçüm | Teori | 0,5 ms (uygulama) | 2 ms |
 | --- | --- | --- | --- |
 | <!--v:rest.creep-20-fine--><!--v:rest.creep-20-coarse-->20°'lik eğimdeki kutunun 30 s'de kayması | 0 | 0,000 mm | 0,020 mm |
-| <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->25°'lik eğimde (sınır 26,6°) | 0 | 0,000 mm | 0,005 mm |
+| <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->25°'lik eğimde (sınır 26,6°) | 0 | 0,000 mm | 0,007 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->30°'lik eğimde kayma ivmesi | 2,356 m/s² | 2,357 m/s² | 2,361 m/s² |
-| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,013 mm | 0,096 mm |
+| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Yirmi bloklu yığının tepesi, 20 s (2 ms'de on blok) | 0 | 0,009 mm | 0,095 mm |
 | <!--v:rest.heavy-on-light-->100 kat ağır bloğu taşıyan hafif bloğun gömülmesi | 0 | 0,00 mm | — |
-| <!--v:rest.pyramid-->On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,002 / 0,000 mm | — |
+| <!--v:rest.pyramid-->On beş genişlikte, her sırası alttakinin aralıklarına oturan 120 bloklu piramit: tepesinin 5 s'deki kayması / bir bloğun en çok gömülmesi | 0 / 0 | 0,000 / 0,000 mm | — |
 | <!--v:rest.fourbar-swing-->Krank-sarkaç dört çubuk (zemin 200, krank 50, biyel 200, sarkaç 150 mm), bir dakikada 60 tur: sarkacın salınımı | 41,810° | 41,810° | — |
 | <!--v:rest.fourbar-hinges-->… menteşelerinin açılması: ilk / son 10 s'de en çok, sonda | 0 | 0,00 / 0,00 / 0,000 mm | — |
 | <!--v:rest.gears-minute-->Yük altında bir dakika dönen on dişli (20 ve 40 diş): sonuncunun açısının orandan sapması, ilk / son 10 s'de en çok | 0 | 0,0 / 0,0 mrad | — |
@@ -251,7 +251,9 @@ Katı temaslarda kütle oranı (`ModelLimitTests`): 5 cm'lik, 1 kg'lık kutu ken
 
 Hafif cismin iki yanındaki temaslar tek sistem olarak çözülür ([Mekanik](../fizik/02-mekanik.md)): yük her oranda hafif cismin içinden zemine taşınır. Ardışık çözümde 1 : 1000'de 5,6 mm, 1 : 10 000'de 43 mm gömülüyordu. Eklem zincirleri de tek sistem çözüldüğü için hafif halkalardan asılı ağır yükte sınır yoktur. 44 hazır dünyadan yalnız Z ekseni uyarı verir: taşıyıcısı vida milinin üstüne 1,2 mm basar, milin yatağı 1,5 mm açılır.
 
-Başsız kamera (`ModelLimitTests`, `ApiVisionTests`): ışın izleyerek çizer: düz renk ve tek ışıkla, ya da `style: real` ile malzemelerin renk ve deseninde, güneş ve gökyüzü altında, yansıma, cam ve dünyanın lambalarıyla; devre parçalarını uygulamanın modelleriyle değil çekirdeğin gövdeleriyle görür. Ölçülen (`RealLookTests`): güneşten 30, 45, 60 ve 75° döndürülen mat yüz ışığının 0,865, 0,705, 0,499 ve 0,259'unu veriyor (kosinüs: 0,866, 0,707, 0,500, 0,259), gölgeyi yapanın 0,5 m ötesinde gölgenin kenarı 4,6 mm geniş (güneşin 0,53°'si: 4,6 mm), cam bloğun arkasından göğün %98'i geliyor ve hiçbir yüzey aldığından fazla ışık vermiyor. Gün ışığı, dünyanın açık zemindeki ışık düzeyidir (verilmediyse 400 lx), oda ışığıyla kısılır; lambalar ışık algılayıcılarının aldığı huzmelerle aydınlatır: karanlık zeminin 0,5 m üstündeki 800 lm'lik ampul, 0,3 m ötedeki zemine gün ışığının 0,412'si kadar ışık veriyor (160 lx'i: 0,401), uzaklaştıkça %7 içinde cos³θ ile azalıyor; LED'li ve ampullü karanlık odada ampulün 6 cm yanındaki zemin uzaktakinin 2,631 katı parlak (39 lx'i ve odanın 24'üyle: 2,633). 1 m yükseklikten 73° eğik bakan 320 × 240 nokta bulutunun zemine uzaklığı en çok 0,000 mm'dir (1,5 m'ye kadar), bir kare 24 ms sürer.
+Başsız kamera (`ModelLimitTests`, `ApiVisionTests`): ışın izleyerek çizer: malzemelerin renk ve deseninde, dünyanın kendi zemininin üstünde, güneş ve gökyüzü altında, yansıma, cam ve dünyanın lambalarıyla, parçaları uygulamanın modelleriyle; `style: flat` ile düz renk ve tek ışıkla. Ölçülen (`RealLookTests`): güneşten 30, 45, 60 ve 75° döndürülen mat yüz ışığının 0,865, 0,705, 0,499 ve 0,259'unu veriyor (kosinüs: 0,866, 0,707, 0,500, 0,259), gölgeyi yapanın 0,5 m ötesinde gölgenin kenarı 4,6 mm geniş (güneşin 0,53°'si: 4,6 mm), cam bloğun arkasından göğün %98'i geliyor ve hiçbir yüzey aldığından fazla ışık vermiyor. Gün ışığı, dünyanın açık zemindeki ışık düzeyidir (verilmediyse 400 lx), oda ışığıyla kısılır; lambalar ışık algılayıcılarının aldığı huzmelerle aydınlatır: karanlık zeminin 0,5 m üstündeki 800 lm'lik ampul, 0,3 m ötedeki zemine gün ışığının 0,412'si kadar ışık veriyor (160 lx'i: 0,401), uzaklaştıkça %7 içinde cos³θ ile azalıyor; LED'li ve ampullü karanlık odada ampulün 6 cm yanındaki zemin uzaktakinin 2,631 katı parlak (39 lx'i ve odanın 24'üyle: 2,633). 1 m yükseklikten 73° eğik bakan 320 × 240 nokta bulutunun zemine uzaklığı en çok 0,000 mm'dir (1,5 m'ye kadar), bir kare 24 ms sürer.
+
+Katı işlemler (`SolidOperationTests`): eğik ve üst üste binen rastgele gövdelerin (kutu, silindir, küre, halka, kama, boru, koni) birleşimi, farkı ve kesişimi kapalı çıkıyor, hacimleri birbirini tutuyor (A + B = birleşim + kesişim) ve rastgele noktalar iki gövdeye göre nerede olmaları gerekiyorsa orada. 3000 çiftin beşinde sonuç açık sayılıyor (çoğu bir çizgi boyunca kendine değiyor); hacimleri doğru. Delinen bir plakada kendi 8 köşesi ve deliklerin çemberlerinden başka köşe kalmıyor; göbek, cep ve delikten önce de sonra da aynı kenara yapılan yuvarlatma aynı hacmi alıyor (1 mm³'ün milyonda biri içinde). En büyük hacim farkı milyonda 7: köşeler 1 µm içinde birleştirilir.
 
 Serbest uçuşta yarı örtük Euler adımı enerjiyi saniyede ½·m·g²·h kadar geride bırakır (0,5 ms'de kilogram başına 24 mJ/s); yumuşak sekmeler bunu geri kazandırmaz, bu yüzden 25 mm'den düşen tek bir 1 kg'lık kutu enerji defterinde %1,8 açık bırakır. Bu, temasların değil tümleştiricinin payıdır.
 
@@ -265,8 +267,8 @@ Her L boyunda aynı dört ölçüm, uygulamanın adımında (1 ms, 0,5 ms alt ad
 
 | L | Sarkaç periyodu (2π√(L/g)·(1 + θ²/16)) | Kayma (v²/2μg'nin) | 20°'de sürünme | Sekme (e² = 0,846'nın) |
 | --- | --- | --- | --- | --- |
-| <!--v:scale.1mm-->1 mm | −%0,150 | %98,41 | 0 | 0,840 |
-| <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,007 | %99,57 | 0 | 0,843 |
+| <!--v:scale.1mm-->1 mm | −%0,002 | %98,41 | 0 | 0,840 |
+| <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,008 | %99,57 | 0 | 0,843 |
 | <!--v:scale.1cm-->1 cm | +%0,007 | %99,52 | 0 | 0,831 |
 | <!--v:scale.10cm-->10 cm | +%0,008 | %99,85 | 0 | 0,846 |
 | <!--v:scale.1m-->1 m | +%0,008 | %99,95 | 0 | 0,845 |
@@ -298,17 +300,17 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.blow-0.8-->Serbest çelik çubuğun (300 × 10 × 10 mm) ortasına 1 kN yarım sinüs darbe, ilk eğilme periyodunun 0,8 katı süreyle: karşı yüzün en büyük gerilmesi (Euler–Bernoulli kipleri; aynı yük dursaydı 225 MPa) | 321,8 MPa | 317,1 MPa | −4,7 MPa | −1,46 % | ±5 % |
 | <!--v:fem.blow-2.5-->Serbest çelik çubuğun (300 × 10 × 10 mm) ortasına 1 kN yarım sinüs darbe, ilk eğilme periyodunun 2,5 katı süreyle: karşı yüzün en büyük gerilmesi (Euler–Bernoulli kipleri; aynı yük dursaydı 225 MPa) | 230,5 MPa | 224,0 MPa | −6,5 MPa | −2,83 % | ±5 % |
 | <!--v:fem.blow-soft-->Orta yerinden 2·10⁵ N/m'lik bir kenara 2 m/s ile inen serbest çelik çubuk (300 × 20 × 6 mm): karşı yüzün en büyük gerilmesi (yay üstünde kiriş kipleri; esnemese 149 MPa) | 168,8 MPa | 164,7 MPa | −4,1 MPa | −2,40 % | ±7 % |
-| <!--v:fem.blow-hard-->Orta yerinden 2·10⁶ N/m'lik bir kenara 2 m/s ile inen serbest çelik çubuk (300 × 20 × 6 mm): karşı yüzün en büyük gerilmesi (yay üstünde kiriş kipleri; esnemese 470 MPa) | 216,4 MPa | 213,4 MPa | −3,0 MPa | −1,39 % | ±7 % |
+| <!--v:fem.blow-hard-->Orta yerinden 2·10⁶ N/m'lik bir kenara 2 m/s ile inen serbest çelik çubuk (300 × 20 × 6 mm): karşı yüzün en büyük gerilmesi (yay üstünde kiriş kipleri; esnemese 470 MPa) | 216,4 MPa | 213,3 MPa | −3,0 MPa | −1,41 % | ±7 % |
 | <!--v:fem.blow-joined-->Ortasından kaynakla birleşik iki yarım çelik çubuk (birlikte 300 × 20 × 6 mm), dörtte birinden 2 m/s ile 10⁶ N/m'lik kenara iniyor: darbenin karşı yüzündeki gerilme, tek parça çubuğunkine göre | 133,5 MPa | 136,0 MPa | +2,5 MPa | +1,88 % | ±7 % |
 | <!--v:fracture.strip-ball-->İki kenara oturan cam şerit (240 × 40 × 4 mm), ortasına 1,65 m/s ile 33 g çelik bilye: canlı kırılmanın gördüğü en büyük gerilme (serbest kipler, bilye ve iki kenar tek yönlü yay) | 56,3 MPa | 52,5 MPa | −3,8 MPa | −6,71 % | −8 / +5 % |
 | <!--v:fracture.landing-block-->Yere inen çelik bloğa tutturulmuş cam çubuk (200 × 6 × 6 mm): kökünden koptuğu iniş hızı (ankastre çubuğun kipleri, bloğun duruşu altında) | 1,68 m/s | 1,73 m/s | +0,05 m/s | +2,74 % | ±6 % |
-| <!--v:fracture.board-->Bir kenarından tutulu devre kartı (80 × 30 × 1,6 mm), öbür kenarına artan kuvvet: kırıldığı yük, FR-4 çubuğun b·h²·σ/6 momentinden | 53,3 N | 53,4 N | 0 N | +0,07 % | ±%5 |
+| <!--v:fracture.board-->Bir kenarından tutulu devre kartı (80 × 30 × 1,6 mm), öbür kenarına artan kuvvet: kırıldığı yük, FR-4 çubuğun b·h²·σ/6 momentinden | 53,3 N | 53,3 N | 0 N | −0,03 % | ±%5 |
 | <!--v:fracture.worn-->Bir ucu tutulu alüminyum çubuk (200 × 10 × 12 mm), ucu 25 Hz ile kökünde dayanımının ±0,85'ine dek iki yana itiliyor: koptuğu çevrim (S–N doğrusu) | 1646 | 1700 | +55 | +3,3 % | ±%10 |
 | <!--v:fracture.worn-pulled-->Aynı çubuk, dayanımının 0,35'i duran çekme üstünde ±0,45'i: koptuğu çevrim (S–N doğrusunda Goodman doğrusu) | 9848 | 10252 | +404 | +4,1 % | ±%10 |
 | <!--v:fracture.warm-->Bir ucu tutulu PLA çubuk (200 × 10 × 12 mm) 55 °C'de, ucu gittikçe daha sert itiliyor: kırıldığı yük (kalan dayanımıyla b·h²·σ/4) | 70,9 N | 69,7 N | −1,2 N | −1,7 % | ±%3 |
 | <!--v:fracture.burst-->200 mm uzunluğunda serbest çelik çubuk gittikçe hızlı dönüyor: dağıldığı hız (ortasında ρ·ω²·R²/2) | 28920 rpm | 29065 rpm | +145 rpm | +0,5 % | ±%2 |
-| <!--v:fracture.bend-aluminium-->Bir ucu tutulu alüminyum çubuk (200 × 10 × 12 mm), ucundan akmaya başladığı momentin 1,6 katına itilip bırakılıyor: üstünde kalan eğilme (katmanları tek tek toplanarak, ∫κ_p dx) | 7,28° | 7,39° | +0,11° | +1,5 % | ±%15 |
-| <!--v:fracture.bend-steel-->Aynısı S235 çeliğinden, 1,65 katına | 6,82° | 7,34° | +0,52° | +7,7 % | ±%15 |
+| <!--v:fracture.bend-aluminium-->Bir ucu tutulu alüminyum çubuk (200 × 10 × 12 mm), ucundan akmaya başladığı momentin 1,6 katına itilip bırakılıyor: üstünde kalan eğilme (katmanları tek tek toplanarak, ∫κ_p dx) | 7,28° | 7,27° | −0,01° | −0,1 % | ±%15 |
+| <!--v:fracture.bend-steel-->Aynısı S235 çeliğinden, 1,65 katına | 6,82° | 6,83° | +0,02° | +0,2 % | ±%15 |
 | <!--v:fracture.section-askew-->10 × 20 mm kesit, zayıf yönünden 18° kaçık momentte akıyor: M₁/M₁₀ + ¾·(M₂/M₂₀)² | 1,000 | 0,998 | −0,002 | −0,2 % | ±%1,5 |
 | <!--v:fracture.bend-cracked-->4 mm çelik tel çatlayana dek ileri geri bükülüyor: çevrimlerinin birim şekil ömrü doğrusundan düşülen payları toplamı (Miner) | 1,00 | 1,00 | 0 | ≈0 % | ±%10 |
 | <!--v:fracture.bent-stress-->Aktığı momentin 1,65 katıyla bükülmüş çelik çubuğun eğik hâlinde çözülen gerilmesi, üstündeki yük sürerken yarı yolda (kalan kolun M/S'si) | 192,4 MPa | 194,4 MPa | +2,0 MPa | +1,0 % | ±%7 |
@@ -366,20 +368,20 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:heat.small-cube-->25 mm'lik alüminyum küp, aynı koşullar | 71,31 °C | 70,99 °C | −0,32 °C | ≈0 % | soğumanın ±%5'i |
 | <!--v:heat.expansion-->Isıl genleşme: 520 °C'de 100 mm'lik çelik küpün tepesi 20 °C'dekine göre (ortası çevresinde büyür, α·ΔT·h/2); bronz burçta (8 mm, %0,25 boşluk) 0,5 N·m ile 0,2 s döndürülen çelik mil, büyümesinin boşluğu kapattığı sıcaklığın 15 K altında ve 35 K üstünde (20 °C gövdede 228 °C) | 300,0 µm; döner / sıkışır | 300,0 µm; 9316 rad / 0,0000 rad | 0 µm | %0,0 | ±%3; sıkışmada < 0,01 rad |
 | <!--v:heat.tt-burn-->Kilitli TT motoru 4×AA'da: sargının 130 °C'yi geçip yandığı an (gövde ~14 J/K, havaya ~35 K/W, sargı gövdenin ~45 K üstünde) | ~220 s | 169 s | — | — | 150–600 s |
-| <!--v:heat.block-water-->Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (198,3 + 4,5 J / 203,5 J; bardağın ısısı hücrelerinin ortalamasından) | 1,000 | 0,997 | −0,003 | −0,3 % | 0,97–1,0 |
-| <!--v:heat.water-column-->Bardaktaki su sütunu 20 °C'den 80 °C'ye ısınınca, 0,9 s: yüksekliğinin oranı / yoğunlukların oranı (Kell: 998,2 / 971,8) | ×1,0272 | ×1,0278 | +0,0007 | +%2 (artışın) | artışın ±%30'u |
-| <!--v:heat.boiling-->99,5 °C'lik bardak suyuna 600 °C'lik çelik blok, 100 °C oda, 3 s: suyun ısınması + bardak + kaynayanın gizli ısısı (192 + 12,7 + 2087 J) / bloğun verdiği (2291 J); su 99,997 °C'de, 0,833 g kaynadı | 1,0000 | 1,0002 | +0,0002 | +0,02 % | 0,95–1,002 |
+| <!--v:heat.block-water-->Bardak suyundaki 80 °C'lik çelik blok, 3 s: suyun ve bardağın aldığı ısı / bloğun verdiği (198,3 + 4,5 J / 203,5 J; bardağın ısısı hücrelerinin ortalamasından) | 1,000 | 0,998 | −0,002 | −0,2 % | 0,97–1,0 |
+| <!--v:heat.water-column-->Bardaktaki su sütunu 20 °C'den 80 °C'ye ısınınca, 0,9 s: yüksekliğinin oranı / yoğunlukların oranı (Kell: 998,2 / 971,8) | ×1,0272 | ×1,0265 | −0,0007 | −%2 (artışın) | artışın ±%30'u |
+| <!--v:heat.boiling-->99,5 °C'lik bardak suyuna 600 °C'lik çelik blok, 100 °C oda, 3 s: suyun ısınması + bardak + kaynayanın gizli ısısı (192 + 12,7 + 2087 J) / bloğun verdiği (2291 J); su 99,997 °C'de, 0,833 g kaynadı | 1,0000 | 0,9998 | −0,0002 | −0,02 % | 0,95–1,002 |
 | <!--v:heat.resistor-->10 Ω 2 W direnç (kendi 15 × 5 mm'lik, 2 g'lık gövdesi) 4×AA'da, durgun hava, 600 s: parçanın sıcaklığı, 25 °C + P·R_th (veri sayfası 42,5 K/W); dünyadaki gövdesi 147,9 °C | 148,2 °C | 148,0 °C | −0,3 K | −0,2 % (artışın) | −5 / +3 % |
 | <!--v:heat.resistor-block-->Aynı direnç güçsüz, 80 °C'lik çelik bloğa vidalı, 60 s: parçanın sıcaklığı / dünyadaki gövdesininki (15 × 5 mm'lik yüzü bloğun ısısını yavaş alır) | 29,63 °C | 29,62 °C | 0 K | — | ±0,5 K |
 | <!--v:heat.resistor-draught-->Aynı direnç 4 m/s rüzgârda, 240 s: sıcaklık artışı / durgun havadaki P·R_th (55,9 K / 125,1 K); gövdesi durgun havada 1/R_th'nin üçte birini yüzeyinden atar (Churchill ve Chu, 350 mm² üzerinde ışınımla 14 W/m²K), kalanını bacakları; 4 m/s'de yüzeyin h'si 94 W/m²K (Churchill ve Bernstein) | 0,46 | 0,50 | +0,04 | — | 0,35–0,8 |
-| <!--v:heat.resistor-prop-->10 Ω 2 W direnç (kendi AXIAL-800 gövdesi), 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,78…11,6 m/s; 1 | 9,76 m/s; 38,64 / 38,70 K | — | −0,1 % | v_i…2·v_i; ±3 % (durgun hava 73,40 K) |
+| <!--v:heat.resistor-prop-->10 Ω 2 W direnç (kendi AXIAL-800 gövdesi), 1S LiPo'daki 8520 motorun 55 mm pervanesinin akışında, 60 s: direncin üstündeki hava (disk teorisi v_i…2·v_i) / sıcaklık artışı, aynı hızda rüzgârdakine göre | v_i 5,76…11,5 m/s; 1 | 9,82 m/s; 38,53 / 38,62 K | — | −0,3 % | v_i…2·v_i; ±3 % (durgun hava 73,40 K) |
 | <!--v:heat.cell-resistance-->2 Ω'a bağlı 18650 (lityum iyon, 25 °C'de 50 mΩ): direnci 0 °C'de / −10 °C'de / 45 °C'de, 25 °C'dekine göre (lityum iyon hücrelerin DC direnci: yaklaşık ×2, ×3–4 ve ×0,6–0,8) | ~2; 3–4; 0,6–0,8 | 2,21; 3,26; 0,62 | — | — | 1,8–2,6; 3,0–4,0; 0,55–0,8 |
 | <!--v:heat.cell-warms-->−10 °C'lik odada 7 A çeken 3 Ah'lik lityum iyon hücre, 5 dk: kendi ısınması / direncinin önceye oranı | ısınır; düşer | +15,2 K; 0,57 | — | — | > 5 K; < 0,8 |
 | <!--v:heat.cell-cutoff-->Aynı hücre, yükünün %15'i kalmış, 10 Ω'a: 25 °C'de / −10 °C'de (orada yükünün %82'sini verir, son %18'i tutulur) / yeniden 25 °C'ye ısınınca | verir; keser; verir | 3,587 V; 0,000 V; 3,587 V | — | — | > 3,4 V; < 0,1 V; > 3,4 V |
 | <!--v:heat.resistor-standin-->470 Ω ¼ W direnç 9 V pilde, gövdesi yer tutucu kutu (şekli bilinmiyor), 180 s: parçanın sıcaklığı, 25 °C + P·R_th (340 K/W) / dünyadaki gövdesininki | 90,2 °C; gövdeyle aynı | 89,8 / 89,8 °C | −0,3 K | −0,5 % | −10 / +3 %; gövde en çok 3 K altında |
 | <!--v:heat.resistor-axial-->9 V pilde 470 Ω ¼ W direnç kendi AXIAL-400 gövdesinde (0,25 g, epoksi altında seramik 850 J/kgK), 180 s: 25 °C + P·R_th artışının payı (1 − e^(−180/72)) / dünyadaki gövdesi ona göre | %92; eşit | %92 (59,9 / 65,2 K); 59,9 K | — | +%0,1 | %88–96; −1 / +0,5 K |
 | <!--v:heat.fin-->Ucundan 100 °C'lik çelik bloğa tutturulan 150 × 3 × 3 mm alüminyum çubuk, durgun 20 °C hava, dengede: dokuz hücresinin taban yükselişine oranı / kanat profili cosh(m(Lc − x))/cosh(m(Lc − x₀)), m = √(h·P/(k·A)) = 10,81 1/m, Lc = L + A/P | 1,000 … 0,412 | 1,000 … 0,414 | en çok 0,002 | — | ±0,02 |
-| <!--v:heat.8520-winding-->8520 motor itki standında 55 mm pervaneyle (1,51 A, 2,89 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 76,9 °C'de dengede | 28,9 K | 27,7 K | −1,1 K | −4 % | ±%20 |
+| <!--v:heat.8520-winding-->8520 motor itki standında 55 mm pervaneyle (1,50 A, 2,92 W bakır kaybı), 90 s: sargının gövdeden farkı / bakır kaybı × `rth`'nin sargı payı (10 K/W); sargı 81,3 °C'de dengede | 29,2 K | 28,0 K | −1,3 K | −4 % | ±%20 |
 
 **Esnek gövdenin içindeki sıcaklık:** esnek kirişin her parçası bir hücredir (kesiti kendi kütlesinden). 150 × 10 × 0,3 mm alüminyum şerit bir ucundan 100 °C'de tutulan çelik bloğa sıkılı, durgun 20 °C havada: 9 parçasının sıcaklık artışı kanat çözümüne cosh(m(Lc − x))/cosh(m·Lc) kök artışının en çok 0,038'i kadar uyar (±0,05). Devre parçalarının ve motorların içi kendi iç düğümleridir: eleman ile gövdesi; sargı, çekirdek ve kasa.
 
@@ -422,7 +424,7 @@ Aralarındaki üçüncü plaka hepsini alır (`RadiationTests`). Parçalar aras�
 | <!--v:aero.past-stall-->Aynı tablo, stall'ın hemen ardı (11–25°, Re 1,6·10⁵ / 3,6·10⁵ / 7·10⁵ / 10⁶ / 2·10⁶; 30 nokta): kaldırmanın ayrılmış akışa düşüşü | örn. Re 3,6·10⁵: 12° 0,483, 14° 0,289, 20° 0,612 | 0,491 / 0,288 / 0,610 | ortalama sapma 0,022, en çok 0,073 | — | ortalama 0,04, en çok 0,12 |
 | <!--v:aero.fourbar-->Dört çubuk bağlantısı, 45° kol → yüzey | 20,70° | 20,69° | −0,01° | −0,05 % | ±0,5° |
 | <!--v:aero.flex-lift-->Esnek ama sert (12 mm çelik) kanadın kaldırması, aynı rijit kanada göre (15 m/s, 5°) | 6,130 N | 6,131 N | +0,001 N | +0,01 % | ±1 % |
-| <!--v:aero.flex-sag-->10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8,85 mm | 8,81 mm | −0,04 mm | −0,4 % | ±5 % |
+| <!--v:aero.flex-sag-->10 mm PLA kanadın kendi kaldırmasıyla uç sehimi, o şerit yükleriyle konsol hesabı Σ Fᵢ·aᵢ²·(3L − aᵢ)/(6EI) | 8,85 mm | 8,82 mm | −0,03 mm | −0,4 % | ±5 % |
 | <!--v:aero.rocket-cd-->Model roket Cd (OpenRocket sınıfı) | 0,5–0,7 | 0,64 | — | aralıkta | 0,4–0,8 |
 | <!--v:aero.plate-model-->Düşen plakanın yarı-durağan modeli, kendi katsayılarıyla (2005b: C_T 1,2, C_R π, A 1,4, B 1,0, μ 0,2), sonsuz şerit: I* = 1,1 / 1,4 | çırpınır / takla atar | ±87° / 4 s'de 16 tur | — | — | tanım |
 | <!--v:aero.plate-flutter-->Suda düşen alüminyum levha, 19 cm × 0,81 mm, eni kalınlığının 14 katı (Andersen ve ark. 2005a, tablo 1): ortalama yana / aşağı hız, dönüş | 19,8 / 9,0 cm/s, 6,8 rad/s | 21,1 / 8,0 cm/s, 9,2 rad/s | — | +6 % / −11 %, +35 % | hızlar ±%20, dönüş −%20…+%60 |
@@ -494,7 +496,7 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 | <!--v:cfd.render-moving-->Render'da durgun havada 2,65 m/s ile giden 60 mm küp: aynı küpün 2,65 m/s rüzgârda dururken aldığı kuvvet | 14,88 mN | 14,73 mN | −0,15 mN | −1 % | ±8 % |
 | <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 42,5 mN | +3,1 mN | +8 % | −15 / +25 % |
 | <!--v:cfd.still-->Rüzgârsız dünyada yerde duran parça: hava akışı | yok | yok | — | — | hiç akış karesi yok |
-| <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,07 m/s | 6,56 m/s | +0,49 m/s | +8 % | −50 / +60 %, kararlı |
+| <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,08 m/s | 6,59 m/s | +0,51 m/s | +8 % | −50 / +60 %, kararlı |
 
 Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelenir). Önceki sürüm duran bir montaja 2 m/s'lik bir "test hızı" üflüyordu; artık hava yalnızca rüzgârdan ve parçaların kendi hareketinden gelir.
 
@@ -524,7 +526,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:air3d.wind-->60 mm küp, 3 m/s rüzgârda, havanın itişi (½ρv²·Cd·A, Cd 1,05) | 0,0201 N | 0,0217 N | +7,6 % | ±30 % |
 | <!--v:air3d.fall-->2 g'lık 60 mm küp, durgun havada yüzü aşağı düşer: 1,2 s'de hızı (Cd 1,05'in son hızı) | 2,961 m/s | 2,785 m/s | −5,9 % | −10 / +20 % |
 | <!--v:air3d.fall-force-->Aynı, son hızda havanın kuvveti / ağırlığı | 0,0196 N | 0,0196 N | ≈0 % | ±20 % |
-| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 18,59 mm | 19,64 mm | +5,6 % | ±40 % |
+| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 18,41 mm | 19,78 mm | +7,4 % | ±40 % |
 
 
 **Test, kaynak, koşullar ve geçerlilik:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. Referanslar: Poiseuille akışı, Schäfer ve Turek'in DFG kıyaslaması (2D-1, 2D-2), Schiller–Naumann sürükleme eğrisi, Hoerner'in küp verisi. Koşullar: Reynolds sayısı satırlarda, silindirde çapta 20 hücre (ağ tablosunda 40), girişte debiyi tam veren hız sınırı. Geçerlilik: düşük Mach sayısı (sıkıştırılamaz akış); ince sınır tabakalarda yüzey sürtünmesi eksik çözülür (y+ notu).
@@ -533,32 +535,35 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0927 N | +0,0352 N | +3,3 % | ±5 % |
-| <!--v:liq.slosh-->Kapalı tankın yarısındaki su sütunu bırakılır, 60 s: parçacık / kütle / iç yoğunluk / durulunca yüzey (hacmi ÷ taban 30,0 mm) | korunur | 3000 / 3000; kesin; en çok %0,28; 29,6 mm | — | −1,3 % | 0 / 0 / ±1 % / ±3 % |
-| <!--v:liq.slosh-period-->100 × 20 mm cam tankta 50 mm su (2 mm parçacık), ilk çalkalanma kipi: dönem (ω² = g·k·tanh(kH), k = π/L) | 374 ms | 370 ms | −3 ms | −0,9 % | ±4 % |
-| <!--v:liq.slosh-damping-->Aynı çalkalanmanın sönümü, kritik sönümün payı (kuram: iki uzun duvarın sınır tabakası, √(2νω)/W); benzetimin kalanı çözücünün kendisinden | %0,9 | %11,0 | — | — | ≤ %13 |
-| <!--v:liq.rock-->Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır (8 mm parçacık): parçacık / iç yoğunluk / durunca yüzey (24,0 mm) | korunur | 300 / 300; en çok %0,04; 24,0 mm | — | −0,2 % | 0 / ±1 % / ±3 % |
-| <!--v:liq.wall-map-->Aynı duvarın basınç haritası: hücreleri birlikte / duvarın kuvveti; 6 / 14 / 22 / 30 / 38 mm'de basınç (ρ·g·d 673 / 450 / 372 / 294 / 215 Pa; en alttaki hücreler tabana kadar 10 mm suyu taşır) | duvarınki; ρ·g·d | 1,0930 / 1,0927 N; 631 / 504 / 414 / 313 / 200 Pa | — | 0; −6 / +12 / +11 / +6 / −7 % | tam; ±20 % |
-| <!--v:liq.glass-load-->3 cm sulu bardak: basınç haritasının yukarı itişi / suyun ağırlığı; tabanın ortalama basıncı (ρ·g·H 294 Pa) | 0,944 N; 294 Pa | 0,944 N; 293 Pa | 0 N; 0 Pa | 0 %; −0,2 % | ±1 %; ±10 % |
-| <!--v:liq.glass-floor-->Aynı bardak: tabanın ortasında (r < 10 mm) ve duvar dibindeki kenarında (r > 25 mm) basınç | 294 Pa; 294 Pa | 295 Pa; 284 Pa | +1 Pa; −10 Pa | +0,4 %; −3,3 % | ±8 %; ±8 % |
-| <!--v:liq.density-->Durgun suyun iç yoğunluğu | 998,2 kg/m³ | 1003,0 kg/m³ | +4,8 kg/m³ | +0,48 % | ±1 % |
-| <!--v:liq.compression-->En büyük sıkışma | 0 | %1,05 | — | — | %3 |
-| <!--v:liq.free-tank-->Serbest kabın taşıdığı su ağırlığı | 1,6922 N | 1,6911 N | −0,0010 N | −0,1 % | ±3 % |
-| <!--v:liq.centre-of-pressure-->6 × 6 cm tankta 6 cm durgun su: yan duvara itişinin etki ettiği yükseklik (derinliğin üçte biri) | 20,00 mm | 19,82 mm | −0,18 mm | −0,9 % | ±2 mm |
+| <!--v:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0531 N | −0,0045 N | −0,4 % | ±5 % |
+| <!--v:liq.slosh-->Kapalı tankın yarısındaki su sütunu bırakılır, 60 s: parçacık / kütle / iç yoğunluk / durulunca yüzey (hacmi ÷ taban 30,0 mm) | korunur | 3000 / 3000; kesin; en çok %0,00; 29,3 mm | — | −2,5 % | 0 / 0 / ±1 % / ±3 % |
+| <!--v:liq.slosh-period-->100 × 20 mm cam tankta 50 mm su (2 mm parçacık), ilk çalkalanma kipi: dönem (ω² = g·k·tanh(kH), k = π/L) | 374 ms | 375 ms | +1 ms | +0,2 % | ±3 % |
+| <!--v:liq.slosh-damping-->Aynı çalkalanmanın sönümü, kritik sönümün payı (kuram: iki uzun duvarın sınır tabakası, √(2νω)/W); benzetimin kalanı çözücünün kendisinden | %1,0 | %1,1 | — | — | ≤ %2 |
+| <!--v:liq.slosh-shallow-->63 × 20 mm cam tankta 16 mm su (2 mm parçacık): çalkalanmanın sönümü, kritik sönümün payı (kuram: sınır tabakaları) | %1,3 | %2,8 | — | — | ≤ %4,5 |
+| <!--v:liq.spin-->72 × 72 mm kapta 36 mm su (3 mm parçacık), kap 12 rad/s ile döner: suyun dönüş hızı / kabınki; yüzeyinin eğriliği / Ω²/2g | 1; 1 | 0,976; 0,95 | — | −2,4 %; −5 % | 0,96 … 1,02; ±%10 |
+| <!--v:liq.column-->50 mm derin durgun su (2 mm parçacık): iç yoğunluğu / kendi yoğunluğu; düzeyi / tuttuğu suyunki | 1; 1 | 1,000; 0,999 | — | 0 %; −0,1 % | ±0,2 %; ±1 % |
+| <!--v:liq.rock-->Kapalı tank 60 s boyunca ±10 mm, 1 Hz sallanır (8 mm parçacık): parçacık / iç yoğunluk / durunca yüzey (24,0 mm) | korunur | 300 / 300; en çok %0,01; 23,7 mm | — | −1,3 % | 0 / ±1 % / ±3 % |
+| <!--v:liq.wall-map-->Aynı duvarın basınç haritası: hücreleri birlikte / duvarın kuvveti; 8 / 16 / 24 / 32 / 39 mm'de basınç (ρ·g·d 510 / 431 / 354 / 277 / 204 Pa) | duvarınki; ρ·g·d | 1,0565 / 1,0531 N; 525 / 463 / 382 / 304 / 226 Pa | — | 0; +2 / +4 / +4 / +4 / +4 % | tam; ±15 % |
+| <!--v:liq.glass-load-->3 cm sulu bardak: basınç haritasının yukarı itişi / suyun ağırlığı; tabanın ortalama basıncı (ρ·g·H 294 Pa) | 0,944 N; 294 Pa | 0,943 N; 299 Pa | −0,001 N; +5 Pa | −0,1 %; +1,6 % | ±1 %; ±10 % |
+| <!--v:liq.glass-floor-->Aynı bardak: tabanın ortasında (r < 10 mm) ve duvar dibindeki kenarında (r > 25 mm) basınç | 294 Pa; 294 Pa | 285 Pa; 310 Pa | −9 Pa; +16 Pa | −3,0 %; +5,5 % | ±8 %; ±8 % |
+| <!--v:liq.density-->Durgun suyun iç yoğunluğu | 998,2 kg/m³ | 998,2 kg/m³ | 0 kg/m³ | ≈0 % | ±1 % |
+| <!--v:liq.compression-->En büyük sıkışma | 0 | %0,33 | — | — | %3 |
+| <!--v:liq.free-tank-->Serbest kabın taşıdığı su ağırlığı | 1,6922 N | 1,6919 N | −0,0003 N | ≈0 % | ±3 % |
+| <!--v:liq.centre-of-pressure-->6 × 6 cm tankta 6 cm durgun su: yan duvara itişinin etki ettiği yükseklik (derinliğin üçte biri) | 20,00 mm | 19,72 mm | −0,28 mm | −1,4 % | ±2 mm |
 | <!--v:liq.start-mass-->Dünya başlarken bardaktaki suyun kütlesi (ρV, odanın 25 °C'sinde ρ 997,05 kg/m³) | 192,45 g | 192,45 g | 0 g | ≈0 % | ±0,01 % |
-| <!--v:liquid.section-total-->Musluk bir ölçüm kesitinden bardağa 30 mL döker: kesitten geçen kütle, musluğun verdiğine karşı | 29,90 g | 29,84 g | −0,06 g | −0,21 % | ±%2 |
+| <!--v:liquid.section-total-->Musluk bir ölçüm kesitinden bardağa 30 mL döker: kesitten geçen kütle, musluğun verdiğine karşı | 29,90 g | 29,90 g | 0 g | ≈0 % | ±%2 |
 | <!--v:liquid.glass-holds-->Aynısı: bardağın tuttuğu kütle | 29,90 g | 29,90 g | 0 g | ≈0 % | −%3 … 0 |
-| <!--v:liq.start-rest-->Bardaktaki su, başlangıçtan 0,2 s sonra: ortalama hız / sıkışma | 0 / 0 | 9,2 mm/s / %0,98 | — | — | < 30 mm/s / < %2 |
-| <!--v:liquid.source-2-->6 mL'lik kaynak (60 °C su, musluğun yüzü 20 × 20 mm), 2 mm parçacık: verdiği hacim | 6,000 mL | 5,999 mL | −0,001 mL | −0,01 % | ±½ parçacık |
-| <!--v:liquid.source-3-->Aynısı 3 mm parçacıkla | 6,000 mL | 5,989 mL | −0,011 mL | −0,18 % | ±½ parçacık |
+| <!--v:liq.start-rest-->Bardaktaki su, başlangıçtan 0,2 s sonra: ortalama hız / sıkışma | 0 / 0 | 12,8 mm/s / %0,56 | — | — | < 30 mm/s / < %2 |
+| <!--v:liquid.source-2-->6 mL'lik kaynak (60 °C su, musluğun yüzü 20 × 20 mm), 2 mm parçacık: verdiği hacim | 6,000 mL | 5,999 mL | −0,001 mL | −0,02 % | ±½ parçacık |
+| <!--v:liquid.source-3-->Aynısı 3 mm parçacıkla | 6,000 mL | 5,989 mL | −0,011 mL | −0,19 % | ±½ parçacık |
 | <!--v:liquid.source-4-->Aynısı 4 mm parçacıkla | 6,000 mL | 5,977 mL | −0,023 mL | −0,39 % | ±½ parçacık |
-| <!--v:liquid.narrow-press-->48 ve 20 mm'lik iki kolu olan dar preste 4 mm'lik parçacıklarla su, kollarında birer piston: küçük pistonun ağırlıkların istediği yükseklik farkı, 2,5 s sonra | 17,9 mm | 15,2 mm | −2,7 mm | −15 % | ±4 mm |
-| <!--v:liquid.capillary-glass-->Altından bağlı 3 ve 9 mm'lik iki cam kol, 0,5 mm parçacık: düzeylerinin farkı, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (eşit düzeyden ve 6 mm yukarıdan bırakılanın ortası) | 3,00 mm | 3,21 mm | +0,22 mm | +7 % | ±1,2 mm |
-| <!--v:liquid.capillary-ptfe-->Aynısı PTFE kollarda | −1,13 mm | −0,52 mm | +0,61 mm | +54 % | ±1,2 mm |
-| <!--v:liquid.drop-swing-->%15 uzatılıp bırakılan 5 mm yarıçaplı ağırlıksız su damlası: salınım süresi (Rayleigh) | 92 ms | 68 ms | −24 ms | −26 % | yuvarlanır; 0,68–0,9 katı |
+| <!--v:liquid.narrow-press-->48 ve 20 mm'lik iki kolu olan dar preste 4 mm'lik parçacıklarla su, kollarında birer piston: küçük pistonun ağırlıkların istediği yükseklik farkı, 2,5 s sonra | 17,9 mm | 18,1 mm | +0,2 mm | +1 % | ±4 mm |
+| <!--v:liquid.capillary-glass-->Altından bağlı 3 ve 9 mm'lik iki cam kol, 0,5 mm parçacık: düzeylerinin farkı, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (eşit düzeyden ve 6 mm yukarıdan bırakılanın ortası) | 3,00 mm | 2,93 mm | −0,07 mm | −2 % | ±0,4 mm |
+| <!--v:liquid.capillary-ptfe-->Aynısı PTFE kollarda | −1,13 mm | −1,09 mm | +0,05 mm | +4 % | ±0,4 mm |
+| <!--v:liquid.drop-swing-->%15 uzatılıp bırakılan 5 mm yarıçaplı ağırlıksız su damlası: salınım süresi (Rayleigh) | 92 ms | 87 ms | −5 ms | −5 % | yuvarlanır; 0,9–1,1 katı |
 | <!--v:liquid.source-flow-->1 L/min musluk: akarken penceresi (on katmanı) boyunca ölçülen debisi | 1,0000 L/min | 1,0001 L/min | +0,0001 L/min | +0,01 % | ±%10 |
-| <!--v:liq.pour-->Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %99 | — | — | > %60 |
-| <!--v:liq.dam-break-->Baraj yıkılması, cephe x/a (Martin ve Moyce 1952), T = 0,84 … 2,98 | 1,22 … 3,67 | 1,27 … 3,84 | — | +3,7 … +8,2 % | ±12 % |
+| <!--v:liq.pour-->Su bardağı şablonu: kâseye dökülen su (ESP32 + SG90) | — | %94 | — | — | > %60 |
+| <!--v:liq.dam-break-->Baraj yıkılması, cephe x/a (Martin ve Moyce 1952), T = 0,84 … 2,98 | 1,22 … 3,67 | 1,25 … 3,83 | — | +2,7 … +9,1 % | ±12 % |
 | <!--v:liq.surface-tension-->Sıcaklıkla yüzey gerilimi: su 0 / 20 / 50 / 80 / 100 °C'de (IAPWS); etil alkol 50 °C'de (Vázquez ve ark. 1995); çözücüde 80 °C'de tutulan su havuzu | 75,65 / 72,74 / 67,94 / 62,67 / 58,91 mN/m; 19,89 mN/m; ×0,8616 | %0,1 içinde; 19,80 mN/m; ×0,8617 | — | ≤ %0,1; −%0,4; +%0,01 | ±%0,2; ±%1; ±%1 |
 | Bardağın dibine bırakılan 20 mm çelik blok, sekiz dürtülmüş koşu: suyun en yükseği / en hızlı parçacık | bardakta (< 120 mm) | 74–99 mm / 2,7–9,8 m/s | — | — | < 120 mm / < 10 m/s |
 | Hassas render, su bardağı: parçacık / kütle / en büyük sıkışma | — / 192,45 g / 0 | 41 760 / 192,45 g / %0,01 | — | — | tolerans %0,2 |
@@ -569,9 +574,9 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:liq.boiling-point-->Kaynama noktası (buhar tabloları): su deniz seviyesinde / 2000 m'de, etil alkol | 100,00 / 93,4 / 78,37 °C | 99,997 / 93,36 / 78,32 °C | −0,003 / −0,04 / −0,05 °C | — | ±0,3 °C |
 | <!--v:liq.latent-->Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
 | <!--v:liq.evaporation-share-->80 °C su bardağı, 20 °C ve %50 oda: havaya verdiği ısının buharlaşmayla giden payı | — | %66 | — | — | %50–90 |
-| <!--v:liq.block-glass-->Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 0,0 mm / 1,6 m/s / 75 mm (10⁻⁷ m dürtülmüş dört koşunun ortancası) | — | — | her biri < 1 mm / her biri < 5 m/s / her biri bardakta |
-| <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 22,70 mm | −1,4 mm | −5,8 % | ±3 mm |
-| <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,1° / 146° | — | — | < 4° / > 45° |
+| <!--v:liq.block-glass-->Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 0,0 mm / 1,9 m/s / 82 mm (10⁻⁷ m dürtülmüş dört koşunun ortancası) | — | — | her biri < 1 mm / her biri < 5 m/s / bir iki damla dışında hepsi bardakta |
+| <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 24,23 mm | +0,1 mm | +0,6 % | ±1 mm |
+| <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,1° / 115° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->Aynı tekne açık suda (göl, parçacıksız): su çekimi, m/(ρ·L·B)'ye göre | 24,09 mm | 24,09 mm | 0 mm | ≈0 % | ±2 % |
 | <!--v:water.barge-gm-->Aynı mavna dik dururken: uzun ekseni etrafındaki metasantr yüksekliği (KB + B²/(12T) − KG) | 125,00 mm | 125,00 mm | 0 mm | ≈0 % | ±%1 |
 | <!--v:pipe.turbulent-->10 m yük altında 100 m, 50 mm çelik borudan (ε 0,045 mm) su: debisi (Swamee–Jain'in açık biçimi, Colebrook'unkinin %2'si içinde) | 4,174 L/s | 4,174 L/s | 0 L/s | ≈0 % | ±%2 |
@@ -579,14 +584,14 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:water.barge-gz-->Aynı mavna uzun ekseni etrafında 15° yatırılınca doğrultma kolu (düz bordalı teknenin sin φ·(GM + ½·BM·tan²φ)'si, güverte kenarı 18,4°'den sonra suya girer) | 33,75 mm | 33,75 mm | 0 mm | ≈0 % | ±%0,5 |
 | <!--v:water.barge-roll-->Suyun yarı yoğunluğunda 400 × 300 × 100 mm kutu duba, açık suda 5° yatırılmış: yalpa periyodu, 2π·√(I/(m·g·GM))'ye göre | 0,5180 s | 0,5173 s | −0,0007 s | −0,1 % | ±5 % |
 | <!--v:water.buoy-heave-->Suyun yarı yoğunluğunda 100 mm küre, 3 m boyunda 40 mm Airy dalgalarında: dalga frekansındaki dalıp çıkması, A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp))'ye göre | 44,52 mm | 44,61 mm | +0,09 mm | +0,2 % | ±10 % |
-| <!--v:liq.orifice-->Tank tabanındaki 16 mm'lik yarıktan boşalma (Torricelli): 4 / 5,3 parçacık genişliğinde boşalma katsayısı Cd ve inceldikçe | 0,61 (keskin kenarlı) | 0,547 / 0,561 → 0,601 | — | −%1 | 0,58 … 0,66 |
-| <!--v:liq.gap-->Parçacıktan dar aralık (4 mm parçacığın altında 3 mm), 0,5 s | tutar | 0 / 4200 dışarıda | — | — | ≤ %1 |
-| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,317 m/s | ×814; 0,058 / 0,104 / 0,183 m/s; 1369 / 25812 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
+| <!--v:liq.orifice-->Tank tabanındaki 16 mm'lik yarıktan boşalma (Torricelli): 4 / 5,3 parçacık genişliğinde boşalma katsayısı Cd ve inceldikçe | 0,61 (keskin kenarlı) | 0,566 / 0,579 → 0,617 | — | +%1 | 0,58 … 0,66 |
+| <!--v:liq.gap-->Parçacıktan dar aralık, 4 mm parçacık, 0,5 s: 2 mm / 3 mm (gerçek su 3 mm'den Torricelli'nin 0,61'iyle akar) | tutar; ≤ 653 | 0; 329 / 4200 dışarıda | — | — | ≤ %1; ≤ Torricelli |
+| <!--v:liq.underwater-prop-->Tankta su altında 8520 motor ve 55 mm pervane (1S LiPo), 0,4 s: diskin ortamının yoğunluğu (havanınkine oranı) ve diskin önünde / üstünde / arkasındaki suyun jet boyunca hızı (itki diski: hızlanır, v_i = √(T/(2ρA)) mertebesinde; jet hemen arkadaki motora ve 0,7 çap alttaki tabana çarpar); devri, havadakine göre | ×815; v_i 0,318 m/s | ×814; 0,047 / 0,089 / 0,243 m/s; 1375 / 25750 rpm | — | — | %1; artarak, 0,3–2·v_i; havadakinin beşte birinden az |
 | <!--v:vap.mist-->95 °C su bardağının buharı, 20 °C ve %50 oda: en yoğun sis (doymuş havanın oda havasıyla karışma çizgisinin tepesi, gizli ısıyla; üçte bir buhar) | 10,1 g/m³ | 8,9 g/m³ | −1,2 g/m³ | −12 % | ±15 % |
 | <!--v:vap.plume-->Isıtılan diskten yükselen hava kolonu (kaldırma akısı 2·10⁻³ m⁴/s³), diskten 0,8 m yukarıda: yarı genişliği ve hızı, 0,34 m'den sonra Morton, Taylor ve Turner'ın denklemleri ölçülen hava alımıyla (α 0,11; 0,10–0,12) izlenince | 127 mm; 0,301 m/s | 122 mm; 0,310 m/s (α 0,101) | — | −%4,4; +%3,0 | ±%10 |
 | <!--v:vap.thermal-->Bırakılan 40 mm yarıçaplı sıcak hava topu: yükseldikçe genişlemesi dr/dz (Scorer ve sonrası); yüksekliğinin karesinin zamanla düzgünlüğü (R²) | 0,2–0,35; 1 | 0,26; 1,000 | — | — | 0,18–0,36; > 0,99 |
 | <!--v:vap.conserved-->Buharın korunumu: buharlaşan = havada + sis + odaya karışan + yoğuşan | 0,023 g | 0,023 g (henüz parsel olmayan 3 mm altı pay bekler) | — | ≈0 % | ±2 % |
-| <!--v:vap.lid-latent-->900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 15,38 K | 16,61 K | — | — | ≥ %80'i |
+| <!--v:vap.lid-latent-->900 °C'lik taşla kaynayan suyun üstündeki soğuk çelik kapak, 3 s: gizli ısıdan ısınma / kapağın ortalamasının fazladan ısınması (duyulur ısı da; buharın değdiği yer çok daha sıcak) | 15,40 K | 16,60 K | — | — | ≥ %80'i |
 | Damla kütlesi (Tate, 2π·l_c·σ·0,6/g) / aralığı (Rayleigh–Taylor 2π√2·l_c), su | 75 mg / 24 mm | 75 mg / 24 mm | — | — | tanım |
 | Furmidge eşiği, çelikteki su (temas açısı 70° ± 10°): dik duvarda kayan damla / Tate kütlesinden (75 mg) önce aktığı eğim | 7 mg / 12° | 7 mg / 12° | — | — | tanım |
 | <!--v:vap.dew-latent-->5 °C'lik 60 mm çelik blok, 25 °C ve %60 oda, 10 s: çiyin gizli ısısı / kuru odadaki eşine göre fazladan ısınması (6,9 mg çiy) | eşit | 18,99 / 18,93 J | −0,07 J | −0,3 % | ±10 % |
@@ -595,16 +600,16 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 | <!--v:vap.dew-rate-->5 °C'lik aynı bloğun ilk çiy hızı (ısı-kütle benzeşimi, havaya açık beş yüzü, aynı kısmi basınç, 60 mm'lik blok üzerinde, küpün hareketsiz havadaki payıyla Churchill ve Chu'nun durgun hava h'si) | 0,753 mg/s | 0,753 mg/s | +0,001 mg/s | ≈0 % | ±%5 |
 | <!--v:vap.frost-->Kırağı: aynı blok −10 °C'de, 10 s: ilk hızı buz üstündeki benzeşime göre (Buck'ın buz üstündeki buhar basıncı); hepsi buz; kuru ikizine göre aldığı ısı, süblimleşmeninki (buharın ve buzun gizli ısısı) | 1,523 mg/s; hepsi; 44,11 J | 1,524 mg/s; 15,21 / 15,21 mg; 43,99 J | +0,001; 0; −0,12 J | %0; %0; −%0,3 | ±%5; ±%0,1; ±%10 |
 | <!--v:vap.frost-melts-->30 °C ve %90 odada −1 °C'lik çelik plaka (30 × 30 × 2 mm): kırağı tutar, sonra 0 °C'yi geçer; kırağısı eriyip su olur, hiçbiri kaybolmaz | 0 °C'yi geçince kırağı 0; su = toplanan | önce 1,17 mg kırağı, sonra 0; toplanan 2,09 mg'ye 2,09 mg su | 0 mg | %0 | ±%0,1 |
-| <!--v:vap.lid-pressure-->900 °C'lik çelik küple ısıtılan 95 °C'lik su bardağı, ağzına oturan çelik kapakla: 0,226 kg'lık kapak ağırlığı iç havanın alanına eşit olunca kalkar ve tıkırdar; 5 kg'lık kapak basıncı tutar, su o basınçta kaynar (Antoine); ağzın 5 mm üstünde tutulan kapak | 676 Pa; 8,7 kPa'da 102,20 °C'de kaynar; basınç yok | 961 Pa, 2 s'de 32 kalkış; 102,20 °C; 0 Pa | +285 Pa; 0 | +%42 (buhar 50 ms'lik her ısıl adımda toplanır, adımda 453 Pa'ya kadar); %0 | −%5 / + bir adımın artışı; ±0,01 °C; 0 |
-| <!--v:vap.headspace-->85 mm derinde 40 °C'lik su, oda 40 °C ve %50, 30 s: açıkken buharlaşması (sütununun saf difüzyonu ~26 µg/s ile çıplak yüzeyin birkaç yüzü arasında); kapaklıyken iç havanın tuttuğu, $`1 - e^{-30/\tau}`$'ya göre, τ tutabileceğinin başladığı hıza oranı (94,8 µg/s → 76 s) | 26–400 µg/s; %33 | 95,2 µg/s; %30 (2,10 / 7,10 mg) | —; −%3 | — | arada; 0,7–1,15 × |
+| <!--v:vap.lid-pressure-->900 °C'lik çelik küple ısıtılan 95 °C'lik su bardağı, ağzına oturan çelik kapakla: 0,226 kg'lık kapak ağırlığı iç havanın alanına eşit olunca kalkar ve tıkırdar; 5 kg'lık kapak basıncı tutar, su o basınçta kaynar (Antoine); ağzın 5 mm üstünde tutulan kapak | 676 Pa; 10,5 kPa'da 102,66 °C'de kaynar; basınç yok | 1134 Pa, 2 s'de 36 kalkış; 102,66 °C; 0 Pa | +459 Pa; 0 | +%68 (buhar 50 ms'lik her ısıl adımda toplanır, adımda 462 Pa'ya kadar); %0 | −%5 / + bir adımın artışı; ±0,01 °C; 0 |
+| <!--v:vap.headspace-->85 mm derinde 40 °C'lik su, oda 40 °C ve %50, 30 s: açıkken buharlaşması (sütununun saf difüzyonu ~26 µg/s ile çıplak yüzeyin birkaç yüzü arasında); kapaklıyken iç havanın tuttuğu, $`1 - e^{-30/\tau}`$'ya göre, τ tutabileceğinin başladığı hıza oranı (94,8 µg/s → 76 s) | 26–400 µg/s; %33 | 93,8 µg/s; %28 (2,01 / 7,13 mg) | —; −%4 | — | arada; 0,7–1,15 × |
 | <!--v:vap.stone-->Buhar şablonunun çelik taşı su altında bardağın tabanına inerken: 0,5 ms / 0,125 ms alt adımda tabandan en hızlı kalkışı, kuru camdakine göre | kurunun onda birinden az | 0,000 / 0,000 m/s (kuru 0,610) | — | — | < 0,061 m/s |
 | Bardaktaki suyun üstünde bırakılan 20 mm'lik çelik blok: tabanda sekmesi; sıkıştırdığı suyun çıktığı yükseklik (bardak 100 mm); 10⁻⁷ m dürtülmüş sekiz koşuda | az seker; bardakta kalır | 0,0 mm; 81 mm; sekiz koşuda 0–11 mm ve 74–90 mm, dördü hiç sekmeden | — | — | < 15 mm; < 100 mm |
 | <!--v:film.disc-->Sıkışma filmi: 40 mm'lik çelik disk suyun içinde 0,3 mm'den tabana düz oturuyor, 0,5 / 0,1 ms'de 1 s: aralığı Stefan yasasına göre, 1/h² − 1/h₀² = 4Wt / (3πμR⁴); eğilmesi; filmin ısısı düşüşün enerjisine göre | 1 s'de 27,79 µm; 0; eşit | 27,77 / 27,79 µm, 20 ms'den sonra en çok %0,55 / %0,37; 0,00 µrad; 131,712 / 131,712 µJ | −0,03 µm | ≤ %0,55 | ±%1; 1 µrad; ±%2 |
 | <!--v:film.honey-->Aynı film, balın (μ 10 Pa·s) içinde 0,5 mm'den oturan 10 mm'lik çelik bilyenin çevresinde: aralığı h₀·e^(−Wt / 6πμR²)'ye göre, 0,3 s | 38,38 µm | 38,17 µm, en çok %0,6 | −0,22 µm | −%0,6 | ±%1 |
 | <!--v:vap.lid-total-->60 °C su, 10 °C kapak, 6 s: suyun her adımdaki toplamı (bardak, buhar, sis, film, damlayan, odaya karışan, kuruyan, bekleyen) | sabit | 0,0000 µg sapma | 0 | 0 | 10⁻⁶ mg |
-| <!--v:vap.sloped-lid-->25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kenardan uzakta duran en ağır damla (temas çizgisinin tuttuğundan ağırı kenara akar, Furmidge); kapakta yoğuşanın kenara akan ya da oradan damlayan payı | ≤ 27 mg | 18 mg; %83 | — | — | +%5; ≥ %35 |
+| <!--v:vap.sloped-lid-->25° eğik soğuk çelik kapak, 900 °C'lik blokla kaynayan su, 8 s: kenardan uzakta duran en ağır damla (temas çizgisinin tuttuğundan ağırı kenara akar, Furmidge); kapakta yoğuşanın kenara akan ya da oradan damlayan payı | ≤ 27 mg | 18 mg; %87 | — | — | +%5; ≥ %35 |
 | Kaynayan su ve soğuk kapak, 600 °C'lik ısıtan blok milyarda bir kelvin farklı beş koşu: 3 s'de / 12 s'de yoğuşan (parçacıklar başka yoldan gider, toplam aynı kalır) | aynı | 0,405–0,406 / 1,667–1,670 g | — | ±0,1 % | ±15 % |
-| <!--v:vap.buoyancy-->Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,009 / +0,079 m/s | — | — | < 0 / > 0,02 |
+| <!--v:vap.buoyancy-->Etil alkol (20 °C) ve su (60 °C) buharı, 0,5 s sonra ortalama düşey hız | çöker / yükselir | −0,008 / +0,081 m/s | — | — | < 0 / > 0,02 |
 
 Bardaktaki suyun başlangıçtaki ortalama hızı, bu testte güçsüz servoya asılı bardağın hafif sallanmasından ve PBF'nin serbest yüzeyindeki birkaç parçacığın titreşiminden gelir; render'ın 0,1 ms adımında sıkışma %0,01'e iner.
 
@@ -618,8 +623,8 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:gas.piston-swing-->Rüchardt deneyi: 40 mm'lik kare delikte 49 mm hapsolmuş havanın üstüne bırakılan 1 kg'lık pistonun salınım süresi (p·V^1,4 sabit) | 88,4 ms | 88,1 ms | −0,3 ms | ≈0 % | ±%3 |
-| <!--v:gas.piston-leak-->Aynı delikte, çevresinde 0,2 mm boşluk olan 0,1 kg'lık pistonun 40 mm inişi: altındaki hava boşluktan çıkar | 381 ms | 380 ms | −1 ms | ≈0 % | ±%5 |
+| <!--v:gas.piston-swing-->Rüchardt deneyi: 40 mm'lik kare delikte 49 mm hapsolmuş havanın üstüne bırakılan 1 kg'lık pistonun salınım süresi (p·V^1,4 sabit) | 89,1 ms | 88,7 ms | −0,4 ms | ≈0 % | ±%3 |
+| <!--v:gas.piston-leak-->Aynı delikte, çevresinde 0,2 mm boşluk olan 0,1 kg'lık pistonun 40 mm inişi: altındaki hava boşluktan çıkar | 381 ms | 379 ms | −2 ms | ≈0 % | ±%5 |
 | <!--v:gas.blowdown-->Hava tankı boşalması, 0,5 s (adyabatik) | 4,671 bar | 4,709 bar | +0,038 bar | +0,8 % | −2 / +3 % |
 | <!--v:gas.blowdown-2s-->Aynı tank, 2 s (duvardan ısı geçişiyle adyabatik ile izotermal arasında) | 1,563–2,121 bar | 1,818 bar | — | aralıkta | arada olmalı |
 | <!--v:gas.knsb-pressure-->KNSB motor oda basıncı | 2,26 MPa (kararlı) | 2,58 MPa | — | +14 % (başlangıç geçişi) | −20 / +25 % |
@@ -635,7 +640,7 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:hyd.back-->Aynı silindir, geri strok (mil tarafı alanı) | 0,965 s | 0,968 s | +0,003 s | +0,3 % | ±10 % |
 | <!--v:hyd.force-->Uç konumda kuvvet (emniyet valfi tam debide, 110 bar × A) | 13 823 N | 13 823 N | 0 | ≈0 % | −5 / +12 % |
 | <!--v:hyd.end-stop-->Aynı yükte uç durdurucuda taşma; raporlanan konum (strok 200 mm) | 0 / 200 mm | 0,000 mm / 200,00 mm | 0,000 mm | — | ≤ 0,5 mm / ≤ strok |
-| <!--v:hyd.pump-curve-->Tanktan suyu 0,5 m kaldıran 12 V sıvı pompası (240 L/h, 3 m): verdiği basma yüksekliğine karşı debisi (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); bir saniyede verdiği | 0,467 m'de, devir oranı 0,995: 3,655 L/dk; 60,9 mL | 3,655 L/dk; 61,0 mL | 0 | 0 %; +0,1 % | ±%0,1; −15 / +5 % (bütün katmanlar) |
+| <!--v:hyd.pump-curve-->Tanktan suyu 0,5 m kaldıran 12 V sıvı pompası (240 L/h, 3 m): verdiği basma yüksekliğine karşı debisi (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); bir saniyede verdiği | 0,473 m'de, devir oranı 0,995: 3,650 L/dk; 60,8 mL | 3,650 L/dk; 61,0 mL | 0 | 0 %; +0,2 % | ±%0,1; −15 / +5 % (bütün katmanlar) |
 | <!--v:hyd.pump-loop-->Aynı pompa suyu iki tank arasında 6 s döndürüyor, 2 s'den sonra kararlı (ikincinin 0,2 m üstüne kaldırıyor, aradaki duvarın dibindeki yarıktan geri akıyor): suyun kütlesi; çektiğinden ısısı ve suya verdiği çıkınca kalan | korunur; 0 | önce ve sonra 3100 parçacık, 0,60072 kg; 28,67 J'de 0,00 mJ | 0 | 0 %; %0,00000 | tam; ≤ %0,5 |
 
 **Test, kaynak, koşullar ve geçerlilik:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. Referanslar: sabit deplasmanlı pompanın debisi (deplasman × devir × hacimsel verim), süreklilik (v = Q / A), kuvvet dengesi (F = p A). Ağ yarı durağan çözülür: yağın sıkışmasıyla oluşan milisaniyenin altındaki basınç dalgaları modellenmez.
@@ -652,9 +657,9 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.no-load-->TT motorun (1:48) yüksüz devri ve akımı, 6 V (parçanın veri sayfası) | 200 rpm / 0,15 A | 200 rpm / 0,15 A | — | 0 / 0 % | ±2 / ±10 % |
 | <!--v:el.energy-->Dişli motorun enerji bilançosu, 3 s: kaynağın verdiği = kablo + sargı + sürtünme + dişli + yüke iş + depolanan (volan, sargının alanı) | 8,309 J | 8,309 J (0,434 + 3,482 + 1,040 + 0,937 + 2,187 + 0,229) | — | ≈0 % | ±0,5 % |
 | <!--v:el.winding-heat-->Aynı motorda sargı ısısı = kendi sıcaklık artışı + gövdesine geçen | 3,482 J | 2,995 + 0,487 J | — | −2·10⁻⁴ J | 10⁻³ J |
-| <!--v:el.slope-current-->10° eğimde motor akımı artışı | 0,059 A | 0,054 A | −0,005 A | −8 % | ±25 % |
-| <!--v:el.box-current-->Kutu iterken akım artışı | 0,052 A | 0,052 A | +0,001 A | +1 % | ±35 % |
-| <!--v:el.encoder-->Enkoder kenarları: motorun verdiği / ESP32 PCNT'nin dörtlü çözüp saydığı | 1582 | 1583 | +1 | +0,1 % | ±2 kenar |
+| <!--v:el.slope-current-->10° eğimde motor akımı artışı | 0,048 A | 0,045 A | −0,004 A | −8 % | ±25 % |
+| <!--v:el.box-current-->Kutu iterken akım artışı | 0,052 A | 0,053 A | +0,002 A | +3 % | ±35 % |
+| <!--v:el.encoder-->Enkoder kenarları: motorun verdiği / ESP32 PCNT'nin dörtlü çözüp saydığı | 1582 | 1582 | 0 | ≈0 % | ±2 kenar |
 | <!--v:el.inrush-peak-->DC motorun kalkış akımı, tepe (6 V, 2 Ω, 1 mH, k 0,01; sargı ve rotor denklemlerinin ince adımlı çözümü) | 2,7906 A | 2,7913 A | +0,0007 A | +0,02 % | ±2 % |
 | <!--v:el.inrush-time-->Aynı, tepeye varış | 1,90 ms | 1,90 ms | 0 ms | ≈0 % | ±0,2 ms |
 | <!--v:el.mosfet-vth-->MOSFET açılışı, kapı yükü devresi (R_g 10 Ω, C_gs 1,3 nF, C_gd 0,2 nF, 10 A kenetli): kapının eşiğe varışı R_g·C_iss·ln(V/(V − V_th)) | 5,350 ns | 5,350 ns | 0 ns | ≈0 % | ±3 % |
@@ -667,13 +672,13 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.noise-shot-->Aynı, 1 mA'lik diyot: atış gürültüsü √(2qI)·r_d, r_d = nV_T/I | 0,805 nV/√Hz | 0,805 nV/√Hz | 0 nV/√Hz | ≈0 % | ±1 % |
 | <!--v:el.noise-mosfet-->Aynı, ortak kaynaklı MOSFET (g_m 2 mS, R_D 1 kΩ): √(⁸⁄₃kT·g_m·R_D² + 4kT·R_D) | 6,198 nV/√Hz | 6,198 nV/√Hz | 0 nV/√Hz | ≈0 % | ±0,5 % |
 | <!--v:el.noise-opamp-->Aynı, NE5532 eviremeyen ×11 (1 kΩ / 10 kΩ), 1 kHz: gürültü kazancı formülü, veri sayfasının 5 nV/√Hz ve 0,7 pA/√Hz'i | 69,89 nV/√Hz | 69,89 nV/√Hz | −0,01 nV/√Hz | −0,01 % | ±1 % |
-| <!--v:el.stepper-sudden-->Step motor, ani yükte adım kaçırma torku (enerji yöntemi: 0,7245·K·I) | 0,1206 N·m | 0,1227 N·m | +0,0021 N·m | +1,7 % | −6 / +8 % |
+| <!--v:el.stepper-sudden-->Step motor, ani yükte adım kaçırma torku (enerji yöntemi, mıknatıslar ve kuru sürtünmeyle) | 0,1237 N·m | 0,1258 N·m | +0,0020 N·m | +1,7 % | −2 / +5 % |
 | <!--v:el.l298n-->L298N, 12 V, tam görev, 10 Ω / 5 Ω yük: köprünün düşümü (veri sayfası tipik: 1 A'de 2,55 V, 2 A'de 3,7 V) | 2,492 / 3,378 V | 2,492 / 3,378 V | 0 / 0 V | — | ±0,1 V |
-| <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,5 | — | — | > %50 / boştakinin yarısından az |
+| <!--v:el.drv-coast-->DRV8833 ve TT motor (6 V), 1 s tam hızda, sonra 50 ms: iki giriş LOW (boşta) / iki giriş HIGH (fren), kalan hız | boşta döner / durur | %75 / %4,4 | — | — | > %50 / boştakinin yarısından az |
 | <!--v:el.drv-decay-->Aynı, yarım görev: yavaş sönüm / hızlı sönüm, tam hıza oranı | ≈ %50 / daha hızlı | %47,1 / %89,1 | — | — | %42–55 / yavaşın 1,2 katından fazla |
-| <!--v:el.two-boards-->İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,8 / 1,1 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
+| <!--v:el.two-boards-->İki Uno gerçek yazılımlarında (Arduino uyumluluk çizimi) aynı DRV8833 kanalının birer girişinde, TT motor: A'nın analogWrite(9, 128)'i tek başına / B'ninki de eklenince motorun hızı | ileri döner / durur | 930,8 / 0,0 rad/s | — | — | > 300 / tek başınakinin %5'inden az |
 | <!--v:el.latency-->Bir Uno'nun D2'yi D9'a kopyalayan döngüsü, DRV8833, TT motor; 0,5 Hz kare dalganın iki yükselen kenarında gecikme ölçütleri: kod / köprünün yarı iletimi (2 ms süzgeç: τ·ln 2) / akımın durma akımının yarısı / motorun yarı hızı | ≤ bir adım; 1,386 ms; köprüden sonra; akımdan sonra | 0,050; 1,365; 1,9; 19,1 ms | — | — | ≤ 50 µs; ±1 adım; sıralı, her kenarda aynı |
-| <!--v:el.stepper-slow-->Aynı, yavaş artan yükte (K·I ± detent) | 0,144–0,188 N·m | 0,1854 N·m | — | aralıkta | aralık |
+| <!--v:el.stepper-slow-->Aynı, yavaş artan yükte (K·I ± detent) | 0,144–0,188 N·m | 0,1856 N·m | — | aralıkta | aralık |
 | <!--v:el.reg-load-->LM7805 yük regülasyonu, 5 mA → 1,5 A (TI veri sayfası: tipik 10, en çok 25 mV) | 10 mV | 11,96 mV | +1,96 mV | +20 % | en çok 25 mV |
 | <!--v:el.reg-impedance-->LM7805 çıkış empedansı, çıkış kondansatörü yok (veri sayfası Şekil 7, grafikten): 100 Hz / 1 kHz / 10 kHz / 100 kHz | 8 / 9 / 28 / 270 mΩ | 8,0 / 8,6 / 32,7 / 305,0 mΩ | 0 / −0,4 / +4,7 / +35,0 mΩ | 0 / −4 / +17 / +13 % | ±40 % |
 | <!--v:el.reg-step-->LM7805, 0,1 µF üzerinde 0,1 → 0,6 A basamak (1 µs): çıkışın çöküşü, modelin denklemlerinin ince adımlı çözümüne göre | 244,5 mV | 243,9 mV | −0,5 mV | −0,2 % | ±5 % |
@@ -695,8 +700,8 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 | <!--v:el.nucleo-morpho-->Nucleo-64 ST morpho: CN7 ile CN10'un dış sıraları arası (UM1724, Şekil 5) | 63,50 mm | 63,50 mm | 0 | — | birebir |
 | <!--v:el.uno-headers-->Uno R3 başlıkları deliklere göre: güç başlığının 1. pini, SCL ve D0 en yakın deliklerinden (UM1724'ün Uno uyumlu ölçüleri) | 13,97 / 3,56 / 2,54 mm | 13,97 / 3,56 / 2,54 mm | 0 | — | birebir |
 | <!--v:el.lm35-tmp36-->LM35 / TMP36 çıkışı, nesnesi 60 / −10 °C'de (veri sayfaları: 10 mV/°C; 500 mV + 10 mV/°C) | 599,7 / 400,3 mV | 600,0 / 400,0 mV | +0,3 / −0,3 mV | ≈0 | ±10 mV |
-| <!--v:el.ldr-led-->5 mm kırmızı LED (20 mA, 1,5 lm, 60° dağınık mercek) altında 3,6 cm'deki LDR, karanlık oda: I0/d² | 873 lx | 920 lx (zeminden yansıma dahil) | +47 lx | +5 % | ×0,4–×2,5 |
-| <!--v:el.buzzer-->Aktif buzzer'dan 10 cm'de ses basıncı (veri sayfası 85 dB) ve ön yükselteçsiz mikrofon modülünün çıkışı (28 mV/Pa): 2√2·p·S | 85,0 dB, 28,1 mV t-t | 85,0 dB, 28,2 mV t-t | 0 dB; +0,1 mV | ≈0 | 15–40 mV |
+| <!--v:el.ldr-led-->5 mm kırmızı LED (20 mA, 1,5 lm, 60° dağınık mercek) altında 4,2 cm'deki LDR, karanlık oda: I0/d² | 764 lx | 803 lx (zeminden yansıma dahil) | +38 lx | +5 % | ×0,4–×2,5 |
+| <!--v:el.buzzer-->Aktif buzzer'dan 10 cm'de ses basıncı (veri sayfası 85 dB) ve ön yükselteçsiz mikrofon modülünün çıkışı (28 mV/Pa): 2√2·p·S | 85,0 dB, 28,4 mV t-t | 85,1 dB, 28,4 mV t-t | +0,1 dB; 0 mV | ≈0 | 15–40 mV |
 
 **Test, kaynak, koşullar ve geçerlilik:** `CircuitAccuracyTests`, `MotorStartValidationTests`, `MosfetSwitchingValidationTests`, `StepperTests`, `RegulatorLoadValidationTests`, `EnergyBalanceTests`, `EncoderMotorWorldTests`, `AmbientSensingTests` ve sensör testleri. Referanslar: RC, RL ve LC devrelerinin analitik çözümleri, modelin kendi denklemlerinin ince adımlı çözümü, veri sayfaları (TI LM7805, SNOSBT0L), step motor için enerji yöntemi. Koşullar: devre değerleri satırlarda. Geçerlilik: [Devre](../fizik/01-devre.md) bölümünün geçerlilik aralığı.
 
@@ -768,7 +773,7 @@ Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlar
 | <!--v:cmp.dp-mode2-->İki çubuklu sarkaç, 2. kip (θ2/θ1 = −2,10): periyot | 0,47890 s | +0,12 % | +0,10 % | +0,10 % |
 | <!--v:cmp.free-body-->Torksuz asimetrik cisim, 5 s: açısal momentum / enerji kayması | 0 | 3,7·10⁻¹⁵ / 7,2·10⁻¹⁵ | 5,3·10⁻⁴ / 2,1·10⁻⁴ | 6,1·10⁻⁴ / 3,7·10⁻⁴ |
 | <!--v:cmp.stack-top-->6 kutuluk yığın, 3 s: tepe yüksekliği (rijit 0,55 m) | 0,55 m | 0,54996 m | 0,54726 m | 0,54993 m |
-| <!--v:cmp.stack-speed-->Aynı yığında en büyük hız | 0 | 6,6·10⁻¹⁵ m/s | 1,4·10⁻⁵ m/s | 5,9·10⁻⁵ m/s |
+| <!--v:cmp.stack-speed-->Aynı yığında en büyük hız | 0 | 1,1·10⁻¹⁴ m/s | 1,4·10⁻⁵ m/s | 5,9·10⁻⁵ m/s |
 | 64 kutunun yığılması, 1 simülasyon saniyesinin süresi (aynı bilgisayar) | — | 132 ms | 152 ms | 136 ms |
 
 İki çubuklu sarkacın kipleri M⁻¹K'nin özdeğerlerinden gelir; her kip kendi özvektörüyle 1°'de tek başına başlatılır (1 ms adımda periyotlar adım adım ölçülür). CoppeliaSim ve Gazebo fiziği bu motorlarla (Bullet, ODE, DART, MuJoCo) çözdüğünden eklemli zincir burada onlar yerine sınanır. Yuvarlanma direnci RobotWin'in malzeme çiftinden gelir (kauçuk–kauçuk 0,015); öbür iki motorda yoktur, onların yüzdesi kendi analitik yanıtlarına göredir. Süre satırında RobotWin büyük sahnelerde çekirdeklere dağılır; MuJoCo ve PyBullet tek iş parçacığında çalışır.
@@ -828,7 +833,7 @@ Her biri bir şablon ve ölçütleri teorinin değerini ve bir koşunun düşmes
 | <!--v:bench.free-fall-->0,5 m düşen 50 mm'lik küp | √(2h/g) = 0,31928 s | 0,31929 s (+%0,003; havasızda 0,31903 s, 1 ms'lik adımın integrasyonu) |
 | <!--v:bench.pendulum-->30°'den bırakılan sarkaç şablonu | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1,1091 s | 1,1088 s (−%0,03) |
 | <!--v:bench.hydraulic-->PLC'nin sürdüğü Ø40 mm silindir | Q/A = 0,14308 m/s, emniyet valfinin 110 bar'ı | 0,14308 m/s, 110 bar |
-| <!--v:bench.paper-drop-->1,5 m'den üç eğimle A4 kâğıt | 1,43 s'den sonra iner, 12°'yi geçer, durgun yatar | 1,74, 1,79, 2,52 s; 19°, 28°, 59° |
+| <!--v:bench.paper-drop-->1,5 m'den üç eğimle A4 kâğıt | 1,43 s'den sonra iner, 12°'yi geçer, durgun yatar | 1,74, 1,80, 2,33 s; 19°, 28°, 59° |
 | <!--v:bench.pushed-block-->5 N'la itilen 1 kg çelik blok, μ = 0,3 | a = F/m − μ·g: 0,2 m'de 0,44097 s | 0,4407 s (−%0,05) |
 | <!--v:bench.incline-->30°'lik iki rampada blok: sürtünmesiz ve μ = 0,2 | a = g·(sin θ − μ·cos θ): 0,4 m'de 0,40386 ve 0,49954 s | 0,4036 s (−%0,05); 0,4993 s (−%0,04) |
 | <!--v:bench.rolling-sphere-->5 N'la itilen 1 kg Ø50 mm çelik bilye | a = F/(1,4·m): 0,3 m'de 0,40988 s (yuvarlanma direnci en çok +%0,2) | 0,4100 s (+%0,04) |
@@ -853,4 +858,4 @@ Render bu ölçülerin hepsini kaydının başında **Sayısal belirsizlik** ba�
 
 Render penceresinin **Doğruluk** sekmesi aynı ölçüleri rapor olarak gösterir: en üstte koşunun kararı (denetimlerin en kötüsü), altında her denetim bir satır: değişimini %2 ve %10 sınırlarına karşı gösteren bir çubuk, kararı rengiyle (yeşil bağımsız, sarı az duyarlı, kırmızı duyarlı) ve bağımsız değilse ne yapılacağı (doğruluğu bir kademe yükseltmek, parçanın ağını inceltmek, akış ızgarasını inceltmek).
 
-![Doğruluk sekmesi: zaman adımına duyarlı bir büyüklük ve önerisi](../images/render-accuracy.png)
+![Doğruluk sekmesi: zaman adımına az duyarlı bir büyüklük ve önerisi](../images/render-accuracy.png)

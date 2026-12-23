@@ -167,7 +167,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
                 {
-                    _runner.AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensör sağlayıcısı hata verdi: " + ex.Message) { Code = EventCodes.SensorProviderFailed, English = "A sensor provider failed: " + ex.Message });
+                    _runner.AddEvent(new RunnerEvent(0, "sensör", RunnerEventKind.Warning, "Sensör sağlayıcısı hata verdi: " + ex.Message) { Code = EventCodes.SensorProviderFailed, English = "A sensor provider failed: " + Told.Of(ex).English });
                 }
             }
 
@@ -1020,7 +1020,7 @@ namespace RobotTwin.CoreSim.Automation
             // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits)
             var tiles = ignore == null && !ortho && hidden == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
             // [basliksiz-render-kumas] cloths, liquids and open water as the app draws them this moment
-            var surfaces = runner.VisualSurfaces().Where(s => hidden == null || !hidden.Contains(s.Key)).ToList();
+            var surfaces = runner.VisualSurfaces(lifelike).Where(s => (hidden == null || !hidden.Contains(s.Key)) && !(lifelike && string.Equals(s.Key, ignore, StringComparison.OrdinalIgnoreCase))).ToList();
             var drawnAsMesh = new HashSet<string>(surfaces.Where(s => s.ReplacesBody).Select(s => s.Key), StringComparer.OrdinalIgnoreCase);
             Func<SceneBody, bool> notDrawnAsMesh = b => !drawnAsMesh.Contains(runner.LabelOf(b).Id) && shown(b);
             // [render-kamera-kalan] rows on every core: each pixel depends on nothing but the scene, so the picture is the one

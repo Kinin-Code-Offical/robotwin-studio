@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _x[k + 1] = _p[k + 1];
                     _x[k + 2] = _p[k + 2];
                     _corr[k] = _corr[k + 1] = _corr[k + 2] = 0;
-                    _cell[i] = Hash((int)Math.Floor(_p[k] * cellInv), (int)Math.Floor(_p[k + 1] * cellInv), (int)Math.Floor(_p[k + 2] * cellInv)) & gridMask;
+                    PutInCell(i, cellInv, gridMask);
                 }
             });
 
@@ -178,6 +178,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             MaxCompression = maxComp;
             MeanInteriorDensity = interior > 0 ? sumRho / interior : rho0;
+            if (_gates.Count > 0) PassGates(n);
             Array.Copy(_p, _x, 3 * n);
             Couple(h, stepDt);
             BookWalls(h);

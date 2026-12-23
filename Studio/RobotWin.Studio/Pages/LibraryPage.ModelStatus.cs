@@ -76,8 +76,8 @@ namespace RobotWin.Studio.Pages
             }
 
             var size = g.Max - g.Min;
-            string body = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} × {1:0.#} × {2:0.#} mm, {3:0.#} g", size.X * 1000, size.Y * 1000, size.Z * 1000, g.MassKg * 1000);
-            if (g.Assumed)
+            string body = string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} × {1:0.#} × {2:0.#} mm, {3:0.###} g", size.X * 1000, size.Y * 1000, size.Z * 1000, g.MassKg * 1000);
+            if (g.Assumed && !g.Weighed)
                 return ("Mekanik model", 1, model3d
                     ? string.Format(System.Globalization.CultureInfo.CurrentCulture, "Dünyada biçimi 3B modelinden; kütlesi tanımlı değil, {0:0.#} g varsayılır (başsız koşucuda {1})", g.MassKg * 1000, body)
                     : $"Kendi ölçüsü ve kütlesi tanımlı değil: dünyada {body} genel bir kutu varsayılır");

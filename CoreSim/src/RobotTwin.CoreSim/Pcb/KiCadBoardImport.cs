@@ -318,19 +318,25 @@ namespace RobotTwin.CoreSim.Pcb
                     changes.Add(new BoardChange { What = "footprint", Text = $"{comp.RefDes} KiCad'de başka ayak iziyle: {fpName} (bu projede {comp.FootprintId}; ayak izi şemadan gelir, değişmez)", X = k.X, Y = k.Y });
             }
 
+            var known = new HashSet<string>(board.Components.Select(c => c.RefDes), StringComparer.OrdinalIgnoreCase);
             foreach (var k in layout.Components)
-                if (!board.Components.Any(c => string.Equals(c.RefDes, k.RefDes, StringComparison.OrdinalIgnoreCase)))
+                if (!known.Contains(k.RefDes))
                     changes.Add(new BoardChange { What = "extra", Text = $"{k.RefDes} ({k.Footprint}) yalnız KiCad'de: şemaya eklenmeden alınmaz", X = k.X, Y = k.Y });
 
             // copper, net by net
             var nets = board.Tracks.Select(t => t.Net).Concat(layout.Tracks.Select(t => t.Net)).Concat(board.Vias.Select(v => v.Net)).Concat(layout.Vias.Select(v => v.Net))
                 .Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
+            ILookup<string, T> ByNet<T>(IEnumerable<T> all, Func<T, string> netOf) => all.ToLookup(netOf, StringComparer.OrdinalIgnoreCase);
+            var ours = ByNet(board.Tracks, t => t.Net);
+            var theirs = ByNet(layout.Tracks, t => t.Net);
+            var ourVias = ByNet(board.Vias, v => v.Net);
+            var theirVias = ByNet(layout.Vias, v => v.Net);
             foreach (var net in nets)
             {
-                var a = board.Tracks.Where(t => string.Equals(t.Net, net, StringComparison.OrdinalIgnoreCase)).ToList();
-                var b = layout.Tracks.Where(t => string.Equals(t.Net, net, StringComparison.OrdinalIgnoreCase)).ToList();
+                var a = ours[net].ToList();
+                var b = theirs[net].ToList();
                 double la = a.Sum(Length), lb = b.Sum(Length);
-                int va = board.Vias.Count(v => string.Equals(v.Net, net, StringComparison.OrdinalIgnoreCase)), vb = layout.Vias.Count(v => string.Equals(v.Net, net, StringComparison.OrdinalIgnoreCase));
+                int va = ourVias[net].Count(), vb = theirVias[net].Count();
                 if (a.Count != b.Count || Math.Abs(la - lb) > 0.01 || va != vb || !SameSegments(a, b))
                 {
                     var at = b.FirstOrDefault() ?? a.FirstOrDefault();

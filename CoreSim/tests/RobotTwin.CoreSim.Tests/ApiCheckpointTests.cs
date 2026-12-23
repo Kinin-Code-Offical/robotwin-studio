@@ -251,6 +251,42 @@ namespace RobotTwin.CoreSim.Tests
             public double Own = 1;
         }
 
+        /// <summary>A thing its type keeps a table of, each made the first time it is asked for: a vapour's numbers, an open model's surface.</summary>
+        private sealed class Kept
+        {
+            public static readonly Dictionary<int, Kept> All = new Dictionary<int, Kept>();
+        }
+
+        /// <summary>[ortak-tablo] One session's checkpoint is taken while another's run fills a table both use.</summary>
+        [Fact]
+        public void ACheckpointIsTakenWhileAnotherSessionFillsASharedTable()
+        {
+            var mine = new Kept();
+            lock (Kept.All) Kept.All[-1] = mine;
+            bool stop = false;
+            var other = new System.Threading.Thread(() =>
+            {
+                for (int k = 0; !System.Threading.Volatile.Read(ref stop); k++)
+                    lock (Kept.All)
+                    {
+                        Kept.All[k % 1000] = new Kept();
+                        if (k % 1000 == 999)
+                            for (int j = 0; j < 1000; j++) Kept.All.Remove(j);
+                    }
+            });
+            other.Start();
+            try
+            {
+                for (int k = 0; k < 2000; k++)
+                    Assert.NotNull(StateCopy.Locate(mine, typeof(Kept), new Dictionary<Type, Dictionary<object, (System.Reflection.FieldInfo Field, int Index)>>()));
+            }
+            finally
+            {
+                System.Threading.Volatile.Write(ref stop, true);
+                other.Join();
+            }
+        }
+
         /// <summary>
         /// What a run uses but does not hold (a type's single instance, like the process's behaviour registry that scripts and
         /// plugins fill as they load) is counted by where it is kept, not by what it holds now: another session that registers

@@ -34,12 +34,21 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// <summary>One blow's push through time: its share of its rigid peak, and how far each mode is ahead of that share held.</summary>
         internal sealed class Course
         {
-            private const int MostSteps = 200000, MostRows = 20000;
+            private const int MostSteps = 200000, MostRows = 40000;
 
             private readonly double _from, _lasts;
             private readonly double[] _own, _held;   // each mode's ω, and where the peak held would keep it
-            private readonly List<double[]>? _rows;   // marched: share, then each mode's way
+            private readonly List<double[]>? _rows;   // marched while it is pressed: share, then each mode's way
             private readonly double _every;
+
+            // [render-bellek] from the last row on nothing presses and each mode swings by itself: where it was then and its speed over ω say
+            // the rest. Kept row by row to the end, a drone's 49 blows held 2.1 GB
+            private double[] _way = Array.Empty<double>(), _speed = Array.Empty<double>();
+            private bool _free;
+            private int _freed;   // the row they stand at
+
+            /// <summary>How many numbers it keeps.</summary>
+            internal long Kept => (long)(_rows?.Count ?? 0) * (_own.Length + 1);
 
             /// <summary>Half a sine, whatever the part does.</summary>
             public Course(double from, double lasts, double[] own, double[] held)
@@ -73,10 +82,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 double squeezed = 0;
                 fastest = Math.Max(fastest, Math.Sqrt(k * light) / back);
                 double until = 2 * Math.PI * Math.Sqrt(mass * (1 / spring + Math.Max(give, modal))) + (n > 0 ? 2 * Math.PI / own[0] : 0), h = 2 * Math.PI / fastest / 40;
-                int steps = (int)Math.Min(MostSteps, Math.Ceiling(until / h)), keep = Math.Max(1, steps / MostRows);
-                _rows = new List<double[]>(steps / keep + 1) { new double[n + 1] };
+                int steps = (int)Math.Min(MostSteps, Math.Ceiling(until / h)), keep = 1 + (steps - 1) / MostRows;
+                _rows = new List<double[]> { new double[n + 1] };
                 _every = keep * h;
-                double x = 0, v = speed, most = 0, pressed = 0, passed = 0;
+                double x = 0, v = speed, most = 0, pressed = 0, passed = 0, reach = 0;
+                bool touched = false;
                 var q = new double[n];
                 var qd = new double[n];
                 for (int s = 1; s <= steps; s++)
@@ -87,6 +97,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     double f = k * Math.Max(0, Math.Min(deep, (deep - (1 - back * back) * squeezed) / (back * back)));
                     most = Math.Max(most, f);
                     if (f > 0) pressed += h;
+                    touched |= f > 0;
                     passed += f * h;
                     v -= f / mass * h;
                     x += v * h;
@@ -96,11 +107,16 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         q[i] += qd[i] * h;
                     }
 
+                    // it goes, and the part's swing does not reach it again
+                    if (_free && f == 0 && v <= 0 && x + reach < (1 - back * back) * squeezed) break;
                     if (s % keep != 0) continue;
-                    var row = new double[n + 1];
-                    row[0] = f / force;
-                    for (int i = 0; i < n; i++) row[i + 1] = q[i];
-                    _rows.Add(row);
+                    if (Put(s / keep, f / force, touched, q, qd, h))
+                    {
+                        reach = 0;
+                        for (int i = 0; i < n; i++) reach += 1.1 * Math.Abs(p[i]) * (own[i] > 0 ? Math.Sqrt(_way[i] * _way[i] + _speed[i] * _speed[i]) : double.PositiveInfinity);
+                    }
+
+                    touched = false;
                 }
 
                 (Peak, Pressed, Until) = (most / force, pressed, from + steps * h);
@@ -117,14 +133,16 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 double share = lasts * 2 / Math.PI / Math.Max(1e-300, given.Passed), fastest = n > 0 ? own.Max() : 0;
                 double until = given.Until - given._from + (n > 0 && own[0] > 0 ? 2 * Math.PI / own[0] : 0);
                 double h = Math.Min(given._every, fastest > 0 ? 2 * Math.PI / fastest / 40 : double.PositiveInfinity);
-                int steps = (int)Math.Min(MostSteps, Math.Ceiling(until / h)), keep = Math.Max(1, steps / MostRows);
-                _rows = new List<double[]>(steps / keep + 1) { new double[n + 1] };
+                int steps = (int)Math.Min(MostSteps, Math.Ceiling(until / h)), keep = 1 + (steps - 1) / MostRows;
+                _rows = new List<double[]> { new double[n + 1] };
                 _every = keep * h;
+                bool touched = false;
                 var q = new double[n];
                 var qd = new double[n];
                 for (int s = 1; s <= steps; s++)
                 {
                     double f = share * given.Share(s * h);
+                    touched |= f > 0;
                     for (int i = 0; i < n; i++)
                     {
                         qd[i] += own[i] * own[i] * (held[i] * f - q[i]) * h;
@@ -132,13 +150,61 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     }
 
                     if (s % keep != 0) continue;
-                    var row = new double[n + 1];
-                    row[0] = f;
-                    for (int i = 0; i < n; i++) row[i + 1] = q[i];
-                    _rows.Add(row);
+                    Put(s / keep, f, touched, q, qd, h);
+                    if (_free && s * h >= (given._rows?.Count ?? 0) * given._every) break;
+                    touched = false;
                 }
 
                 (Peak, Pressed, Until) = (share * given.Peak, given.Pressed, from + steps * h);
+            }
+
+            /// <summary>A row of the march; true when the push is over since the last and what follows needs none.</summary>
+            private bool Put(int row, double share, bool touched, double[] q, double[] qd, double h)
+            {
+                int n = _own.Length;
+                if (_free && !touched) return false;
+                for (int k = _rows!.Count; k < row; k++)
+                {
+                    var between = new double[n + 1];
+                    for (int i = 0; i < n; i++) between[i + 1] = Swing(i, (k - _freed) * _every);
+                    _rows.Add(between);
+                }
+
+                var now = new double[n + 1];
+                now[0] = share;
+                Array.Copy(q, 0, now, 1, n);
+                _rows.Add(now);
+                if (_way.Length != n) (_way, _speed) = (new double[n], new double[n]);
+                _freed = row;
+                for (int i = 0; i < n; i++)
+                {
+                    // the speed of the march is half a step behind the way
+                    double speed = qd[i] - _own[i] * _own[i] * q[i] * h / 2;
+                    (_way[i], _speed[i]) = (q[i], _own[i] > 0 ? speed / _own[i] : speed);
+                }
+
+                return _free = !touched;
+            }
+
+            /// <summary>A mode's way <paramref name="since"/> the last row, with nothing pressing.</summary>
+            private double Swing(int i, double since) =>
+                _own[i] > 0 ? _way[i] * Math.Cos(_own[i] * since) + _speed[i] * Math.Sin(_own[i] * since) : _way[i] + _speed[i] * since;
+
+            /// <summary>Adds each mode's way to <paramref name="into"/>, <paramref name="r"/> rows after the start; its share of the rigid peak then.</summary>
+            private double Stand(double r, double[] into, int at)
+            {
+                int last = _rows!.Count - 1;
+                if (r >= last)
+                {
+                    for (int i = 0; i < _own.Length; i++) into[at + i] += Swing(i, (r - last) * _every);
+                    return r == last ? _rows[last][0] : 0;
+                }
+
+                int k = (int)r;
+                double u = r - k;
+                double[] a = _rows[k], b = _rows[k + 1];
+                for (int i = 0; i < _own.Length; i++) into[at + i] += a[i + 1] + (b[i + 1] - a[i + 1]) * u;
+                return a[0] + (b[0] - a[0]) * u;
             }
 
             /// <summary>Its share of the rigid peak <paramref name="since"/> its start.</summary>
@@ -172,11 +238,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
                 double r = since / _every;
                 if (!(r > 0)) return;
-                int k = Math.Min(_rows.Count - 2, (int)r);
-                double u = Math.Min(1, r - k);
-                double[] a = _rows[k], b = _rows[k + 1];
-                double share = into[at] = a[0] + (b[0] - a[0]) * u;
-                for (int i = 0; i < _own.Length; i++) into[modes + i] += a[i + 1] + (b[i + 1] - a[i + 1]) * u - _held[i] * share;
+                double share = into[at] = Stand(r, into, modes);
+                for (int i = 0; i < _own.Length; i++) into[modes + i] -= _held[i] * share;
             }
 
             /// <summary>Its share of the rigid peak and each mode's way <paramref name="since"/> the hardest blow's start; false before it starts.</summary>
@@ -186,12 +249,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 ways = Array.Empty<double>();
                 double r = (since - _from) / _every;
                 if (_rows == null || !(r > 0)) return false;
-                int k = Math.Min(_rows.Count - 2, (int)r);
-                double u = Math.Min(1, r - k);
-                double[] a = _rows[k], b = _rows[k + 1];
-                share = a[0] + (b[0] - a[0]) * u;
                 ways = new double[_own.Length];
-                for (int i = 0; i < ways.Length; i++) ways[i] = a[i + 1] + (b[i + 1] - a[i + 1]) * u;
+                share = Stand(r, ways, 0);
                 return true;
             }
 
@@ -206,11 +265,23 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     return e;
                 }
 
+                // past the last row the modes turn on, each by its own angle a row
+                int n = _own.Length, rows = (int)Math.Floor((Until - _from) / _every * (1 + 1e-12));
+                double[] turned = new double[n + 1], ahead = (double[])_speed.Clone(), cos = new double[n], sin = new double[n];
+                Array.Copy(_way, 0, turned, 1, n);
+                for (int i = 0; i < n; i++) (cos[i], sin[i]) = (Math.Cos(_own[i] * _every), Math.Sin(_own[i] * _every));
+                double[] Row(int k)
+                {
+                    if (k < _rows.Count) return _rows[k];
+                    for (int i = 0; i < n; i++) (turned[i + 1], ahead[i]) = (turned[i + 1] * cos[i] + ahead[i] * sin[i], ahead[i] * cos[i] - turned[i + 1] * sin[i]);
+                    return turned;
+                }
+
                 var tops = new List<(double E, int K)>();
                 double was = 0, now = Energy(_rows[0]);
-                for (int k = 0; k + 1 < _rows.Count; k++)
+                for (int k = 0; k < rows; k++)
                 {
-                    double next = Energy(_rows[k + 1]);
+                    double next = Energy(Row(k + 1));
                     if (now >= was && now > next) tops.Add((now, k));
                     (was, now) = (now, next);
                 }

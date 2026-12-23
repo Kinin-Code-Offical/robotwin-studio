@@ -416,6 +416,36 @@ namespace RobotTwin.CoreSim.Sandbox
             else n.Field.Local[CellOf(n, body, world)] += watts;
         }
 
+        /// <summary>[temas-isisi-yeri] A body with a temperature field keeps its contacts' heat by the cells they touched.</summary>
+        private static void KeepContactHeatByCells(ThermalNode n, SceneBody body)
+        {
+            if (n.Field == null) body.ContactHeatCells = null;
+            else if (body.ContactHeatCells?.Length != n.Field.Count) body.ContactHeatCells = new double[n.Field.Count];
+        }
+
+        private int ContactHeatCellOf(SceneBody body, Vec3 world) => _thermalByBody.TryGetValue(body, out var n) ? CellOf(n, body, world) : -1;
+
+        /// <summary>
+        /// [temas-isisi-yeri] A body's contact heat of the step (J) into its cells, each as much as its own contacts made. What a soft contact
+        /// gave back as it sprang is taken off them all, by their shares: it often springs from another cell than it was pressed in.
+        /// </summary>
+        private static void TakeContactHeat(ThermalNode n, SceneBody body, double h)
+        {
+            double made = 0;
+            var cells = body.ContactHeatCells;
+            if (n.Field == null || cells == null || cells.Length != n.Field.Count) cells = null;
+            else foreach (double q in cells) made += Math.Max(0, q);
+            if (cells == null || !(made > 0))
+            {
+                n.Power += body.ContactHeat / h;
+                return;
+            }
+
+            double share = body.ContactHeat / (made * h);
+            for (int c = 0; c < cells.Length; c++)
+                if (cells[c] > 0) n.Field!.Local[c] += cells[c] * share;
+        }
+
         /// <summary>
         /// [e-render-fizik] Heat (J) given to a part at once (a puff of vapour against it, its latent heat): into the cell at a
         /// world point, or the whole part.

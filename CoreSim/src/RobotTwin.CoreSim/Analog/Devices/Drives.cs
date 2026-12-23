@@ -422,6 +422,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double RangeNoise { get; set; } = 0.0015;
 
         private Random? _jitter;
+        private int _noiseSeed;
+
+        /// <summary>[tohum] The run's seed: another seed, other readings; 0 keeps the part's own.</summary>
+        public int NoiseSeed
+        {
+            get => _noiseSeed;
+            set
+            {
+                _noiseSeed = value;
+                _jitter = null;
+            }
+        }
 
         /// <summary>Distance to the nearest reflector in metres (set by the world).</summary>
         public double Distance { get; set; } = 4.5;
@@ -462,7 +474,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 double d = Distance;
                 if (RangeNoise > 0 && d >= MinRange && d <= MaxRange)
                 {
-                    _jitter ??= new Random(StableSeed(Id));
+                    _jitter ??= new Random(unchecked(StableSeed(Id) ^ (_noiseSeed * 1000003)));
                     double u1 = 1.0 - _jitter.NextDouble(), u2 = _jitter.NextDouble();
                     d += RangeNoise * Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2);
                 }

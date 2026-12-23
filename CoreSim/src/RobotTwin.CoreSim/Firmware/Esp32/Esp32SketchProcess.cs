@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         void PinChanged(int gpio, int level, ulong timeNs);
         int SerialRx(int port, byte[] data, int length);
         ulong Now();
-        string StatusMessage();
+        Told StatusMessage();
         (long Heap, long Stacks)? Memory();
 
         /// <summary>
@@ -76,9 +76,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
     /// <summary>[isolation] The sketch host could not be started or stopped answering; the sketch can still run in the app's process.</summary>
     public sealed class Esp32IsolationException : InvalidOperationException
     {
-        public Esp32IsolationException(string message) : base(message)
-        {
-        }
+        public Esp32IsolationException(string turkish, string english) : base(turkish) => English = english;
+
+        /// <summary>[api-dil] The message in English (<see cref="Exception.Message"/> is the Turkish one).</summary>
+        public string English { get; }
     }
 
     /// <summary>The app's side of rw_host_api: what the sketch's calls reach.</summary>
@@ -140,18 +141,18 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private IntPtr _view;
         private ulong _now;
         private bool _dead;
-        private string _deathMessage = string.Empty;
+        private Told _deathMessage = (string.Empty, string.Empty);
 
         public Esp32Isolation Isolation { get; }
 
         /// <summary>Why the sketch is not in the sandbox although it was asked for (null when it is, or was not asked).</summary>
-        public string? SandboxNote { get; }
+        public Told? SandboxNote { get; }
 
         public Esp32SketchProcess(string dllPath, string hostPath, Esp32Callbacks callbacks, bool sandbox)
         {
             bool windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
             if (IntPtr.Size != 8 || (!windows && !RuntimeInformation.IsOSPlatform(OSPlatform.Linux)))
-                throw new Esp32IsolationException("çizim süreci yalnızca 64 bit Windows'ta ve Linux'ta çalışır");
+                throw new Esp32IsolationException("çizim süreci yalnızca 64 bit Windows'ta ve Linux'ta çalışır", "the sketch process runs on 64-bit Windows and Linux only");
             _cb = callbacks ?? throw new ArgumentNullException(nameof(callbacks));
             string dll = Path.GetFullPath(dllPath);
             string host = Path.GetFullPath(hostPath);
@@ -161,16 +162,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 _view = _link.View;
                 Marshal.WriteInt32(_view, 0, unchecked((int)Magic));
                 Marshal.WriteInt32(_view, 4, (int)LayoutVersion);
-                Isolation = _link.Start(dll, host, sandbox, out string? note);
+                Isolation = _link.Start(dll, host, sandbox, out Told? note);
                 SandboxNote = note;
 
                 // The host loads the sketch and says whether it could.
-                if (!WaitUp(10000)) throw new Esp32IsolationException("çizim süreci başlamadı: " + _deathMessage);
+                if (!WaitUp(10000)) throw new Esp32IsolationException("çizim süreci başlamadı: " + _deathMessage.Turkish, "the sketch process did not start: " + _deathMessage.English);
                 int op = Marshal.ReadInt32(_view, OffUp + POp);
                 long status = Marshal.ReadInt64(_view, OffUp + PL0);
                 long detail = Marshal.ReadInt64(_view, OffUp + PL1);
-                if (op != UpReady) throw new Esp32IsolationException("çizim süreci beklenmeyen bir yanıt verdi");
-                if (status == -1) throw new Esp32IsolationException("çizim süreci derlenmiş kodu yükleyemedi (Win32 hata kodu " + detail + ")");
+                if (op != UpReady) throw new Esp32IsolationException("çizim süreci beklenmeyen bir yanıt verdi", "the sketch process gave an unexpected answer");
+                if (status == -1) throw new Esp32IsolationException("çizim süreci derlenmiş kodu yükleyemedi (Win32 hata kodu " + detail + ")", "the sketch process could not load the compiled code (Win32 error " + detail + ")");
                 if (status != 0) throw new InvalidOperationException("Derlenmiş ESP32 kodunda gerekli işlevler yok; kod RobotWin'in ESP32 katmanıyla derlenmemiş olabilir, yeniden derleyin.");
                 if (detail != Esp32Abi.Version)
                     throw new InvalidOperationException($"Derlenmiş ESP32 kodu bu sürümle uyumsuz (ABI {detail}, beklenen {Esp32Abi.Version}); kodu yeniden derleyin.");
@@ -178,7 +179,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 {
                     // [esp32-linux] the host shuts itself in and says so
                     if (Marshal.ReadInt32(_view, OffUp + PI0) == 1) Isolation = Esp32Isolation.Sandbox;
-                    else SandboxNote = "çekirdek seccomp süzgecini kabul etmedi";
+                    else SandboxNote = new Told("çekirdek seccomp süzgecini kabul etmedi", "the kernel refused the seccomp filter");
                 }
             }
             catch
@@ -217,17 +218,18 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>The sketch's time: of the write or request being handled, otherwise where the last command left it.</summary>
         public ulong Now() => _now;
 
-        public string StatusMessage()
+        public Told StatusMessage()
         {
             if (_dead) return _deathMessage;
             const int cap = 4096;
             if (!Command(CmdStatus, cap: cap, snapshot: false)) return _deathMessage;
             int n = (int)Math.Max(0, Math.Min(Marshal.ReadInt64(_view, OffUp + PL0), cap));
-            if (n == 0) return string.Empty;
+            if (n == 0) return (string.Empty, string.Empty);
             var bytes = new byte[n];
             Marshal.Copy(_view + OffUpData, bytes, 0, n);
             int end = Array.IndexOf(bytes, (byte)0);
-            return Encoding.UTF8.GetString(bytes, 0, end >= 0 ? end : n);
+            string said = Encoding.UTF8.GetString(bytes, 0, end >= 0 ? end : n);
+            return (said, said);   // the chip's own words
         }
 
         public (long Heap, long Stacks)? Memory()
@@ -314,7 +316,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                         break;
                     }
                     default:
-                        Kill("çizim süreci anlaşılmayan bir istek gönderdi (" + op + ")");
+                        Kill("çizim süreci anlaşılmayan bir istek gönderdi (" + op + ")", "the sketch process sent a request that makes no sense (" + op + ")");
                         return false;
                 }
             }
@@ -424,19 +426,20 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     Thread.MemoryBarrier();
                     return true;
                 case SketchLinkWait.TimedOut:
-                    Kill("çizim süreci " + timeoutMs / 1000 + " s yanıt vermedi ve durduruldu");
+                    Kill("çizim süreci " + timeoutMs / 1000 + " s yanıt vermedi ve durduruldu", "the sketch process did not answer for " + timeoutMs / 1000 + " s and was stopped");
                     return false;
                 default:
                     _dead = true;
-                    _deathMessage = "(simülatör: çizimin süreci beklenmedik biçimde kapandı: " + _link.ExitReason() + ")";
+                    var why = _link.ExitReason();
+                    _deathMessage = ("(simülatör: çizimin süreci beklenmedik biçimde kapandı: " + why.Turkish + ")", "(simulator: the sketch's process ended unexpectedly: " + why.English + ")");
                     return false;
             }
         }
 
-        private void Kill(string why)
+        private void Kill(string turkish, string english)
         {
             _dead = true;
-            _deathMessage = "(simülatör: " + why + ")";
+            _deathMessage = ("(simülatör: " + turkish + ")", "(simulator: " + english + ")");
             _link.Kill();
         }
 

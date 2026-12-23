@@ -157,26 +157,27 @@ namespace RobotTwin.CoreSim.Automation
 
             // a convex solid: round each face its own corners in turn
             double near = 1e-4 * s.BoundingRadius + 1e-7;
+            var corners = s.AllCorners;
             foreach (var plane in s.Planes)
             {
                 var ring = new List<int>();
                 var centre = Vec3.Zero;
-                for (int i = 0; i < s.Verts.Length; i++)
-                    if (Math.Abs(plane.Distance(s.Verts[i])) < near)
+                for (int i = 0; i < corners.Count; i++)
+                    if (Math.Abs(plane.Distance(corners[i])) < near)
                     {
                         ring.Add(i);
-                        centre += s.Verts[i];
+                        centre += corners[i];
                     }
 
                 if (ring.Count < 3) continue;
                 centre /= ring.Count;
-                var e1 = (s.Verts[ring[0]] - centre).Normalized();
+                var e1 = (corners[ring[0]] - centre).Normalized();
                 var e2 = plane.Normal.Cross(e1);
-                ring.Sort((a, b) => Math.Atan2((s.Verts[a] - centre).Dot(e2), (s.Verts[a] - centre).Dot(e1)).CompareTo(Math.Atan2((s.Verts[b] - centre).Dot(e2), (s.Verts[b] - centre).Dot(e1))));
+                ring.Sort((a, b) => Math.Atan2((corners[a] - centre).Dot(e2), (corners[a] - centre).Dot(e1)).CompareTo(Math.Atan2((corners[b] - centre).Dot(e2), (corners[b] - centre).Dot(e1))));
                 for (int q = 0; q < ring.Count; q++)
                 {
                     int a = ring[q], b = ring[(q + 1) % ring.Count];
-                    if (a != b && seen.Add(a < b ? (a, b) : (b, a))) lines.Add((s.Verts[a], s.Verts[b]));
+                    if (a != b && seen.Add(a < b ? (a, b) : (b, a))) lines.Add((corners[a], corners[b]));
                 }
             }
 
@@ -245,11 +246,12 @@ namespace RobotTwin.CoreSim.Automation
                     else sums.Add(sum);
                 }
 
-                bool moves = false;
+                bool moves = false, asleep = true;
                 foreach (var b in bodies)
                 {
                     if (b.IsStatic) continue;
                     moves = true;
+                    asleep &= scene.IsSleeping(b);
                     needed += b.StepAcceleration * b.Mass;
                     Add("weight", null, null, b.Position, scene.Gravity * b.Mass, Vec3.Zero);
                     loads.Clear();
@@ -265,7 +267,8 @@ namespace RobotTwin.CoreSim.Automation
 
                 if (!moves) continue;
                 _arm = Math.Max(_arm, Size(bodies));
-                if (_wholeStep && scene.Time > 0 && needed.Length > 0.003 * listed) Add("rest", null, null, Middle(bodies), needed, Vec3.Zero);
+                // (a body asleep is held by the contacts of its last step awake, which still brought its last creep to a stop)
+                if (_wholeStep && scene.Time > 0 && needed.Length > (asleep ? 0.01 : 0.003) * listed) Add("rest", null, null, Middle(bodies), needed, Vec3.Zero);
                 foreach (var s in sums)
                 {
                     var at = s.At / s.Weight;

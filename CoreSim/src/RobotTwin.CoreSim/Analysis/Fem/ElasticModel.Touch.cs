@@ -92,15 +92,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int t = 0; t < 5; t++, put *= 1.5)
             {
                 double reach = Math.Sqrt(put * put + depth * depth);
-                var patch = new SurfacePatch();
+                var patch = SurfacePatch.Take(mesh);
                 foreach (int s in skin.Near(anchor, reach, Vec3.Zero, 0))
                     AddFace(patch, mesh, mesh.Surface[s], (p, _) => 1 - Math.Sqrt(Math.Max(0, (p - anchor).LengthSquared - depth * depth)) / put,
                         Math.Max(1, Math.Min(12, (int)Math.Ceiling(2 * skin.Edges[s] / put))));
-                if (patch.Count < 3) continue;
-                var own = new double[f.Length];
-                if (!patch.Spread(own, force, moment, anchor)) continue;
-                for (int i = 0; i < f.Length; i++) f[i] += own[i];
-                return true;
+                bool on = patch.Count >= 3 && patch.Put(f, force, moment, anchor);
+                patch.Return(mesh);
+                if (on) return true;
             }
 
             return false;
@@ -152,7 +150,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double edge = wide;
                 var near = skin.Near(middle, far + edge + deep, into, Facing);
                 double small = Math.Max(1e-9, edge > 0 ? Math.Min(edge, Math.Max(edge, inner)) : 2 * inner);
-                var patch = new SurfacePatch();
+                var patch = SurfacePatch.Take(skin.Mesh);
                 foreach (int s in near)
                 {
                     int parts = Math.Max(1, Math.Min(12, (int)Math.Ceiling(2 * skin.Edges[s] / small)));
@@ -164,11 +162,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     }, parts);
                 }
 
-                if (patch.Count < 3) continue;
-                var put = new double[f.Length];
-                if (!patch.Spread(put, force, moment, middle)) continue;
-                for (int i = 0; i < f.Length; i++) f[i] += put[i];
-                return true;
+                bool on = patch.Count >= 3 && patch.Put(f, force, moment, middle);
+                patch.Return(skin.Mesh);
+                if (on) return true;
             }
 
             return false;

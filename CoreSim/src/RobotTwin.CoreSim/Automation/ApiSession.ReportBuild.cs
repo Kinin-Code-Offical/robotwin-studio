@@ -108,7 +108,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ApiException ex)
                 {
-                    part.Paragraphs.Add("No picture: " + ex.Message);
+                    part.Paragraphs.Add("No picture: " + Told.Of(ex).English);
                 }
 
                 parts.Add(part);
@@ -176,7 +176,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (ApiException ex)
                 {
-                    part.Paragraphs.Add("Not checked: " + ex.Message);
+                    part.Paragraphs.Add("Not checked: " + Told.Of(ex).English);
                 }
 
                 parts.Add(part);

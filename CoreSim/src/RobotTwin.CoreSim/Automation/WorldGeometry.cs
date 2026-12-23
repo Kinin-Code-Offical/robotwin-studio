@@ -37,6 +37,8 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool Pins { get; set; }
 
+        internal WorldDocument World => _world;
+
         /// <summary>
         /// [api-fis] Where a cable's plugs sit without the app's models (<see cref="Pins"/> on): a design board's connectors and
         /// headers where the app's board model has them (Sandbox/PinPlaces), a part's pins over its body as its footprint lays
@@ -61,9 +63,16 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var body = GeometryOf(o);
-            if (o.Kind == WorldObjectKind.Component && PinTable.PlaceOn(o, pin, body, _library) is { } app) return app;   // the app's generators' place
+            if (o.Kind == WorldObjectKind.Component && Models3D.ModelBody.PlaceOn(o, pin, body, _library) is { } at3) return at3;   // where its model has it
             return PinPlaces.OfComponent(o, pin, _library, body) ?? new Vec3((body.Min.X + body.Max.X) / 2, (body.Min.Y + body.Max.Y) / 2, body.Max.Z);
         }
+
+        /// <summary>
+        /// [tek-kutle] What an object weighs when it is given no weight of its own (kg): the one rule for a run without a window,
+        /// the app's bodies and its inspector. The app had two copies of it, and both weighed a tube as a full round bar and a
+        /// board as 0.8 g a part.
+        /// </summary>
+        public double MassOf(WorldObject o) => Sandbox.CellGeometry.MassOf(o) ?? GeometryOf(o).MassKg;
 
         public WorldBodyGeometry GeometryOf(WorldObject o)
         {
@@ -92,19 +101,39 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                 case WorldObjectKind.Board:
-                    var board = _world.FindDesign(o.DesignId)?.Package.Schematic.Board;
-                    double w = board != null && board.Width > 0 ? board.Width * 1e-3 : 0.0686;
-                    double h = board != null && board.Height > 0 ? board.Height * 1e-3 : 0.0533;
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-w / 2, -h / 2, 0), Max = new Vec3(w / 2, h / 2, 0.012),
-                        MassKg = w * h * 0.0016 * 1850 + 0.012
-                    };
+                    if (!_boards.TryGetValue(o.Id, out var board)) _boards[o.Id] = board = BoardGeometry(o);
+                    return new WorldBodyGeometry { Min = board.Min, Max = board.Max, MassKg = board.Mass, Shape = board.Hull != null ? "hull" : "box", Hull = board.Hull };
                 case WorldObjectKind.Component:
-                    return ComponentGeometry(o);
+                    return AsDrawn(o, ComponentGeometry(o));   // [govde-zarf]
                 default:
                     return Box(0.02, 0.02, 0.01, 0.01);
             }
+        }
+
+        private readonly Dictionary<string, (Vec3 Min, Vec3 Max, double Mass, List<Vec3>? Hull)> _boards = new Dictionary<string, (Vec3, Vec3, double, List<Vec3>?)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [kart-kutle] A design's board as it is built: its layout's outline (laid out here when it has none yet), as high as its
+        /// tallest part, its laminate and every part on it weighed. It was 12 mm high and 12 g over its laminate whatever it
+        /// carried, and one not laid out had an Uno's outline. [govde-zarf] Its body is the hull of its laminate and of its parts
+        /// where they sit on it: as a box as high as its one terminal block it weighed as much at that height all over.
+        /// </summary>
+        private (Vec3 Min, Vec3 Max, double Mass, List<Vec3>? Hull) BoardGeometry(WorldObject o)
+        {
+            var design = _world.FindDesign(o.DesignId)?.Package.Schematic;
+            var board = design == null ? null : PinPlaces.BoardOf(design, _library);
+            double w = board != null && board.Width > 0 ? board.Width * 1e-3 : 0.0686, h = board != null && board.Height > 0 ? board.Height * 1e-3 : 0.0533;
+            const double laminate = PinPlaces.BoardThickness * 1e-3;
+            double mass = w * h * laminate * MaterialDensity.Fr4, top = PinPlaces.BoardHeight(board) * 1e-3;
+            foreach (var on in board?.Components ?? new List<Pcb.BoardComponent>())
+            {
+                if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;   // only its wires are on the board (a battery beside it)
+                if (design!.FindPart(on.RefDes) is not { } part) continue;
+                var body = ComponentGeometry(new WorldObject { Kind = WorldObjectKind.Component, PartId = part.PartId, PresetId = part.PresetId, Parameters = new Dictionary<string, string>(part.Parameters) });
+                mass += body.Assumed && !body.Weighed ? 0.0008 : body.MassKg;   // (a part no one has weighed: under a gram, as most on a board)
+            }
+
+            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, top), mass, board != null ? BoardBody.Hull(board) : null);
         }
 
         /// <summary>
@@ -160,6 +189,10 @@ namespace RobotTwin.CoreSim.Automation
                 case "SOLENOID-B12": return Standing(0.0102, 0.008, 0.016, 8.5, 600);
                 case "ELECTROMAGNET-20": return Standing(0.020, 0.020, 0.015, 30.0, 600);
                 case "ELECTROMAGNET-25": return Standing(0.025, 0.025, 0.020, 60.0, 600);
+                case var _ when fp.StartsWith("ELECTROMAGNET-", StringComparison.Ordinal) && double.TryParse(fp.Substring(14), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double across) && across > 0:
+                    // any other size: its cup four fifths as high as it is wide, a steel and copper body of 6.3 g/cm³ with its potting
+                    across *= 1e-3;
+                    return Standing(across, across, 0.8 * across, Math.PI / 4 * across * across * 0.8 * across * 6.3e6, 600);
                 // [cf-aktuator] a small pump: its motor and impeller in a 40 × 30 × 35 mm plastic housing
                 case "PUMP": return Standing(0.040, 0.030, 0.035, 50.0, 1200);
                 case "FAN-4010": return Standing(0.040, 0.040, 0.010, 9.0, Pbt);
@@ -215,13 +248,11 @@ namespace RobotTwin.CoreSim.Automation
                         Min = new Vec3(-o.SizeX / 2, -o.SizeX / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeX / 2, o.SizeX),
                         Shape = "sphere", MassKg = Math.Max(1e-4, Sandbox.WorldPhysics.BodyVolume(o) * density)
                     };
-                case "wing" when o.Parameters.TryGetValue("symmetric", out var sym) && string.Equals(sym, "false", StringComparison.OrdinalIgnoreCase):
-                    // [gas] a single panel (fin) stands on its root: span along its z, thickness across y.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-o.SizeX / 2, -o.SizeZ / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeZ / 2, o.SizeY),
-                        MassKg = Math.Max(1e-4, o.SizeX * o.SizeY * o.SizeZ * density)
-                    };
+                case "wing":   // [kanat-govde] a wing's own solid: its dihedral, sweep and taper; a fin stands on its root, its span along z
+                {
+                    var bounds = Sandbox.WingShape.Mesh(o).Bounds;
+                    return new WorldBodyGeometry { Min = bounds.Min, Max = bounds.Max, MassKg = Math.Max(1e-4, Sandbox.WingShape.Volume(o) * density) };
+                }
                 default:
                     return new WorldBodyGeometry
                     {
@@ -242,130 +273,19 @@ namespace RobotTwin.CoreSim.Automation
             o.Parameters.TryGetValue("model", out var modelParam);
             string model = ((modelParam ?? string.Empty) + " " + preset).ToUpperInvariant();
             var def = o.PartId != null ? _library.Find(o.PartId) : null;
-            if (part == "coil")
-            {
-                // [em-induksiyon] a winding standing on its end, hollow (Sandbox/WorldPhysics.Induction.cs): its copper and a PLA bobbin
-                var (outer, wall, length, copper) = Sandbox.WorldPhysics.CoilBody(o);
-                double bobbin = Math.PI * outer * 1e-3 * length * 1240;
-                return new WorldBodyGeometry
-                {
-                    Min = new Vec3(-outer / 2, -outer / 2, 0), Max = new Vec3(outer / 2, outer / 2, length),
-                    Shape = "cylinder-z", MassKg = Math.Max(1e-3, copper + bobbin)
-                };
-            }
+            if (part == "coil") return Sandbox.WorldPhysics.CoilGeometry(o);   // [em-induksiyon] hollow, standing on its end
 
-            if (part == "dc-motor" || def?.Id == "dc-motor")
-            {
-                if (model.Contains("2212"))
-                {
-                    // [uav] 2212 outrunner (Ø28 × 32 mm, 50 g), prop shaft along +z like the 2204; its body the stator inside
-                    // the bell, as the app's model has it.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.0134, -0.0134, 0), Max = new Vec3(0.0134, 0.0134, 0.031), MassKg = 0.050,
-                        PortName = "shaft", PortPivot = new Vec3(0, 0, 0.040), PortAxis = Vec3.UnitZ
-                    };
-                }
-
-                if (model.Contains("KV") || model.Contains("BRUSHLESS") || model.Contains("2204") || model.Contains("2306"))
-                {
-                    // [esc] outrunner standing on its base, prop shaft up; its body the stator inside the bell (same as the 3D model).
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.0134, -0.0134, 0), Max = new Vec3(0.0134, 0.0134, 0.019), MassKg = 0.028,
-                        PortName = "shaft", PortPivot = new Vec3(0, 0, 0.026), PortAxis = Vec3.UnitZ
-                    };
-                }
-
-                bool coreless = model.Contains("8520") || model.Contains("0720");
-                bool tt = model.Contains("TT") || (!coreless && !model.Contains("25GA") && !model.Contains("JGA") && !model.Contains("370") && !model.Contains("N20") && !model.Contains("130"));
-                // [shared] each as the app's detailed model hands it to the physics (its world page's collision box and shaft
-                // port): a headless run sees the same motor the app does. They used to differ: a coreless can lay along its
-                // shaft here while the app stands it up (its prop's disc ran into whatever the motor stood on), and the N20's and
-                // the 25GA's shafts came out of the wrong end.
-                if (coreless)
-                {
-                    // Standing on its bottom cap, the prop shaft up out of its top.
-                    double rc = model.Contains("0720") ? 0.0035 : 0.00425;
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-rc, -rc, 0), Max = new Vec3(rc, rc, 0.020), MassKg = 0.004,
-                        PortName = "shaft", PortPivot = new Vec3(0, 0, 0.0255), PortAxis = Vec3.UnitZ
-                    };
-                }
-
-                if (tt)
-                {
-                    return new WorldBodyGeometry
-                    {
-                        // The app's detailed TT model (gearbox + can, shaft across).
-                        Min = new Vec3(-0.0387, -0.0113, 0), Max = new Vec3(0.0141, 0.0093, 0.0224), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.0227, 0.0183, 0.0112), PortAxis = Vec3.UnitY
-                    };
-                }
-
-                if (model.Contains("N20"))
-                {
-                    // Can and gearbox along x, the output shaft out of the gearbox's end (−x).
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.024, -0.006, 0), Max = new Vec3(0.0142, 0.006, 0.010), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.024, 0, 0.005), PortAxis = -Vec3.UnitX
-                    };
-                }
-
-                if (model.Contains("25GA") || model.Contains("JGA") || model.Contains("370"))
-                {
-                    // Ø25 can and gearbox along x, the output shaft out of the gearbox's end (−x); an encoder lengthens the back.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.0492, -0.0125, 0), Max = new Vec3(model.Contains("JGA") || model.Contains("ENC") ? 0.0223 : 0.022, 0.0125, 0.025), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.0492, 0, 0.0125), PortAxis = -Vec3.UnitX
-                    };
-                }
-
-                if (model.Contains("130"))
-                {
-                    // A 130 can along x lying on a flat (Ø20 across, 15 between the flats, its end cap's rim 17 high), the shaft out
-                    // of its front (−x) 7.5 mm up, terminals at the back.
-                    return new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.02275, -0.010, 0), Max = new Vec3(0.00725, 0.010, 0.015), MassKg = 0.03,
-                        PortName = "shaft", PortPivot = new Vec3(-0.02275, 0, 0.0075), PortAxis = -Vec3.UnitX
-                    };
-                }
-
-                double r = (coreless ? 4.25 : model.Contains("N20") ? 6 : model.Contains("130") ? 10 : 12.5) * 1e-3;
-                double len = (coreless ? 20 : model.Contains("N20") ? 24 : model.Contains("130") ? 25 : 50) * 1e-3;
-                return new WorldBodyGeometry
-                {
-                    Min = new Vec3(-len / 2, -r, 0), Max = new Vec3(len / 2, r, 2 * r), MassKg = coreless ? 0.004 : 0.03,
-                    PortName = "shaft", PortPivot = new Vec3(len / 2 + (coreless ? 0.006 : 0.012), 0, r), PortAxis = Vec3.UnitX
-                };
-            }
+            if (part == "dc-motor" || def?.Id == "dc-motor") return Weighing(MotorKg(model));   // its size and its shaft are its model's
 
             if (def?.Id == SensingParts.EncoderMotorId)
             {
-                // [encoder] The gearmotor lying along -Y with its output shaft out of the gearbox along +Y, as the app draws it
-                // (World/SenseModels.cs): a JGA25-370 (Ø25 mm, 58 mm with its encoder board, ~95 g) or an N20 (12 × 10 mm,
-                // 26 mm, ~12 g). Without the shaft port a wheel on it was welded to the motor body and never turned headless.
-                bool jga = model.Contains("JGA") || model.Contains("25");
-                return jga
-                    ? new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.0125, -0.058, 0), Max = new Vec3(0.0125, 0, 0.025), MassKg = 0.095, Shape = "cylinder-y",
-                        PortName = "shaft", PortPivot = new Vec3(0, 0.0095, 0.0125), PortAxis = Vec3.UnitY
-                    }
-                    : new WorldBodyGeometry
-                    {
-                        Min = new Vec3(-0.006, -0.0256, 0), Max = new Vec3(0.006, 0, 0.010), MassKg = 0.012,
-                        PortName = "shaft", PortPivot = new Vec3(0, 0.010, 0.005), PortAxis = Vec3.UnitY
-                    };
+                // [encoder] a JGA25-370 with its encoder board ~95 g, an N20 ~12 g; its size and its shaft are its model's
+                return Weighing(model.Contains("JGA") || model.Contains("25") ? 0.095 : 0.012);
             }
 
             if (def?.Id == Design.MotionParts.StepperId)
             {
-                // [stepper] NEMA 17 standing on its rear cap, its shaft up (World/MotionModels.cs): 42.3 mm square, ~7 g per mm of body.
+                // [stepper] NEMA 17 standing on its rear cap, its shaft up: 42.3 mm square, ~7 g per mm of body.
                 var p = _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
                 double body = p.TryGetValue("length", out var ls) && double.TryParse(ls, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double mm) && mm > 5 ? mm / 1000 : 0.040;
                 return new WorldBodyGeometry
@@ -375,67 +295,37 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            if (part.Contains("servo") || def?.Id == "servo")
-            {
-                bool big = model.Contains("MG996") || model.Contains("DS3218");
-                double k = big ? 1.75 : 1.0;
-                return new WorldBodyGeometry
-                {
-                    Min = new Vec3(-0.0114 * k, -0.0061 * k, 0), Max = new Vec3(0.0114 * k, 0.0061 * k, 0.0227 * k), MassKg = big ? 0.055 : 0.009,
-                    // [kilit] an SG90's horn where the app's model has it (5.3 mm off the middle, 32.58 mm up): 0.1 mm beside it, a
-                    // hinge drawn for an arm on the app's horn locked headless where it turned in the app
-                    PortName = "horn", PortPivot = big ? new Vec3(-0.0054 * k, 0, 0.031 * k) : new Vec3(-0.0053, 0, 0.03258), PortAxis = Vec3.UnitZ
-                };
-            }
-
-            if (part.Contains("sr04") || part.Contains("ultrasonic") || preset.Contains("SR04"))
-            {
-                return new WorldBodyGeometry
-                {
-                    Min = new Vec3(-0.0225, -0.008, 0), Max = new Vec3(0.0225, 0.004, 0.023), MassKg = 0.009,
-                    SensorOrigin = new Vec3(0, -0.008, 0.014), SensorAxis = new Vec3(0, -1, 0)
-                };
-            }
+            if (part.Contains("servo") || def?.Id == "servo")   // MG996R 55 g, DS3218 60 g, MG90S 13.4 g, SG90 9 g
+                return Weighing(model.Contains("DS3218") ? 0.060 : Sandbox.ServoLeads.Big(model) ? 0.055 : model.Contains("MG90") ? 0.0134 : 0.009);
+            if (part.Contains("sr04") || part.Contains("ultrasonic") || preset.Contains("SR04")) return Weighing(0.009);
 
             string id = (o.PresetId ?? o.PartId ?? string.Empty).ToLowerInvariant();
-            if (id.Contains("bat"))
+            var resolved = def == null ? null : _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
+            if (resolved != null && def!.Symbol == SymbolKind.Battery)   // (a BAT54 diode is no battery)
             {
-                if (id.Contains("4aa")) return Box(0.0575, 0.0616, 0.0155, 0.11);
-                if (id.Contains("2s-usbc")) return Box(0.072, 0.039, 0.019, 0.1);   // [usbc] 2×18650 pack with its charge board
-                if (id.Contains("18650")) return Box(0.0704, 0.0186, 0.0186, 0.047);   // lying cell (+ USB-C cap)
-                if (id.Contains("aa-usbc")) return Box(0.0513, 0.0145, 0.0145, 0.022);
-                if (id.Contains("2aa")) return Box(0.058, 0.031, 0.016, 0.055);
-                if (id.Contains("9v")) return Box(0.0264, 0.0176, 0.0464, 0.045);   // stands on its end, like the 3D model
-                if (id.Contains("1s")) return Box(0.045, 0.02, 0.008, 0.009);
-                if (id.Contains("lipo"))
-                {
-                    // Same rule as the 3D model: a 2S 2200 mAh pack is 105 × 34 × 16 mm, smaller packs scale with capacity × cells.
-                    double cap = o.Parameters.TryGetValue("capacity", out var cs) && double.TryParse(cs, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cv) ? cv : 2.2;
-                    int cells = id.Contains("3s") ? 3 : id.Contains("1s") ? 1 : 2;
-                    double k = Math.Max(0.45, Math.Min(2.0, Math.Cbrt(cap * cells / 4.4)));
-                    return Box(0.105 * k, 0.034 * k, (0.0068 * cells + 0.0026) * k, 0.1 * k * k * k);
-                }
-
-                return Box(0.05, 0.03, 0.015, 0.05);
+                var pack = Weighing(Sandbox.BatteryWeights.Kg(resolved));
+                if (Sandbox.BatteryWeights.IsCoin(resolved)) pack.Shape = "cylinder-z";
+                return pack;
             }
 
-            if (def?.Id == "esc") return Box(0.030, 0.016, 0.006, 0.008);   // [esc] 20 A ESC, shrink-wrapped
+            if (def?.Id == "esc") return Weighing(0.008);   // [esc] 20 A ESC, shrink-wrapped
+            if (AroundTheDesk(def?.Id, id) is { } desk) return desk;
             if (def?.Symbol == SymbolKind.Board)
             {
-                // Real board outlines, in the 3D model's frame (origin at the pin-1 corner): a Nano is not an Uno.
-                if (id.Contains("nano")) return new WorldBodyGeometry { Min = new Vec3(-0.0014, -0.041, -0.0029), Max = new Vec3(0.0166, 0.0043, 0.0051), MassKg = 0.007 };
-                if (id.Contains("uno")) return new WorldBodyGeometry { Min = new Vec3(-0.0064, -0.0533, -0.0029), Max = new Vec3(0.0686, 0, 0.0084), MassKg = 0.025 };
-                if (id.Contains("mini")) return Box(0.033, 0.018, 0.006, 0.004);
-                if (id.Contains("mega")) return Box(0.1016, 0.0533, 0.012, 0.037);
-                if (id.Contains("esp32")) return new WorldBodyGeometry { Min = new Vec3(-0.0014, -0.0396, -0.0029), Max = new Vec3(0.0269, 0.0127, 0.0072), MassKg = 0.01 };   // DevKit V1, long side along Y
-                if (id.Contains("esp8266") || id.Contains("nodemcu")) return Box(0.049, 0.026, 0.009, 0.009);
-                if (id.Contains("pico")) return Box(0.051, 0.021, 0.004, 0.003);
-                return Box(0.0686, 0.0533, 0.012, 0.025);
+                if (id.Contains("nano")) return Weighing(0.007);
+                if (id.Contains("mini")) return Weighing(0.004);
+                if (id.Contains("mega")) return Weighing(0.037);
+                if (id.Contains("esp32")) return Weighing(0.010);
+                if (id.Contains("esp8266") || id.Contains("nodemcu")) return Weighing(0.009);
+                if (id.Contains("pico")) return Weighing(0.003);
+                if (def.Id == "flight-controller") return Weighing(0.003);   // a brushed F3's bare board; it weighed an Uno's 25 g, half a small drone
+                if (id.Contains("bluepill")) return Weighing(0.008);
+                if (id.Contains("nucleo")) return Weighing(0.046);
+                return Weighing(0.025);
             }
             // [cf-parca-boyutu] a part with a known package gets that package's body and mass, not the 30 × 20 × 12 mm stand-in
-            if (def != null)
+            if (resolved != null && def != null)
             {
-                var resolved = _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
                 string footprint = resolved.TryGetValue("footprint", out var fpParam) && !string.IsNullOrWhiteSpace(fpParam) ? fpParam : def.Footprint;
                 // [cf-aktuator] wired parts: a heater by its body, a Peltier module by its size (their footprint is the wires')
                 string body = def.Id == "heater" ? "HEATER-" + (resolved.TryGetValue("body", out var bp) ? bp : "cartridge-6x20")
@@ -448,9 +338,101 @@ namespace RobotTwin.CoreSim.Automation
                 if (PackageBody(body, def.Id) is { } package) return package;
             }
 
-            var standIn = Box(0.03, 0.02, 0.012, 0.01);
-            standIn.Assumed = true;   // [badges] nothing known of this part's body
+            var standIn = Weighing(0.01);
+            standIn.Assumed = true;   // [badges] no package of its own: its size is its model's where the app has one, its heat its datasheet's
+            if (Sandbox.PartWeights.Of(o) is double weight) (standIn.MassKg, standIn.Weighed) = (weight, true);
             return standIn;
+        }
+
+        /// <summary>A part whose size is its model's (<see cref="AsDrawn"/>) and whose weight is this (kg).</summary>
+        private static WorldBodyGeometry Weighing(double kg) => new WorldBodyGeometry { Min = Vec3.Zero, Max = Vec3.Zero, MassKg = kg };
+
+        /// <summary>
+        /// A DC motor's weight by its name (kg), from its makers' and sellers' sheets: outrunners 2212 50 g and 2204 28 g, a Ø25 mm
+        /// gear motor 93 g, an N20 10 g, an FA-130 17 g, a yellow gear motor 30 g, coreless 8520 and 0720 cans 5 and 3 g. All but
+        /// the first two and the coreless ones weighed 30 g.
+        /// </summary>
+        private static double MotorKg(string model)
+        {
+            bool Is(string name) => model.Contains(name);
+            if (Is("2212")) return 0.050;
+            if (Is("KV") || Is("BRUSHLESS") || Is("2204") || Is("2306")) return 0.028;
+            if (Is("0720")) return 0.003;
+            if (Is("8520")) return 0.005;
+            if (Is("25GA") || Is("JGA") || Is("370")) return 0.093;
+            if (Is("N20")) return 0.010;
+            return Is("130") ? 0.017 : 0.030;
+        }
+
+        /// <summary>
+        /// [ekransiz-govde] What a board talks to from beside it, as large as the app's models are and with the weight such a thing
+        /// has: a controller, a laptop, a router and a remote were all 30 × 20 × 12 mm and 10 g.
+        /// </summary>
+        private static WorldBodyGeometry? AroundTheDesk(string? part, string id)
+        {
+            static WorldBodyGeometry Around(double x0, double y0, double x1, double y1, double z, double mass) =>
+                new WorldBodyGeometry { Min = new Vec3(x0, y0, 0) * 1e-3, Max = new Vec3(x1, y1, z) * 1e-3, MassKg = mass };
+            return part switch
+            {
+                // a DualSense weighs 280 g, a DualShock 4 210 g, an Xbox controller 287 g with its cells
+                Design.WirelessParts.GamepadId => Around(-75, -52, 75, 32, 38.4, id.Contains("shock") ? 0.210 : id.Contains("xbox") ? 0.287 : 0.280),
+                Design.WirelessParts.UsbHostId => Around(-150, -102.5, 151.5, 156, 215, 1.4),   // a 13" laptop, its screen up and leaning back
+                Design.WirelessParts.RouterId => Around(-90, -60, 90, 65, 180, 0.30),
+                Design.WirelessParts.NetServerId => Around(-110, -82, 110, 82, 48, 1.5),
+                Design.WirelessParts.BeaconId => Around(-15, -15, 15, 15, 7, 0.009),
+                Design.WirelessParts.IrRemoteId => Around(-70, -20, 73, 20, 20, 0.060),
+                _ => null
+            };
+        }
+
+        /// <summary>
+        /// [govde-uretici] The part as its own model has it (<see cref="Models3D.ModelBody"/>): its body's hull, the shaft, horn or
+        /// knob that turns and what a sonar looks out of. What is known here is what the model does not say: its weight and the
+        /// package its heat goes out of. The sizes were
+        /// written here beside the models', and a part whose parameters made it another size (a lead-acid battery, a 20 × 4
+        /// display, a 12 cm fan) kept the size and the weight of the one the library starts with.
+        /// </summary>
+        private WorldBodyGeometry AsDrawn(WorldObject o, WorldBodyGeometry g)
+        {
+            if (Models3D.ModelBody.Of(o, _library) is not { } model)
+            {
+                if ((g.Max - g.Min).Length <= 0) (g.Min, g.Max) = (new Vec3(-0.015, -0.01, 0), new Vec3(0.015, 0.01, 0.012));   // no size known: a plain block
+                return g;
+            }
+
+            (g.PortName, g.PortPivot, g.PortAxis) = model.Port is { } port ? port : (null, Vec3.Zero, Vec3.UnitZ);
+            (g.SensorOrigin, g.SensorAxis) = model.Sensor is { } face ? (face.Origin, face.Axis) : ((Vec3?)null, Vec3.UnitX);
+            var size = g.Max - g.Min;
+            bool machine = Design.CellParts.IsCellPart(o.PartId);   // [hucre-model] a machine's weight at each size is its data sheet's (CellParts.MassOf)
+            if (size.Length > 0 && g.HeatSize == null && !machine)
+            {
+                // a leaded part's heat leaves through its package alone, turned the way its model lies
+                double ax = model.Max.X - model.Min.X, ay = model.Max.Y - model.Min.Y;
+                g.HeatSize = (ax - ay) * (size.X - size.Y) < 0 ? new Vec3(size.Y, size.X, size.Z) : size;
+            }
+
+            if (!machine && Grown(o, g, model) is { } from)
+            {
+                g.MassKg *= model.Volume / from.Volume;
+                if (g.HeatSize is { } h)
+                    g.HeatSize = new Vec3(h.X * model.Package.X / from.Package.X, h.Y * model.Package.Y / from.Package.Y, h.Z * model.Package.Z / from.Package.Z);
+            }
+
+            (g.Min, g.Max) = (model.Min, model.Max);
+            if (g.Shape == "box" && model.Hull != null) (g.Shape, g.Hull) = ("hull", model.Hull.ToList());
+            return g;
+        }
+
+        /// <summary>
+        /// The part as it comes, when the object's own parameters gave it another size and what is known here did not follow (its
+        /// weight is still that of the part as it comes): the same stuff, more or less of it.
+        /// </summary>
+        private Models3D.ModelBody? Grown(WorldObject o, WorldBodyGeometry g, Models3D.ModelBody model)
+        {
+            if (o.Parameters.Count == 0) return null;
+            var plain = new WorldObject { Id = o.Id, Kind = o.Kind, PartId = o.PartId, PresetId = o.PresetId };
+            if (Models3D.ModelBody.Of(plain, _library) is not { Volume: > 0 } from || Math.Abs(model.Volume / from.Volume - 1) < 0.05) return null;
+            return Math.Abs(ComponentGeometry(plain).MassKg - g.MassKg) < 1e-9 ? from : null;
         }
 
         /// <summary>
@@ -463,9 +445,13 @@ namespace RobotTwin.CoreSim.Automation
             var b = _world.Find(cable.B.ObjectId);
             if (a == null || b == null) return 0.2;
             if (!Pins) return Math.Max(0.03, (a.Pose.Position - b.Pose.Position).Length * 1.25 + 0.05);
-            var pa = a.Pose.Position + a.Pose.Orientation.Rotate(PinPlace(a, cable.A.Pin));
-            var pb = b.Pose.Position + b.Pose.Orientation.Rotate(PinPlace(b, cable.B.Pin));
-            double span = (pa - pb).Length;
+            return LengthBetween(cable, a, PinPlace(a, cable.A.Pin), b, PinPlace(b, cable.B.Pin));
+        }
+
+        /// <summary>What a cable with no length of its own gets from the distance between its plugs (each in its object's frame).</summary>
+        internal static double LengthBetween(WorldCable cable, WorldObject a, Vec3 plugA, WorldObject b, Vec3 plugB)
+        {
+            double span = (a.Pose.ToWorld(plugA) - b.Pose.ToWorld(plugB)).Length;
             return cable.Tied ? CableRope.TiedLength(span) : CableRope.DefaultLength(span);
         }
     }
@@ -489,11 +475,11 @@ namespace RobotTwin.CoreSim.Automation
 
         public WorldBodyGeometry GeometryOf(WorldObject o)
         {
-            if (!_bodies.TryGetValue(o.Id, out var g)) return _fallback.GeometryOf(o);
+            if (!_bodies.TryGetValue(o.Id, out var g) || Changed(o)) return _fallback.GeometryOf(o);
             var copy = new WorldBodyGeometry
             {
                 Min = g.Min, Max = g.Max, MassKg = g.MassKg, Shape = g.Shape, PortName = g.PortName, PortPivot = g.PortPivot, PortAxis = g.PortAxis,
-                SensorOrigin = g.SensorOrigin, SensorAxis = g.SensorAxis, Hull = g.Hull
+                SensorOrigin = g.SensorOrigin, SensorAxis = g.SensorAxis, Hull = g.Hull, HeatSize = g.HeatSize, SpecificHeat = g.SpecificHeat, Assumed = g.Assumed, Weighed = g.Weighed
             };
             if (copy.Shape == "mesh")
             {
@@ -506,12 +492,105 @@ namespace RobotTwin.CoreSim.Automation
             return copy;
         }
 
-        public double CableLength(WorldCable cable) => _cables.TryGetValue(cable.Id, out var l) ? l : _fallback.CableLength(cable);
+        public double CableLength(WorldCable cable)
+        {
+            if (!_cables.TryGetValue(cable.Id, out var l)) return _fallback.CableLength(cable);
+            if (!_pins.TryGetValue(cable.Id, out var p) || Moved(cable.A) == null && Moved(cable.B) == null) return l;
+            var world = ((ApproximateGeometry)_fallback).World;
+            return world.Find(cable.A.ObjectId) is { } a && world.Find(cable.B.ObjectId) is { } b
+                ? ApproximateGeometry.LengthBetween(cable, a, Moved(cable.A) ?? p.A, b, Moved(cable.B) ?? p.B) : l;
+        }
 
         private readonly Dictionary<string, CablePins> _pins = new Dictionary<string, CablePins>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[route] The cable's plug positions as the app's models place them, when the file has them.</summary>
-        public CablePins? PinsOf(WorldCable cable) => _pins.TryGetValue(cable.Id, out var p) ? p : (CablePins?)null;
+        public CablePins? PinsOf(WorldCable cable) => !_pins.TryGetValue(cable.Id, out var p) ? (CablePins?)null : new CablePins(Moved(cable.A) ?? p.A, Moved(cable.B) ?? p.B);
+
+        /// <summary>[bayat-govde] What each object was when the file was made: its own key, its parameters and, on a board, its design's.</summary>
+        private readonly Dictionary<string, (string Key, Dictionary<string, string> Parameters, string? Design)> _made =
+            new Dictionary<string, (string, Dictionary<string, string>, string?)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [bayat-govde] Whether the object has another body now than when the file was made: another size, shape or part, a
+        /// parameter its body goes by (a compressor's tank, not a resistor's value) or another layout of its board. It gets the
+        /// core's body then; a file kept quietly giving the old one, and of a parameter or a design it did not even say that
+        /// it was old. False for a file from before this was kept.
+        /// </summary>
+        public bool Changed(WorldObject o)
+        {
+            if (!Edited(o, out var made)) return false;
+            return made.Key != ObjectKey(o) || Redesigned(o, made.Design) || !Same(_fallback.GeometryOf(Then(o, made.Parameters)), _fallback.GeometryOf(o));
+        }
+
+        /// <summary>The object with the parameters it had when the file was made.</summary>
+        private static WorldObject Then(WorldObject o, Dictionary<string, string> parameters)
+        {
+            var was = o.Clone();
+            was.Parameters = new Dictionary<string, string>(parameters, StringComparer.OrdinalIgnoreCase);
+            return was;
+        }
+
+        /// <summary>Whether anything of the object that its body or its plugs may go by was edited since.</summary>
+        private bool Edited(WorldObject o, out (string Key, Dictionary<string, string> Parameters, string? Design) made)
+        {
+            if (!_made.TryGetValue(o.Id, out made)) return false;
+            var then = made.Parameters;
+            return made.Key != ObjectKey(o) || Redesigned(o, made.Design) || then.Count != o.Parameters.Count || o.Parameters.Any(p => !then.TryGetValue(p.Key, out var v) || v != p.Value);
+        }
+
+        /// <summary>Where the core puts a cable's end when an edit of its object moved it; null while the file's place still holds.</summary>
+        private Vec3? Moved(CableEnd end)
+        {
+            if (!(_fallback is ApproximateGeometry core) || core.World.Find(end.ObjectId) is not { } o || !Edited(o, out var made)) return null;
+            var now = core.PinPlace(o, end.Pin);
+            return Changed(o) || (core.PinPlace(Then(o, made.Parameters), end.Pin) - now).Length > 1e-6 ? now : (Vec3?)null;
+        }
+
+        private static bool Same(WorldBodyGeometry a, WorldBodyGeometry b)
+        {
+            const double near = 1e-6;
+            if (a.Shape != b.Shape || (a.Min - b.Min).Length > near || (a.Max - b.Max).Length > near || (a.PortPivot - b.PortPivot).Length > near) return false;
+            if (Math.Abs(a.MassKg - b.MassKg) > 1e-6 * Math.Max(a.MassKg, b.MassKg) || a.PortName != b.PortName || a.Hull?.Count != b.Hull?.Count) return false;
+            return a.Hull == null || a.Hull.Zip(b.Hull!, (p, q) => (p - q).Length).All(d => d <= near);
+        }
+
+        /// <summary>An object's identity, part, shape, size, model and material (not its weight: the run takes that from the object).</summary>
+        private static string ObjectKey(WorldObject o) => Short(Line(o, false));
+
+        /// <summary>Whether a board's design is another one now (a design that is not at hand tells nothing).</summary>
+        private bool Redesigned(WorldObject o, string? made) => _fallback is ApproximateGeometry core && DesignKey(core.World, o) is { } now && now != made;
+
+        /// <summary>What a design's board takes its body from: its outline and its parts' places as laid out, and which parts they are.</summary>
+        private static string? DesignKey(WorldDocument world, WorldObject o)
+        {
+            if (o.Kind != WorldObjectKind.Board || world.FindDesign(o.DesignId)?.Package.Schematic is not { } design) return null;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            foreach (var p in design.Parts.OrderBy(p => p.RefDes, StringComparer.Ordinal)) sb.Append(p.RefDes).Append('|').Append(p.PartId).Append('|').Append(p.PresetId).Append('\n');
+            if (design.Board is { } board)
+            {
+                sb.Append(board.Width.ToString("R", inv)).Append('|').Append(board.Height.ToString("R", inv)).Append('|').Append(board.CornerRadius.ToString("R", inv)).Append('\n');
+                foreach (var p in board.OutlinePolygon(0.02)) sb.Append(p.X.ToString("F4", inv)).Append(' ').Append(p.Y.ToString("F4", inv)).Append(' ');
+                foreach (var on in board.Components.OrderBy(c => c.RefDes, StringComparer.Ordinal))
+                    sb.Append('\n').Append(on.RefDes).Append('|').Append(on.FootprintId).Append('|').Append(on.X.ToString("R", inv)).Append('|').Append(on.Y.ToString("R", inv)).Append('|').Append(on.Rotation).Append('|').Append(on.Side);
+            }
+
+            return Short(sb.ToString());
+        }
+
+        private static string Short(string text)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(text));
+            return string.Concat(hash.Take(8).Select(b => b.ToString("x2", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        private static string Line(WorldObject o, bool weight)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return $"{o.Id}|{o.Kind}|{o.PartId}|{o.PresetId}|{o.DesignId}|{o.Shape}|{o.SizeX.ToString("R", inv)}|{o.SizeY.ToString("R", inv)}|{o.SizeZ.ToString("R", inv)}|" +
+                   $"{o.MeshName}|{o.ModelSource}|{o.Link}|{o.MirroredLeads}|{(weight ? o.MassKg?.ToString("R", inv) : null)}|{o.Material}\n";
+        }
 
         /// <summary>[h11] The key of the world the file was made from (null in a file from before keys).</summary>
         public string? WorldKey { get; private set; }
@@ -525,20 +604,11 @@ namespace RobotTwin.CoreSim.Automation
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
-            foreach (var o in world.Objects.OrderBy(o => o.Id, StringComparer.Ordinal))
-            {
-                sb.Append(o.Id).Append('|').Append(o.Kind).Append('|').Append(o.PartId).Append('|').Append(o.PresetId).Append('|').Append(o.DesignId).Append('|')
-                  .Append(o.Shape).Append('|').Append(o.SizeX.ToString("R", inv)).Append('|').Append(o.SizeY.ToString("R", inv)).Append('|').Append(o.SizeZ.ToString("R", inv)).Append('|')
-                  .Append(o.MeshName).Append('|').Append(o.ModelSource).Append('|').Append(o.Link).Append('|').Append(o.MirroredLeads).Append('|')
-                  .Append(o.MassKg?.ToString("R", inv)).Append('|').Append(o.Material).Append('\n');
-            }
-
+            foreach (var o in world.Objects.OrderBy(o => o.Id, StringComparer.Ordinal)) sb.Append(Line(o, true));
             foreach (var c in world.Cables.OrderBy(c => c.Id, StringComparer.Ordinal))
                 sb.Append(c.Id).Append('|').Append(c.A.ObjectId).Append('.').Append(c.A.Pin).Append('|').Append(c.B.ObjectId).Append('.').Append(c.B.Pin).Append('|')
                   .Append(c.Length.ToString("R", inv)).Append('|').Append(c.Awg.ToString("R", inv)).Append('\n');
-            using var sha = System.Security.Cryptography.SHA256.Create();
-            var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
-            return string.Concat(hash.Take(8).Select(b => b.ToString("x2", inv)));
+            return Short(sb.ToString());
         }
 
         /// <summary>Writes every object's geometry and cable length of <paramref name="world"/> as JSON.</summary>
@@ -548,7 +618,15 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var o in world.Objects)
             {
                 var g = geometry.GeometryOf(o);
-                var j = new JsonObject { ["shape"] = g.Shape, ["min"] = J.VExact(g.Min), ["max"] = J.VExact(g.Max), ["mass"] = J.Exact(g.MassKg) };
+                var j = new JsonObject { ["shape"] = g.Shape, ["min"] = J.VExact(g.Min), ["max"] = J.VExact(g.Max), ["mass"] = J.Exact(g.MassKg), ["key"] = ObjectKey(o) };
+                if (o.Parameters.Count > 0)
+                {
+                    var p = new JsonObject();
+                    foreach (var kv in o.Parameters.OrderBy(kv => kv.Key, StringComparer.Ordinal)) p[kv.Key] = kv.Value;
+                    j["parameters"] = p;
+                }
+
+                if (DesignKey(world, o) is { } design) j["design"] = design;
                 if (g.PortName != null)
                 {
                     j["port"] = g.PortName;
@@ -562,6 +640,11 @@ namespace RobotTwin.CoreSim.Automation
                     j["sensor_axis"] = J.VExact(g.SensorAxis);
                 }
 
+                // [govde-zarf] what its heat goes by: a file without them is an older one, and has its parts' from the core
+                if (g.HeatSize is { } package) j["heat_size"] = J.VExact(package);
+                if (!double.IsNaN(g.SpecificHeat)) j["specific_heat"] = J.Exact(g.SpecificHeat);
+                if (g.Assumed) j["assumed"] = true;
+                if (g.Weighed) j["weighed"] = true;
                 if (g.Shape == "hull" && g.Hull != null)
                 {
                     var hull = new JsonArray();
@@ -580,7 +663,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (geometry.PinsOf(c) is { } p) pins[c.Id] = new JsonObject { ["a"] = J.VExact(p.A), ["b"] = J.VExact(p.B) };
             }
 
-            var root = new JsonObject { ["format"] = "robotwin.world-geometry", ["version"] = 1, ["title"] = world.Title, ["world"] = KeyOf(world), ["objects"] = objects, ["cables"] = cables };
+            var root = new JsonObject { ["format"] = "robotwin.world-geometry", ["version"] = 2, ["title"] = world.Title, ["world"] = KeyOf(world), ["objects"] = objects, ["cables"] = cables };
             if (pins.Count > 0) root["pins"] = pins;
             return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         }
@@ -607,6 +690,14 @@ namespace RobotTwin.CoreSim.Automation
                         SensorOrigin = J.Vec(o, "sensor_origin"),
                         SensorAxis = J.Vec(o, "sensor_axis") ?? Vec3.UnitX
                     };
+                    if ((J.Int(root, "version") ?? 1) >= 2)
+                    {
+                        g.HeatSize = J.Vec(o, "heat_size");
+                        g.SpecificHeat = J.Num(o, "specific_heat", 0, 1e9) ?? double.NaN;
+                        g.Assumed = o["assumed"] is JsonValue assumed && assumed.TryGetValue(out bool isAssumed) && isAssumed;
+                        g.Weighed = o["weighed"] is JsonValue weighed && weighed.TryGetValue(out bool isWeighed) && isWeighed;
+                    }
+
                     if (o["hull"] is JsonArray hull)
                     {
                         g.Hull = new List<Vec3>(hull.Count);
@@ -618,6 +709,14 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     baked._bodies[kv.Key] = g;
+                    if (J.Str(o, "key") is { } made)
+                    {
+                        var then = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        if (o["parameters"] is JsonObject given)
+                            foreach (var p in given)
+                                if (p.Value is JsonValue v && v.TryGetValue(out string? text) && text != null) then[p.Key] = text;
+                        baked._made[kv.Key] = (made, then, J.Str(o, "design"));
+                    }
                 }
             }
 

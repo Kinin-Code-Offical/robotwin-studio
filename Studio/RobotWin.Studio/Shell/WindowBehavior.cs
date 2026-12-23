@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -257,6 +259,26 @@ namespace RobotWin.Studio.Shell
 
             Marshal.StructureToPtr(mmi, lParam, true);
         }
+
+        /// <summary>
+        /// [pencere-boyutu] The work area's size on the screen <paramref name="near"/> is on, in that window's units (the first
+        /// screen's when it has no handle yet).
+        /// </summary>
+        public static Size WorkAreaNear(Window? near)
+        {
+            if (AskedScreen is { } asked) return asked;
+            var hwnd = near != null ? new WindowInteropHelper(near).Handle : IntPtr.Zero;
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (hwnd == IntPtr.Zero || !GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info)) return SystemParameters.WorkArea.Size;
+            var dpi = VisualTreeHelper.GetDpi(near!);
+            return new Size((info.Work.Right - info.Work.Left) / dpi.DpiScaleX, (info.Work.Bottom - info.Work.Top) / dpi.DpiScaleY);
+        }
+
+        /// <summary>[pencere-boyutu] --screen 1280x680: the windows open as on a screen with that much room (layout_check: a full-HD
+        /// screen at 150 % less its taskbar), whatever screen the check runs on.</summary>
+        public static Size? AskedScreen { get; } = Environment.GetCommandLineArgs().SkipWhile(a => a != "--screen").Skip(1).FirstOrDefault()?.Split('x') is { Length: 2 } s
+            && double.TryParse(s[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double w) && double.TryParse(s[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double h)
+            ? new Size(w, h) : null;
 
         /// <summary>True when a point (device-independent screen units) lies on any monitor's work area.</summary>
         public static bool IsOnScreen(double left, double top, double width)

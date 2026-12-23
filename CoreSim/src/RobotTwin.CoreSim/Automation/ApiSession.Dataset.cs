@@ -123,6 +123,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (light) rq["light"] = J.V(new Vec3(Gauss(), Gauss(), 0.5 + random.NextDouble()));
                     if (colours) rq["colour_seed"] = random.Next(1, int.MaxValue);
                     rq["shadows"] = true;
+                    rq["style"] = "flat";
                     var picture = (JsonObject)RenderFrame(rq);
                     rgb = Convert.FromBase64String((string)picture["data"]!);
                     if (noise > 0)

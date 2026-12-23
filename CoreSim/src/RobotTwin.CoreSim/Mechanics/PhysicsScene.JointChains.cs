@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// twice: K is singular there, and the factor leaves out each unit the units before it already hold (its pivot only
         /// rounding), as a rank-revealing factor does; the rest hold it.
         /// </summary>
-        private sealed class JointChain
+        private sealed partial class JointChain
         {
             // a unit: a row of _rows (≥ 0), or one axis of a point block, −(1 + 3·point + axis)
             public int[] Units = Array.Empty<int>();
@@ -26,19 +26,19 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] Factor = Array.Empty<double>();   // [zincir-serit] lower band, unit i's [i − Band … i] in order from i·(Band + 1), the last 1 over the pivot (BandRows)
             public double[] R = Array.Empty<double>(), X = Array.Empty<double>();
 
-            /// <summary>[f-eklem-sonum] The points' arcs over the substep (PointDrift / h), and the impulses that alone hold them.</summary>
-            public double[] Arc = Array.Empty<double>(), XArc = Array.Empty<double>();
-            public double[] Aim = Array.Empty<double>();   // [dr-zincir-temas] each point unit's arc, aimed once a substep
-            public bool Arcs;
+            /// <summary>[zincir-kati] How much faster than its velocity says each unit opens over the substep (Mechanics/PhysicsScene.ChainAims.cs).</summary>
+            public double[] Aim = Array.Empty<double>();
+            public double AimMoved;   // by how much its aim changed when it was last taken
+            public bool Gyrates;   // it holds a frame and its fast rotors
+            public long AimTick, DriftTick;
+            public int DriftOf;   // the point the drift was found for last
+            public Vec3 Drift;
             public int Aimed;   // the biased passes since the substep's aim
             public bool Settled;   // [dr-zincir-temas] its aim is left as it is for the substep
             public double Turned;   // and how far (m/s) the last aim went from the one before
 
             /// <summary>[mafsal-surucu] The rows beside its own that turn or push its bodies: its joints' drives, springs, frictions and limits.</summary>
             public readonly List<int> Drives = new List<int>();
-
-            /// <summary>[mafsal-surucu] The couplings (gears, belts) that turn or push its bodies.</summary>
-            public readonly List<int> Couplings = new List<int>();
 
             /// <summary>[dr-zincir-temas] The heavy stacks of contacts on its bodies (Mechanics/PhysicsScene.ChainContacts.cs).</summary>
             public readonly List<int> Stacks = new List<int>();
@@ -172,7 +172,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Joints joined through a moving body are solved together from this many (a large number turns it off).</summary>
-        internal int JointChainsFrom { get; set; } = 2;
+        internal int JointChainsFrom { get; set; } = 1;
 
         /// <summary>Largest n·b² a joint chain's factor may cost; beyond it its joints are solved one by one.</summary>
         private const double JointChainWork = 4e6;
@@ -200,6 +200,13 @@ namespace RobotTwin.CoreSim.Mechanics
             LoosenLoopedChains();
             NoteChainDrives();
             NoteStackChains();
+            _aimSubstep++;
+            if (_turnsAt.Length < Bodies.Count)
+            {
+                int most = 2 * Bodies.Count;
+                (_turnsAt, _aimInertiaAt, _turnsBy, _turnsAside, _aimInertia) = (new long[most], new long[most], new Vec3[most], new Vec3[most], new Mat3[most]);
+            }
+
             for (int k = 0; k < _jointChainCount; k++)
             {
                 AimJointChain(_jointChains[k], h, true);
@@ -231,76 +238,6 @@ namespace RobotTwin.CoreSim.Mechanics
             return (a + 1L) * 1_000_003L + b + 1L;
         }
 
-        /// <summary>
-        /// [dr-zincir-temas] A chain's points aim at where their anchors will be on their arcs at the substep's end
-        /// (PointDrift), held rigidly through the chain's K (XArc). The first pass aims at the velocities the substep starts
-        /// with, before the warm start; the later ones at the velocities the passes leave, so the aim settles with them. Aimed
-        /// in the first pass at velocities the warm start had just raised, the arc (∝ ω²) bent by what it pushed: a link
-        /// warm-started from 38 to 1090 rad/s took a 1 N·s arc push that turned it at 9780 rad/s in the next pass, and a hinged
-        /// chain folded onto itself went from 2 m/s to 10⁷⁵ in a substep. Aimed only once, before the warm start, a spinning
-        /// wheel on a pivoted axle precessed 10 % slow (0.721 rad/s for 0.800): its arcs wanted the velocities it ends with.
-        /// </summary>
-        private void AimJointChain(JointChain ch, double h, bool before = false)
-        {
-            int n = ch.Count;
-            if (before) (ch.Settled, ch.Turned) = (false, 0);
-            bool aim = before || ch.Stacks.Count == 0 || Nearing(ch, h);   // [dr-zincir-temas] Mechanics/PhysicsScene.ChainContacts.cs
-            ch.Arcs = false;
-            bool driven = ch.Drives.Count > 0 || ch.Couplings.Count > 0 || ch.Stacks.Count > 0;
-            if (driven) DriveChain(ch, before);
-            if (aim)
-            {
-                // [zincir-birim] a point's drift once for its three axes (two arcs' sines and cosines: it was found again for each)
-                if (_driftAt.Length < _pointCount)
-                {
-                    _driftAt = new long[2 * _pointCount];
-                    _drift = new Vec3[2 * _pointCount];
-                }
-
-                _driftTick++;
-            }
-
-            for (int i = 0; i < n; i++)
-            {
-                int u = ch.Units[i];
-                if (aim)
-                {
-                    if (u < 0 && !ch.Dropped[i])
-                    {
-                        int t = (-u - 1) / 3;
-                        if (_driftAt[t] != _driftTick)
-                        {
-                            _drift[t] = PointDrift(ref _points[t], h);
-                            _driftAt[t] = _driftTick;
-                        }
-
-                        ch.Aim[i] = Component(_drift[t], (-u - 1) % 3) / h;
-                    }
-                    else ch.Aim[i] = 0;
-                }
-
-                if (before) ch.Turned = Math.Max(ch.Turned, Math.Abs(ch.Aim[i]));
-                // [lab-mekanizma] and what holds the substep's forces, as known as the arcs
-                double pushed = ch.Dropped[i] ? 0 : u >= 0 ? _rows[u].Pushed : Component(_points[(-u - 1) / 3].Pushed, (-u - 1) % 3);
-                ch.Arc[i] = ch.Aim[i] + pushed;
-                if (driven && !ch.Dropped[i])
-                {
-                    ref var q = ref ch.Jac[i];   // [zincir-birim]
-                    if (q.C >= 0) ch.Arc[i] += q.LC.Dot(_drivenV[q.C]) + q.AC.Dot(_drivenW[q.C]);
-                    if (q.P >= 0) ch.Arc[i] += q.LP.Dot(_drivenV[q.P]) + q.AP.Dot(_drivenW[q.P]);
-                }
-
-                ch.Arcs |= ch.Arc[i] != 0;
-            }
-
-            // the impulses that alone bend the points onto their arcs and hold the forces (a later pass solves them beside its own errors)
-            if (ch.Arcs && before) Substitute(ch, ch.Arc, ch.XArc);
-        }
-
-        private Vec3[] _drift = Array.Empty<Vec3>();
-        private long[] _driftAt = Array.Empty<long>();
-        private long _driftTick;
-
         private int[] _chainOfBody = Array.Empty<int>();
         private Vec3[] _drivenV = Array.Empty<Vec3>(), _drivenW = Array.Empty<Vec3>();
 
@@ -320,7 +257,6 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var ch = _jointChains[k];
                 ch.Drives.Clear();
-                ch.Couplings.Clear();
                 for (int i = 0; i < ch.Count; i++)
                 {
                     UnitBodies(ch.Units[i], out int p, out int c);
@@ -338,71 +274,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (b >= 0 && b != a) _jointChains[b].Drives.Add(i);
             }
 
-            for (int i = 0; i < _couplingCount; i++)
-            {
-                ref var r = ref _couplingRows[i];
-                for (int k = 0; k < r.Count; k++)
-                {
-                    int body = Body(ref r, k), a = body >= 0 && Moves(body) ? _chainOfBody[body] : -1;
-                    if (a >= 0 && !_jointChains[a].Couplings.Contains(i)) _jointChains[a].Couplings.Add(i);
-                }
-            }
-        }
-
-        /// <summary>
-        /// [mafsal-surucu] What its drives' impulses so far give each of a chain's bodies. The chain holds them as it holds the substep's
-        /// forces, rigidly: left to the soft step's give, a motor of 50 N·m turning a 63 g crank opened the joints at both its ends by
-        /// 8.5 mm, as a spring would.
-        /// </summary>
-        private void DriveChain(JointChain ch, bool before)
-        {
-            for (int i = 0; i < ch.Count; i++)
-            {
-                UnitBodies(ch.Units[i], out int p, out int c);
-                if (p >= 0) _drivenV[p] = _drivenW[p] = Vec3.Zero;
-                if (c >= 0) _drivenV[c] = _drivenW[c] = Vec3.Zero;
-            }
-
-            foreach (int k in ch.Drives)
-            {
-                ref var r = ref _rows[k];
-                // (the warm start has not loaded the rows yet; and what an end stop pushes is held from the next substep on, a blow on it being
-                // the soft step's to spread)
-                double imp = before || r.Type == RowType.Limit ? RowImpulse(r) : r.Acc;
-                if (imp == 0) continue;
-                if (r.P >= 0 && Moves(r.P))
-                {
-                    _drivenV[r.P] += r.LP * (imp * _state[r.P].InvMass);
-                    _drivenW[r.P] += r.IAP * imp;
-                }
-
-                if (r.C >= 0 && Moves(r.C))
-                {
-                    _drivenV[r.C] += r.LC * (imp * _state[r.C].InvMass);
-                    _drivenW[r.C] += r.IAC * imp;
-                }
-            }
-
-            // [mafsal-surucu] and its couplings': a wheel's gear drive leans on the knuckle the wheel turns in, its reaction to the
-            // drive. Left to the soft step's give, a 2.5 g steering knuckle turned 8° about the axle at 15 km/h and 20° the other
-            // way under the brake, its 0.01 N·m against its own inertia over a substep squared.
-            foreach (int k in ch.Couplings)
-            {
-                ref var r = ref _couplingRows[k];
-                var c = r.Coupling;
-                double imp = before || r.Half > 0 ? r.Warm : c.Impulse - c.ImpulseHi;
-                if (imp == 0) continue;
-                for (int m = 0; m < r.Count; m++)
-                {
-                    int body = Body(ref r, m);
-                    if (body < 0 || !Moves(body)) continue;
-                    ref var s = ref _state[body];
-                    _drivenV[body] += Lin(ref r, m) * (imp * s.InvMass);
-                    _drivenW[body] += s.InvI * (Ang(ref r, m) * imp);
-                }
-            }
-
-            if (ch.Stacks.Count > 0) PushChain(ch);
         }
 
         /// <summary>
@@ -413,6 +284,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// row with that contact in this substep, and found again in the next. A contact beside a single joint of the chain (the
         /// two bodies it joins, the ground counted as one) closes no loop through it: a model plane's servo horns touching the
         /// tail boom their servos are fixed to loosened its chain all flight long, and the row-by-row solve flew it elsewhere.
+        /// <para>
+        /// [temasla-kapanan-dongu] They fed each other for the contact took the body for a free one. Where a chain's answer is kept
+        /// (Mechanics/PhysicsScene.ChainAnswers.cs) a contact meets what all the chain is to it, and the chain stays whole. Row by row its
+        /// joints give as springs do under what the contact pushes: a crank whose block slid between two plates lost 77 % of its
+        /// energy in ten turns, and 0.02 % with a slide in their place.
+        /// </para>
         /// </summary>
         private void LoosenLoopedChains()
         {
@@ -445,6 +322,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (!looped) continue;
+                if (_chainBodies.Count <= MostAnswering)
+                {
+                    if (MultiRate) LimitLoop(ch);   // [temasla-kapanan-dongu] Mechanics/PhysicsScene.ChangePoints.cs
+                    continue;
+                }
+
                 for (int i = 0; i < ch.Count; i++)
                 {
                     int u = ch.Units[i];
@@ -467,7 +350,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_jointChainOfPoint.Length < _pointCount) _jointChainOfPoint = new int[2 * _pointCount];
             for (int i = 0; i < _rowCount; i++) _jointChainOfRow[i] = -1;
             for (int i = 0; i < _pointCount; i++) _jointChainOfPoint[i] = -1;
-            if (JointChainsFrom < 2 || _rowCount + _pointCount == 0)
+            if (JointChainsFrom < 1 || _rowCount + _pointCount == 0)
             {
                 // [zincir-unutma] no joint is solved this substep (all held, or asleep): there are no chains, and the ones
                 // known from before are not known for the next search. Left known, the joints that came back with the same
@@ -493,6 +376,13 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 UnitBodies(u, out int p, out int c);
                 signature = (signature * 1000003 + u) * 1000003 + ((p + 2) * 65537 + c) * 4 + (Moves(p) ? 2 : 0) + (Moves(c) ? 1 : 0) + (UnderStack(p) || UnderStack(c) ? 131 : 0) + (LongArmed(u) ? 257 : 0);
+            }
+
+            for (int i = 0; i < _couplingCount; i++)
+            {
+                ref var r = ref _couplingRows[i];
+                for (int m = 0; m < r.Count; m++)
+                    if (Body(ref r, m) is var b && Moves(b)) signature = signature * 1000003 + 65537 * (m + 1) + b;
             }
 
             if (signature == _jointChainSignature && _jointChainKnown)
@@ -550,6 +440,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             var seen = new bool[units.Count];
             var queue = new List<int>();
+            var parts = new List<List<int>>();
             for (int start = 0; start < units.Count; start++)
             {
                 if (seen[start]) continue;
@@ -569,6 +460,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
+                parts.Add(component);
+            }
+
+            JoinGeared(parts);
+            foreach (var component in parts)
+            {
+                if (component.Count == 0) continue;
                 // how many joints it holds together: one joint's rows stay its own (its point block and turns as before)
                 var joints = new HashSet<int>();
                 foreach (int k in component) joints.Add(UnitJoint(units[k]));
@@ -584,24 +482,25 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!under) continue;
                 }
 
-                // Cuthill–McKee from a unit with the fewest neighbours (a chain's free end)
-                int first = component[0], fewest = int.MaxValue;
-                foreach (int k in component)
-                {
-                    int d = Near(k).Count;
-                    if (d < fewest || (d == fewest && k < first))
-                    {
-                        fewest = d;
-                        first = k;
-                    }
-                }
-
+                // Cuthill–McKee from a unit with the fewest neighbours (a chain's free end), for each part that only a gear joins to the rest
                 var placed = new Dictionary<int, int>(component.Count);
                 queue.Clear();
-                queue.Add(first);
-                placed[first] = 0;
-                for (int q = 0; q < queue.Count; q++)
+                for (int q = 0; q < component.Count; q++)
                 {
+                    if (q == queue.Count)
+                    {
+                        int first = -1, fewest = int.MaxValue;
+                        foreach (int k in component)
+                        {
+                            if (placed.ContainsKey(k)) continue;
+                            int d = Near(k).Count;
+                            if (d < fewest || (d == fewest && k < first)) (fewest, first) = (d, k);
+                        }
+
+                        placed[first] = q;
+                        queue.Add(first);
+                    }
+
                     var next = new List<int>(Near(queue[q]));
                     next.Sort((a, b) =>
                     {
@@ -645,6 +544,51 @@ namespace RobotTwin.CoreSim.Mechanics
                 Mark(chain);
             }
 
+            // [disli-zincir] What gears, belts and screws join is one chain, when a chain's answer is worked out for that many: a screw between its nut's slide
+            // and its motor's shaft, solved in turn with either's joints, took thirteen passes to settle. All of it or none: a train of a
+            // hundred gears is one system of its own (Mechanics/PhysicsScene.CouplingChains.cs), and lost its ratio cut into sixteens.
+            void JoinGeared(List<List<int>> all)
+            {
+                if (_couplingCount == 0 || all.Count < 2) return;
+                var partOf = new Dictionary<int, int>();
+                var bodies = new int[all.Count];
+                for (int p = 0; p < all.Count; p++)
+                    foreach (int k in all[p])
+                    {
+                        UnitBodies(units[k], out int a, out int b);
+                        if (Moves(a) && partOf.TryAdd(a, p)) bodies[p]++;
+                        if (Moves(b) && partOf.TryAdd(b, p)) bodies[p]++;
+                    }
+
+                var into = new int[all.Count];
+                for (int p = 0; p < into.Length; p++) into[p] = p;
+                int Root(int p) => into[p] == p ? p : into[p] = Root(into[p]);
+                for (int i = 0; i < _couplingCount; i++)
+                {
+                    ref var r = ref _couplingRows[i];
+                    int to = -1;
+                    for (int m = 0; m < r.Count; m++)
+                    {
+                        int body = Body(ref r, m);
+                        if (!Moves(body) || !partOf.TryGetValue(body, out int p)) continue;
+                        p = Root(p);
+                        if (to < 0) to = p;
+                        if (p == to) continue;
+                        (int low, int high) = p < to ? (p, to) : (to, p);
+                        bodies[low] += bodies[high];
+                        into[high] = low;
+                        to = low;
+                    }
+                }
+
+                for (int p = 0; p < into.Length; p++)
+                {
+                    if (Root(p) == p || bodies[Root(p)] > MostAnswering) continue;
+                    all[Root(p)].AddRange(all[p]);
+                    all[p].Clear();
+                }
+            }
+
             void Mark(JointChain ch)
             {
                 int index = _jointChains.IndexOf(ch);
@@ -663,7 +607,12 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _jointChainCount; k++)
             {
                 var ch = _jointChains[k];
-                foreach (int s in ch.Stacks) _stackPool[s].Full.Ready = _stackPool[s].Normals.Ready = false;
+                foreach (int s in ch.Stacks)
+                {
+                    var st = _stackPool[s];
+                    st.Full.Ready = st.Normals.Ready = false;
+                    st.SetCount = 0;   // [yigin-carpan] what was factored of the old one goes with it
+                }
                 if (FactorJointChain(ch, true)) continue;
                 // nothing left of it (cannot happen while one unit stands): its rows one by one for the relaxation
                 for (int i = 0; i < ch.Count; i++)
@@ -718,8 +667,6 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 c.R = new double[count];
                 c.X = new double[count];
-                c.Arc = new double[count];
-                c.XArc = new double[count];
                 c.Aim = new double[count];
             }
 
@@ -885,16 +832,29 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
-        /// One pass over a chain: every unit's error at once, K x = (ċ + β·C), then the soft step's impulses (or, relaxing,
-        /// the rigid ones) applied together: λ = −s·x − ι·(what it carries), as each row's own.
+        /// One pass over a chain: every unit's error at once, K·x = ċ + its aim + β·C, and λ = −x. [zincir-kati] No soft step's give:
+        /// what the joints hold is known all together, and only what is left of an old error is taken back over some substeps.
         /// </summary>
-        private void SolveJointChain(JointChain ch, bool useBias, double biasRate, double massScale, double impulseScale)
+        private void SolveJointChain(JointChain ch, bool useBias, double biasRate, double impulseScale)
+        {
+            TakeGiven(ch);   // [zincir-yanit] Mechanics/PhysicsScene.ChainAnswers.cs
+            // [rotor-girdap] a frame turns by what its fast rotors carry, and they by its turn: what the joints aim at and what they push
+            // follow each other, half as far off each time, and settle here
+            bool first = ch.Aimed == 0;
+            SolveJointChainOnce(ch, useBias, biasRate, impulseScale);
+            if (!useBias || first) return;
+            for (int round = 0; round < 24 && ch.Gyrates && ch.AimMoved > SettledSpeed * 0.01; round++) SolveJointChainOnce(ch, true, biasRate, impulseScale);
+            if (ch.TouchCount == 0) return;
+            ch.AimTick = _aimSubstep * 4096 + 2048 + ch.Aimed;   // (as the joints leave them)
+            AimTouches(ch, _pass.H);   // [iz-amac] Mechanics/PhysicsScene.ChainRows.cs
+        }
+
+        private void SolveJointChainOnce(JointChain ch, bool useBias, double biasRate, double impulseScale)
         {
             int n = ch.Count;
             var y = ch.R;
             bool aimed = useBias && ch.Aimed++ > 0;
             if (aimed) AimJointChain(ch, _pass.H);   // the later passes at the velocities the passes leave
-            bool arcs = useBias && ch.Arcs;
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
@@ -909,20 +869,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 double err = u >= 0 ? _rows[u].Err : Component(_points[(-u - 1) / 3].Err, (-u - 1) % 3);
                 if (u < 0) cdot += Component(OwnSpeed(ref _points[(-u - 1) / 3]), (-u - 1) % 3);
-                // [f-eklem-sonum] a point aims at where its anchors will be at the substep's end, on their arcs (AimJointChain)
-                double arc = useBias ? ch.Aim[i] : 0;
-                y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + arc + biasRate * err : cdot;
+                y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + ch.Aim[i] + biasRate * err : cdot;
             }
 
             var x = ch.X;
             if (ch.Leans)
                 for (int i = 0; i < n; i++)
                     ch.Off[i] = ch.Dropped[i] ? 0 : ch.Units[i] is var v && v >= 0 ? _rows[v].Err : Component(_points[(-v - 1) / 3].Err, (-v - 1) % 3);
-            if (aimed && ch.Arcs) SubstituteBoth(ch, y, x, ch.Arc, ch.XArc, useBias);
-            else Substitute(ch, y, x, ch.Leans, useBias);
-            // (the impulses that alone bend the points onto their arcs and hold the substep's forces, XArc, are held rigidly: left out
-            // of the soft step's give)
-
+            Substitute(ch, y, x, ch.Leans, useBias);
             for (int i = 0; i < n; i++)
             {
                 int u = ch.Units[i];
@@ -953,17 +907,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (u >= 0)
                 {
                     ref var r = ref _rows[u];
-                    double lambda = useBias ? -massScale * x[i] - impulseScale * (r.Acc + (arcs ? ch.XArc[i] : 0)) : -x[i];
-                    r.Acc += lambda;
-                    ApplyRow(ref r, lambda);
+                    r.Acc -= x[i];
+                    ApplyRow(ref r, -x[i]);
                 }
                 else
                 {
                     int t = (-u - 1) / 3, a = (-u - 1) % 3;
                     ref var pr = ref _points[t];
                     var j = Joints[pr.Joint];
-                    double lambda = useBias ? -massScale * x[i] - impulseScale * (Component(j.PointImpulse, a) + (arcs ? ch.XArc[i] : 0)) : -x[i];
-                    var imp = Axis(a) * lambda;
+                    var imp = Axis(a) * -x[i];
                     j.PointImpulse += imp;
                     ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
                 }
@@ -991,33 +943,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 int from = Math.Max(0, i - b), row = i * w + b - i;
                 x[i] = rhs[i] * f[row + i];
                 BandRows.Take(ref rhs[from], ref f[row + from], x[i], i - from);
-            }
-        }
-
-        /// <summary>[zincir-serit] <see cref="Substitute"/> for a pass's errors and for the arcs it aims at, side by side: the factor is read once.</summary>
-        private static void SubstituteBoth(JointChain ch, double[] rhs, double[] x, double[] arc, double[] xArc, bool mend)
-        {
-            int n = ch.Count, b = ch.Band, w = b + 1;
-            var f = ch.Factor;
-            bool lean = ch.Leans;
-            for (int i = 0; i < n; i++)
-            {
-                int from = Math.Max(0, i - b), row = i * w + b - i;
-                var (held, arced) = BandRows.Dot(ref f[row + from], ref rhs[from], ref arc[from], i - from);
-                rhs[i] = (rhs[i] - held) * f[row + i];
-                arc[i] = (arc[i] - arced) * f[row + i];
-                if (!lean) continue;
-                ch.Off[i] = (ch.Off[i] - BandRows.Dot(ref f[row + from], ref ch.Off[from], i - from)) * f[row + i];
-                rhs[i] -= (mend ? ch.Lean[i] - ch.Mend[i] : ch.Lean[i]) * ch.Off[i];
-            }
-
-            for (int i = n - 1; i >= 0; i--)
-            {
-                int from = Math.Max(0, i - b), row = i * w + b - i;
-                x[i] = rhs[i] * f[row + i];
-                xArc[i] = arc[i] * f[row + i];
-                BandRows.Take(ref rhs[from], ref f[row + from], x[i], i - from);
-                BandRows.Take(ref arc[from], ref f[row + from], xArc[i], i - from);
             }
         }
 

@@ -115,8 +115,6 @@ namespace RobotWin.Studio.Pages
             // put the session back to the starting speed while the box still showed the picked one)
             foreach (var item in SpeedBox.Items.OfType<ComboBoxItem>())
                 if (Math.Abs(double.Parse((string)item.Tag, CultureInfo.InvariantCulture) - AppSettings.Current.DefaultSpeed) < 1e-9) SpeedBox.SelectedItem = item;
-            _session.CablePins = Scene.CablePinsOf;   // [phys] cables become ropes in the running world
-            _session.CableSeed = Scene.CableSeedOf;   // [phys]
             Scene.MassOf = o => W.ActiveWorld is { } w ? EstimateMass(w, o) / 1000.0 : 0.01;
             Scene.GroupOf = AssemblyGroup;   // [montaj-ortami] a world's assembly is picked and moved whole (Pages/WorldPage.AssemblyUnit.cs)
             Scene.GroupLabel = id => World is { } gw && gw.Find(id) is { Robot: { } rid } && WorldRobots.Find(gw, rid) is { } robot
@@ -1034,23 +1032,6 @@ namespace RobotWin.Studio.Pages
             ExperimentSnapshot();   // [experiment]
             CameraSnapshot();   // [d15-8]
             HmiSnapshotFinish();   // [hmi-designer]
-        }
-    }
-
-    /// <summary>Rough masses of free-standing catalogue parts.</summary>
-    internal static class AssemblyEstimates
-    {
-        private static readonly RobotTwin.CoreSim.Automation.ApproximateGeometry Datasheet =
-            new RobotTwin.CoreSim.Automation.ApproximateGeometry(new WorldDocument(), RobotTwin.CoreSim.Design.PartLibrary.Default);
-
-        /// <summary>
-        /// Mass of a free-standing part (kg). One source for the app and the headless runner: the datasheet geometry in
-        /// CoreSim (a 2212 outrunner is 50 g, a 20 A ESC 8 g), so an aircraft balances the same in both.
-        /// </summary>
-        public static double ComponentMass(WorldObject o)
-        {
-            if (RobotTwin.CoreSim.Sandbox.CellGeometry.MassOf(o) is double cell) return cell;   // [arm]
-            return Datasheet.GeometryOf(o).MassKg;
         }
     }
 }

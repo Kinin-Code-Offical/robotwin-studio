@@ -387,9 +387,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>
         /// Processes a frame in place.
         /// <paramref name="bgra"/>: rendered pixels (premultiplied BGRA, opaque) at the reference lighting.
-        /// <paramref name="lux"/>: scene illuminance. <paramref name="framePeriod"/>: 1/fps.
+        /// <paramref name="lux"/>: scene illuminance. <paramref name="framePeriod"/>: 1/fps. <paramref name="frames"/>: how many
+        /// frames the sensor made since the last one processed (the exposure follows each).
         /// </summary>
-        public void Process(byte[] bgra, int width, int height, double lux, double framePeriod, CameraMotion motion, double hfovDeg, DepthGrid? depth = null)
+        public void Process(byte[] bgra, int width, int height, double lux, double framePeriod, CameraMotion motion, double hfovDeg, DepthGrid? depth = null, int frames = 1)
         {
             // ---- [d15-9] the lens first: what is out of focus is spread over its blur circle
             if (depth != null && DepthOfFieldEnabled) DepthOfField(bgra, width, height, depth, hfovDeg);
@@ -411,8 +412,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 double t = Math.Max(tMin, Math.Min(tMax, want / 60.0));
                 double g = Math.Max(1, Math.Min(Spec.MaxGain, want / (t * 60)));
                 // AE converges over a few frames.
-                ExposureTime = Math.Exp(Math.Log(ExposureTime) * 0.6 + Math.Log(t) * 0.4);
-                Gain = Math.Exp(Math.Log(Gain) * 0.6 + Math.Log(g) * 0.4);
+                double keep = frames > 1 ? Math.Pow(0.6, frames) : 0.6, take = frames > 1 ? 1 - keep : 0.4;
+                ExposureTime = Math.Exp(Math.Log(ExposureTime) * keep + Math.Log(t) * take);
+                Gain = Math.Exp(Math.Log(Gain) * keep + Math.Log(g) * take);
             }
 
             double k = nominal * ExposureTime * 60 * Gain;

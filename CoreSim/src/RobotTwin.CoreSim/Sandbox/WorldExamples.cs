@@ -237,7 +237,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = m.Id, ObjectB = c.Arm.Id });
                 var prop = ReadyParts.Add(w, c.Ccw ? "prop-5045-ccw" : "prop-5045-cw", new WorldPose());
                 ReadyParts.AttachToPort(w, prop, m, "shaft", new Vec3(0, 0, 0.026), Vec3.UnitZ);
-                var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = c.X * 0.62, Y = c.Y * 0.62, Z = th, Yaw = yaw });
+                var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = c.X * 0.64, Y = c.Y * 0.64, Z = th, Yaw = yaw });   // clear of the top plate's corner
                 esc.Name = "ESC " + c.Name.Substring(0, 2);
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = esc.Id, ObjectB = c.Arm.Id });
                 firstEsc ??= esc;
@@ -451,7 +451,7 @@ void loop() {
             motor.Name = "Motor 2212 1000KV";
             var prop = ReadyParts.Add(w, "prop-8045-ccw", new WorldPose());
             ReadyParts.AttachToPort(w, prop, motor, "shaft", new Vec3(0, 0, 0.040), Vec3.UnitZ);
-            var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = 0.180, Z = OnPins(z0 + 0.002) });
+            var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = 0.180, Z = OnPins(z0 + 0.002), Yaw = 90 });   // across the pod, in front of the flight board
             esc.Name = "ESC 20 A";
             var bat = w.AddComponent(lib, "bat-3s-lipo", new WorldPose { X = batteryX, Y = 0.006, Z = z0 + 0.002, Yaw = 180 });   // leads aft, ending between the tail servos
             bat.Name = "LiPo 3S 850 mAh";
@@ -653,25 +653,29 @@ void loop() {
 ";
 
         /// <summary>Glider flight sketch: trim for 3 s, a gentle rudder turn, then straight again.</summary>
-        public const string GliderSketch = @"#include <Servo.h>
-// Planör uçuş kartı: irtifa dümeni D9, yön dümeni D10.
-Servo elevator, rudder;
+        public const string GliderSketch = @"// Planör uçuş kartı: irtifa dümeni D9, yön dümeni D10.
+// Servolar kütüphanesiz sürülür: her turda açıya karşılık gelen tek darbe (0° = 544 µs, 180° = 2400 µs).
+const int ELEVATOR = 9, RUDDER = 10;
 const int ELEV_TRIM = 90;   // derece; 90 = nötr
 const int RUD_TRIM = 90;
 
+void turnServo(int pin, int angle) {
+  digitalWrite(pin, HIGH);
+  delayMicroseconds(map(angle, 0, 180, 544, 2400));
+  digitalWrite(pin, LOW);
+}
+
 void setup() {
-  elevator.attach(9);
-  rudder.attach(10);
-  elevator.write(ELEV_TRIM);
-  rudder.write(RUD_TRIM);
+  pinMode(ELEVATOR, OUTPUT);
+  pinMode(RUDDER, OUTPUT);
 }
 
 void loop() {
   unsigned long t = millis();
   // 3 s düz süzül, 4 s hafif sola dönüş (dihedral yalpayı yatışa çevirir), sonra düz.
-  rudder.write(t > 3000 && t < 7000 ? RUD_TRIM + 20 : RUD_TRIM);
-  elevator.write(ELEV_TRIM);
-  delay(20);
+  turnServo(RUDDER, t > 3000 && t < 7000 ? RUD_TRIM + 20 : RUD_TRIM);
+  turnServo(ELEVATOR, ELEV_TRIM);
+  delay(17);   // darbelerle birlikte 20 ms: servoların beklediği 50 Hz
 }
 ";
 

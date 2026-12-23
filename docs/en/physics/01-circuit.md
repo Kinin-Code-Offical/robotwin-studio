@@ -53,7 +53,7 @@ Each unknown is held to its own error. What a device integrates over the step (a
 
 | Situation | Method | Step |
 | --- | --- | --- |
-| Quiet circuit | Trapezoidal | up to 1 ms |
+| Quiet circuit | Trapezoidal | up to 1 ms; at rest up to 10 ms, and the step in which something wakes it is taken again in short ones |
 | Fast change, PWM edge | Trapezoidal, shrinking step | microseconds |
 | After a switch / failure | Backward Euler (a few steps) | smallest step |
 
@@ -69,16 +69,18 @@ The electrical and mechanical equations are solved together:
 
 ```math
 V = R(T)\,I + L\frac{dI}{dt} + K_e\,\omega, \qquad
-J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\tanh\!\left(\frac{\omega}{\omega_0}\right) - \frac{T_\text{load}}{N}
+J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\,\mathrm{sgn}(\omega) - \lambda\,\frac{T_\text{load}}{N}
 ```
 
-The winding resistance follows copper's temperature coefficient: $`R(T) = R_{25}\,[1 + 0.00393\,(T - 25)]`$. The winding temperature comes from the [heat network](03-heat.md); the load torque $`T_\text{load}`$ from the [rigid body](02-mechanics.md) on the shaft.
+The winding resistance follows copper's temperature coefficient: $`R(T) = R_{25}\,[1 + 0.00393\,(T - 25)]`$. The winding temperature comes from the [heat network](03-heat.md); the load torque $`T_\text{load}`$ from the [rigid body](02-mechanics.md) on the shaft. The dry friction $`T_c`$ of the brushes and bearings is against the motion; at rest it is whatever keeps the rotor still, up to $`T_c`$: a car parked on a slope stays where it is.
+
+A gearbox takes its share of what passes it, whichever side drives: $`\lambda = 1/\eta`$ while the motor drives the load, $`\lambda = \eta`$ while the load drives the motor (a weight coming down, a car running on). The rest is heat in the gearbox. In a world this share is friction on the motor's shaft, $`1-\eta`$ of the larger of what the rotor gives and what the load takes, and the bodies' solve finds which way it acts. The rotor's dry friction $`T_c`$ is there too. An arm that the motor presses on a stop presses with $`\eta (K_t I - T_c) N`$, a weight it has lifted stays up until it reaches $`(K_t I + T_c) N/\eta`$, and a motor without current holds $`T_c N/\eta`$ without moving: 27 mN·m on a yellow 1:48 motor. On a vehicle the change from one side to the other takes a fifth of a radian of the rotor, and at rest the gears hold with any share between the two. The part's **Gear efficiency** sets $`\eta`$. At 0 it is the usual one for the ratio: a stage for each 4:1, 90 % through plastic gears and 92 % through metal ones (73 % for a yellow 1:48 motor). A direct motor loses nothing.
 
 ### Motor drivers
 
 Motor drivers and a flight controller's MOSFETs are solved with an averaged model. Following switching at tens of kilohertz step by step would make every step tiny without changing what the motor sees. A half bridge's output is the supply for the share of the time its PWM is high and ground for the rest; their average is given behind the switch's resistance. The current drawn from the input is the output's times that share, so power is conserved.
 
-A stepper's rotor is solved inside the same Newton iteration: its torque, its windings' back-EMF and its bearing's friction are taken at the angle and speed the step ends on, not frozen at the start of the step. Held at 1 A, a NEMA 17 is a spring of $`N K I`$ = 8.3 N·m/rad on its 5.4·10⁻⁶ kg·m² rotor: it rings near 197 Hz, and a 1 ms step must not put energy into that ring. It settles within 0.1 s whatever the step. Full steps at that rate kick it in time with its swing, and it loses steps between about 190 and 210 full steps a second, as a bare NEMA 17 does; 1/16 steps at the same speed follow. In the operating point a stepper driver holds each phase at its target current, as a settled chopper does. A bench supply has its output capacitor (470 µF): it cannot sink current, and a driver's decay or a motor braking sends a brief current back into it.
+A stepper's rotor is solved inside the same Newton iteration: its torque, its windings' back-EMF and its bearing's friction are taken at the angle and speed the step ends on, not frozen at the start of the step. Held at 1 A, a NEMA 17 is a spring of $`N K I`$ = 8.3 N·m/rad on its 5.4·10⁻⁶ kg·m² rotor: it rings near 197 Hz, and a 1 ms step must not put energy into that ring. It settles within 0.1 s whatever the step. Its dry friction is what leaves the rotor standing at the step's end, up to $`T_c`$: with current it stops anywhere within that of its target (0.04 of a full step at 1 A), and without current the magnets and the bearings hold a load of up to $`T_\text{detent} + T_c`$ still. In a world the shaft's joint has both frictions, the dry one and the one that grows with speed. Full steps at that rate kick it in time with its swing, and it loses steps between about 190 and 210 full steps a second, as a bare NEMA 17 does; 1/16 steps at the same speed follow. In the operating point a stepper driver holds each phase at its target current, as a settled chopper does. A bench supply has its output capacitor (470 µF): it cannot sink current, and a driver's decay or a motor braking sends a brief current back into it.
 
 - **H-bridge (DRV8833):** the datasheet's table applies. With one input high it drives: its output high, the other low. With both low it coasts: both outputs off, the motor turns freely. With both high it brakes: both outputs low.
 - **PWM:** PWM on one input with the other low is fast decay; between the pulses the bridge is off. With the other high it is slow decay; between the pulses it brakes. In fast decay the motor's current falls to zero within each pause, as it does at analogWrite's hundreds of hertz on a small motor. Averaged, the current flows only for the bridge's share of the time, so the winding's resistance is taken over that share as the bridge's is. At half duty a lightly loaded motor therefore runs at half its full speed in slow decay and faster in fast decay. At tens of kilohertz the current keeps flowing through the diodes between the pulses; there fast decay is slower than the model says.

@@ -866,7 +866,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl) || d >= r) continue;
                 var n = b.Orientation.Rotate(nl);
                 var surfacePoint = v.Position - n * d;
-                var wall = b.IsStatic ? Vec3.Zero : b.PointVelocity(surfacePoint);
+                var wall = b.FaceVelocity(surfacePoint);
                 _steamed.Add(b);
                 if (d < 0.5 * r)
                 {
@@ -1359,7 +1359,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     int count = Math.Max(1, (int)Math.Floor(drop / m));
                     var n = s.Body.Orientation.Rotate(s.NormalLocal);
                     var at = s.Body.Position + s.Body.Orientation.Rotate(s.Local) + n * (1.05 * body.Radius);
-                    var moving = s.Body.IsStatic ? Vec3.Zero : s.Body.PointVelocity(at);
+                    var moving = s.Body.Goes ? s.Body.PointVelocity(at) : Vec3.Zero;
                     // a small cluster growing away from the surface, a spacing apart
                     var t1 = Math.Abs(n.Z) < 0.9 ? n.Cross(Vec3.UnitZ) : n.Cross(Vec3.UnitX);
                     t1 /= Math.Max(1e-12, t1.Length);

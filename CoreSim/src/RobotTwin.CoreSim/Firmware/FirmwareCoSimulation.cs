@@ -84,6 +84,9 @@ namespace RobotTwin.CoreSim.Firmware
 
         public event Action<string>? Log;
 
+        /// <summary>[api-dil] <see cref="Log"/> in both languages.</summary>
+        public event Action<Told>? Noted;
+
         /// <summary>
         /// [neopixel-avr] A WS2812B strip whose DIN an Arduino pin drives: the pin's edges, cycle for cycle, are read as the
         /// strip reads them (<see cref="Devices.Ws2812Decoder"/>) and each latched frame lights the strip, at the board's
@@ -102,7 +105,9 @@ namespace RobotTwin.CoreSim.Firmware
                     foreach (var s in strips)
                     {
                         s.Receive(frame, high);
-                        if (s.TakeWarning() is { } w) Log?.Invoke(w);
+                        if (s.TakeWarning() is not { } w) continue;
+                        Log?.Invoke(w.Turkish);
+                        Noted?.Invoke(w);
                     }
                 };
                 var decoder = entry.Decoder;

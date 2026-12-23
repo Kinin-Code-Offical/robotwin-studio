@@ -26,11 +26,35 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             public readonly double Damage, Amplitude, Cycles;
         }
 
+        /// <summary>[render-bellek] What a point's cycles are counted in, for the next point: a render counts tens of thousands.</summary>
+        internal sealed class Room
+        {
+            private readonly List<double[]> _seen = new List<double[]>();
+            private double[] _own = Array.Empty<double>();
+
+            public readonly double[] Way = new double[6];
+            public readonly List<int> Turns = new List<int>(), Open = new List<int>();
+
+            /// <summary>For the way of a count of moments (a run has two of them: all it looked at, and its samples).</summary>
+            public double[] Seen(int count)
+            {
+                foreach (var a in _seen)
+                    if (a.Length == count) return a;
+                _seen.Add(new double[count]);
+                return _seen[_seen.Count - 1];
+            }
+
+            /// <summary>For the samples' own stresses: never the array a way is in.</summary>
+            public double[] Own(int count) => _own.Length == count ? _own : _own = new double[count];
+        }
+
         /// <summary>
         /// The damage of a point whose stress is <paramref name="stress"/> (6 a moment: σxx σyy σzz τxy τyz τzx, Pa) at
         /// <paramref name="count"/> moments of a run that goes round and round.
         /// </summary>
-        public static Worn Of(StructuralMaterial m, double[] stress, int count)
+        public static Worn Of(StructuralMaterial m, double[] stress, int count) => Of(m, stress, count, new Room());
+
+        internal static Worn Of(StructuralMaterial m, double[] stress, int count, Room room)
         {
             if (count < 2) return default;
             int hard = 0, far = 0;
@@ -49,8 +73,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             if (!(most > 0)) return default;   // it stands as it is: nothing wears
-            var first = Along(m, stress, count, hard, hard, -1);
-            var second = Along(m, stress, count, hard, hard, far);
+            var first = Along(m, stress, count, hard, hard, -1, room);
+            var second = Along(m, stress, count, hard, hard, far, room);
             return second.Damage > first.Damage || second.Damage == first.Damage && second.Amplitude > first.Amplitude ? second : first;
         }
 
@@ -63,13 +87,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>The cycles of the deviator along one direction of its space: that of moment <paramref name="at"/>, less that of <paramref name="from"/> (−1: none).</summary>
-        private static Worn Along(StructuralMaterial m, double[] s, int count, int start, int at, int from)
+        private static Worn Along(StructuralMaterial m, double[] s, int count, int start, int at, int from, Room room)
         {
-            var way = new double[6];
+            var way = room.Way;
             for (int c = 0; c < 6; c++) way[c] = s[6 * at + c] - (from >= 0 ? s[6 * from + c] : 0);
             double mean = (way[0] + way[1] + way[2]) / 3;
             for (int c = 0; c < 3; c++) way[c] -= mean;
-            var seen = new double[count];
+            var seen = room.Seen(count);
             for (int k = 0; k < count; k++)
                 seen[k] = way[0] * s[6 * k] + way[1] * s[6 * k + 1] + way[2] * s[6 * k + 2] + 2 * (way[3] * s[6 * k + 3] + way[4] * s[6 * k + 4] + way[5] * s[6 * k + 5]);
 
@@ -86,7 +110,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             // the turning points from the largest moment round to it again; a turn back of a ten-thousandth of the whole way is none
             double gate = 1e-4 * (System.Linq.Enumerable.Max(seen) - System.Linq.Enumerable.Min(seen));
-            var turns = new List<int> { start };
+            List<int> turns = room.Turns, open = room.Open;
+            turns.Clear();
+            turns.Add(start);
             for (int q = 1; q <= count; q++)
             {
                 int k = (start + q) % count;
@@ -95,7 +121,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 else if (Math.Abs(seen[k] - seen[last]) > gate) turns.Add(k);
             }
 
-            var open = new List<int>();
+            open.Clear();
             foreach (int p in turns)
             {
                 open.Add(p);

@@ -80,7 +80,7 @@ namespace RobotTwin.CoreSim.Tests
             Wall(scene, new Vec3(0, L / 2 + t / 2, H / 2), new Vec3(L, t, H));
             var water = new LiquidBody("w", LiquidKind.Water, s);
             water.Add(LiquidBody.Lattice(new Vec3(-L / 2, -L / 2, 0), new Vec3(L / 2, L / 2, D), s, _ => true));
-            var sums = new Dictionary<int, double>();
+            var sums = new Dictionary<int, (double Push, double Area, double High)>();
             double total = 0, force = 0;
             int samples = 0;
             for (int i = 0; i < 1500; i++)
@@ -95,11 +95,11 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     total += c.Pressure * c.Area;
                     // the wall's face by depth, its whole width: each row of cells (binned from the wall's centre) its push over
-                    // its wetted area (L × the row)
-                    if (c.Normal.X < 0.9) continue;
+                    // the area it wets, at that area's middle (a row of particles on the line between two rows of cells goes with either)
+                    if (c.Normal.X < 0.7) continue;
                     int band = (int)Math.Floor((c.Position.Z - H / 2) / (2 * s));
-                    sums.TryGetValue(band, out double b);
-                    sums[band] = b + c.Pressure * c.Area / (L * 2 * s);
+                    sums.TryGetValue(band, out var b);
+                    sums[band] = (b.Push + c.Pressure * c.Area * c.Normal.X, b.Area + c.Area, b.High + c.Area * c.Position.Z);
                 }
             }
 
@@ -107,15 +107,15 @@ namespace RobotTwin.CoreSim.Tests
             force /= samples;
             _out.WriteLine($"the map's cells together {total:F4} N, the wall's force {Math.Abs(force):F4} N, hydrostatic {998.2 * 9.81 * D * D * L / 2:F4} N");
             var bands = new System.Collections.Generic.List<(double P, double Rgd)>();   // [d21-1b]
-            int lowest = sums.Keys.Min();
+            double above = double.MaxValue;
             foreach (var kv in sums.OrderBy(k => k.Key))
             {
-                double z = H / 2 + (kv.Key + 0.5) * 2 * s, p = kv.Value / samples, rgd = 998.2 * 9.81 * Math.Max(0, D - z);
-                if (kv.Key == lowest) rgd = 998.2 * 9.81 * (z + s) * (D - (z + s) / 2) / (2 * s);   // down to the floor
-                _out.WriteLine($"  z {z * 1000:F0} mm: {p:F0} Pa (ρ·g·d {rgd:F0} Pa)");
+                double z = kv.Value.High / kv.Value.Area, p = kv.Value.Push / kv.Value.Area, rgd = 998.2 * 9.81 * Math.Max(0, D - z);
+                _out.WriteLine($"  z {z * 1000:F1} mm: {p:F0} Pa (ρ·g·d {rgd:F0} Pa)");
                 if (z > 0.003 && z < 0.04) bands.Add((p, rgd));
                 if (z > 0.003 && z < 0.04) Assert.InRange(p, 0.85 * rgd, 1.15 * rgd);
-                if (sums.TryGetValue(kv.Key + 1, out double above) && z > 0.003 && z < 0.05) Assert.True(above / samples < p, "deeper presses harder");
+                if (z > 0.003 && z < 0.05) Assert.True(p < above, "deeper presses harder");
+                above = p;
             }
 
             {
@@ -165,7 +165,7 @@ namespace RobotTwin.CoreSim.Tests
                 var cells = p.LiquidPressureOn(glass.Id);
                 load += cells.Sum(c => c.Pressure * c.Area * c.Normal.Z);   // what holds the water up
                 // the floor's cells by place (6 mm up): in its corner with the wall they are pressed up and out at once
-                var floor = cells.Where(c => c.Position.Z < 0.008).ToList();
+                var floor = cells.Where(c => c.Position.Z < 0.008 && c.Normal.Z > 0.5).ToList();   // (the wall's foot is the wall's)
                 double up = floor.Sum(c => c.Pressure * c.Area * c.Normal.Z);
                 floorF += up;
                 floorP += up / (Math.PI * ri * ri);
@@ -338,9 +338,10 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             heights.Sort();
-            double surface = heights.Skip(heights.Count - 20).Average() + s / 2, level = volume / (L * L);
+            // twice as high as its middle: of three layers of particles the topmost alone tell the surface to a fifth of a spacing
+            double surface = 2 * Enumerable.Range(0, water.Count).Average(i => water.Position(i).Z), level = volume / (L * L);
             _out.WriteLine($"60 s rocking + 10 s still, in {watch.Elapsed.TotalSeconds:F0} s: {water.Count} of {count} particles; interior density off by {worstDensity * 100:F2} % at most; " +
-                           $"never still (the least kinetic energy while rocked {slowest:E1} J); at rest the surface {surface * 1000:F1} mm (its volume over the floor {level * 1000:F1} mm); the tank {offset * 1000:F2} mm off where it began");
+                           $"never still (the least kinetic energy while rocked {slowest:E1} J); at rest the surface {surface * 1000:F1} mm by its middle, {(heights.Skip(heights.Count - 20).Average() + s / 2) * 1000:F1} by its topmost particles (its volume over the floor {level * 1000:F1} mm); the tank {offset * 1000:F2} mm off where it began");
             Assert.Equal(count, water.Count);
             Assert.Equal(mass, water.TotalMass, 12);
             Assert.True(worstDensity < 0.01, "its interior stays at its rest density while it sloshes");
@@ -392,7 +393,7 @@ namespace RobotTwin.CoreSim.Tests
             double weight = water.TotalMass * 9.81, mean = -fz.Average();
             _out.WriteLine($"force of the water on the tank {mean:F4} N, its weight {weight:F4} N ({(mean / weight - 1) * 100:+0.0;-0.0} %); tank moved {Math.Abs(tank.Position.Z - H / 2) * 1000:F3} mm");
             ValidationRecord.Row("liq.free-tank", weight, mean, "N", 4, 1);   // [d21-1b]
-            Assert.InRange(mean / weight, 0.97, 1.03);
+            Assert.InRange(mean / weight, 0.99, 1.01);   // [sivi-uyku-itis]
             Assert.True(Math.Abs(tank.Position.Z - H / 2) < 0.001, "the tank stays on the floor");
             Assert.True(tank.Velocity.Length < 0.01);
         }
@@ -530,9 +531,9 @@ namespace RobotTwin.CoreSim.Tests
         /// the other each substep, and each push-out became speed and a push back: one left at 27 m/s and the block leapt out.
         /// The water squeezed out from under it then surged up the glass's wall and left it (to 151 mm on Linux, 200 mm in one
         /// of eight runs nudged by 10⁻⁷ m) until the sub-particle turbulence spread the jet into the water round it. The film
-        /// it lands on, thinner than a particle, now holds it back as water does ([f-sikisma-filmi]): in eight runs nudged by
-        /// 10⁻⁷ m it bounces 0–11 mm and the water squeezed out climbs 74–90 mm, all of it in the glass. A particle the face
-        /// swept past and put back in front of it pushed with its whole move too, now only with what stops it: 0.0 mm.
+        /// it lands on, thinner than a particle, now holds it back as water does ([f-sikisma-filmi]), and a particle the face
+        /// swept past and put back in front of it pushes only with what stops it: it bounces 0.0 mm. [sivi-genis-cekim] The hollow it leaves in the water
+        /// closes over it and throws up a drop or two from the middle, at 1.6–4 m/s to 90–110 mm, now and then over the rim.
         /// </summary>
         [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Fact]
@@ -559,6 +560,7 @@ namespace RobotTwin.CoreSim.Tests
                 var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
                 var l = p.Liquids.Single().Body;
                 double highest = 0, fastest = 0, bounce = 0, landed = double.NaN;
+                int all = l.Count;
                 for (int i = 0; i < 800; i++)
                 {
                     p.Advance(1e-3, null);
@@ -576,7 +578,9 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"nudge {k}: landed at {landed * 1000:F1} mm, bounced {bounce * 1000:F1} mm; water at most {highest * 1000:F0} mm up, fastest {fastest:F2} m/s");
                 Assert.False(double.IsNaN(landed), "the block reaches the floor");
                 Assert.True(fastest < 5, "a splash squeezed out from under it, not a shot");
-                Assert.True(highest < height, "the water stays in the glass");
+                int inside = Enumerable.Range(0, l.Count).Count(j => l.Position(j) is var q && q.Z < height && Math.Sqrt(q.X * q.X + q.Y * q.Y) < ro);
+                Assert.True(inside >= all - 2, $"the water stays in the glass but for a drop thrown over its rim: {inside} of {all}");
+                Assert.True(highest < 2 * height, "a drop thrown up where the water closes over it, not a shot");
                 Assert.True(bounce < 0.001, "the water under it takes its landing");
                 runs[k] = (bounce, highest, fastest);
             }

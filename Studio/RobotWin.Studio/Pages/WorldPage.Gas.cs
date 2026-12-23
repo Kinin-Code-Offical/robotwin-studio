@@ -152,7 +152,8 @@ namespace RobotWin.Studio.Pages
                 if (text.Length > 0)
                 {
                     // [k10-k14] read as typed, or refused with the reason under the box
-                    if (!RobotWin.Studio.Theme.NumberCheck.TryTake(box, out double typed)) return;
+                    var range = BodyParameters.RangeOf(key);   // [sessiz-sinir] what the physics takes
+                    if (!RobotWin.Studio.Theme.NumberCheck.TryTake(box, out double typed, string.Empty, range?.Min ?? double.NegativeInfinity, range?.Max ?? double.PositiveInfinity)) return;
                     text = typed.ToString("R", CultureInfo.InvariantCulture);
                     if (text == current) return;
                 }

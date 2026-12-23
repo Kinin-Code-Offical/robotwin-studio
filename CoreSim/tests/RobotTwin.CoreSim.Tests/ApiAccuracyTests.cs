@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Tests
             // a kilogram dropped from 30 cm: the contacts are solved ahead of the touch, nothing goes in
             var drop = Run(Box(0.3, 1000));
             _out.WriteLine("dropped: " + drop["rigid_bodies"]!.ToJsonString());
-            Assert.Equal(0.0, (double)drop["rigid_bodies"]!["deepest_penetration_m"]!);
+            Assert.InRange((double)drop["rigid_bodies"]!["deepest_penetration_m"]!, 0, 1e-12);   // (its middle's last bits)
 
             // a kilogram resting on a gram (1000 : 1): [dr-kutle-orani] the contacts round the light body solved as one carry the
             // load through it (one after the other it sank millimetres into the floor); the report names the deepest pair

@@ -92,6 +92,40 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(fastest < 1.5, $"no piston is thrown up ({fastest:F1} m/s)");
         }
 
+        /// <summary>
+        /// [sivi-ince-aralik] A liquid asked for fine particles has them. A spacing under 1.2 mm was taken as 1.2 without a word, and a vessel of
+        /// 5 mm was four particles wide whatever was asked.
+        /// </summary>
+        [Fact]
+        public void ASmallVesselHasTheFineParticlesItIsAskedFor()
+        {
+            const double length = 0.014, wide = 0.005, deep = 0.006, thick = 0.003, high = 0.012;
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            Wall(w, -thick / 2, wide / 2, 0, thick, wide + 2 * thick, high);
+            Wall(w, length + thick / 2, wide / 2, 0, thick, wide + 2 * thick, high);
+            Wall(w, length / 2, -thick / 2, 0, length, thick, high);
+            Wall(w, length / 2, wide + thick / 2, 0, length, thick, high);
+            var pool = w.AddBody("box", length, wide, deep, new WorldPose { X = length / 2, Y = wide / 2 }, "PLA");
+            pool.Parameters["liquid"] = "water";
+            pool.Parameters["liquid.spacing"] = N(0.0005);
+            double kg = 998.2 * length * wide * deep;
+            pool.MassKg = kg;
+            var p = Build(w);
+            var water = p.Liquids.Single().Body;
+            double top = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                p.Advance(1e-3, null);
+                for (int j = 0; j < water.Count; j++) top = Math.Max(top, water.Position(j).Z);
+            }
+
+            _out.WriteLine($"{water.Count} particles {water.Spacing * 1000:F2} mm apart, {water.TotalMass * 1e6:F0} mg of {kg * 1e6:F0}; highest {top * 1000:F1} mm of {deep * 1000:F0} deep");
+            Assert.InRange(water.Spacing, 0.00049, 0.00051);
+            Assert.InRange(water.TotalMass / kg, 0.97, 1.03);
+            Assert.True(top < high, $"the water rose to {top * 1000:F1} mm");
+        }
+
         /// <summary>A 40 mm square bore with 40 mm of water in it and a 20 mm thick piston on a rail 50 mm over the water, held until the water is still.</summary>
         private static (WorldPhysics P, SceneBody Piston) Bore(double gap, double kg)
         {

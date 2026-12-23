@@ -40,7 +40,7 @@ namespace RobotTwin.CoreSim.Design
                .Pin("DOUT", "12", 6, 1).Pin("DIN", "11", 6, 3).Pin("CS", "10", 6, 5).Pin("DGND", "9", 6, 7).Size(5, 8);
 
             // GY-BMP280 module: on-board 3.3 V regulator and 10 k pull-ups on SCL/SDA/CSB/SDO.
-            var baro = Part(lib, "bmp280", "BMP280 Basınç + Sıcaklık (I²C / SPI)", "U", "HDR-1x6",
+            var baro = Part(lib, "bmp280", "BMP280 Basınç + Sıcaklık (I²C / SPI)", "U", "HDR-1x6-GY-BMP280",
                 "Bosch BMP280 barometrik basınç ve sıcaklık sensörü. CSB yüksekte I²C (SDO: 0x76 / 0x77), CSB bir pine bağlıysa 4 telli SPI. Ölçülen basınç modülün dünyadaki yüksekliğinden (ISA atmosferi), sıcaklık ortamdan gelir.",
                 c =>
                 {
@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Design
             strip.Pin("VDD", "1", -5, -3).Pin("DIN", "2", -5, -1).Pin("GND", "3", -5, 1).Pin("DOUT", "4", 5, -1).Size(4, 4);
             Preset(lib, "ws2812-8", "WS2812B 8 LED Şerit (NeoPixel)", "ws2812-strip", "8 adreslenebilir RGB LED, 5 V, tek veri hattı");
             // [d8-8] MCP2515 CAN module: the controller, its 8 MHz crystal and a TJA1050 transceiver (5 V), J1 the 120 Ω terminator.
-            var can = Part(lib, "mcp2515-module", "MCP2515 CAN Modülü (SPI)", "U", "HDR-1x9",
+            var can = Part(lib, "mcp2515-module", "MCP2515 CAN Modülü (SPI)", "U", "HDR-1x9-MCP2515",
                 "Microchip MCP2515 bağımsız CAN denetleyicisi ve TJA1050 alıcı-vericisi. SPI (mod 0,0 / 1,1) 10 MHz'e kadar; CANH ve CANL öbür düğümlerle aynı hatta.",
                 c =>
                 {
@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Design
             can.Pin("VCC", "7", -6, -7).Pin("GND", "6", -6, -5).Pin("CS", "5", -6, -3).Pin("SO", "4", -6, -1).Pin("SI", "3", -6, 1)
                .Pin("SCK", "2", -6, 3).Pin("INT", "1", -6, 5).Pin("CANH", "8", 6, -1).Pin("CANL", "9", 6, 1).Size(5, 8);
             // [d8-8] SN65HVD230 CAN transceiver module (3.3 V) for the ESP32's own CAN controller (TWAI): CTX from its TX pin, CRX to its RX.
-            var xcvr = Part(lib, "can-transceiver", "SN65HVD230 CAN Alıcı-Verici Modülü", "U", "HDR-1x6",
+            var xcvr = Part(lib, "can-transceiver", "SN65HVD230 CAN Alıcı-Verici Modülü", "U", "HDR-1x6-SN65HVD230",
                 "Texas Instruments SN65HVD230 3,3 V CAN alıcı-vericisi. ESP32'nin TWAI denetleyicisini hatta bağlar: CTX kartın TX pinine, CRX RX pinine; CANH ve CANL öbür düğümlerle aynı hatta.",
                 c =>
                 {

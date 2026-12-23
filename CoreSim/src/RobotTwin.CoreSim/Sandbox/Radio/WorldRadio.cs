@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// body shadows with each of its convex pieces (a hollow or L-shaped part lets the wave through its gaps), not its box.
         /// </summary>
         public static RadioMedium Build(WorldDocument world, WorldCircuit? circuit, PartLibrary library, Func<WorldObject, Vec3>? position = null, Func<WorldObject, Quat>? orientation = null,
-            WorldPhysics? physics = null)
+            WorldPhysics? physics = null, double? clock = null)
         {
             var m = new RadioMedium();
             m.Propagation.Seed = RadioRandom.Hash("world:" + world.Title) ^ 0x5EED;
@@ -228,7 +228,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                             AnyName = On("any_name"), Mqtt = On("mqtt"), Http = On("http"), Ntp = On("ntp"), Tls = On("tls"),
                             HttpBody = Text(p, "http_body", "Merhaba RobotWin"),
                             Latency = Math.Max(0, Num(p, "latency", 0.01)),
-                            EpochAtStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
+                            EpochAtStart = clock ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
                         };
                         string host = Text(p, "hostname", "sunucu.robotwin");
                         if (host.Length > 0) srv.Hostnames.Add(host);
@@ -263,7 +263,8 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         /// <summary>
         /// [hc05-at] At the end of a run each HC-05's settings (its flash: what AT commands changed) go back into its world
-        /// object's parameters, as a module keeps them through a power cut. True when one changed.
+        /// object's parameters, as a module keeps them through a power cut. True when one changed. A setting no AT command
+        /// touched stays as the object has it: one changed by hand while the run went on was put back to the old one.
         /// </summary>
         public static bool KeepModuleSettings(RadioMedium m, WorldDocument world)
         {
@@ -271,11 +272,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             foreach (var module in m.SerialModules)
             {
                 if (module.ObjectId == null || world.Find(module.ObjectId) is not { } o) continue;
-                var before = Hc05Settings.FromParameters(o.Parameters);
+                var started = module.AtPowerUp.ToParameters().ToDictionary(p => p.Key, p => p.Value);
+                var held = Hc05Settings.FromParameters(o.Parameters).ToParameters().ToDictionary(p => p.Key, p => p.Value);
                 foreach (var (key, value) in module.Settings.ToParameters())
                 {
-                    string old = before.ToParameters().First(p => p.Key == key).Value;
-                    if (old == value) continue;
+                    if (started[key] == value || held[key] == value) continue;
                     o.Parameters[key] = value;
                     changed = true;
                 }

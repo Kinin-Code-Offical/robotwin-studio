@@ -89,6 +89,10 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("cloth.cellz", (string)d["received"]!);
             d = Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.5,0.5,0.001],\"params\":{\"cloth\":true,\"cloth.cells\":500}}", "out_of_range");
             Assert.Equal(500, (double)d["received"]!);
+            // [sivi-ince-aralik] what the physics would take as another number without a word
+            d = Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"params\":{\"liquid\":\"water\",\"liquid.iterations\":50}}", "out_of_range");
+            Assert.Equal(50, (double)d["received"]!);
+            Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"params\":{\"liquid\":\"water\",\"liquid.spacing\":0.00005}}", "out_of_range");
             d = Refused(s, "{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.1,0.1,0.1],\"mass_g\":-5}", "invalid_param");
             Assert.Equal("mass_g", (string)d["param"]!);
 
@@ -104,10 +108,10 @@ namespace RobotTwin.CoreSim.Tests
             string? dir = System.AppContext.BaseDirectory;
             while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir, "CoreSim", "src", "RobotTwin.CoreSim", "Sandbox"))) dir = System.IO.Path.GetDirectoryName(dir);
             Assert.NotNull(dir);
-            var read = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\bParam\\w*\\(\\s*\\w+\\s*,\\s*)\"([a-z][a-z0-9_.\\-]*)\"");
+            var read = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\b(?:Param\\w*|Within)\\(\\s*\\w+\\s*,\\s*)\"([a-z][a-z0-9_.\\-]*)\"");
             // [api-parametre] a key read through its constant too: the sea's, the box of air's and the ghost's were read so, and refused or called unread here
             var named = new System.Text.RegularExpressions.Regex("const string (\\w+Key) = \"([a-z][a-z0-9_.\\-]*)\"");
-            var byName = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\b(?:Param\\w*|Flag|Read)\\(\\s*\\w+\\s*,\\s*)(?:\\w+\\.)?(\\w+Key)\\b");
+            var byName = new System.Text.RegularExpressions.Regex("(?:Parameters\\s*\\[\\s*|Parameters\\.(?:TryGetValue|ContainsKey)\\(\\s*|\\b(?:Param\\w*|Within|Flag|Read)\\(\\s*\\w+\\s*,\\s*)(?:\\w+\\.)?(\\w+Key)\\b");
             var bySea = new System.Text.RegularExpressions.Regex("\"(water\\.[a-z]+)\"");
             var missing = new System.Collections.Generic.SortedSet<string>();
             var constants = new System.Collections.Generic.Dictionary<string, string>();

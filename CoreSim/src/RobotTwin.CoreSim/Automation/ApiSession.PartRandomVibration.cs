@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["worst"] = new JsonObject { ["point"] = Mm(r.Nodes[r.WorstNode]), ["life_h"] = double.IsFinite(worst) ? J.N(worst) : null, ["rms_mpa"] = J.N(r.RmsStress[r.WorstNode] / 1e6) },
                     ["highest"] = new JsonObject { ["point"] = Mm(r.Nodes[r.HighestNode]), ["rms_mpa"] = J.N(r.RmsStress[r.HighestNode] / 1e6) },
                     ["material"] = r.Material,
-                    ["notes"] = new JsonArray(r.Notes.Skip(1).Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
+                    ["notes"] = J.Said(r.Notes.Skip(1))
                 };
                 if (J.Str(p, "field") is { } field)
                 {

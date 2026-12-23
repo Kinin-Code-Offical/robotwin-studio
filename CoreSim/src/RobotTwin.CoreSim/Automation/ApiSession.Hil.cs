@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is TimeoutException or System.Net.Sockets.SocketException or AggregateException)
                 {
-                    throw new ApiException(ApiException.NotFound, tcp + " did not answer: " + ex.Message, "port_unavailable", "tcp");
+                    throw new ApiException(ApiException.NotFound, tcp + " did not answer: " + Told.Of(ex).English, "port_unavailable", "tcp");
                 }
             }
             else
@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or PlatformNotSupportedException)
                 {
-                    var e = new ApiException(ApiException.NotFound, port + " could not be opened: " + ex.Message, "port_unavailable", "port") { Received = port };
+                    var e = new ApiException(ApiException.NotFound, port + " could not be opened: " + Told.Of(ex).English, "port_unavailable", "port") { Received = port };
                     e.Suggestions.AddRange(SerialHilTransport.Ports());
                     throw e;
                 }
@@ -103,7 +103,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (FormatException ex)
             {
-                throw ApiException.BadParam("outputs", ex.Message);
+                throw ApiException.BadParam("outputs", Told.Of(ex).English);
             }
 
             try
@@ -112,7 +112,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (FormatException ex)
             {
-                throw ApiException.BadParam("inputs", ex.Message);
+                throw ApiException.BadParam("inputs", Told.Of(ex).English);
             }
 
             Industrial.RemotePlc remote;
@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is TimeoutException or System.Net.Sockets.SocketException or AggregateException)
             {
-                throw new ApiException(ApiException.NotFound, host + ":" + port + " did not answer: " + ex.Message, "connect_failed", "host");
+                throw new ApiException(ApiException.NotFound, host + ":" + port + " did not answer: " + Told.Of(ex).English, "connect_failed", "host");
             }
 
             physics.AttachRemotePlc(plc.Object.Id, remote);

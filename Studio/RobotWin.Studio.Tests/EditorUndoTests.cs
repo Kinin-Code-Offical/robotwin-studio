@@ -53,6 +53,28 @@ namespace RobotWin.Studio.Tests
         }
 
         [Fact]
+        public void AnotherDocumentStartsUnchangedWithNothingToUndo()
+        {
+            // [malzeme-sor] the material editor's one history: the next material's fields are not a change of the last one's
+            var doc = new Doc { Value = "çelik" };
+            var history = new SnapshotUndo<Doc>(() => new Doc { Value = doc.Value }, s => doc.Value = s.Value, () => 0);
+            doc.Value = "çelik 2";
+            history.Changed();
+            Assert.True(history.Dirty);
+            doc = new Doc { Value = "bakır" };
+            history.Reset();
+            Assert.False(history.Dirty);
+            Assert.False(history.CanUndo);
+            Assert.False(history.Undo());
+            Assert.Equal("bakır", doc.Value);
+            doc.Value = "bakır 2";
+            history.Changed();
+            Assert.True(history.Undo());
+            Assert.Equal("bakır", doc.Value);
+            Assert.False(history.Dirty);
+        }
+
+        [Fact]
         public void AFileThatIsNotUtf8TextIsReadOnly()
         {
             string dir = Path.Combine(Path.GetTempPath(), "undo-code-" + System.Guid.NewGuid().ToString("N"));

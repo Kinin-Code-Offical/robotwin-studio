@@ -48,16 +48,16 @@ namespace RobotTwin.CoreSim.Pcb
             var result = new List<Teardrop>();
             var s = board.Teardrops;
             if (s == null || !s.Enabled) return result;
-            var pads = board.Pads().ToList();
+            var near = new Near(board);
             int layers = board.LayerCount;
             foreach (var t in board.Tracks)
             {
                 if (t.Length < 1e-6) continue;
                 foreach (var (ex, ey, ox, oy) in new[] { (t.X1, t.Y1, t.X2, t.Y2), (t.X2, t.Y2, t.X1, t.Y1) })
                 {
-                    var target = Target(board, pads, s, t, ex, ey, layers);
+                    var target = Target(board, near, s, t, ex, ey, layers);
                     if (target == null) continue;
-                    var drop = Build(board, pads, s, t, target.Value, ex, ey, ox, oy, layers);
+                    var drop = Build(board, near, s, t, target.Value, ex, ey, ox, oy, layers);
                     if (drop != null) result.Add(drop);
                 }
             }
@@ -65,21 +65,47 @@ namespace RobotTwin.CoreSim.Pcb
             return result;
         }
 
+        /// <summary>[drc-hiz] The board's copper by where it lies: a teardrop is compared with what is round it, not with the whole board.</summary>
+        private sealed class Near
+        {
+            private readonly BoardDocument _board;
+            private readonly List<PlacedPad> _pads;
+            private readonly NearGrid _padGrid, _viaGrid, _trackGrid;
+
+            public Near(BoardDocument board)
+            {
+                _board = board;
+                _pads = board.Pads().ToList();
+                _padGrid = new NearGrid(_pads.Count, i => (_pads[i].X - _pads[i].Width / 2, _pads[i].Y - _pads[i].Height / 2, _pads[i].X + _pads[i].Width / 2, _pads[i].Y + _pads[i].Height / 2));
+                _viaGrid = new NearGrid(board.Vias.Count, i => (board.Vias[i].X - board.Vias[i].Diameter / 2, board.Vias[i].Y - board.Vias[i].Diameter / 2,
+                    board.Vias[i].X + board.Vias[i].Diameter / 2, board.Vias[i].Y + board.Vias[i].Diameter / 2));
+                _trackGrid = new NearGrid(board.Tracks.Count, i =>
+                {
+                    var t = board.Tracks[i];
+                    return (Math.Min(t.X1, t.X2) - t.Width / 2, Math.Min(t.Y1, t.Y2) - t.Width / 2, Math.Max(t.X1, t.X2) + t.Width / 2, Math.Max(t.Y1, t.Y2) + t.Width / 2);
+                });
+            }
+
+            public IEnumerable<PlacedPad> Pads(double x0, double y0, double x1, double y1) => _padGrid.Near(x0, y0, x1, y1).Select(i => _pads[i]);
+            public IEnumerable<Via> Vias(double x0, double y0, double x1, double y1) => _viaGrid.Near(x0, y0, x1, y1).Select(i => _board.Vias[i]);
+            public IEnumerable<Track> Tracks(double x0, double y0, double x1, double y1) => _trackGrid.Near(x0, y0, x1, y1).Select(i => _board.Tracks[i]);
+        }
+
         /// <summary>A via or a pad of the track's net under one end: its centre, sizes (along x / y) and whether it is round.</summary>
-        private static (double X, double Y, double W, double H, bool Round, bool Oval)? Target(BoardDocument board, List<PlacedPad> pads, TeardropSettings s, Track t, double x, double y, int layers)
+        private static (double X, double Y, double W, double H, bool Round, bool Oval)? Target(BoardDocument board, Near near, TeardropSettings s, Track t, double x, double y, int layers)
         {
             if (s.OnVias)
-                foreach (var v in board.Vias)
+                foreach (var v in near.Vias(x - 1e-5, y - 1e-5, x + 1e-5, y + 1e-5))
                     if (Same(v.Net, t.Net) && v.Spans(t.Layer, layers) && Dist(v.X, v.Y, x, y) <= v.Diameter / 2 + 1e-6)
                         return (v.X, v.Y, v.Diameter, v.Diameter, true, false);
             if (s.OnPads)
-                foreach (var p in pads)
+                foreach (var p in near.Pads(x - 1e-5, y - 1e-5, x + 1e-5, y + 1e-5))
                     if (Same(p.Net, t.Net) && p.OnLayer(t.Layer) && Math.Abs(x - p.X) <= p.Width / 2 + 1e-6 && Math.Abs(y - p.Y) <= p.Height / 2 + 1e-6)
                         return (p.X, p.Y, p.Width, p.Height, p.Pad.Shape == PadShape.Circle, p.Pad.Shape == PadShape.Oval);
             return null;
         }
 
-        private static Teardrop? Build(BoardDocument board, List<PlacedPad> pads, TeardropSettings s, Track t,
+        private static Teardrop? Build(BoardDocument board, Near near, TeardropSettings s, Track t,
             (double X, double Y, double W, double H, bool Round, bool Oval) target, double ex, double ey, double ox, double oy, int layers)
         {
             var pad = (target.X, target.Y, target.W, target.H, target.Round);
@@ -142,7 +168,7 @@ namespace RobotTwin.CoreSim.Pcb
                 double w = Math.Max(t.Width * 1.1, width * share);
                 if (w <= t.Width * 1.05 || w > width + 1e-9) break;
                 var outline = Shape(pad, ex, ey, dx, dy, nx, ny, sc, qc, edge, length, w, t.Width, s.Curved);
-                if (Clear(board, pads, t, outline, layers)) return new Teardrop { Net = t.Net, Layer = t.Layer, Outline = outline };
+                if (Clear(board, near, t, outline, layers)) return new Teardrop { Net = t.Net, Layer = t.Layer, Outline = outline };
             }
 
             return null;   // no width keeps it clear of the other nets: no teardrop rather than a short
@@ -188,27 +214,29 @@ namespace RobotTwin.CoreSim.Pcb
         }
 
         /// <summary>Whether the outline keeps the board's clearance to every other net's copper on its layer.</summary>
-        private static bool Clear(BoardDocument board, List<PlacedPad> pads, Track t, List<PcbPoint> outline, int layers)
+        private static bool Clear(BoardDocument board, Near near, Track t, List<PcbPoint> outline, int layers)
         {
             var b = Polygon.Bounds(outline);
             double reach = 3;   // mm around it that can matter
-            bool Near(double x, double y, double grow) => x + grow + reach >= b.MinX && x - grow - reach <= b.MaxX && y + grow + reach >= b.MinY && y - grow - reach <= b.MaxY;
+            bool Close(double x, double y, double grow) => x + grow + reach >= b.MinX && x - grow - reach <= b.MaxX && y + grow + reach >= b.MinY && y - grow - reach <= b.MaxY;
 
-            foreach (var o in board.Tracks)
+            double grown = Math.Max(reach, board.MaxClearance()) + 1e-6;
+            double x0 = b.MinX - grown, y0 = b.MinY - grown, x1 = b.MaxX + grown, y1 = b.MaxY + grown;
+            foreach (var o in near.Tracks(x0, y0, x1, y1))
             {
-                if (o.Layer != t.Layer || Same(o.Net, t.Net) || !Near((o.X1 + o.X2) / 2, (o.Y1 + o.Y2) / 2, o.Length / 2)) continue;
+                if (o.Layer != t.Layer || Same(o.Net, t.Net) || !Close((o.X1 + o.X2) / 2, (o.Y1 + o.Y2) / 2, o.Length / 2)) continue;
                 if (SegmentToPolygon(o.X1, o.Y1, o.X2, o.Y2, outline) - o.Width / 2 < board.ClearanceBetween(t.Net, o.Net) - 1e-9) return false;
             }
 
-            foreach (var v in board.Vias)
+            foreach (var v in near.Vias(x0, y0, x1, y1))
             {
-                if (Same(v.Net, t.Net) || !v.Spans(t.Layer, layers) || !Near(v.X, v.Y, v.Diameter)) continue;
+                if (Same(v.Net, t.Net) || !v.Spans(t.Layer, layers) || !Close(v.X, v.Y, v.Diameter)) continue;
                 if (SegmentToPolygon(v.X, v.Y, v.X, v.Y, outline) - v.Diameter / 2 < board.ClearanceBetween(t.Net, v.Net) - 1e-9) return false;
             }
 
-            foreach (var p in pads)
+            foreach (var p in near.Pads(x0, y0, x1, y1))
             {
-                if (Same(p.Net, t.Net) || !p.OnLayer(t.Layer) || !Near(p.X, p.Y, Math.Max(p.Width, p.Height))) continue;
+                if (Same(p.Net, t.Net) || !p.OnLayer(t.Layer) || !Close(p.X, p.Y, Math.Max(p.Width, p.Height))) continue;
                 var rect = Shapes.Rect(p.X - p.Width / 2, p.Y - p.Height / 2, p.X + p.Width / 2, p.Y + p.Height / 2);
                 if (PolygonToPolygon(rect, outline) < board.ClearanceBetween(t.Net, p.Net) - 1e-9) return false;
             }

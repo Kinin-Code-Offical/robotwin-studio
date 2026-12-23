@@ -120,7 +120,11 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            _hmiDesigner = new HmiDesigner(Window.GetWindow(this), world, EditHmi);
+            _hmiDesigner = new HmiDesigner(Window.GetWindow(this), world, EditHmi, redo =>
+            {
+                if (redo) W.Redo();
+                else W.Undo();
+            });
             _hmiDesigner.Closed += (_, _) =>
             {
                 _hmiDesigner = null;

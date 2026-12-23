@@ -81,11 +81,11 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         public UaServerSecurity Security { get; }
 
         /// <summary>[opcua-sec] Said once per cause: a client certificate refused, a user turned away.</summary>
-        public event Action<string>? Notice;
+        public event Action<Told>? Notice;
 
         private readonly HashSet<string> _noticed = new HashSet<string>();
 
-        private void Note(string key, string text)
+        private void Note(string key, Told text)
         {
             lock (_noticed)
                 if (!_noticed.Add(key)) return;
@@ -506,7 +506,8 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                     {
                         string who = client.GetNameInfo(X509NameType.SimpleName, false);
                         _server.Note("untrusted:" + UaCertificates.ThumbprintHex(client),
-                            $"OPC UA: '{who}' istemcisinin sertifikası güvenilir değil, bağlantı reddedildi; güvenmek için sertifikayı {sec.Pki.RejectedFolder} klasöründen {sec.Pki.TrustedFolder} klasörüne taşıyın");
+                            ($"OPC UA: '{who}' istemcisinin sertifikası güvenilir değil, bağlantı reddedildi; güvenmek için sertifikayı {sec.Pki.RejectedFolder} klasöründen {sec.Pki.TrustedFolder} klasörüne taşıyın",
+                                $"OPC UA: the certificate of client '{who}' is not trusted, the connection was refused; to trust it, move the certificate from {sec.Pki.RejectedFolder} to {sec.Pki.TrustedFolder}"));
                         return Refuse(UaSecurityException.BadCertificateUntrusted, "İstemci sertifikası güvenilir değil.");
                     }
 
@@ -970,7 +971,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 uint status = CheckUser(token.Body ?? Array.Empty<byte>(), s, channel, out user, out canWrite);
                 if (status != 0)
                 {
-                    Note("user:" + (user ?? string.Empty), $"OPC UA: '{user}' kullanıcısı reddedildi (adı ya da parolası yanlış)");
+                    Note("user:" + (user ?? string.Empty), ($"OPC UA: '{user}' kullanıcısı reddedildi (adı ya da parolası yanlış)", $"OPC UA: user '{user}' was refused (wrong name or password)"));
                     c.Reply(requestId, h.Handle, status);
                     return;
                 }

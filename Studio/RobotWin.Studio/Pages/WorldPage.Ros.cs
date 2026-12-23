@@ -62,7 +62,7 @@ namespace RobotWin.Studio.Pages
             string traffic = $"{ros.Sent} mesaj gitti, {ros.Received} geldi";
             var link = _session.RosLink;
             string joints = link == null
-                ? "Dünya çalışınca /clock ve /joint_states yayımlanır; /joint_command ve /joint_trajectory dinlenir."
+                ? "Simülasyon durdu"
                 : $"{link.JointNames.Count} eklem: {string.Join(", ", link.JointNames)}" + (link.UnknownNames.Count > 0 ? $" · bilinmeyen adlar: {string.Join(", ", link.UnknownNames)}" : string.Empty);
             string bases = string.Empty;
             if (link != null)

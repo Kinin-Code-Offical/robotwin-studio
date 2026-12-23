@@ -27,16 +27,17 @@ namespace RobotTwin.CoreSim.Automation
             "bottom", "elements", "height_mm", "panel", "top", "width_mm", "x_mm", "y_mm", "after_ply", "delamination", "mm", "push", "strength_mpa", "toughness_j_m2",   // [kompozit-2] part.laminate panel
             "model",   // [hf-baglanti] world.couplings
             "brake", "buttons", "pairing", "power", "release",   // [api-kumanda] gamepad.set
+            "command", "key",   // [api-ir] ir.send
             "arc", "c", "chamfer", "circle", "clearance", "constraints", "construction", "count2", "d", "deflection_mm", "ellipse", "entities", "external", "feature", "fillet", "heights", "major", "make", "minor", "mirror", "pattern", "plane", "polyline", "rect", "replace", "search", "set", "spline", "step2", "through", "values", "x_axis",   // [api-cad] model.sketch, model.feature, model.library, model.import
             "a", "accuracy", "action_latency_ms", "actions", "actuator", "after_s", "air", "align", "all", "alpha",
             "ambient", "ambient_c", "anchor", "angle", "angle_deg", "angle_max", "angle_min", "angular_velocity", "any", "apply",
             "area_m2", "arena", "armed", "arms", "around", "arrow_scale", "at", "awg", "axis", "b", "background", "band", "base",
             "baud", "beams", "before_s", "bind", "bins", "board", "board_alpha_ppm", "bodies", "box", "boxes", "budget", "by", "cable", "cable_hz", "cable_ropes",
             "cache", "camera", "camera_m", "cancelled", "category", "cell_mm", "cells", "celsius", "center", "cfd",
-            "channel", "channels", "check_every_s", "checkpoint", "circuit", "class", "clear", "clear_obstacles", "closed",
+            "channel", "channels", "check_every_s", "checkpoint", "circuit", "class", "clear", "clear_obstacles", "clock", "closed",
             "code", "codes", "color", "colour_seed", "colours", "column", "contacts", "convection_h", "cores", "corner",
             "corner_radius", "count", "crack", "crease_deg", "creep_fatigue", "crop", "cycle", "cycles", "cycles_per_day", "damage", "damping", "data", "def", "deform_scale",
-            "delta_force", "delta_t", "delta_t_c", "dense_factor", "dense_window_s", "density", "depth", "determinism", "determinism_s", "device", "diameter",
+            "delta_force", "delta_t", "delta_t_c", "dense_factor", "dense_window_s", "density", "depth", "design", "determinism", "determinism_s", "device", "diameter",
             "direction", "direction_deg", "distance", "distribution", "drill", "drive", "dry_run", "dt", "duration", "duration_s",
             "duty", "e_inf_mpa", "earth", "edges", "electrical_only", "element_mm", "element_size", "elevation_deg", "enabled", "ends", "environment", "event", "events",
             "every_s", "example", "experiment", "experiment_id", "exploded", "exposure", "expr", "extend_s", "extent_m",
@@ -44,7 +45,7 @@ namespace RobotTwin.CoreSim.Automation
             "fixed", "flexible", "flight", "fluid", "fmi_version", "focal_mm", "folder", "follow", "format", "formula", "fov_deg",
             "fps", "fqbn", "frames", "frequency", "friction", "from", "fx", "fy", "fz", "geometry", "ghost", "ghost_alpha",
             "gps", "gps_hz", "gps_outage", "gps_sigma", "grasp_max_m", "gravity", "grip_mm", "group", "head_friction",
-            "heading", "heat_hz", "height", "hex", "hidden", "hide", "history", "hole_c", "hole_material", "holes", "host", "hours",
+            "heading", "heat_hz", "heat_size", "height", "hex", "hidden", "hide", "history", "hole_c", "hole_material", "holes", "host", "hours",
             "humidity", "id", "ignore", "imu", "index", "inputs", "instants", "isolate_scripts", "jobs", "joint", "joint_mm", "joints", "keep", "joints_topic",
             "k_ic", "keep_tools", "keep_velocity", "kind", "kinds", "kinetic", "labels", "language", "latency_s", "layer", "layer_objects", "layers", "left",
             "length", "length_m", "length_mm", "level", "lidar", "light", "limit_mm", "line", "liquid_hz", "lmp", "lmp_c", "load", "load_history", "lock", "locked", "log",
@@ -72,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
             "threshold_rad", "throttle", "tied", "time", "time_column", "time_step_check", "timeout_ms", "timeout_s", "title",
             "to", "to_face", "token", "tolerance", "tones", "tools", "topic", "topics", "torque_nm", "track", "track_scale",
             "truncated", "truth", "tunnel", "turn", "turn_deg", "type", "u", "uncertainty_runs", "unit", "units", "until", "upper_mm", "url",
-            "v", "value", "vars", "vary", "velocity", "velocity_m_s", "verify", "video", "view", "viscosity", "viscous", "volume", "w", "wait_hello", "wait_s",
+            "v", "value", "vars", "vary", "velocity", "velocity_m_s", "verify", "version", "video", "view", "viscosity", "viscous", "volume", "w", "wait_hello", "wait_s",
             "wall", "walls", "wheel_radius", "width", "with", "world", "world_data", "world_json", "world_solids", "x", "y", "yaw", "yaw_deg", "z",
         };
     }

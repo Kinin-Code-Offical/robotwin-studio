@@ -162,12 +162,40 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static bool IsWing(WorldObject o) => o.Kind == WorldObjectKind.Body && string.Equals(o.Shape, "wing", StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>
+        /// [kanat-govde] A rigid wing's body: its weight spread through its own solid (<see cref="WingShape"/>), and met as its
+        /// panels, so nothing stands on the air between two panels with dihedral.
+        /// </summary>
+        private static SceneBody WingBody(WorldObject o, double mass, string material)
+        {
+            var body = SceneBody.FromMesh(o.Id, WingShape.Mesh(o), null, mass, material, default, 64);
+            var panels = WingShape.Panels(o);
+            if (panels.Count > 1)
+            {
+                var pieces = new CollisionShape[panels.Count];
+                for (int i = 0; i < pieces.Length; i++) pieces[i] = CollisionShape.ConvexHull(panels[i].ConvertAll(p => p - body.ModelOffset), 64);
+                body.Pieces = CollisionShape.WithShared(pieces);
+            }
+
+            return body;
+        }
+
         // [api-parametre] a yes or no among the numbers ("rb.kinematic") may be written as one: "true" read as no number left the part free
         private static double Param(WorldObject o, string key, double fallback) =>
             !o.Parameters.TryGetValue(key, out var s) ? fallback
             : double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v
             : string.Equals(s, "true", StringComparison.OrdinalIgnoreCase) ? 1
             : string.Equals(s, "false", StringComparison.OrdinalIgnoreCase) ? 0 : fallback;
+
+        /// <summary>
+        /// [sessiz-sinir] A number of the object's within what its key takes (<see cref="BodyParameters.Ranges"/>): the physics' limits
+        /// are the ones the API refuses by and the world's check names, so none changes a value without a word.
+        /// </summary>
+        internal static double Within(WorldObject o, string key, double fallback)
+        {
+            double v = Param(o, key, fallback);
+            return BodyParameters.RangeOf(key) is { } range ? Math.Max(range.Min, Math.Min(range.Max, v)) : v;
+        }
 
         /// <summary>[rigidbody] Axes named in a parameter ("xz") as a mask: X = 1, Y = 2, Z = 4.</summary>
         internal static int AxisMask(WorldObject o, string key)
@@ -194,7 +222,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     Root = new Vec3(chord / 4, 0, thick / 2),   // quarter chord, mid thickness (object origin: base centre)
                     Span = span,
                     RootChord = chord,
-                    TipChord = Math.Max(0.003, Param(o, "tipchord", chord)),
+                    TipChord = Within(o, "tipchord", chord),
                     Sweep = Param(o, "sweep", 0) * Math.PI / 180,
                     Dihedral = Param(o, "dihedral", 0) * Math.PI / 180,
                     Incidence = Param(o, "incidence", 0) * Math.PI / 180,
@@ -211,7 +239,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 var link = new WingLink { Item = it, Surface = surface };
                 string kind = o.Parameters.TryGetValue("control", out var k) ? k.Trim().ToLowerInvariant() : "none";
-                double cr = Param(o, "control.chord", 0.3);
+                double cr = Within(o, "control.chord", 0.3);
                 if (kind == "aileron")
                 {
                     // Negative eta is the -y half (the right wing, y points left): a positive command lowers the
@@ -235,8 +263,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var d in _circuit.Compiled.DevicesOf(sref))
                         if (d is Analog.Devices.Servo servo) link.ServoDevice = servo;
                 link.Gain = Param(o, "control.gain", 1);
-                link.Offset = Param(o, "control.offset", 0);
-                link.Fixed = Param(o, "control.deflection", 0);
+                link.Offset = Within(o, "control.offset", 0);
+                link.Fixed = Within(o, "control.deflection", 0);
                 link.Linkage = LinkageOf(o);
                 // The surface's own aerodynamics replace the body's generic box drag (every piece of a flexible wing).
                 foreach (var b in SolidsOf(it)) b.DragArea = Vec3.Zero;
@@ -314,6 +342,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var b in bodies) b.Velocity = v;
                 _pendingLaunches.RemoveAt(k);
             }
+        }
+
+        /// <summary>[kanat-model] Where a wing's control surface stands before anything moves it (degrees): its fixed deflection, or its servo's middle.</summary>
+        public static double RestDeflection(WorldObject o)
+        {
+            bool servo = o.Parameters.TryGetValue("control.servo", out var s) && s.Length > 0;
+            return Within(o, servo ? "control.offset" : "control.deflection", 0);
         }
 
         /// <summary>Control surface deflection of a wing object right now (degrees), or 0.</summary>

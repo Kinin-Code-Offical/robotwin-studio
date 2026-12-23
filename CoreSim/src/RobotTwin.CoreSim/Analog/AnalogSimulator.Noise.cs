@@ -123,8 +123,10 @@ namespace RobotTwin.CoreSim.Analog
             if (inputSource != null)
                 source = _devices.OfType<VoltageSource>().FirstOrDefault(d => d.Id == inputSource)
                          ?? throw new ArgumentException($"'{inputSource}' bir gerilim kaynağı değil.", nameof(inputSource));
-            var (g, c) = SmallSignal();
-            int n = _size;
+            // the adjoint: Aᵀ·y = e, e the output's selector; a current i from node a to node b then gives (y_b − y_a)·i
+            var adjoint = SmallSignal(transposed: true);
+            var forward = source == null ? null : SmallSignal();
+            var output = new[] { (outPlus, 1.0), (outMinus, -1.0) }.Where(o => o.Item1 > 0).Select(o => (o.Item1 - 1, o.Item2)).ToArray();
             var sources = new List<(string Part, string Kind, int From, int To, double Density)>();
             AnalogDevice? asking = null;
             var ctx = new NoiseContext(_x, Options.AmbientTempC, (from, to, density, kind) =>
@@ -138,15 +140,7 @@ namespace RobotTwin.CoreSim.Analog
             foreach (double f in frequencies)
             {
                 double w = 2 * Math.PI * f;
-                // the adjoint: Aᵀ·y = e, e the output's selector; a current i from node a to node b then gives (y_b − y_a)·i
-                var at = new Complex[n, n];
-                for (int i = 0; i < n; i++)
-                for (int j = 0; j < n; j++)
-                    at[j, i] = new Complex(g[i, j], w * c[i, j]);
-                var e = new Complex[n];
-                if (outPlus > 0) e[outPlus - 1] += 1;
-                if (outMinus > 0) e[outMinus - 1] -= 1;
-                var y = SolveComplex(at, e);
+                var y = adjoint.Solve(w, output);
                 if (y == null) continue;
 
                 sources.Clear();
@@ -169,15 +163,9 @@ namespace RobotTwin.CoreSim.Analog
                 }
 
                 double gain = double.NaN;
-                if (source != null)
+                if (forward != null)
                 {
-                    var a = new Complex[n, n];
-                    for (int i = 0; i < n; i++)
-                    for (int j = 0; j < n; j++)
-                        a[i, j] = new Complex(g[i, j], w * c[i, j]);
-                    var b = new Complex[n];
-                    b[source.BranchBase] = Complex.One;
-                    var x = SolveComplex(a, b);
+                    var x = forward.Solve(w, (source!.BranchBase, 1));
                     if (x != null)
                         gain = ((outPlus > 0 ? x[outPlus - 1] : Complex.Zero) - (outMinus > 0 ? x[outMinus - 1] : Complex.Zero)).Magnitude;
                 }
@@ -187,27 +175,6 @@ namespace RobotTwin.CoreSim.Analog
 
             ForceBackwardEulerEverywhere();
             return result;
-        }
-
-        /// <summary>The circuit split into G + C/h about the operating point (see <see cref="AcResponse"/>).</summary>
-        private (double[,] G, double[,] C) SmallSignal()
-        {
-            int n = _size;
-            const double h1 = 1e-3, h2 = 2e-3;
-            var m1 = Linearised(h1);
-            var m2 = Linearised(h2);
-            double s1 = 1 / h1, s2 = 1 / h2;
-            var g = new double[n, n];
-            var c = new double[n, n];
-            for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-            {
-                double cij = (m1[i, j] - m2[i, j]) / (s1 - s2);
-                c[i, j] = cij;
-                g[i, j] = m1[i, j] - s1 * cij;
-            }
-
-            return (g, c);
         }
     }
 }

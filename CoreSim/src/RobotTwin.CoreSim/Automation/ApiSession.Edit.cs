@@ -20,15 +20,14 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddEditMethods()
         {
-            Add("parts.list", "{query?, category?, max=200} → [{id, name, category, part, pins[]}] — the parts a world takes (presets and parts)", p =>
+            Add("parts.list", "{query?, category?, max?} → [{id, name, category, name_en, category_en, part, pins[]}] — the parts a world takes (presets and parts), all of them unless max asks for the first few; query and category are looked for in both languages", p =>
             {
                 string? query = J.Str(p, "query"), category = J.Str(p, "category");
-                int max = J.Int(p, "max") ?? 200;
-                if (max < 1 || max > 5000) throw ApiException.BadParam("max", "must be within 1 … 5000");
+                int max = J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue;   // [kesik-liste] a list has nowhere to say it was cut: it is, only when asked
+                bool Has(string text) => text.IndexOf(query!, StringComparison.OrdinalIgnoreCase) >= 0 || CatalogueEnglish.Find(text)?.IndexOf(query!, StringComparison.OrdinalIgnoreCase) >= 0;
                 bool Wanted(string id, string name, string cat, string description) =>
-                    (category == null || string.Equals(cat, category, StringComparison.OrdinalIgnoreCase))
-                    && (query == null || id.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                        || description.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                    (category == null || string.Equals(cat, category, StringComparison.OrdinalIgnoreCase) || string.Equals(CatalogueEnglish.Find(cat), category, StringComparison.OrdinalIgnoreCase))
+                    && (query == null || id.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 || Has(name) || Has(description));
                 var lib = _host.Library;
                 // the catalogue's ready parts (a TT motor, a 4×AA pack: a part with its values) first, then the bare parts
                 var rows = lib.Presets.Where(x => Wanted(x.Id, x.Name, x.Category, x.Description))
@@ -38,7 +37,8 @@ namespace RobotTwin.CoreSim.Automation
                     .Take(max);
                 return new JsonArray(rows.Select(x => (JsonNode)new JsonObject
                 {
-                    ["id"] = x.Id, ["name"] = x.Name, ["category"] = x.Category, ["part"] = x.Part,
+                    ["id"] = x.Id, ["name"] = x.Name, ["category"] = x.Category,
+                    ["name_en"] = CatalogueEnglish.Of(x.Name), ["category_en"] = CatalogueEnglish.Of(x.Category), ["part"] = x.Part,
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "add_body":
                 {
                     string shape = J.Str(op, "shape") ?? "box";
-                    if (!new[] { "box", "plate", "cylinder", "sphere", "wheel" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | plate | cylinder | sphere | wheel");
+                    if (!new[] { "box", "plate", "cylinder", "sphere", "wheel", "wing" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | plate | cylinder | sphere | wheel | wing (size: chord, span, thickness)");
                     var size = J.Vec(op, "size", 100) ?? new Vec3(0.1, 0.1, 0.1);
                     if (size.X <= 0 || size.Y <= 0 || size.Z <= 0) throw ApiException.BadParam("size", "every side must be above 0 (m)");
                     var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");
@@ -515,11 +515,11 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is System.Xml.XmlException || ex is FormatException || ex is NotSupportedException)
                     {
-                        throw ApiException.BadParam("path", "the description could not be read: " + ex.Message);
+                        throw ApiException.BadParam("path", "the description could not be read: " + Told.Of(ex).English);
                     }
 
                     if (made.Objects.Count == 0) throw ApiException.BadParam("path", "the description has no link with a shape");
-                    foreach (var note in made.Notes) (_warnings ??= new List<string>()).Add(note);
+                    foreach (var note in made.Notes) (_warnings ??= new List<string>()).Add(CatalogueEnglish.Say(note));
                     return made.Objects[0].Id;
                 }
 
@@ -827,7 +827,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (BodyParameters.Ranges.TryGetValue(key, out var range) && number && (d < range.Min || d > range.Max))
+            if (BodyParameters.RangeOf(key) is { } range && number && (d < range.Min || d > range.Max))
                 throw new ApiException(ApiException.InvalidParams, "'" + param + "': must be within " + range.Min.ToString("R", CultureInfo.InvariantCulture) + " … "
                     + range.Max.ToString("R", CultureInfo.InvariantCulture), "out_of_range", param) { Received = d };
         }

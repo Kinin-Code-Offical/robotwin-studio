@@ -358,7 +358,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var g = geometry(o);
                 double m = o.MassKg is > 0 and var given ? given : g.MassKg;
                 if (!(m > 0)) continue;
-                if (!(o.MassKg > 0) && g.Assumed) assumed.Add(o.Id);
+                if (!(o.MassKg > 0) && g.Assumed && !g.Weighed) assumed.Add(o.Id);
                 var size = g.Max - g.Min;
                 var q = o.Pose.Orientation;
                 var c = o.Pose.Position + q.Rotate((g.Min + g.Max) * 0.5);

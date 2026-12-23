@@ -64,6 +64,7 @@ namespace RobotWin.Studio.Shell
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.WidthAndHeight;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            WindowPlace.FitToScreen(this);
             ShowInTaskbar = false;
 
             var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 20), Width = 680 };

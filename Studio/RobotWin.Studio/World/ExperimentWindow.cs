@@ -20,10 +20,13 @@ namespace RobotWin.Studio.World
     /// [experiment] The experiment designer for the open world (CoreSim Automation/Experiment.cs): factors and their values,
     /// metrics and how each is reduced, repeats and seeds; runs it in the background with the app's own solvers and
     /// shows every combination's mean and 95 % confidence interval, the files written to Documents\RobotWin\Deneyler.
+    /// [deney-durdur] A run is paused and goes on; stopped, or closed while it runs, it keeps and writes the runs it had made,
+    /// and started again unchanged it takes them as they are. The definition is undone step by step and asked about on closing.
     /// </summary>
     internal sealed class ExperimentWindow : Window
     {
-        private readonly WorldDocument _world;
+        private readonly Func<WorldDocument> _open;   // the world as it is now (an undo gives its document a new one)
+        private WorldDocument _world => _open();
         private readonly TextBox _name = new TextBox { Text = "Deney" };
         private readonly TextBox _duration = new TextBox { Text = "5" };
         private readonly TextBox _interval = new TextBox { Text = "10" };
@@ -43,18 +46,27 @@ namespace RobotWin.Studio.World
         private readonly TextBlock _status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         private readonly TextBox _report = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.NoWrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 160 };
         private readonly Button _run;
+        private readonly Button _pause;
         private readonly Button _openFolder;
         private readonly List<string> _targets;
         private readonly List<string> _sources;
         private CancellationTokenSource? _cancel;
+        private ExperimentControl? _control;
+        private readonly ExperimentRunCache _done = new ExperimentRunCache();   // the runs made in this window: not made again
+        private (int Done, int Total) _at;
+        private bool _closeWhenStopped;
+        private readonly Shell.SnapshotUndo<Form> _history;
+        private string _formKey;
+        private bool _showing;
         private string? _folder;
         private string? _outRoot;   // the snapshot's run writes to the temp folder, never to the user's documents
 
         private static T R<T>(string key) => (T)Application.Current.FindResource(key);
 
-        public ExperimentWindow(Window owner, WorldDocument world)
+        public ExperimentWindow(Window owner, Func<WorldDocument> open)
         {
-            _world = world;
+            _open = open;
+            var world = open();
             Owner = owner;
             Title = "Deney";
             WindowStyle = WindowStyle.None;
@@ -64,6 +76,7 @@ namespace RobotWin.Studio.World
             Width = 980;
             Height = 760;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "experiment");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");
@@ -76,7 +89,7 @@ namespace RobotWin.Studio.World
             _name.Text = world.Title;
 
             var root = new DockPanel { Margin = new Thickness(22, 18, 22, 16) };
-            var head = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10), Background = Brushes.Transparent };
             // [ui-sade] no paragraph on what the window does
             head.Children.Add(new TextBlock
             {
@@ -99,9 +112,12 @@ namespace RobotWin.Studio.World
             {
                 if (_folder != null && Directory.Exists(_folder)) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = _folder, UseShellExecute = true });
             };
+            _pause = new Button { Content = "Duraklat", Style = R<Style>("Btn.Ghost"), MinWidth = 96, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 0, 0, 0) };
+            _pause.Click += (_, _) => PauseOrGoOn();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             buttons.Children.Add(_openFolder);
             buttons.Children.Add(close);
+            buttons.Children.Add(_pause);
             buttons.Children.Add(_run);
             DockPanel.SetDock(buttons, Dock.Right);
             footer.Children.Add(buttons);
@@ -174,6 +190,115 @@ namespace RobotWin.Studio.World
             // A first factor and metric to start from: the air's temperature, and the first moving thing's travel.
             AddFactor(new ExperimentFactor { Target = "environment.AmbientC", Values = { "0", "25", "40" } });
             AddMetric(new ExperimentMetric { Source = _sources.FirstOrDefault(s => s.EndsWith(".distance", StringComparison.Ordinal)) ?? _sources.FirstOrDefault() ?? "", Reduce = "final" });
+
+            _formKey = Read().Key();
+            _history = new Shell.SnapshotUndo<Form>(Read, f =>
+            {
+                Show(f);
+                _formKey = Read().Key();
+            });
+            Shell.SnapshotUndoWindow.Keys(_history, this);
+            var steps = Shell.SnapshotUndoWindow.Buttons(_history);
+            DockPanel.SetDock(steps, Dock.Right);
+            head.Children.Insert(0, steps);
+            // every edit of the form ends in one of these three, the rows' own buttons too
+            body.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => Edited()));
+            body.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, _) => Edited()));
+            body.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => Edited()), true);
+            Closing += OnClosingWindow;
+        }
+
+        // ------------------------------------------------------------------ the form's own history
+
+        /// <summary>[deney-durdur] The definition as it stands in the boxes, half-typed values too.</summary>
+        private sealed class Form
+        {
+            public string[] Texts = Array.Empty<string>();
+            public int Sampling;
+            public bool[] On = Array.Empty<bool>();
+            public List<(string Target, string Values)> Factors = new List<(string, string)>();
+            public List<ExperimentMetric> Metrics = new List<ExperimentMetric>();
+
+            public string Key() => string.Join("\u0001", Texts.Append(Sampling.ToString(CultureInfo.InvariantCulture)).Concat(On.Select(x => x ? "1" : "0"))
+                .Concat(Factors.Select(f => f.Target + "\u0002" + f.Values)).Append("\u0003").Concat(Metrics.Select(m => System.Text.Json.JsonSerializer.Serialize(m))));
+        }
+
+        private TextBox[] TextFields => new[] { _name, _duration, _interval, _repeats, _seed, _samples };
+
+        private CheckBox[] Switches => new[] { _tolerances, _firmware, _parallel };
+
+        private Form Read() => new Form
+        {
+            Texts = TextFields.Select(b => b.Text).ToArray(), Sampling = _sampling.SelectedIndex, On = Switches.Select(c => c.IsChecked == true).ToArray(),
+            Factors = _factors.Children.OfType<FrameworkElement>().Select(r => ((Func<(string, string)>)r.Tag)()).ToList(),
+            Metrics = _metrics.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentMetric>)r.Tag)()).ToList(),
+        };
+
+        private void Show(Form f)
+        {
+            _showing = true;
+            for (int i = 0; i < f.Texts.Length; i++) TextFields[i].Text = f.Texts[i];
+            for (int i = 0; i < f.On.Length; i++) Switches[i].IsChecked = f.On[i];
+            _sampling.SelectedIndex = f.Sampling;
+            _factors.Children.Clear();
+            _metrics.Children.Clear();
+            foreach (var (target, values) in f.Factors) AddFactor(target, values);
+            foreach (var m in f.Metrics) AddMetric(m);
+            _showing = false;
+        }
+
+        private void Edited()
+        {
+            if (_showing) return;
+            string key = Read().Key();
+            if (key == _formKey) return;   // a list filling its box, a result shown: nothing of the definition
+            _formKey = key;
+            _history.Changed();
+        }
+
+        private void OnClosingWindow(object? sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (_cancel != null)
+            {
+                int pick = Shell.Dialog.Show(this, Shell.Lang.T("Deney sürüyor"), Shell.Lang.T($"{_at.Done} / {_at.Total} koşu bitti; biten koşular kaydedilir."),
+                    Shell.Lang.T("Durdur ve kapat"), Shell.Lang.T("Vazgeç"));
+                if (pick != 0)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+
+                if (_cancel != null)   // it may have ended while the question stood
+                {
+                    e.Cancel = true;
+                    _closeWhenStopped = true;
+                    _cancel.Cancel();
+                    return;
+                }
+            }
+
+            if (!Shell.SnapshotUndoWindow.MayClose(_history, this, "Deney", "Deneyi kaydet…", SaveSpec)) e.Cancel = true;
+        }
+
+        /// <summary>[deney-durdur] It is stopping and will close by itself.</summary>
+        internal bool Closes => _closeWhenStopped;
+
+        private void PauseOrGoOn()
+        {
+            if (_control is not { } c) return;
+            if (c.Paused) c.Resume();
+            else c.Pause();
+            _pause.Content = Shell.Lang.T(c.Paused ? "Sürdür" : "Duraklat");
+            ShowProgress();
+        }
+
+        private void ShowProgress()
+        {
+            if (_at.Total <= 0) return;
+            _progress.Maximum = _at.Total;
+            _progress.Value = _at.Done;
+            _status.Text = (_control?.Paused == true ? Shell.Lang.T("Duraklatıldı") + " · " : string.Empty)
+                           + Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "{0} / {1} koşu", _at.Done, _at.Total));
         }
 
         /// <summary>The snapshot "…:experiment run": a one-second run of three temperatures, two seeds each.</summary>
@@ -223,13 +348,16 @@ namespace RobotWin.Studio.World
             return list;
         }
 
-        private void AddFactor(ExperimentFactor f)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-            var target = Choice(_targets, f.Target);
-            string values = f.Values.Count > 0 ? string.Join("; ", f.Values)
+        private void AddFactor(ExperimentFactor f) => AddFactor(f.Target, ValuesOf(f));
+
+        private static string ValuesOf(ExperimentFactor f) => f.Values.Count > 0 ? string.Join("; ", f.Values)
                 : f.From is double a && f.To is double b ? string.Format(CultureInfo.InvariantCulture, "{0}..{1}/{2}", a, b, f.Steps)
                     + (string.Equals(f.Distribution, "uniform", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(f.Distribution) ? "" : " " + f.Distribution) : "";
+
+        private void AddFactor(string of, string values)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var target = Choice(_targets, of);
             var box = new TextBox { Text = values, Margin = new Thickness(8, 0, 8, 0) };
             var remove = new Button { Content = "Kaldır", Style = R<Style>("Btn.Ghost"), Padding = new Thickness(8, 2, 8, 2) };
             remove.Click += (_, _) => _factors.Children.Remove(row);
@@ -238,7 +366,7 @@ namespace RobotWin.Studio.World
             row.Children.Add(target);
             row.Children.Add(remove);
             row.Children.Add(box);
-            row.Tag = (Func<ExperimentFactor>)(() => ParseFactor(target.SelectedItem as string ?? "", box.Text));
+            row.Tag = (Func<(string, string)>)(() => (target.SelectedItem as string ?? "", box.Text));
             _factors.Children.Add(row);
         }
 
@@ -384,7 +512,8 @@ namespace RobotWin.Studio.World
                 Samples = Math.Max(1, (int)Num(_samples.Text)),
                 Parallel = _parallel.IsChecked == true
             };
-            spec.Factors.AddRange(_factors.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentFactor>)r.Tag)()).Where(f => f.Target.Length > 0));
+            spec.Factors.AddRange(_factors.Children.OfType<FrameworkElement>().Select(r => ((Func<(string Target, string Values)>)r.Tag)())
+                .Select(f => ParseFactor(f.Target, f.Values)).Where(f => f.Target.Length > 0));
             spec.Metrics.AddRange(_metrics.Children.OfType<FrameworkElement>().Select(r => ((Func<ExperimentMetric>)r.Tag)()).Where(m => m.Source.Length > 0 || m.Graph != null));
             return spec;
         }
@@ -410,11 +539,14 @@ namespace RobotWin.Studio.World
 
         private void LoadSpec()
         {
+            if (!Shell.SnapshotUndoWindow.MayClose(_history, this, "Deney", "Deneyi kaydet…", SaveSpec, "Kaydetmeden aç")) return;
             var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Deney (*.json)|*.json" };
             if (dlg.ShowDialog(this) != true) return;
             try
             {
                 Show(ExperimentSpec.FromJson(File.ReadAllText(dlg.FileName)));
+                _formKey = Read().Key();
+                _history.Reset();
             }
             catch (Exception ex) when (ex is IOException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
             {
@@ -422,18 +554,21 @@ namespace RobotWin.Studio.World
             }
         }
 
-        private void SaveSpec()
+        private bool SaveSpec()
         {
             var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Deney (*.json)|*.json", FileName = (_name.Text.Trim().Length > 0 ? _name.Text.Trim() : RobotWin.Studio.Shell.Lang.T("deney")) + ".json" };
-            if (dlg.ShowDialog(this) != true) return;
+            if (dlg.ShowDialog(this) != true) return false;
             try
             {
                 File.WriteAllText(dlg.FileName, Spec().ToJson(), new UTF8Encoding(false));
                 _status.Text = Shell.Lang.T("Kaydedildi: " + dlg.FileName);
+                _history.MarkSaved();
+                return true;
             }
             catch (Exception ex) when (ex is IOException || ex is FormatException || ex is UnauthorizedAccessException)
             {
                 _status.Text = Shell.Lang.T("Kaydedilemedi: " + ex.Message);
+                return false;
             }
         }
 
@@ -457,27 +592,33 @@ namespace RobotWin.Studio.World
             }
 
             _cancel = new CancellationTokenSource();
-            _run.Content = "Durdur";
+            _control = new ExperimentControl { KeepFinished = true, Cache = _done };
+            _at = default;
+            _run.Content = Shell.Lang.T("Durdur");
+            _pause.Content = Shell.Lang.T("Duraklat");
+            _pause.Visibility = Visibility.Visible;
             _progress.Visibility = Visibility.Visible;
             _progress.Value = 0;
             _report.Text = "";
             _status.Text = Shell.Lang.T("Çalışıyor…");
             var progress = new Progress<(int Done, int Total)>(p =>
             {
-                _progress.Maximum = p.Total;
-                _progress.Value = p.Done;
-                _status.Text = Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "{0} / {1} koşu", p.Done, p.Total));
+                if (p.Done > _at.Done) _at = p;   // runs side by side tell in any order
+                ShowProgress();
             });
-            var world = _world;
+            var world = _world.Rehydrate(_world.ToJson());   // as it is now: edited while the runs go on, they and the file kept with them do not follow
+            string form = _formKey;
             var token = _cancel.Token;
+            var control = _control;
             try
             {
                 ExperimentRunner.Esp32Builder ??= Automation.StudioApiHost.BuildEsp32;   // the boards run their code in every run
                 ExperimentRunner.AvrBuilder ??= Automation.StudioApiHost.BuildAvr;   // [avr-basliksiz]
                 ExperimentRunner.Rp2040Builder ??= Automation.StudioApiHost.BuildRp2040;
-                var result = await Task.Run(() => ExperimentRunner.Run(spec, world, progress, token));
+                var result = await Task.Run(() => ExperimentRunner.Run(spec, world, progress, token, control));
                 _report.Text = Shell.Lang.T(Summary(result));
-                Save(result);
+                Save(result, world);
+                if (_folder != null && form == _formKey) _history.MarkSaved();   // experiment.json beside the results
             }
             catch (OperationCanceledException)
             {
@@ -487,19 +628,25 @@ namespace RobotWin.Studio.World
             {
                 // [experiment] every problem of the definition at once, before any run
                 _status.Text = Shell.Lang.T(string.Format(CultureInfo.InvariantCulture, "Deney tanımında {0} sorun var; hiçbir koşu başlamadı.", ex.Problems.Count));
-                _report.Text = Shell.Lang.T(ex.Message);
+                _report.Text = Shell.Lang.Of(ex);
             }
             catch (ArgumentException ex)
             {
-                _status.Text = Shell.Lang.T(ex.Message);
+                _status.Text = Shell.Lang.Of(ex);
             }
             finally
             {
                 _cancel.Dispose();
                 _cancel = null;
-                _run.Content = "Çalıştır";
+                _control = null;
+                _run.Content = Shell.Lang.T("Çalıştır");
+                _pause.Visibility = Visibility.Collapsed;
                 _progress.Visibility = Visibility.Collapsed;
             }
+
+            if (!_closeWhenStopped) return;
+            _closeWhenStopped = false;
+            Close();
         }
 
         /// <summary>Each metric, each combination: mean ± 95 % CI (n).</summary>
@@ -533,8 +680,9 @@ namespace RobotWin.Studio.World
             return sb.ToString();
         }
 
-        private void Save(ExperimentResult r)
+        private void Save(ExperimentResult r, WorldDocument world)
         {
+            _folder = null;
             string stem = string.Concat(r.Spec.Name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch));
             string folder = Path.Combine(_outRoot ?? Path.Combine(RobotWin.Studio.Shell.UserDirs.Documents, "RobotWin", Shell.Lang.T("Deneyler")),
                 stem + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
@@ -544,12 +692,12 @@ namespace RobotWin.Studio.World
                 var utf8 = new UTF8Encoding(false);
                 File.WriteAllText(Path.Combine(folder, "runs.csv"), r.RunsCsv(), utf8);
                 File.WriteAllText(Path.Combine(folder, "summary.csv"), r.SummaryCsv(), utf8);
-                File.WriteAllText(Path.Combine(folder, "report.md"), r.Markdown(_world.Title), utf8);
+                File.WriteAllText(Path.Combine(folder, "report.md"), r.Markdown(world.Title), utf8);
                 File.WriteAllText(Path.Combine(folder, "experiment.json"), r.Spec.ToJson(), utf8);
-                _world.Save(Path.Combine(folder, "world" + WorldDocument.Extension));   // the world as run, to repeat it
+                world.Save(Path.Combine(folder, "world" + WorldDocument.Extension));   // the world as run, to repeat it
                 _folder = folder;
                 _openFolder.Visibility = Visibility.Visible;
-                _status.Text = Shell.Lang.T($"{r.Runs.Count} koşu, {r.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture)} s: {folder}");
+                _status.Text = (r.Stopped ? Shell.Lang.T("Durduruldu") + " · " : string.Empty) + Shell.Lang.T($"{r.Runs.Count} koşu, {r.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture)} s: {folder}");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {

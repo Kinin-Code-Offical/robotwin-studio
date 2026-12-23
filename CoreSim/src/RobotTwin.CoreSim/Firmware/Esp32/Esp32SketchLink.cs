@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         IntPtr View { get; }
 
         /// <summary>Starts the process; it runs in the sandbox when asked for and it can be had (<paramref name="note"/>: why not).</summary>
-        Esp32Isolation Start(string program, string host, bool sandbox, out string? note);
+        Esp32Isolation Start(string program, string host, bool sandbox, out Told? note);
 
         /// <summary>A packet waits for the host.</summary>
         void Signal();
@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         SketchLinkWait Wait(int timeoutMs);
 
         /// <summary>Why the process ended, in words.</summary>
-        string ExitReason();
+        Told ExitReason();
 
         bool WaitExit(int timeoutMs);
 
@@ -78,13 +78,13 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 _accessor?.Dispose();
                 _file?.Dispose();
                 Remove();
-                throw new Esp32IsolationException("paylaşılan bellek ayrılamadı (" + ex.Message + ")");
+                throw new Esp32IsolationException("paylaşılan bellek ayrılamadı (" + ex.Message + ")", "the shared memory could not be allocated (" + ex.Message + ")");
             }
         }
 
         public IntPtr View => (IntPtr)_at;
 
-        public Esp32Isolation Start(string program, string host, bool sandbox, out string? note)
+        public Esp32Isolation Start(string program, string host, bool sandbox, out Told? note)
         {
             note = null;
             var psi = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = "/" };
@@ -93,11 +93,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             psi.Environment.Clear();   // nothing of the user's environment reaches the sketch
             try
             {
-                _process = Process.Start(psi) ?? throw new Esp32IsolationException("çizim süreci başlatılamadı");
+                _process = Process.Start(psi) ?? throw new Esp32IsolationException("çizim süreci başlatılamadı", "the sketch process could not start");
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
-                throw new Esp32IsolationException("çizim süreci başlatılamadı (" + ex.Message + ")");
+                throw new Esp32IsolationException("çizim süreci başlatılamadı (" + ex.Message + ")", "the sketch process could not start (" + ex.Message + ")");
             }
 
             return Esp32Isolation.Process;   // the host says in its first answer whether it is in its sandbox
@@ -132,15 +132,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return SketchLinkWait.Answered;
         }
 
-        public string ExitReason()
+        public Told ExitReason()
         {
             int code = _process == null || !_process.HasExited ? 0 : _process.ExitCode;
             switch (code)
             {
-                case 128 + 11: case 128 + 7: return "bellek erişim hatası (sinyal " + (code - 128) + ")";
-                case 128 + 6: return "abort() çağrıldı (sinyal 6)";
-                case 128 + 9: return "sistem süreci kapattı (sinyal 9; bellek yetmemiş olabilir)";
-                default: return code > 128 ? "sinyal " + (code - 128) : "çıkış kodu " + code;
+                case 128 + 11: case 128 + 7: return ($"bellek erişim hatası (sinyal {code - 128})", $"memory access violation (signal {code - 128})");
+                case 128 + 6: return ("abort() çağrıldı (sinyal 6)", "abort() was called (signal 6)");
+                case 128 + 9: return ("sistem süreci kapattı (sinyal 9; bellek yetmemiş olabilir)", "the system ended the process (signal 9; it may have run out of memory)");
+                default: return code > 128 ? ($"sinyal {code - 128}", $"signal {code - 128}") : ($"çıkış kodu {code}", $"exit code {code}");
             }
         }
 

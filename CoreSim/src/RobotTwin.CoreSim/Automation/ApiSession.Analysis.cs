@@ -30,12 +30,11 @@ namespace RobotTwin.CoreSim.Automation
             Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step, the meshes of the parts that work hard, the flexible bodies' pieces and the steaming air's cells; the answer's step says which, and what it leaves), refine=1 (0.5 to 4: so many times finer flexible bodies and steaming air; auto sets its own), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), device?: auto|cpu|gpu (where the airflow runs), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume), inputs?: \"session\" | path (replayed at their instants: the session's own gamepad.set, serial.write and switch.set since the world was loaded, or an input journal's .json; the answer's inputs {events, kinds, last_s, after_end})} → {run_id, samples, simulated_s, took_s, step, events, groups[], channels, halted, cancelled?, stress?, thermal?, provenance, …}", RunAnalysis);
             Add("analysis.resume", "{path, inputs?: session|path} → analysis.run's answer — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings; a run that replayed inputs is carried on with the same inputs)", ResumeAnalysis);
             Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {<column>: channel}, tolerance?: {<column>: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
-            Add("analysis.channels", "{prefix?, group?, max=2000} → [{name, label, unit, group, count}]", p =>
+            Add("analysis.channels", "{prefix?, group?, max?} → [{name, label, unit, group, count}] — all of them, or the first max", p =>
             {
                 var r = AnalysisOrThrow();
                 string? prefix = J.Str(p, "prefix"), group = J.Str(p, "group");
-                int max = J.Int(p, "max") ?? 2000;
-                if (max < 1 || max > 100000) throw ApiException.BadParam("max", "must be within 1 … 100000");
+                int max = J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue;   // [kesik-liste]
                 return new JsonArray(r.Channels.Channels
                     .Where(c => prefix == null || c.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     .Where(c => group == null || c.Group.IndexOf(group, StringComparison.OrdinalIgnoreCase) >= 0)
@@ -307,11 +306,11 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ArgumentException ex)
             {
-                throw ApiException.BadParam("path", ex.Message);
+                throw ApiException.BadParam("path", Told.Of(ex).English);
             }
             catch (KeyNotFoundException ex)
             {
-                throw ApiException.Missing("channel", ex.Message);
+                throw ApiException.Missing("channel", Told.Of(ex).English);
             }
 
             var files = J.Str(p, "out") is { } o ? RecordingComparison.Save(rows, SafePath(o), r.WorldTitle.Length > 0 ? r.WorldTitle : "Recording") : null;
@@ -351,6 +350,7 @@ namespace RobotTwin.CoreSim.Automation
                 OutputRate = J.Num(p, "rate", 1, 5000) ?? 200,
                 Accuracy = preset,
                 Seed = _loadParams != null ? J.Int(_loadParams, "seed") ?? 0 : 0,
+                Clock = w.Clock,
                 Firmware = J.Bool(p, "firmware", _loadParams == null || J.Bool(_loadParams, "firmware", true)),
             };
             settings.Stress = Pick(p, "stress", world, settings.StressObjects);
@@ -416,6 +416,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var r = _analysis;
+            if (r.Settings.Stress) AnalysisRun.ReturnMemory();
             provenance["took_s"] = J.N(r.WallSeconds);
             provenance["compute_device"] = r.ComputeDevice;   // [per-gpu]
             provenance["results_sha256"] = ChannelsHash(r.Channels);

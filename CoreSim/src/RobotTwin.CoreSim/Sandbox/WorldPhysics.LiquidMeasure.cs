@@ -7,8 +7,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [sivi-olcum] Measuring a liquid: how much of it a container holds (its mass, its volume at its temperature's density,
     /// and the volume its particles' cells make), how dense its inside particles are against its rest density (the solver's
-    /// compression), and the flow through a measuring section (a disc anywhere): the particles crossing it each step, by the
-    /// side they were on before the step's motion, signed along its normal, averaged over a window.
+    /// compression), and the flow through a measuring section (a disc anywhere): the particles crossing it each substep, from
+    /// where they stood to where they stand (<see cref="LiquidGate"/>), signed along its normal, averaged over a window.
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -18,6 +18,18 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Radius, Total;
             public readonly Queue<(double Time, double Mass, double Volume)> Recent = new Queue<(double, double, double)>();
             public double RecentMass, RecentVolume;
+            public readonly List<(LiquidBody Body, LiquidGate Gate)> Gates = new List<(LiquidBody, LiquidGate)>();
+
+            /// <summary>[sivi-kesit-sayimi] The liquid's own count of what goes through; one that came to be since is counted from here on.</summary>
+            public LiquidGate Through(LiquidBody liquid)
+            {
+                foreach (var (body, gate) in Gates)
+                    if (ReferenceEquals(body, liquid)) return gate;
+                var made = new LiquidGate(Centre, Normal, Radius);
+                liquid.Watch(made);
+                Gates.Add((liquid, made));
+                return made;
+            }
         }
 
         private readonly Dictionary<string, LiquidSection> _sections = new Dictionary<string, LiquidSection>(StringComparer.OrdinalIgnoreCase);
@@ -30,10 +42,17 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             double l = normal.Length;
             if (!(l > 0) || !(radius > 0)) throw new ArgumentException("a section needs a normal and a radius");
-            _sections[id] = new LiquidSection { Centre = centre, Normal = normal / l, Radius = radius };
+            RemoveLiquidSection(id);
+            var s = _sections[id] = new LiquidSection { Centre = centre, Normal = normal / l, Radius = radius };
+            foreach (var liquid in _liquids) s.Through(liquid.Body);
         }
 
-        public bool RemoveLiquidSection(string id) => _sections.Remove(id);
+        public bool RemoveLiquidSection(string id)
+        {
+            if (!_sections.TryGetValue(id, out var s)) return false;
+            foreach (var (body, gate) in s.Gates) body.Unwatch(gate);
+            return _sections.Remove(id);
+        }
 
         /// <summary>[sivi-olcum] A section's flow along its normal over its window (kg/s, m³/s) and all that has crossed it (kg); null for none.</summary>
         public (double MassFlow, double VolumeFlow, double Total)? LiquidSectionFlow(string id)
@@ -43,7 +62,7 @@ namespace RobotTwin.CoreSim.Sandbox
             return (s.RecentMass / span, s.RecentVolume / span, s.Total);
         }
 
-        private void MeasureLiquidSections(double dt)
+        private void MeasureLiquidSections()
         {
             if (_sections.Count == 0 || _liquids.Count == 0) return;
             double now = Scene.Time;
@@ -52,22 +71,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 double mass = 0, volume = 0;
                 foreach (var l in _liquids)
                 {
-                    var b = l.Body;
-                    double m = b.Mass, rho = b.RestDensity;
-                    for (int i = 0; i < b.Count; i++)
-                    {
-                        var x = b.Position(i);
-                        var rel = x - s.Centre;
-                        double after = rel.Dot(s.Normal);
-                        double before = after - b.Velocity(i).Dot(s.Normal) * dt;
-                        if ((before < 0) == (after < 0)) continue;
-                        // where it crossed: within the disc
-                        var along = rel - s.Normal * after;
-                        if (along.LengthSquared > s.Radius * s.Radius) continue;
-                        double sign = after >= 0 ? 1 : -1;
-                        mass += sign * m;
-                        volume += sign * m / rho;
-                    }
+                    double m = s.Through(l.Body).Take();
+                    mass += m;
+                    volume += m / l.Body.RestDensity;
                 }
 
                 s.Total += mass;

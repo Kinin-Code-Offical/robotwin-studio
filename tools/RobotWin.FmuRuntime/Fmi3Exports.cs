@@ -76,7 +76,7 @@ namespace RobotWin.FmuRuntime
                 inst.Resources = Utf8(resourcePath);
                 inst.Model = Fmi2Exports.LoadModel(inst.Resources);
                 if (!string.Equals(inst.Model.Guid, Utf8(instantiationToken), StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("instantiationToken modelDescription ile uyuşmuyor");
+                    throw new InvalidOperationException("the instantiationToken does not match the modelDescription");
                 inst.TimeReference = inst.Model is WorldFmuModel world ? WorldFmuExporter.TimeReference(world.Interface) : CircuitFmuExporter.TimeReference(((CircuitFmuModel)inst.Model).Interface);
                 return GCHandle.ToIntPtr(GCHandle.Alloc(inst));
             }
@@ -151,7 +151,7 @@ namespace RobotWin.FmuRuntime
                     continue;
                 }
 
-                if (!i.Model.Get(vr[k], out double v)) throw new ArgumentException($"değer başvurusu {vr[k]} yok");
+                if (!i.Model.Get(vr[k], out double v)) throw new ArgumentException($"there is no value reference {vr[k]}");
                 values[k] = v;
             }
 
@@ -162,7 +162,7 @@ namespace RobotWin.FmuRuntime
         public static int SetFloat64(IntPtr c, uint* vr, UIntPtr nvr, double* values, UIntPtr nValues) => Guard(c, "fmi3SetFloat64", i =>
         {
             for (ulong k = 0; k < (ulong)nvr; k++)
-                if (!i.Model.Set(vr[k], values[k])) throw new ArgumentException($"değer başvurusu {vr[k]} bir giriş değil");
+                if (!i.Model.Set(vr[k], values[k])) throw new ArgumentException($"value reference {vr[k]} is not an input");
             return Ok;
         });
 
@@ -372,7 +372,7 @@ namespace RobotWin.FmuRuntime
             byte* eventHandlingNeeded, byte* terminateSimulation, byte* earlyReturn, double* lastSuccessfulTime) =>
             Guard(c, "fmi3DoStep", i =>
             {
-                if (!i.Initialised) throw new InvalidOperationException("başlatılmadan adım istendi");
+                if (!i.Initialised) throw new InvalidOperationException("a step was asked before the initialisation");
                 i.Model.DoStep(communicationStepSize);
                 if (eventHandlingNeeded != null) *eventHandlingNeeded = 0;
                 if (terminateSimulation != null) *terminateSimulation = 0;

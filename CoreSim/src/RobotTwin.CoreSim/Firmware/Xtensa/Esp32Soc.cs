@@ -108,6 +108,15 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         /// <summary>Why the chip stopped, when it did (a ROM function nobody serves, a bus error …); null while it runs.</summary>
         public string? Stopped { get; private set; }
 
+        /// <summary>[api-dil] <see cref="Stopped"/> in English.</summary>
+        public string? StoppedEnglish { get; private set; }
+
+        private void Stop(string turkish, string english)
+        {
+            Stopped = turkish;
+            StoppedEnglish = english;
+        }
+
         /// <summary>
         /// Peripheral registers read or written that nothing models yet: address → (reads, writes, last value, and the PC
         /// and core of the last access — which driver code wants it).
@@ -508,7 +517,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 catch (InvalidOperationException ex)
                 {
                     _running = null;
-                    Stopped = ex.Message;
+                    Stop(ex.Message, ex.Message);
                 }
 
                 done += step;
@@ -602,7 +611,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             }
 
             _romNames.TryGetValue(core.Pc, out var name);
-            Stopped = $"ROM işlevi karşılanmadı: {name ?? "?"} @0x{core.Pc:X8} (çekirdek {core.CoreId})";
+            string at0 = $"{name ?? "?"} @0x{core.Pc:X8}";
+            Stop($"ROM işlevi karşılanmadı: {at0} (çekirdek {core.CoreId})", $"no such ROM function here: {at0} (core {core.CoreId})");
             core.AtBreak = true;
             return true;
         }

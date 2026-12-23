@@ -55,10 +55,12 @@ namespace RobotTwin.CoreSim.Automation
                 throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + ex.Message, "circuit_error");
             }
 
-            foreach (var w in Compiled.Warnings) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w) { Code = EventCodes.CompilerWarning });
+            SeedCircuit(Compiled);
+            foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, Schematic.Assembly?.World?.AmbientC ?? 25.0);
             AttachBoards(Schematic.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, Schematic, Library, Compiled, Simulator);
+            if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
             _imuAcceleration.Reset();
             AddEvent(new RunnerEvent(0, "montaj", RunnerEventKind.Info,
                 $"{(Mechanics.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot araba")} · {Mechanics.TotalMass * 1000:F0} g · {Mechanics.Arena.Name}")
@@ -175,7 +177,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public override Vec3 Gravity => Mechanics?.World.Gravity ?? new Vec3(0, 0, -9.81);
 
-        public override Arena? Floor => Mechanics?.Arena;
+        public override RunnerFloor? Floor => Mechanics?.Arena is { } arena ? RunnerFloor.Of(arena) : null;
 
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {

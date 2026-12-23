@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisDataMethods()
         {
-            Add("analysis.frame", "{time | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s? (after the event or the peak), eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: " + string.Join("|", OverlayKinds) + ", overlays?: [{kind, alpha}], scale?: {min: number, max: number, palette: heat|viridis|inferno|coolwarm|grey, log}, deform_scale?, mode=1 (mode_shape: which), arrow_scale? (contact_forces: m/N), occlude=true (lines hidden behind the parts), range_max?, shadows=true, style?: flat|real, seed=1 (style real: its rays)} → a picture of the replay {…, time, sample_time, interpolated}", AnalysisFrame);
+            Add("analysis.frame", "{time | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s? (after the event or the peak), eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: " + string.Join("|", OverlayKinds) + ", overlays?: [{kind, alpha}], scale?: {min: number, max: number, palette: heat|viridis|inferno|coolwarm|grey, log}, deform_scale?, mode=1 (mode_shape: which), arrow_scale? (contact_forces: m/N), occlude=true (lines hidden behind the parts), range_max?, shadows=true, style?: flat|real (real unless an overlay paints it), seed=1 (style real: its rays)} → a picture of the replay {…, time, sample_time, interpolated}", AnalysisFrame);
             Add("analysis.thermal", "{object?, time?} → [{object, name, grid, sources, history}] | one part's temperature grid at a time — the heated parts", AnalysisThermal);
             Add("analysis.stress_field", "{object, time} → {nodes[x,y,z…], surface[…], von_mises_pa[…], displacement_m[…]}", AnalysisStressField);
             Add("analysis.heat_field", "{object?, time?} → [{object, name, cells, hottest_c}] | one part's cells: centres (object frame) and °C at a time — the parts with a temperature field inside", AnalysisHeatField);
@@ -49,8 +49,8 @@ namespace RobotTwin.CoreSim.Automation
             Add("analysis.modal", "→ [{object, name, frequencies_hz[]}]", p => new JsonArray(AnalysisOrThrow().Stress.Where(s => s.Modal != null && s.Modal.Frequencies.Count > 0)
                 .Select(s => (JsonNode)new JsonObject { ["object"] = s.ObjectId, ["name"] = s.Name, ["frequencies_hz"] = J.Arr(s.Modal!.Frequencies) }).ToArray()));
             Add("analysis.flow", "{time?} → [{time, name, cd, cl, drag_n …}] | one frame's slice fields and streamlines — the air flow's frames", AnalysisFlow);
-            Add("analysis.events", "{from?, to?, kind?, code?, max=1000} → [{time, source, kind, code, message, message_tr, value}]", AnalysisEvents);
-            Add("analysis.video", "{path (.gif | .mp4 | .webm), from?, to? | around: {time | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?: id, overlay?: name, overlays?: [{…}], scale?: {…} (as analysis.frame's), deform_scale?: number, range_max?: number, shadows=true, style?: flat|real, quality=70 (a film), closeups?: true | {most=3, slow?, zoom=1, codes?[]} (the impacts and breaks near and slow), cameras?: [{name, eye?, target?, object?, view?: front|back|left|right|top|iso, fov_deg?, closeups?, … (any of the film's own)}] (one film each, path-name.mp4 | .webm)} → {path, frames, bytes, moments?, films?} (frames between two samples marked *)", AnalysisVideo);
+            Add("analysis.events", "{from?, to?, kind?, code?, max?} → [{time, source, kind, code, message, message_tr, value}]", AnalysisEvents);
+            Add("analysis.video", "{path (.gif | .mp4 | .webm), from?, to? | around: {time | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, before_s=0.5, after_s=0.5}, fps=20, speed=1, width=480, height=360, fov_deg=50, eye?[x,y,z], target?[x,y,z] | object?: id, overlay?: name, overlays?: [{…}], scale?: {…} (as analysis.frame's), deform_scale?: number, range_max?: number, shadows=true, style?: flat|real (real unless an overlay paints it), quality=70 (a film), closeups?: true | {most=3, slow?, zoom=1, codes?[]} (the impacts and breaks near and slow), cameras?: [{name, eye?, target?, object?, view?: front|back|left|right|top|iso, fov_deg?, closeups?, … (any of the film's own)}] (one film each, path-name.mp4 | .webm)} → {path, frames, bytes, moments?, films?} (frames between two samples marked *)", AnalysisVideo);
             AddDirectorMethods();   // [video-olay] analysis.moments (Automation/ApiSession.Director.cs)
             AddRenderMomentMethods();   // [render-olay] render.pick (Automation/ApiSession.RenderMoment.cs)
         }
@@ -66,11 +66,8 @@ namespace RobotTwin.CoreSim.Automation
                 _replay?.Dispose();
                 _replay = new WorldRunner(_analysisWorld.Clone(), new RunnerOptions { Firmware = false });
                 _replayFor = r;
+                _replaySpawned = null;
             }
-
-            foreach (var o in _replay.World.Objects)
-                if (AnalysisRun.RecordedPose(r.Channels, o.Id, i) is { } pose && _replay.TryGetBody(o.Id, out _))
-                    _replay.SetPose(o.Id, pose.Position, pose.Orientation, true);
 
             // [basliksiz-render-kumas] what the recording kept besides the poses: cloths, flexible bodies, liquids, the time
             double time = r.Channels.Count > 0 ? r.Channels.Time(i) : 0;
@@ -89,8 +86,12 @@ namespace RobotTwin.CoreSim.Automation
                 Cloth = id => AnalysisRun.RecordedCloth(store, id, i),
                 FlexPieces = id => AnalysisRun.RecordedFlexPieces(store, id, i),
                 Broken = id => r.Breaks?.At(id, time + 1e-9),
+                Cable = id => r.Cables.Find(c => c.CableId == id)?.At(time)?.Points,
                 Liquids = liquids,
+                Value = name => RecordedValue(store, name, i, 0),
+                Spawned = _replaySpawned ??= SpawnedIn(store),
             };
+            PlaceAt(store, _replay, i, 0);
             return _replay;
         }
 
@@ -248,7 +249,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt, gpu: true, real: RealOf(p, output));
+            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt, gpu: true, real: RealOf(p, output, painted: asked.Count > 0));
             // [analiz-katmanlari] the contact forces as arrows, the streamlines as lines, over the colour picture
             var legend = new JsonArray(layers.Select(l => (JsonNode)new JsonObject
             {
@@ -288,6 +289,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["scale"] = new JsonObject { ["low"] = J.N(l.Low), ["high"] = J.N(l.High), ["unit"] = l.Unit, ["palette"] = l.Palette, ["log"] = l.Log },
                 ["values"] = new JsonObject(l.Values.Where(kv => double.IsFinite(kv.Value)).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)J.N(kv.Value)))),
             };
+            if (output == CameraOutput.Rgb) reading["style"] = RealOf(p, output, painted: asked.Count > 0) != null ? "real" : "flat";
             if (layers.Count > 0)
             {
                 var first = Layer(layers[0]);
@@ -691,8 +693,8 @@ namespace RobotTwin.CoreSim.Automation
             // [api-secenek] a misspelled code was answered with an empty list; one of an older recording's own is known too
             if (kind != null && !r.Events.Any(e => string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase))) KnownKind(kind, "kind");
             if (code != null && !r.Events.Any(e => e.Code == code)) KnownCode(code, "code");
-            int max = J.Int(p, "max", 1, 1_000_000) ?? 1000;
-            return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase)) && (code == null || e.Code == code)).Take(Math.Max(1, max))
+            int max = J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue;   // [kesik-liste]
+            return new JsonArray(r.Events.Where(e => e.Time >= from && e.Time <= to && (kind == null || string.Equals(e.Kind, kind, StringComparison.OrdinalIgnoreCase)) && (code == null || e.Code == code)).Take(max)
                 .Select(e => (JsonNode)new JsonObject
                 {
                     ["time"] = J.N(e.Time), ["source"] = e.Source, ["kind"] = e.Kind, ["code"] = e.Code,

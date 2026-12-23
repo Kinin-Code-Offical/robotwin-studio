@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Modeling
     /// </summary>
     public static partial class ModelFeatures
     {
-        private const string NoSuch = "böyle bir ölçüsü yok";
+        private static readonly Told NoSuch = new Told("böyle bir ölçüsü yok", "it has no such measure");
 
         /// <summary>The feature's measures and their values (mm, degrees), in the order they are read.</summary>
         public static List<(string Key, double Value)> Dimensions(ModelDocument doc, ModelObject o, ModelFeature f)
@@ -76,9 +76,12 @@ namespace RobotTwin.CoreSim.Modeling
         private static Vec3 With(Vec3 v, char axis, double value) => axis == 'x' ? new Vec3(value, v.Y, v.Z) : axis == 'y' ? new Vec3(v.X, value, v.Z) : new Vec3(v.X, v.Y, value);
 
         /// <summary>Sets one of the feature's measures; returns why it cannot be, or null.</summary>
-        public static string? SetDimension(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value)
+        public static string? SetDimension(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value) => SetDimensionTold(doc, o, f, key, value)?.Turkish;
+
+        /// <summary>[api-dil] As <see cref="SetDimension"/>, the reason in both languages.</summary>
+        public static Told? SetDimensionTold(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value)
         {
-            if (!double.IsFinite(value)) return "sayı değil";
+            if (!double.IsFinite(value)) return new Told("sayı değil", "not a number");
             var world = doc.WorldMatrix(o);
             string name = key.Trim().ToLowerInvariant();
             char axis = name.Length > 2 && name[name.Length - 2] == '.' && "xyz".IndexOf(name[name.Length - 1]) >= 0 ? name[name.Length - 1] : ' ';
@@ -86,7 +89,7 @@ namespace RobotTwin.CoreSim.Modeling
             o.Invalidate();
             if (f.Pattern is { } p)
             {
-                string? why = SetPattern(p, root, axis, value, world);
+                var why = SetPattern(p, root, axis, value, world);
                 if (why == null) f.Name = p.Describe();
                 return why;
             }
@@ -94,7 +97,7 @@ namespace RobotTwin.CoreSim.Modeling
             switch (f.Kind)
             {
                 case FeatureKind.Bevel when root is "radius" or "width" or "size":
-                    if (value < 0.001) return "en az 0,001 mm";
+                    if (value < 0.001) return new Told("en az 0,001 mm", "at least 0.001 mm");
                     f.Width = value;
                     f.Name = BevelName(f.Width, f.Segments, (f.Edges?.Length ?? 0) / 6);
                     return null;
@@ -103,7 +106,7 @@ namespace RobotTwin.CoreSim.Modeling
                     f.Name = BevelName(f.Width, f.Segments, (f.Edges?.Length ?? 0) / 6);
                     return null;
                 case FeatureKind.Rib when root == "thickness":
-                    if (value < 0.01) return "en az 0,01 mm";
+                    if (value < 0.01) return new Told("en az 0,01 mm", "at least 0.01 mm");
                     f.Thickness = value;
                     return null;
                 case FeatureKind.Bevel:
@@ -122,7 +125,7 @@ namespace RobotTwin.CoreSim.Modeling
             if (f.Drill != null)
             {
                 if (root != "depth") return NoSuch;
-                if (value < 0) return "eksi olamaz";
+                if (value < 0) return new Told("eksi olamaz", "cannot be negative");
                 f.Drill.Depth = value;
                 f.Name = "Delik: " + HoleWizard.Describe(f.Drill);
                 return null;
@@ -132,7 +135,7 @@ namespace RobotTwin.CoreSim.Modeling
             string? high = f.OnFace ? HeightKey(f.Primitive) : null;
             if (root == "depth" && high != null)
             {
-                if (value < 0 || (value == 0 && f.Kind != FeatureKind.Cut)) return "sıfırdan büyük olmalı";
+                if (value < 0 || (value == 0 && f.Kind != FeatureKind.Cut)) return new Told("sıfırdan büyük olmalı", "must be above zero");
                 f.Through = value == 0;
                 if (value > 0) f.Primitive.Set(high, value);
                 return null;
@@ -141,7 +144,8 @@ namespace RobotTwin.CoreSim.Modeling
             var spec = PrimitiveSchema.For(f.Primitive).FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
             if (spec != null)
             {
-                if (value < spec.Min || value > spec.Max) return string.Format(CultureInfo.InvariantCulture, "{0} … {1} arasında olmalı", spec.Min, spec.Max);
+                if (value < spec.Min || value > spec.Max)
+                    return new Told(FormattableString.Invariant($"{spec.Min} … {spec.Max} arasında olmalı"), FormattableString.Invariant($"must be within {spec.Min} … {spec.Max}"));
                 f.Primitive.Set(spec.Key, spec.Clamp(value));
                 return null;
             }
@@ -149,18 +153,18 @@ namespace RobotTwin.CoreSim.Modeling
             return f.Primitive.Sketch is { } profile ? SetSketchDimension(profile, key, value) : NoSuch;
         }
 
-        private static string? SetPattern(FeaturePattern p, string root, char axis, double value, Affine world)
+        private static Told? SetPattern(FeaturePattern p, string root, char axis, double value, Affine world)
         {
             switch (root)
             {
                 case "count":
                 case "count2":
-                    if (value < 1 || value > MostCopies) return $"1 … {MostCopies} arasında olmalı";
+                    if (value < 1 || value > MostCopies) return new Told($"1 … {MostCopies} arasında olmalı", $"must be within 1 … {MostCopies}");
                     if (root == "count") p.Count = (int)Math.Round(value);
                     else p.Count2 = (int)Math.Round(value);
                     return null;
                 case "angle":
-                    if (Math.Abs(value) < 1e-9 || Math.Abs(value) > 360) return "-360 … 360 arasında olmalı, sıfır olamaz";
+                    if (Math.Abs(value) < 1e-9 || Math.Abs(value) > 360) return new Told("-360 … 360 arasında olmalı, sıfır olamaz", "must be within -360 … 360 and not zero");
                     p.Angle = value;
                     return null;
                 case "step" when axis != ' ':
@@ -175,13 +179,13 @@ namespace RobotTwin.CoreSim.Modeling
         }
 
         /// <summary>A dimensioned sketch's dimension set and the sketch solved again; left as it was when the value contradicts the rest.</summary>
-        public static string? SetSketchDimension(Sketch2D profile, string id, double value)
+        public static Told? SetSketchDimension(Sketch2D profile, string id, double value)
         {
             var c = profile.Constrained?.Dimensions.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
             if (c == null) return NoSuch;
             var trial = profile.Constrained!.Clone();
             trial.Constraints.First(x => x.Id == c.Id).Value = value;
-            if (trial.Solve(explain: false).State == SketchState.Conflicting) return "eskiz bu değerle çelişiyor";
+            if (trial.Solve(explain: false).State == SketchState.Conflicting) return new Told("eskiz bu değerle çelişiyor", "the sketch contradicts this value");
             profile.Constrained = trial;
             profile.ApplyConstrained();
             return null;

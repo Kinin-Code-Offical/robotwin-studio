@@ -173,6 +173,7 @@ namespace RobotWin.Studio.Pcb
                 Background = B("B.Surface"),
                 Foreground = B("B.Text")
             };
+            RobotWin.Studio.Shell.WindowPlace.FitToScreen(w);
             var root = new DockPanel { Margin = new Thickness(20, 16, 20, 18) };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             DockPanel.SetDock(buttons, Dock.Bottom);

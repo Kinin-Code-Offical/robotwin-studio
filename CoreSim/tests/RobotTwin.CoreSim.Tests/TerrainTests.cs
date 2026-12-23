@@ -498,6 +498,41 @@ namespace RobotTwin.CoreSim.Tests
                 }
             }
         }
+
+        /// <summary>
+        /// [arazi-kose] Over the height told clear of uneven ground no point comes within the margin of it, as the points asked one by one say; and
+        /// that height is not far over the ground: most of what is a few centimetres up is told so, under the map's highest point or not.
+        /// </summary>
+        [Fact]
+        public void OverTheHeightToldClearNoPointIsNearUnevenGround()
+        {
+            var rng = new Random(3);
+            var map = new TerrainMap(4, 4, 0.05, 0, 0, "grass");
+            for (int r = 0; r < map.Rows; r++)
+                for (int c = 0; c < map.Columns; c++) map.Heights[map.Index(c, r)] = (float)(0.3 * Math.Sin(0.4 * c) * Math.Cos(0.3 * r) + 0.03 * rng.NextDouble());
+            var ground = new TerrainSurface(map);
+            int clear = 0, up = 0;
+            for (int k = 0; k < 40000; k++)
+            {
+                double x = 4.4 * (rng.NextDouble() - 0.5), y = 4.4 * (rng.NextDouble() - 0.5), reach = 0.005 + 0.1 * rng.NextDouble(), margin = 0.002 + 0.02 * rng.NextDouble();
+                double level = ground.ClearAbove(x, y, reach, margin);
+                for (int i = 0; i < 20; i++)
+                {
+                    var p = new Vec3(x + reach * (2 * rng.NextDouble() - 1), y + reach * (2 * rng.NextDouble() - 1), 0);
+                    double height = map.Height(p.X, p.Y);
+                    p = new Vec3(p.X, p.Y, height + 0.15 * rng.NextDouble());
+                    bool far = p.Z > height + 0.1;
+                    if (far) up++;
+                    if (p.Z <= level) continue;
+                    if (far) clear++;
+                    double off = ground.Separation(p, out _, out _);
+                    Assert.True(off >= margin, $"case {k}: a point told clear is {off * 1000:F2} mm off, {margin * 1000:F2} asked");
+                }
+            }
+
+            _out.WriteLine($"{clear} of {up} points 10 cm up told clear");
+            Assert.True(clear > 0.4 * up, $"{clear} of {up} points 10 cm up told clear");
+        }
     }
 
     internal static class TerrainTestExtensions

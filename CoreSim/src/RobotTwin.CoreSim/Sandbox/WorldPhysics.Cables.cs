@@ -11,12 +11,18 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         public CablePins(Vec3 a, Vec3 b)
         {
-            A = a;
-            B = b;
+            A = OnGrid(a);
+            B = OnGrid(b);
         }
 
         public Vec3 A { get; }
         public Vec3 B { get; }
+
+        /// <summary>
+        /// [uc-izgara] To a nanometre: a wire that could lie to either side chose by its pin's last bit, and the same pin worked out from
+        /// the model and read from the core's table lay 3.5 mm apart (a mini drone 13 mm away after its first second).
+        /// </summary>
+        private static Vec3 OnGrid(Vec3 v) => new Vec3(Math.Round(v.X * 1e9) / 1e9, Math.Round(v.Y * 1e9) / 1e9, Math.Round(v.Z * 1e9) / 1e9);
     }
 
     // [phys] Cables as physical ropes, the floor's material and grip, sleeping.
@@ -462,7 +468,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 c.Rope.Deferred = true;
             }
 
-            if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Shared.Workers > 0) Mechanics.WorkTeam.Each(_cables.Count, i => _cables[i].Rope.Step(Scene, dt, true));
+            if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Hands > 0) Mechanics.WorkTeam.Each(_cables.Count, i => _cables[i].Rope.Step(Scene, dt, true));
             else
                 foreach (var c in _cables) c.Rope.Step(Scene, dt, true);
             _ropesAheadTicks = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
@@ -492,7 +498,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
-            if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Shared.Workers > 0)
+            if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Hands > 0)
             {
                 // [perf] Each rope moves against the scene as it stands, reading it only; what a rope does to the bodies and
                 // the plugs it pulls out wait, and are handed over rope by rope in the cables' order afterwards: the same

@@ -85,6 +85,13 @@ namespace RobotTwin.CoreSim.Mechanics
             return Math.Min(z, MaxSinkFraction * radius);
         }
 
+        /// <summary>The load (N) under which a rigid wheel standing on the soil sinks by z: <see cref="Sinkage(double, double, double)"/> the other way round.</summary>
+        public double WheelLoad(double sink, double radius, double width)
+        {
+            if (sink <= 0 || radius <= 0) return 0;
+            return (Kc + Math.Max(1e-3, width) * Kphi) * Math.Max(0.05, 3 - N) * Math.Sqrt(2 * radius) * Math.Pow(sink, N + 0.5) / 3;
+        }
+
         /// <summary>Wheel sinkage including slip sinkage, capped like <see cref="Sinkage"/>.</summary>
         public double Sinkage(double load, double radius, double width, double slip) =>
             Math.Min(Sinkage(load, radius, width) * (1 + SlipSinkage * Math.Min(1, Math.Abs(slip))), MaxSinkFraction * radius);

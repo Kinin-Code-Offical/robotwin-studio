@@ -862,30 +862,32 @@ namespace RobotTwin.CoreSim.Sandbox
             id == null ? null : Designs.FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Next free short id with a prefix ("O" -> "O7").</summary>
-        public string NextId(string prefix)
+        public string NextId(string prefix) => _adding != null ? _adding.Id(prefix) : prefix + (HighestId(prefix) + 1).ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>The highest number an id with this prefix has; 0 when there is none.</summary>
+        internal int HighestId(string prefix)
         {
             int max = 0;
-            IEnumerable<string> ids = Objects.Select(o => o.Id).Concat(Cables.Select(c => c.Id)).Concat(Joints.Select(j => j.Id)).Concat(Designs.Select(d => d.Id))
-                .Concat(Ropes?.Select(r => r.Id) ?? Enumerable.Empty<string>())   // [ip-cizim] a second rope got the first one's id
-                .Concat(Loads?.Select(l => l.Id) ?? Enumerable.Empty<string>());
-            foreach (var id in ids)
-            {
-                if (id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                    int.TryParse(id.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) max = Math.Max(max, n);
-            }
-
-            return prefix + (max + 1).ToString(CultureInfo.InvariantCulture);
+            foreach (var o in Objects) max = Math.Max(max, FreeNames.NumberOf(o.Id, prefix));
+            foreach (var c in Cables) max = Math.Max(max, FreeNames.NumberOf(c.Id, prefix));
+            foreach (var j in Joints) max = Math.Max(max, FreeNames.NumberOf(j.Id, prefix));
+            foreach (var d in Designs) max = Math.Max(max, FreeNames.NumberOf(d.Id, prefix));
+            if (Ropes != null) foreach (var r in Ropes) max = Math.Max(max, FreeNames.NumberOf(r.Id, prefix));   // [ip-cizim] a second rope got the first one's id
+            if (Loads != null) foreach (var l in Loads) max = Math.Max(max, FreeNames.NumberOf(l.Id, prefix));
+            return max;
         }
+
+        private AddingNames? _adding;
+
+        /// <summary>[ad-hiz] Until it is disposed the names and ids in use are read once and kept: for a stretch that only adds. Null inside another one.</summary>
+        internal AddingNames? BeginAdding() => _adding != null ? null : _adding = new AddingNames(this);
+
+        internal void EndAdding() => _adding = null;
 
         /// <summary>A display name not used yet ("Servo" -> "Servo 2").</summary>
         public string UniqueName(string baseName)
         {
-            if (Objects.All(o => !string.Equals(o.Name, baseName, StringComparison.OrdinalIgnoreCase))) return baseName;
-            for (int i = 2; ; i++)
-            {
-                string n = baseName + " " + i.ToString(CultureInfo.InvariantCulture);
-                if (Objects.All(o => !string.Equals(o.Name, n, StringComparison.OrdinalIgnoreCase))) return n;
-            }
+            return _adding != null ? _adding.Name(baseName) : FreeNames.First(baseName, " ", null, Objects, o => o.Name);
         }
 
         // ------------------------------------------------------------------ editing helpers
@@ -1224,11 +1226,16 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public Snapshot(WorldDocument world)
             {
-                Json = world.ToJson();
+                _json = new PackedText(world.ToJson());
                 Designs = world.Designs.ToList();
             }
 
-            public string Json { get; }
+            private readonly PackedText _json;   // [gecmis-bellek]
+
+            public string Json => _json.Text;
+
+            /// <summary>What the step's document takes in memory (bytes).</summary>
+            public long Bytes => _json.Bytes;
 
             public IReadOnlyList<WorldDesign> Designs { get; }
 

@@ -728,7 +728,6 @@ namespace RobotWin.Studio.Shell
         /// </summary>
         public void Edit(string status, Action change)
         {
-            string before = Schematic.ToJson();
             BeginChange();
             try
             {
@@ -736,8 +735,7 @@ namespace RobotWin.Studio.Shell
             }
             catch
             {
-                CancelChange();
-                RestoreSnapshot(before);
+                if (_history.Cancel() is { } before) RestoreSnapshot(before);
                 throw;
             }
 

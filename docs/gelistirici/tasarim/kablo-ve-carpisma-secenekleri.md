@@ -333,9 +333,17 @@ zarfın bütün yüzleri).
 2. Yüzeyin içi olmadığı için kesişme geri alınmalı, itilemez: bir yüzde duran parçacığın kayması yandaki yüzde biter; bir
    parçada durdurulan parçacık öteki parçalara yeniden sorulur (en çok üç tur); uçları kenarın iki yanında kalıp yüzeyi kesen tel
    parçası, o alt adımdaki hareketinde kesmediği son yere döner (altı yarılama).
-3. `[gecit]` Tel bir parçanın ancak içinden serilebiliyorsa orada geçer (`CableRope.OpenPassages`, serimden sonra, yatışmadan
-   önce). Yüzeyi alt adımın başında da kesmiş bulunan parça için de aynı geçit açılır: çözücünün kaçırdığı bir kesişme sonsuza
-   dek iki yandan itilmez.
+3. `[gecit]` Tel bir parçanın ancak içinden serilebiliyorsa parçada orada bir delik vardır (`CableRope.OpenPassages`, serimden
+   sonra, yatışmadan önce): parçanın kendi çatısında bir yer, duvarın normali ve telin 2 mm payı. Deliğin içindeki tel o parçayla
+   karşılaşmaz, geri kalanı karşılaşır. Yüzeyi alt adımın başında da kesmiş bulunan parça için de delik açılır: çözücünün kaçırdığı
+   bir kesişme sonsuza dek iki yandan itilmez.
+   - **Tutuş** (`HoldPassages`): telin deliğe en yakın noktası ortasından 0,5 mm'den uzağa gitmez; XPBD kısıtıdır (çarpanı alt adımda
+     birikir, kenar bir tel parçacığının verdiğinin 0,15'i kadar verir), uzunluk ve eğilmeyle birlikte çözülür. İtiş tele diktir: tel
+     delikten kayar. Yaklaşan parça her seferinde ancak bir komşusuna geçer.
+   - **Denenip bırakılanlar.** Telin duvarın düzlemini kestiği yeri tutmak: tel duvara yakın eğimle geçerken kesişme aşırı duyarlıdır,
+     bir ilmeği düzlemi başka yerde kesince delik oraya sıçradı (sarsılan arabada 77 m/s). Kesen iki parçacığı parçadan muaf tutmak
+     (0.15.11'e kadar): geçiş duvarda telin sarkmasıyla 14 mm, taşınan fişle 44 mm gezdi, çekilen tel kayamadı.
+   - Fişinin yuvası deliğin içinde olan teli yuva tutar, delik ayrıca tutmaz. Fişi çıkmış uç delikten geçince delik teli bırakır.
 4. `[yumusak-ivme]` Taşınan telin hissettiği ivme 20 ms üzerinden alınır ve son sorulduğundan beri geçen süreye bölünür (uyuyan
    tel sorulmuyordu: iki saniye önceki hız tek adıma bölününce bin g okunuyordu).
 5. `[siper]` Telin kendi gövdesinin duvarı arkasındaki yabancı parça yakın sayılmaz; zemin de öteki parçalar gibi 5 mm'de sayılır.

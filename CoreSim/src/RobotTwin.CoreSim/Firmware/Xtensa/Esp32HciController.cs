@@ -21,7 +21,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         public Esp32HciController(IEsp32WifiNetwork? radio) => _radio = radio;
 
         /// <summary>What the controller tells the board's log (commands it does not know, connections).</summary>
-        public Action<string>? Log;
+        public Action<Told>? Log;
 
         /// <summary>Every HCI packet each way, for debugging a host stack (RW_HCI_TRACE names a file to append them to).</summary>
         public Action<string>? TraceHci = Environment.GetEnvironmentVariable("RW_HCI_TRACE") is { Length: > 0 } file
@@ -311,11 +311,11 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (StatusOnly.Contains(opcode) || (opcode >> 10) == 0x3F)
             {
                 Complete(opcode, 0);
-                if ((opcode >> 10) == 0x3F && _vendorSeen.Add(opcode)) Log?.Invoke($"BLE: üretici komutu 0x{opcode:X4} onaylandı");
+                if ((opcode >> 10) == 0x3F && _vendorSeen.Add(opcode)) Log?.Invoke(($"BLE: üretici komutu 0x{opcode:X4} onaylandı", $"BLE: vendor command 0x{opcode:X4} acknowledged"));
                 return;
             }
 
-            Log?.Invoke($"BLE: bilinmeyen HCI komutu 0x{opcode:X4} ({p.Length} bayt)");
+            Log?.Invoke(($"BLE: bilinmeyen HCI komutu 0x{opcode:X4} ({p.Length} bayt)", $"BLE: unknown HCI command 0x{opcode:X4} ({p.Length} bytes)"));
             Complete(opcode, 0x01);   // unknown HCI command
         }
 
@@ -391,7 +391,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                         Request(made, ServicesFrom(1), DiscoveryRequest);
                     }
                     _advertising = false;   // a connectable advertiser stops on connection
-                    Log?.Invoke($"BLE: {Mac(ev.Peer)} bağlandı (çevre birimi)");
+                    Log?.Invoke(($"BLE: {Mac(ev.Peer)} bağlandı (çevre birimi)", $"BLE: {Mac(ev.Peer)} connected (peripheral)"));
                     LeMeta(0x01, new byte[] { 0, (byte)made.Handle, (byte)(made.Handle >> 8), 1, 0 }.Concat(Reversed(ev.Peer))
                         .Concat(U16(24)).Concat(U16(0)).Concat(U16(400)).Concat(new byte[] { 0 }).ToArray());
                     continue;
@@ -537,7 +537,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (_radio.BleServerDiscovering(id)) link.DbPending = true;   // [ble] its stack's table is being found: the host's discovery waits
             else BuildDatabase(link, _radio.BleServerTable(id));
             _links[link.Handle] = link;
-            Log?.Invoke($"BLE: {Mac(c.Address)} ile bağlandı (merkez, {link.Db.Count} öznitelik)");
+            Log?.Invoke(($"BLE: {Mac(c.Address)} ile bağlandı (merkez, {link.Db.Count} öznitelik)", $"BLE: connected to {Mac(c.Address)} (central, {link.Db.Count} attributes)"));
             LeMeta(0x01, new byte[] { 0, (byte)link.Handle, (byte)(link.Handle >> 8), 0, c.AddressType }.Concat(Reversed(c.Address))
                 .Concat(U16(c.Interval)).Concat(U16(c.Latency)).Concat(U16(c.Timeout)).Concat(new byte[] { 0 }).ToArray());
         }
@@ -746,7 +746,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             link.NextRefresh = _now;   // the values at once
             _radio?.BleTableOverAtt(false);
             _radio?.BleDiscovered(link.Medium);
-            Log?.Invoke($"BLE: yazılımın GATT tablosu ATT ile bulundu ({d.Services.Count} hizmet, {d.Chars.Count} özellik)");
+            Log?.Invoke(($"BLE: yazılımın GATT tablosu ATT ile bulundu ({d.Services.Count} hizmet, {d.Chars.Count} özellik)", $"BLE: the firmware's GATT table was found over ATT ({d.Services.Count} services, {d.Chars.Count} characteristics)"));
         }
 
         // ---------------------------------------------------------------- ACL, L2CAP

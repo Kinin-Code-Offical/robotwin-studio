@@ -321,6 +321,20 @@ seçilir: iki eleman katı arasından geçen kesit tek düğüm yüzeyidir, elem
 - **Bağlı parçanın katılığı bir kez çarpanlarına ayrılır:** kendi anları darbeleri için ayrılmış olanla çözülür (`BlowResponse.Factored`).
 - Kalan tepe pervanelerin çözümünde oluşur: her birinde 3 GB'lık bir sıçrama.
 
+**Bellek, ikinci tur.** Bir metreden düşen motorsuz mini drone'da (3 s, 45 an, gerilme, doğal frekans ve yorulma) ölçülen:
+
+| | Önce | Sonra |
+| --- | --- | --- |
+| Hesap boyunca ayrılan | 77 GB | 26 GB |
+| Aynı anda en çok yaşayan | 3,9 GB | 3,0 GB |
+| Çalışma kümesinin tepesi | 7,4–13,7 GB | 6,7–7,3 GB |
+| Render bitince çalışma kümesi | 5,2–12,5 GB | 0,3 GB |
+
+- **Darbenin adımları yalnız temas sürerken saklanır** (`Course`). Temas bitince her kip kendi başına salınır; o andaki yeri ve hızı gerisini kapalı biçimde söyler. Kütlenin parçaya bir daha değemeyeceği anlaşılınca adımlama da durur.
+  Yüz başına 12–37 bin satır, satır başına montajın bütün kipleri tutuluyordu: 49 darbeli bir uçuşta 2,1 GB. Üç kipli bir gövdede on kat ince adımlı ayrı bir hesapla karşılaştırıldı, kütle parçaya ikinci kez değdiğinde de (`BlowLoadTests`).
+- **Yükün yüzeye yayıldığı yer yeniden kullanılır** (`TetMesh.Rooms`), yorulmanın anları yük vektörlerini paylaşır, yalnız yük kuran modele çözücünün çalışma alanı açılmaz. Gerilmeler ve yer değiştirmeler bit bit aynı.
+- **Biten render belleği geri verir** (`AnalysisRun.ReturnMemory`, uygulamada ve API'de). Uygulama bunu 0.14.1'den beri istiyordu ama çağrıyı çalışma zamanı geri çeviriyordu (engellemeden istenen toplama), hata da görünmüyordu.
+
 ## Altıncı dilim: yorulma ve titreşim
 
 - **Yorulmanın çevrimleri** gerilmenin çizildiği 30 andan sayılıyordu. Saniyede 50 tur dönen mil bir çevrim bile görmüyordu (ömrü yüz kat uzun), sabit 40 MPa'nın üstündeki

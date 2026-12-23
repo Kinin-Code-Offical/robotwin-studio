@@ -14,6 +14,12 @@ namespace RobotWin.Studio.Shell
         public const string Code = "kod";
         public const string Model = "parca";
 
+        /// <summary>[tus-ipucu] The keys' page for one of the window's pages ("schematic" → "devre"); null for a page without its own.</summary>
+        public static string? Of(string? page) => page switch
+        {
+            "schematic" => Schematic, "pcb" => Pcb, "world" or "assembly" => World, "code" => Code, "model" => Model, _ => null,
+        };
+
         public static void RegisterAll()
         {
             void S(string id, string title, string keys) => Shortcuts.RegisterPage(Schematic, "devre." + id, "Devre sayfası", title, keys);
@@ -109,6 +115,8 @@ namespace RobotWin.Studio.Shell
             W("durdur", "Durdur", "Shift+F5");
             W("render", "Render", "Ctrl+F5");
             W("odakla", "Seçiliye ya da her şeye odaklan", "F");
+            W("sigdir", "Hepsini sığdır", "Home");   // [ortak-tus] as on the other pages
+            W("bul", "Bul", "Ctrl+F");
             W("kayit", "Kayıt al / bitir", "Ctrl+R");
 
             // The code page: keys with a modifier or function keys (plain letters go into the code).
@@ -135,7 +143,9 @@ namespace RobotWin.Studio.Shell
             M("bicak", "Bıçak", "K");
             M("halka", "Halka kesimi (düzenleme kipi)", "Ctrl+R");
             M("pah", "Pah (düzenleme kipi)", "Ctrl+B");
-            M("cogalt", "Çoğalt", "Shift+D");
+            M("cogalt", "Çoğalt", "Shift+D, Ctrl+D");   // [ortak-tus] Ctrl+D as on the other pages
+            M("sigdir", "Hepsini sığdır", "Home");
+            M("bul", "Bul", "Ctrl+F");
             M("birlestir", "Birleştir", "Ctrl+J");
             M("sil", "Sil", "X");
             M("gizle", "Gizle", "H");

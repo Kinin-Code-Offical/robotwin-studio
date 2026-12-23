@@ -616,6 +616,7 @@ namespace RobotWin.Studio.Editor
 
             // Parts
             _variant = Variants.Find(Doc, Doc.ActiveVariant);   // [variants] parts as the active alternative has them
+            _points = new ConnectionPoints(Doc, Lib, CurrentSheet);   // [baglanti-noktalari] once a draw
             foreach (var part in SheetParts) DrawPart(dc, part, false);
             DrawSheetSymbols(dc);   // [sheets] Editor/SchematicCanvas.Sheets.cs
 
@@ -764,7 +765,7 @@ namespace RobotWin.Studio.Editor
             foreach (var pin in def.Pins)
             {
                 var tip = part.Transform(pin.X, pin.Y);
-                if (ghost || !IsConnectionPointCached(tip, part))
+                if (ghost || _points?.Touches(tip, part) != true)
                 {
                     dc.DrawEllipse(null, MakePen(SymbolRenderer.PinColor, 1), ToScreen(tip), Math.Max(2, _scale * 0.14), Math.Max(2, _scale * 0.14));
                 }
@@ -790,26 +791,7 @@ namespace RobotWin.Studio.Editor
             DrawPartLabels(dc, part, def, parameters, ghost, over != null && !notFitted);
         }
 
-        private bool IsConnectionPointCached(GridPoint tip, SchematicPart owner)
-        {
-            foreach (var w in Doc.Wires)
-            {
-                if (!Schematic.SameSheet(w.Sheet, owner.Sheet)) continue;   // [sheets]
-                foreach (var p in w.Points) if (p.Equals(tip)) return true;
-            }
-
-            foreach (var l in Doc.Labels) if (Schematic.SameSheet(l.Sheet, owner.Sheet) && l.Position.Equals(tip)) return true;
-            foreach (var h in Doc.SheetsOn(owner.Sheet)) if (h.Pins.Any(pin => pin.Position.Equals(tip))) return true;
-            foreach (var other in Doc.Parts.Where(p => Schematic.SameSheet(p.Sheet, owner.Sheet)))
-            {
-                if (ReferenceEquals(other, owner)) continue;
-                var def = Lib.Find(other.PartId);
-                if (def == null) continue;
-                foreach (var pin in def.Pins) if (other.Transform(pin.X, pin.Y).Equals(tip)) return true;
-            }
-
-            return false;
-        }
+        private ConnectionPoints? _points;
 
         private void DrawPartLabels(DrawingContext dc, SchematicPart part, PartDefinition def, IReadOnlyDictionary<string, string> parameters, bool ghost, bool changed = false)
         {

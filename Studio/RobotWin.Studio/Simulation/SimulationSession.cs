@@ -844,6 +844,7 @@ namespace RobotWin.Studio.Simulation
         {
             foreach (var e in _esp32) e.Dispose();
             _esp32.Clear();
+            _can = new RobotTwin.CoreSim.Firmware.Can.CanNetwork();
         }
 
         private void AppendSerial(string text)
@@ -935,8 +936,9 @@ namespace RobotWin.Studio.Simulation
                 _esp32.Add(cosim);
                 RobotWin.Studio.Firmware.FirmwareDebugger.RegisterFast(this, "p:" + refDes, refDes, cosim, source!, () => Time, Resume);   // [d8-7]
                 AddLog(new SimLogEntry(0, refDes, stm32 ? $"Firmware yüklendi: {fileName} ({stmBoard!.Mcu.ToUpperInvariant()}, Arduino modeli, {(stmBoard == RobotTwin.CoreSim.Design.Stm32Parts.NucleoF401RE ? 84 : 72)} MHz)" : rp2040 ? $"Firmware yüklendi: {fileName} (RP2040, Arduino modeli, 133 MHz)" : $"Firmware yüklendi: {fileName} (ESP32 HAL modeli, 240 MHz)", AnalogEventKind.StateChange));
+                TellNotes(cosim, refDes);
                 AttachI2c(cosim.I2c, part);
-                AttachLedStrips(cosim, part);
+                AttachSpi(cosim, part);
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is EntryPointNotFoundException || ex is System.IO.IOException || ex is InvalidOperationException)
             {
@@ -1024,13 +1026,13 @@ namespace RobotWin.Studio.Simulation
                 string refDes = part.RefDes;
                 var board = new RobotTwin.CoreSim.Firmware.Esp32.Esp32EmulatedBoard(elf, image, Compiled!, refDes);
                 board.SerialOutput += AppendSerial;
-                board.Log += m => AddLog(new SimLogEntry(Simulator?.Time ?? 0, refDes, m, AnalogEventKind.StateChange));
+                TellNotes(board, refDes);
                 _esp32.Add(board);
                 RobotWin.Studio.Firmware.FirmwareDebugger.RegisterChip(this, "p:" + refDes, refDes, board, () => Time, Resume);   // [d8-9]
                 AddLog(new SimLogEntry(0, refDes, $"Firmware yüklendi: {fileName} (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)", AnalogEventKind.StateChange));
                 AddLog(new SimLogEntry(0, refDes, RobotTwin.CoreSim.Design.Esp32Parts.HardwareModeRunning, AnalogEventKind.StateChange));
                 AttachI2c(board.I2c, part);
-                AttachLedStrips(board, part);
+                AttachSpi(board, part);
                 return true;
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
@@ -1095,6 +1097,7 @@ namespace RobotWin.Studio.Simulation
                     RobotWin.Studio.Firmware.FirmwareDebugger.Register(this, "p:" + refDes, refDes, cosim, hex, () => Time, Resume);   // [debug]
                     AddLog(new SimLogEntry(0, refDes, $"Firmware yüklendi: {source} (ATmega328P @ 16 MHz)", AnalogEventKind.StateChange));
                     AttachI2c(cosim.I2c, part);
+                    AttachSpi(cosim.Spi, part, g => g < Atmega328P.PinCount ? RobotTwin.CoreSim.Firmware.AvrRegisters.PinName(g) : null);
                     AttachLedStrips(cosim, part);   // [neopixel-avr]
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is UnauthorizedAccessException)
@@ -1111,7 +1114,60 @@ namespace RobotWin.Studio.Simulation
 
         public II2cDevice? I2cDeviceOf(string refDes) => _i2c.TryGetValue(refDes, out var d) ? d : null;
 
-        /// <summary>Puts every I²C module whose SDA/SCL share nets with the board's I²C pins on its bus.</summary>
+        /// <summary>
+        /// What a board's chip model says (a crash, a dropped supply, memory the real chip does not have, a line wired wrong)
+        /// in the log. The fast mode's were heard by nobody.
+        /// </summary>
+        private void TellNotes(RobotTwin.CoreSim.Firmware.Esp32.IEsp32Board esp, string refDes) =>
+            esp.Noted += (m, warning) => AddLog(new SimLogEntry(Simulator?.Time ?? 0, refDes, m.Turkish, warning ? AnalogEventKind.Warning : AnalogEventKind.StateChange));
+
+        /// <summary>[d8-8] The circuit's CAN buses, new with each run.</summary>
+        private RobotTwin.CoreSim.Firmware.Can.CanNetwork _can = new RobotTwin.CoreSim.Firmware.Can.CanNetwork();
+
+        private RobotTwin.CoreSim.Firmware.SpiWiring.Context SensorContext() => new RobotTwin.CoreSim.Firmware.SpiWiring.Context
+        {
+            Now = () => Simulator?.Time ?? 0,
+            Can = _can,
+            PinVolts = (r, p) => PinVoltage(r, p),
+            AmbientC = () => AmbientC,
+            Seed = 17
+        };
+
+        private IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
+        {
+            foreach (var p in _workspace.Schematic.Parts)
+                if (_workspace.Library.Find(p.PartId) is { } def)
+                    yield return (p.RefDes, def, _workspace.Schematic.ResolveParameters(_workspace.Library, p));
+        }
+
+        /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn, [stm32] PA0 …</summary>
+        private string GpioPin(string board, int gpio) =>
+            Compiled!.PinNode(board, "GP0") > 0 ? "GP" + gpio
+            : RobotTwin.CoreSim.Design.Stm32Parts.BoardByPins(n => Compiled.PinNode(board, n) > 0) is { } stm ? stm.PinName(gpio) ?? "-" : "IO" + gpio;
+
+        /// <summary>What an ESP32's GPIOs reach: the SPI devices on its SPI master, its CAN controller's bus and its LED strips (as in a world).</summary>
+        private void AttachSpi(RobotTwin.CoreSim.Firmware.Esp32.IEsp32Board esp, SchematicPart board)
+        {
+            if (Compiled is not { } c) return;
+            AttachSpi(esp.Spi, board, g => GpioPin(board.RefDes, g));
+            AttachLedStrips(esp, board);
+            var can = _can;
+            if (esp is RobotTwin.CoreSim.Firmware.Esp32.Esp32CoSimulation fast)
+                fast.CanBusOf = (tx, rx) => RobotTwin.CoreSim.Firmware.SpiWiring.TransceiverBus(AllParts(), c.PinNode, g => c.PinNode(board.RefDes, GpioPin(board.RefDes, g)), n => new HashSet<int> { n }, can, tx);
+        }
+
+        /// <summary>
+        /// The SPI devices wired to a board's pins on its SPI master (MCP3008, BMP280, a CAN module), as in a world: the
+        /// Circuit page put none there, so every byte read 0xFF.
+        /// </summary>
+        private void AttachSpi(SpiBus bus, SchematicPart board, Func<int, string?> gpioPin)
+        {
+            if (Compiled is not { } c) return;
+            bus.Slaves.AddRange(RobotTwin.CoreSim.Firmware.SpiWiring.Attach(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(board.RefDes, pin) : -1, n => new HashSet<int> { n },
+                r => (c.PinNode(r, "VDD") > 0 ? PinVoltage(r, "VDD") - PinVoltage(r, "DGND") : PinVoltage(r, "VCC") - PinVoltage(r, "GND")) > 2.5,
+                SensorContext(), m => AddLog(new SimLogEntry(0, board.RefDes, m, AnalogEventKind.StateChange)), gpioPin));
+        }
+
         /// <summary>[neopixel] The WS2812B strips whose DIN one of an ESP32's GPIOs drives: its frames reach them.</summary>
         private void AttachLedStrips(RobotTwin.CoreSim.Firmware.Esp32.IEsp32Board esp, SchematicPart board)
         {
@@ -1120,8 +1176,7 @@ namespace RobotWin.Studio.Simulation
                 .Select(p => (FullRef: p.RefDes, Def: _workspace.Library.Find(p.PartId)))
                 .Where(p => p.Def != null)
                 .Select(p => (p.FullRef, p.Def!));
-            string Pin(int g) => Compiled.PinNode(board.RefDes, "GP0") > 0 ? "GP" + g
-                : RobotTwin.CoreSim.Design.Stm32Parts.BoardByPins(n => Compiled.PinNode(board.RefDes, n) > 0) is { } stm ? stm.PinName(g) ?? "-" : "IO" + g;   // [rp2040] GPn, [stm32] PA0 …
+            string Pin(int g) => GpioPin(board.RefDes, g);
             var strips = LedStripWiring.Attach(parts, Compiled.PinNode, g => Compiled.PinNode(board.RefDes, Pin(g)),
                 n => new HashSet<int> { n },
                 r => Compiled.DevicesOf(r).OfType<RobotTwin.CoreSim.Firmware.Devices.Ws2812Load>().FirstOrDefault());
@@ -1153,6 +1208,7 @@ namespace RobotWin.Studio.Simulation
             cosim.Log += m => AddLog(new SimLogEntry(0, board.RefDes, m, AnalogEventKind.Warning));
         }
 
+        /// <summary>Puts every I²C module whose SDA/SCL share nets with the board's I²C pins on its bus.</summary>
         private void AttachI2c(I2cBus bus, SchematicPart board)
         {
             if (Compiled == null) return;
@@ -1186,6 +1242,14 @@ namespace RobotWin.Studio.Simulation
 
                     case "mpu6050":
                         device = new RobotTwin.CoreSim.Firmware.Devices.Mpu6050(address == 0 ? (byte)0x68 : address) { AccelNoise = 0.02, GyroNoise = 0.002 };
+                        break;
+
+                    case "bmp280":
+                        device = RobotTwin.CoreSim.Firmware.SpiWiring.Barometer(part.RefDes, p, SensorContext());
+                        break;
+
+                    case RobotTwin.CoreSim.Design.SensingParts.CompassId:
+                        device = new RobotTwin.CoreSim.Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address);
                         break;
                 }
 
@@ -1258,12 +1322,10 @@ namespace RobotWin.Studio.Simulation
 
         /// <summary>
         /// Clips the scope probe of a channel onto a net (the next free channel, or <paramref name="channel"/>).
-        /// <paramref name="at"/> is where on the sheet the probe tip was placed.
+        /// <paramref name="at"/> is where on the sheet the probe tip was placed; <paramref name="show"/> false leaves the
+        /// panel in front as it is (<see cref="ProbeOnScope"/> is not raised).
         /// </summary>
-        /// <summary>A probe went onto a scope channel: the page brings its scope into view (a folded panel showed nothing).</summary>
-        public event Action? ProbeOnScope;
-
-        public ProbeChannel AddVoltageProbe(string netName, int? channel = null, GridPoint? at = null)
+        public ProbeChannel AddVoltageProbe(string netName, int? channel = null, GridPoint? at = null, bool show = true)
         {
             var probe = Probes.FirstOrDefault(p => p.Kind == ProbeKind.Voltage && p.Name == netName);
             if (probe == null)
@@ -1274,9 +1336,12 @@ namespace RobotWin.Studio.Simulation
 
             AssignToScope(probe, channel, at);
             RebindProbes();
-            ProbeOnScope?.Invoke();
+            if (show) ProbeOnScope?.Invoke();
             return probe;
         }
+
+        /// <summary>A probe went onto a scope channel: the page brings its scope into view (a folded panel showed nothing).</summary>
+        public event Action? ProbeOnScope;
 
         public ProbeChannel AddCurrentProbe(string refDes, int? channel = null, GridPoint? at = null)
         {

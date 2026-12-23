@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             var p = StProgram.Compile(source, out var errors);
             Assert.Null(p);
-            return Assert.Single(errors).ToString();
+            return StructuredTextTests.InBothLanguages(Assert.Single(errors)).ToString();
         }
 
         private const string Types = @"

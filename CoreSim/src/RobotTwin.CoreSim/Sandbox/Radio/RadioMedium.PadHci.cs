@@ -71,11 +71,11 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 {
                     pad.BondedHost = host.BluetoothMacText;
                     pad.PairingMode = false;
-                    Raise(t, pad, $"Eşleştirildi: {pad.Name} ⇄ {host.Name} (BT {host.BluetoothMacText}, kumanda {pad.MacText}, {rssi:0} dBm)");
+                    Raise(t, pad, PadPaired(pad, host, rssi), EventCodes.RadioConnected);
                 }
                 else
                 {
-                    Raise(t, pad, $"Kumanda bağlandı: {pad.Name} ⇄ {host.Name} ({rssi:0} dBm)");
+                    Raise(t, pad, PadConnected(pad, host, rssi), EventCodes.RadioConnected);
                 }
 
                 Emit(pad, RadioTech.Bluetooth, t, 0);
@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             lock (_gate)
             {
-                if (PadAt(address) is { } pad && pad.Host == host) DropPad(pad, t, "ESP32 bağlantıyı kesti");
+                if (PadAt(address) is { } pad && pad.Host == host) DropPad(pad, t, HostHungUp);
             }
         }
 

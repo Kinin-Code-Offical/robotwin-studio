@@ -42,6 +42,9 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed partial class SceneBody
     {
+        /// <summary>[hafif-parca] How many wires are plugged into it.</summary>
+        internal int WirePlugs;
+
         /// <summary>[enerji-momentum] The mass and principal inertia its momentum was last booked at (NaN until the books open).</summary>
         internal double BookedMass = double.NaN;
 

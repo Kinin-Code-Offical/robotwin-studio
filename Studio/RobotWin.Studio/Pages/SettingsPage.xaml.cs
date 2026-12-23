@@ -715,9 +715,7 @@ namespace RobotWin.Studio.Pages
         private void UpdateAssocStatus()
         {
             bool on = FileAssociations.IsRegistered();
-            AssocStatus.Text = on
-                ? "Kayıtlı: Gezgin'de çift tıklanan RobotWin dosyaları bu uygulamayla açılır (yalnızca bu Windows kullanıcısı için)."
-                : "Kayıtlı değil. Düğme yalnızca bu kullanıcının kayıt defterine (HKCU) yazar; yönetici izni gerekmez.";
+            AssocStatus.Text = on ? "Kayıtlı" : "Kayıtlı değil";
             UnassocButton.IsEnabled = on;
         }
 

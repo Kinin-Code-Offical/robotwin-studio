@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     {
         private readonly Queue<double> _frameTimes = new Queue<double>();
         private double _next;
+        private double _last;   // the last frame's time; the sensor runs from the start, so its exposure settles from there
 
         internal CameraUnit(WorldObject o, string refDes, Dictionary<string, string> p)
         {
@@ -69,6 +70,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>The ESP32 driver configured the camera (esp_camera_init).</summary>
         public bool DriverActive { get; internal set; }
 
+        /// <summary>[esp-kamera] A sketch waits for a frame newer than the last it took; a host that draws on demand draws then.</summary>
+        public bool Wanted { get; internal set; }
+
         public int Width => Size.Width;
         public int Height => Size.Height;
         public double VerticalFovDeg => Spec.VerticalFovDeg(HorizontalFovDeg, Width, Height);
@@ -120,7 +124,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         {
             double period = 1.0 / Math.Max(0.5, TargetFps);
             _next = Math.Max(_next + period, time + period * 0.5);
-            Pipeline.Process(bgra, width, height, lux, period, motion, HorizontalFovDeg, depth);
+            // [esp-kamera] the sensor's exposure follows every frame it makes, those the host did not draw too
+            int made = (int)Math.Max(1, Math.Min(1000, Math.Floor((time - _last) / period + 0.01)));
+            _last = time;
+            Wanted = false;
+            Pipeline.Process(bgra, width, height, lux, period, motion, HorizontalFovDeg, depth, made);
             FrameIndex++;
             _frameTimes.Enqueue(time);
             while (_frameTimes.Count > 2 && time - _frameTimes.Peek() > 1.0) _frameTimes.Dequeue();
@@ -136,13 +144,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return r;
         }
 
-        /// <summary>The latest frame in the driver's pixel format (JPEG via <see cref="WorldSensing.JpegEncoder"/> when available).</summary>
+        /// <summary>The latest frame in the driver's pixel format (JPEG via <see cref="WorldSensing.JpegEncoder"/> when the host gave one, else <see cref="Formats.JpegImage"/>).</summary>
         public byte[]? Encode(CameraReading r)
         {
             if (Format == CameraPixelFormat.Jpeg)
             {
-                var enc = WorldSensing.JpegEncoder;
-                if (enc != null)
+                if (WorldSensing.JpegEncoder is { } enc)
                 {
                     try
                     {
@@ -153,13 +160,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     }
                 }
 
-                // No encoder: a JFIF-sized buffer of grey bytes with SOI/EOI markers.
-                var b = new byte[r.FrameBytes];
-                b[0] = 0xFF;
-                b[1] = 0xD8;
-                b[^2] = 0xFF;
-                b[^1] = 0xD9;
-                return b;
+                return Formats.JpegImage.Encode(r.Bgra, r.Width, r.Height, Formats.JpegImage.QualityOf(JpegQuality));   // [esp-kamera] a host without an encoder of its own
             }
 
             return CameraPipeline.Convert(r.Bgra, r.Width, r.Height, Format);
@@ -236,7 +237,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 case Esp32CameraOp.Grab:
                 {
                     var r = cam.Latest;
-                    if (!cam.Powered || r == null || r.FrameIndex <= _served || r.Width != cam.Width || r.Height != cam.Height || outputCapacity < 24) return 0;
+                    if (!cam.Powered || r == null || r.FrameIndex <= _served || r.Width != cam.Width || r.Height != cam.Height || outputCapacity < 24)
+                    {
+                        cam.Wanted = true;
+                        return 0;
+                    }
+
                     _served = r.FrameIndex;
                     _staging = cam.Encode(r) ?? Array.Empty<byte>();
                     RadioPayload.Put(output, 0, r.Width);

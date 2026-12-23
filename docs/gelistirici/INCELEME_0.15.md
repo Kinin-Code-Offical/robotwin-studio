@@ -22,14 +22,14 @@ Yöntem:
 - **Fizik sağlamlaştı.** 1:1000 kütle oranlı eklem zinciri 0.8.0'da 3 s'de 8,6 mm uzuyordu, şimdi hiç uzamıyor. 12 kutuluk yığın 60 s'de kaymıyor. Ertelenen buhar işleri yapılmış: oda neminden çiy, eğik yüzeyde akan film, kapalı kapta doyma.
 - **İki yerleşik örnek her koşuda arızaya düşüyordu:** SCARA hücresi ve üretim hattı (B1, B2). 22 Aralık'ta düzeltildi; `main` c4e2366c'de ikisi de arızasız koşuyor.
 - **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Kayıp iki basamakta gelmiş: 0.11'de eklem zincirlerinin doğru çözülmesi, 0.12'de tek bir commit'e bağlanamayan küçük eklemeler. 22 Aralık'taki ilk düzeltmeden sonra da yaklaşık üçte bir duruyor. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
-- **Ana sayfalar sadeleşti:** araç çubukları 22 Aralık'ta 4. bölümdeki öneriye göre azaltıldı, koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13). **Zayıf kalan yan ayrı pencereler:** ikisi yapılan işi sormadan atabiliyor, 14'ü küçük ekrana göre ayarlanmıyor (B20–B25).
+- **Ana sayfalar sadeleşti:** araç çubukları 22 Aralık'ta 4. bölümdeki öneriye göre azaltıldı, koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13). Zayıf kalan yan ayrı pencerelerdi: ikisi yapılan işi sormadan atabiliyor, 14'ü küçük ekrana göre ayarlanmıyordu; 22 Aralık'ta düzeltildi (B20–B25).
 - **API'de tek bir uzun ad sunucuyu kilitleyip GB'larca bellek ayırtabiliyordu** (B4). Düzeltildi: 100 bin karakterlik ad artık 0,04 s'de yanıtlanıyor.
 
 Kalan en önemli üç iş:
 
-1. 4 çekirdekteki gerilemenin kapatılması; performansın sabit bir referansa göre izlenmesi (B3).
-2. İş kaybettiren pencereler: malzeme düzenleyicisi ve deney (B20, B21).
-3. Aşama durumunun bitti ölçütüne bağlanması (B7).
+1. 4 çekirdekteki gerilemenin kapatılması (B3; performans artık sabit bir referansa göre izleniyor).
+2. PLC iletilerinin dili (B6).
+3. Sonuçların çekirdek sayısından bağımsız olması (B8).
 
 ## 1. 0.8.0 bulgularının durumu
 
@@ -71,18 +71,18 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B3 | 4 çekirdekte katı cisim ağırlıklı dünyalar 0.8.0'dan yavaş | P1 | Doğrulandı; nedeni bulundu, bir kısmı geri alındı |
 | B4 | Uzun bir ad API'yi kilitleyip GB'larca bellek ayırtıyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B5 | Birkaç parametrede tür denetimi yok; uzun yol iç hata veriyor | P3 | Doğrulandı; **düzeltildi** |
-| B6 | Aynı arıza aynı yanıtta iki dilde | P3 | Doğrulandı; PLC iletileri kaldı |
-| B7 | 0.13 "Bitti" görünüyor, bitti ölçütü karşılanmıyor | P2 | Doğrulandı |
-| B8 | Sonuçlar çekirdek sayısına bağlı (bit düzeyinde) | P3 | Doğrulandı |
+| B6 | Aynı arıza aynı yanıtta iki dilde | P3 | Doğrulandı; **düzeltildi** |
+| B7 | 0.13 "Bitti" görünüyor, bitti ölçütü karşılanmıyor | P2 | Doğrulandı; **düzeltildi** |
+| B8 | Sonuçlar çekirdek sayısına bağlı (bit düzeyinde) | P3 | Doğrulandı; **düzeltildi** |
 | B9 | Yol haritasındaki inceleme bağlantılarının bir kısmı yanlış yere gidiyordu | P3 | Bu dalda düzeltildi |
 | B10 | Yerleşik örneklerin arızasız koştuğunu sınayan test yok | P2 | Doğrulandı; **düzeltildi** |
-| B11 | Yol haritasının "güncelleme" tarihi eskide kalıyor | P3 | Doğrulandı |
-| B12–B18 | Arayüzün durumu, ana sayfalar (aşağıda) | P2–P3 | B12–B17 **düzeltildi**, B18 açık |
-| B20–B25 | Ayrı pencereler ve kısayollar (aşağıda) | P2–P3 | Kodda; açık |
-| B26–B31 | İş büyüdükçe aşırı yavaşlayan yerler (aşağıda) | P1–P3 | Doğrulandı; açık |
-| B32 | Kopyalanan kutunun kapağı asıl kutuya vidalanıyor | P1 | Doğrulandı; açık |
-| B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; açık |
-| B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; açık |
+| B11 | Yol haritasının "güncelleme" tarihi eskide kalıyor | P3 | Doğrulandı; **düzeltildi** |
+| B12–B18 | Arayüzün durumu, ana sayfalar (aşağıda) | P2–P3 | **düzeltildi** |
+| B20–B25 | Ayrı pencereler ve kısayollar (aşağıda) | P2–P3 | Kodda; **düzeltildi** |
+| B26–B31 | İş büyüdükçe aşırı yavaşlayan yerler (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
+| B32 | Kopyalanan kutunun kapağı asıl kutuya vidalanıyor | P1 | Doğrulandı; **düzeltildi** |
+| B33 | Kazılan toprağın miktarı ızgaraya bağlı, topaklar aynı noktada doğuyor | P1 | Doğrulandı; **düzeltildi** |
+| B34–B39 | Büyüme taramasının ikinci turu (aşağıda) | P1–P3 | Doğrulandı; **düzeltildi** |
 
 ### B1. SCARA hücresi örneği her koşuda arızaya düşüyor (P1, Doğrulandı + Kodda)
 
@@ -125,7 +125,7 @@ Aynı makinede, aynı dünya dosyalarıyla, `--run`, sürümler sırayla ve her 
 - **Fark koşunun uzunluğuna bağlı.** Fabrika hücresi ilk 6 saniyede 0.8.0 ile aynı hızda (2,44 ve 2,41), 10 ve 20 saniyede yavaş. Araba her uzunlukta yavaş (%23–46). Karşılaştırmalar aynı uzunlukta yapılmalı.
 - `sim.profile`'a göre sürenin %76–79'u katı cisimlerde.
 - Tek koşuluk ölçümlerde esnek gövdeler 2,5–2,8 kat hızlanmış, su bardağı yaklaşık %23 yavaşlamış.
-- Performans taban çizgisi (`tools/perf/baseline.json`) 2 Aralık'ta yeniden ölçülürken simülasyon saniyesinin maliyeti yükselmiş: araba 71,8 → 117,5 ms, fabrika 240 → 320 ms, SCARA 76 → 158 ms. Taban çizgisi o günden beri değişmedi. Gerileme denetimi sürümün kendi taban çizgisine göre çalıştığı için bu kayma uyarı vermedi. Sabit bir referansa (örneğin 0.8.0'ın aynı makinede ölçülen hızı) karşı da izlenmeli.
+- Performans taban çizgisi (`tools/perf/baseline.json`) 2 Aralık'ta yeniden ölçülürken simülasyon saniyesinin maliyeti yükselmiş: araba 71,8 → 117,5 ms, fabrika 240 → 320 ms, SCARA 76 → 158 ms. Taban çizgisi o günden beri değişmedi. Gerileme denetimi sürümün kendi taban çizgisine göre çalıştığı için bu kayma uyarı vermedi. Sabit bir referansa karşı da izlenmeli. **22 Aralık'tan beri izleniyor:** `tools/perf/reference.json` her şablonun sürüm bilgisayarındaki en iyi düzeyi; CI ve sürüm akışı ona karşı karşılaştırır, yalnız gerekçesi yazılarak yükselir. On dokuz sürümün geçmişi [performans sayfasında](PERFORMANS.md).
 
 **İlk düzeltme (22 Aralık, `306453f2`).** Zincir çözümü dört şeritli oldu, gereksiz ikinci çarpanlara ayırma kalktı; 25 kablolu 1:20 araçta tam gazda gövde adımı 261 ms'den 163 ms'ye indi. Yeni `main` 0.8.0 ile aynı makinede, sırayla, iki takımda yeniden ölçüldü:
 
@@ -170,13 +170,15 @@ Bulunamayan bir ad için "bunu mu demek istediniz?" önerisi (`Automation/Json.c
 
 `sim.status`'un `faults[].message`'ı Türkçe ("Yolda çarpışma: …", "PLC STOP: 23. satırda sıfıra bölme."), aynı arızanın olayı İngilizce ("Collision on the path: …"). PLC'nin derleme ve çalışma hataları olaylarda da Türkçe. Deney tanımının doğrulama hatası da yalnız Türkçe ayrıntı veriyor. API'nin kalıcı dili İngilizce olmalı (0.8.0'daki H9); Türkçe metin ayrı bir alanda verilebilir.
 
-**Kısmen düzeltildi (22 Aralık).** `sim.status` arızaları artık `code`, olayındaki İngilizce `message` ve `message_tr` ile geliyor. PLC'nin derleme ve çalışma iletileri ile deney doğrulama ayrıntısı kaldı.
+**Düzeltildi (22 Aralık).** `sim.status` arızaları artık `code`, olayındaki İngilizce `message` ve `message_tr` ile geliyor. PLC'nin derleme ve çalışma iletileri ile deney, eniyileme ve ölçüm grafiği denetiminin iletileri API'de ve olaylarda İngilizce, uygulamada seçilen dilde (`Told`).
 
 ### B7. 0.13 "Bitti" görünüyor, bitti ölçütü karşılanmıyor (P2, Doğrulandı)
 
 0.13'ün bitti ölçütü: "Katı cisim, devre ve firmware ağırlıklı dünyalar 4 çekirdekte en az 2,5 kat hızlanıyor." Ölçülen (`main` 9804fec0, aynı takımda 1 → 4 çekirdek, üçer koşunun medyanı): araba 2,1 kat (1,40 → 2,89), fabrika hücresi 2,3 kat (1,05 → 2,41), servo kol 2,0 kat (0,38 → 0,75). 0.8.0 aynı takımda 3,6, 2,8 ve 3,2 kat hızlanıyordu. Bu ölçütü taşıyan madde (`per-alt`, alt sistemler ayrı çekirdeklerde) 0.16'ya "kısmen" olarak taşınmış; 0.13'ün bütün maddeleri bittiği için aşama "Bitti" görünüyor.
 
 Bir aşama ancak bitti ölçütü sınandığında bitti sayılmalı. Ölçütü taşıyan madde başka aşamaya geçince ölçüt de onunla gitmeli ya da yeniden yazılmalı. Sayfa, ölçütü sağlanmamış ama maddeleri bitmiş bir aşamayı ayrı göstermeli.
+
+**Düzeltildi (22 Aralık).** Listede aşamanın `olcut_acik` alanı ölçütün tutmayan kısmını söylüyor; sayfa o aşamayı "Ölçütü açık" gösteriyor. 0.13 (hızlanma) ve 0.11 (en az 5 kişiyle kullanılabilirlik testi) öyle.
 
 ### B8. Sonuçlar çekirdek sayısına bağlı (P3, Doğrulandı)
 
@@ -203,6 +205,8 @@ Gece CI'ı yeşil ama B1 ve B2'deki örnekler her koşuda arızaya düşüyor. H
 ### B11. Yol haritasının "güncelleme" tarihi eskide kalıyor (P3, Doğrulandı)
 
 Sayfa "Güncelleme 14.12.2026" diyor; liste 20 Aralık'ta değişti (`yol_haritasi.yml`'e 750 commit). Tarih elle yazılıyor ve unutuluyor. Listenin son commit'inin tarihinden alınmalı ya da sitenin derlemesi bunu denetlemeli.
+
+**Düzeltildi (22 Aralık).** Sayfa listedeki en yeni maddenin tarihini gösteriyor.
 
 ### Arayüzün durumu (B12–B18)
 
@@ -274,6 +278,8 @@ Türkçe kılavuzdaki 81 görüntünün 70'i, sabit açıklama satırlarının k
 - PLC çalışma alanının kütüphanesinde hâlâ "Tıklayın: çağrı imlecin yerine yazılır…" yönergesi duruyor (`World/PlcWorkspace.cs:338`).
 - Devre'deki "Kısayollar (F1 · ?)" ipucu yanlış: F1 kılavuzu açıyor, kısayol listesini yalnız ? açıyor (`Pages/SchematicPage.xaml`, `MainWindow.Menu.cs:392`).
 
+**Düzeltildi (22 Aralık).** Bütün görüntüler iki dilde bugünkü arayüzle çekildi, iki kalıntı temizlendi. `made.json` her görüntüye en son hangi sürümle bakıldığını tutuyor, `doc_check.py` eskiyenleri uyarıyor.
+
 ### Pencereler ve iletişim kutuları (B20–B25)
 
 Buraya kadarki arayüz bulguları ana sayfalardandı. Bu bölüm onların dışında açılan yaklaşık 40 pencereye bakıyor (22 Aralık, `main` 7109d727); hepsi kaynaktan okundu, Studio çalıştırılmadı.
@@ -284,6 +290,8 @@ Buraya kadarki arayüz bulguları ana sayfalardandı. Bu bölüm onların dış�
 
 Değerler ve eğri noktaları bir kopyada düzenleniyor, "Projeye kaydet" ile yazılıyor. Pencereyi kapatmak, Esc'e basmak ya da listeden başka bir malzeme seçmek bu kopyayı sormadan siliyor (`Pages/MaterialEditorWindow.cs`, `Choose` ve kapatma düğmesi). Bu pencerede geri alma da yok. Öteki düzenleyicilerin kullandığı ortak geçmiş (`Shell/SnapshotUndo`) hem soruyu hem Ctrl+Z'yi getirir.
 
+**Düzeltildi (22 Aralık).** Geri al ve yinele var; kapatmak ve başka malzeme seçmek, kaydedilmemiş değişiklik varsa soruyor.
+
 ### B21. Deney penceresinde Durdur biten koşuları da atıyor (P2, Kodda)
 
 - **Durdur:** 200 koşunun 190'ı bitmişken durdurulan deneyden hiçbir sonuç kalmıyor; sonuç yalnız bütün koşular bitince yazılıyor (`World/ExperimentWindow.cs`, `RunOrCancel`).
@@ -292,9 +300,13 @@ Değerler ve eğri noktaları bir kopyada düzenleniyor, "Projeye kaydet" ile ya
 
 Çekirdekte duraklatma, sürdürme ve kaldığı yerden devam zaten var (`ExperimentControl`, `kaynak-yonetimi`), ama Studio onu kullanmıyor. Pencere bunu kullanmalı: Duraklat ve Durdur, biten koşular saklansın, kapatırken sürüyorsa sorsun.
 
+**Düzeltildi (22 Aralık).** Durdurulan deney biten koşularının sonucunu veriyor; Duraklat ve Sürdür geldi; koşu sürerken ya da tanım kaydedilmemişken kapatmak soruyor. API'de `experiment.cancel` de biten koşuları veriyor.
+
 ### B22. HMI tasarımcısında Ctrl+Z çalışmıyor (P2, Kodda)
 
 Her değişiklik dünyanın geri alınabilir bir adımı, ama tasarımcının kendi tuşları yalnız oklar, Delete ve Ctrl+D (`World/HmiDesigner.cs`, `OnKey`). Yanlışlıkla silinen bir öğeyi geri getirmek için ana pencereye geçmek gerekiyor. Ctrl+Z ve Ctrl+Y dünyanın geçmişine bağlanmalı.
+
+**Düzeltildi (22 Aralık).** Bağlandı.
 
 ### B23. Büyük pencereler küçük ekrana göre ayarlanmıyor (P2, Kodda)
 
@@ -305,9 +317,13 @@ Her değişiklik dünyanın geri alınabilir bir adımı, ama tasarımcının ke
 - Ana pencereden başka hiçbir pencere yerini ve boyutunu hatırlamıyor; render ya da merdiven her açılışta ortada ve ilk boyutunda.
 - CI'daki yerleşim ve klavye denetimleri yalnız ana sayfalara bakıyor; pencereler de listeye girmeli.
 
+**Düzeltildi (22 Aralık).** Pencereler açılırken ekrana göre kısılıyor, yer ve boyut hatırlanıyor (`Shell/WindowPlace.cs`). Yerleşim ve klavye denetimi 20 pencereyi %150 ölçekli 1080p ekranda açıyor; ikisinde (render, parça oluşturucu) üst üste binen düğme buldu, onlar da düzeltildi.
+
 ### B24. Değiştirilen kısayol ipuçlarında eski tuşla görünüyor (P3, Kodda)
 
 Ayarlar'da bir kısayol değiştirilince tuş çalışıyor, ama araç ipuçları, sağ tık menüleri ve komut paletindeki sayfa komutları tuşu sabit yazıdan gösteriyor. Örneğin kablo aracı K'ye taşınınca ipucunda W kalıyor. Hepsi tuşu kısayol listesinden (`Shell/Shortcuts`) almalı.
+
+**Düzeltildi (22 Aralık).** Alıyor (`Shell/ShownKeys.cs`); `--fault keys` değiştirilen bir tuşla ipuçlarını, menüleri ve paleti sınıyor.
 
 ### B25. Ortak işlerin tuşu sayfaya göre değişiyor (P3, Kodda)
 
@@ -320,6 +336,8 @@ Sayfaların araç tuşları bilerek KiCad, Unity ve Blender'a benziyor; bunlar k
 | Bul | Ctrl+F | Ctrl+F | **yok** (sahne ağacında arama kutusu var) | **yok** |
 
 Bugünkü tuşlar kalsın; eksik üç yere ortak tuş eklensin.
+
+**Düzeltildi (22 Aralık).** Dünya ve Montaj'da Home ve Ctrl+F, Parça'da Ctrl+D, Home ve Ctrl+F var; Parça'nın ağacına arama kutusu geldi.
 
 ### Performans: iş büyüyünce süre nasıl artıyor (B26–B31)
 
@@ -347,11 +365,15 @@ Parça düzenleyicide aynı arama bir kez daha yazılmış (`Modeling/ModelDocum
 
 Denendi: adlar bir kümede, son numara bir sayaçta tutulunca 1000 nesne 3515 ms yerine 0,5 ms sürdü; kimlikler ve adlar birebir aynı.
 
+**Düzeltildi (22 Aralık).** Adlar ve en büyük numara bir ekleme işi boyunca bir kez okunuyor. Aynı makinede 2000 nesne 7,0 s → 0,03 s, 800 kopyalık desen 0,53 s → 0,009 s; adlar ve kimlikler aynı.
+
 ### B27. DRC'nin süresinin çoğu serigrafi denetiminde (P1, Doğrulandı)
 
 `SilkOverPads` (`Pcb/Drc.cs:549`) her parçanın her yazı çizgisini karttaki her pedle karşılaştırıyor, yakın olup olmadıklarına bakmadan. 100–800 parçalı kartlarda DRC'nin %63–98'i burada geçiyor. Hemen üstündeki `SilkOverlaps` önce kutulara bakıyor; bu bakmıyor.
 
 Denendi: çizgilerin çevreleyen kutusuna önce bakılınca 400 parçada 42 kat, 800 parçada 127 kat hızlandı. 233 bulgulu karışık bir kartta da liste birebir aynı çıktı. 800 parçalı DRC yaklaşık 3,1 s'den 0,4 s'ye iner. Kalan yol, ped ve via çiftleri de herkesi herkesle karşılaştırıyor; büyük kartlar için ızgara gerekir.
+
+**Düzeltildi (22 Aralık).** Yazı, yol, ped, via, delik ve bağlantı denetimleri yalnız yakındakilere bakıyor (`Pcb/NearGrid.cs`). 800 parça 5,7 s → 0,12 s, 3200 parça 0,35 s; 138 bin satırlık bulgu listesi birebir aynı.
 
 ### B28. Otomatik yerleşim büyük kartta arayüzü donduruyor (P2, Doğrulandı + Kodda)
 
@@ -359,15 +381,21 @@ Denendi: çizgilerin çevreleyen kutusuna önce bakılınca 400 parçada 42 kat,
 
 Denendi: çakışmaya yalnız yakındaki parçalarla bakmak 192 parçada 2,7 kat hızlandırdı, yerleşim aynı kaldı. 100 parçanın altında kazanç yok.
 
+**Düzeltildi (22 Aralık).** Yerleşim arka planda, kartın bir kopyasında yapılıyor. Kendisi de hızlandı: 384 parça 7,9 s → 0,5 s, yerleşim aynı.
+
 ### B29. Çarpışma taraması yalnız X eksenine bakıyor (P2, Doğrulandı)
 
 Geniş faz cisimleri X'e göre sıralıyor (`Mechanics/PhysicsScene.cs:1610`, `SweepFrom`). Cisimler Y boyunca dizilince hepsi X'te üst üste görünüyor ve herkes herkesle karşılaştırılıyor. Aynı 3200 küre X boyunca dizilince adım 4,3 ms, Y boyunca 69 ms. Sıralama ekseni cisimlerin en çok yayıldığı eksen olmalı. Sonucun bit düzeyinde aynı kalması için temasların işlenme sırası korunmalı.
+
+**Düzeltildi (22 Aralık).** Cisimler Y'ye göre şeritlere de ayrılıyor, temasların sırası korunuyor. 3200 küre Y boyunca X boyuncakiyle aynı sürüyor (1200 → 240 ms), dağınık 1600 cisim iki kat hızlı; hareket bit bit aynı.
 
 ### B30. Gövde karşılaştırması üç katı işlemi yapıyor, biri yeter (P2, Doğrulandı)
 
 `ModelCompare.Compare` (`Modeling/ModelCompare.cs:38`) kesişimi ve iki farkı ayrı ayrı hesaplıyor; her biri iki gövdenin ağacını baştan kuruyor. Kapalı gövdelerde farkların hacmi kesişimden çıkıyor: A'nın hacmi eksi ortak hacim. Üç boyutta denendi, sonuçlar arasındaki göreli fark en çok 3×10⁻¹⁴. Süre üçte bire iner. Bu iş de arayüzü bekletiyor.
 
 Katı işlemlerin kendisi de yüz sayısıyla 1,5–2 üssüyle büyüyor (6400 yüzlü iki küre: 3,8 s). Sürenin üçte ikisi `Csg.SplitPoly`'de; dışbükey gövdede ağaç dengeli bölünemiyor, uzun bir zincire dönüyor.
+
+**Düzeltildi (22 Aralık).** Kapalı gövdelerde tek katı işlem yapılıyor ve iş arka planda. Katı işlemin kendisi de hızlandı: her yüz yalnız değdiği yüzlerle kesiliyor (6400 yüzlü iki küre 18 s → 1,2 s, 1024 kenarlı mili enine delmek 12,6 s → 0,27 s). Bu sırada bir doğruluk hatası çıktı ve düzeltildi: küçük girintili bir yüz dışbükey sayılıyor, bazı birleşimlerin hacmi %2,2'ye kadar fazla çıkıyordu.
 
 ### B31. Küçük işler (P3, Doğrulandı + Kodda)
 
@@ -376,6 +404,8 @@ Katı işlemlerin kendisi de yüz sayısıyla 1,5–2 üssüyle büyüyor (6400 
 - **Şemaya parça eklemek** (`NextRefDes`) ve **sahneye cisim eklemek** (`PhysicsScene.AddBody`, `Bodies.Contains`) her seferinde bütün listeyi geziyor. 3200 parça 0,14 s, 16 000 cisim 1 s.
 
 **Tekrarını önlemek için:** CI'daki performans testleri sabit bir boyutun süresine bakıyor, büyümeyi görmüyor. Bu işler N ve 2N boyutunda koşulup oranı sınanmalı; oran makinenin hızından bağımsızdır.
+
+**Düzeltildi (22 Aralık).** Şema düzenleme değişiklikleri toplu deniyor, uymayanları ikiye bölüyor. Ölçülürken devre listesinin de telli şemada boyutun karesiyle büyüdüğü çıktı: her nokta her telle karşılaştırılıyordu, şimdi yalnız yakındakilerle. 384 parça 40 s → 0,005 s. Damlalar yakına bakıyor (800 parça 0,37 → 0,14 s), cisim eklemek listeyi gezmiyor. `GrowthTests` bu işleri N ve 2N boyutunda koşup oranını sınıyor.
 
 ### Büyüme taramasının ikinci turu (B32–B39)
 
@@ -402,6 +432,8 @@ Yavaşlığa da yol açıyor. PS5 uçağının iki kopyasında kapak gövde duva
 
 Yapılacak: yapıştırma `lid.of` alanını da yenilesin; nesne kimliği taşıyan alanların tek bir listesi olsun, yeni bir alan unutulmasın. `ScrewLids` (`Sandbox/WorldPhysics.Shells.cs:262`) yalnız yüksekliğe bakıyor; kapak yanlamasına da kutunun üstünde değilse vidalamasın.
 
+**Düzeltildi (22 Aralık).** Sorun kapaktan genişti. Kopyada servonun kanadı, kuyruğun arkasında uçtuğu kanat, motorun ateşleyicisi, kumandanın kartı, silindirin hidrolik ünitesi ve birlikte hareket eden eklemler de asıl parçaları gösteriyordu, kopyalanan grup asılla tek grup sayılıyordu; bir projenin dünyaya yerleştirilen ve yenilenen robotunda da öyle. İpler ve sensörler hiç kopyalanmıyordu, başka bir dünyaya yapıştırılan kart devresiz kalıyordu. Nesne gösteren ayarlar artık tek listede (`Sandbox/WorldReferences.cs`); yapıştırma, çoğaltma, desen ve robot yerleştirme oradan geçiyor. Vida kapağın üstünde durduğu kutuya giriyor, yanındakine değil; eski dosyalardaki yanlış bağlar da böylece doğru kutuyu tutuyor. `WorldReferencesTests` her hazır dünyayı kopyalayıp asıla bağlı kalan ayar arıyor.
+
 ### B33. Kazılan toprak ızgaraya bağlı, topaklar aynı noktada doğuyor (P1, Doğrulandı)
 
 Zemine taşıyabileceğinden fazla basan cisim toprağı kazıyor ve kazılan toprak topaklar olarak çıkıyor. Burada iki hata var.
@@ -427,11 +459,15 @@ Denendi: serbest yönler, bağların satırlarını sırayla dikleştirerek bulu
 
 Bağlar çeliştiğinde suçlu, her bağ tek tek çıkarılıp bütün montaj yeniden çözülerek aranıyor. 39 bağda 5,7 s; 40 bağın üstünde hiç aranmıyor. Bu iş arka planda yapılmalı.
 
+**Düzeltildi (22 Aralık).** Denklemler artık okudukları bilinmeyenleri bildiriyor; türevler, sıra ve çözüm yalnız onlarla kuruluyor (`Modeling/LeastSquares.cs`). Sürükleme bütün serbest yönleri aramıyor: parçanın istenen hareketinin bağların serbest bıraktığı kısmını buluyor, adımlar arasında serbestlik saymıyor. 40 parçalık zincirde 2,9 s yerine 43 ms, 60 parçada 10,9 s yerine 43 ms. Çözümlerin sonucu bit bit aynı, sürüklemeninki 0,03 mikrometre ve 0,00001 derece içinde. Çelişen bağlar dünyayı kopyalamadan aranıyor: 20 parçada 1,06 yerine 0,07 s, sınır 40 yerine 80 bağ (79 bağda 0,4 s).
+
 ### B35. PCB yol önizlemesi ulaşılamayan hedefi sonuna kadar arıyor (P2, Doğrulandı + Kodda)
 
 Yol çizerken her fare hareketinde `InteractiveRouter.Walkaround` (`Pcb/InteractiveRouter.cs:228`) çalışıyor. İmleç başka bir netin bakırının üstündeyse yöntem hedefin kapalı olduğunu biliyor (satır 236), ama arama yine o hedefi arıyor ve pencere ya da 120.000 adım bitene kadar sürüyor. Denenen noktaların yaklaşık %20'si böyleydi. Açık hedefler ortanca 1–31 ms.
 
 Denendi: hedef kapalıyken ona en yakın boş nokta aranınca kısa yollarda ortanca 55–64 ms yerine 4 ms, 30 mm'lik yollarda 126–141 ms yerine 15–23 ms oldu. 360 denemenin 353'ünde yol aynı noktada bitti, kalanında en çok 0,4 mm uzakta. En yakın boş noktaya da ulaşılamıyorsa deneme yavaşladı (30 mm'de 230–396 ms); arama bu durumda bir kez yapılıp bırakılmalı.
+
+**Düzeltildi (22 Aralık).** Kapalı hedefte arama, hedefe en yakın boş noktaya gidiyor. 150 rastgele yolun hepsi eskisiyle aynı noktada ve aynı uzunlukta bitti; kapalı hedefte ortanca 14 ms yerine 0,8 ms, en çok 45 ms yerine 6 ms.
 
 ### B36. Eskiz çözücüsü sürüklerken gereksiz iş yapıyor (P2, Doğrulandı + Kodda)
 
@@ -439,21 +475,29 @@ Eskizde nokta sürüklenirken her fare hareketinde bütün eskiz çözülüyor (
 
 Yapılacak: sürüklerken gereksiz kısıt araması atlansın, türevler yalnız ilgili noktalar için hesaplansın. Çelişki açıklaması 74 kısıtta 0,9 s sürüyor; arka planda yapılmalı.
 
+**Düzeltildi (22 Aralık).** B34'ün çözücüsüyle birlikte; sürüklerken serbestlik ve yinelenen kısıt aranmıyor. 160 çizgide 67 ms yerine 2,3 ms, 320 çizgide 444 ms yerine 7 ms, sonuç bit bit aynı. Çelişki açıklaması 40 çizgide 159 yerine 38 ms, sınırı 80 yerine 150 kısıt.
+
 ### B37. Geri alma her adımda bütün projeyi iki kez yazıya çeviriyor (P2, Doğrulandı + Kodda)
 
 `Workspace.Edit` (`Shell/Workspace.cs:731`) ve `BeginChange` (satır 661) aynı değişiklikte bütün projeyi ayrı ayrı JSON'a çeviriyor. Geçmiş 200 adıma kadar bu yazıların tamamını tutuyor (`Shell/ChangeHistory.cs:13`). Dolgulu 400 parçalık kartta bir adım 4,7 MB, 100 adım 366 MB. Bunun çoğu hesaplanan bakır dolgusu; dolgu olmadan adım 0,7 MB.
 
 Yapılacak: yazı bir kez üretilsin, dolgu geçmişe yazılmasın. Yetmezse sıkıştırılsın: aynı adım 6 ms'de 0,2 MB'a iniyor.
 
+**Düzeltildi (22 Aralık).** Yazı bir kez üretiliyor ve yanda sıkıştırılıyor (`PackedText`); dolgu geçmişte kalıyor, geri alınan kart dolgusuyla geliyor. İki yüzü dolgulu 400 parçalık kartta bir adım 1356 KB yerine 213 KB, beklenen süre 0,03 ms. Dünyanın geçmişi de öyle.
+
 ### B38. Her çizimde baştan yapılan işler (P2, Doğrulandı + Kodda)
 
 - **Şema:** `IsConnectionPointCached` (`Editor/SchematicCanvas.cs:793`) adına rağmen sonucu saklamıyor. Her uç için bütün kablo, etiket ve parçalar geziliyor. Noktalar bir kez toplanınca 800 parçada 47–64 ms yerine 0,9 ms sürdü, boşta uç sayısı aynı.
 - **PCB:** bağlanmamış ağ çizgileri her çizimde baştan hesaplanıyor (`Pcb/BoardCanvas.Rendering.cs:377`). 1600 parçada 10 ms; kart değişmediyse saklanan sonuç yeter.
 
+**Düzeltildi (22 Aralık).** Şemanın noktaları çizim başına bir kez toplanıyor (`Design/ConnectionPoints.cs`); bağlanmamış ağ çizgileri kart değişince hesaplanıyor (`BoardConnectivity.Stamp`). Denetimi: `RedrawCacheTests`.
+
 ### B39. Kalan küçük işler (P3, Doğrulandı)
 
 - **AC analizi** her frekansta dolu matris çözüyor; geçici analizde seyrek çözücü zaten var. 800 düğüm: 0,3–0,4 s.
 - **Yumuşak taşıma** (16.000 nokta: 0,33 s), **nokta birleştirme** (32.000 yüz: 77 ms), **FBD** (1600 blok: 0,18 s) ve **kart karşılaştırma** (3200 parça: 0,2 s) kareye yakın büyüyor. Bugünkü boyutlarda acil değil; B31'deki büyüme testine eklenmeli.
+
+**Düzeltildi (22 Aralık).** AC ve gürültü analizi seyrek çözücüye geçti: eleme sırası bir kez seçiliyor (800 düğümde 60 ms), her frekans 26 ms yerine 0,2 ms; kazançlar on haneye kadar aynı. Yumuşak taşıma en yakın noktayı bir ağaçta buluyor, blok şeması ve kart karşılaştırması aramalarını bir kez diziliyor, birleşen yüzler tek geçişte ayıklanıyor. Altısı da büyüme testinde.
 
 ## 3. Yerleşik örnekler
 
@@ -524,13 +568,6 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B39) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4, B5, B10, B12–B17 ve araç çubukları (B19). Kalanlar, önerilen sırayla:
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`) ve B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`). Kalan:
 
-1. B32: küçük değişiklik, kopyalanan her kapaklı kutuyu bozuyor. B33 hemen ardından.
-2. B20 ve B21: iş kaybettiren iki pencere. B22 aynı elden çıkar.
-3. B26, B27 ve B34: en çok hissedilen beklemeler; sonra B35–B38 ve B28–B30.
-4. B3: 0.8.0'a göre kalan yavaşlık ve sabit referansa karşı performans izlemesi.
-5. B23: pencerelerin boyutu ve CI denetimi; sonra B24, B25 ve kılavuz görüntüleri (B18).
-6. B7: aşama durumu bitti ölçütüne bağlansın; B11: güncelleme tarihi.
-7. B6: PLC iletilerinin dili.
-8. B8: çekirdek sayısından bağımsız sonuç ya da en azından altın izlerin tek ve çok işçiyle sınanması.
+1. B3: 0.8.0'a göre kalan yavaşlık.

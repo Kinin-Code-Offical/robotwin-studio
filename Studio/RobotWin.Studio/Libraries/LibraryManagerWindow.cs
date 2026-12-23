@@ -35,7 +35,7 @@ namespace RobotWin.Studio.Libraries
         public LibraryManagerWindow(Window? owner, PartLibrary library)
         {
             _lib = library;
-            _w = LibUi.Window(owner, "Kütüphane yöneticisi", 1240, 800);
+            _w = LibUi.Window(owner, "Kütüphane yöneticisi", 1240, 800, "library-manager");
             var root = new DockPanel();
             var head = new StackPanel();
             var titleRow = new DockPanel();

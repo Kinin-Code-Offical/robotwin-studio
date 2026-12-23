@@ -79,7 +79,8 @@ namespace RobotWin.Studio.Pages
                 .Where(n => !n.IsGround && n.Connections.Count >= 2)
                 .OrderByDescending(Score)
                 .FirstOrDefault();
-            if (net != null) sim.AddVoltageProbe(net.Name);
+            // [prob-sekme] nobody asked for this one: an open panel keeps its tab (a DC sweep, the multimeter), a folded one opens on the scope
+            if (net != null) sim.AddVoltageProbe(net.Name, show: !DockKeys.Where((_, i) => DockShowing(i)).Any());
         }
 
         private void OnStep(object sender, RoutedEventArgs e) => W.Simulation.StepOnce(1e-3);

@@ -27,13 +27,12 @@ namespace RobotTwin.CoreSim.Modeling
         {
             var result = new Dictionary<int, double>();
             if (radius <= 0 || selected.Count == 0) return result;
-            var sel = selected.Where(i => i >= 0 && i < points.Count).Select(i => points[i]).ToList();
+            var near = new NearestPoint(selected.Where(i => i >= 0 && i < points.Count).Select(i => points[i]));
             var chosen = new HashSet<int>(selected);
             for (int i = 0; i < points.Count; i++)
             {
                 if (chosen.Contains(i)) continue;
-                double d = double.MaxValue;
-                foreach (var s in sel) d = Math.Min(d, (points[i] - s).Length);
+                double d = near.Distance(points[i], radius);
                 if (d >= radius) continue;
                 double w = Falloff(1 - d / radius, falloff);
                 if (w > 1e-9) result[i] = w;

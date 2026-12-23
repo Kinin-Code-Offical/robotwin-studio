@@ -202,13 +202,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         internal bool Deferred { get; set; }
 
-        private readonly List<(SceneBody Body, Vec3 Force, Vec3 At)> _forces = new List<(SceneBody Body, Vec3 Force, Vec3 At)>();
+        private readonly List<(SceneBody Body, Vec3 Force, Vec3 At, Vec3 Torque)> _forces = new List<(SceneBody Body, Vec3 Force, Vec3 At, Vec3 Torque)>();
         private readonly List<(RopeEnd End, double Force, bool Broke)> _releases = new List<(RopeEnd End, double Force, bool Broke)>();
 
         /// <summary>[perf] Hands the scene what waited while <see cref="Deferred"/>: the forces, then the plugs that came out.</summary>
         internal void Flush()
         {
-            foreach (var (body, force, at) in _forces) body.AddForceAtPoint(force, at);
+            foreach (var (body, force, at, torque) in _forces) Give(body, force, at, torque);
             _forces.Clear();
             foreach (var (end, force, broke) in _releases)
             {
@@ -219,10 +219,16 @@ namespace RobotTwin.CoreSim.Mechanics
             _releases.Clear();
         }
 
-        private void Push(SceneBody body, Vec3 force, Vec3 at)
+        private void Push(SceneBody body, Vec3 force, Vec3 at, Vec3 torque = default)
         {
-            if (Deferred) _forces.Add((body, force, at));
-            else body.AddForceAtPoint(force, at);
+            if (Deferred) _forces.Add((body, force, at, torque));
+            else Give(body, force, at, torque);
+        }
+
+        private static void Give(SceneBody body, Vec3 force, Vec3 at, Vec3 torque)
+        {
+            body.AddForceAtPoint(force, at);
+            if (torque.LengthSquared > 0) body.AddTorque(torque);
         }
 
         public static double CrossSection(double awg)
@@ -315,10 +321,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (len < 1e-9) continue;
                 foreach (var b in _near)
                 {
-                    if (Ignored(b, k) || Ignored(b, k + 1)) continue;
+                    if (AtPlug(b, k) || AtPlug(b, k + 1)) continue;
                     var shape = b.WireShape!;
                     var lp = b.Orientation.InverseRotate(p - b.Position);
                     var lq = b.Orientation.InverseRotate(q - b.Position);
+                    if (PieceAtPassage(b, k, lp, lq)) continue;   // [gecit] at its opening in the part: no crossing
                     var dir = (lq - lp) / len;
                     if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out _)) continue;
                     if (!b.RaycastSolid(shape, lq, -dir, len, out double t2, out _)) continue;
@@ -494,6 +501,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double keep = Math.Exp(-Damping * h);
             int count = Segments + 1;
             double tensionA = 0, tensionB = 0;
+            Vec3 turnA = Vec3.Zero, turnB = Vec3.Zero;   // [fis-moment]
+            _giveA = GiveOf(A, couple);
+            _giveB = GiveOf(B, couple);
             // [phys] Damping is the jacket's own (material) loss: it acts on the wire's motion relative to its plugged ends,
             // not relative to the world, which would act as a drag of 3/s × speed (≈ 4 g on a wire inside a plane at
             // 12 m/s). The air's drag is separate and real: a cylinder across the flow (Cd ≈ 1.2) against the wind,
@@ -535,10 +545,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 Pin();
                 Array.Clear(_lambda, 0, _lambda.Length);
                 Array.Clear(_bendLambda, 0, _bendLambda.Length);
+                if (_passages != null)
+                    foreach (var hole in _passages) hole.Lambda = 0;
                 for (int it = 0; it < Iterations; it++)
                 {
                     SolveStretch(h);
                     SolveBend(h);
+                    HoldPassages(h);   // [gecit] with the wire's length and stiffness, so they settle together
                 }
 
                 Collide(scene, h);
@@ -546,6 +559,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 SolveStretch(h);
                 // That pass pulls a taut wire's chords back across the corners it wraps: the segments are kept out once
                 // more (a hair of stretch is left to the next substep instead of a wire cutting through a part).
+                HoldPassages(h);   // [gecit]
                 CollideSegments(h);
                 SweepAll(h);
                 NotePoses();
@@ -558,6 +572,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [enerji-momentum] the substep's corrections, as impulses
                 Book.PlugA += _mxPinA / h;
                 Book.PlugB += _mxPinB / h;
+                turnA += _mxTurnA / h;
+                turnB += _mxTurnB / h;
+                _mxTurnA = _mxTurnB = Vec3.Zero;
                 Book.Ground += _mxGround / h;
                 Book.Bodies += _mxBodies / h;
                 Book.Fixed += _mxFixed / h;
@@ -568,6 +585,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // Axial force next to each plug: −λ/h² of the first free segments.
                 tensionA += SegmentTension(_pinned - 1, h);
                 tensionB += SegmentTension(Segments - _pinned, h);
+                if (_giveA.On || _giveB.On) SitBack(h);
             }
 
             tensionA /= subs;
@@ -576,6 +594,8 @@ namespace RobotTwin.CoreSim.Mechanics
             // world is held by it (the fixed row)
             _plugForceA = (Book.PlugA - pinA0) * (-1.0 / dt);
             _plugForceB = (Book.PlugB - pinB0) * (-1.0 / dt);
+            _plugTorqueA = turnA * (-1.0 / dt);
+            _plugTorqueB = turnB * (-1.0 / dt);
             if (couple) NetToFrame(Book.PlugA - pinA0 + Book.PlugB - pinB0 + Book.Inside - inside0, Momentum - carriedFrom - (Book.Held - held0), dt);
             if (!A.Attached || A.Body == null || A.Body.IsStatic)
             {
@@ -745,6 +765,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (InternalTo != null || (A.Body == null && B.Body == null)) return null;
             Tether = new SceneTether(A.Body, A.Local, B.Body, B.Local) { Enabled = A.Attached && B.Attached && !Broken };
+            if (A.Body != null) A.Body.WirePlugs++;
+            if (B.Body != null) B.Body.WirePlugs++;
             scene.Tethers.Add(Tether);
             return Tether;
         }
@@ -752,7 +774,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[d20-8] Takes the wire's tether out of the scene (the world's cables laid anew).</summary>
         public void DetachTether(PhysicsScene scene)
         {
-            if (Tether != null) scene.Tethers.Remove(Tether);
+            if (Tether == null || !scene.Tethers.Remove(Tether)) return;
+            if (A.Body != null) A.Body.WirePlugs--;
+            if (B.Body != null) B.Body.WirePlugs--;
         }
 
         /// <summary>
@@ -1180,7 +1204,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool nearStill = true;
             foreach (var body in _near)
             {
-                if (body.IsStatic) continue;
+                if (!body.Goes) continue;   // [hareketli-yuz]
                 double r = body.WireShape?.BoundingRadius ?? 0.05;
                 if (body.Velocity.LengthSquared > 1e-6 || body.AngularVelocity.Length * r > 1e-3)
                 {
@@ -1199,11 +1223,20 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (_asleep) return true;
             double vmax = 0;
-            foreach (var v in _v) vmax = Math.Max(vmax, v.LengthSquared);
+            if (_giveA.On || _giveB.On)
+            {
+                // [hafif-parca] by its places: its speed keeps what its parts would do to its push if nothing held them (SitBack)
+                double h = dt / Math.Max(1, Substeps);
+                for (int i = 0; i < _x.Length; i++)
+                    if (!IsPinned(i)) vmax = Math.Max(vmax, (_x[i] - _p[i]).LengthSquared / (h * h));
+            }
+            else
+                foreach (var v in _v) vmax = Math.Max(vmax, v.LengthSquared);
             _still = vmax < 4e-6 ? _still + dt : 0;
             if (_still < 0.2) return false;
             _asleep = true;
-            for (int i = 0; i < _v.Length; i++) _v[i] = Vec3.Zero;
+            if (!_giveA.On && !_giveB.On)
+                for (int i = 0; i < _v.Length; i++) _v[i] = Vec3.Zero;   // (a light part's wire goes on as it was when it wakes)
             if (_load == null) _sleepLoad = null;
             else
             {
@@ -1259,7 +1292,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!end.Attached || end.Body == null || end.Body.IsStatic) return;
             if (Internal) return;   // [enerji-momentum] its assembly takes the sum (NetToFrame)
             bool a = ReferenceEquals(end, A);
-            Vec3 force;
+            Vec3 force, torque = Vec3.Zero;
             if (Tether != null && Pull > 0)
             {
                 if (pull <= 0) return;
@@ -1271,12 +1304,17 @@ namespace RobotTwin.CoreSim.Mechanics
             else
             {
                 force = a ? _plugForceA : _plugForceB;
+                torque = a ? _plugTorqueA : _plugTorqueB;
                 double cap = PullOutForce * 1.2, fl = force.Length;
-                if (fl > cap) force *= cap / fl;   // a blow on the plug past what it holds: it lets go (Ends), not the part
+                if (fl > cap)
+                {
+                    force *= cap / fl;   // a blow on the plug past what it holds: it lets go (Ends), not the part
+                    torque *= cap / fl;
+                }
             }
 
-            if (force.LengthSquared == 0) return;
-            Push(end.Body, force, end.World);
+            if (force.LengthSquared == 0 && torque.LengthSquared == 0) return;
+            Push(end.Body, force, end.World, torque);
             if (a) Book.PullA += force * _coupleDt;
             else Book.PullB += force * _coupleDt;
         }
@@ -1328,6 +1366,105 @@ namespace RobotTwin.CoreSim.Mechanics
             if (end.Attached) Release(end, 0);
         }
 
+        /// <summary>
+        /// [hafif-parca] How a light part gives to a wire plugged into it while the wire is solved: its mass and inertia, shared out
+        /// among its wires. Held as if the world held it, it took on in the next step a push that had to move far more than it
+        /// weighs, answered it, and the two threw each other further each step: an RGB LED of 0.4 g on three wires went up
+        /// seventeen metres. A part that gives less than <see cref="GivesFrom"/> of what the wire's own points do is held firm.
+        /// </summary>
+        private struct Holder
+        {
+            public bool On;
+            public Vec3 Centre;
+            public double Mass, Turning;   // inverse mass; the largest inverse moment of inertia
+            public Mat3 Inertia;           // inverse inertia
+        }
+
+        /// <summary>
+        /// Held firm, a part and its wire answer each other a step late, the other way each time, by the share its give is of the
+        /// wire's: under one that dies out, over one it grows. Below this share it is held firm, and a wire at rest is still.
+        /// </summary>
+        internal const double GivesFrom = 0.7;
+
+        private Holder _giveA, _giveB;
+
+        private Holder GiveOf(RopeEnd end, bool couple)
+        {
+            var b = end.Body;
+            if (!couple || !end.Attached || b == null || b.IsStatic || b.IsKinematic || Internal) return default;
+            int wires = Math.Max(1, b.WirePlugs);
+            double mass = wires / b.Mass, turning = wires / Math.Max(1e-18, Math.Min(b.Inertia.X, Math.Min(b.Inertia.Y, b.Inertia.Z)));
+            double arm = (end.World + end.ExitWorld.Normalized() * SegmentLength - b.Position).LengthSquared;
+            if ((mass + arm * turning) * LinearDensity * SegmentLength < GivesFrom) return default;
+            return new Holder { On = true, Centre = b.Position, Mass = mass, Turning = turning, Inertia = b.InverseInertiaWorld() * (double)wires };
+        }
+
+        /// <summary>
+        /// [hafif-parca] The wire solved with parts that give lies where they will be once they have taken its push, a step from
+        /// now. Its speed is right so; its place is brought back to where they stand, held firm this time, or the way still to
+        /// come would be counted again in the next step and pushed for a second time.
+        /// </summary>
+        private void SitBack(double h)
+        {
+            var a = _giveA;
+            var b = _giveB;
+            _giveA = _giveB = default;
+            Pin();
+            Array.Clear(_lambda, 0, _lambda.Length);
+            Array.Clear(_bendLambda, 0, _bendLambda.Length);
+            for (int it = 0; it < Iterations; it++)
+            {
+                SolveStretch(h);
+                SolveBend(h);
+            }
+
+            _mxPinA = _mxPinB = _mxTurnA = _mxTurnB = Vec3.Zero;   // a place, not a push
+            _giveA = a;
+            _giveB = b;
+        }
+
+        private double GiveAt(int pinned, Vec3 n)
+        {
+            ref var g = ref (pinned < Segments / 2 ? ref _giveA : ref _giveB);
+            if (!g.On) return 0;
+            var turn = (_x[pinned] - g.Centre).Cross(n);
+            return g.Mass + turn.Dot(g.Inertia * turn);
+        }
+
+        /// <summary>The same for the bend at particle <paramref name="i"/> (x₋ − 2x + x₊), whose held ones are told apart.</summary>
+        private double GiveOfBend(int i, bool before, bool at, bool after)
+        {
+            double give = 0;
+            for (int end = 0; end < 2; end++)
+            {
+                ref var g = ref (end == 0 ? ref _giveA : ref _giveB);
+                if (!g.On) continue;
+                var arm = Vec3.Zero;
+                double share = 0;
+                for (int k = -1; k <= 1; k++)
+                {
+                    if (!(k < 0 ? before : k > 0 ? after : at) || (i + k < Segments / 2) != (end == 0)) continue;
+                    double part = k == 0 ? -2 : 1;
+                    arm += (_x[i + k] - g.Centre) * part;
+                    share += part;
+                }
+
+                give += share * share * g.Mass + arm.LengthSquared * g.Turning;
+            }
+
+            return give;
+        }
+
+        /// <summary>The plug's part moved by <paramref name="push"/> (kg·m) on its held particle: both of them go with it.</summary>
+        private void Yield(int pinned, Vec3 push, ref Holder g)
+        {
+            if (!g.On) return;
+            var move = push * g.Mass;
+            var turn = g.Inertia * (_x[pinned] - g.Centre).Cross(push);
+            int from = pinned < Segments / 2 ? 0 : Segments + 1 - _pinned;
+            for (int k = from; k < from + _pinned; k++) _x[k] += move + turn.Cross(_x[k] - g.Centre);
+        }
+
         private void SolveStretch(double h)
         {
             double alpha = SegmentLength / AxialStiffness / (h * h);
@@ -1342,9 +1479,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 double len = d.Length;
                 if (len < 1e-12) continue;
                 double c = len - rest;
+                var n = d / len;
+                if (wi == 0) ws += GiveAt(i, n);
+                else if (wj == 0) ws += GiveAt(j, n);
                 double dl = (-c - alpha * _lambda[s]) / (ws + alpha);
                 _lambda[s] += dl;
-                var n = d / len;
                 _x[i] -= n * (dl * wi);
                 _x[j] += n * (dl * wj);
                 if (wi == 0 && wj > 0) BookPin(i, n * dl);   // [enerji-momentum] m_j·Δx_j
@@ -1363,6 +1502,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double ws = w0 + 4 * w1 + w2;
                 if (ws <= 0) continue;
                 var c = _x[i - 1] - _x[i] * 2 + _x[i + 1];
+                if (w0 == 0 || w1 == 0 || w2 == 0) ws += GiveOfBend(i, w0 == 0, w1 == 0, w2 == 0);
                 var dl = (c * -1 - _bendLambda[i] * alpha) / (ws + alpha);
                 _bendLambda[i] += dl;
                 _x[i - 1] += dl * w0;
@@ -1371,8 +1511,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (w0 == 0 || w1 == 0 || w2 == 0)
                 {
                     // [enerji-momentum] the free particles' share, m·Δx: dl each end, −2dl the middle, nothing on a pinned one
-                    var mx = (w0 > 0 ? dl : Vec3.Zero) - (w1 > 0 ? dl * 2 : Vec3.Zero) + (w2 > 0 ? dl : Vec3.Zero);
-                    BookPin(w0 == 0 ? i - 1 : w2 == 0 ? i + 1 : i, mx);
+                    // [fis-moment] each held particle at its own place: a plug holds two, and what bends the wire between them turns its part
+                    if (w0 == 0) BookPin(i - 1, -dl);
+                    if (w1 == 0) BookPin(i, dl * 2);
+                    if (w2 == 0) BookPin(i + 1, -dl);
                 }
             }
         }
@@ -1703,25 +1845,102 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Dictionary<SceneBody, (Vec3 X, Quat Q, int Pass)> _poses = new Dictionary<SceneBody, (Vec3, Quat, int)>();
         private int _pass;
 
-        /// <summary>[gecit] For each bit of wire, the parts it passes where it was laid across them (null: none).</summary>
-        private List<SceneBody>?[]? _passes;
+        /// <summary>
+        /// [gecit] An opening for the wire in a part it was laid across, in the part's own frame: where it is, the way through it,
+        /// and which piece of the wire is in it now (the one between bits Piece and Piece + 1; −1: none any more).
+        /// </summary>
+        private sealed class Passage
+        {
+            public SceneBody Body = null!;
+            public Vec3 At, Along;
+            public double Half;   // how far it reaches along its way either side of its middle (half the wall, the wire's radius and its room)
+            public int Piece;
+            public double Lambda;   // how hard its rim holds the wire this substep (XPBD)
+        }
 
-        /// <summary>[gecit] How many bits of the wire pass a part they were laid across.</summary>
-        public int Passages => _passes == null ? 0 : _passes.Count(p => p != null);
+        private List<Passage>? _passages;
 
-        /// <summary>[gecit] Whether bit <paramref name="i"/> passes a part it was laid across.</summary>
-        public bool PassesAt(int i) => _passes != null && i >= 0 && i < _passes.Length && _passes[i] != null;
+        /// <summary>[gecit] How much wider than the wire an opening is on either side (half of it, m): in it the wire does not meet the part.</summary>
+        internal const double PassageRoom = 0.002;
+
+        /// <summary>[gecit] How far from an opening's middle the wire's line may run (m): a grommet's play.</summary>
+        private const double RimPlay = 0.0005;
+
+        /// <summary>[gecit] What an opening's rim gives under the wire, of what a bit of the wire gives in a substep.</summary>
+        private const double RimGive = 0.15;
+
+        /// <summary>[gecit] How many openings the wire has in the parts it was laid across.</summary>
+        public int Passages => _passages?.Count ?? 0;
+
+        /// <summary>[gecit] Whether bit <paramref name="i"/> lies in an opening of a part now.</summary>
+        public bool PassesAt(int i)
+        {
+            if (_passages == null || i < 0 || i >= _x.Length) return false;
+            foreach (var hole in _passages)
+                if (hole.Piece >= 0 && In(hole, hole.Body.Orientation.InverseRotate(_x[i] - hole.Body.Position))) return true;
+            return false;
+        }
+
+        /// <summary>[gecit] Whether a place in the opening's part (its frame) is in the opening: as wide as the wire and twice its room, through the wall.</summary>
+        private bool In(Passage hole, Vec3 local)
+        {
+            var d = local - hole.At;
+            double along = d.Dot(hole.Along), wide = Radius + 2 * PassageRoom;
+            return Math.Abs(along) <= hole.Half && (d - hole.Along * along).LengthSquared <= wide * wide;
+        }
+
+        /// <summary>[gecit] Whether a place on <paramref name="body"/> (its frame) is in an opening the wire has in it.</summary>
+        private bool InPassage(SceneBody body, Vec3 local)
+        {
+            if (_passages == null) return false;
+            foreach (var hole in _passages)
+                if (hole.Piece >= 0 && ReferenceEquals(hole.Body, body) && In(hole, local)) return true;
+            return false;
+        }
 
         /// <summary>
-        /// [gecit] Where the wire as it lies now crosses a part, it passes that part from here on: the bits at both ends of each
-        /// crossing piece of it no longer meet that part. A wire is laid across a part when there is no way round it (its plug sits
-        /// behind the part's wall, a lamp's lead leaves through the panel the lamp is set in, a box has no cable hole): a real one
-        /// has an opening there. Left to meet the part it crosses, it was pushed from both sides at every step for as long as the
-        /// run lasted and never came to rest. Asked once, after it is laid and before it settles.
+        /// [gecit] Whether the piece from bit <paramref name="i"/> does not meet <paramref name="body"/> for an opening in it: the piece
+        /// that is in the opening (held at its rim instead, <see cref="HoldPassages"/>), or one with an end in the opening on its
+        /// way through (pushed off the wall whole, its end never got there).
+        /// </summary>
+        private bool PieceAtPassage(SceneBody body, int i, Vec3 la, Vec3 lb)
+        {
+            if (_passages == null) return false;
+            foreach (var hole in _passages)
+                if (hole.Piece >= 0 && ReferenceEquals(hole.Body, body) && Math.Abs(i - hole.Piece) <= 1)
+                {
+                    var d = lb - la;
+                    double f = Math.Max(0, Math.Min(1, (hole.At - la).Dot(d) / Math.Max(d.LengthSquared, 1e-18))), wide = Radius + 2 * PassageRoom;
+                    if ((la + d * f - hole.At).LengthSquared <= wide * wide || In(hole, la) || In(hole, lb)) return true;
+                }
+            return false;
+        }
+
+        private void Open(SceneBody body, Vec3 at, Vec3 along, int piece, double half = 0)
+        {
+            _passages ??= new List<Passage>(2);
+            // (one crossing of a wall is one opening, also where a bit lies in the wall and the pieces either side of it both cross)
+            double same = 0.5 * SegmentLength;
+            foreach (var hole in _passages)
+                if (ReferenceEquals(hole.Body, body) && (hole.At - at).LengthSquared < same * same) return;
+            _passages.Add(new Passage { Body = body, At = at, Along = along, Half = half + Radius + PassageRoom, Piece = piece });
+        }
+
+        /// <summary>
+        /// [gecit] Where the wire as it lies now crosses a part, the part has an opening for it from here on: a hole in the part's
+        /// own frame, through its wall where the wire crosses it, as wide as the wire and a few millimetres. What of the wire
+        /// lies in the hole does not meet that part; the rest of it does. A wire is laid across a part when there is no way round it (its plug
+        /// sits behind the part's wall, a lamp's lead leaves through the panel the lamp is set in, a box has no cable hole): a
+        /// real one has an opening there. Left to meet the part it crosses, it was pushed from both sides at every step for as
+        /// long as the run lasted. The opening stays where it is in the part (<see cref="HoldPassages"/>): the wire hangs on it,
+        /// slides through it when a plug is drawn away, and a hinged part carries it along. (Kept with the two bits alone, the
+        /// crossing wandered along the wall with the wire's sag, 14 mm, went 44 mm with a plug carried along the wall, and a
+        /// wire drawn back could not slide: the bit behind the two met the wall.) Asked once, after the wire is laid and before
+        /// it settles.
         /// </summary>
         public void OpenPassages(PhysicsScene scene)
         {
-            _passes = null;
+            _passages = null;
             Gather(scene, 0);
             for (int k = 0; k < Segments; k++)
             {
@@ -1731,30 +1950,132 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (len < 1e-9) continue;
                 foreach (var b in _near)
                 {
-                    if (Ignored(b, k) || Ignored(b, k + 1)) continue;
+                    if (AtPlug(b, k) || AtPlug(b, k + 1)) continue;
                     var shape = b.WireShape!;
                     var lp = b.Orientation.InverseRotate(p - b.Position);
                     var lq = b.Orientation.InverseRotate(q - b.Position);
                     var dir = (lq - lp) / len;
-                    if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out _)) continue;
-                    // a surface is crossed wherever the piece meets it; a solid, where more than the wire's own radius of it lies inside
-                    if (!shape.TwoSided && (!b.RaycastSolid(shape, lq, -dir, len, out double t2, out _) || len - t1 - t2 <= Radius)) continue;
-                    Pass(k, b);
-                    Pass(k + 1, b);
+                    if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out var face)) continue;
+                    // (the way through is the wall's own, the face's normal taken the way the wire runs: the wire's slant there
+                    // is its own business, and a plane leaning with it cut the wire again where it hung low on the far side)
+                    var way = face.Dot(dir) < 0 ? face * -1.0 : face;
+                    if (shape.TwoSided)
+                    {
+                        Open(b, lp + dir * t1, way, k);   // a surface is crossed wherever the piece meets it
+                        continue;
+                    }
+
+                    // a solid, where more than the wire's own radius of it lies inside
+                    if (!b.RaycastSolid(shape, lq, -dir, len, out double t2, out _) || len - t1 - t2 <= Radius) continue;
+                    Open(b, lp + dir * (0.5 * (t1 + len - t2)), way, k, 0.5 * (len - t1 - t2) * Math.Abs(dir.Dot(way)));
                 }
             }
         }
 
-        private void Pass(int i, SceneBody b)
+        /// <summary>
+        /// [gecit] Each opening's piece and its hold on it. The piece in an opening is the one that comes nearest its middle; as
+        /// the wire slides it is the next one along, never one further away (looked for where the wire crosses the wall's plane, it
+        /// was found where a loop of it crossed that plane 60 mm off, and the wire was thrown there). The wire's line is held
+        /// within <see cref="RimPlay"/> of the middle, square to itself, so it slides through: the opening's rim holds the wire
+        /// as the edge of a hole does, each end of the piece moved by its share.
+        /// </summary>
+        private void HoldPassages(double h)
         {
-            _passes ??= new List<SceneBody>?[Segments + 1];
-            var list = _passes[i] ??= new List<SceneBody>(1);
-            if (!list.Contains(b)) list.Add(b);
+            if (_passages == null) return;
+            foreach (var hole in _passages)
+            {
+                if (hole.Piece < 0) continue;
+                var body = hole.Body;
+                int k = hole.Piece;
+                double f = Nearest(hole, k, out var off);
+                for (int step = -1; step <= 1; step += 2)
+                {
+                    int n = hole.Piece + step;
+                    if (n < 0 || n >= Segments) continue;
+                    double g = Nearest(hole, n, out var other);
+                    if (other.LengthSquared < off.LengthSquared - 1e-18) (k, f, off) = (n, g, other);
+                }
+
+                hole.Piece = k;
+                if ((k == 0 && f <= 0 && !A.Attached) || (k == Segments - 1 && f >= 1 && !B.Attached))
+                {
+                    hole.Piece = -1;   // a loose end has come through it: the wire is out of it
+                    continue;
+                }
+
+                double far = off.Length;
+                if (far < 1e-9 || (far <= RimPlay && hole.Lambda <= 0)) continue;
+                // (a plug whose end is in the opening holds the wire there itself: held by the rim as well, the wire was folded
+                // between the two)
+                if (PlugIn(hole)) continue;
+                int i = k, j = k + 1;
+                bool pi = IsPinned(i), pj = IsPinned(j);
+                double wi = pi ? 0 : 1 - f, wj = pj ? 0 : f, sum = wi * (1 - f) + wj * f;
+                // The rim gives a little, as XPBD's constraints do: a crossing right at a plugged end leaves the free end no lever
+                // on it (moved the whole way to bring it back it was thrown a metre), and two openings a wire's piece goes
+                // through may ask for more than it can do.
+                // The part gives too, by what it weighs against the wire: held as if the world held it, a washer lighter than the
+                // wire's own piece took on a push meant for something heavy and was thrown off.
+                var at = _x[i] * (1 - f) + _x[j] * f;
+                double give = RimGive + GiveUnder(body, at, body.Orientation.Rotate(off * (1 / far)));
+                double dl = Math.Max(-hole.Lambda, (far - RimPlay - give * hole.Lambda) / (sum + give));
+                hole.Lambda += dl;
+                var push = body.Orientation.Rotate(off * (-dl / far));
+                var moved = Vec3.Zero;
+                if (wi > 0)
+                {
+                    var di = push * wi;
+                    _x[i] += di;
+                    moved += di * (1.0 / _w[i]);
+                }
+
+                if (wj > 0)
+                {
+                    var dj = push * wj;
+                    _x[j] += dj;
+                    moved += dj * (1.0 / _w[j]);
+                }
+
+                BookContact(body, moved);   // [enerji-momentum]
+                if (_coupleDt > 0 && !body.IsStatic && !Inside(body))
+                    Push(body, moved * (-1.0 / (h * h) * (h / _coupleDt)), at);   // where the rim is, or the part is turned by a push it never had
+            }
         }
 
-        private bool Ignored(SceneBody body, int i)
+        /// <summary>[gecit] How far a part goes along <paramref name="n"/> at a place under a push that moves a piece's end by one; 0 for one that does not move.</summary>
+        private double GiveUnder(SceneBody body, Vec3 at, Vec3 n)
         {
-            if (_passes != null && _passes[i] is { } passed && passed.Contains(body)) return true;   // [gecit]
+            if (_coupleDt <= 0 || body.IsStatic || body.IsKinematic || Inside(body)) return 0;
+            var turn = (at - body.Position).Cross(n);
+            return (1 / body.Mass + turn.Dot(body.InverseInertiaWorld() * turn)) * LinearDensity * SegmentLength;
+        }
+
+        /// <summary>[gecit] Where piece <paramref name="k"/> comes nearest an opening's middle (0…1 along it), and from the middle to there, in the part's frame.</summary>
+        private double Nearest(Passage hole, int k, out Vec3 off)
+        {
+            var body = hole.Body;
+            var a = body.Orientation.InverseRotate(_x[k] - body.Position) - hole.At;
+            var d = body.Orientation.InverseRotate(_x[k + 1] - _x[k]);
+            double f = Math.Max(0, Math.Min(1, -a.Dot(d) / Math.Max(d.LengthSquared, 1e-18)));
+            off = a + d * f;
+            return f;
+        }
+
+        /// <summary>[gecit] Whether the housing of one of the wire's plugs is in an opening.</summary>
+        private bool PlugIn(Passage hole)
+        {
+            bool There(int i) => IsPinned(i) && In(hole, hole.Body.Orientation.InverseRotate(_x[i] - hole.Body.Position));
+            for (int n = 0; n < _pinned; n++)
+                if (There(n) || There(Segments - n)) return true;
+            return false;
+        }
+
+        private bool Ignored(SceneBody body, int i) =>
+            AtPlug(body, i) || (_passages != null && InPassage(body, body.Orientation.InverseRotate(_x[i] - body.Position)));   // [gecit]
+
+        /// <summary>Whether bit <paramref name="i"/> is in the housing of a plug on <paramref name="body"/>.</summary>
+        private bool AtPlug(SceneBody body, int i)
+        {
             double arc = i * SegmentLength;
             if (A.Attached && body == A.Body && arc < PlugClearance) return true;
             if (B.Attached && body == B.Body && Length - arc < PlugClearance) return true;
@@ -1766,6 +2087,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int count = Segments + 1;
             double r = Radius;
             SweepBounds();
+            HoldPassages(h);   // [gecit]
             for (int i = 0; i < count; i++)
             {
                 if (IsPinned(i)) continue;
@@ -1823,7 +2145,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     if (FarPiece(s, k)) continue;   // [uzak-govde] [siki-kanit]
                     var b = _near[k];
-                    if (Ignored(b, i) || Ignored(b, j)) continue;
+                    if (AtPlug(b, i) || AtPlug(b, j)) continue;
                     var shape = b.WireShape!;
                     var mid = (_x[i] + _x[j]) * 0.5;
                     double half = 0.5 * (_x[j] - _x[i]).Length;
@@ -1831,6 +2153,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     // [perf] the segment's ends in the body's frame, once for all its pieces (again after one pushed them)
                     var la = b.Orientation.InverseRotate(_x[i] - b.Position);
                     var lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                    if (PieceAtPassage(b, s, la, lb)) continue;   // [gecit]
                     if (b.Pieces is { Length: > 0 } pieces)
                     {
                         // [kablo-aday] only the pieces within its reach (a wire on a car's chassis of 37 pieces asked each of them,
@@ -1882,11 +2205,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private bool CutBack(SceneBody b, CollisionShape shape, int near, int i, int j, bool pi, bool pj, double h, Vec3 la, Vec3 lb)
         {
+            Vec3 where = default, way = default;
             bool Cuts(Vec3 a, Vec3 c)
             {
                 var d = c - a;
                 double len = d.Length;
-                return len > 1e-12 && b.RaycastSolid(shape, a, d / len, len, out _, out _);
+                if (len <= 1e-12 || !b.RaycastSolid(shape, a, d / len, len, out double t, out var face)) return false;
+                (where, way) = (a + d * (t / len), face.Dot(d) < 0 ? face * -1.0 : face);
+                return true;
             }
 
             if (!Cuts(la, lb)) return false;
@@ -1896,9 +2222,9 @@ namespace RobotTwin.CoreSim.Mechanics
             if (Cuts(a0, b0))
             {
                 // across it already when the substep began, by no move this one can take back (two pushes from two panels in one
-                // pass): it passes the part there from now on, as where it was laid across one, and is not pushed from both sides
-                Pass(i, b);
-                Pass(j, b);
+                // pass): the part has an opening for it there from now on, as where it was laid across one, and it is not pushed
+                // from both sides
+                Open(b, where, way, i);
                 return false;
             }
 
@@ -2181,6 +2507,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var dir = d / len;
             if (!b.RaycastSolid(shape, ls, dir, len, out double t, out var nl, only)) return false;
             var hit = ls + dir * t;
+            if (_passages != null && InPassage(b, hit)) return false;   // [gecit] through its opening in the part
             var stopped = le + nl * ((hit - le).Dot(nl) + Radius);   // on the face it reached, its radius off it
             if (shape.Kind == ShapeKind.Mesh)
             {
@@ -2291,7 +2618,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var before = x;
             x += n * pen;
             _x[i] = x;
-            ApplyFriction(i, n, pen, b.IsStatic ? Vec3.Zero : b.PointVelocity(x) * h, h);
+            ApplyFriction(i, n, pen, b.FaceVelocity(x) * h, h);
             x = _x[i];
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             // [phys] Newton's third law: the push that kept this bit of wire out of the body (and the friction that
@@ -2387,6 +2714,9 @@ namespace RobotTwin.CoreSim.Mechanics
         // [enerji-momentum] the plugs' push on the wire over the last step, as a force: given back to their parts
         private Vec3 _plugForceA, _plugForceB;
 
+        /// <summary>[fis-moment] The wire's turning of its plugs' parts about the pins (N·m), and the substep's share of it (kg·m²).</summary>
+        private Vec3 _plugTorqueA, _plugTorqueB, _mxTurnA, _mxTurnB;
+
         private void BookContact(SceneBody b, Vec3 massMove)
         {
             if (_coupleDt > 0 && !b.IsStatic)
@@ -2427,8 +2757,19 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A pinned particle's constraint moved a free one by <paramref name="massMove"/> (kg·m): that end's plug pushed it.</summary>
         private void BookPin(int pinned, Vec3 massMove)
         {
-            if (pinned < Segments / 2) _mxPinA += massMove;
-            else _mxPinB += massMove;
+            bool a = pinned < Segments / 2;
+            Yield(pinned, massMove * -1, ref a ? ref _giveA : ref _giveB);
+            var moment = (_x[pinned] - (a ? A : B).World).Cross(massMove);
+            if (a)
+            {
+                _mxPinA += massMove;
+                _mxTurnA += moment;
+            }
+            else
+            {
+                _mxPinB += massMove;
+                _mxTurnB += moment;
+            }
         }
 
         /// <summary>The free particles' mass (kg).</summary>

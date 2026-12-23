@@ -50,6 +50,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Contact candidate vertices (body frame).</summary>
         public IReadOnlyList<Vec3> Vertices => Verts;
 
+        private Vec3[]? _corners;
+        private int[]? _faces;
+
+        /// <summary>
+        /// [zarf-yuzey] A hull's corners, all of them: <see cref="Vertices"/> has at most as many as touch things, and a face
+        /// with fewer than three of its own among those was missing from the solid its heat left through and a break cut.
+        /// </summary>
+        internal IReadOnlyList<Vec3> AllCorners => _corners ?? Verts;
+
+        /// <summary>[zarf-yuzey] A hull's own triangles, three of <see cref="AllCorners"/> each, outward; null for a shape not made of a hull.</summary>
+        internal IReadOnlyList<int>? Faces => _faces;
+
         private (double Lo, double Hi)[]? _planeSpans;
 
         /// <summary>
@@ -216,12 +228,20 @@ namespace RobotTwin.CoreSim.Mechanics
             var s = new CollisionShape(ShapeKind.ConvexHull);
             var verts = ContactGeometry.ContactPointsFromHull(hull, maxVertices);
             s.Verts = verts.ToArray();
+            if (hull.Vertices.Count > s.Verts.Length)
+            {
+                s._corners = new Vec3[hull.Vertices.Count];
+                for (int i = 0; i < s._corners.Length; i++) s._corners[i] = hull.Vertices[i];
+            }
+
             s.Caster = new bool[s.Verts.Length];
             if (!hull.IsDegenerate)
             {
                 s.Planes = new HullPlane[hull.Planes.Count];
                 for (int i = 0; i < s.Planes.Length; i++) s.Planes[i] = hull.Planes[i];
                 s.FloorPlane = new bool[s.Planes.Length];
+                s._faces = new int[hull.Indices.Count];
+                for (int i = 0; i < s._faces.Length; i++) s._faces[i] = hull.Indices[i];
                 try
                 {
                     s.Volume = MassProperties.FromMesh(hull.ToMesh(), 1).Volume;
@@ -269,6 +289,8 @@ namespace RobotTwin.CoreSim.Mechanics
                             _localBox = _localBox
                         };
                         for (int i = 0; i < Verts.Length; i++) s.Verts[i] = Verts[i] + d;
+                        if (_corners != null) s._corners = Array.ConvertAll(_corners, v => v + d);
+                        s._faces = _faces;
                         for (int i = 0; i < Planes.Length; i++) s.Planes[i] = new HullPlane(Planes[i].Normal, Planes[i].Offset + Planes[i].Normal.Dot(d));
                         return s;
                     }

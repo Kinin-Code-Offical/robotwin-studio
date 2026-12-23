@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
@@ -168,6 +169,47 @@ namespace RobotTwin.CoreSim.Tests
                     ValidationRecord.Cell.Of(string.Join(" / ", r.Select(x => ValidationRecord.Pct((x - 1) * 100, "+0.00").Tr)) + " (sekmelerindeki serbest uçuşta tümlevin kendisi)",
                         string.Join(" / ", r.Select(x => ValidationRecord.Num((x - 1) * 100, "+0.00").En)) + " % (the integrator's free flight in its bounces)")));
             Assert.True(Math.Abs(lost - heat) < unbookedShare * lost, $"{(lost - heat) / lost * 100:F2} % unbooked");
+        }
+
+        /// <summary>
+        /// [temas-isisi-yeri] A disc spinning on the spot rubs the floor at one point, and all its rim goes past it: the rim warms all
+        /// round. The heat of a thermal step went to one cell, the one that happened to stand at the contacts' mean place as the step
+        /// ended: a propeller that struck a tank at 19 000 rpm softened, a hundred kelvin hotter in one blade's corner.
+        /// </summary>
+        [Fact]
+        public void ADiscRubbingAsItSpinsWarmsAllRoundItsRim()
+        {
+            var w = new WorldDocument();
+            var disc = w.AddBody("cylinder", 0.1, 0.1, 0.02, new WorldPose { Z = 0.05, Roll = 90 }, "PLA");
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            var b = p.Scene.Bodies.First(x => x.Tag == disc);
+            for (int i = 0; i < 200; i++) p.Advance(5e-4, null);   // settle
+            var f = p.HeatFieldOf(disc.Id)!;
+            var before = f.T.ToArray();
+            double heat = p.Scene.ContactHeatTotal;
+            b.AngularVelocity = new Vec3(0, 200, 0);
+            for (int i = 0; i < 202; i++) p.Advance(5e-4, null);   // two thermal steps: about three turns
+            heat = p.Scene.ContactHeatTotal - heat;
+            // the rim's cells by the angle they are at
+            var rise = new double[8];
+            var capacity = new double[8];
+            double all = 0;
+            for (int c = 0; c < f.Count; c++)
+            {
+                double dt = f.T[c] - before[c];
+                all += f.C[c] * dt;
+                var at = f.Grid.Centre(c);
+                if (Math.Sqrt(at.X * at.X + at.Y * at.Y) < 0.037) continue;
+                int part = (int)Math.Floor((Math.Atan2(at.Y, at.X) + Math.PI) / (Math.PI / 4)) & 7;
+                rise[part] += f.C[c] * dt;
+                capacity[part] += f.C[c];
+            }
+
+            for (int k = 0; k < 8; k++) rise[k] /= capacity[k];
+            _out.WriteLine($"{heat:F3} J rubbed off, {all:F3} J in the disc ({f.Count} cells); its rim's eighths warmed by {string.Join(", ", rise.Select(r => r.ToString("F3", CultureInfo.InvariantCulture)))} K");
+            Assert.InRange(rise.Max() / rise.Average(), 1, 1.2);
+            Assert.InRange(rise.Min() / rise.Average(), 0.8, 1);
+            Assert.InRange(f.T.Max() - before.Max(), 0, 0.1);
         }
     }
 }

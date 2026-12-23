@@ -251,6 +251,14 @@ namespace RobotTwin.CoreSim.Analog
             return slot < 0 ? 0.0 : _vals[slot];
         }
 
+        /// <summary>[ac-seyrek] What has been stamped, entry by entry.</summary>
+        internal Dictionary<(int Row, int Col), double> Entries()
+        {
+            var all = new Dictionary<(int, int), double>(_nnz);
+            for (int e = 0; e < _nnz; e++) all[(_rows[e], _cols[e])] = _vals[e];
+            return all;
+        }
+
         public double GetRhs(int row) => _b[row];
 
         /// <summary>

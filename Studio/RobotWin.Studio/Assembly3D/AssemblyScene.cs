@@ -484,7 +484,7 @@ namespace RobotWin.Studio.Assembly3D
                 var p0 = toWheel.Transform(pivot);
                 // Shaft centre (or front face) just inside the chassis edge, at axle height.
                 double inset = doubleShaft ? 9.4 : 2.0;
-                var m = Models3D.Mx.T(-p0.X, -p0.Y, -p0.Z) * toWheel * Models3D.Mx.S(0.001) * Models3D.Mx.T(a.AxleX, side * (a.Width / 2 - inset * 0.001), wz);
+                var m = Models3D.WpfMx.T(-p0.X, -p0.Y, -p0.Z) * toWheel * Models3D.WpfMx.S(0.001) * Models3D.WpfMx.T(a.AxleX, side * (a.Width / 2 - inset * 0.001), wz);
                 var motorGroup = new Model3DGroup { Transform = new MatrixTransform3D(m) };
                 motorGroup.Children.Add(motor.Root);
                 Vehicle.Children.Add(motorGroup);
@@ -532,7 +532,7 @@ namespace RobotWin.Studio.Assembly3D
                 // Coreless motor (the motor part's own model) in its arm clip.
                 var motor = PartInstance(mount?.RefDes, schematic, library) ?? DefaultCoreless();
                 // Leads (model +x) towards the flight controller in the middle.
-                var mm = Models3D.Mx.Rz(Math.Atan2(-y, -x) * 180 / Math.PI) * Models3D.Mx.S(0.001) * Models3D.Mx.T(x, y, -0.0085);
+                var mm = Models3D.WpfMx.Rz(Math.Atan2(-y, -x) * 180 / Math.PI) * Models3D.WpfMx.S(0.001) * Models3D.WpfMx.T(x, y, -0.0085);
                 var motorGroup = new Model3DGroup { Transform = new MatrixTransform3D(mm) };
                 motorGroup.Children.Add(motor.Root);
                 Vehicle.Children.Add(motorGroup);
@@ -548,7 +548,7 @@ namespace RobotWin.Studio.Assembly3D
                 var rot = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
                 var prop = new Model3DGroup();
                 var blades = Models3D.ComponentModels.Propeller(a.PropDiameter * 1000, 2, front ? 0xE5484Du : 0x2B2B30u);
-                blades.Transform = new MatrixTransform3D(Models3D.Mx.S(0.001) * Models3D.Mx.T(0, 0, 0.0125));
+                blades.Transform = new MatrixTransform3D(Models3D.WpfMx.S(0.001) * Models3D.WpfMx.T(0, 0, 0.0125));
                 var blur = Model(Disc(a.PropDiameter / 2, 0.0125), Transparent);
                 prop.Children.Add(blades);
                 var tg = new Transform3DGroup();
@@ -593,8 +593,8 @@ namespace RobotWin.Studio.Assembly3D
                 }
 
                 // Real model of the board / battery / module, centred on its mount and resting on the deck.
-                var mx = Models3D.Mx.T(-(b.X + b.SizeX / 2), -(b.Y + b.SizeY / 2), -b.Z) * Models3D.Mx.S(0.001) *
-                         Models3D.Mx.Rz(m.Rotation) * Models3D.Mx.T(m.X, m.Y, z);
+                var mx = Models3D.WpfMx.T(-(b.X + b.SizeX / 2), -(b.Y + b.SizeY / 2), -b.Z) * Models3D.WpfMx.S(0.001) *
+                         Models3D.WpfMx.Rz(m.Rotation) * Models3D.WpfMx.T(m.X, m.Y, z);
                 var group = new Model3DGroup { Transform = new MatrixTransform3D(mx) };
                 group.Children.Add(inst.Root);
                 Vehicle.Children.Add(group);
@@ -611,7 +611,7 @@ namespace RobotWin.Studio.Assembly3D
                 var scene = Models3D.BoardModels.BuildScene(board, schematic, library, r => mounted.Contains(r));
                 double bw = board.Width / 1000, bh = board.Height / 1000, z = deck + 0.0132;
                 double cx = -Assembly.Length / 2 + bw / 2 + 0.01;
-                var mx = Models3D.Mx.S(0.001) * Models3D.Mx.T(cx, 0, z);
+                var mx = Models3D.WpfMx.S(0.001) * Models3D.WpfMx.T(cx, 0, z);
                 scene.Root.Transform = new MatrixTransform3D(mx);
                 Vehicle.Children.Add(scene.Root);
                 var brass = Matte(Rgb(0xC9A24A), 0.7);
@@ -646,12 +646,12 @@ namespace RobotWin.Studio.Assembly3D
                 {
                     case SensorKind.Line:
                         // Module upside down, the reflective sensor at its front end looking at the floor.
-                        orient = Models3D.Mx.Rx(180);
+                        orient = Models3D.WpfMx.Rx(180);
                         anchor = new Point3D(b.X + b.SizeX - 3, c.Y, b.Z + b.SizeZ);
                         break;
                     case SensorKind.Ultrasonic:
                         // The transducers face the model's −x: turn them forward; the module stands on its pins at the mount.
-                        orient = Models3D.Mx.Rz(180);
+                        orient = Models3D.WpfMx.Rz(180);
                         anchor = new Point3D(c.X, c.Y, b.Z);
                         break;
                     case SensorKind.Obstacle:
@@ -664,7 +664,7 @@ namespace RobotWin.Studio.Assembly3D
                         break;
                 }
 
-                var mx = Models3D.Mx.T(-anchor.X, -anchor.Y, -anchor.Z) * orient * Models3D.Mx.S(0.001) * Models3D.Mx.Rz(s.Yaw) * Models3D.Mx.T(mount.X, mount.Y, mount.Z);
+                var mx = Models3D.WpfMx.T(-anchor.X, -anchor.Y, -anchor.Z) * orient * Models3D.WpfMx.S(0.001) * Models3D.WpfMx.Rz(s.Yaw) * Models3D.WpfMx.T(mount.X, mount.Y, mount.Z);
                 var group = new Model3DGroup { Transform = new MatrixTransform3D(mx) };
                 group.Children.Add(inst.Root);
                 Vehicle.Children.Add(group);
@@ -730,8 +730,8 @@ namespace RobotWin.Studio.Assembly3D
             b.Normalize();
             double dot = Math.Max(-1, Math.Min(1, Vector3D.DotProduct(a, b)));
             var axis = Vector3D.CrossProduct(a, b);
-            if (axis.LengthSquared < 1e-12) return dot > 0 ? Matrix3D.Identity : Models3D.Mx.Rz(180);
-            return Models3D.Mx.R(axis, Math.Acos(dot) * 180 / Math.PI);
+            if (axis.LengthSquared < 1e-12) return dot > 0 ? Matrix3D.Identity : Models3D.WpfMx.Rz(180);
+            return Models3D.WpfMx.R(axis, Math.Acos(dot) * 180 / Math.PI);
         }
     }
     /// <summary>Size and colours of a board or module as it is drawn on the vehicle.</summary>

@@ -344,6 +344,9 @@ namespace RobotTwin.CoreSim.Sandbox
             var keptJoints = world.Joints.Where(j => !Own(j.Robot) && (Inside(j.ObjectA) || Inside(j.ObjectB))).ToList();
             var keptCables = world.Cables.Where(c => !Own(c.Robot) && (Inside(c.A.ObjectId) || Inside(c.B.ObjectId))).ToList();
             var keptMates = (world.Mates ?? new List<WorldMate>()).Where(m => !Own(m.Robot) && (Inside(m.A.Object) || Inside(m.B.Object))).ToList();
+            var keptRopes = (world.Ropes ?? new List<WorldRope>()).Where(r => !Own(r.Robot) && WorldReferences.PartsOf(r).Any(Inside)).ToList();
+            var keptLoads = (world.Loads ?? new List<TimedLoad>()).Where(l => !l.OfJoint && Inside(l.Target)).ToList();
+            world.Ropes?.RemoveAll(r => Own(r.Robot) || keptRopes.Contains(r));
 
             // the old copy out (its own joints, cables, mates and couplings with it), the Montaj in again
             // [ui-gecersiz] the values changed in the world on its parts, to keep on the new copy's same parts
@@ -353,12 +356,25 @@ namespace RobotTwin.CoreSim.Sandbox
             world.Cables.AddRange(keptCables.Where(c => !world.Cables.Contains(c)));
             if (keptMates.Count > 0) (world.Mates ??= new List<WorldMate>()).AddRange(keptMates.Where(m => !world.Mates.Contains(m)));
             var map = CopyIn(world, montaj, robot, t, q);
+
+            // [kopya-baglar] what names one of its parts names the new copy's: a controller paired with its board, a camera's host, a constraint
+            var moved = partOf.Where(p => map.ContainsKey(p.Value)).ToDictionary(p => p.Key, p => map[p.Value], StringComparer.OrdinalIgnoreCase);
+            foreach (var o in world.Objects.Where(o => !Own(o.Robot))) WorldReferences.Renew(o, moved, null, oldIds.Contains);
+            foreach (var s in world.Sensors ?? new List<System.Text.Json.Nodes.JsonObject>())
+                if ((string?)s["object"] is { } on && moved.TryGetValue(on, out var now)) s["object"] = now;
             foreach (var o in ObjectsOf(world, robot.Id))
             {
                 if (o.RobotPart == null || !overrides.TryGetValue(o.RobotPart, out var changed)) continue;
                 foreach (var c in changed)
                 {
-                    Apply(o, c.Field, c.Now);
+                    string now = c.Now;
+                    if (c.Field.StartsWith("param:", StringComparison.Ordinal) && WorldReferences.IsReference(c.Field.Substring(6)))
+                    {
+                        if (WorldReferences.Renewed(now, moved) is { } renewed) now = renewed;
+                        else if (oldIds.Contains(WorldReferences.IdOf(now))) continue;   // the part it named is no longer on the robot
+                    }
+
+                    Apply(o, c.Field, now);
                     report.KeptOverrides++;
                 }
             }
@@ -430,7 +446,41 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
+            foreach (var r in keptRopes)
+            {
+                string a = r.A.ObjectId, b = r.B.ObjectId;
+                var round = r.Wraps.Select(w => w.ObjectId).ToList();
+                bool all = Moved(ref a) && Moved(ref b);
+                for (int i = 0; i < round.Count && all; i++)
+                {
+                    string w = round[i];
+                    all = Moved(ref w);
+                    round[i] = w;
+                }
+
+                if (!all)
+                {
+                    report.Dropped.Add(string.IsNullOrEmpty(r.Name) ? r.Id : r.Name);
+                    continue;
+                }
+
+                (r.A.ObjectId, r.B.ObjectId) = (a, b);
+                for (int i = 0; i < round.Count; i++) r.Wraps[i].ObjectId = round[i];
+                (world.Ropes ??= new List<WorldRope>()).Add(r);
+                report.KeptLinks++;
+            }
+
+            foreach (var l in keptLoads)
+            {
+                string on = l.Target;
+                if (!Moved(ref on)) continue;
+                l.Target = on;
+                l.When?.Rename(id => moved.TryGetValue(id, out var now) ? now : null);
+                (world.Loads ??= new List<TimedLoad>()).Add(l);
+            }
+
             if (world.Mates is { Count: 0 }) world.Mates = null;
+            if (world.Ropes is { Count: 0 }) world.Ropes = null;
             return report;
         }
 
@@ -461,6 +511,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in world.Joints.Where(j => Own(j.Robot))) j.Robot = null;
             foreach (var c in world.Cables.Where(c => Own(c.Robot))) c.Robot = null;
             foreach (var m in (world.Mates ?? new List<WorldMate>()).Where(m => Own(m.Robot))) m.Robot = null;
+            foreach (var r in (world.Ropes ?? new List<WorldRope>()).Where(r => Own(r.Robot))) r.Robot = null;
             world.Robots?.RemoveAll(r => string.Equals(r.Id, robotId, StringComparison.OrdinalIgnoreCase));
             if (world.Robots is { Count: 0 }) world.Robots = null;
             return objects.Count;
@@ -561,9 +612,39 @@ namespace RobotTwin.CoreSim.Sandbox
 
         // ------------------------------------------------------------------ copying
 
+        /// <summary>[kopya-baglar] A robot copied whole in the world: another one from the same project, moved. Returns its id.</summary>
+        internal static string AddCopy(WorldDocument world, WorldRobot robot, Vec3 offset)
+        {
+            var at = robot.Placement.Clone();
+            at.X += offset.X;
+            at.Y += offset.Y;
+            at.Z += offset.Z;
+            var copy = new WorldRobot
+            {
+                Id = NextRobotId(world), Name = UniqueRobotName(world, robot.Name), SourcePath = robot.SourcePath, ProjectId = robot.ProjectId,
+                SourceHash = robot.SourceHash, Placement = at
+            };
+            (world.Robots ??= new List<WorldRobot>()).Add(copy);
+            return copy.Id;
+        }
+
+        /// <summary>[kopya-baglar] A copied part's base: what its original has changed in the world is changed on the copy too, its new name and ids are not.</summary>
+        internal static void KeepBase(WorldObject copy, WorldObject original, IReadOnlyDictionary<string, string> ids)
+        {
+            copy.RobotBase = Comparable(copy);
+            foreach (var c in Overrides(original))
+            {
+                bool param = c.Field.StartsWith("param:", StringComparison.Ordinal);
+                string was = param && WorldReferences.IsReference(c.Field.Substring(6)) ? WorldReferences.Renewed(c.Robot, ids) ?? c.Robot : c.Robot;
+                if (param && was.Length == 0) copy.RobotBase.Remove(c.Field);
+                else copy.RobotBase[c.Field] = was;
+            }
+        }
+
         /// <summary>The Montaj's objects, boards, parts, joints, cables, couplings and mates into the world through T(p) = q·p + t; its ids → the new ones.</summary>
         private static Dictionary<string, string> CopyIn(WorldDocument world, WorldDocument montaj, WorldRobot robot, Vec3 t, Quat q)
         {
+            using var names = world.BeginAdding();
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var designs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var part in montaj.Parts)
@@ -576,7 +657,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 o.Robot = robot.Id;
                 o.RobotPart = src.Id;
                 o.Name = world.UniqueName(src.Name);
-                o.RobotBase = Comparable(o);   // [ui-gecersiz] what it is as the robot brought it
                 Transform(o.Pose, t, q);
                 if (src.DesignId != null && montaj.FindDesign(src.DesignId) is { } design)
                 {
@@ -592,6 +672,16 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 world.Objects.Add(o);
                 map[src.Id] = o.Id;
+            }
+
+            var placed = world.Objects.Skip(world.Objects.Count - montaj.Objects.Count).ToList();
+            var renamed = WorldFragment.Named(montaj.Objects, placed);
+            WorldReferences.RenewGroups(world, placed);
+            foreach (var o in placed)
+            {
+                WorldReferences.Move(o, p => q.Rotate(p) + t);
+                WorldReferences.Renew(o, map, renamed, _ => true);   // [kopya-baglar] the Montaj's ids are other objects' in the world
+                o.RobotBase = Comparable(o);   // [ui-gecersiz] what it is as the robot brought it
             }
 
             var joints = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -619,6 +709,17 @@ namespace RobotTwin.CoreSim.Sandbox
                 j.AxisZ = ax.Z;
                 world.Joints.Add(j);
                 joints[src.Id] = j.Id;
+            }
+
+            foreach (var j in world.Joints)
+                if (j.MimicOf != null && string.Equals(j.Robot, robot.Id, StringComparison.OrdinalIgnoreCase)) j.MimicOf = joints.TryGetValue(j.MimicOf, out var lead) ? lead : null;
+
+            foreach (var src in montaj.Ropes ?? new List<WorldRope>())
+            {
+                if (WorldReferences.Renew(src, map, p => q.Rotate(p) + t) is not { } r) continue;
+                r.Id = world.NextId("R");
+                r.Robot = robot.Id;
+                (world.Ropes ??= new List<WorldRope>()).Add(r);
             }
 
             foreach (var src in montaj.Cables)

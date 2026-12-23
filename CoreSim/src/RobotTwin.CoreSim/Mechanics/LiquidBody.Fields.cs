@@ -20,6 +20,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>Φ: the share of the kernel the body's solid covers around each node (½ at a flat face).</summary>
             public float[] Phi = Array.Empty<float>();
+            /// <summary>[sivi-genis-cekim] The share of the surface tension's kernel past the body's walls, looked from around each node.</summary>
+            public float[] Pull = Array.Empty<float>();
             public CollisionShape? Shape;
             public CollisionShape[]? Pieces;
             public double Far;
@@ -94,7 +96,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 foreach (var p in b.Pieces)
                     Include(p);
             else Include(shape);
-            double margin = _h + Spacing;
+            double margin = Math.Max(_h, _pullH) + Spacing;
             lo -= new Vec3(margin, margin, margin);
             hi += new Vec3(margin, margin, margin);
             // A third of the spacing (thin walls keep a sample inside them), coarser only for very large bodies.
@@ -124,6 +126,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             });
 
+            PullMap(f, b, shape);
             if (f.TwoSided) return f;
             // Φ(x) = ∫_solid W(|x − y|) dy (Koschier & Bender's density map): each cell's solid share from its signed
             // distance, convolved with the kernel. Corners, thin walls and whatever lies behind them come out right.
@@ -206,8 +209,8 @@ namespace RobotTwin.CoreSim.Mechanics
             return true;
         }
 
-        /// <summary>Φ and its gradient (body frame) at a body-frame point of a field; false outside the field.</summary>
-        private static bool SamplePhi(Field f, Vec3 local, out double phi, out Vec3 grad)
+        /// <summary>What a field holds at its nodes (Φ, the pull's share) and its gradient, at a body-frame point; false outside the field.</summary>
+        private static bool Sample(Field f, float[] P, Vec3 local, out double phi, out Vec3 grad)
         {
             phi = 0;
             grad = Vec3.Zero;
@@ -216,7 +219,6 @@ namespace RobotTwin.CoreSim.Mechanics
             int i = (int)u, j = (int)v, k = (int)w;
             double a = u - i, c = v - j, e = w - k;
             int nx = f.Nx, nxy = f.Nx * f.Ny, o = k * nxy + j * nx + i;
-            var P = f.Phi;
             double p000 = P[o], p100 = P[o + 1], p010 = P[o + nx], p110 = P[o + nx + 1];
             double p001 = P[o + nxy], p101 = P[o + nxy + 1], p011 = P[o + nxy + nx], p111 = P[o + nxy + nx + 1];
             double x00 = p000 + (p100 - p000) * a, x10 = p010 + (p110 - p010) * a, x01 = p001 + (p101 - p001) * a, x11 = p011 + (p111 - p011) * a;

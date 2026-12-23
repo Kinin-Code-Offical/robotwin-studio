@@ -21,6 +21,9 @@ namespace RobotWin.Studio
         /// <summary>Set by a snapshot preparation step to render something other than the main window (a dialog).</summary>
         internal static FrameworkElement? SnapshotTarget { get; set; }
 
+        /// <summary>[goruntu-bekle] What the picture waits for besides --wait (a render of the world): taken a moment after it is done, however fast the machine is.</summary>
+        internal static System.Threading.Tasks.Task? SnapshotHold { get; set; }
+
         /// <summary>A --snapshot (or other unattended) run: nothing may wait for an answer.</summary>
         internal static bool IsSnapshot { get; private set; }
 
@@ -147,6 +150,14 @@ namespace RobotWin.Studio
                 // [libs] popular third-party libraries on the ESP32, built and run in both modes; the table in a markdown report
                 double seconds = double.TryParse(Arg("--esp32-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out var s) && s > 0 ? s : 6.0;
                 Shutdown(Firmware.Esp32LibraryMatrix.Run(libsReport, Path.GetFullPath(libRoot), seconds, Arg("--esp32-libs-filter")));
+                return;
+            }
+
+            if (Arg("--run-parity") is { } parityReport)
+            {
+                // [per-surec] every world template through the page's session and through the API's runner; 1 = one of them differs
+                double paritySeconds = double.TryParse(Arg("--parity-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rs) && rs > 0 ? rs : 5.0;
+                Shutdown(Simulation.RunParity.Run(Path.GetFullPath(parityReport), Arg("--parity-only")?.Split(',', StringSplitOptions.RemoveEmptyEntries), paritySeconds));
                 return;
             }
 
@@ -600,6 +611,18 @@ namespace RobotWin.Studio
 
                 if (gif && phase == 2 && page == "world") window.SnapshotAdvance(0);   // [gif] a frame's settings (…:clean) drawn before the first frame
                 int extra = wait != null ? (int)(double.Parse(wait, CultureInfo.InvariantCulture) / 0.4) : 0;
+                if (phase >= 4 + extra && SnapshotHold is { } hold)
+                {
+                    phase = 4 + extra - 1;
+                    if (hold.IsCompleted)
+                    {
+                        SnapshotHold = null;
+                        phase = 1;   // the result drawn: the wait once more, from its start
+                    }
+
+                    return;
+                }
+
                 if (phase == 4 + extra && SnapshotPress is { } pressed) PressForSnapshot(window, pressed);
                 if (phase < 4 + extra + (SnapshotPress != null ? 2 : 0)) return;
                 if (gif && gifFrames.Count < gifCount)
@@ -674,8 +697,10 @@ namespace RobotWin.Studio
                 // [theme] --contrast-report file: text that cannot be read on this page in this theme (every window and open
                 // popup), added to the file (one per line).
                 // [a11y] --keyboard-report file: the controls a mouse can use that the Tab order of the window never reaches
+                // [pencere-denetim] a window the state opened beside the main one is what these two look at
+                var audited = SnapshotTarget is { } target && Window.GetWindow(target) is { } beside && !ReferenceEquals(beside, window) ? beside : (Window)window;
                 if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--keyboard-report").Skip(1).FirstOrDefault() is { } keyboardPath)
-                    File.AppendAllLines(keyboardPath, Shell.KeyboardAudit.Find(window).Select(f => Shell.KeyboardAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty))).Distinct());
+                    File.AppendAllLines(keyboardPath, Shell.KeyboardAudit.Find(audited).Select(f => Shell.KeyboardAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty))).Distinct());
 
                 if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--contrast-report").Skip(1).FirstOrDefault() is { } contrastPath)
                 {
@@ -698,10 +723,12 @@ namespace RobotWin.Studio
                 if (Environment.GetCommandLineArgs().SkipWhile(a => a != "--layout-report").Skip(1).FirstOrDefault() is { } layoutPath)
                 {
                     var lines = new System.Collections.Generic.List<string>();
-                    string size = $"{window.ActualWidth:0}x{window.ActualHeight:0}";
-                    if (window.Content is Visual content)
+                    string size = $"{audited.ActualWidth:0}x{audited.ActualHeight:0}";
+                    if (audited.Content is Visual content)
                         lines.AddRange(Shell.LayoutAudit.Find(content).Select(f => Shell.LayoutAudit.Line(f, page + (fault != null ? ":" + fault : string.Empty), size)));
-                    if (window.PageHost.Content is DependencyObject onPage && Shell.ButtonCount.Of(onPage) is { Count: > 0 } buttons)
+                    if (Shell.WindowBehavior.AskedScreen is { } room && !ReferenceEquals(audited, window) && (audited.ActualWidth > room.Width + 1 || audited.ActualHeight > room.Height + 1))
+                        lines.Add($"{page}{(fault != null ? ":" + fault : string.Empty)}\t{size}\tekrandan büyük\t{audited.GetType().Name}\t{audited.Title}\tekran {room.Width:0} × {room.Height:0}");
+                    if (ReferenceEquals(audited, window) && window.PageHost.Content is DependencyObject onPage && Shell.ButtonCount.Of(onPage) is { Count: > 0 } buttons)
                         lines.Add($"{page}\t{size}\tdüğme sayısı\t{buttons.Count}\t{string.Join(" | ", buttons)}\t");
                     File.AppendAllLines(layoutPath, lines.Distinct());
                 }
@@ -1296,14 +1323,10 @@ namespace RobotWin.Studio
                 }
             }
 
-            // [api-fis] the core's plug places are the generators' own (Automation/PinBake; RobotWinStudio --bake-pins writes them)
             {
-                var fresh = Automation.PinBake.Export(PartLibrary.Default).Split('\n');
-                var kept = RobotTwin.CoreSim.Sandbox.PinTable.Source().Split('\n');
-                var stale = fresh.Except(kept).Concat(kept.Except(fresh)).Where(l => l.Length > 0).ToList();
-                log.AppendLine($"pin-places      parts={fresh.Count(l => l.Length > 0 && l[0] != '#')} {(stale.Count == 0 ? "OK" : "STALE " + stale.Count)}");
-                foreach (var l in stale.Take(5)) log.AppendLine("    " + (l.Length > 140 ? l.Substring(0, 140) : l));
-                if (stale.Count > 0) failures++;
+                var apart = Automation.BodyCheck.Apart(PartLibrary.Default);   // [govde-uretici] drawn where the core's bodies stand
+                log.AppendLine($"part-bodies     {(apart.Count == 0 ? "OK" : "APART " + apart.Count + ": " + string.Join(", ", apart.Take(5)))}");
+                if (apart.Count > 0) failures++;
             }
 
             // [dugum-geri-al] both node editors take a deleted node back
@@ -1321,7 +1344,9 @@ namespace RobotWin.Studio
                 if (!measure || !blocks) failures++;
             }
 
-            // [kare-saati] the window's timer that holds a frame back comes when it is due, never before, and hurries no other timer
+            // [kare-saati] the window's timer that holds a frame back comes when it is due and hurries no other timer. WPF counts
+            // by a clock that steps every 15.6 ms: by itself it may let a timer go up to a step early, so the usual time is judged,
+            // and the other timer by that step (taken for the first one it would come after 3 ms)
             {
                 bool found = Render.FrameClock.RefreshTimer() != null;
                 var timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(3) };
@@ -1358,9 +1383,8 @@ namespace RobotWin.Studio
                     if (clock != null) System.Windows.Threading.Dispatcher.PushFrame(frame);
                     else timer.Stop();
                     took.Sort();
-                    bool early = took.Count > 0 && (took[0] < 2.9 || otherTook < 95);
                     double usual = took.Count > 0 ? took[took.Count / 2] : double.NaN;
-                    bool good = found && clock != null && !early && usual < 10;
+                    bool good = found && clock != null && usual >= 2.9 && usual < 10 && otherTook > 84;
                     log.AppendLine($"frame-clock     WPF's timer {(found ? "found" : "NOT FOUND")}, 3 ms asked: {usual:F1} ms usual, {(took.Count > 0 ? took[0] : double.NaN):F1} at least; another of 100 ms: {otherTook:F0} ms {(good ? "OK" : "FAIL")}");
                     if (!good) failures++;
                 }
@@ -1388,7 +1412,7 @@ namespace RobotWin.Studio
                         };
                         foreach (var pin in model.Pins)
                         {
-                            if (RobotTwin.CoreSim.Sandbox.PinTable.PlaceOn(o, pin.Pin, body, library) is not { } core) continue;
+                            if (RobotTwin.CoreSim.Models3D.ModelBody.PlaceOn(o, pin.Pin, body, library) is not { } core) continue;
                             worst = Math.Max(worst, (core - new RobotTwin.CoreSim.Mechanics.Vec3(pin.Local.X, pin.Local.Y, pin.Local.Z)).Length);
                             looked++;
                         }
@@ -1438,7 +1462,7 @@ namespace RobotWin.Studio
                     var world = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("motor-wheel", PartLibrary.Default)!;
                     var session = new World.WorldSession(PartLibrary.Default) { SideBySide = beside };
                     int fullPasses = GC.CollectionCount(2);
-                    if (!session.Start(world, _ => 0.25, new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, PartLibrary.Default).GeometryOf, out string why)) throw new InvalidOperationException(why);
+                    if (!session.Start(world, new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, PartLibrary.Default), out string why)) throw new InvalidOperationException(why);
                     // [basta-topla] a run starts with the collector's full pass behind it, and says how long that took
                     if (GC.CollectionCount(2) == fullPasses || !session.LastStartProfile.Contains("bellek ")) throw new InvalidOperationException("no full collection as the run started: " + session.LastStartProfile);
                     for (int i = 0; i < 6; i++) session.StepOnce(0.05);

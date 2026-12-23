@@ -347,9 +347,11 @@ class RobotWinClient:
         """A flexible body now: tip deflection, moment, stresses against yield, safety, plastic hinge, a beam's piece stresses."""
         return self.call("flex.get", id=object_id)
 
-    def parts(self, query: Optional[str] = None, category: Optional[str] = None, max: int = 200) -> List[dict]:
-        """What can be added to a world: [{id, name, category, part, pins}] (ready parts first)."""
-        params: Dict[str, Any] = {"max": max}
+    def parts(self, query: Optional[str] = None, category: Optional[str] = None, max: Optional[int] = None) -> List[dict]:
+        """What can be added to a world: [{id, name, category, part, pins}] (ready parts first): all of them, or the first max."""
+        params: Dict[str, Any] = {}
+        if max is not None:
+            params["max"] = max
         if query:
             params["query"] = query
         if category:
@@ -379,8 +381,8 @@ class RobotWinClient:
     def render(self, eye: Optional[Sequence[float]] = None, target: Optional[Sequence[float]] = None, object: Optional[str] = None,
                width: int = 320, height: int = 240, fov_deg: float = 60, depth: bool = False, overlay: Optional[str] = None,
                output: Optional[str] = None, style: Optional[str] = None) -> dict:
-        """A picture of the world now without a screen, as a camera reading (save_png() writes it); style "real" for its
-        materials, sun, sky, the world's lamps and reflections ("flat": one colour a body); overlay "temperature" or "stress"; output "depth", "segmentation", "instance" (masks: save_mask_png()) or "points" (save_ply())."""
+        """A picture of the world now without a screen, as a camera reading (save_png() writes it), in its materials under
+        its sun, sky and lamps (style "real") or in one colour a body ("flat", an overlay's); overlay "temperature" or "stress"; output "depth", "segmentation", "instance" (masks: save_mask_png()) or "points" (save_ply())."""
         params: Dict[str, Any] = {"width": width, "height": height, "fov_deg": fov_deg, "output": output or ("depth" if depth else "rgb")}
         if eye is not None:
             params["eye"] = list(eye)
@@ -617,6 +619,18 @@ class RobotWinClient:
         release, power, pairing (see docs/API.md)."""
         return self.call("gamepad.set", id=id, **report)
 
+    def ir_remotes(self) -> dict:
+        """The world's infrared remotes and receivers, and the remote's keys with their NEC commands."""
+        return self.call("ir.list")
+
+    def press_ir(self, key: Optional[str] = None, id: Optional[str] = None, command: Optional[int] = None) -> dict:
+        """Presses an infrared remote's key ("play", "vol+", "5" …) or sends a NEC command; tells which receivers see it."""
+        return self.call("ir.send", id=id, key=key, command=command)
+
+    def radios(self) -> dict:
+        """The world's radios with their state, the links that are up and the servers behind the router (see docs/API.md)."""
+        return self.call("radio.list")
+
     def pin_write(self, pin: str, mode: str, board: Optional[str] = None, **kw: Any) -> dict:
         """mode: high | low | input | pullup | pwm (duty, frequency) | servo (angle) | release."""
         return self.call("pin.write", pin=pin, mode=mode, board=board, **kw)
@@ -679,8 +693,8 @@ class RobotWinClient:
     def part(self, ref: str) -> dict:
         return self.call("circuit.part", ref=ref)
 
-    def signals(self, prefix: str = "", max: int = 500) -> Dict[str, float]:
-        return self.call("circuit.signals", prefix=prefix, max=max)
+    def signals(self, prefix: str = "", max: Optional[int] = None) -> Dict[str, float]:
+        return self.call("circuit.signals", prefix=prefix, **({} if max is None else {"max": max}))
 
     # ---------------------------------------------------------------- a circuit built through the API [d12-6]
 

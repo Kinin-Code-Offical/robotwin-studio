@@ -1061,42 +1061,8 @@ namespace RobotWin.Studio.Pages
             return Math.Abs(kg * 1000 - auto) <= 0.01 * Math.Max(1, auto);
         }
 
-        private double EstimateMass(WorldDocument world, WorldObject o, bool typed = true)
-        {
-            if (typed && o.MassKg is { } m) return m * 1000;
-            // the physics' own rule (WorldGeometry): a print's walls plus its infill, any other material solid
-            double density = o.Material == "KAUÇUK" ? RobotTwin.CoreSim.Mechanics.MechatronicSystem.DensityOf("ABS") : RobotTwin.CoreSim.Mechanics.MechatronicSystem.EffectiveDensity(o.Material, o.Infill);
-            switch (o.Kind)
-            {
-                case WorldObjectKind.Body:
-                    double v = o.Shape switch
-                    {
-                        "cylinder" => Math.PI * o.SizeX * o.SizeX / 4 * o.SizeZ,
-                        "wheel" => Math.PI * o.SizeX * o.SizeX / 4 * o.SizeZ * 0.55,
-                        "sphere" => Math.PI / 6 * o.SizeX * o.SizeX * o.SizeX,
-                        _ => RobotTwin.CoreSim.Sandbox.WorldPhysics.MaterialVolume(o)   // [shell] hollow bodies weigh their walls
-                    };
-                    return v * density * 1000;
-                case WorldObjectKind.Model when o.Mesh != null:
-                    try
-                    {
-                        var mesh = MeshModel.FromEmbedded(o.Mesh);
-                        return Math.Abs(RobotTwin.CoreSim.Mechanics.MassProperties.FromMesh(mesh, density).Mass) * 1000;
-                    }
-                    catch (FormatException)
-                    {
-                        return 0;
-                    }
-
-                case WorldObjectKind.Component:
-                    return AssemblyEstimates.ComponentMass(o) * 1000;
-                case WorldObjectKind.Board:
-                    var b = world.FindDesign(o.DesignId)?.Package.Schematic.Board;
-                    double area = b != null ? b.Width * b.Height * 1e-6 : 0.003;
-                    return (area * 0.0016 * 1850 + (world.FindDesign(o.DesignId)?.Package.Schematic.Parts.Count ?? 0) * 0.0008) * 1000;
-                default:
-                    return 0;
-            }
-        }
+        /// <summary>[tek-kutle] An object's weight (g): its typed one, or the core's one rule (Automation/WorldGeometry.cs MassOf).</summary>
+        private double EstimateMass(WorldDocument world, WorldObject o, bool typed = true) =>
+            1000 * (typed && o.MassKg is { } m ? m : new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, Lib).MassOf(o));
     }
 }

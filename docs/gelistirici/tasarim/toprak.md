@@ -99,9 +99,8 @@ Başsız koşucu ve uygulama aynı çekirdek katmanını kullanır.
     tekerleğin tırmandığı bir rampa (R_c'nin kendisi) ve ayrıca √(z/D)·W'lik bir yuvarlanma torku (Bekker'in R_c'sinin 2,3 katı).
     Artık iz basılırken yalnız rampa sayılıyor; iz basılmayan zeminde tork Bekker'in R_c = b·(k_c/b + k_φ)·z^(n+1)/(n+1)'i.
     Sekiz dürtmeli başlangıcın ortancası: %10 kaymada 0,29 N (Bekker–Wong 0,28 N; önce −0,27 N), %60'ta 3,34 N (2,88 N, +%16)
-    (`ADrivenWheelPullsForwardAsBekkerAndWongSay`). %20–45 arasında ölçülen çekiş Bekker–Wong'un üstünde: rampanın direnci orada
-    R_c'nin yaklaşık %58'i (öndeki yayın basıncı iz basma modelinde Bekker'in p = k·zⁿ dağılımıyla kurulmuyor); kapalı biçim de
-    düşük kaymada Janosi–Hanamoto'nun 0,3 tabanıyla sınırlı.
+    (`ADrivenWheelPullsAsBekkerAndWongSay`). 23 Aralık: çekiş bütün kayma aralığında Bekker–Wong'a yükün yirmide biri içinde; duran tekerlek
+    her ızgarada 14,81 mm batıyor (Bekker 14,80 mm).
   - Uygulamada bir gösterim şablonu.
 
 ## Sınırlar

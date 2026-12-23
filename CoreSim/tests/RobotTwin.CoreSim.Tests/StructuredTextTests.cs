@@ -148,6 +148,17 @@ WHILE TRUE DO i := i + 1; IF i >= 5 THEN EXIT; END_IF END_WHILE;
             var e = Assert.Single(errors);
             Assert.Equal(line, e.Line);
             Assert.Contains(why, e.Message);
+            InBothLanguages(e);
+        }
+
+        /// <summary>[plc-dil] An error says why in English too, with no Turkish word left in it (its letters give one away; the programs here have none).</summary>
+        internal static StError InBothLanguages(StError e)
+        {
+            Assert.NotEmpty(e.English);
+            Assert.NotEqual(e.Message, e.English);
+            Assert.DoesNotMatch("[çğıöşüÇĞİÖŞÜ]", e.English);
+            Assert.StartsWith("line " + e.Line + ": ", e.InEnglish());
+            return e;
         }
 
         [Fact]
@@ -156,9 +167,11 @@ WHILE TRUE DO i := i + 1; IF i >= 5 THEN EXIT; END_IF END_WHILE;
             var p = Compile("VAR a, b : INT; q AT %QX0.0 : BOOL; END_VAR\nq := TRUE;\na := 10 / b;");
             Assert.False(p.Scan(10));
             Assert.Contains("sıfıra bölme", p.Fault);
+            Assert.Equal("Line 3: division by zero.", p.FaultEnglish);
             Assert.False(p.Scan(10));
             p.Restart();
             Assert.Null(p.Fault);
+            Assert.Null(p.FaultEnglish);
             Assert.False(p.Outputs[0]);
         }
     }

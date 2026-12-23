@@ -148,11 +148,12 @@ namespace RobotTwin.CoreSim.Firmware
             var result = new SketchBuild();
             var watch = Stopwatch.StartNew();
             string work = Path.Combine(Path.GetTempPath(), "robotwin-build-" + Guid.NewGuid().ToString("N"));
-            string sketchDir = Path.Combine(work, "sketch"), outDir = Path.Combine(work, "out");
+            string sketchDir = Path.Combine(work, "sketch"), outDir = Path.Combine(work, "out"), temp = Path.Combine(work, "tmp");
             try
             {
                 Directory.CreateDirectory(sketchDir);
                 Directory.CreateDirectory(outDir);
+                Directory.CreateDirectory(temp);
                 bool first = true;
                 string root = Path.GetFullPath(sketchDir) + Path.DirectorySeparatorChar;
                 foreach (var (path, content) in Formats.FirmwareSource.Unbundle(source))   // [avr-basliksiz] every file of the sketch
@@ -177,6 +178,9 @@ namespace RobotTwin.CoreSim.Firmware
                     psi.ArgumentList.Add(lib);
                 }
 
+                // [kosut-derleme] A temporary folder of its own: Arduino's ctags takes its scratch file's name from the clock, so of
+                // several builds started together about one in three found the name taken and ended with "exit status 1".
+                foreach (var name in new[] { "TMP", "TEMP", "TMPDIR" }) psi.Environment[name] = temp;
                 if (BundledData(cli) is { } data)   // [avr-basliksiz] the bundled compiler runs on its own cores, as in the app
                 {
                     psi.Environment["ARDUINO_DIRECTORIES_DATA"] = data;

@@ -31,6 +31,76 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 
         private static LoadSample Hardest(AnalysisResult r, string id) => r.Loads[id].OrderByDescending(l => l.Magnitude).First();
 
+        /// <summary>[render-bellek] What a run's solves took goes back to the system: the call asked for a collection the runtime refuses, and nothing did.</summary>
+        [Fact]
+        public void ARunsMemoryGoesBack()
+        {
+            const int block = 1 << 20;
+            static void Fill()
+            {
+                var arrays = new List<double[]>();
+                for (int i = 0; i < 40; i++) arrays.Add(new double[block]);
+                GC.KeepAlive(arrays);
+            }
+
+            Fill();
+            long before = GC.GetGCMemoryInfo().TotalCommittedBytes;
+            Fill();
+            AnalysisRun.ReturnMemory();
+            long after = GC.GetGCMemoryInfo(GCKind.FullBlocking).TotalCommittedBytes;
+            _out.WriteLine($"{before / 1e6:0} MB, {after / 1e6:0} MB after");
+            Assert.True(after < 200e6 + GC.GetTotalMemory(false) * 2, $"{after / 1e6:0} MB kept, {GC.GetTotalMemory(false) / 1e6:0} MB alive");
+        }
+
+        /// <summary>
+        /// [render-bellek] A mass that strikes a body of three modes, once or as the body swings back into it: pressed and long after, each mode
+        /// is where the same law stepped ten times finer has it, and of the time after the push no row is kept.
+        /// </summary>
+        [Theory]
+        [InlineData(0.02, 0.35, 0.02)]
+        [InlineData(0.2, 0.1, 0.4)]
+        [InlineData(1.5, 0.1, 0.6)]
+        public void ABodyStruckSwingsOnByItself(double mass, double low, double pressed)
+        {
+            double[] own = { 2 * Math.PI * 150, 2 * Math.PI * 900, 2 * Math.PI * 4000 }, takes = { 3 * low / 0.35, 2, 1.5 };
+            const double speed = 1, spring = 4e6;
+            double force = speed * Math.Sqrt(spring * mass), lasts = Math.PI * Math.Sqrt(mass / spring);
+            var held = own.Select((w, i) => takes[i] * force / (w * w)).ToArray();
+            double give = own.Select((w, i) => takes[i] * takes[i] / (w * w)).Sum() + 1e-8, k = 1 / (1 / spring + 1e-8);
+            var course = new StressJob.Course(0, lasts, own, held, speed, mass, force, give, spring, 1);
+
+            double h = 2 * Math.PI / own[2] / 2000, x = 0, v = speed, last = 0, end = 3 * course.Until, worst = 0;
+            double[] q = new double[3], qd = new double[3], most = new double[3], off = new double[3];
+            int touches = 0;
+            bool on = false;
+            for (int s = 1; s * h < end; s++)
+            {
+                double f = k * Math.Max(0, x - q.Select((y, i) => takes[i] * y).Sum());
+                if (f > 0 && !on) touches++;
+                on = f > 0;
+                if (on) last = s * h;
+                v -= f / mass * h;
+                x += v * h;
+                for (int i = 0; i < 3; i++)
+                {
+                    qd[i] += (takes[i] * f - own[i] * own[i] * q[i]) * h;
+                    q[i] += qd[i] * h;
+                    most[i] = Math.Max(most[i], Math.Abs(q[i]));
+                }
+
+                if (s % 97 != 0) continue;
+                Assert.True(course.Raw(s * h, out double share, out var ways));
+                worst = Math.Max(worst, Math.Abs(share - f / force));
+                for (int i = 0; i < 3; i++) off[i] = Math.Max(off[i], Math.Abs(ways[i] - q[i]));
+            }
+
+            _out.WriteLine($"{touches} touches, the last at {last * 1000:0.00} ms of {course.Until * 1000:0.0}; share off {worst:0.000}, modes off {string.Join(" ", off.Select((o, i) => (o / most[i]).ToString("0.0000")))}; {course.Kept} numbers");
+            Assert.True(last < pressed * end);
+            Assert.True(worst < 0.1);   // the march gives a step's force as it stood at its start
+            for (int i = 0; i < 3; i++) Assert.True(off[i] < 0.05 * most[i], $"mode {i}: {off[i] / most[i]}");
+            Assert.True(course.Kept < 4 * (last / (2 * Math.PI / own[2] / 40) + 10) * 4);
+        }
+
         /// <summary>
         /// A free bar struck on its middle by half a sine, as short as its first bending swing, shorter and longer: its far side's largest
         /// stress against beam theory's modes (Euler–Bernoulli, free ends) over what the same push held gives, F·L/8 at the middle.

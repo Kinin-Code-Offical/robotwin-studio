@@ -99,7 +99,7 @@ namespace RobotTwin.CoreSim.Sandbox
             plc.Errors = errors;
             if (plc.Program == null)
                 MachineSay(o.Id, "PLC STOP: program derlenmedi: " + string.Join("; ", errors.Select(e => e.ToString())), true,
-                    EventCodes.PlcBuildFailed, "PLC STOP: the program did not build: " + string.Join("; ", errors.Select(e => e.ToString())));
+                    EventCodes.PlcBuildFailed, "PLC STOP: the program did not build: " + string.Join("; ", errors.Select(e => e.InEnglish())));
             var pins = IoPins(o);
             for (int i = 0; i < 8; i++)
             {
@@ -201,7 +201,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 plc.ScanMicros = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1e6 / System.Diagnostics.Stopwatch.Frequency;
                 if (!ok)
                 {
-                    if (!plc.FaultReported) MachineSay(plc.Object.Id, "PLC STOP: " + program.Fault, true, EventCodes.PlcStop, "PLC STOP: " + program.Fault);
+                    if (!plc.FaultReported) MachineSay(plc.Object.Id, "PLC STOP: " + program.Fault, true, EventCodes.PlcStop, "PLC STOP: " + program.FaultEnglish);
                     plc.FaultReported = true;
                     SafeOutputs(plc, program);
                     return;

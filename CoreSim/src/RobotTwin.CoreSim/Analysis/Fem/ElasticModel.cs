@@ -591,12 +591,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>
         /// [fem-yukler] A case's loads as nodal forces (N, 3 a node) without what the part strains itself with (heat, creep,
         /// bolts): their total and moment about the centre of mass (gravity's left out: it pulls at the centre), and the sum of
-        /// their sizes.
+        /// their sizes. <paramref name="into"/>: an array of <see cref="DofCount"/> to put them in, whatever it holds.
         /// </summary>
-        public double[] Loads(FemLoadCase lc, out Vec3 sumF, out Vec3 sumM, out double totalLoad)
+        public double[] Loads(FemLoadCase lc, out Vec3 sumF, out Vec3 sumM, out double totalLoad, double[]? into = null)
         {
             if (_nodeMass == null || _nodeMoment == null) Assemble();
-            var f = new double[DofCount];
+            var f = into ?? new double[DofCount];
+            if (into != null) Array.Clear(into, 0, into.Length);
             sumF = Vec3.Zero;
             sumM = Vec3.Zero;
             totalLoad = 0;
@@ -682,10 +683,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>Builds the load vector of a case; with inertia relief also returns the balancing acceleration.</summary>
-        public double[] LoadVector(FemLoadCase lc, out Vec3 reliefAccel, out double totalLoad)
+        public double[] LoadVector(FemLoadCase lc, out Vec3 reliefAccel, out double totalLoad, double[]? into = null)
         {
             if (_nodeMass == null || _nodeMoment == null) Assemble();
-            var f = Loads(lc, out var sumF, out var sumM, out totalLoad);
+            var f = Loads(lc, out var sumF, out var sumM, out totalLoad, into);
             AddThermalLoad(f);   // self-balanced: it never changes the inertia-relief acceleration
             AddInitialStrainLoad(f);   // [sunme] self-balanced too
             AddPrestrainLoad(f);   // [fem-ag-iyilestirme] bolts' preload, self-balanced too

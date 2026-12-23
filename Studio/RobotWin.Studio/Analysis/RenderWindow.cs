@@ -149,6 +149,7 @@ namespace RobotWin.Studio.Analysis
             Width = 1440;
             Height = 900;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "render");
             Background = Res("B.Surface");
             Foreground = Res("B.Text");
 
@@ -621,10 +622,7 @@ namespace RobotWin.Studio.Analysis
                 _cancel = null;
                 _render.Content = "Yeniden render al";
                 _progress.Value = 0;
-                // The solves' large arrays are garbage now, but the large-object heap keeps their room: a mini-drone stress
-                // render left 4.9 GB with 67 MB of it alive. Compacted once, the app returns it (to ~0.1 GB).
-                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-                GC.Collect(2, GCCollectionMode.Aggressive, false, true);
+                AnalysisRun.ReturnMemory();
             }
         }
 
@@ -632,7 +630,12 @@ namespace RobotWin.Studio.Analysis
 
         private FrameworkElement BuildTimeline()
         {
-            var bar = new DockPanel { Margin = new Thickness(8, 6, 8, 6) };
+            // [pencere-boyutu] one row where it fits; in a narrow view the colours and the overlays take a row of their own under it
+            // (at 150 % on a full-HD screen nine of them lay under the settings, out of reach)
+            var bar = new Grid { Margin = new Thickness(8, 6, 8, 6) };
+            foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto }) bar.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+            bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            bar.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var leftSide = new StackPanel { Orientation = Orientation.Horizontal };
             Button Transport(string icon, string tip, Action act)
             {
@@ -658,10 +661,9 @@ namespace RobotWin.Studio.Analysis
             _speed.Margin = new Thickness(8, 0, 0, 0);
             _speed.ToolTip = "Oynatma hızı";
             leftSide.Children.Add(_speed);
-            DockPanel.SetDock(leftSide, Dock.Left);
             bar.Children.Add(leftSide);
 
-            var rightSide = new StackPanel { Orientation = Orientation.Horizontal };
+            var rightSide = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             foreach (var m in new[] { "Renk: gerilme (von Mises)", "Renk: yok", "Renk: hız oku", "Renk: sıcaklık", "Renk: elektrik (akım, güç)", "Renk: basınç (pnömatik, hidrolik, gaz)", "Renk: kablo gerilim düşümü", "Renk: akım yoğunluğu", "Kaldırma merkezi" }) _mode.Items.Add(m);
             _mode.SelectedIndex = 0;
             _mode.SelectionChanged += (_, _) => Seek(_t);
@@ -714,7 +716,7 @@ namespace RobotWin.Studio.Analysis
             rightSide.Children.Add(IconToggle(_follow, "I.Focus"));
             rightSide.Children.Add(IconToggle(_sample, "I.Probe"));   // [r-deger] the sample tool's pins
             rightSide.Children.Add(IconToggle(_details, "I.Info"));
-            DockPanel.SetDock(rightSide, Dock.Right);
+            Grid.SetColumn(rightSide, 3);
             bar.Children.Add(rightSide);
             _timeline.Margin = new Thickness(8, 0, 12, 0);
             _timeline.ValueChanged += (_, e) =>
@@ -723,9 +725,21 @@ namespace RobotWin.Studio.Analysis
             };
             var at = RobotWin.Studio.Theme.SliderInput.Create(_timeline, "0.000", " s", width: 86);   // [slider-input] jump to a typed time
             at.ToolTip = "Zamana git (s): yazıp Enter";
-            DockPanel.SetDock(at, Dock.Right);
+            Grid.SetColumn(at, 2);
             bar.Children.Add(at);
+            Grid.SetColumn(_timeline, 1);
+            _timeline.VerticalAlignment = VerticalAlignment.Center;
             bar.Children.Add(_timeline);
+            bar.SizeChanged += (_, e) =>
+            {
+                if (!e.WidthChanged) return;
+                double asked = leftSide.DesiredSize.Width + at.DesiredSize.Width + rightSide.Children.Cast<UIElement>().Sum(c => c.DesiredSize.Width) + 180;
+                bool two = asked > e.NewSize.Width;
+                Grid.SetRow(rightSide, two ? 1 : 0);
+                Grid.SetColumn(rightSide, two ? 0 : 3);
+                Grid.SetColumnSpan(rightSide, two ? 4 : 1);
+                rightSide.Margin = new Thickness(two ? 0 : 8, two ? 6 : 0, 0, 0);
+            };
             PreviewKeyDown += (_, e) =>
             {
                 if (_result == null) return;
@@ -814,7 +828,8 @@ namespace RobotWin.Studio.Analysis
             stack.Children.Add(_colorBar);
             stack.Children.Add(_scaleControls);
             _scalePanel.Background = new SolidColorBrush(Color.FromArgb(0xC0, 0x10, 0x10, 0x14));
-            _scalePanel.Child = stack;
+            // [pencere-boyutu] in a low view it scrolls: its choices were cut off at the view's edge
+            _scalePanel.Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = stack };
             return _scalePanel;
         }
 

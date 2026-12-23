@@ -115,9 +115,9 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("PLA", 1)]
         public void AFallOnAClampedBarIsBooked(string material, int breaks)
         {
-            // half a kilo from 0.62 m on the tip of a clamped bar, which bends, and breaks where it stretches no further (the PLA one from 0.59 m up);
+            // half a kilo from 0.68 m on the tip of a clamped bar, which bends, and breaks where it stretches no further (the PLA one from 0.64 m up);
             // then it lies on the floor
-            const double from = 1.04;
+            const double from = 1.10;
             var w = Space(9.81);
             var block = w.AddBody("box", 0.05, 0.05, 0.4, new WorldPose { X = -0.025 }, "ÇELİK");
             block.IsStatic = true;

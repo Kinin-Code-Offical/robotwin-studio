@@ -175,7 +175,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>A node with its kind's usual settings.</summary>
         public MeasureNode Add(string kind, double x = 0, double y = 0, IDictionary<string, string>? settings = null)
         {
-            var k = KindOf(kind) ?? throw new ArgumentException($"'{kind}' bir düğüm türü değil ({string.Join(", ", Kinds.Select(x => x.Key))}).");
+            var k = KindOf(kind) ?? throw new ToldException($"'{kind}' bir düğüm türü değil ({string.Join(", ", Kinds.Select(x => x.Key))}).", $"'{kind}' is not a kind of node ({string.Join(", ", Kinds.Select(x => x.Key))}).");
             var n = new MeasureNode { Id = NewId(k.Key), Kind = k.Key, X = x, Y = y };
             foreach (var (key, value) in Defaults(k.Key)) n.Params[key] = value;
             if (settings != null) foreach (var kv in settings) n.Params[kv.Key] = kv.Value;
@@ -201,15 +201,15 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Links <paramref name="from"/>'s output to <paramref name="to"/>'s input, replacing what that input had; refused when the types differ.</summary>
         public MeasureLink Connect(string from, string to, string input = "in")
         {
-            var a = Node(from) ?? throw new ArgumentException($"'{from}' adlı düğüm yok.");
-            var b = Node(to) ?? throw new ArgumentException($"'{to}' adlı düğüm yok.");
+            var a = Node(from) ?? throw new ToldException($"'{from}' adlı düğüm yok.", $"There is no node '{from}'.");
+            var b = Node(to) ?? throw new ToldException($"'{to}' adlı düğüm yok.", $"There is no node '{to}'.");
             var ka = KindOf(a.Kind)!;
             var kb = KindOf(b.Kind)!;
-            if (ka.Output is not MeasurePortType outType) throw new ArgumentException($"'{a.Id}' ({ka.Label}) bir çıkış; ondan bağ çıkmaz.");
+            if (ka.Output is not MeasurePortType outType) throw new ToldException($"'{a.Id}' ({ka.Label}) bir çıkış; ondan bağ çıkmaz.", $"'{a.Id}' ({ka.Key}) is an output; no link leaves it.");
             var port = kb.Inputs.FirstOrDefault(p => p.Key == input);
-            if (port.Key == null) throw new ArgumentException($"'{b.Id}' ({kb.Label}) düğümünün '{input}' girişi yok ({string.Join(", ", kb.Inputs.Select(p => p.Key))}).");
-            if (!Fits(outType, port.Type)) throw new ArgumentException($"{TypeName(outType)} {TypeName(port.Type)} girişine bağlanmaz ('{a.Id}' → '{b.Id}.{input}').");
-            if (from == to || Reaches(to, from)) throw new ArgumentException($"'{a.Id}' → '{b.Id}' bir döngü kurar.");
+            if (port.Key == null) throw new ToldException($"'{b.Id}' ({kb.Label}) düğümünün '{input}' girişi yok ({string.Join(", ", kb.Inputs.Select(p => p.Key))}).", $"The node '{b.Id}' ({kb.Key}) has no input '{input}' ({string.Join(", ", kb.Inputs.Select(p => p.Key))}).");
+            if (!Fits(outType, port.Type)) throw new ToldException($"{TypeName(outType)} {TypeName(port.Type)} girişine bağlanmaz ('{a.Id}' → '{b.Id}.{input}').", $"{TypeNameEnglish(outType)} cannot go into {TypeNameEnglish(port.Type)} ('{a.Id}' → '{b.Id}.{input}').");
+            if (from == to || Reaches(to, from)) throw new ToldException($"'{a.Id}' → '{b.Id}' bir döngü kurar.", $"'{a.Id}' → '{b.Id}' would close a loop.");
             Links.RemoveAll(l => l.To == to && l.Input == input);
             var link = new MeasureLink { From = from, To = to, Input = input };
             Links.Add(link);
@@ -221,6 +221,13 @@ namespace RobotTwin.CoreSim.Automation
             MeasurePortType.Signal => "sinyal",
             MeasurePortType.Logic => "0/1 sinyali",
             _ => "sayı"
+        };
+
+        private static string TypeNameEnglish(MeasurePortType t) => t switch
+        {
+            MeasurePortType.Signal => "a signal",
+            MeasurePortType.Logic => "a 0/1 signal",
+            _ => "a number"
         };
 
         /// <summary>Whether <paramref name="to"/> is downstream of <paramref name="from"/>.</summary>
@@ -250,32 +257,32 @@ namespace RobotTwin.CoreSim.Automation
         public IEnumerable<string> Sources() => Nodes.Where(n => n.Kind == "channel").Select(n => n.Param("source")).Where(s => s.Length > 0).Distinct(StringComparer.Ordinal);
 
         /// <summary>Everything wrong with the graph at once: unknown kinds, unlinked inputs, mismatched types, cycles, settings that are not numbers.</summary>
-        public List<string> Problems()
+        public List<Told> Problems()
         {
-            var problems = new List<string>();
+            var problems = new List<Told>();
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var n in Nodes)
             {
-                if (string.IsNullOrWhiteSpace(n.Id) || !ids.Add(n.Id)) problems.Add($"'{n.Id}': her düğümün kendi adı olmalı.");
+                if (string.IsNullOrWhiteSpace(n.Id) || !ids.Add(n.Id)) problems.Add(($"'{n.Id}': her düğümün kendi adı olmalı.", $"'{n.Id}': every node must have a name of its own."));
                 var k = KindOf(n.Kind);
                 if (k == null)
                 {
-                    problems.Add($"'{n.Id}': '{n.Kind}' bir düğüm türü değil.");
+                    problems.Add(($"'{n.Id}': '{n.Kind}' bir düğüm türü değil.", $"'{n.Id}': '{n.Kind}' is not a kind of node."));
                     continue;
                 }
 
                 foreach (var port in k.Inputs)
                     if (!Links.Any(l => l.To == n.Id && l.Input == port.Key))
-                        problems.Add($"'{n.Id}' ({k.Label}): '{port.Key}' girişi bağlı değil.");
-                if (k.Key == "channel" && n.Param("source").Length == 0) problems.Add($"'{n.Id}' (Kanal): neyi ölçtüğü yazılmalı (node:NET, machine:nesne.x, nesne.speed …).");
+                        problems.Add(($"'{n.Id}' ({k.Label}): '{port.Key}' girişi bağlı değil.", $"'{n.Id}' ({k.Key}): input '{port.Key}' is not linked."));
+                if (k.Key == "channel" && n.Param("source").Length == 0) problems.Add(($"'{n.Id}' (Kanal): neyi ölçtüğü yazılmalı (node:NET, machine:nesne.x, nesne.speed …).", $"'{n.Id}' (Channel): write what it measures (node:NET, machine:object.x, object.speed …)."));
                 foreach (string s in new[] { "fc", "gain", "offset", "level", "hysteresis", "min_hz" })
-                    if (k.Settings.Contains(s) && !Num(n.Param(s, "0"), out _)) problems.Add($"'{n.Id}' ({k.Label}): {s} bir sayı olmalı.");
-                if ((k.Key == "lowpass" || k.Key == "highpass") && (!Num(n.Param("fc", "10"), out double fc) || fc <= 0)) problems.Add($"'{n.Id}' ({k.Label}): köşe frekansı sıfırdan büyük olmalı.");
+                    if (k.Settings.Contains(s) && !Num(n.Param(s, "0"), out _)) problems.Add(($"'{n.Id}' ({k.Label}): {s} bir sayı olmalı.", $"'{n.Id}' ({k.Key}): {s} must be a number."));
+                if ((k.Key == "lowpass" || k.Key == "highpass") && (!Num(n.Param("fc", "10"), out double fc) || fc <= 0)) problems.Add(($"'{n.Id}' ({k.Label}): köşe frekansı sıfırdan büyük olmalı.", $"'{n.Id}' ({k.Key}): the corner frequency must be above zero."));
                 foreach (string s in k.Settings)
                 {
                     string key = Choices.ContainsKey(s + ":" + k.Key) ? s + ":" + k.Key : s;
                     if (Choices.TryGetValue(key, out var options) && !options.Contains(n.Param(s, options[0]), StringComparer.OrdinalIgnoreCase))
-                        problems.Add($"'{n.Id}' ({k.Label}): {s} '{n.Param(s)}' değil, şunlardan biri: {string.Join(", ", options)}.");
+                        problems.Add(($"'{n.Id}' ({k.Label}): {s} '{n.Param(s)}' değil, şunlardan biri: {string.Join(", ", options)}.", $"'{n.Id}' ({k.Key}): {s} is not '{n.Param(s)}' but one of: {string.Join(", ", options)}."));
                 }
 
                 if (k.Key == "criterion" && n.Param("accept").Length > 0)
@@ -286,7 +293,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     catch (ArgumentException ex)
                     {
-                        problems.Add($"'{n.Id}' (Ölçüt): " + ex.Message);
+                        problems.Add(Told.Of(ex).Under($"'{n.Id}' (Ölçüt): ", $"'{n.Id}' (Criterion): "));
                     }
                 }
             }
@@ -297,7 +304,7 @@ namespace RobotTwin.CoreSim.Automation
                 var b = Node(l.To);
                 if (a == null || b == null)
                 {
-                    problems.Add($"Bağ '{l.From}' → '{l.To}': iki ucu da var olan düğüm olmalı.");
+                    problems.Add(($"Bağ '{l.From}' → '{l.To}': iki ucu da var olan düğüm olmalı.", $"Link '{l.From}' → '{l.To}': both its ends must be nodes there are."));
                     continue;
                 }
 
@@ -305,12 +312,12 @@ namespace RobotTwin.CoreSim.Automation
                 var kb = KindOf(b.Kind);
                 if (ka == null || kb == null) continue;
                 var port = kb.Inputs.FirstOrDefault(p => p.Key == l.Input);
-                if (port.Key == null) problems.Add($"Bağ '{l.From}' → '{l.To}.{l.Input}': öyle bir giriş yok.");
-                else if (ka.Output is not MeasurePortType o) problems.Add($"Bağ '{l.From}' → '{l.To}': '{l.From}' bir çıkış; ondan bağ çıkmaz.");
-                else if (!Fits(o, port.Type)) problems.Add($"Bağ '{l.From}' → '{l.To}.{l.Input}': {TypeName(o)} {TypeName(port.Type)} girişine bağlanmaz.");
+                if (port.Key == null) problems.Add(($"Bağ '{l.From}' → '{l.To}.{l.Input}': öyle bir giriş yok.", $"Link '{l.From}' → '{l.To}.{l.Input}': there is no such input."));
+                else if (ka.Output is not MeasurePortType o) problems.Add(($"Bağ '{l.From}' → '{l.To}': '{l.From}' bir çıkış; ondan bağ çıkmaz.", $"Link '{l.From}' → '{l.To}': '{l.From}' is an output; no link leaves it."));
+                else if (!Fits(o, port.Type)) problems.Add(($"Bağ '{l.From}' → '{l.To}.{l.Input}': {TypeName(o)} {TypeName(port.Type)} girişine bağlanmaz.", $"Link '{l.From}' → '{l.To}.{l.Input}': {TypeNameEnglish(o)} cannot go into {TypeNameEnglish(port.Type)}."));
             }
 
-            if (Order() == null) problems.Add("Grafikte döngü var: bir düğümün çıkışı kendi girişine dönüyor.");
+            if (Order() == null) problems.Add(("Grafikte döngü var: bir düğümün çıkışı kendi girişine dönüyor.", "The graph has a loop: a node's output comes back to its own input."));
             return problems;
         }
 
@@ -338,7 +345,7 @@ namespace RobotTwin.CoreSim.Automation
         public MeasureResult Evaluate(Func<string, MeasureSeries?> channel)
         {
             var problems = Problems();
-            if (problems.Count > 0) throw new ArgumentException(string.Join("\n", problems));
+            if (problems.Count > 0) throw new ToldException(problems);
             var result = new MeasureResult();
             MeasureSeries Empty() => new MeasureSeries(Array.Empty<double>(), Array.Empty<double>());
             MeasureSeries In(MeasureNode n, string input = "in")

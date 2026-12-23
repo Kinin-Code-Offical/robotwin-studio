@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Tests
             var clientCert = UaCertificates.CreateSelfSigned("urn:robotwin:plc", "unknown client");
             string? notice = null;
             var (server, _, _) = Serve(Secured(pki));
-            server.Notice += m => notice = m;
+            server.Notice += m => notice = m.Turkish;
             using (server)
             {
                 var refused = Assert.Throws<UaServiceException>(() => UaClient.Connect(server.EndpointUrl, 5000, new UaClientSecurity { Mode = UaSecurityMode.SignAndEncrypt, Certificate = clientCert, User = "operator", Password = "op-pass" }));

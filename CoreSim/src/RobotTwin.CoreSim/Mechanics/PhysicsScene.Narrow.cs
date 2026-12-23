@@ -29,10 +29,14 @@ namespace RobotTwin.CoreSim.Mechanics
             internal Vec3[] RimCorners = new Vec3[16];   // [tepe-kenar]
 
             internal SoilState? GroundSoil;   // [terrain] the soil of the body tested against the ground
+            internal Vec3 GroundCentre;       // [toprak-izgara] and its centre
 
             // the work a run of the sweep listed
             internal NarrowOp[] Ops = new NarrowOp[16];
             internal int OpCount;
+
+            internal long Looked;               // [tarama] the candidates its part of the sweep looked at
+            internal int[] Hits = new int[16];   // [tarama] what a body meets in its bands
 
             internal void AddOp(int a, int b, byte kind)
             {
@@ -165,7 +169,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool NarrowBesideEachOther(int bodies)
         {
-            if (bodies < NarrowFromBodies || WorkTeam.Shared.Workers == 0) return false;
+            if (bodies < NarrowFromBodies || WorkTeam.Hands == 0) return false;
             if (ForceNarrowSideBySide is { } forced) return forced;
             if (_narrowSubsteps < NarrowSettle || double.IsNaN(_narrowCostInTurn)) return false;
             if (double.IsNaN(_narrowCostSideBySide)) return true;

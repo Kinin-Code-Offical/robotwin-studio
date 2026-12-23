@@ -62,8 +62,8 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// A block of half a kilogram set down near the lid's free edge: on a soft joint to the fixed box the lid gave under it
-        /// (milliradians); fixed, it stands, the block rests on it, and the weld carries both weights.
+        /// A block of half a kilogram set down near the lid's free edge: fixed, the lid stands, the block rests on it, and the weld carries both
+        /// weights. [zincir-kati] The same with the weld solved as a joint each step, which gave under it by milliradians while joints were soft.
         /// </summary>
         [Fact]
         public void ABlockSetOnAFixedLidRestsOnAPartThatDoesNotGive()
@@ -85,13 +85,14 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             var held = Under(true);
-            var soft = Under(false);
+            var solved = Under(false);
             _out.WriteLine($"fixed: tilt {held.Tilt * 1e3:F6} mrad, sink {held.Sink * 1e6:F4} µm, weld {held.Force:F3} N, block at {held.Speed:E1} m/s; "
-                           + $"on a soft joint: tilt {soft.Tilt * 1e3:F4} mrad, sink {soft.Sink * 1e6:F2} µm, weld {soft.Force:F3} N");
+                           + $"as a joint: tilt {solved.Tilt * 1e3:E1} mrad, sink {solved.Sink * 1e6:F4} µm, weld {solved.Force:F3} N");
             Assert.True(held.Tilt < 1e-9, $"{held.Tilt} rad");
             Assert.InRange(held.Force, 5.39, 5.40);
             Assert.True(held.Speed < 1e-3, $"{held.Speed} m/s");
-            Assert.True(soft.Tilt > 1e-5, $"on a soft joint it gave {soft.Tilt} rad");
+            Assert.True(solved.Tilt < 1e-6, $"as a joint it gave {solved.Tilt} rad");
+            Assert.InRange(solved.Force, 5.39, 5.40);
         }
 
         /// <summary>A door hinged to the fixed lid swings as a pendulum on a part that stands still, and the lid does not move with it.</summary>

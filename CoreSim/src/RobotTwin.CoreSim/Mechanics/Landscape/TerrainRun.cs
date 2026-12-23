@@ -74,8 +74,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// Lowers the ground under a rectangular footprint at (x, y) by <paramref name="depth"/>: its sides <paramref name="halfU"/>
         /// along the horizontal direction <paramref name="u"/> and <paramref name="halfV"/> across it (a round footprint: both its
-        /// radius). Returns the soil taken (m³); only loose ground, or soil the run put down, gives way. A footprint narrower than the
-        /// grid still takes the vertices nearest it.
+        /// radius). Returns the soil taken (m³); only loose ground, or soil the run put down, gives way. [toprak-izgara] Every vertex gives by
+        /// the share of its cell the footprint lies over, so what is taken is what the footprint takes, on any grid; how deep the pit is
+        /// under a footprint narrower than the grid is not the grid's to say (the body's own soil knows, Mechanics/PhysicsScene.Soil.cs).
         /// </summary>
         public double Dig(double x, double y, Vec3 u, double halfU, double halfV, double depth, out (int C0, int R0, int C1, int R1) changed)
         {
@@ -92,20 +93,32 @@ namespace RobotTwin.CoreSim.Mechanics
                 uy /= un;
             }
 
-            double hu = Math.Max(halfU, 0.5 * m.CellSize), hv = Math.Max(halfV, 0.5 * m.CellSize);
+            double half = 0.5 * m.CellSize * (Math.Abs(ux) + Math.Abs(uy));   // a cell's half side as the footprint's sides see it
+            double hu = halfU + half, hv = halfV + half;
             double reach = Math.Sqrt(hu * hu + hv * hv), area = m.CellSize * m.CellSize, taken = 0;
             var (c0, r0, c1, r1) = m.VertexRange(x - reach, y - reach, x + reach, y + reach);
+            double Share(int c, int r)
+            {
+                double dx = m.VertexX(c) - x, dy = m.VertexY(r) - y;
+                double along = Math.Abs(dx * ux + dy * uy), across = Math.Abs(-dx * uy + dy * ux);
+                double a = Math.Min(along + half, halfU) - Math.Max(along - half, -halfU), b = Math.Min(across + half, halfV) - Math.Max(across - half, -halfV);
+                return a > 0 && b > 0 ? a * b / (4 * half * half) : 0;
+            }
+
+            double shares = 0;
+            for (int r = r0; r <= r1; r++)
+                for (int c = c0; c <= c1; c++) shares += Share(c, r);
+            if (!(shares > 0)) return Nothing(out changed);
+            depth *= 4 * halfU * halfV / (shares * area);
             int mc0 = int.MaxValue, mr0 = int.MaxValue, mc1 = -1, mr1 = -1;
             for (int r = r0; r <= r1; r++)
             {
                 for (int c = c0; c <= c1; c++)
                 {
-                    double dx = m.VertexX(c) - x, dy = m.VertexY(r) - y;
-                    double along = dx * ux + dy * uy, across = -dx * uy + dy * ux;
-                    if (Math.Abs(along) > hu || Math.Abs(across) > hv) continue;
+                    double share = Share(c, r);
                     int i = m.Index(c, r);
-                    if (!Loose(i) && Offset[i] <= 0) continue;
-                    double down = depth;
+                    if (share <= 0 || !Loose(i) && Offset[i] <= 0) continue;
+                    double down = share * depth;
                     if (!Loose(i)) down = Math.Min(down, Offset[i]);   // soil put on rock goes, the rock stays
                     if (down <= 0) continue;
                     Offset[i] -= (float)down;
@@ -120,6 +133,12 @@ namespace RobotTwin.CoreSim.Mechanics
             Dug += taken;
             changed = taken > 0 ? (mc0, mr0, mc1, mr1) : (0, 0, -1, -1);
             return taken;
+
+            static double Nothing(out (int, int, int, int) changed)
+            {
+                changed = (0, 0, -1, -1);
+                return 0;
+            }
         }
 
         /// <summary>Puts a volume of soil (m³) on the ground at a point, shared over the four vertices round it as their weights give.</summary>
@@ -295,7 +314,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var m = Map;
             // a footprint smaller than the grid still presses the vertices round it: the rut is as fine as the ground's grid
             double reach = Math.Max(radius, 0.75 * m.CellSize);
-            var (c0, r0, c1, r1) = m.VertexRange(x - reach, y - reach, x + reach, y + reach);
+            double half = 0.5 * m.CellSize, outer = reach + half;
+            var (c0, r0, c1, r1) = m.VertexRange(x - outer, y - outer, x + outer, y + outer);
             int moved = 0, mc0 = int.MaxValue, mr0 = int.MaxValue, mc1 = -1, mr1 = -1;
             for (int r = r0; r <= r1; r++)
             {
@@ -303,8 +323,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     double dx = m.VertexX(c) - x, dy = m.VertexY(r) - y;
                     double d2 = (dx * dx + dy * dy) / (reach * reach);
-                    if (d2 > 1) continue;
-                    double target = depth * (1 - 0.5 * d2);   // deepest under the middle, half at the edge
+                    // a vertex stands for its cell, and the footprint's edge takes the share of the cell it covers: in or out as a
+                    // whole, a wheel whose two edges stood on the last vertices pressed only one of them, by which way it had moved
+                    // a nanometre, and leant over into it
+                    double share = Math.Min(1, (outer - reach * Math.Sqrt(d2)) / m.CellSize);
+                    if (share <= 0) continue;
+                    double target = share * depth * (1 - 0.5 * Math.Min(1, d2));   // deepest under the middle, half at the edge
                     int i = m.Index(c, r);
                     if (Pressed[i] >= target - 1e-6) continue;
                     float step = (float)((target - Pressed[i]) * Math.Max(0, Math.Min(1, rate)));

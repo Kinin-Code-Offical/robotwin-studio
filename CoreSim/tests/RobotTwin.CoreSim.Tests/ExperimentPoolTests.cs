@@ -109,9 +109,15 @@ namespace RobotTwin.CoreSim.Tests
                 string id = (string)Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"checkpoint\":" + path + "}")["experiment_id"]!;
                 for (int k = 0; k < 18000 && (int)Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\"}")["done"]! < 2; k++) Thread.Sleep(10);
                 Ok(s, "experiment.cancel", "{\"experiment_id\":\"" + id + "\"}");
-                Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":180}");
+                var halted = Ok(s, "experiment.status", "{\"experiment_id\":\"" + id + "\",\"wait_s\":180}");
                 int kept = System.IO.File.ReadAllLines(file).Length - 1;
                 Assert.InRange(kept, 2, 7);
+
+                // [deney-durdur] what it had made is its result, and says it was stopped
+                Assert.Equal("cancelled", (string)halted["state"]!);
+                Assert.True((bool)halted["result"]!["stopped"]!);
+                Assert.Equal(8, (int)halted["result"]!["planned"]!);
+                Assert.Equal(kept, (int)halted["result"]!["runs_total"]!);
 
                 var start = Ok(s, "experiment.start", "{\"spec\":" + spec + ",\"resume\":" + path + ",\"checkpoint\":" + path + "}");
                 Assert.Equal(kept, (int)start["resumed"]!);

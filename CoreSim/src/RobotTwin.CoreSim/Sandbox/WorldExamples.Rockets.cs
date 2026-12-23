@@ -42,8 +42,7 @@ namespace RobotTwin.CoreSim.Sandbox
             bottle.Parameters["nozzle"] = "21.5";
             bottle.Parameters["nozzle.axis"] = "-z";
             bottle.Parameters["valve.at"] = "0.5";
-            var nose = w.AddBody("sphere", d, d, d, new WorldPose { Z = finLift + len - d / 2 }, "PLA");
-            nose.Name = "Burun konisi (köpük + 30 g kil)";
+            var nose = w.AddModel(Ogive(d * 1000 / 2, d * 1000 / 2).ToMeshModel(), "Burun konisi (köpük + 30 g kil)", new WorldPose { Z = finLift + len }, "PLA");   // a half ball on the bottle's end
             nose.Color = "#E5484D";
             nose.MassKg = 0.06;   // clay in the nose keeps the centre of mass ahead of the fins' centre of pressure
             w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = nose.Id, ObjectB = bottle.Id });

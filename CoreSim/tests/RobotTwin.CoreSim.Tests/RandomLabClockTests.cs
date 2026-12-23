@@ -164,7 +164,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"a beat off by {worstBeat / 20:P2} of half a pitch, the period by {worstPeriod:P2}, the books by {worstBook:P2}; a pin {deepest * 1e6:F0} µm into a pallet at most");
             Assert.True(worstBeat < 0.2, $"{worstBeat:F3} half pitches in 20 swings");   // (a tooth lost or jumped is two; a swing's middle falls somewhere on the pallet's face)
             Assert.True(worstPeriod < 0.015, $"{worstPeriod:P2}");
-            Assert.True(worstBook < 0.035, $"{worstBook:P2}");   // (the 12-pin clock's: 2.3-3.1 % over eight starts 1e-7 rad apart, 2.4 % at any step)
+            Assert.True(worstBook < 0.003, $"{worstBook:P2}");
             Assert.True(deepest < 4e-5, $"{deepest * 1e6:F0} µm");
         }
 

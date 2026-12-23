@@ -344,16 +344,14 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Vec3 Torque;
         internal Vec3 ExternalForce, ExternalTorque, StepContactImpulse;
 
-        /// <summary>
-        /// [contact-heat] Heat (J) its contacts' friction and impacts gave it since the heat network last took it, and where
-        /// (the sum of joules × world point).
-        /// </summary>
+        /// <summary>[contact-heat] Heat (J) its contacts' friction and impacts gave it since the heat network last took it.</summary>
         internal double ContactHeat;
 
-        internal Vec3 ContactHeatAt;
-
-        /// <summary>[contact-heat] The weight of <see cref="ContactHeatAt"/>: the joules' sizes (a soft contact springing back gives some back).</summary>
-        internal double ContactHeatWeight;
+        /// <summary>
+        /// [temas-isisi-yeri] And what of it each of its cells took, by where the contact was on it then (a spinning part's own places
+        /// pass a point that stands still one after the other); null: a part of one temperature.
+        /// </summary>
+        internal double[]? ContactHeatCells;
 
         /// <summary>
         /// [cf-enerji-defteri] Over the last step, its mean velocity × time in the force phases (Σ (v0 + v1)/2·h) and its

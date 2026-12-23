@@ -314,18 +314,17 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 if (b.Joint.Holder is { Broken: true }) Hang(b.Joint, b.Near);   // what fixed its end let go
 
-                if (b.Joint.Waits) (b.Joint.Waits, b.Joint.Flows) = (false, 0);   // (the blow did not turn it)
                 if (b.Owed > 0 && b.Joint.Flows == 0)
                 {
                     // what it bent before it was found: taken in a fiftieth of a second, not in one leap
                     double now = Math.Min(b.Owed, 0.1 * Step);
                     b.Owed -= now;
-                    b.Joint.SetAngle = (double.IsNaN(b.Joint.SetAngle) ? b.Joint.Angle : b.Joint.SetAngle) + now;
+                    b.Joint.SetAngle = b.Joint.Set + now;
                 }
 
                 // (what it holds at: the give of the joint that holds it is no flow)
                 b.Energy = b.Joint.FlowWork;
-                double angle = double.IsNaN(b.Joint.SetAngle) ? b.Joint.Angle : b.Joint.SetAngle, turned = angle - b.Was;
+                double angle = b.Joint.Set, turned = angle - b.Was;
                 if (turned == 0) continue;
                 b.Was = angle;
                 if (Math.Abs(angle) + b.Owed > b.Most) b.Most = Math.Abs(angle) + b.Owed;
@@ -359,22 +358,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 _breakables.Remove(b.Far);
                 Broke(b.ObjectId, b.Section, b.Point, b.Near.Orientation.Rotate(b.Along), b.Section.Of(Vec3.Zero, b.Skin.Axis * b.Holds, Strength(b.Material, 1)), b.Energy, false, worn ? b.Cycles.Cycles : 0);
             }
-        }
-
-        /// <summary>The bends a blow of this step makes flow that held through it: it was worked out as if they would.</summary>
-        private List<SceneBody>? BlownBends()
-        {
-            List<SceneBody>? list = null;
-            foreach (var b in _bends)
-            {
-                if (b.Parted || b.Joint.Flows != 0 || !_groups.ContainsKey(b.Near) && !_groups.ContainsKey(b.Far)) continue;
-                int way = b.Joint.FlowsUnder(-b.Joint.ReactionTorque.Dot(b.Axis));
-                if (way == 0) continue;
-                b.Joint.AwaitBlow(way);
-                (list ??= new List<SceneBody>()).Add(b.Far);
-            }
-
-            return list;
         }
 
         private static PartingStrength Strength(StructuralMaterial m, double warm) => new PartingStrength(m.Ultimate * warm, m.Elongation, m.E, m.FractureToughness);
@@ -522,8 +505,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 ObjectId = id, Time = Scene.Time, Joint = joint, Law = plan.Law, Material = part.Solid, Section = plan.At, Along = plan.At.Normal * (flipped ? -1 : 1), Flipped = flipped, Share = plan.Share, Twisted = plan.Twisted,
                 Cycles = new StrainCycles(part.Solid), Skin = Curve(near, far),
             };
-            if (blow) joint.AwaitBlow(1);   // it comes again, on metal that flows
-            else bend.Most = bend.Owed = plan.Turn;
+            if (!blow) bend.Most = bend.Owed = plan.Turn;
             bend.State = new BendState(plan.Law, bend.Owed);
             Hold(bend);
             _bends.Add(bend);

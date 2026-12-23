@@ -163,6 +163,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(Volume(s, "Flans") / thick, 1 - 1e-9, 1 + 1e-9);
         }
 
+        /// <summary>[api-dil] Why a formula has no value, a measure is refused and a feature does nothing was told in Turkish.</summary>
+        [Fact]
+        public void WhatIsRefusedIsToldInEnglish()
+        {
+            using var s = new ApiSession();
+            Ok(s, "model.new");
+            Ok(s, "model.edit", "{'ops':[{'op':'add_shape','kind':'cylinder','name':'Disc','params':{'d':100,'h':5}}]}");
+            Assert.Contains("a: 'b' is not defined", Refused(s, "model.constrain", "{'parameters':{'a':'b + 1'}}"));
+            Assert.Contains("a: loop: a → c → a", Refused(s, "model.constrain", "{'parameters':{'a':'c','c':'a'}}"));
+            Assert.Contains("division by zero", Refused(s, "model.feature", "{'id':'Disc','kind':'hole','size':'M6','at':['1/0',0,5]}"));
+
+            string hole = (string)Ok(s, "model.feature", "{'id':'Disc','kind':'hole','size':'M6','at':[30,0,5]}")["made"]![0]!;
+            Assert.Contains("cannot be negative", Refused(s, "model.feature", "{'id':'Disc','kind':'set','feature':'" + hole + "','values':{'depth':-1}}"));
+            var away = Ok(s, "model.feature", "{'id':'Disc','kind':'set','feature':'" + hole + "','values':{'at.x':300}}");
+            Assert.Equal("No effect: the hole does not touch the part.", (string)away["features"]![0]!["note"]!);
+        }
+
+        /// <summary>A parameter of an opened model whose formula has no value was given with its last one, as if it had.</summary>
+        [Fact]
+        public void AParameterWithoutAValueSaysWhy()
+        {
+            var doc = new ModelDocument { Parameters = new System.Collections.Generic.List<ModelParameter> { new ModelParameter { Name = "w", Expression = "h * 2" } } };
+            string path = Path.Combine(Path.GetTempPath(), "rw-param-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".rwmodel");
+            try
+            {
+                doc.Save(path);
+                using var s = new ApiSession();
+                var one = Ok(s, "model.open", new JsonObject { ["path"] = path }.ToJsonString())["parameters"]![0]!;
+                Assert.Equal("'h' is not defined", (string)one["error"]!);
+                Assert.Null(one["value"]);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         [Fact]
         public void RowsOfRowsAndAMirror()
         {

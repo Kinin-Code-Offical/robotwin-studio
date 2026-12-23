@@ -36,6 +36,8 @@ public class NumberTextTests
     [InlineData("0.65", 0.65, "0.65")]
     [InlineData("4k7", 4700, "4k7")]
     [InlineData("1000/3", 1000.0 / 3, "333.333333")]
+    [InlineData("-10/+50", -0.2, "-10/+50")]
+    [InlineData("-20 % / +80 %", -0.25, "-20 % / +80 %")]
     public void WhatIsKeptIsWhatTheCircuitReads(string typed, double value, string kept) => Assert.Equal(kept, NumberText.Quantity(typed, value));
 
     /// <summary>[ondalik] A value with its unit: the language's separator on the screen, a point in what is written to a file.</summary>

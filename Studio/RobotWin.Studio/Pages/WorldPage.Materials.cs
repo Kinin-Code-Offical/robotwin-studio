@@ -22,11 +22,21 @@ namespace RobotWin.Studio.Pages
         /// <summary>Opens the material editor on a material (a project material's name or a library key) and a tab ("ss", "sn", "t").</summary>
         internal MaterialEditorWindow? OpenMaterialEditor(string? material, string tab = "ss")
         {
-            if (World == null) return null;
+            if (World is not { } world || W.ActiveDocument is not { } doc) return null;
             _materialEditor?.Close();
+            if (_materialEditor is { } kept)   // [malzeme-sor] its changes are kept: it stays
+            {
+                kept.Activate();
+                return kept;
+            }
+
             var owner = Window.GetWindow(this);
             if (owner == null) return null;
-            _materialEditor = new MaterialEditorWindow(owner, () => World!, Edit, material, tab);
+            _materialEditor = new MaterialEditorWindow(owner, () => doc.World ?? world, (what, change) =>
+            {
+                if (W.ActiveDocument != doc && W.Documents.Contains(doc)) W.Activate(doc);   // the world it was opened on, whatever tab is in front
+                Edit(what, change);
+            }, material, tab);
             _materialEditor.Closed += (_, _) => _materialEditor = null;
             _materialEditor.Show();
             return _materialEditor;

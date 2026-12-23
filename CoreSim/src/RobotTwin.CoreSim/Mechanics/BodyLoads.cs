@@ -56,6 +56,9 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         internal Vec3 StepFromVelocity;
 
+        /// <summary>[ad-hiz] Whether a scene was ever given it.</summary>
+        internal bool BeenInScene;
+
         /// <summary>[ai-katman] How fast its velocity changed over the last step (m/s², world frame).</summary>
         public Vec3 StepAcceleration { get; internal set; }
 

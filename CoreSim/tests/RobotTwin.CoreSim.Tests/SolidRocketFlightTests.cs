@@ -18,6 +18,29 @@ namespace RobotTwin.CoreSim.Tests
 
         public SolidRocketFlightTests(ITestOutputHelper output) => _out = output;
 
+        /// <summary>[alev-pay] What stands under a nozzle takes its share of the flame and what is behind it the rest: the igniter's
+        /// head, a few millimetres of the jet, once kept all of it from the pad.</summary>
+        [Fact]
+        public void TheFlameHeatsWhatStandsInItByItsShare()
+        {
+            (double Pad, double Igniter) Heat(double x)
+            {
+                var w = WorldExamples.SolidRocket(PartLibrary.Default);
+                var igniter = w.Objects.First(o => o.PartId == AvionicsParts.EMatchId);
+                igniter.Pose = new WorldPose { X = x, Z = igniter.Pose.Z };
+                using var r = new WorldRunner(w);
+                for (int i = 0; i < 50; i++) r.Step(0.05);
+                return (r.Physics!.JetHeatTotal(w.Objects.First(o => o.Name.StartsWith("Fırlatma rampası")).Id), r.Physics.JetHeatTotal(igniter.Id));
+            }
+
+            var under = Heat(0.003);
+            var beside = Heat(0.12);
+            _out.WriteLine(FormattableString.Invariant($"igniter under the nozzle: pad {under.Pad:0.00} J, igniter {under.Igniter:0.00} J; beside it: pad {beside.Pad:0.00} J, igniter {beside.Igniter:0.00} J"));
+            Assert.Equal(0, beside.Igniter);
+            Assert.InRange(under.Igniter / beside.Pad, 0.01, 0.4);
+            Assert.InRange(under.Pad / beside.Pad, 0.6, 0.99);
+        }
+
         [Fact]
         public void TheCountdownFiresTheEMatchAndTheRocketFliesToApogeeAndDescendsOnItsParachute()
         {

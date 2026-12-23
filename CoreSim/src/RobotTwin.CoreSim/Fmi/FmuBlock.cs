@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Fmi
                 {
                     // [e-ayri-surec] its process died: this FMU stops (its outputs let go), the simulation goes on
                     for (int k = 0; k < _drive.Length; k++) _drive[k] = 0;
-                    Fail(FailureMode.Open, EventCodes.FmuCrashed, Id + ": FMU'nun süreci çöktü, FMU durdu (" + ex.Message + ")",
+                    Fail(FailureMode.Open, EventCodes.FmuCrashed, Id + ": FMU'nun süreci çöktü, FMU durdu (" + ex.Turkish + ")",
                         Id + ": the FMU's process crashed and the FMU stopped (" + ex.Message + ")", ctx);
                     ctx.RequestDiscontinuity();
                     return;

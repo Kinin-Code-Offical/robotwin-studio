@@ -29,6 +29,12 @@ namespace RobotTwin.CoreSim.Mechanics
         public abstract (double Min, double Max) HeightRange { get; }
 
         /// <summary>
+        /// [arazi-kose] The height over which nothing within <paramref name="reach"/> of (x, y) is within <paramref name="margin"/> of the surface;
+        /// infinite: not known, the points are to be asked one by one.
+        /// </summary>
+        internal virtual double ClearAbove(double x, double y, double reach, double margin) => double.PositiveInfinity;
+
+        /// <summary>
         /// Signed distance of a point above the surface measured along the local normal
         /// (negative = below the ground), with the normal and the surface point.
         /// </summary>

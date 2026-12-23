@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-11",
+      "date": "2026-12-22",
+      "title": "0.15.11: sonsuz zemin, daha az düğme, takılmayan sürüş",
+      "body": "- **Zemin:** sınırlı ya da sonsuz, ufka kadar çizilir.\n- **Kamera:** bir parçayı yanından, arkasından ya da sabit bir yerden izler.\n- **Arayüz:** araçlar seçilenin yanında, sayfalarda daha az düğme; malzeme düzenleyicide, HMI tasarlayıcıda ve grafiklerde geri al.\n- **Sürüş:** yanında bir derleme ya da test sürerken görüntü takılmaz.\n- **Büyük işler:** 2000 nesne 7 yerine 0,03 saniyede eklenir, 800 parçanın kural denetimi 5,7 yerine 0,12 saniye sürer.\n- **Deney:** duraklatılır; durdurulan deney biten koşularını saklar.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.11: endless ground, fewer buttons, a drive that does not stutter",
+        "body": "- **Ground:** limited or endless, drawn to the horizon.\n- **Camera:** follows a part alongside, from behind or from one place.\n- **Interface:** tools beside the selection and fewer buttons on the pages; undo in the material editor, the HMI designer and the graphs.\n- **Driving:** the picture does not stutter while a build or a test runs beside the app.\n- **Large jobs:** 2000 objects are added in 0.03 s instead of 7, the rule check of 800 parts takes 0.12 s instead of 5.7.\n- **Experiment:** it can be paused; one that is stopped keeps the runs that have ended.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-10",
       "date": "2026-12-20",
       "title": "0.15.10: sürüş daha hızlı, takılmadan",

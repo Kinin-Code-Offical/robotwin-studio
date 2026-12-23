@@ -37,7 +37,7 @@ namespace RobotTwin.CoreSim.Pcb
         }
 
         private static bool IsConnector(BoardComponent c) =>
-            c.FootprintId.StartsWith("HDR", StringComparison.OrdinalIgnoreCase) ||
+            c.FootprintId.StartsWith("HDR", StringComparison.OrdinalIgnoreCase) && !FootprintLibrary.IsModule(c.FootprintId) ||
             c.FootprintId.StartsWith("TERM", StringComparison.OrdinalIgnoreCase) ||
             c.FootprintId.StartsWith("WIRE", StringComparison.OrdinalIgnoreCase);
 
@@ -45,6 +45,7 @@ namespace RobotTwin.CoreSim.Pcb
         {
             var placed = new List<(BoardComponent Comp, (double MinX, double MinY, double MaxX, double MaxY) Box)>();
             var todo = new List<BoardComponent>();
+            var netPads = new Dictionary<string, NetPads>(StringComparer.OrdinalIgnoreCase);
 
             // Mounting holes are keep-outs; a polygon outline restricts where courtyards may go.
             foreach (var h in board.MountingHoles)
@@ -68,7 +69,11 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);
                 if (fp == null) continue;
-                if (keepLocked && comp.Locked) placed.Add((comp, comp.Courtyard(fp)));
+                if (keepLocked && comp.Locked)
+                {
+                    placed.Add((comp, comp.Courtyard(fp)));
+                    Join(netPads, comp, fp);
+                }
                 else todo.Add(comp);
             }
 
@@ -89,21 +94,11 @@ namespace RobotTwin.CoreSim.Pcb
                 double bestX = 0, bestY = 0;
                 int bestRot = 0;
 
-                // Anchor points: pads of already-placed parts on the same nets.
-                var anchors = new List<(double X, double Y, string Net)>();
-                foreach (var (other, _) in placed)
-                {
-                    var ofp = FootprintLibrary.Get(other.FootprintId);
-                    if (ofp == null) continue;
-                    foreach (var pad in ofp.Pads)
-                    {
-                        if (other.PadNets.TryGetValue(pad.Name, out var net) && comp.PadNets.Values.Contains(net, StringComparer.OrdinalIgnoreCase))
-                        {
-                            var p = other.ToBoard(pad.X, pad.Y);
-                            anchors.Add((p.X, p.Y, net));
-                        }
-                    }
-                }
+                // [yerlesim-hiz] Its pads that go to a net of the parts placed so far, with those parts' pads in x order.
+                var pulls = new List<(double X, double Y, NetPads To)>();
+                foreach (var pad in fp.Pads)
+                    if (comp.PadNets.TryGetValue(pad.Name, out var net) && netPads.TryGetValue(net, out var to)) pulls.Add((pad.X, pad.Y, to));
+                var at = new (double X, double Y)[pulls.Count];
 
                 foreach (int rot in new[] { 0, 90, 180, 270 })
                 {
@@ -112,49 +107,47 @@ namespace RobotTwin.CoreSim.Pcb
                     comp.Y = 0;
                     var box0 = comp.Courtyard(fp);
                     double w = box0.MaxX - box0.MinX, h = box0.MaxY - box0.MinY;
-                    for (double y = edge; y + h <= board.Height - edge + 1e-9; y += Grid)
+                    for (int k = 0; k < at.Length; k++) at[k] = comp.ToBoard(pulls[k].X, pulls[k].Y);
+                    var xs = Steps(edge, w, board.Width - edge + 1e-9);
+                    var ys = Steps(edge, h, board.Height - edge + 1e-9);
+                    if (xs.Count == 0 || ys.Count == 0) continue;
+                    var taken = Taken(xs, ys, w, h, placed);
+                    double limit = bestScore - 1e-9;
+                    for (int iy = 0; iy < ys.Count; iy++)
                     {
-                        for (double x = edge; x + w <= board.Width - edge + 1e-9; x += Grid)
+                        double y = ys[iy];
+                        for (int ix = 0; ix < xs.Count; ix++)
                         {
-                            // Translate so that the courtyard's corner lands on (x, y).
-                            double ox = x - box0.MinX, oy = y - box0.MinY;
-                            var box = (x, y, x + w, y + h);
-                            if (Overlaps(box, placed) || !InOutline(box)) continue;
-
-                            double score = 0;
-                            foreach (var pad in fp.Pads)
-                            {
-                                if (!comp.PadNets.TryGetValue(pad.Name, out var net)) continue;
-                                comp.X = ox;
-                                comp.Y = oy;
-                                var p = comp.ToBoard(pad.X, pad.Y);
-                                double nearest = double.PositiveInfinity;
-                                foreach (var a in anchors)
-                                {
-                                    if (!string.Equals(a.Net, net, StringComparison.OrdinalIgnoreCase)) continue;
-                                    double d = Math.Abs(a.X - p.X) + Math.Abs(a.Y - p.Y);
-                                    if (d < nearest) nearest = d;
-                                }
-
-                                if (!double.IsInfinity(nearest)) score += nearest;
-                            }
-
-                            double cx = x + w / 2, cy = y + h / 2;
+                            if (taken[iy * xs.Count + ix]) continue;
+                            double x = xs[ix];
+                            double place;   // what its place on the board costs
                             if (connector)
                             {
                                 // Connectors hug an edge.
                                 double toEdge = Math.Min(Math.Min(x, y), Math.Min(board.Width - (x + w), board.Height - (y + h)));
-                                score += toEdge * 4.0;
+                                place = toEdge * 4.0;
                             }
                             else
                             {
-                                score += 0.15 * (Math.Abs(cx - board.Width / 2) + Math.Abs(cy - board.Height / 2));
+                                double cx = x + w / 2, cy = y + h / 2;
+                                place = 0.15 * (Math.Abs(cx - board.Width / 2) + Math.Abs(cy - board.Height / 2));
                             }
 
+                            // Every part of the score is positive: past the best one so far it cannot come back under it.
+                            if (place >= limit) continue;
+                            if (inside != null && !InOutline((x, y, x + w, y + h))) continue;
+
+                            // Translate so that the courtyard's corner lands on (x, y).
+                            double ox = x - box0.MinX, oy = y - box0.MinY;
+                            double score = 0;
+                            for (int k = 0; k < at.Length && score < limit; k++) score += pulls[k].To.Nearest(ox + at[k].X, oy + at[k].Y);
+                            if (score >= limit) continue;
+                            score += place;
                             if (rot != 0) score += 0.5;
-                            if (score < bestScore - 1e-9)
+                            if (score < limit)
                             {
                                 bestScore = score;
+                                limit = bestScore - 1e-9;
                                 bestX = ox;
                                 bestY = oy;
                                 bestRot = rot;
@@ -173,6 +166,7 @@ namespace RobotTwin.CoreSim.Pcb
                 comp.X = Math.Round(bestX, 4);
                 comp.Y = Math.Round(bestY, 4);
                 placed.Add((comp, comp.Courtyard(fp)));
+                Join(netPads, comp, fp);
                 result.Placed++;
             }
 
@@ -186,19 +180,103 @@ namespace RobotTwin.CoreSim.Pcb
             return (fp.CourtyardMaxX - fp.CourtyardMinX) * (fp.CourtyardMaxY - fp.CourtyardMinY);
         }
 
-        private static bool Overlaps((double MinX, double MinY, double MaxX, double MaxY) box,
-            List<(BoardComponent Comp, (double MinX, double MinY, double MaxX, double MaxY) Box)> placed)
+        /// <summary>The pads of a net on the parts placed so far, in x order.</summary>
+        private sealed class NetPads
         {
-            foreach (var (_, b) in placed)
+            private readonly List<double> _x = new List<double>();
+            private readonly List<double> _y = new List<double>();
+
+            public void Add(double x, double y)
             {
-                if (box.MinX < b.MaxX + Spacing && box.MaxX + Spacing > b.MinX &&
-                    box.MinY < b.MaxY + Spacing && box.MaxY + Spacing > b.MinY)
-                {
-                    return true;
-                }
+                int k = _x.BinarySearch(x);
+                if (k < 0) k = ~k;
+                _x.Insert(k, x);
+                _y.Insert(k, y);
             }
 
-            return false;
+            /// <summary>Along the axes to the nearest of them: outwards from its x, until x alone is farther.</summary>
+            public double Nearest(double x, double y)
+            {
+                int k = _x.BinarySearch(x);
+                if (k < 0) k = ~k;
+                double nearest = double.PositiveInfinity;
+                for (int i = k; i < _x.Count; i++)
+                {
+                    double dx = Math.Abs(_x[i] - x);
+                    if (dx >= nearest) break;
+                    nearest = Math.Min(nearest, dx + Math.Abs(_y[i] - y));
+                }
+
+                for (int i = k - 1; i >= 0; i--)
+                {
+                    double dx = Math.Abs(_x[i] - x);
+                    if (dx >= nearest) break;
+                    nearest = Math.Min(nearest, dx + Math.Abs(_y[i] - y));
+                }
+
+                return nearest;
+            }
+        }
+
+        private static void Join(Dictionary<string, NetPads> nets, BoardComponent comp, Footprint fp)
+        {
+            foreach (var pad in fp.Pads)
+            {
+                if (!comp.PadNets.TryGetValue(pad.Name, out var net)) continue;
+                if (!nets.TryGetValue(net, out var list)) nets[net] = list = new NetPads();
+                var p = comp.ToBoard(pad.X, pad.Y);
+                list.Add(p.X, p.Y);
+            }
+        }
+
+        /// <summary>The grid's places along one side for a part of this size.</summary>
+        private static List<double> Steps(double from, double size, double to)
+        {
+            var steps = new List<double>();
+            for (double x = from; x + size <= to; x += Grid) steps.Add(x);
+            return steps;
+        }
+
+        /// <summary>
+        /// Which of the grid's places (row by row) would put the part on another one or too near it: each placed part marks
+        /// the places it forbids, where each place asked every placed part.
+        /// </summary>
+        private static bool[] Taken(List<double> xs, List<double> ys, double w, double h,
+            List<(BoardComponent Comp, (double MinX, double MinY, double MaxX, double MaxY) Box)> placed)
+        {
+            var taken = new bool[xs.Count * ys.Count];
+            foreach (var (_, b) in placed)
+            {
+                var (x0, x1) = Span(xs, w, b.MinX, b.MaxX);
+                var (y0, y1) = Span(ys, h, b.MinY, b.MaxY);
+                if (x1 <= x0) continue;
+                for (int y = y0; y < y1; y++) Array.Fill(taken, true, y * xs.Count + x0, x1 - x0);
+            }
+
+            return taken;
+
+            // the steps s with s < max + Spacing and s + size + Spacing > min
+            static (int From, int To) Span(List<double> steps, double size, double min, double max)
+            {
+                int lo = 0, hi = steps.Count;
+                while (lo < hi)
+                {
+                    int m = (lo + hi) / 2;
+                    if (steps[m] + size + Spacing > min) hi = m;
+                    else lo = m + 1;
+                }
+
+                int from = lo;
+                hi = steps.Count;
+                while (lo < hi)
+                {
+                    int m = (lo + hi) / 2;
+                    if (steps[m] < max + Spacing) lo = m + 1;
+                    else hi = m;
+                }
+
+                return (from, lo);
+            }
         }
     }
 

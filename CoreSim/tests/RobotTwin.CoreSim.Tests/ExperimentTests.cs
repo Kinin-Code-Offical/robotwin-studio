@@ -75,7 +75,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0.25, ball.MassKg);
             Assert.Equal("40", ball.Parameters["fault_value"]);
             Assert.Equal(-10, w.Environment.AmbientC);
-            Assert.Throws<ArgumentException>(() => ExperimentRunner.Apply(w, "Yok.x", "1"));
+            Assert.Throws<ToldException>(() => ExperimentRunner.Apply(w, "Yok.x", "1"));
             var range = new ExperimentFactor { Target = "Top.z", From = 0.2, To = 1.0, Steps = 5 };
             Assert.Equal(new[] { "0.2", "0.4", "0.6", "0.8", "1" }, range.Levels().Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)));
         }
@@ -109,18 +109,25 @@ namespace RobotTwin.CoreSim.Tests
             var ex = Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(spec, Drop(), new SyncProgress(_ => reported++)));
             _out.WriteLine(ex.Message);
             Assert.Equal(0, reported);
-            Assert.Contains(ex.Problems, p => p.StartsWith("Süre", StringComparison.Ordinal));
-            Assert.Contains(ex.Problems, p => p.StartsWith("Tekrar", StringComparison.Ordinal));
-            Assert.Contains(ex.Problems, p => p.Contains("Yok.x"));
-            Assert.Contains(ex.Problems, p => p.Contains("Top.z") && p.Contains("bir"));
-            Assert.Contains(ex.Problems, p => p.Contains("median"));
-            Assert.Contains(ex.Problems, p => p.Contains("'çok' bir kabul ölçütü değil"));
+            Assert.Contains(ex.Problems, p => p.Turkish.StartsWith("Süre", StringComparison.Ordinal));
+            Assert.Contains(ex.Problems, p => p.Turkish.StartsWith("Tekrar", StringComparison.Ordinal));
+            Assert.Contains(ex.Problems, p => p.Turkish.Contains("Yok.x"));
+            Assert.Contains(ex.Problems, p => p.Turkish.Contains("Top.z") && p.Turkish.Contains("bir"));
+            Assert.Contains(ex.Problems, p => p.Turkish.Contains("median"));
+            Assert.Contains(ex.Problems, p => p.Turkish.Contains("'çok' bir kabul ölçütü değil"));
+
+            // [api-dil] each in English too, the names in it as they were written
+            _out.WriteLine(ex.English);
+            Assert.Contains(ex.Problems, p => p.English == "The duration must be above 0.");
+            Assert.Contains(ex.Problems, p => p.English == "Factor 'Yok.x' = 1: There is no object called 'Yok' in the world.");
+            Assert.Contains(ex.Problems, p => p.English == "Factor 'Top.z' = bir: not a number.");
+            Assert.All(ex.Problems, p => Assert.DoesNotContain(p.English.Replace("'çok'", ""), c => "çğıöşüÇĞİÖŞÜ".Contains(c)));
 
             // The numbers right, a source no world has: named before the first run, not in every run's error.
             spec = new ExperimentSpec { Duration = 0.1, Repeats = 2, Firmware = false, Metrics = { new ExperimentMetric { Source = "nope:zz" }, new ExperimentMetric { Source = "machine:Top.x" } } };
             ex = Assert.Throws<ExperimentSpecException>(() => ExperimentRunner.Run(spec, Drop()));
             Assert.Equal(2, ex.Problems.Count);
-            Assert.Contains("'Top' bir makine değil", ex.Problems[1]);
+            Assert.Contains("'Top' bir makine değil", ex.Problems[1].Turkish);
         }
 
         /// <summary>
@@ -173,8 +180,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(AcceptCriterion.Parse("0,1 … 0,3").Holds(0.25));
             Assert.False(AcceptCriterion.Parse("0.1..0.3").Holds(0.31));
             Assert.False(AcceptCriterion.Parse("≤ 1").Holds(double.NaN));
-            Assert.Throws<ArgumentException>(() => AcceptCriterion.Parse("0.3 … 0.1"));
-            Assert.Throws<ArgumentException>(() => AcceptCriterion.Parse("about 1"));
+            Assert.Throws<ToldException>(() => AcceptCriterion.Parse("0.3 … 0.1"));
+            Assert.Throws<ToldException>(() => AcceptCriterion.Parse("about 1"));
         }
 
         /// <summary>A run that measured nothing is no number in the tables, not a 0 that reads as a result.</summary>

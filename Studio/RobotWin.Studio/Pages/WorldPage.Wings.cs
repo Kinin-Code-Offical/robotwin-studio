@@ -63,7 +63,7 @@ namespace RobotWin.Studio.Pages
             var torque = new TextBox { Text = (Param(o, "control.torque", 0.176) * 100).ToString("0.0#", CultureInfo.CurrentCulture) };
             torque.LostFocus += (_, _) =>
             {
-                if (RobotWin.Studio.Theme.NumberCheck.TryTake(torque, out double ncm, "N·cm", positive: true))
+                if (RobotWin.Studio.Theme.NumberCheck.TryTake(torque, out double ncm, "N·cm", BodyParameters.Ranges["control.torque"].Min * 100, BodyParameters.Ranges["control.torque"].Max * 100))
                     Edit("Servo torku", () => o.Parameters["control.torque"] = (ncm / 100).ToString(CultureInfo.InvariantCulture));
             };
             Inspector.Children.Add(Labeled("Servo kilit torku (N·cm)", torque));
@@ -84,10 +84,17 @@ namespace RobotWin.Studio.Pages
             var box = new TextBox { Text = (Param(o, key, fallbackMm / 1000) * 1000).ToString("0.#", CultureInfo.CurrentCulture) };
             box.LostFocus += (_, _) =>
             {
-                if (RobotWin.Studio.Theme.NumberCheck.TryTake(box, out double mm, "mm", 0.5, 1e5))
+                if (TakeMm(box, key, out double mm))
                     Edit(label, () => o.Parameters[key] = (mm / 1000).ToString(CultureInfo.InvariantCulture));
             };
             return Labeled(label, box);
+        }
+
+        /// <summary>[sessiz-sinir] A length typed in mm, within what the physics takes for it.</summary>
+        private static bool TakeMm(TextBox box, string key, out double mm)
+        {
+            var (min, max) = BodyParameters.Ranges[key];
+            return RobotWin.Studio.Theme.NumberCheck.TryTake(box, out mm, "mm", min * 1000, max * 1000);
         }
 
         private static double Param(WorldObject o, string key, double fallback) =>

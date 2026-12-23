@@ -2,6 +2,43 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.11 — 22 Aralık 2026 (Erken erişim)
+
+**Dünyanın zemini sonsuz olabiliyor ve ufka kadar çiziliyor, kamera bir parçayı üç biçimde izliyor, sayfalarda daha az düğme var ve araçlar seçilenin yanında duruyor. Başka programlar çalışırken sürüş takılmıyor; büyük kartlar, şemalar ve dünyalar beklemeden düzenleniyor. Deney duraklatılabiliyor, durdurulan deney koştuklarını saklıyor.**
+
+### Yenilikler
+
+- **Sonsuz zemin:** dünyanın zemini sınırlı ya da sonsuz olur; sağ tık menüsünden ya da ekleme aramasından eklenir, malzemesiyle birlikte sahne ağacının **Zemin** satırından ayarlanır, API'de `environment: {endless: true}`. Yeni dünyalar bununla açılır.
+- **Ufka kadar zemin:** ızgara ve malzeme birkaç adım ötede bitmiyor, çizgiler her uzaklıkta bir piksel kalıyor.
+- **Üç izleme biçimi:** yanından, arkasından ya da sabit bir yerden bakarak; izle düğmesine basılı tutunca seçilir, Shift+F açıp kapatır. Parça hızlandıkça kameranın önüne kaçmıyor.
+- **Araçlar seçilenin yanında:** döndür, aynala, kilitle, çoğalt ve sil şemada ve kartta seçilenin üstünde durur; aynı türden araçlar tek düğmeyi paylaşır.
+- **Deney duraklatılır:** duraklat ve sürdür ya da durdur ve biten koşuları sakla; API'de `experiment.cancel` de onları verir.
+- **Daha çok pencerede geri al:** malzeme düzenleyici, HMI tasarlayıcı, ölçüm grafiği ve işlev bloğu diyagramı.
+- **Her sayfada aynı tuşlar:** Home ve Ctrl+F dünyada, montajda ve parça sayfasında; parça ağacının artık arama kutusu var.
+- **Analiz oturumu yineler:** `analysis.run`, `inputs` ile canlı dünyaya verilenleri aynı anlarda koşuya verir.
+
+### Değişenler
+
+- **Büyük işler:** 2000 nesne 7 yerine 0,03 saniyede eklenir, 800 parçanın kural denetimi 5,7 yerine 0,12, 384 parçanın yerleşimi 7,9 yerine 0,5 saniye sürer; sonuçlar aynıdır.
+- **Sürüklerken beklemek yok:** 40 parçalık bağlı zincirde fare hareketi başına 2,9 saniye yerine 0,04; 320 çizgilik eskizde 0,44 yerine 0,007 saniye. Geri alma geçmişi altıda bir yer tutar, AC ve gürültü analizi büyük devrelerde yüz kat hızlı.
+- **Fizik:** birbirine yaslanan parçalar ve birlikte tutulan eklemler daha hızlı çözülür; SCARA hücresi %28 daha hızlı.
+- **Pencereler** ekrandan büyük açılmaz ve en son durdukları yerde açılır.
+- **Kılavuzun resimleri** iki dilde de bugünkü arayüzü gösterir.
+
+### Düzeltmeler
+
+- **Başka programlarla birlikte sürüş:** uygulamanın yanında süren bir derleme ya da test görüntüyü takmıyor, kare Windows zamanlayıcısını beklemiyor, kumandanın ışığı ve titreşimi pencereyi bekletmeden yazılıyor.
+- **Kesit görünümü:** her parçanın kesiti kendi renginde ve taramasında; iç içe geçen yerde taramalar çaprazlaşır.
+- **Onay kutuları** koyu temalarda koyu, işareti açık renkli; seçenek düğmeleri ve açılır başlıklar da öyle.
+- **Kopyalar kendi parçalarına bağlı:** kopyalanan kutunun kapağı kendi kutusunda, uçağın kanatları kendi servolarında, kumanda kendi aracında; ipler ve sensörler de kopyalanır, projeden yerleştirilen robot bağlarını korur.
+- **Malzeme her yazılışıyla:** "Bakır", "pmma" ya da "concrete" verilen parça o malzeme gibi tartılır ve bükülür; PLA sayılıyordu.
+- **Eklemler:** son dayanak esnemiyor, oynamayan parçaya bağlanan parça onunla duruyor, hızlı rotor milinde kalıyor, motorun gövdesi rotorunun tepkisini alıyor.
+- **Sıvılar:** tanktaki su kendi frekansında çalkalanıyor, ayrı duvarlı tanktaki durgun su durgun kalıyor.
+- **İletiler seçilen dilde:** PLC arızaları ile deney, eniyileme ve ölçüm grafiği hataları; API bunları İngilizce verir.
+- **Sayılar:** grafik eksenleri, ısı haritası ve birimli değerler dilin ondalık ayırıcısını izler; -10/+50 diye yazılan tolerans korunur.
+- **API** başka adla gelen parametreyi, türü yanlış ya da hiçbir şeyde olmayan değeri reddeder ve ne demek istendiğini söyler.
+- **Gerilme render'ı** belleğini bırakır: düşen dronun sonucu 1,3 yerine 0,15 GB tutar.
+
 ## 0.15.10 — 20 Aralık 2026 (Erken erişim)
 
 **Kablolu bir araç sürülürken koşu daha hızlı ve takılmadan ilerliyor: kabloların adımı devrenin yanında koşuyor, ısıl görüşler yalnız parçaların oynadığı yerde yeniden atılıyor, teller parçalarıyla aynı andan çiziliyor, kumanda taraması ve çöp toplayıcının tam geçişi koşuyu durdurmuyor; bir dakikalık sürüşün en uzun duruşu 97 ms yerine 30 ms. Devrenin adımı her bilinmeyeni kendi hatasına göre tutuyor. Ekran okuyucu her düğmenin adını söylüyor.**

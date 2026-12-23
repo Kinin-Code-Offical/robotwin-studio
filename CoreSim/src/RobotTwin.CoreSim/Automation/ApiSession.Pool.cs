@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("experiment.status", "{experiment_id?, wait_s? (waits up to so long for its end)} → {experiment_id, state: running|paused|done|cancelled|failed|over_budget, done, total, passed, failed, elapsed_s, eta_s, result?} | [every background experiment] (no id)", ExperimentStatus);
             Add("experiment.pause", "{experiment_id} → status — no new run starts until resumed", p => Steer(p, e => e.Control.Pause(), "paused"));
             Add("experiment.resume", "{experiment_id} → status", p => Steer(p, e => e.Control.Resume(), "running"));
-            Add("experiment.cancel", "{experiment_id} → status — the runs going on stop at their next step", p => Steer(p, e =>
+            Add("experiment.cancel", "{experiment_id} → status — the runs going on stop at their next step; the runs that had ended are its result (stopped: true, planned)", p => Steer(p, e =>
             {
                 e.Cancel.Cancel();
                 e.Control.Resume();
@@ -70,6 +70,7 @@ namespace RobotTwin.CoreSim.Automation
                     else e.Passed++;
                 }
             };
+            e.Control.KeepFinished = true;   // [deney-durdur] cancelled or over its time, it still gives the runs it made
             if (e.Seconds is double s) e.Cancel.CancelAfter(TimeSpan.FromSeconds(s));
             if (J.Bool(p, "cache", false)) e.Control.Cache = _runCache;
             // [kaynak-yonetimi] a checkpoint: a line naming the experiment and its world, then each run as it ends
@@ -89,6 +90,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
+            string StoppedState() => e.Seconds is double lim && e.Watch.Elapsed.TotalSeconds >= lim - 0.05 ? "over_budget" : "cancelled";
             var specCopy = ExperimentSpec.FromJson(spec.ToJson());
             e.Work = Task.Run(() =>
             {
@@ -108,19 +110,19 @@ namespace RobotTwin.CoreSim.Automation
                         KeepExperiment((string)provenance["run_id"]!, result, world);
                         _runSpecs[(string)provenance["run_id"]!] = ExperimentSpec.FromJson(specCopy.ToJson());
                         e.Result = json;
-                        e.State = "done";
+                        e.State = !result.Stopped ? "done" : StoppedState();
                     }
                 }
                 catch (OperationCanceledException)
                 {
-                    lock (_poolGate) e.State = e.Seconds is double lim && e.Watch.Elapsed.TotalSeconds >= lim - 0.05 ? "over_budget" : "cancelled";
+                    lock (_poolGate) e.State = StoppedState();
                 }
                 catch (Exception ex) when (ex is ExperimentSpecException or ArgumentException or InvalidOperationException)
                 {
                     lock (_poolGate)
                     {
                         e.State = "failed";
-                        e.Error = ex is ExperimentSpecException se ? string.Join(" ", se.Problems) : ex.Message;
+                        e.Error = Told.Of(ex).English.Replace('\n', ' ');
                     }
                 }
             });
@@ -193,7 +195,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (ExperimentSpecException ex)
             {
-                throw ApiException.BadParam("spec", string.Join(" ", ex.Problems));
+                throw ApiException.BadParam("spec", ex.English.Replace('\n', ' '));
             }
 
             double perRun = watch.Elapsed.TotalSeconds;

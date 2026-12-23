@@ -234,10 +234,11 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             long kept = 0;
-            var until = DateTime.UtcNow.AddSeconds(2);
+            const int wanted = 20;
+            bool done = false;   // two seconds or twenty collections, the later: on a busy computer two seconds gave six
             var workers = Enumerable.Range(0, 4).Select(_ => new System.Threading.Thread(() =>
             {
-                while (DateTime.UtcNow < until)
+                while (!System.Threading.Volatile.Read(ref done))
                 {
                     var junk = new byte[64 * 1024];
                     System.Threading.Interlocked.Add(ref kept, junk.Length);
@@ -245,15 +246,17 @@ namespace RobotTwin.CoreSim.Tests
             })).ToArray();
             foreach (var w in workers) w.Start();
             int collections = 0;
-            while (DateTime.UtcNow < until)
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (clock.Elapsed.TotalSeconds < 2 || (collections < wanted && clock.Elapsed.TotalMinutes < 2))
             {
                 GC.Collect(2, GCCollectionMode.Forced, true);
                 collections++;
             }
 
+            System.Threading.Volatile.Write(ref done, true);
             foreach (var w in workers) w.Join();
             _out.WriteLine($"{collections} collections, {kept / (1 << 20)} MB allocated after the FMU was let go");
-            Assert.True(collections > 10);
+            Assert.True(collections >= wanted);
         }
     }
 }

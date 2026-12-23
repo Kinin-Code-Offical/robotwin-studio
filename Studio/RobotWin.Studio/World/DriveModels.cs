@@ -1,6 +1,7 @@
 using System;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Models3D;
 using RobotWin.Studio.Models3D;
 
 namespace RobotWin.Studio.World
@@ -12,7 +13,7 @@ namespace RobotWin.Studio.World
 
         /// <summary>Model of a part in its own frame (mm; the axis along +Z from z = 0).</summary>
         public static ComponentInstance Instance(DrivePartSpec spec, string? colour = null) =>
-            ComponentModels.Template(new ModelRequest("drive", spec.Id + "|" + (colour ?? spec.Color), b => Gen.DrivePart(b, spec, colour))).Instantiate();
+            ComponentModels.Instance(WorldModels.Drive(spec, colour));
 
         public static ObjectModel? TryBuild(WorldObject o)
         {

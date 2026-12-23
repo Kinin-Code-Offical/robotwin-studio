@@ -21,7 +21,6 @@ namespace RobotWin.Studio.World
     public sealed partial class WorldSession : IProbeSource
     {
         private static readonly WorldDocument NoWorld = new WorldDocument();
-        private readonly List<ProbeBoard> _probeBoards = new List<ProbeBoard>();
         private readonly Dictionary<string, StringBuilder> _probeSerial = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
         private readonly List<RunnerEvent> _probeEvents = new List<RunnerEvent>();
         private readonly object _probeGate = new object();
@@ -33,7 +32,7 @@ namespace RobotWin.Studio.World
 
         CompiledCircuit? IProbeSource.Compiled => Circuit?.Compiled;
 
-        IReadOnlyList<ProbeBoard> IProbeSource.ProbeBoards => _probeBoards;
+        IReadOnlyList<ProbeBoard> IProbeSource.ProbeBoards => (_run as IProbeSource)?.ProbeBoards ?? Array.Empty<ProbeBoard>();
 
         IReadOnlyDictionary<string, string> IProbeSource.TakeSerial()
         {
@@ -61,24 +60,8 @@ namespace RobotWin.Studio.World
             }
         }
 
-        /// <summary>A board started: the probe can trace its chip.</summary>
-        private void ProbeTrack(object cosim, WorldProgrammable prog)
-        {
-            string name = (World?.Find(prog.ObjectId)?.Name ?? prog.ObjectId) + " " + prog.InnerRefDes;
-            _probeBoards.Add(new ProbeBoard
-            {
-                ObjectId = prog.ObjectId,
-                RefDes = prog.RefDes,
-                Name = name.Trim(),
-                Running = true,
-                Avr = cosim as FirmwareCoSimulation,
-                Esp32 = cosim as IEsp32Board
-            });
-        }
-
         private void ProbeReset()
         {
-            _probeBoards.Clear();
             lock (_probeGate)
             {
                 _probeSerial.Clear();
@@ -97,12 +80,12 @@ namespace RobotWin.Studio.World
             }
         }
 
-        /// <summary>A log entry, for a recording listening.</summary>
-        private void ProbeLog(SimLogEntry e)
+        /// <summary>A log entry, for a recording listening: the run's own event (its code, value and English with it) where it is one.</summary>
+        private void ProbeLog(SimLogEntry e, RunnerEvent? told)
         {
             if (Sliced == null) return;
             var kind = e.Kind == AnalogEventKind.Failure ? RunnerEventKind.Failure : e.Kind == AnalogEventKind.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info;
-            lock (_probeGate) _probeEvents.Add(new RunnerEvent(e.Time, e.Device, kind, e.Message));
+            lock (_probeGate) _probeEvents.Add(told ?? new RunnerEvent(e.Time, e.Device, kind, e.Message));
         }
     }
 }

@@ -41,15 +41,6 @@ namespace RobotWin.Studio.Automation
                 return true;
             }
 
-            if (Arg("--bake-pins") is { } pinsOut)
-            {
-                // [api-fis] the core's table of plug places, from the app's model generators (CoreSim Sandbox/pin-places.txt)
-                app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                File.WriteAllText(pinsOut, PinBake.Export(PartLibrary.Default));
-                app.Shutdown(0);
-                return true;
-            }
-
             if (Arg("--api") is not { } portText) return false;
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Shell.UserLibrary.LoadAll(PartLibrary.Default);
@@ -77,9 +68,11 @@ namespace RobotWin.Studio.Automation
                 {
                     _session.Call("world.load", preload);
                 }
-                catch (ApiException ex)
+                catch (Exception ex) when (ex is ApiException || ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is FormatException
+                    || ex is UnauthorizedAccessException || ex is NotSupportedException || ex is ArgumentException)
                 {
-                    Console.Error.WriteLine("Yüklenemedi: " + ex.Message);
+                    // [hata-dili] a file that does not read is an answer, not a crash with its stack
+                    Console.Error.WriteLine("Could not load: " + RobotTwin.CoreSim.Told.Of(ex).English);
                     app.Shutdown(2);
                     return true;
                 }
@@ -102,7 +95,7 @@ namespace RobotWin.Studio.Automation
             }
             catch (System.Net.Sockets.SocketException ex)
             {
-                Console.Error.WriteLine("Port açılamadı: " + ex.Message);
+                Console.Error.WriteLine("The port could not be opened: " + ex.Message);
                 app.Shutdown(3);
                 return true;
             }
@@ -194,10 +187,14 @@ namespace RobotWin.Studio.Automation
                 _scene = scene;
             }
 
+            /// <summary>[per-surec] The page's own scene: the bodies and plug places it draws.</summary>
+            public static SceneGeometry Of(WorldScene scene) => new SceneGeometry(scene);
+
             public static SceneGeometry For(WorldDocument world)
             {
                 var scene = new WorldScene { Library = PartLibrary.Default };
-                scene.MassOf = o => EstimateMass(world, o) / 1000.0;
+                var weights = new ApproximateGeometry(world, PartLibrary.Default);
+                scene.MassOf = o => o.MassKg ?? weights.MassOf(o);   // [tek-kutle] the core's one rule
                 scene.Load(world);
                 return new SceneGeometry(scene);
             }
@@ -207,44 +204,6 @@ namespace RobotWin.Studio.Automation
             public double CableLength(WorldCable cable) => _scene.CableLength(cable);
 
             public CablePins? PinsOf(WorldCable cable) => _scene.CablePinsOf(cable);
-        }
-
-        /// <summary>Mass in grams — mirrors WorldPage.EstimateMass (kept in step with it).</summary>
-        private static double EstimateMass(WorldDocument world, WorldObject o)
-        {
-            if (o.MassKg is { } m) return m * 1000;
-            double density = o.Material == "KAUÇUK" ? MechatronicSystem.DensityOf("ABS") : MechatronicSystem.EffectiveDensity(o.Material, o.Infill);   // the physics' rule (WorldGeometry): a print's walls plus its infill, any other material solid
-            switch (o.Kind)
-            {
-                case WorldObjectKind.Body:
-                    double v = o.Shape switch
-                    {
-                        "cylinder" => Math.PI * o.SizeX * o.SizeX / 4 * o.SizeZ,
-                        "wheel" => Math.PI * o.SizeX * o.SizeX / 4 * o.SizeZ * 0.55,
-                        "sphere" => Math.PI / 6 * o.SizeX * o.SizeX * o.SizeX,
-                        _ => o.SizeX * o.SizeY * o.SizeZ
-                    };
-                    return v * density * 1000;
-                case WorldObjectKind.Model when o.Mesh != null:
-                    try
-                    {
-                        var mesh = MeshModel.FromEmbedded(o.Mesh);
-                        return Math.Abs(MassProperties.FromMesh(mesh, density).Mass) * 1000;
-                    }
-                    catch (FormatException)
-                    {
-                        return 0;
-                    }
-
-                case WorldObjectKind.Component:
-                    return Pages.AssemblyEstimates.ComponentMass(o) * 1000;
-                case WorldObjectKind.Board:
-                    var b = world.FindDesign(o.DesignId)?.Package.Schematic.Board;
-                    double area = b != null ? b.Width * b.Height * 1e-6 : 0.003;
-                    return (area * 0.0016 * 1850 + (world.FindDesign(o.DesignId)?.Package.Schematic.Parts.Count ?? 0) * 0.0008) * 1000;
-                default:
-                    return 0;
-            }
         }
     }
 }

@@ -941,13 +941,14 @@ namespace RobotTwin.CoreSim.Design
                     var m = c.Add(new DcMotor(c.RefDes, c.Pin("A"), c.Pin("B")));
                     m.SetFromDatasheet(c.Num("voltage", 6), c.Num("rpm", 200), c.Num("i0", 0.15), c.Num("istall", 1.5),
                         Math.Max(1, c.Num("gear", 48)), c.Num("inductance", 1e-3));
+                    m.GearEfficiency = Mechanics.Gearbox.EfficiencyOf(c.Num("efficiency", 0), m.GearRatio, c.Text("model"));   // [disli-verim]
                     m.LoadTorque = c.Num("load", 0);
                     if (c.Num("inertia", 0) > 0) m.Inertia = c.Num("inertia", 0);
                     if (c.Num("rth", 0) > 0) m.Thermal.ThermalResistance = c.Num("rth", 0);
                     if (c.Num("cth", 0) > 0) m.Thermal.ThermalCapacitance = c.Num("cth", 0);
                 },
                 P("model", "Model", "TT Motor 1:48"), P("voltage", "Nominal gerilim", "6", "V"), P("rpm", "Yüksüz devir (çıkış)", "200", "rpm"),
-                P("i0", "Yüksüz akım", "0.15", "A"), P("istall", "Kilitlenme akımı", "1.5", "A"), P("gear", "Dişli oranı", "48"),
+                P("i0", "Yüksüz akım", "0.15", "A"), P("istall", "Kilitlenme akımı", "1.5", "A"), P("gear", "Dişli oranı", "48"), P("efficiency", "Dişli verimi", "0", "%"),
                 P("variant", "Üretim", "datasheet", "", "datasheet", "klon"),
                 P("inductance", "Endüktans", "1m", "H"), P("load", "Yük torku", "0", "N·m"), P("inertia", "Rotor ataleti", "0", "kg·m²"),
                 P("rth", "Isıl direnç", "0", "K/W"), P("cth", "Isıl kapasite", "0", "J/K"),
@@ -1136,7 +1137,7 @@ namespace RobotTwin.CoreSim.Design
 
         private static void RegisterSensors(PartLibrary lib)
         {
-            Def(lib, "sensor-module", "Sensör Modülü", Sensors, "U", SymbolKind.Module, "HDR-1x3", "model",
+            Def(lib, "sensor-module", "Sensör Modülü", Sensors, "U", SymbolKind.Module, "HDR-1x3-SENSOR", "model",
                 c => c.Add(new ControlledSource(c.RefDes, c.Pin("OUT"), c.Pin("VCC"), c.Pin("GND"), c.Text("mode") != "absolute")
                 {
                     Level = c.Num("level", 0),
@@ -1147,7 +1148,7 @@ namespace RobotTwin.CoreSim.Design
                 P("quantity", "Ölçülen büyüklük", ""), P("pinmap", "Pin eşleme", "VCC:1,GND:2,OUT:3"))
                 .Pin("VCC", "1", -4, -2).Pin("OUT", "3", -4, 0).Pin("GND", "2", -4, 2).Size(3, 3);
 
-            Def(lib, "hc-sr04", "HC-SR04 Ultrasonik Mesafe", Sensors, "U", SymbolKind.Module, "HDR-1x4", "model",
+            Def(lib, "hc-sr04", "HC-SR04 Ultrasonik Mesafe", Sensors, "U", SymbolKind.Module, "HDR-1x4-HC-SR04", "model",
                 c => c.Add(new UltrasonicSensor(c.RefDes, c.Pin("VCC"), c.Pin("TRIG"), c.Pin("ECHO"), c.Pin("GND"))),
                 P("model", "Model", "HC-SR04"), P("pinmap", "Pin eşleme", "VCC:1,TRIG:2,ECHO:3,GND:4"))
                 .Pin("VCC", "1", -4, -3).Pin("TRIG", "2", -4, -1).Pin("ECHO", "3", -4, 1).Pin("GND", "4", -4, 3).Size(3, 4);
@@ -1161,17 +1162,17 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "ss49e", "SS49E Hall Sensörü", "sensor-module", Sensors, "Doğrusal, 1,4 mV/G, ±1000 G (TO-92)",
                 "model=SS49E;level=0.5;isupply=6m;quantity=magnetic;footprint=TO92;pinmap=VCC:1,GND:2,OUT:3");
             Preset(lib, "ir-obstacle", "IR Engel Sensörü Modülü", "sensor-module", Sensors, "Dijital çıkış, engel varken LOW",
-                "model=IR Engel;level=1;isupply=20m;quantity=obstacle");
+                "model=IR Engel;level=1;isupply=20m;quantity=obstacle;footprint=HDR-1x3-FC-51");
             Preset(lib, "tcrt5000", "TCRT5000 Çizgi Sensörü Modülü", "sensor-module", Sensors, "Yansıma ile çizgi algılama, analog çıkış",
-                "model=TCRT5000;level=0.2;isupply=20m;quantity=reflectance");
+                "model=TCRT5000;level=0.2;isupply=20m;quantity=reflectance;footprint=HDR-1x3-TCRT5000");
             Preset(lib, "soil-moisture", "Toprak Nem Sensörü", "sensor-module", Sensors, "Analog nem çıkışı",
-                "model=Toprak Nem;level=0.4;quantity=moisture");
+                "model=Toprak Nem;level=0.4;quantity=moisture;footprint=HDR-1x3");
             Preset(lib, "pir-hcsr501", "HC-SR501 PIR Hareket Sensörü", "sensor-module", Sensors, "3.3 V dijital çıkış",
-                "model=HC-SR501;mode=absolute;level=0;isupply=65u;quantity=motion;pinmap=VCC:1,OUT:2,GND:3");
+                "model=HC-SR501;mode=absolute;level=0;isupply=65u;quantity=motion;footprint=HDR-1x3-HC-SR501;pinmap=VCC:1,OUT:2,GND:3");
             Preset(lib, "joystick-axis", "Joystick Ekseni", "sensor-module", Sensors, "Analog joystick X/Y ekseni",
-                "model=Joystick;level=0.5;isupply=0.5m;quantity=position");
+                "model=Joystick;level=0.5;isupply=0.5m;quantity=position;footprint=HDR-1x3-JOYSTICK");
             Preset(lib, "sound-sensor", "Ses Sensörü Modülü", "sensor-module", Sensors, "Mikrofonlu dijital/analog modül",
-                "model=Ses;level=0.5;quantity=sound");
+                "model=Ses;level=0.5;quantity=sound;footprint=HDR-1x3-MIC");
         }
 
         // ------------------------------------------------------------------ I²C displays and modules
@@ -1195,7 +1196,7 @@ namespace RobotTwin.CoreSim.Design
                 }
             };
 
-            var oled = Def(lib, "oled-ssd1306", "OLED Ekran (SSD1306, I²C)", Displays, "DS", SymbolKind.Module, "HDR-1x4", "model",
+            var oled = Def(lib, "oled-ssd1306", "OLED Ekran (SSD1306, I²C)", Displays, "DS", SymbolKind.Module, "HDR-1x4-OLED-096", "model",
                 I2cModule(0.02),
                 P("model", "Model", "SSD1306 128×64"), P("height", "Yükseklik (piksel)", "64", "", "64", "32"),
                 P("address", "I²C adresi", "0x3C", "", "0x3C", "0x3D"), P("color", "Piksel rengi", "white", "", "white", "blue", "yellow-blue"),
@@ -1205,9 +1206,9 @@ namespace RobotTwin.CoreSim.Design
             oled.Pin("GND", "1", -8, -3).Pin("VCC", "2", -8, -1).Pin("SCL", "3", -8, 1).Pin("SDA", "4", -8, 3).Size(7, 4.5);
             Preset(lib, "oled-128x64", "0.96\" OLED 128×64 (SSD1306)", "oled-ssd1306", Displays, "I²C monokrom grafik ekran, 0x3C");
             Preset(lib, "oled-128x32", "0.91\" OLED 128×32 (SSD1306)", "oled-ssd1306", Displays, "I²C ince grafik ekran, 0x3C",
-                "model=SSD1306 128×32;height=32;isupply=12m");
+                "model=SSD1306 128×32;height=32;isupply=12m;footprint=HDR-1x4-OLED-091");
 
-            var lcd = Def(lib, "lcd-i2c", "Karakter LCD (I²C, PCF8574)", Displays, "DS", SymbolKind.Module, "HDR-1x4", "model",
+            var lcd = Def(lib, "lcd-i2c", "Karakter LCD (I²C, PCF8574)", Displays, "DS", SymbolKind.Module, "HDR-1x4-LCD-1602", "model",
                 I2cModule(0.035),
                 P("model", "Model", "LCD 1602 I²C"), P("columns", "Sütun", "16", "", "16", "20"), P("rows", "Satır", "2", "", "2", "4"),
                 P("address", "I²C adresi", "0x27", "", "0x27", "0x3F", "0x20"), P("backlight", "Arka ışık", "blue", "", "blue", "green"),
@@ -1217,9 +1218,9 @@ namespace RobotTwin.CoreSim.Design
             lcd.Pin("GND", "1", -11, -3).Pin("VCC", "2", -11, -1).Pin("SDA", "3", -11, 1).Pin("SCL", "4", -11, 3).Size(10, 4.5);
             Preset(lib, "lcd1602-i2c", "LCD 1602 + I²C modül", "lcd-i2c", Displays, "16×2 karakter, mavi arka ışık, PCF8574 0x27");
             Preset(lib, "lcd2004-i2c", "LCD 2004 + I²C modül", "lcd-i2c", Displays, "20×4 karakter, PCF8574 0x27",
-                "model=LCD 2004 I²C;columns=20;rows=4;isupply=60m");
+                "model=LCD 2004 I²C;columns=20;rows=4;isupply=60m;footprint=HDR-1x4-LCD-2004");
 
-            var mpu = Def(lib, "mpu6050", "MPU-6050 İvme + Jiroskop", Displays, "U", SymbolKind.Module, "HDR-1x8", "model",
+            var mpu = Def(lib, "mpu6050", "MPU-6050 İvme + Jiroskop", Displays, "U", SymbolKind.Module, "HDR-1x8-GY-521", "model",
                 I2cModule(0.004),
                 P("model", "Model", "GY-521 MPU-6050"), P("address", "I²C adresi", "0x68", "", "0x68", "0x69"),
                 P("isupply", "Besleme akımı", "4m", "A"), P("pullup", "Pull-up direnci", "4.7k", "Ω"),
@@ -1292,7 +1293,7 @@ namespace RobotTwin.CoreSim.Design
 
         private static void RegisterBoards(PartLibrary lib)
         {
-            Def(lib, "motor-driver", "PWM Motor Sürücü", Electromechanical, "U", SymbolKind.Module, "HDR-1x4", "model",
+            Def(lib, "motor-driver", "PWM Motor Sürücü", Electromechanical, "U", SymbolKind.Module, "HDR-1x4-TB6612", "model",
                 c =>
                 {
                     var d = c.Add(new AveragedPwmDriver(c.RefDes, c.Pin("VM"), c.Pin("OUT"), c.Pin("GND"))
@@ -1311,7 +1312,7 @@ namespace RobotTwin.CoreSim.Design
                 .Pin("VM", "1", -4, -3).Pin("PWM", "2", -4, -1).Pin("OUT", "3", -4, 1).Pin("GND", "4", -4, 3).Size(3, 4);
             Preset(lib, "tb6612-ch", "TB6612FNG Motor Sürücü (1 kanal)", "motor-driver", Electromechanical, "PWM girişli MOSFET köprü, 1.2 A");
             Preset(lib, "l298n-ch", "L298N Motor Sürücü (1 kanal)", "motor-driver", Electromechanical, "Bipolar köprü, ~2 V düşümlü, 2 A",
-                "model=L298N (1 kanal);rds=1.15;vsat=1.4;imax=2;tsw=900");   // [anahtarlama-kaybi] the source current's 0.7 µs rise + 0.2 µs fall
+                "model=L298N (1 kanal);rds=1.15;vsat=1.4;imax=2;tsw=900;footprint=HDR-1x4-L298N");   // [anahtarlama-kaybi] the source current's 0.7 µs rise + 0.2 µs fall
 
             // [esc] Brushless ESC: battery in, motor out at the throttle the servo pulse asks for
             // (averaged three-phase stage), arms on low throttle, stops on signal loss, 5 V BEC.
@@ -1341,7 +1342,7 @@ namespace RobotTwin.CoreSim.Design
                 .Pin("B+", "1", -4, -4).Pin("B-", "2", -4, -2).Pin("SIG", "3", -4, 0).Pin("5V", "4", -4, 2).Pin("M+", "5", 4, -1).Pin("M-", "6", 4, 1).Size(3, 5);
             Preset(lib, "esc-20a", "Fırçasız ESC 20 A (BLHeli_S)", "esc", Electromechanical, "1000–2000 µs servo darbesi, düşük gazda kurulur, sinyal kesilince durur, 5 V BEC");
 
-            var fc = Def(lib, "flight-controller", "Fırçalı Uçuş Kontrolcüsü", Boards, "U", SymbolKind.Board, "HDR-1x6", "model",
+            var fc = Def(lib, "flight-controller", "Fırçalı Uçuş Kontrolcüsü", Boards, "U", SymbolKind.Board, "HDR-1x6-FC-BRUSHED", "model",
                 c =>
                 {
                     int vbat = c.Pin("VBAT"), gnd = c.Pin("GND");

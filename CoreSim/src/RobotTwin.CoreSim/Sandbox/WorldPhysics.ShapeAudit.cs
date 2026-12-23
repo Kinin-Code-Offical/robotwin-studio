@@ -181,18 +181,44 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        /// <summary>The parts fixed to each other whose solids stand more than <paramref name="least"/> (m) apart, the widest first.</summary>
+        /// <summary>
+        /// The parts fixed to each other whose solids stand more than <paramref name="least"/> (m) apart, the widest first.
+        /// [ekransiz-govde] A part is measured whole: a box's joint holds its floor, and a wing on its rim was "52 mm off" the
+        /// floor. Two parts with a third of the same rigid piece between them, touching both (a wing on the lid, a board on
+        /// its spacer), are not apart.
+        /// </summary>
         public IReadOnlyList<AssemblyGap> FixedGaps(double least = 0.001)
         {
             var result = new Dictionary<(string, string), AssemblyGap>();
+            var whole = new Dictionary<string, List<SceneBody>>(StringComparer.OrdinalIgnoreCase);
+            List<SceneBody> Whole(WorldObject o, SceneBody body)
+            {
+                if (!whole.TryGetValue(o.Id, out var bodies))
+                    whole[o.Id] = bodies = _items.TryGetValue(o.Id, out var it) && SolidsOf(it).Where(Solid).ToList() is { Count: > 0 } all && all.Contains(body) ? all : new List<SceneBody> { body };
+                return bodies;
+            }
+
+            // How far a leaded part's legs reach under its body, where the body here ends at the package (headless; the app's has them)
+            double Legs(WorldObject o, List<SceneBody> bodies)
+            {
+                if (o.Kind != WorldObjectKind.Component || Models3D.ModelBody.Of(o) is not { } model || PoseOf(o.Id) is not { } at) return 0;
+                double bottom = bodies.SelectMany(SupportsOf).SelectMany(s => s.Points).Min(x => at.Orientation.InverseRotate(x - at.Position).Z);
+                return Math.Max(0, bottom - model.Min.Z);
+            }
+
             foreach (var j in Scene.Joints)
             {
                 if (j.Kind != JointKind.Fixed || !j.Enabled || j.Broken || j.B == null || _shellJoints.Contains(j)) continue;
                 if (j.A.Tag is not WorldObject a || j.B.Tag is not WorldObject b || ReferenceEquals(a, b) || !Solid(j.A) || !Solid(j.B)) continue;
                 var key = string.CompareOrdinal(a.Id, b.Id) < 0 ? (a.Id, b.Id) : (b.Id, a.Id);
                 if (result.ContainsKey(key)) continue;
-                var (gap, onA, onB) = GapBetween(new[] { j.A }, new[] { j.B });
-                if (gap > least && !double.IsInfinity(gap)) result[key] = new AssemblyGap(a.Id, b.Id, gap, onA, onB);
+                List<SceneBody> ofA = Whole(a, j.A), ofB = Whole(b, j.B);
+                var (gap, onA, onB) = GapBetween(ofA, ofB);
+                if (gap <= least || double.IsInfinity(gap) || gap <= least + Math.Max(Legs(a, ofA), Legs(b, ofB))) continue;
+                bool between = FixedSet(j.A).Where(x => x.Tag is WorldObject o && !ReferenceEquals(o, a) && !ReferenceEquals(o, b) && Solid(x))
+                    .Select(x => (WorldObject)x.Tag!).Distinct()
+                    .Any(o => _items.TryGetValue(o.Id, out var it) && Whole(o, it.Body) is var third && GapBetween(third, ofA).Gap <= least && GapBetween(third, ofB).Gap <= least);
+                if (!between) result[key] = new AssemblyGap(a.Id, b.Id, gap, onA, onB);
             }
 
             return result.Values.OrderByDescending(g => g.Gap).ToList();

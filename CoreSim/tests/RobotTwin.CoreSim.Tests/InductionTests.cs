@@ -52,6 +52,45 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(ring, closed * 0.9999, closed * 1.0001);
         }
 
+        /// <summary>
+        /// [sargi-govde] The app hands the physics the hull round a part's model, a full cylinder for a winding: a magnet let go
+        /// over it has to go through all the same.
+        /// </summary>
+        [Fact]
+        public void AMagnetGoesThroughACoilWhateverItsModelIs()
+        {
+            var (w, coil, magnet) = MagnetOverCoil(100);
+            var known = new ApproximateGeometry(w, PartLibrary.Default);
+            using var run = new WorldRunner(w, new RunnerOptions { Firmware = false }, new HulledCoil(known, coil));
+            Assert.NotNull(run.Physics!.TubeOf(coil.Id));
+            var body = run.Physics.Scene.Bodies.Single(b => b.Id == magnet.Id);
+            run.Step(0.3);
+            _out.WriteLine($"0.3 s after it was let go, the magnet is at {body.Position.Z * 1e3:F1} mm, the coil's foot at {coil.Pose.Z * 1e3:F1} mm");
+            Assert.True(body.Position.Z < coil.Pose.Z, "it stands on the coil");
+        }
+
+        private sealed class HulledCoil : IWorldGeometry
+        {
+            private readonly IWorldGeometry _known;
+            private readonly WorldObject _coil;
+
+            public HulledCoil(IWorldGeometry known, WorldObject coil) => (_known, _coil) = (known, coil);
+
+            public WorldBodyGeometry GeometryOf(WorldObject o)
+            {
+                var g = _known.GeometryOf(o);
+                if (!ReferenceEquals(o, _coil)) return g;
+                var hull = new List<Vec3>();
+                for (int k = 0; k < 24; k++)
+                    foreach (double z in new[] { g.Min.Z, g.Max.Z })
+                        hull.Add(new Vec3(g.Max.X * Math.Cos(k * Math.PI / 12), g.Max.X * Math.Sin(k * Math.PI / 12), z));
+                (g.Shape, g.Hull) = ("hull", hull);
+                return g;
+            }
+
+            public double CableLength(WorldCable cable) => _known.CableLength(cable);
+        }
+
         internal static (WorldDocument W, WorldObject Coil, WorldObject Magnet) MagnetOverCoil(double load)
         {
             var lib = PartLibrary.Default;

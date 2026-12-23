@@ -8,8 +8,8 @@ Bir parça başsız API'den, çizimden dosyaya kadar kurulabilmeli ve sonradan �
 haritasındaki adı `model-api-cad`.
 
 Durum: bitti (15 Aralık 2026). Ölçütlerin hepsi testlerde: `GearGeometryTests`, `ScrewThreadTests`, `ApiCadTests`,
-`StepWriterTests`, `RealStepTests`. Kalan iki iş kendi maddelerinde: STEP'in Windows dışında okunması (`step-okuma`) ve dişlerin
-STEP'te eğri yüzeyle yazılması (`step-dis`).
+`StepWriterTests`, `RealStepTests`. Ayrılan iki iş de bitti: STEP'in Windows dışında okunması (`step-okuma`) ve dişlerin STEP'te
+eğri yüzeyle yazılması (`step-dis`).
 
 ## Bugün
 

@@ -13,7 +13,10 @@ namespace RobotWin.Studio.World
         /// <summary>The inputs being recorded, or null when not recording.</summary>
         public InputJournal? Journal { get; private set; }
 
-        public void BeginJournal() => Journal = new InputJournal();
+        public void BeginJournal() => Journal = new InputJournal { Clock = Clock };
+
+        /// <summary>[per-surec] The Unix time (s) the run started at; null while nothing runs.</summary>
+        internal double? Clock => _run?.Clock;
 
         /// <summary>Stops recording and returns what was recorded (its duration set to the run time).</summary>
         public InputJournal? EndJournal()

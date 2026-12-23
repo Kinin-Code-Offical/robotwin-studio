@@ -34,9 +34,9 @@ namespace RobotWin.Studio.World
                 Floor = floor, Fine = fine, Bold = bold,
                 Picture = picture, PictureX = -w / 2, PictureY = w - d / 2,
                 Varied = picture != null && !FloorLook.Laid(material),
-                Roughness = material switch { "ice" => 0.22, "tile" => 0.35, "steel" => 0.45, "aluminium" => 0.4, "wood" => 0.55, "asphalt" or "grass" or "carpet" or "sand" or "regolith" => 0.95, _ => 0.8 },
+                Roughness = RobotTwin.CoreSim.Sandbox.FloorPattern.Roughness(material),
                 Haze = endless && (picture != null || env!.Sensing != null) ? 0.03 : 0.012,
-                Metallic = material is "steel" or "aluminium" ? 0.6 : 0
+                Metallic = RobotTwin.CoreSim.Sandbox.FloorPattern.Metallic(material)
             };
         }
 

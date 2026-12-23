@@ -8,6 +8,9 @@ Each finding is a control the user acts on (a button, a toggle, a box) cut off b
 that does not scroll, or lying over another one (see Shell/LayoutAudit.cs). Exits 1 when there is any, or when a page
 ended in an error or never, and prints them grouped by control.
 
+The windows opened beside the main one (ui_runs.WINDOWS) are looked at as they open on a full-HD screen at 150 % less its
+taskbar (--screen 1280x680): one larger than that screen is a finding too.
+
 It also counts the icon buttons each page shows at once in its bars and tool strips (Shell/ButtonCount.cs), panels left out,
 and fails when a page passes its limit below: a bar grows a button at a time and nobody sees it happen. A new command goes
 into the group, the menu or the selection's own bar it belongs to; the command palette has every one.
@@ -37,6 +40,7 @@ def main(argv):
             if page == 'world':
                 a += ['--fault', 'explorer']   # [l11] the project explorer open beside the rail
             looks.append(a)
+    looks += [w + ['--size', '1280x680', '--screen', '1280x680'] for w in ui_runs.WINDOWS.values()]
     rows, failed = ui_runs.run(exe, '--layout-report', looks, out)
     counts = collections.defaultdict(list)
     for r in rows:

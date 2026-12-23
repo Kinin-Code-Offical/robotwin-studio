@@ -24,13 +24,13 @@ namespace RobotWin.Studio.Models3D
             foreach (var (id, name) in new[] { (RobotTwin.CoreSim.Design.MotionParts.A4988Id, "A4988"), (RobotTwin.CoreSim.Design.MotionParts.Drv8825Id, "DRV8825"), (RobotTwin.CoreSim.Design.MotionParts.Tmc2209Id, "TMC2209") })
             {
                 string part = id;
-                yield return new Item("8-drive", name, () => World.MotionModels.CarrierInstance(part), false);   // [stepper] the driver carriers
+                yield return new Item("8-drive", name, () => Part(part), false);   // [stepper] the driver carriers
             }
 
-            foreach (var model in new[] { "LM2596", "MP1584EN", "XL4015", "MT3608", "XL6009" })
+            foreach (var (id, preset) in new[] { ("buck-module", "lm2596-module"), ("buck-module", "mp1584-module"), ("buck-module", "xl4015-module"), ("boost-module", "mt3608-module"), ("boost-module", "xl6009-module") })
             {
-                string m = model;
-                yield return new Item("8-power", m, () => World.PowerModels.Instance(m), false);   // [smps] regulator modules
+                string part = id, of = preset;
+                yield return new Item("8-power", of, () => Part(part, of), false);   // [smps] regulator modules
             }
 
             yield return new Item(L, "RGB LED 5 mm", () => Part("led-rgb", "led-rgb-5mm"));

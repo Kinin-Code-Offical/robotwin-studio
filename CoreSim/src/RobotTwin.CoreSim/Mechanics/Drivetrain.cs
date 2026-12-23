@@ -301,6 +301,19 @@ namespace RobotTwin.CoreSim.Mechanics
             int stages = Math.Max(1, (int)Math.Ceiling(Math.Log(ratio) / Math.Log(4.0) - 1e-9));
             return Math.Pow(metal ? 0.92 : 0.90, stages);
         }
+
+        /// <summary>[disli-verim] Whether a gear motor of this model has metal gears (the N20, 25GA and JGA kinds; a yellow TT's are plastic).</summary>
+        public static bool IsMetal(string? model)
+        {
+            if (string.IsNullOrEmpty(model)) return false;
+            foreach (var kind in new[] { "N20", "25GA", "JGA", "370", "metal" })
+                if (model!.IndexOf(kind, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+
+        /// <summary>[disli-verim] A gear motor's efficiency: the one its part gives (%), else what its ratio and its gears typically have.</summary>
+        public static double EfficiencyOf(double percent, double ratio, string? model) =>
+            percent > 0 ? Math.Max(0.05, Math.Min(1, percent / 100)) : TypicalEfficiency(ratio, IsMetal(model));
     }
 
     /// <summary>

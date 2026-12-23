@@ -177,6 +177,9 @@ namespace RobotTwin.CoreSim.Mechanics
             set => _mine = value;
         }
 
+        /// <summary>The workers this thread's jobs go to besides itself: 0 where there is no one to share with.</summary>
+        internal static int Hands => (_mine ?? Shared).Workers;
+
         public static void Each(int count, Action<int> body)
         {
             bool shared;

@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (JsonException ex)
                 {
-                    throw ApiException.BadParam("path", "not an experiment: " + ex.Message);
+                    throw ApiException.BadParam("path", "not an experiment: " + Told.Of(ex).English);
                 }
 
                 specDir = Path.GetDirectoryName(full);

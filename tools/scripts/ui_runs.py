@@ -1,12 +1,40 @@
 """What the interface checks (contrast_check, layout_check, keyboard_check) share: the studio started once for each page
 or window state, a few side by side, each adding its findings to a report of its own; the reports joined in the states'
-order. A state that ends in an error or never ends is no pass: it is told, and the check fails.
+order. A state that ends in an error or never ends is no pass: it is told, and the check fails. A leading NAME=value in a
+state goes to the studio's environment.
+
+WINDOWS are the states that open a window of its own beside the main one: the layout and the keyboard checks look at that
+window. A new window gets a state here.
 """
 import concurrent.futures
 import io
 import os
 import subprocess
 import tempfile
+
+WORLD, SHEET = ['--page', 'world', '--fault'], ['--page', 'schematic', '--example', 'motor-driver', '--fault']
+WINDOWS = {
+    'new project': ['--page', 'home', '--fault', 'new-project'],
+    'example info': ['--page', 'home', '--fault', 'example-info:line-follower'],
+    'project check': ['--page', 'schematic', '--fault', 'check-demo', '--wait', '20'],
+    'versions': ['--page', 'schematic', '--example', 'obstacle-avoider', '--fault', 'versions-demo', '--wait', '3'],
+    'version compare': ['--page', 'schematic', '--example', 'obstacle-avoider', '--fault', 'versions-compare', '--wait', '3'],
+    'variants': SHEET + ['variants-window', '--wait', '12'],
+    'bill of materials': SHEET + ['bom', '--wait', '3'],
+    'footprint': ['--page', 'pcb', '--example', 'motor-driver', '--fault', 'fpeditor'],
+    'sketch': ['--page', 'model', '--fault', 'sketch-fillet'],
+    'part creator': ['--page', 'library', '--fault', 'creator'],
+    'library manager': ['--page', 'library', '--fault', 'manager'],
+    'materials': WORLD + ['material-editor', '--wait', '3'],
+    'experiment': ['ROBOTWIN_EXPERIMENT=1'] + WORLD + ['sarkac'],
+    'measure graph': ['ROBOTWIN_EXPERIMENT=graph'] + WORLD + ['sarkac'],
+    'pid': WORLD + ['car', '--pid', 'TT Redüktörlü Motor 1:48', '--wait', '8'],
+    'hmi': WORLD + ['empty:plc:hmi-designer'],
+    'plc': WORLD + ['empty:plc'],
+    'fbd': WORLD + ['empty:plc:fbd:fbd-window:net2'],
+    'ladder': WORLD + ['empty:plc:ld:ladder-window'],
+    'render': WORLD + ['sarkac', '--analysis', '--render-seconds', '0.2', '--wait', '20'],
+}
 
 JOBS = max(1, min(4, (os.cpu_count() or 2) // 2))
 
@@ -16,10 +44,12 @@ def run(exe, flag, states, out, timeout=300):
     failed, lines = [], []
     with tempfile.TemporaryDirectory(prefix='robotwin-ui-') as folder:
         def one(i):
-            report = os.path.join(folder, f'{i}.txt')
-            cmd = [os.path.abspath(exe), '--snapshot', os.path.join(folder, f'{i}.png'), flag, report] + states[i]
+            report = os.path.join(folder, f'{i}.rows')   # not .txt: some states write a log of their own there
+            given = [a for a in states[i] if a.split('=')[0].isupper() and '=' in a]
+            cmd = [os.path.abspath(exe), '--snapshot', os.path.join(folder, f'{i}.png'), flag, report] + [a for a in states[i] if a not in given]
             try:
-                r = subprocess.run(cmd, timeout=timeout, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                r = subprocess.run(cmd, timeout=timeout, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                   env=dict(os.environ, **dict(a.split('=', 1) for a in given)))
                 why = None if r.returncode == 0 else f'exit {r.returncode} {r.stderr.decode("utf-8", "replace").strip()[:300]}'
             except subprocess.TimeoutExpired:
                 why = f'no end in {timeout} s'

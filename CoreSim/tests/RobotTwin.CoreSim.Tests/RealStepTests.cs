@@ -99,23 +99,26 @@ namespace RobotTwin.CoreSim.Tests
             Directory.CreateDirectory(dir);
             try
             {
-                var parts = StepWriterTests.Parts().Select(p => (Name: (string)p[0], Exact: StepWriterTests.Exact((string)p[0], (double)p[1]))).ToList();
-                foreach (var (name, _) in parts)
+                // a tooth's flank is a curve through its outline's points, so a gear is as near as those let it be
+                var parts = StepWriterTests.Parts().Select(p => (Name: (string)p[0], Exact: StepWriterTests.Exact((string)p[0], (double)p[1]), Within: 1e-5, Make: (Func<string, Modeling.PolyMesh>)StepWriterTests.Make))
+                    .Concat(StepSweepTests.Parts().Select(p => (Name: (string)p[0], Exact: StepSweepTests.Exact((string)p[0]), Within: ((string)p[0]).Contains("gear") ? 4e-5 : 1e-5, Make: (Func<string, Modeling.PolyMesh>)StepSweepTests.Make)))
+                    .Where(p => !double.IsNaN(p.Exact)).ToList();
+                foreach (var (name, _, _, make) in parts)
                 {
                     var w = new StepWriter(name);
-                    w.Add(StepWriterTests.Make(name), name, "#3B82C4");
+                    w.Add(make(name), name, "#3B82C4");
                     w.Save(Path.Combine(dir, name + ".step"));
                 }
 
                 string found = Path.Combine(dir, "found.json");
                 Run(python, new[] { "read", found }.Concat(parts.Select(p => Path.Combine(dir, p.Name + ".step"))).ToArray());
                 var files = ((JsonArray)JsonNode.Parse(File.ReadAllText(found))!["files"]!).ToDictionary(f => (string)f!["file"]!, f => f!);
-                foreach (var (name, exact) in parts)
+                foreach (var (name, exact, within, _) in parts)
                 {
                     double got = (double)files[name + ".step"]["volume"]! * 1e9;
                     _out.WriteLine($"{name}: gmsh {got:F6} mm³, the formula {exact:F6} ({got / exact - 1:+0.0e+0;-0.0e+0})");
                     Assert.Equal(1, (int)files[name + ".step"]["solids"]!);
-                    Assert.True(Math.Abs(got / exact - 1) < 1e-5, $"{name}: {got:R} mm³, the formula {exact:R}");
+                    Assert.True(Math.Abs(got / exact - 1) < within, $"{name}: {got:R} mm³, the formula {exact:R}");
                 }
             }
             finally

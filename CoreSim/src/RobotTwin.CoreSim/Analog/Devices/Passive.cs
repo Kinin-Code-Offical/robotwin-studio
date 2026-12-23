@@ -732,10 +732,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// <summary>NTC thermistor following the Beta equation; sensed temperature is set by the host.</summary>
     public sealed class Thermistor : Resistor
     {
+        /// <summary>[parca-kutle] A 3 mm epoxy bead's datasheet (MF52): 2 mW/K to still air, 7 s behind it, rated 50 mW.</summary>
+        private const double Dissipation = 2e-3, TimeConstant = 7;
+
         public Thermistor(string id, int a, int b, double resistanceAt25, double beta = 3950.0)
             : base(id, a, b, resistanceAt25)
         {
             Beta = beta;
+            PowerRating = 0.05;
+            Thermal = new ThermalState(1 / Dissipation, Dissipation * TimeConstant);
         }
 
         public double Beta { get; set; }

@@ -534,7 +534,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             string name = padModel is { } pm ? PadName(pm) : found!.Value.Name;
             var link = NewClassic(peer, name, padModel != null ? string.Empty : found!.Value.Pin, outgoing: true, master: true, spp: -1);
             if (padModel is { } model) link.Classic!.Pad = new PadLink { Model = model };
-            Log?.Invoke($"BT: {Mac(peer)} \"{name}\" ile bağlandı (BR/EDR, ana cihaz)");
+            Log?.Invoke(($"BT: {Mac(peer)} \"{name}\" ile bağlandı (BR/EDR, ana cihaz)", $"BT: connected to {Mac(peer)} \"{name}\" (BR/EDR, master)"));
             Event(0x03, new byte[] { 0 }.Concat(Handle(link)).Concat(Reversed(peer)).Concat(new byte[] { 1, 0 }).ToArray());
         }
 
@@ -601,7 +601,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (master) Event(0x12, new byte[] { 0 }.Concat(Reversed(inc.Peer)).Concat(new byte[] { 0 }).ToArray());   // Role Change: the board leads
             var link = NewClassic(inc.Peer, inc.Name, inc.Pin, outgoing: false, master: master, spp: inc.Spp);
             if (inc.Pad >= 0) link.Classic!.Pad = new PadLink { Model = inc.Pad };
-            Log?.Invoke($"BT: {Mac(inc.Peer)} \"{inc.Name}\" bağlandı (BR/EDR, köle)");
+            Log?.Invoke(($"BT: {Mac(inc.Peer)} \"{inc.Name}\" bağlandı (BR/EDR, köle)", $"BT: {Mac(inc.Peer)} \"{inc.Name}\" connected (BR/EDR, slave)"));
             Event(0x03, new byte[] { 0 }.Concat(Handle(link)).Concat(Reversed(inc.Peer)).Concat(new byte[] { 1, 0 }).ToArray());
             AfterOn(link, 0.02, () =>
             {
@@ -625,7 +625,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 c.Spp = -1;
             }
 
-            Log?.Invoke($"BT: {Mac(c.Peer)} bağlantısı kapandı (0x{reason:X2})");
+            Log?.Invoke(($"BT: {Mac(c.Peer)} bağlantısı kapandı (0x{reason:X2})", $"BT: the link to {Mac(c.Peer)} closed (0x{reason:X2})"));
             Drop(link.Handle, reason);
         }
 
@@ -745,7 +745,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             AfterOn(link, LmpResponseTimeout, () =>
             {
                 if (c.Pairing == NoPairing || c.Asked != asked) return;
-                Log?.Invoke($"BT: {Mac(c.Peer)} eşleşme adımına yanıt gelmedi (LMP zaman aşımı)");
+                Log?.Invoke(($"BT: {Mac(c.Peer)} eşleşme adımına yanıt gelmedi (LMP zaman aşımı)", $"BT: no answer to a pairing step with {Mac(c.Peer)} (LMP response timeout)"));
                 c.Then = null;
                 PairingFailed(link, 0x22);
                 if (Alive(link)) DropClassic(link, 0x22);   // LMP response timeout: the peer detaches
@@ -832,7 +832,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             {
                 if (pin != expected)
                 {
-                    Log?.Invoke($"BT: {Mac(c.Peer)} eşleşmeyi reddetti (PIN uyuşmuyor)");
+                    Log?.Invoke(($"BT: {Mac(c.Peer)} eşleşmeyi reddetti (PIN uyuşmuyor)", $"BT: {Mac(c.Peer)} refused the pairing (the PIN does not match)"));
                     PairingFailed(link, 0x05);
                     return;
                 }
@@ -1345,7 +1345,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             CloseChannel(link, ch);
             if (channel <= 0)
             {
-                Log?.Invoke($"BT: {Mac(c.Peer)} kartta seri port (SPP) bulamadı");
+                Log?.Invoke(($"BT: {Mac(c.Peer)} kartta seri port (SPP) bulamadı", $"BT: {Mac(c.Peer)} found no serial port (SPP) on the board"));
                 AfterOn(link, PeerTurn, () => Abort(link));
                 return;
             }
@@ -1474,7 +1474,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                 case 0x0F:   // DM: the host refused it
                     if (rf != null && rf.PeerStarted && !rf.Open)
                     {
-                        Log?.Invoke($"BT: kart {dlci >> 1}. RFCOMM kanalını reddetti");
+                        Log?.Invoke(($"BT: kart {dlci >> 1}. RFCOMM kanalını reddetti", $"BT: the board refused RFCOMM channel {dlci >> 1}"));
                         Abort(link);
                     }
 
@@ -1513,7 +1513,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             c.Spp = spp;
             rf.Dlci = dlci;
             rf.Open = true;
-            Log?.Invoke($"BT: {Mac(c.Peer)} seri portu açıldı (RFCOMM {dlci >> 1})");
+            Log?.Invoke(($"BT: {Mac(c.Peer)} seri portu açıldı (RFCOMM {dlci >> 1})", $"BT: the serial port of {Mac(c.Peer)} opened (RFCOMM {dlci >> 1})"));
             RfSend(link, rf, dlci, 0x63, false, true, Empty);   // UA
             RfMux(link, rf, 0x38, true, new[] { (byte)(dlci << 2 | 3), (byte)0x8D });   // MSC: ready to communicate, ready to receive
         }
@@ -1540,7 +1540,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             else if (dlci == rf.Dlci && dlci != 0 && !rf.Open)
             {
                 rf.Open = true;
-                Log?.Invoke($"BT: {Mac(link.Classic!.Peer)} kartın seri portunu açtı (RFCOMM {dlci >> 1})");
+                Log?.Invoke(($"BT: {Mac(link.Classic!.Peer)} kartın seri portunu açtı (RFCOMM {dlci >> 1})", $"BT: {Mac(link.Classic!.Peer)} opened the board's serial port (RFCOMM {dlci >> 1})"));
                 RfMux(link, rf, 0x38, true, new[] { (byte)(dlci << 2 | 3), (byte)0x8D });
             }
         }

@@ -32,23 +32,23 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>What is kept, in a few words (for the inspector and the log).</summary>
         public string Summary() => string.Join(", ", SummaryParts());
 
-        /// <summary>What is kept, piece by piece ("2 NVS anahtarı", "EEPROM", "1 dosya" …; "boş" when nothing), each translatable.</summary>
-        public List<string> SummaryParts()
+        /// <summary>What is kept, piece by piece ("2 NVS anahtarı", "EEPROM", "1 dosya" …; "boş" when nothing), each translatable; in <paramref name="english"/> for the API.</summary>
+        public List<string> SummaryParts(bool english = false)
         {
             var parts = new List<string>();
             if (Fast is { Count: > 0 } fast)
             {
                 int nvs = fast.Keys.Count(k => k.StartsWith("nvs/", StringComparison.Ordinal) && k != "nvs/wifi.sta");
                 int files = fast.Keys.Count(k => k.StartsWith("fs/spiffs/f", StringComparison.Ordinal));
-                if (nvs > 0) parts.Add(nvs + " NVS anahtarı");
+                if (nvs > 0) parts.Add(nvs + (english ? nvs == 1 ? " NVS key" : " NVS keys" : " NVS anahtarı"));
                 if (fast.ContainsKey("eeprom")) parts.Add("EEPROM");
-                if (files > 0) parts.Add(files + " dosya");
-                if (fast.ContainsKey("nvs/wifi.sta")) parts.Add("kayıtlı Wi-Fi ağı");
+                if (files > 0) parts.Add(files + (english ? files == 1 ? " file" : " files" : " dosya"));
+                if (fast.ContainsKey("nvs/wifi.sta")) parts.Add(english ? "a saved Wi-Fi network" : "kayıtlı Wi-Fi ağı");
             }
 
-            if (Sectors != null) parts.Add(SectorCount(Sectors) + " flash sektörü");
-            if (WifiSta != null) parts.Add("kayıtlı Wi-Fi ağı");
-            return parts.Count == 0 ? new List<string> { "boş" } : parts.Distinct().ToList();
+            if (Sectors != null) parts.Add(SectorCount(Sectors) + (!english ? " flash sektörü" : SectorCount(Sectors) == 1 ? " flash sector" : " flash sectors"));
+            if (WifiSta != null) parts.Add(english ? "a saved Wi-Fi network" : "kayıtlı Wi-Fi ağı");
+            return parts.Count == 0 ? new List<string> { english ? "empty" : "boş" } : parts.Distinct().ToList();
         }
 
         private static int SectorCount(string sectors)

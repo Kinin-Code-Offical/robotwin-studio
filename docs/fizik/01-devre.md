@@ -53,7 +53,7 @@ Her bilinmeyen kendi hatasına göre tutulur. Cihazların adım boyunca integre 
 
 | Durum | Yöntem | Adım |
 | --- | --- | --- |
-| Sakin devre | Trapez | 1 ms'ye kadar |
+| Sakin devre | Trapez | 1 ms'ye kadar; dinlenirken en çok 10 ms, onu uyandıran adım kısa adımlarla yeniden atılır |
 | Hızlı değişim, PWM kenarı | Trapez, küçülen adım | µs mertebesi |
 | Anahtar / arıza sonrası | Geri Euler (birkaç adım) | en küçük adım |
 
@@ -69,16 +69,18 @@ Elektrik ve mekanik denklemler birlikte çözülür:
 
 ```math
 V = R(T)\,I + L\frac{dI}{dt} + K_e\,\omega, \qquad
-J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\tanh\!\left(\frac{\omega}{\omega_0}\right) - \frac{T_\text{yük}}{N}
+J\frac{d\omega}{dt} = K_t I - b\,\omega - T_c\,\mathrm{sgn}(\omega) - \lambda\,\frac{T_\text{yük}}{N}
 ```
 
-Sargı direnci bakırın sıcaklık katsayısıyla ısınır: $`R(T) = R_{25}\,[1 + 0{,}00393\,(T - 25)]`$. Sargı sıcaklığı [ısı ağından](03-isi.md) gelir; yük torku $`T_\text{yük}`$ milin bağlı olduğu [katı cisimden](02-mekanik.md) gelir.
+Sargı direnci bakırın sıcaklık katsayısıyla ısınır: $`R(T) = R_{25}\,[1 + 0{,}00393\,(T - 25)]`$. Sargı sıcaklığı [ısı ağından](03-isi.md) gelir; yük torku $`T_\text{yük}`$ milin bağlı olduğu [katı cisimden](02-mekanik.md) gelir. Fırçaların ve yatakların kuru sürtünmesi $`T_c`$ harekete karşıdır; dururken rotoru yerinde tutan neyse odur, en çok $`T_c`$: yokuşa park edilen araba olduğu yerde kalır.
+
+Dişli kutusu, hangi taraf sürerse sürsün içinden geçenden payını alır: motor yükü sürerken $`\lambda = 1/\eta`$, yük motoru sürerken (inen bir ağırlık, kendi hızıyla giden bir araba) $`\lambda = \eta`$. Aradaki fark dişli kutusunda ısıya döner. Dünyada bu pay motor milindeki sürtünmedir: rotorun verdiği ile yükün aldığından büyük olanın $`1-\eta`$ katı. Hangi yöne etki edeceğini gövdelerin çözümü bulur. Rotorun kuru sürtünmesi $`T_c`$ de oradadır. Motorun bir engele dayadığı kol $`\eta (K_t I - T_c) N`$ ile bastırır; kaldırdığı ağırlık $`(K_t I + T_c) N/\eta`$ değerine ulaşana kadar yukarıda kalır; akımsız motor $`T_c N/\eta`$ kadar yükü hiç kaymadan tutar (sarı 1:48 motorda 27 mN·m). Araçta bir taraftan ötekine geçiş rotorun beşte bir radyan dönmesiyle olur; dururken dişliler ikisinin arasındaki herhangi bir payla tutar. $`\eta`$'yı parçanın **Dişli verimi** değeri verir. 0 iken orana göre alışılmış değer kullanılır: her 4:1 için bir kademe, plastik dişlide % 90, metal dişlide % 92 (sarı 1:48 motorda % 73). Dişlisiz motor kayıpsızdır.
 
 ### Motor sürücüleri
 
 Motor sürücüleri ve uçuş kartının MOSFET'leri ortalama modelle çözülür. On binlerce hertzlik anahtarlamayı adım adım izlemek her adımı küçültür ama motorun gördüğünü değiştirmez. Bir yarım köprünün çıkışı, PWM'in yüksek olduğu payda besleme, düşük olduğu payda topraktır; anahtarın direnci arkasında bu ikisinin ortalaması verilir. Girişten çekilen akım çıkışın payı kadardır, güç korunur.
 
-Step motorun rotoru aynı Newton yinelemesinde çözülür: torku, sargılarının ters EMK'sı ve yatağının sürtünmesi, adımın başında dondurulmuş açıyla değil, adımın bittiği açı ve hızla alınır. 1 A'de tutulan bir NEMA 17, 5,4·10⁻⁶ kg·m²'lik rotorunda $`N K I`$ = 8,3 N·m/rad'lık bir yaydır: 197 Hz dolayında salınır ve 1 ms'lik bir adım bu salınıma enerji katmamalıdır. Adım ne olursa olsun 0,1 s içinde durur. Bu hızda tam adım onu salınımıyla aynı anda iter; çıplak bir NEMA 17 gibi saniyede yaklaşık 190–210 tam adım arasında adım kaçırır, aynı hızda 1/16 adım izler. Çalışma noktasında step sürücüsü her fazı, oturmuş bir kıyıcı gibi hedef akımında tutar. Laboratuvar güç kaynağının çıkış kondansatörü vardır (470 µF): kaynak akım çekemez; sürücünün sönümü ya da frenleyen bir motor ona kısa süre akım geri gönderir.
+Step motorun rotoru aynı Newton yinelemesinde çözülür: torku, sargılarının ters EMK'sı ve yatağının sürtünmesi, adımın başında dondurulmuş açıyla değil, adımın bittiği açı ve hızla alınır. 1 A'de tutulan bir NEMA 17, 5,4·10⁻⁶ kg·m²'lik rotorunda $`N K I`$ = 8,3 N·m/rad'lık bir yaydır: 197 Hz dolayında salınır ve 1 ms'lik bir adım bu salınıma enerji katmamalıdır. Adım ne olursa olsun 0,1 s içinde durur. Kuru sürtünmesi, adımın sonunda rotoru durduran kadardır, en çok $`T_c`$: akım varken hedefinin bu kadar yakınında durur (1 A'de tam adımın 0,04'ü), akım yokken mıknatıslarla yataklar $`T_\text{takılma} + T_c`$'ye kadar yükü kıpırdamadan tutar. Dünyada iki sürtünme de milin eklemindedir: kuru olan ve hızla artan. Bu hızda tam adım onu salınımıyla aynı anda iter; çıplak bir NEMA 17 gibi saniyede yaklaşık 190–210 tam adım arasında adım kaçırır, aynı hızda 1/16 adım izler. Çalışma noktasında step sürücüsü her fazı, oturmuş bir kıyıcı gibi hedef akımında tutar. Laboratuvar güç kaynağının çıkış kondansatörü vardır (470 µF): kaynak akım çekemez; sürücünün sönümü ya da frenleyen bir motor ona kısa süre akım geri gönderir.
 
 - **H-köprü (DRV8833):** veri sayfasının tablosu uygulanır. Bir giriş yüksekken sürer: çıkışı yüksek, öteki düşük. İkisi düşükken boşta kalır, iki çıkış da açıktır ve motor serbest döner. İkisi yüksekken fren yapar, iki çıkış da düşüktür.
 - **PWM:** bir girişte PWM, öteki düşükken hızlı sönümdür; darbelerin arasında köprü açıktır. Öteki yüksekken yavaş sönümdür; arada fren yapar. Hızlı sönümde motorun akımı her aranın içinde sıfıra iner. Bu, küçük bir motorda analogWrite'ın yüzlerce hertzinde böyledir. Ortalamada akım yalnız köprünün iletim payında akar; köprünün direnci gibi sargınınki de o paya bölünür. Bu yüzden yarım çevrimde yükü hafif motor yavaş sönümde tam hızının yarısında, hızlı sönümde daha hızlı döner. On binlerce hertzde akım aralarda diyotlardan akmayı sürdürür; orada hızlı sönüm modelin söylediğinden yavaştır.

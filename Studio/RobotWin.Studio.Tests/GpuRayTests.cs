@@ -173,6 +173,49 @@ namespace RobotWin.Studio.Tests
             }
         }
 
+        /// <summary>
+        /// A compiled kernel is kept on disk and read from there by the next program; a file cut short, or one whose code the
+        /// device refuses, is compiled again and put right; a changed source has another file.
+        /// </summary>
+        [Fact]
+        public void ACompiledKernelIsKeptOnDisk()
+        {
+            using var device = Device();
+            if (device == null) return;
+            string folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-kernels-" + Guid.NewGuid().ToString("N"));
+            string? before = KernelCache.Root;
+            KernelCache.Root = folder;
+            try
+            {
+                static string Source(int by) => "RWStructuredBuffer<float> A : register(u0); [numthreads(1,1,1)] void Twice(uint3 i : SV_DispatchThreadID) { A[i.x] *= " + by + "; } // " + Guid.NewGuid();
+                string one = Source(2), other = Source(3);
+                device.CreateKernel(one, "Twice").Dispose();
+                device.CreateKernel(other, "Twice").Dispose();
+                var files = System.IO.Directory.GetFiles(folder);
+                Assert.Equal(2, files.Length);
+                string file = KernelCache.PathOf(one, "Twice", "cs_5_0 OptimizationLevel3")!;
+                Assert.Contains(file, files);
+                var code = KernelCache.Read(file)!;
+                Assert.True(code.Length > 32);
+
+                System.IO.File.WriteAllBytes(file, code.AsSpan(0, code.Length / 2).ToArray());
+                Assert.Null(KernelCache.Read(file));
+
+                // a whole file with a wrong byte: read, refused by the device, compiled again and kept
+                string third = Source(4), kept = KernelCache.PathOf(third, "Twice", "cs_5_0 OptimizationLevel3")!;
+                var bad = (byte[])code.Clone();
+                bad[^8] ^= 0x5A;
+                System.IO.File.WriteAllBytes(kept, bad);
+                device.CreateKernel(third, "Twice").Dispose();
+                Assert.NotEqual(bad, KernelCache.Read(kept));
+            }
+            finally
+            {
+                KernelCache.Root = before;
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
         private static Quat LookAt(Vec3 eye, Vec3 target)
         {
             var x = (target - eye).Normalized();

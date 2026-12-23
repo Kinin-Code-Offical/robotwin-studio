@@ -95,7 +95,7 @@ namespace RobotTwin.CoreSim.Design
                 Category = Category,
                 RefPrefix = "BT",
                 Symbol = SymbolKind.Module,
-                Footprint = "HDR-1x6",   // the breakout's 1×6 header at 2.54 mm
+                Footprint = "HDR-1x6-ZS-040",   // the breakout's 1×6 header at 2.54 mm, its board beside it
                 ValueKey = "name",
                 Description = "Bluetooth Classic seri port modülü (SPP): VCC 3,6–6 V (kart üstü 3,3 V regülatör), mantık 3,3 V. RXD'ye gelen baytlar " +
                               "bağlı cihaza gider, ondan gelenler TXD'den çıkar; STATE bağlıyken HIGH. Köle olarak adıyla görünür; ana olarak bağlı " +
@@ -172,7 +172,7 @@ namespace RobotTwin.CoreSim.Design
                 Category = StandardParts.Electromechanical,
                 RefPrefix = "U",
                 Symbol = SymbolKind.Module,
-                Footprint = "HDR-1x10",
+                Footprint = "HDR-1x10-DRV8833",
                 ValueKey = "model",
                 Description = "İki kanal H-köprü: xIN1 HIGH + xIN2 LOW = ileri, tersi = geri, ikisi LOW = boşta (serbest döner), ikisi HIGH = fren. Bir girişte PWM, öteki LOW = hızlı sönüm; öteki HIGH = yavaş sönüm.",
                 Build = c =>

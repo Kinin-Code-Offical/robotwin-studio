@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Firmware
                 lineNo++;
                 var line = raw.Trim();
                 if (line.Length == 0) continue;
-                if (line[0] != ':') throw new InvalidDataException($"HEX satır {lineNo}: ':' ile başlamıyor.");
+                if (line[0] != ':') throw Told.BadData($"HEX satır {lineNo}: ':' ile başlamıyor.", $"HEX line {lineNo}: it does not begin with ':'.");
                 byte[] rec = new byte[(line.Length - 1) / 2];
                 for (int i = 0; i < rec.Length; i++)
                 {
@@ -26,10 +26,10 @@ namespace RobotTwin.CoreSim.Firmware
                 }
 
                 int count = rec[0];
-                if (rec.Length < count + 5) throw new InvalidDataException($"HEX satır {lineNo}: kısa kayıt.");
+                if (rec.Length < count + 5) throw Told.BadData($"HEX satır {lineNo}: kısa kayıt.", $"HEX line {lineNo}: the record is cut short.");
                 byte sum = 0;
                 foreach (byte b in rec) sum += b;
-                if (sum != 0) throw new InvalidDataException($"HEX satır {lineNo}: sağlama toplamı hatalı.");
+                if (sum != 0) throw Told.BadData($"HEX satır {lineNo}: sağlama toplamı hatalı.", $"HEX line {lineNo}: its checksum is wrong.");
                 uint address = (uint)((rec[1] << 8) | rec[2]);
                 switch (rec[3])
                 {

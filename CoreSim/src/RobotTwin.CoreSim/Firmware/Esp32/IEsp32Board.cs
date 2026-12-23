@@ -36,6 +36,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         event Action<string>? Log;
 
         /// <summary>
+        /// [api-dil] The simulator's notes in both languages, and whether one is a warning: a crash, a supply that dropped,
+        /// memory the chip does not have, a line wired wrong. What the sketch itself logs (ESP_LOGx) is not among them.
+        /// </summary>
+        event Action<Told, bool>? Noted;
+
+        /// <summary>
         /// [unified-timeline] A pad the firmware drives changed level: (simulation time in s, GPIO, new level). Each call
         /// is a change, so the level before it was the opposite.
         /// </summary>

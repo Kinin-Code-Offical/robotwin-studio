@@ -405,6 +405,16 @@ namespace RobotWin.Studio
         {
             if (!_forceClose)
             {
+                // [malzeme-sor] the editors first, while what they save still goes into a document that is asked about
+                foreach (var w in OwnedWindows.Cast<Window>().Where(x => x is LadderWindow or FbdWindow or MaterialEditorWindow or World.PlcWorkspace or World.ExperimentWindow).ToList())
+                {
+                    w.Close();
+                    if (!OwnedWindows.Cast<Window>().Contains(w)) continue;
+                    if (w is World.ExperimentWindow { Closes: true }) w.Closed += (_, _) => Dispatcher.BeginInvoke(new Action(Close));   // once its runs have stopped
+                    e.Cancel = true;
+                    return;
+                }
+
                 // [parca-sekme] a part is a tab too: asked about with the others
                 foreach (var doc in W.Documents.Where(d => !d.IsEmbedded).ToList())
                 {
@@ -466,6 +476,22 @@ namespace RobotWin.Studio
             Check("eski W artık bir şey yapmaz", !Press(PageShortcuts.Schematic, Key.W).Ok);
             Check("başka tuşlar olduğu gibi (R döndür)", Press(PageShortcuts.Schematic, Key.R) == (true, "R"));
             Check("PCB sayfası etkilenmez (W yol genişliği)", Press(PageShortcuts.Pcb, Key.W) == (true, "W"));
+            // [tus-ipucu] what the menus, the button tips and the command list say is the key in use
+            Check("menü: W yerine K yazar", Shortcuts.Shown(PageShortcuts.Schematic, "W") == "K");
+            Check("menü: başka sayfada W kalır", Shortcuts.Shown(PageShortcuts.Pcb, "W") == "W");
+            Check("ipucu: Kablo (W) → Kablo (K)", Shortcuts.ShownTip(PageShortcuts.Schematic, "Kablo (W)") == "Kablo (K)");
+            Check("ipucu: iki tuştan yalnız taşınan değişir", Shortcuts.ShownTip(PageShortcuts.Schematic, "Kablo  (W · F2)") == "Kablo  (K · F2)");
+            Check("ipucu: tuş olmayan ayraç kalır", Shortcuts.ShownTip(PageShortcuts.Schematic, "Uzunluk (mm)") == "Uzunluk (mm)");
+            Shortcuts.Set("devre.kablo", string.Empty);
+            Check("tuşu kaldırılan komutun ipucunda ayraç kalmaz", Shortcuts.ShownTip(PageShortcuts.Schematic, "Kablo (W)") == "Kablo");
+            Shortcuts.Set("devre.kablo", "K");
+            var row = new System.Windows.Controls.MenuItem { Header = "Kablo", InputGestureText = "W", Style = (Style)FindResource(typeof(System.Windows.Controls.MenuItem)) };
+            Check("menü satırı: sayfası bilinmeyen satır da öndeki sayfanın tuşunu yazar", ShownKeys.PageOf(row) == ShortcutPage);
+            // [pencere-boyutu] a kept place made to fit the screen it opens on
+            var fit = WindowPlace.Fit(new WindowPlaceSetting { Width = 1500, Height = 1000, Left = 40, Top = 30 }, new Size(900, 700), new Size(1280, 680));
+            Check($"pencere ekrana sığar ({fit.Width:0} × {fit.Height:0})", fit is { Width: 1280, Height: 680, Left: 40, Top: 30 });
+            fit = WindowPlace.Fit(new WindowPlaceSetting { Width = 200, Height = double.NaN }, new Size(900, 500), new Size(1920, 1040));
+            Check($"pencere en küçük boyunun altına inmez ({fit.Width:0} × {fit.Height:0})", fit is { Width: 900, Height: 1040 });
             Shortcuts.Set("pcb.rota", "Ctrl+R");
             Check("PCB rota Ctrl+R'ye taşındı: X olarak gider", Press(PageShortcuts.Pcb, Key.R, ModifierKeys.Control) == (true, "X"));
             Shortcuts.Set("dunya.kablo", "Ctrl+K");

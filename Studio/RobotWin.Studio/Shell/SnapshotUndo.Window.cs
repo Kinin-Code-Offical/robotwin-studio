@@ -25,20 +25,20 @@ namespace RobotWin.Studio.Shell
         /// <summary>
         /// The question on closing with changes left: true when the window may close. <paramref name="keep"/> is the label of
         /// the button that keeps them ("Uygula": runs <paramref name="save"/>, which says whether it went through); without
-        /// one the choice is to close without them or to go back.
+        /// one the choice is to close without them or to go back. <paramref name="leave"/>: the button that drops them.
         /// </summary>
-        public static bool MayClose<T>(this SnapshotUndo<T> history, Window window, string what, string? keep = null, Func<bool>? save = null) where T : class
+        public static bool MayClose<T>(this SnapshotUndo<T> history, Window window, string what, string? keep = null, Func<bool>? save = null, string leave = "Kaydetmeden kapat") where T : class
         {
             // a window made and never shown (closed with the app) has nobody to ask, and no window to ask over
             if (!history.Dirty || new System.Windows.Interop.WindowInteropHelper(window).Handle == IntPtr.Zero) return true;
             string message = string.Format(System.Globalization.CultureInfo.CurrentCulture, Lang.T("{0} değişti ve bu değişiklikler kaydedilmedi."), Lang.T(what));
             if (keep != null && save != null)
             {
-                int pick = Dialog.Show(window, Lang.T("Kaydedilmemiş değişiklikler"), message, Lang.T(keep), Lang.T("Kaydetmeden kapat"), Lang.T("Vazgeç"));
+                int pick = Dialog.Show(window, Lang.T("Kaydedilmemiş değişiklikler"), message, Lang.T(keep), Lang.T(leave), Lang.T("Vazgeç"));
                 return pick == 0 ? save() : pick == 1;
             }
 
-            return Dialog.Show(window, Lang.T("Kaydedilmemiş değişiklikler"), message, Lang.T("Kaydetmeden kapat"), Lang.T("Vazgeç")) == 0;
+            return Dialog.Show(window, Lang.T("Kaydedilmemiş değişiklikler"), message, Lang.T(leave), Lang.T("Vazgeç")) == 0;
         }
 
         /// <summary>Undo and redo as two icon buttons, enabled as the history allows.</summary>

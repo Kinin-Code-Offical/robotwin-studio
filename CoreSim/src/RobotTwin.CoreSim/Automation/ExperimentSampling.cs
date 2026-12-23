@@ -23,25 +23,25 @@ namespace RobotTwin.CoreSim.Automation
         public static bool Sampled(ExperimentSpec spec) => !string.Equals(spec.Sampling ?? "grid", "grid", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Everything wrong with a spec's sampling, as the definition check lists it.</summary>
-        public static IEnumerable<string> Problems(ExperimentSpec spec)
+        public static IEnumerable<Told> Problems(ExperimentSpec spec)
         {
             string kind = (spec.Sampling ?? "grid").Trim().ToLowerInvariant();
-            if (!Kinds.Contains(kind)) yield return $"Örnekleme '{spec.Sampling}' bilinmiyor: grid, random ya da latin.";
+            if (!Kinds.Contains(kind)) yield return ($"Örnekleme '{spec.Sampling}' bilinmiyor: grid, random ya da latin.", $"Unknown sampling '{spec.Sampling}': grid, random or latin.");
             if (kind == "grid") yield break;
-            if (spec.Samples < 1 || spec.Samples > 1_000_000) yield return $"Örnek sayısı {spec.Samples}: 1 ile 1 000 000 arasında olmalı.";
+            if (spec.Samples < 1 || spec.Samples > 1_000_000) yield return ($"Örnek sayısı {spec.Samples}: 1 ile 1 000 000 arasında olmalı.", $"{spec.Samples} samples: it must be between 1 and 1 000 000.");
             foreach (var f in spec.Factors)
             {
                 string d = (f.Distribution ?? "uniform").Trim().ToLowerInvariant();
-                if (!Distributions.Contains(d)) yield return $"'{f.Target}' etkeninin dağılımı '{f.Distribution}' bilinmiyor: uniform, log ya da normal.";
+                if (!Distributions.Contains(d)) yield return ($"'{f.Target}' etkeninin dağılımı '{f.Distribution}' bilinmiyor: uniform, log ya da normal.", $"Factor '{f.Target}' has an unknown distribution '{f.Distribution}': uniform, log or normal.");
                 if (f.Values.Count > 0) continue;
                 if (f.Nominal is double nom && f.From == null && f.To == null)   // [monte-carlo-dunya] a nominal and its tolerance
                 {
-                    if (f.Tolerance == null && f.TolerancePercent == null) yield return $"'{f.Target}' etkeninin nominal değeri var ama toleransı (tolerance ya da tolerance_percent) yok.";
+                    if (f.Tolerance == null && f.TolerancePercent == null) yield return ($"'{f.Target}' etkeninin nominal değeri var ama toleransı (tolerance ya da tolerance_percent) yok.", $"Factor '{f.Target}' has a nominal value but no tolerance (tolerance or tolerance_percent).");
                     continue;
                 }
 
-                if (f.From is not double a || f.To is not double b) yield return $"'{f.Target}' etkeninin ne değer listesi ne aralığı (from, to) var.";
-                else if (d == "log" && (a <= 0 || b <= 0)) yield return $"'{f.Target}' etkeni log dağılımlı: aralığın iki ucu da sıfırdan büyük olmalı.";
+                if (f.From is not double a || f.To is not double b) yield return ($"'{f.Target}' etkeninin ne değer listesi ne aralığı (from, to) var.", $"Factor '{f.Target}' has neither a list of values nor a range (from, to).");
+                else if (d == "log" && (a <= 0 || b <= 0)) yield return ($"'{f.Target}' etkeni log dağılımlı: aralığın iki ucu da sıfırdan büyük olmalı.", $"Factor '{f.Target}' is log-distributed: both ends of its range must be above zero.");
             }
         }
 

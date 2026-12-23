@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _supply = supplyVoltage;
             Options = options ?? new Esp32Options();
             _chip = circuit.Device<Esp32ChipLoad>(boardRefDes + ".CHIP");
-            Spi.Warning += m => Note("SPI: " + m);
+            Spi.Warning += m => Note(m.Under("SPI: ", "SPI: "), true);
             _runCurrent = !double.IsNaN(Options.RunCurrent) ? Options.RunCurrent : _chip?.Current ?? 0.08;
             for (int g = 0; g < _pads.Length; g++)
             {
@@ -221,6 +221,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public event Action<string>? SerialOutput;
         public event Action<string>? Log;
+        public event Action<Told, bool>? Noted;
 
         /// <inheritdoc/>
         public event Action<double, int, bool>? PinChanged;
@@ -284,7 +285,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (State != Esp32BoardState.Off)
                 {
                     if (!powerOk && vdd > 1.8) Emit("\r\nBrownout detector was triggered\r\n\r\n");
-                    Note(!powerOk ? $"besleme düştü (brown-out): {vdd.ToString("F2", CultureInfo.InvariantCulture)} V" : "EN pini düşük tutuldu (sıfırlama)");
+                    if (powerOk) Note(("EN pini düşük tutuldu (sıfırlama)", "EN pin held low (reset)"));
+                    else Note((FormattableString.Invariant($"besleme düştü (brown-out): {vdd:F2} V"), FormattableString.Invariant($"supply dropped (brown-out): {vdd:F2} V")), true);
                     Shutdown();
                     _minVddWhileOff = vdd;
                 }
@@ -330,11 +332,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     int reason = _soc.RestartReason;
                     if (reason == 12)
                     {
-                        Note("yazılım yeniden başlattı (esp_restart)");
+                        Note(("yazılım yeniden başlattı (esp_restart)", "the firmware restarted (esp_restart)"));
                     }
                     else
                     {
-                        Note("bekçi (watchdog) kartı sıfırladı");
+                        Note(("bekçi (watchdog) kartı sıfırladı", "a watchdog reset the board"), true);
                         WatchdogResets++;
                     }
 
@@ -347,15 +349,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     _wakeAt = _soc.WakeAfterSeconds is { } after ? end + after : double.NaN;
                     _ext0 = _soc.Ext0Wake;
                     Note(_soc.WakeAfterSeconds is { } s
-                        ? $"derin uyku: {(s * 1e6).ToString("F0", CultureInfo.InvariantCulture)} µs"
-                        : "derin uyku (zamanlayıcıyla uyanma yok)");
+                        ? (FormattableString.Invariant($"derin uyku: {s * 1e6:F0} µs"), FormattableString.Invariant($"deep sleep: {s * 1e6:F0} µs"))
+                        : ("derin uyku (zamanlayıcıyla uyanma yok)", "deep sleep (no timer wake-up)"));
                     Shutdown();
                     State = Esp32BoardState.DeepSleep;
                 }
                 else if (_soc.Stopped != null || _soc.Pro.AtBreak)
                 {
                     Halted = _soc.Stopped ?? $"çekirdek durdu @0x{_soc.Pro.Pc:X8}";
-                    Note("Emülatör durdu: " + Halted);
+                    Note(("Emülatör durdu: " + Halted, "The emulator stopped: " + (_soc.StoppedEnglish ?? $"the core stopped @0x{_soc.Pro.Pc:X8}")), true);
                     Shutdown();
                 }
             }
@@ -388,7 +390,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     if (g == gpio)
                     {
                         strip.Receive(bytes, _vdd);   // [neopixel-vih] at the chip's IO level
-                        if (strip.TakeWarning() is { } w) Note(w);
+                        if (strip.TakeWarning() is { } w) Note(w, true);
                     }
             };
             soc.TouchValue = gpio => gpio >= 0 && gpio < _touch.Length ? _touch[gpio] : 75;
@@ -429,7 +431,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 Wifi.Reset(0);
                 soc.WifiNetwork = Wifi;
-                soc.WifiLog += Note;
+                soc.WifiLog += m => Note(m);
             }
 
             // [netsrv] the hardware RNG, seeded from the board's MAC (two boards draw differently, a run repeats)
@@ -597,7 +599,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (!string.IsNullOrEmpty(text)) SerialOutput?.Invoke(text);
         }
 
-        private void Note(string text) => Log?.Invoke(text);
+        private void Note(Told said, bool warning = false)
+        {
+            Log?.Invoke(said.Turkish);
+            Noted?.Invoke(said, warning);
+        }
 
         public void Dispose()
         {

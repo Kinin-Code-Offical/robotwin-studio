@@ -30,6 +30,7 @@
     var m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? m[3] + '.' + m[2] + '.' + m[1] : String(d);
   }
+  function iso(d) { return d instanceof Date ? d.toISOString().slice(0, 10) : String(d || '').slice(0, 10); }
   function stateOf(m) { return STATES.indexOf(m.durum) >= 0 ? m.durum : 'yapilacak'; }
   function pageUrl(path) {
     if (/^[a-z]+:\/\//i.test(path)) return path;
@@ -89,10 +90,11 @@
       var pc = counts(a.maddeler || []);
       var name = en && EP[a.id] && EP[a.id].name ? EP[a.id].name : a.ad;
       var ver = en && a.id === 'sonra' ? T.rm_later_ver : a.surum;
-      var done = pc.bitti === pc.n, now = current && a.id === current.id;
-      ov += '<li class="' + (done ? 'is-done' : now ? 'is-current' : '') + '"><a href="#' + esc(a.id) + '" data-open="' + esc(a.id) + '">' +
+      // its items done, a stage is done only when its criterion is met too (olcut_acik says what of it is not)
+      var unmet = !!a.olcut_acik && pc.bitti === pc.n, done = pc.bitti === pc.n && !unmet, now = current && a.id === current.id;
+      ov += '<li class="' + (done ? 'is-done' : unmet ? 'is-unmet' : now ? 'is-current' : '') + '"><a href="#' + esc(a.id) + '" data-open="' + esc(a.id) + '">' +
         '<span class="ph-ver">' + esc(ver) + '</span><span class="ph-name">' + esc(name) + '</span>' +
-        '<span class="ph-state">' + esc(done ? T.rm_done : now ? T.rm_now : a.id === 'sonra' ? T.rm_later : T.rm_planned) + '</span>' +
+        '<span class="ph-state">' + esc(done ? T.rm_done : unmet ? T.rm_unmet : now ? T.rm_now : a.id === 'sonra' ? T.rm_later : T.rm_planned) + '</span>' +
         bar(pc.bitti, pc.kismen, pc.n) + '<span class="ph-count">' + pc.bitti + '/' + pc.n + '</span></a></li>';
     });
     phasesBox.innerHTML = ov;
@@ -175,13 +177,14 @@
       var body = '';
       if (goal) body += '<p class="rm-goal">' + esc(goal) + '</p>';
       if (exit) body += '<p class="rm-exit"><b>' + esc(T.rm_exit) + '</b> ' + esc(exit) + '</p>';
+      if (a.olcut_acik) body += '<p class="rm-exit rm-unmet"><b>' + esc(T.rm_unmet) + '</b> ' + esc(en && ph.exit_open ? ph.exit_open : a.olcut_acik) + '</p>';
       groups.forEach(function (g) {
         var sorted = [];
         STATES.forEach(function (s) { g.items.forEach(function (m) { if (stateOf(m) === s) sorted.push(m); }); });
         body += '<section class="rm-group" data-group><h3>' + esc(areaName(g.name)) + ' <span>' + g.items.length + '</span></h3><ul class="rm-items">' +
           sorted.map(item).join('') + '</ul></section>';
       });
-      html += '<details class="rm-phase' + (pc.bitti === pc.n ? ' is-done' : '') + (now ? ' is-current' : '') + '" id="' + esc(a.id) + '" data-phase' + (open ? ' open' : '') + '>' +
+      html += '<details class="rm-phase' + (pc.bitti === pc.n && !a.olcut_acik ? ' is-done' : '') + (now ? ' is-current' : '') + '" id="' + esc(a.id) + '" data-phase' + (open ? ' open' : '') + '>' +
         '<summary class="rm-phase-head"><span class="ph-ver">' + esc(ver) + '</span><h2>' + esc(name) + '</h2>' +
         '<span class="ph-count">' + pc.bitti + '/' + pc.n + ' ' + esc(String(T.rm_done || '').toLocaleLowerCase(lang)) +
         (pc.kismen ? ' · ' + pc.kismen + ' ' + esc(String(T.rm_part || '').toLocaleLowerCase(lang)) : '') + '</span>' +
@@ -195,7 +198,10 @@
     groupEls = Array.prototype.slice.call(root.querySelectorAll('[data-group]'));
 
     var upd = root.querySelector('[data-updated]');
-    if (upd) upd.textContent = (T.rm_updated || '') + ' ' + day(Y.guncelleme);
+    // the list's own date is written by hand and gets forgotten: the newest item's counts too
+    var newest = iso(Y.guncelleme);
+    phases.forEach(function (a) { (a.maddeler || []).forEach(function (m) { var t = iso(m.tarih); if (t > newest) newest = t; }); });
+    if (upd) upd.textContent = (T.rm_updated || '') + ' ' + day(newest);
     var live = root.querySelector('[data-live]');
     if (live) { live.hidden = false; live.textContent = '· ' + (from === 'live' ? T.rm_live : T.rm_copy); live.className = 'rm-live' + (from === 'live' ? ' is-live' : ''); }
     drawnFrom = from;

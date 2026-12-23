@@ -358,6 +358,9 @@ namespace RobotWin.Studio.Shell
         public bool WindowMaximized { get; set; }
         public double WindowLeft { get; set; } = double.NaN;
 
+        /// <summary>[pencere-boyutu] Where the other windows were left (WindowPlace): window id → place and size.</summary>
+        public Dictionary<string, WindowPlaceSetting> WindowPlaces { get; set; } = new Dictionary<string, WindowPlaceSetting>();
+
         /// <summary>[keys] Shortcuts the user changed: command id → keys ("" = none). Others keep their defaults.</summary>
         public Dictionary<string, string> KeyBindings { get; set; } = new Dictionary<string, string>();
 

@@ -218,11 +218,76 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [adim-durma] With no current the magnets and the bearings hold a load together, T_detent + T_c, standing still, and let it
+        /// run past that. Its dry friction was a curve through zero speed: it held nothing, and a load of nine tenths of that crept over the magnets' top and ran away.
+        /// </summary>
+        [Theory]
+        [InlineData(0.0, 1e-3)]
+        [InlineData(0.02, 1e-3)]
+        [InlineData(0.02, 5e-5)]
+        public void WithoutCurrentItHoldsWhatItsMagnetsAndItsBearingsHold(double detent, double maxStep)
+        {
+            var c = new AnalogCircuit();
+            int a1 = c.Node("a1"), a2 = c.Node("a2"), b1 = c.Node("b1"), b2 = c.Node("b2");
+            foreach (int node in new[] { a1, a2, b1, b2 }) c.Add(new Resistor("R" + node, node, 0, 1e6));
+            var motor = c.Add(new StepperMotor("M1", a1, a2, b1, b2) { DetentTorque = detent });
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = maxStep });
+            sim.Initialize();
+            double most = detent + motor.CoulombFriction;
+
+            // the load comes slowly, so that none of what it is asked for is for speeding up
+            for (int i = 0; i < 1000; i++)
+            {
+                motor.LoadTorque = 0.98 * most * i / 1000;
+                sim.Step(1e-3);
+            }
+
+            double at = motor.Angle, moved = 0;
+            for (int i = 0; i < 2000; i++)
+            {
+                sim.Step(1e-3);
+                moved = Math.Max(moved, Math.Abs(motor.Angle - at));
+            }
+
+            double speed = motor.AngularVelocity;
+            motor.LoadTorque = 1.03 * most;
+            for (int i = 0; i < 2000; i++) sim.Step(1e-3);
+            _out.WriteLine($"detent {detent * 1e3:F0} mN·m, steps of {maxStep * 1e3} ms: under {0.98 * most * 1e3:F2} mN·m it moves {moved * 180 / Math.PI:E1}° in 2 s, under {1.03 * most * 1e3:F2} mN·m it goes at {motor.Rpm:F0} rpm");
+            Assert.Equal(0, speed);
+            Assert.True(moved < 2e-4, $"it crept {moved * 180 / Math.PI}°");
+            Assert.True(Math.Abs(motor.Rpm) > 50, "past what holds it, it runs");
+        }
+
+        /// <summary>
+        /// [uyanma] A load put on a motor that stands, in one call of 5 ms and in fifty: the same swing. A circuit at rest steps up to 10 ms at
+        /// once, and the step that woke it was kept: the rotor's swing of a few milliseconds in one, and it held 3 % more than it does.
+        /// </summary>
+        [Fact]
+        public void ALoadPutOnAtRestMovesItTheSameHoweverLongTheCall()
+        {
+            double Swing(int calls)
+            {
+                var r = Build(0);
+                Run(r, 0.2);
+                double rest = r.Motor.Angle;
+                r.Motor.LoadTorque = 0.05;
+                for (int i = 0; i < calls; i++) r.Sim.Step(0.005 / calls);
+                return (r.Motor.Angle - rest) * 180 / Math.PI;
+            }
+
+            double one = Swing(1), fifty = Swing(50);
+            _out.WriteLine($"5 ms after 50 mN·m came on: {one:F4}° in one call, {fifty:F4}° in fifty");
+            Assert.True(Math.Abs(fifty) > 0.1);
+            Assert.InRange(one, fifty - 0.01 * Math.Abs(fifty), fifty + 0.01 * Math.Abs(fifty));
+        }
+
+        /// <summary>
         /// [validation] Where a held stepper starts losing steps. The windings pull the rotor back with K·I·sin(N·θ) (N rotor
         /// teeth, θ its lag) and the magnets' detent adds or takes up to its own peak. A load raised slowly is held until
         /// it passes the curve's peak: K·I ± T_detent. A load put on all at once is lost earlier, because the rotor
         /// overshoots its new rest: with no damping it just reaches the unstable point when the work of the load equals
-        /// the spring's, K·I·(1 − cos x) = T·x at x = π − asin(T / K·I), which gives T = 0.7245·K·I.
+        /// the spring's, K·I·(1 − cos x) = T·x at x = π − asin(T / K·I), which gives T = 0.7245·K·I. The magnets' part of the
+        /// spring, the bearings' dry friction all the way and where in that friction it stood before go into the same balance.
         /// </summary>
         [Fact]
         public void ItLosesStepsAtThePullOutTorqueTheoryGives()
@@ -251,12 +316,23 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             double sudden = (holds + slips) / 2;
-            double tau = 0.5;   // 1 + √(1 − τ²) = τ·(π − asin τ), by bisection
-            for (double lo = 0.5, hi = 1.0, k = 0; k < 60; k++)
+            var still = Build(0);
+            Run(still, 0.1);
+            double friction = still.Motor.CoulombFriction, from = (0.5 - still.Motor.FullSteps) * Math.PI / 2;   // electrical, toward where the load pulls
+            bool Passes(double load)
             {
-                tau = (lo + hi) / 2;
-                if (1 + Math.Sqrt(1 - tau * tau) > tau * (Math.PI - Math.Asin(tau))) lo = tau;
-                else hi = tau;
+                double Spring(double x) => -kI * Math.Cos(x) + detent / 4 * Math.Cos(4 * x);
+                for (double x = from + 1e-3; x < Math.PI; x += 1e-3)
+                    if ((load - friction) * (x - from) < Spring(x) - Spring(from)) return false;
+                return true;
+            }
+
+            double energy = 0.1;
+            for (double lo = 0.05, hi = 0.3, k = 0; k < 40; k++)
+            {
+                energy = (lo + hi) / 2;
+                if (Passes(energy)) hi = energy;
+                else lo = energy;
             }
 
             // a load raised slowly (0.1 N·m a second): where the rotor runs away
@@ -270,13 +346,13 @@ namespace RobotTwin.CoreSim.Tests
                 if (Math.Abs(ramp.Motor.FullSteps - start) > 1) slowPullOut = ramp.Motor.LoadTorque;
             }
 
-            _out.WriteLine($"sudden load: pull-out {sudden:0.0000} N·m (holds {holds:0.0000}, slips {slips:0.0000}); energy method {tau:0.0000}·K·I = {tau * kI:0.0000} N·m ({(sudden / (tau * kI) - 1) * 100:0.0} %)");
+            _out.WriteLine($"sudden load: pull-out {sudden:0.0000} N·m (holds {holds:0.0000}, slips {slips:0.0000}); energy method {energy:0.0000} N·m ({(sudden / energy - 1) * 100:0.0} %), from {from * 180 / Math.PI:0.0}° electrical");
             _out.WriteLine($"slow load: pull-out {slowPullOut:0.0000} N·m; K·I {kI:0.0000} N·m ± detent {detent:0.000} → {kI - detent:0.000}–{kI + detent:0.000}");
-            ValidationRecord.Row("el.stepper-sudden", tau * kI, sudden, "N·m", 4, 1);   // [d21-1b]
+            ValidationRecord.Row("el.stepper-sudden", energy, sudden, "N·m", 4, 1);   // [d21-1b]
             ValidationRecord.Cells("el.stepper-slow", ValidationRecord.Text("{0}–{1} N·m", "{0}–{1} N·m", ValidationRecord.Num(kI - detent, "0.000"), ValidationRecord.Num(kI + detent, "0.000")),
                 new ValidationRecord.Cell(slowPullOut, "0.0000", "N·m"), ValidationRecord.Cell.Of("—"),
                 slowPullOut >= kI - detent && slowPullOut <= kI + detent ? ValidationRecord.Cell.Of("aralıkta", "in range") : ValidationRecord.Cell.Of("aralık dışında", "outside the range"));
-            Assert.InRange(sudden / (tau * kI), 0.94, 1.08);   // friction and damping only raise it
+            Assert.InRange(sudden / energy, 0.98, 1.05);   // the bearings' drag and the driver's current, which gives a little under a pull, only raise it
             Assert.InRange(slowPullOut, kI - detent, kI + detent);
         }
 

@@ -5,6 +5,7 @@ using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -27,12 +28,12 @@ namespace RobotTwin.CoreSim.Tests
 
         private static PartLibrary Lib => PartLibrary.Default;
 
-        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
-        [Fact]
-        public void WaterPumpedRoundTwoTanksKeepsItsMassAndItsBooks()
+        private const double L = 0.12, W = 0.06, H = 0.15, T = 0.01, Slot = 0.012, Hose = 0.2;
+        private const double Bx = L + T;   // the second tank starts past the wall between them
+
+        private static (WorldDocument World, WorldObject Pump) Tanks(bool wired)
         {
-            const double L = 0.12, W = 0.06, H = 0.15, T = 0.01, Slot = 0.012, Hose = 0.2, Seconds = 6;   // [ci] steady from 3 s (10 s took 4 min on Linux)
-            double bx = L + T;   // the second tank starts past the wall between them
+            const double bx = Bx;
             var w = new WorldDocument();
             w.Environment.AmbientC = 20;
             void Wall(double x, double y, double z, double sx, double sy, double sz)
@@ -55,9 +56,42 @@ namespace RobotTwin.CoreSim.Tests
             water.Parameters["liquid"] = "water";
             water.MassKg = 998.2 * (bx + L - 0.046) * (W - 0.001) * 0.05;
             var psu = w.AddComponent(Lib, "psu-12v", new WorldPose { X = -0.3 });
+            if (!wired) return (w, pump);
             w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "+" }, new CableEnd { ObjectId = pump.Id, Pin = "+" }, 20);
             w.Connect(new CableEnd { ObjectId = pump.Id, Pin = "-" }, new CableEnd { ObjectId = psu.Id, Pin = "-" }, 20);
+            return (w, pump);
+        }
 
+        /// <summary>How high the water stands in each tank, by its particles' volume (m).</summary>
+        private static (double A, double B) Levels(LiquidBody liquid)
+        {
+            int a = 0, b = 0;
+            for (int k = 0; k < liquid.Count; k++)
+            {
+                var x = liquid.Position(k);
+                if (x.Z > 0.12) continue;   // the jet in the air
+                if (x.X < L) a++;
+                else if (x.X > Bx) b++;
+            }
+
+            // the first tank's floor less the pump's 40 × 30 mm under its 35 mm top
+            double cell = liquid.Mass / liquid.RestDensity, va = a * cell, open = L * W - 0.040 * 0.030, below = open * 0.035;
+            return (va <= below ? va / open : 0.035 + (va - below) / (L * W), b * cell / (L * W));
+        }
+
+        [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
+        [Fact]
+        public void WaterPumpedRoundTwoTanksKeepsItsMassAndItsBooks()
+        {
+            const double Seconds = 6;   // [ci] steady from 3 s (10 s took 4 min on Linux)
+            // Still water in the same tanks: the pump in one takes up a little more or less room than its own among particles of 5.8 mm, so the two read
+            // up to a millimetre apart where they stand level.
+            var (idle, _) = Tanks(false);
+            var rest = WorldPhysics.Build(idle, new ApproximateGeometry(idle, Lib).GeometryOf, null);
+            for (int i = 0; i < 2500; i++) rest.Advance(1e-3, null);
+            var (restA, restB) = Levels(rest.Liquids.Single().Body);
+
+            var (w, pump) = Tanks(true);
             var geo = new ApproximateGeometry(w, Lib);
             var wc = WorldCompiler.Compile(w, Lib, c => 0.25);
             var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
@@ -70,7 +104,6 @@ namespace RobotTwin.CoreSim.Tests
             p.EnergyBalance();
             double drawn = 0, hydraulic = 0, deliveredAtHalf = 0;
             var levels = new List<(double T, double A, double B)>();
-            double cell = liquid.Mass / liquid.RestDensity;
             for (int i = 1; i <= (int)(Seconds * 1000); i++)
             {
                 sim.Step(1e-3);
@@ -78,34 +111,23 @@ namespace RobotTwin.CoreSim.Tests
                 drawn += dev.Voltage * dev.Current * 1e-3;
                 hydraulic += dev.HydraulicPower * 1e-3;
                 if (i == (int)(Seconds * 500)) deliveredAtHalf = p.PumpReadout(pump.Id)!.Value.Delivered;
-                if (i % 500 != 0) continue;
-                int a = 0, b = 0;
-                for (int k = 0; k < liquid.Count; k++)
-                {
-                    var x = liquid.Position(k);
-                    if (x.Z > 0.12) continue;   // the jet in the air
-                    if (x.X < L) a++;
-                    else if (x.X > bx) b++;
-                }
-
-                // the first tank's floor less the pump's 40 × 30 mm under its 35 mm top
-                double va = a * cell, open = L * W - 0.040 * 0.030, below = open * 0.035;
-                double levelA = va <= below ? va / open : 0.035 + (va - below) / (L * W);
-                levels.Add((i * 1e-3, levelA, b * cell / (L * W)));
+                if (i % 10 != 0) continue;
+                var (a, b) = Levels(liquid);
+                levels.Add((i * 1e-3, a, b));
             }
 
             var r = p.PumpReadout(pump.Id)!.Value;
             double half = Seconds / 2, lastHalf = (r.Delivered - deliveredAtHalf) / 1000;   // m³ the pump gave in the run's second half
             var lines = p.EnergyBalance();
             double unaccounted = lines.Where(l => l.Account is EnergyAccount.Electrical or EnergyAccount.Thermal).Sum(l => Math.Abs(l.Unaccounted));
-            foreach (var lv in levels.Where(x => x.T % 2 < 0.25)) _out.WriteLine($"t {lv.T:F1} s: first tank {lv.A * 1000:F1} mm, second {lv.B * 1000:F1} mm");
+            foreach (var lv in levels.Where((_, k) => (k + 1) % 200 == 0)) _out.WriteLine($"t {lv.T:F1} s: first tank {lv.A * 1000:F1} mm, second {lv.B * 1000:F1} mm");
             var end = levels.Skip(levels.Count / 2).ToList();
-            double lift = end.Average(x => x.B - x.A);
-            // what drives the slot's return flow: the pump's flow through it, Cd·A·√(2g·Δh) (Cd 0.5–0.65 at this resolution)
+            double lift = end.Average(x => x.B - x.A) - (restB - restA);
+            // what drives the slot's return flow: the pump's flow through it, Cd·A·√(2g·Δh) (Cd about 0.6 past a sharp edge)
             double q = lastHalf / half, slotArea = Slot * W;
             double cdSeen = q / (slotArea * Math.Sqrt(2 * 9.81 * Math.Max(lift, 1e-6)));
             _out.WriteLine($"{count0} particles, {liquid.Count} after {Seconds} s; mass {mass0:F5} → {liquid.TotalMass:F5} kg");
-            _out.WriteLine($"pump {r.Flow:F3} L/min now, {lastHalf * 1e6:F1} mL in the last {half:F0} s; the second tank stands {lift * 1000:F2} mm higher (the slot's Cd that gives back the flow: {cdSeen:F2})");
+            _out.WriteLine($"pump {r.Flow:F3} L/min now, {lastHalf * 1e6:F1} mL in the last {half:F0} s; the second tank stands {lift * 1000:F2} mm higher than at rest ({(restB - restA) * 1000:F2}; the slot's Cd that gives back the flow: {cdSeen:F2})");
             _out.WriteLine($"drew {drawn:F2} J, gave the water {hydraulic:F3} J; the books are short {unaccounted * 1000:F2} mJ ({unaccounted / drawn * 100:F3} %)");
             ValidationRecord.Cells("hyd.pump-loop", ValidationRecord.Cell.Of("korunur; 0", "conserved; 0"),   // [d21-1b]
                 count0 == liquid.Count && mass0 == liquid.TotalMass
@@ -118,7 +140,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(r.Flow, 3.0, 4.0);   // 0.2 m up: near its 4 L/min free flow
             Assert.InRange(lastHalf / (r.Flow / 60000 * half), 0.9, 1.05);   // steady
             Assert.True(lift > 0, "the second tank stands higher, driving the water back");
-            Assert.InRange(cdSeen, 0.15, 0.7);   // the return through three particles across a 12 mm slot in a 10 mm wall
+            Assert.InRange(cdSeen, 0.45, 0.75);   // the return through two particles across a 12 mm slot in a 10 mm wall
             Assert.True(unaccounted < 0.005 * drawn, "what it drew is its heat and what it gave the water");
         }
     }

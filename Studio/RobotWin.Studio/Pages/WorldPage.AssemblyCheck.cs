@@ -113,7 +113,7 @@ namespace RobotWin.Studio.Pages
             {
                 string id = plc.Id;
                 r.Problems.Add(new Problem(ProblemsHub.PlcHmi, ProblemLevel.Error, "PLC programı derlenmiyor",
-                    plc.Name + ": " + (errors.Count > 0 ? errors[0].ToString() : string.Empty), () => Scene.Select(id)));
+                    plc.Name + ": " + (errors.Count > 0 ? Shell.Lang.Of(errors[0]) : string.Empty), () => Scene.Select(id)));
             }
 
             foreach (var f in HmiCheck.Panel(world))

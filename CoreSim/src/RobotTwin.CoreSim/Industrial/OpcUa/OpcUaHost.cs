@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         private readonly Dictionary<UaTagImage, int> _generation = new Dictionary<UaTagImage, int>();
         private readonly Timer _refresh;
 
-        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _notices = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Told> _notices = new System.Collections.Concurrent.ConcurrentQueue<Told>();
 
         /// <param name="pkiFolder">[opcua-sec] Where certificates are kept (null: %LOCALAPPDATA%\RobotWinStudio\pki).</param>
         public OpcUaHost(IEnumerable<UaTagImage> images, string? pkiFolder = null)
@@ -32,14 +32,15 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             {
                 if (!IPAddress.TryParse(group.Key.Bind, out var address))
                 {
-                    Problems.Add($"{group.Key.Bind}: geçerli bir IP adresi değil.");
+                    ProblemsTold.Add(($"{group.Key.Bind}: geçerli bir IP adresi değil.", $"{group.Key.Bind}: not a valid IP address."));
                     continue;
                 }
 
                 var space = new UaAddressSpace("urn:robotwin:studio:plc:" + group.Key.Port);
                 var first = group.First();
                 if (group.Any(i => i.Security != first.Security || i.Users != first.Users || i.TrustAllClients != first.TrustAllClients))
-                    Problems.Add($"{group.Key.Port} portundaki PLC'lerin OPC UA güvenlik ayarları farklı; '{first.Name}' PLC'sininki geçerli.");
+                    ProblemsTold.Add(($"{group.Key.Port} portundaki PLC'lerin OPC UA güvenlik ayarları farklı; '{first.Name}' PLC'sininki geçerli.",
+                        $"The PLCs on port {group.Key.Port} have different OPC UA security settings; PLC '{first.Name}''s apply."));
                 UaServerSecurity security;
                 try
                 {
@@ -47,7 +48,8 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.Cryptography.CryptographicException)
                 {
-                    Problems.Add($"{group.Key.Port}: OPC UA sertifikası hazırlanamadı ({ex.Message}); sunucu güvenliksiz açılmadı.");
+                    ProblemsTold.Add(($"{group.Key.Port}: OPC UA sertifikası hazırlanamadı ({ex.Message}); sunucu güvenliksiz açılmadı.",
+                        $"{group.Key.Port}: the OPC UA certificate could not be prepared ({Told.Of(ex).English}); the server was not opened without security."));
                     continue;
                 }
 
@@ -55,7 +57,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 server.Notice += _notices.Enqueue;
                 foreach (var image in group)
                 {
-                    if (group.Count(i => i.Name == image.Name) > 1) Problems.Add($"{image.Name}: {group.Key.Port} portunda bu adla iki PLC var; biri görünmez.");
+                    if (group.Count(i => i.Name == image.Name) > 1)
+                        ProblemsTold.Add(($"{image.Name}: {group.Key.Port} portunda bu adla iki PLC var; biri görünmez.",
+                            $"{image.Name}: port {group.Key.Port} has two PLCs of this name; one of them is not seen."));
                     _plcs.Add((space, image));
                     Build(space, image);
                 }
@@ -64,13 +68,15 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 {
                     server.Start();
                     _servers.Add(server);
-                    Listening.Add($"{server.EndpointUrl} ({string.Join(", ", group.Select(i => i.Name))})" +
-                                  (security.Secure ? (security.AllowNone ? "" : security.AllowSign ? ", Basic256Sha256 imza / imza ve şifre" : ", Basic256Sha256 imza ve şifre") : ""));
+                    string where = $"{server.EndpointUrl} ({string.Join(", ", group.Select(i => i.Name))})";
+                    ListeningTold.Add(!security.Secure || security.AllowNone ? (where, where)
+                        : security.AllowSign ? (where + ", Basic256Sha256 imza / imza ve şifre", where + ", Basic256Sha256 signed / signed and encrypted")
+                        : (where + ", Basic256Sha256 imza ve şifre", where + ", Basic256Sha256 signed and encrypted"));
                 }
                 catch (SocketException ex)
                 {
                     server.Dispose();
-                    Problems.Add($"{group.Key.Bind}:{group.Key.Port} açılamadı: {ex.Message}");
+                    ProblemsTold.Add(($"{group.Key.Bind}:{group.Key.Port} açılamadı: {ex.Message}", $"{group.Key.Bind}:{group.Key.Port} could not be opened: {ex.Message}"));
                 }
             }
 
@@ -97,7 +103,8 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             if (!sign && !encrypt && users.Count == 0)
             {
                 if (!IPAddress.IsLoopback(address))
-                    Problems.Add($"{port}: OPC UA ağa güvenliksiz ve kullanıcısız açık; ağdaki herkes PLC'yi okuyup yazabilir. PLC'nin 'OPC UA güvenliği' ayarını '{CellParts.OpcUaSecurityEncrypt}' yapın ve kullanıcı tanımlayın.");
+                    ProblemsTold.Add(($"{port}: OPC UA ağa güvenliksiz ve kullanıcısız açık; ağdaki herkes PLC'yi okuyup yazabilir. PLC'nin 'OPC UA güvenliği' ayarını '{CellParts.OpcUaSecurityEncrypt}' yapın ve kullanıcı tanımlayın.",
+                        $"{port}: OPC UA is open to the network without security or users; anyone on the network can read and write the PLC. Set the PLC's opcua_security to '{CellParts.OpcUaSecurityEncrypt}' and add users."));
                 return security;
             }
 
@@ -129,17 +136,26 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         }
 
         /// <summary>[opcua-sec] What the servers said since the last call (a refused certificate, a refused user), for the run's log.</summary>
-        public List<string> TakeNotices()
+        public List<string> TakeNotices() => TakeNoticesTold().ConvertAll(n => n.Turkish);
+
+        /// <summary>[api-dil] <see cref="TakeNotices"/> in both languages; one call empties both.</summary>
+        public List<Told> TakeNoticesTold()
         {
-            var list = new List<string>();
-            while (_notices.TryDequeue(out string? n)) list.Add(n);
+            var list = new List<Told>();
+            while (_notices.TryDequeue(out var n)) list.Add(n);
             return list;
         }
 
         /// <summary>Where it listens ("opc.tcp://127.0.0.1:4840 (PLC1)") and what could not be opened.</summary>
-        public List<string> Listening { get; } = new List<string>();
+        public IReadOnlyList<string> Listening => ListeningTold.ConvertAll(l => l.Turkish);
 
-        public List<string> Problems { get; } = new List<string>();
+        public IReadOnlyList<string> Problems => ProblemsTold.ConvertAll(p => p.Turkish);
+
+        /// <summary>[api-dil] <see cref="Listening"/> in both languages.</summary>
+        public List<Told> ListeningTold { get; } = new List<Told>();
+
+        /// <summary>[api-dil] <see cref="Problems"/> in both languages.</summary>
+        public List<Told> ProblemsTold { get; } = new List<Told>();
 
         public IReadOnlyList<UaServer> Servers => _servers;
 

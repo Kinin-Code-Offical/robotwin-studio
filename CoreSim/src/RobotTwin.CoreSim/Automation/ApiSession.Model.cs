@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Automation
                 return ModelJson(_model);
             });
             Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — all or nothing", ModelEdit);
-            Add("model.get", "→ {title, parameters[], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}", p => ModelJson(ModelDraft));
+            Add("model.get", "→ {title, parameters[{name, expression, value, error?}], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}", p => ModelJson(ModelDraft));
             Add("model.save", "{path} → path — saves the draft as a .rwmodel (the Part page opens it)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ModelDocument.Extension);
@@ -359,9 +359,11 @@ namespace RobotTwin.CoreSim.Automation
             return json;
         }
 
-        private static JsonArray ParametersJson(ModelDocument doc) => new JsonArray((doc.Parameters ?? new List<ModelParameter>()).Select(x => (JsonNode)new JsonObject
+        private static JsonArray ParametersJson(ModelDocument doc) => new JsonArray((doc.Parameters ?? new List<ModelParameter>()).Select(x =>
         {
-            ["name"] = x.Name, ["expression"] = x.Expression, ["value"] = J.N(x.Value)
+            var one = new JsonObject { ["name"] = x.Name, ["expression"] = x.Expression, ["value"] = x.Error == null ? J.N(x.Value) : null };
+            if (x.ErrorTold is { } why) one["error"] = why.English;   // a formula of an opened file that has no value: its last one was given as if it had
+            return (JsonNode)one;
         }).ToArray());
     }
 }

@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [em-induksiyon] A winding's body: its outer diameter and length (m) and its wall (the winding's layers of enamelled
         /// wire, AWG's bare diameter × 1.07, on a 1 mm bobbin), its copper's mass (kg).
         /// </summary>
-        internal static (double Outer, double Wall, double Length, double CopperKg) CoilBody(WorldObject o)
+        public static (double Outer, double Wall, double Length, double CopperKg) CoilBody(WorldObject o)
         {
             double Get(string key, double fallback) =>
                 o.Parameters.TryGetValue(key, out var v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) ? x : fallback;
@@ -102,6 +102,22 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         private static double CoilWall(WorldObject o) => CoilBody(o).Wall;
+
+        private static bool IsCoil(WorldObject o) => o.Kind == WorldObjectKind.Component && string.Equals(o.PartId, "coil", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [sargi-govde] A winding's body: round, standing on its end and hollow, with its copper's and a PLA bobbin's weight. The
+        /// app handed over the hull round its model, a full one: no magnet went through a coil there.
+        /// </summary>
+        internal static WorldBodyGeometry CoilGeometry(WorldObject o)
+        {
+            var (outer, _, length, copper) = CoilBody(o);
+            double bobbin = Math.PI * outer * 1e-3 * length * 1240;
+            return new WorldBodyGeometry
+            {
+                Min = new Vec3(-outer / 2, -outer / 2, 0), Max = new Vec3(outer / 2, outer / 2, length), Shape = "cylinder-z", MassKg = Math.Max(1e-3, copper + bobbin)
+            };
+        }
 
         private void BuildInduction()
         {
@@ -357,8 +373,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     if ((f.Centre - c.Centre).Length > 10 * (c.Radius + c.Half + m.FieldRadius + m.FieldHalf)) continue;
                     var body = m.Item.Body;
                     double size = Math.Min(c.Radius, Math.Max(m.FieldRadius, m.FieldHalf));
-                    double way = ((body.IsStatic ? Vec3.Zero : body.Velocity) - (coil.IsStatic ? Vec3.Zero : coil.Velocity)).Length * dt / size
-                                 + ((body.IsStatic ? Vec3.Zero : body.AngularVelocity) - (coil.IsStatic ? Vec3.Zero : coil.AngularVelocity)).Length * dt;
+                    double way = ((body.Goes ? body.Velocity : Vec3.Zero) - (coil.Goes ? coil.Velocity : Vec3.Zero)).Length * dt / size
+                                 + ((body.Goes ? body.AngularVelocity : Vec3.Zero) - (coil.Goes ? coil.AngularVelocity : Vec3.Zero)).Length * dt;
                     Vec3 force = Vec3.Zero, torque = Vec3.Zero, onCoil = Vec3.Zero;
                     int places = way > 0.15 ? 2 : 1;
                     for (int i = 0; i < places; i++)

@@ -6,6 +6,7 @@ using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Assembly3D;
 using M = RobotWin.Studio.Assembly3D.Mesh;
@@ -59,10 +60,8 @@ namespace RobotWin.Studio.World
         /// <summary>The detailed model's own moving output (inside <see cref="Body"/>): a separate rotor in the physics.</summary>
         public Model3DGroup? PortGroup { get; set; }
 
-        /// <summary>[aero] Control surface hinge of a wing object (rotated by the live deflection) and its sign.</summary>
-        public AxisAngleRotation3D? FlapRotation { get; set; }
-
-        public double FlapSign { get; set; } = 1;
+        /// <summary>[aero] The hinges of a wing object's control surfaces, each turned by the live deflection.</summary>
+        public List<AxisAngleRotation3D> Flaps { get; } = new List<AxisAngleRotation3D>();
 
         public PortFrame? Port { get; set; }
         public List<PinAnchor> Pins { get; } = new List<PinAnchor>();
@@ -78,12 +77,6 @@ namespace RobotWin.Studio.World
 
         /// <summary>Live screen of an OLED/LCD module (texture refreshed from the display model while simulating).</summary>
         public ImageBrush? Screen { get; set; }
-
-        /// <summary>[neopixel] The glowing lens of each LED of an addressable strip, the one nearest DIN first.</summary>
-        public List<EmissiveMaterial> Pixels { get; } = new List<EmissiveMaterial>();
-
-        /// <summary>[neopixel] The strip frame the pixels last showed (−1: dark).</summary>
-        public int PixelFrame { get; set; } = -1;
 
         /// <summary>Pixel colour (OLED) or backlight (LCD) parameter of the screen.</summary>
         public string ScreenStyle { get; set; } = string.Empty;
@@ -127,7 +120,7 @@ namespace RobotWin.Studio.World
             var model = o.Kind switch
             {
                 WorldObjectKind.Board => DetailedBoard(o, world, library) ?? BuildBoard(o, world, library),
-                WorldObjectKind.Component => MotionModels.TryBuild(o, library) ?? PowerModels.TryBuild(o, library) ?? SenseModels.TryBuild(o, library) ?? CellModels.TryBuild(o, library) ?? DetailedComponent(o, library) ?? BuildComponent(o, library),   // [stepper] World/MotionModels.cs   // [sense] World/SenseModels.cs, [arm] World/CellModels.cs
+                WorldObjectKind.Component => DetailedComponent(o, library) ?? BuildComponent(o, library),   // [stepper] World/MotionModels.cs
                 WorldObjectKind.Model => BuildMesh(o),
                 WorldObjectKind.Empty => BuildEmpty(),   // [empty]
                 _ => BuildBody(o)
@@ -317,11 +310,16 @@ namespace RobotWin.Studio.World
                     Cyl(m.Body, sx / 2, sz, 2, 0, 0, sz / 2, c, 0.15, m.Heat, 40, clear);
                     break;
                 case "wheel":
-                    // Tyre (rubber) on a hub; axle along local Y.
-                    Cyl(m.Body, sx / 2, sz, 1, 0, 0, sx / 2, c, 0.05, m.Heat, 48);
-                    Cyl(m.Body, sx / 2 * 0.62, sz * 1.04, 1, 0, 0, sx / 2, Color.FromRgb(0xE8, 0xC2, 0x2C), 0.25, null, 32);
-                    Cyl(m.Body, 2.5, sz * 1.1, 1, 0, 0, sx / 2, Color.FromRgb(0x30, 0x30, 0x34), 0.3, null, 12);
+                {
+                    // tyre on a hub, the axle along local Y
+                    var inst = Models3D.ComponentModels.Instance(RobotTwin.CoreSim.Models3D.WorldModels.PlainWheel(sx, sz, (uint)(c.R << 16 | c.G << 8 | c.B)));
+                    var root = new Model3DGroup { Transform = new MatrixTransform3D(new Matrix3D(Mm, 0, 0, 0, 0, Mm, 0, 0, 0, 0, Mm, 0, 0, 0, o.SizeX / 2, 1)) };
+                    root.Children.Add(inst.Root);
+                    m.Body.Children.Add(root);
+                    if (inst.Glow != null) m.Heat = inst.Glow;
                     break;
+                }
+
                 case "sphere":
                     m.Body.Children.Add(M.Model(M.Sphere(sx / 2 * Mm, 0, 0, sx / 2 * Mm, 24), clear ?? Mat(c, 0.25, m.Heat)));
                     break;
@@ -387,6 +385,17 @@ namespace RobotWin.Studio.World
         private static bool Recoverable(Exception ex) =>
             ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException || ex is IndexOutOfRangeException || ex is KeyNotFoundException;
 
+        /// <summary>A pin's name beside its plug: a motor's leads by their colours, a second ground as a ground.</summary>
+        private static string PinLabel(string part, string pin) => (part, pin) switch
+        {
+            (MotionParts.StepperId, "A+") => "A+ (siyah)",
+            (MotionParts.StepperId, "A-") => "A− (yeşil)",
+            (MotionParts.StepperId, "B+") => "B+ (kırmızı)",
+            (MotionParts.StepperId, "B-") => "B− (mavi)",
+            (_, "GND2") => "GND",
+            _ => pin
+        };
+
         /// <summary>
         /// Free-standing part from the detailed model library: real geometry, the servo horn / motor
         /// shaft as its port, cable anchors at the actual pin, lead and connector positions.
@@ -395,16 +404,6 @@ namespace RobotWin.Studio.World
         {
             var def = o.PartId != null ? library.Find(o.PartId) : null;
             if (def == null) return null;
-            if (def.Id == RobotTwin.CoreSim.Firmware.LedStripWiring.PartId) return null;   // [neopixel] its own model, lit LED by LED
-            // Radio gear has its own models with live hooks (controller lightbar, USB port).
-            var w = RobotTwin.CoreSim.Design.WirelessParts.GamepadId;
-            if (def.Id == w || def.Id == RobotTwin.CoreSim.Design.WirelessParts.UsbHostId || def.Id == RobotTwin.CoreSim.Design.WirelessParts.RouterId ||
-                def.Id == RobotTwin.CoreSim.Design.WirelessParts.BeaconId || def.Id == RobotTwin.CoreSim.Design.WirelessParts.IrRemoteId ||
-                def.Id == RobotTwin.CoreSim.Design.WirelessParts.NetServerId)
-            {
-                return null;
-            }
-
             try
             {
                 var preset = o.PresetId != null ? library.FindPreset(o.PresetId) : null;
@@ -416,10 +415,24 @@ namespace RobotWin.Studio.World
                 root.Children.Add(inst.Root);
                 m.Body.Children.Add(root);
                 m.Bounds = Scale(inst.Bounds);
+                var machine = CellState.Of(o, null);   // [hucre-model] a cell's machine as it stands when the world starts
+                if (machine != null)
+                {
+                    PlacePieces(inst, machine);
+                    m.Bounds = m.Body.Bounds;
+                }
+
+                if (def.Id == CellParts.ArmId)
+                {
+                    var flange = ArmKinematics.Forward(CellGeometry.ModelOf(o), CellGeometry.StartJoints(o));
+                    m.Port = new PortFrame("flange", "Robot flanşı", new Point3D(flange.P.X, flange.P.Y, flange.P.Z), new Vector3D(flange.ZAxis.X, flange.ZAxis.Y, flange.ZAxis.Z));
+                }
+
                 if (inst.Glow != null) m.Heat = inst.Glow;
 
-                // Physics body: the main shell only (no cable pigtail, leads, horn or shaft).
-                foreach (var child in inst.Root.Children)
+                // Physics body: the box the model names itself, else its main shell only (no cable pigtail, leads, horn or shaft).
+                if (inst.Solid is { } solid) m.CollisionBounds = Scale(solid);
+                else foreach (var child in inst.Root.Children)
                 {
                     if (child is GeometryModel3D gm && gm.Material is MaterialGroup mg && inst.Body != null && mg.Children.Contains(inst.Body))
                     {
@@ -429,13 +442,14 @@ namespace RobotWin.Studio.World
 
                 // The lowest point (pin tails, feet) rests on the floor; a shell much smaller than the part
                 // (the chip of a module board) would let the rest sink, so the whole footprint is used then.
-                if (!m.CollisionBounds.IsEmpty)
+                if (!m.CollisionBounds.IsEmpty && inst.Solid == null)
                 {
                     var c = m.CollisionBounds;
                     var full = m.Bounds;
                     bool small = c.SizeX * c.SizeY < 0.3 * full.SizeX * full.SizeY;
                     if (p.TryGetValue("model", out var cm) && cm.Contains("Coreless", StringComparison.OrdinalIgnoreCase)) small = false;   // [objs] its footprint is two 30 mm wires, not body
                     if (def.Id == RobotTwin.CoreSim.Sandbox.ServoLeads.PartId) small = false;   // [servo-kablo] nor is a servo's lead, however long it is set
+                    if (def.Id == RobotTwin.CoreSim.Design.AvionicsParts.EMatchId || def.Id == RobotTwin.CoreSim.Design.AvionicsParts.Ms5837Id) small = false;   // [modul-model] an igniter is its head, a depth sensor its bolt
 
                     double z0 = Math.Min(c.Z, full.Z);
                     m.CollisionBounds = small
@@ -443,12 +457,12 @@ namespace RobotWin.Studio.World
                         : new Rect3D(c.X, c.Y, z0, c.SizeX, c.SizeY, c.Z + c.SizeZ - z0);
                 }
 
-                var spin = inst.Moving.FirstOrDefault(x => x.Name == "horn" || x.Name == "shaft") ?? inst.Moving.FirstOrDefault();
+                var spin = machine != null ? null : inst.Moving.FirstOrDefault(x => x.Name == "horn" || x.Name == "shaft") ?? inst.Moving.FirstOrDefault();
                 if (spin != null)
                 {
                     // The port sits where things attach (horn top, shaft end) and points out of the part.
                     var axis = spin.Axis;
-                    var tip = spin.Tip;
+                    var tip = spin.Name == "stick" ? spin.Pivot : spin.Tip;   // [pot-mil] a lever leans about its foot
                     double sign = 1;
                     if (Math.Abs(axis.Y) > 0.9 && axis.Y < 0)
                     {
@@ -467,7 +481,7 @@ namespace RobotWin.Studio.World
 
                 foreach (var (pin, pos, _) in Models3D.ComponentModels.MapPins(def, p, inst.PadAnchors))
                 {
-                    m.Pins.Add(new PinAnchor(pin, pin, new Point3D(pos.X * Mm, pos.Y * Mm, pos.Z * Mm)));
+                    m.Pins.Add(new PinAnchor(pin, PinLabel(def.Id, pin), new Point3D(pos.X * Mm, pos.Y * Mm, pos.Z * Mm)));
                 }
 
                 // Ultrasonic modules look away from their pin header, out of the transducer face.
@@ -502,6 +516,32 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>[hucre-model] A machine's moving pieces and its lamp as <paramref name="state"/> has them; a piece where it was is left alone.</summary>
+        internal static void PlacePieces(Models3D.ComponentInstance inst, CellState state)
+        {
+            foreach (var piece in inst.Moving)
+            {
+                var at = MatrixOf(state.Of(piece.Name), 1000);
+                if (piece.Group.Transform is not MatrixTransform3D t) piece.Group.Transform = new MatrixTransform3D(at);
+                else if (t.Matrix != at) t.Matrix = at;
+            }
+
+            if (inst.Lamps.Count == 0) return;
+            OneLamp[0] = state.Lamp;
+            inst.ShowLamps(OneLamp);
+        }
+
+        private static readonly (byte R, byte G, byte B)[] OneLamp = new (byte, byte, byte)[1];   // (the scene's thread's)
+
+        /// <summary>A pose as the scene turns and moves by it, its lengths times <paramref name="scale"/>.</summary>
+        internal static Matrix3D MatrixOf(Transform3 t, double scale = 1)
+        {
+            var m = Matrix3D.Identity;
+            m.Rotate(new Quaternion(t.Q.X, t.Q.Y, t.Q.Z, t.Q.W));
+            m.Translate(new Vector3D(t.P.X * scale, t.P.Y * scale, t.P.Z * scale));
+            return m;
+        }
+
         /// <summary>User board from its PCB layout with every part as a detailed model.</summary>
         private static ObjectModel? DetailedBoard(WorldObject o, WorldDocument world, PartLibrary library)
         {
@@ -531,7 +571,7 @@ namespace RobotWin.Studio.World
                 var b = scene.Root.Bounds;
                 double w = board.Width, h = board.Height;
                 m.Bounds = b.IsEmpty ? new Rect3D(-w / 2 * Mm, -h / 2 * Mm, 0, w * Mm, h * Mm, 13 * Mm) : Scale(b);
-                double top = b.IsEmpty ? 12 : Math.Max(1.6, Math.Min(b.Z + b.SizeZ, 25));
+                double top = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardHeight(board);   // [kart-kutle] as headless has it
                 m.CollisionBounds = new Rect3D(-w / 2 * Mm, -h / 2 * Mm, 0, w * Mm, h * Mm, top * Mm);
                 return m;
             }
@@ -564,9 +604,9 @@ namespace RobotWin.Studio.World
             double w = board.Width, h = board.Height, t = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardThickness;
             // The board's own outline from the PCB editor (cut corners, arcs, notches), not a rectangle.
             var outline = Models3D.BoardModels.OutlinePoints(board, Mm);
-            var core = new Models3D.MeshBuilder(new Models3D.Frame());
-            core.Extrude(outline, 0, t * Mm, false, false, true);
-            m.Body.Children.Add(new GeometryModel3D(core.ToGeometry(), Mat(Color.FromRgb(0x1E, 0x56, 0x31), 0.08, m.Heat)));
+            var core = new RobotTwin.CoreSim.Models3D.MeshBuilder(new RobotTwin.CoreSim.Models3D.Frame());
+            core.Extrude(Models3D.BoardModels.Outline(outline), 0, t * Mm, false, false, true);
+            m.Body.Children.Add(new GeometryModel3D(Models3D.WpfModels.ToGeometry(core), Mat(Color.FromRgb(0x1E, 0x56, 0x31), 0.08, m.Heat)));
             try
             {
                 var top = Pcb.Editor3DTextures.BoardTop(board);
@@ -662,11 +702,8 @@ namespace RobotWin.Studio.World
                 case "battery":
                     Battery(m, o.PresetId ?? string.Empty, p);
                     break;
-                case RobotTwin.CoreSim.Firmware.LedStripWiring.PartId:
-                    LedStrip(m, p);
-                    break;
                 default:
-                    if (!RadioModels.TryBuild(m, def, p)) Generic(m, def, p);   // [radio] World/RadioModels.cs
+                    Generic(m, def, p);
                     break;
             }
 
@@ -783,45 +820,6 @@ namespace RobotWin.Studio.World
             Box(m.Body, x + 15, 2, z, 30, 1.4, 1.4, Color.FromRgb(0x1A, 0x1A, 0x1D), 0.05);
             m.Pins.Add(new PinAnchor("+", "+ (kırmızı)", new Point3D((x + 30) * Mm, -2 * Mm, z * Mm)));
             m.Pins.Add(new PinAnchor("-", "− (siyah)", new Point3D((x + 30) * Mm, 2 * Mm, z * Mm)));
-        }
-
-        /// <summary>
-        /// [neopixel] A WS2812B strip as sold: a black flex board 10 mm wide with 60 LEDs a metre (5050 packages, the first
-        /// 256 drawn), the VDD, DIN and GND pads at the input end and DOUT at the far one. Each LED's lens glows in the
-        /// colour it latched (<see cref="ObjectModel.Pixels"/>).
-        /// </summary>
-        private static void LedStrip(ObjectModel m, IReadOnlyDictionary<string, string> p)
-        {
-            int count = (int)Math.Max(1, Math.Min(1024, double.TryParse(p.TryGetValue("count", out var cs) ? cs : "8",
-                System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cn) ? cn : 8));
-            const double pitch = 1000.0 / 60, width = 10, thick = 0.4, ends = 8;
-            double length = 2 * ends + count * pitch, x0 = -length / 2;
-            Box(m.Body, 0, 0, thick / 2, length, width, thick, Color.FromRgb(0x1C, 0x1C, 0x20), 0.15, m.Heat);
-            for (int i = 0; i < Math.Min(count, 256); i++)
-            {
-                double x = x0 + ends + (i + 0.5) * pitch;
-                Box(m.Body, x, 0, thick + 0.8, 5, 5, 1.6, Color.FromRgb(0xEE, 0xEE, 0xEA), 0.3);
-                var glow = new EmissiveMaterial(new SolidColorBrush(Colors.Black));
-                var lens = new MaterialGroup();
-                lens.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(0x34, 0x34, 0x38))));
-                lens.Children.Add(glow);
-                lens.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(0x80, 255, 255, 255)), 60));
-                m.Body.Children.Add(M.Model(M.Cylinder(1.8 * Mm, 0.3 * Mm, 2, 16, x * Mm, 0, (thick + 1.75) * Mm), lens));
-                m.Pixels.Add(glow);
-            }
-
-            // Copper pads with their pins: the input end takes VDD, DIN and GND across the strip, DOUT leaves at the far end.
-            string[] inputs = { "VDD", "DIN", "GND" };
-            for (int k = 0; k < inputs.Length; k++)
-            {
-                double y = (1 - k) * 3.0;
-                Box(m.Body, x0 + 3, y, thick + 0.05, 3.5, 2.2, 0.1, Color.FromRgb(0xD9, 0xB0, 0x4C), 0.7);
-                m.Pins.Add(new PinAnchor(inputs[k], inputs[k], new Point3D((x0 + 3) * Mm, y * Mm, (thick + 0.1) * Mm)));
-            }
-
-            Box(m.Body, -x0 - 3, 0, thick + 0.05, 3.5, 2.2, 0.1, Color.FromRgb(0xD9, 0xB0, 0x4C), 0.7);
-            m.Pins.Add(new PinAnchor("DOUT", "DOUT", new Point3D((-x0 - 3) * Mm, 0, (thick + 0.1) * Mm)));
-            m.Bounds = new Rect3D(x0 * Mm, -width / 2 * Mm, 0, length * Mm, width * Mm, (thick + 2) * Mm);
         }
 
         /// <summary>Any other part: a module/board/body sized from its footprint, with a header pin per electrical pin.</summary>

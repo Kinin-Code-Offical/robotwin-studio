@@ -609,12 +609,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double FrictionLoss { get; private set; }
 
         /// <summary>
-        /// [phys] A loaded gear train's loss right now (W): the load's power over the gear efficiency, less the power that
-        /// reaches the load, (1/η − 1)·τ·ω at the output. Heat in the gearbox.
+        /// [phys] A loaded gear train's loss right now (W): what the rotor gives or gets less what the load gets or gives,
+        /// (1/η − 1)·τ·ω at the output where the motor drives, (1 − η)·|τ·ω| where the load does. Heat in the gearbox.
         /// </summary>
         public double GearLoss { get; private set; }
 
-        /// <summary>Torque applied by the mechanism at the output shaft, opposing rotation when positive.</summary>
+        /// <summary>Torque applied by the mechanism at the output shaft, opposing rotation when positive (in a world what of it comes through the gears, <see cref="GearsInShaft"/>).</summary>
         public double LoadTorque { get; set; }
 
         /// <summary>Extra inertia of the driven mechanism at the output shaft.</summary>
@@ -676,7 +676,47 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Output shaft angle in radians.</summary>
         public double OutputAngle { get; private set; }
 
-        public double OutputTorque => HotConstant * Current * GearRatio * GearEfficiency;
+        /// <summary>What the winding's torque comes to at the output, behind the gears (N·m).</summary>
+        public double OutputTorque => HotConstant * Current * GearRatio / GearShare(LoadTorque, _teeth);
+
+        /// <summary>
+        /// [disli-verim] What the rotor feels of a load at the output, over the plain ratio's share of it: 1/η where the motor drives
+        /// the load, η where the load drives the motor (a weight coming down, a car running on), the teeth's friction being against
+        /// the motion either way. It was 1/η for both, and a weight that drove a motor gave it more than the weight had.
+        /// </summary>
+        /// <param name="load">The load at the output (N·m), against a positive turn when positive.</param>
+        /// <param name="teeth">Which way the teeth slide or last slid, −1 to 1 (<see cref="Slide"/>).</param>
+        internal double GearShare(double load, double teeth)
+        {
+            double eta = Math.Max(GearEfficiency, 0.05);
+            if (eta >= 1) return 1;
+            double along = load < 0 ? -teeth : teeth;
+            return along > 0 ? 1 + (1 / eta - 1) * along : 1 + (1 - eta) * along;
+        }
+
+        /// <summary>
+        /// [disli-verim] The teeth's friction comes to be against their motion over a fifth of a radian of the rotor (a quarter of a
+        /// degree behind 48:1, well inside the backlash) and stays where it was when they stop (Dahl 1968): a small weight hangs on
+        /// the gears of a motor without current.
+        /// </summary>
+        internal static double Slide(double teeth, double turned)
+        {
+            double way = turned < 0 ? -1 : 1;
+            return way + (teeth - way) * Math.Exp(-Math.Abs(turned) / 0.2);
+        }
+
+        private double _teeth, _shareUsed = 1;   // [disli-verim] the way the teeth slide; the load's share in the step under way
+
+        /// <summary>[disli-verim] The gears' loss and the rotor's dry friction are the shaft's in the bodies' solve (a world's motor, Mechanics/PhysicsScene.GearLoss.cs): here there is neither.</summary>
+        internal bool GearsInShaft { get; set; }
+
+        // [motor-durma] The rotor's dry friction over the step (N·m): what brings the rotor to rest by the step's end, at most what the
+        // brushes and bearings make. A curve through zero speed let a parked car creep down a slope and rattled a light rotor.
+        private double _dry;
+        private bool _stands;
+
+        /// <summary>[disli-verim] The share the circuit solves its rotor with.</summary>
+        private double LoadShare(double load, double teeth) => GearsInShaft ? 1 : GearShare(load, teeth);
 
         public override int BranchCount => 2;
         public override bool IntegratesInBranches => true;   // [durum-hata] its current and its speed
@@ -702,9 +742,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>
         /// [rotor-satir] The rotor (and any <see cref="LoadInertia"/>) as the output shaft feels it (kg·m²): through the gear
-        /// ratio squared and the gear's efficiency, as the model itself takes its load.
+        /// ratio squared and the gear's loss, as the model itself takes its load.
         /// </summary>
-        public double OutputInertia => TotalInertia * GearRatio * GearRatio * Math.Max(GearEfficiency, 0.05);
+        public double OutputInertia => TotalInertia * GearRatio * GearRatio / LoadShare(LoadTorque, _teeth);
 
         /// <summary>[rotor-tepki] The rotor's own angular momentum for each rad/s of the output shaft (kg·m²): it turns <see cref="GearRatio"/> times as fast.</summary>
         public double OutputSpin => Inertia * GearRatio;
@@ -753,9 +793,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             LoadTorque = loadTorque;
             if (Jammed) return;
             double w = _wPrev + ahead * GearRatio, k = double.IsNaN(_k) ? HotConstant : _k;
-            double load = LoadTorque / (GearRatio * Math.Max(GearEfficiency, 0.05));
+            double load = LoadTorque * LoadShare(LoadTorque, _teeth) / GearRatio;
             _wPrev = w;
-            _wDotPrev = TotalInertia > 0.0 ? (k * _iPrev - ViscousFriction * w - CoulombFriction * Math.Tanh(w / 0.5) - load) / TotalInertia : 0.0;
+            _wDotPrev = TotalInertia > 0.0 ? (k * _iPrev - ViscousFriction * w - load) / TotalInertia : 0.0;
         }
 
         /// <summary>
@@ -789,6 +829,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _iPrev = _vPrev = _wPrev = _wDotPrev = 0.0;
+            _teeth = 0;
             OutputAngle = 0.0;
             Thermal.Reset(25.0);
             CaseTemperatureC = 25.0;
@@ -849,9 +890,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _k = HotConstant;   // [motor-thermal] the magnets as warm as the housing is now
             _loadUsed = LoadTorque;
             if (!step.IsDc) _shaftOpen = false;   // [rotor-satir] the bodies' next steps begin a new mean
-            double load = LoadTorque / (GearRatio * Math.Max(GearEfficiency, 0.05));
-            _friction = CoulombFriction * Math.Tanh(_wPrev / 0.5) + load;
-
+            _shareUsed = LoadShare(LoadTorque, _teeth);
             if (step.IsDc)
             {
                 _req = 0.0;
@@ -873,6 +912,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 _alpha = 1.0 / step.Dt;
                 _wHist = TotalInertia * _alpha * _wPrev;
             }
+
+            double turns = _wHist + K * _iPrev, load = LoadTorque / GearRatio, most = step.IsDc || GearsInShaft || Jammed ? 0 : CoulombFriction;
+            if (most > 0 && load != 0)
+            {
+                // a rotor that comes to rest in this step: its gears hold with any share from η to 1/η, the one nearest to the last that does
+                double eta = Math.Max(0.05, Math.Min(1, GearEfficiency)), from = (turns - most) / load, to = (turns + most) / load;
+                double holds = Math.Max(Math.Min(from, to), Math.Min(Math.Max(from, to), _shareUsed));
+                if (holds >= eta && holds <= 1 / eta) _shareUsed = holds;
+            }
+
+            load *= _shareUsed;
+            _stands = most > 0 && Math.Abs(turns - load) <= most * (1 + 1e-9);
+            _dry = Math.Max(-most, Math.Min(most, turns - load));
+            _friction = _dry + load;
         }
 
         public override void Stamp(StampContext ctx)
@@ -922,18 +975,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             if (!ctx.IsDc) OutputAngle += 0.5 * (w + _wPrev) * ctx.Dt / GearRatio;
             // [rotor-satir] what the shaft would have gained unloaded: the rotor's own gain and what the load took from it
-            if (!ctx.IsDc && !Jammed && OutputInertia > 0) _freeGain += (w - _wPrev) / GearRatio + _loadUsed * ctx.Dt / OutputInertia;
+            if (!ctx.IsDc && !Jammed && TotalInertia > 0) _freeGain += (w - _wPrev) / GearRatio + _loadUsed * _shareUsed * ctx.Dt / (TotalInertia * GearRatio * GearRatio);
             _iPrev = i;
             _vPrev = ctx.IsDc ? 0.0 : vL;
+            double turned = 0.5 * (w + _wPrev);
             _wPrev = w;
-            _wDotPrev = ctx.IsDc ? 0.0 : wDot;
+            _wDotPrev = ctx.IsDc || _stands ? 0.0 : wDot;   // [motor-durma] at rest: the stop's own deceleration is over
             Current = i;
             Voltage = v;
 
             if (ctx.IsDc) return;
             // Only the motor's own friction is heat here; the load torque is shaft power delivered to the load.
-            FrictionLoss = Math.Abs(CoulombFriction * Math.Tanh(w / 0.5) * w) + ViscousFriction * w * w;
-            GearLoss = Math.Abs(LoadTorque * w / GearRatio) * (1 / Math.Max(GearEfficiency, 0.05) - 1);
+            FrictionLoss = Math.Abs(_dry * turned) + ViscousFriction * w * w;
+            GearLoss = _loadUsed * w / GearRatio * (_shareUsed - 1);
+            _teeth = Slide(_teeth, w * ctx.Dt);
             AdvanceThermal(i * i * HotResistance, FrictionLoss + GearLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
             {

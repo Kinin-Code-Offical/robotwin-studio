@@ -121,7 +121,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // Launch controller: battery, arming switch closed by the countdown, e-match up the nozzle.
-            var ematch = w.AddComponent(lib, AvionicsParts.EMatchId, new WorldPose { X = 0.035, Z = padTop });   // its head is up the nozzle; the leads come out beside it
+            var ematch = w.AddComponent(lib, AvionicsParts.EMatchId, new WorldPose { X = 0.003, Z = padTop });   // its head under the nozzle, its leads out between two fins
             ematch.Name = "E-kibrit (lüleye sokulu)";
             ematch.IsStatic = true;
             motor.Parameters["igniter"] = ematch.Id;

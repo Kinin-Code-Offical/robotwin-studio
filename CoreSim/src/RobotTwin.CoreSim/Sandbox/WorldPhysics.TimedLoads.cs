@@ -312,15 +312,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var old in r.Holds) Scene.Holds.Remove(old);
                 r.Holds.Clear();
                 r.HoldPart.Clear();
-                var made = new SceneHold(piece, along, false) { Local = r.PieceAt };
+                var made = new SceneHold(piece, along, false) { Local = r.PieceAt, Pushes = true };
                 r.Holds.Add(made);
                 r.HoldPart.Add(0);
                 Scene.Holds.Add(made);
                 r.Follows = now;
             }
+            // what holds the piece back holds back what pushes it, which leans on the piece and is not thrown back by it
+            else if (r.Holds[0].Enabled) r.Follows = Math.Max(0, r.Follows - Math.Max(0, r.Holds[0].Asked - now));
 
             var h = r.Holds[0];
-            if (h.Enabled && h.Saturated) r.Follows = now;   // the piece held it back
             h.Direction = along;
             h.Limit = size;
             h.SpeedFrom = r.Follows;

@@ -223,7 +223,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(row);
             }
 
-            if (locked && editable.Count > 0) Inspector.Children.Add(Hint("Parametreleri değiştirmek için simülasyonu durdurun."));
+            if (locked && editable.Count > 0) Inspector.Children.Add(Hint("Simülasyon çalışıyor: kilitli"));
             BuildSpiceSection(part, locked);   // [spice] Pages/SchematicPage.Spice.cs
             BuildVariantSection(part, def, parameters, locked);
             BuildToleranceSection(part, def);
@@ -559,7 +559,7 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
-            // [ui-sade] the keys are in the shortcut sheet (F1), not listed here for every empty selection
+            // [ui-sade] the keys are in the shortcut sheet (?), not listed here for every empty selection
             Inspector.Children.Add(ShortcutLink());
         }
             // ================================================================ simulation settings: tolerances

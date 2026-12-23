@@ -180,7 +180,7 @@ Patlayan kap yırtığından boşalır. Yırtık yan duvarda, gövdenin yarısı
 - **Dumanın hareketi:** Gaz, lüleden aracın kendi hızına eklenmiş çıkış hızıyla çıkar. Hava onu birkaç alev boyu içinde durdurur; bu yüzden yükselen roket dumanını havada bırakır.
 - **Alev:** Görünür alev çıkış çapının ≈ 15 katıdır. Duman ve alev 3B sahnenin içinde çizilir; önlerindeki cisim onları kapatır.
 - **Kalkış:** İtki, motora bağlı her şeyin ağırlığını yenip motor 1 cm yükselince olay günlüğüne itki, ağırlık ve itki/ağırlık oranı yazılır. Örnekteki roket 2,019 s'de 133,7 N itki ile 4,4 N'luk ağırlığını yener (oran 30).
-- **Alevin çarptığı yüzey:** Sıcak jet, yolundaki ilk yüzeyi ısıtır (rampa, test standı plakası, duvar; aracın kendi parçaları sayılmaz). Isı, çarpan yuvarlak jet bağıntısıyla hesaplanır ve o parçanın ısı ağındaki düğümüne gider. Örnekte alev rampaya 109 J verir. Motorun ısısı, ona bağlı parçalara (karton gövde, kanatçıklar) bağlantı yüzeyinden iletilir.
+- **Alevin çarptığı yüzey:** Sıcak jet, yolundaki ilk yüzeyleri ısıtır (rampa, test standı plakası, duvar; aracın kendi parçaları sayılmaz). Jet, kendisiyle birlikte açılan eşit alanlı 19 kol olarak izlenir ve her cisim kendisine ulaşan payı alır: lülenin önündeki ateşleyici yalnız kendi birkaç milimetresini gölgeler, arkasındaki rampayı değil. Isı, çarpan yuvarlak jet bağıntısıyla hesaplanır ve o parçanın ısı ağındaki düğümüne gider. Örnekte alev rampaya 105 J, lülenin altındaki ateşleyiciye 5,5 J verir. Motorun ısısı, ona bağlı parçalara (karton gövde, kanatçıklar) bağlantı yüzeyinden iletilir.
 
 ```math
 h = \tfrac{1}{2}\,\frac{k}{D_e}\,Re^{1/2}\,Pr^{0{,}4}\cdot\min\!\left(1,\ \frac{6\,D_e}{H}\right), \qquad Re = \frac{4\,\dot m}{\pi\,D_e\,\mu}, \qquad A = \pi\left(\frac{D_e}{2} + 0{,}2\,H\right)^2

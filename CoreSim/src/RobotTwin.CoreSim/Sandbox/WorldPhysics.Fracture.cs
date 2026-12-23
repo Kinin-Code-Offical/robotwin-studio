@@ -265,7 +265,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in Scene.Joints)
             {
                 if (!j.Enabled || j.Broken) continue;
-                double f = j.ReactionForce.Length, t = j.ReactionTorque.Length + (j.Kind == JointKind.Hinge ? Math.Abs(j.AxisTorque) : 0);
+                double f = j.ReactionForce.Length, t = j.ReactionTorque.Length + (j.Kind == JointKind.Hinge ? Math.Abs(j.MotorTorque) : 0);
                 Note(j.ChildBody, f, t);
                 Note(j.ParentBody, f, t);
             }
@@ -359,14 +359,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var thrown = struck && springs && parting == null && bending == null ? ThrownBack(b => _doomed.Exists(d => ReferenceEquals(d.Body, b)) || _bends.Exists(x => ReferenceEquals(x.Near, b) || ReferenceEquals(x.Far, b))) : null;
             KeepCalm(struck);
-            var blown = struck && _bends.Count > 0 ? BlownBends() : null;
-            if (parting == null && bending == null && blown == null)
+            if (parting == null && bending == null)
             {
                 foreach (var t in thrown ?? new List<Throw>()) Scene.Fling(t.Body, t.Part, t.Moves, t.Turns, t.Held);
                 return;
             }
 
-            var again = (parting?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(bending?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(blown ?? new List<SceneBody>()).ToList();
+            var again = (parting?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(bending?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).ToList();
             if (again.Count > 0)
             {
                 // the blow was worked out on a part that held: it comes again, less what the break takes, on the pieces
@@ -536,13 +535,21 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (s.Kind is not (ShapeKind.Box or ShapeKind.ConvexHull) || s.Planes.Length < 4) return null;
+            if (s.Faces is { Count: > 0 } faces)
+            {
+                // [zarf-yuzey] (its own: put together from the corners on each plane, faces nearly in one plane were counted over one another)
+                m.Vertices.AddRange(s.AllCorners);
+                m.Indices.AddRange(faces);
+                return m;
+            }
+
             double near = 1e-4 * s.BoundingRadius + 1e-7;
             var done = new List<Vec3>();
             foreach (var plane in s.Planes)
             {
                 var n = plane.Normal.Normalized();
                 if (done.Any(d => d.Dot(n) > 1 - 1e-9)) continue;   // the same face again, as another of its triangles
-                var ring = s.Vertices.Where(v => Math.Abs(plane.Distance(v)) < near).ToList();
+                var ring = s.AllCorners.Where(v => Math.Abs(plane.Distance(v)) < near).ToList();
                 if (ring.Count < 3) continue;
                 done.Add(n);
                 var c = ring.Aggregate(Vec3.Zero, (a, b) => a + b) / ring.Count;

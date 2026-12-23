@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         }
 
         /// <summary>What the Wi-Fi model reports (connected, lost, frames dropped).</summary>
-        public event Action<string>? WifiLog;
+        public event Action<Told>? WifiLog;
 
         /// <summary>The station's state as the driver sees it: 0 idle, 1 connecting, 2 connected.</summary>
         public int WifiStationState => _staState;

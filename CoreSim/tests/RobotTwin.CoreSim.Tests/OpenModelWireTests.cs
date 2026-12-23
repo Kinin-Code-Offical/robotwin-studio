@@ -108,39 +108,178 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(low, 0.02 + rope.Radius - 0.0004, 0.02 + rope.Radius + 0.002);
         }
 
-        [Fact]
-        public void AWireLaidAcrossAWallPassesItThereAndRests()
+        /// <summary>
+        /// [gecit] A wire laid across a wall with no way round it has an opening there, in the wall's own frame. Left alone it hangs
+        /// through the opening and rests; with a plug carried 40 mm along the wall it still goes through where it was laid; with a
+        /// plug drawn 80 mm away it slides through, its slack on the far side taken up, and does not pull.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void AWireLaidAcrossAWallGoesThroughItsOpeningThere(int how)
         {
-            (CableRope Rope, PhysicsScene Scene, int Rested) Run(bool passages)
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            // a wall 2 mm thick with no way round it for a wire this short
+            var wall = s.AddBody(SceneBody.Box("wall", new Vec3(0.2, 0.002, 0.2), 1, new Vec3(0, 0, 0.05)));
+            wall.IsStatic = true;
+            var a = new RopeEnd { Local = new Vec3(0, -0.02, 0.05), Exit = Vec3.UnitY };
+            var b = new RopeEnd { Local = new Vec3(0, 0.02, 0.05), Exit = -Vec3.UnitY };
+            var rope = new CableRope("w", a, b, how == 2 ? 0.16 : 0.08, 26);
+            rope.OpenPassages(s);
+            Assert.Equal(1, rope.Passages);
+            // where the wire's line goes through the wall's middle plane
+            Vec3? Crossing()
+            {
+                var x = rope.Points;
+                for (int i = 0; i + 1 < x.Count; i++)
+                {
+                    if (Math.Sign(x[i].Y) == Math.Sign(x[i + 1].Y)) continue;
+                    return x[i] + (x[i + 1] - x[i]) * (x[i].Y / (x[i].Y - x[i + 1].Y));
+                }
+
+                return null;
+            }
+
+            var laid = Crossing()!.Value;
+            double drift = 0, inWall = 0;
+            int rested = -1;
+            for (int i = 0; i < 4000; i++)
+            {
+                double t = Math.Max(0, Math.Min(1, (i - 1000) / 2000.0));
+                if (how == 1) a.Local = new Vec3(0.04 * t, -0.02, 0.05);   // along the wall
+                if (how == 2) a.Local = new Vec3(0, -0.02 - 0.08 * t, 0.05);   // away from it
+                rope.Step(s, 1e-3, true);
+                s.Step(1e-3);
+                if (Crossing() is { } now) drift = Math.Max(drift, (now - laid).Length);
+                var x = rope.Points;
+                // a bit that is not at the opening is not in the wall
+                for (int k = 0; k < x.Count; k++)
+                    if (!rope.PassesAt(k)) inWall = Math.Max(inWall, 0.001 + rope.Radius - Math.Abs(x[k].Y));
+                if (rested < 0 && i > 3000 && rope.Asleep) rested = i + 1;
+            }
+
+            _out.WriteLine($"{(how == 0 ? "left alone" : how == 1 ? "a plug carried 40 mm along the wall" : "a plug drawn 80 mm away")}: the crossing at most {drift * 1000:F2} mm from where it was laid (the opening's room {CableRope.PassageRoom * 1000:F1} mm); " +
+                $"a bit not at the opening at most {inWall * 1000:F2} mm into the wall; pull on the plugs {rope.A.Tension:F3} / {rope.B.Tension:F3} N; {rope.Points.Count(q => q.Y < 0)} of {rope.Points.Count} bits on the first side; asleep from step {rested}");
+            // within 6.5 mm at the worst instant of the plug's move: the wire passes 0.5 mm from the opening's middle, and a piece of it
+            // is 10 mm, so one that leaves along the wall crosses the wall's middle further on (14 to 44 mm with the opening kept by two bits)
+            Assert.True(drift <= 0.0065, $"the wire goes through the wall where it was laid ({drift * 1000:F2} mm off)");
+            Assert.True(inWall < 0.0003, $"the rest of the wire stays out of the wall ({inWall * 1000:F2} mm in)");
+            if (how == 2)
+            {
+                // 100 mm to the opening and 20 mm on from it, of 160: slack is left on both sides and nothing pulls
+                Assert.True(rope.A.Tension < 0.02 && rope.B.Tension < 0.02, $"it slides through instead of pulling ({rope.A.Tension:F3} / {rope.B.Tension:F3} N)");
+                Assert.True(rope.Points.Count(q => q.Y < 0) > rope.Points.Count / 2, "most of the wire has come over to the side it was drawn to");
+            }
+            else Assert.True(rested > 0, "it comes to rest");
+        }
+
+        /// <summary>
+        /// [gecit] A long slack wire through a small plate, thrown about: its loops cross the plate's plane beside the plate as well,
+        /// and the opening keeps to the bit of wire that is in it. Kept to wherever the wire crossed that plane, it dragged the
+        /// wire there at 72 to 82 m/s.
+        /// </summary>
+        [Theory]
+        [InlineData(30)]
+        [InlineData(100)]
+        public void AnOpeningKeepsToTheWireThatIsInIt(double g)
+        {
+            double worst = 0, free = Math.Sqrt(2 * g * 0.3);   // falling the wire's length
+            for (int seed = 0; seed < 6; seed++)
+            {
+                var rnd = new Random(seed);
+                var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                s.AddBody(SceneBody.Box("plate", new Vec3(0.02, 0.002, 0.02), 1, new Vec3(0, 0, 0.05))).IsStatic = true;
+                var a = new RopeEnd { Local = new Vec3(-0.03, -0.03, 0.05), Exit = -Vec3.UnitY };
+                var b = new RopeEnd { Local = new Vec3(0.03, 0.03, 0.05), Exit = Vec3.UnitY };
+                var rope = new CableRope("w", a, b, 0.3, 26);
+                rope.LayAlong(new[] { a.Local, new Vec3(-0.02, -0.09, 0.05), new Vec3(0, -0.02, 0.05), new Vec3(0, 0.02, 0.05), new Vec3(0.02, 0.09, 0.05), b.Local });
+                rope.OpenPassages(s);
+                Assert.Equal(1, rope.Passages);
+                var was = rope.Points.ToArray();
+                for (int i = 0; i < 1500; i++)
+                {
+                    if (i % 100 == 0) s.Gravity = new Vec3(rnd.NextDouble() - 0.5, rnd.NextDouble() - 0.5, rnd.NextDouble() - 0.5).Normalized() * g;
+                    rope.Step(s, 1e-3, true);
+                    s.Step(1e-3);
+                    var now = rope.Points;
+                    for (int k = 0; k < was.Length; k++)
+                    {
+                        if (i > 50) worst = Math.Max(worst, (now[k] - was[k]).Length / 1e-3);   // (the way it was laid has settled)
+                        was[k] = now[k];
+                    }
+                }
+
+                Assert.Equal(1, rope.Passages);
+            }
+
+            _out.WriteLine($"thrown about at {g} m/s²: the fastest bit {worst:F2} m/s, {free:F2} m/s falling its length");
+            Assert.True(worst < 1.5 * free, $"nothing throws the wire but its weight (at most {worst:F1} m/s, {free:F1} falling its length)");
+        }
+
+        /// <summary>
+        /// [gecit] A washer hung on a wire through its hole swings on it and gains nothing: the wire's push on it acts where the
+        /// rim is, and a light one gives to it. Pushed at the middle of the wire's piece instead, a washer of 20 g was thrown off
+        /// at 17 m/s, and one of 0.3 g, held in the wire's solution as if it could not move, at a thousand.
+        /// </summary>
+        [Theory]
+        [InlineData(26, 0.1)]
+        [InlineData(26, 5)]
+        [InlineData(26, 20)]
+        [InlineData(18, 0.3)]
+        [InlineData(18, 5)]
+        [InlineData(18, 20)]
+        [InlineData(12, 5)]
+        public void AWasherOnAWireSwingsWithoutGainingEnergy(double gauge, double grams)
+        {
+            double gained = double.NegativeInfinity, off = 0;
+            for (int n = 0; n < 8; n++)   // the least things apart: where it hangs is a matter of chance, that it hangs is not
             {
                 var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
-                // a wall with no way round it for a wire this short
-                var wall = s.AddBody(SceneBody.Box("wall", new Vec3(0.2, 0.002, 0.2), 1, new Vec3(0, 0, 0.05)));
-                wall.IsStatic = true;
-                var rope = new CableRope("w", new RopeEnd { Local = new Vec3(0, -0.02, 0.05), Exit = Vec3.UnitY }, new RopeEnd { Local = new Vec3(0, 0.02, 0.05), Exit = -Vec3.UnitY }, 0.06, 26);
-                if (passages) rope.OpenPassages(s);
-                int rested = -1;
-                for (int i = 0; i < 3000; i++)
+                var washer = s.AddBody(SceneBody.Box("washer", new Vec3(0.012, 0.0015, 0.02), grams * 1e-3, new Vec3(n * 1e-6, n * 3e-4, 0.05), "steel"));
+                var rope = new CableRope("w", new RopeEnd { Local = new Vec3(0, -0.06, 0.05), Exit = Vec3.UnitY },
+                    new RopeEnd { Local = new Vec3(0, 0.06, 0.05), Exit = -Vec3.UnitY }, 0.1203, gauge);
+                rope.OpenPassages(s);
+                Assert.Equal(1, rope.Passages);
+                for (int i = 0; i < 2000; i++)
                 {
                     rope.Step(s, 1e-3, true);
                     s.Step(1e-3);
-                    if (rested < 0 && rope.Asleep) rested = i + 1;
+                    var w = washer.Orientation.InverseRotate(washer.AngularVelocity);
+                    double turning = washer.Inertia.X * w.X * w.X + washer.Inertia.Y * w.Y * w.Y + washer.Inertia.Z * w.Z * w.Z;
+                    gained = Math.Max(gained, 0.5 * (washer.Velocity.LengthSquared + turning / washer.Mass) / 9.80665 + washer.Position.Z - 0.05);
+                    off = Math.Max(off, rope.Points.Min(q => (q - washer.Position).Length));
                 }
-
-                return (rope, s, rested);
             }
 
-            var through = Run(true);
-            var pushed = Run(false);
-            _out.WriteLine($"with its passage: {through.Rope.Passages} bits pass the wall, asleep from step {through.Rested}; without: asleep from step {pushed.Rested}, {pushed.Rope.MaxPenetration * 1000:F2} mm in the wall");
-            Assert.InRange(through.Rope.Passages, 2, 4);
-            Assert.True(through.Rested > 0, "it hangs through the wall and comes to rest");
-            // the bits that do not pass stay on their own side of the wall, a radius clear of it
-            var points = through.Rope.Points;
-            for (int i = 0; i < points.Count; i++)
+            _out.WriteLine($"{gauge} AWG, {grams} g: its energy would lift it {gained * 1000:F1} mm over where it began at the most; the wire at most {off * 1000:F1} mm from its middle");
+            Assert.True(gained < 0.02, $"what it has would lift it {gained * 1000:F1} mm over where it began");
+            Assert.True(off < 0.016, $"the wire is still in its hole ({off * 1000:F1} mm)");
+        }
+
+        /// <summary>[gecit] A wire whose plug is out, drawn away by its other plug, comes out of the opening and hangs free of the wall.</summary>
+        [Fact]
+        public void AWirePulledOutLeavesItsOpening()
+        {
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            s.AddBody(SceneBody.Box("wall", new Vec3(0.2, 0.002, 0.2), 1, new Vec3(0, 0, 0.05))).IsStatic = true;
+            var a = new RopeEnd { Local = new Vec3(0, -0.02, 0.05), Exit = Vec3.UnitY };
+            var b = new RopeEnd { Local = new Vec3(0, 0.02, 0.05), Exit = -Vec3.UnitY };
+            var rope = new CableRope("w", a, b, 0.08, 26);
+            rope.OpenPassages(s);
+            for (int i = 0; i < 2500; i++)
             {
-                if (Math.Abs(points[i].Y) < 0.001 + through.Rope.Radius) Assert.True(through.Rope.PassesAt(i), $"bit {i} at y = {points[i].Y * 1000:F2} mm is in the wall without a passage");
+                if (i == 300) rope.Detach(a);
+                b.Local = new Vec3(0, 0.02 + 0.1 * Math.Max(0, Math.Min(1, (i - 300) / 1000.0)), 0.05);
+                rope.Step(s, 1e-3, true);
+                s.Step(1e-3);
             }
+
+            double near = rope.Points.Min(p => p.Y);
+            double low = rope.Points[0].Z - b.Local.Z;
+            _out.WriteLine($"its plug out at 0.3 s: the bit nearest the wall {near * 1000:F1} mm past it, its loose end {-low * 1000:F1} mm under the plug that holds");
+            Assert.True(near > 0.02, $"all of it is through ({near * 1000:F1} mm)");
+            Assert.True(low < -0.04, $"it hangs from the plug that holds ({low * 1000:F1} mm)");
         }
 
         /// <summary>

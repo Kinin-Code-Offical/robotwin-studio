@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Pcb;
 
 namespace RobotWin.Studio.Models3D
@@ -54,7 +55,7 @@ namespace RobotWin.Studio.Models3D
             else
             {
                 var fp = FootprintLibrary.Get(def.ResolveFootprint(p))!;
-                inst = ComponentModels.CreateOnBoard(fp, def, p, ComponentModels.ValueOf(def, p), def.RefPrefix + "1");
+                inst = ComponentModels.CreateOnBoard(fp, def, p, PartModels.ValueOf(def, p), def.RefPrefix + "1");
             }
 
             // [polarity] where each electrical pin lands on the model, for --gallery-pins
@@ -197,6 +198,15 @@ namespace RobotWin.Studio.Models3D
             yield return new Item(E, "Joystick", () => Part("sensor-module", "joystick-axis"));
             yield return new Item(E, "Sound sensor", () => Part("sensor-module", "sound-sensor"));
             yield return new Item(E, "Generic sensor", () => Part("sensor-module"));
+            yield return new Item(E, "GY-BMP280", () => Part("bmp280"));
+            yield return new Item(E, "GY-63 MS5611", () => Part("ms5611"));
+            yield return new Item(E, "ADXL375", () => Part("adxl375"));
+            yield return new Item(E, "HC-05", () => Part("hc-05"));
+            yield return new Item(E, "SN65HVD230", () => Part("can-transceiver"));
+            yield return new Item(E, "MCP2515 + TJA1050", () => Part("mcp2515-module", null, "", false));
+            yield return new Item(E, "DRV8833", () => Part("drv8833"));
+            yield return new Item(E, "MCP2515 standalone", () => Part("mcp2515-module"), false);
+            yield return new Item(E, "Bar30 depth sensor", () => Part("ms5837"), false);
 
             yield return new Item(F, "SG90 (horn 30°)", () =>
             {
@@ -246,6 +256,27 @@ namespace RobotWin.Studio.Models3D
                 return i;
             }, false);
             yield return new Item(G, "Bench supply", () => Part("dc-source"), false);
+            yield return new Item(G, "Fan 40 × 10", () => Part("fan", "fan-4010-5v"), false);   // [eyleyici-model]
+            yield return new Item(G, "Fan 120 × 25", () => Part("fan", "fan-12025-12v"), false);
+            yield return new Item(G, "Heater cartridge", () => Part("heater", "heater-12v-40w"), false);
+            yield return new Item(G, "Peltier TEC1-12706", () => Part("peltier", "tec1-12706"), false);
+            yield return new Item(G, "Liquid pump", () => Part("pump", "pump-12v-240lh"), false);
+            yield return new Item(G, "Solenoid valve", () => Part("solenoid-valve", "solenoid-valve-12v"), false);
+            yield return new Item(G, "Solenoid", () => Part("solenoid", "solenoid-b12-12v"), false);
+            yield return new Item(G, "Holding magnet Ø20", () => Part("electromagnet", "electromagnet-p20-12v"), false);
+            yield return new Item(G, "Coil, 500 turns", () => Part("coil", "coil-500"), false);
+            yield return new Item(G, "ESC 20 A", () => Part("esc", "esc-20a"), false);
+            yield return new Item(G, "Heater pad 50 × 50", () => Part("heater", null, "body=pad-50"), false);
+            yield return new Item(G, "Circuit breaker C16", () => Part("mcb", "mcb-c16"), false);
+            yield return new Item(G, "Residual-current device", () => Part("rcd", "rcd-40-30"), false);
+            yield return new Item(G, "Fuse box, 4 ways", () => Part("fuse-box", "fuse-box-blade-4"), false);
+            yield return new Item(G, "Bench supply", () => Part("bench-psu", "bench-psu"), false);
+            yield return new Item(G, "AC supply 12 V", () => Part("acdc-psu", "ac-12v-50hz"), false);
+            yield return new Item(G, "Hot wire 100 mm", () => Part("bare-wire", "bare-wire-nichrome"), false);
+            yield return new Item(G, "Filament 30 mm", () => Part("bare-wire", "bare-wire-tungsten"), false);
+            yield return new Item(G, "Igniter", () => Part("e-match", "e-match"), false);
+            yield return new Item(G, "Loose contact", () => Part("loose-contact", "loose-contact"), false);
+            yield return new Item(G, "Line fault", () => Part("line-fault", "line-fault"), false);
             foreach (var ready in ReadyItems()) yield return ready;   // [objs]
         }
 
@@ -311,7 +342,7 @@ namespace RobotWin.Studio.Models3D
             }
 
             if (filter == null || "8-vehicles".Contains(filter, StringComparison.OrdinalIgnoreCase)) ExportVehicles(folder, report);
-            report.AppendLine($"templates cached: {ComponentModels.CachedModels}");
+            report.AppendLine($"templates cached: {PartModels.Kept}");
             File.WriteAllText(Path.Combine(folder, "gallery.txt"), report.ToString());
             return report.ToString();
         }
@@ -495,10 +526,10 @@ namespace RobotWin.Studio.Models3D
             if (board)
             {
                 // A piece of translucent board so the leads through it stay visible.
-                var plate = new MeshBuilder(new Frame());
+                var plate = new MeshBuilder(new RobotTwin.CoreSim.Models3D.Frame());
                 double px = Math.Max(bb.SizeX, 6) + 6, py = Math.Max(bb.SizeY, 6) + 6;
                 plate.Box(c.X, c.Y, -0.8, px, py, 1.6);
-                root.Children.Add(new GeometryModel3D(plate.ToGeometry(), Mat.Clear(Color.FromArgb(150, 0x1E, 0x56, 0x31), 0.2)));
+                root.Children.Add(new GeometryModel3D(plate.ToGeometry(), Mat.Clear(0x1E5631, 150, 0.2).ToWpf()));
             }
 
             root.Children.Insert(4, inst.Root);
@@ -508,7 +539,7 @@ namespace RobotWin.Studio.Models3D
                 double r = Math.Max(0.35, radius * 0.045);
                 foreach (var (pin, at) in pins)
                 {
-                    var mb = new MeshBuilder(new Frame());
+                    var mb = new MeshBuilder(new RobotTwin.CoreSim.Models3D.Frame());
                     mb.Box(at.X, at.Y, board ? Math.Max(at.Z, 0) + r * 1.2 : at.Z, r * 2, r * 2, r * 2);   // above the board where a lead goes through
                     root.Children.Add(new GeometryModel3D(mb.ToGeometry(), new EmissiveMaterial(new SolidColorBrush(PinColor(pin)))));
                 }

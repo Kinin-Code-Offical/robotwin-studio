@@ -5,6 +5,7 @@ using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Firmware;
 using RobotTwin.CoreSim.Firmware.Devices;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -56,7 +57,20 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>NMEA text a GPS module sends out of its TX pin (object id, text).</summary>
         public event Action<string, string>? GpsSerial;
 
-        /// <summary>Encodes processed BGRA pixels to JPEG (set by the host; null = size estimate only).</summary>
+        /// <summary>
+        /// [esp-kamera] The camera an ESP32's sketch reads: the one whose "host" is that board, else the first free one with a
+        /// parallel port, else the first free one (it is that board's from then on); null when there is none.
+        /// </summary>
+        public CameraUnit? CameraFor(string board)
+        {
+            var mine = _cameras.FirstOrDefault(c => string.Equals(c.Host, board, StringComparison.OrdinalIgnoreCase));
+            if (mine != null) return mine;
+            var free = _cameras.FirstOrDefault(c => c.Host == null && c.Spec.Interface == "DVP") ?? _cameras.FirstOrDefault(c => c.Host == null);
+            if (free != null) free.Host = board;
+            return free;
+        }
+
+        /// <summary>Encodes processed BGRA pixels to JPEG (set by a host with an encoder of its own; null: <see cref="Formats.JpegImage"/>).</summary>
         public static Func<byte[], int, int, int, byte[]>? JpegEncoder { get; set; }
 
         public static WorldSensing Build(WorldDocument world, WorldCircuit circuit, WorldPhysics? physics)
@@ -142,6 +156,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 s.BindAmbient(o, r, p, devices);   // [ambient]
             }
 
+            s.BindBoardLights(circuit);   // [bas-isik] WorldSensing.Ambient.cs
             s.BindSceneLights();   // [isik] WorldSensing.Ambient.cs
             s.BindWorldSound();   // [ses] WorldSensing.Sound.cs
             return s;
@@ -204,6 +219,29 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             device.AccelNoise = model.AccelSigma;
             device.GyroNoise = model.GyroSigma;
             _imus.Add(new ImuUnit { Object = o, Device = device, Model = model });
+        }
+
+        /// <summary>
+        /// The world's IMUs and compasses get the motion and the field of the object they are on: those a board reads over I²C
+        /// (<paramref name="onBus"/>, by designator: "O4/U2"), then the modules no board reads, whose values a panel or a
+        /// program still asks for. One place for the app and a headless run: the compass was on the bus in the app only.
+        /// </summary>
+        public void BindModules(IEnumerable<KeyValuePair<string, II2cDevice>> onBus)
+        {
+            var bound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in onBus)
+            {
+                string objectId = kv.Key.Split('/')[0];
+                if (kv.Value is Mpu6050 imu && bound.Add(objectId + ":imu")) BindMpu6050(objectId, imu);
+                if (kv.Value is Hmc5883l compass && bound.Add(objectId + ":mag")) BindCompass(objectId, compass, compass.HardIron);
+            }
+
+            foreach (var o in _world.Objects)
+            {
+                if (o.Kind != WorldObjectKind.Component) continue;
+                if (o.PartId == "mpu6050" && bound.Add(o.Id + ":imu")) BindMpu6050(o.Id, new Mpu6050());
+                if (o.PartId == Design.SensingParts.CompassId && bound.Add(o.Id + ":mag")) BindCompass(o.Id, new Hmc5883l(), o.Parameters.TryGetValue(Design.SensingParts.HardIronKey, out var iron) ? iron : null);
+            }
         }
 
         public void BindCompass(string objectId, Hmc5883l device, string? hardIron)

@@ -64,7 +64,7 @@ namespace RobotTwin.CoreSim.Sandbox
             motor.Name = "Motor 2212 1000KV";
             var prop = ReadyParts.Add(w, "prop-8045-ccw", new WorldPose());
             ReadyParts.AttachToPort(w, prop, motor, "shaft", new Vec3(0, 0, 0.040), Vec3.UnitZ);
-            var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = 0.180, Z = z0 + 0.002 });
+            var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = 0.180, Z = z0 + 0.002, Yaw = 90 });   // across the pod, in front of the flight board
             esc.Name = "ESC 20 A";
             esc.Pose.Z = OnPins(z0 + 0.002);
             // 6 mm to the left: its two leads end in the 10 mm gap between the tail servos, not inside the rudder servo.

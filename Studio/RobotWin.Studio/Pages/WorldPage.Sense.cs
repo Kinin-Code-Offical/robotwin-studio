@@ -112,9 +112,7 @@ namespace RobotWin.Studio.Pages
             {
                 _cards.Clear();
                 _sensorCards.Children.Clear();
-                _sensorCards.Children.Add(Note(_session.State == SimState.Stopped
-                    ? "Dünyayı çalıştırınca kameraların görüntüsü, LiDAR taraması, çizgi sensörlerinin her kanalı, IMU, GPS, pusula ve enkoder okumaları burada canlı görünür. Sensörleri Parçalar sekmesinde 'Sensör ·' başlıkları altında bulabilirsiniz."
-                    : "Bu dünyada ölçüm yapan sensör yok (çizgi sensörü, kamera, LiDAR, GPS, IMU, pusula, enkoderli motor)."));
+                _sensorCards.Children.Add(Note(_session.State == SimState.Stopped ? "Simülasyon durdu" : "Ölçüm yapan sensör yok"));
                 return;
             }
 

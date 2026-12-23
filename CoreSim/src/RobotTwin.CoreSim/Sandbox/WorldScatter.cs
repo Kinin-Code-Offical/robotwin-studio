@@ -23,6 +23,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // what stands there already, as circles on the floor
             var taken = world.Objects.Select(o => (o.Pose.X, o.Pose.Y, R: 0.5 * Math.Sqrt(o.SizeX * o.SizeX + o.SizeY * o.SizeY))).ToList();
             var added = new List<WorldObject>();
+            using var names = world.BeginAdding();
             int tries = 0;
             while (added.Count < count && tries < count * 60)
             {

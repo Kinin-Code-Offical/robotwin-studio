@@ -48,6 +48,9 @@ namespace RobotWin.Studio.World
             public Model3DGroup? FlexHolder, FlexGroup;
             public List<MatrixTransform3D>? FlexParts;
             public List<GeometryModel3D>? FlexModels;   // [render] each piece's model, to tint by its stress
+            public List<(GeometryModel3D Model, int Piece)> FlexMore = new List<(GeometryModel3D, int)>();   // [kanat-model] a piece's other faces: its sides, a bending wing's control surfaces
+            public List<AxisAngleRotation3D> FlexHinges = new List<AxisAngleRotation3D>();
+            public Dictionary<GeometryModel3D, Material> FlexOwn = new Dictionary<GeometryModel3D, Material>();   // what each of them is made of, for when a tint is taken off
             public Material? FlexFront, FlexBack;
 
             // [mesh-bolge] a model split by its flexible regions: its bands drawn bent between its pieces (World/WorldScene.Regions.cs)
@@ -930,7 +933,18 @@ namespace RobotWin.Studio.World
         {
             if (ReadyParts.Geometry(o) is { } readyGeometry) return readyGeometry;   // [objs] World/WorldScene.Ready.cs
             if (DriveParts.Geometry(o) is { } driveGeometry) return driveGeometry;   // [drive] Sandbox/DriveParts.cs
+            // [govde-uretici] a part's body, shaft and sonar face as the core has them from the model it is drawn with; of a part
+            // drawn with a model of the app's own (World/*Models.cs), only what the model does not say: what its package is made of
+            // and how large it is without its leads, and whether its body is a stand-in (its heat is its datasheet's then)
+            var known = o.Kind == WorldObjectKind.Component && World is { } world ? new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, Library).GeometryOf(o) : null;
+            if (known != null && RobotTwin.CoreSim.Models3D.ModelBody.Of(o, Library) != null)
+            {
+                known.MassKg = MassOf?.Invoke(o) ?? known.MassKg;
+                return known;
+            }
+
             var g = new WorldBodyGeometry { MassKg = MassOf?.Invoke(o) ?? 0.01 };
+            if (known != null) (g.SpecificHeat, g.HeatSize, g.Assumed, g.Weighed) = (known.SpecificHeat, known.HeatSize, known.Assumed, known.Weighed);
             if (_items.TryGetValue(o.Id, out var it) && !it.Model.Bounds.IsEmpty)
             {
                 var b = it.Model.CollisionBounds.IsEmpty ? it.Model.Bounds : it.Model.CollisionBounds;
@@ -965,9 +979,19 @@ namespace RobotWin.Studio.World
                     g.Shape = "hull";
                 }
             }
-            else if ((o.Kind == WorldObjectKind.Component || o.Kind == WorldObjectKind.Board) && it != null && ModelHulls.Of(it.Model) is { } hull)
+            else if (known != null && known.Shape.StartsWith("cylinder", StringComparison.Ordinal))
             {
-                // [hull] the part's own 3D model, not its bounding box: round cans roll, boards keep their outline.
+                g.Shape = known.Shape;   // a coin cell, a coil and a round motor roll on their round, not on a hull's facets
+            }
+            else if (o.Kind == WorldObjectKind.Board && World?.FindDesign(o.DesignId)?.Package.Schematic is { } design
+                     && RobotTwin.CoreSim.Sandbox.PinPlaces.BoardOf(design, Library) is { } board && RobotTwin.CoreSim.Sandbox.BoardBody.Hull(board) is { } outline)
+            {
+                g.Hull = outline;   // [govde-zarf] its outline and what stands on it, as a run without a window has it
+                g.Shape = "hull";
+            }
+            else if (o.Kind == WorldObjectKind.Component && it != null && ModelHulls.Of(it.Model) is { } hull)
+            {
+                // [hull] the part's own 3D model, not its bounding box: round cans roll.
                 g.Hull = hull;
                 g.Shape = "hull";
             }
@@ -1558,8 +1582,10 @@ namespace RobotWin.Studio.World
                     : Session!.Physics != null ? Session.Physics.PortAngle(it.Object.Id) : Session.PortAngle(it.Object);
                 it.PortAngle = angle;
                 // [aero] elevator / rudder / ailerons follow the live deflection
-                it.FlapAngle = it.Model.FlapRotation == null ? 0 : published != null && published.Wings.TryGetValue(it.Object.Id, out double wd) ? wd
-                    : live && Session!.Physics != null ? Session.Physics.WingDeflection(it.Object.Id) : 0;
+                it.FlapAngle = it.Model.Flaps.Count == 0 ? 0
+                    : Playback != null ? (Playback.Value("aero/" + it.Object.Id + "/delta") is var kept && double.IsNaN(kept) ? 0 : kept)
+                    : published != null && published.Wings.TryGetValue(it.Object.Id, out double wd) ? wd
+                    : live && Session!.Physics != null ? Session.Physics.WingDeflection(it.Object.Id) : RobotTwin.CoreSim.Sandbox.WorldPhysics.RestDeflection(it.Object);
             }
 
             var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1602,7 +1628,8 @@ namespace RobotWin.Studio.World
             {
                 if (it.PortRotation != null) ((AxisAngleRotation3D)it.PortRotation.Rotation).Angle = it.PortAngle * 180 / Math.PI;
                 if (it.Model.PortSpin != null) it.Model.PortSpin.Angle = it.Model.PortSign * it.PortAngle * 180 / Math.PI;
-                if (it.Model.FlapRotation != null) it.Model.FlapRotation.Angle = -it.Model.FlapSign * it.FlapAngle;
+                foreach (var hinge in it.Model.Flaps) hinge.Angle = it.FlapAngle;
+                foreach (var hinge in it.FlexHinges) hinge.Angle = it.FlapAngle;
                 ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
             }
 
@@ -1927,7 +1954,7 @@ namespace RobotWin.Studio.World
                     ((SolidColorBrush)kv.Value.Brush).Color = Color.FromRgb((byte)(255 * b), (byte)(90 * b), (byte)(70 * b));
                 }
 
-                if (it.Model.Pixels.Count > 0) ShowPixels(it.Model, Session.LedStripOf(it.Object));   // [neopixel]
+                if (it.Model.Instance is { Lamps.Count: > 0 } lit && !CellParts.IsCellPart(it.Object.PartId)) ShowLamps(it.Object, lit, Session);   // [bas-isik] a strip's LEDs, a light bar, a module's own LEDs
 
                 if (it.Model.Screen != null)
                 {
@@ -1977,7 +2004,7 @@ namespace RobotWin.Studio.World
             {
                 ((SolidColorBrush)it.Model.Heat.Brush).Color = Colors.Black;
                 foreach (var l in it.Model.Lights.Values) ((SolidColorBrush)l.Brush).Color = Colors.Black;
-                ShowPixels(it.Model, null);
+                if (it.Model.Instance is { Lamps.Count: > 0 } lit && !CellParts.IsCellPart(it.Object.PartId)) ShowLamps(it.Object, lit, null);
                 it.Model.Instance?.SetCharred(false);
                 it.Model.Instance?.SetBrightness(0);
                 foreach (var (_, part) in it.Model.Parts)
@@ -1991,21 +2018,14 @@ namespace RobotWin.Studio.World
             RebuildCables();
         }
 
-        /// <summary>
-        /// [neopixel] An addressable strip's LEDs in the colours they latched while it has its supply (dark otherwise),
-        /// redrawn only when a new frame arrived. The PWM duty is shown as the eye sees it, so dim colours stay visible.
-        /// </summary>
-        private static void ShowPixels(ObjectModel model, RobotTwin.CoreSim.Firmware.Devices.Ws2812Load? strip)
+        private (byte R, byte G, byte B)[] _lampColours = Array.Empty<(byte, byte, byte)>();
+
+        /// <summary>[bas-isik] A part's own lamps in the colours the run gives them (PartLamps); dark without one.</summary>
+        private void ShowLamps(WorldObject o, Models3D.ComponentInstance inst, WorldSession? session)
         {
-            int frame = strip != null && strip.Powered ? strip.Strip.Frames : -1;
-            if (frame == model.PixelFrame) return;
-            model.PixelFrame = frame;
-            for (int i = 0; i < model.Pixels.Count; i++)
-            {
-                (byte R, byte G, byte B) c = frame >= 0 && i < strip!.Strip.Count ? strip.Strip.Colors[i] : ((byte)0, (byte)0, (byte)0);
-                static byte Seen(byte v) => (byte)Math.Round(255 * Math.Sqrt(v / 255.0));
-                ((SolidColorBrush)model.Pixels[i].Brush).Color = Color.FromRgb(Seen(c.R), Seen(c.G), Seen(c.B));
-            }
+            if (_lampColours.Length != inst.Lamps.Count) _lampColours = new (byte, byte, byte)[inst.Lamps.Count];
+            RobotTwin.CoreSim.Sandbox.PartLamps.Read(o.PartId, inst.Lamps, session?.DevicesOf(o), session?.Radio?.Find(o.Id), session?.Radio?.Time ?? 0, _lampColours);
+            inst.ShowLamps(_lampColours);
         }
 
         // ================================================================ camera & projection

@@ -149,11 +149,15 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var units = new List<Unit>();
             var componentRefs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var warnings = new List<string>();
+            var warnings = new List<Told>();
             foreach (var o in world.Objects)
             {
                 foreach (var (key, value) in BodyParameters.Unreadable(o, o.PartId != null ? library.Find(o.PartId) : null))   // [api-parametre]
-                    warnings.Add($"{o.Name}: '{key}' için '{value}' okunamıyor; benzetim varsayılan değeri kullanıyor.");
+                    warnings.Add(($"{o.Name}: '{key}' için '{value}' okunamıyor; benzetim varsayılan değeri kullanıyor.",
+                        $"{o.Name}: '{value}' can't be read for '{key}'; the simulation uses its default."));
+                foreach (var (key, value, taken) in BodyParameters.OutOfRange(o))   // [sessiz-sinir]
+                    warnings.Add(($"{o.Name}: '{key}' için {value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} aralık dışında; benzetim {taken.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} kullanıyor.",
+                        $"{o.Name}: {value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} is out of range for '{key}'; the simulation uses {taken.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}."));
 
                 Schematic? sch = null;
                 ProjectPackage? pkg = null;
@@ -162,7 +166,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var design = world.FindDesign(o.DesignId);
                     if (design == null)
                     {
-                        warnings.Add($"{o.Name}: kart tasarımı bulunamadı.");
+                        warnings.Add(($"{o.Name}: kart tasarımı bulunamadı.", $"{o.Name}: board design not found."));
                         continue;
                     }
 
@@ -174,7 +178,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var def = library.Find(o.PartId);
                     if (def == null)
                     {
-                        warnings.Add($"{o.Name}: bilinmeyen parça '{o.PartId}'.");
+                        warnings.Add(($"{o.Name}: bilinmeyen parça '{o.PartId}'.", $"{o.Name}: unknown part '{o.PartId}'."));
                         continue;
                     }
 
@@ -214,7 +218,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // A lone part's unconnected pins are expected in the world (cables do the wiring).
                 if (u.Object.Kind == WorldObjectKind.Board)
                 {
-                    foreach (var w in u.Netlist.Warnings) netlist.Warnings.Add(u.Object.Name + ": " + w);
+                    foreach (var w in u.Netlist.WarningsTold) netlist.WarningsTold.Add(w.Under(u.Object.Name + ": ", u.Object.Name + ": "));
                 }
             }
 
@@ -231,7 +235,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var (rb, pb) = Resolve(probe, cable.B);
                 if (ra == null || rb == null || !PinExists(units, library, ra, pa) || !PinExists(units, library, rb, pb))
                 {
-                    warnings.Add($"Kablo {cable.Name}: ucu bağlı olduğu pini bulamadı.");
+                    warnings.Add(($"Kablo {cable.Name}: ucu bağlı olduğu pini bulamadı.", $"Cable {cable.Name}: an end couldn't find the pin it is connected to."));
                     continue;
                 }
 
@@ -241,9 +245,9 @@ namespace RobotTwin.CoreSim.Sandbox
             // ---- one 0 V reference per electrically connected island
             var circuit = new AnalogCircuit();
             var compiled = new CompiledCircuit(circuit, netlist);
-            compiled.Warnings.AddRange(warnings);
-            compiled.Warnings.AddRange(netlist.Warnings);
-            foreach (var reference in ChooseReferences(units, library, netlist, KeyOf, cableEnds.Select(c => (c.KeyA, c.KeyB)), compiled.Warnings))
+            compiled.WarningsTold.AddRange(warnings);
+            compiled.WarningsTold.AddRange(netlist.WarningsTold);
+            foreach (var reference in ChooseReferences(units, library, netlist, KeyOf, cableEnds.Select(c => (c.KeyA, c.KeyB)), compiled.WarningsTold))
             {
                 circuit.AliasGround(reference);
             }
@@ -289,7 +293,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                     catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                     {
-                        compiled.Warnings.Add($"{u.Object.Name} {part.RefDes}: modellenemedi ({ex.Message}).");
+                        compiled.WarningsTold.Add(($"{u.Object.Name} {part.RefDes}: modellenemedi ({ex.Message}).", $"{u.Object.Name} {part.RefDes}: couldn't be modelled ({Told.Of(ex).English})."));
                     }
 
                     foreach (var d in devices) d.Group = fullRef;   // [split] one component, one part of the circuit
@@ -353,7 +357,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         private static List<string> ChooseReferences(List<Unit> units, PartLibrary library, Netlist netlist, Func<string, string, string> keyOf,
-            IEnumerable<(string A, string B)> cables, List<string> warnings)
+            IEnumerable<(string A, string B)> cables, List<Told> warnings)
         {
             var index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var keys = new List<string>();

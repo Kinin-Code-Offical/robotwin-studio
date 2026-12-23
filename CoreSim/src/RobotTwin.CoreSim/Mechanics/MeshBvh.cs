@@ -36,9 +36,20 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _box = Array.Empty<double>();
         private int[] _left = Array.Empty<int>(), _right = Array.Empty<int>(), _start = Array.Empty<int>(), _count = Array.Empty<int>();
         private int _nodes, _depth;
+        private readonly bool _fine;
 
-        public MeshBvh(MeshModel mesh)
+        public MeshBvh(MeshModel mesh) : this(mesh, false)
         {
+        }
+
+        /// <param name="mesh">The triangles.</param>
+        /// <param name="fine">
+        /// [bas-isik] Splits where the boxes' surfaces make a ray's way cheapest (binned surface area heuristic) and not down the
+        /// middle: longer to build, much quicker to ask where big triangles lie among small ones (a board and the leads on it).
+        /// </param>
+        internal MeshBvh(MeshModel mesh, bool fine)
+        {
+            _fine = fine;
             int n = mesh.TriangleCount;
             TriangleCount = n;
             Bounds = mesh.Bounds;
@@ -155,6 +166,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 // Spatial median split; fall back to an even split if one side is empty.
                 double mid = (axis == 0 ? cx0 : axis == 1 ? cy0 : cz0) + extent / 2;
+                if (_fine)
+                {
+                    (axis, mid) = Cheapest(start, count, centroid, lo, hi, (cx0, cy0, cz0), (ex, ey, ez), axis, mid);
+                    extent = axis == 0 ? ex : axis == 1 ? ey : ez;
+                }
+
                 int i0 = start, i1 = start + count - 1;
                 while (i0 <= i1)
                 {
@@ -182,6 +199,72 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        private const int Bins = 16;
+
+        /// <summary>Where to split some triangles: of 15 planes across each axis the one with the least of each side's surface times its triangles.</summary>
+        private (int Axis, double At) Cheapest(int start, int count, double[] centroid, double[] lo, double[] hi, (double X, double Y, double Z) least, (double X, double Y, double Z) wide, int axis, double mid)
+        {
+            Span<double> box = stackalloc double[6 * Bins], right = stackalloc double[Bins];
+            Span<int> held = stackalloc int[Bins];
+            Span<double> side = stackalloc double[6];
+            double best = double.PositiveInfinity;
+            for (int a = 0; a < 3; a++)
+            {
+                double from = a == 0 ? least.X : a == 1 ? least.Y : least.Z, size = a == 0 ? wide.X : a == 1 ? wide.Y : wide.Z;
+                if (!(size > 0)) continue;
+                double k = Bins / size;
+                for (int b = 0; b < Bins; b++)
+                {
+                    held[b] = 0;
+                    for (int c = 0; c < 3; c++) (box[6 * b + c], box[6 * b + 3 + c]) = (double.PositiveInfinity, double.NegativeInfinity);
+                }
+
+                for (int i = start; i < start + count; i++)
+                {
+                    int t = _triId[i], b = Math.Max(0, Math.Min(Bins - 1, (int)((centroid[3 * t + a] - from) * k)));
+                    held[b]++;
+                    for (int c = 0; c < 3; c++)
+                    {
+                        box[6 * b + c] = Math.Min(box[6 * b + c], lo[3 * t + c]);
+                        box[6 * b + 3 + c] = Math.Max(box[6 * b + 3 + c], hi[3 * t + c]);
+                    }
+                }
+
+                static double Half(Span<double> s) => s[3] < s[0] ? 0 : (s[3] - s[0]) * (s[4] - s[1]) + (s[4] - s[1]) * (s[5] - s[2]) + (s[5] - s[2]) * (s[3] - s[0]);
+                static void Clear(Span<double> s)
+                {
+                    for (int c = 0; c < 3; c++) (s[c], s[3 + c]) = (double.PositiveInfinity, double.NegativeInfinity);
+                }
+
+                static void Take(Span<double> s, Span<double> of, int b)
+                {
+                    for (int c = 0; c < 3; c++) (s[c], s[3 + c]) = (Math.Min(s[c], of[6 * b + c]), Math.Max(s[3 + c], of[6 * b + 3 + c]));
+                }
+
+                Clear(side);
+                int n = 0;
+                for (int b = Bins - 1; b > 0; b--)
+                {
+                    Take(side, box, b);
+                    n += held[b];
+                    right[b] = n * Half(side);
+                }
+
+                Clear(side);
+                n = 0;
+                for (int b = 0; b + 1 < Bins; b++)
+                {
+                    Take(side, box, b);
+                    n += held[b];
+                    if (n == 0 || n == count) continue;
+                    double cost = n * Half(side) + right[b + 1];
+                    if (cost < best) (best, axis, mid) = (cost, a, from + (b + 1) / k);
+                }
+            }
+
+            return (axis, mid);
+        }
+
         /// <summary>Nearest hit within <paramref name="maxDistance"/> (direction need not be normalised).</summary>
         public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out RayHit hit, bool cullBackFaces = false)
         {
@@ -194,12 +277,14 @@ namespace RobotTwin.CoreSim.Mechanics
             int bestTri = -1;
             double bu = 0, bv = 0;
             Span<int> stack = stackalloc int[2 * _depth + 4];   // [perf] asked a million times a second by wires: not from the heap
+            Span<double> from = stackalloc double[2 * _depth + 4];   // (where the ray enters each: its box is asked once)
             int sp = 0;
+            if (!BoxHit(0, origin, ix, iy, iz, best, out from[0])) return false;
             stack[sp++] = 0;
             while (sp > 0)
             {
                 int node = stack[--sp];
-                if (!BoxHit(node, origin, ix, iy, iz, best, out _)) continue;
+                if (from[sp] > best) continue;
                 if (_left[node] < 0)
                 {
                     int end = _start[node] + _count[node];
@@ -223,19 +308,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 // Push the far child first so the near one is processed first.
                 if (hl && hr)
                 {
-                    if (tl <= tr)
-                    {
-                        stack[sp++] = r;
-                        stack[sp++] = l;
-                    }
-                    else
-                    {
-                        stack[sp++] = l;
-                        stack[sp++] = r;
-                    }
+                    bool first = tl <= tr;
+                    (stack[sp], from[sp]) = first ? (r, tr) : (l, tl);
+                    sp++;
+                    (stack[sp], from[sp]) = first ? (l, tl) : (r, tr);
+                    sp++;
                 }
-                else if (hl) stack[sp++] = l;
-                else if (hr) stack[sp++] = r;
+                else if (hl) (stack[sp], from[sp++]) = (l, tl);
+                else if (hr) (stack[sp], from[sp++]) = (r, tr);
             }
 
             if (bestTri < 0) return false;

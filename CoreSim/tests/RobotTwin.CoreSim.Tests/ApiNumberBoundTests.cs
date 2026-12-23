@@ -109,5 +109,49 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "analysis.run", "{\"seconds\":0.05}");
             Refused(s, "analysis.events", "{\"max\":-5}", "max");
         }
+
+        /// <summary>
+        /// [kesik-liste] A list has nowhere to say that it was cut: parts.list gave 200 of its 494 parts and a circuit 500 of its
+        /// signals, as if there were no more. It is cut only when max asks.
+        /// </summary>
+        [Fact]
+        public void AListIsWholeUnlessTheFirstFewAreAsked()
+        {
+            using var s = new ApiSession();
+            var parts = Ok(s, "parts.list", "{}").AsArray();
+            Assert.True(parts.Count > 200, parts.Count + " parts");
+            var ids = parts.Select(r => (string?)r!["id"]).ToHashSet();
+            var library = RobotTwin.CoreSim.Design.PartLibrary.Default;
+            Assert.Empty(library.Parts.Select(d => d.Id).Concat(library.Presets.Select(x => x.Id)).Where(x => !ids.Contains(x)));
+            Assert.Equal(parts.Take(7).Select(r => (string?)r!["id"]), Ok(s, "parts.list", "{\"max\":7}").AsArray().Select(r => (string?)r!["id"]));
+
+            Ok(s, "world.load", "{\"example\":\"car\",\"world\":true,\"firmware\":false}");
+            int signals = Ok(s, "circuit.signals", "{}").AsObject().Count;
+            Assert.True(signals > 5, signals + " signals");
+            Assert.Equal(5, Ok(s, "circuit.signals", "{\"max\":5}").AsObject().Count);
+            Refused(s, "circuit.signals", "{\"max\":0}", "max");
+            Ok(s, "analysis.run", "{\"seconds\":0.05}");
+            Assert.True(Ok(s, "analysis.channels", "{}").AsArray().Count > 3);
+            Assert.Equal(3, Ok(s, "analysis.channels", "{\"max\":3}").AsArray().Count);
+        }
+
+        /// <summary>[kesik-liste] No method that answers with a bare list cuts it by a number of its own.</summary>
+        [Fact]
+        public void NoListIsCutByANumberOfItsOwn()
+        {
+            using var s = new ApiSession();
+            var help = Ok(s, "methods", "{}");
+            var lines = Texts(help).Where(x => x.Contains("→ [{")).ToList();
+            Assert.True(lines.Count > 10, lines.Count + " methods that answer with a list");
+            Assert.DoesNotContain(lines, x => System.Text.RegularExpressions.Regex.IsMatch(x.Substring(0, x.IndexOf('→')), @"\bmax=\d"));
+        }
+
+        private static System.Collections.Generic.IEnumerable<string> Texts(JsonNode? n) => n switch
+        {
+            JsonObject o => o.SelectMany(kv => Texts(kv.Value)),
+            JsonArray a => a.SelectMany(Texts),
+            JsonValue v when v.TryGetValue<string>(out var text) => new[] { text },
+            _ => Enumerable.Empty<string>()
+        };
     }
 }

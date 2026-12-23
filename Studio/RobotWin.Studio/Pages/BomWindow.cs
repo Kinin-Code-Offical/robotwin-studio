@@ -49,6 +49,7 @@ namespace RobotWin.Studio.Pages
             Width = 1240;
             Height = 700;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "bom");
             ShowInTaskbar = false;
             FontFamily = R<FontFamily>("F.Ui");
             SetResourceReference(ForegroundProperty, "B.Text");

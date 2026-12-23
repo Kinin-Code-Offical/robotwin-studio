@@ -400,7 +400,8 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 // the rod goes at the speed the metering edges allow; the force is what the pressure on the driving side can
                 // give (the line rises to the relief setting when the rod stops, as the pump's flow has nowhere else to go)
-                cy.Slide.TargetSpeed = cy.Spool * v;
+                // Oil under pressure pushes a rod that stands as well: asked for no speed at all, one on its stop was pushed by nothing.
+                cy.Slide.TargetSpeed = cy.Spool * Math.Max(v, 1e-6);
                 cy.Slide.MaxTorque = (cy.Spool > 0 ? cy.AreaA : cy.AreaB) * Math.Max(supply, v < 1e-6 ? relief : supply);
             }
 

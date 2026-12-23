@@ -134,11 +134,11 @@ namespace RobotTwin.CoreSim.Modeling
         private static List<(ModelFeature Feature, Affine Place)> Expand(ModelFeature pattern, IReadOnlyList<ModelFeature> features, int depth)
         {
             var whole = new List<(ModelFeature Feature, Affine Place)>();
-            if (depth > 8) throw new InvalidOperationException("desen kendini çoğaltıyor");
+            if (depth > 8) throw new ToldException("desen kendini çoğaltıyor", "the pattern repeats itself");
             foreach (string id in pattern.Pattern!.Sources)
             {
-                var f = features.FirstOrDefault(x => x.Id == id) ?? throw new InvalidOperationException("çoğaltılan özellik geçmişte yok");
-                if (f == pattern) throw new InvalidOperationException("desen kendini çoğaltıyor");
+                var f = features.FirstOrDefault(x => x.Id == id) ?? throw new ToldException("çoğaltılan özellik geçmişte yok", "the repeated feature is not in the history");
+                if (f == pattern) throw new ToldException("desen kendini çoğaltıyor", "the pattern repeats itself");
                 if (f.Suppressed) continue;
                 if (f.Kind != FeatureKind.Pattern)
                 {
@@ -161,19 +161,26 @@ namespace RobotTwin.CoreSim.Modeling
             return (R(a.Tx), R(a.Ty), R(a.Tz), R(a.M00 + 2 * a.M01 + 4 * a.M02), R(a.M10 + 2 * a.M11 + 4 * a.M12), R(a.M20 + 2 * a.M21 + 4 * a.M22));
         }
 
-        private static PolyMesh MakePattern(PolyMesh mesh, ModelFeature f, IReadOnlyList<ModelFeature> features, out string? note)
+        private static PolyMesh MakePattern(PolyMesh mesh, ModelFeature f, IReadOnlyList<ModelFeature> features, out Told? note)
         {
             note = null;
             if (f.Pattern == null) return mesh;
             var sources = Expand(f, features, 0);
             if (sources.Count == 0)
             {
-                note = "Etkisiz: çoğaltılacak özellik bastırılmış.";
+                note = new Told("Etkisiz: çoğaltılacak özellik bastırılmış.", "No effect: the feature to repeat is suppressed.");
                 return mesh;
             }
 
             var places = f.Pattern.Places();
-            if ((long)places.Count * sources.Count > MostCopies) throw new InvalidOperationException($"en çok {MostCopies} kopya");
+            if ((long)places.Count * sources.Count > MostCopies) throw new ToldException($"en çok {MostCopies} kopya", $"at most {MostCopies} copies");
+            // copies that only take away are taken away together
+            if (sources.TrueForAll(s => s.Item1.Kind is FeatureKind.Hole or FeatureKind.Cut))
+            {
+                var part = mesh;
+                return Csg.Apply(mesh, places.SelectMany(place => sources.SelectMany(s => CutTools(part, Placed(s.Item1, place * s.Item2)))), BooleanOp.Difference);
+            }
+
             foreach (var place in places)
                 foreach (var (source, at) in sources)
                     mesh = ApplyOne(mesh, Placed(source, place * at), out _);
@@ -184,7 +191,7 @@ namespace RobotTwin.CoreSim.Modeling
         internal static ModelFeature Placed(ModelFeature f, Affine place)
         {
             var c = f.Clone();
-            if (f.EdgeRule != null) throw new InvalidOperationException("kuralla seçilen kenarlar çoğaltılmaz");
+            if (f.EdgeRule != null) throw new ToldException("kuralla seçilen kenarlar çoğaltılmaz", "edges chosen by a rule are not repeated");
             if (f.Matrix != null || f.Primitive != null || f.Mesh != null || f.Drill != null)
             {
                 var at = place * f.Placement;

@@ -58,7 +58,9 @@ namespace RobotTwin.CoreSim.Tests
         private static (byte[] Data, int W, int H) Frame(ApiSession s, string name, string output = "rgb")
         {
             var (eye, target) = Cameras[name];
-            var r = Call(s, "render.frame", new JsonObject { ["eye"] = eye.DeepClone(), ["target"] = target.DeepClone(), ["width"] = 160, ["height"] = 120, ["output"] = output })!;
+            var ask = new JsonObject { ["eye"] = eye.DeepClone(), ["target"] = target.DeepClone(), ["width"] = 160, ["height"] = 120, ["output"] = output };
+            if (output == "rgb") ask["style"] = "flat";
+            var r = Call(s, "render.frame", ask)!;
             var raw = Convert.FromBase64String((string)r["data"]!);
             return (raw, (int)r["width"]!, (int)r["height"]!);
         }
@@ -238,9 +240,9 @@ namespace RobotTwin.CoreSim.Tests
             {
                 ["cloth"] = "430249cc81f77a07",
                 ["lake"] = "d5b768de6b838f71",
-                ["su-bardagi"] = "8ddd9103e5033144",
+                ["su-bardagi"] = "ea57859c96a8b916",   // its battery holder and its servo have their models' shapes [govde-zarf]
                 ["esnek-govdeler"] = "8ad23edd66a112b2",
-                ["cad"] = "ba5fcb581d01f7f0",
+                ["cad"] = "a82084b2fa061d38",
             };
             var got = new List<string>();
             foreach (var name in kept.Keys)

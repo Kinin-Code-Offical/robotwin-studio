@@ -11,14 +11,77 @@ namespace RobotWin.Studio.World
     /// [hull] Rigid-body shape of an object taken from its own 3D model: the convex hull of the
     /// vertices of every solid piece of the model (object frame, metres). Thin pieces (leads,
     /// header pins, cable pigtails) and the moving output that the physics turns into a separate
-    /// rotor (servo horn, motor shaft) are left out. A model's explicit collision bounds clip the
-    /// rest; when those reach lower than the solid pieces (pin tails or feet standing on the
-    /// floor) the hull's bottom is carried down to them, as the bounding box used to be.
+    /// rotor (servo horn, motor shaft) are left out. A piece is what hangs together, not a mesh: two leads
+    /// drawn as one mesh are two wires. A part with nothing thicker (a resistor, a diode, a pin header) is
+    /// what is left of it without its wires alone. A model's explicit collision bounds clip the
+    /// rest; when those (or, in a model that has none, its pins and leads) reach lower than the solid
+    /// pieces, as pin tails or feet standing on the floor do, the hull's bottom is carried down to them.
     /// </summary>
     public static class ModelHulls
     {
         /// <summary>A piece whose two smaller extents are both under this is a wire or pin, not a body (m).</summary>
         public const double ThinPiece = 0.004;
+
+        /// <summary>In a part with nothing thicker than <see cref="ThinPiece"/>: a wire or a pin is under this across (m), and long for it.</summary>
+        public const double WirePiece = 0.0017, WireLength = 2.5;
+
+        /// <summary>A piece of these extents (sorted, m) is a wire or a pin: by <see cref="ThinPiece"/>, or in a part of small pieces by <see cref="WirePiece"/>.</summary>
+        private static bool Thin(double[] dims, bool small) => small ? dims[1] < WirePiece && dims[2] > WireLength * dims[1] : dims[1] < ThinPiece;
+
+        /// <summary>The triangles of a mesh by what hangs together: corners at one place are one corner.</summary>
+        private static List<List<int>> Pieces(MeshGeometry3D mesh)
+        {
+            int n = mesh.Positions.Count;
+            var positions = mesh.Positions;
+            var parent = Enumerable.Range(0, n).ToArray();
+            int Root(int i)
+            {
+                while (parent[i] != i) i = parent[i] = parent[parent[i]];
+                return i;
+            }
+
+            double unit = Math.Max(1e-12, (mesh.Bounds.SizeX + mesh.Bounds.SizeY + mesh.Bounds.SizeZ) * 1e-6);
+            var at = new Dictionary<(long, long, long), int>();
+            for (int i = 0; i < n; i++)
+            {
+                var p = positions[i];
+                var key = ((long)Math.Round(p.X / unit), (long)Math.Round(p.Y / unit), (long)Math.Round(p.Z / unit));
+                if (at.TryGetValue(key, out int first)) parent[Root(i)] = Root(first);
+                else at[key] = i;
+            }
+
+            var corners = mesh.TriangleIndices.Count > 0 ? mesh.TriangleIndices.ToArray() : Enumerable.Range(0, n - n % 3).ToArray();
+            for (int i = 0; i + 2 < corners.Length; i += 3)
+            {
+                parent[Root(corners[i + 1])] = Root(corners[i]);
+                parent[Root(corners[i + 2])] = Root(corners[i]);
+            }
+
+            var pieces = new Dictionary<int, List<int>>();
+            for (int i = 0; i + 2 < corners.Length; i += 3)
+            {
+                int root = Root(corners[i]);
+                if (!pieces.TryGetValue(root, out var piece)) pieces[root] = piece = new List<int>();
+                piece.Add(corners[i]);
+                piece.Add(corners[i + 1]);
+                piece.Add(corners[i + 2]);
+            }
+
+            return pieces.Values.ToList();
+        }
+
+        /// <summary>A piece's extents in its mesh's own frame, sorted (a lead stays thin however it is turned).</summary>
+        private static double[] Extents(MeshGeometry3D mesh, List<int> piece, double scale)
+        {
+            var box = Rect3D.Empty;
+            foreach (int i in piece) box.Union(mesh.Positions[i]);
+            var dims = new[] { box.SizeX * scale, box.SizeY * scale, box.SizeZ * scale };
+            Array.Sort(dims);
+            return dims;
+        }
+
+        private static double ScaleOf(Matrix3D m) =>
+            Math.Cbrt(Math.Abs(m.M11 * (m.M22 * m.M33 - m.M23 * m.M32) - m.M12 * (m.M21 * m.M33 - m.M23 * m.M31) + m.M13 * (m.M21 * m.M32 - m.M22 * m.M31)));
 
         /// <summary>Hull vertex budget; finer models are snapped to a coarser grid until they fit.</summary>
         public const int MaxVertices = 120;
@@ -49,6 +112,7 @@ namespace RobotWin.Studio.World
             if (m.Instance?.HaloModel is { } halo) skip.Add(halo);
             var v = new List<Vec3>();
             var t = new List<int>();
+            bool small = false;
             void Walk(Model3D model, Matrix3D parent)
             {
                 if (skip.Contains(model)) return;
@@ -60,25 +124,33 @@ namespace RobotWin.Studio.World
                 }
                 else if (model is GeometryModel3D gm && gm.Geometry is MeshGeometry3D mesh && mesh.Positions.Count > 0)
                 {
-                    var lb = mesh.Bounds;
-                    var dims = new[] { lb.SizeX, lb.SizeY, lb.SizeZ };
-                    Array.Sort(dims);
-                    if (dims[1] < ThinPiece) return;
-                    int start = v.Count;
-                    foreach (var p in mesh.Positions)
+                    double scale = ScaleOf(x);
+                    foreach (var piece in Pieces(mesh))
                     {
-                        var w = x.Transform(p);
-                        v.Add(new Vec3(w.X, w.Y, w.Z));
-                    }
+                        if (Thin(Extents(mesh, piece, scale), small)) continue;
+                        var index = new Dictionary<int, int>();
+                        foreach (int i in piece)
+                        {
+                            if (!index.TryGetValue(i, out int k))
+                            {
+                                index[i] = k = v.Count;
+                                var w = x.Transform(mesh.Positions[i]);
+                                v.Add(new Vec3(w.X, w.Y, w.Z));
+                            }
 
-                    if (mesh.TriangleIndices.Count > 0)
-                        foreach (int i in mesh.TriangleIndices) t.Add(start + i);
-                    else
-                        for (int i = 0; i + 2 < mesh.Positions.Count; i += 3) t.AddRange(new[] { start + i, start + i + 1, start + i + 2 });
+                            t.Add(k);
+                        }
+                    }
                 }
             }
 
             Walk(m.Body, Matrix3D.Identity);
+            if (v.Count < 4)
+            {
+                small = true;
+                Walk(m.Body, Matrix3D.Identity);
+            }
+
             return (v, t);
         }
 
@@ -90,13 +162,14 @@ namespace RobotWin.Studio.World
             if (m.Instance?.HaloModel is { } halo) skip.Add(halo);
             var clip = m.CollisionBounds;
             var raw = new List<Point3D>();
-            Walk(m.Body, Matrix3D.Identity, skip, clip, raw);
+            double feet = double.MaxValue;
+            Walk(m.Body, Matrix3D.Identity, skip, clip, raw, false, ref feet);
+            if (raw.Count < 4) Walk(m.Body, Matrix3D.Identity, skip, clip, raw, true, ref feet);   // a small part: its pieces are its body
             if (raw.Count < 4) return new List<Vec3>();
 
             // Pin tails / feet under the body: the bounding box used to stand on them, so the hull does too.
-            if (!m.CollisionBounds.IsEmpty)
             {
-                double floor = m.CollisionBounds.Z;
+                double floor = clip.IsEmpty ? feet : clip.Z;
                 double low = raw.Min(p => p.Z);
                 if (low > floor + 0.0005)
                 {
@@ -129,7 +202,7 @@ namespace RobotWin.Studio.World
             return result;
         }
 
-        private static void Walk(Model3D model, Matrix3D parent, HashSet<Model3D> skip, Rect3D clip, List<Point3D> output)
+        private static void Walk(Model3D model, Matrix3D parent, HashSet<Model3D> skip, Rect3D clip, List<Point3D> output, bool small, ref double feet)
         {
             if (skip.Contains(model)) return;
             var m = model.Transform?.Value ?? Matrix3D.Identity;
@@ -137,25 +210,23 @@ namespace RobotWin.Studio.World
             switch (model)
             {
                 case Model3DGroup g:
-                    foreach (var c in g.Children) Walk(c, m, skip, clip, output);
+                    foreach (var c in g.Children) Walk(c, m, skip, clip, output, small, ref feet);
                     break;
                 case GeometryModel3D gm when gm.Geometry is MeshGeometry3D mesh && mesh.Positions.Count > 0:
-                    AddMesh(mesh, m, clip, output);
+                    double scale = ScaleOf(m);
+                    foreach (var piece in Pieces(mesh))
+                    {
+                        if (!Thin(Extents(mesh, piece, scale), small)) AddPiece(mesh, piece, m, clip, output);
+                        else foreach (int i in piece) feet = Math.Min(feet, m.Transform(mesh.Positions[i]).Z);
+                    }
+
                     break;
             }
         }
 
-        private static void AddMesh(MeshGeometry3D mesh, Matrix3D m, Rect3D clip, List<Point3D> output)
+        private static void AddPiece(MeshGeometry3D mesh, List<int> piece, Matrix3D m, Rect3D clip, List<Point3D> output)
         {
-            // Thin pieces are measured in their own frame (a lead stays thin however it is turned).
-            var lb = mesh.Bounds;
-            double scale = Math.Cbrt(Math.Abs(m.M11 * (m.M22 * m.M33 - m.M23 * m.M32) - m.M12 * (m.M21 * m.M33 - m.M23 * m.M31) + m.M13 * (m.M21 * m.M32 - m.M22 * m.M31)));
-            var dims = new[] { lb.SizeX * scale, lb.SizeY * scale, lb.SizeZ * scale };
-            Array.Sort(dims);
-            if (dims[1] < ThinPiece) return;
-
-            var pts = new Point3D[mesh.Positions.Count];
-            for (int i = 0; i < pts.Length; i++) pts[i] = m.Transform(mesh.Positions[i]);
+            var pts = piece.Distinct().Select(i => m.Transform(mesh.Positions[i])).ToArray();
             if (!clip.IsEmpty)
             {
                 const double pad = 0.0005;

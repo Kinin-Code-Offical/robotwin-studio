@@ -34,36 +34,47 @@ namespace RobotTwin.CoreSim.Design
             var pins = PinTips(s, lib);
 
             // 1. supplies and ground: a symbol on a stub out of the pin
-            foreach (var label in s.Labels.Where(l => !l.IsDirective && l.Sheet == null).ToList())
+            var supplies = new List<(NetLabel Label, PinTip Pin, bool Ground)>();
+            foreach (var label in s.Labels.Where(l => !l.IsDirective && l.Sheet == null))
             {
                 bool ground = label.Name.Equals("GND", StringComparison.OrdinalIgnoreCase) || label.Name == "0V";
-                if (!ground && !Rails.ContainsKey(label.Name)) continue;
-                if (!pins.TryGetValue(Key(label.Position), out var pin)) continue;
-                bool done = false;
-                foreach (int stub in new[] { 2, 4, 6 })
+                if ((ground || Rails.ContainsKey(label.Name)) && pins.TryGetValue(Key(label.Position), out var pin)) supplies.Add((label, pin, ground));
+            }
+
+            InHalves(supplies, some =>
+            {
+                foreach (int stub in some.Count == 1 ? new[] { 2, 4, 6 } : new[] { 2 })
                 {
                     var trial = Snapshot(s);
-                    var symbol = Place(s, lib, label, pin, ground, stub);
-                    if (symbol != null)
+                    var symbols = some.Select(l => Place(s, lib, l.Label, l.Pin, l.Ground, stub)).ToList();
+                    if (!symbols.Contains(null))
                     {
-                        added.Add(symbol);
+                        added.UnionWith(symbols!);
                         if (Same(before, Signature(s, lib, added)))
                         {
-                            done = true;
-                            break;
+                            result.Symbols += some.Count;
+                            return true;
                         }
 
-                        added.Remove(symbol);
+                        added.ExceptWith(symbols!);
                     }
 
                     Restore(s, trial);
                 }
 
-                if (done) result.Symbols++;
-                else result.Kept++;
-            }
+                if (some.Count == 1) result.Kept++;
+                return false;
+            });
 
             // 2. a signal between two pins facing each other, a few steps apart: a wire
+            var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // by a power symbol or on a sheet
+            foreach (var part in s.Parts.Where(p => lib.Find(p.PartId)?.Symbol == SymbolKind.PowerRail))
+                named.Add(s.ResolveParameters(lib, part).TryGetValue("net", out var net) && !string.IsNullOrWhiteSpace(net) ? net.Trim() : "VCC");
+            named.UnionWith(s.Labels.Where(l => l.Sheet != null).Select(l => l.Name.Trim()));
+            var labelNets = new Dictionary<NetLabel, string?>();
+            var drawn = s.BuildNetlist(lib);
+            for (int i = 0; i < s.Labels.Count; i++) labelNets[s.Labels[i]] = i < drawn.LabelNets.Count ? drawn.LabelNets[i] : null;
+            var signals = new List<(List<NetLabel> Labels, SchematicWire Wire, bool NamedElsewhere)>();
             foreach (var group in s.Labels.Where(l => !l.IsDirective && l.Sheet == null).GroupBy(l => l.Name, StringComparer.OrdinalIgnoreCase).ToList())
             {
                 var labels = group.ToList();
@@ -72,31 +83,52 @@ namespace RobotTwin.CoreSim.Design
                 double dx = b.Tip.X - a.Tip.X, dy = b.Tip.Y - a.Tip.Y;
                 bool facing = Math.Abs(dx) + Math.Abs(dy) <= 8 && (a.DX * dx + a.DY * dy) > 0 && (b.DX * -dx + b.DY * -dy) > 0;
                 if (!facing) continue;
-                var trial = Snapshot(s);
-                s.Labels.Remove(labels[0]);
-                s.Labels.Remove(labels[1]);
                 var pts = new List<GridPoint> { a.Tip };
                 if (dx != 0 && dy != 0) pts.Add(a.DX != 0 ? new GridPoint(b.Tip.X, a.Tip.Y) : new GridPoint(a.Tip.X, b.Tip.Y));
                 pts.Add(b.Tip);
-                s.Wires.Add(new SchematicWire { Points = pts });
-                // the net keeps its name only if something else names it; a two-pin signal named by its labels alone keeps one
-                if (Same(before, Signature(s, lib, added))) result.Wires++;
-                else
-                {
-                    Restore(s, trial);
-                    var keep = Snapshot(s);
-                    s.Labels.Remove(labels[1]);   // one label names the net, the wire joins the other pin
-                    s.Wires.Add(new SchematicWire { Points = pts });
-                    if (Same(before, Signature(s, lib, added))) result.Wires++;
-                    else
-                    {
-                        Restore(s, keep);
-                        result.Kept += 2;
-                    }
-                }
+                signals.Add((labels, new SchematicWire { Points = pts }, s.Sheets.Count > 0 || named.Contains(group.Key.Trim()) ||
+                    !string.Equals(labelNets[labels[0]], group.Key.Trim(), StringComparison.OrdinalIgnoreCase)));
             }
 
+            InHalves(signals, some =>
+            {
+                // the net keeps its name only if something else names it; a two-pin signal named by its labels alone keeps
+                // one, and the wire joins the other pin
+                foreach (bool keepOne in new[] { false, true })
+                {
+                    if (!keepOne && some.Any(x => !x.NamedElsewhere)) continue;
+                    var trial = Snapshot(s);
+                    var gone = new HashSet<NetLabel>(some.SelectMany(x => keepOne ? x.Labels.Skip(1) : x.Labels));
+                    s.Labels.RemoveAll(gone.Contains);
+                    s.Wires.AddRange(some.Select(x => x.Wire));
+                    if (Same(before, Signature(s, lib, added)))
+                    {
+                        result.Wires += some.Count;
+                        return true;
+                    }
+
+                    Restore(s, trial);
+                }
+
+                if (some.Count == 1) result.Kept += 2;
+                return false;
+            }, x => x.NamedElsewhere);
+
             return result;
+        }
+
+        /// <summary>
+        /// [ad-hiz] The changes tried together, in their order, and the ones that do not go together in halves: each trial
+        /// reads the whole netlist again, so one for each change took the square of the drawing's size and more.
+        /// </summary>
+        private static void InHalves<T>(List<T> all, Func<List<T>, bool> apply, Func<T, bool>? alone = null)
+        {
+            if (all.Count == 0) return;
+            if ((all.Count == 1 || alone == null || !all.Any(alone)) && apply(all)) return;
+            if (all.Count == 1) return;
+            int half = all.Count / 2;
+            InHalves(all.GetRange(0, half), apply, alone);
+            InHalves(all.GetRange(half, all.Count - half), apply, alone);
         }
 
         private sealed class PinTip

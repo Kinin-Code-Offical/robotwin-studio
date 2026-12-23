@@ -86,7 +86,7 @@ namespace RobotTwin.CoreSim.Automation
                         ["creep_strain"] = J.Arr(r.CreepStrain.Select(v => v.Max()))
                     },
                     ["material"] = r.Material,
-                    ["notes"] = new JsonArray(r.Notes.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())
+                    ["notes"] = J.Said(r.Notes)
                 };
                 if (J.Get(p, "creep_fatigue") is { } cf) result["creep_fatigue"] = CreepFatigue(cf, r, law, study.Material);
 

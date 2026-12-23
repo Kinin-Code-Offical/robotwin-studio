@@ -66,6 +66,7 @@ namespace RobotWin.Studio.Analysis
             Width = 1280;
             Height = 820;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            Shell.WindowPlace.Keep(this, "pid");
             Background = Res("B.Surface");
             Foreground = Res("B.Text");
             _supply.Text = supplyVolts.ToString("0.##", CultureInfo.CurrentCulture);

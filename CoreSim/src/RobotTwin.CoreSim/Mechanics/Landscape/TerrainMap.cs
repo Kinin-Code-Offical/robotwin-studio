@@ -181,6 +181,32 @@ namespace RobotTwin.CoreSim.Mechanics
             return h00 + (h10 - h00) * fx + (h01 - h00) * fy + (h00 - h10 - h01 + h11) * fx * fy;
         }
 
+        /// <summary>
+        /// [arazi-kose] The height over which nothing within <paramref name="reach"/> of (x, y) is within <paramref name="margin"/> of the ground:
+        /// the highest vertex of the cells there, and what the steepest of them makes of the margin. The whole map's highest
+        /// point settled it before, and on uneven ground every body lower than that had all its corners asked for the height, the slope and the soil
+        /// under them each substep, 5 cm up in the air. Infinite over more cells than that would cost.
+        /// </summary>
+        internal double ClearAbove(double x, double y, double reach, double margin)
+        {
+            Cell(x - reach, y - reach, out int c0, out int r0, out _, out _);
+            Cell(x + reach, y + reach, out int c1, out int r1, out _, out _);
+            if (!(margin >= 0) || (c1 - c0 + 2) * (r1 - r0 + 2) > 49) return double.PositiveInfinity;
+            float top = float.NegativeInfinity, alongX = 0, alongY = 0;
+            for (int r = r0; r <= r1 + 1; r++)
+                for (int c = c0; c <= c1 + 1; c++)
+                {
+                    int i = r * Columns + c;
+                    float v = Hv(i);
+                    top = Math.Max(top, v);
+                    if (c > c0) alongX = Math.Max(alongX, Math.Abs(v - Hv(i - 1)));
+                    if (r > r0) alongY = Math.Max(alongY, Math.Abs(v - Hv(i - Columns)));
+                }
+
+            double dx = alongX / CellSize, dy = alongY / CellSize;
+            return top + margin * Math.Sqrt(1 + dx * dx + dy * dy) + 1e-6;   // (the vertices are single precision)
+        }
+
         /// <summary>(∂h/∂x, ∂h/∂y) of the bilinear surface (0 across the outside of the grid).</summary>
         public (double Dx, double Dy) Gradient(double x, double y)
         {
@@ -197,6 +223,24 @@ namespace RobotTwin.CoreSim.Mechanics
         public Vec3 Normal(double x, double y)
         {
             var (dx, dy) = Gradient(x, y);
+            return new Vec3(-dx, -dy, 1).Normalized();
+        }
+
+        /// <summary>The ground's normal as it was painted, before the run pressed, dug or heaped it.</summary>
+        public Vec3 PaintedNormal(double x, double y) => _run == null ? Normal(x, y) : NormalWith(x, y, _run.Offset, -1);
+
+        /// <summary>The ground's normal as it would lie with no rut pressed in it (dug and heaped as it is).</summary>
+        public Vec3 UnpressedNormal(double x, double y) => _run == null ? Normal(x, y) : NormalWith(x, y, _run.Pressed, 1);
+
+        private Vec3 NormalWith(double x, double y, float[] field, double sign)
+        {
+            var (dx, dy) = Gradient(x, y);
+            Cell(x, y, out int c, out int r, out double fx, out double fy);
+            int i = r * Columns + c;
+            double h00 = field[i], h10 = field[i + 1], h01 = field[i + Columns], h11 = field[i + Columns + 1];
+            double u = (x - OriginX) / CellSize, v = (y - OriginY) / CellSize;
+            if (u >= 0 && u <= Columns - 1) dx += sign * ((h10 - h00) * (1 - fy) + (h11 - h01) * fy) / CellSize;
+            if (v >= 0 && v <= Rows - 1) dy += sign * ((h01 - h00) * (1 - fx) + (h11 - h10) * fx) / CellSize;
             return new Vec3(-dx, -dy, 1).Normalized();
         }
 

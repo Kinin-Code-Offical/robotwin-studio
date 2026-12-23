@@ -298,7 +298,7 @@ namespace RobotWin.Studio
             ContentRendered += (_, _) => Dispatcher.BeginInvoke(new Action(OfferGuideOnFirstStart), System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // [guide]
             _behavior = new WindowBehavior(this, MaxButton);
             Activated += (_, _) => LogoImage.Opacity = 1;   // the logo stands for the window: dimmed while another has the focus
-            Deactivated += (_, _) => LogoImage.Opacity = 0.55;
+            if (!App.IsSnapshot) Deactivated += (_, _) => LogoImage.Opacity = 0.55;   // (a picture is of a window in use, whichever one the desktop holds)
             QuietWindow.Watch(this);   // [pencere-kilit] 3D pictures off the screen wait until it stands still
             BuildMenuBar();
             Perf.Start();

@@ -56,6 +56,25 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("invalid_param", Reason(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Strok\",\"value\":1e300}"));
         }
 
+        /// <summary>[plc-dil] A PLC that stopped, or whose program does not build, says why in the API's language.</summary>
+        [Theory]
+        [InlineData("VAR n, d : INT; END_VAR\\nn := 1 / d;", "Line 2: division by zero.", "plc_stop")]
+        [InlineData("VAR n : INT; END_VAR\\nn := m;", "line 2: 'M' is not declared", "plc_build_failed")]
+        public void AStoppedPlcSaysWhyInEnglish(string program, string why, string code)
+        {
+            using var s = new ApiSession();
+            var w = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+            var plc = w.AddComponent(RobotTwin.CoreSim.Design.PartLibrary.Default, "plc-st-8di8do", new RobotTwin.CoreSim.Sandbox.WorldPose());
+            plc.Parameters["program"] = program.Replace("\\n", "\n");
+            string id = plc.Id;
+            Ok(s, "world.load", new JsonObject { ["world_json"] = w.ToJson() }.ToJsonString());
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":10}");
+            Assert.Contains(why, (string)Ok(s, "plc.get", "{\"id\":\"" + id + "\"}")["fault"]!);
+            var told = ((JsonArray)Ok(s, "events.poll")).Single(e => (string?)e!["code"] == code)!;
+            Assert.Contains(why, (string)told["message"]!);
+            Assert.Matches("[çğıöşü]", (string)told["message_tr"]!);
+        }
+
         [Fact]
         public void CablesGiveTheirCurrentAndPlugs()
         {

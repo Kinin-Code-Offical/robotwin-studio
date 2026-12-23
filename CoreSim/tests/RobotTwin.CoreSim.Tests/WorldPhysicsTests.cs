@@ -109,6 +109,9 @@ namespace RobotTwin.CoreSim.Tests
             double turns = (p.PortAngle(motor.Id) - start) / (2 * Math.PI);
             _out.WriteLine($"motor {m.OutputRpm:F0} rpm, {m.Current * 1000:F0} mA, load {m.LoadTorque * 1000:F2} mN·m, shaft turned {turns:F2} rev");
             Assert.True(Math.Abs(p.PortAngle(motor.Id) - start) > 1.0, "the shaft must turn");
+            Assert.Equal(m.OutputTorque, p.ShaftTorque(motor.Id), 12);   // the scene's label and the inspector say the same
+            Assert.True(p.ShaftTorque(motor.Id) * turns > 0, "its torque turns it the way it goes");
+            Assert.Equal(0, p.ShaftTorque(wheel.Id));
             var wp = p.PoseOf(wheel.Id)!.Value;
             var hub = wp.Position + wp.Orientation.Rotate(new Vec3(0, 0, 0.0325));
             _out.WriteLine($"wheel hub at z = {hub.Z * 1000:F1} mm (shaft at 39.4 mm)");

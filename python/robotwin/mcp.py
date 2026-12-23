@@ -124,6 +124,12 @@ def _pick(args: dict, *names: str) -> dict:
     return {k: args[k] for k in names if k in args and args[k] is not None}
 
 
+def _parts(sim: Any, args: dict) -> dict:
+    """The parts that match and how many there are: a list cut to fit an answer says so."""
+    rows = sim.call("parts.list", **_pick(args, "query", "category"))
+    return {"total": len(rows), "parts": rows[:args.get("max") or 100]}
+
+
 class Tool:
     """A tool: its name, what it does, its input schema and how it runs. ``calls`` names the API methods it makes (in
     order), so every tool is one API method or a stated sequence of them; ``aliases`` are its names before 0.13."""
@@ -197,9 +203,10 @@ TOOLS: List[Tool] = [
          lambda sim, a: sim.call("world.load", **_pick(a, "example", "path", "seed", "firmware"))),
     Tool("list_parts", "List parts to add",
          "What can be added to a world with edit_world: the catalogue's ready parts and bare parts with their pins. query "
-         "narrows by id, name or description (e.g. motor, battery, led, esp32, servo); category by the catalogue's category.",
+         "narrows by id, name or description (e.g. motor, battery, led, esp32, servo); category by the catalogue's category. "
+         "Answers {total, parts}: the first max (100 unless asked) of the total that match.",
          _schema({"query": {"type": "string"}, "category": {"type": "string"}, "max": {"type": "integer", "minimum": 1, "maximum": 5000}}),
-         lambda sim, a: sim.call("parts.list", **_pick(a, "query", "category", "max")), read_only=True),
+         _parts, read_only=True),
     Tool("edit_world", "Build or change the world",
          "Edits the loaded world, all of the edits or none, then starts it again from its beginning. Start from the empty "
          "workshop (load_world example=empty) to build one. Each op: add_part {part, name?, position? [x,y,z] m, rpy_deg?, "
@@ -550,6 +557,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("sim_task_close", "task.close", "Stop following the task (the world stays)", False),
     ("sim_gamepad", "gamepad.set", "Hold a world's controller: its triggers, sticks and buttons", False),
     ("sim_gamepad_state", "gamepad.get", "A world's controller: its report and what its board shows on it", True),
+    ("sim_ir_remote", "ir.send", "Press a key of a world's infrared remote; which receivers see it", False),
+    ("sim_radios", "radio.list", "A world's radios: Wi-Fi, BLE and Bluetooth states, links with their signal, the servers' logs", True),
 ]
 
 

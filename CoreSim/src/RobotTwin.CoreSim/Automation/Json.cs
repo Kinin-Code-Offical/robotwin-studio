@@ -42,6 +42,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-atomic] The simulated time, when the error came after the request had changed something (error.data.time).</summary>
         public double? Time { get; set; }
 
+        /// <summary>[per-surec] The message in Turkish where the thrower has one, for the app's own window (the API answers in English).</summary>
+        public string? Turkish { get; set; }
+
         /// <summary>[api-hata] What was sent for the faulty parameter, echoed in error.data.received.</summary>
         public System.Text.Json.Nodes.JsonNode? Received { get; set; }
 
@@ -327,6 +330,9 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var v in values) a.Add(N(v));
             return a;
         }
+
+        /// <summary>[not-dili] What the engine says of its own result (its notes and warnings, written in Turkish as the app is), in English.</summary>
+        public static JsonArray Said(IEnumerable<string> notes) => Strs(notes.Select(CatalogueEnglish.Say));
 
         public static JsonArray Strs(IEnumerable<string> values)
         {

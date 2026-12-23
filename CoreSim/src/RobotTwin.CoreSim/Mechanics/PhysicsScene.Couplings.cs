@@ -122,6 +122,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public int Carriers;   // [tasiyici] by body (bit 0 … 3): only what a joint's parent takes of it (Mechanics/PhysicsScene.CoupledChains.cs)
             public double Half;   // half the play; 0 = none
             public double Gamma, BiasCoef;   // a soft (stretching) coupling; Gamma 0 = rigid
+            public bool InChain;   // [zincir-disli] solved with the joint chain its parts are in (Mechanics/PhysicsScene.ChainCouplings.cs)
             public double Warm;   // [mafsal-surucu] the impulse it starts the substep with
         }
 
@@ -280,6 +281,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = cf; t < ct; t++)
             {
                 int row = ci == null ? t : ci[t];
+                if (_couplingRows[row].InChain) continue;   // [zincir-disli] an axis of its joints' chain
                 if (_chainCount > 0 && _chainOf[row] >= 0)
                 {
                     var chain = _chains[_chainOf[row]];
@@ -337,8 +339,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_throughAny) HandOnDone();
         }
 
-        /// <summary>A coupling's speed (what its two joints differ by), as the substep started or now.</summary>
-        private double RowSpeed(ref CouplingRow r, bool start)
+        /// <summary>A coupling's speed: what its two joints differ by.</summary>
+        private double RowSpeed(ref CouplingRow r)
         {
             double u = 0;
             if (r.Count > 0) u += Of(r.B0, r.L0, r.A0);
@@ -347,17 +349,15 @@ namespace RobotTwin.CoreSim.Mechanics
             if (r.Count > 3) u += Of(r.B3, r.L3, r.A3);
             return u;
 
-            double Of(int i, Vec3 l, Vec3 a) => start ? _state[i].V0.Dot(l) + _state[i].W0.Dot(a) : _state[i].V.Dot(l) + _state[i].W.Dot(a);
+            double Of(int i, Vec3 l, Vec3 a) => _state[i].V.Dot(l) + _state[i].W.Dot(a);
         }
 
         private void FinishCouplings(double h)
         {
             for (int k = 0; k < _couplingCount; k++)
             {
-                // [bag-defteri] what the bodies' motion changed by with it: its impulse over the mean of its speed before and after
                 ref var r = ref _couplingRows[k];
-                double impulse = r.Coupling.Impulse - r.Coupling.ImpulseHi;
-                if (impulse != 0) r.Coupling.AddWork(0.5 * impulse * (RowSpeed(ref r, true) + RowSpeed(ref r, false)));
+                r.Coupling.AddWork(PushWork(k, ref r));   // [bag-defteri]
             }
 
             foreach (var c in Couplings) c.A.MeshFriction = 0;

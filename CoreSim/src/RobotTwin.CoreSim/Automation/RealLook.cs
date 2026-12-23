@@ -53,10 +53,15 @@ namespace RobotTwin.CoreSim.Automation
             public Rgb Colour;
             public SceneBody? Body;
             public VisualSurface? Mesh;
+
+            /// <summary>What of a part's model it is (its material's number), the light it sends out itself, and whether it is a clear shell light goes straight through.</summary>
+            public int Part;
+            public Rgb Own;
+            public bool Shell;
         }
 
         private readonly SimRunner _runner;
-        private readonly List<VisualSurface> _meshes;
+        private readonly SurfaceTree _meshes;
         private readonly List<SceneBody> _solids;
         private readonly PhysicsScene? _scene;
         private readonly Func<SceneBody, bool> _drawn;
@@ -70,8 +75,10 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[bas-isik] A world light as the picture takes it: its beam, where it is and points, its colour, flux now and own body.</summary>
         private readonly struct Lamp
         {
-            public Lamp(WorldLights.Emitter emitter, Vec3 position, Vec3 axis, double flux, SceneBody? body, string id)
+            public Lamp(WorldLights.Emitter emitter, Vec3 position, Vec3 axis, double flux, SceneBody? body, string id, string part, double wide)
             {
+                Part = part;
+                Wide = Math.Max(2.5e-5, wide);
                 (Emitter, Position, Axis, Flux, Body, Object) = (emitter, position, axis, flux, body, id);
                 // its colour as much light as one lux is (lux weigh the colours as the eye does): a red LED's lux are a deep red's
                 var colour = new Rgb(emitter.R, emitter.G, emitter.B);
@@ -82,8 +89,17 @@ namespace RobotTwin.CoreSim.Automation
             public readonly Vec3 Position, Axis;
             public readonly Rgb Colour;
             public readonly double Flux;
+
+            /// <summary>
+            /// The square of its half width (m²). Close by, a thing is lit by the lens in front of it, not by a point without size: no more
+            /// than leaves the lens there. (5 mm where nothing better is known, as the sensors take it.)
+            /// </summary>
+            public readonly double Wide;
             public readonly SceneBody? Body;
             public readonly string Object;
+
+            /// <summary>The part it is on a board; empty for a part on its own.</summary>
+            public readonly string Part;
         }
 
         private readonly List<Lamp> _lamps = new List<Lamp>();
@@ -92,6 +108,9 @@ namespace RobotTwin.CoreSim.Automation
         private readonly Dictionary<SceneBody, Rgb> _glow = new Dictionary<SceneBody, Rgb>();
 
         private readonly Dictionary<string, Rgb> _meshGlow = new Dictionary<string, Rgb>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[bas-isik] The same of a part's model: its lens alone, its legs and the board under it dark.</summary>
+        private readonly Dictionary<(VisualSurface, int), Rgb> _lensGlow = new Dictionary<(VisualSurface, int), Rgb>();
 
         /// <summary>[bas-isik] The share of the daylight the room has (its room light), and the picture's light per lux.</summary>
         private readonly double _day = 1, _perLux;
@@ -126,7 +145,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             _pixel = pixel;
             _runner = runner;
-            _meshes = meshes;
+            _meshes = new SurfaceTree(meshes);
             _drawn = drawn;
             _paint = paint;
             _sun = sun;
@@ -139,6 +158,10 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var air in (runner as WorldRunner)?.Physics?.Steam ?? Array.Empty<WorldPhysics.SteamView>())
                 if (RobotTwin.CoreSim.Analysis.SteamVolume.Of(air, sun) is { } volume) _steam.Add(volume);
             var world = (runner as WorldRunner)?.World;
+            _env = world?.Environment;
+            _floorName = FloorPattern.Name(_env?.FloorMaterial);
+            FloorPattern.Prepare(_floorName);
+            foreach (var patch in runner.Floor?.Regions ?? Enumerable.Empty<SurfaceRegion>()) FloorPattern.Prepare(FloorPattern.Name(patch.Material));
             foreach (var b in _solids)
             {
                 var o = world?.Find(runner.LabelOf(b).Id);
@@ -151,7 +174,7 @@ namespace RobotTwin.CoreSim.Automation
 
             foreach (var m in meshes)
             {
-                if (_meshLooks.ContainsKey(m.Key)) continue;
+                if (m.Look is { HasOwn: false } || _meshLooks.ContainsKey(m.Key)) continue;   // (a part's model carries what its faces are made of)
                 var o = world?.Find(m.Key);
                 var look = LookOf(m.ReplacesBody ? o : null, m.Colour);
                 if (m.Opacity < 1) (look.Rough, look.Clear) = (0.02, 1 - m.Opacity);
@@ -169,14 +192,36 @@ namespace RobotTwin.CoreSim.Automation
                 if (wr.Sensing is { } sensing)
                 {
                     _perLux = FloorDaylight(sun) / Math.Max(1, sensing.Environment.AmbientLux);
-                    foreach (var (emitter, at, axis, id) in sensing.LightsNow())
+                    foreach (var (emitter, at, axis, id, part) in sensing.LightsNow())
                     {
                         double flux = emitter.Flux;
                         if (!(flux > 0)) continue;
                         var body = _solids.FirstOrDefault(b => string.Equals(runner.LabelOf(b).Id, id, StringComparison.OrdinalIgnoreCase));
-                        var lamp = new Lamp(emitter, at, axis, flux, body, id);
+                        // the lens the light comes out of on the part's own model
+                        var lenses = new List<(VisualSurface Mesh, int Part, double Area, double Spread)>();
+                        bool modelled = false;
+                        if (emitter.Kind == SceneKind.Part)
+                        {
+                            foreach (var m in meshes)
+                            {
+                                if (m.Look == null || !string.Equals(m.Key, id, StringComparison.OrdinalIgnoreCase)) continue;
+                                modelled = true;
+                                foreach (var face in m.Look.LensAreas)
+                                    if (m.Look.Materials[face.Key].Lens is { } of && (of.Length == 0 || string.Equals(of, part, StringComparison.OrdinalIgnoreCase))) lenses.Add((m, face.Key, face.Value.Area, face.Value.Spread));
+                            }
+                        }
+
+                        double area = lenses.Sum(f => f.Area);
+                        var lamp = new Lamp(emitter, at, axis, flux, body, id, part, lenses.Count == 0 ? 0 : Math.Max(area / Math.PI, lenses.Max(f => f.Spread)));
                         _lamps.Add(lamp);
                         if (emitter.Kind != SceneKind.Part) continue;
+                        foreach (var f in lenses)
+                        {
+                            var shine = Pure(lamp) * (flux / (Math.PI * area) * _perLux);
+                            _lensGlow[(f.Mesh, f.Part)] = _lensGlow.TryGetValue((f.Mesh, f.Part), out var had) ? had + shine : shine;
+                        }
+
+                        if (modelled) continue;
                         // a lit LED or bulb: its flux leaves its surface alike every way, L = Φ / (π·A)
                         double radius = body?.EffectiveShape?.BoundingRadius ?? 0.0025;   // (drawn as a model alone: an indicator LED's 5 mm dome)
                         var glow = Pure(lamp) * (flux / (Math.PI * 4 * Math.PI * Math.Max(1e-6, radius * radius)) * _perLux);
@@ -188,6 +233,7 @@ namespace RobotTwin.CoreSim.Automation
                     // no brighter than its brightest colour reaches white, so a red one is red; what it lights keeps all its light
                     foreach (var key in _glow.Keys.ToList()) _glow[key] = Shown(_glow[key]);
                     foreach (var key in _meshGlow.Keys.ToList()) _meshGlow[key] = Shown(_meshGlow[key]);
+                    foreach (var key in _lensGlow.Keys.ToList()) _lensGlow[key] = Shown(_lensGlow[key]);
                 }
             }
         }
@@ -206,10 +252,10 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[bas-isik] A glow as bright as it is drawn: its brightest colour at most where the display's tones reach white.</summary>
-        private static Rgb Shown(Rgb glow)
+        private static Rgb Shown(Rgb glow, double white = GlowMost)
         {
             double most = Math.Max(glow.R, Math.Max(glow.G, glow.B));
-            return most > GlowMost ? glow * (GlowMost / most) : glow;
+            return most > white ? glow * (white / most) : glow;
         }
 
         /// <summary>Where the display's tones (ACES) give 80 % of white: brighter, a die's other colours would whiten it too.</summary>
@@ -298,16 +344,7 @@ namespace RobotTwin.CoreSim.Automation
             bool any = _scene != null ? _scene.RaycastAmong(from, dir, reach, out hit, past == null ? _solids : Without(past))
                 : _runner.RaycastWhere(from, dir, reach, _drawn, out hit);
             double near = any ? hit.Distance : reach;
-            VisualSurface? mesh = null;
-            RayHit meshHit = default;
-            foreach (var m in _meshes)
-            {
-                if (ReferenceEquals(m, pastMesh) || !m.Raycast(from, dir, near, out var h) || h.Distance >= near) continue;
-                near = h.Distance;
-                mesh = m;
-                meshHit = h;
-            }
-
+            var mesh = _meshes.First(from, dir, near, pastMesh, out var meshHit);
             if (mesh == null && !any) return false;
             if (mesh != null)
             {
@@ -315,6 +352,7 @@ namespace RobotTwin.CoreSim.Automation
                 s.Normal = s.Face = meshHit.Normal.Dot(dir) > 0 ? -meshHit.Normal : meshHit.Normal;
                 s.Distance = meshHit.Distance;
                 s.Mesh = mesh;
+                if (mesh.Look is { } model) return Made(ref s, mesh, model, meshHit, from, dir, reach, past, pastMesh);
                 var look = _meshLooks[mesh.Key];
                 Dress(ref s, look, mesh.VertexColours != null ? mesh.ColourAt(meshHit) : look.Colour, mesh.VertexColours != null);
                 return true;
@@ -336,6 +374,64 @@ namespace RobotTwin.CoreSim.Automation
             return true;
         }
 
+        /// <summary>
+        /// [bas-isik] A face of a part's own model: its colour or what is printed on it, how it takes the light, its round faces round.
+        /// Where nothing is printed on a clear label, what it lies on shows, or what is behind it.
+        /// </summary>
+        private bool Made(ref Surface s, VisualSurface mesh, LookMesh model, in RayHit hit, Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh)
+        {
+            s.Part = model.MaterialAt(hit.Triangle);
+            var m = model.Materials[s.Part];
+            var n = mesh.Turned(model.NormalAt(hit));
+            double l = n.Length;
+            if (l > 1e-6) s.Normal = n.Dot(s.Face) >= 0 ? n / l : n / -l;
+            if (m.Own)
+            {
+                var own = _meshLooks[mesh.Key];
+                Dress(ref s, own, own.Colour, false);
+                return true;
+            }
+
+            (s.Rough, s.Metal, s.Clear, s.Index, s.Shell) = (m.Rough, m.Metal, m.Clear, 1.5, m.Clear > 0);
+            s.Own = Linear(m.Glow);
+            if (m.Lamp >= 0 && mesh.Lamps is { } lit && m.Lamp < lit.Count) s.Own = Linear((lit[m.Lamp].R / 255.0, lit[m.Lamp].G / 255.0, lit[m.Lamp].B / 255.0));
+            if (m.Picture == null)
+            {
+                s.Colour = Linear(m.Colour);
+                return true;
+            }
+
+            var ink = model.PictureAt(hit, m.Picture, s.Distance * _pixel / Math.Max(0.2, Math.Abs(s.Face.Dot(dir))));
+            s.Colour = new Rgb(ink.R, ink.G, ink.B);
+            if (ink.Metal > 0) (s.Metal, s.Rough) = (ink.Metal, s.Rough + (0.25 - s.Rough) * ink.Metal);
+            if (ink.A > 0.996) return true;
+            const double on = 1e-6;   // (a label lies a few thousandths of a millimetre or more over what it is on)
+            double gone = s.Distance + on;
+            if (Cast(from + dir * gone, dir, reach - gone, past, pastMesh, out var under))
+            {
+                under.Distance += gone;
+                if (under.Distance - s.Distance < 1e-3 || ink.A < 0.01)
+                {
+                    under.Colour = under.Colour * (1 - ink.A) + s.Colour * ink.A;
+                    under.Metal *= 1 - ink.A;
+                    under.Rough += (s.Rough - under.Rough) * ink.A;
+                    s = under;
+                    return true;
+                }
+            }
+            else if (ink.A < 0.01) return false;
+
+            (s.Clear, s.Shell) = (1 - ink.A, true);
+            return true;
+        }
+
+        /// <summary>Where a ray goes on from a clear thing it met: past the whole of a body or a liquid, just past a model's shell.</summary>
+        private static void Beyond(in Surface s, Vec3 dir, out Vec3 from, out SceneBody? past, out VisualSurface? pastMesh)
+        {
+            (past, pastMesh) = s.Shell ? (null, null) : (s.Body, s.Mesh);
+            from = s.Shell ? s.Point + dir * 1e-5 : s.Point;
+        }
+
         private readonly Dictionary<SceneBody, List<SceneBody>> _without = new Dictionary<SceneBody, List<SceneBody>>();
 
         private List<SceneBody> Without(SceneBody body)
@@ -347,12 +443,23 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        /// <summary>A track's lines as they are; else a pale floor of 25 cm tiles, its joints a little darker.</summary>
+        /// <summary>The floor's material and a track's lines as they are; else a pale floor of 25 cm tiles, its joints a little darker.</summary>
         private void Ground(ref Surface s)
         {
             s.Rough = 0.75;
             s.Index = 1.5;
-            if (s.Normal.Z > 0.8 && _runner.Floor is { } floor)
+            var floor = s.Normal.Z > 0.8 ? _runner.Floor : null;
+            if (s.Normal.Z >= 0.9999 && Laid(s.Point, floor) is { } name && floor?.Covered(s.Point.X, s.Point.Y) != true)
+            {
+                // [zemin-render] the picture the world's scene lays, a pixel as wide as it is there
+                var c = FloorPattern.At(name, s.Point.X, s.Point.Y, _env!.Width, _env.Depth, s.Distance * _pixel);
+                s.Colour = new Rgb(Math.Min(1, c.R), Math.Min(1, c.G), Math.Min(1, c.B));
+                s.Rough = FloorPattern.Roughness(name);
+                s.Metal = FloorPattern.Metallic(name);
+                return;
+            }
+
+            if (floor != null)
             {
                 double r = floor.Reflectance(s.Point.X, s.Point.Y);
                 s.Colour = Linear((r, r, r * 0.98));
@@ -371,6 +478,28 @@ namespace RobotTwin.CoreSim.Automation
             double wide = Math.Max(0.0015, s.Distance * 0.0006), dark = joint < wide ? 0.12 * 0.0015 / wide : 0;
             s.Colour = Linear((tone - dark, tone - dark, (tone - dark) * 0.985));
         }
+
+        /// <summary>The flat ground's own colour at a place seen from this far.</summary>
+        internal Rgb GroundAt(double x, double y, double away)
+        {
+            var s = new Surface { Point = new Vec3(x, y, 0), Normal = Vec3.UnitZ, Distance = away };
+            Ground(ref s);
+            return s.Colour;
+        }
+
+        private readonly WorldSpec? _env;
+
+        /// <summary>[zemin-render] What the floor is made of at a place: a patch's material, else the floor's own as far as it reaches; null where it has no look.</summary>
+        private string? Laid(Vec3 p, RunnerFloor? floor)
+        {
+            if (_env == null) return null;
+            if (floor != null)
+                foreach (var patch in floor.Regions)
+                    if (patch.Contains(p.X, p.Y) && FloorPattern.Name(patch.Material) is { } own) return own;
+            return _env.Endless || (Math.Abs(p.X) <= _env.Width / 2 && Math.Abs(p.Y) <= _env.Depth / 2) ? _floorName : null;
+        }
+
+        private readonly string? _floorName;
 
         private void Dress(ref Surface s, Look look, (double R, double G, double B) colour, bool painted)
         {
@@ -426,13 +555,12 @@ namespace RobotTwin.CoreSim.Automation
             double share = _steam.Count > 0 ? SteamShade(from, dir) : 1;   // [buhar-hacim]
             SceneBody? past = null;
             VisualSurface? pastMesh = null;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 6; i++)
             {
                 if (!Cast(from, dir, 50, past, pastMesh, out var s)) return share;
                 if (!(s.Clear > 0)) return 0;
                 share *= s.Clear;
-                (past, pastMesh) = (s.Body, s.Mesh);
-                from = s.Point;
+                Beyond(s, dir, out from, out past, out pastMesh);
             }
 
             return share;
@@ -445,10 +573,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The light a ray brings: what it meets, lit; the sky where it meets nothing.</summary>
-        private Rgb Trace(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, int depth, ref Dice dice)
+        /// <param name="rays">Rays to the sky from what it meets: as many as the picture's own points get where it only came through something clear, else one.</param>
+        /// <param name="glows">Whether it sees a lamp shine: not off a rough thing, whose blurred glint of each lamp is worked out from the lamp itself.</param>
+        private Rgb Trace(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, int depth, ref Dice dice, int rays = 1, bool glows = true)
         {
             bool any = Cast(from, dir, reach, past, pastMesh, out var s);
-            var light = any ? Lit(s, dir, depth, ref dice, out var irradiance, out var albedo, out var sheen, out var mirrored) + irradiance * albedo + sheen * mirrored : Sky(dir);
+            var light = any ? Lit(s, dir, depth, rays, glows, ref dice, out var irradiance, out var albedo, out var sheen, out var mirrored) + irradiance * albedo + sheen * mirrored : Sky(dir);
             if (_steam.Count > 0 && depth <= 4) light = light * Through(from, dir, any ? s.Distance : reach, ref dice, out var sent) + sent;
             return light;
         }
@@ -506,17 +636,18 @@ namespace RobotTwin.CoreSim.Automation
         /// The light a surface sends back along a ray but two parts given apart so a picture can average them over its neighbours: the
         /// sky's (its irradiance over π, and the colour it goes on), and what it mirrors (and the share of it that comes back).
         /// </summary>
-        private Rgb Lit(in Surface s, Vec3 dir, int depth, ref Dice dice, out Rgb irradiance, out Rgb albedo, out Rgb sheen, out Rgb mirrored)
+        private Rgb Lit(in Surface s, Vec3 dir, int depth, int rays, bool glows, ref Dice dice, out Rgb irradiance, out Rgb albedo, out Rgb sheen, out Rgb mirrored)
         {
             irradiance = albedo = sheen = mirrored = default;
             var n = s.Normal.Dot(dir) < -1e-3 ? s.Normal : s.Face;
             double nv = Math.Max(1e-3, -n.Dot(dir));
-            var glow = Glow(s);   // [bas-isik] a lit LED or bulb
-            if (s.Clear > 0) return Through(s, dir, n, nv, depth, ref dice) + glow;
+            var glow = glows ? Glow(s) : s.Own;   // [bas-isik] a lit LED or bulb
+            if (s.Clear > 0) return (s.Shell ? Shell(s, dir, n, nv, depth, rays, glows, ref dice) : Through(s, dir, n, nv, depth, rays, glows, ref dice)) + glow;
             double f0d = Math.Pow((s.Index - 1) / (s.Index + 1), 2);
             var f0 = new Rgb(f0d, f0d, f0d) * (1 - s.Metal) + s.Colour * s.Metal;
             albedo = s.Colour * (1 - s.Metal);
-            double a = Math.Max(0.02, s.Rough * s.Rough);
+            // (what a rough thing mirrors is its blur: a sharp glint there would come as a few white specks)
+            double a = Math.Max(rays > 1 ? 0.02 : 0.12, s.Rough * s.Rough);
             var above = s.Point + s.Face * 1e-4;
             var light = new Rgb();
 
@@ -536,7 +667,9 @@ namespace RobotTwin.CoreSim.Automation
                 double nlamp = n.Dot(to);
                 if (nlamp <= 0 || s.Face.Dot(to) <= 0) continue;
                 double through = LampSeen(above, to, reach, lamp);
-                if (through > 0) light += Reflected(n, dir, to, nv, nlamp, a, f0, albedo) * lamp.Colour * (e * nlamp * through);
+                // (a lamp with a size is mirrored as wide as it looks from there: Karis 2013)
+                double wide = lamp.Emitter.Kind == SceneKind.Directional ? a : Math.Min(1, a + Math.Sqrt(lamp.Wide) / (2 * Math.Max(1e-3, reach)));
+                if (through > 0) light += Reflected(n, dir, to, nv, nlamp, wide, f0, albedo) * lamp.Colour * (e * nlamp * through);
             }
 
             // what it mirrors (Karis' fit of the share a rough surface sends back)
@@ -545,7 +678,7 @@ namespace RobotTwin.CoreSim.Automation
             mirrored = new Rgb(f0.R * ab0 + ab1, f0.G * ab0 + ab1, f0.B * ab0 + ab1);
             if (depth < Deepest && (s.Rough < 0.6 || s.Metal > 0.5))
             {
-                int looks = depth == 0 && s.Rough > 0.15 ? 6 : 1;
+                int looks = rays > 1 && s.Rough > 0.15 ? 6 : 1;
                 var seen = new Rgb();
                 for (int i = 0; i < looks; i++)
                 {
@@ -553,7 +686,9 @@ namespace RobotTwin.CoreSim.Automation
                     var r = dir - m * (2 * dir.Dot(m));
                     if (r.Dot(s.Face) <= 1e-3) r = (dir - n * (2 * dir.Dot(n))).Normalized();
                     if (r.Dot(s.Face) <= 1e-3) r = s.Face;
-                    seen += Trace(above, r.Normalized(), _far, null, null, depth + 1, ref dice);
+                    // (a rough thing's blur of something small and very bright, a joint right by a lit die: a few rays find it, as specks; no ray counts for more than white)
+                    var one = Trace(above, r.Normalized(), _far, null, null, depth + 1, ref dice, 1, s.Rough <= 0.15);
+                    seen += s.Rough > 0.15 ? Shown(one) : one;
                 }
 
                 sheen = seen * (1.0 / looks);
@@ -562,7 +697,6 @@ namespace RobotTwin.CoreSim.Automation
 
             albedo *= 1 - mirrored.Light;
             // the sky and what stands between: rays over the hemisphere, close to even for few of them (a Fibonacci spiral turned by the pixel)
-            int rays = depth == 0 ? SkyRays : 1;
             var t = n.AnyPerpendicular();
             var b = n.Cross(t);
             double turn = dice.Next(), shift = dice.Next();
@@ -572,7 +706,7 @@ namespace RobotTwin.CoreSim.Automation
                 double r = Math.Sqrt(u), z = Math.Sqrt(Math.Max(0, 1 - u));
                 var d = t * (r * Math.Cos(phi)) + b * (r * Math.Sin(phi)) + n * z;
                 if (d.Dot(s.Face) <= 1e-3) continue;
-                irradiance += depth < 2 ? Bounce(above, d, depth, ref dice) : Sky(d);
+                irradiance += depth < 2 ? Shown(Bounce(above, d, depth, ref dice), 2 * GlowMost) : Sky(d);   // (nor here: see the blur above)
             }
 
             irradiance *= 1.0 / rays;
@@ -580,6 +714,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private Rgb Glow(in Surface s) =>
+            s.Mesh?.Look != null ? _lensGlow.TryGetValue((s.Mesh, s.Part), out var lit) ? s.Own + lit : s.Own :
             s.Body != null && _glow.TryGetValue(s.Body, out var g) ? g : s.Mesh != null && _meshGlow.Count > 0 && _meshGlow.TryGetValue(s.Mesh.Key, out var m) ? m : default;
 
         /// <summary>What a surface sends back toward the eye of light coming from <paramref name="l"/>, per unit of irradiance (diffuse and GGX).</summary>
@@ -614,8 +749,7 @@ namespace RobotTwin.CoreSim.Automation
             irradiance = 0;
             if (d < 1e-4) return false;
             double perLumen = lamp.Emitter.IntensityPerLumen(-to.Dot(lamp.Axis));
-            // (closer than 5 mm a die is no point: the sensors take it so too)
-            irradiance = lamp.Flux * perLumen / Math.Max(d * d, 2.5e-5) * lamp.Emitter.Window(d) * _perLux;
+            irradiance = lamp.Flux * perLumen / Math.Max(d * d, lamp.Wide) * lamp.Emitter.Window(d) * _perLux;
             return irradiance > 0;
         }
 
@@ -625,15 +759,16 @@ namespace RobotTwin.CoreSim.Automation
             double share = 1;
             SceneBody? past = lamp.Body;
             VisualSurface? pastMesh = null;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 6; i++)
             {
                 if (!Cast(from, dir, reach, past, pastMesh, out var s) || s.Distance >= reach - 1e-4) return share;
-                if (s.Body != null && ReferenceEquals(s.Body, lamp.Body) || s.Mesh != null && string.Equals(s.Mesh.Key, lamp.Object, StringComparison.OrdinalIgnoreCase)) return share;
+                if (s.Body != null && ReferenceEquals(s.Body, lamp.Body)) return share;
+                // (of a board only the lens itself: its other parts shade it)
+                if (s.Mesh != null && string.Equals(s.Mesh.Key, lamp.Object, StringComparison.OrdinalIgnoreCase) && (lamp.Part.Length == 0 || s.Mesh.Look?.Materials[s.Part].Lens == lamp.Part)) return share;
                 if (!(s.Clear > 0)) return 0;
                 share *= s.Clear;
-                (past, pastMesh) = (s.Body, s.Mesh);
                 reach -= s.Distance;
-                from = s.Point;
+                Beyond(s, dir, out from, out past, out pastMesh);
             }
 
             return share;
@@ -670,7 +805,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>Glass or water: what it mirrors by Fresnel, the rest bent into it and on to what is behind, tinted by it.</summary>
-        private Rgb Through(in Surface s, Vec3 dir, Vec3 n, double nv, int depth, ref Dice dice)
+        private Rgb Through(in Surface s, Vec3 dir, Vec3 n, double nv, int depth, int rays, bool glows, ref Dice dice)
         {
             double f0 = Math.Pow((s.Index - 1) / (s.Index + 1), 2), f = Schlick(nv, f0);
             var above = s.Point + s.Face * 1e-4;
@@ -703,12 +838,33 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            var behind = depth < Deepest ? Trace(from, bent, _far, s.Body, s.Mesh, depth + 1, ref dice) : Sky(bent);
+            var behind = depth < Deepest ? Trace(from, bent, _far, s.Body, s.Mesh, depth + 1, ref dice, rays, glows) : Sky(bent);
             var tint = s.Colour;
             double most = Math.Max(1e-3, Math.Max(tint.R, Math.Max(tint.G, tint.B)));
             var through = new Rgb(1 - (1 - tint.R / most) * (1 - s.Clear), 1 - (1 - tint.G / most) * (1 - s.Clear), 1 - (1 - tint.B / most) * (1 - s.Clear));
             var body = tint * (Sky(n).Light * (1 - s.Clear));
             return back * f + (behind * through * s.Clear + body) * (1 - f);
+        }
+
+        /// <summary>
+        /// [bas-isik] A clear shell of a part's model (an LED's lens, a bulb, a clear cover): what it mirrors by Fresnel, its own colour as
+        /// far as it hides, and the rest straight on through it, tinted by it.
+        /// </summary>
+        private Rgb Shell(in Surface s, Vec3 dir, Vec3 n, double nv, int depth, int rays, bool glows, ref Dice dice)
+        {
+            double f = Schlick(nv, Math.Pow((s.Index - 1) / (s.Index + 1), 2)), hides = 1 - s.Clear;
+            var above = s.Point + s.Face * 1e-4;
+            var mirror = (dir - n * (2 * dir.Dot(n))).Normalized();
+            var back = depth == 0 ? Trace(above, mirror, _far, null, null, depth + 1, ref dice) : Sky(mirror);
+            var h = (_sun - dir).Normalized();
+            double glint = Math.Pow(Math.Max(0, n.Dot(h)), 600) * 16, day = n.Dot(_sun);
+            double sun = depth < 2 && (glint > 1e-3 || day > 0) ? SunSeen(above, _sun) : 0;
+            if (glint > 1e-3) back += Day * (glint * sun);
+            var behind = depth < Deepest ? Trace(s.Point + dir * 1e-5, dir, _far, null, null, depth + 1, ref dice, rays, glows) : Sky(dir);
+            double most = Math.Max(1e-3, Math.Max(s.Colour.R, Math.Max(s.Colour.G, s.Colour.B)));
+            var tint = new Rgb(1 - (1 - s.Colour.R / most) * hides, 1 - (1 - s.Colour.G / most) * hides, 1 - (1 - s.Colour.B / most) * hides);
+            var body = s.Colour * (Sky(n) * 0.8 + Day * (Math.Max(0, day) * sun / Math.PI)) * hides;
+            return back * f + (behind * tint * s.Clear + body) * (1 - f);
         }
 
         /// <summary>A ray through a surface whose normal faces it, by Snell; where it meets it too steeply from within, all of it back.</summary>
@@ -791,7 +947,7 @@ namespace RobotTwin.CoreSim.Automation
                         continue;
                     }
 
-                    rest[k] = Lit(s, dir, 0, ref dice, out sky[k], out colour[k], out sheen[k], out mirrored[k]);
+                    rest[k] = Lit(s, dir, 0, SkyRays, true, ref dice, out sky[k], out colour[k], out sheen[k], out mirrored[k]);
                     if (_steam.Count > 0)
                     {
                         // what the steam before it leaves of the surface's light, and its own: the parts averaged later are dimmed alike

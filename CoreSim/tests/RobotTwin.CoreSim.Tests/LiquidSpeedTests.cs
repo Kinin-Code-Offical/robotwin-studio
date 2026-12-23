@@ -69,6 +69,10 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// It is laid on a cubic lattice, which gives way to a jumble some time after the start: its middle sinks a thousandth of the depth or two then
+        /// (24 to 63 µm in four tanks of 1700 to 8000 particles) and stays there. With the pull that ended at two spacings that came at 0.3 to 0.5 s.
+        /// </summary>
         [Fact]
         public void WaterLaidDownForARenderStartsStill()
         {
@@ -82,7 +86,7 @@ namespace RobotTwin.CoreSim.Tests
             water.SetTotalMass(LiquidKind.Water.Density * l * l * deep);
             water.Settle(scene);
             double z0 = water.CentreOfMass().Z, speed = 0, off = 0;
-            for (int k = 0; k < 150; k++)
+            for (int k = 0; k < 250; k++)
             {
                 water.Step(scene, 1e-3);
                 speed = Math.Max(speed, Math.Sqrt(2 * water.KineticEnergy() / water.TotalMass));
@@ -93,7 +97,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(water.LastSettleSeconds, 0.06, 0.3);
             Assert.True(water.MaxCompression < 0.005);
             Assert.True(speed < 0.025, $"{speed:F4} m/s");
-            Assert.True(off < 0.02 * s, $"{off * 1e6:F0} µm");
+            Assert.True(off < 0.0015 * deep, $"{off * 1e6:F0} µm");
         }
     }
 }

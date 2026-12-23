@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public override (double Dx, double Dy) Gradient(double x, double y) => Map.Gradient(x, y);
         public override Vec3 Normal(double x, double y) => Map.Normal(x, y);
         public override (double Min, double Max) HeightRange => Map.HeightRange;
+        internal override double ClearAbove(double x, double y, double reach, double margin) => Map.ClearAbove(x, y, reach, margin);
 
         public override double Raycast(Vec3 origin, Vec3 dir, double maxDistance) =>
             Map.Raycast(origin, dir, maxDistance, out double t) ? t : -1;
@@ -184,7 +185,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// traction coefficient at its slip.
         /// </summary>
         public bool BodySoil(double x, double y, double load, double radius, double width, double plateArea, double slip,
-            out double sink, out double rolling, out double traction)
+            out double sink, out double rolling, out double traction, double from = 0, double to = double.PositiveInfinity)
         {
             sink = rolling = traction = 0;
             double share = LooseFraction(x, y, out var w);
@@ -211,11 +212,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 sink += f * z;
                 traction += f * soil.PeakTraction(load, area) * (round ? soil.ShearDevelopment(slip, length) : 1);
-                // [e-toprak] Bekker's compaction resistance R_c / W, as a rolling torque only where the wheel presses no rut:
-                // a run's ground keeps the rut (TerrainRun) and the uncompacted soil at its front is a ramp the wheel climbs,
-                // which is R_c itself. Both together counted it twice: a driven wheel at 10 % slip lost ground (−0.27 N against
-                // Bekker–Wong's +0.57 N); the ramp alone gives 0.30 N against 0.36 N.
-                if (round && Map.Run == null) rolling += f * soil.CompactionResistance(z, width) / load;
+                // [e-toprak] Bekker's compaction resistance R_c / W: the work of pressing its rut, from the depth the ground ahead was
+                // pressed to before (another pass over the same rut presses less) to the depth it leaves. A wheel its slip dug deeper than
+                // its load presses it rests on a longer arc at a lower pressure: its resistance is that arc's share of its load, not
+                // that of the load the arc could carry (1.5 kg at 60 % slip stood against 12 N, 0.8 of its weight)
+                if (round)
+                {
+                    double depth = double.IsInfinity(to) ? z : to, pressed = soil.CompactionResistance(depth, width) - soil.CompactionResistance(from, width);
+                    rolling += f * Math.Max(0, pressed) / Math.Max(load, soil.WheelLoad(depth, radius, width));
+                }
             }
 
             sink *= share;

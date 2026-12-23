@@ -198,6 +198,50 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [firil-kiymik] A splinter that turns several times in a substep knocks about between two blocks in empty space: its contacts take from
+        /// the motion or leave it as it is, and the three keep their momentum. The blow's second half was given by the inertia the splinter had
+        /// before it turned: struck glass made 180 kJ out of 30 J, one time in four.
+        /// </summary>
+        [Theory]
+        [InlineData(3000)]
+        [InlineData(15000)]
+        [InlineData(60000)]
+        public void ASplintersContactsGiveItNothing(double spin)
+        {
+            var random = new Random(7);
+            double Any(double most) => (2 * random.NextDouble() - 1) * most;
+            int met = 0;
+            for (int trial = 0; trial < 40; trial++)
+            {
+                var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0, Gravity = Vec3.Zero };
+                var chip = SceneBody.Box("chip", new Vec3(0.0004, 0.003, 0.008), 25e-6, new Vec3(Any(1e-4), Any(1e-4), Any(1e-4)), "glass");
+                chip.Orientation = Quat.FromAxisAngle(new Vec3(Any(1), Any(1), Any(1)).Normalized(), Any(3));
+                chip.AngularVelocity = new Vec3(Any(1), Any(1), Any(1)).Normalized() * spin;
+                chip.Velocity = new Vec3(Any(10), Any(1), Any(1));
+                s.Bodies.Add(chip);
+                foreach (int side in new[] { -1, 1 })
+                    s.Bodies.Add(SceneBody.Box("block" + side, new Vec3(0.02, 0.02, 0.02), 2e-3, new Vec3(side * 0.0145, Any(2e-3), Any(2e-3)), "glass"));
+                foreach (var b in s.Bodies) b.LinearDrag = b.AngularDrag = 0;
+                Vec3 Momentum() => s.Bodies.Aggregate(Vec3.Zero, (sum, b) => sum + b.LinearMomentum);
+                double began = s.KineticEnergy(), now = began;
+                var p0 = Momentum();
+                for (int i = 0; i < 40; i++)
+                {
+                    s.Step(5e-4);
+                    if (s.ContactCount > 0) met++;
+                    double next = s.KineticEnergy();
+                    Assert.True(next <= now + 1e-3 * began, $"trial {trial}, step {i}: {now * 1e3:G6} mJ became {next * 1e3:G6}");
+                    now = next;
+                }
+
+                Assert.True((Momentum() - p0).Length < 1e-12 + 1e-9 * p0.Length, $"trial {trial}: momentum off by {(Momentum() - p0).Length:E1}");
+            }
+
+            _out.WriteLine($"{spin} rad/s: {met} steps in touch");
+            Assert.True(met > 100);
+        }
+
+        /// <summary>
         /// [acisal-momentum] A lone body and two welded into one, tumbling about the middle axis in vacuum for ten seconds at
         /// the default step: the angular momentum keeps its size and its direction and the energy its size, to the arithmetic.
         /// </summary>

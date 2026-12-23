@@ -26,7 +26,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// pieces a mesh is cut into, so pieces an older cutting found are never met. ConcaveCollisionTests pins the pieces
         /// of three shapes to this number; a change of the cutting that forgets it fails there.
         /// </summary>
-        internal const int CutVersion = 1;
+        internal const int CutVersion = 2;
 
         private static readonly string FilePrefix = "k" + CutVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + "-";
 

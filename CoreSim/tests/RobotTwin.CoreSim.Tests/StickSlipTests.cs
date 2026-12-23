@@ -64,7 +64,7 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.InRange(sl.Break - sl.Stop, 0.97 * drop, 1.03 * drop);
             }
 
-            Assert.Equal(slips[0].Break, slips[^1].Break, 3);   // every cycle alike
+            Assert.Equal(slips[0].Break, slips[^1].Break, 2 * K * Vd * 1e-3);   // every cycle alike, to what the spring gains in two steps
         }
     }
 }

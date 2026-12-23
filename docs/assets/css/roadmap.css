@@ -43,6 +43,7 @@
 .ph-count { color: var(--muted); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rm-phases .is-done .ph-name { color: var(--text-2); font-weight: 500; }
 .rm-phases .is-current a { background: var(--accent-soft); }
+.rm-phases .is-unmet .ph-state, .rm-exit.rm-unmet b { color: var(--warning); }
 .rm-phases .is-current .ph-state { color: var(--accent); font-weight: 600; }
 .rm-phases .is-current .ph-ver { color: var(--accent); }
 

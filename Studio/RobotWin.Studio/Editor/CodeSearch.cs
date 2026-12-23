@@ -28,7 +28,8 @@ namespace RobotWin.Studio.Editor
             var options = RegexOptions.Multiline | (q.MatchCase ? RegexOptions.None : RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             try
             {
-                return new Regex(pattern, options, TimeSpan.FromMilliseconds(250));
+                // (an expression can take for ever over a text; plain words cannot, and a busy computer cut their search short)
+                return new Regex(pattern, options, q.Regex ? TimeSpan.FromMilliseconds(250) : Regex.InfiniteMatchTimeout);
             }
             catch (ArgumentException ex)
             {

@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Design
                 Category = StandardParts.Electromechanical,
                 RefPrefix = "U",
                 Symbol = SymbolKind.Module,
-                Footprint = "HDR-1x16",
+                Footprint = Pcb.FootprintLibrary.CarrierId,   // [surucu-ayak] (a single row of sixteen: no carrier fits it)
                 ValueKey = "model",
                 Description = description,
                 Build = c =>

@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Firmware
         public void LoadHex(string hexText)
         {
             var blocks = IntelHex.Parse(hexText);
-            if (blocks.Count == 0) throw new InvalidDataException("HEX dosyasında program verisi yok.");
+            if (blocks.Count == 0) throw Told.BadData("HEX dosyasında program verisi yok.", "the HEX file holds no program.");
             for (int i = 0; i < _flash.Length; i++) _flash[i] = 0xFFFF;
             foreach (var (address, data) in blocks)
             {

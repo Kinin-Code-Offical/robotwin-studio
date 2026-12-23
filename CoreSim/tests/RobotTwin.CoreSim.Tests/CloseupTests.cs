@@ -150,7 +150,10 @@ namespace RobotTwin.CoreSim.Tests
             // the strip's middle became one piece's as it broke: no way it went
             var motion = Ok(s, "analysis.report", "{\"kinds\":[\"motion\"]}")["motion"]!.AsArray().Single(x => (string)x!["name"]! == "Strip")!;
             _out.WriteLine(motion.ToJsonString());
-            Assert.InRange((double)motion["path_m"]!, 0.1, 0.5 * 9.81 * 0.385 * 0.385 * 1.3);
+            // it falls between the supports or comes to rest on one, by the last bit; either way it went no faster than the ball drove it,
+            // nor less far than it lies from where it was
+            Assert.InRange((double)motion["path_m"]!, 0.9 * (double)motion["displacement_m"]!, 0.5 * 9.81 * 0.385 * 0.385 * 1.3);
+            Assert.InRange((double)motion["max_speed_m_s"]!, 0.05, 2 * Math.Sqrt(2 * 9.81 * 0.5));
             Assert.All(moments.Skip(1).Where(m => (string)m!["kind"]! == "impact").Zip(moments.Skip(2).Where(m => (string)m!["kind"]! == "impact")), p => Assert.True((double)p.First!["energy_j"]! >= (double)p.Second!["energy_j"]!));
         }
 

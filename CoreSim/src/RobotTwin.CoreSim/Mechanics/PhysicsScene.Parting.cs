@@ -35,7 +35,10 @@ namespace RobotTwin.CoreSim.Mechanics
     public sealed partial class SceneBody
     {
         /// <summary>[canli-kirilma] Where it stood as the step began, how it turned, and the contact heat it had (kept while the step's contacts are).</summary>
-        internal (Vec3 Position, Quat Orientation, Vec3 Spin, double Heat, Vec3 HeatAt, double HeatWeight, double Fallen) StepFrom;
+        internal (Vec3 Position, Quat Orientation, Vec3 Spin, double Heat, double Fallen) StepFrom;
+
+        /// <summary>[temas-isisi-yeri] And its cells' parts of that heat.</summary>
+        internal double[]? StepFromHeatCells;
 
         /// <summary>[darbe-defteri] What its fall has lost by its substeps and no landing has booked yet (J).</summary>
         internal double Fallen;
@@ -43,8 +46,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
     public sealed partial class PhysicsScene
     {
-        private void KeepStepStart(SceneBody b) =>
-            b.StepFrom = (b.Position, b.Orientation, b.AngularVelocity, b.ContactHeat, b.ContactHeatAt, b.ContactHeatWeight, b.Fallen);
+        private void KeepStepStart(SceneBody b)
+        {
+            b.StepFrom = (b.Position, b.Orientation, b.AngularVelocity, b.ContactHeat, b.Fallen);
+            if (b.ContactHeatCells is not { } cells) return;
+            if (b.StepFromHeatCells?.Length != cells.Length) b.StepFromHeatCells = new double[cells.Length];
+            Array.Copy(cells, b.StepFromHeatCells, cells.Length);
+        }
 
         /// <summary>
         /// [canli-kirilma] The last step taken back for these bodies and for all it reached through them (contacts, joints, ropes): each
@@ -90,8 +98,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.Velocity = b.StepFromVelocity;
                 b.AngularVelocity = b.StepFrom.Spin;
                 b.ContactHeat = b.StepFrom.Heat;
-                b.ContactHeatAt = b.StepFrom.HeatAt;
-                b.ContactHeatWeight = b.StepFrom.HeatWeight;
+                if (b.ContactHeatCells is { } cells && b.StepFromHeatCells?.Length == cells.Length) Array.Copy(b.StepFromHeatCells, cells, cells.Length);
                 b.Fallen = b.StepFrom.Fallen;
                 if (b.Sheet == null)
                 {
@@ -151,9 +158,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double heat = push * closing - 0.5 * push * push * give;
             if (ContactHeatShare == null) return;
             ContactHeatTotal += heat;
-            body.ContactHeat += heat;
-            body.ContactHeatAt += point * heat;
-            body.ContactHeatWeight += heat;
+            Warm(body, heat, point);
         }
 
         /// <summary>A body's energy of motion at these speeds (J).</summary>
@@ -185,9 +190,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (ContactHeatShare == null) return;
             double heat = was - Moving(body, body.Velocity, body.AngularVelocity);
             ContactHeatTotal += heat;
-            part.ContactHeat += heat;
-            part.ContactHeatAt += part.Position * Math.Abs(heat);
-            part.ContactHeatWeight += Math.Abs(heat);
+            Warm(part, heat, part.Position);
         }
 
         /// <summary>The mass, middle and inverse inertia a push on a body moves: its own, or those of all it is welded to.</summary>
