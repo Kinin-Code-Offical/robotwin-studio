@@ -20,7 +20,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (flip) return;
                 var theirAxis = qk.Rotate(Vec3.UnitZ);
                 dir = theirAxis.Dot(xk - xi) > 0 ? theirAxis : -theirAxis;
-                if (Math.Abs((xk - xi).Dot(dir)) < 0.9 * (si.HalfHeight + sk.HalfHeight)) return;   // side by side
             }
 
             double along = axis.Dot(dir);
@@ -58,9 +57,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 between /= d;
                 double a = (d * d + si.Radius * si.Radius - sk.Radius * sk.Radius) / (2 * d), b = Math.Sqrt(Math.Max(0, si.Radius * si.Radius - a * a));
                 var across = axis.Cross(between);
-                double level = normal.Dot(theirs);
-                Add(end + between * a + across * b, level, 0);
-                Add(end + between * a - across * b, level, 1);
+                double level = normal.Dot(theirs), beside = si.Radius + sk.Radius - d;
+                for (int s = 0; s < 2; s++)
+                {
+                    var p = end + between * a + across * (s == 0 ? b : -b);
+                    // [yan-yana] ends that meet are less far into each other than their sides: two rollers beside each other, their ends past one
+                    // another by 5 mm and their sides touching, were told apart by nine tenths of their length, and thrown 5 mm along it
+                    if (level - normal.Dot(p) > beside) continue;
+                    Add(p, level, s);
+                }
+
                 return;
             }
 
