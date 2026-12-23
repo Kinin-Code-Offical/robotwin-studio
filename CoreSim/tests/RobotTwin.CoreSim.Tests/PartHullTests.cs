@@ -205,5 +205,65 @@ namespace RobotTwin.CoreSim.Tests
 
             foreach (var c in world.Cables) Assert.Equal(own.PinsOf(c), baked.PinsOf(c));
         }
+
+        /// <summary>
+        /// [bayat-govde] A file of baked bodies kept a pack's body when its capacity had been changed, and a board's when a part
+        /// on it had been moved, and said nothing of it. What has another body now gets the core's, its wires with it, and the
+        /// run names it; a resistor's value and a place in the world change no body.
+        /// </summary>
+        [Fact]
+        public void WhatWasEditedSinceTheBodiesWereBakedGetsItsNewBody()
+        {
+            var (world, board, _, layout) = Terminal(0);
+            var pack = world.AddComponent(Lib, "bat-2s-lipo", new WorldPose { X = 0.3 });
+            pack.Name = "the pack";
+            var resistor = world.AddComponent(Lib, "resistor", new WorldPose { X = 0.5 });
+            var toBoard = world.Connect(new CableEnd { ObjectId = pack.Id, Pin = "+" }, new CableEnd { ObjectId = board.Id, Pin = layout.Components[0].RefDes + ".1" }, 20);
+            var toResistor = world.Connect(new CableEnd { ObjectId = resistor.Id, Pin = "A" }, new CableEnd { ObjectId = board.Id, Pin = layout.Components[0].RefDes + ".2" }, 20);
+            string json = BakedGeometry.Export(world, new ApproximateGeometry(world, Lib) { Pins = true });
+
+            // the app's own bodies and plugs, a tenth of a millimetre off the core's: whose are used shows
+            var root = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+            foreach (var body in root["objects"]!.AsObject()) body.Value!["mass"] = (double)body.Value!["mass"]! * 1.001;
+            foreach (var cable in root["pins"]!.AsObject())
+                foreach (string end in new[] { "a", "b" }) cable.Value![end]![2] = (double)cable.Value![end]![2]! + 1e-4;
+            json = root.ToJsonString();
+
+            BakedGeometry Loaded() => BakedGeometry.Parse(json, new ApproximateGeometry(world, Lib));
+            ApproximateGeometry Core() => new ApproximateGeometry(world, Lib) { Pins = true };
+            bool FromFile(WorldObject o) => Math.Abs(Loaded().GeometryOf(o).MassKg / Core().GeometryOf(o).MassKg - 1.001) < 1e-9;
+            double Off(WorldCable c, bool a) => a ? (Loaded().PinsOf(c)!.Value.A - Core().PinsOf(c)!.Value.A).Length : (Loaded().PinsOf(c)!.Value.B - Core().PinsOf(c)!.Value.B).Length;
+            string? Told()
+            {
+                using var r = new WorldRunner(world, new RunnerOptions { Firmware = false }, Loaded());
+                return r.DrainEvents().SingleOrDefault(e => e.Source == "geometry")?.Message;
+            }
+
+            Assert.All(new[] { board, pack, resistor }, o => Assert.True(FromFile(o)));
+            Assert.Null(Told());
+
+            resistor.Parameters["resistance"] = "4700";
+            resistor.Pose.X = 0.6;
+            Assert.True(FromFile(resistor));
+            Assert.Equal(1e-4, Off(toResistor, true), 8);
+            Assert.Null(Told());
+
+            double before = Core().GeometryOf(pack).MassKg;
+            pack.Parameters["capacity"] = "0.8";
+            Assert.True(Core().GeometryOf(pack).MassKg < 0.6 * before);
+            Assert.False(FromFile(pack));
+            Assert.True(FromFile(board));
+            Assert.Equal(0, Off(toBoard, true), 8);      // its own end moved with it
+            Assert.Equal(1e-4, Off(toBoard, false), 8);  // the board's has not
+            string told = Told()!;
+            _out.WriteLine(told);
+            Assert.Contains("the pack", told);
+            Assert.DoesNotContain(resistor.Name, told);
+
+            world.FindDesign(board.DesignId)!.Package.Schematic.Board!.Components[0].X = 20;
+            Assert.False(FromFile(board));
+            Assert.Equal(0, Off(toResistor, false), 8);
+            Assert.Equal(Core().CableLength(toBoard), Loaded().CableLength(toBoard), 8);
+        }
     }
 }

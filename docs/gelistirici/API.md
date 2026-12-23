@@ -60,7 +60,7 @@ flowchart LR
 | `RobotWin.Headless --api 0 --example car --parent-pid 1234` | Boş bir port seçer, örneği yükler; `ROBOTWIN_API_READY port=<n>` satırını yazar; üst süreçle birlikte kapanır. |
 | `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Toplu koşu: JSON raporu `build` (sürüm, commit, platform, çalışma zamanı) ile standart çıktıya yazar (çözücü durduysa çıkış kodu 4, bir parça ya da makine arızalandıysa, örneğin PLC STOP'a düştüyse 5). |
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | Uygulamanın kendisi, pencere açmadan: dünya gövdeleri uygulamanın 3B modellerinden gelir (arayüzle birebir aynı fizik), ESP32 çizimleri uygulamanın MSVC ayarlarıyla derlenir. |
-| `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Uygulamanın gövde geometrisini dünyanın yanına yazar (`f.rwworld.geometry.json`); başsız araç onu kendiliğinden kullanır. |
+| `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Uygulamanın gövde geometrisini dünyanın yanına yazar (`f.rwworld.geometry.json`); başsız araç onu kendiliğinden kullanır. Sonradan gövdesi değişecek biçimde düzenlenen nesne (boyutu, pilin kapasitesi, kartında yeri değişen parça) çekirdeğin gövdesini ve fiş yerlerini alır; koşu bunu adıyla uyarır. |
 
 Ortak seçenekler: `--seed N`, `--no-firmware`, `--firmware-dir KLASÖR` (`builtin:` hex dosyaları için), `--host ADRES --allow-remote` (geri döngü dışı), `--token T`, `--workdir KLASÖR`, `--compute auto|cpu|gpu` (analizin hava akışı ve ışınları nerede hesaplanır: Windows'ta uygulamadaki gibi Direct3D 11 ile GPU'da, başka yerde işlemcide; `--compute-info` aygıtı yazar). Aracı derlemek: `dotnet build tools/RobotWin.Headless -c Release` (çıktı `builds/RobotWin.Headless/Release/net10.0/`).
 

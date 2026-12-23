@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Water asleep in a glass goes along when the glass is moved by hand.** It slept on in the air, the glass gone from about it; and a belt's running face did not drag the water on it. Tests: CarriedAlongTests [hareketli-yuz]
 - **A round part gives off heat through all of its surface.** Its body's faces were put together from the at most 64 corners that touch things, and a face left with fewer than three was not counted: of 249 parts 62 had more than 5 % too little surface and a coreless motor had a fifth of its own, so they ran too hot, and a cut through one left it open [zarf-yuzey]
 - **A wire that could lie to either side no longer chooses by its pin's last digit.** The same pin, worked out from the model or read from a table, put a drone's wires 3.5 mm apart. Pins are taken to a nanometre [uc-izgara]
+- A file of baked bodies knows what was edited after it was made. It kept a pack's old body when its capacity had changed and a board's when a part on it had been moved, and did not say so; what has another body now gets the core's, its wires' ends with it, and the run names it. A resistor's value changes no body and keeps the file's. [bayat-govde]
 
 ## [0.15.11] - 2026-12-22 (Early access)
 

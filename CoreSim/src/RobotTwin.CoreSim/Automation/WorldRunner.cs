@@ -1521,7 +1521,8 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[h11] Says when cables run without physics and when the geometry is older than the world, once at the start.</summary>
         private void NoteCables()
         {
-            GeometrySource = Geometry is BakedGeometry b ? (b.WorldKey != null && b.WorldKey != BakedGeometry.KeyOf(World) ? "stale" : "baked")
+            var changed = Geometry is BakedGeometry file ? World.Objects.Where(file.Changed).ToList() : new List<WorldObject>();   // [bayat-govde]
+            GeometrySource = Geometry is BakedGeometry b ? (changed.Count > 0 || b.WorldKey != null && b.WorldKey != BakedGeometry.KeyOf(World) ? "stale" : "baked")
                 : Geometry is ApproximateGeometry ? "approximate" : "app";
             // [yalniz-elektrik] a cable told to carry its current alone has no rope by choice: counted as off, and no warning for it
             int total = World.Cables.Count, placed = World.Cables.Count(c => !c.ElectricalOnly && Geometry.PinsOf(c) != null);
@@ -1539,7 +1540,9 @@ namespace RobotTwin.CoreSim.Automation
                 AddEvent(new RunnerEvent(0, "joints", RunnerEventKind.Warning, locked.English ?? locked.Message, locked.Amount) { Code = EventCodes.JointsLocked });
             if (GeometrySource == "stale")
                 AddEvent(new RunnerEvent(0, "geometry", RunnerEventKind.Warning,
-                    "The baked geometry was made from another state of this world (objects or cables changed since): bake it again") { Code = EventCodes.GeometryStale });
+                    "The baked geometry was made from another state of this world (objects or cables changed since): bake it again" +
+                    (changed.Count == 0 ? string.Empty : ". Changed since, and run with the core's body: " + string.Join(", ", changed.Take(5).Select(o => o.Name is { Length: > 0 } name ? name : o.Id)) +
+                                                         (changed.Count > 5 ? $" and {changed.Count - 5} more" : string.Empty))) { Code = EventCodes.GeometryStale });
         }
 
         /// <summary>

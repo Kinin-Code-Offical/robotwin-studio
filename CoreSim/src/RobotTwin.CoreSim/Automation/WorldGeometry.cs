@@ -37,6 +37,8 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool Pins { get; set; }
 
+        internal WorldDocument World => _world;
+
         /// <summary>
         /// [api-fis] Where a cable's plugs sit without the app's models (<see cref="Pins"/> on): a design board's connectors and
         /// headers where the app's board model has them (Sandbox/PinPlaces), a part's pins over its body as its footprint lays
@@ -561,9 +563,13 @@ namespace RobotTwin.CoreSim.Automation
             var b = _world.Find(cable.B.ObjectId);
             if (a == null || b == null) return 0.2;
             if (!Pins) return Math.Max(0.03, (a.Pose.Position - b.Pose.Position).Length * 1.25 + 0.05);
-            var pa = a.Pose.Position + a.Pose.Orientation.Rotate(PinPlace(a, cable.A.Pin));
-            var pb = b.Pose.Position + b.Pose.Orientation.Rotate(PinPlace(b, cable.B.Pin));
-            double span = (pa - pb).Length;
+            return LengthBetween(cable, a, PinPlace(a, cable.A.Pin), b, PinPlace(b, cable.B.Pin));
+        }
+
+        /// <summary>What a cable with no length of its own gets from the distance between its plugs (each in its object's frame).</summary>
+        internal static double LengthBetween(WorldCable cable, WorldObject a, Vec3 plugA, WorldObject b, Vec3 plugB)
+        {
+            double span = (a.Pose.ToWorld(plugA) - b.Pose.ToWorld(plugB)).Length;
             return cable.Tied ? CableRope.TiedLength(span) : CableRope.DefaultLength(span);
         }
     }
@@ -587,7 +593,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public WorldBodyGeometry GeometryOf(WorldObject o)
         {
-            if (!_bodies.TryGetValue(o.Id, out var g)) return _fallback.GeometryOf(o);
+            if (!_bodies.TryGetValue(o.Id, out var g) || Changed(o)) return _fallback.GeometryOf(o);
             var copy = new WorldBodyGeometry
             {
                 Min = g.Min, Max = g.Max, MassKg = g.MassKg, Shape = g.Shape, PortName = g.PortName, PortPivot = g.PortPivot, PortAxis = g.PortAxis,
@@ -604,12 +610,105 @@ namespace RobotTwin.CoreSim.Automation
             return copy;
         }
 
-        public double CableLength(WorldCable cable) => _cables.TryGetValue(cable.Id, out var l) ? l : _fallback.CableLength(cable);
+        public double CableLength(WorldCable cable)
+        {
+            if (!_cables.TryGetValue(cable.Id, out var l)) return _fallback.CableLength(cable);
+            if (!_pins.TryGetValue(cable.Id, out var p) || Moved(cable.A) == null && Moved(cable.B) == null) return l;
+            var world = ((ApproximateGeometry)_fallback).World;
+            return world.Find(cable.A.ObjectId) is { } a && world.Find(cable.B.ObjectId) is { } b
+                ? ApproximateGeometry.LengthBetween(cable, a, Moved(cable.A) ?? p.A, b, Moved(cable.B) ?? p.B) : l;
+        }
 
         private readonly Dictionary<string, CablePins> _pins = new Dictionary<string, CablePins>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[route] The cable's plug positions as the app's models place them, when the file has them.</summary>
-        public CablePins? PinsOf(WorldCable cable) => _pins.TryGetValue(cable.Id, out var p) ? p : (CablePins?)null;
+        public CablePins? PinsOf(WorldCable cable) => !_pins.TryGetValue(cable.Id, out var p) ? (CablePins?)null : new CablePins(Moved(cable.A) ?? p.A, Moved(cable.B) ?? p.B);
+
+        /// <summary>[bayat-govde] What each object was when the file was made: its own key, its parameters and, on a board, its design's.</summary>
+        private readonly Dictionary<string, (string Key, Dictionary<string, string> Parameters, string? Design)> _made =
+            new Dictionary<string, (string, Dictionary<string, string>, string?)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// [bayat-govde] Whether the object has another body now than when the file was made: another size, shape or part, a
+        /// parameter its body goes by (a compressor's tank, not a resistor's value) or another layout of its board. It gets the
+        /// core's body then; a file kept quietly giving the old one, and of a parameter or a design it did not even say that
+        /// it was old. False for a file from before this was kept.
+        /// </summary>
+        public bool Changed(WorldObject o)
+        {
+            if (!Edited(o, out var made)) return false;
+            return made.Key != ObjectKey(o) || Redesigned(o, made.Design) || !Same(_fallback.GeometryOf(Then(o, made.Parameters)), _fallback.GeometryOf(o));
+        }
+
+        /// <summary>The object with the parameters it had when the file was made.</summary>
+        private static WorldObject Then(WorldObject o, Dictionary<string, string> parameters)
+        {
+            var was = o.Clone();
+            was.Parameters = new Dictionary<string, string>(parameters, StringComparer.OrdinalIgnoreCase);
+            return was;
+        }
+
+        /// <summary>Whether anything of the object that its body or its plugs may go by was edited since.</summary>
+        private bool Edited(WorldObject o, out (string Key, Dictionary<string, string> Parameters, string? Design) made)
+        {
+            if (!_made.TryGetValue(o.Id, out made)) return false;
+            var then = made.Parameters;
+            return made.Key != ObjectKey(o) || Redesigned(o, made.Design) || then.Count != o.Parameters.Count || o.Parameters.Any(p => !then.TryGetValue(p.Key, out var v) || v != p.Value);
+        }
+
+        /// <summary>Where the core puts a cable's end when an edit of its object moved it; null while the file's place still holds.</summary>
+        private Vec3? Moved(CableEnd end)
+        {
+            if (!(_fallback is ApproximateGeometry core) || core.World.Find(end.ObjectId) is not { } o || !Edited(o, out var made)) return null;
+            var now = core.PinPlace(o, end.Pin);
+            return Changed(o) || (core.PinPlace(Then(o, made.Parameters), end.Pin) - now).Length > 1e-6 ? now : (Vec3?)null;
+        }
+
+        private static bool Same(WorldBodyGeometry a, WorldBodyGeometry b)
+        {
+            const double near = 1e-6;
+            if (a.Shape != b.Shape || (a.Min - b.Min).Length > near || (a.Max - b.Max).Length > near || (a.PortPivot - b.PortPivot).Length > near) return false;
+            if (Math.Abs(a.MassKg - b.MassKg) > 1e-6 * Math.Max(a.MassKg, b.MassKg) || a.PortName != b.PortName || a.Hull?.Count != b.Hull?.Count) return false;
+            return a.Hull == null || a.Hull.Zip(b.Hull!, (p, q) => (p - q).Length).All(d => d <= near);
+        }
+
+        /// <summary>An object's identity, part, shape, size, model and material (not its weight: the run takes that from the object).</summary>
+        private static string ObjectKey(WorldObject o) => Short(Line(o, false));
+
+        /// <summary>Whether a board's design is another one now (a design that is not at hand tells nothing).</summary>
+        private bool Redesigned(WorldObject o, string? made) => _fallback is ApproximateGeometry core && DesignKey(core.World, o) is { } now && now != made;
+
+        /// <summary>What a design's board takes its body from: its outline and its parts' places as laid out, and which parts they are.</summary>
+        private static string? DesignKey(WorldDocument world, WorldObject o)
+        {
+            if (o.Kind != WorldObjectKind.Board || world.FindDesign(o.DesignId)?.Package.Schematic is not { } design) return null;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            foreach (var p in design.Parts.OrderBy(p => p.RefDes, StringComparer.Ordinal)) sb.Append(p.RefDes).Append('|').Append(p.PartId).Append('|').Append(p.PresetId).Append('\n');
+            if (design.Board is { } board)
+            {
+                sb.Append(board.Width.ToString("R", inv)).Append('|').Append(board.Height.ToString("R", inv)).Append('|').Append(board.CornerRadius.ToString("R", inv)).Append('\n');
+                foreach (var p in board.OutlinePolygon(0.02)) sb.Append(p.X.ToString("F4", inv)).Append(' ').Append(p.Y.ToString("F4", inv)).Append(' ');
+                foreach (var on in board.Components.OrderBy(c => c.RefDes, StringComparer.Ordinal))
+                    sb.Append('\n').Append(on.RefDes).Append('|').Append(on.FootprintId).Append('|').Append(on.X.ToString("R", inv)).Append('|').Append(on.Y.ToString("R", inv)).Append('|').Append(on.Rotation).Append('|').Append(on.Side);
+            }
+
+            return Short(sb.ToString());
+        }
+
+        private static string Short(string text)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(text));
+            return string.Concat(hash.Take(8).Select(b => b.ToString("x2", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        private static string Line(WorldObject o, bool weight)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return $"{o.Id}|{o.Kind}|{o.PartId}|{o.PresetId}|{o.DesignId}|{o.Shape}|{o.SizeX.ToString("R", inv)}|{o.SizeY.ToString("R", inv)}|{o.SizeZ.ToString("R", inv)}|" +
+                   $"{o.MeshName}|{o.ModelSource}|{o.Link}|{o.MirroredLeads}|{(weight ? o.MassKg?.ToString("R", inv) : null)}|{o.Material}\n";
+        }
 
         /// <summary>[h11] The key of the world the file was made from (null in a file from before keys).</summary>
         public string? WorldKey { get; private set; }
@@ -623,20 +722,11 @@ namespace RobotTwin.CoreSim.Automation
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
-            foreach (var o in world.Objects.OrderBy(o => o.Id, StringComparer.Ordinal))
-            {
-                sb.Append(o.Id).Append('|').Append(o.Kind).Append('|').Append(o.PartId).Append('|').Append(o.PresetId).Append('|').Append(o.DesignId).Append('|')
-                  .Append(o.Shape).Append('|').Append(o.SizeX.ToString("R", inv)).Append('|').Append(o.SizeY.ToString("R", inv)).Append('|').Append(o.SizeZ.ToString("R", inv)).Append('|')
-                  .Append(o.MeshName).Append('|').Append(o.ModelSource).Append('|').Append(o.Link).Append('|').Append(o.MirroredLeads).Append('|')
-                  .Append(o.MassKg?.ToString("R", inv)).Append('|').Append(o.Material).Append('\n');
-            }
-
+            foreach (var o in world.Objects.OrderBy(o => o.Id, StringComparer.Ordinal)) sb.Append(Line(o, true));
             foreach (var c in world.Cables.OrderBy(c => c.Id, StringComparer.Ordinal))
                 sb.Append(c.Id).Append('|').Append(c.A.ObjectId).Append('.').Append(c.A.Pin).Append('|').Append(c.B.ObjectId).Append('.').Append(c.B.Pin).Append('|')
                   .Append(c.Length.ToString("R", inv)).Append('|').Append(c.Awg.ToString("R", inv)).Append('\n');
-            using var sha = System.Security.Cryptography.SHA256.Create();
-            var hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString()));
-            return string.Concat(hash.Take(8).Select(b => b.ToString("x2", inv)));
+            return Short(sb.ToString());
         }
 
         /// <summary>Writes every object's geometry and cable length of <paramref name="world"/> as JSON.</summary>
@@ -646,7 +736,15 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var o in world.Objects)
             {
                 var g = geometry.GeometryOf(o);
-                var j = new JsonObject { ["shape"] = g.Shape, ["min"] = J.VExact(g.Min), ["max"] = J.VExact(g.Max), ["mass"] = J.Exact(g.MassKg) };
+                var j = new JsonObject { ["shape"] = g.Shape, ["min"] = J.VExact(g.Min), ["max"] = J.VExact(g.Max), ["mass"] = J.Exact(g.MassKg), ["key"] = ObjectKey(o) };
+                if (o.Parameters.Count > 0)
+                {
+                    var p = new JsonObject();
+                    foreach (var kv in o.Parameters.OrderBy(kv => kv.Key, StringComparer.Ordinal)) p[kv.Key] = kv.Value;
+                    j["parameters"] = p;
+                }
+
+                if (DesignKey(world, o) is { } design) j["design"] = design;
                 if (g.PortName != null)
                 {
                     j["port"] = g.PortName;
@@ -729,6 +827,14 @@ namespace RobotTwin.CoreSim.Automation
                     }
 
                     baked._bodies[kv.Key] = g;
+                    if (J.Str(o, "key") is { } made)
+                    {
+                        var then = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        if (o["parameters"] is JsonObject given)
+                            foreach (var p in given)
+                                if (p.Value is JsonValue v && v.TryGetValue(out string? text) && text != null) then[p.Key] = text;
+                        baked._made[kv.Key] = (made, then, J.Str(o, "design"));
+                    }
                 }
             }
 

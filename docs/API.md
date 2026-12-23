@@ -65,7 +65,7 @@ flowchart LR
 | `RobotWin.Headless --api 0 --example car --parent-pid 1234` | Free port, preloaded example; prints `ROBOTWIN_API_READY port=<n>`; exits with its parent. |
 | `RobotWin.Headless --run 5 --world robot.rwworld [--dt 0.01] [--seed 3]` | Batch run, JSON report on stdout with `build` (version, commit, platform, runtime) (exit code 4 if the solver halted, 5 if a part or a machine failed, such as a PLC in STOP). |
 | `RobotWinStudio.exe --api 5555 [--world f.rwworld]` | The app itself, windowless: world bodies come from the app's 3D models (identical physics to the UI), ESP32 sketches are compiled with the app's MSVC settings. |
-| `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Writes the app's body geometry beside the world (`f.rwworld.geometry.json`); the headless tool picks it up automatically. |
+| `RobotWinStudio.exe --bake-geometry f.rwworld [--out g.json]` | Writes the app's body geometry beside the world (`f.rwworld.geometry.json`); the headless tool picks it up automatically. An object edited since so that it has another body (its size, a pack's capacity, a part moved on its board) gets the core's body and plug places, and the run warns and names it. |
 
 Common options: `--seed N`, `--no-firmware`, `--firmware-dir DIR` (for `builtin:` hex files),
 `--host ADDR --allow-remote` (non-loopback), `--token T`, `--workdir DIR`, `--compute auto|cpu|gpu` (where an analysis's airflow and
