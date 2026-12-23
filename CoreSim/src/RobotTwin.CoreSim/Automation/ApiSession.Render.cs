@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the automatic explode), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections: unasked, unless an overlay or colour_seed paints it), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the automatic explode), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
@@ -176,10 +176,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>
-        /// [bas-isik] A picture's style: flat, one colour a body under one light, as datasets and older pictures have it (null), or
-        /// real, its materials, sun, sky and reflections (<see cref="RealLook"/>) by its seed.
+        /// [bas-isik] A picture's style: real, its materials, sun, sky and reflections (<see cref="RealLook"/>) by its seed, or
+        /// flat, one colour a body under one light (null). Unasked, a colour picture is real; one whose colours are numbers
+        /// (an overlay) or drawn from a seed (a dataset's) is flat, and so is every other output.
         /// </summary>
-        private static int? RealOf(JsonObject? p, CameraOutput output) => (J.Str(p, "style") ?? "flat") switch
+        /// <param name="painted">Its colours tell something else than what the parts look like.</param>
+        private static int? RealOf(JsonObject? p, CameraOutput output, bool painted) => (J.Str(p, "style") ?? (output == CameraOutput.Rgb && !painted ? "real" : "flat")) switch
         {
             "flat" => null,
             "real" => output == CameraOutput.Rgb ? J.Int(p, "seed") ?? 1 : throw ApiException.BadParam("style", "a colour picture's (output rgb)"),
@@ -290,7 +292,7 @@ namespace RobotTwin.CoreSim.Automation
             var layers = _layersOn ?? LayersOf(r, p, output);   // [ai-katman]
             var hidden = HiddenOf(p);
             var look = LookAt(eye, target);
-            int? real = RealOf(p, output);
+            int? real = RealOf(p, output, painted: tint != null);
             var reading = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
                 default, cam.OrthoHeight, hidden, section, gpu: true, real: real);
             if (ghosts != null)
@@ -352,6 +354,7 @@ namespace RobotTwin.CoreSim.Automation
             if (transparent) reading["png"] = Convert.ToBase64String(Formats.PngImage.Encode(Convert.FromBase64String((string)reading["data"]!), (int)reading["width"]!, (int)reading["height"]!, 4));
             if (section is { } cut) reading["section"] = new JsonObject { ["point"] = J.V(cut.Point), ["normal"] = J.V(cut.Normal) };
             if (J.Str(p, "camera") is { } named) reading["camera"] = named;
+            if (output == CameraOutput.Rgb) reading["style"] = real != null ? "real" : "flat";
             reading["fov_deg"] = J.N(fov);
             reading["eye"] = J.V(eye);
             reading["target"] = J.V(target);

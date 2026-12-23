@@ -34,6 +34,7 @@
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <Compile Include="..\..\Studio\RobotWin.Studio\Render\GpuComputeDevice.cs" Link="Linked\GpuComputeDevice.cs" />
+    <Compile Include="..\..\Studio\RobotWin.Studio\Render\KernelCache.cs" Link="Linked\KernelCache.cs" />
   </ItemGroup>
 
   <!-- The app's built-in firmware ("builtin:xxx.hex" and the sketches of the 32-bit boards, "builtin:xxx.ino") travels with the headless tool. -->

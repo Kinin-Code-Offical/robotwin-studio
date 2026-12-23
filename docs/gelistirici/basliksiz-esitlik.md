@@ -10,7 +10,7 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Masaüstünde | Başsızda | Madde |
 |---|---|---|---|
-| Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | `style: real` ile `render.frame`, `render.record`, `analysis.frame` ve `analysis.video` gerçek malzeme, güneş, gökyüzü, lamba, gölge ve yansımayla çiziyor (4096 piksele kadar); devre parçaları, kartlar ve kablolar uygulamanın kendi modelleriyle, dünyaya bakan algılayıcılar, hücre donanımı ve kumanda hâlâ kutuyla, kamera parçasının kendi resimleri (sensörün, ESP32 çiziminin) düz renk ve gölgeyle çiziliyor. | `basliksiz-render-kumas-kalan` |
+| Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | `render.frame`, `analysis.frame` ve `analysis.video` kendiliğinden, `render.record` `style: real` ile gerçek malzeme, güneş, gökyüzü, lamba, gölge ve yansımayla çiziyor (4096 piksele kadar); devre parçaları, kartlar, kablolar, robot hücresinin makineleri, kanatlar ve esneyen parçalar uygulamanın kendi modelleriyle, kamera parçasının kendi resimleri (sensörün, ESP32 çiziminin) düz renk ve gölgeyle çiziliyor. | `basliksiz-render-kumas-kalan` |
 | Fizik | Uygulama dünyayı kendi oturumunda kurar. | Başsız koşucu alt sistemleri ayrı kurar: iki yol aynı sonucu vermeli; bir alt sistem birinde unutulursa sonuçlar ayrılır. | `per-surec` |
 
 ## Linux ve Windows başsız paketleri

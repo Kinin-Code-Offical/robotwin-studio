@@ -82,8 +82,27 @@ namespace RobotWin.Studio.Render
         {
             try
             {
-                var code = Compiled.GetOrAdd((source, entry), k => Compiler.Compile(k.Source, k.Entry, "kernel", "cs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).ToArray());
-                return new Kernel(_device.CreateComputeShader(code), entry);
+                if (Compiled.TryGetValue((source, entry), out var known)) return new Kernel(_device.CreateComputeShader(known), entry);
+                string? file = KernelCache.PathOf(source, entry, "cs_5_0 " + ShaderFlags.OptimizationLevel3);
+                if (KernelCache.Read(file) is { } kept)
+                {
+                    try
+                    {
+                        var made = new Kernel(_device.CreateComputeShader(kept), entry);
+                        Compiled[(source, entry)] = kept;
+                        return made;
+                    }
+                    catch (SharpGen.Runtime.SharpGenException)
+                    {
+                        // a file the device does not take: compiled again, and kept in its place
+                    }
+                }
+
+                var code = Compiler.Compile(source, entry, "kernel", "cs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).ToArray();
+                var kernel = new Kernel(_device.CreateComputeShader(code), entry);
+                Compiled[(source, entry)] = code;
+                KernelCache.Write(file, code);
+                return kernel;
             }
             catch (Exception ex)
             {

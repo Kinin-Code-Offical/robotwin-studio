@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRecordMethods()
         {
-            Add("render.record", "{path? (.mp4 | .webm: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?: id, fov_deg=60, style?: flat|real, samples?: integer, shadows?: bool, layers?[], layer_objects?[], arrow_scale?: number, labels?: bool, quality=70, max_frames=600 (a film: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
+            Add("render.record", "{path? (.mp4 | .webm: coded as it runs), fps=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?: id, fov_deg=60, style?: flat|real (flat unless asked), samples?: integer, shadows?: bool, layers?[], layer_objects?[], arrow_scale?: number, labels?: bool, quality=70, max_frames=600 (a film: 36000)} → {recording, fps, width, height} — pictures of the live run while it steps, one each 1/fps of simulated time, until render.record_stop", RecordStart);
             Add("render.record_stop", "{path? (.gif | .mp4 | .webm), quality=70} → {frames, seconds, bytes, path | data (GIF, base64)} — the pictures since render.record as a GIF, an MP4 (H.264) or a WebM (VP8); one begun with a film's path is closed", RecordStop);
         }
 
@@ -46,6 +46,7 @@ namespace RobotTwin.CoreSim.Automation
             var view = new JsonObject { ["width"] = w, ["height"] = h, ["fov_deg"] = J.N(J.Num(p, "fov_deg", 5, 170) ?? 60) };
             foreach (var key in new[] { "eye", "target", "object", "style", "samples", "shadows", "layers", "layer_objects", "arrow_scale", "labels" })
                 if (J.Get(p, key) is { } v) view[key] = v.DeepClone();
+            if (!view.ContainsKey("style")) view["style"] = "flat";   // drawn between the run's steps: the quick one unless asked
             QualityOf(p);   // refused here, with a path or without
             string? film = J.Str(p, "path") is { } to ? SafePath(to, ".mp4", ".webm") : null;
             if (film != null && !IsWebm(film)) EvenSize(w, h);

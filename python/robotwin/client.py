@@ -381,8 +381,8 @@ class RobotWinClient:
     def render(self, eye: Optional[Sequence[float]] = None, target: Optional[Sequence[float]] = None, object: Optional[str] = None,
                width: int = 320, height: int = 240, fov_deg: float = 60, depth: bool = False, overlay: Optional[str] = None,
                output: Optional[str] = None, style: Optional[str] = None) -> dict:
-        """A picture of the world now without a screen, as a camera reading (save_png() writes it); style "real" for its
-        materials, sun, sky, the world's lamps and reflections ("flat": one colour a body); overlay "temperature" or "stress"; output "depth", "segmentation", "instance" (masks: save_mask_png()) or "points" (save_ply())."""
+        """A picture of the world now without a screen, as a camera reading (save_png() writes it), in its materials under
+        its sun, sky and lamps (style "real") or in one colour a body ("flat", an overlay's); overlay "temperature" or "stress"; output "depth", "segmentation", "instance" (masks: save_mask_png()) or "points" (save_ply())."""
         params: Dict[str, Any] = {"width": width, "height": height, "fov_deg": fov_deg, "output": output or ("depth" if depth else "rgb")}
         if eye is not None:
             params["eye"] = list(eye)

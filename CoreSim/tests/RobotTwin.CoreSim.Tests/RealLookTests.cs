@@ -225,7 +225,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
-        public void TheSamePictureOnOneCoreAndOnAllAndTheFlatOneAsItWas()
+        public void TheSamePictureOnOneCoreAndOnAll()
         {
             string Frame(string extra)
             {
@@ -249,9 +249,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(all, one);
             Assert.Equal(all, Frame(",\"style\":\"real\",\"seed\":1"));
             Assert.NotEqual(all, Frame(",\"style\":\"real\",\"seed\":2"));
-            string flat = Frame(string.Empty);
-            Assert.Equal(flat, Frame(",\"style\":\"flat\""));
-            Assert.NotEqual(all, flat);
+            Assert.Equal(all, Frame(string.Empty));   // unasked, a picture shows what the parts look like
+            Assert.NotEqual(all, Frame(",\"style\":\"flat\""));
         }
 
         /// <summary>The style goes with a colour picture, a recording of the run and an analysis' frame; a wrong one is said.</summary>
@@ -311,8 +310,15 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "sim.step", "{\"duration\":0.1}");
             Assert.True((int)Ok(s, "render.record_stop")["frames"]! >= 2);
             Ok(s, "analysis.run", "{\"seconds\":0.2}");
-            string flat = (string)Ok(s, "analysis.frame", "{\"time\":0.1,\"width\":48,\"height\":32}")["data"]!, real = (string)Ok(s, "analysis.frame", "{\"time\":0.1,\"width\":48,\"height\":32,\"style\":\"real\"}")["data"]!;
-            Assert.NotEqual(flat, real);
+            string Style(string method, string more) => (string)Ok(s, method, "{\"width\":48,\"height\":32" + more + "}")["style"]!;
+            Assert.Equal("real", Style("render.frame", string.Empty));
+            Assert.Equal("real", Style("analysis.frame", ",\"time\":0.1"));
+            Assert.Equal("flat", Style("analysis.frame", ",\"time\":0.1,\"style\":\"flat\""));
+            Assert.Equal("flat", Style("render.frame", ",\"overlay\":\"temperature\""));   // its colours are temperatures
+            Assert.Equal("flat", Style("analysis.frame", ",\"time\":0.1,\"overlay\":\"speed\""));
+            Assert.Equal("flat", Style("render.frame", ",\"colour_seed\":3"));   // a dataset's
+            Assert.Equal("real", Style("render.frame", ",\"overlay\":\"temperature\",\"style\":\"real\""));
+            Assert.Null(Ok(s, "render.frame", "{\"width\":48,\"height\":32,\"output\":\"depth\"}")["style"]);
         }
     }
 }

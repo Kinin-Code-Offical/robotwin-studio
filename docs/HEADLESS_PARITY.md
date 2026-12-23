@@ -11,7 +11,7 @@ roadmap. When a gap closes, its row moves to "Closed".
 
 | Area | On the desktop | Headless | Item |
 |---|---|---|---|
-| Camera | The camera part is drawn on the GPU, lit and textured. | `render.frame`, `render.record`, `analysis.frame` and `analysis.video` draw real materials, sun, sky, lamps, shadows and reflections with `style: real` (up to 4096 pixels); circuit parts, boards, cables and a robot cell's machines are the app's own models, and the camera part's own pictures (a sensor's, an ESP32 sketch's) are flat colours with shadows. | `basliksiz-render-kumas-kalan` |
+| Camera | The camera part is drawn on the GPU, lit and textured. | `render.frame`, `analysis.frame` and `analysis.video` draw real materials, sun, sky, lamps, shadows and reflections by themselves, `render.record` with `style: real` (up to 4096 pixels); circuit parts, boards, cables, a robot cell's machines, wings and bending parts are the app's own models, and the camera part's own pictures (a sensor's, an ESP32 sketch's) are flat colours with shadows. | `basliksiz-render-kumas-kalan` |
 | Physics | The app builds the world in its own session. | The headless runner builds the subsystems itself: both paths must give the same result; a subsystem forgotten in one makes the results part. | `per-surec` |
 
 ## Linux and Windows headless packages
