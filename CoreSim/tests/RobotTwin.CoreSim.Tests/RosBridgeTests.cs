@@ -31,6 +31,10 @@ namespace RobotTwin.CoreSim.Tests
             private readonly HttpListener _http = new HttpListener();
             private WebSocket? _socket;
             public readonly ConcurrentQueue<JsonObject> Got = new ConcurrentQueue<JsonObject>();
+
+            /// <summary>The first message that did not come as it was sent: its bytes, for whoever reads the log.</summary>
+            public string? Broken { get; private set; }
+
             public readonly int Port;
 
             public FakeRosbridge()
@@ -48,7 +52,7 @@ namespace RobotTwin.CoreSim.Tests
             private async Task Serve()
             {
                 var buffer = new byte[65536];
-                var text = new StringBuilder();
+                var raw = new MemoryStream();
                 // the wait for the client inside the guard too: a server stopped before anyone came aborted it on this
                 // thread, unhandled, and took the whole test run down with it (seen on a Windows CI machine)
                 try
@@ -60,10 +64,19 @@ namespace RobotTwin.CoreSim.Tests
                     {
                         var r = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
                         if (r.MessageType == WebSocketMessageType.Close) break;
-                        text.Append(Encoding.UTF8.GetString(buffer, 0, r.Count));
+                        raw.Write(buffer, 0, r.Count);
                         if (!r.EndOfMessage) continue;
-                        if (JsonNode.Parse(text.ToString()) is JsonObject o) Got.Enqueue(o);
-                        text.Clear();
+                        var bytes = raw.ToArray();
+                        raw.SetLength(0);
+                        try
+                        {
+                            if (JsonNode.Parse(Encoding.UTF8.GetString(bytes)) is JsonObject o) Got.Enqueue(o);
+                        }
+                        catch (System.Text.Json.JsonException ex)
+                        {
+                            // seen once, on a Linux CI machine: thrown from here it took the whole test run down and left no trace of the message
+                            Broken ??= $"message {Got.Count + 1}, {bytes.Length} bytes: {ex.Message} {Convert.ToHexString(bytes, 0, Math.Min(bytes.Length, 400))}";
+                        }
                     }
                 }
                 catch (Exception ex) when (ex is WebSocketException || ex is HttpListenerException || ex is ObjectDisposedException || ex is InvalidOperationException)
@@ -87,6 +100,8 @@ namespace RobotTwin.CoreSim.Tests
                 catch (ObjectDisposedException)
                 {
                 }
+
+                Assert.Null(Broken);
             }
         }
 

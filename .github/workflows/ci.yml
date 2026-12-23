@@ -454,9 +454,13 @@ jobs:
         timeout-minutes: 20
         run: |
           $exe = Get-ChildItem -Recurse -Filter RobotWinStudio.exe builds/RobotWin.Studio/Release | Select-Object -First 1
-          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--run-parity","parity.txt","--parity-seconds","0.5" -Wait -PassThru
-          Get-Content parity.txt
-          if ($p.ExitCode -ne 0) { exit 1 }
+          # two at once, each taking the next world nobody has: one after the other they had come to the step's time limit
+          $runs = 1..2 | ForEach-Object { Start-Process -FilePath $exe.FullName -ArgumentList "--run-parity","parity-$_.txt","--parity-seconds","0.5","--parity-share","parity-share" -PassThru }
+          $runs | ForEach-Object { $null = $_.Handle }
+          # said as it goes, so a run cut off by the limit shows the world it was at
+          while ($runs | Where-Object { -not $_.HasExited }) { Start-Sleep 60; Write-Output ("{0} worlds taken, the last: {1}" -f @(Get-ChildItem parity-share -ErrorAction SilentlyContinue).Count, ((Get-ChildItem parity-share -ErrorAction SilentlyContinue | Sort-Object CreationTime | Select-Object -Last 2).Name -join ", ")) }
+          Get-Content parity-1.txt, parity-2.txt
+          if ($runs | Where-Object { $_.ExitCode -ne 0 }) { exit 1 }
 
       - name: Performance check (every world template against tools/perf/reference.json; a warning, never a failure)
         if: github.event_name != 'push'

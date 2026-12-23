@@ -15,19 +15,21 @@ namespace RobotWin.Studio.Simulation
     /// <summary>
     /// [per-surec] Every world template run twice for the same simulated time, once by the world page's session and once by
     /// the runner the API, Python and MCP use, with the bodies' shapes the page draws (<c>--run-parity report.txt
-    /// [--parity-only id,id] [--parity-seconds 5]</c>): the bodies, the circuit's signals, the boards' chips and what they
-    /// printed must be the same to the last bit. Then what stops the page's run (<see cref="RunStops"/>). Exit code 1 when a world differs
+    /// [--parity-only id,id] [--parity-seconds 5] [--parity-share folder]</c>): the bodies, the circuit's signals, the boards' chips and what they
+    /// printed must be the same to the last bit. Several of these at once with one empty folder to share do each world once
+    /// between them: whoever is free takes the next one. Then what stops the page's run (<see cref="RunStops"/>). Exit code 1 when a world differs
     /// or a stop does not hold.
     /// </summary>
     internal static class RunParity
     {
-        public static int Run(string reportPath, IReadOnlyCollection<string>? only, double seconds)
+        public static int Run(string reportPath, IReadOnlyCollection<string>? only, double seconds, string? share = null)
         {
             var report = new StringBuilder();
             int differ = 0, ran = 0;
             foreach (var t in Examples.WorldTemplates.All)
             {
                 if (only != null && !only.Contains(t.Id)) continue;
+                if (!Take(share, t.Id)) continue;
                 ran++;
                 var clock = Stopwatch.StartNew();
                 string line;
@@ -53,7 +55,7 @@ namespace RobotWin.Studio.Simulation
             }
 
             bool stops = true;
-            if (only == null || only.Contains(RunStops.Id))
+            if ((only == null || only.Contains(RunStops.Id)) && Take(share, RunStops.Id))
             {
                 var lines = new List<string>();
                 stops = RunStops.Run(lines);
@@ -63,6 +65,22 @@ namespace RobotWin.Studio.Simulation
             report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} dünya, {1} farklı ({2} s)", ran, differ, seconds));
             File.WriteAllText(reportPath, report.ToString(), new UTF8Encoding(false));
             return differ == 0 && stops ? 0 : 1;
+        }
+
+        /// <summary>True when this process is the one to do <paramref name="id"/>: the first to make its file in the shared folder.</summary>
+        private static bool Take(string? share, string id)
+        {
+            if (share == null) return true;
+            Directory.CreateDirectory(share);
+            try
+            {
+                new FileStream(Path.Combine(share, id), FileMode.CreateNew).Dispose();
+                return true;
+            }
+            catch (IOException) when (File.Exists(Path.Combine(share, id)))
+            {
+                return false;
+            }
         }
 
         /// <summary>The run in pieces of a frame, as the page asks for them.</summary>

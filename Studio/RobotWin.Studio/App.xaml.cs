@@ -157,7 +157,7 @@ namespace RobotWin.Studio
             {
                 // [per-surec] every world template through the page's session and through the API's runner; 1 = one of them differs
                 double paritySeconds = double.TryParse(Arg("--parity-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rs) && rs > 0 ? rs : 5.0;
-                Shutdown(Simulation.RunParity.Run(Path.GetFullPath(parityReport), Arg("--parity-only")?.Split(',', StringSplitOptions.RemoveEmptyEntries), paritySeconds));
+                Shutdown(Simulation.RunParity.Run(Path.GetFullPath(parityReport), Arg("--parity-only")?.Split(',', StringSplitOptions.RemoveEmptyEntries), paritySeconds, Arg("--parity-share") is { } share ? Path.GetFullPath(share) : null));
                 return;
             }
 
