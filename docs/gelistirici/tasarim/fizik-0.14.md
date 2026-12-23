@@ -669,6 +669,13 @@ Bitti: ikiye bölünmüş su tek sıvıyla aynı davranır; yağ suyun üstüne 
 
 Bitti: 4 mm parçacıklı bardak, dibindeki delikten 10 mm'lik havuza boşalırken içinde kalan su havuzsuz akışınkine %1 yakın; havuz gelen hacim kadar yükselir; ılık su havuzu iki ısının ortalamasına getirir; yağ suyun üstünde kalır; kayıttan bit bit sürer. İki ile dört sıvılı 36 rastgele dökmede kütle son basamağa kadar korunuyor, enerji en çok %4 artıyor (10 mm parçacıkla birkaç katmanlık iki düzende %6 ve %8).
 
+**Götürülen su** (`yuzen-titreme`, 24 Aralık). Gövdeyle sıvı sırayla adımlanır, sıvının itişi gövdenin bir önceki hızlanışına cevaptır. Cevabın payı m_a/m'dir (m_a: götürülen su). Bire yaklaşınca itiş her adım işaret değiştirir, birin üstünde büyür. Rastgele yüzen cisimlerle bulundu:
+
+- *Ölçü.* Aynı dünyanın iki koşusundan birinde gövdeye 20 mm/s eklenince ilk adımın itiş farkı m_a'yı verir: 40 mm'lik yarı batık kutuda kütlesinin 0,79'u (kuram 0,92), 30 mm'lik küpte 0,30'u (0,26).
+- *Kural.* `LiquidPushes`: kaynaklı parçalar tek gövde sayılır, 6 × 6 kütleyle çözülür, bekletilen itiş gövdenin alacağıdır. Düzeltme parçalara kütleleriyle pay edilir, kaynakların yüküne girmez.
+- *Sonuç.* 42 g bardak ve 176 g su: 0,1 s'de patlıyordu, şimdi en çok 4 mm/s. Suyun onda biri yoğunlukta şamandıra: itişin titremesi ağırlığının 2,4 katından 0,1 katına, düşey hız 15'ten 0,9 mm/s'ye. Salınımın ilk dibi 52 yerine 71 ms'de (kuram 70).
+- *Kalan.* Suyun kendi kıpırtısı gövdeye geçiyor (0,05–0,15 g). Menteşeyle ağır gövdeye bağlı hafif parça kendi kütlesiyle sayılır; itişi M/m adım gecikir.
+
 **Karışan sıvılar** (`sivi-karisim`; tuzlu su ve tatlı su):
 
 - Tek sıvı, parçacık başına bir derişim (tuzun kütle kesri). Akışla taşınır (parçacıkla birlikte); yayılması SPH Laplasyeniyle (Brookshaw 1985 / Monaghan 2005), gerçek difüzyon katsayısıyla (tuz için ≈ 1,5·10⁻⁹ m²/s).

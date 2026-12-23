@@ -2207,6 +2207,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void Couple(LiquidBody of, int only, double h, double stepDt)
         {
             of._wet.Clear();
+            foreach (var g in of._faces6.Values) Array.Clear(g, 0, 36);   // [yuzen-titreme]
             if (_near.Count == 0) return;
             int nb = _near.Count;
             if (_pushForce.Length < nb)
@@ -2243,6 +2244,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (imp.LengthSquared == 0 && !first) continue;
                     var at = new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]);
                     var n = new Vec3(_wn[3 * ws], _wn[3 * ws + 1], _wn[3 * ws + 2]);
+                    if (first && !_near[b].IsStatic) of.NoteFace(_near[b], at - _now[b].X, n);
                     if (imp.LengthSquared == 0)
                     {
                         Press(of, b, at, n, _wd[ws], Vec3.Zero, true);

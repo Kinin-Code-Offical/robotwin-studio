@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int k = 0; k < liquids; k++)
             {
                 double deep = U(0.15, 0.3) * tall;
-                string kind = k == 0 ? "water" : Of("water", "oil", "glycerin");
+                string kind = k == 0 ? "water" : Of("water", "oil", "glycerol");
                 Put("cylinder", 2 * inner, deep, 0, z, "PLA", U(5, 95), kind).Parameters["liquid"] = kind;
                 z += deep;
             }

@@ -270,6 +270,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly List<(SceneBody B, Vec3 X, Quat Q)> _stood = new List<(SceneBody, Vec3, Quat)>();   // where the bodies stand while a liquid steps against where they are going
 
+        private readonly LiquidPushes _floatPushes = new LiquidPushes();   // [yuzen-titreme]
+        private readonly List<LiquidBody> _pushing = new List<LiquidBody>();
+
         private void StepLiquids(double dt)
         {
             if (_liquids.Count == 0) return;
@@ -279,7 +282,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // speeds over the step), and its push acts on them in that same step. Stepped after them, its push came a step
             // late: a steel stone squeezing the water under it against the floor of its glass was pushed by that squeeze while
             // it was already springing back, and leapt from the floor faster than off the dry glass.
-            bool any = false;
+            bool any = false, stepped = false;
             foreach (var l in _liquids) any |= l.Pending + dt >= l.Body.SuggestedStep - 1e-12;
             var touching = Touching(dt);
             foreach (var them in touching)
@@ -306,6 +309,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (them.Length > 1) solver.StepMembers(Scene, them[0].Pending);
                 else solver.Step(Scene, them[0].Pending);
                 foreach (var l in them) l.Pending = 0;
+                stepped = true;
             }
 
             foreach (var (b, x, q) in saved)
@@ -314,7 +318,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 b.Orientation = q;
             }
 
-            foreach (var l in _liquids) l.Body.ApplyForces();   // the liquid's push acts on every physics step, between its own steps too
+            // the liquids' push acts on every physics step, between their own steps too
+            _pushing.Clear();
+            foreach (var l in _liquids) _pushing.Add(l.Body);
+            _floatPushes.Apply(_pushing, Scene, stepped);
         }
     }
 }
