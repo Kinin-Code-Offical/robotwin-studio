@@ -58,7 +58,7 @@ namespace RobotTwin.CoreSim.Tests
             for (double t = 0; t < seconds; t += 0.05)
             {
                 Ok(s, "sim.step", "{\"dt\":0.05}");
-                heard.AddRange(Ok(s, "events.poll").AsArray().Where(e => e!["code"]?.GetValue<string>().StartsWith("radio_") == true)
+                heard.AddRange(Ok(s, "events.poll").AsArray().Where(e => e!["code"]?.GetValue<string>() is { } code && code.StartsWith("radio_") && code != "radio_started")
                     .Select(e => (e!["source"]!.GetValue<string>(), e["code"]!.GetValue<string>(), e["kind"]!.GetValue<string>(), e["message"]!.GetValue<string>())));
             }
 

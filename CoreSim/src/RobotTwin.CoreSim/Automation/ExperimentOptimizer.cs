@@ -107,12 +107,15 @@ namespace RobotTwin.CoreSim.Automation
 
         public string? MadeWith { get; set; }
 
+        /// <summary>[per-surec] As <see cref="ExperimentSpec.Clock"/>.</summary>
+        public double? Clock { get; set; }
+
         public IReadOnlyList<OptimizeObjective> AllObjectives() =>
             Objectives.Count > 0 ? Objectives : Objective != null ? new[] { Objective } : Array.Empty<OptimizeObjective>();
 
         internal ExperimentSpec ToExperiment() => new ExperimentSpec
         {
-            Name = Name, Duration = Duration, SampleInterval = SampleInterval, Repeats = Math.Max(1, Repeats), Seed = Seed, Tolerances = Tolerances,
+            Name = Name, Duration = Duration, SampleInterval = SampleInterval, Repeats = Math.Max(1, Repeats), Seed = Seed, Clock = Clock, Tolerances = Tolerances,
             Firmware = Firmware, Metrics = Metrics,
             Factors = Variables.Select(v => new ExperimentFactor { Target = v.Target, Values = new List<string> { Text(v.Min), Text(v.Max) } }).ToList(),
         };
@@ -283,6 +286,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var problems = Validate(spec, world);
             if (problems.Count > 0) throw new ExperimentSpecException(problems);
+            spec.Clock ??= RunnerOptions.Now;
             spec.MadeWith = BuildInfo.Line;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var exp = spec.ToExperiment();

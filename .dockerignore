@@ -1,5 +1,6 @@
-# The headless image needs the core, the headless tool, the app's built-in firmware and its GPU compute device (linked
-# into the tool, which computes on the CPU where there is no Direct3D); nothing else goes to the build.
+# The headless image needs the core, the headless tool, the learned models, the app's built-in firmware and its GPU compute
+# device (linked into the tool, which computes on the CPU where there is no Direct3D); nothing else goes to the build.
+# tools/scripts/dependency_inventory.py --check fails when the tool's project links a file this list leaves out.
 *
 !global.json
 !Directory.Build.props
@@ -7,7 +8,10 @@
 !docs/en/guide/12-validation.md
 !tools/RobotWin.Headless/
 !Studio/RobotWin.Studio/Firmware/
+!Studio/RobotWin.Studio/Lang/en.json
 !Studio/RobotWin.Studio/Render/GpuComputeDevice.cs
+!Studio/RobotWin.Studio/Render/KernelCache.cs
+!models/
 CoreSim/tests/
 **/bin/
 **/obj/

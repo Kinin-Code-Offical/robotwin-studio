@@ -187,6 +187,9 @@ namespace RobotWin.Studio.Automation
                 _scene = scene;
             }
 
+            /// <summary>[per-surec] The page's own scene: the bodies and plug places it draws.</summary>
+            public static SceneGeometry Of(WorldScene scene) => new SceneGeometry(scene);
+
             public static SceneGeometry For(WorldDocument world)
             {
                 var scene = new WorldScene { Library = PartLibrary.Default };

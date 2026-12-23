@@ -55,6 +55,10 @@ namespace RobotTwin.CoreSim.Analysis
 
         public AccuracyPreset Accuracy { get; set; } = AccuracyPreset.Fine;
         public int Seed { get; set; }
+
+        /// <summary>[per-surec] The Unix time (s) the run starts at (<see cref="RobotTwin.CoreSim.Automation.RunnerOptions.Clock"/>): set when a render starts, one for all its runs.</summary>
+        public double? Clock { get; set; }
+
         public bool Firmware { get; set; } = true;
 
         /// <summary>[replay] Inputs of a recorded live run (controller reports, serial, switches …), applied at their recorded times.</summary>
@@ -332,6 +336,7 @@ namespace RobotTwin.CoreSim.Analysis
                 ["output_rate"] = OutputRate,
                 ["accuracy"] = Accuracy.ToString(),
                 ["seed"] = Seed,
+                ["clock"] = Clock,
                 ["firmware"] = Firmware,
                 ["record_bodies"] = RecordBodies,
                 ["dense_window"] = DenseWindow,
@@ -395,6 +400,7 @@ namespace RobotTwin.CoreSim.Analysis
                 OutputRate = D("output_rate", 500),
                 Accuracy = Enum.TryParse<AccuracyPreset>(S("accuracy"), out var a) ? a : AccuracyPreset.Fine,
                 Seed = I("seed", 0),
+                Clock = j["clock"] is JsonValue && D("clock", -1) is var start && start >= 0 ? start : (double?)null,
                 Firmware = B("firmware", true),
                 RecordBodies = B("record_bodies", true),
                 DenseWindow = D("dense_window", 0.05),

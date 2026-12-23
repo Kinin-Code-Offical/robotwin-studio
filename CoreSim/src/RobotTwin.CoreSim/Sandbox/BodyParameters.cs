@@ -62,6 +62,9 @@ namespace RobotTwin.CoreSim.Sandbox
             ["control.arm"] = (5e-4, 10),
             ["control.rod"] = (1e-3, 100),
             ["control.torque"] = (1e-5, 1e5),
+            ["control.chord"] = (0.05, 0.8),
+            ["control.deflection"] = (-30, 30),   // the surface's stops (ControlSurface.MaxDeflection)
+            ["control.offset"] = (-30, 30),
             ["tipchord"] = (0, 100),
             ["backlash"] = (0, 360),
             ["rb.damping"] = (0, 1e6),

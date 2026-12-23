@@ -115,8 +115,6 @@ namespace RobotWin.Studio.Pages
             // put the session back to the starting speed while the box still showed the picked one)
             foreach (var item in SpeedBox.Items.OfType<ComboBoxItem>())
                 if (Math.Abs(double.Parse((string)item.Tag, CultureInfo.InvariantCulture) - AppSettings.Current.DefaultSpeed) < 1e-9) SpeedBox.SelectedItem = item;
-            _session.CablePins = Scene.CablePinsOf;   // [phys] cables become ropes in the running world
-            _session.CableSeed = Scene.CableSeedOf;   // [phys]
             Scene.MassOf = o => W.ActiveWorld is { } w ? EstimateMass(w, o) / 1000.0 : 0.01;
             Scene.GroupOf = AssemblyGroup;   // [montaj-ortami] a world's assembly is picked and moved whole (Pages/WorldPage.AssemblyUnit.cs)
             Scene.GroupLabel = id => World is { } gw && gw.Find(id) is { Robot: { } rid } && WorldRobots.Find(gw, rid) is { } robot

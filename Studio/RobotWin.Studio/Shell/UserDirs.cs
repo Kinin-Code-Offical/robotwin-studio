@@ -19,7 +19,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>The command-line switches of an automated run (as Shell/Unattended.cs lists them).</summary>
         private static readonly string[] AutomatedFlags =
         {
-            "--snapshot", "--bench", "--soak", "--selftest", "--gallery", "--export-logo", "--overlap-report", "--startup-report", "--perf-check", "--longrun", "--journeys", "--make-covers", "--frame-check", "--render-test", "--render-compat",
+            "--snapshot", "--bench", "--soak", "--selftest", "--gallery", "--export-logo", "--overlap-report", "--startup-report", "--perf-check", "--run-parity", "--longrun", "--journeys", "--make-covers", "--frame-check", "--render-test", "--render-compat",
             "--esp32-compare", "--esp32-compat", "--esp32-libs", "--esp32-build",
         };
 

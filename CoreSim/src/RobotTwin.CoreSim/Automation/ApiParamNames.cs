@@ -34,7 +34,7 @@ namespace RobotTwin.CoreSim.Automation
             "area_m2", "arena", "armed", "arms", "around", "arrow_scale", "at", "awg", "axis", "b", "background", "band", "base",
             "baud", "beams", "before_s", "bind", "bins", "board", "board_alpha_ppm", "bodies", "box", "boxes", "budget", "by", "cable", "cable_hz", "cable_ropes",
             "cache", "camera", "camera_m", "cancelled", "category", "cell_mm", "cells", "celsius", "center", "cfd",
-            "channel", "channels", "check_every_s", "checkpoint", "circuit", "class", "clear", "clear_obstacles", "closed",
+            "channel", "channels", "check_every_s", "checkpoint", "circuit", "class", "clear", "clear_obstacles", "clock", "closed",
             "code", "codes", "color", "colour_seed", "colours", "column", "contacts", "convection_h", "cores", "corner",
             "corner_radius", "count", "crack", "crease_deg", "creep_fatigue", "crop", "cycle", "cycles", "cycles_per_day", "damage", "damping", "data", "def", "deform_scale",
             "delta_force", "delta_t", "delta_t_c", "dense_factor", "dense_window_s", "density", "depth", "design", "determinism", "determinism_s", "device", "diameter",

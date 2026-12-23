@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 var link = new WingLink { Item = it, Surface = surface };
                 string kind = o.Parameters.TryGetValue("control", out var k) ? k.Trim().ToLowerInvariant() : "none";
-                double cr = Param(o, "control.chord", 0.3);
+                double cr = Within(o, "control.chord", 0.3);
                 if (kind == "aileron")
                 {
                     // Negative eta is the -y half (the right wing, y points left): a positive command lowers the
@@ -263,8 +263,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     foreach (var d in _circuit.Compiled.DevicesOf(sref))
                         if (d is Analog.Devices.Servo servo) link.ServoDevice = servo;
                 link.Gain = Param(o, "control.gain", 1);
-                link.Offset = Param(o, "control.offset", 0);
-                link.Fixed = Param(o, "control.deflection", 0);
+                link.Offset = Within(o, "control.offset", 0);
+                link.Fixed = Within(o, "control.deflection", 0);
                 link.Linkage = LinkageOf(o);
                 // The surface's own aerodynamics replace the body's generic box drag (every piece of a flexible wing).
                 foreach (var b in SolidsOf(it)) b.DragArea = Vec3.Zero;
@@ -348,7 +348,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static double RestDeflection(WorldObject o)
         {
             bool servo = o.Parameters.TryGetValue("control.servo", out var s) && s.Length > 0;
-            return Math.Max(-30, Math.Min(30, Param(o, servo ? "control.offset" : "control.deflection", 0)));
+            return Within(o, servo ? "control.offset" : "control.deflection", 0);
         }
 
         /// <summary>Control surface deflection of a wing object right now (degrees), or 0.</summary>

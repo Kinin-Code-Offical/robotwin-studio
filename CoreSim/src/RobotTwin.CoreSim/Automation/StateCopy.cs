@@ -464,6 +464,7 @@ namespace RobotTwin.CoreSim.Automation
         private static readonly HashSet<string> Measures = new HashSet<string>(StringComparer.Ordinal)
         {
             "SimRunner.LastStepWall", "SimRunner.TotalWall", "SimRunner.FirmwareSeconds", "SimRunner.CircuitSeconds", "SimRunner.MechanicsSeconds",
+            "SimRunner.AvrSeconds", "SimRunner.RadioSeconds", "SimRunner.SensorSeconds",
             "SimRunner.FirmwareBytes", "SimRunner.CircuitBytes", "SimRunner.MechanicsBytes",
             "PhysicsScene.PhaseTimes", "PhysicsScene._phaseMark",
             "PhysicsScene._islandCostInTurn", "PhysicsScene._islandCostSideBySide", "PhysicsScene._islandMeasured", "PhysicsScene._islandMeasuredCount",

@@ -153,6 +153,14 @@ namespace RobotWin.Studio
                 return;
             }
 
+            if (Arg("--run-parity") is { } parityReport)
+            {
+                // [per-surec] every world template through the page's session and through the API's runner; 1 = one of them differs
+                double paritySeconds = double.TryParse(Arg("--parity-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out var rs) && rs > 0 ? rs : 5.0;
+                Shutdown(Simulation.RunParity.Run(Path.GetFullPath(parityReport), Arg("--parity-only")?.Split(',', StringSplitOptions.RemoveEmptyEntries), paritySeconds));
+                return;
+            }
+
             if (Arg("--perf-check") is { } perfReport)
             {
                 // [perf] every world template headless, its cost per simulated second against a baseline; 1 = a regression
@@ -1454,7 +1462,7 @@ namespace RobotWin.Studio
                     var world = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("motor-wheel", PartLibrary.Default)!;
                     var session = new World.WorldSession(PartLibrary.Default) { SideBySide = beside };
                     int fullPasses = GC.CollectionCount(2);
-                    if (!session.Start(world, _ => 0.25, new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, PartLibrary.Default).GeometryOf, out string why)) throw new InvalidOperationException(why);
+                    if (!session.Start(world, new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, PartLibrary.Default), out string why)) throw new InvalidOperationException(why);
                     // [basta-topla] a run starts with the collector's full pass behind it, and says how long that took
                     if (GC.CollectionCount(2) == fullPasses || !session.LastStartProfile.Contains("bellek ")) throw new InvalidOperationException("no full collection as the run started: " + session.LastStartProfile);
                     for (int i = 0; i < 6; i++) session.StepOnce(0.05);

@@ -165,7 +165,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var plan = new Plan(o);
             string control = o.Parameters.TryGetValue("control", out var k) ? k.Trim().ToLowerInvariant() : "none";
             bool moves = control.Length > 0 && control != "none", aileron = control == "aileron";
-            double hinge = moves ? 1 - Math.Max(0.1, Math.Min(0.5, Param(o, "control.chord", 0.3))) : 1;
+            double hinge = moves ? 1 - WorldPhysics.Within(o, "control.chord", 0.3) : 1;
             var skin = new MeshBuilder(new Frame());
             var flaps = new List<Flap>();
 

@@ -54,7 +54,7 @@ namespace RobotTwin.CoreSim.Automation
                 var run = e.R.Runs[number - 1];
                 var w = e.World.Clone();
                 for (int f = 0; f < e.Spec.Factors.Count && f < run.Levels.Length; f++) ExperimentRunner.Apply(w, e.Spec.Factors[f].Target, run.Levels[f]);
-                var runner = new WorldRunner(w, new RunnerOptions { Seed = run.Seed, Firmware = e.Spec.Firmware });
+                var runner = new WorldRunner(w, new RunnerOptions { Seed = run.Seed, Clock = e.Spec.Clock, Firmware = e.Spec.Firmware });
                 double limit = time ?? e.Spec.Duration;
                 when = limit;
                 if (cycle != null)
@@ -204,7 +204,7 @@ namespace RobotTwin.CoreSim.Automation
             for (int f = 0; f < e.Spec.Factors.Count && f < run.Levels.Length; f++) ExperimentRunner.Apply(w, e.Spec.Factors[f].Target, run.Levels[f]);
             var settings = new AnalysisSettings
             {
-                Duration = Math.Max(0.01, when), OutputRate = 200, Accuracy = AccuracyPreset.Fast, Seed = run.Seed,
+                Duration = Math.Max(0.01, when), OutputRate = 200, Accuracy = AccuracyPreset.Fast, Seed = run.Seed, Clock = e.Spec.Clock,
                 Stress = true, StressObjects = new List<string> { id }, StressInstants = 4
             };
             var result = AnalysisRun.Run(w, settings);

@@ -186,6 +186,23 @@ def render(rows):
     return "\n".join(lines)
 
 
+def left_out_of_the_image():
+    """What the headless tool and the core link from elsewhere in the repository and .dockerignore keeps from the image's build."""
+    kept = [line[1:].strip().rstrip("/") for line in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines() if line.startswith("!")]
+    missing = []
+    for project in ("tools/RobotWin.Headless/RobotWin.Headless.csproj", "CoreSim/src/RobotTwin.CoreSim/RobotTwin.CoreSim.csproj"):
+        at = (ROOT / project).parent
+        for given in re.findall(r'(?:Include|Project)="([^"]+)"', (ROOT / project).read_text(encoding="utf-8-sig")):
+            for one in given.split(";"):
+                one = one.strip().replace("\\", "/")
+                if not one.startswith("../"):
+                    continue
+                path = os.path.normpath(at / one).replace("\\", "/")[len(str(ROOT)) + 1:]
+                if not any(path == k or path.startswith(k + "/") for k in kept):
+                    missing.append((project, path))
+    return missing
+
+
 def main():
     check = "--check" in sys.argv[1:]
     rows = inventory()
@@ -194,6 +211,9 @@ def main():
     text_tr = render_tr(rows)
     if check:
         failed = False
+        for project, path in left_out_of_the_image():
+            print(f"::error::{project} takes {path}, which .dockerignore keeps out of the headless image's build")
+            failed = True
         for pid, ver, lic in sorted(bad):
             print(f"::error::{pid} {ver}: licence '{lic}' is not on the allowed list (tools/scripts/dependency_inventory.py)")
             failed = True

@@ -1,30 +1,17 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using RobotTwin.CoreSim.Analog;
-using RobotTwin.CoreSim.Design;
-using RobotTwin.CoreSim.Firmware;
-using RobotTwin.CoreSim.Firmware.Devices;
-using RobotTwin.CoreSim.Firmware.Esp32;
-using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sandbox.Sensing;
 using RobotWin.Studio.Simulation;
 
 namespace RobotWin.Studio.World
 {
     /// <summary>
-    /// [sense] World sensors in a running world: <see cref="WorldSensing"/> samples line sensors,
-    /// LiDARs, GPS, IMUs, compasses and encoders after every step; GPS NMEA goes to the UART of the
-    /// board its TX is wired to; ESP32 boards get their camera through the esp_camera bridge.
+    /// [sense] The running world's cameras as the page draws them: the run stands at the instant a camera's frame is due
+    /// until it is drawn.
     /// </summary>
     public sealed partial class WorldSession
     {
-        private readonly System.Collections.Concurrent.ConcurrentQueue<string> _senseNotes = new System.Collections.Concurrent.ConcurrentQueue<string>();
-
-        /// <summary>Sensor sampling of the running world (null when stopped). <c>Sensing.Sensors</c> is the read API for bridges.</summary>
-        public WorldSensing? Sensing { get; private set; }
-
         // [d15-2] Camera frames in lockstep with the simulation: when a camera's next frame is due, the simulation thread
         // stops at that simulated instant until the frame has been drawn, so what a camera sees (and what the code does
         // with it) no longer depends on how fast the computer draws. A view that cannot draw (minimised) lets the world
@@ -36,7 +23,7 @@ namespace RobotWin.Studio.World
         {
             var sensing = Sensing;
             var sim = Simulator;
-            if (sensing == null || sim == null || sensing.Cameras.Count == 0) return false;
+            if (Windowless || sensing == null || sim == null || sensing.Cameras.Count == 0) return false;
             double t = sim.Time;
             foreach (var cam in sensing.Cameras)
                 if (cam.Due(t)) return true;
@@ -70,64 +57,13 @@ namespace RobotWin.Studio.World
         /// <summary>Raised when sensing (re)starts with a new world.</summary>
         public event Action<WorldSensing>? SensingStarted;
 
-        private void StartSense()
+        /// <summary>The run's sensors stand: the page's views of them, the connection to ROS.</summary>
+        private void SensingBegins()
         {
-            Sensing = null;
-            if (World == null || Circuit == null) return;
-            try
-            {
-                Sensing = WorldSensing.Build(World, Circuit, Physics);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException)
-            {
-                AddLog(new SimLogEntry(0, "sensör", "Sensörler kurulamadı: " + ex.Message, AnalogEventKind.Warning));
-                return;
-            }
-
-            Sensing.BindModules(_i2c);   // the IMUs and compasses, on a board's I²C bus or read by nobody
-
-            // [uart-pins] a GPS's NMEA goes out on its TX pin bit by bit: the UART RX it is wired to reads it from the wire
-            int n = Sensing.Cameras.Count;
+            if (Sensing is not { } sensing) return;
+            int n = sensing.Cameras.Count;
             if (n > 0) AddLog(new SimLogEntry(0, "kamera", $"{n} kamera: dünya kendi çözünürlük ve kare hızlarıyla çiziliyor", AnalogEventKind.StateChange));
-            _rosLink?.AttachSensors(Sensing?.Sensors);   // [ros-sense]
-            if (Sensing != null) SensingStarted?.Invoke(Sensing);
-        }
-
-        private void AdvanceSense(double dt)
-        {
-            if (Sensing != null && Simulator != null)
-            {
-                if (Sensing.ReadsBodies) Physics?.WaitBodies();   // [yan-yana] the readings are the bodies' own
-                Sensing.Advance(Simulator.Time, dt, Simulator);
-            }
-            while (_senseNotes.TryDequeue(out var note)) AddLog(new SimLogEntry(Time, "kamera", note, AnalogEventKind.StateChange));
-        }
-
-        private void StopSense()
-        {
-            Sensing = null;
-        }
-
-        /// <summary>I²C protocol models of the sensing parts (called from AttachI2c for parts it does not know).</summary>
-        /// <summary>ESP32 camera requests (esp_camera.h) go to the camera whose "host" is this board, or the first free one.</summary>
-        private void AttachCamera(Esp32CoSimulation cosim, WorldProgrammable prog)
-        {
-            string board = prog.ObjectId;
-            var bridge = new Esp32CameraBridge(cosim.Radio, () =>
-            {
-                var cams = Sensing?.Cameras;
-                if (cams == null) return null;
-                var mine = cams.FirstOrDefault(c => string.Equals(c.Host, board, StringComparison.OrdinalIgnoreCase));
-                if (mine != null) return mine;
-                var free = cams.FirstOrDefault(c => c.Host == null && c.Spec.Interface == "DVP") ?? cams.FirstOrDefault(c => c.Host == null);
-                if (free != null) free.Host = board;
-                return free;
-            });
-            // Called on the sketch thread: the message is logged on the next step.
-            bridge.Initialized += (cam, rc) => _senseNotes.Enqueue(rc == 0
-                ? $"{cam.Object.Name}: esp_camera_init tamam ({cam.Width}×{cam.Height} {cam.Format}, en çok {cam.TargetFps:0.#} fps)"
-                : $"{cam.Object.Name}: esp_camera_init başarısız (kamerada besleme yok)");
-            cosim.Radio = bridge;
+            SensingStarted?.Invoke(sensing);
         }
     }
 }

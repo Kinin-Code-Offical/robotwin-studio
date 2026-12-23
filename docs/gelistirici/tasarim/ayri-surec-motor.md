@@ -91,6 +91,10 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
 
 1. **Tek kurulum.** `WorldSession`'ın kurduğu her şey `WorldRunner`'a taşınır; uygulama aynı süreçte `WorldRunner` kullanır.
    Sınama: bütün şablonlar iki yoldan 5 s koşar, durum özetleri (`StateCopy` özeti) bire bir aynıdır. Sonra eski yol silinir.
+   **Yapıldı (23 Aralık).** 49 şablonun 49'u 5 s boyunca bit bit aynı (önce 0,5 s'de 28'i aynıydı; algılayıcılı gezgin, kameralı hat ve
+   ESP-NOW gerçekten ayrılıyordu). Karşılaştıran `--run-parity`, tam CI onu 0,5 s ile koşuyor. Oturumun eski kurulumu silindi.
+   Yan bulgu: dünyanın internet sunucusu bilgisayarın saatini veriyordu, aynı koşu iki kez aynı çıkmıyordu; saat artık koşunun
+   girdisi (`clock`).
 2. **Arayüz sınırı.** `IEngine`: komut, kare, olay. Uygulamanın motora dokunan 96 + 56 üyesi buradan geçer; uygulama aynı süreçtedir.
    Sınama: `Studio` içinde `PhysicsScene` ve `WorldPhysics` adları geçmez.
 3. **Düz kare.** `RenderState` sabit yerleşimli belleğe yazılır, hâlâ aynı süreçte.

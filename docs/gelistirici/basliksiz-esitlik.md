@@ -11,7 +11,6 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 | Alan | Masaüstünde | Başsızda | Madde |
 |---|---|---|---|
 | Kamera | Kamera parçası GPU ile, ışıklı ve dokulu çizilir. | `render.frame`, `analysis.frame` ve `analysis.video` kendiliğinden, `render.record` `style: real` ile gerçek malzeme, güneş, gökyüzü, lamba, gölge ve yansımayla çiziyor (4096 piksele kadar); devre parçaları, kartlar, kablolar, robot hücresinin makineleri, kanatlar ve esneyen parçalar uygulamanın kendi modelleriyle, kamera parçasının kendi resimleri (sensörün, ESP32 çiziminin) düz renk ve gölgeyle çiziliyor. | `basliksiz-render-kumas-kalan` |
-| Fizik | Uygulama dünyayı kendi oturumunda kurar. | Başsız koşucu alt sistemleri ayrı kurar: iki yol aynı sonucu vermeli; bir alt sistem birinde unutulursa sonuçlar ayrılır. | `per-surec` |
 
 ## Linux ve Windows başsız paketleri
 
@@ -23,6 +22,7 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Kapanış |
 |---|---|
+| Koşunun kurulması | 23 Aralık: Dünya sayfasının koşusu artık başsız koşucunun kendisi, uygulamanın penceresinde; hiçbir şey iki kez kurulmuyor. 49 hazır dünyanın hepsi iki yoldan 5 s boyunca son bitine kadar aynı, kartların yazdıkları da. `--run-parity` karşılaştırır, tam denetim onu koşar. |
 | ESP32'nin kamerası | 22 Aralık: `esp_camera.h` ile kamera okuyan çizim başsız koşumda da karelerini alıyor (ham biçimler ve JPEG); her kare vakti gelince, uygulamadaki poz, gürültü, bulanıklık ve mercekle (`Esp32HeadlessCameraTests`). |
 | Yerdeki bantlar | 22 Aralık: dünyanın çizgi algılayıcılarının izlediği bantlar başsız resimlerde ve API'nin çizgi algılayıcısında da var. |
 | Parça gövdeleri | 22 Aralık: kitaplık parçası, pişirilmiş geometri olmadan da uygulamadaki modelinin boyutunda, yerinde ve ağırlığında; HC-SR04 aynı yöne bakar (`HeadlessBodyTests`). Bacakları ve küçük çıkıntıları dışarıda kalır. 23 Aralık: kanadın iki paneli, tasarımın kartı parçalarıyla (`WingBodyTests`, `BoardWeightTests`), bobinin deliği ve potansiyometrenin düğmesi (`KnobShaftTests`) de öyle. |

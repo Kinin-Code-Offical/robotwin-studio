@@ -100,6 +100,7 @@ namespace RobotTwin.CoreSim.Analysis
             CancellationToken cancel, Action<string, double>? progress, string? checkpoint, AnalysisResult? resume, Func<AnalysisResult, bool>? goOn)
         {
             var s = settings.Clone();
+            s.Clock ??= s.Inputs?.Clock ?? RobotTwin.CoreSim.Automation.RunnerOptions.Now;   // [per-surec] one start for the render's runs
             var whole = world;
             if (s.Refine != 1) world = WorldPhysics.Refined(world, s.Refine);   // [oto-incelik]
             // [r-simulasyon] carried on from a checkpoint: its record is this one's, the counters where it stopped
@@ -118,7 +119,7 @@ namespace RobotTwin.CoreSim.Analysis
             var watch = Stopwatch.StartNew();
             var timing = new RunTiming();
             var acc = s.AccuracyValues;
-            var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
+            var options = new RunnerOptions { Seed = s.Seed, Clock = s.Clock, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
             var stressIds = s.Stress ? s.StressObjects.Where(id => world.Find(id) != null).ToList() : new List<string>();
 
             using (var runner = new WorldRunner(world, options, geometry))
@@ -607,7 +608,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int k = 1; k <= s.UncertaintyRuns; k++)
             {
                 if (cancel.IsCancellationRequested) break;
-                var options = new RunnerOptions { Seed = s.Seed, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Tolerances = tol, ToleranceRun = k, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
+                var options = new RunnerOptions { Seed = s.Seed, Clock = s.Clock, Firmware = s.Firmware, MaxStep = acc.AnalogMaxStep, RelTol = acc.RelTol, Tolerances = tol, ToleranceRun = k, Liquid = s.LiquidQuality, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
                 var temp = new AnalysisResult { Settings = s };
                 using (var runner = new WorldRunner(world, options, geometry))
                 {

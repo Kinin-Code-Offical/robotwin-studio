@@ -66,6 +66,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-olaylar] The message in English (what the API gives); <see cref="Message"/> stays the app's Turkish.</summary>
         public string English { get; init; } = string.Empty;
 
+        /// <summary>[per-surec] What the event is about, by its id: a world object, a radio node of one ("O3/U1"), or the circuit's device; empty when it is the run's own.</summary>
+        public string ObjectId { get; init; } = string.Empty;
+
+        /// <summary>[per-surec] It comes from the circuit: <see cref="ObjectId"/> names one of its devices (a failure is a part that burnt).</summary>
+        public bool OfCircuit { get; init; }
+
         /// <summary>[h-temas-kuvvet] The event's measured quantities by name (an impact's peak force, duration, impulse …), as JSON fields.</summary>
         public IReadOnlyDictionary<string, double>? Data { get; init; }
 
@@ -120,6 +126,15 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Seed of everything random (sensor noise, MPU-6050 noise, ESP32 random(), reset randomisation).</summary>
         public int Seed { get; set; }
 
+        /// <summary>
+        /// [per-surec] The date and time the run starts at (Unix time, s): what a world's internet server answers by NTP. Null:
+        /// the computer's clock when the run is built. The same clock, seed and commands give the same run to the bit.
+        /// </summary>
+        public double? Clock { get; set; }
+
+        /// <summary>The computer's clock (Unix time, s, to the millisecond).</summary>
+        internal static double Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+
         /// <summary>Run the boards' firmware; false = boards are idle and the client drives their pins.</summary>
         public bool Firmware { get; set; } = true;
 
@@ -160,6 +175,30 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[e-ayri-surec] The world's C# scripts run in a process of their own (null: as WorldSdkRuntime.ScriptsOutOfProcess says).</summary>
         public bool? IsolateScripts { get; set; }
+
+        /// <summary>[per-surec] A broken part's surface is put on when it is ready: neither the run nor a window showing it waits (WorldPhysics.DrawsBreaksAhead).</summary>
+        public bool DrawsBreaksAhead { get; set; }
+
+        /// <summary>
+        /// [per-surec] The runner draws the frames the boards ask their cameras for. Off: the host draws them from a scene of its
+        /// own, as the app's window does, and gives them to the camera (CameraUnit.Submit).
+        /// </summary>
+        public bool DrawsCameras { get; set; } = true;
+
+        /// <summary>
+        /// [per-surec] Where a board's "firmware" parameter lies on the disk, for a host with places of its own (the app's built-in
+        /// examples in the language shown); null: <see cref="FirmwareSearchPath"/>.
+        /// </summary>
+        public Func<string?, string?>? FirmwareFile { get; set; }
+
+        /// <summary>[per-surec] Told the name of each stage of a run's building as it ends (the app's start profile).</summary>
+        public Action<string>? Stage { get; set; }
+
+        /// <summary>
+        /// [per-surec] Why a board's sketch has no real-chip build, for a host that builds in the background: it is being built, or
+        /// it failed (the board, the sketch, and whether the fast mode could not build it either). No answer: no toolchain.
+        /// </summary>
+        public Func<BoardInfo, string, bool, Told?>? Esp32HardwareMissing { get; set; }
 
         /// <summary>[liquid] How finely liquids are solved (the live view's settings by default).</summary>
         public Sandbox.WorldPhysics.LiquidQuality Liquid { get; set; } = Sandbox.WorldPhysics.LiquidQuality.Live;
@@ -220,6 +259,7 @@ namespace RobotTwin.CoreSim.Automation
         public string? ResolveFirmware(string? value)
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
+            if (FirmwareFile != null) return FirmwareFile(value);
             if (value!.StartsWith("builtin:", StringComparison.Ordinal))
             {
                 string name = value.Substring(8);
@@ -253,13 +293,41 @@ namespace RobotTwin.CoreSim.Automation
         public string Mcu { get; set; } = string.Empty;
         public string Firmware { get; set; } = string.Empty;
         public bool Running { get; set; }
-        internal FirmwareCoSimulation? Avr;
+
+        /// <summary>
+        /// [per-surec] How the board's program fared at the start: running, no_code, build_failed, building (its real-chip build is
+        /// under way), load_failed, start_failed, off (the run has no firmware) or hil (a real board stands in for it).
+        /// </summary>
+        public string State { get; internal set; } = NoCode;
+
+        public const string Runs = "running", NoCode = "no_code", BuildFailed = "build_failed", Building = "building", LoadFailed = "load_failed", StartFailed = "start_failed", Off = "off", Hil = "hil";
+
+        internal void Fared(string state)
+        {
+            State = state;
+            Running = state == Runs;
+        }
+
+        /// <summary>[per-surec] What runs on the board, for a debugger: an AVR's Intel HEX, or the source a HAL-model board's sketch was built from.</summary>
+        public string? Program { get; internal set; }
+
+        /// <summary>The ATmega328P's co-simulation, on an Uno or a Nano that runs.</summary>
+        public FirmwareCoSimulation? Avr { get; internal set; }
 
         /// <summary>The fast mode's board (the radio medium bridges to it).</summary>
         internal Esp32CoSimulation? Esp;
 
         /// <summary>The ESP32 board in either mode (fast, or the hardware-compatible one on the Xtensa emulator).</summary>
-        internal IEsp32Board? Esp32;
+        public IEsp32Board? Esp32 { get; internal set; }
+
+        /// <summary>[per-surec] Text to the board's serial port, as from the computer it is plugged into; false when it runs no program.</summary>
+        public bool Send(string text)
+        {
+            if (Avr != null) Avr.Mcu.WriteSerial(text);
+            else if (Esp32 != null) Esp32.SendSerial(text);
+            else return false;
+            return true;
+        }
 
         public JsonObject ToJson() => new JsonObject
         {
@@ -269,7 +337,8 @@ namespace RobotTwin.CoreSim.Automation
             ["part"] = PartId,
             ["mcu"] = Mcu,
             ["firmware"] = Firmware,
-            ["running"] = Running
+            ["running"] = Running,
+            ["state"] = State
         };
     }
 
@@ -338,6 +407,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[h13] The firmware slice the run uses now: the AVR boards', else the ESP32 boards', else none (0).</summary>
         public double FirmwareSliceNow => Avr.Count > 0 ? (Fast ? FastFirmwareSlice : FirmwareSlice) : Esp.Count > 0 ? (Fast ? FastEsp32Slice : Esp32Slice) : 0;
 
+        /// <summary>
+        /// [per-surec] The length of a whole slice now: a millisecond, or the boards' slice. A run advanced a whole number of
+        /// slices at a time (the app's, by the wall clock) goes through the same states as one advanced in any other pieces.
+        /// </summary>
+        public double Slice => FirmwareSliceNow is var s && s > 0 ? s : 1e-3;
+
         // [h13] the last slice's length: an input edge the circuit recorded in it is replayed at least that much later
         private double _lastChunk;
 
@@ -359,10 +434,14 @@ namespace RobotTwin.CoreSim.Automation
         {
             Options = options ?? new RunnerOptions();
             Seed = Options.Seed;
+            Clock = Options.Clock ?? RunnerOptions.Now;
             Sensors = new SensorRegistry(this);
         }
 
         public RunnerOptions Options { get; }
+
+        /// <summary>[per-surec] The Unix time (s) this run starts at, at every reset too (<see cref="RunnerOptions.Clock"/>).</summary>
+        public double Clock { get; }
         public PartLibrary Library => Options.Library;
         public int Seed { get; protected set; }
 
@@ -418,6 +497,15 @@ namespace RobotTwin.CoreSim.Automation
 
         public double CircuitSeconds { get; private set; }
         public double MechanicsSeconds { get; private set; }
+
+        /// <summary>[per-surec] The AVR boards' part of <see cref="FirmwareSeconds"/> (the rest is the HAL-model and emulated boards').</summary>
+        public double AvrSeconds { get; private set; }
+
+        /// <summary>[per-surec] The radio's part of <see cref="CircuitSeconds"/>, with a real board's and a twin's messages.</summary>
+        public double RadioSeconds { get; private set; }
+
+        /// <summary>[per-surec] The sensors' part of <see cref="MechanicsSeconds"/>.</summary>
+        public double SensorSeconds { get; protected set; }
 
         /// <summary>[d13-1] Bytes the boards' code, the circuit and the mechanics allocated on the managed heap since the run began.</summary>
         public long FirmwareBytes { get; private set; }
@@ -498,6 +586,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var e in Esp) e.Dispose();
             Esp.Clear();
             Avr.Clear();
+            Can = new Firmware.Can.CanNetwork();   // [per-surec] the last run's controllers stayed on the bus after a reset
             foreach (var h in _hil) h.Dispose();   // [hil-seri] a reload lets the real boards go
             _hil.Clear();
             _pumps.Clear();   // [ikiz-ros-canli]
@@ -569,19 +658,23 @@ namespace RobotTwin.CoreSim.Automation
         // ================================================================ stepping
 
         /// <summary>
-        /// Advances the simulation by <paramref name="seconds"/> of simulated time (slicing exactly like
-        /// the app's world session). Returns the simulated time covered (less only when the solver halts).
+        /// Advances the simulation by <paramref name="seconds"/> of simulated time. Returns the simulated time covered (less only
+        /// when the solver halts, or a program stops at a breakpoint).
         /// </summary>
-        public double Step(double seconds)
+        public double Step(double seconds) => Step(seconds, null);
+
+        /// <summary>
+        /// [per-surec] The same for a host that shares the run with its own work (the app's window): <paramref name="until"/> is
+        /// asked after every slice, and the step ends there when it says so. Without <paramref name="settle"/> what runs beside
+        /// the circuit (the bodies, the ropes) is left running into the next step; <see cref="Settle"/> ends it.
+        /// </summary>
+        public double Step(double seconds, Func<bool>? until, bool settle = true)
         {
             var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             if (Halted) StepHalted();
-            if (Halted || seconds <= 0 || BreakBoard != null) return 0;
+            if (Halted || seconds <= 0 || StoppedProgram != null) return 0;
             var watch = Stopwatch.StartNew();
-            double chunk = Math.Min(seconds, 1e-3);
-            bool fast = Options.Fast;
-            if (Avr.Count > 0) chunk = Math.Min(chunk, fast ? FastFirmwareSlice : FirmwareSlice);
-            if (Esp.Count > 0) chunk = Math.Min(chunk, fast ? FastEsp32Slice : Esp32Slice);
+            double chunk = Math.Min(seconds, Slice);
             if (Avr.Count > 0)
             {
                 // [h13] an edge from the last slice is replayed no earlier than the core's present, the mode changed or not
@@ -593,18 +686,42 @@ namespace RobotTwin.CoreSim.Automation
             double covered = 0;
             try
             {
-                while (covered < seconds - 1e-15)
+                for (long whole = 0; ; whole++)
                 {
-                    double dt = Math.Min(chunk, seconds - covered);
+                    // [per-surec] every slice of a step is the same length to the last bit: a second in one step and in a hundred
+                    // are the same run (what was left of a step's length after adding its slices up differed in its last bits)
+                    double left = seconds - whole * chunk;
+                    if (left <= chunk * 1e-6) break;
+                    double dt = left > chunk * (1 - 1e-6) ? chunk : left;
                     long t0 = Stopwatch.GetTimestamp(), b0 = GC.GetAllocatedBytesForCurrentThread();
                     bool mechanicsFirst = Options.MechanicsFirst;
                     if (mechanicsFirst) AdvanceMechanics(dt);   // [order] the order check's run
                     long tf = Stopwatch.GetTimestamp(), bf = GC.GetAllocatedBytesForCurrentThread();
-                    for (int i = 0; i < Avr.Count; i++) Avr[i].Advance(dt, sim.Time);
-                    for (int i = 0; i < Esp.Count; i++) Esp[i].Advance(dt, sim.Time);
-                    // [d8-7] a sketch stopping at a breakpoint inside the slice stops the circuit at that very instant
-                    var stopped = BreakBoard;
-                    if (stopped != null) dt = Math.Max(0, Math.Min(dt, stopped.BreakTime - sim.Time));
+                    // [debug] [d8-7] a program stopping at a breakpoint inside the slice stops the circuit at that very instant
+                    object? stopped = null;
+                    if (BoardsBeside()) AdvanceBeside(dt, sim.Time);
+                    else
+                        for (int i = 0; i < Avr.Count; i++)
+                        {
+                            double ran = Avr[i].Advance(dt, sim.Time);
+                            if (!Avr[i].Halted || (stopped != null && ran >= dt)) continue;
+                            stopped ??= Avr[i];
+                            dt = Math.Min(dt, ran);
+                        }
+
+                    long ta = Stopwatch.GetTimestamp();
+                    AvrSeconds += (ta - tf) / (double)Stopwatch.Frequency;
+                    if (dt > 0)
+                    {
+                        for (int i = 0; i < Esp.Count; i++) Esp[i].Advance(dt, sim.Time);
+                        for (int i = 0; i < Esp.Count; i++)
+                        {
+                            if (!Esp[i].BreakHalted) continue;
+                            stopped ??= Esp[i];
+                            dt = Math.Max(0, Math.Min(dt, Esp[i].BreakTime - sim.Time));
+                        }
+                    }
+
                     long t1 = Stopwatch.GetTimestamp(), b1 = GC.GetAllocatedBytesForCurrentThread();
                     if (stopped != null && dt <= 1e-15)
                     {
@@ -616,6 +733,7 @@ namespace RobotTwin.CoreSim.Automation
                     for (int i = 0; i < _hil.Count; i++) _hil[i].Pump(sim.Time);   // [hil-seri] a real board's writes, before the overrides take hold
                     for (int i = 0; i < _pumps.Count; i++) _pumps[i](sim.Time);   // [ikiz-ros-canli] a live twin's messages
                     ApplyOverrides(sim);
+                    RadioSeconds += (Stopwatch.GetTimestamp() - t1) / (double)Stopwatch.Frequency;
                     sim.Step(dt);
                     long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
                     if (!mechanicsFirst) AdvanceMechanics(dt);
@@ -636,28 +754,104 @@ namespace RobotTwin.CoreSim.Automation
                         CircuitMaxLocalError = sim.Statistics.MaxLocalError;
                     }
 
-                    covered += dt;
+                    covered = whole * chunk + dt;
                     if (Realtime.Locked) KeepRealtime(sim.Time, t0);   // [hil-zaman]
                     Sliced?.Invoke(dt);
                     DrainSolverEvents(sim);
                     DrainMechanicsEvents();
-                    if (stopped != null) break;
+                    if (stopped != null || (until != null && until())) break;
                 }
             }
             catch (AnalogSimulationException ex)
             {
-                Halted = true;
-                HaltReason = ex.Message;
-                AddFault(new RunnerEvent(sim.Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + Told.Of(ex).English }, string.Empty);
+                SolverStopped(ex);
             }
 
-            SettleMechanics();   // [yan-yana] what was left beside the last slices: the caller sees a whole step
+            if (settle) Settle();   // [yan-yana] what was left beside the last slices: the caller sees a whole step
             StepCalls++;
             LastStepWall = watch.Elapsed.TotalSeconds;
             LastStepSim = covered;
             TotalWall += LastStepWall;
             TotalSim += covered;
             return covered;
+        }
+
+        /// <summary>[yan-yana] Ends what a step left running beside the circuit (<see cref="Step(double, Func{bool}, bool)"/> without its settling).</summary>
+        public void Settle()
+        {
+            try
+            {
+                SettleMechanics();
+                DrainMechanicsEvents();   // what the step that ends here had to say
+            }
+            catch (AnalogSimulationException ex)
+            {
+                SolverStopped(ex);
+            }
+        }
+
+        /// <summary>[per-surec] A run the solver stopped may try to go on from where it stands (Continue in the app).</summary>
+        public void Retry()
+        {
+            Halted = false;
+            HaltReason = string.Empty;
+        }
+
+        private void SolverStopped(AnalogSimulationException ex)
+        {
+            Halted = true;
+            HaltReason = ex.Message;
+            AddFault(new RunnerEvent(Time, "çözücü", RunnerEventKind.Failure, "Simülasyon durdu: " + ex.Message) { Area = FaultArea.Solver, Code = EventCodes.SolverStopped, English = "The simulation stopped: " + Told.Of(ex).English }, string.Empty);
+        }
+
+        // ================================================================ [bigscene] many AVR boards, side by side
+
+        /// <summary>[bigscene] From how many Unos their slices run side by side (below it, the hand-over costs more than it saves).</summary>
+        public const int ParallelBoardsFrom = 4;
+
+        // What the boards running side by side said in a slice, each board's by itself: told in the boards' order when all have run
+        private readonly List<List<(BoardInfo? Board, string? Text, RunnerEvent? Event)>> _beside = new List<List<(BoardInfo?, string?, RunnerEvent?)>>();
+
+        [ThreadStatic]
+        private static List<(BoardInfo? Board, string? Text, RunnerEvent? Event)>? _saidBeside;
+
+        /// <summary>
+        /// [bigscene] Each Uno runs its own chip on its own pins and only reads the circuit, so within a slice they are independent:
+        /// they may share the cores when there are enough of them, unless one can stop at a breakpoint (the world stops at that
+        /// instant with it, which only the one-by-one loop can do) or two can talk within the slice (a CAN bus of the world's).
+        /// </summary>
+        private bool BoardsBeside()
+        {
+            if (Avr.Count < ParallelBoardsFrom || Environment.ProcessorCount < 2 || Can.Buses.Count > 0) return false;
+            for (int i = 0; i < Avr.Count; i++)
+                if (Avr[i].Halted || Avr[i].Mcu.DebugHook != null) return false;
+            return true;
+        }
+
+        private void AdvanceBeside(double dt, double time)
+        {
+            while (_beside.Count < Avr.Count) _beside.Add(new List<(BoardInfo?, string?, RunnerEvent?)>());
+            Mechanics.WorkTeam.Each(Avr.Count, i =>
+            {
+                _saidBeside = _beside[i];
+                try
+                {
+                    Avr[i].Advance(dt, time);
+                }
+                finally
+                {
+                    _saidBeside = null;
+                }
+            });
+            for (int i = 0; i < Avr.Count; i++)
+            {
+                var said = _beside[i];
+                if (said.Count == 0) continue;
+                foreach (var (board, text, e) in said)
+                    if (e != null) AddEvent(e);
+                    else AppendSerial(board!, text!);
+                said.Clear();
+            }
         }
 
         // ================================================================ [hil-seri] a real board in the loop
@@ -669,8 +863,8 @@ namespace RobotTwin.CoreSim.Automation
         public void AddPump(Action<double> pump) => _pumps.Add(pump);
 
         public bool RemovePump(Action<double> pump) => _pumps.Remove(pump);
-        private readonly Dictionary<BoardInfo, (FirmwareCoSimulation? Avr, IEsp32Board? Esp, bool Running, string Firmware)> _stoodIn =
-            new Dictionary<BoardInfo, (FirmwareCoSimulation?, IEsp32Board?, bool, string)>();
+        private readonly Dictionary<BoardInfo, (FirmwareCoSimulation? Avr, IEsp32Board? Esp, string State, string Firmware)> _stoodIn =
+            new Dictionary<BoardInfo, (FirmwareCoSimulation?, IEsp32Board?, string, string)>();
 
         public IReadOnlyList<Hil.HilLink> HilLinks => _hil;
 
@@ -684,10 +878,10 @@ namespace RobotTwin.CoreSim.Automation
             var b = ResolveBoard(board);
             if (_hil.Any(h => h.Board == b)) throw new ApiException(ApiException.InvalidParams, b.RefDes + " is already connected to a real board", "already_connected");
             var link = new Hil.HilLink(this, b, line, slowMs);
-            _stoodIn[b] = (b.Avr, b.Esp32, b.Running, b.Firmware);
+            _stoodIn[b] = (b.Avr, b.Esp32, b.State, b.Firmware);
             if (b.Avr != null) Avr.Remove(b.Avr);
             if (b.Esp32 != null) Esp.Remove(b.Esp32);
-            b.Running = false;
+            b.Fared(BoardInfo.Hil);
             b.Firmware = "(HIL " + line.Describe + ")";
             link.StoodIn = true;
             _hil.Add(link);
@@ -713,7 +907,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (was.Avr != null && !Avr.Contains(was.Avr)) Avr.Add(was.Avr);
                 if (was.Esp != null && !Esp.Contains(was.Esp)) Esp.Add(was.Esp);
-                b.Running = was.Running;
+                b.Fared(was.State);
                 b.Firmware = was.Firmware;
                 _stoodIn.Remove(b);
             }
@@ -833,6 +1027,17 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[per-surec] What stands at a breakpoint and holds the run: an AVR's co-simulation or an ESP32 (<see cref="BreakBoard"/>), or null.</summary>
+        public object? StoppedProgram
+        {
+            get
+            {
+                for (int i = 0; i < Avr.Count; i++)
+                    if (Avr[i].Halted) return Avr[i];
+                return BreakBoard;
+            }
+        }
+
         protected abstract void AdvanceMechanics(double dt);
 
         /// <summary>
@@ -859,8 +1064,8 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string obj = ObjectOfDevice(e.DeviceId);
                 var kind = e.Kind == AnalogEventKind.Failure ? RunnerEventKind.Failure : e.Kind == AnalogEventKind.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info;
-                if (kind == RunnerEventKind.Failure) AddFault(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Area = FaultAreas.OfDevice(e.DeviceId), Code = e.Code, English = e.English }, obj);
-                else AddEvent(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Code = e.Code, English = e.English });
+                if (kind == RunnerEventKind.Failure) AddFault(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Area = FaultAreas.OfDevice(e.DeviceId), Code = e.Code, English = e.English, ObjectId = e.DeviceId, OfCircuit = true }, obj);
+                else AddEvent(new RunnerEvent(e.Time, e.DeviceId, kind, e.Message) { Code = e.Code, English = e.English, ObjectId = e.DeviceId, OfCircuit = true });
             }
         }
 
@@ -873,6 +1078,12 @@ namespace RobotTwin.CoreSim.Automation
 
         public void AddEvent(RunnerEvent e)
         {
+            if (_saidBeside is { } later)
+            {
+                later.Add((null, null, e));
+                return;
+            }
+
             EventCount++;
             _events.Add(e);
             if (_events.Count <= MaxEvents) return;
@@ -918,17 +1129,18 @@ namespace RobotTwin.CoreSim.Automation
                     // [isi-etken] its clock's source at its board's temperature (the world's; the room's in a circuit alone)
                     ClockSource = FirmwareCoSimulation.ClockSourceOf(board.PartId), BoardTemperature = () => TemperatureOf(board.RefDes)
                 };
-                string key = board.RefDes;
-                cosim.SerialOutput += text => AppendSerial(key, text);
+                cosim.SerialOutput += text => AppendSerial(board, text);
                 Avr.Add(cosim);
                 board.Avr = cosim;
-                board.Running = true;
+                board.Program = hex;
+                board.Fared(BoardInfo.Runs);
                 board.Mcu = "atmega328p";
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, $"Yazılım çalışıyor: {board.Firmware} (ATmega328P @ 16 MHz)") { Code = EventCodes.FirmwareRunning, English = $"Firmware running: {board.Firmware} (ATmega328P @ 16 MHz)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is FormatException || ex is UnauthorizedAccessException)
             {
+                board.Fared(BoardInfo.LoadFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım yüklenemedi: " + ex.Message) { Code = EventCodes.FirmwareLoadFailed, English = "The firmware could not be loaded: " + Told.Of(ex).English });
                 return null;
             }
@@ -959,16 +1171,26 @@ namespace RobotTwin.CoreSim.Automation
             string? dll = Options.Esp32Builder?.Invoke(source!);
             if (dll == null)
             {
-                bool msvc = Esp32SketchCompiler.IsToolchainAvailable;
-                // [esp32hw] as the app does: a sketch the fast mode cannot build (a library it lacks) runs its real-chip build
-                if (!hardware && msvc && Options.Esp32HardwareBuilder != null && Esp32Parts.EmulatorGap(source!) == null)
+                // [esp32hw] a sketch the fast mode cannot build (a library it lacks, no compiler here) runs its real-chip build
+                if (!hardware && Options.Esp32HardwareBuilder is { } chipBuilder && Esp32Parts.EmulatorGap(source!) == null)
                 {
-                    AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning,
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.FastModeFallback, "derleme hatası"))
-                    { Code = EventCodes.Esp32ModeFallback, English = "Fast mode cannot build this sketch (a build error); the board runs in hardware-compatible mode on the real chip's build." });
-                    if (AttachEmulatedEsp32(board, source!) is { } fallback) return fallback;
+                    if (chipBuilder(source!) is { } chip)
+                    {
+                        AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning,
+                            string.Format(System.Globalization.CultureInfo.InvariantCulture, Esp32Parts.FastModeFallback, Esp32SketchCache.LastError ?? "derleme hatası"))
+                        { Code = EventCodes.Esp32ModeFallback, English = "Fast mode cannot build this sketch (" + (Esp32SketchCache.LastError ?? "a build error") + "); the board runs in hardware-compatible mode on the real chip's build." });
+                        return AttachChipBuild(board, chip.Elf, chip.Image);
+                    }
+
+                    if (Options.Esp32HardwareMissing?.Invoke(board, source!, true) is { } wait)
+                    {
+                        board.Fared(BoardInfo.Building);
+                        AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, wait.Turkish) { Code = EventCodes.Esp32ModeFallback, English = wait.English });
+                        return null;
+                    }
                 }
 
+                board.Fared(BoardInfo.BuildFailed);
                 AddEvent(BuildFailed(board, "ESP32", Options.Esp32Builder != null));
                 return null;
             }
@@ -977,45 +1199,52 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var cosim = new Esp32CoSimulation(dll, Compiled!, board.RefDes, null, new Esp32Options { RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1 });
                 RestoreFlash(board, cosim);   // [nvs]
-                string key = board.RefDes;
-                cosim.SerialOutput += text => AppendSerial(key, text);
-                TellNotes(cosim, board);
-                Esp.Add(cosim);
-                ObserveBoard(cosim);
-                board.Esp = cosim;
-                board.Esp32 = cosim;
-                board.Running = true;
+                HalBoardRuns(board, cosim, source!);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (ESP32 HAL modeli)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (the ESP32 HAL model)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
+                board.Fared(BoardInfo.StartFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 could not start: " + Told.Of(ex).English });
                 return null;
             }
         }
 
+        /// <summary>A board whose sketch runs on the HAL model joins the run.</summary>
+        private void HalBoardRuns(BoardInfo board, Esp32CoSimulation cosim, string source)
+        {
+            Runs(board, cosim);
+            board.Esp = cosim;
+            board.Program = source;
+        }
+
+        private void Runs(BoardInfo board, IEsp32Board esp)
+        {
+            esp.SerialOutput += text => AppendSerial(board, text);
+            TellNotes(esp, board);
+            Esp.Add(esp);
+            ObserveBoard(esp);
+            board.Esp32 = esp;
+            board.Fared(BoardInfo.Runs);
+        }
+
         /// <summary>[d8-3] An ESP32 running a program built outside (ESP-IDF's ELF and its merged flash image) on the Xtensa emulator.</summary>
-        private IEsp32Board? AttachEsp32Elf(BoardInfo board, string elf, string? image)
+        protected IEsp32Board? AttachEsp32Elf(BoardInfo board, string elf, string? image)
         {
             board.Mcu = "esp32 (emulator)";
             try
             {
                 var emulated = new Esp32EmulatedBoard(System.IO.File.ReadAllBytes(elf), image != null ? System.IO.File.ReadAllBytes(image) : null, Compiled!, board.RefDes);
                 RestoreFlash(board, emulated);   // [nvs]
-                string key = board.RefDes;
-                emulated.SerialOutput += text => AppendSerial(key, text);
-                TellNotes(emulated, board);
-                Esp.Add(emulated);
-                ObserveBoard(emulated);
-                board.Esp32 = emulated;
-                board.Running = true;
+                Runs(board, emulated);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor: " + System.IO.Path.GetFileName(elf) + " (RobotWin Xtensa emülatörü)")
                     { Code = EventCodes.FirmwareRunning, English = "Firmware running: " + System.IO.Path.GetFileName(elf) + " (the RobotWin Xtensa emulator)" });
                 return emulated;
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
             {
+                board.Fared(BoardInfo.StartFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
                 return null;
             }
@@ -1034,31 +1263,30 @@ namespace RobotTwin.CoreSim.Automation
                 return null;
             }
 
-            var build = Options.Esp32HardwareBuilder?.Invoke(source);
-            if (build == null)
-            {
+            if (Options.Esp32HardwareBuilder?.Invoke(source) is { } build) return AttachChipBuild(board, build.Elf, build.Image);
+            if (Options.Esp32HardwareMissing?.Invoke(board, source, false) is { } why)
+                AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, why.Turkish) { Code = EventCodes.Esp32ModeFallback, English = why.English });
+            else
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, Esp32Parts.HardwareModeNoToolchain)
                 { Code = EventCodes.ToolchainMissing, English = "Hardware-compatible mode needs the ESP32 toolchain (Code → Real board → install the toolchain); until then this board runs in fast mode." });
-                return null;
-            }
+            return null;
+        }
 
+        /// <summary>[esp32hw] A sketch's real-chip build on the Xtensa emulator.</summary>
+        private IEsp32Board? AttachChipBuild(BoardInfo board, byte[] elf, byte[]? image)
+        {
             try
             {
-                var emulated = new Esp32EmulatedBoard(build.Value.Elf, build.Value.Image, Compiled!, board.RefDes);
+                var emulated = new Esp32EmulatedBoard(elf, image, Compiled!, board.RefDes);
                 RestoreFlash(board, emulated);   // [nvs]
-                string key = board.RefDes;
-                emulated.SerialOutput += text => AppendSerial(key, text);
-                TellNotes(emulated, board);
-                Esp.Add(emulated);
-                ObserveBoard(emulated);
-                board.Esp32 = emulated;
-                board.Running = true;
+                Runs(board, emulated);
                 board.Mcu = "esp32 (emulator)";
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (the real chip's build on the RobotWin Xtensa emulator)" });
                 return emulated;
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException)
             {
+                board.Fared(BoardInfo.StartFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
                 return null;
             }
@@ -1143,6 +1371,7 @@ namespace RobotTwin.CoreSim.Automation
                 en = "The Arduino sketch did not build; the board idles.";
             }
 
+            board.Fared(BoardInfo.BuildFailed);
             AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, tr) { Code = EventCodes.FirmwareBuildFailed, English = en });
             return null;
         }
@@ -1154,6 +1383,7 @@ namespace RobotTwin.CoreSim.Automation
             string? dll = Options.Rp2040Builder?.Invoke(wireless ? Rp2040Parts.PicoWMarker + source : source);   // [pico-w] built with its names
             if (dll == null)
             {
+                board.Fared(BoardInfo.BuildFailed);
                 AddEvent(BuildFailed(board, "Pico", Options.Rp2040Builder != null));
                 return null;
             }
@@ -1166,19 +1396,13 @@ namespace RobotTwin.CoreSim.Automation
                         RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1, Rp2040 = true, BootMessages = false, BootDelay = Rp2040Parts.BootDelay,
                         WifiExtraCurrent = wireless ? Rp2040Parts.WifiCurrent : 0, BtExtraCurrent = 0, HasRadio = wireless   // [pico-w] its CYW43439; a Pico has no radio
                     });
-                string key = board.RefDes;
-                cosim.SerialOutput += text => AppendSerial(key, text);
-                TellNotes(cosim, board);
-                Esp.Add(cosim);
-                ObserveBoard(cosim);
-                board.Esp = cosim;
-                board.Esp32 = cosim;
-                board.Running = true;
+                HalBoardRuns(board, cosim, source);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (RP2040, Arduino modeli)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (RP2040, the Arduino model)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
+                board.Fared(BoardInfo.StartFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Pico başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The Pico could not start: " + Told.Of(ex).English });
                 return null;
             }
@@ -1194,6 +1418,7 @@ namespace RobotTwin.CoreSim.Automation
             string? dll = builder?.Invoke(stm.Marker + source);
             if (dll == null)
             {
+                board.Fared(BoardInfo.BuildFailed);
                 AddEvent(BuildFailed(board, "STM32", builder != null));
                 return null;
             }
@@ -1206,19 +1431,13 @@ namespace RobotTwin.CoreSim.Automation
                         RandomSeed = (ulong)(uint)Seed * 2654435761UL + 1, Stm32 = true, Stm32Board = stm, BootMessages = false, BootDelay = stm.BootDelay,
                         AppStartTime = 0, CostScale = stm.CostScale, WifiExtraCurrent = 0, BtExtraCurrent = 0, HasRadio = false
                     });
-                string key = board.RefDes;
-                cosim.SerialOutput += text => AppendSerial(key, text);
-                TellNotes(cosim, board);
-                Esp.Add(cosim);
-                ObserveBoard(cosim);
-                board.Esp = cosim;
-                board.Esp32 = cosim;
-                board.Running = true;
+                HalBoardRuns(board, cosim, source);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (" + stm.Mcu.ToUpperInvariant() + ", Arduino modeli)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (" + stm.Mcu.ToUpperInvariant() + ", the Arduino model)" });
                 return cosim;
             }
             catch (Exception ex) when (ex is DllNotFoundException || ex is BadImageFormatException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
+                board.Fared(BoardInfo.StartFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "STM32 başlatılamadı: " + ex.Message) { Code = EventCodes.FirmwareStartFailed, English = "The STM32 could not start: " + Told.Of(ex).English });
                 return null;
             }
@@ -1309,7 +1528,7 @@ namespace RobotTwin.CoreSim.Automation
         /// names the board pin of a bus GPIO number (null: the board has none).
         /// </summary>
         /// <summary>[d8-8] The circuit's CAN buses (every board's CAN controllers on them).</summary>
-        public Firmware.Can.CanNetwork Can { get; } = new Firmware.Can.CanNetwork();
+        public Firmware.Can.CanNetwork Can { get; private set; } = new Firmware.Can.CanNetwork();
 
         protected void AttachSpi(Firmware.SpiBus bus, string boardRef, Func<int, string?> gpioPin)
         {
@@ -1349,6 +1568,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (!Options.Firmware)
                 {
                     board.Firmware = "(off)";
+                    board.Fared(BoardInfo.Off);
                     continue;
                 }
 
@@ -1492,11 +1712,21 @@ namespace RobotTwin.CoreSim.Automation
 
         // ================================================================ serial
 
-        private void AppendSerial(string board, string text)
+        /// <summary>[per-surec] A board wrote to its serial port (in the boards' order within a slice, on the thread that steps the run).</summary>
+        public event Action<BoardInfo, string>? SerialWritten;
+
+        private void AppendSerial(BoardInfo board, string text)
         {
-            if (!_serial.TryGetValue(board, out var sb)) _serial[board] = sb = new StringBuilder();
+            if (_saidBeside is { } later)
+            {
+                later.Add((board, text, null));
+                return;
+            }
+
+            if (!_serial.TryGetValue(board.RefDes, out var sb)) _serial[board.RefDes] = sb = new StringBuilder();
             sb.Append(text);
             if (sb.Length > MaxSerial) sb.Remove(0, sb.Length - MaxSerial);
+            SerialWritten?.Invoke(board, text);
         }
 
         /// <summary>Serial output since the last read (one board, or every board as "refdes" → text).</summary>

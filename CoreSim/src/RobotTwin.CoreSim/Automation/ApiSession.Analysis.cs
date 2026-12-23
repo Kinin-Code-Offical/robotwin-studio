@@ -350,6 +350,7 @@ namespace RobotTwin.CoreSim.Automation
                 OutputRate = J.Num(p, "rate", 1, 5000) ?? 200,
                 Accuracy = preset,
                 Seed = _loadParams != null ? J.Int(_loadParams, "seed") ?? 0 : 0,
+                Clock = w.Clock,
                 Firmware = J.Bool(p, "firmware", _loadParams == null || J.Bool(_loadParams, "firmware", true)),
             };
             settings.Stress = Pick(p, "stress", world, settings.StressObjects);

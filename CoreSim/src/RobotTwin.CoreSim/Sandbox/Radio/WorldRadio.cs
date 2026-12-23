@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// body shadows with each of its convex pieces (a hollow or L-shaped part lets the wave through its gaps), not its box.
         /// </summary>
         public static RadioMedium Build(WorldDocument world, WorldCircuit? circuit, PartLibrary library, Func<WorldObject, Vec3>? position = null, Func<WorldObject, Quat>? orientation = null,
-            WorldPhysics? physics = null)
+            WorldPhysics? physics = null, double? clock = null)
         {
             var m = new RadioMedium();
             m.Propagation.Seed = RadioRandom.Hash("world:" + world.Title) ^ 0x5EED;
@@ -228,7 +228,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                             AnyName = On("any_name"), Mqtt = On("mqtt"), Http = On("http"), Ntp = On("ntp"), Tls = On("tls"),
                             HttpBody = Text(p, "http_body", "Merhaba RobotWin"),
                             Latency = Math.Max(0, Num(p, "latency", 0.01)),
-                            EpochAtStart = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
+                            EpochAtStart = clock ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0
                         };
                         string host = Text(p, "hostname", "sunucu.robotwin");
                         if (host.Length > 0) srv.Hostnames.Add(host);

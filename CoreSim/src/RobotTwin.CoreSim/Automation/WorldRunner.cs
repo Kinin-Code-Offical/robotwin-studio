@@ -141,26 +141,33 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is AnalogSimulationException)
             {
-                throw new ApiException(ApiException.InvalidParams, "The world's circuit could not be built: " + ex.Message);
+                throw new ApiException(ApiException.InvalidParams, "The world's circuit could not be built: " + Told.Of(ex).English) { Turkish = "Dünya devresi kurulamadı: " + ex.Message };
             }
 
+            Options.Stage?.Invoke("devre");
             Compiled = Circuit.Compiled;
             SeedCircuit(Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, World.Environment.AmbientC, split: true);   // [split] as the app's world
+            Options.Stage?.Invoke("çalışma noktası");
             AttachFirmware();
+            Options.Stage?.Invoke("yazılım");
             try
             {
                 using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(Options.IsolateScripts))   // [e-ayri-surec]
                     Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
                     Physics.FollowCircuit(Simulator);   // [devre-defteri]
                 Physics.Fast = Options.Fast;   // [h13]
+                Physics.DrawsBreaksAhead = Options.DrawsBreaksAhead;   // [kirik-yuzey]
                 ApplySideBySide();   // [yan-yana]
+                Options.Stage?.Invoke("fizik");
                 // [route] With the app's pin positions (a baked geometry file) the cables are the same physical ropes as in
                 // the app: routed, laid, settled, colliding and pulling on their plugs.
                 if (World.Cables.Any(c => Geometry.PinsOf(c) != null)) Physics.AttachCables(World, Geometry.PinsOf, WorldPhysics.StartRelaxSteps);
+                Options.Stage?.Invoke("kablolar");
                 NoteCables();
                 NoteFit();
+                Options.Stage?.Invoke("denetim");
                 Physics.DriveOverride = DrivePort;
                 BindMotionSensors();
             }
@@ -174,6 +181,7 @@ namespace RobotTwin.CoreSim.Automation
             AttachCameras();   // [esp-kamera] in front of the radio's link: esp_camera.h's requests go to the world's cameras
             StartSupply();
             StartNetwork();
+            Options.Stage?.Invoke("sensörler");
 
             AddEvent(new RunnerEvent(0, "dünya", RunnerEventKind.Info,
                 $"{World.Objects.Count} nesne, {World.Cables.Count} kablo, {Compiled.DevicesByPart.Count} parça tek devrede çözülüyor")
@@ -211,7 +219,7 @@ namespace RobotTwin.CoreSim.Automation
             Radio = null;
             try
             {
-                Radio = WorldRadio.Build(World, Circuit, Library, o => RadioPose(o).Position, o => RadioPose(o).Orientation, Physics);
+                Radio = WorldRadio.Build(World, Circuit, Library, o => RadioPose(o).Position, o => RadioPose(o).Orientation, Physics, Clock);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -226,6 +234,15 @@ namespace RobotTwin.CoreSim.Automation
                 if (board?.Esp != null && WorldRadio.NodeOf(Radio, prog, World) is { } node) Esp32RadioBridge.Attach(Radio, node, board.Esp);
                 else if (board?.Esp32 is Esp32EmulatedBoard emulated && WorldRadio.NodeOf(Radio, prog, World) is { } chipNode) MediumWifiNetwork.Attach(Radio, chipNode, emulated);
             }
+
+            int nodes = Radio.Nodes.Count, senders = Radio.Ir.Emitters.Count, eyes = Radio.Ir.Receivers.Count;
+            if (nodes + senders + eyes == 0) return;
+            int pads = Radio.Nodes.OfType<GamepadNode>().Count(), walls = Radio.Propagation.Obstacles.Count;
+            AddEvent(new RunnerEvent(0, "radyo", RunnerEventKind.Info,
+                $"Radyo ortamı: {nodes} verici/alıcı ({pads} kumanda), {senders} IR verici, {eyes} IR alıcı, {walls} engel")
+            {
+                Code = EventCodes.RadioStarted, English = $"Radio: {nodes} transceivers ({pads} controllers), {senders} IR senders, {eyes} IR receivers, {walls} obstacles"
+            });
         }
 
         /// <summary>[nvs] The flash its world object kept (see <see cref="Esp32FlashKeeping"/>), said in the events.</summary>
@@ -234,7 +251,20 @@ namespace RobotTwin.CoreSim.Automation
             if (World.Find(board.ObjectId)?.Flash is not { } kept || !kept.TryGetValue(board.InnerRefDes, out var flash)) return;
             if (esp is Esp32CoSimulation fast) Esp32FlashKeeping.Restore(fast, flash);
             else if (esp is Esp32EmulatedBoard emulated) Esp32FlashKeeping.Restore(emulated, flash);
-            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Flash önceki çalışmadan: " + flash.Summary()) { Code = EventCodes.FlashRestored, English = "Flash from the previous run: " + flash.Summary() });
+            AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Flash önceki çalışmadan: " + flash.Summary()) { Code = EventCodes.FlashRestored, English = "Flash from the previous run: " + string.Join(", ", flash.SummaryParts(true)) });
+        }
+
+        /// <summary>
+        /// [per-surec] The last end of the run left the boards' or the radio modules' flash other than the world had it: the
+        /// document changed (a host with an open file marks it).
+        /// </summary>
+        public bool FlashChanged { get; private set; }
+
+        private static bool Same(BoardFlash? a, BoardFlash? b)
+        {
+            if (a == null || b == null) return a == null && b == null;
+            bool fast = (a.Fast == null && b.Fast == null) || (a.Fast != null && b.Fast != null && a.Fast.Count == b.Fast.Count && a.Fast.All(kv => b.Fast.TryGetValue(kv.Key, out var v) && v == kv.Value));
+            return fast && a.Sectors == b.Sectors && a.WifiSta == b.WifiSta && a.WifiAp == b.WifiAp;
         }
 
         /// <summary>[nvs] At the end of the run each ESP32's flash goes back into its world object, as through a power cut.</summary>
@@ -256,6 +286,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (before == null) continue;
                     // the mode that ran left nothing: what the other mode kept stays
                     bool fastRan = board.Esp32 is Esp32CoSimulation;
+                    FlashChanged |= fastRan ? before.Fast != null : before.Sectors != null || before.WifiSta != null || before.WifiAp != null;
                     if (fastRan) before.Fast = null;
                     else before.Sectors = before.WifiSta = before.WifiAp = null;
                     if (before.IsEmpty) obj.Flash!.Remove(board.InnerRefDes);
@@ -274,6 +305,8 @@ namespace RobotTwin.CoreSim.Automation
                     }
                 }
 
+                if (Same(before, now)) continue;
+                FlashChanged = true;
                 obj.Flash ??= new Dictionary<string, BoardFlash>(StringComparer.Ordinal);
                 obj.Flash[board.InnerRefDes] = now;
             }
@@ -312,8 +345,9 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void Teardown()
         {
+            FlashChanged = false;
             KeepFlash();   // [nvs] before the boards are disposed
-            if (Radio != null) WorldRadio.KeepModuleSettings(Radio, World);   // [hc05-at] what AT commands set in an HC-05's flash, as in the app
+            if (Radio != null && WorldRadio.KeepModuleSettings(Radio, World)) FlashChanged = true;   // [hc05-at] what AT commands set in an HC-05's flash
             StopNetwork();   // [e-modbus-basliksiz] the ports close with the run
             base.Teardown();
             Radio = null;
@@ -344,12 +378,27 @@ namespace RobotTwin.CoreSim.Automation
                 if (!Options.Firmware)
                 {
                     board.Firmware = "(off)";
+                    board.Fared(BoardInfo.Off);
                     continue;
                 }
 
                 prog.Parameters.TryGetValue("firmware", out var fw);
                 if (IsHalModelPart(prog.Definition.Id))
                 {
+                    // [d8-3] a program built with ESP-IDF (its .elf, its project folder): the real chip's build on the emulator
+                    if (IsEsp32Part(prog.Definition.Id) && !string.IsNullOrEmpty(fw) && !fw!.StartsWith("project", StringComparison.OrdinalIgnoreCase)
+                        && EspIdfProject.Find(Options.ResolveFirmware(fw)) is { } idf)
+                    {
+                        board.Firmware = System.IO.Path.GetFileName(idf.Elf);
+                        if (AttachEsp32Elf(board, idf.Elf, idf.Image) is { } built)
+                        {
+                            AttachI2c(built.I2c, prog.RefDes, World.Environment.RunGravity);
+                            AttachSpi(built, prog.RefDes);
+                        }
+
+                        continue;
+                    }
+
                     string? source = prog.Firmware?.Bundle();   // [code] every file of the sketch
                     if (string.IsNullOrWhiteSpace(source) && !string.IsNullOrEmpty(fw))
                     {
@@ -537,7 +586,9 @@ namespace RobotTwin.CoreSim.Automation
             if (Sensing != null && Simulator != null)
             {
                 if (Sensing.ReadsBodies) Physics?.WaitBodies();   // [yan-yana] the readings are the bodies' own
+                long since = System.Diagnostics.Stopwatch.GetTimestamp();
                 Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
+                SensorSeconds += (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency;
                 DrawCameras();   // [esp-kamera]
             }
         }
@@ -556,7 +607,7 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var said in radio.DrainEvents())
                     AddEvent(new RunnerEvent(said.Time, World.Find(said.NodeId)?.Name ?? radio.Find(said.NodeId)?.Name ?? said.NodeId, said.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, said.Message)
                     {
-                        Code = said.Code, English = said.English
+                        Code = said.Code, English = said.English, ObjectId = said.NodeId
                     });
 
             if (Physics == null || Physics.BodiesRunning) return;   // [yan-yana] a step under way says what it has to say when it ends
@@ -566,8 +617,8 @@ namespace RobotTwin.CoreSim.Automation
             // [api-olaylar] each with its own code and English (a cylinder at its end, a PLC in STOP, a light curtain broken)
             foreach (var m in Physics.DrainMachineMessages())
             {
-                if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
-                else AddEvent(new RunnerEvent(m.Time, m.ObjectId, m.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English });
+                if (m.Fault) AddFault(new RunnerEvent(m.Time, m.ObjectId, RunnerEventKind.Failure, m.Text) { Area = FaultArea.Machine, Code = m.Code, English = m.English, ObjectId = m.ObjectId }, World.Find(m.ObjectId) != null ? m.ObjectId : string.Empty);
+                else AddEvent(new RunnerEvent(m.Time, m.ObjectId, m.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, m.Text) { Code = m.Code, English = m.English, ObjectId = m.ObjectId });
             }
 
             // [opcua-sec] a client the servers turned away: the app's log had it, a run without a window never said it
@@ -587,12 +638,12 @@ namespace RobotTwin.CoreSim.Automation
                 if (pe.Code == EventCodes.ModelLimit)
                 {
                     // [gecerlilik] past where a model was checked: a warning (Sandbox/WorldPhysics.Limits.cs)
-                    AddEvent(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Warning, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data });
+                    AddEvent(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Warning, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data, ObjectId = pe.Source });
                     continue;
                 }
 
-                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English, Data = pe.Data }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
-                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data });
+                if (broke) AddFault(new RunnerEvent(pe.Time, pe.Source, RunnerEventKind.Failure, pe.Message, pe.Value) { Area = FaultAreas.OfPhysics(pe.Source), Code = pe.Code, English = pe.English, Data = pe.Data, ObjectId = pe.Source }, World.Find(pe.Source) != null ? pe.Source : string.Empty);
+                else AddEvent(new RunnerEvent(pe.Time, pe.Source, trigger ? RunnerEventKind.Info : RunnerEventKind.Impact, pe.Message, pe.Value) { Code = pe.Code, English = pe.English, Data = pe.Data, ObjectId = pe.Source });
             }
         }
 

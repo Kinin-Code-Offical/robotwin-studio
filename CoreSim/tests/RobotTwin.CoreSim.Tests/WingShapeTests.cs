@@ -75,6 +75,25 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True((got.Min - box.Min).Length < 2e-4 && (got.Max - box.Max).Length < 2e-4, $"{got} for {box}");
         }
 
+        /// <summary>From the narrowest surface to the widest a wing takes, on a thin and on a thick section, the drawn solid is the weighed one.</summary>
+        [Theory]
+        [InlineData(0.05, "naca2412")]
+        [InlineData(0.8, "naca2412")]
+        [InlineData(0.05, "naca0030")]
+        [InlineData(0.8, "naca0030")]
+        public void ASurfaceIsAsWideAsAsked(double chord, string airfoil)
+        {
+            var o = Wing(new WorldDocument(), "elevator", true, airfoil: airfoil);
+            o.Parameters["control.chord"] = chord.ToString(CultureInfo.InvariantCulture);
+            var (skin, flaps) = WingShape.Drawn(o);
+            double whole = WingShape.Volume(o), drawn = Solid(skin).Volume + flaps.Sum(f => Solid(f.Mesh).Volume);
+            _out.WriteLine($"{airfoil}, {chord:P0}: {drawn / whole:P2} of the solid");
+            Assert.InRange(drawn / whole, 0.98, 1.02);
+            var flap = flaps[0].Mesh.Positions;
+            double root = o.SizeX * 1000;
+            Assert.InRange((flap.Max(p => p.X) - flap.Min(p => p.X)) / root, chord - 0.01, chord + 0.2);   // its round nose lies in the wing
+        }
+
         /// <summary>The tail goes to the side the air's push grows away from: up lift, tail down; a fin's the same way sideways.</summary>
         [Theory]
         [InlineData("elevator", true)]

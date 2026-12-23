@@ -132,7 +132,7 @@ namespace RobotWin.Studio.Pages
                         if (World != world || _session.State != SimState.Stopped) return;   // another world, or started meanwhile
                     }
 
-                    if (!_session.Start(world, Scene.CableLength, Scene.GeometryOf, out var message))
+                    if (!_session.Start(world, Automation.StudioApiHost.SceneGeometry.Of(Scene), out var message))
                     {
                         W.Status = message;
                         return;

@@ -58,6 +58,7 @@ namespace RobotTwin.CoreSim.Automation
                         { Code = EventCodes.FirmwareLog, English = "esp_camera_init failed (the camera has no supply)" });
             }
 
+            if (!Options.DrawsCameras) return;   // [per-surec] the host's own scene draws them
             foreach (var cam in sensing.Cameras)
             {
                 if (!cam.DriverActive || !cam.Wanted || !cam.Due(time)) continue;

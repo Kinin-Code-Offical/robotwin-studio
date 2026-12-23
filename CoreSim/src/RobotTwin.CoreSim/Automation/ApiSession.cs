@@ -450,7 +450,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, clock? (Unix s), firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -960,6 +960,7 @@ namespace RobotTwin.CoreSim.Automation
                 StartAtRest = start == "rest",
                 Library = _host.Library,
                 Seed = J.Int(p, "seed", 0),
+                Clock = J.Num(p, "clock", 0, 4.29e9),   // [per-surec] the date and time it starts at
                 Firmware = J.Bool(p, "firmware", true),
                 CableRopes = J.Bool(p, "cable_ropes", false),   // [api-fis] the cables as ropes from the core's pin places
                 Network = J.Bool(p, "network", false),   // [e-modbus-basliksiz] the world's Modbus TCP and OPC UA servers
@@ -1097,9 +1098,10 @@ namespace RobotTwin.CoreSim.Automation
             NoteUnused(runner, p);
             Runner?.Dispose();
             Runner = runner;
-            _inputs = new InputJournal();   // [api-girdi-oynat] another run: nothing given to it yet
+            _inputs = new InputJournal { Clock = runner.Clock };   // [api-girdi-oynat] another run: nothing given to it yet
             _task = null;   // [ai-gorev-kalan] another world: the task is closed (task.open sets it after loading)
             _loadParams = (JsonObject)p.DeepClone();
+            _loadParams["clock"] = runner.Clock;   // built again for a snapshot, an edit: the same start
             _loadedFile = read;
         }
 

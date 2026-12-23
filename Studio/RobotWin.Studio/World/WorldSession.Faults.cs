@@ -42,9 +42,6 @@ namespace RobotWin.Studio.World
         private readonly Dictionary<string, FaultRecord> _faultOf = new Dictionary<string, FaultRecord>(StringComparer.OrdinalIgnoreCase);
         private readonly List<FaultRecord> _faults = new List<FaultRecord>();
 
-        /// <summary>The solver's stop met on the simulation thread, raised as a fault at the UI's next frame.</summary>
-        private string? _solverStopOnThread;
-
         /// <summary>Every failure of this run, in order (kept until the next run starts).</summary>
         public IReadOnlyList<FaultRecord> Faults => _faults;
 
@@ -66,7 +63,7 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>A failure enters the run (on the UI thread): the log, the mark, the page, the pause.</summary>
-        private void RaiseFault(double time, string objectId, string name, FaultArea area, string message, bool burnt)
+        private void RaiseFault(double time, string objectId, string name, FaultArea area, string message, bool burnt, RunnerEvent? told = null)
         {
             var record = new FaultRecord(time, objectId, name, area, message);
             if (_faults.Count < 1000) _faults.Add(record);
@@ -76,7 +73,7 @@ namespace RobotWin.Studio.World
                 if (burnt) _failedObjects.Add(objectId);
             }
 
-            AddLog(new SimLogEntry(time, name, message, AnalogEventKind.Failure) { ObjectId = objectId });
+            AddLog(new SimLogEntry(time, name, message, AnalogEventKind.Failure) { ObjectId = objectId }, told);
             // [per-kilit] the pages' answer (the fault list, a notice, the part drawn charred) after the frame's gate
             if (objectId.Length > 0) AfterGate(() => Failure?.Invoke(objectId, message));
             AfterGate(() => FaultsChanged?.Invoke());

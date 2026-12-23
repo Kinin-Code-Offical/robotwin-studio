@@ -448,6 +448,16 @@ jobs:
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0) { exit 1 }
 
+      - name: The World page's run is the API's (every world template both ways, bit by bit)
+        if: github.event_name != 'push'
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter RobotWinStudio.exe builds/RobotWin.Studio/Release | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--run-parity","parity.txt","--parity-seconds","0.5" -Wait -PassThru
+          Get-Content parity.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
       - name: Performance check (every world template against tools/perf/reference.json; a warning, never a failure)
         if: github.event_name != 'push'
         shell: pwsh

@@ -169,6 +169,7 @@ namespace RobotTwin.CoreSim
         public const string RadioLost = "radio_lost";
         public const string RadioFailed = "radio_failed";
         public const string RadioInfo = "radio_info";
+        public const string RadioStarted = "radio_started";   // [per-surec]
         public const string ModbusListening = "modbus_listening";
         public const string ModbusProblem = "modbus_problem";
         public const string OpcUaListening = "opcua_listening";
@@ -381,6 +382,7 @@ namespace RobotTwin.CoreSim
             [RadioConnected] = "A radio link came up: a board on a Wi-Fi network, a BLE or Bluetooth serial connection, a gamepad.",
             [RadioLost] = "A radio link broke: out of range, the other side went off or restarted.",
             [RadioFailed] = "A radio link could not be made: the network or the device was not found, the password or the PIN is wrong.",
+            [RadioStarted] = "The world's radio medium was built: how many transceivers, controllers, infrared senders and receivers, and walls it has.",
             [RadioInfo] = "Something else on the air: an access point opened, a module waits for a connection or is in its AT mode, a client came to or left a server.",
             [ModbusListening] = "A remote I/O module's Modbus TCP server is listening.",
             [ModbusProblem] = "A Modbus TCP server could not be opened.",

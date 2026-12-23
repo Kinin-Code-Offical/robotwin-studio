@@ -60,6 +60,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Length of the recorded run (s).</summary>
         public double Duration { get; set; }
 
+        /// <summary>[per-surec] The Unix time (s) the recorded run started at: a replay's boards read the same time by NTP. Null in older journals.</summary>
+        public double? Clock { get; set; }
+
         [JsonIgnore]
         public int Count => Events.Count;
 

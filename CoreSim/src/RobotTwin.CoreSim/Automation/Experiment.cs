@@ -35,6 +35,9 @@ namespace RobotTwin.CoreSim.Automation
 
         public int Seed { get; set; } = 1;
 
+        /// <summary>[per-surec] The Unix time (s) every run starts at (<see cref="RunnerOptions.Clock"/>): set when the experiment starts, and saved with it.</summary>
+        public double? Clock { get; set; }
+
         /// <summary>Part values drawn from their tolerance bands in every run (Monte Carlo), not the nominal ones.</summary>
         public bool Tolerances { get; set; }
 
@@ -703,6 +706,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var m in spec.Metrics)
                 if (string.IsNullOrWhiteSpace(m.Accept) && m.GraphCriterion?.Param("accept") is { Length: > 0 } accept) m.Accept = accept;
             var result = new ExperimentResult { Spec = spec, Started = DateTime.Now };
+            spec.Clock ??= RunnerOptions.Now;
             spec.MadeWith = BuildInfo.Line;   // [d12-9] saved with the results (experiment.json, report.md)
             var watch = System.Diagnostics.Stopwatch.StartNew();
             result.Factors.AddRange(spec.Factors.Select(f => f.Target));
@@ -857,6 +861,7 @@ namespace RobotTwin.CoreSim.Automation
             copy.Name = "";
             copy.Provenance = null;
             copy.MadeWith = "";
+            copy.Clock = null;
             return copy.ToJson();
         }
 
@@ -1152,7 +1157,7 @@ namespace RobotTwin.CoreSim.Automation
         internal static double[] Measure(WorldDocument w, ExperimentSpec spec, int seed, CancellationToken cancel, List<MeasureResult?>? graphs = null,
             Func<WorldRunner>? start = null, Action<WorldRunner>? live = null)
         {
-            var options = new RunnerOptions { Seed = seed, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
+            var options = new RunnerOptions { Seed = seed, Clock = spec.Clock, Firmware = spec.Firmware, Esp32Builder = Esp32Builder, Rp2040Builder = Rp2040Builder, AvrBuilder = AvrBuilder };
             if (spec.Tolerances)
             {
                 // A new draw of every part's value from its tolerance band per run (the seed picks the "board").
