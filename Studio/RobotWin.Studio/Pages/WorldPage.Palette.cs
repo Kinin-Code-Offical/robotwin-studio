@@ -324,8 +324,8 @@ namespace RobotWin.Studio.Pages
             breaks.Click += (_, _) =>
             {
                 Edit("Kırılma değişti", () => env.Fracture = breaks.IsChecked == true);
-                if (_session.State != SimState.Stopped && _session.Physics is { } running)
-                    using (SimThread.Hold()) running.Fracture = env.Fracture;
+                if (_session.Engine is { } engine)
+                    using (SimThread.Hold()) engine.SetFracture(env.Fracture);
             };
             Palette.Children.Add(breaks);
             Palette.Children.Add(Action("Engel ekle (200 × 200 × 150 mm)", () => Edit("Engel eklendi", () =>

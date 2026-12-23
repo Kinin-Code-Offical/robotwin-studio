@@ -62,8 +62,8 @@ namespace RobotWin.Studio.Pages
         private void UpdateHingeLive()
         {
             if (_hingeLive == null || _hingeLiveId == null) return;
-            var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
-            if (physics?.LivingHingesOf(_hingeLiveId) is not { Count: > 0 } hinges)
+            var engine = _session.Engine;
+            if (engine?.LivingHingesOf(_hingeLiveId) is not { Count: > 0 } hinges)
             {
                 _hingeLive.Text = RobotWin.Studio.Shell.Lang.T("Simülasyon durdu");
                 return;

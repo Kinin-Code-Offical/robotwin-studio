@@ -123,8 +123,8 @@ namespace RobotWin.Studio.Pages
         {
             if (_gasLive == null) return;
             var o = World?.Find(Scene.Selected);
-            var physics = _session.State == SimState.Stopped ? null : _session.Physics;
-            var g = o != null ? physics?.GasOf(o.Id) : null;
+            var engine = _session.Engine;
+            var g = o != null ? engine?.GasOf(o.Id) : null;
             if (g == null)
             {
                 _gasLive.Text = "Simülasyon durdu";

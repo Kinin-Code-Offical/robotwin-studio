@@ -144,11 +144,10 @@ namespace RobotWin.Studio.Pages
         private void FitCheck(WorldDocument world, WorldObject shell)
         {
             Inspector.Children.Add(Caption("Sığma denetimi (" + shell.Name + ")"));
-            WorldPhysics physics;
+            System.Collections.Generic.IReadOnlyList<ShellFitIssue> all;
             try
             {
-                physics = _session.State != SimState.Stopped && _session.Physics != null ? _session.Physics
-                    : Scene.CableLayout ?? WorldPhysics.Build(world, Scene.GeometryOf, null);
+                all = _session.Engine is { } engine ? engine.ShellFit() : (Scene.CableLayout ?? WorldPhysics.Build(world, Scene.GeometryOf, null)).ShellFit(world);
             }
             catch (Exception ex)
             {
@@ -156,7 +155,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var issues = physics.ShellFit(world).Where(i => string.Equals(i.ShellId, shell.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+            var issues = all.Where(i => string.Equals(i.ShellId, shell.Id, StringComparison.OrdinalIgnoreCase)).ToList();
             if (issues.Count == 0)
             {
                 Inspector.Children.Add(StatusLine("✓ Her şey sığıyor: kapak kapanıyor, duvara giren parça ve ezilen kablo yok.", "B.Success"));

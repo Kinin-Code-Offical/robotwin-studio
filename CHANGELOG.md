@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The jog keys of a robot arm fit the panel.** The "+" keys of the joints were cut off at the right edge of the narrow panel. [per-surec]
+- **The ready worlds with a PLC run in the English interface too.** The hydraulic cylinder's and the production line's PLC programs were put into English by the robot programs' rules, no longer compiled and left the PLC in fault. They now have their own: variables and comments in English, the program the same scan by scan. A PLC placed in the world comes with its example in the language in use, and seven more ready worlds' sketches, comments and names are in English. Tests: `EnglishProgramTests`; the self-test opens every ready world in English and compiles its programs. [ornek-dil]
 - **The names of motors, lamps, sources and transistors stand clear of their circles** on the Circuit page. [sembol-govde]
 - **Box symbols are drawn whole.** Their leads reach the box, a pin at the top or the bottom is drawn straight up or down with its name inside, and the title runs over up to three lines clear of the pins' names instead of being cut and written across them. [sembol-govde]
 - **Symbols of the cell's machines hold their pins.** On the Circuit page the GND of the PLC and the remote I/O lay inside their boxes, and the first pins of the conveyor, the light curtain, the photo sensor, the cylinders and the compressor hung in the air above theirs. Circuits drawn before keep their connections. Test: `SymbolBodyTests` [sembol-govde]

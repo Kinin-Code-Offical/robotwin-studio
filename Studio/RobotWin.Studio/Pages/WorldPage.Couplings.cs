@@ -283,22 +283,22 @@ namespace RobotWin.Studio.Pages
         private void CouplingLive(WorldObject o, List<string> lines)
         {
             var world = World;
-            if (world == null || _session.Physics is not { } ph) return;
+            if (world == null || _session.Engine is not { } engine) return;
             foreach (var j in MovingJoints(world, o))
             {
                 foreach (var c in world.Couplings?.Where(c => c.JointA == j.Id || c.JointB == j.Id) ?? Enumerable.Empty<WorldCoupling>())
                 {
                     var a = world.Joints.FirstOrDefault(x => x.Id == c.JointA);
                     var b = world.Joints.FirstOrDefault(x => x.Id == c.JointB);
-                    if (a == null || b == null || ph.CouplingState(c.Id) is not { } s) continue;
+                    if (a == null || b == null || engine.CouplingState(c.Id) is not { } s) continue;
                     double speed = c.JointA == j.Id ? s.SpeedA : s.SpeedB;
                     string pace = j.Kind == WorldJointKind.Hinge ? $"{speed * 30 / Math.PI:0} rpm" : $"{speed * 1000:0.0} mm/s";
                     lines.Add($"{c.Title(a.Kind, b.Kind)} yükü: {SiValue.Shown(Math.Abs(s.Load), b.Kind == WorldJointKind.Hinge ? "N·m" : "N")} · {pace}");
                 }
 
-                if (j.Bearing != null && ph.BearingState(j.Id) is { } drag)   // [bearing]
+                if (j.Bearing != null && engine.BearingState(j.Id) is { } drag)   // [bearing]
                     lines.Add("Yatak sürtünmesi: " + SiValue.Shown(drag, j.Kind == WorldJointKind.Hinge ? "N·m" : "N"));
-                if (j.Sprung && ph.SpringState(j.Id) is { } sp)   // [spring]
+                if (j.Sprung && engine.SpringState(j.Id) is { } sp)   // [spring]
                 {
                     lines.Add(j.Kind == WorldJointKind.Hinge
                         ? $"Yay torku: {SiValue.Shown(Math.Abs(sp.Load), "N·m")} · {sp.Position:0.0}°"

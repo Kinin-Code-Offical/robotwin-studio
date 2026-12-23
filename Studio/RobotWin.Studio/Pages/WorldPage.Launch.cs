@@ -28,7 +28,7 @@ namespace RobotWin.Studio.Pages
                 Scene.Select(target.Id);
                 Scene.FrameSelected();
                 // An open parachute: frame the body and its canopy together.
-                if (_session.Physics?.ParachuteOf(target.Id) is { Deployed: true } c)
+                if (_session.Engine?.ParachuteOf(target.Id) is { Deployed: true } c)
                 {
                     var mid = c.Attach + c.Pull * (c.Diameter * 0.9);
                     Scene.LookAt(new System.Windows.Media.Media3D.Point3D(mid.X, mid.Y, mid.Z), c.Diameter * 4.5, 12, -35);
@@ -53,8 +53,8 @@ namespace RobotWin.Studio.Pages
             if (IsSwitchPart(o))
             {
                 Inspector.Children.Add(Caption("Anahtar (dünyada)"));
-                var physics = _session.State == SimState.Stopped ? null : _session.Physics;
-                bool? closed = physics?.SwitchState(o.Id);
+                var engine = _session.Engine;
+                bool? closed = engine?.SwitchState(o.Id);
                 var toggle = new Button
                 {
                     Content = closed == true ? "Aç" : "Kapat",
@@ -66,7 +66,7 @@ namespace RobotWin.Studio.Pages
                 };
                 toggle.Click += (_, _) =>
                 {
-                    if (_session.Physics is not { } ph || ph.SwitchState(o.Id) is not { } now) return;
+                    if (_session.Engine?.SwitchState(o.Id) is not { } now) return;
                     _session.SetSwitch(o.Id, !now);   // [replay] recorded
                     W.Status = $"{o.Name}: {(now ? "açıldı" : "kapandı")}";
                     BuildInspector();

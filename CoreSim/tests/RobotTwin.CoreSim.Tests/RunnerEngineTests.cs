@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Industrial;
+using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Robotics;
+using RobotTwin.CoreSim.Sandbox;
+using Xunit;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>[per-surec] What the app sees of a running world (Automation/Engine): values of one moment and commands, never an object of the engine's.</summary>
+    public class RunnerEngineTests
+    {
+        private static readonly PartLibrary Lib = PartLibrary.Default;
+
+        private static (WorldRunner Run, IEngine Engine, string Arm, string Plc) Cell()
+        {
+            var world = new WorldDocument();
+            var arm = world.AddComponent(Lib, "arm-rw6-850", new WorldPose());
+            arm.IsStatic = true;
+            var plc = world.AddComponent(Lib, CellParts.PlcId, new WorldPose { X = 1 });
+            plc.Parameters["program"] = "VAR Sayac : INT; Hiz : INT := 5; END_VAR\nSayac := Sayac + 1;";
+            var run = new WorldRunner(world, new RunnerOptions { Firmware = false });
+            return (run, new RunnerEngine(run), arm.Id, plc.Id);
+        }
+
+        [Fact]
+        public void AnArmIsDrivenAndReadThroughTheBoundary()
+        {
+            var (run, engine, arm, _) = Cell();
+            using (run)
+            {
+                var before = engine.Arms.Of(arm)!;
+                var target = before.Reference.Select((q, i) => i == 0 ? q + 0.3 : q).ToArray();
+                engine.Arms.SetOverride(arm, 0.5);
+                engine.Arms.MoveJ(arm, target, 1.0);
+                run.Step(0.1);
+                Assert.Equal(ArmState.Moving, engine.Arms.Of(arm)!.State);
+                for (int i = 0; i < 40 && engine.Arms.Of(arm)!.State != ArmState.Idle; i++) run.Step(0.1);
+                run.Step(0.2);
+                var after = engine.Arms.Of(arm)!;
+                Assert.Equal(target[0], after.Measured[0], 3);
+                Assert.Equal(0.5, after.Override);
+                Assert.Equal(run.Physics!.ArmOf(arm)!.Controller.TcpMeasured.P, after.Tcp.P);
+
+                // What was read stays as it was: nothing in it follows the run.
+                Assert.Equal(target[0] - 0.3, before.Reference[0], 12);
+                Assert.Equal(ArmState.Idle, before.State);
+
+                engine.Arms.JogJoint(arm, 1, 0.05);
+                run.Step(1);
+                Assert.Equal(after.Reference[1] + 0.05, engine.Arms.Of(arm)!.Reference[1], 6);
+            }
+        }
+
+        [Fact]
+        public void APlcIsReadWrittenAndLoadedThroughTheBoundary()
+        {
+            var (run, engine, _, plc) = Cell();
+            using (run)
+            {
+                run.Step(0.2);
+                var reading = engine.Plcs.Of(plc)!;
+                Assert.True(reading.Running);
+                Assert.True(reading.Scans > 10, $"{reading.Scans} scans in 0.2 s");
+                Assert.Contains(reading.Watch, w => w.Name.Equals("Sayac", StringComparison.OrdinalIgnoreCase));
+                Assert.Equal(8, reading.Inputs.Count);
+
+                Assert.True(engine.Plcs.Write(plc, "Hiz", 42));
+                Assert.Equal(42, engine.Plcs.Read(plc, "Hiz"));
+                Assert.False(engine.Plcs.Write(plc, "Yok", 1));
+                Assert.True(double.IsNaN(engine.Plcs.Read(plc, "Yok")));
+
+                // A program that does not build is refused and the one that runs goes on.
+                Assert.NotEmpty(engine.Plcs.Load(plc, "bu bir program degil"));
+                run.Step(0.1);
+                Assert.True(engine.Plcs.Of(plc)!.Scans > reading.Scans);
+
+                Assert.Empty(engine.Plcs.Load(plc, "VAR Baska : INT := 7; END_VAR\nBaska := Baska;"));
+                run.Step(0.05);
+                Assert.Equal(7, engine.Plcs.Read(plc, "Baska"));
+            }
+        }
+
+        [Fact]
+        public void WhatIsNotThereIsNull()
+        {
+            var (run, engine, arm, plc) = Cell();
+            using (run)
+            {
+                Assert.Null(engine.Arms.Of(plc));
+                Assert.Null(engine.Plcs.Of(arm));
+                Assert.Null(engine.Plcs.Write(arm, "x", 1));
+                Assert.Null(engine.CableOf("yok"));
+                Assert.Null(engine.ConveyorOf(arm));
+                Assert.Null(engine.HeatOf("yok"));
+                Assert.Null(engine.PoseOf("yok"));
+                Assert.Null(engine.MotionOf("yok"));
+                Assert.Null(engine.JointValue("yok"));
+                Assert.Empty(engine.LivingHingesOf(arm));
+                engine.Arms.Start("yok");   // a key on nothing does nothing
+                engine.Arms.Load(plc, string.Empty, string.Empty);
+                Assert.Equal(run.Physics!.TemperatureOf(arm), engine.HeatOf(arm)!.TemperatureC);
+            }
+        }
+
+        /// <summary>Parts of the design that cross as they are, and plain structures of the engine's (nothing in them follows a run).</summary>
+        private static readonly HashSet<Type> Plain = new HashSet<Type>
+        {
+            typeof(string), typeof(Vec3), typeof(Quat), typeof(Transform3), typeof(FlexReading), typeof(ArmModel), typeof(StError),
+            typeof(TimedLoad), typeof(LdProgram), typeof(FbdProgram)
+        };
+
+        /// <summary>
+        /// A rope, a machine or a body handed out of the engine would tie the app to its process: every type that crosses is a
+        /// number, a list, a tuple or a record of these.
+        /// </summary>
+        [Fact]
+        public void OnlyValuesCross()
+        {
+            var wrong = new SortedSet<string>(StringComparer.Ordinal);
+            var seen = new HashSet<Type>();
+            void Look(Type type, string where)
+            {
+                if (type.IsByRef || type.IsPointer) wrong.Add($"{where}: {type}");
+                type = Nullable.GetUnderlyingType(type) ?? type;
+                if (type.IsPrimitive || type.IsEnum || type == typeof(void) || Plain.Contains(type) || !seen.Add(type)) return;
+                if (type.IsGenericType)
+                {
+                    var open = type.GetGenericTypeDefinition();
+                    bool list = open == typeof(IReadOnlyList<>) || open == typeof(IEnumerable<>), tuple = type.FullName!.StartsWith("System.ValueTuple", StringComparison.Ordinal);
+                    if (!list && !tuple) wrong.Add($"{where}: {type}");
+                    foreach (var inner in type.GetGenericArguments()) Look(inner, where);
+                    return;
+                }
+
+                bool record = type.GetMethod("<Clone>$") != null;
+                if (!record) wrong.Add($"{where}: {type.Name}");
+                foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)) Look(p.PropertyType, type.Name + "." + p.Name);
+            }
+
+            foreach (var face in new[] { typeof(IWorldState), typeof(IEngine) })
+                foreach (var m in face.GetMethods().Where(m => m.ReturnType != typeof(IEngineArms) && m.ReturnType != typeof(IEnginePlcs)))
+                    Cross(m);
+            foreach (var face in new[] { typeof(IEngineArms), typeof(IEnginePlcs) })
+                foreach (var m in face.GetMethods())
+                    Cross(m);
+
+            void Cross(MethodInfo m)
+            {
+                Look(m.ReturnType, m.DeclaringType!.Name + "." + m.Name);
+                foreach (var p in m.GetParameters()) Look(p.ParameterType, m.DeclaringType!.Name + "." + m.Name + "(" + p.Name + ")");
+            }
+
+            Assert.True(seen.Count > 20, $"{seen.Count} types looked at");
+            Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+        }
+    }
+}

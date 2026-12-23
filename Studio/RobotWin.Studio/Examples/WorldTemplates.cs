@@ -29,18 +29,33 @@ namespace RobotWin.Studio.Examples
             {
                 o.Name = Shell.Lang.T(o.Name);
                 if (o.Firmware is { } fw) fw.Source = Shell.Lang.Code(fw.Source);
-                // A robot's program: English keywords and point names, comments in the language in use.
-                if (o.Parameters.TryGetValue("program", out var program))
-                {
-                    o.Parameters.TryGetValue("points", out var points);
-                    var (english, englishPoints) = RobotTwin.CoreSim.Robotics.ArmProgram.ToEnglish(program, points ?? string.Empty, Shell.Lang.T);
-                    o.Parameters["program"] = english;
-                    if (points != null) o.Parameters["points"] = englishPoints;
-                }
+                Program(o);
             }
 
             foreach (var d in w.Designs) d.Name = Shell.Lang.T(d.Name);
             return w;
+        }
+
+        /// <summary>
+        /// [ornek-dil] A ready machine's program in the language in use, each by its own rules: a robot's keywords and point names, a
+        /// PLC's variables, the comments of both. (A PLC placed without a program runs the one it comes with; that is given to it here.)
+        /// </summary>
+        internal static void Program(WorldObject o)
+        {
+            if (Shell.Lang.Current == "tr") return;
+            o.Parameters.TryGetValue("program", out var program);
+            if (o.PartId == RobotTwin.CoreSim.Design.CellParts.ArmId && program != null)
+            {
+                o.Parameters.TryGetValue("points", out var points);
+                var (english, englishPoints) = RobotTwin.CoreSim.Robotics.ArmProgram.ToEnglish(program, points ?? string.Empty, Shell.Lang.T);
+                o.Parameters["program"] = english;
+                if (points != null) o.Parameters["points"] = englishPoints;
+            }
+            else if (o.PartId == RobotTwin.CoreSim.Design.CellParts.PlcId && !o.Parameters.ContainsKey("language"))
+            {
+                o.Parameters["program"] = RobotTwin.CoreSim.Industrial.StEnglish.Of(string.IsNullOrWhiteSpace(program) ? RobotTwin.CoreSim.Design.CellParts.PlcExample : program, Shell.Lang.T);
+                if (!o.Parameters.ContainsKey("step_var")) o.Parameters["step_var"] = RobotTwin.CoreSim.Industrial.StEnglish.StepVariable;
+            }
         }
 
         public string Id { get; }

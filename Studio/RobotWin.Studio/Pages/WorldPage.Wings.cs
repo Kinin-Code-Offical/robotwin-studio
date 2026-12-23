@@ -103,10 +103,10 @@ namespace RobotWin.Studio.Pages
         /// <summary>Live lines for a wing: deflection, lift, and the pushrod's load on the servo.</summary>
         private void WingLive(WorldObject o, List<string> lines)
         {
-            if (!WorldPhysics.IsWing(o) || _session.Physics is not { } ph) return;
-            lines.Add($"Yüzey açısı    : {ph.WingDeflection(o.Id):+0.0;-0.0}°");
-            if (ph.WingLoads(o.Id) is { } wl) lines.Add($"Kuvvet         : {wl.Force.Length:0.00} N");
-            if (ph.LinkageOf(o.Id) is { } lk)
+            if (!WorldPhysics.IsWing(o) || _session.Engine is not { } engine) return;
+            lines.Add($"Yüzey açısı    : {engine.WingDeflection(o.Id):+0.0;-0.0}°");
+            if (engine.WingForce(o.Id) is { } force) lines.Add($"Kuvvet         : {force:0.00} N");
+            if (engine.LinkageOf(o.Id) is { } lk)
             {
                 lines.Add($"Servo kolu     : {lk.Horn * 180 / Math.PI:+0.0;-0.0}° (komut {lk.Command * 180 / Math.PI:+0.0;-0.0}°)");
                 lines.Add($"Servo yükü     : {lk.ServoLoad * 100:0.00} N·cm / kilit {lk.StallTorque * 100:0.0} N·cm (%{Math.Abs(lk.ServoLoad) / lk.StallTorque * 100:0})");

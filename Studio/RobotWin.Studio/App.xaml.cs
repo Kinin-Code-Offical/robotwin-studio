@@ -1394,7 +1394,7 @@ namespace RobotWin.Studio
             }
 
             // [b56-arayuz-kucukler] a closed render window leaves memory; two versions of a circuit compared as drawings
-            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)) })
+            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)), ("english-examples", Shell.EnglishExamplesSelfTest.Check()) })
             {
                 log.AppendLine($"{name,-15} {(found.Length == 0 ? "OK" : "FAIL " + found)}");
                 if (found.Length > 0) failures++;

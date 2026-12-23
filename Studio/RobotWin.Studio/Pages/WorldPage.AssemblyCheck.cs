@@ -132,8 +132,8 @@ namespace RobotWin.Studio.Pages
         private void NoteRunInputs()
         {
             _inputsWorld = World;
-            _inputIssues = _session.Physics?.InputIssues.ToList() ?? new List<string>();
-            _lockedJoints = _session.Physics?.LockedJoints().ToList() ?? new List<ConsistencyIssue>();
+            _inputIssues = _session.Engine?.InputIssues.ToList() ?? new List<string>();
+            _lockedJoints = _session.Engine?.LockedJoints().ToList() ?? new List<ConsistencyIssue>();
             ProblemsHub.Notify();
         }
 

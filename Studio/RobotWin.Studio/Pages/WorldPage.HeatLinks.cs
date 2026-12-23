@@ -33,8 +33,8 @@ namespace RobotWin.Studio.Pages
         private void UpdateHeatLinksLive()
         {
             if (_heatLive == null || _heatLiveId == null) return;
-            var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
-            if (physics?.HeatLinksOf(_heatLiveId) is not { Count: > 0 } links)
+            var engine = _session.Engine;
+            if (engine?.HeatLinksOf(_heatLiveId) is not { Count: > 0 } links)
             {
                 _heatLive.Text = RobotWin.Studio.Shell.Lang.T("Simülasyon durdu");
                 return;

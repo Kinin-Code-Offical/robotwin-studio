@@ -34,14 +34,14 @@ namespace RobotWin.Studio.Pages
         private void UpdateTriggerLive()
         {
             if (_triggerLive == null || _triggerLiveId == null) return;
-            var physics = _session.State == SimState.Stopped ? null : _session.Physics;
-            if (physics == null)
+            var engine = _session.Engine;
+            if (engine == null)
             {
                 _triggerLive.Text = "Simülasyon durdu";
                 return;
             }
 
-            var inside = physics.TriggerOccupants(_triggerLiveId).Select(id => World?.Find(id)?.Name ?? id).ToList();
+            var inside = engine.TriggerOccupants(_triggerLiveId).Select(id => World?.Find(id)?.Name ?? id).ToList();
             _triggerLive.Text = inside.Count == 0 ? "İçinde parça yok." : "İçinde: " + string.Join(", ", inside);
         }
     }

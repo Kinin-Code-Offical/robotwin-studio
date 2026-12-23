@@ -943,7 +943,7 @@ namespace RobotWin.Studio.Pages
             {
                 double value = v / scale;
                 Edit("Motor hedefi değişti", () => j.DriveTarget = value);
-                _session.Physics?.SetJointTarget(j.Id, value);   // a running world: at once
+                _session.Engine?.SetJointTarget(j.Id, value);   // a running world: at once
             }, min, max, "0.#"));
             string force = j.DriveForce > 0 ? j.DriveForce.ToString("0.#", CultureInfo.CurrentCulture) + (hinge ? " N·m" : " N") : (hinge ? "10 N·m" : "200 N");
             Inspector.Children.Add(new TextBlock
@@ -980,16 +980,14 @@ namespace RobotWin.Studio.Pages
             var lines = new List<string>();
             double t = _session.Temperature(o);
             if (!double.IsNaN(t)) lines.Add($"En sıcak parça : {t:0.0} °C");
-            if (_session.Physics is { } ph && ph.MaterialOf(o.Id) is { } mat)   // [thermal]
+            if (_session.Engine?.HeatOf(o.Id) is { } heat)   // [thermal]
             {
-                double tb = ph.TemperatureOf(o.Id);
                 // Two shapes, not one with an optional tail: a pattern with two holes side by side cut "%100" into "10" and "0".
-                double stiff = mat.ModulusFactor(tb) * 100;
-                lines.Add(double.IsNaN(mat.GlassTransition)
-                    ? $"Gövde sıcaklığı: {tb:0.0} °C · {mat.Name}: {ph.MaterialStateOf(o.Id)} (sertlik %{stiff:0})"
-                    : $"Gövde sıcaklığı: {tb:0.0} °C · {mat.Name}: {ph.MaterialStateOf(o.Id)} (sertlik %{stiff:0}, camsı geçiş {mat.GlassTransition:0} °C)");
-                double q = ph.HeatOf(o.Id);
-                if (q > 0.001) lines.Add($"Üretilen ısı   : {SiValue.Shown(q, "W")}");
+                double stiff = heat.Stiffness * 100;
+                lines.Add(double.IsNaN(heat.GlassTransition)
+                    ? $"Gövde sıcaklığı: {heat.TemperatureC:0.0} °C · {heat.Material}: {heat.State} (sertlik %{stiff:0})"
+                    : $"Gövde sıcaklığı: {heat.TemperatureC:0.0} °C · {heat.Material}: {heat.State} (sertlik %{stiff:0}, camsı geçiş {heat.GlassTransition:0} °C)");
+                if (heat.HeatW > 0.001) lines.Add($"Üretilen ısı   : {SiValue.Shown(heat.HeatW, "W")}");
             }
             if (_session.FaultOf(o.Id) is { } fault) lines.Add($"DURUM          : ARIZALI · {fault.AreaName}: {fault.Message}");   // [u8]
             if (o.Kind == WorldObjectKind.Component)

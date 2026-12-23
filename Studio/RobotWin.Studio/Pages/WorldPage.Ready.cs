@@ -236,11 +236,11 @@ namespace RobotWin.Studio.Pages
         /// <summary>Live lines of a ready part or a light.</summary>
         private void ReadyLive(WorldObject o, List<string> lines)
         {
-            var physics = _session.Physics;
+            var engine = _session.Engine;
             var spec = ReadyParts.Of(o);
-            if (physics != null && spec != null)
+            if (engine != null && spec != null)
             {
-                if (physics.PropReadout(o.Id) is { } p)
+                if (engine.PropReadout(o.Id) is { } p)
                 {
                     lines.Add(string.Format(Inv, "Pervane        : {0:0} rpm", p.Rpm));
                     lines.Add(string.Format(Inv, "İtki           : {0:0.000} N ({1:0.0} g)", p.Thrust, p.Thrust / 9.81 * 1000));
@@ -248,9 +248,9 @@ namespace RobotWin.Studio.Pages
                 }
                 else
                 {
-                    double w = physics.HubSpeed(o.Id);
+                    double w = engine.HubSpeed(o.Id);
                     if (!double.IsNaN(w)) lines.Add(string.Format(Inv, "Dönüş          : {0:0} rpm", w * 60 / (2 * Math.PI)));
-                    if (physics.RollerReadout(o.Id) is { } r)
+                    if (engine.RollerReadout(o.Id) is { } r)
                     {
                         lines.Add(r.Contact
                             ? string.Format(Inv, "Makara         : yük {0:0.00} N · çekiş {1:0.00} N", r.Normal, r.Traction)

@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Industrial;
 using RobotTwin.CoreSim.Sandbox;
@@ -53,13 +54,13 @@ namespace RobotWin.Studio.Pages
                 // [k31] a program that does not build is saved only when asked, and never loaded into the running PLC
                 if (StProgram.Compile(source, out var built) == null && !ConfirmUnbuilt(o.Name, built)) return;
                 Edit("PLC programı kaydedildi", () => o.Parameters["program"] = source);
-                if (_session.State != SimState.Stopped && _session.Physics is { } ph)
+                if (_session.Engine is { } engine)
                 {
-                    var errors = ph.LoadPlcProgram(o.Id, source);
+                    var errors = engine.Plcs.Load(o.Id, source);
                     W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
                 }
             }, "Dünya çalışıyorsa program PLC'ye de yüklenir ve soğuk başlar", true));
-            row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
+            row.Children.Add(Small("Yeniden başlat", () => _session.Engine?.Plcs.Restart(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
             row.Children.Add(Small("Çalışma alanı…", () => OpenPlcWorkspace(o), "Program, değişken tablosu, blok kütüphanesi, canlı izleme grafiği ve derleme konsolu tek pencerede"));
             Inspector.Children.Add(row);
             Inspector.Children.Add(check);
@@ -78,15 +79,15 @@ namespace RobotWin.Studio.Pages
                 return _plcWorkspace;
             }
 
-            double Read(string name) => _session.State == SimState.Stopped ? double.NaN : _session.Physics?.PlcOf(o.Id)?.Program?.Read(name) ?? double.NaN;
+            double Read(string name) => _session.Engine?.Plcs.Read(o.Id, name) ?? double.NaN;
             string State()
             {
                 var sb = new StringBuilder();
-                PlcStatus(o, _session.State == SimState.Stopped ? null : _session.Physics, sb);
+                PlcStatus(_session.Engine?.Plcs.Of(o.Id), sb);
                 return sb.ToString().Split('\n')[0].Trim();
             }
 
-            void Report(System.Collections.Generic.List<StError> errors) =>
+            void Report(System.Collections.Generic.IReadOnlyList<StError> errors) =>
                 W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
 
             if (o.Parameters.TryGetValue("language", out var language) && language.Trim() == CellParts.PlcLadder)
@@ -98,8 +99,8 @@ namespace RobotWin.Studio.Pages
                     string text = saved.Save();
                     Edit("Merdiven diyagramı kaydedildi", () => o.Parameters["ladder"] = text);
                     WarnUnbuilt(o.Name, saved.Compile(out var built) == null ? built : null);   // [k31]
-                    if (_session.State != SimState.Stopped && _session.Physics is { } ph) Report(ph.LoadPlcLadder(o.Id, saved));
-                }, () => _session.Physics?.RestartPlc(o.Id));
+                    if (_session.Engine is { } engine) Report(engine.Plcs.Load(o.Id, saved));
+                }, () => _session.Engine?.Plcs.Restart(o.Id));
             }
             else
             {
@@ -108,8 +109,8 @@ namespace RobotWin.Studio.Pages
                 {
                     Edit("PLC programı kaydedildi", () => o.Parameters["program"] = source);
                     WarnUnbuilt(o.Name, StProgram.Compile(source, out var built) == null ? built : null);   // [k31]
-                    if (_session.State != SimState.Stopped && _session.Physics is { } ph) Report(ph.LoadPlcProgram(o.Id, source));
-                }, () => _session.Physics?.RestartPlc(o.Id));
+                    if (_session.Engine is { } engine) Report(engine.Plcs.Load(o.Id, source));
+                }, () => _session.Engine?.Plcs.Restart(o.Id));
             }
 
             _plcWorkspace.Closed += (_, _) => _plcWorkspace = null;
@@ -145,15 +146,15 @@ namespace RobotWin.Studio.Pages
                 string text = diagram.Save();
                 Edit("FBD kaydedildi", () => o.Parameters["fbd"] = text);
                 WarnUnbuilt(o.Name, diagram.Compile(out var built) == null ? built : null);   // [k31]
-                if (_session.State != SimState.Stopped && _session.Physics is { } ph)
+                if (_session.Engine is { } engine)
                 {
-                    var errors = ph.LoadPlcFbd(o.Id, diagram);
+                    var errors = engine.Plcs.Load(o.Id, diagram);
                     W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
                 }
 
                 saved?.Invoke();
-            }, name => _session.State == SimState.Stopped ? double.NaN : _session.Physics?.PlcOf(o.Id)?.Program?.Read(name) ?? double.NaN, o.Name,
-            () => PlcBand(o.Id), () => _session.Physics?.RestartPlc(o.Id))
+            }, name => _session.Engine?.Plcs.Read(o.Id, name) ?? double.NaN, o.Name,
+            () => PlcBand(o.Id), () => _session.Engine?.Plcs.Restart(o.Id))
             {
                 Owner = Window.GetWindow(this)
             };
@@ -175,7 +176,7 @@ namespace RobotWin.Studio.Pages
             Validate();
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
             row.Children.Add(Small("FBD düzenleyiciyi aç", () => OpenFbd(o, Validate).Show(), "FBD", true));
-            row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
+            row.Children.Add(Small("Yeniden başlat", () => _session.Engine?.Plcs.Restart(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
             Inspector.Children.Add(row);
             Inspector.Children.Add(check);
             Inspector.Children.Add(Caption("Durum"));
@@ -204,21 +205,21 @@ namespace RobotWin.Studio.Pages
                     string text = saved.Save();
                     Edit("Merdiven diyagramı kaydedildi", () => o.Parameters["ladder"] = text);
                     WarnUnbuilt(o.Name, saved.Compile(out var built) == null ? built : null);   // [k31]
-                    if (_session.State != SimState.Stopped && _session.Physics is { } ph)
+                    if (_session.Engine is { } engine)
                     {
-                        var errors = ph.LoadPlcLadder(o.Id, saved);
+                        var errors = engine.Plcs.Load(o.Id, saved);
                         W.Status = errors.Count == 0 ? "PLC programı yüklendi: RUN" : "PLC programı derlenmedi: yüklenmedi, PLC eski programıyla çalışıyor: " + Shell.Lang.Of(errors[0]);
                     }
 
                     Validate();
-                }, name => _session.State == SimState.Stopped ? double.NaN : _session.Physics?.PlcOf(o.Id)?.Program?.Read(name) ?? double.NaN, o.Name,
-                () => PlcBand(o.Id), () => _session.Physics?.RestartPlc(o.Id))
+                }, name => _session.Engine?.Plcs.Read(o.Id, name) ?? double.NaN, o.Name,
+                () => PlcBand(o.Id), () => _session.Engine?.Plcs.Restart(o.Id))
                 {
                     Owner = Window.GetWindow(this)
                 };
                 window.Show();
             }, "Merdiven", true));
-            row.Children.Add(Small("Yeniden başlat", () => _session.Physics?.RestartPlc(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
+            row.Children.Add(Small("Yeniden başlat", () => _session.Engine?.Plcs.Restart(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
             row.Children.Add(Small("Çalışma alanı…", () => OpenPlcWorkspace(o), "Merdiven, değişken tablosu, blok kütüphanesi, canlı izleme grafiği ve denetim konsolu tek pencerede"));
             Inspector.Children.Add(row);
             Inspector.Children.Add(check);
@@ -226,44 +227,36 @@ namespace RobotWin.Studio.Pages
             StatusBlock();
         }
 
-        private static void PlcStatus(WorldObject o, WorldPhysics? physics, StringBuilder sb)
+        private static void PlcStatus(PlcReading? plc, StringBuilder sb)
         {
-            var plc = physics?.PlcOf(o.Id);
             if (plc == null)
             {
                 sb.Append("Simülasyon durdu");
                 return;
             }
 
-            var p = plc.Program;
-            if (p == null)
+            if (!plc.Built)
             {
-                sb.Append("STOP · program derlenmedi: " + (plc.Errors.Count > 0 ? Shell.Lang.Of(plc.Errors[0]) : string.Empty));
+                sb.Append("STOP · program derlenmedi: " + (plc.Error is { } error ? Shell.Lang.Of(error) : string.Empty));
                 return;
             }
 
-            sb.AppendLine(p.Fault == null ? $"RUN · {p.Scans} tarama · çevrim {plc.ScanMicros:0.0} µs" : "STOP · " + Shell.Lang.FaultOf(p));
-            if (plc.Modbus is { } mb) sb.AppendLine($"Modbus     : {mb.Bind}:{mb.Port} · {mb.Image.Requests} istek");   // [modbus]
-            if (plc.OpcUa is { } ua) sb.AppendLine($"OPC UA     : opc.tcp://{ua.Bind}:{ua.Port} · {ua.Tags.Count} değişken");   // [opcua]
-            sb.AppendLine("I0–I7      : " + string.Concat(Enumerable.Range(0, 8).Select(i => p.Inputs[i] ? '1' : '0')));
-            sb.AppendLine("Q0–Q7      : " + string.Concat(Enumerable.Range(0, 8).Select(i => p.Outputs[i] ? '1' : '0')));
+            sb.AppendLine(plc.Fault == null ? $"RUN · {plc.Scans} tarama · çevrim {plc.ScanMicros:0.0} µs" : "STOP · " + Shell.Lang.FaultOf(plc));
+            if (plc.Modbus is { } mb) sb.AppendLine($"Modbus     : {mb.Bind}:{mb.Port} · {mb.Requests} istek");   // [modbus]
+            if (plc.OpcUa is { } ua) sb.AppendLine($"OPC UA     : opc.tcp://{ua.Bind}:{ua.Port} · {ua.Tags} değişken");   // [opcua]
+            sb.AppendLine("I0–I7      : " + string.Concat(plc.Inputs.Select(x => x ? '1' : '0')));
+            sb.AppendLine("Q0–Q7      : " + string.Concat(plc.Outputs.Select(x => x ? '1' : '0')));
             // [cycle] The station's steps: where it is, its cycles, the step it spends longest in.
-            if (!double.IsNaN(plc.CurrentStep))
+            if (plc.Station is { } station)
             {
-                double inStep = (physics!.Scene.Time - plc.StepSince);
-                sb.AppendLine($"Adım       : {plc.CurrentStep:0} ({inStep:0.00} s)");
-                if (plc.Cycles.Count > 0)
-                    sb.AppendLine($"Çevrim     : {plc.Cycles.Count} · ort. {plc.Cycles.Average():0.00} s · son {plc.Cycles[plc.Cycles.Count - 1]:0.00} s");
-                if (plc.Steps.Count > 0)
-                {
-                    double total = plc.Steps.Values.Sum(v => v.Seconds);
-                    var worst = plc.Steps.OrderByDescending(kv => kv.Value.Seconds).First();
-                    if (total > 0)
-                        sb.AppendLine($"En uzun    : adım {worst.Key:0} · %{100 * worst.Value.Seconds / total:0} · ort. {worst.Value.Seconds / System.Math.Max(1, worst.Value.Visits):0.00} s");
-                }
+                sb.AppendLine($"Adım       : {station.Step:0} ({station.InStep:0.00} s)");
+                if (station.Cycles > 0)
+                    sb.AppendLine($"Çevrim     : {station.Cycles} · ort. {station.MeanCycle:0.00} s · son {station.LastCycle:0.00} s");
+                if (station.Longest is { } worst)
+                    sb.AppendLine($"En uzun    : adım {worst.Step:0} · %{100 * worst.Share:0} · ort. {worst.Mean:0.00} s");
             }
 
-            foreach (var (name, _, value) in p.Watch.Where(w => !w.Name.StartsWith("%", System.StringComparison.Ordinal)).Take(16))
+            foreach (var (name, value) in plc.Watch)
                 sb.AppendLine($"{name,-10} : {value}");
         }
 
@@ -271,10 +264,10 @@ namespace RobotWin.Studio.Pages
         private (string Text, string Kind) PlcBand(string id)
         {
             if (_session.State == SimState.Stopped) return ("Dünya durmuş: PLC çalışmıyor", "idle");
-            if (_session.Physics?.PlcOf(id) is not { } plc) return ("PLC yok", "idle");
+            if (_session.Engine?.Plcs.Of(id) is not { } plc) return ("PLC yok", "idle");
             if (plc.Running) return ("RUN", "run");
-            if (Shell.Lang.FaultOf(plc.Program) is { } fault) return ("FAULT: " + fault, "fault");
-            if (plc.Errors.Count > 0) return ("STOP: program derlenmedi: " + Shell.Lang.Of(plc.Errors[0]), "fault");
+            if (Shell.Lang.FaultOf(plc) is { } fault) return ("FAULT: " + fault, "fault");
+            if (plc.Error is { } error) return ("STOP: program derlenmedi: " + Shell.Lang.Of(error), "fault");
             return ("STOP: program yok", "stop");
         }
     }

@@ -57,7 +57,7 @@ namespace RobotWin.Studio.Pages
             _loads.HeldOver = id => Scene.LoadHeldOver = id;
             _loads.SceneObject = () => World?.Find(Scene.Selected) is { IsStatic: false, Kind: not WorldObjectKind.Empty } o ? o.Id : null;
             _loads.Make = NewLoad;
-            _loads.HappenedAt = id => _session.State == SimState.Stopped ? null : _session.Physics?.TimedLoadEventAt(id);   // [yuk-tetik]
+            _loads.HappenedAt = id => _session.Engine?.TimedLoadEventAt(id);   // [yuk-tetik]
             Scene.Pulled += load =>
             {
                 // [elle-cekme] let go: the pull becomes a clip where it was given, when the timeline keeps them
@@ -105,8 +105,8 @@ namespace RobotWin.Studio.Pages
         /// <summary>The loads as they are now, into the running world.</summary>
         private void LoadsChanged()
         {
-            if (_session.State != SimState.Stopped && _session.Physics is { } physics)
-                using (SimThread.Hold()) physics.SetTimedLoads(World?.Loads);
+            if (_session.Engine is { } engine)
+                using (SimThread.Hold()) engine.SetTimedLoads(World?.Loads);
             ShowLoads();
             if (!_loadCardKept) BuildInspector();
         }
@@ -117,8 +117,8 @@ namespace RobotWin.Studio.Pages
         /// <summary>The world changed elsewhere (an undo, a part deleted with what was on it): the running world and the timeline follow.</summary>
         private void LoadsFollow()
         {
-            if (_session.State != SimState.Stopped && _session.Physics is { } physics && (World?.Loads?.Count > 0 || physics.TimedLoads.Count > 0))
-                using (SimThread.Hold()) physics.SetTimedLoads(World?.Loads);
+            if (_session.Engine is { } engine && (World?.Loads?.Count > 0 || engine.TimedLoadCount > 0))
+                using (SimThread.Hold()) engine.SetTimedLoads(World?.Loads);
             if (DockShowing("loads", _dockLoads)) ShowLoads();
         }
 
@@ -392,19 +392,19 @@ namespace RobotWin.Studio.Pages
                 for (double t = 0; t < s - 1e-9; t += 0.01) _session.StepOnce(0.01);
                 OnSimUpdated();
                 Scene.UpdateLayout();
-                return _session.Physics != null;
+                return _session.Engine != null;
             }
 
             Go(0.3);
             var box = world.Objects.First(o => o.Kind == WorldObjectKind.Body && !o.IsStatic);
             var from = Scene.ScreenPointOf(box.Id) is { } p ? Scene.PointFromScreen(p) : new Point(0, 0);
             told.AppendLine(Scene.CheckPull(from, new Vector(60, -220), Go));
-            var was = _session.Physics!.PoseOf(box.Id)!.Value.Position;
+            var was = _session.Engine!.PoseOf(box.Id)!.Value.Position;
             told.AppendLine($"{box.Name} at {was}");
             if (Environment.GetEnvironmentVariable("ROBOTWIN_PULL_HELD") == "1") return told.ToString();   // (a picture of the pull itself)
             Scene.EndPull();
             Go(0.5);
-            told.AppendLine($"let go: {box.Name} at {_session.Physics.PoseOf(box.Id)!.Value.Position}, holds {_session.Physics.Scene.Holds.Count}");
+            told.AppendLine($"let go: {box.Name} at {_session.Engine!.PoseOf(box.Id)!.Value.Position}, holds {_session.Physics.Scene.Holds.Count}");
             var clip = world.Loads?.FirstOrDefault();
             told.AppendLine(clip == null ? "no clip" : $"clip {clip.Id}: {clip.Start:F2} s, {clip.Duration:F2} s long, at most {clip.Vector.Length:F1} N, {clip.Track?.Length / 3} samples, {(clip.Problem() == null ? "sound" : clip.Problem()!.Value.English)}");
             return told.ToString();

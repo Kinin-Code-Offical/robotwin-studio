@@ -104,6 +104,11 @@ namespace RobotWin.Studio.World
         /// <summary>Gravity, contacts, joints and actuators of the world.</summary>
         public WorldPhysics? Physics => _run?.Physics;
 
+        private IEngine? _engine;
+
+        /// <summary>[per-surec] The running world as the app sees it (null when stopped): values and commands, none of its objects.</summary>
+        public IEngine? Engine => _run == null ? null : _engine ??= new RunnerEngine(_run);
+
         /// <summary>Sensor sampling of the running world (null when stopped). <c>Sensing.Sensors</c> is the read API for bridges.</summary>
         public RobotTwin.CoreSim.Sandbox.Sensing.WorldSensing? Sensing => _run?.Sensing;
 
@@ -284,6 +289,7 @@ namespace RobotWin.Studio.World
                 run.Sliced -= OnSliced;
                 run.Dispose();   // [nvs] the boards' flash stays with the world, as through a power cut
                 _run = null;
+                _engine = null;
                 if (run.FlashChanged) FlashKept?.Invoke();
             }
 

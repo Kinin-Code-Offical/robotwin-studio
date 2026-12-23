@@ -328,23 +328,22 @@ namespace RobotTwin.CoreSim.Robotics
         // ================================================================ the physics
 
         /// <summary>Each shaft's angle over turns (rad), as an encoder counts it.</summary>
-        public double[] ShaftAngles(WorldPhysics physics) => Wheels.Select(w => physics.PortJoint(w.MotorId)?.Angle ?? 0).ToArray();
+        public double[] ShaftAngles(IWorldState physics) => Wheels.Select(w => physics.PortMotion(w.MotorId)?.Angle ?? 0).ToArray();
 
         /// <summary>Each shaft's speed (rad/s).</summary>
-        public double[] MeasuredRates(WorldPhysics physics) => Wheels.Select(w => physics.PortJoint(w.MotorId)?.Speed ?? 0).ToArray();
+        public double[] MeasuredRates(IWorldState physics) => Wheels.Select(w => physics.PortMotion(w.MotorId)?.Speed ?? 0).ToArray();
 
         /// <summary>The chassis' actual planar velocity in its own frame, at its origin (what a motion-capture system would measure).</summary>
-        public PlanarTwist MeasuredTwist(WorldPhysics physics)
+        public PlanarTwist MeasuredTwist(IWorldState physics)
         {
-            var body = physics.Scene.FindBody(BaseId);
-            if (body == null || physics.PoseOf(BaseId) is not { } pose) return default;
-            var v = pose.Orientation.Conjugate.Rotate(body.PointVelocity(pose.Position));
-            var w = pose.Orientation.Conjugate.Rotate(body.AngularVelocity);
+            if (physics.MotionOf(BaseId) is not { } motion) return default;
+            var v = motion.Orientation.Conjugate.Rotate(motion.Velocity);
+            var w = motion.Orientation.Conjugate.Rotate(motion.AngularVelocity);
             return new PlanarTwist(v.X, v.Y, w.Z);
         }
 
         /// <summary>The chassis' actual position on the floor (m) and heading (rad, its x axis from world x).</summary>
-        public (double X, double Y, double Heading)? PlanarPose(WorldPhysics? physics)
+        public (double X, double Y, double Heading)? PlanarPose(IWorldState? physics)
         {
             Vec3 p;
             Quat q;

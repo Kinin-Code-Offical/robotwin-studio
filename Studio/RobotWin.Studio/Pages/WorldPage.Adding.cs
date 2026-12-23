@@ -56,6 +56,7 @@ namespace RobotWin.Studio.Pages
             {
                 added = World!.AddComponent(Lib, presetId, NewPose());
                 added.Name = Shell.Lang.T(added.Name);   // [lang] the world's own name, in the language in use
+                Examples.WorldTemplate.Program(added);
             });
             if (added != null)
             {

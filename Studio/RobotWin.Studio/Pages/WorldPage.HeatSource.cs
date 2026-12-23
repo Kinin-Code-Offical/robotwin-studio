@@ -95,10 +95,10 @@ namespace RobotWin.Studio.Pages
         private void UpdateHeatSourceLive()
         {
             if (_heatSourceLive == null || _heatSourceId == null) return;
-            var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
-            _heatSourceLive.Text = physics == null
+            var engine = _session.Engine;
+            _heatSourceLive.Text = engine == null
                 ? Lang.T("Simülasyon durdu")
-                : string.Format(CultureInfo.CurrentCulture, Lang.T("Uygulanan güç: {0:0.##} W"), physics.HeatSourcePower(_heatSourceId));
+                : string.Format(CultureInfo.CurrentCulture, Lang.T("Uygulanan güç: {0:0.##} W"), engine.HeatSourcePower(_heatSourceId));
         }
 
         // ================================================================ a liquid's tap
@@ -161,10 +161,10 @@ namespace RobotWin.Studio.Pages
         private void UpdateLiquidSourceLive()
         {
             if (_sourceLive == null || _sourceId == null) return;
-            var physics = _session.State == RobotWin.Studio.Simulation.SimState.Stopped ? null : _session.Physics;
-            _sourceLive.Text = physics == null
+            var engine = _session.Engine;
+            _sourceLive.Text = engine == null
                 ? Lang.T("Simülasyon durdu")
-                : string.Format(CultureInfo.CurrentCulture, Lang.T("Akan: {0:0.#} ml"), physics.LiquidSourceEmitted(_sourceId) * 1e6);
+                : string.Format(CultureInfo.CurrentCulture, Lang.T("Akan: {0:0.#} ml"), engine.LiquidSourceEmitted(_sourceId) * 1e6);
         }
     }
 }

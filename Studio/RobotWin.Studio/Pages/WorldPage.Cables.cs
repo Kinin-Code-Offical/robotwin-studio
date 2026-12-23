@@ -43,11 +43,11 @@ namespace RobotWin.Studio.Pages
             if (a == null || b == null) return (0, len, string.Empty, false);
             double span = (Scene.WorldAnchor(a, c.A.Pin) - Scene.WorldAnchor(b, c.B.Pin)).Length;
 
-            if (_session.State != SimState.Stopped && _session.Physics?.RopeOf(c.Id) is { } rope)
+            if (_session.Engine?.CableOf(c.Id) is { } rope)
             {
                 if (rope.Broken) return (span, len, "koptu", true);   // [d20-8] the copper parted: the circuit is open
-                if (!rope.A.Attached || !rope.B.Attached) return (span, len, "fiş çıktı", true);
-                double pull = Math.Max(rope.A.Tension, rope.B.Tension);
+                if (!rope.AttachedA || !rope.AttachedB) return (span, len, "fiş çıktı", true);
+                double pull = Math.Max(rope.TensionA, rope.TensionB);
                 if (rope.PlasticStrain > 1e-3) return (span, len, $"kalıcı uzadı (%{rope.PlasticStrain * 100:0.#})", true);   // [d20-8] past its yield it stays longer
                 if (rope.Pull > 0.8 * rope.YieldForce && rope.YieldForce > 0) return (span, len, $"akmaya yakın, {rope.Pull:0.0} N çekiyor", true);
                 if (pull > 0.5 * rope.PullOutForce) return (span, len, $"gergin, {pull:0.0} N çekiyor", true);
@@ -300,7 +300,7 @@ namespace RobotWin.Studio.Pages
                 yield return $"• Kablo yandı: akım AWG {c.Awg:0} kesitin taşıyabileceği {amp:0.#} A'yı aştı";
             }
 
-            var rope = live ? _session.Physics?.RopeOf(c.Id) : null;
+            var rope = _session.Engine?.CableOf(c.Id);
             if (verdict == "koptu" && rope != null)
             {
                 // [d20-8] the wire itself parted (a soldered end does not come out: the copper gives instead)

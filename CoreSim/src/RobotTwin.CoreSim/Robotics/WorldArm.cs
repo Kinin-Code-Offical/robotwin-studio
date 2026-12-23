@@ -445,21 +445,21 @@ namespace RobotTwin.CoreSim.Robotics
         public Vec3 Tip(IReadOnlyList<double> q) => ArmKinematics.Forward(Model, q).P;
 
         /// <summary>How the base has moved since it was built (identity for a grounded base or before a run).</summary>
-        public Transform3 BaseMotion(WorldPhysics? physics)
+        public Transform3 BaseMotion(IWorldState? physics)
         {
             if (Grounded || physics?.PoseOf(BaseId) is not { } pose) return Transform3.Identity;
             return new Transform3(pose.Position, pose.Orientation) * BaseBuilt.Inverse();
         }
 
         /// <summary>The axis values the physics has now (rad / m; zeros before a run).</summary>
-        public double[] Measure(WorldPhysics? physics)
+        public double[] Measure(IWorldState? physics)
         {
             var q = new double[Axes.Count];
             if (physics == null) return q;
             for (int i = 0; i < Axes.Count; i++)
             {
                 var a = Axes[i];
-                double v = a.JointId == null ? physics.PortAngle(a.ObjectId) : physics.Scene.Joints.FirstOrDefault(x => x.Id == a.JointId)?.Angle ?? 0;
+                double v = a.JointId == null ? physics.PortAngle(a.ObjectId) : physics.JointValue(a.JointId) ?? 0;
                 // A joint met from its child's side was given the opposite axis, so the same value turns it the same way.
                 q[i] = v;
             }
@@ -468,11 +468,11 @@ namespace RobotTwin.CoreSim.Robotics
         }
 
         /// <summary>Where the physics has the tool point now (world), or null before a run.</summary>
-        public Vec3? MeasuredTip(WorldPhysics? physics) =>
+        public Vec3? MeasuredTip(IWorldState? physics) =>
             physics?.PoseOf(TipId) is { } pose ? pose.Position + pose.Orientation.Rotate(TipLocal) : (Vec3?)null;
 
         /// <summary>The tool point the model predicts in the world now: the measured axis values on the base as it stands.</summary>
-        public Vec3 PredictedTip(WorldPhysics? physics) => BaseMotion(physics).Apply(Tip(Measure(physics)));
+        public Vec3 PredictedTip(IWorldState? physics) => BaseMotion(physics).Apply(Tip(Measure(physics)));
 
         /// <summary>
         /// Distance from a singular pose, 0–1: the volume the servo axes' tip velocities span over the product of their

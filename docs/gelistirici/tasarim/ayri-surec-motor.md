@@ -96,7 +96,17 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
    Yan bulgu: dünyanın internet sunucusu bilgisayarın saatini veriyordu, aynı koşu iki kez aynı çıkmıyordu; saat artık koşunun
    girdisi (`clock`).
 2. **Arayüz sınırı.** `IEngine`: komut, kare, olay. Uygulamanın motora dokunan 96 + 56 üyesi buradan geçer; uygulama aynı süreçtedir.
-   Sınama: `Studio` içinde `PhysicsScene` ve `WorldPhysics` adları geçmez.
+   Sınama: `Studio` içinde çalışan bir koşunun `Physics`'ine dokunan yer kalmaz (`EngineBoundaryTests` kalanları dosya dosya sayar, sayı
+   yalnız azalır). `WorldPhysics`'in sabitleri ve belgeye sorulan durağan soruları (bir gövdenin hacmi, bir kabuğun kapağı) kalabilir:
+   koşan bir nesne taşımazlar.
+   - **Yer.** Arayüz çekirdektedir (`CoreSim/src/RobotTwin.CoreSim/Automation/Engine/IEngine.cs`), çünkü ayrı süreçteki motor da aynı arayüzü karşılayacak.
+     Aynı süreçteki karşılığı `RunnerEngine`'dir ve `WorldRunner`'ın üstünde durur. Uygulamada `WorldSession.Engine`: koşu yokken boş.
+   - **Kural.** Sınırdan yalnız değer geçer: sayı, liste, kayıt (`EngineReadings.cs`), bir de tasarımın kendi parçaları (yük, merdiven
+     diyagramı). Halat, makine, gövde gibi bir motor nesnesi dışarı verilmez. `RunnerEngineTests.OnlyValuesCross` bütün üyelerin
+     türlerini gezip bunu denetler. Okunan kayıt o anındır, koşu ilerleyince değişmez.
+   - **Yer ve hareket** ayrı, küçük bir arayüzdedir (`IWorldState`): kolun ve aracın kinematiği yalnız onu ister, fiziği tanımaz.
+   - **Sıra.** 2a denetçi panelleri, PLC, HMI, kol kumandası (**yapıldı, 24 Aralık**: sayfalarda 60 yerden 9'u kaldı); 2b sahnenin
+     çizdikleri (3. adımın karesiyle birlikte); 2c görevler, ikiz, betikler ve sınama raporları; 2d devre (`Simulator`, `Circuit`).
 3. **Düz kare.** `RenderState` sabit yerleşimli belleğe yazılır, hâlâ aynı süreçte.
    Sınama: okuyan hiç yarım kare görmez (yazan ve okuyan tam hızda, her karenin sağlaması); yayın yığında bayt ayırmaz.
 4. **Ayrı süreç, seçimle.** `--engine` kipi ve `EngineClient`. Ayar kapalı gelir.

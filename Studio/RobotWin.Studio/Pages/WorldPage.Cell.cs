@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Robotics;
@@ -64,6 +65,7 @@ namespace RobotWin.Studio.Pages
 
                 added = world.AddComponent(Lib, presetId, pose);
                 added.Name = Shell.Lang.T(added.Name);   // [lang]
+                Examples.WorldTemplate.Program(added);
                 added.IsStatic = !CellParts.IsTool(preset.PartId);
                 if (CellParts.IsTool(preset.PartId) && selected?.PartId == CellParts.ArmId)
                 {
@@ -177,7 +179,7 @@ namespace RobotWin.Studio.Pages
             return b;
         }
 
-        private MachineArm? LiveArm(string id) => _session.State == SimState.Stopped ? null : _session.Physics?.ArmOf(id);
+        private ArmReading? LiveArm(string id) => _session.Engine?.Arms.Of(id);
 
         private void ArmPendant(WorldDocument world, WorldObject o)
         {
@@ -208,28 +210,24 @@ namespace RobotWin.Studio.Pages
             run.Children.Add(Small("▶ Başlat", () =>
             {
                 if (_session.State == SimState.Stopped) Run();
-                var a = LiveArm(o.Id);
-                if (a == null) return;
-                if (a.Controller.State == ArmState.Paused || a.Controller.State == ArmState.SafetyStop) a.Controller.Resume();
-                else a.Controller.Start();
+                _session.Engine?.Arms.Start(o.Id);
                 UpdateCellLive();
             }, null, true));
-            run.Children.Add(Small("⏸ Duraklat", () => LiveArm(o.Id)?.Controller.Pause()));
+            run.Children.Add(Small("⏸ Duraklat", () => _session.Engine?.Arms.Pause(o.Id)));
             run.Children.Add(Small("Adım", () =>
             {
                 if (_session.State == SimState.Stopped) Run();
-                LiveArm(o.Id)?.Controller.Step();
+                _session.Engine?.Arms.Step(o.Id);
             }));
-            run.Children.Add(Small("■ Durdur", () => LiveArm(o.Id)?.Controller.Stop()));
-            run.Children.Add(Small("Sıfırla", () => LiveArm(o.Id)?.Controller.Reset()));
+            run.Children.Add(Small("■ Durdur", () => _session.Engine?.Arms.Stop(o.Id)));
+            run.Children.Add(Small("Sıfırla", () => _session.Engine?.Arms.Reset(o.Id)));
             Inspector.Children.Add(run);
 
             var loop = new CheckBox { Content = "Döngü", IsChecked = CellParts.Flag(ParamsOf(o), "loop", true), Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 2, 0, 6) };
             loop.Click += (_, _) =>
             {
                 bool v = loop.IsChecked == true;
-                var a = LiveArm(o.Id);
-                if (a != null) a.Controller.Loop = v;
+                if (_session.Engine is { } engine) engine.Arms.SetLoop(o.Id, v);
                 else Edit("Döngü değişti", () => o.Parameters["loop"] = v ? "true" : "false");
             };
             Inspector.Children.Add(loop);
@@ -239,8 +237,7 @@ namespace RobotWin.Studio.Pages
             speed.ValueChanged += (_, _) =>
             {
                 speedText.Text = $"Hız ayarı: %{speed.Value:0}";
-                var a = LiveArm(o.Id);
-                if (a != null) a.Controller.Override = speed.Value / 100;
+                _session.Engine?.Arms.SetOverride(o.Id, speed.Value / 100);
             };
             speed.PreviewMouseUp += (_, _) =>
             {
@@ -277,11 +274,22 @@ namespace RobotWin.Studio.Pages
             {
                 int k = i;
                 var spec = model.Joints[i];
-                var cell = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 4, 4) };
-                cell.Children.Add(new TextBlock { Text = spec.Name, Width = 22, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary") });
-                cell.Children.Add(Small("−", () => JogJoint(o, k, -1), $"{spec.Name} eksi yönde"));
-                cell.Children.Add(Small("+", () => JogJoint(o, k, +1), $"{spec.Name} artı yönde"));
+                var cell = new Grid { Margin = new Thickness(0, 0, i % 3 == 2 ? 0 : 6, 0) };   // the two buttons share what the name leaves: in a narrow panel neither is cut
+                foreach (var width in new[] { new GridLength(20), new GridLength(1, GridUnitType.Star), new GridLength(1, GridUnitType.Star) }) cell.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+                cell.Children.Add(new TextBlock { Text = spec.Name, Margin = new Thickness(0, 0, 0, 4), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("B.TextSecondary") });
+                Key(1, "−", -1, $"{spec.Name} eksi yönde");
+                Key(2, "+", +1, $"{spec.Name} artı yönde");
                 joints.Children.Add(cell);
+
+                void Key(int column, string sign, double way, string tip)
+                {
+                    var key = Small(sign, () => JogJoint(o, k, way), tip);
+                    key.MinWidth = 0;
+                    key.Padding = new Thickness(0, 3, 0, 3);
+                    if (column == 2) key.Margin = new Thickness(0, 0, 0, 4);
+                    Grid.SetColumn(key, column);
+                    cell.Children.Add(key);
+                }
             }
 
             Inspector.Children.Add(joints);
@@ -299,13 +307,9 @@ namespace RobotWin.Studio.Pages
 
             Inspector.Children.Add(cart);
             var toolRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-            toolRow.Children.Add(Small("Kavra / vakum aç", () => LiveArm(o.Id)?.Controller.SetTool(true)));
-            toolRow.Children.Add(Small("Bırak", () => LiveArm(o.Id)?.Controller.SetTool(false)));
-            toolRow.Children.Add(Small("Başlangıç pozuna dön", () =>
-            {
-                var a = LiveArm(o.Id);
-                a?.Controller.MoveJ(CellGeometry.StartJoints(o), 0.3);
-            }));
+            toolRow.Children.Add(Small("Kavra / vakum aç", () => _session.Engine?.Arms.SetTool(o.Id, true)));
+            toolRow.Children.Add(Small("Bırak", () => _session.Engine?.Arms.SetTool(o.Id, false)));
+            toolRow.Children.Add(Small("Başlangıç pozuna dön", () => _session.Engine?.Arms.MoveJ(o.Id, CellGeometry.StartJoints(o), 0.3)));
             Inspector.Children.Add(toolRow);
 
             // ---- teach points
@@ -347,8 +351,7 @@ namespace RobotWin.Studio.Pages
                     o.Parameters["program"] = program.Text.Replace("\r", string.Empty);
                     o.Parameters["points"] = points.Text.Replace("\r", string.Empty);
                 });
-                var a = LiveArm(o.Id);
-                if (a != null && a.Controller.State != ArmState.Running) a.Controller.Load(ArmProgram.Parse(program.Text, points.Text, model));
+                _session.Engine?.Arms.Load(o.Id, program.Text, points.Text);
             }, null, true));
             progRow.Children.Add(Small("Doğrula", Validate));
             Inspector.Children.Add(progRow);
@@ -382,10 +385,9 @@ namespace RobotWin.Studio.Pages
             var model = CellGeometry.ModelOf(o);
             var spec = model.Joints[joint];
             double delta = spec.IsPrismatic ? sign * Math.Max(1, _jogStep * (_jogStep >= 15 ? 50.0 / 15 : _jogStep >= 5 ? 2 : 1)) / 1000 : sign * _jogStep * Math.PI / 180;
-            var a = LiveArm(o.Id);
-            if (a != null)
+            if (_session.Engine is { } engine)
             {
-                a.Controller.JogJoint(joint, delta);
+                engine.Arms.JogJoint(o.Id, joint, delta);
                 return;
             }
 
@@ -399,10 +401,9 @@ namespace RobotWin.Studio.Pages
             double mm = _jogStep >= 15 ? 50 : _jogStep >= 5 ? 10 : 1;
             var delta = dir * (mm / 1000);
             double rot = rz * _jogStep * Math.PI / 180;
-            var a = LiveArm(o.Id);
-            if (a != null)
+            if (_session.Engine is { } engine)
             {
-                a.Controller.JogCartesian(delta, rot);
+                engine.Arms.JogCartesian(o.Id, delta, rot);
                 return;
             }
 
@@ -449,9 +450,9 @@ namespace RobotWin.Studio.Pages
 
             var model = CellGeometry.ModelOf(o);
             var a = LiveArm(o.Id);
-            var q = a != null ? a.Controller.Reference.ToArray() : CellGeometry.StartJoints(o);
+            var q = a != null ? a.Reference.ToArray() : CellGeometry.StartJoints(o);
             var pt = new ArmPoint { Name = name };
-            if (cartesian) pt.Pose = ArmKinematics.Forward(model, q, a?.Controller.Tool ?? ToolTcp(o));
+            if (cartesian) pt.Pose = ArmKinematics.Forward(model, q, a?.ToolFrame ?? ToolTcp(o));
             else pt.Joints = q;
             o.Parameters.TryGetValue("points", out var points);
             Edit($"Nokta {name} kaydedildi", () => o.Parameters["points"] = ArmProgram.SetPoint(points, pt, model));
@@ -475,11 +476,11 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (pt.Joints != null) a.Controller.MoveJ(pt.Joints, 0.3);
+            if (pt.Joints != null) _session.Engine?.Arms.MoveJ(o.Id, pt.Joints, 0.3);
             else if (pt.Pose is { } pose)
             {
-                var ik = ArmKinematics.Inverse(a.Model, pose, a.Controller.Reference, a.Controller.Tool);
-                if (ik.Success) a.Controller.MoveJ(ik.Joints, 0.3);
+                var ik = ArmKinematics.Inverse(a.Model, pose, a.Reference, a.ToolFrame);
+                if (ik.Success) _session.Engine?.Arms.MoveJ(o.Id, ik.Joints, 0.3);
                 else W.Status = "Noktaya gidilemiyor: " + ik.Message;
             }
         }
@@ -537,31 +538,30 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var physics = _session.State == SimState.Stopped ? null : _session.Physics;
+            var engine = _session.Engine;
             var sb = new StringBuilder();
             switch (o.PartId)
             {
                 case CellParts.ArmId:
-                    ArmStatus(o, physics, sb);
+                    ArmStatus(o, engine?.Arms.Of(o.Id), sb);
                     break;
                 case CellParts.GripperId:
                 case CellParts.VacuumId:
                 {
-                    var t = physics?.ToolOf(o.Id);
+                    var t = engine?.ToolOf(o.Id);
                     if (t == null) sb.Append("Simülasyon durdu");
                     else if (t.IsVacuum)
                     {
                         sb.AppendLine($"Komut      : {(t.Command ? "VAKUM AÇIK" : "kapalı")}");
                         sb.AppendLine($"Vakum      : {Kpa(t.Pressure)} · tutma {t.HoldForce:0} N");
                         if (t.Ejector)   // [pneu] what its air lets it reach, and what it has blown
-                            sb.AppendLine($"Ejektör    : en çok {t.VacuumTarget:0} kPa · {t.AirUsed:0.0} NL" + (t.AirSource != null ? $" · {t.AirSource.Object.Name} tankından" : string.Empty));
-                        sb.AppendLine($"Durum      : {(t.Holding ? "parça tutuluyor" : t.HeldBody != null ? "sızdırmazlık var, basınç yükseliyor" : "boşta")}");
+                            sb.AppendLine($"Ejektör    : en çok {t.VacuumTarget:0} kPa · {t.AirUsed:0.0} NL" + (t.AirSource != null ? $" · {t.AirSource} tankından" : string.Empty));
+                        sb.AppendLine($"Durum      : {(t.Holding ? "parça tutuluyor" : t.Touching ? "sızdırmazlık var, basınç yükseliyor" : "boşta")}");
                         sb.Append($"Yük        : {t.Load:0} N · körük {t.CupTravel * 1000:0.0} mm");
                     }
                     else
                     {
-                        var tr = t.FingerTravel;
-                        double gap = (ToolGeometry.FingerMinGap + t.TotalStroke - tr.Sum()) * 1000;
+                        double gap = (ToolGeometry.FingerMinGap + t.Stroke - t.FingerTravel) * 1000;
                         sb.AppendLine($"Komut      : {(t.Command ? "KAPAT" : "aç")}");
                         sb.AppendLine($"Açıklık    : {gap:0.0} mm");
                         sb.Append($"Durum      : {(t.Holding ? "parça kavrandı" : t.Command ? "kapanıyor / boş" : "açık")}");
@@ -572,14 +572,14 @@ namespace RobotWin.Studio.Pages
 
                 case CellParts.ConveyorId:
                 {
-                    var cv = physics?.ConveyorOf(o.Id);
+                    var cv = engine?.ConveyorOf(o.Id);
                     if (cv == null) sb.Append("Simülasyon durdu");
                     else
                     {
                         var p = ParamsOf(o);
                         sb.AppendLine($"Bant       : {(cv.Running ? "çalışıyor" : "durdu")} · {CellParts.Num(p, "speed", 0.2):0.00} m/s");
                         sb.AppendLine($"Fotosel    : {(cv.SensorOn ? "PARÇA VAR" : "boş")}");
-                        sb.Append($"Besleyici  : {physics!.SpawnedParts.Count(s => s.Source == o.Id)} parça sahnede");
+                        sb.Append($"Besleyici  : {cv.Parts} parça sahnede");
                     }
 
                     break;
@@ -587,17 +587,17 @@ namespace RobotWin.Studio.Pages
 
                 case CellParts.CurtainId:
                 {
-                    var lc = physics?.CurtainOf(o.Id);
-                    sb.Append(lc == null ? "Simülasyon durdu" : lc.Blocked ? $"KESİLDİ · {lc.Beams.Count(b => b.Cut)} / {lc.Beams.Count} ışın · OSSD düşük" : $"Serbest · {lc.Beams.Count} ışın · OSSD yüksek");
+                    var lc = engine?.CurtainOf(o.Id);
+                    sb.Append(lc == null ? "Simülasyon durdu" : lc.Blocked ? $"KESİLDİ · {lc.Cut} / {lc.Beams} ışın · OSSD düşük" : $"Serbest · {lc.Beams} ışın · OSSD yüksek");
                     break;
                 }
 
                 case CellParts.ModbusIoId:
-                    ModbusStatus(o, physics, sb);   // [modbus] Pages/WorldPage.Modbus.cs
+                    ModbusStatus(o, engine?.ModbusOf(o.Id), sb);   // [modbus] Pages/WorldPage.Modbus.cs
                     break;
                 case CellParts.PhotoId:
                 {
-                    var ph = physics?.PhotoOf(o.Id);
+                    var ph = engine?.PhotoOf(o.Id);
                     if (ph == null)
                     {
                         sb.Append("Simülasyon durdu");
@@ -612,11 +612,11 @@ namespace RobotWin.Studio.Pages
                 }
 
                 case CellParts.PlcId:
-                    PlcStatus(o, physics, sb);
+                    PlcStatus(engine?.Plcs.Of(o.Id), sb);
                     break;
                 case CellParts.CompressorId:
                 {
-                    var c = physics?.CompressorOf(o.Id);
+                    var c = engine?.CompressorOf(o.Id);
                     if (c == null)
                     {
                         sb.Append("Simülasyon durdu");
@@ -624,7 +624,7 @@ namespace RobotWin.Studio.Pages
                     else
                     {
                         sb.AppendLine($"Tank       : {(c.Pressure - 101325) / 1e5:0.00} bar");
-                        sb.AppendLine($"Motor      : " + (c.Running ? "ÇALIŞIYOR" : "duruyor") + $" · %{(c.Seconds > 0 ? c.RunSeconds / c.Seconds * 100 : 0):0}");
+                        sb.AppendLine($"Motor      : " + (c.Running ? "ÇALIŞIYOR" : "duruyor") + $" · %{c.Duty * 100:0}");
                         sb.AppendLine($"Devreye    : {c.Starts} kez");
                         sb.AppendLine($"Basılan    : {c.AirPumped:0.0} NL");
                         sb.Append($"Çekilen    : {c.AirDrawn:0.0} NL");
@@ -636,7 +636,7 @@ namespace RobotWin.Studio.Pages
                 case CellParts.CylinderId:
                 case CellParts.RotaryId:   // [d9-8]
                 {
-                    var cy = physics?.CylinderOf(o.Id);
+                    var cy = engine?.CylinderOf(o.Id);
                     if (cy == null)
                     {
                         sb.Append("Simülasyon durdu");
@@ -649,7 +649,7 @@ namespace RobotWin.Studio.Pages
                         if (cy.SingleActing) sb.AppendLine($"Yay        : {cy.SpringForce:0.0} N (tek etkili, 3/2 valf)");
                         sb.AppendLine($"Basınç     : A {(cy.PressureA - 101325) / 1e5:0.00} bar · B {(cy.PressureB - 101325) / 1e5:0.00} bar");
                         sb.AppendLine($"Kuvvet     : {cy.Force:0} N");
-                        sb.AppendLine($"Besleme    : {(cy.SupplyPressure - 101325) / 1e5:0.00} bar" + (cy.Source != null ? $" · {cy.Source.Object.Name} tankından" : string.Empty) + (cy.Bistable ? " · çift bobinli valf" : string.Empty));
+                        sb.AppendLine($"Besleme    : {(cy.SupplyPressure - 101325) / 1e5:0.00} bar" + (cy.Source != null ? $" · {cy.Source} tankından" : string.Empty) + (cy.Bistable ? " · çift bobinli valf" : string.Empty));
                         sb.Append($"Hava       : {cy.AirUsed:0.00} NL");
                     }
 
@@ -658,7 +658,7 @@ namespace RobotWin.Studio.Pages
 
                 case CellParts.HydraulicUnitId:   // [hydr]
                 {
-                    var u = physics?.HydraulicUnitOf(o.Id);
+                    var u = engine?.HydraulicUnitOf(o.Id);
                     if (u == null)
                     {
                         sb.Append("Simülasyon durdu");
@@ -676,7 +676,7 @@ namespace RobotWin.Studio.Pages
 
                 case CellParts.HydraulicCylinderId:   // [hydr]
                 {
-                    var hc = physics?.HydraulicCylinderOf(o.Id);
+                    var hc = engine?.HydraulicCylinderOf(o.Id);
                     if (hc == null)
                     {
                         sb.Append("Simülasyon durdu");
@@ -687,7 +687,7 @@ namespace RobotWin.Studio.Pages
                         sb.AppendLine($"Konum      : {hc.Position * 1000:0.0} mm · {hc.Speed:0.000} m/s" + (hc.Extended ? " · ileride" : hc.Retracted ? " · geride" : string.Empty));
                         sb.AppendLine($"Basınç     : A {hc.PressureA / 1e5:0.0} bar · B {hc.PressureB / 1e5:0.0} bar");
                         sb.AppendLine($"Kuvvet     : {hc.Force:0} N");
-                        sb.Append($"Debi       : {hc.Flow * 60000:0.0} L/dk" + (hc.Unit != null ? $" · {hc.Unit.Object.Name} ünitesinden" : string.Empty));
+                        sb.Append($"Debi       : {hc.Flow * 60000:0.0} L/dk" + (hc.Unit != null ? $" · {hc.Unit} ünitesinden" : string.Empty));
                     }
 
                     break;
@@ -695,7 +695,7 @@ namespace RobotWin.Studio.Pages
 
                 case CellParts.LimitId:
                 {
-                    var ls = physics?.LimitOf(o.Id);
+                    var ls = engine?.LimitOf(o.Id);
                     sb.Append(ls == null ? "Simülasyon durdu" : ls.Pressed ? $"BASILI · makara {ls.Travel * 1000:0.0} mm · C–NO kapalı" : $"Serbest · makara {ls.Travel * 1000:0.0} mm · C–NC kapalı");
                     break;
                 }
@@ -704,9 +704,8 @@ namespace RobotWin.Studio.Pages
             _cellStatus.Text = Shell.Lang.T(sb.ToString().TrimEnd());   // [lang] line by line
         }
 
-        private void ArmStatus(WorldObject o, WorldPhysics? physics, StringBuilder sb)
+        private void ArmStatus(WorldObject o, ArmReading? arm, StringBuilder sb)
         {
-            var arm = physics?.ArmOf(o.Id);
             var model = arm?.Model ?? CellGeometry.ModelOf(o);
             if (arm == null)
             {
@@ -723,8 +722,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var c = arm.Controller;
-            string state = c.State switch
+            string state = arm.State switch
             {
                 ArmState.Idle => "hazır",
                 ArmState.Moving => "hareket (elle)",
@@ -734,29 +732,29 @@ namespace RobotWin.Studio.Pages
                 _ => "ARIZA"
             };
             sb.AppendLine($"Durum  {state}");
-            sb.AppendLine($"Döngü  {c.CycleCount}" + (c.PalletCount > 1 ? $" · palet {c.PalletIndex + 1}/{c.PalletCount}" : string.Empty) + $" · %{c.Override * 100:0} hız");
+            sb.AppendLine($"Döngü  {arm.Cycles}" + (arm.PalletCount > 1 ? $" · palet {arm.PalletIndex + 1}/{arm.PalletCount}" : string.Empty) + $" · %{arm.Override * 100:0} hız");
             // [robot-control] the cycle time and how hard the drives work on the current move (slowed when a drive would exceed its peak torque)
-            if (c.LastCycleTime > 0) sb.AppendLine($"Çevrim {c.LastCycleTime.ToString("0.00", CultureInfo.CurrentCulture)} s");
-            if (c.LastTorque.Axis >= 0) sb.AppendLine($"Tork   %{c.LastTorque.Ratio * 100:0} ({model.Joints[c.LastTorque.Axis].Name})" + (c.LastTorque.Slowed > 1.001 ? $" · tork için %{(1 - 1 / c.LastTorque.Slowed) * 100:0} yavaşlatıldı" : string.Empty) + (c.PayloadKg > 0 ? $" · yük {c.PayloadKg.ToString("0.###", CultureInfo.CurrentCulture)} kg" : string.Empty));
+            if (arm.LastCycleTime > 0) sb.AppendLine($"Çevrim {arm.LastCycleTime.ToString("0.00", CultureInfo.CurrentCulture)} s");
+            if (arm.Torque.Axis >= 0) sb.AppendLine($"Tork   %{arm.Torque.Ratio * 100:0} ({model.Joints[arm.Torque.Axis].Name})" + (arm.Torque.Slowed > 1.001 ? $" · tork için %{(1 - 1 / arm.Torque.Slowed) * 100:0} yavaşlatıldı" : string.Empty) + (arm.PayloadKg > 0 ? $" · yük {arm.PayloadKg.ToString("0.###", CultureInfo.CurrentCulture)} kg" : string.Empty));
             // [deflection] how far the tool sags as the drives wind up under the weight, and how much of it the load adds
-            var (sag, fromLoad) = ArmDynamics.Deflection(model, arm.Measured, c.PayloadKg, c.Tool);
-            sb.AppendLine(string.Format(Inv, "Sapma  {0:0.000} mm", sag.Length * 1000) + (c.PayloadKg > 0 ? string.Format(Inv, " · yükten {0:0.000} mm", fromLoad.Length * 1000) : string.Empty));
-            if (c.State == ArmState.Fault) sb.AppendLine("Arıza  " + c.FaultText);
-            else if (c.CurrentInstruction is { } ins) sb.AppendLine($"Satır  {ins.Line}: {ins.Text}");
-            if (c.PathWarning.Length > 0 && c.State != ArmState.Fault) sb.AppendLine("Yol    " + c.PathWarning);   // [pathcheck] what this move would hit
-            AppendTcp(sb, c.TcpMeasured);
+            var (sag, fromLoad) = ArmDynamics.Deflection(model, arm.Measured, arm.PayloadKg, arm.ToolFrame);
+            sb.AppendLine(string.Format(Inv, "Sapma  {0:0.000} mm", sag.Length * 1000) + (arm.PayloadKg > 0 ? string.Format(Inv, " · yükten {0:0.000} mm", fromLoad.Length * 1000) : string.Empty));
+            if (arm.State == ArmState.Fault) sb.AppendLine("Arıza  " + arm.Fault);
+            else if (arm.Instruction is { } ins) sb.AppendLine($"Satır  {ins.Line}: {ins.Text}");
+            if (arm.PathWarning.Length > 0 && arm.State != ArmState.Fault) sb.AppendLine("Yol    " + arm.PathWarning);   // [pathcheck] what this move would hit
+            AppendTcp(sb, arm.Tcp);
             var q = arm.Measured;
             for (int i = 0; i < model.Dof; i++)
             {
                 var s = model.Joints[i];
-                double load = c.JointLoad[i];
+                double load = arm.JointLoad[i];
                 int bars = (int)Math.Round(Math.Min(1, load) * 10);
                 sb.AppendLine($"{s.Name,-3}{s.ToDisplay(q[i]),7:0.0}{s.Unit,-2} {new string('█', bars)}{new string('·', 10 - bars)} {Shell.Lang.Percent(load * 100, "0")}");   // [lang] "1%" in English
             }
 
-            var di = string.Concat(c.DigitalIn.Take(4).Select(b => b ? '1' : '0'));
-            var dout = string.Concat(c.DigitalOut.Take(4).Select(b => b ? '1' : '0'));
-            sb.AppendLine($"G/Ç    DI {di} · DO {dout} · güvenlik {(c.SafetyOk ? "tamam" : "AÇIK")}");
+            var di = string.Concat(arm.DigitalIn.Take(4).Select(b => b ? '1' : '0'));
+            var dout = string.Concat(arm.DigitalOut.Take(4).Select(b => b ? '1' : '0'));
+            sb.AppendLine($"G/Ç    DI {di} · DO {dout} · güvenlik {(arm.SafetyOk ? "tamam" : "AÇIK")}");
             if (arm.Tool is { } t)
             {
                 sb.Append(t.IsVacuum ? $"Takım  vakum {Kpa(t.Pressure)} · {(t.Holding ? "tutuyor" : "boş")}" : $"Takım  tutucu {(t.Command ? "kapalı" : "açık")} · {(t.Holding ? "parça var" : "boş")}");

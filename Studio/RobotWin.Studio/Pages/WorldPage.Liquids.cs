@@ -103,11 +103,10 @@ namespace RobotWin.Studio.Pages
                 if (val <= 0) o.Parameters.Remove("liquid.spacing");
                 else o.Parameters["liquid.spacing"] = (val / 1000).ToString(CultureInfo.InvariantCulture);
             }), 0, 30, "0.##"));
-            if (Scene.Session?.Physics?.Liquids.FirstOrDefault(l => l.Object.Id == o.Id) is { } live)
+            if (Scene.Session?.Engine?.LiquidOf(o.Id) is { } live)
             {
-                var b = live.Body;
                 Inspector.Children.Add(Note(string.Format(CultureInfo.CurrentCulture, "Canlı: {0} parçacık ({1:0.#} mm), en büyük sıkışma %{2:0.##}, {3}",
-                    b.Count, b.Spacing * 1000, b.MaxCompression * 100, b.Asleep ? "durgun" : b.LastSubsteps + " alt adım")));
+                    live.Particles, live.Spacing * 1000, live.MaxCompression * 100, live.Asleep ? "durgun" : live.Substeps + " alt adım")));
             }
 
             Inspector.Children.Add(Caption("İşlemler"));

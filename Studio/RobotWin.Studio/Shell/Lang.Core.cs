@@ -549,7 +549,7 @@ namespace RobotWin.Studio.Shell
             new System.Text.RegularExpressions.Regex(@"(?<![\p{L}\d_,/\\]|\p{L}-|\d\.)\d+\.\d+(?![\p{L}\d_/\\]|\.\d)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
         /// <summary>[plc-dil] Why a PLC's program stopped, as <see cref="Of"/>; null when it runs.</summary>
-        public static string? FaultOf(RobotTwin.CoreSim.Industrial.StProgram? program) => Current == "tr" ? program?.Fault : program?.FaultEnglish;
+        public static string? FaultOf(RobotTwin.CoreSim.Automation.PlcReading plc) => Current == "tr" ? plc.Fault : plc.FaultEnglish;
 
         /// <summary>A Turkish text in the language in use (itself when the pack has none).</summary>
         public static string T(string text)

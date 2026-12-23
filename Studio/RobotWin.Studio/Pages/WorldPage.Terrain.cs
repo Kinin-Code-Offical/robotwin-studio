@@ -499,7 +499,7 @@ namespace RobotWin.Studio.Pages
             {
                 // Follow the car: the first moving object.
                 var first = world.Objects.FirstOrDefault(o => !o.IsStatic && !WorldBuilding.IsProp(o));
-                var pose = first != null ? _session.Physics?.PoseOf(first.Id) : null;
+                var pose = first != null ? _session.Engine?.PoseOf(first.Id) : null;
                 double x = pose?.Position.X ?? first?.Pose.X ?? 0, y = pose?.Position.Y ?? first?.Pose.Y ?? 0;
                 Scene.LookAt(new System.Windows.Media.Media3D.Point3D(x + 0.5, y, map.Height(x, y)), 2.2, 0.5, 1.25);
                 return;

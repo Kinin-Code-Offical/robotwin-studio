@@ -98,7 +98,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(_armResult);
 
             var act = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-            bool running = _session.State != SimState.Stopped && _session.Physics != null;
+            bool running = _session.Engine != null;
             bool servos = arm.Axes.Any(a => a.Kind == WorldAxisKind.Servo), motors = arm.Axes.Any(a => a.Motor);   // [drive]
             if (!running)
             {
@@ -138,7 +138,7 @@ namespace RobotWin.Studio.Pages
         private double[] ArmQ()
         {
             if (_arm == null) return Array.Empty<double>();
-            if (_session.State != SimState.Stopped && _session.Physics != null) return _arm.Measure(_session.Physics);
+            if (_session.Engine is { } engine) return _arm.Measure(engine);
             var q = new double[_arm.Axes.Count];
             if (Scene.PreviewAngles is { } preview)
             {
@@ -229,7 +229,7 @@ namespace RobotWin.Studio.Pages
 
         private void DriveArm()
         {
-            if (_arm == null || _session.Physics is not { } physics) return;
+            if (_arm == null || _session.Engine is not { } engine) return;
             if (_armSolution == null) SolveArm();
             if (_armSolution == null) return;
             int servos = 0, motors = 0;
@@ -238,12 +238,12 @@ namespace RobotWin.Studio.Pages
                 var a = _arm.Axes[i];
                 if (a.Motor && a.JointId != null)
                 {
-                    physics.SetJointTarget(a.JointId, MotorValue(a, _armSolution.Q[i]));   // [drive] the joint's motor goes there
+                    engine.SetJointTarget(a.JointId, MotorValue(a, _armSolution.Q[i]));   // [drive] the joint's motor goes there
                     motors++;
                 }
                 else if (a.Kind == WorldAxisKind.Servo)
                 {
-                    physics.HoldServo(a.ObjectId, WorldArmAxis.ServoDegrees(_armSolution.Q[i]));
+                    engine.HoldServo(a.ObjectId, WorldArmAxis.ServoDegrees(_armSolution.Q[i]));
                     servos++;
                 }
             }
@@ -279,8 +279,8 @@ namespace RobotWin.Studio.Pages
 
         private void ReleaseArm()
         {
-            if (_arm == null || _session.Physics is not { } physics) return;
-            foreach (var a in _arm.Axes.Where(a => a.Kind == WorldAxisKind.Servo)) physics.HoldServo(a.ObjectId, null);
+            if (_arm == null || _session.Engine is not { } engine) return;
+            foreach (var a in _arm.Axes.Where(a => a.Kind == WorldAxisKind.Servo)) engine.HoldServo(a.ObjectId, null);
             Shell.Workspace.Current.Status = "Servolar yeniden yazılımın komutunda.";
         }
 
@@ -356,8 +356,8 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var physics = _session.State != SimState.Stopped ? _session.Physics : null;
-            var motion = _arm.BaseMotion(physics);
+            var engine = _session.Engine;
+            var motion = _arm.BaseMotion(engine);
             var q = ArmQ();
             if (_armShowReach && _armReach == null) _armReach = _arm.Reach(q, 1600);
             var moves = ArmKinematics.LinkTransforms(_arm.Model, q);
@@ -374,7 +374,7 @@ namespace RobotWin.Studio.Pages
         private void UpdateArmLive()
         {
             if (_armLive == null || _arm == null) return;
-            var physics = _session.State != SimState.Stopped ? _session.Physics : null;
+            var engine = _session.Engine;
             var q = ArmQ();
             var load = _arm.GravityLoad(q);
             var sb = new StringBuilder();
@@ -388,15 +388,15 @@ namespace RobotWin.Studio.Pages
                     ? " " + Shell.Lang.T("yük") + " " + Shell.Lang.Percent(Math.Abs(load[i]) / a.StallTorque * 100, "0")   // [lang]
                     : " " + Shell.Lang.T(a.Kind is WorldAxisKind.Hinge or WorldAxisKind.Slider ? "serbest" : "motor mili");   // not "mil": that is also the PCB unit
                 // [drive] A motorised joint: where its motor is told to go.
-                if (a.Motor && a.JointId != null && physics?.JointDriveState(a.JointId) is { } drive)
+                if (a.Motor && a.JointId != null && engine?.JointDriveState(a.JointId) is { } drive)
                     extra += " → " + (a.Kind == WorldAxisKind.Hinge ? drive.Target : drive.Target * 1000).ToString("0.0", CultureInfo.CurrentCulture) + (a.Kind == WorldAxisKind.Hinge ? "°" : " mm");
-                if (physics != null && physics.HeldServos.Contains(a.ObjectId)) extra += " (" + Shell.Lang.T("panel") + ")";
+                if (engine?.ServoHeld(a.ObjectId) == true) extra += " (" + Shell.Lang.T("panel") + ")";
                 sb.AppendLine($"{name} {value}{extra}");
             }
 
-            var model = _arm.BaseMotion(physics).Apply(_arm.Tip(q));
+            var model = _arm.BaseMotion(engine).Apply(_arm.Tip(q));
             sb.Append($"Uç (model) {Mm(model.X)} · {Mm(model.Y)} · {Mm(model.Z)} mm");
-            if (_arm.MeasuredTip(physics) is { } measured)
+            if (_arm.MeasuredTip(engine) is { } measured)
             {
                 sb.AppendLine();
                 sb.AppendLine($"Uç (fizik) {Mm(measured.X)} · {Mm(measured.Y)} · {Mm(measured.Z)} mm");
@@ -414,7 +414,7 @@ namespace RobotWin.Studio.Pages
             }
 
             _armLive.Text = Shell.Lang.T(sb.ToString());   // [lang] line by line
-            if (physics != null) DrawArm();
+            if (engine != null) DrawArm();
         }
 
         /// <summary>

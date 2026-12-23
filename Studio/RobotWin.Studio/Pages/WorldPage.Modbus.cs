@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotWin.Studio.Pages
@@ -7,9 +8,8 @@ namespace RobotWin.Studio.Pages
     /// <summary>[modbus] The remote I/O module's panel: where it listens, who is connected, its inputs and outputs.</summary>
     public partial class WorldPage
     {
-        private void ModbusStatus(WorldObject o, WorldPhysics? physics, StringBuilder sb)
+        private void ModbusStatus(WorldObject o, ModbusReading? device, StringBuilder sb)
         {
-            var device = physics?.ModbusDevices.FirstOrDefault(d => d.Object.Id == o.Id);
             if (device == null)
             {
                 var p = ParamsOf(o);
@@ -31,35 +31,25 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (device.Rtu is { } rtu)
+            if (device.Serial is { } rtu)
             {
-                sb.AppendLine($"Modbus RTU : {rtu.Line.Baud:0} baud {rtu.Line.Format} · adres {device.Unit}");
+                sb.AppendLine($"Modbus RTU : {rtu.Baud:0} baud {rtu.Format} · adres {device.Unit}");
                 sb.AppendLine($"Yanıt      : {rtu.Answered} · CRC hatası {rtu.CrcErrors} · bozuk karakter {rtu.CharacterErrors}");
             }
             else
             {
-                var host = _session.Modbus;
-                var server = host?.Servers.FirstOrDefault(s => s.Units.ContainsValue(device.Image));
+                var server = device.Server;
                 sb.AppendLine($"Adres      : {device.Bind}:{server?.Port ?? device.Port} · birim {device.Unit}" + (server == null ? " · açılamadı" : string.Empty));
                 sb.AppendLine($"Bağlı      : {server?.Clients ?? 0} istemci");
             }
-            string In, Out, ai;
-            long requests, writes;
-            lock (device.Image.Gate)
-            {
-                In = string.Concat(device.Image.DiscreteInputs.Select(x => x ? '1' : '0'));
-                Out = string.Concat(device.Image.Coils.Select(x => x ? '1' : '0'));
-                ai = string.Join(" ", device.Image.InputRegisters.Skip(1).Take(4).Select(mv => (mv / 1000.0).ToString("0.00", System.Globalization.CultureInfo.CurrentCulture)));
-                requests = device.Image.Requests;
-                writes = device.Image.Writes;
-            }
-
-            string ao = string.Join(" ", Enumerable.Range(0, 2).Select(i => WorldPhysics.AnalogOutputVolts(device, i)).Select(v => double.IsNaN(v) ? "—" : v.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture)));
-            sb.AppendLine($"DI1–DI8    : {In}");
-            sb.AppendLine($"DO1–DO8    : {Out}");
+            string inputs = string.Concat(device.Inputs.Select(x => x ? '1' : '0')), outputs = string.Concat(device.Outputs.Select(x => x ? '1' : '0'));
+            string ai = string.Join(" ", device.AnalogIn.Select(v => v.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture)));
+            string ao = string.Join(" ", device.AnalogOut.Select(v => double.IsNaN(v) ? "—" : v.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture)));
+            sb.AppendLine($"DI1–DI8    : {inputs}");
+            sb.AppendLine($"DO1–DO8    : {outputs}");
             sb.AppendLine($"AI1–AI4    : {ai} V");
             sb.AppendLine($"AO1–AO2    : {ao} V");
-            sb.Append($"İstek      : {requests} · yazma {writes}");
+            sb.Append($"İstek      : {device.Requests} · yazma {device.Writes}");
         }
     }
 }

@@ -62,17 +62,14 @@ namespace RobotWin.Studio.Pages
             }));
         }
 
-        /// <summary>The PLC program of <paramref name="plc"/> while the world runs.</summary>
-        private StProgram? LiveProgram(string plc) => _session.State == SimState.Stopped ? null : _session.Physics?.PlcOf(plc)?.Program;
-
-        private double HmiRead(string plc, string variable) => variable.Length == 0 ? double.NaN : LiveProgram(plc)?.Read(variable) ?? double.NaN;
+        private double HmiRead(string plc, string variable) => variable.Length == 0 ? double.NaN : _session.Engine?.Plcs.Read(plc, variable) ?? double.NaN;
 
         private void HmiWrite(string plc, string variable, double value)
         {
-            if (LiveProgram(plc) is not { } program) return;
+            if (_session.Engine is not { } engine) return;
             using (SimThread.Hold())
             {
-                if (!program.Write(variable, value)) W.Status = $"{variable} yazılamaz (bir girişe bağlı ya da tanımlı değil).";
+                if (engine.Plcs.Write(plc, variable, value) == false) W.Status = $"{variable} yazılamaz (bir girişe bağlı ya da tanımlı değil).";
             }
         }
 
@@ -348,8 +345,8 @@ namespace RobotWin.Studio.Pages
             {
                 // [u16-k18] "…:plc:ld:ladder-window": the ladder editor's own window with its RUN / STOP / FAULT band
                 var ladder = LdProgram.Load(ladderPlc.Parameters.TryGetValue("ladder", out var json) ? json : string.Empty);
-                var lw = new LadderWindow(ladder, _ => { }, name => _session.Physics?.PlcOf(ladderPlc.Id)?.Program?.Read(name) ?? double.NaN, ladderPlc.Name,
-                    () => PlcBand(ladderPlc.Id), () => _session.Physics?.RestartPlc(ladderPlc.Id)) { Owner = Window.GetWindow(this) };
+                var lw = new LadderWindow(ladder, _ => { }, name => _session.Engine?.Plcs.Read(ladderPlc.Id, name) ?? double.NaN, ladderPlc.Name,
+                    () => PlcBand(ladderPlc.Id), () => _session.Engine?.Plcs.Restart(ladderPlc.Id)) { Owner = Window.GetWindow(this) };
                 lw.Show();
                 lw.UpdateLayout();
                 if (_snapshotModes.Contains("menu"))

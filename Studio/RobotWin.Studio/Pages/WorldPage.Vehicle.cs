@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
@@ -21,7 +22,7 @@ namespace RobotWin.Studio.Pages
     public partial class WorldPage
     {
         private WorldVehicle? _vehicle;
-        private WorldPhysics? _odoPhysics;
+        private IEngine? _odoEngine;
         private readonly WheelOdometry _odometry = new WheelOdometry();
         private readonly List<Vec3> _odoPath = new List<Vec3>();
         private readonly List<Vec3> _truePath = new List<Vec3>();
@@ -94,7 +95,7 @@ namespace RobotWin.Studio.Pages
         private void ForgetVehicle()
         {
             _vehicle = null;
-            _odoPhysics = null;
+            _odoEngine = null;
             _odoPath.Clear();
             _truePath.Clear();
             Scene.ShowPaths(null, null);
@@ -136,13 +137,13 @@ namespace RobotWin.Studio.Pages
         private void ResetOdometry()
         {
             if (_vehicle == null) return;
-            var physics = _session.State != SimState.Stopped ? _session.Physics : null;
-            var pose = _vehicle.PlanarPose(physics)!.Value;
+            var engine = _session.Engine;
+            var pose = _vehicle.PlanarPose(engine)!.Value;
             _odometry.Reset(pose.X, pose.Y, pose.Heading);
-            _odoPhysics = physics;
+            _odoEngine = engine;
             _odoPath.Clear();
             _truePath.Clear();
-            if (physics != null) _odometry.Update(_vehicle, _vehicle.ShaftAngles(physics));
+            if (engine != null) _odometry.Update(_vehicle, _vehicle.ShaftAngles(engine));
             DrawPaths();
         }
 
@@ -156,11 +157,11 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            var physics = _session.State != SimState.Stopped ? _session.Physics : null;
-            if (physics == null) return;
-            if (!ReferenceEquals(physics, _odoPhysics)) ResetOdometry();   // a new run starts from the true pose
-            _odometry.Update(_vehicle, _vehicle.ShaftAngles(physics));
-            var truth = _vehicle.PlanarPose(physics)!.Value;
+            var engine = _session.Engine;
+            if (engine == null) return;
+            if (!ReferenceEquals(engine, _odoEngine)) ResetOdometry();   // a new run starts from the true pose
+            _odometry.Update(_vehicle, _vehicle.ShaftAngles(engine));
+            var truth = _vehicle.PlanarPose(engine)!.Value;
             Remember(_odoPath, new Vec3(_odometry.X, _odometry.Y, 0.002));
             Remember(_truePath, new Vec3(truth.X, truth.Y, 0.003));
         }
@@ -186,23 +187,23 @@ namespace RobotWin.Studio.Pages
 
             if (_vehicleLive == null) return;
             var v = _vehicle;
-            var physics = _session.State != SimState.Stopped ? _session.Physics : null;
-            if (physics == null)
+            var engine = _session.Engine;
+            if (engine == null)
             {
                 _vehicleLive.Text = "Simülasyon durdu";
                 return;
             }
 
-            var rates = v.MeasuredRates(physics);
+            var rates = v.MeasuredRates(engine);
             var sb = new StringBuilder();
             for (int i = 0; i < v.Wheels.Count; i++) sb.AppendLine($"{WheelLabel(v.Wheels[i]),-9} {Rpm(v.Wheels[i], rates[i])}");
             var est = v.Twist(rates);
-            var real = v.MeasuredTwist(physics);
+            var real = v.MeasuredTwist(engine);
             sb.AppendLine($"Tekerlekten {Twist(est, v.Holonomic)}");
             sb.Append($"Gerçek      {Twist(real, v.Holonomic)}");
             double slip = est.Speed > 0.02 ? Math.Abs(est.Speed - real.Speed) / est.Speed : 0;
             if (slip > 0.005) sb.AppendLine().Append($"Kayma       %{slip * 100:0}");
-            var truth = v.PlanarPose(physics)!.Value;
+            var truth = v.PlanarPose(engine)!.Value;
             double ex = truth.X - _odometry.X, ey = truth.Y - _odometry.Y;
             double drift = Math.Sqrt(ex * ex + ey * ey);
             double dh = Math.Abs(Math.IEEERemainder(truth.Heading - _odometry.Heading, 2 * Math.PI)) * 180 / Math.PI;
