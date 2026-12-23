@@ -938,6 +938,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 return new ContactProperties(mu, mu, 0.05, 0, steel.Stiffness);
             }
 
+            if (_pairs.Count > 0 && _pairs.TryGetValue((bodyMaterial, floor), out var own)) return own;   // [zemin-cifti] the world's own pair, whatever the floor's grip
             if (GroundGrip is double grip && !inRegion) return GripScaled(bodyMaterial, floor, grip); // [phys] material pairs scaled to the floor's tyre grip
 
             if (GroundFriction.HasValue && !inRegion)
