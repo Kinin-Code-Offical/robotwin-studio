@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var body = GeometryOf(o);
-            if (o.Kind == WorldObjectKind.Component && PinTable.PlaceOn(o, pin, body, _library) is { } app) return app;   // the app's generators' place
+            if (o.Kind == WorldObjectKind.Component && Models3D.ModelBody.PlaceOn(o, pin, body, _library) is { } at3) return at3;   // where its model has it
             return PinPlaces.OfComponent(o, pin, _library, body) ?? new Vec3((body.Min.X + body.Max.X) / 2, (body.Min.Y + body.Max.Y) / 2, body.Max.Z);
         }
 
@@ -285,7 +285,7 @@ namespace RobotTwin.CoreSim.Automation
 
             if (def?.Id == Design.MotionParts.StepperId)
             {
-                // [stepper] NEMA 17 standing on its rear cap, its shaft up (World/MotionModels.cs): 42.3 mm square, ~7 g per mm of body.
+                // [stepper] NEMA 17 standing on its rear cap, its shaft up: 42.3 mm square, ~7 g per mm of body.
                 var p = _library.ResolveParameters(def, o.PresetId != null ? _library.FindPreset(o.PresetId) : null, o.Parameters);
                 double body = p.TryGetValue("length", out var ls) && double.TryParse(ls, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double mm) && mm > 5 ? mm / 1000 : 0.040;
                 return new WorldBodyGeometry
@@ -385,13 +385,18 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>
         /// [govde-uretici] The part as its own model has it (<see cref="Models3D.ModelBody"/>): its body's hull, the shaft, horn or
         /// knob that turns and what a sonar looks out of. What is known here is what the model does not say: its weight and the
-        /// package its heat goes out of. A part the app draws with a model of its own has them from the app's table. The sizes were
+        /// package its heat goes out of. The sizes were
         /// written here beside the models', and a part whose parameters made it another size (a lead-acid battery, a 20 × 4
         /// display, a 12 cm fan) kept the size and the weight of the one the library starts with.
         /// </summary>
         private WorldBodyGeometry AsDrawn(WorldObject o, WorldBodyGeometry g)
         {
-            if (Models3D.ModelBody.Of(o, _library) is not { } model) return Sandbox.HullTable.Shape(o, g);
+            if (Models3D.ModelBody.Of(o, _library) is not { } model)
+            {
+                if ((g.Max - g.Min).Length <= 0) (g.Min, g.Max) = (new Vec3(-0.015, -0.01, 0), new Vec3(0.015, 0.01, 0.012));   // no size known: a plain block
+                return g;
+            }
+
             (g.PortName, g.PortPivot, g.PortAxis) = model.Port is { } port ? port : (null, Vec3.Zero, Vec3.UnitZ);
             (g.SensorOrigin, g.SensorAxis) = model.Sensor is { } face ? (face.Origin, face.Axis) : ((Vec3?)null, Vec3.UnitX);
             var size = g.Max - g.Min;

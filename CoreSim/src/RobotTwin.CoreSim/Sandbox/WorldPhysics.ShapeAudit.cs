@@ -201,9 +201,9 @@ namespace RobotTwin.CoreSim.Sandbox
             // How far a leaded part's legs reach under its body, where the body here ends at the package (headless; the app's has them)
             double Legs(WorldObject o, List<SceneBody> bodies)
             {
-                if (o.Kind != WorldObjectKind.Component || PinTable.Find(o) is not { } app || PoseOf(o.Id) is not { } at) return 0;
+                if (o.Kind != WorldObjectKind.Component || Models3D.ModelBody.Of(o) is not { } model || PoseOf(o.Id) is not { } at) return 0;
                 double bottom = bodies.SelectMany(SupportsOf).SelectMany(s => s.Points).Min(x => at.Orientation.InverseRotate(x - at.Position).Z);
-                return Math.Max(0, bottom - app.Min.Z);
+                return Math.Max(0, bottom - model.Min.Z);
             }
 
             foreach (var j in Scene.Joints)

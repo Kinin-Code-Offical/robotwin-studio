@@ -56,7 +56,7 @@ namespace RobotWin.Studio.Pages
                 {
                     PinPanel.Children.Add(Hint(board.Parameters.ContainsKey("firmware")
                         ? "ATmega328P · gerçek komut seti"
-                        : "Firmware yoksa pinleri simülasyon sırasında buradan elle sürebilirsiniz (giriş, pull-up, LOW, HIGH, PWM)."));
+                        : "Firmware yok"));
                     continue;
                 }
 

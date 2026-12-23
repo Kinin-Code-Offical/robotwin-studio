@@ -70,10 +70,10 @@ namespace RobotTwin.CoreSim.Models3D
             steel.Lathe(new[] { new Point(2.5, z1 - 0.4), new Point(2.1, z1), new Point(2.1, z1), new Point(0, z1) }, 28);
         }
 
-        /// <summary>The A4988 carrier, 15.2 × 20.3 mm, lying on its header pins (board underside 8.5 mm up).</summary>
-        public static void A4988Carrier(PartBuilder b, uint pcb = 0x1B6B3Au)
+        /// <summary>The A4988 carrier, 15.2 × 20.3 mm, its underside at z0 (8.5: lying on its header pins) and the ends of its pins at <paramref name="foot"/>.</summary>
+        public static void A4988Carrier(PartBuilder b, uint pcb = 0x1B6B3Au, double z0 = 8.5, double foot = 0)
         {
-            double z0 = 8.5, t = 1.6, top = z0 + t;
+            double t = 1.6, top = z0 + t;
             b[Mat.Plastic(pcb, 0.25, 20)].RoundedBox(0, 0, z0, 15.24, 20.32, t, 0.6);
             var pin = b[Mat.Metal(0xC9A54Cu, 0.9, 50)];
             var spacer = b[Mat.Plastic(0x151517u, 0.1)];
@@ -83,7 +83,7 @@ namespace RobotTwin.CoreSim.Models3D
                 double y = 8.89 - 2.54 * k;
                 foreach (double x in new[] { -6.35, 6.35 })
                 {
-                    pin.Box(x, y, (z0 + 0.5) / 2, 0.64, 0.64, z0 + 0.5);
+                    pin.Box(x, y, (foot + z0 + 0.5) / 2, 0.64, 0.64, z0 + 0.5 - foot);
                     pad.CylinderZ(x, y, top - 0.01, top + 0.25, 0.75, 12);   // the solder joint on top
                 }
 

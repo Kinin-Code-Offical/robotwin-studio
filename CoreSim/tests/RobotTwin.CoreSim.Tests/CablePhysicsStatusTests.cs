@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 
@@ -108,11 +109,11 @@ namespace RobotTwin.CoreSim.Tests
                     }
                     else
                     {
-                        // where the app's model generators put the pin (Sandbox/pin-places.txt), on the body the core has
-                        var app = PinTable.Find(o);
+                        // where the app's model generators put the pin, on the body the core has
+                        var app = ModelBody.Of(o);
                         Assert.NotNull(app);
                         Assert.True(app!.Pins.ContainsKey(end.Pin), o.PartId + " has no pin " + end.Pin + " in the app's table");
-                        Assert.True((PinTable.PlaceOn(o, end.Pin, body)!.Value - at).Length < 1e-12);
+                        Assert.True((ModelBody.PlaceOn(o, end.Pin, body)!.Value - at).Length < 1e-12);
                         // the battery's body is the app's own: its pin is the generator's, to the micrometre
                         if (Math.Abs(body.Max.Z - app.Max.Z) < 1e-6 && Math.Abs(body.Min.X - app.Min.X) < 1e-6 && Math.Abs(body.Max.Y - app.Max.Y) < 1e-6)
                             Assert.True((app.Pins[end.Pin] - at).Length < 1e-9, "the generator's own place");

@@ -3,6 +3,7 @@ using System.Globalization;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -28,9 +29,9 @@ namespace RobotTwin.CoreSim.Tests
             var w = new WorldDocument();
             var servo = w.AddComponent(lib, preset, new WorldPose());
             if (lead != null) servo.Parameters[ServoLeads.Key] = lead;
-            var entry = PinTable.Find(servo)!;
+            var entry = ModelBody.Of(servo)!;
             var body = new WorldBodyGeometry { Min = entry.Min, Max = entry.Max };
-            return PinTable.PlaceOn(servo, "SIG", body, lib)!.Value.X * 1000;
+            return ModelBody.PlaceOn(servo, "SIG", body, lib)!.Value.X * 1000;
         }
 
         [Theory]
@@ -78,11 +79,11 @@ namespace RobotTwin.CoreSim.Tests
             var lib = PartLibrary.Default;
             var w = new WorldDocument();
             var led = w.AddComponent(lib, "led5-red", new WorldPose());
-            var plain = PinTable.Find(led)!;
+            var plain = ModelBody.Of(led)!;
             var body = new WorldBodyGeometry { Min = plain.Min, Max = plain.Max };
-            var before = PinTable.PlaceOn(led, "A", body, lib)!.Value;
+            var before = ModelBody.PlaceOn(led, "A", body, lib)!.Value;
             led.Parameters[ServoLeads.Key] = "0";
-            var after = PinTable.PlaceOn(led, "A", body, lib)!.Value;
+            var after = ModelBody.PlaceOn(led, "A", body, lib)!.Value;
             Assert.True((after - before).Length < 1e-12);
         }
     }

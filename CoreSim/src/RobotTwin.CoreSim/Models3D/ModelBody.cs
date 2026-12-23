@@ -11,12 +11,19 @@ namespace RobotTwin.CoreSim.Models3D
 {
     /// <summary>
     /// [govde-uretici] The body and the plug places a part's own model gives the physics (metres, object frame), worked out from
-    /// the model itself: the app's rule (World/ObjectModels, World/ModelHulls) over a <see cref="PartModel"/>. A run without a
-    /// window had them from two baked tables alone, so a part with other parameters than the tables' stood in as the nearest
-    /// one's box.
+    /// the model itself, for the app and for a run without a window alike. (A run without a window had them from two baked tables,
+    /// so a part with other parameters than the tables' stood in as the nearest one's box.)
     /// </summary>
-    public sealed class ModelBody : PinTable.Entry
+    public sealed class ModelBody
     {
+        /// <summary>The body's box (metres, object frame).</summary>
+        public Vec3 Min { get; private set; }
+
+        public Vec3 Max { get; private set; }
+
+        /// <summary>Where each pin's cable plugs in, by the pin's name.</summary>
+        public Dictionary<string, Vec3> Pins { get; } = new Dictionary<string, Vec3>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>A piece whose two smaller extents are both under this is a wire or a pin, not a body (m).</summary>
         private const double ThinPiece = 0.004;
 
@@ -43,22 +50,32 @@ namespace RobotTwin.CoreSim.Models3D
         /// <summary>What its hull encloses (m³); 0 without one.</summary>
         public double Volume { get; private set; }
 
-        /// <summary>
-        /// Parts whose body and plugs are the app's to tell (its two tables): a stepper, its drivers and the regulator modules, which
-        /// the app puts together from models of several pieces, and the three it has no model for and draws a plain block.
-        /// </summary>
-        public static bool HasOwnModel(string? part) =>
-            part == null || part == MotionParts.StepperId || MotionParts.IsDriver(part) || PowerParts.IsModule(part)
-            || part is "multimeter" or "ground" or "power-rail";
-
-        /// <summary>The body of a part standing on its own in the world; null when its model is not one of the generators'.</summary>
-        public static ModelBody? Of(WorldObject o, PartLibrary library)
+        /// <summary>The body of a part standing on its own in the world; null when it is no part, or no cable reaches its model.</summary>
+        public static ModelBody? Of(WorldObject o, PartLibrary? of = null)
         {
-            if (o.Kind != WorldObjectKind.Component || HasOwnModel(o.PartId) || library.Find(o.PartId!) is not { } def) return null;
+            var library = of ?? PartLibrary.Default;
+            if (o.Kind != WorldObjectKind.Component || o.PartId == null || library.Find(o.PartId) is not { } def) return null;
             var preset = o.PresetId != null ? library.FindPreset(o.PresetId) : null;
             var p = library.ResolveParameters(def, preset, o.Parameters);
             var kept = Made.GetValue(PartModels.Of(def, p), m => new Answer(Make(def, p, m)));
             return kept.Body;
+        }
+
+        /// <summary>
+        /// A pin's place on the body a run has for the part (metres): the model's, at the same spot of the body each way (the same
+        /// place when the bodies agree; a lead's tip under the body stays under it). Null when the model has no such pin.
+        /// </summary>
+        public static Vec3? PlaceOn(WorldObject o, string pin, WorldBodyGeometry body, PartLibrary? library = null)
+        {
+            if (Of(o, library) is not { } e || !e.Pins.TryGetValue(pin, out var p)) return null;
+            static double Map(double v, double a0, double a1, double b0, double b1)
+            {
+                double size = a1 - a0;
+                if (size < 1e-6) return v - (a0 + a1) / 2 + (b0 + b1) / 2;
+                return b0 + (v - a0) / size * (b1 - b0);
+            }
+
+            return new Vec3(Map(p.X, e.Min.X, e.Max.X, body.Min.X, body.Max.X), Map(p.Y, e.Min.Y, e.Max.Y, body.Min.Y, body.Max.Y), Map(p.Z, e.Min.Z, e.Max.Z, body.Min.Z, body.Max.Z));
         }
 
         private sealed class Answer
@@ -246,10 +263,22 @@ namespace RobotTwin.CoreSim.Models3D
             }
 
             const double pad = 0.0005;
-            var (min, max) = HullTable.Bounds(points);
+            var (min, max) = Bounds(points);
             if (min.X > c.Max.X + pad || max.X < c.Min.X - pad || min.Y > c.Max.Y + pad || max.Y < c.Min.Y - pad || min.Z > c.Max.Z + pad || max.Z < c.Min.Z - pad) return;
             static double In(double v, double a, double b) => Math.Min(Math.Max(v, a), b);
             corners.AddRange(points.Select(p => new Vec3(In(p.X, c.Min.X, c.Max.X), In(p.Y, c.Min.Y, c.Max.Y), In(p.Z, c.Min.Z, c.Max.Z))));
+        }
+
+        private static (Vec3 Min, Vec3 Max) Bounds(List<Vec3> points)
+        {
+            Vec3 min = points[0], max = points[0];
+            foreach (var p in points)
+            {
+                min = new Vec3(Math.Min(min.X, p.X), Math.Min(min.Y, p.Y), Math.Min(min.Z, p.Z));
+                max = new Vec3(Math.Max(max.X, p.X), Math.Max(max.Y, p.Y), Math.Max(max.Z, p.Z));
+            }
+
+            return (min, max);
         }
 
         private static List<Vec3> Snap(List<Vec3> points)

@@ -223,7 +223,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(row);
             }
 
-            if (locked && editable.Count > 0) Inspector.Children.Add(Hint("Parametreleri değiştirmek için simülasyonu durdurun."));
+            if (locked && editable.Count > 0) Inspector.Children.Add(Hint("Simülasyon çalışıyor: kilitli"));
             BuildSpiceSection(part, locked);   // [spice] Pages/SchematicPage.Spice.cs
             BuildVariantSection(part, def, parameters, locked);
             BuildToleranceSection(part, def);

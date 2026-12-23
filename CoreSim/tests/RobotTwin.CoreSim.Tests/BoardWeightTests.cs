@@ -4,6 +4,7 @@ using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 
@@ -63,7 +64,7 @@ namespace RobotTwin.CoreSim.Tests
             var g = new ApproximateGeometry(world, PartLibrary.Default).GeometryOf(o);
             Assert.InRange(g.MassKg, 0.999 * mass, 1.001 * mass);
             Assert.InRange(g.Max.X - g.Min.X, width - 1e-4, width + 1e-4);
-            if (preset.StartsWith("servo", StringComparison.Ordinal) && PinTable.Find(o) is { } app)
+            if (preset.StartsWith("servo", StringComparison.Ordinal) && ModelBody.Of(o) is { } app)
             {
                 Assert.InRange((g.Min - app.Min).Length + (g.Max - app.Max).Length, 0, 1e-5);   // the app's body
                 Assert.True(g.PortPivot.Z > g.Max.Z && g.PortPivot.Z < g.Max.Z + 0.007, "its horn over its gear tower");

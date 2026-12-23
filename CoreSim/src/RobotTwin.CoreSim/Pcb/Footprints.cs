@@ -292,7 +292,7 @@ namespace RobotTwin.CoreSim.Pcb
             "DIP-8", "DIP-14", "DIP-16", "HDR-1x2", "HDR-1x3", "HDR-1x4", "HDR-1x6", "HDR-1x8", "TERM-2", "TERM-3",
             "TACT-6", "SW-2", "POT-RV09", "TRIM-3296", "RELAY-SRD", "BUZZER-12", "WIRE-2", "ARDUINO-UNO", "ARDUINO-NANO",
             "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO", "STM32-BLUEPILL", "STM32-NUCLEO64"
-        }.Concat(Modules.Select(m => m.Id));
+        }.Concat(Modules.Select(m => m.Id)).Append(CarrierId).Concat(Regulators.Select(m => ModulePrefix + m));
 
         /// <summary>
         /// [modul-alan] Breakout boards that stand on a pin header: the header's pads with the board they carry as their
@@ -315,7 +315,47 @@ namespace RobotTwin.CoreSim.Pcb
         };
 
         /// <summary>True for a board standing on its own pin header, not a header alone.</summary>
-        public static bool IsModule(string? id) => id != null && Array.Exists(Modules, m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
+        public static bool IsModule(string? id) =>
+            id != null && Array.Exists(Modules, m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) || IsCarrier(id) || RegulatorOf(id) != null;
+
+        private const string ModulePrefix = "MODULE-";
+
+        /// <summary>[surucu-ayak] A stepper driver's carrier: two rows of eight 12.7 mm apart, numbered round like a DIP.</summary>
+        public const string CarrierId = "MODULE-2x8-STEPSTICK";
+
+        /// <summary>[surucu-ayak] The regulator modules, a hole in each corner of their boards.</summary>
+        private static readonly string[] Regulators = { "LM2596", "MP1584", "XL4015", "MT3608", "XL6009" };
+
+        public static bool IsCarrier(string? id) => string.Equals(id, CarrierId, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The regulator whose board a footprint is; null for another footprint.</summary>
+        public static string? RegulatorOf(string? id) =>
+            id != null && id.StartsWith(ModulePrefix, StringComparison.OrdinalIgnoreCase) ? Array.Find(Regulators, m => string.Equals(m, id.Substring(ModulePrefix.Length), StringComparison.OrdinalIgnoreCase)) : null;
+
+        /// <summary>The footprint of a regulator module by its model ("MP1584EN" → its board's holes).</summary>
+        public static string RegulatorFootprint(string model) => ModulePrefix + (Array.Find(Regulators, m => model.StartsWith(m, StringComparison.OrdinalIgnoreCase)) ?? Regulators[0]);
+
+        private static Footprint? Module(string id)
+        {
+            if (IsCarrier(id))
+            {
+                var two = new Footprint { Description = "Step motor sürücü kartı, 2×8, 12,7 mm", Height = 9.2 };
+                for (int i = 0; i < 8; i++)
+                {
+                    two.Tht((i + 1).ToString(CultureInfo.InvariantCulture), 0, i * 2.54, 1.7, 1.0, i == 0 ? PadShape.Rect : PadShape.Oval);
+                    two.Tht((16 - i).ToString(CultureInfo.InvariantCulture), 12.7, i * 2.54, 1.7, 1.0, PadShape.Oval);
+                }
+
+                return two.Rect(-1.4, -1.4, 14.1, 19.2);
+            }
+
+            if (RegulatorOf(id) is not { } model) return null;
+            var (l, w, pads) = Models3D.Gen.RegulatorBoard(model);
+            double x = -pads[0].X, y = pads[0].Y;   // (hole 1, IN+, at the origin; the rest round: IN−, OUT−, OUT+)
+            var fp = new Footprint { Description = $"{model} modülü, {l.ToString("0.#", CultureInfo.InvariantCulture)} × {w.ToString("0.#", CultureInfo.InvariantCulture)} mm", Height = model switch { "MP1584" => 7.2, "XL4015" => 17.2, _ => 16.5 } }
+                .Tht("1", 0, 0, 2.4, 1.2, PadShape.Rect).Tht("2", 0, 2 * y, 2.4, 1.2).Tht("3", 2 * x, 2 * y, 2.4, 1.2).Tht("4", 2 * x, 0, 2.4, 1.2);
+            return fp.Rect(x - l / 2 - 0.2, y - w / 2 - 0.2, x + l / 2 + 0.2, y + w / 2 + 0.2);
+        }
 
         public static Footprint? Get(string id)
         {
@@ -486,6 +526,9 @@ namespace RobotTwin.CoreSim.Pcb
                     int n = int.Parse(parts[1], CultureInfo.InvariantCulture);
                     return Dip(n, 7.62);
                 }
+
+                case "MODULE":
+                    return Module(id);
 
                 case "HDR":
                 {

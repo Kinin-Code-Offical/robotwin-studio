@@ -246,11 +246,12 @@ namespace RobotTwin.CoreSim.Automation
                     else sums.Add(sum);
                 }
 
-                bool moves = false;
+                bool moves = false, asleep = true;
                 foreach (var b in bodies)
                 {
                     if (b.IsStatic) continue;
                     moves = true;
+                    asleep &= scene.IsSleeping(b);
                     needed += b.StepAcceleration * b.Mass;
                     Add("weight", null, null, b.Position, scene.Gravity * b.Mass, Vec3.Zero);
                     loads.Clear();
@@ -266,7 +267,8 @@ namespace RobotTwin.CoreSim.Automation
 
                 if (!moves) continue;
                 _arm = Math.Max(_arm, Size(bodies));
-                if (_wholeStep && scene.Time > 0 && needed.Length > 0.003 * listed) Add("rest", null, null, Middle(bodies), needed, Vec3.Zero);
+                // (a body asleep is held by the contacts of its last step awake, which still brought its last creep to a stop)
+                if (_wholeStep && scene.Time > 0 && needed.Length > (asleep ? 0.01 : 0.003) * listed) Add("rest", null, null, Middle(bodies), needed, Vec3.Zero);
                 foreach (var s in sums)
                 {
                     var at = s.At / s.Weight;

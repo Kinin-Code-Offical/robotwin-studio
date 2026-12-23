@@ -309,7 +309,7 @@ namespace RobotWin.Studio.Pages
             }
 
             VariablesNote.Text = rows.Count == 0
-                ? "Kodunuzda sabit adresli (global ya da static) değişken yok."
+                ? "Sabit adresli değişken yok"
                 : (p.IsHalted ? "Kartın durduğu an" : "Canlı") + "; turuncu: son bakıştan beri değişen.";
         }
 

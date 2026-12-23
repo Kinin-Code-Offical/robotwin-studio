@@ -122,7 +122,7 @@ namespace RobotWin.Studio.World
             var model = o.Kind switch
             {
                 WorldObjectKind.Board => DetailedBoard(o, world, library) ?? BuildBoard(o, world, library),
-                WorldObjectKind.Component => MotionModels.TryBuild(o, library) ?? PowerModels.TryBuild(o, library) ?? DetailedComponent(o, library) ?? BuildComponent(o, library),   // [stepper] World/MotionModels.cs
+                WorldObjectKind.Component => DetailedComponent(o, library) ?? BuildComponent(o, library),   // [stepper] World/MotionModels.cs
                 WorldObjectKind.Model => BuildMesh(o),
                 WorldObjectKind.Empty => BuildEmpty(),   // [empty]
                 _ => BuildBody(o)
@@ -387,6 +387,17 @@ namespace RobotWin.Studio.World
         private static bool Recoverable(Exception ex) =>
             ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException || ex is IndexOutOfRangeException || ex is KeyNotFoundException;
 
+        /// <summary>A pin's name beside its plug: a motor's leads by their colours, a second ground as a ground.</summary>
+        private static string PinLabel(string part, string pin) => (part, pin) switch
+        {
+            (MotionParts.StepperId, "A+") => "A+ (siyah)",
+            (MotionParts.StepperId, "A-") => "A− (yeşil)",
+            (MotionParts.StepperId, "B+") => "B+ (kırmızı)",
+            (MotionParts.StepperId, "B-") => "B− (mavi)",
+            (_, "GND2") => "GND",
+            _ => pin
+        };
+
         /// <summary>
         /// Free-standing part from the detailed model library: real geometry, the servo horn / motor
         /// shaft as its port, cable anchors at the actual pin, lead and connector positions.
@@ -472,7 +483,7 @@ namespace RobotWin.Studio.World
 
                 foreach (var (pin, pos, _) in Models3D.ComponentModels.MapPins(def, p, inst.PadAnchors))
                 {
-                    m.Pins.Add(new PinAnchor(pin, pin, new Point3D(pos.X * Mm, pos.Y * Mm, pos.Z * Mm)));
+                    m.Pins.Add(new PinAnchor(pin, PinLabel(def.Id, pin), new Point3D(pos.X * Mm, pos.Y * Mm, pos.Z * Mm)));
                 }
 
                 // Ultrasonic modules look away from their pin header, out of the transducer face.

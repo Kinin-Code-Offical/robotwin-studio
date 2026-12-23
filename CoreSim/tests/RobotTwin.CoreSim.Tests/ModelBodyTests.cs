@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Tests
         internal static List<WorldObject> Parts()
         {
             var by = new Dictionary<string, WorldObject>(StringComparer.Ordinal);
-            void Take(WorldObject o) => by.TryAdd(PinTable.KeyOf(o), o);
+            void Take(WorldObject o) => by.TryAdd(KeyOf(o), o);
             foreach (var def in Lib.Parts) Take(Part(def.Id));
             foreach (var preset in Lib.Presets) Take(Part(preset.PartId, preset.Id));
             foreach (var name in WorldCatalog.Names)
@@ -47,24 +47,29 @@ namespace RobotTwin.CoreSim.Tests
             return by.Values.ToList();
         }
 
-        /// <summary>
-        /// The app's tables hold the parts it draws with models of its own and no other: a line of any other part is one that goes
-        /// stale unseen, and a part with neither a model here nor a line is a 30 × 20 × 12 mm box.
-        /// </summary>
+        /// <summary>A part, its preset and its own parameters, for a message.</summary>
+        internal static string KeyOf(WorldObject o) => o.PartId + "|" + o.PresetId + string.Concat(o.Parameters.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => "|" + kv.Key + "=" + kv.Value));
+
+        /// <summary>Every part of the library and of the ready worlds has its box, its hull and a place for each pin from its own model.</summary>
         [Fact]
-        public void TheTablesHoldThePartsWithoutAModelHereAndNoOther()
+        public void EveryPartHasItsBodyFromItsModel()
         {
-            Assert.All(HullTable.All.Keys.Concat(PinTable.All.Keys), key => Assert.True(ModelBody.HasOwnModel(key.Split('|')[0]), key));
             var without = new List<string>();
-            int here = 0;
+            int here = 0, pins = 0;
             foreach (var o in Parts())
             {
                 if (ReadyParts.Geometry(o) != null || DriveParts.Geometry(o) != null) continue;
-                if (ModelBody.Of(o, Lib) != null) here++;
-                else if (HullTable.Find(o) == null && PinTable.Find(o) == null && CellGeometry.For(o) == null) without.Add(PinTable.KeyOf(o));
+                here++;
+                var body = ModelBody.Of(o, Lib);
+                if (body?.Hull == null) without.Add(KeyOf(o) + " body");
+                foreach (var pin in Lib.Find(o.PartId!)?.Pins ?? new List<PinDefinition>())
+                {
+                    pins++;
+                    if (body != null && !body.Pins.ContainsKey(pin.Name)) without.Add(KeyOf(o) + " pin " + pin.Name);
+                }
             }
 
-            _out.WriteLine($"{here} parts with their model here, {HullTable.All.Count} lines of the app's; without either: {string.Join(", ", without)}");
+            _out.WriteLine($"{here} parts, {pins} pins; without: {string.Join(", ", without)}");
             Assert.Empty(without);
             Assert.True(here > 350);
         }

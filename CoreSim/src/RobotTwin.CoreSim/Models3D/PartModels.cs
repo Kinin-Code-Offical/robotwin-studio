@@ -121,6 +121,7 @@ namespace RobotTwin.CoreSim.Models3D
                 if (Gen.TryCell(b, r)) return;   // [hucre-model] a robot cell's machines, fences and pallets (GenCell.cs)
                 if (Gen.TryActuator(b, r)) return;   // [eyleyici-model] fans, heaters, pumps, valves, magnets, coils, ESCs (GenActuators.cs)
                 if (Gen.TryDevice(b, r)) return;   // [modul-model] supplies, breakers, a fuse box, a hot wire, an igniter (GenBusModules.cs)
+                if (Gen.TryDriver(b, r)) return;   // [govde-tek] steppers, their drivers, regulator modules, a meter, supply posts (GenDrivers.cs)
                 if (Gen.TrySensing(b, r)) return;   // [bas-isik] line sensors, cameras, LiDARs, GPS, compass, encoder motors (GenSensing.cs)
                 if (Gen.TryRadioGear(b, r)) return;   // [bas-isik] controller, laptop, server, router, beacon, remote, addressable strip (GenRadioGear.cs)
                 switch (id)
@@ -136,9 +137,6 @@ namespace RobotTwin.CoreSim.Models3D
                     case "voltmeter":
                         Gen.Instrument(b, r);
                         return;
-                    case "ground":
-                    case "power-rail":
-                        return;
                 }
 
                 if (r.Fp == null)
@@ -152,6 +150,7 @@ namespace RobotTwin.CoreSim.Models3D
 
             // Boards and modules, aligned to their footprint pads.
             if (fp.StartsWith("HDR", StringComparison.Ordinal) && Gen.TryBreakout(b, r)) return;   // [modul-model]
+            if (Gen.TryDriverOnBoard(b, r)) return;   // [surucu-ayak]
             switch (id)
             {
                 case "arduino-uno" when fp.StartsWith("ARDUINO-UNO", StringComparison.Ordinal): Gen.ArduinoUno(b, r); return;

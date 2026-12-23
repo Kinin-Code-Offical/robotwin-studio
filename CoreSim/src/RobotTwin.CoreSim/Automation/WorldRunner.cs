@@ -1065,7 +1065,7 @@ namespace RobotTwin.CoreSim.Automation
                 var parts = new List<LookPart>();
                 var still = new LookMesh.Builder();
                 still.Add(model, place, string.Empty);
-                if (!still.IsEmpty) parts.Add(new LookPart(still.Build(), Vec3.Zero, standing.Turns ? Vec3.UnitZ : null, model.Lamps));
+                if (!still.IsEmpty) parts.Add(new LookPart(still.Build(), Vec3.Zero, null, model.Lamps));
                 // the first of these turns with the object's shaft; a knob or a lever stands as it was made
                 int spins = Math.Max(0, model.Moving.FindIndex(m => m.Name is "horn" or "shaft"));
                 for (int i = 0; i < model.Moving.Count; i++)
@@ -1080,7 +1080,7 @@ namespace RobotTwin.CoreSim.Automation
                 return parts;
             }
 
-            return standing.Lift == 0 && !standing.Turns ? KnownLooks.GetValue(standing.Model, Make) : Make(standing.Model);
+            return standing.Lift == 0 ? KnownLooks.GetValue(standing.Model, Make) : Make(standing.Model);
         }
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PartModel, List<LookPart>> KnownLooks =

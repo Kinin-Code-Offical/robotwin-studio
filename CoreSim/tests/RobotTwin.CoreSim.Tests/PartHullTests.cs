@@ -7,6 +7,7 @@ using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -40,10 +41,10 @@ namespace RobotTwin.CoreSim.Tests
             int hulls = 0;
             foreach (var o in ModelBodyTests.Parts())
             {
-                if ((Models3D.ModelBody.Of(o, Lib)?.Hull ?? HullTable.Find(o)) == null || ReadyParts.Geometry(o) != null || DriveParts.Geometry(o) != null) continue;
+                if (ModelBody.Of(o, Lib)?.Hull == null || ReadyParts.Geometry(o) != null || DriveParts.Geometry(o) != null) continue;
                 var g = Of(o);
                 if (g.Shape == "hull") hulls++;
-                else if (!g.Shape.StartsWith("cylinder", StringComparison.Ordinal) && CellGeometry.For(o) == null) boxes.Add($"{PinTable.KeyOf(o)} {g.Shape} {g.Min * 1e3} {g.Max * 1e3}");
+                else if (!g.Shape.StartsWith("cylinder", StringComparison.Ordinal) && CellGeometry.For(o) == null) boxes.Add($"{ModelBodyTests.KeyOf(o)} {g.Shape} {g.Min * 1e3} {g.Max * 1e3}");
             }
 
             _out.WriteLine($"{hulls} hulls; {string.Join("; ", boxes)}");
@@ -108,16 +109,6 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"box {box * 1e3} mm, centre {(g.Min + g.Max) * 500} mm; hull centre {solid.CenterOfMass * 1e3} mm, volume {solid.Volume / (box.X * box.Y * box.Z):P1} of the box");
             Assert.InRange(solid.Volume / (box.X * box.Y * box.Z), 0.5, 0.95);
             Assert.True((solid.CenterOfMass - (g.Min + g.Max) * 0.5).Length > 1e-3);
-        }
-
-        /// <summary>A part its parameters made another size than the model the table has keeps its box.</summary>
-        [Fact]
-        public void ABodyOfAnotherSizeKeepsItsBox()
-        {
-            var o = Part("stepper");
-            Assert.Equal("hull", Of(o).Shape);
-            var g = new WorldBodyGeometry { Min = new Vec3(-0.05, -0.05, 0), Max = new Vec3(0.05, 0.05, 0.05) };
-            Assert.Equal("box", HullTable.Shape(o, g).Shape);
         }
 
         /// <summary>A leaded part stands on its leads, and its heat leaves through its package alone.</summary>

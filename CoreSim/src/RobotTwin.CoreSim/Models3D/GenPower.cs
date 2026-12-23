@@ -52,10 +52,10 @@ namespace RobotTwin.CoreSim.Models3D
                 case "MP1584":
                     black.Box(-1.5, -3.0, t + 0.75, 4.9, 3.9, 1.5);                       // MP1584EN, SOIC-8 EP
                     dark.RoundedBox(4.0, 2.5, t, 6.0, 6.0, 3.0, 0.8);                    // 4.7 µH shielded inductor
-                    Ceramic(b, -5.5, 2.0, t);
-                    Ceramic(b, -5.5, -2.0, t);
+                    Ceramic(b, -5.7, 2.0, t);
+                    Ceramic(b, -5.7, -2.0, t);
                     Ceramic(b, 7.0, -3.5, t);
-                    black.Box(0.5, 4.8, t + 1.0, 3.6, 1.6, 2.0);                         // SS34 Schottky
+                    black.Box(-1.2, 0.6, t + 1.0, 3.6, 1.6, 2.0);                        // SS34 Schottky
                     Trimmer(b, -2.0, 5.0, t, 3.0, 3.0, 2.2);                             // small SMD trimmer
                     break;
                 case "MT3608":
@@ -64,18 +64,18 @@ namespace RobotTwin.CoreSim.Models3D
                     Ceramic(b, -10.5, 3.0, t);
                     Ceramic(b, 11.0, 3.5, t);
                     black.Box(-3.0, -5.0, t + 1.0, 4.4, 2.6, 2.0);                       // SS34 Schottky
-                    Trimmer(b, 9.5, -3.0, t, 9.5, 4.8, 10.0);                            // 3296W multi-turn
+                    Trimmer(b, 12.2, -1.2, t, 9.5, 4.8, 10.0);                           // 3296W multi-turn, between the output's holes
                     break;
                 case "XL4015":
                     // TO-263 chip, its tab soldered to the board.
-                    tab.Box(-5.0, -5.5, t + 0.25, 10.2, 8.5, 0.5);
-                    black.Box(-5.0, -6.5, t + 2.2, 10.0, 7.5, 4.4);
+                    tab.Box(-9.0, -5.5, t + 0.25, 10.2, 8.5, 0.5);
+                    black.Box(-9.0, -6.5, t + 2.2, 10.0, 7.5, 4.4);
                     // 47 µH toroid: a yellow-white ring wound with copper.
-                    Toroid(b, 8.0, 1.0, t, 8.5, 3.4);
-                    Electrolytic(b, -16.0, 5.5, t, 5.0, 13);
-                    Electrolytic(b, 16.5, -6.5, t, 5.0, 13);
-                    black.Box(4.5, -8.0, t + 1.1, 7.0, 6.0, 2.2);                        // SK54 Schottky
-                    Trimmer(b, -13.0, -7.0, t, 9.5, 4.8, 10.0);
+                    Toroid(b, 6.5, 2.9, t, 7.0, 3.0);
+                    Electrolytic(b, -16.5, 5.5, t, 5.0, 13);
+                    Electrolytic(b, 20.2, -3.6, t, 5.0, 13);
+                    black.Box(1.5, -10.1, t + 1.1, 7.0, 6.0, 2.2);                       // SK54 Schottky
+                    Trimmer(b, -17.6, -6.0, t, 4.8, 9.5, 10.0);
                     break;
                 default:
                     // LM2596S / XL6009E1 in TO-263, its tab on the board.
@@ -84,9 +84,9 @@ namespace RobotTwin.CoreSim.Models3D
                     dark.RoundedBox(6.0, 3.0, t, 12.0, 12.0, 7.0, 1.2);                   // CD105 33 µH shielded drum
                     b[Mat.Plastic(0xE9E9E4u, 0.3)].TopQuad(6.0, 3.0, t + 7.02, 5.0, 2.0);  // its printed value
                     Electrolytic(b, -14.5, 4.0, t, 4.0, 11);
-                    Electrolytic(b, 15.0, -4.5, t, 4.0, 11);
+                    Electrolytic(b, 16.3, -2.5, t, 4.0, 11);
                     black.Box(5.5, -6.5, t + 1.1, 4.4, 2.6, 2.2);                        // SS34 Schottky
-                    Trimmer(b, -15.5, -5.0, t, 4.8, 9.5, 10.0);
+                    Trimmer(b, -15.1, -5.0, t, 4.8, 9.5, 10.0);
                     break;
             }
 
@@ -120,9 +120,9 @@ namespace RobotTwin.CoreSim.Models3D
         {
             b[Mat.Plastic(0x2D5FD0u, 0.35, 25)].Box(x, y, z0 + h / 2, sx, sy, h);
             bool tall = h > 5;
-            double sxw = tall ? x + sx / 2 - 1.6 : x, syw = tall ? y : y;
-            b[Mat.Metal(0xC9A54Cu, 0.8, 50)].CylinderZ(sxw, syw, z0 + h, z0 + h + 0.8, tall ? 1.1 : 0.9, 16);
-            b[Mat.Plastic(0x3A2E14u, 0.1)].Box(sxw, syw, z0 + h + 0.82, tall ? 1.8 : 1.4, 0.3, 0.05);
+            double sxw = tall ? x + sx / 2 - 1.6 : x;
+            b[Mat.Metal(0xC9A54Cu, 0.8, 50)].CylinderZ(sxw, y, z0 + h, z0 + h + 0.8, tall ? 1.1 : 0.9, 16);
+            b[Mat.Plastic(0x3A2E14u, 0.1)].Box(sxw, y, z0 + h + 0.82, tall ? 1.8 : 1.4, 0.3, 0.05);
         }
 
         /// <summary>A toroidal inductor: a yellow-and-white powdered-iron ring under its copper winding.</summary>

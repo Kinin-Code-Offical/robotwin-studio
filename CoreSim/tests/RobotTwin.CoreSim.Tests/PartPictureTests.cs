@@ -87,7 +87,6 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (var preset in library.Presets.Where(x => x.PartId == def.Id)) Look(PartModels.Of(def, library.ResolveParameters(def, preset, new Dictionary<string, string>())), preset.Id);
             }
 
-            foreach (string id in new[] { MotionParts.A4988Id, MotionParts.Drv8825Id, MotionParts.Tmc2209Id }) Look(WorldModels.DriverCarrier(id), id);
             _out.WriteLine(texts + " texts");
             Assert.True(texts > 300, texts + " texts");
             Assert.True(unknown.Count == 0, string.Join("; ", unknown.Select(u => $"'{u.Key}' U+{(int)u.Key:X4} in {u.Value}")));

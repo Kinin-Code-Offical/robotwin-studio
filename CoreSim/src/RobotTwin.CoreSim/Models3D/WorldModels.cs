@@ -7,22 +7,20 @@ using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Models3D
 {
-    /// <summary>A model an object of the world is drawn by: how far up it stands in the object's frame, and whether the whole of it turns with the object's shaft.</summary>
+    /// <summary>A model an object of the world is drawn by: and how far up it stands in the object's frame.</summary>
     public readonly struct StandingModel
     {
-        public StandingModel(PartModel model, double lift = 0, bool turns = false) => (Model, Lift, Turns) = (model, lift, turns);
+        public StandingModel(PartModel model, double lift = 0) => (Model, Lift) = (model, lift);
 
         public PartModel Model { get; }
 
         /// <summary>Millimetres.</summary>
         public double Lift { get; }
-
-        public bool Turns { get; }
     }
 
     /// <summary>
     /// [bas-isik] Which model each object of a world is drawn by, asked by the app's scene and by a picture made without a window
-    /// alike: parts, ready wheels and propellers, gears and bearings, stepper motors, driver carriers, regulator modules.
+    /// alike: parts, ready wheels and propellers, gears and bearings.
     /// </summary>
     public static class WorldModels
     {
@@ -41,27 +39,6 @@ namespace RobotTwin.CoreSim.Models3D
         public static double StepperLength(IReadOnlyDictionary<string, string> p) =>
             p.TryGetValue("length", out var s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double l) && l > 5 ? l : 40;
 
-        public static PartModel StepperBody(double length) =>
-            PartModels.Of(new ModelRequest("stepper-body", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperBody(b, length)));
-
-        public static PartModel StepperShaft(double length) =>
-            PartModels.Of(new ModelRequest("stepper-shaft", length.ToString(CultureInfo.InvariantCulture), b => Gen.StepperShaft(b, length)));
-
-        /// <summary>A stepper driver's carrier, the colour of its maker's board (a green A4988, a purple DRV8825, a black TMC2209).</summary>
-        public static PartModel DriverCarrier(string partId)
-        {
-            uint pcb = partId switch
-            {
-                MotionParts.Drv8825Id => 0x4B2A7Au,
-                MotionParts.Tmc2209Id => 0x1C1D21u,
-                _ => 0x1B6B3Au
-            };
-            return PartModels.Of(new ModelRequest("stepper-driver", partId, b => Gen.A4988Carrier(b, pcb)));
-        }
-
-        /// <summary>A switching regulator's module.</summary>
-        public static PartModel Regulator(string model) => PartModels.Of(new ModelRequest("regulator-module", model, b => Gen.RegulatorModule(b, model)));
-
         public static string RegulatorModel(IReadOnlyDictionary<string, string> p) => p.TryGetValue("model", out var m) && !string.IsNullOrWhiteSpace(m) ? m : "LM2596";
 
         /// <summary>[hucre-model] A feeder's carton (mm; centred).</summary>
@@ -79,15 +56,7 @@ namespace RobotTwin.CoreSim.Models3D
             }
 
             if (o.Kind != WorldObjectKind.Component || o.PartId == null || library.Find(o.PartId) is not { } def) return Array.Empty<StandingModel>();
-            if (MotionParts.IsDriver(o.PartId)) return new[] { new StandingModel(DriverCarrier(def.Id)) };
             var p = library.ResolveParameters(def, o.PresetId != null ? library.FindPreset(o.PresetId) : null, o.Parameters);
-            if (o.PartId == MotionParts.StepperId)
-            {
-                double length = StepperLength(p);
-                return new[] { new StandingModel(StepperBody(length)), new StandingModel(StepperShaft(length), 0, turns: true) };
-            }
-
-            if (PowerParts.IsModule(o.PartId)) return new[] { new StandingModel(Regulator(RegulatorModel(p))) };
             var model = PartModels.Of(def, p);
             // (a model no cable can reach is no use in a world: a plain box stands for it, in the app too)
             return model.Anchors.Count == 0 && def.Pins.Count > 0 ? Array.Empty<StandingModel>() : new[] { new StandingModel(model) };

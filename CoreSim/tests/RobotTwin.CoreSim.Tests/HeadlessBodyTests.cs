@@ -4,6 +4,7 @@ using System.Linq;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -48,9 +49,9 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var o in ModelBodyTests.Parts())
             {
                 var g = new ApproximateGeometry(new WorldDocument(), Lib).GeometryOf(o);
-                if (!g.Assumed || PinTable.Find(o) is not { } app) continue;
+                if (!g.Assumed || ModelBody.Of(o) is not { } app) continue;
                 checkedParts++;
-                Assert.True((g.Min - app.Min).Length < 1e-9 && (g.Max - app.Max).Length < 1e-9, PinTable.KeyOf(o));
+                Assert.True((g.Min - app.Min).Length < 1e-9 && (g.Max - app.Max).Length < 1e-9, ModelBodyTests.KeyOf(o));
             }
 
             _out.WriteLine(checkedParts + " parts");
@@ -69,7 +70,7 @@ namespace RobotTwin.CoreSim.Tests
         public void ALeadedPartLiesOverItsPads(string part, string? preset)
         {
             var g = Of(part, preset);
-            var app = PinTable.Find(new WorldObject { Kind = WorldObjectKind.Component, PartId = part, PresetId = preset })!;
+            var app = ModelBody.Of(new WorldObject { Kind = WorldObjectKind.Component, PartId = part, PresetId = preset })!;
             Assert.False(g.Assumed);
             Assert.InRange((g.Min.X + g.Max.X - app.Min.X - app.Max.X) / 2, -1e-6, 1e-6);
             Assert.InRange((g.Min.Y + g.Max.Y - app.Min.Y - app.Max.Y) / 2, -1e-6, 1e-6);

@@ -1315,18 +1315,8 @@ namespace RobotWin.Studio
                 }
             }
 
-            // [api-fis] the core's plug places are the generators' own (Automation/PinBake; RobotWinStudio --bake-pins writes them)
             {
-                var fresh = Automation.PinBake.Export(PartLibrary.Default).Split('\n');
-                var kept = RobotTwin.CoreSim.Sandbox.PinTable.Source().Split('\n');
-                var stale = fresh.Except(kept).Concat(kept.Except(fresh)).Where(l => l.Length > 0).ToList();
-                log.AppendLine($"pin-places      parts={fresh.Count(l => l.Length > 0 && l[0] != '#')} {(stale.Count == 0 ? "OK" : "STALE " + stale.Count)}");
-                foreach (var l in stale.Take(5)) log.AppendLine("    " + (l.Length > 140 ? l.Substring(0, 140) : l));
-                if (stale.Count > 0) failures++;
-                var bodies = RobotTwin.CoreSim.Sandbox.HullTable.Differences(Automation.PinBake.ExportHulls(PartLibrary.Default), RobotTwin.CoreSim.Sandbox.HullTable.Source());
-                log.AppendLine($"part-hulls      {(bodies.Count == 0 ? "OK" : "STALE " + bodies.Count + ": " + string.Join(", ", bodies.Take(5)))}");
-                if (bodies.Count > 0) failures++;
-                var apart = Automation.PinBake.Apart(PartLibrary.Default);   // [govde-uretici] drawn where the core's bodies stand
+                var apart = Automation.BodyCheck.Apart(PartLibrary.Default);   // [govde-uretici] drawn where the core's bodies stand
                 log.AppendLine($"part-bodies     {(apart.Count == 0 ? "OK" : "APART " + apart.Count + ": " + string.Join(", ", apart.Take(5)))}");
                 if (apart.Count > 0) failures++;
             }
@@ -1414,7 +1404,7 @@ namespace RobotWin.Studio
                         };
                         foreach (var pin in model.Pins)
                         {
-                            if (RobotTwin.CoreSim.Sandbox.PinTable.PlaceOn(o, pin.Pin, body, library) is not { } core) continue;
+                            if (RobotTwin.CoreSim.Models3D.ModelBody.PlaceOn(o, pin.Pin, body, library) is not { } core) continue;
                             worst = Math.Max(worst, (core - new RobotTwin.CoreSim.Mechanics.Vec3(pin.Local.X, pin.Local.Y, pin.Local.Z)).Length);
                             looked++;
                         }

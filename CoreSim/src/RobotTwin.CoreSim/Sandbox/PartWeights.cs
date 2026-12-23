@@ -6,7 +6,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [parca-kutle] What the library's modules and small parts weigh, from their makers' sheets and distributors' unit
     /// weights: a rover carries a 170 g lidar, a thermistor's bead warms in seconds. Each of these weighed 10 g, in the app
-    /// and headless alike. A part standing for no one thing (a fixed source, a meter, a ground) is not here.
+    /// and headless alike. A part standing for no one thing (a fixed source) is not here.
     /// </summary>
     internal static class PartWeights
     {
@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ["buck-module|"] = 11, ["buck-module|mp1584-module"] = 2, ["buck-module|xl4015-module"] = 21,
             ["boost-module|"] = 4, ["boost-module|xl6009-module"] = 13,
             ["motor-driver|"] = 2, ["motor-driver|l298n-ch"] = 28, ["drv8833|"] = 2,
+            ["multimeter|"] = 340, ["ground|"] = 6, ["power-rail|"] = 6,            // a handheld meter with its batteries; a binding post on its foot
             ["a4988|"] = 3.5, ["drv8825-stepper|"] = 3.5, ["tmc2209|"] = 3.5,       // on their headers, the heat sink stuck on
             ["relay|"] = 10,
             // radio and buses
