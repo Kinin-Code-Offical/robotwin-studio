@@ -2365,6 +2365,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             double h2 = _h * _h;
+            if (_members != null) Array.Clear(_meets, 0, _meets.Length);
             // [perf] The particles are kept in cell order (Reorder), so the next one is mostly in the same cell as the
             // last: the candidates of the 27 cells around it (each cell once, in the same order as before) are gathered
             // with their positions once per cell and every particle of the cell is tested against that short list. The
@@ -2424,12 +2425,14 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
                     }
 
+                    bool walled = _near.Count > 0 && ByAWall(i);
                     for (int a = 0; a < nc; a++)
                     {
                         double ex = px - cp[3 * a], ey = py - cp[3 * a + 1], ez = pz - cp[3 * a + 2];
                         if (ex * ex + ey * ey + ez * ez >= h2) continue;
                         int j = cand[a];
-                        if (j == i) continue;
+                        if (j == i || walled && Parted(i, j)) continue;
+                        if (_members != null && _of[j] != _of[i]) _meets[_of[i] * _members.Length + _of[j]] = true;
                         _nb[b0 + cnt++] = j;
                         if (cnt == MaxNeighbours) break;
                     }

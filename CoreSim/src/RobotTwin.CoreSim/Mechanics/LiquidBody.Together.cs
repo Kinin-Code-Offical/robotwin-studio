@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _rests = Array.Empty<double>(), _lights = Array.Empty<double>();   // V_r/V and m_r/m of each
         private double[] _nus = Array.Empty<double>(), _sigmas = Array.Empty<double>(), _kappas = Array.Empty<double>(), _pairs = Array.Empty<double>();
         private float[] _bonds = Array.Empty<float>();        // how hard a pair of two of them pulls over one of the first's own (by first · Kinds + second)
+        private bool[] _meets = Array.Empty<bool>();          // which of them have particles near one another with no wall between (by first · Kinds + second)
         private bool _unlike;                                 // they are not all as heavy
 
         private int Kinds => _members?.Length ?? 1;
@@ -52,7 +53,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             foreach (var l in members) l._fields = all._fields;   // the same spacing sees a body the same
-            (all._firstId, all._held) = (new int[n], new int[n]);
+            (all._firstId, all._held, all._meets) = (new int[n], new int[n], new bool[n * n]);
             (all._rests, all._lights, all._nus, all._sigmas, all._kappas, all._pairs, all._bonds) = (new double[n], new double[n], new double[n], new double[n], new double[n], new double[n], new float[n * n]);
             return all;
         }
@@ -371,9 +372,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 (nu, sigma) = (Math.Max(nu, _nus[m]), Math.Max(sigma, _sigmas[m]));
             }
 
+            // (those a wall keeps apart do not pull each other through it)
             for (int a = 0; a < n; a++)
                 for (int b = 0; b < n; b++)
-                    _bonds[a * n + b] = (float)(_sigmas[a] > 0 ? 0.5 * (_sigmas[a] + _sigmas[b] - LiquidKind.TensionBetween(members[a].Kind, members[b].Kind)) / _sigmas[a] : 0);
+                    _bonds[a * n + b] = (float)(_sigmas[a] > 0 && (a == b || _meets[a * n + b]) ? 0.5 * (_sigmas[a] + _sigmas[b] - LiquidKind.TensionBetween(members[a].Kind, members[b].Kind)) / _sigmas[a] : 0);
             return (nu, sigma);
         }
 

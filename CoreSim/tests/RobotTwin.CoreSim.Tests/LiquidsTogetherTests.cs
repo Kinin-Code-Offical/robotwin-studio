@@ -336,6 +336,61 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("8.0 and 2.0 mm", one.English);
         }
 
+        /// <summary>
+        /// [sivi-duvar-arasi] A tank parted by a pane a millimetre thick, water 32 mm deep on one side and 16 on the other, in particles of 4 mm: the pane alone presses
+        /// either. Seen through it they pressed each other too, took 18 mN off what it carries on both sides, and the fastest particle went at 14 cm/s.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WaterOnTheTwoSidesOfAThinWallSeesTheWallAlone(bool one)
+        {
+            const double s = 0.004, l = 0.04, w = 0.028, thick = 0.001;
+            var scene = Tank(2 * l + thick, w, 0.08);
+            var pane = scene.AddBody(new SceneBody { Shape = CollisionShape.Box(new Vec3(thick, w, 0.08)), Position = new Vec3(l + thick / 2, w / 2, 0.04), IsStatic = true, Material = "glass" });
+            var each = new List<LiquidBody>();
+            foreach (var (x, deep) in new[] { (0.0, 0.032), (l + thick, 0.016) })
+            {
+                var e = new Vec3(1e-9, 1e-9, 1e-9);
+                var side = new LiquidBody("water " + each.Count, LiquidKind.Water, s) { SleepEnabled = false };
+                side.Add(LiquidBody.Lattice(new Vec3(x, 0, 0) - e, new Vec3(x + l, w, deep) + e, s, _ => true));
+                side.SetTotalMass(LiquidKind.Water.Density * l * w * deep);
+                each.Add(side);
+            }
+
+            if (one)
+            {
+                each[0].Add(Enumerable.Range(0, each[1].Count).Select(each[1].Position).ToList());
+                each.RemoveAt(1);
+            }
+
+            var all = one ? null : LiquidBody.Together(each);
+            var push = new double[2];
+            double fastest = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                scene.Step(1e-3);
+                if (all != null) all.StepMembers(scene, 1e-3);
+                else each[0].Step(scene, 1e-3);
+                foreach (var side in each) side.ApplyForces();
+                if (i < 200) continue;
+                for (int k = 0; k < each.Count; k++) push[k] += each[k].LastForces.TryGetValue(pane, out var f) ? f.X / 200 : 0;
+                fastest += each[0].LastMaxSpeed / 200;
+            }
+
+            double Bears(double deep) => 0.5 * LiquidKind.Water.Density * G * deep * deep * w;
+            _out.WriteLine($"{push[0] * 1000:0.0} and {push[1] * 1000:0.0} mN on the pane ({Bears(0.032) * 1000:0.0} and {-Bears(0.016) * 1000:0.0}), the fastest at {fastest * 100:0.0} cm/s");
+            if (one) Assert.InRange(push[0] / (Bears(0.032) - Bears(0.016)), 0.96, 1.04);
+            else
+            {
+                Assert.InRange(push[0] / Bears(0.032), 0.96, 1.04);
+                Assert.InRange(push[1] / -Bears(0.016), 0.93, 1.07);
+                Assert.Equal(0, all!.MeetingArea(0, 1));   // and passes no heat past it
+            }
+
+            Assert.InRange(fastest, 0, 0.07);
+        }
+
         /// <summary>Two that touch only by way of a third made after them: the first of them stood in the air, neither stepped nor drawn.</summary>
         [Fact]
         public void ThoseAThirdJoinsAreAllStepped()
