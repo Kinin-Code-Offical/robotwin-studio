@@ -755,6 +755,12 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             ModelSurfaces(list, lifelike);
+            foreach (var o in World.Objects)
+            {
+                // [kanat-model] what bends is drawn by its pieces' own shapes where a box or a hull is not it: a wing's skin, a bent part's arc
+                if ((WorldPhysics.IsFlexWing(o) || WorldPhysics.FlexCurve(o) != null) && Physics.PiecesOf(o.Id) == null && Physics.FlexPiecesLocal(o.Id) is { } bends) Bending(o, bends, list);
+            }
+
             if (lifelike)
             {
                 var cartons = new List<CellScene.Carton>();
@@ -802,13 +808,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 else if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
                     list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.ClothGrid(cloth.Positions, cloth.Nx, cloth.Ny)));
-                else if (replay.FlexPieces(o.Id) is { } pieces && WorldPhysics.FlexPieceSizes(o, pieces.Count) is { } sizes && Physics!.PoseOf(o.Id) is { } pose)
-                {
-                    var boxes = new List<(Vec3, Quat, Vec3)>(pieces.Count);
-                    for (int k = 0; k < pieces.Count; k++)
-                        boxes.Add((pose.Position + pose.Orientation.Rotate(pieces[k].Position), pose.Orientation * pieces[k].Orientation, sizes[k]));
-                    list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.Boxes(boxes), replacesBody: true));
-                }
+                else if (replay.FlexPieces(o.Id) is { } pieces) Bending(o, pieces, list);
             }
 
             foreach (var o in World.Objects)
@@ -838,12 +838,80 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[kanat-model] A flexible body by its pieces' shapes (<see cref="FlexShape"/>) where they are in its frame, a wing's control surfaces turned on them.</summary>
+        private void Bending(WorldObject o, List<(Vec3 Position, Quat Orientation, double Length)> pieces, List<VisualSurface> list)
+        {
+            if (Physics!.PoseOf(o.Id) is not { } pose) return;
+            if (!_bends.TryGetValue(o.Id, out var looks) || looks.Count != pieces.Count)
+            {
+                if (WorldPhysics.FlexPieceSizes(o, pieces.Count) is not { } sizes) return;
+                _bends[o.Id] = looks = FlexShape.Pieces(o, sizes).Select(p => OwnLooks(p.Mesh, p.Flaps)).ToList();
+            }
+
+            double flap = WorldPhysics.IsWing(o) ? DeflectionOf(o) : 0;
+            for (int k = 0; k < pieces.Count; k++)
+                PutOwn(o, looks[k], pose.Position + pose.Orientation.Rotate(pieces[k].Position), pose.Orientation * pieces[k].Orientation, flap, list);
+        }
+
+        /// <summary>[kanat-model] A shape in the object's own material: its still faces, then each control surface on its hinge.</summary>
+        private static List<LookPart> OwnLooks(MeshBuilder still, IEnumerable<WingShape.Flap> flaps)
+        {
+            var parts = new List<LookPart>();
+            void Add(MeshBuilder faces, Vec3 hinge, Vec3? axis)
+            {
+                var look = new LookMesh.Builder();
+                look.Add(faces, new LookMaterial { Own = true }, Mx.T(0, 0, 0));
+                if (!look.IsEmpty) parts.Add(new LookPart(look.Build(), hinge, axis));
+            }
+
+            Add(still, Vec3.Zero, null);
+            foreach (var f in flaps) Add(f.Mesh, f.Hinge, f.Axis);
+            return parts;
+        }
+
+        private void PutOwn(WorldObject o, List<LookPart> parts, Vec3 position, Quat orientation, double degrees, List<VisualSurface> list)
+        {
+            foreach (var part in parts)
+            {
+                var (at, turned) = (position, orientation);
+                if (part.Axis is { } hinge)
+                {
+                    var turn = Quat.FromAxisAngle(hinge, degrees * Math.PI / 180);
+                    at += turned.Rotate(part.Pivot - turn.Rotate(part.Pivot));
+                    turned *= turn;
+                }
+
+                list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), part.Look, at, turned));
+            }
+        }
+
+        /// <summary>A wing's control surface now, or as recorded (degrees).</summary>
+        private double DeflectionOf(WorldObject o) =>
+            Replay is { } then ? (then.Value("aero/" + o.Id + "/delta") is var d && double.IsNaN(d) ? 0 : d) : Physics!.WingDeflection(o.Id);
+
+        private readonly Dictionary<string, List<List<LookPart>>> _bends = new Dictionary<string, List<List<LookPart>>>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, List<LookPart>> _wingLooks = new Dictionary<string, List<LookPart>>(StringComparer.Ordinal);
+
         /// <summary>[basliksiz-render-kumas] Each CAD part by its own mesh where it stands.</summary>
         private void ModelSurfaces(List<VisualSurface> list, bool lifelike)
         {
             foreach (var o in World.Objects)
             {
                 if (lifelike && Lifelike(o, list)) continue;
+                if (WorldPhysics.IsWing(o) && !WorldPhysics.IsFlexible(o) && Physics.PoseOf(o.Id) is { } wing && Physics.PiecesOf(o.Id) == null)
+                {
+                    // [kanat-model] a wing by its own section, its control surfaces where they are turned to
+                    if (!_wingLooks.TryGetValue(o.Id, out var parts))
+                    {
+                        var (skin, flaps) = WingShape.Drawn(o);
+                        _wingLooks[o.Id] = parts = OwnLooks(skin, flaps);
+                    }
+
+                    PutOwn(o, parts, wing.Position, wing.Orientation, DeflectionOf(o), list);
+                    continue;
+                }
+
                 if (o.Kind == WorldObjectKind.Board && Physics.PoseOf(o.Id) is { } place && Physics.PiecesOf(o.Id) == null && BoardMeshOf(o) is { } board)
                 {
                     list.Add(Coloured(o, new[] { (board, place.Position, place.Orientation) }));   // [video-olay]
@@ -996,7 +1064,8 @@ namespace RobotTwin.CoreSim.Automation
                 else if (part.Axis is { } about)
                 {
                     // what turns on it: its shaft, a servo's horn
-                    var turn = Quat.FromAxisAngle(about, Physics.PortAngle(o.Id));
+                    double turns = Replay is { } recorded ? recorded.Value("pose/" + o.Id + "/port") : Physics.PortAngle(o.Id);
+                    var turn = Quat.FromAxisAngle(about, double.IsNaN(turns) ? 0 : turns);
                     at += turned.Rotate(part.Pivot - turn.Rotate(part.Pivot));
                     turned *= turn;
                 }

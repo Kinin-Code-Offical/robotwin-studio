@@ -48,6 +48,9 @@ namespace RobotWin.Studio.World
             public Model3DGroup? FlexHolder, FlexGroup;
             public List<MatrixTransform3D>? FlexParts;
             public List<GeometryModel3D>? FlexModels;   // [render] each piece's model, to tint by its stress
+            public List<(GeometryModel3D Model, int Piece)> FlexMore = new List<(GeometryModel3D, int)>();   // [kanat-model] a piece's other faces: its sides, a bending wing's control surfaces
+            public List<AxisAngleRotation3D> FlexHinges = new List<AxisAngleRotation3D>();
+            public Dictionary<GeometryModel3D, Material> FlexOwn = new Dictionary<GeometryModel3D, Material>();   // what each of them is made of, for when a tint is taken off
             public Material? FlexFront, FlexBack;
 
             // [mesh-bolge] a model split by its flexible regions: its bands drawn bent between its pieces (World/WorldScene.Regions.cs)
@@ -1579,8 +1582,10 @@ namespace RobotWin.Studio.World
                     : Session!.Physics != null ? Session.Physics.PortAngle(it.Object.Id) : Session.PortAngle(it.Object);
                 it.PortAngle = angle;
                 // [aero] elevator / rudder / ailerons follow the live deflection
-                it.FlapAngle = it.Model.FlapRotation == null ? 0 : published != null && published.Wings.TryGetValue(it.Object.Id, out double wd) ? wd
-                    : live && Session!.Physics != null ? Session.Physics.WingDeflection(it.Object.Id) : 0;
+                it.FlapAngle = it.Model.Flaps.Count == 0 ? 0
+                    : Playback != null ? (Playback.Value("aero/" + it.Object.Id + "/delta") is var kept && double.IsNaN(kept) ? 0 : kept)
+                    : published != null && published.Wings.TryGetValue(it.Object.Id, out double wd) ? wd
+                    : live && Session!.Physics != null ? Session.Physics.WingDeflection(it.Object.Id) : RobotTwin.CoreSim.Sandbox.WorldPhysics.RestDeflection(it.Object);
             }
 
             var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1623,7 +1628,8 @@ namespace RobotWin.Studio.World
             {
                 if (it.PortRotation != null) ((AxisAngleRotation3D)it.PortRotation.Rotation).Angle = it.PortAngle * 180 / Math.PI;
                 if (it.Model.PortSpin != null) it.Model.PortSpin.Angle = it.Model.PortSign * it.PortAngle * 180 / Math.PI;
-                if (it.Model.FlapRotation != null) it.Model.FlapRotation.Angle = -it.Model.FlapSign * it.FlapAngle;
+                foreach (var hinge in it.Model.Flaps) hinge.Angle = it.FlapAngle;
+                foreach (var hinge in it.FlexHinges) hinge.Angle = it.FlapAngle;
                 ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
             }
 

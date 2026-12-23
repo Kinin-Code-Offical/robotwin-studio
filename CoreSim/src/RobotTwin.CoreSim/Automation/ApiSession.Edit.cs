@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "add_body":
                 {
                     string shape = J.Str(op, "shape") ?? "box";
-                    if (!new[] { "box", "plate", "cylinder", "sphere", "wheel" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | plate | cylinder | sphere | wheel");
+                    if (!new[] { "box", "plate", "cylinder", "sphere", "wheel", "wing" }.Contains(shape)) throw ApiException.BadParam("shape", "one of box | plate | cylinder | sphere | wheel | wing (size: chord, span, thickness)");
                     var size = J.Vec(op, "size", 100) ?? new Vec3(0.1, 0.1, 0.1);
                     if (size.X <= 0 || size.Y <= 0 || size.Z <= 0) throw ApiException.BadParam("size", "every side must be above 0 (m)");
                     var o = doc.AddBody(shape, size.X, size.Y, size.Z, Pose(op, new WorldPose()), MaterialOf(op) ?? "PLA");

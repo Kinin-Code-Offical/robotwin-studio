@@ -22,6 +22,13 @@ namespace RobotWin.Studio.World
             foreach (var it in _items.Values)
             {
                 if (it.FlexModels == null) continue;
+                foreach (var (more, piece) in it.FlexMore)
+                {
+                    var tint = tintOf?.Invoke(it.Object.Id, piece) is Color shade ? TintMaterial(shade) : null;
+                    more.Material = tint ?? it.FlexOwn[more];
+                    more.BackMaterial = tint ?? it.FlexBack;
+                }
+
                 for (int i = 0; i < it.FlexModels.Count; i++)
                 {
                     var model = it.FlexModels[i];
@@ -33,7 +40,7 @@ namespace RobotWin.Studio.World
                     }
                     else
                     {
-                        model.Material = it.FlexFront;
+                        model.Material = it.FlexOwn.TryGetValue(model, out var own) ? own : it.FlexFront;
                         model.BackMaterial = it.FlexBack;
                     }
                 }
@@ -51,6 +58,7 @@ namespace RobotWin.Studio.World
             {
                 if (it.FlexModels == null) continue;
                 int k = it.FlexModels.IndexOf(g);
+                if (k < 0 && it.FlexMore.FindIndex(f => f.Model == g) is var on && on >= 0) k = it.FlexMore[on].Piece;
                 if (k >= 0) return (it.Object.Id, k);
             }
 

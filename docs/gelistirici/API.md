@@ -186,7 +186,7 @@ Mekanik tam 1 ms'lik adımlarla ilerler: bir çağrının `dt`'sinden artan sür
 | `op` | Alanlar |
 | --- | --- |
 | `add_part` | `part` (`parts.list`'ten bir kimlik), `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
-| `add_body` | `shape` (box, plate, cylinder, sphere, wheel), `size` [x, y, z], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
+| `add_body` | `shape` (box, plate, cylinder, sphere, wheel, wing), `size` [x, y, z] (kanatta veter, açıklık, kalınlık), `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
 | `add_light` | `kind` (point, spot, directional, area), `position?`, `rpy_deg?` (−Z yönünde ışır), `lumens?` (nokta, spot, alan), `lux?` (yönlü), `kelvin?`, `range_m?`, `angle_deg?` ve `inner_pct?` (spot), `name?`: sahne ışığı; ışık algılayıcıları onu alır (ışın, gölge, yansıma) |
 | `add_model` | `path?` (bir .rwmodel; verilmezse `model.*`'in parça taslağı), `objects?` [parçanın nesne kimlikleri ya da adları; verilmezse görünen parçaları], `origin?` [`base`: konum modelin tabanının ortasıdır, varsayılan; `own`: modelin kendi başlangıç noktasıdır, milinden kaçık çizilen kam kaçık kalır], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
 | `move` | `id`, `position?`, `rpy_deg?` |

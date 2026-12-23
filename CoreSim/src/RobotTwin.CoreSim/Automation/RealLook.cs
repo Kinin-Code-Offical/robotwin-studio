@@ -174,7 +174,7 @@ namespace RobotTwin.CoreSim.Automation
 
             foreach (var m in meshes)
             {
-                if (m.Look != null || _meshLooks.ContainsKey(m.Key)) continue;   // (a part's model carries what its faces are made of)
+                if (m.Look is { HasOwn: false } || _meshLooks.ContainsKey(m.Key)) continue;   // (a part's model carries what its faces are made of)
                 var o = world?.Find(m.Key);
                 var look = LookOf(m.ReplacesBody ? o : null, m.Colour);
                 if (m.Opacity < 1) (look.Rough, look.Clear) = (0.02, 1 - m.Opacity);
@@ -385,6 +385,13 @@ namespace RobotTwin.CoreSim.Automation
             var n = mesh.Turned(model.NormalAt(hit));
             double l = n.Length;
             if (l > 1e-6) s.Normal = n.Dot(s.Face) >= 0 ? n / l : n / -l;
+            if (m.Own)
+            {
+                var own = _meshLooks[mesh.Key];
+                Dress(ref s, own, own.Colour, false);
+                return true;
+            }
+
             (s.Rough, s.Metal, s.Clear, s.Index, s.Shell) = (m.Rough, m.Metal, m.Clear, 1.5, m.Clear > 0);
             s.Own = Linear(m.Glow);
             if (m.Lamp >= 0 && mesh.Lamps is { } lit && m.Lamp < lit.Count) s.Own = Linear((lit[m.Lamp].R / 255.0, lit[m.Lamp].G / 255.0, lit[m.Lamp].B / 255.0));

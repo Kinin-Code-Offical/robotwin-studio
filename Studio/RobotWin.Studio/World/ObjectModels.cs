@@ -60,10 +60,8 @@ namespace RobotWin.Studio.World
         /// <summary>The detailed model's own moving output (inside <see cref="Body"/>): a separate rotor in the physics.</summary>
         public Model3DGroup? PortGroup { get; set; }
 
-        /// <summary>[aero] Control surface hinge of a wing object (rotated by the live deflection) and its sign.</summary>
-        public AxisAngleRotation3D? FlapRotation { get; set; }
-
-        public double FlapSign { get; set; } = 1;
+        /// <summary>[aero] The hinges of a wing object's control surfaces, each turned by the live deflection.</summary>
+        public List<AxisAngleRotation3D> Flaps { get; } = new List<AxisAngleRotation3D>();
 
         public PortFrame? Port { get; set; }
         public List<PinAnchor> Pins { get; } = new List<PinAnchor>();

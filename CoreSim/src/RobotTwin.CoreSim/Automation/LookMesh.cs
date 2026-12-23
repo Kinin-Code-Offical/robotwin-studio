@@ -12,6 +12,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Its colour (sRGB, 0..1).</summary>
         public (double R, double G, double B) Colour { get; init; }
 
+        /// <summary>[kanat-model] The object's own colour, material and pattern, on whatever its faces are.</summary>
+        public bool Own { get; init; }
+
         public double Rough { get; init; } = 0.6;
         public double Metal { get; init; }
 
@@ -64,6 +67,7 @@ namespace RobotTwin.CoreSim.Automation
             Bvh = new MeshBvh(mesh, fine: true);
             _corners = mesh.Indices.ToArray();
             (_normals, _places, _of, Materials, LensAreas) = (normals, places, of, materials, areas);
+            HasOwn = materials.Exists(m => m.Own);
             _fine = new float[_of.Length];
             for (int t = 0; t < _of.Length; t++)
             {
@@ -82,6 +86,9 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Each face light comes out of, by its material's number: its size (m²) and how far it lies round its middle (the mean square, m²: a strip's dice in a row).</summary>
         public IReadOnlyDictionary<int, (double Area, double Spread)> LensAreas { get; }
+
+        /// <summary>[kanat-model] Whether some of it is drawn in its object's own material.</summary>
+        public bool HasOwn { get; }
 
         public int MaterialAt(int triangle) => _of[triangle];
 

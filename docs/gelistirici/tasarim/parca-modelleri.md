@@ -26,6 +26,8 @@
 | Lamba | Modelin adıyla bilinen, rengi koşudan gelen ışığı: şeridin LED'leri, kumandanın ışık çubuğu, algılayıcı kartının kendi LED'i. Rengi iki tarafta da `PartLamps` söyler |
 | Dönen parça | Servo kolu ve motor mili o anki açısında |
 | Makine | Robot kolunun eksenleri, tutucunun parmakları, vantuz, bant, piston ve tabla o anki yerinde; lambası makinenin durumunu gösterir. Yer ve renk canlı dünyadan ya da kayıttan tek sınıfla okunur (`CellState`) |
+| Kanat | Tartılan gövdesi, menteşesinden kesilmiş (`WingShape.Drawn`): dümen, irtifa yüzeyi ve kanatçık o anki sapmasında, kayıtta da. Sapma havanın iteceği yönün tersine gider |
+| Esneyen parça | Parçaları fizikteki yerinde (`FlexShape`): kanadın dilimleri kendi kabuğu, kanca ve halka kendi yayı |
 | Koli | Besleyicinin getirdiği her koli kendi yerinde, kayıtta da |
 | Kart | Devrenin kendi kartı: bakır, maske, baskı ve üzerindeki her parçanın modeli; yanan LED'i kendi yerinden aydınlatır |
 | Kablo | Fizikteki yolu; fiziksiz kablo başlangıçta bir kez serilir, fişleri pinlerin üzerinde |
@@ -51,4 +53,4 @@ Resim çarpışma gövdesini değiştirmez: fizik parçayı kendi gövdesiyle tu
 
 ## Sonrası
 
-Algılayıcılar, kameralar, lidarlar, kumandalar, bilgisayar ve ağ cihazları, LED şerit, düz tekerlek, robot hücresinin donanımı, step motor, sürücüleri, regülatör modülleri, multimetre ve besleme uçları taşındı; iki tablo kalktı. Kalan: kanat ve sahne ışıkları.
+Algılayıcılar, kameralar, lidarlar, kumandalar, bilgisayar ve ağ cihazları, LED şerit, düz tekerlek, robot hücresinin donanımı, step motor, sürücüleri, regülatör modülleri, multimetre ve besleme uçları taşındı; iki tablo kalktı. Kanatların ve esneyen parçaların biçimi de çekirdekte. Sahne ışığının sahnedeki küçük gövdesi düzenleyicinin tutamağıdır: uygulamada durur, resimde yalnız ışığı vardır.

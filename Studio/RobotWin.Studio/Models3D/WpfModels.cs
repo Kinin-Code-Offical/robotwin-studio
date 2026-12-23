@@ -41,7 +41,8 @@ namespace RobotWin.Studio.Models3D
         public static MeshBuilder Rod(this MeshBuilder mesh, Point3D a, Point3D b, double r, int seg = 12, bool caps = true) =>
             mesh.Rod(new Shapes.Point3D(a.X, a.Y, a.Z), new Shapes.Point3D(b.X, b.Y, b.Z), r, seg, caps);
 
-        public static MeshGeometry3D ToGeometry(this MeshBuilder mesh)
+        /// <summary>Its faces for a view, made <paramref name="scale"/> times as large (0.001 where the view counts in metres).</summary>
+        public static MeshGeometry3D ToGeometry(this MeshBuilder mesh, double scale = 1)
         {
             int n = mesh.Positions.Count;
             var positions = new Point3DCollection(n);
@@ -49,7 +50,7 @@ namespace RobotWin.Studio.Models3D
             var places = new PointCollection(n);
             for (int i = 0; i < n; i++)
             {
-                positions.Add(mesh.Positions[i].ToWpf());
+                positions.Add(scale == 1 ? mesh.Positions[i].ToWpf() : new Point3D(mesh.Positions[i].X * scale, mesh.Positions[i].Y * scale, mesh.Positions[i].Z * scale));
                 normals.Add(mesh.Normals[i].ToWpf());
                 places.Add(new Point(mesh.TextureCoordinates[i].X, mesh.TextureCoordinates[i].Y));
             }

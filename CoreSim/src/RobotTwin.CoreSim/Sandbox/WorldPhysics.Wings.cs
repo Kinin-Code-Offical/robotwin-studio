@@ -344,6 +344,13 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        /// <summary>[kanat-model] Where a wing's control surface stands before anything moves it (degrees): its fixed deflection, or its servo's middle.</summary>
+        public static double RestDeflection(WorldObject o)
+        {
+            bool servo = o.Parameters.TryGetValue("control.servo", out var s) && s.Length > 0;
+            return Math.Max(-30, Math.Min(30, Param(o, servo ? "control.offset" : "control.deflection", 0)));
+        }
+
         /// <summary>Control surface deflection of a wing object right now (degrees), or 0.</summary>
         public double WingDeflection(string objectId)
         {

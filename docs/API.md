@@ -215,7 +215,7 @@ The edits of `world.edit` (positions in m, angles in degrees, an object by its i
 | `op` | Fields |
 |---|---|
 | `add_part` | `part` (an id from `parts.list`), `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
-| `add_body` | `shape` (box, plate, cylinder, sphere, wheel), `size` [x, y, z], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
+| `add_body` | `shape` (box, plate, cylinder, sphere, wheel, wing), `size` [x, y, z] (a wing's chord, span and thickness), `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
 | `add_light` | `kind` (point, spot, directional, area), `position?`, `rpy_deg?` (it shines along its −Z), `lumens?` (point, spot, area), `lux?` (directional), `kelvin?`, `range_m?`, `angle_deg?` and `inner_pct?` (spot), `name?`: a scene light; light sensors receive it (beam, shadows, bounce) |
 | `add_model` | `path?` (a .rwmodel; the part draft of `model.*` when not given), `objects?` [the part's object ids or names; its visible parts when not given], `origin?` [`base`: the position is the middle of the model's base, the default; `own`: the model's own origin, so a cam drawn off its shaft stays off it], `material?`, `name?`, `position?`, `rpy_deg?`, `fixed?`, `mass_g?`, `params?` |
 | `move` | `id`, `position?`, `rpy_deg?` |

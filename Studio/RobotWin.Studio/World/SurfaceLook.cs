@@ -159,6 +159,25 @@ namespace RobotWin.Studio.World
             Walk(model, c, Look(top, c, heat), Look(side, c, heat));
         }
 
+        /// <summary>
+        /// [kanat-model] The finish of <paramref name="o"/> for the pieces it is drawn by: a piece's faces come back with their
+        /// material, its pattern where <paramref name="o"/>'s own would be at the piece's place; null for a plain colour.
+        /// </summary>
+        public static Func<MeshGeometry3D, Vector3D, List<GeometryModel3D>>? Finish(WorldObject o, Color c, EmissiveMaterial? heat)
+        {
+            var (top, side) = SurfacePattern.Faces(o);
+            if (side.Length == 0) return null;
+            var (up, around) = (Look(top, c, heat), Look(side, c, heat));
+            return (mesh, place) =>
+            {
+                var (faces, edges) = Project(mesh, up.Tile, around.Tile, place);
+                var made = new List<GeometryModel3D>(2);
+                if (faces != null) made.Add(new GeometryModel3D(faces, up.Make()));
+                if (edges != null) made.Add(new GeometryModel3D(edges, around.Make()));
+                return made;
+            };
+        }
+
         /// <summary>A finish's material and its tile size (0 without a texture).</summary>
         private static (Func<Material> Make, double Tile) Look(string id, Color c, EmissiveMaterial? heat)
         {
@@ -266,7 +285,7 @@ namespace RobotWin.Studio.World
         /// Unshared copies of a mesh with UVs on the plane each triangle faces most, one unit per tile (m): the
         /// triangles facing the part's own Z (top, bottom) and the others (sides), each null when there are none.
         /// </summary>
-        private static (MeshGeometry3D? Up, MeshGeometry3D? Around) Project(MeshGeometry3D src, double topTile, double sideTile)
+        private static (MeshGeometry3D? Up, MeshGeometry3D? Around) Project(MeshGeometry3D src, double topTile, double sideTile, Vector3D place = default)
         {
             MeshGeometry3D? up = null, around = null;
             var pos = src.Positions;
@@ -289,7 +308,7 @@ namespace RobotWin.Studio.World
                 {
                     m.Positions.Add(pos[k]);
                     if (hasNormals) m.Normals.Add(src.Normals[k]);
-                    m.TextureCoordinates.Add(Uv(pos[k]));
+                    m.TextureCoordinates.Add(Uv(pos[k] + place));
                     m.TriangleIndices.Add(m.Positions.Count - 1);
                 }
             }
