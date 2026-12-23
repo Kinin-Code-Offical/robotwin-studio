@@ -173,16 +173,23 @@ namespace RobotTwin.CoreSim.Sandbox
 
             bool usePcb = UsePcb(form, sch, report);
             source.UsedPcb = usePcb;
-            var onBoard = OnBoard(sch, usePcb, library);
-            var board = usePcb ? AddBoard(w, package, library, onBoard, sourcePath, new WorldPose()) : null;
+            var layouts = usePcb ? Layouts(sch, library) : new List<Layout>();
+            var onBoard = OnBoards(layouts);
+            var boards = layouts.Select(b => AddBoard(w, package, library, b, sourcePath, new WorldPose())).ToList();
+            var board = boards.FirstOrDefault();
             var loose = new Dictionary<string, WorldObject>(StringComparer.OrdinalIgnoreCase);
             var ordered = PhysicalParts(sch, library).Where(p => !onBoard.Contains(p.RefDes))
                 .OrderBy(p => Rank(library.Find(p.PartId)!)).ThenBy(p => p.RefDes, StringComparer.OrdinalIgnoreCase).ToList();
             foreach (var p in ordered) loose[p.RefDes] = AddPart(w, package, library, p, pid, new WorldPose());
 
-            report.Vehicle = BuildRover(w, sch, library, pid, board, loose, geometry, report);
-            if (!report.Vehicle) Ring(board, ordered.Select(p => loose[p.RefDes]).ToList());
-            report.Added = loose.Count + (board != null ? 1 : 0);
+            report.Vehicle = BuildRover(w, sch, library, pid, boards, loose, geometry, report);
+            if (!report.Vehicle)
+            {
+                Row(w, library, boards, geometry);
+                Ring(board, ordered.Select(p => loose[p.RefDes]).ToList(), boards.Count > 1 ? Reach(w, library, boards, geometry) : 0);
+            }
+
+            report.Added = loose.Count + boards.Count;
             var made = SyncCables(w, sch, library, pid, report);
             report.CablesAdded = made;
             report.CablesRemoved = 0;
@@ -223,39 +230,40 @@ namespace RobotTwin.CoreSim.Sandbox
             source.Title = TitleOf(sch);
             bool usePcb = UsePcb(source.Form, sch, report);
             source.UsedPcb = usePcb;
-            var onBoard = OnBoard(sch, usePcb, library);
+            var layouts = usePcb ? Layouts(sch, library) : new List<Layout>();
+            var onBoard = OnBoards(layouts);
             var mine = w.Objects.Where(o => IsFrom(o, pid) || BoardProject(w, o) == pid).ToList();
 
-            // ---- the board: the current PCB and code (or gone, now that nothing is placed on it)
+            // ---- the boards: the current PCBs and code (or gone, now that nothing is placed on them)
             var boards = w.Objects.Where(o => BoardProject(w, o) == pid).ToList();
-            WorldObject? board = boards.FirstOrDefault();
-            if (usePcb)
+            string NameIn(WorldObject o) => MultiBoard.MainName(w.FindDesign(o.DesignId)!.Package.Schematic);
+            var matched = Match(w, sch, layouts, boards);
+            var known = new HashSet<string>(matched.Select(x => x.Board.Name ?? MultiBoard.MainName(sch))
+                .Concat(matched.Where(x => x.Object != null).Select(x => NameIn(x.Object!))), StringComparer.OrdinalIgnoreCase);
+            var gone = boards.Where(b => !known.Contains(NameIn(b))).ToList();   // a second copy of a board, laid by hand, is left alone
+            foreach (var (layout, there) in matched)
             {
-                if (board == null)
+                if (there == null)
                 {
-                    board = AddBoard(w, package, library, onBoard, sourcePath, Near(w, library, mine, geometry));
+                    var added = AddBoard(w, package, library, layout, sourcePath, Near(w, library, mine, geometry));
+                    mine.Add(added);
                     report.Added++;
                 }
-                else if (w.FindDesign(board.DesignId) is { } design)
+                else
                 {
-                    var fresh = BoardPackage(package, library, onBoard);
-                    if (!SamePackage(design.Package, fresh))
-                    {
-                        design.Package = fresh;
-                        design.Name = TitleOf(sch);
-                        report.BoardUpdated = true;
-                    }
+                    if (!(w.FindDesign(there.DesignId) is { } design)) continue;
+                    var fresh = BoardPackage(package, library, layout);
+                    if (SamePackage(design.Package, fresh)) continue;
+                    design.Package = fresh;
+                    design.Name = BoardTitle(sch, layout);
+                    report.BoardUpdated = true;
                 }
             }
-            else
-            {
-                foreach (var b in boards)
-                {
-                    Remove(w, b);
-                    report.Removed++;
-                }
 
-                board = null;
+            foreach (var b in gone)
+            {
+                Remove(w, b);
+                report.Removed++;
             }
 
             // ---- the separate parts
@@ -385,9 +393,9 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>Concentric rings round the board (or round the first part), ~12 cm apart: room for every part.</summary>
-        private static void Ring(WorldObject? board, List<WorldObject> parts)
+        private static void Ring(WorldObject? board, List<WorldObject> parts, double reach = 0)
         {
-            double ring = board != null ? 0.16 : 0.0;
+            double ring = board != null ? Math.Max(0.16, reach + 0.06) : 0.0;
             int n = parts.Count;
             for (int i = 0; i < n; i++)
             {
@@ -417,7 +425,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// battery and modules on the deck without touching, and the sensors where its mechanics put them. All real
         /// parts, fixed to the plate. False (and a note) when it cannot be built that way.
         /// </summary>
-        private static bool BuildRover(WorldDocument w, Schematic sch, PartLibrary library, string pid, WorldObject? board,
+        private static bool BuildRover(WorldDocument w, Schematic sch, PartLibrary library, string pid, List<WorldObject> boards,
             Dictionary<string, WorldObject> loose, AssemblyGeometry? geometry, AssemblyReport report)
         {
             var a = sch.Assembly;
@@ -515,7 +523,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // The rest on the deck, packed in rows from the front back: real footprints, a few millimetres apart.
             var deckItems = new List<WorldObject>();
-            if (board != null) deckItems.Add(board);
+            deckItems.AddRange(boards);
             deckItems.AddRange(loose.Where(kv => !placed.Contains(kv.Key)).Select(kv => kv.Value));
             double front = length / 2 - 0.02 - ball, back = -length / 2 + 0.004, rowX = front, rowDepth = 0, y = plateWidth / 2;
             var offDeck = new List<WorldObject>();
@@ -748,10 +756,86 @@ namespace RobotTwin.CoreSim.Sandbox
             return has;
         }
 
-        private static HashSet<string> OnBoard(Schematic sch, bool usePcb, PartLibrary library) =>
-            new HashSet<string>(usePcb
-                ? sch.Board!.Components.Select(c => c.RefDes).Where(r => !(sch.FindPart(r) is { } p && library.Find(p.PartId) is { } d && OffBoard(d)))
-                : Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        /// <summary>[kart-secimi] One of a project's boards as the Montaj takes it: its name (null: the main one), its layout and the parts that sit on it.</summary>
+        private sealed class Layout
+        {
+            public string? Name;
+            public RobotTwin.CoreSim.Pcb.BoardDocument Document = new RobotTwin.CoreSim.Pcb.BoardDocument();
+            public HashSet<string> Parts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The boards that have parts placed on them, the main one first.</summary>
+        private static List<Layout> Layouts(Schematic sch, PartLibrary library)
+        {
+            var result = new List<Layout>();
+            foreach (string name in MultiBoard.Names(sch))
+            {
+                bool main = MultiBoard.IsMain(sch, name);
+                var document = MultiBoard.Existing(sch, name);
+                if (document == null || document.Components.Count == 0) continue;
+                result.Add(new Layout
+                {
+                    Name = main ? null : name, Document = document,
+                    Parts = new HashSet<string>(document.Components.Select(c => c.RefDes)
+                        .Where(r => !(sch.FindPart(r) is { } p && library.Find(p.PartId) is { } d && OffBoard(d))), StringComparer.OrdinalIgnoreCase)
+                });
+            }
+
+            return result;
+        }
+
+        private static HashSet<string> OnBoards(IEnumerable<Layout> layouts) =>
+            new HashSet<string>(layouts.SelectMany(b => b.Parts), StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Each board with the object it already is in the Montaj, if any: by its name, then by the parts they share (it was renamed), so
+        /// that it stays where it was put and joined as it was.
+        /// </summary>
+        private static List<(Layout Board, WorldObject? Object)> Match(WorldDocument w, Schematic sch, List<Layout> layouts, List<WorldObject> objects)
+        {
+            var left = new List<WorldObject>(objects);
+            var found = new Dictionary<Layout, WorldObject>();
+            Schematic In(WorldObject o) => w.FindDesign(o.DesignId)!.Package.Schematic;
+            foreach (var b in layouts)
+            {
+                string name = b.Name ?? MultiBoard.MainName(sch);
+                var o = left.FirstOrDefault(x => string.Equals(MultiBoard.MainName(In(x)), name, StringComparison.OrdinalIgnoreCase));
+                if (o == null) continue;
+                found[b] = o;
+                left.Remove(o);
+            }
+
+            foreach (var b in layouts.Where(b => !found.ContainsKey(b)))
+            {
+                var uids = new HashSet<string>(b.Parts.Select(r => sch.FindPart(r)?.Uid ?? string.Empty).Where(u => u.Length > 0), StringComparer.Ordinal);
+                var best = left.Select(o => (Object: o, Shared: In(o).Parts.Count(p => uids.Contains(p.Uid)))).Where(x => x.Shared > 0 || (layouts.Count == 1 && left.Count == 1))
+                    .OrderByDescending(x => x.Shared).FirstOrDefault().Object;
+                if (best == null) continue;
+                found[b] = best;
+                left.Remove(best);
+            }
+
+            return layouts.Select(b => (b, found.TryGetValue(b, out var o) ? o : null)).ToList();
+        }
+
+        /// <summary>The boards side by side to the right of the first, a finger's width apart: a harness of ordinary length reaches.</summary>
+        private static void Row(WorldDocument w, PartLibrary library, List<WorldObject> boards, AssemblyGeometry? geometry)
+        {
+            if (boards.Count < 2) return;
+            var approx = new ApproximateGeometry(w, library);
+            double edge = LocalBounds(boards[0], approx, geometry).Min.Y;
+            foreach (var b in boards.Skip(1))
+            {
+                var (lo, hi) = LocalBounds(b, approx, geometry);
+                b.Pose = new WorldPose { Y = edge - 0.02 - hi.Y };
+                edge = b.Pose.Y + lo.Y;
+            }
+        }
+
+        /// <summary>How far from the first board's middle the boards reach (m).</summary>
+        private static double Reach(WorldDocument w, PartLibrary library, List<WorldObject> boards, AssemblyGeometry? geometry) =>
+            Extent(w, library, boards, geometry) is { } e
+                ? Math.Sqrt(Math.Pow(Math.Max(Math.Abs(e.Min.X), Math.Abs(e.Max.X)), 2) + Math.Pow(Math.Max(Math.Abs(e.Min.Y), Math.Abs(e.Max.Y)), 2)) : 0;
 
         /// <summary>
         /// [k35] A part that does not sit on a PCB even when the PCB has a footprint for it (where its leads are soldered or
@@ -777,15 +861,32 @@ namespace RobotTwin.CoreSim.Sandbox
         private static string? BoardProject(WorldDocument w, WorldObject o) =>
             o.Kind == WorldObjectKind.Board && w.FindDesign(o.DesignId)?.Package.Schematic.ProjectId is { Length: > 0 } id ? id : null;
 
-        /// <summary>The project as its PCB: only what is soldered on it (the rest are separate parts).</summary>
-        private static ProjectPackage BoardPackage(ProjectPackage package, PartLibrary library, HashSet<string> onBoard)
+        /// <summary>
+        /// The project as one of its PCBs: only what is soldered on it (the rest are separate parts, [kart-secimi] or on another of its
+        /// boards, which is an object of its own joined to this one by the harness's wires).
+        /// </summary>
+        private static ProjectPackage BoardPackage(ProjectPackage package, PartLibrary library, Layout board)
         {
             var copy = ProjectPackage.FromBytes(package.ToBytes());
+            var sch = copy.Schematic;
             copy.Montaj = null;
-            copy.Schematic.Parts.RemoveAll(p => !onBoard.Contains(p.RefDes) && library.Find(p.PartId) is { } d && !IsVirtual(d));
-            copy.Schematic.Board?.Components.RemoveAll(c => !onBoard.Contains(c.RefDes) && copy.Schematic.FindPart(c.RefDes) == null);   // [k35]
+            sch.Parts.RemoveAll(p => !board.Parts.Contains(p.RefDes) && library.Find(p.PartId) is { } d && !IsVirtual(d));
+            if (board.Name != null)
+            {
+                sch.Board = MultiBoard.Existing(sch, board.Name);
+                sch.Board!.Name = string.Empty;
+                sch.MainBoardName = board.Name;
+                copy.Firmware.RemoveAll(f => !board.Parts.Contains(f.BoardRefDes));
+            }
+
+            foreach (var p in sch.Parts) p.BoardName = null;
+            sch.ExtraBoards.Clear();
+            sch.Harnesses.Clear();
+            sch.Board?.Components.RemoveAll(c => !board.Parts.Contains(c.RefDes) && sch.FindPart(c.RefDes) == null);   // [k35]
             return copy;
         }
+
+        private static string BoardTitle(Schematic sch, Layout board) => board.Name == null ? TitleOf(sch) : TitleOf(sch) + " " + board.Name;
 
         private static bool SamePackage(ProjectPackage a, ProjectPackage b)
         {
@@ -800,11 +901,12 @@ namespace RobotTwin.CoreSim.Sandbox
             return true;
         }
 
-        private static WorldObject AddBoard(WorldDocument w, ProjectPackage package, PartLibrary library, HashSet<string> onBoard, string? sourcePath, WorldPose pose)
+        private static WorldObject AddBoard(WorldDocument w, ProjectPackage package, PartLibrary library, Layout layout, string? sourcePath, WorldPose pose)
         {
-            var design = w.AddDesign(BoardPackage(package, library, onBoard), sourcePath);
+            var design = w.AddDesign(BoardPackage(package, library, layout), sourcePath);
+            if (layout.Name != null) design.Name = BoardTitle(package.Schematic, layout);
             var board = w.AddBoard(design, pose);
-            board.Name = w.UniqueName(TitleOf(package.Schematic) + " (" + Words("kart") + ")");
+            board.Name = w.UniqueName(BoardTitle(package.Schematic, layout) + " (" + Words("kart") + ")");
             return board;
         }
 
@@ -892,7 +994,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// The cables a project's nets need: every separate part's pin to its net — to the board's own pin on that net
-        /// when the net reaches the PCB (a connector pin first), otherwise to one anchor pin of the net (a controller's).
+        /// when the net reaches a PCB (the part's own board first, a connector pin first), otherwise to one anchor pin of the net
+        /// (a controller's); [kart-secimi] and each wire of a harness from its connector on one board to its connector on the other.
         /// Existing Montaj cables that still fit are kept (with their shape and length), the rest removed, the missing
         /// ones laid. Returns how many were laid.
         /// </summary>
@@ -902,11 +1005,13 @@ namespace RobotTwin.CoreSim.Sandbox
             var objects = w.Objects.Where(o => IsFrom(o, pid) && !o.ProjectRef!.Contains(Own))
                 .GroupBy(o => o.ProjectRef!.Substring(pid.Length + 1), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            var board = w.Objects.FirstOrDefault(o => BoardProject(w, o) == pid);
-            var onBoard = new HashSet<string>(board != null ? w.FindDesign(board.DesignId)!.Package.Schematic.Parts.Select(p => p.RefDes) : Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            var onBoard = new Dictionary<string, WorldObject>(StringComparer.OrdinalIgnoreCase);
+            foreach (var b in w.Objects.Where(o => BoardProject(w, o) == pid))
+                foreach (var p in w.FindDesign(b.DesignId)!.Package.Schematic.Parts)
+                    onBoard.TryAdd(p.RefDes, b);
             string Pin(WorldObject o, string pin) => o.MirroredLeads ? pin == "A" ? "B" : pin == "B" ? "A" : pin : pin;
 
-            var wanted = new List<(CableEnd A, CableEnd B, double Awg, string Color, string Net)>();
+            var wanted = new List<(CableEnd A, CableEnd B, double Awg, string Color, string Net, double Length)>();
             // A pin joined inside its part to another (an Uno's GND1, GND2, GND3): which of those groups it is in, or null.
             string? Inside(NetConnection c)
             {
@@ -919,24 +1024,57 @@ namespace RobotTwin.CoreSim.Sandbox
 
             int colour = 0;
             string[] signal = { "#F2A33B", "#2F7FD8", "#4CC38A", "#B07CF2", "#F2F2F2", "#E8C547" };
+            var harness = new Dictionary<string, List<(string A, string B, double Awg, double Length)>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var h in sch.Harnesses)
+            {
+                if (!(sch.FindPart(h.A) is { } a) || !(sch.FindPart(h.B) is { } b) || !(library.Find(a.PartId) is { } da) || !(library.Find(b.PartId) is { } db)) continue;
+                foreach (var (pinA, pinB) in MultiBoard.Wires(h, da, db))
+                {
+                    string? on = (netlist.NetOf(a.RefDes, pinA) ?? netlist.NetOf(b.RefDes, pinB))?.Name;
+                    if (on == null) continue;   // a wire between two pins nothing is joined to carries nothing
+                    if (!harness.TryGetValue(on, out var wires)) harness[on] = wires = new List<(string, string, double, double)>();
+                    wires.Add((a.RefDes + "." + pinA, b.RefDes + "." + pinB, h.Awg, h.LengthMm * 1e-3));
+                }
+            }
+
+            CableEnd? EndOf(string pin)
+            {
+                int dot = pin.IndexOf('.');
+                string part = pin.Substring(0, dot), name = pin.Substring(dot + 1);
+                return onBoard.TryGetValue(part, out var b) ? new CableEnd { ObjectId = b.Id, Pin = pin }
+                    : objects.TryGetValue(part, out var o) ? new CableEnd { ObjectId = o.Id, Pin = Pin(o, name) } : null;
+            }
+
             foreach (var net in netlist.Nets.OrderBy(n => n.Name, StringComparer.Ordinal))
             {
+                bool strung = harness.TryGetValue(net.Name, out var strings);
                 var loose = net.Connections.Where(c => objects.ContainsKey(c.RefDes)).ToList();
-                if (loose.Count == 0) continue;
-                var onPcb = board == null ? new List<NetConnection>() : net.Connections.Where(c => onBoard.Contains(c.RefDes)).ToList();
-                if (onPcb.Count == 0 && loose.Count < 2) continue;
+                if (loose.Count == 0 && !strung) continue;
+                var onPcb = net.Connections.Where(c => onBoard.ContainsKey(c.RefDes)).ToList();
+                if (onPcb.Count == 0 && loose.Count < 2 && !strung) continue;
                 bool ground = net.IsGround || net.Name.StartsWith("GND", StringComparison.OrdinalIgnoreCase);
                 bool power = !ground && (net.Name.Contains("V") && (net.Name.Contains("CC") || net.Name.Contains("IN") || net.Name.Contains("BAT") || char.IsDigit(net.Name.FirstOrDefault())) || net.Name.StartsWith("+"));
                 string col = ground ? "#1F1F23" : power ? "#E5484D" : signal[colour++ % signal.Length];
                 double awg = ground || power ? 22 : 26;
-                CableEnd anchor;
+                if (strung)
+                    foreach (var (pinA, pinB, gauge, length) in strings!)
+                        if (EndOf(pinA) is { } endA && EndOf(pinB) is { } endB && endA.ObjectId != endB.ObjectId) wanted.Add((endA, endB, gauge, col, pid + "/" + net.Name, length));
+                if (loose.Count == 0 || (onPcb.Count == 0 && loose.Count < 2)) continue;
+                CableEnd anchor = new CableEnd();
                 IEnumerable<NetConnection> rest;
                 var reached = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                // the board's own pin a part on its own goes to: on the board the part belongs to when the net is there
+                CableEnd OnPcb(NetConnection? c)
+                {
+                    string? home = c != null && sch.FindPart(c.RefDes) is { } part ? MultiBoard.BoardOf(sch, part) : null;
+                    var best = onPcb.OrderBy(x => home != null && sch.FindPart(x.RefDes) is { } hp && string.Equals(MultiBoard.BoardOf(sch, hp), home, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                        .ThenBy(x => sch.FindPart(x.RefDes) is { } bp && library.Find(bp.PartId)?.Symbol == SymbolKind.Connector ? 0 : 1)
+                        .ThenBy(x => x.RefDes, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Pin, StringComparer.Ordinal).First();
+                    return new CableEnd { ObjectId = onBoard[best.RefDes].Id, Pin = best.RefDes + "." + best.Pin };
+                }
+
                 if (onPcb.Count > 0)
                 {
-                    var best = onPcb.OrderBy(c => sch.FindPart(c.RefDes) is { } bp && library.Find(bp.PartId)?.Symbol == SymbolKind.Connector ? 0 : 1)
-                        .ThenBy(c => c.RefDes, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Pin, StringComparer.Ordinal).First();
-                    anchor = new CableEnd { ObjectId = board!.Id, Pin = best.RefDes + "." + best.Pin };
                     rest = loose;
                 }
                 else
@@ -954,7 +1092,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     // to its own GND2 and GND3
                     if (Inside(c) is { } group && !reached.Add(group)) continue;
                     var o = objects[c.RefDes];
-                    wanted.Add((anchor, new CableEnd { ObjectId = o.Id, Pin = Pin(o, c.Pin) }, awg, col, pid + "/" + net.Name));
+                    wanted.Add((onPcb.Count > 0 ? OnPcb(c) : anchor, new CableEnd { ObjectId = o.Id, Pin = Pin(o, c.Pin) }, awg, col, pid + "/" + net.Name, 0));
                 }
             }
 
@@ -979,7 +1117,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (have.Contains(Key(x.A, x.B))) continue;
                 var cable = w.Connect(x.A, x.B, x.Awg, x.Color);
                 cable.ProjectNet = x.Net;
-                cable.Length = 0;   // measured once everything stands where it goes
+                cable.Length = x.Length > 0 && w.Find(x.A.ObjectId) is { } from && w.Find(x.B.ObjectId) is { } to
+                    ? Math.Max(x.Length, 1.1 * (from.Pose.Position - to.Pose.Position).Length)   // the harness's own, and no shorter than the way
+                    : 0;                                                                          // measured once everything stands where it goes
                 have.Add(Key(x.A, x.B));
                 made++;
             }

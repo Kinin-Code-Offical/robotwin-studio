@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Pcb;
 
@@ -18,11 +19,13 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPcbMethods()
         {
-            Add("pcb.layout", "{width? mm, height? mm, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts", p =>
+            Add("pcb.layout", "{board?, width? mm, height? mm, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts; board: one of the draft's boards, the main one when it is left out", p =>
             {
                 var sch = Draft.Schematic;
-                bool fresh = sch.Board == null;
-                var board = BoardDocument.Synchronize(sch, _host.Library, sch.Board);
+                string? name = BoardParam(sch, p);
+                var had = MultiBoard.Existing(sch, name);
+                bool fresh = had == null;
+                var board = BoardDocument.Synchronize(sch, _host.Library, had ?? (name == null ? null : new BoardDocument { Name = name }));
                 if (J.Num(p, "width", 5, 2000) is { } w) board.Width = w;
                 if (J.Num(p, "height", 5, 2000) is { } h) board.Height = h;
                 if (J.Int(p, "layers") is { } layers)
@@ -43,14 +46,16 @@ namespace RobotTwin.CoreSim.Automation
                     }
                 }
 
-                sch.Board = board;
-                return PcbJson(board);
+                if (name == null) sch.Board = board;
+                else if (sch.ExtraBoards.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase)) is { } extra) extra.Document = board;
+                else sch.ExtraBoards.Add(new ExtraBoard { Name = name, Document = board });
+                return PcbJson(sch, name, board);
             });
-            Add("pcb.edit", "{ops:[{op: place|track|via|hole|pour|board|route|clear, …}], dry_run?} → pcb.get — all or nothing", PcbEdit);
-            Add("pcb.get", "→ {width, height, layers, thickness, components[{ref, footprint, x, y, rotation, side}], nets[{name, pads, routed}], tracks, vias, holes, pours, unrouted[]}", p => PcbJson(DraftBoard()));
-            Add("pcb.drc", "{currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too", p =>
+            Add("pcb.edit", "{ops:[{op: place|track|via|hole|pour|board|route|clear, …}], board?, dry_run?} → pcb.get — all or nothing", PcbEdit);
+            Add("pcb.get", "{board?} → {name, width, height, layers, thickness, components[{ref, footprint, x, y, rotation, side}], nets[{name, pads, routed}], tracks, vias, holes, pours, unrouted[]}", p => PcbJson(Draft.Schematic, BoardParam(Draft.Schematic, p), DraftBoard(p)));
+            Add("pcb.drc", "{board?, currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too", p =>
             {
-                var board = DraftBoard();
+                var board = DraftBoard(p);
                 var v = DesignRuleChecker.Check(board, NetCurrents(p, board));
                 // the board's own words inside a message (a layer, "montaj deliği"), which a message takes for names
                 var words = board.CopperLayers().Select(PcbLayers.DisplayName).Append("montaj deliği").Select(w => (Said: w, English: CatalogueEnglish.Of(w))).OrderByDescending(w => w.Said.Length).ToList();
@@ -66,10 +71,9 @@ namespace RobotTwin.CoreSim.Automation
                     }).ToArray())
                 };
             });
-            Add("pcb.readiness", "→ {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list", p =>
+            Add("pcb.readiness", "{board?} → {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list", p =>
             {
-                string name = string.IsNullOrWhiteSpace(Draft.Schematic.Title) ? "robotwin" : Draft.Schematic.Title;
-                var items = FabReadiness.Check(DraftBoard(), name);
+                var items = FabReadiness.Check(DraftBoard(p), FabName(p));
                 return new JsonObject
                 {
                     ["ready"] = FabReadiness.Ready(items),
@@ -81,11 +85,11 @@ namespace RobotTwin.CoreSim.Automation
                     }).ToArray())
                 };
             });
-            Add("pcb.gerber", "{path} → {path, files[]} — writes the Gerber, drill and placement files as a .zip", p =>
+            Add("pcb.gerber", "{path, board?} → {path, files[]} — writes the Gerber, drill and placement files as a .zip", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ".zip");
-                var board = DraftBoard();
-                string name = string.IsNullOrWhiteSpace(Draft.Schematic.Title) ? "robotwin" : Draft.Schematic.Title;
+                var board = DraftBoard(p);
+                string name = FabName(p);
                 GerberExporter.WriteZip(board, path, name);
                 return new JsonObject { ["path"] = path, ["files"] = J.Strs(GerberExporter.Generate(board, name).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
             });
@@ -108,16 +112,29 @@ namespace RobotTwin.CoreSim.Automation
             return result;
         }
 
-        private BoardDocument DraftBoard() =>
-            Draft.Schematic.Board ?? throw new ApiException(ApiException.NotLoaded, "The draft has no board yet: call pcb.layout first", "no_board");
+        /// <summary>[kart-secimi] The board a pcb method is about, as the draft writes its name; null: the main one.</summary>
+        private static string? BoardParam(Schematic sch, JsonObject? p) =>
+            J.Str(p, "board") is { } name && KnownBoard(sch, name) is var known && !MultiBoard.IsMain(sch, known) ? known : null;
+
+        private BoardDocument DraftBoard(JsonObject? p) => MultiBoard.Existing(Draft.Schematic, BoardParam(Draft.Schematic, p)) ??
+            throw new ApiException(ApiException.NotLoaded, "The " + (BoardParam(Draft.Schematic, p) is { } name ? "board '" + name + "' is not laid out" : "draft has no board") + " yet: call pcb.layout first", "no_board");
+
+        /// <summary>What the fabrication files are named after: the project, and which of its boards.</summary>
+        private string FabName(JsonObject? p)
+        {
+            string title = string.IsNullOrWhiteSpace(Draft.Schematic.Title) ? "robotwin" : Draft.Schematic.Title;
+            if (BoardParam(Draft.Schematic, p) is { } board) title += " " + board;
+            return new string(title.Select(c => c < ' ' || "\\/:*?\"<>|".IndexOf(c) >= 0 ? '_' : c).ToArray());   // a file's name inside the .zip, on any system
+        }
 
         private JsonNode PcbEdit(JsonObject? p)
         {
-            DraftBoard();
+            DraftBoard(p);
             if (!(J.Get(p, "ops") is JsonArray ops) || ops.Count == 0) throw ApiException.BadParam("ops", "expected a list of edits");
             if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
             var pkg = CopyOf(Draft);
-            var board = pkg.Schematic.Board!;
+            string? name = BoardParam(pkg.Schematic, p);
+            var board = MultiBoard.Existing(pkg.Schematic, name)!;
             var results = new JsonArray();
             for (int i = 0; i < ops.Count; i++)
             {
@@ -135,7 +152,7 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["results"] = results };   // [api-atomik] checked, not applied
             Remember(new EditState { Kind = "circuit", Package = Draft.ToBytes() });
             _draft = pkg;
-            var json = (JsonObject)PcbJson(board);
+            var json = (JsonObject)PcbJson(pkg.Schematic, name, board);
             json["results"] = results;
             return json;
         }
@@ -291,7 +308,7 @@ namespace RobotTwin.CoreSim.Automation
             return hit[0];
         }
 
-        private static JsonNode PcbJson(BoardDocument board)
+        private static JsonNode PcbJson(Schematic sch, string? name, BoardDocument board)
         {
             var conn = BoardConnectivity.Build(board);
             var unrouted = conn.Unrouted();
@@ -299,6 +316,7 @@ namespace RobotTwin.CoreSim.Automation
             var open = new HashSet<string>(unrouted.Select(u => u.Net), StringComparer.OrdinalIgnoreCase);
             return new JsonObject
             {
+                ["name"] = name ?? MultiBoard.MainName(sch),
                 ["width"] = J.N(board.Width), ["height"] = J.N(board.Height), ["layers"] = board.LayerCount, ["thickness"] = J.N(board.Stackup.Thickness),
                 ["components"] = new JsonArray(board.Components.Select(c => (JsonNode)new JsonObject
                 {

@@ -30,7 +30,7 @@ A net that changes boards in the schematic must go through connector pins on bot
 | `harness-open-end` (warning) | A wire goes to a pin connected to nothing on the other board |
 | `harness-same-board`, `harness-not-connector` (warning) | Both ends on one board; an end that is not a connector |
 
-The simulation solves every board as one circuit; the harness wires are ideal connections. A design placed in the world shows its main board. Example: **Two boards: front panel**.
+The simulation solves every board as one circuit; the harness wires are ideal connections. In the assembly every board is an object of its own, and the harness's wires are cables between the two boards' connectors, of the length and gauge written in the harness. A design placed in the world on its own shows its main board. Example: **Two boards: front panel**.
 
 ## Board settings
 

@@ -115,7 +115,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { "120", "10", "80" }, values);
             foreach (var view in new[] { "front", "top", "left", "iso" })
                 Assert.Contains(svg.Descendants(), e => ((string?)e.Attribute("class") ?? "") == "visible " + view);
-            Assert.Contains(svg.Descendants(), e => (string?)e.Attribute("class") == "title-value" && e.Value == "aluminium");
+            Assert.Contains(svg.Descendants(), e => (string?)e.Attribute("class") == "title-value" && e.Value == "ALUMINIUM");   // the library's material by its English name, however it was asked for
             var pdf = Encoding.ASCII.GetString(Convert.FromBase64String((string)Ok(s, "doc.render", "{\"kind\":\"drawing\",\"object\":\"Direk 1\",\"format\":\"pdf\"}")["data"]!));
             Assert.StartsWith("%PDF-1.4", pdf);
             Assert.Contains("/MediaBox [0 0 841.89 595.28]", pdf);
@@ -126,7 +126,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { 1, 2 }, items.Select(x => (int)x!["quantity"]!).OrderBy(x => x).ToArray());
             var asvg = XDocument.Parse(Encoding.UTF8.GetString(Convert.FromBase64String((string)a["data"]!)));
             Assert.Equal(2, asvg.Descendants().Count(e => (string?)e.Attribute("class") == "balloon"));
-            Assert.Contains(asvg.Descendants(), e => (string?)e.Attribute("class") == "bom-cell" && e.Value == "steel");
+            Assert.Contains(asvg.Descendants(), e => (string?)e.Attribute("class") == "bom-cell" && e.Value == "STEEL");
             Assert.True((int)a["lines"]! > 20);
             Assert.NotNull(Request(s, "doc.render", "{\"kind\":\"drawing\",\"object\":\"Yok\"}")["error"]);
         }
