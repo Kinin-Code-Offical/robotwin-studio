@@ -253,7 +253,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Mean density of the particles with a full neighbourhood after the last substep (kg/m³).</summary>
         public double MeanInteriorDensity { get; private set; }
 
-        public double TotalMass => _members == null ? Count * Mass : MassOfAll();
+        public double TotalMass => _members == null ? Count * Mass + _owed : MassOfAll();
 
         /// <summary>
         /// [enerji-momentum] What the liquid holds now: Σ m·v (N·s). Asleep, what it fell asleep with: its walls pulled it in its last step
@@ -261,7 +261,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public Vec3 Momentum()
         {
-            if (_members != null) return MomentumOfAll();
+            return _members != null ? MomentumOfAll() : ParticlesMomentum() + _owedMoves;
+        }
+
+        private Vec3 ParticlesMomentum()
+        {
             double x = 0, y = 0, z = 0;
             for (int i = 0; i < Count; i++)
             {
@@ -638,9 +642,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public void Add(IReadOnlyList<Vec3> points, Vec3 velocity = default)
         {
-            int n0 = Count, n = n0 + points.Count;
             Book.Carried += velocity * (points.Count * Mass);   // [enerji-momentum]
             Book.Added += points.Count * Mass;
+            Place(points, velocity);
+        }
+
+        private void Place(IReadOnlyList<Vec3> points, Vec3 velocity)
+        {
+            int n0 = Count, n = n0 + points.Count;
             Grow(n);
             for (int i = 0; i < points.Count; i++)
             {
@@ -788,6 +797,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Step(PhysicsScene scene, double dt)
         {
             _wetStep++;   // [f-sikisma-filmi] where it is wet is read afresh
+            if (dt > 0) ShareOut(dt, Up(scene));   // [sivi-iki-boy]
             if (Count == 0 || dt <= 0) return;
             Gather(scene, dt);
             double vmax = 0;
@@ -1218,6 +1228,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 return;
             }
 
+            if (_crowded) MakeRoom(scene, h);   // [sivi-iki-boy]
             BookGravity(n, g * h);   // [enerji-momentum]
             if (++_substeps % 16 == 1) Reorder(scene);
             int gridMask = GridSize(n) - 1;
@@ -1441,8 +1452,8 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
 
                         _rho[i] = rho;
-                        double c = rho / rho0 - 1, soft = g2 + gx * gx + gy * gy + gz * gz + eps;
-                        if (mixed) (c, soft) = (rho / rho0 - _rests[_of[i]], Gives(i, g2, gx * gx + gy * gy + gz * gz) + eps);
+                        double c = rho / rho0 - 1 - _slack, soft = g2 + gx * gx + gy * gy + gz * gz + eps;
+                        if (mixed) (c, soft) = (rho / rho0 - _rests[_of[i]] - _slack, Gives(i, g2, gx * gx + gy * gy + gz * gz) + eps);
                         if (wide)
                         {
                             (_cAt[i], _softAt[i]) = (c, soft);

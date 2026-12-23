@@ -128,17 +128,15 @@ namespace RobotTwin.CoreSim.Sandbox
                     $"{l.Object.Name} yeniden %3'ün altında sıkışıyor", $"{l.Object.Name} back under 3 % compression");
             }
 
-            // [sivi-karismaz] two liquids not solved together, their particles of two sizes: neither pushes the other
+            // [sivi-karismaz] two liquids whose solver takes each by itself: neither pushes the other
             foreach (var (a, b) in _blind)
             {
                 bool met = InEachOther(a.Body, b.Body);
                 if (Within(met ? 1 : 0, 0.5)) continue;
                 string first = a.Object.Name, second = b.Object.Name;
-                double sa = a.Body.Spacing * 1000, sb = b.Body.Spacing * 1000;
-                bool sizes = Math.Abs(sa - sb) > 1e-6;
-                Range("spacing:" + a.Object.Id + ":" + b.Object.Id, met ? 1 : 0, 0.5, true,
-                    $"{first} ve {second} iç içe ama birbirini itmiyor: " + (sizes ? $"parçacık boyları ayrı ({sa.ToString("0.0", tr)} ve {sb.ToString("0.0", tr)} mm); ikisine aynı liquid.spacing verilirse iterler" : "seçilen çözücü her sıvıyı ayrı çözer"),
-                    $"{first} and {second} are in each other but do not push each other: " + (sizes ? $"their particles are of two sizes ({sa.ToString("0.0", inv)} and {sb.ToString("0.0", inv)} mm); given the same liquid.spacing they do" : "the solver chosen takes each by itself"),
+                Range("together:" + a.Object.Id + ":" + b.Object.Id, met ? 1 : 0, 0.5, true,
+                    $"{first} ve {second} iç içe ama birbirini itmiyor: seçilen çözücü her sıvıyı ayrı çözer",
+                    $"{first} and {second} are in each other but do not push each other: the solver chosen takes each by itself",
                     $"{first} ve {second} yeniden ayrı", $"{first} and {second} apart again");
             }
 

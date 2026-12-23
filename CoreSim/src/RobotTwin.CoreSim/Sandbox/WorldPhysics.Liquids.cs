@@ -21,6 +21,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public WorldObject Object { get; }
             public LiquidBody Body { get; }
 
+            /// <summary>[sivi-iki-boy] The liquid of which this is what came into another one, at that one's spacing; null when it was placed.</summary>
+            internal LiquidItem? Of { get; set; }
+
             /// <summary>It by itself, as a step takes those that touch nobody.</summary>
             internal LiquidItem[] Alone { get; }
 
@@ -271,6 +274,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (_liquids.Count == 0) return;
             if (_liquidSources.Count > 0) EmitLiquids(dt);   // [fir-sivi]
+            MeetSizes(dt);   // [sivi-iki-boy]
             // [liquid] The liquid is stepped before the bodies, against where they are going (their poses moved on by their
             // speeds over the step), and its push acts on them in that same step. Stepped after them, its push came a step
             // late: a steel stone squeezing the water under it against the floor of its glass was pushed by that squeeze while

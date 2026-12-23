@@ -71,9 +71,14 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal((string)a["hash"]!, (string)b["hash"]!);
         }
 
-        /// <summary>[sivi-karismaz] Oil falling into water, solved as one: their solver's own state comes back with them.</summary>
-        [Fact]
-        public void LiquidsSolvedAsOneGoOnToTheBit()
+        /// <summary>
+        /// [sivi-karismaz] Oil falling into water, solved as one: their solver's own state comes back with them. [sivi-iki-boy] In smaller particles than the water's: what
+        /// has gone over to its size, and what waits to, too.
+        /// </summary>
+        [Theory]
+        [InlineData("0.004")]
+        [InlineData("0.0025")]
+        public void LiquidsSolvedAsOneGoOnToTheBit(string oil)
         {
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
@@ -84,7 +89,7 @@ namespace RobotTwin.CoreSim.Tests
                 Box("0.004,0.048,0.05", "-0.022,0,0.004", "\"fixed\":true"), Box("0.004,0.048,0.05", "0.022,0,0.004", "\"fixed\":true"),
                 Box("0.04,0.004,0.05", "0,-0.022,0.004", "\"fixed\":true"), Box("0.04,0.004,0.05", "0,0.022,0.004", "\"fixed\":true"),
                 Box("0.04,0.04,0.012", "0,0,0.004", "\"params\":{\"liquid\":\"water\",\"liquid.spacing\":\"0.004\"}"),
-                Box("0.02,0.02,0.012", "0,0,0.024", "\"params\":{\"liquid\":\"oil\",\"liquid.spacing\":\"0.004\"}")) + "]}");
+                Box("0.02,0.02,0.012", "0,0,0.024", "\"params\":{\"liquid\":\"oil\",\"liquid.spacing\":\"" + oil + "\"}")) + "]}");
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":6}");
             var at = Ok(s, "sim.checkpoint", "{\"name\":\"at\"}");
             Assert.False((bool)at["replayed"]!);

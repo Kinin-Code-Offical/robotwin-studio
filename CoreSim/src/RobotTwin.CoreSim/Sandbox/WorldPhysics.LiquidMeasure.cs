@@ -96,27 +96,33 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public (double Mass, double Volume, int Particles, double CellVolume)? LiquidIn(string liquidId, string containerId)
         {
-            LiquidItem? liquid = null;
-            foreach (var l in _liquids)
-                if (string.Equals(l.Object.Id, liquidId, StringComparison.OrdinalIgnoreCase)) liquid = l;
-            if (liquid == null || !_items.TryGetValue(containerId, out var c) || PoseOf(containerId) is not { } pose) return null;
+            var them = _liquids.FindAll(l => string.Equals((l.Of ?? l).Object.Id, liquidId, StringComparison.OrdinalIgnoreCase) || string.Equals(l.Object.Id, liquidId, StringComparison.OrdinalIgnoreCase));   // [sivi-iki-boy] what of it came into another too
+            if (them.Count == 0 || !_items.TryGetValue(containerId, out var c) || PoseOf(containerId) is not { } pose) return null;
             var (hx, hy, hz) = LocalHalfSizes(c);
             var o = c.Object;
             double wall = Param(o, "tube.wall", 0);
             bool tube = o.Shape == "cylinder" && wall > 0;
             double bore = Math.Max(0, hx - wall), floor = Param(o, "tube.bottom", 0);
-            var b = liquid.Body;
             int n = 0;
-            for (int i = 0; i < b.Count; i++)
+            double mass = 0, volume = 0;
+            foreach (var l in them)
             {
-                var local = pose.Orientation.InverseRotate(b.Position(i) - c.Body.Position);
-                if (Math.Abs(local.Z) > hz || local.Z < -hz + floor) continue;
-                if (tube ? local.X * local.X + local.Y * local.Y > bore * bore : Math.Abs(local.X) > hx || Math.Abs(local.Y) > hy) continue;
-                n++;
+                var b = l.Body;
+                int own = 0;
+                for (int i = 0; i < b.Count; i++)
+                {
+                    var local = pose.Orientation.InverseRotate(b.Position(i) - c.Body.Position);
+                    if (Math.Abs(local.Z) > hz || local.Z < -hz + floor) continue;
+                    if (tube ? local.X * local.X + local.Y * local.Y > bore * bore : Math.Abs(local.X) > hx || Math.Abs(local.Y) > hy) continue;
+                    own++;
+                }
+
+                n += own;
+                mass += own * b.Mass;
+                volume += own * b.Mass / b.RestDensity;
             }
 
-            double mass = n * b.Mass;
-            return (mass, mass / b.RestDensity, n, n * b.Mass / b.RestDensity);
+            return (mass, volume, n, volume);
         }
 
         /// <summary>

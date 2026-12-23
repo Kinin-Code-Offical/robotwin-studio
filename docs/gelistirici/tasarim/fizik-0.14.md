@@ -649,20 +649,24 @@ Yol haritasında: `d4-12` (şemsiye), `sivi-karismaz`, `sivi-karisim`, `sivi-kab
 - *Gerilim.* Çiftin çekimi bugünkü enerji, katsayısı iki sıvının ayrılma işiyle: W = σ₁ + σ₂ − σ₁₂. Karışan iki sıvıda σ₁₂ = 0. Yağ–su için σ₁₂ ölçülmüş değer (malzeme tablosunda, kaynağıyla). Merceğin açıları ve yayılıp yayılmayacağı buradan kendiliğinden çıkar.
 - *Ağdalık.* Çiftin ağdalığı iki sıvınınkinin harmonik ortalaması, itişi eşit ve ters.
 - *Duvarlar.* Her sıvı kendi değme açısıyla çekilir ve tutunur. İki sıvının arasındaki çizginin tutunması yok (sınır olarak yazılır).
-- *Aralık.* Ortak çözüm tek aralık ister. Kurulurken izdüşümleri 5 cm'den yakın duran sıvılar ortak aralık alır: toplam hacim, toplam parçacık sayısına bölünür, elle verilmiş aralık korunur. Daha uzakta duranlar da kendi aralıkları 1,6 kattan yakınsa alır (bir bardaktan ötekine dökülen). Aralığı ayrı iki sıvı karşılaşırsa itişmez, koşu `model_limit` der; incesini ötekinin aralığına toplamak ayrı iştir (`sivi-iki-boy`).
+- *Aralık.* Ortak çözüm tek aralık ister. Kurulurken izdüşümleri 5 cm'den yakın duran sıvılar ortak aralık alır: toplam hacim, toplam parçacık sayısına bölünür, elle verilmiş aralık korunur. Daha uzakta duranlar da kendi aralıkları 1,6 kattan yakınsa alır (bir bardaktan ötekine dökülen). Aralığı ayrı iki sıvının karşılaşması aşağıda (`sivi-iki-boy`).
 - *Uyku ve adım.* Birlikte uyur, birlikte uyanır, aynı alt adımla yürürler. Birbirinden uzakken ayrı çözülürler ve sonuç bugünküyle bit bit aynıdır.
 
 Sırası: (1) aynı cinsten iki sıvı, basınç, (2) yoğunluk farkı, (3) gerilim ve ağdalık, (4) dünya: aralık, defterler, uyku, uyarılar, ısı. Hepsi bitti (23 Aralık).
 
 Bitti: ikiye bölünmüş su tek sıvıyla aynı davranır; yağ suyun üstüne çıkar, arayüz düzleşir, iki hacim %1 içinde korunur; tabandaki basınç ρ₁·g·h₁ + ρ₂·g·h₂ (%1); iki tabakanın çalkalanması ω² = g·k·(ρ₁ − ρ₂)/(ρ₁·coth kh₁ + ρ₂·coth kh₂) (hedef %5'ti, 3,3 mm parçacıkla %6,8 yavaş: karışan iki sıvının yüzü iki üç aralık kalınlaşıyor); musluğun suyu bardağın düzeyini yükseltir.
 
-**İki boy parçacık** (`sivi-iki-boy`). Ortak çözüm tek aralık istediği için bardak ile havuz bugün ya iki aralığın arasında buluşur (yakın çizilmişlerse; bardakta enine 4 parçacık kalır) ya da birbirinin içinden geçer. İnce sıvı kaba olana değdiği yerde onun boyuna toplanacak:
+**İki boy parçacık** (`sivi-iki-boy`, 23 Aralık). Ortak çözüm tek aralık istediği için bardak ile havuz ya iki aralığın arasında buluşuyordu (bardakta enine 4 parçacık) ya da birbirinin içinden geçiyordu. Şimdi her biri değene kadar kendi inceliğinde kalır, değen kısım kalabalık olanın boyuna geçer:
 
-- *Nerede.* İnce parçacık, kaba bir parçacığa iki aralığın ortalaması kadar yaklaşınca değmiş sayılır.
-- *Nasıl.* Değen parçacığın çevresindeki en yakın k = (b/a)³ ince parçacık tek kaba parçacık olur: yeri kütle merkezi, hızı ortalama hız. Hacim, kütle ve momentum korunur. Çevresinde k tane yoksa (ince akış, damla) yalnız değenler alınır; kütle ve momentumları, bir kaba parçacık dolana kadar bekler ve defterde durur.
-- *Kime.* Aynı cinstense kaba sıvının kendisine; sıcaklığı ısı sığalarıyla ortalanır. Başka cinstense, ince sıvının kaba aralıkta süren parçası olan yeni bir sıvıya; o da ötekiyle ortak çözülür.
-- *Aralık.* Yakın çizilenler ancak kendi aralıkları 1,6 kattan yakınsa ortak aralık alır; ötekiler değene kadar kendi inceliğinde kalır.
-- Bitti: bardaktan havuza dökülen su havuzun düzeyini hacmi kadar yükseltir; toplam kütle ve momentum son basamağa kadar korunur; boşalan bardağın akışı havuzsuz akışla aynıdır; yağ dökülünce suyun üstünde kalır.
+- *Kim geçer.* Öteki boydan bir parçacığa 1,1 × (iki aralığın ortalaması) kadar yaklaşan ve arasında duvar olmayan parçacık, çevresinde (büyük aralığın üç katı) öteki boydan daha çok hacim varsa. İki yöne de işler. Hesap sıvı çiftine göre değil boya göredir: çift çift sayılınca suyun üstündeki yağ suyun boyuna geçip kendi eski boyuna geri dönüyordu (3003 parçacık 8466 kez).
+- *Ne zaman.* Yüzeyde, içeri girmeden. İki boy birbirini itmediği için yarısı içerideyken geçirilen parçacığı yer bulmak için 8–16 mm yukarı koymak gerekiyordu; birkaç katmanlık sıvıda enerji üçte bir artıyordu.
+- *Nereye.* Gelen kütle ve momentum bir parçacık edene kadar bekler (defterde durur). Parçacık o boydaki bütün sıvılardan ve duvarlardan 0,8 aralık açık en yakın yere konur, hızı oradan gelenlerin ortalamasıdır. Artan, 0,1 s yeni gelen olmazsa yavaşça bütün parçacıklara dağıtılır; hemen dağıtılınca havuz bir adımda şişiyordu.
+- *Yer açma.* Konan parçacık komşularına sıkışıktır. Adımdan önce aynı kısıt hızsız çözülür, parçacıklar yerlerinde aralanır (%1'in altındaki sıkışma kendi ağırlığınındır, dokunulmaz). Adıma bırakılınca 40 g su havuzun üstünde 0,8 m/s ile dağılıyordu.
+- *Kime.* Aynı cinstense değdiği sıvıya, sıcaklığı ısı sığalarıyla ortalanır. Başka cinstense kendi cinsinden, o aralıkta yeni bir sıvıya; o da ötekiyle ortak çözülür.
+- *Aralık.* Kurulurken ortak aralık yalnız birbirine değerek çizilenlere, akan musluğa ve ona yetişenlere, bir de aralıkları 1,6 kattan yakın olanlara verilir.
+- *Pay denendi, gerekmedi.* Geçmek için öteki boydan 1,5 kat fazla sıvı istemek ne bardağın akışını ne enerjiyi değiştirdi.
+
+Bitti: 4 mm parçacıklı bardak, dibindeki delikten 10 mm'lik havuza boşalırken içinde kalan su havuzsuz akışınkine %1 yakın; havuz gelen hacim kadar yükselir; ılık su havuzu iki ısının ortalamasına getirir; yağ suyun üstünde kalır; kayıttan bit bit sürer. İki ile dört sıvılı 36 rastgele dökmede kütle son basamağa kadar korunuyor, enerji en çok %4 artıyor (10 mm parçacıkla birkaç katmanlık iki düzende %6 ve %8).
 
 **Karışan sıvılar** (`sivi-karisim`; tuzlu su ve tatlı su):
 

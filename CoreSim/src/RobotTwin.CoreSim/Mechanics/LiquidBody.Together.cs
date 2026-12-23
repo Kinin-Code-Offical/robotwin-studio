@@ -36,8 +36,10 @@ namespace RobotTwin.CoreSim.Mechanics
         public const int MostTogether = 255;
 
         /// <summary>Whether two liquids can be solved as one: at the same spacing, by the same means.</summary>
-        public static bool Alike(LiquidBody a, LiquidBody b) =>
-            Math.Abs(a.Spacing - b.Spacing) <= 1e-9 * a.Spacing && !a.DivergenceFree && !b.DivergenceFree && a.Tension == TensionModel.Pair && b.Tension == TensionModel.Pair;
+        public static bool Alike(LiquidBody a, LiquidBody b) => Math.Abs(a.Spacing - b.Spacing) <= 1e-9 * a.Spacing && Together(a) && Together(b);
+
+        /// <summary>Whether a liquid's own means are those of the solver for several.</summary>
+        public static bool Together(LiquidBody l) => !l.DivergenceFree && l.Tension == TensionModel.Pair;
 
         /// <summary>A solver for liquids that can touch (<see cref="Alike"/> each).</summary>
         public static LiquidBody Together(IReadOnlyList<LiquidBody> members)
@@ -61,6 +63,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Steps the liquids this holds (<see cref="Step"/>).</summary>
         public void StepMembers(PhysicsScene scene, double dt)
         {
+            foreach (var l in _members!) l.ShareOut(dt, Up(scene));   // [sivi-iki-boy]
             Load();
             long before = _substeps;
             Step(scene, dt);
@@ -94,6 +97,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var sum = Vec3.Zero;
             for (int i = 0; i < Count; i++) sum += new Vec3(_v[3 * i], _v[3 * i + 1], _v[3 * i + 2]) * _members![_of[i]].Mass;
+            foreach (var l in _members!) sum += l._owedMoves;
             return sum;
         }
 
@@ -117,6 +121,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 n += l.Count;
                 changed |= l.Count != _held[m] || l._restTime < 0;
                 awake |= !l.Asleep;
+                (_crowded, l._crowded) = (_crowded | l._crowded, false);
             }
 
             var first = members[0];

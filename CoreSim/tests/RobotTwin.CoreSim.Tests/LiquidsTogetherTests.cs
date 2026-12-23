@@ -314,28 +314,6 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var l in p.Liquids) Assert.InRange(l.Body.TotalMass / (l.Body.Kind.DensityAt(20) * l.Object.SizeX * l.Object.SizeY * l.Object.SizeZ), 0.99, 1.01);
         }
 
-        [Fact]
-        public void TwoSizesOfParticlesInEachOtherAreTold()
-        {
-            // water spilt in particles four times as large as those of the oil it runs over
-            var w = new WorldDocument();
-            var water = w.AddBody("box", 0.08, 0.08, 0.04, new WorldPose { Z = 0.001 }, "PLA");
-            var oil = w.AddBody("box", 0.01, 0.01, 0.02, new WorldPose { X = 0.11, Z = 0.001 }, "PLA");
-            (water.Parameters["liquid"], oil.Parameters["liquid"]) = ("water", "oil");
-            (water.Parameters["liquid.spacing"], oil.Parameters["liquid.spacing"]) = ("0.008", "0.002");
-            var p = Build(w);
-            var told = new List<PhysicsEvent>();
-            for (int i = 0; i < 400; i++)
-            {
-                p.Advance(1e-3, null);   // they run into each other on the floor
-                told.AddRange(p.Scene.DrainEvents());
-            }
-
-            var one = Assert.Single(told, e => e.Code == EventCodes.ModelLimit && e.Data?.ContainsKey("spacing") == true);
-            _out.WriteLine($"{one.Time:0.00} s: {one.English}");
-            Assert.Contains("8.0 and 2.0 mm", one.English);
-        }
-
         /// <summary>
         /// [sivi-duvar-arasi] A tank parted by a pane a millimetre thick, water 32 mm deep on one side and 16 on the other, in particles of 4 mm: the pane alone presses
         /// either. Seen through it they pressed each other too, took 18 mN off what it carries on both sides, and the fastest particle went at 14 cm/s.

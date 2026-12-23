@@ -8,8 +8,8 @@ namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>
     /// [sivi-karismaz] Liquids that can touch push, wet and drag each other (<see cref="LiquidBody.Together"/>). They need one spacing for that: those placed
-    /// near one another are given it when the world is built, and so are those farther apart whose own ones are near enough each other: what is poured from one
-    /// glass gets to the next. Two that come together with spacings too far apart pass through each other, and the run says so.
+    /// against one another, and those whose own ones are near enough each other, are given it when the world is built: what is poured from one glass gets to the next.
+    /// Those too far apart in size for that keep their own until they meet; what falls into the other then takes the other's (<see cref="LiquidBody.Meet"/>).
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -31,7 +31,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int i = 0; i < list.Count; i++)
                     for (int k = i + 1; k < list.Count; k++)
                     {
-                        if (group[i] == group[k] || far == 0 && !MayMeet(list[i], list[k])) continue;
+                        if (group[i] == group[k] || far == 0 && !(Runs(list[i]) || Runs(list[k]) ? MayMeet(list[i], list[k]) : Meet(list[i], list[k]))) continue;
                         int from = group[k], to = group[i];
                         if (far == 1 && !OfOneSize(from, to)) continue;
                         for (int a = 0; a < group.Length; a++)
@@ -68,6 +68,25 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static bool MayMeet(WorldObject a, WorldObject b) =>
             Math.Abs(a.Pose.X - b.Pose.X) < (Across(a) + Across(b)) / 2 + MeetWithin && Math.Abs(a.Pose.Y - b.Pose.Y) < (Across(a) + Across(b)) / 2 + MeetWithin;
 
+        /// <summary>Whether two liquids are drawn against or over each other.</summary>
+        private static bool Meet(WorldObject a, WorldObject b)
+        {
+            var ((al, ah), (bl, bh)) = (Room(a), Room(b));
+            const double by = 5e-4;   // a wall between them is thicker
+            return al.X < bh.X + by && bl.X < ah.X + by && al.Y < bh.Y + by && bl.Y < ah.Y + by && al.Z < bh.Z + by && bl.Z < ah.Z + by;
+        }
+
+        private static bool Runs(WorldObject o) => Param(o, "liquid.flow", 0) > 0;
+
+        /// <summary>The box in the world's axes round what an object draws.</summary>
+        private static (Vec3 Lo, Vec3 Hi) Room(WorldObject o)
+        {
+            var q = o.Pose.Orientation;
+            Vec3 x = q.Rotate(new Vec3(o.SizeX / 2, 0, 0)), y = q.Rotate(new Vec3(0, o.SizeY / 2, 0)), z = q.Rotate(new Vec3(0, 0, o.SizeZ / 2)), at = o.Pose.Position + z;
+            var half = new Vec3(Math.Abs(x.X) + Math.Abs(y.X) + Math.Abs(z.X), Math.Abs(x.Y) + Math.Abs(y.Y) + Math.Abs(z.Y), Math.Abs(x.Z) + Math.Abs(y.Z) + Math.Abs(z.Z));
+            return (at - half, at + half);
+        }
+
         /// <summary>How wide an object is seen from above at most (m).</summary>
         private static double Across(WorldObject o) =>
             Math.Abs(o.Pose.Orientation.Rotate(Vec3.UnitZ).Z) > 0.999 ? Math.Max(o.SizeX, o.SizeY) : Math.Sqrt(o.SizeX * o.SizeX + o.SizeY * o.SizeY + o.SizeZ * o.SizeZ);
@@ -102,7 +121,7 @@ namespace RobotTwin.CoreSim.Sandbox
             WorldObject? largest = null;
             foreach (var o in them)
             {
-                bool runs = Param(o, "liquid.flow", 0) > 0;
+                bool runs = Runs(o);
                 if (AskedSpacing(o) > 0) asked = Math.Min(asked, AskedSpacing(o));
                 if (runs) face = Math.Min(face, Math.Min(o.SizeX, Math.Min(o.SizeY, o.SizeZ)));
                 if (runs && StartsEmpty(o)) continue;
@@ -131,6 +150,96 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly List<LiquidItem[]> _meeting = new List<LiquidItem[]>();
         /// <summary>Those that have come near one another and are not solved together.</summary>
         private readonly List<(LiquidItem A, LiquidItem B)> _blind = new List<(LiquidItem, LiquidItem)>();
+
+        /// <summary>[sivi-iki-boy] Two of the spacings the liquids have, and how far their fastest particles can have gone since they were last looked at (m).</summary>
+        private sealed class Sizes
+        {
+            public double A, B, Way = double.MaxValue;
+        }
+
+        private readonly List<Sizes> _sizes = new List<Sizes>();
+        private readonly List<List<LiquidBody>> _bySize = new List<List<LiquidBody>>();   // (kept, and written anew each time)
+
+        /// <summary>
+        /// [sivi-iki-boy] What of the liquids of one spacing has come to those of another becomes of the size there is more of there, with its warmth: part of the one of
+        /// its own kind, or of a liquid of its own kind at that spacing.
+        /// </summary>
+        private void MeetSizes(double dt)
+        {
+            int sizes = 0;
+            foreach (var l in _liquids)
+            {
+                int at = 0;
+                while (at < sizes && Math.Abs(_bySize[at][0].Spacing - l.Body.Spacing) > 1e-9 * l.Body.Spacing) at++;
+                if (at == _bySize.Count) _bySize.Add(new List<LiquidBody>());
+                if (at == sizes) _bySize[sizes++].Clear();
+                _bySize[at].Add(l.Body);
+            }
+
+            for (int i = 0; i < sizes; i++)
+                for (int k = i + 1; k < sizes; k++)
+                {
+                    var (a, b) = (_bySize[i], _bySize[k]);
+                    if (!Any(a, b)) continue;
+                    var pair = _sizes.Find(s => s.A == a[0].Spacing && s.B == b[0].Spacing);
+                    if (pair == null) _sizes.Add(pair = new Sizes { A = a[0].Spacing, B = b[0].Spacing });
+                    if (pair.Way < double.MaxValue) pair.Way += dt * (Fastest(a) + Fastest(b));
+                    if (pair.Way < 0.25 * Math.Min(pair.A, pair.B)) continue;
+                    pair.Way = LiquidBody.Meet(a, b, Scene, (from, to) => PartOf(ItemOf(from), to).Body, (from, to, kg) => Warm(ItemOf(from), ItemOf(to), kg)) ? double.MaxValue : 0;
+                }
+
+            LiquidItem ItemOf(LiquidBody l) => _liquids.Find(x => x.Body == l)!;
+
+            static bool Any(List<LiquidBody> a, List<LiquidBody> b)
+            {
+                foreach (var x in a)
+                    foreach (var y in b)
+                        if (LiquidBody.GoesOver(x, y)) return true;
+                return false;
+            }
+
+            double Fastest(List<LiquidBody> them)
+            {
+                double most = 0;
+                foreach (var l in them)
+                    if (!l.Asleep && l.Count > 0) most = Math.Max(most, l.LastMaxSpeed + Scene.Gravity.Length * l.SuggestedStep);
+                return most;
+            }
+
+            void Warm(LiquidItem from, LiquidItem into, double kg)
+            {
+                double cp = into.Body.Kind.SpecificHeat, brings = kg * cp;
+                double Of(LiquidItem l) => double.IsNaN(l.T) ? Param(l.Object, "temperature", _ambient) : l.T;
+                double held = into.Capacity > 0 ? into.Capacity : Math.Max(0, into.Body.TotalMass - kg) * cp, left = (from.Capacity > 0 ? from.Capacity : from.Body.TotalMass * cp) - brings;   // (it still holds them)
+                into.T = (held * Of(into) + brings * Of(from)) / (held + brings);
+                into.Capacity = held + brings;
+                from.T = Of(from);
+                from.Capacity = Math.Max(0, left);
+            }
+        }
+
+        /// <summary>What takes a liquid's particles that have come into another kind's, at that one's spacing: made when the first does.</summary>
+        private LiquidItem PartOf(LiquidItem l, LiquidBody into)
+        {
+            foreach (var other in _liquids)
+                if (other.Of != null && other.Body.Kind == l.Body.Kind && Math.Abs(other.Body.Spacing - into.Spacing) <= 1e-9 * into.Spacing) return other;
+            int nr = 2;
+            string id;
+            do id = l.Object.Id + "-" + nr++.ToString(CultureInfo.InvariantCulture);
+            while (_items.ContainsKey(id) || _liquids.Any(x => x.Object.Id == id));
+            var o = new WorldObject { Id = id, Name = l.Object.Name, Shape = "box", Color = l.Object.Color };
+            o.Parameters["liquid"] = l.Body.Kind.Id;
+            var made = new LiquidItem(o, new LiquidBody(id, l.Body.Kind, into.Spacing)
+            {
+                Iterations = l.Body.Iterations, MaxStep = l.Body.MaxStep, Cores = l.Body.Cores, SleepEnabled = l.Body.SleepEnabled,
+                CompressionTolerance = l.Body.CompressionTolerance, DensityFactor = l.Body.DensityFactor
+            })
+            {
+                Of = l.Of ?? l, T = double.IsNaN(l.T) ? Param(l.Object, "temperature", _ambient) : l.T
+            };
+            _liquids.Add(made);
+            return made;
+        }
 
         /// <summary>The solver these liquids are stepped by together, the one they had last time if they had one.</summary>
         private LiquidBody SolverOf(LiquidItem[] them)
@@ -174,7 +283,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (a.Lo.X > b.Hi.X || b.Lo.X > a.Hi.X || a.Lo.Y > b.Hi.Y || b.Lo.Y > a.Hi.Y || a.Lo.Z > b.Hi.Z || b.Lo.Z > a.Hi.Z) continue;
                     if (!LiquidBody.Alike(_liquids[i].Body, _liquids[k].Body))
                     {
-                        if (!_blind.Contains((_liquids[i], _liquids[k]))) _blind.Add((_liquids[i], _liquids[k]));
+                        if (!LiquidBody.GoesOver(_liquids[i].Body, _liquids[k].Body) && !_blind.Contains((_liquids[i], _liquids[k]))) _blind.Add((_liquids[i], _liquids[k]));
                         continue;
                     }
 

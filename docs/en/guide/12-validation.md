@@ -233,7 +233,7 @@ Each model was checked over a range, and a run that leaves it says so itself. Wh
 | Flexible plates held at both ends | sag under their thickness (a plate free on three sides bends as a cylinder, without stretching, however far) |
 | Liquids | compressed under 3 % (weakly compressible particles) |
 | Liquids through an opening (a pump's hose, a source's face) | at least 4 particles across |
-| Two liquids in each other | their particles of one size (of two sizes they do not push each other) |
+| Two liquids in each other | solved as one (the divergence-free solver takes each by itself: they do not push each other) |
 | Cables carrying a current | not folded on themselves so that their own field could push them by a thousandth of their weight (their own field is not taken) |
 | Wing sections | chord Reynolds number over 20 000 (while flying faster than 2 m/s) |
 | MOSFETs | drain-source voltage and drain current within their ratings (the safe operating area the model was fitted in) |
@@ -544,10 +544,10 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.drop-slides-->A drop of water on a PLA plate in 0.5 mm particles, the plate slowly tilted: the tilt it slides at (Furmidge, m·g·sin α = σ·w·(cos θr − cos θa)) | 30.0° | 31.9° | +1.9° | +6 % | sin: 0.8–1.35 |
 | <!--v:liq.drop-slides-ptfe-->The same drop on PTFE | 11.3° | 10.0° | −1.3° | −11 % | sin: 0.8–1.35 |
 | <!--v:liq.edge-fed-->A puddle of water fed on PLA: what a metre of its spreading edge holds with (σ·(cos θr − cos θa)/2) | 18.6 mN/m | 11.3 mN/m | −7.3 mN/m | −39 % | 0.45–1.15 times |
-| <!--v:liq.edge-dries-->The same puddle drying: what its receding edge holds with | 18.6 mN/m | 15.1 mN/m | −3.5 mN/m | −19 % | 0.65–1.15 times |
-| <!--v:liq.two-pressure-->15 mm of oil on 20 mm of water in 2.5 mm particles: the pressure on their floor (ρ₁·g·h₁ + ρ₂·g·h₂) | 331.1 Pa | 331.0 Pa | −0.1 Pa | 0 % | ±1 % |
+| <!--v:liq.edge-dries-->The same puddle drying: what its receding edge holds with | 18.6 mN/m | 13.7 mN/m | −4.8 mN/m | −26 % | 0.65–1.15 times |
+| <!--v:liq.two-pressure-->15 mm of oil on 20 mm of water in 2.5 mm particles: the pressure on their floor (ρ₁·g·h₁ + ρ₂·g·h₂) | 331.1 Pa | 331.0 Pa | −0.1 Pa | ≈0 % | ±1 % |
 | <!--v:liq.two-sway-->Ethanol on water in a closed tank, 3.3 mm particles: how fast the face between them sways (ω² = g·k·(ρ₁ − ρ₂)/(ρ₁·coth kh₁ + ρ₂·coth kh₂), less what the layers at the walls take) | 6.94 rad/s | 6.47 rad/s | −0.47 rad/s | −6.8 % | −9 / +3 % |
-| <!--v:liq.two-tap-->A tap gives 12 mL into a glass that holds 57: how deep the two stand (by their volume) | 24.2 mm | 24.4 mm | +0.2 mm | +0.5 % | −4 / +5 % |
+| <!--v:liq.two-tap-->A tap gives 12 mL into a glass that holds 57: how deep the two stand (by their volume) | 24.2 mm | 24.4 mm | +0.1 mm | +0.5 % | −4 / +5 % |
 | <!--v:liq.two-heat-->12 mm of 70 °C oil on 12 mm of 20 °C water, 1 s: the heat the water takes (a film of each in series, 174 W/m²K, over the tank's 16 cm²) | 13.4 J | 13.0 J | −0.4 J | −3 % | 0.8–1.5 times |
 | <!--v:liq.spin-->36 mm of water (3 mm particles) in a 72 × 72 mm tank turning at 12 rad/s: the water's rate over the tank's; its surface's curve over Ω²/2g | 1; 1 | 0.977; 0.95 | — | −2.3 %; −5 % | 0.96 … 1.02; ±10 % |
 | <!--v:liq.column-->50 mm of still water (2 mm particles): its interior density over its own; its level over that of the water it holds | 1; 1 | 1.000; 0.999 | — | 0 %; −0.1 % | ±0.2 %; ±1 % |
@@ -566,9 +566,9 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liquid.source-2-->A 6 mL source (60 °C water, a tap's face 20 × 20 mm) at 2 mm particles: volume given | 6.000 mL | 5.999 mL | −0.001 mL | −0.02 % | ±½ particle |
 | <!--v:liquid.source-3-->The same at 3 mm particles | 6.000 mL | 5.989 mL | −0.011 mL | −0.19 % | ±½ particle |
 | <!--v:liquid.source-4-->The same at 4 mm particles | 6.000 mL | 5.976 mL | −0.024 mL | −0.39 % | ±½ particle |
-| <!--v:liquid.narrow-press-->Water of 4 mm particles in a narrow press with legs of 48 and 20 mm, a piston in each: how far the small one stands over the big one by their weights, after 2.5 s | 17.9 mm | 18.2 mm | +0.3 mm | +2 % | ±4 mm |
-| <!--v:liquid.capillary-glass-->Two glass legs of 3 and 9 mm joined below, 0.5 mm particles: how far apart their levels stand, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (the mean of let go level and from 6 mm up) | 3.00 mm | 3.02 mm | +0.02 mm | +1 % | ±0.4 mm |
-| <!--v:liquid.capillary-ptfe-->The same in PTFE legs | −1.13 mm | −1.15 mm | −0.02 mm | −2 % | ±0.4 mm |
+| <!--v:liquid.narrow-press-->Water of 4 mm particles in a narrow press with legs of 48 and 20 mm, a piston in each: how far the small one stands over the big one by their weights, after 2.5 s | 17.9 mm | 18.1 mm | +0.2 mm | +1 % | ±4 mm |
+| <!--v:liquid.capillary-glass-->Two glass legs of 3 and 9 mm joined below, 0.5 mm particles: how far apart their levels stand, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (the mean of let go level and from 6 mm up) | 3.00 mm | 2.99 mm | −0.01 mm | ≈0 % | ±0.4 mm |
+| <!--v:liquid.capillary-ptfe-->The same in PTFE legs | −1.13 mm | −1.15 mm | −0.01 mm | −1 % | ±0.4 mm |
 | <!--v:liquid.drop-swing-->A weightless water drop 5 mm in radius let go 15 % stretched: its swing's period (Rayleigh) | 92 ms | 87 ms | −5 ms | −5 % | goes round; 0.9–1.1 of it |
 | <!--v:liquid.source-flow-->A 1 L/min tap: its flow as measured over its window (ten of its layers) while it pours | 1.0000 L/min | 1.0002 L/min | +0.0002 L/min | +0.02 % | ±10 % |
 | <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 94 % | — | — | > 60 % |
@@ -583,9 +583,9 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.boiling-point-->Boiling point (steam tables): water at sea level / at 2000 m, ethanol | 100.00 / 93.4 / 78.37 °C | 99.997 / 93.36 / 78.32 °C | −0.003 / −0.04 / −0.05 °C | — | ±0.3 °C |
 | <!--v:liq.latent-->Water's latent heat (steam tables) at 20 / 60 °C | 2.454 / 2.359 MJ/kg | 2.488 / 2.377 MJ/kg | +0.034 / +0.018 MJ/kg | +1.4 / +0.8 % | ±2 % |
 | <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
-| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.7 m/s / 89 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / all of it in the glass but for a drop or two |
-| <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 24.14 mm | 0 mm | +0.2 % | ±1 mm |
-| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.6° / 115° | — | — | < 4° / > 45° |
+| <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.6 m/s / 88 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / all of it in the glass but for a drop or two |
+| <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 24.17 mm | +0.1 mm | +0.3 % | ±1 mm |
+| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.5° / 115° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.09 mm | 0 mm | ≈0 % | ±2 % |
 | <!--v:water.barge-gm-->The same barge upright: its metacentric height about its long axis (KB + B²/(12T) − KG) | 125.00 mm | 125.00 mm | 0 mm | ≈0 % | ±1 % |
 | <!--v:pipe.turbulent-->Water through 100 m of 50 mm steel pipe (ε 0.045 mm) under a 10 m head: its discharge (Swamee–Jain's explicit form, within 2 % of Colebrook's) | 4.174 L/s | 4.174 L/s | 0 L/s | ≈0 % | ±2 % |
@@ -594,13 +594,13 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:water.barge-roll-->A 400 × 300 × 100 mm box barge at half the water's density, tipped 5° in open water: its roll period against 2π·√(I/(m·g·GM)) | 0.5180 s | 0.5173 s | −0.0007 s | −0.1 % | ±5 % |
 | <!--v:water.buoy-heave-->A 100 mm sphere at half the water's density in 40 mm Airy waves 3 m long: its heave at their frequency against A/(1 − (m + mₐ)·ω²/(ρ·g·A_wp)) | 44.52 mm | 44.61 mm | +0.09 mm | +0.2 % | ±10 % |
 | <!--v:liq.orifice-->Draining through a 16 mm slot at a tank's floor (Torricelli): discharge coefficient Cd at 4 / 5.3 particles across, and towards finer | 0.61 (sharp-edged) | 0.567 / 0.579 → 0.616 | — | +1 % | 0.58 … 0.66 |
-| <!--v:liq.gap-->A gap narrower than a particle, 4 mm particles, 0.5 s: 2 mm / 3 mm (real water runs through 3 mm at 0.61 of Torricelli's) | holds; ≤ 653 | 0; 330 of 4200 out | — | — | ≤ 1 %; ≤ Torricelli |
-| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.318 m/s | ×814; 0.047 / 0.091 / 0.244 m/s; 1375 / 25750 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
+| <!--v:liq.gap-->A gap narrower than a particle, 4 mm particles, 0.5 s: 2 mm / 3 mm (real water runs through 3 mm at 0.61 of Torricelli's) | holds; ≤ 653 | 0; 328 of 4200 out | — | — | ≤ 1 %; ≤ Torricelli |
+| <!--v:liq.underwater-prop-->An 8520 motor and a 55 mm propeller under water in a tank (1S LiPo), 0.4 s: the density of the disc's medium (over the air's) and the water's speed along the jet ahead of / at / behind the disc (an actuator disc: it speeds up, of the order of v_i = √(T/(2ρA)); the jet meets the motor right behind and the floor 0.7 diameters below); its speed against in air | ×815; v_i 0.318 m/s | ×814; 0.045 / 0.087 / 0.236 m/s; 1374 / 25750 rpm | — | — | 1 %; rising, 0.3–2·v_i; under a fifth of the air's |
 | <!--v:vap.mist-->Steam over a 95 °C glass, room at 20 °C and 50 %: densest mist (the peak of saturated air's mixing line with the room's, latent heat included; a third steam) | 10.1 g/m³ | 8.9 g/m³ | −1.2 g/m³ | −12 % | ±15 % |
 | <!--v:vap.plume-->A column of air rising off a heated disc (buoyancy flux 2·10⁻³ m⁴/s³), 0.8 m over it: its half width and speed, Morton, Taylor and Turner's equations followed from 0.34 m up with the entrainment measured in plumes (α 0.11; 0.10–0.12) | 127 mm; 0.301 m/s | 122 mm; 0.310 m/s (α 0.101) | — | −4.4 %; +3.0 % | ±10 % |
 | <!--v:vap.thermal-->A ball of warm air 40 mm in radius let go: how it widens as it climbs, dr/dz (Scorer and after); how evenly its height's square grows with time (R²) | 0.2–0.35; 1 | 0.26; 1.000 | — | — | 0.18–0.36; > 0.99 |
 | <!--v:vap.conserved-->Vapour conserved: evaporated = in the air + mist + mixed into the room + condensed | 0.023 g | 0.023 g (what is under a 3 mm puff waits) | — | ≈0 % | ±2 % |
-| <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 15.43 K | 16.64 K | — | — | ≥ 80 % of it |
+| <!--v:vap.lid-latent-->A cold steel lid over water boiled by a 900 °C stone, 3 s: warming from the latent heat / the extra warming of the lid's mean (sensible heat too; where the steam meets it is far warmer) | 15.44 K | 16.64 K | — | — | ≥ 80 % of it |
 | Drop mass (Tate, 2π·l_c·σ·0.6/g) / spacing (Rayleigh–Taylor 2π√2·l_c), water | 75 mg / 24 mm | 75 mg / 24 mm | — | — | definition |
 | Furmidge's threshold, water on steel (advancing / receding angle 79 / 60°): the drop that slides on a wall / the tilt at which it runs before Tate's mass (75 mg) | 7 mg / 12° | 7 mg / 12° | — | — | definition |
 | <!--v:vap.dew-latent-->A 60 mm steel block at 5 °C, 25 °C room at 60 %, 10 s: the dew's latent heat / its extra warming over its twin in a dry room (6.9 mg of dew) | equal | 18.99 / 18.93 J | −0.07 J | −0.3 % | ±10 % |
@@ -632,8 +632,8 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:gas.piston-swing-->Rüchardt's experiment: a 1 kg piston let go on 49 mm of air shut in under it in a 40 mm square bore, its swing's period (p·V^1.4 constant) | 89.1 ms | 88.7 ms | −0.4 ms | ≈0 % | ±3 % |
-| <!--v:gas.piston-leak-->The same bore, a 0.1 kg piston with 0.2 mm of room round it going 40 mm down: the air under it leaves through that room | 381 ms | 380 ms | −1 ms | ≈0 % | ±5 % |
+| <!--v:gas.piston-swing-->Rüchardt's experiment: a 1 kg piston let go on 49 mm of air shut in under it in a 40 mm square bore, its swing's period (p·V^1.4 constant) | 88.9 ms | 88.5 ms | −0.4 ms | ≈0 % | ±3 % |
+| <!--v:gas.piston-leak-->The same bore, a 0.1 kg piston with 0.2 mm of room round it going 40 mm down: the air under it leaves through that room | 381 ms | 379 ms | −2 ms | −1 % | ±5 % |
 | <!--v:gas.blowdown-->Air tank blow-down, 0.5 s (adiabatic) | 4.671 bar | 4.709 bar | +0.038 bar | +0.8 % | −2 / +3 % |
 | <!--v:gas.blowdown-2s-->Same tank, 2 s (between adiabatic and isothermal with wall heat transfer) | 1.563–2.121 bar | 1.818 bar | — | in range | must lie between |
 | <!--v:gas.knsb-pressure-->KNSB motor chamber pressure | 2.26 MPa (steady) | 2.58 MPa | — | +14 % (start-up transient) | −20 / +25 % |
@@ -649,7 +649,7 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:hyd.back-->Same cylinder, back stroke (the rod side's area) | 0.965 s | 0.968 s | +0.003 s | +0.3 % | ±10 % |
 | <!--v:hyd.force-->Force at the end stop (relief valve at full flow, 110 bar × A) | 13 823 N | 13 823 N | 0 | ≈0 % | −5 / +12 % |
 | <!--v:hyd.end-stop-->The same load: overrun at the end stop; the reported position (200 mm stroke) | 0 / 200 mm | 0.000 mm / 200.00 mm | 0.000 mm | — | ≤ 0.5 mm / ≤ stroke |
-| <!--v:hyd.pump-curve-->A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.651 L/min at 0.472 m, 0.995 of its speed; 60.8 mL | 3.651 L/min; 61.0 mL | 0 | 0 %; +0.2 % | ±0.1 %; −15 / +5 % (whole layers) |
+| <!--v:hyd.pump-curve-->A 12 V liquid pump (240 L/h, 3 m) lifting water 0.5 m from a tank: its flow against the head it gives (H₀s² − (H₀/Q₀²)Q² = Δz + v²/2g); what it gives out in a second | 3.650 L/min at 0.473 m, 0.995 of its speed; 60.8 mL | 3.650 L/min; 61.0 mL | 0 | 0 %; +0.2 % | ±0.1 %; −15 / +5 % (whole layers) |
 | <!--v:hyd.pump-loop-->The same pump circulating water between two tanks for 6 s, steady from 2 s (lifted 0.2 m over the second, back through a slot at the foot of the wall between them): the water's mass; what it drew less its heat and what it gave the water | conserved; 0 | 3100 particles, 0.60072 kg before and after; 0.00 mJ of 28.67 J | 0 | 0 %; 0.00000 % | exact; ≤ 0.5 % |
 
 **Test, source, conditions and validity:** `HydraulicsTests`, `PumpTests`, `PumpLoopTests`. References: a fixed-displacement pump's flow (displacement × speed × volumetric efficiency), continuity (v = Q / A), force balance (F = p A). The network is solved quasi-statically: the sub-millisecond pressure waves of the oil's compressibility are not modelled.
