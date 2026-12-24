@@ -77,7 +77,7 @@ namespace RobotTwin.CoreSim.Formats
             var doc = XDocument.Load(full);
             if (full.EndsWith(".xacro", StringComparison.OrdinalIgnoreCase) || Xacro.Uses(doc))
             {
-                var expanded = Xacro.Expand(full, options.XacroArgs, out var xacroNotes);
+                var expanded = Xacro.Expand(full, options.XacroArgs, out var xacroNotes, options.PackagePaths);
                 notes.AddRange(xacroNotes);
                 robot = UrdfRobot.Parse(expanded);
             }
@@ -547,8 +547,9 @@ namespace RobotTwin.CoreSim.Formats
         private static string? Existing(string p) => File.Exists(p) ? Path.GetFullPath(p) : null;
 
         /// <summary>
-        /// A ROS package's folder: the given search folders, then from the URDF's folder up to the drive's root a folder
-        /// named so, or a folder whose package.xml gives that name (it and its subfolders two levels down).
+        /// A ROS package's folder: the given search folders (with two levels of folders in them), then from the URDF's folder up
+        /// a folder named so or whose package.xml gives that name, then, when the URDF is in a package itself, the packages
+        /// beside it and those of the repositories beside its own, whatever their folders are called.
         /// </summary>
         public static string? FindPackage(string name, string startDir, IEnumerable<string> extra)
         {
@@ -556,28 +557,38 @@ namespace RobotTwin.CoreSim.Formats
             {
                 string direct = Path.Combine(root, name);
                 if (Directory.Exists(direct)) return direct;
-                if (NamedPackage(root, name, 2) is { } found) return found;
+                int most = 5000;
+                if (NamedPackage(root, name, 2, ref most) is { } found) return found;
             }
 
+            DirectoryInfo? own = null;
             var dir = new DirectoryInfo(Path.GetFullPath(startDir));
             for (int up = 0; dir != null && up < 8; up++, dir = dir.Parent)
             {
                 if (string.Equals(dir.Name, name, StringComparison.OrdinalIgnoreCase) || PackageName(dir.FullName) == name) return dir.FullName;
                 string sibling = Path.Combine(dir.FullName, name);
                 if (Directory.Exists(sibling)) return sibling;
+                if (own == null && File.Exists(Path.Combine(dir.FullName, "package.xml"))) own = dir;
+            }
+
+            int left = 1500;
+            for (int depth = 1; depth <= 2 && own?.Parent != null; depth++)
+            {
+                own = own.Parent;
+                if (NamedPackage(own.FullName, name, depth, ref left) is { } found) return found;
             }
 
             return null;
         }
 
-        private static string? NamedPackage(string root, string name, int depth)
+        private static string? NamedPackage(string root, string name, int depth, ref int left)
         {
-            if (depth < 0 || !Directory.Exists(root)) return null;
+            if (depth < 0 || --left < 0 || !Directory.Exists(root)) return null;
             if (PackageName(root) == name) return root;
             try
             {
                 foreach (var d in Directory.EnumerateDirectories(root))
-                    if (NamedPackage(d, name, depth - 1) is { } found) return found;
+                    if (depth > 0 && !Path.GetFileName(d).StartsWith(".", StringComparison.Ordinal) && NamedPackage(d, name, depth - 1, ref left) is { } found) return found;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
             {

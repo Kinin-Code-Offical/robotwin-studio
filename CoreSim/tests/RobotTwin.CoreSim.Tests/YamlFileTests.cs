@@ -20,6 +20,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             null => "nothing",
             bool b => b ? "true" : "false",
+            long n => n.ToString(CultureInfo.InvariantCulture),
             double d => d.ToString("R", CultureInfo.InvariantCulture),
             string s => "'" + s.Replace("\n", "\\n").Replace("\t", "\\t") + "'",
             List<object> l => "[" + string.Join(", ", l.Select(Shown)) + "]",
@@ -105,7 +106,7 @@ namespace RobotTwin.CoreSim.Tests
         private static object Make(Random r, int depth)
         {
             int kind = r.Next(depth > 4 ? 6 : 10);
-            if (kind < 2) return Math.Round(r.NextDouble() * 200 - 100, r.Next(5));
+            if (kind < 2) return Math.Round(r.NextDouble() * 200 - 100, r.Next(5)) + 0.0;   // -0 is a whole number in YAML, and that has no sign
             if (kind == 2) return r.Next(2) == 0;
             if (kind < 6) return Words[r.Next(Words.Length)];
             if (kind < 8) return Enumerable.Range(0, r.Next(5)).Select(_ => Make(r, depth + 1)).ToList();

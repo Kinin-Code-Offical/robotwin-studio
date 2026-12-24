@@ -525,6 +525,24 @@ namespace RobotTwin.CoreSim.Automation
                     var options = new Formats.UrdfImportOptions { Placement = Pose(op, new WorldPose()) };
                     if (op["fixed_base"] != null) options.FixedBase = J.Bool(op, "fixed_base", false);
                     if (op["self_collide"] != null) options.SelfCollide = J.Bool(op, "self_collide", false);
+                    if (J.Get(op, "args") is { } told)
+                    {
+                        // [xacro-python] what the command line gives a xacro: ur_type:=ur5e
+                        if (!(told is JsonObject given)) throw ApiException.BadParam("args", "expected {name: value}");
+                        foreach (var kv in given) options.XacroArgs[kv.Key] = kv.Value is JsonValue v ? v.ToString() : throw ApiException.BadParam("args", "'" + kv.Key + "' must be a text, a number or true/false");
+                    }
+
+                    if (J.Get(op, "packages") is { } folders)
+                    {
+                        if (!(folders is JsonArray many)) throw ApiException.BadParam("packages", "expected [folder, …]");
+                        foreach (var f in many)
+                        {
+                            string folder = SafePath(f is JsonValue v && v.TryGetValue(out string? s) ? s : throw ApiException.BadParam("packages", "expected [folder, …]"));
+                            if (!System.IO.Directory.Exists(folder)) throw ApiException.Missing("packages", folder);
+                            options.PackagePaths.Add(folder);
+                        }
+                    }
+
                     Formats.UrdfImportResult made;
                     try
                     {
@@ -532,7 +550,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is System.Xml.XmlException || ex is FormatException || ex is NotSupportedException)
                     {
-                        throw ApiException.BadParam("path", "the description could not be read: " + Told.Of(ex).English);
+                        throw ApiException.BadParam("path", "the description could not be read: " + Told.Of(ex).English + TakenArgs(path));
                     }
 
                     if (made.Objects.Count == 0) throw ApiException.BadParam("path", "the description has no link with a shape");
@@ -788,7 +806,7 @@ namespace RobotTwin.CoreSim.Automation
             ["couple"] = new[] { "op", "kind", "joint_a", "joint_b", "size_a", "size_b", "reverse", "efficiency", "backlash" },   // [api-bag]
             ["uncouple"] = new[] { "op", "coupling" },
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
-            ["add_urdf"] = new[] { "op", "path", "position", "rpy_deg", "fixed_base", "self_collide" },   // [api-urdf]
+            ["add_urdf"] = new[] { "op", "path", "position", "rpy_deg", "fixed_base", "self_collide", "args", "packages" },   // [api-urdf]
             ["refresh_robot"] = new[] { "op", "robot" },
             ["remove_robot"] = new[] { "op", "robot" },
             ["unlink_robot"] = new[] { "op", "robot" },
@@ -801,6 +819,20 @@ namespace RobotTwin.CoreSim.Automation
                 "conductivity_w_mk", "specific_heat", "expansion_per_k", "emissivity", "stress_strain", "sn", "temperature",
             },
         };
+
+        /// <summary>[xacro-python] The arguments a xacro takes, for the answer that it could not be read as it was called.</summary>
+        private static string TakenArgs(string path)
+        {
+            try
+            {
+                var args = Formats.Xacro.Arguments(path);
+                return args.Count == 0 ? string.Empty : " (it takes args: " + string.Join(", ", args.Select(a => a.Default == null ? a.Name : a.Name + " = \"" + a.Default + "\"")) + ")";
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is System.Xml.XmlException)
+            {
+                return string.Empty;
+            }
+        }
 
         /// <summary>[api-parametre] This edit's parameters that no body reads (kept, said in the result).</summary>
         [ThreadStatic]

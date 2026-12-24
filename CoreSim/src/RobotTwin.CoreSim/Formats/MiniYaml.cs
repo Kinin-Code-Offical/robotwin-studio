@@ -12,8 +12,8 @@ namespace RobotTwin.CoreSim.Formats
     /// [urdf] The YAML robot descriptions load with xacro's <c>load_yaml</c> (joint limits, kinematics, physical and visual
     /// parameters), one document of it: block and flow collections nested as deep as they come and over any number of lines,
     /// plain, quoted and block (<c>|</c>, <c>&gt;</c>) text, anchors, aliases and merges (<c>&lt;&lt;: *base</c>), comments, tags. Numbers and
-    /// yes/no words are those of YAML 1.1, as the tools these files are written for read them; numbers come as double, true/false as
-    /// bool, nothing as an empty string, and xacro's own <c>!degrees</c> and <c>!radians</c> as radians. Mappings are
+    /// yes/no words are those of YAML 1.1, as the tools these files are written for read them; whole numbers come as long, others as double, true/false as
+    /// bool, nothing as an empty string, and xacro's own units (<c>!degrees</c>, <c>!millimeters</c> …) as radians and metres. Mappings are
     /// <see cref="Dictionary{TKey,TValue}"/> of string to object, sequences <see cref="List{T}"/> of object. What it cannot read
     /// it refuses, naming the line ([yaml]: it used to stop there and leave the rest of the file out).
     /// </summary>
@@ -311,7 +311,7 @@ namespace RobotTwin.CoreSim.Formats
                         Skip();
                     }
 
-                    if (!list && !pair && !(item is string || item is double || item is bool)) throw Wrong("'ad: değer' bekleniyor");
+                    if (!list && !pair && !(item is string || item is long || item is double || item is bool)) throw Wrong("'ad: değer' bekleniyor");
                     if (!list && key == "<<") merged.Add(value);
                     else if (!list) map[key] = value;
                     else items.Add(pair ? new Dictionary<string, object>(StringComparer.Ordinal) { [key] = value } : item);
@@ -352,7 +352,7 @@ namespace RobotTwin.CoreSim.Formats
                     return Kept(anchor, Resolve(words, tag));
                 }
 
-                if (value is string || value is double || value is bool) words = Words(value);
+                if (value is string || value is long || value is double || value is bool) words = Words(value);
                 return Kept(anchor, value);
             }
 
@@ -534,21 +534,43 @@ namespace RobotTwin.CoreSim.Formats
             };
 
             /// <summary>Quoted or block text: text, unless its tag says what it is (<c>!!float "1.5"</c>).</summary>
-            private static object Tagged(string s, string? tag) => tag is "!!int" or "!!float" or "!!bool" or "!!null" or "!degrees" or "!radians" ? Resolve(s.Trim(), tag) : s;
+            private static object Tagged(string s, string? tag) => tag is "!!int" or "!!float" or "!!bool" or "!!null" || Unit(tag) != null ? Resolve(s.Trim(), tag) : s;
 
             private static object Resolve(string s, string? tag)
             {
                 if (tag == "!!str" || tag == "!") return s;
-                if (tag == "!degrees") return (Number(s) ?? 0) * Math.PI / 180;
-                if (tag == "!radians") return Number(s) ?? 0;
+                if (Unit(tag) is { } unit) return Measure(s) * unit;
                 switch (s)
                 {
                     case "" or "~" or "null" or "Null" or "NULL": return string.Empty;
                     case "true" or "True" or "TRUE" or "yes" or "Yes" or "YES" or "on" or "On" or "ON": return true;
                     case "false" or "False" or "FALSE" or "no" or "No" or "NO" or "off" or "Off" or "OFF": return false;
-                    default: return Number(s) is { } d ? d : (object)s;
+                    default: return !(Number(s) is { } d) ? s : tag != "!!float" && Math.Abs(d) < 1L << 53 && Counts(s) ? (long)d : (object)d;
                 }
             }
+
+            /// <summary>Whether a number is written as a whole one: 3 and 0x1F, not 3.0 or 1e3.</summary>
+            private static bool Counts(string s) => Whole.IsMatch(s) || s.IndexOfAny(new[] { '.', 'e', 'E' }) < 0;
+
+            /// <summary>xacro's units, in radians and metres.</summary>
+            private static double? Unit(string? tag) => tag switch
+            {
+                "!radians" or "!meters" => 1,
+                "!degrees" => Math.PI / 180,
+                "!millimeters" => 0.001,
+                "!foot" => 0.3048,
+                "!inches" => 0.0254,
+                _ => (double?)null
+            };
+
+            /// <summary>A number with a unit; xacro lets it be an expression (<c>!degrees 180 / 4</c>).</summary>
+            private static double Measure(string s) => PythonExpression.Evaluate(s, new PythonExpression.Names()) switch
+            {
+                double d => d,
+                long n => n,
+                string t when PythonExpression.Real(t) is { } r => r,
+                _ => throw new InvalidDataException($"xacro: '{s}' bir sayı değil.")
+            };
 
             private static readonly Regex Decimal = new Regex(@"^[-+]?(\d[\d_]*(\.[\d_]*)?|\.\d[\d_]*)([eE][-+]?\d+)?$", RegexOptions.CultureInvariant);
             private static readonly Regex Whole = new Regex(@"^[-+]?0(x[0-9a-fA-F_]+|b[01_]+|[0-7_]+)$", RegexOptions.CultureInvariant);

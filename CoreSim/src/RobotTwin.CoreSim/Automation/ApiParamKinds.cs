@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Automation
                 "endurance_limit own release replace replay reset reverse rows shadow shadows stop_on_failure three_d tied time_step_check truth tunnel verify wait_hello whole world_solids",
             ["array"] =
                 "anchor angular_velocity at buttons center chamfer channels codes combinations constraints corner direction entities eye fillet fixtures front ghost " +
-                "hide kinds layer_objects left loads mirror names nets normal objects observe offset orientation origin outputs pattern plots position probe remove " +
+                "hide kinds layer_objects left loads mirror names nets normal objects observe offset orientation origin outputs packages pattern plots position probe remove " +
                 "right rotation rpy_deg sections sensors spin supports t tools topics u v velocity x_axis sn stress_strain temperature",
         };
 
