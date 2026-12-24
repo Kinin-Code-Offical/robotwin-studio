@@ -316,15 +316,28 @@ namespace RobotTwin.CoreSim.Design
             foreach (var p in part.Parameters) result[p.Key] = p.DefaultValue;
             if (preset != null)
             {
-                foreach (var kv in preset.Parameters) result[kv.Key] = kv.Value;
+                foreach (var kv in preset.Parameters) result[kv.Key] = Understood(part, kv.Key, kv.Value);
             }
 
             if (overrides != null)
             {
-                foreach (var kv in overrides) result[kv.Key] = kv.Value;
+                foreach (var kv in overrides) result[kv.Key] = Understood(part, kv.Key, kv.Value);
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// [deger-yazimi] A quantity as the circuit reads it: "45°", "20*2" or "R47" out of a file or a script was fine for the rule
+        /// check and nothing for the circuit, which took the part's default without a word.
+        /// </summary>
+        private static string Understood(PartDefinition part, string key, string value)
+        {
+            if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) return value;
+            foreach (var p in part.Parameters)
+                if (string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase))
+                    return p.Choices != null || p.Unit.Length == 0 ? value : PartValues.Read(p, value) ?? value;
+            return value;
         }
 
         internal static string Inv(double v) => v.ToString("R", CultureInfo.InvariantCulture);

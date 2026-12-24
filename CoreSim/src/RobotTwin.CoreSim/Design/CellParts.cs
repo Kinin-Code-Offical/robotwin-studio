@@ -353,7 +353,7 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("coil_v", "Bobin gerilimi", "24", "V", new[] { "12", "24" }),
                 new ParameterDefinition("coil_w", "Bobin gücü", "1", "W"),
                 // [d9-11] a push plate on the rod's end (width × height, 10 mm steel): a part is pushed squarely, not spun on a corner
-                new ParameterDefinition("plate", "İtme plakası (genişlik × yükseklik)", "0", "mm"),
+                new ParameterDefinition("plate", "İtme plakası (genişlik × yükseklik)", "0x0", "mm"),
                 new ParameterDefinition("action", "Etki", ActionDouble, "", new[] { ActionDouble, ActionSingle }),
                 new ParameterDefinition("valve", "Valf", ValveSingle, "", new[] { ValveSingle, ValveDouble }) { ShownWhen = ("action", ActionDouble) },
                 // [d9-8] a single-acting cylinder's return spring: its force retracted and at full stroke (0 = the catalogue's, 6 % and 12 % of the full force)

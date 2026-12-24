@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace RobotTwin.CoreSim.Design
 {
@@ -20,17 +21,36 @@ namespace RobotTwin.CoreSim.Design
             return false;
         }
 
+        /// <summary>
+        /// [deger-yazimi] The text with one character for each sign that is written with several: the micro sign and the Greek mu,
+        /// the ohm sign and the Greek omega, the minus sign and the hyphen, spaces that do not break.
+        /// </summary>
+        public static string Plain(string text) =>
+            text.Replace('\u03BC', '\u00B5').Replace('\u2126', '\u03A9').Replace('\u2212', '-').Replace('\u00A0', ' ').Replace('\u202F', ' ').Replace('\u2009', ' ');
+
+        /// <summary>The text without the spaces a number may have ("4.7 k", "10 000"), or null when it holds more than one number ("4k7 0603").</summary>
+        internal static string? OneNumber(string s)
+        {
+            if (s.IndexOf(' ') < 0) return s;
+            var grouped = Grouped.Match(s);
+            string rest = s.Substring(grouped.Length);
+            return Apart.IsMatch(rest) ? null : grouped.Value.Replace(" ", string.Empty) + rest.Replace(" ", string.Empty);
+        }
+
+        private static readonly Regex Grouped = new Regex(@"^[-+]?\d{1,3}(?: \d{3})+(?!\d)", RegexOptions.CultureInvariant);
+        private static readonly Regex Apart = new Regex(@"[\p{L}\p{N}.,] +\d", RegexOptions.CultureInvariant);
+
         private static bool TryParseAny(string? text, out double value)
         {
             value = 0.0;
-            if (string.IsNullOrWhiteSpace(text)) return false;
-            string s = text!.Trim().Replace(" ", string.Empty).Replace(',', '.');
+            if (string.IsNullOrWhiteSpace(text) || !(OneNumber(Plain(text!).Trim()) is { } s)) return false;
+            s = s.Replace(',', '.');
 
             // Strip unit words/symbols from the end ("Ω", "ohm", "F", "H", "V", "A", "W", "Hz", "s").
             string[] units = { "ohms", "ohm", "Ω", "Hz", "F", "H", "V", "A", "W", "s", "R" };
             foreach (string unit in units)
             {
-                if (s.Length > unit.Length && s.EndsWith(unit, StringComparison.Ordinal))
+                if (s.Length > unit.Length && s.EndsWith(unit, unit[0] == 'o' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 {
                     s = s.Substring(0, s.Length - unit.Length);
                     break;
@@ -38,6 +58,8 @@ namespace RobotTwin.CoreSim.Design
             }
 
             if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return true;
+            int meg = s.IndexOf("meg", StringComparison.OrdinalIgnoreCase);   // "1MEG", as circuit files write a megohm
+            if (meg > 0) s = s.Substring(0, meg) + "M" + s.Substring(meg + 3);
 
             foreach (var (prefix, scale) in Prefixes)
             {
@@ -54,10 +76,10 @@ namespace RobotTwin.CoreSim.Design
                 }
             }
 
-            // Letter used as decimal point with no prefix: "3V3", "4R7".
+            // The unit's letter used as decimal point with no prefix: "3V3", "4R7" (a "1N4148" is no 1.4148).
             for (int i = 1; i < s.Length - 1; i++)
             {
-                if (char.IsLetter(s[i]))
+                if ("RVAFHWΩ".IndexOf(s[i]) >= 0)
                 {
                     string combined = s.Substring(0, i) + "." + s.Substring(i + 1);
                     if (double.TryParse(combined, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return true;

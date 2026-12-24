@@ -1877,8 +1877,12 @@ namespace RobotTwin.CoreSim.Formats
 
             void Numeric(string key)
             {
-                if (TryParseValue(value, out string text))
+                // [deger-yazimi] of the whole text: "10 uF 50V" was ten farads, "1k5 0603" 1506 ohms, a "0R" link the model's own 1 kΩ
+                string unit = def.Parameters.First(p => p.Key == key).Unit;
+                bool named = symbol.Properties.TryGetValue("Reference", out var name) && string.Equals(name, value, StringComparison.OrdinalIgnoreCase);
+                if (!named && WrittenValue.Number(value, unit) is { } v && (v > 0 || v == 0 && def.Id == "resistor"))
                 {
+                    string text = WrittenValue.Text(value, unit)!;
                     parameters[key] = text;
                     log.Add($"{key} = {text} (Value alanından).");
                 }
@@ -2013,23 +2017,6 @@ namespace RobotTwin.CoreSim.Formats
 
             // The pack's regulator only steps down: enough cells to stay above the output until they are nearly empty (3.4 V each).
             return (RobotTwin.CoreSim.Analog.Devices.BatteryChemistry.LithiumIon, Math.Max(1, (int)Math.Ceiling((volts + 0.3) / 3.4)), true);
-        }
-
-        private static bool TryParseValue(string value, out string text)
-        {
-            text = string.Empty;
-            if (string.IsNullOrWhiteSpace(value)) return false;
-            string trimmed = value.Trim();
-            foreach (string candidate in new[] { trimmed, trimmed.Split(new[] { ' ', '\t', '/', ',' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty })
-            {
-                if (candidate.Length > 0 && char.IsDigit(candidate[0]) && SiValue.TryParse(candidate, out double v) && v > 0)
-                {
-                    text = candidate;
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static string MakePartId(KiCadSymbol symbol) =>

@@ -104,17 +104,16 @@ namespace RobotTwin.CoreSim.Design
         {
             unit = unit.Trim();
             if (TakesPrefix(unit) && unit != "m") return "= " + SiValue.Format(v, unit, 4).Trim();
-            string n = v.ToString("0.######", CultureInfo.InvariantCulture);
-            if (Math.Abs(v) >= 1e9 || (v != 0 && Math.Abs(v) < 1e-6)) n = v.ToString("G6", CultureInfo.InvariantCulture);
-            return "= " + n + (unit.Length > 0 ? (unit == "°" || unit == "%" ? unit : " " + unit) : string.Empty);
+            return "= " + Show(v) + (unit.Length > 0 ? (unit == "°" || unit == "%" ? unit : " " + unit) : string.Empty);
         }
 
         /// <summary>A bound or a value as a field shows it (".", no grouping).</summary>
         public static string Show(double v) =>
-            Math.Abs(v) >= 1e9 || (v != 0 && Math.Abs(v) < 1e-6) ? v.ToString("G6", CultureInfo.InvariantCulture) : v.ToString("0.######", CultureInfo.InvariantCulture);
+            Math.Abs(v) >= 1e9 || (v != 0 && Math.Abs(v) < 1e-6) ? v.ToString("G6", CultureInfo.InvariantCulture)
+            : v.ToString("0." + new string('#', v == 0 ? 6 : Math.Max(6, 5 - (int)Math.Floor(Math.Log10(Math.Abs(v))))), CultureInfo.InvariantCulture);   // (six digits of 1/30000 too, not 0.000033)
 
         private static string Normalise(string text) =>
-            text.Trim().Replace('\u2212', '-').Replace('\u00A0', ' ').Replace('\u202F', ' ').Replace('\u00D7', '*').Replace('\u00F7', '/').Replace('\u03BC', '\u00B5');
+            SiValue.Plain(text).Trim().Replace('\u00D7', '*').Replace('\u00F7', '/');
 
         private static string StripUnit(string s, string unit)
         {
@@ -127,9 +126,9 @@ namespace RobotTwin.CoreSim.Design
             }
             else if (unit == "Ω")
             {
-                foreach (string alt in new[] { "ohms", "ohm", "Ohm", "R" })
+                foreach (string alt in new[] { "ohms", "ohm", "R" })
                 {
-                    if (s.EndsWith(alt, StringComparison.Ordinal) && s.Length > alt.Length && (alt != "R" || char.IsDigit(s[s.Length - 2]) || IsPrefix(s[s.Length - 2])))
+                    if (s.EndsWith(alt, alt == "R" ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase) && s.Length > alt.Length && (alt != "R" || char.IsDigit(s[s.Length - 2]) || IsPrefix(s[s.Length - 2])))
                     {
                         s = s.Substring(0, s.Length - alt.Length).TrimEnd();
                         break;
@@ -182,22 +181,30 @@ namespace RobotTwin.CoreSim.Design
 
         private static bool TryValue(string s, string unit, Func<string, double?>? lookup, out double v)
         {
-            string plain = s.Replace(" ", string.Empty).Replace(',', '.');
+            string? plain = SiValue.OneNumber(s)?.Replace(',', '.');
             if (double.TryParse(plain, NumberStyles.Float, CultureInfo.InvariantCulture, out v)) return true;
-            if (TakesPrefix(unit) && PrefixedNumber(plain, unit.Trim(), out v)) return true;
+            if (plain != null && TakesPrefix(unit) && PrefixedNumber(plain, unit.Trim(), out v)) return true;
             if (Expression.TryEvaluate(s, lookup, out v, out _)) return true;
+            if (plain != null && char.IsLetter(plain[0]) && TakesPrefix(unit) && WrittenValue.Number(plain, unit) is { } led)   // "R47", "n47" (unless something is called that)
+            {
+                v = led;
+                return true;
+            }
+
             v = double.NaN;
             return false;
         }
 
         /// <summary>
-        /// "4k7", "100n", "2.2M", "-5m": a number and one SI prefix (as the prefix or as the decimal point); in a resistance
+        /// "4k7", "100n", "2.2M", "1MEG", "-5m": a number and one SI prefix (as the prefix or as the decimal point); in a resistance
         /// "4R7" and in a voltage "3V3" (the unit's letter as the decimal point).
         /// </summary>
         private static bool PrefixedNumber(string s, string unit, out double v)
         {
             v = double.NaN;
             if (s.Length < 2) return false;
+            int meg = s.IndexOf("meg", StringComparison.OrdinalIgnoreCase);
+            if (meg > 0) s = s.Substring(0, meg) + "M" + s.Substring(meg + 3);
             int k = -1;
             for (int i = 0; i < s.Length; i++)
             {

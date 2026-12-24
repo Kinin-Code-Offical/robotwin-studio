@@ -1240,7 +1240,7 @@ namespace RobotTwin.CoreSim.Formats
             string? sentName = s.Definition!.Properties.TryGetValue("Description", out var d) ? d : null;   // a part without a value carries its name
             if (!string.IsNullOrEmpty(found.ValueKey) && value.Length > 0 && value != sent.Value && value != sentName)
             {
-                own[found.ValueKey] = value;
+                own[found.ValueKey] = found.Parameters.FirstOrDefault(p => p.Key == found.ValueKey) is { } key && PartValues.IsQuantity(key) ? WrittenValue.Text(value, key.Unit) ?? value : value;
                 changed += $" ({sent.Value} → {value})";
             }
 

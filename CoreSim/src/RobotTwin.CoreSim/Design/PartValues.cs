@@ -24,6 +24,8 @@ namespace RobotTwin.CoreSim.Design
                 return list.All(IsNumber) && SiValue.TryParse(v, out _) ? value : null;   // a size between the listed ones is a size
             }
 
+            if (Sides(p.DefaultValue) is int sides && (sides == 3 || sides == 2 && p.Unit == "mm"))   // "160x120x100", "140x60" (or "140": a square)
+                return Sides(v) is int given && (given == sides || sides == 2 && given == 1) ? value.Replace(',', '.').Replace('×', 'x') : null;
             if (!IsQuantity(p) || IsBand(v)) return value;
             bool plain = SiValue.TryParse(v, out double si);
             var typed = NumberInput.Read(v, p.Unit);
@@ -42,6 +44,11 @@ namespace RobotTwin.CoreSim.Design
         public static bool IsBand(string text) => Band.IsMatch(text);
 
         private static readonly Regex Band = new Regex(@"^\s*[-−]\s*\d+([.,]\d+)?\s*%?\s*/\s*\+\s*\d+([.,]\d+)?\s*%?\s*$", RegexOptions.CultureInvariant);
+
+        /// <summary>How many numbers a size holds, or null when the text is none.</summary>
+        private static int? Sides(string text) => Size.IsMatch(text) ? text.Split('x', '×', 'X').Length : (int?)null;
+
+        private static readonly Regex Size = new Regex(@"^\s*\d+([.,]\d+)?(\s*[x×X]\s*\d+([.,]\d+)?){0,2}\s*$", RegexOptions.CultureInvariant);
 
         private static bool IsNumber(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 
