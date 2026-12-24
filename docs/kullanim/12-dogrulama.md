@@ -495,8 +495,8 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 | <!--v:cfd.floor-->Zeminin havaya sürtünmesi, Re_x = 26 400: uzun düz levhanın katsayısı (0,0592·Re_x^(−1/5)) | 0,0077 | 0,0089 | +0,0012 | +16 % | −30 / +40 % |
 | <!--v:cfd.in-cells-->Rüzgârdaki küp (kenarı 8 hücre, Re 100), yüzleri tam hücre ortalarından geçerken: yüzleri hücrelerin arasındayken aldığı C_d | 1,49 | 1,54 | +0,05 | +4 % | ±%5 |
 | <!--v:cfd.crossing-->Durgun havanın hücrelerinden geçen küp (kenarı 16 hücre, Re 10 000): aynı küpün rüzgârda dururken C_d'si | 1,14 | 1,03 | −0,12 | −10 % | ±12 % |
-| <!--v:cfd.render-moving-->Render'da durgun havada 2,65 m/s ile giden 60 mm küp: aynı küpün 2,65 m/s rüzgârda dururken aldığı kuvvet | 14,88 mN | 14,73 mN | −0,15 mN | −1 % | ±8 % |
-| <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 36,6 mN | −2,8 mN | −7 % | −15 / +25 % |
+| <!--v:cfd.render-moving-->Render'da durgun havada 2,65 m/s ile giden 60 mm küp: aynı küpün 2,65 m/s rüzgârda dururken aldığı kuvvet | 14,99 mN | 14,73 mN | −0,26 mN | −2 % | ±8 % |
+| <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 37,1 mN | −2,3 mN | −6 % | −15 / +25 % |
 | <!--v:cfd.still-->Rüzgârsız dünyada yerde duran parça: hava akışı | yok | yok | — | — | hiç akış karesi yok |
 | <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,09 m/s | 6,76 m/s | +0,68 m/s | +11 % | −50 / +60 %, kararlı |
 
@@ -524,11 +524,12 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir için
 
 | Ölçüm | Referans | Simülasyon | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- |
-| <!--v:air3d.moving-->3 m/s ile durgun havada giden 60 mm küp (64 hücre): aynı küpün 3 m/s rüzgârda dururken aldığı kuvvet | 22,0 mN | 21,9 mN | −0,1 mN | −1 % |
-| <!--v:air3d.wind-->60 mm küp, 3 m/s rüzgârda, havanın itişi (½ρv²·Cd·A, Cd 1,05) | 0,0201 N | 0,0217 N | +7,6 % | ±30 % |
-| <!--v:air3d.fall-->2 g'lık 60 mm küp, durgun havada yüzü aşağı düşer: 1,2 s'de hızı (Cd 1,05'in son hızı) | 2,961 m/s | 2,785 m/s | −5,9 % | −10 / +20 % |
-| <!--v:air3d.fall-force-->Aynı, son hızda havanın kuvveti / ağırlığı | 0,0196 N | 0,0196 N | ≈0 % | ±20 % |
-| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 21,22 mm | 21,25 mm | +0,1 % | ±40 % |
+| <!--v:air3d.moving-->3 m/s ile durgun havada giden 60 mm küp (160 hücre): aynı küpün 3 m/s rüzgârda dururken aldığı kuvvet | 16,1 mN | 15,9 mN | −1 % | ±6 % |
+| <!--v:air3d.ball-->100 mm küre, 5 m/s rüzgârda, varsayılan kutuda (Cd 0,47) | 54,6 mN | 63,5 mN | +16 % | −15 / +40 % |
+| <!--v:air3d.wind-->60 mm küp, 3 m/s rüzgârda, havanın itişi (½ρv²·Cd·A, Cd 1,05) | 0,0201 N | 0,0150 N | −25,5 % | ±30 % |
+| <!--v:air3d.fall-->2 g'lık 60 mm küp, durgun havada yüzü aşağı düşer: 1,2 s'de hızı (Cd 1,05'in son hızı) | 2,961 m/s | 3,138 m/s | +6,0 % | −10 / +20 % |
+| <!--v:air3d.fall-force-->Aynı, son hızda havanın kuvveti / ağırlığı | 0,0196 N | 0,0205 N | +5 % | ±20 % |
+| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 20,70 mm | 20,87 mm | +0,8 % | ±40 % |
 
 
 **Test, kaynak, koşullar ve geçerlilik:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. Referanslar: Poiseuille akışı, Schäfer ve Turek'in DFG kıyaslaması (2D-1, 2D-2), Schiller–Naumann sürükleme eğrisi, Hoerner'in küp verisi. Koşullar: Reynolds sayısı satırlarda, silindirde çapta 20 hücre (ağ tablosunda 40), girişte debiyi tam veren hız sınırı. Geçerlilik: düşük Mach sayısı (sıkıştırılamaz akış); ince sınır tabakalarda yüzey sürtünmesi eksik çözülür (y+ notu).

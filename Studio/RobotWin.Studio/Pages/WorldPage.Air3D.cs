@@ -24,8 +24,9 @@ namespace RobotWin.Studio.Pages
 
             if (OffCard(o, key, "3B hava", "3B hava kaldırıldı", Remove)) return;
             Inspector.Children.Add(FeatureHeader("3B hava", "3B hava kaldırıldı", Remove, toggle: key));
-            NumberSlider(o, WorldPhysics.Air3DCellsKey, "Hücre", 16, 160, 40, "0", "");
-            NumberSlider(o, WorldPhysics.Air3DBoxKey, "Kutu", 1.5, 8, 4, "0.0", " ×");
+            var (box, cells) = WorldPhysics.Air3DSizes(o.Parameters);
+            NumberSlider(o, WorldPhysics.Air3DCellsKey, "Hücre", 16, 512, cells, "0", "");
+            NumberSlider(o, WorldPhysics.Air3DBoxKey, "Kutu", 1.5, 16, box, "0.0", " ×");
             NumberSlider(o, WorldPhysics.Air3DSpeedKey, "En hızlı hava", 0.5, 50, 10, "0.#", " m/s");
         }
 

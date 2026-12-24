@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// one side and was pushed aside with a tenth to a fifth of its drag. (Turned ones are right on the mean of their steps.) So the flat
     /// faces that lie square to the cells are put where cells meet, as many of them as a shift of the box and a cell some hundredths larger or
     /// smaller allow: the faces' places taken as phases of the cell, weighted with their areas, add up the longer the better they fit.
-    /// In a box with a finer one inside, the larger cells, twice as wide, are fitted with them, at half the weight.
+    /// Where boxes lie in one another, each one's cells twice as wide as the next one's, the larger cells are fitted with them, at half the weight.
     /// </summary>
     public sealed class CellSeat
     {
@@ -26,21 +26,21 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         private readonly bool _sheets;
         private readonly double _asked;
 
-        // the finer cells' faces, then the larger ones', per axis
+        // the finest cells' faces, then the larger ones', per axis
         private readonly List<(double At, double Weight)>[][] _faces;
 
-        /// <param name="cell">The (finer) cells' size, about.</param>
-        /// <param name="nested">Whether the box round it has cells twice as large, a corner of which is this one's.</param>
+        /// <param name="cell">The (finest) cells' size, about.</param>
+        /// <param name="boxes">How many boxes lie in one another, each with cells twice as large as the one in it and a corner of its cells at that one's.</param>
         /// <param name="sheets">Whether a part thinner than two cells is laid out half a cell thicker each way.</param>
         /// <param name="axes">The cells' axes in the world, x, y, z where not given.</param>
-        public CellSeat(double cell, bool nested = false, bool sheets = false, (Vec3 X, Vec3 Y, Vec3 Z)? axes = null)
+        public CellSeat(double cell, int boxes = 1, bool sheets = false, (Vec3 X, Vec3 Y, Vec3 Z)? axes = null)
         {
             _axes = axes is { } a ? new[] { a.X, a.Y, a.Z } : new[] { new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1) };
             (Cell, _asked, _sheets) = (cell, cell, sheets);
-            _faces = Enumerable.Range(0, nested ? 2 : 1).Select(_ => Enumerable.Range(0, 3).Select(_ => new List<(double, double)>()).ToArray()).ToArray();
+            _faces = Enumerable.Range(0, boxes).Select(_ => Enumerable.Range(0, 3).Select(_ => new List<(double, double)>()).ToArray()).ToArray();
         }
 
-        /// <summary>The (finer) cells' size, fitted by <see cref="Fit"/>.</summary>
+        /// <summary>The (finest) cells' size, fitted by <see cref="Fit"/>.</summary>
         public double Cell { get; private set; }
 
         /// <summary>A part's flat faces; <paramref name="thinnest"/>: its least thickness.</summary>
@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             Take(found, double.PositiveInfinity);
         }
 
-        /// <summary>Makes the cells the size near the asked one that the faces fit best; <paramref name="held"/>: the axes whose box may not shift, with a place where its (larger) cells meet.</summary>
+        /// <summary>Makes the cells the size near the asked one that the faces fit best; <paramref name="held"/>: the axes whose box may not shift, with a place where its (largest) cells meet.</summary>
         public double Fit(params (int Axis, double At)[] held)
         {
             double all = _faces.Select((f, k) => Weight(k) * f.Sum(a => a.Sum(x => Math.Abs(x.Weight)))).Sum(), best = double.NegativeInfinity;
@@ -85,23 +85,27 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             return Cell = fit;
         }
 
-        /// <summary>The box's corner along an axis: <paramref name="near"/>, or up to half a (larger) cell from it.</summary>
+        /// <summary>The (outermost) box's corner along an axis: <paramref name="near"/>, or up to half a cell of it away.</summary>
         public double Corner(int axis, double near)
         {
             var (re, im) = Sum(0, axis, near);
             double by = Math.Sqrt(re * re + im * im) < 1e-12 ? 0 : Math.Atan2(im, re) / (2 * Math.PI) * Cell;
-            if (_faces.Length < 2) return near + by;
-            // a finer cell on, the finer ones fit as well and the larger ones not
-            double other = by > 0 ? by - Cell : by + Cell;
-            return near + (Sum(1, axis, near + other).Re > Sum(1, axis, near + by).Re + 1e-12 ? other : by);
+            for (int g = 1; g < _faces.Length; g++)
+            {
+                // a cell of the finer box on, its cells fit as well and the larger ones not
+                double on = Cell * (1 << (g - 1)), other = by > 0 ? by - on : by + on;
+                if (Sum(g, axis, near + other).Re > Sum(g, axis, near + by).Re + 1e-12) by = other;
+            }
+
+            return near + by;
         }
 
-        private static double Weight(int grid) => grid == 0 ? 1 : 0.5;
+        private static double Weight(int grid) => 1.0 / (1 << grid);
 
-        /// <summary>The faces' places as phases of the cells of a grid (0 the finer, 1 the larger), counted from a place.</summary>
+        /// <summary>The faces' places as phases of a box's cells (0: the finest), counted from a place.</summary>
         private (double Re, double Im) Sum(int grid, int axis, double from)
         {
-            double re = 0, im = 0, cell = grid == 0 ? Cell : 2 * Cell;
+            double re = 0, im = 0, cell = Cell * (1 << grid);
             foreach (var (at, weight) in _faces[grid][axis])
             {
                 double turn = 2 * Math.PI * (at - from) / cell;
@@ -121,7 +125,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 double thick = here[here.Count - 1].At - here[0].At, middle = 0.5 * (here[0].At + here[here.Count - 1].At), area = here.Sum(f => f.Area);
                 for (int g = 0; g < _faces.Length; g++)
                 {
-                    double cell = g == 0 ? _asked : 2 * _asked;
+                    double cell = _asked * (1 << g);
                     bool sheet = _sheets && thinnest < 2 * cell;
                     // a sheet's middle goes in the middle of a cell, or where two meet
                     if (here.Count == 2 && thick < (sheet ? 2 : 0.5) * cell) _faces[g][a].Add((middle, thick < cell ? -area : area));

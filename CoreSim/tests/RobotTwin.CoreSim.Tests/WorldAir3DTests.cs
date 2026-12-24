@@ -54,8 +54,8 @@ namespace RobotTwin.CoreSim.Tests
         /// </summary>
         [Trait("Speed", "Slow")]   // [ci] over 150 s on the Linux runner: CI runs it in the slow job
         [Theory]
-        [InlineData(40)]
-        [InlineData(64)]
+        [InlineData(96)]
+        [InlineData(160)]
         public void GoingThroughTheAirIsStandingInTheWind(int cells)
         {
             double Push(bool goes)
@@ -86,8 +86,53 @@ namespace RobotTwin.CoreSim.Tests
 
             double stands = Push(false), goes = Push(true);
             _out.WriteLine($"{cells} cells: standing in the wind {stands * 1000:F2} mN, going through still air {goes * 1000:F2} mN");
-            if (cells == 64) ValidationRecord.Row("air3d.moving", stands * 1000, goes * 1000, "mN", 1, 0);
+            if (cells == 160)
+                ValidationRecord.Cells("air3d.moving", new ValidationRecord.Cell(stands * 1000, "0.0", "mN"), new ValidationRecord.Cell(goes * 1000, "0.0", "mN"),
+                    new ValidationRecord.Cell((goes / stands - 1) * 100, "+0", "", true));
             Assert.InRange(goes / stands, 0.94, 1.06);
+        }
+
+        /// <summary>[hava-kutusu] A world that sets one of the two keeps the part's cells: one that asked for 40 cells has the box of four it had.</summary>
+        [Theory]
+        [InlineData(null, null, 10, 128)]
+        [InlineData("4", null, 4, 51)]
+        [InlineData(null, "40", 4, 40)]
+        [InlineData(null, "300", 10, 300)]
+        [InlineData("2", "48", 2, 48)]
+        public void TheBoxAndItsCellsGoTogether(string? box, string? cells, double across, int along)
+        {
+            var p = new System.Collections.Generic.Dictionary<string, string>();
+            if (box != null) p[WorldPhysics.Air3DBoxKey] = box;
+            if (cells != null) p[WorldPhysics.Air3DCellsKey] = cells;
+            Assert.Equal((across, along), WorldPhysics.Air3DSizes(p));
+        }
+
+        /// <summary>
+        /// [hava-kutusu] A ball in the wind, in the box as it comes: a box of four of its sizes left the air too little room, and it took two thirds more than it
+        /// does (Cd 0.47 at that Reynolds number). Boxes in one another give it room; what is left is the cells' size.
+        /// </summary>
+        [Trait("Speed", "Slow")]
+        [Fact]
+        public void ABallInTheWindHasRoomRoundIt()
+        {
+            var w = new WorldDocument();
+            w.Environment.WindX = 5;
+            var ball = w.AddBody("sphere", 0.1, 0.1, 0.1, new WorldPose { Z = 2 }, "PLA");
+            ball.IsStatic = true;
+            ball.Parameters[WorldPhysics.Air3DKey] = "1";
+            var p = WorldPhysics.Build(w, o => new WorldBodyGeometry { Min = new Vec3(-0.05, -0.05, 0), Max = new Vec3(0.05, 0.05, 0.1), MassKg = 0.05, Shape = "sphere" }, null);
+            var push = Vec3.Zero;
+            for (int i = 0; i < 400; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i >= 160) push += p.AirForce(ball.Id)!.Value.Force / 240;
+            }
+
+            double by = 0.5 * p.Scene.AirDensity * 25 * Math.PI * 0.05 * 0.05, side = Math.Sqrt(push.Y * push.Y + push.Z * push.Z);
+            _out.WriteLine($"drag {push.X * 1000:0.0} mN, Cd {push.X / by:0.000} (0.47), sideways {side / by:0.000}");
+            ValidationRecord.Cells("air3d.ball", new ValidationRecord.Cell(0.47 * by * 1000, "0.0", "mN"), new ValidationRecord.Cell(push.X * 1000, "0.0", "mN"),
+                new ValidationRecord.Cell((push.X / by / 0.47 - 1) * 100, "+0", "", true));
+            Assert.InRange(push.X / by, 0.4, 0.66);
         }
 
         [Fact]

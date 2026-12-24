@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace RobotTwin.CoreSim.Analysis.Cfd
 {
@@ -21,7 +23,15 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         public Lbm3D Coarse { get; }
         public Lbm3D Fine { get; }
 
-        private readonly float[] _prevRho, _prevUx, _prevUy, _prevUz;
+        /// <summary>[hava-kutusu] A finer box again inside the fine one, stepped with it; the body's force is then read there.</summary>
+        public LbmNest? Within { get; set; }
+
+        /// <summary>[hava-kutusu] Called before each of the fine box's two steps, with the coarse steps still to go after it (½, 0): where its parts are laid out.</summary>
+        public Action<double>? Before { get; set; }
+
+        /// <summary>[hava-kutusu] Called after each of the fine box's steps.</summary>
+        public Action? After { get; set; }
+
 
         /// <summary>
         /// Nests a fine box of <paramref name="cx"/> × <paramref name="cy"/> × <paramref name="cz"/> coarse cells (twice as
@@ -43,17 +53,21 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 WorldBox = coarse.WorldBox,
                 Smagorinsky = coarse.Smagorinsky, Regularized = coarse.Regularized, Nest = new float[4 * 8 * cx * cy * cz]
             };
-            int n = coarse.Nx * coarse.Ny * coarse.Nz;
-            _prevRho = new float[n];
-            _prevUx = new float[n];
-            _prevUy = new float[n];
-            _prevUz = new float[n];
+            var share = new double[8];
+            var at = new int[8];
             for (int z = 0; z < Fine.Nz; z++)
             for (int y = 0; y < Fine.Ny; y++)
             for (int x = 0; x < Fine.Nx; x++)
             {
-                var (_, ux, uy, uz) = At(x, y, z, 1);
-                Fine.SetCell(x, y, z, ux, uy, uz);
+                Round(x, y, z, at, share, 0);
+                double ux = 0, uy = 0, uz = 0, air = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    if (coarse.Solid[at[k]]) continue;
+                    (ux, uy, uz, air) = (ux + share[k] * coarse.Ux[at[k]], uy + share[k] * coarse.Uy[at[k]], uz + share[k] * coarse.Uz[at[k]], air + share[k]);
+                }
+
+                if (air > 0) Fine.SetCell(x, y, z, ux / air, uy / air, uz / air);
             }
         }
 
@@ -82,37 +96,48 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 for (int k = 1; k <= 2; k++)
                 {
                     fine.Enter(coarse, X0, Y0, Z0, k / 2.0);
-                    FineStep();
+                    FineStep(1 - k / 2.0);
                 }
 
                 return;
             }
 
-            Array.Copy(Coarse.Rho, _prevRho, _prevRho.Length);
-            Array.Copy(Coarse.Ux, _prevUx, _prevUx.Length);
-            Array.Copy(Coarse.Uy, _prevUy, _prevUy.Length);
-            Array.Copy(Coarse.Uz, _prevUz, _prevUz.Length);
+            if (_face == null) FindFaces();
+            Gather(_before);
             Coarse.Step();
+            Gather(_after);
             (BodyFx, BodyFy, BodyFz) = (0, 0, 0);
             for (int k = 1; k <= 2; k++)
             {
                 FillFaces(k / 2.0);
-                FineStep();
+                FineStep(1 - k / 2.0);
             }
         }
 
-        private void FineStep()
+        private void FineStep(double left)
         {
-            Fine.Step();
-            if (Fine.SumsForces) return;   // [hava-hiz] its own TakeForces has them
-            (BodyFx, BodyFy, BodyFz) = (BodyFx + Fine.BodyFx / 8, BodyFy + Fine.BodyFy / 8, BodyFz + Fine.BodyFz / 8);
+            Before?.Invoke(left);
+            if (Within is { } within)
+            {
+                within.Step();
+                (BodyFx, BodyFy, BodyFz) = (BodyFx + within.BodyFx / 8, BodyFy + within.BodyFy / 8, BodyFz + within.BodyFz / 8);
+            }
+            else
+            {
+                Fine.Step();
+                // [hava-hiz] (its own TakeForces has them where it sums them)
+                if (!Fine.SumsForces) (BodyFx, BodyFy, BodyFz) = (BodyFx + Fine.BodyFx / 8, BodyFy + Fine.BodyFy / 8, BodyFz + Fine.BodyFz / 8);
+            }
+
+            After?.Invoke();
         }
 
         /// <summary>[hava-cerceve] Both boxes' air changes speed by the same (<see cref="Lbm3D.Boost"/>; the lattice's speeds are one in both).</summary>
         public void Boost(double dux, double duy, double duz)
         {
             Coarse.Boost(dux, duy, duz);
-            Fine.Boost(dux, duy, duz);
+            if (Within != null) Within.Boost(dux, duy, duz);
+            else Fine.Boost(dux, duy, duz);
         }
 
         public void Step(int steps)
@@ -120,67 +145,131 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             for (int i = 0; i < steps; i++) Step();
         }
 
-        private void FillFaces(double t)
-        {
-            var nest = Fine.Nest!;
-            int nx = Fine.Nx, ny = Fine.Ny, nz = Fine.Nz;
-            System.Threading.Tasks.Parallel.For(0, nz, z =>
-            {
-                for (int y = 0; y < ny; y++)
-                {
-                    bool face = z == 0 || y == 0 || z == nz - 1 || y == ny - 1;
-                    for (int x = 0; x < nx; x += face ? 1 : nx - 1) Fill(x, y, z);
-                }
-            });
+        // [hava-kutusu] The finer box's outermost cells (_face), the coarse cells round them (_round), which eight of those stand round the place just outside each face
+        // cell (_faceFrom) and their shares of it. They stay as they are. The air of the coarse ones is gathered once before their step and once after it: read for each face
+        // cell anew, from the box's own fields, it took half as long as the finer box's step.
+        private int[]? _face;
+        private int[] _round = Array.Empty<int>(), _faceFrom = Array.Empty<int>();
+        private double[] _faceShare = Array.Empty<double>(), _before = Array.Empty<double>(), _after = Array.Empty<double>(), _now = Array.Empty<double>();
+        private bool _walls;   // some of them are solid
 
-            void Fill(int x, int y, int z)
+        private void FindFaces()
+        {
+            int nx = Fine.Nx, ny = Fine.Ny, nz = Fine.Nz, n = 0;
+            var face = new int[nx * ny * nz - (nx - 2) * (ny - 2) * (nz - 2)];
+            (_faceFrom, _faceShare) = (new int[8 * face.Length], new double[8 * face.Length]);
+            for (int z = 0; z < nz; z++)
+            for (int y = 0; y < ny; y++)
+                for (int x = 0; x < nx; x += z == 0 || y == 0 || z == nz - 1 || y == ny - 1 ? 1 : nx - 1)
+                {
+                    // the air just outside: half a fine cell beyond the face along each axis the cell touches
+                    double gx = x + (x == 0 ? -0.5 : x == nx - 1 ? 0.5 : 0), gy = y + (y == 0 ? -0.5 : y == ny - 1 ? 0.5 : 0), gz = z + (z == 0 ? -0.5 : z == nz - 1 ? 0.5 : 0);
+                    face[n] = Fine.Index(x, y, z);
+                    Round(gx, gy, gz, _faceFrom, _faceShare, 8 * n++);
+                }
+
+            var place = new Dictionary<int, int>();
+            var round = new List<int>();
+            for (int i = 0; i < _faceFrom.Length; i++)
             {
-                // the air just outside: half a fine cell beyond the face along each axis the cell touches
-                double gx = x + (x == 0 ? -0.5 : x == nx - 1 ? 0.5 : 0), gy = y + (y == 0 ? -0.5 : y == ny - 1 ? 0.5 : 0), gz = z + (z == 0 ? -0.5 : z == nz - 1 ? 0.5 : 0);
-                var (rho, ux, uy, uz) = At(gx, gy, gz, t);
-                int i = 4 * Fine.Index(x, y, z);
-                nest[i] = (float)rho;
-                nest[i + 1] = (float)ux;
-                nest[i + 2] = (float)uy;
-                nest[i + 3] = (float)uz;
+                if (!place.TryGetValue(_faceFrom[i], out int at))
+                {
+                    place.Add(_faceFrom[i], at = round.Count);
+                    round.Add(_faceFrom[i]);
+                }
+
+                _faceFrom[i] = at;
+            }
+
+            _round = round.ToArray();
+            (_before, _after, _now) = (new double[4 * _round.Length], new double[4 * _round.Length], new double[4 * _round.Length]);
+            _face = face;
+        }
+
+        private void Gather(double[] into)
+        {
+            float[] rho = Coarse.Rho, ux = Coarse.Ux, uy = Coarse.Uy, uz = Coarse.Uz;
+            var solid = Coarse.Solid;
+            _walls = false;
+            for (int k = 0; k < _round.Length; k++)
+            {
+                int i = _round[k];
+                into[4 * k] = rho[i];
+                into[4 * k + 1] = ux[i];
+                into[4 * k + 2] = uy[i];
+                into[4 * k + 3] = uz[i];
+                _walls |= solid[i];
             }
         }
 
-        /// <summary>The coarse air at fine position (x, y, z) (fine cell coordinates), <paramref name="t"/> of the way from the last coarse step to this one.</summary>
-        private (double Rho, double Ux, double Uy, double Uz) At(double x, double y, double z, double t)
+        /// <summary>The air just outside the finer box, <paramref name="t"/> of the way from the last coarse step to this one.</summary>
+        private void FillFaces(double t)
+        {
+            var face = _face!;
+            for (int k = 0; k < _now.Length; k++) _now[k] = _before[k] + t * (_after[k] - _before[k]);
+            if (face.Length < 20000) Part(0, face.Length);   // (less than what sharing it out takes)
+            else Parallel.For(0, (face.Length + 4095) / 4096, part => Part(4096 * part, Math.Min(face.Length, 4096 * (part + 1))));
+
+            void Part(int first, int last)
+            {
+                var nest = Fine.Nest!;
+                var now = _now;
+                var wall = Coarse.WallVelocity;
+                for (int k = first; k < last; k++)
+                {
+                    var from = new ReadOnlySpan<int>(_faceFrom, 8 * k, 8);
+                    var share = new ReadOnlySpan<double>(_faceShare, 8 * k, 8);
+                    double rho = 0, ux = 0, uy = 0, uz = 0, air = 0, ws = 0, sx = 0, sy = 0, sz = 0;
+                    for (int q = 0; q < 8; q++)
+                    {
+                        double w = share[q];
+                        if (_walls && Coarse.Solid[_round[from[q]]])
+                        {
+                            ws += w;
+                            int j = 3 * _round[from[q]];
+                            if (wall != null) (sx, sy, sz) = (sx + w * wall[j], sy + w * wall[j + 1], sz + w * wall[j + 2]);
+                            continue;   // the coarse body's cells hold no air
+                        }
+
+                        var c = new ReadOnlySpan<double>(now, 4 * from[q], 4);
+                        rho += w * c[0];
+                        ux += w * c[1];
+                        uy += w * c[2];
+                        uz += w * c[3];
+                        air += w;
+                    }
+
+                    if (air < 1e-12) (rho, ux, uy, uz) = (1, 0, 0, 0);
+                    else
+                    {
+                        (rho, ux, uy, uz) = (rho / air, ux / air, uy / air, uz / air);
+                        // [zemin-yasasi] by a wall, half a cell from the last air: the air's speed comes down to the wall's there, as far beyond it as short of it
+                        if (ws > 0) (ux, uy, uz) = ((air - ws) * ux + 2 * sx, (air - ws) * uy + 2 * sy, (air - ws) * uz + 2 * sz);
+                    }
+
+                    int i = 4 * face[k];
+                    nest[i] = (float)rho;
+                    nest[i + 1] = (float)ux;
+                    nest[i + 2] = (float)uy;
+                    nest[i + 3] = (float)uz;
+                }
+            }
+        }
+
+        /// <summary>The eight coarse cells round fine position (x, y, z) (fine cell coordinates) and their shares of it.</summary>
+        private void Round(double x, double y, double z, int[] from, double[] share, int at)
         {
             // fine cell centre (x + ½)/2 in coarse cells from the fine box's corner; coarse cell centres at integer + ½
             double px = X0 + (x + 0.5) / 2 - 0.5, py = Y0 + (y + 0.5) / 2 - 0.5, pz = Z0 + (z + 0.5) / 2 - 0.5;
             int ix = (int)Math.Floor(px), iy = (int)Math.Floor(py), iz = (int)Math.Floor(pz);
             double fx = px - ix, fy = py - iy, fz = pz - iz;
-            double rho = 0, ux = 0, uy = 0, uz = 0, wsum = 0, ws = 0, sx = 0, sy = 0, sz = 0;
-            var wall = Coarse.WallVelocity;
             var c = Coarse;
             for (int k = 0; k < 8; k++)
             {
                 int ax = Math.Max(0, Math.Min(c.Nx - 1, ix + (k & 1))), ay = Math.Max(0, Math.Min(c.Ny - 1, iy + ((k >> 1) & 1))), az = Math.Max(0, Math.Min(c.Nz - 1, iz + ((k >> 2) & 1)));
-                int j = c.Index(ax, ay, az);
-                double w = ((k & 1) != 0 ? fx : 1 - fx) * (((k >> 1) & 1) != 0 ? fy : 1 - fy) * (((k >> 2) & 1) != 0 ? fz : 1 - fz);
-                if (w <= 0) continue;
-                if (c.Solid[j])
-                {
-                    ws += w;
-                    if (wall != null) (sx, sy, sz) = (sx + w * wall[3 * j], sy + w * wall[3 * j + 1], sz + w * wall[3 * j + 2]);
-                    continue;   // the coarse body's cells hold no air
-                }
-
-                rho += w * (_prevRho[j] + t * (c.Rho[j] - _prevRho[j]));
-                ux += w * (_prevUx[j] + t * (c.Ux[j] - _prevUx[j]));
-                uy += w * (_prevUy[j] + t * (c.Uy[j] - _prevUy[j]));
-                uz += w * (_prevUz[j] + t * (c.Uz[j] - _prevUz[j]));
-                wsum += w;
+                from[at + k] = c.Index(ax, ay, az);
+                share[at + k] = ((k & 1) != 0 ? fx : 1 - fx) * (((k >> 1) & 1) != 0 ? fy : 1 - fy) * (((k >> 2) & 1) != 0 ? fz : 1 - fz);
             }
-
-            if (wsum < 1e-12) return (1, 0, 0, 0);
-            (rho, ux, uy, uz) = (rho / wsum, ux / wsum, uy / wsum, uz / wsum);
-            if (ws <= 0) return (rho, ux, uy, uz);
-            // [zemin-yasasi] by a wall, half a cell from the last air: the air's speed comes down to the wall's there, as far beyond it as short of it
-            return (rho, (wsum - ws) * ux + 2 * sx, (wsum - ws) * uy + 2 * sy, (wsum - ws) * uz + 2 * sz);
         }
     }
 }

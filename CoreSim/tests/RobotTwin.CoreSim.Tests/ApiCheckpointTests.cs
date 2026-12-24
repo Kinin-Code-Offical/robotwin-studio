@@ -102,6 +102,45 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True((bool)diff["equal"]!, diff["parts"]!.ToJsonString());
         }
 
+        /// <summary>[hava-kutusu] A part in its own air, boxes in one another round it: the run goes on to the bit, here and from a file.</summary>
+        [Fact]
+        public void ThePartsOwnAirGoesOnToTheBit()
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rw-checkpoint-" + Guid.NewGuid().ToString("N")), path = System.IO.Path.Combine(dir, "air.rwstate");
+            try
+            {
+                string there;
+                using (var s = new ApiSession())
+                {
+                    Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
+                    Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.06,0.04,0.02],\"position\":[0,0,1],\"material\":\"PLA\"," +
+                        "\"params\":{\"air3d\":\"1\",\"air3d.cells\":\"96\",\"launch\":\"4\"}}]}");
+                    Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":2}");
+                    var at = Ok(s, "sim.checkpoint", "{\"name\":\"at\",\"path\":" + System.Text.Json.JsonSerializer.Serialize(path) + "}");
+                    Assert.False((bool)at["replayed"]!);
+                    Assert.False((bool)at["file_replayed"]!);
+                    Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":2}");
+                    there = Poses(s);
+                    Ok(s, "sim.checkpoint", "{\"name\":\"a\"}");
+                    Ok(s, "sim.checkpoint_restore", "{\"id\":\"at\"}");
+                    Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":2}");
+                    Assert.Equal(there, Poses(s));
+                    Ok(s, "sim.checkpoint", "{\"name\":\"b\"}");
+                    var diff = Ok(s, "sim.checkpoint_diff", "{\"a\":\"a\",\"b\":\"b\"}");
+                    Assert.True((bool)diff["equal"]!, diff["parts"]!.ToJsonString());
+                }
+
+                using var t = new ApiSession();
+                Ok(t, "sim.checkpoint_restore", "{\"path\":" + System.Text.Json.JsonSerializer.Serialize(path) + "}");
+                Ok(t, "sim.step", "{\"dt\":0.01,\"steps\":2}");
+                Assert.Equal(there, Poses(t));
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+            }
+        }
+
         /// <summary>A .rwstate file read in another session: the same state (its digest) and the same run on from it.</summary>
         [Theory]
         [MemberData(nameof(Worlds))]

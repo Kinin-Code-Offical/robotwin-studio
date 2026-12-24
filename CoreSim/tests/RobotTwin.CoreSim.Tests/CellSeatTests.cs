@@ -51,20 +51,22 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(seated < 0.6 * plain);
         }
 
-        [Fact]
-        public void TheLargerCellsRoundAFinerBoxFitTheSameFaces()
+        [Theory]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void TheLargerCellsRoundAFinerBoxFitTheSameFaces(int boxes)
         {
-            // a cube ten cells wide is five of the larger ones: they meet at its faces, not in its middle
+            // a cube twelve cells wide is three of the largest ones: they meet at its faces, not in its middle
             var rng = new Random(3);
             for (int k = 0; k < 60; k++)
             {
-                double cell = 1e-3 * (1 + rng.NextDouble()), wide = 2 * (4 + rng.Next(6)) * cell, near = rng.NextDouble();
+                double cell = 1e-3 * (1 + rng.NextDouble()), large = cell * (1 << (boxes - 1)), wide = (3 + rng.Next(3)) * large, near = rng.NextDouble();
                 var at = new Vec3(rng.NextDouble(), rng.NextDouble(), rng.NextDouble());
-                var seat = new CellSeat(cell, nested: true);
+                var seat = new CellSeat(cell, boxes);
                 seat.Add(CollisionShape.Box(new Vec3(wide, wide, wide)), at, Quat.Identity);
                 Assert.Equal(cell, seat.Fit(), 1e-9);
-                double corner = seat.Corner(0, near), face = (at.X - wide / 2 - corner) / (2 * cell);
-                Assert.InRange(corner - near, -cell - 1e-12, cell + 1e-12);
+                double corner = seat.Corner(0, near), face = (at.X - wide / 2 - corner) / large;
+                Assert.InRange(corner - near, -large / 2 - 1e-12, large / 2 + 1e-12);
                 Assert.True(Math.Abs(face - Math.Round(face)) < 1e-6, $"{face:F4}");
             }
         }

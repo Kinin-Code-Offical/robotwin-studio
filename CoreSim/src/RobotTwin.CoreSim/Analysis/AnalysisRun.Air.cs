@@ -382,7 +382,7 @@ namespace RobotTwin.CoreSim.Analysis
             if (nested) dx = shared;
             bool floor = !follow && lo.Z < 0;
             // [goz-oturma] the faces of what stands in the cells the whole way: the assembly the box goes with, else what the wind meets
-            var seat = new CellSeat(nested ? dx / 2 : dx, nested, sheets: true);
+            var seat = new CellSeat(nested ? dx / 2 : dx, nested ? 2 : 1, sheets: true);
             foreach (var (part, at, turn) in follow ? moving.Select(ap => (ap.Part, ap.C[0], ap.Q[0]))
                 : still.Where(ap => standing.ContainsKey(ap)).Select(ap => (ap.Part, ap.C[0], ap.Q[0])).Concat(fixedParts.Select(f => (f.Part, f.Part.Position, f.Part.Orientation))))
                 seat.Add(part.Solid.Transformed(at, turn), part.Thinnest);

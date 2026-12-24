@@ -382,8 +382,33 @@ bağlantılarla toplanır, bağlantı sayısı da gözlerin alanıdır. Dönmü�
 varsayılanı 4 boydur: fazlalık, kaba gözlerin eksiğini örtüyor ve küp için doğru sayıyı veriyordu; küre için ikisi toplanıyor (varsayılanda 0,77,
 gerçeği 0,40–0,47). Çözücü ikisi birden düzelince gerçeğe gidiyor: 8 boyluk kutuda 24 gözlük küp 1,04, küre 0,51.
 
-**Karar.** Tek kutuyu büyütmek işi küpüyle artırır; bunun yerine iç içe kutular (`LbmNest`). Ölçümler ve seçim bu dilimin kendi değişikliğiyle
-yazılacak.
+**Karar.** Tek kutuyu büyütmek işi küpüyle artırır; bunun yerine iç içe kutular (`LbmNest.Within`), her biri dışındakinin yarısı kadar, gözleri de
+onunkilerin yarısı kadar. Varsayılan 2,5, 5 ve 10 boyluk üç kutu, her biri 32 göz; parça 12,8 göz, eskisi 10 gözdü. Göz sayısı ve iş eski kutununkine yakın
+(adım başına 57 bin ve 64 bin göz), süre ölçümde 1,6 katı. `air3d.cells` anlamını korur (kutu boyu ÷ en ince göz); kutu ya da göz sayısından yalnız
+biri verilmişse öbürü parçaya 12,8 göz düşecek biçimde ona uyar, eski dünyalar (4 boy, 40 göz) tek kutuyla koşar.
+
+Sürükleme katsayısı, 120 boyluk yolun ikinci yarısında (kısa ortalama yanıltıyor: kürenin izi 25–60 boyda kırılır, tam düz rüzgârda bir süre 0,9'a
+çıkar):
+
+| Cisim | Gerçeği | Eski: tek kutu, 4 boy | Yeni: üç kutu, 10 boy | 5,3 ve 10,7 boyluk iki kutu, yedi kat iş |
+|---|---|---|---|---|
+| Küre, rüzgâr eksenden 3° | 0,47 | 0,79 | 0,58 | 0,59 |
+| Küp, rüzgâr eksenden 3° | 1,05 | 1,13 | 0,78 | 0,88 |
+| Dönmüş 1 × 0,6 × 0,35 kutu | ≈0,8 (24 gözde) | 1,41 | 0,97 | 1,14 |
+
+Ortalama hata %51'den %24'e iner. Küpünki büyür: eski kutunun fazlası kaba gözlerin eksiğini örtüyordu. Kalan, gözlerin boyudur ve artık hücre
+sayısıyla azalır: 192 hücrede küp 0,92, dönmüş kutu 0,86.
+
+**Denenip bırakılanlar.**
+
+- *İnce havayı kaba gözlere geri yazmak.* Kürenin sürüklemesi dalgalanmaz, ama değeri kaç göz içeriden yazıldığına bağlı kalır (küp 1,18, 0,97 ve
+  1,07; küre 0,75, 0,65 ve 0,65). Kutu sınırında gerilmenin de taşınması gerekir.
+- *Smagorinsky katsayısı 0,1.* 12 gözlük parçada üç cismi de gerçeğe yaklaştırır (küp 0,92 → 0,98, dönmüş kutu 1,08 → 0,94), 16 gözde farkı azdır. Re 10⁴'te
+  silindirin akışı patlar: düzenlenmiş çarpışmayı ayakta tutan 0,17'dir. Önce daha kararlı bir çarpışma ister.
+- *Daha geniş iç kutu, daha iri göz* (3,3, 6,7 ve 13,3 boy, parça 9,6 göz): küre 0,71, dönmüş kutu 1,15.
+
+İnce kutunun yüzündeki göz başına sekiz kaba komşu ve payları bir kez bulunur, havaları adımda bir kez toplanır (`LbmNest.Gather`); her adımda yeniden
+aranırken bu iş ince kutunun kendi adımı kadar sürüyordu.
 
 ## Render'ın öbür sonuçları aynı gözle
 
