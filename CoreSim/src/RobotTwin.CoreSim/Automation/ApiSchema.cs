@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public static class ApiSchema
     {
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
 
         public const string Id = "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json";
 
@@ -181,7 +181,7 @@ namespace RobotTwin.CoreSim.Automation
                         Obj("A flight command: armed, throttle 0 … 1, roll / pitch / yaw −1 … 1, mode, target_altitude.", new[] { R("flight", new JsonObject { ["type"] = "object" }) }),
                         Obj("Any of the API's acting methods by name.", new[]
                         {
-                            R("method", Enum("actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose")),
+                            R("method", Enum("actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose", "joint.target")),
                             O("params", new JsonObject { ["type"] = "object" }),
                         })),
                 },

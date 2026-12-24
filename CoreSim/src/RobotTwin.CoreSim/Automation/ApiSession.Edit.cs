@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|joint|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -406,66 +406,17 @@ namespace RobotTwin.CoreSim.Automation
                     return c.Id;
                 }
 
+                // [eklem-api] ApiSession.Joints.cs
                 case "join":
-                {
-                    // [api-join] two objects fixed together, as the app's "join" does: screwed, glued or soldered (the
-                    // fastening's strength and its heat path: epoxy conducts far better than two screw heads)
-                    var a = Find(doc, new JsonObject { ["id"] = J.ReqStr(op, "a") });
-                    var b = Find(doc, new JsonObject { ["id"] = J.ReqStr(op, "b") });
-                    if (a == b) throw ApiException.BadParam("b", "an object cannot be joined to itself");
-                    string fastening = J.Str(op, "fastening") ?? string.Empty;
-                    if (fastening.Length > 0 && !Sandbox.Fastening.All.Any(f => string.Equals(f.Id, fastening, StringComparison.OrdinalIgnoreCase)))
-                        throw ApiException.Missing("fastening", fastening, Sandbox.Fastening.All.Select(f => f.Id));
-                    // [basliksiz-esitlik] a hinge or a slider as the app's joint tool makes them: a moving part (a) on a holder (b),
-                    // about or along an axis through an anchor (world frame); both given, as a file's joint has them
-                    string kindName = (J.Str(op, "kind") ?? "fixed").ToLowerInvariant();
-                    var jointKind = kindName switch
-                    {
-                        "fixed" => WorldJointKind.Fixed, "hinge" => WorldJointKind.Hinge, "slider" => WorldJointKind.Slider,
-                        _ => throw ApiException.BadParam("kind", "fixed | hinge | slider")
-                    };
-                    var axis = J.Vec(op, "axis", 1e6);
-                    var anchor = J.Vec(op, "anchor", 1e5);
-                    if (jointKind != WorldJointKind.Fixed)
-                    {
-                        if (axis is { } given && given.Length < 1e-9) throw ApiException.BadParam("axis", "a direction, not [0, 0, 0]");
-                        if (fastening.Length > 0) throw ApiException.BadParam("fastening", "a fastening (screw, glue, solder) holds a fixed joint, not a " + kindName);
-                        if (axis == null || anchor == null)
-                        {
-                            // [basliksiz-uretim] what is not given is found from the parts, as the app's joint tool finds it
-                            var geometry = new ApproximateGeometry(doc, _host.Library);
-                            (Vec3, Vec3) Bounds(WorldObject o)
-                            {
-                                var g = geometry.GeometryOf(o);
-                                return g.Max.X > g.Min.X ? (g.Min, g.Max) : (new Vec3(-0.01, -0.01, 0), new Vec3(0.01, 0.01, 0.02));
-                            }
-
-                            var found = JointFrames.Moving(a, b, jointKind, Bounds(a), Bounds(b));
-                            axis ??= found.Axis;
-                            anchor ??= found.Anchor;
-                        }
-                    }
-                    else if (axis != null || anchor != null) throw ApiException.BadParam(axis != null ? "axis" : "anchor", "a fixed joint has no axis: give kind hinge or slider");
-                    var unit = axis?.Normalized() ?? new Vec3(0, 0, 1);
-                    var joint = new WorldJoint
-                    {
-                        Id = doc.NextId("J"), Kind = jointKind, ObjectA = a.Id, ObjectB = b.Id,
-                        Fastening = Sandbox.Fastening.All.FirstOrDefault(f => string.Equals(f.Id, fastening, StringComparison.OrdinalIgnoreCase))?.Id ?? string.Empty,
-                        Name = J.Str(op, "name"),
-                        Anchor = anchor,
-                        AxisX = unit.X, AxisY = unit.Y, AxisZ = unit.Z,
-                    };
-                    if (jointKind != WorldJointKind.Fixed) doc.Joints.RemoveAll(j => j.ObjectA == a.Id && j.ObjectB == b.Id && j.Axial);   // one axis between the two
-                    doc.Joints.Add(joint);
-                    return joint.Id;
-                }
+                    return EditJoin(doc, op);
+                case "joint":
+                    return EditJoint(doc, op, _host.Library);
 
                 case "unjoin":
                 {
-                    string key = J.ReqStr(op, "joint");
-                    var joint = doc.Joints.FirstOrDefault(j => j.Id == key) ?? doc.Joints.FirstOrDefault(j => string.Equals(j.Name, key, StringComparison.OrdinalIgnoreCase))
-                        ?? throw ApiException.Missing("joint", key, doc.Joints.Select(j => j.Id));
+                    var joint = JointNamed(doc, J.ReqStr(op, "joint"), "joint");
                     doc.Joints.Remove(joint);
+                    doc.PruneCouplings();   // the gear or belt on it goes with it, and what followed it is let go
                     return joint.Id;
                 }
 
@@ -474,12 +425,7 @@ namespace RobotTwin.CoreSim.Automation
                     // [api-bag] a gear pair, a belt, a lead screw or a cam between two joints, as the app's "Dişli, kayış, vidalı
                     // mil, kam" makes them: joint_a drives. Sizes as the app's card has them (teeth, pulley diameters in mm, a
                     // screw's lead and diameter in mm, a cam's lift in mm and lobes); what is not given is the app's default.
-                    WorldJoint Joint(string field)
-                    {
-                        string key = J.ReqStr(op, field);
-                        return doc.Joints.FirstOrDefault(j => j.Id == key) ?? doc.Joints.FirstOrDefault(j => string.Equals(j.Name, key, StringComparison.OrdinalIgnoreCase))
-                            ?? throw ApiException.Missing(field, key, doc.Joints.Where(j => j.Axial).Select(j => j.Id));
-                    }
+                    WorldJoint Joint(string field) => JointNamed(doc, J.ReqStr(op, field), field);
 
                     var ja = Joint("joint_a");
                     var jb = Joint("joint_b");
@@ -825,7 +771,8 @@ namespace RobotTwin.CoreSim.Automation
             ["disconnect"] = new[] { "op", "cable" },
             ["add_rope"] = new[] { "op", "name", "a", "b", "wraps", "length", "diameter", "modulus" },   // [dr-ip-makara]
             ["remove_rope"] = new[] { "op", "rope" },
-            ["join"] = new[] { "op", "a", "b", "fastening", "name", "kind", "axis", "anchor" },
+            ["join"] = new[] { "op", "a", "b", "name", "kind", "axis", "anchor" }.Concat(JointSettings.Fields).ToArray(),
+            ["joint"] = new[] { "op", "joint", "name", "axis", "anchor" }.Concat(JointSettings.Fields).ToArray(),   // [eklem-api]
             ["unjoin"] = new[] { "op", "joint" },
             ["couple"] = new[] { "op", "kind", "joint_a", "joint_b", "size_a", "size_b", "reverse", "efficiency", "backlash" },   // [api-bag]
             ["uncouple"] = new[] { "op", "coupling" },

@@ -1430,6 +1430,7 @@ namespace RobotTwin.CoreSim.Automation
             var w = angular ?? root?.AngularVelocity ?? Vec3.Zero;
             foreach (var b in AssemblyOf(o.Id))
             {
+                if (b.IsStatic) continue;   // [eklem-api] the post a wheel turns on stands still, whatever its wheel is given
                 b.Velocity = v + w.Cross(b.Position - current.Position);
                 b.AngularVelocity = w;
             }
@@ -2141,18 +2142,7 @@ namespace RobotTwin.CoreSim.Automation
             var joints = new JsonArray();
             foreach (var jt in World.Joints)
             {
-                joints.Add(new JsonObject
-                {
-                    ["id"] = jt.Id,
-                    ["kind"] = jt.Kind.ToString().ToLowerInvariant(),
-                    ["child"] = jt.ObjectA,
-                    ["parent"] = jt.ObjectB,
-                    ["parent_port"] = string.IsNullOrEmpty(jt.PortB) ? null : jt.PortB,
-                    ["anchor"] = J.V(new Vec3(jt.AnchorX, jt.AnchorY, jt.AnchorZ)),
-                    ["axis"] = J.V(new Vec3(jt.AxisX, jt.AxisY, jt.AxisZ)),
-                    ["lower"] = jt.Lower.HasValue ? J.N(jt.Lower.Value) : null,
-                    ["upper"] = jt.Upper.HasValue ? J.N(jt.Upper.Value) : null
-                });
+                joints.Add(JointSettings.Read(jt));   // [eklem-api] everything it is set to
             }
 
             // [api-bag] what couples the joints, with each coupling's ratio as the engine takes it: joint_b's speed over joint_a's,

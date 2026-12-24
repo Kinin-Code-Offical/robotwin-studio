@@ -212,7 +212,10 @@ TOOLS: List[Tool] = [
          "workshop (load_world example=empty) to build one. Each op: add_part {part, name?, position? [x,y,z] m, rpy_deg?, "
          "fixed?, params?}; add_body {shape: box|plate|cylinder|sphere|wheel, size [x,y,z] m, material?, ...}; move {id, "
          "position?, rpy_deg?}; set {id, name?, fixed?, mass_g?, params?}; remove {id}; connect {a: 'object:pin', b: "
-         "'object:pin', awg?}; disconnect {cable}. Returns the ids made and the world's description.",
+         "'object:pin', awg?}; disconnect {cable}; join {a, b, kind?: fixed|hinge|slider|character|configurable, axis?, anchor?} "
+         "and joint {joint, ...} with lower, upper, break_force, motor {mode, target, max_force}, spring, bearing, follows; "
+         "unjoin {joint}; couple; air {wind_speed, wind_direction_deg, ...}; field; behavior {id, type, params}; script "
+         "{name, source}. api_call method \"methods\" tells each op's fields. Returns the ids made and the world's description.",
          _schema({"ops": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 500}}, ["ops"]),
          lambda sim, a: sim.call("world.edit", ops=a["ops"])),
     Tool("describe_world", "Describe the world",
@@ -504,6 +507,9 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("assembly_bolt", "assembly.bolt", "A screwed joint's preload, stiffness and limits", True),
     ("assembly_contact", "assembly.contact", "Two pressed surfaces' thermal contact conductance", True),
     ("world_graph", "world.graph", "Who acts on whom: joints, cables, contacts, ropes, heat paths, magnets", True),
+    ("world_joints", "world.joints", "How far each joint has turned, what it carries, whether it has parted", True),
+    ("world_behaviors", "world.behaviors", "The world's air, force fields, behaviours and scripts, and how they go", True),
+    ("world_behavior_types", "behavior.types", "The behaviours, force fields and wind sources there are, with their parameters", True),
     ("world_life", "world.life", "How much of their life the world's wearing parts used", True),
     ("world_phase", "world.phase", "Each species' phase changes so far, with their mass and latent heat", True),
     ("world_vessel", "world.vessel", "A liquid's closed vessel: its pressure, air, vapour and boiling point", True),
@@ -516,6 +522,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("geometry_mass", "geometry.mass", "Mass, centre of mass and inertia", True),
     ("geometry_raycast", "geometry.raycast", "Cast a ray into the world", True),
     ("sim_run_until", "sim.run_until", "Run until a condition or an event", False),
+    ("sim_joint_target", "joint.target", "Send a joint's motor to a place, or to a speed", False),
     ("checkpoint_list", "sim.checkpoints", "List the saved runs", True),
     ("checkpoint_diff", "sim.checkpoint_diff", "Two saved runs (or one and now) value by value", True),
     ("sensor_record", "sensors.record", "Record sensors on one clock with the ground truth", False),

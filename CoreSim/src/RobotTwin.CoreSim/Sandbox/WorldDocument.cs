@@ -703,9 +703,14 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[explode] The exploded view's steps, played in order (Sandbox/ExplodedView.cs); null when the world has none.</summary>
         public List<ExplodeStep>? Explode { get; set; }
 
-        /// <summary>[couple] Drops the couplings whose joints are gone; an empty list becomes null again.</summary>
+        /// <summary>
+        /// [couple] Drops the couplings whose joints are gone; an empty list becomes null again. [eklem-api] A joint that followed one of
+        /// them keeps its motor, and is held where that says.
+        /// </summary>
         public void PruneCouplings()
         {
+            foreach (var j in Joints)
+                if (j.MimicOf != null && Joints.All(x => x.Id != j.MimicOf)) (j.MimicOf, j.MimicFactor, j.MimicOffset) = (null, null, 0);
             if (Couplings == null) return;
             Couplings.RemoveAll(c => Joints.All(j => j.Id != c.JointA) || Joints.All(j => j.Id != c.JointB));
             if (Couplings.Count == 0) Couplings = null;

@@ -682,6 +682,24 @@
    "type": "object"
   }
  },
+ "behavior.types": {
+  "help": "{kind?: behavior | field | wind} → {types[{key, name, kind, attach: object|world, description, parameters[{name, label, type: number|integer|boolean|string|vector, unit, default, min, max, means, description}]}], scripts} — what world.edit's behavior and field take as \"type\": the built-in ones, plugins', and the loaded world's own scripts'",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "kind": {
+     "description": "kind?: behavior",
+     "enum": [
+      "behavior",
+      "field",
+      "wind"
+     ],
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
  "circuit.ac": {
   "help": "{source, output, reference=GND, from=1, to=1e6, per_decade=20, ambient?} → {source, output, frequencies[], db[], phase_deg[], corner_hz}",
   "params": {
@@ -1842,6 +1860,27 @@
    "type": "object"
   }
  },
+ "joint.target": {
+  "help": "{joint (id or name), value: number (a position motor: ° on a hinge, m on a slider; a speed motor: °/s, m/s)} → {joint, mode, target} — where the running world's joint motor is sent; the world itself keeps its own target, which a reset goes back to",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "joint": {
+     "description": "joint (id or name)",
+     "type": "string"
+    },
+    "value": {
+     "description": "value: number (a position motor: ° on a hinge, m on a slider; a speed motor: °/s, m/s)",
+     "type": "number"
+    }
+   },
+   "required": [
+    "joint",
+    "value"
+   ],
+   "type": "object"
+  }
+ },
  "material.calibrate": {
   "help": "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa|kPa|GPa|psi|ksi, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, converged, notes[], model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
   "params": {
@@ -2664,6 +2703,14 @@
    "type": "object"
   }
  },
+ "world.behaviors": {
+  "help": "→ {air{density, pressure_hpa, wind}, fields[], behaviors[{id, name, type, object, enabled, active, errors, last_error, average_ms}], scripts[{id, name, enabled}], scripts_run, readings{}} — the loaded world's air, its force fields and behaviours with how they go, and the values they publish",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
  "world.export_fmu": {
   "help": "{path (.fmu), inputs[] (actuator.mode: voltage|duty|speed|torque|angle, pin.PIN), outputs[] (sensor.field, object.x|y|z|vx|vy|vz|wx|wy|wz|roll|pitch|yaw, pin.PIN.voltage, time), fmi_version=2|3, step_s=0.01, firmware=false, name?, runtime? (robotwin_fmu.dll, .so on Linux)} → {path, bytes, identifier, inputs[], outputs[]} — the loaded world as an FMI 2.0 or 3.0 co-simulation FMU: each communication step sets the inputs and runs the world; the names are checked by running the world once (errors: runtime_missing, invalid_param)",
   "params": {
@@ -2755,6 +2802,19 @@
      "default": true,
      "description": "contacts=true",
      "type": "boolean"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "world.joints": {
+  "help": "{joint?: id or name} → [{id, name?, kind, child, parent, angle_deg & speed_deg_s (a hinge) | position_m & speed_m_s (a slider) | twist_deg, swing_deg[2] & offset_m[3] (a character or configurable joint), force_n, torque_nm, broken, motor?{mode, target, torque_nm | force_n}}] — the loaded world's joints now: how far each has turned or slid, what goes through it, whether it has parted",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "joint": {
+     "description": "joint?: id or name",
+     "type": "string"
     }
    },
    "type": "object"

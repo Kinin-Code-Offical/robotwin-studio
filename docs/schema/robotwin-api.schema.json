@@ -3,7 +3,7 @@
   "$id": "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json",
   "title": "RobotWin Studio API: observations, actions and events",
   "description": "What an agent reads and sends every step. A client ignores fields it does not know: a field added raises the minor version, one taken away or renamed the major.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "$defs": {
     "vec3": {
       "type": "array",
@@ -969,7 +969,8 @@
                 "flight.set",
                 "flight.motors",
                 "serial.write",
-                "object.set_pose"
+                "object.set_pose",
+                "joint.target"
               ]
             },
             "params": {

@@ -323,6 +323,23 @@ class RobotWinClient:
         return self.call("object.set_pose", id=object_id, position=_list(position), orientation=_list(orientation),
                          rpy_deg=_list(rpy_deg), keep_velocity=keep_velocity or None)
 
+    # ------------------------------------------------------------------ joints
+
+    def joints(self, joint: Optional[str] = None) -> List[dict]:
+        """The running world's joints (or one, by id or name): how far each has turned or slid and how fast, the force and
+        torque that go through it, whether it has parted, and its motor's target and torque."""
+        return self.call("world.joints", joint=joint)
+
+    def joint_target(self, joint: str, value: float) -> dict:
+        """Sends a joint's motor to an angle (deg) or a place (m), or to a speed (deg/s, m/s) where it is a speed motor.
+
+        >>> sim.edit([{"op": "joint", "joint": "Lid", "lower": 0, "upper": 110, "motor": {"target": 0, "max_force": 2}}])
+        >>> sim.joint_target("Lid", 90)
+        >>> sim.step(0.01, steps=200)
+        >>> sim.joints("Lid")[0]["angle_deg"]
+        """
+        return self.call("joint.target", joint=joint, value=value)
+
     # ------------------------------------------------------------------ machines
 
     def machines(self) -> List[dict]:
@@ -387,7 +404,7 @@ class RobotWinClient:
         return self.call("world.links")
 
     def edit(self, ops: List[dict]) -> dict:
-        """Edits the world (add_part, add_body, move, set, remove, connect, disconnect; add_robot, refresh_robot,
+        """Edits the world (add_part, add_body, move, set, remove, connect, disconnect, join, joint, unjoin; add_robot, refresh_robot,
         unlink_robot, remove_robot for a project's Montaj placed as a linked robot; refresh_board), all or none; the world starts again.
 
         >>> sim.load(example="empty")

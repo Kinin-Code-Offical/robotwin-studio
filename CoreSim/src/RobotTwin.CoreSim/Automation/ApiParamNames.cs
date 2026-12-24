@@ -18,6 +18,8 @@ namespace RobotTwin.CoreSim.Automation
             "args", "fixed_base", "packages", "self_collide",   // [api-urdf] world.edit add_urdf
             "altitude", "angular_damping", "bounded", "buoyancy", "drag", "expression", "grip", "gust_amplitude", "gust_duration", "gust_interval", "gusts", "inflow", "intensity",   // [davranis-api] world.edit air, object_air, field, behavior
             "length_scale", "power_exponent", "pressure_hpa", "reference_height", "roughness", "strength", "targets", "updraft", "vertical_ratio", "wind_direction_deg", "wind_speed", "wind_up",
+            "bearing", "bore_mm", "break_force", "break_torque", "collide", "factor", "follows", "friction", "lower", "max_force", "motor", "rest", "slide", "slide_drive", "slide_limit",   // [eklem-api]
+            "spring", "swing_axis", "swing_deg", "tightening_torque", "turn", "turn_drive", "upper",
             "attempts",   // [b52-rota-en-iyi] pcb.edit route
             "display", "rows",   // [ekran-besleme] display.read
             "results", "subject",   // [hf-guvenilirlik] analysis.trust, validation.list

@@ -951,6 +951,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             RegisterBehaviors();   // [davranis-api]
+            RegisterJoints();   // [eklem-api]
 
             // ---------------------------------------------------------------- circuit
             Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
@@ -1451,7 +1452,7 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Methods a sim.step action may call: commands that can be tried without effect first.</summary>
         private static readonly string[] ActionMethods =
-            { "actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose" };
+            { "actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose", "joint.target" };
 
         /// <summary>[h13] "mode": fast or accurate; null when not given.</summary>
         private static bool? FastMode(JsonObject? p) => J.Str(p, "mode") switch

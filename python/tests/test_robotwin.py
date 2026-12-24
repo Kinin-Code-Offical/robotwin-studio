@@ -245,6 +245,20 @@ class ApiTests(unittest.TestCase):
         self.assertAlmostEqual(float(limit.get("upper")), 1.0472, places=4)
         self.assertEqual(door, next(o["id"] for o in described["objects"] if o["name"] == "door"))
 
+    def test_a_joint_is_set_driven_and_read(self):
+        self.sim.load(example="empty")
+        self.sim.edit([{"op": "add_body", "shape": "box", "name": "frame", "size": [0.02, 0.02, 0.2], "position": [0.3, 0.1, 0.1], "fixed": True},
+                       {"op": "add_body", "shape": "box", "name": "door", "size": [0.2, 0.02, 0.2], "position": [0.42, 0.1, 0.1]},
+                       {"op": "join", "a": "door", "b": "frame", "name": "Hinge", "kind": "hinge", "anchor": [0.315, 0.1, 0.2], "axis": [0, 0, 1]}])
+        self.sim.edit([{"op": "joint", "joint": "Hinge", "lower": 0, "upper": 60, "motor": {"target": 20, "max_force": 5}}])
+        told = next(j for j in self.sim.describe()["joints"] if j.get("name") == "Hinge")
+        self.assertEqual((told["lower"], told["upper"], told["motor"]), (0, 60, {"mode": "position", "target": 20, "max_force": 5}))
+        self.sim.step(0.005, steps=200)
+        self.assertAlmostEqual(self.sim.joints("Hinge")[0]["angle_deg"], 20, delta=0.1)
+        self.assertEqual(self.sim.joint_target("Hinge", 45)["target"], 45)
+        self.sim.step(0.005, steps=200)
+        self.assertAlmostEqual(self.sim.joints()[0]["angle_deg"], 45, delta=0.1)
+
 
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
 class EnvTests(unittest.TestCase):
