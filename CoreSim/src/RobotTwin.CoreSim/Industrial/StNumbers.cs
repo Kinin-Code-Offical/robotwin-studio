@@ -47,6 +47,41 @@ namespace RobotTwin.CoreSim.Industrial
             _ => Num.None
         };
 
+        /// <summary>[fbd-tur] The type that keeps an expression's value as it is.</summary>
+        private static string TypeNameOf(Expr e) => e.Type switch
+        {
+            StType.Bool => "BOOL",
+            StType.Time => "TIME",
+            StType.String => "STRING",
+            _ => e.Num switch
+            {
+                Num.I8 => "SINT",
+                Num.U8 => "USINT",
+                Num.I16 => "INT",
+                Num.U16 => "UINT",
+                Num.I32 => "DINT",
+                Num.U32 => "UDINT",
+                Num.I64 => "LINT",
+                Num.U64 => "ULINT",
+                Num.R32 => "REAL",
+                Num.None when e.Type == StType.Int => "LINT",
+                _ => "LREAL"
+            }
+        };
+
+        /// <summary>[fbd-tur] A variable's type as declared (BOOL, INT …), or null when there is none of that name.</summary>
+        internal string? TypeNameOf(string variable) => _vars.TryGetValue(variable.ToUpperInvariant(), out var v) ? v.TypeName : null;
+
+        /// <summary>
+        /// [fbd-tur] What reading <paramref name="expression"/> (Speed, Points[2], T1.Q, %MW4) gives after these declarations; null
+        /// when it cannot be read there.
+        /// </summary>
+        internal static string? TypeOf(string declarations, string expression)
+        {
+            const string asked = "_TYPE_ASKED";
+            return Compile(declarations + "\n" + asked + " := " + expression + ";", new[] { asked }, out _)?.TypeNameOf(asked);
+        }
+
         private static bool IsWhole(Num n) => n >= Num.I8 && n <= Num.U64;
 
         private static int BitsOf(Num n) => n switch { Num.I8 or Num.U8 => 8, Num.I16 or Num.U16 => 16, Num.I32 or Num.U32 => 32, _ => 64 };
@@ -96,6 +131,19 @@ namespace RobotTwin.CoreSim.Industrial
             if (list.Any(e => e.Num == Num.Any)) return Num.Any;
             if (list.Any(e => e.Type == StType.Real)) return list.Where(e => e.Type == StType.Real).Max(e => e.Num);
             return list.All(e => e.Num == Num.None) ? Num.None : list.Max(Width);
+        }
+
+        /// <summary>
+        /// The register that holds whichever of the values is chosen (MAX, SEL …): the widest of theirs, and 32 bits when a signed
+        /// one stands beside an unsigned one that is no narrower (an INT's −5 beside a WORD).
+        /// </summary>
+        private static Num Choice(IReadOnlyCollection<Expr> all)
+        {
+            var widest = Widest(all);
+            if (!IsWhole(widest) || widest >= Num.I32) return widest;
+            bool Signed(Expr e) => e.Num is Num.I8 or Num.I16 || (e.Num == Num.None && !(e is Const { Value: >= 0 }));
+            int unsigned = all.Where(e => !Signed(e)).Select(e => BitsOf(Width(e))).DefaultIfEmpty(0).Max();
+            return unsigned > 0 && all.Any(e => Signed(e) && (e.Num == Num.None || BitsOf(e.Num) <= unsigned)) ? Num.I32 : widest;
         }
 
         /// <summary>The register of a literal that names no type: none while 32 bits hold it.</summary>

@@ -30,8 +30,14 @@ kesilmiş; REAL tek duyarlıkta) hesaplayan ikinci bir hesaptan farklı sonuç v
 5. **Aynı sıradaki işlemler soldan sağa gider**, `**` da.
 6. **Programın kendi işlevi önce gelir.** Dönüşüm, yalnız iki yanı da standart tür adıysa dönüşümdür; `TO_INT(x)` her türü alır.
    Yeni eklenen işlev adları ayrılmış değildir: eski bir programın kendi `LOG`'u çalışmayı sürdürür.
-7. **Girişler adla da verilir**: `LIMIT(MN := 0, IN := x, MX := 9)`. MUX'ta K seçeneklerin dışındaysa sonuncusu gelir.
-8. **FBD bağlantısı bloğunun verdiğini tutar**: tamsayılarda DINT ya da genişi, gerçel sayılarda REAL ya da LREAL.
+7. **Girişler adla da verilir**: `LIMIT(MN := 0, IN := x, MX := 9)`. MUX'ta K seçeneklerin dışındaysa sonuncusu gelir. Bir seçim
+   (MIN, MAX, LIMIT, SEL, MUX) değerlerin hepsini tutan yazmaçtadır: INT ile WORD 32 bitte buluşur. TRUNC gerçel sayıdan 64 bitlik
+   tamsayı verir; sonsuzu o yazmacın ucuna çeker.
+8. **FBD bağlantısı bloğunun verdiğini tutar.** Türü diyagram kestirmez, derleyici bağın aldığı ifadeden bulur (`StProgram.Compile`'ın
+   bildirilmemiş adları); bağ, ifadesinin yazmacını da taşır. Değişkenin pini de aynı yoldan okunur: `Speed, Gain : REAL;`,
+   `Points[2]`, `Spot.X`, `T1.Q`. Derleme hatası satırı değil, ağı ve bloğu söyler.
+9. **FBD menüsü aynı işlevleri taşır**: MOD, ABS, SQRT, EXPT, logaritmalar, trigonometri, TRUNC, MUX, kaydırmalar ve CTUD. MUX'un
+   kullanılmayan son girişleri bağlanmadan bırakılır.
 
 Sınır: değerler 64 bitlik kayan noktada saklanır; LINT, ULINT ve LWORD 2^53'e kadar her basamağıyla doğrudur.
 
@@ -39,4 +45,6 @@ Sınır: değerler 64 bitlik kayan noktada saklanır; LINT, ULINT ve LWORD 2^53'
 
 - `RandomStProgramsTests`: 3000 rastgele program (atamalar, IF, CASE, FOR, WHILE, REPEAT, diziler, dokuz tamsayı türü, REAL),
   üç tarama, her değişken ikinci hesapla aynı. Geliştirirken 60 000 programla denendi: fark 0.
+- `RandomDiagramsTests`: 3000 rastgele diyagram, blokları iç içe yazılmış ST ile aynı sonucu verir (60 000'le denendi; eski tür
+  kestirimiyle 3000'in 2348'i ayrıydı).
 - `StNumbersTests`: elle hesaplanmış durumlar, her işlev, reddedilen çağrılar ve satırları, FBD bağlantıları.

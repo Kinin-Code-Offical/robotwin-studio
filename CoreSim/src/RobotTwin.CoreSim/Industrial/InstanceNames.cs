@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Industrial
         public static string Declared(string declarations, string from, IEnumerable<string> used)
         {
             var known = StDeclarations.Read(declarations);
-            var names = new HashSet<string>(known.Select(v => v.Name), StringComparer.OrdinalIgnoreCase);
+            var names = new HashSet<string>(StDeclarations.Names(declarations), StringComparer.OrdinalIgnoreCase);
             var read = new HashSet<string>(used.SelectMany(t => Regex.Matches(t, @"(?<![\w.%#])[^\W\d]\w*").Cast<Match>().Select(m => m.Value)), StringComparer.OrdinalIgnoreCase);
             var missing = StDeclarations.Read(from).Where(v => read.Contains(v.Name) && names.Add(v.Name)).ToList();
             return missing.Count == 0 ? declarations : StDeclarations.Write(declarations, known.Concat(missing).ToList());

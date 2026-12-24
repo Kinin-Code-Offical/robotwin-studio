@@ -223,13 +223,19 @@ namespace RobotTwin.CoreSim.Industrial
         }
 
         /// <summary>Compiles <paramref name="source"/>: the program, or null with the errors.</summary>
-        public static StProgram? Compile(string source, out List<StError> errors)
+        public static StProgram? Compile(string source, out List<StError> errors) => Compile(source, null, out errors);
+
+        /// <summary>
+        /// [fbd-tur] The same, where the names in <paramref name="undeclared"/> need no declaration: each is of the type of what
+        /// it is first given (the links of a block diagram).
+        /// </summary>
+        internal static StProgram? Compile(string source, IReadOnlyCollection<string>? undeclared, out List<StError> errors)
         {
             errors = new List<StError>();
             try
             {
                 var tokens = Lexer.Read(source);
-                var parser = new Parser(tokens);
+                var parser = new Parser(tokens) { Undeclared = undeclared == null ? null : new HashSet<string>(undeclared.Select(n => n.ToUpperInvariant()), StringComparer.Ordinal) };
                 var program = parser.Program();
                 return program;
             }
@@ -316,6 +322,7 @@ namespace RobotTwin.CoreSim.Industrial
             public string Name = string.Empty;
             public StType Type;
             public string TypeName = string.Empty;   // INT, UINT, WORD … for wrapping; TON … for blocks
+            public Num? Register;   // [fbd-tur] a link's: what it carries keeps its register, as if it stood where it is read
             public double Value, Initial;
             public char Area;   // 'I', 'Q', 'M' or '\0'
             public int Address;   // bit index for I/Q, word index for M
@@ -1346,13 +1353,13 @@ namespace RobotTwin.CoreSim.Industrial
                     case "/":
                         if (integer)
                         {
-                            if (b == 0) throw new StRunException($"{Line}. satırda sıfıra bölme.", $"Line {Line}: division by zero.");
+                            if (b == 0 || (counted && Fit(Reg, Whole(b)) == 0)) throw new StRunException($"{Line}. satırda sıfıra bölme.", $"Line {Line}: division by zero.");
                             return counted ? Divide(Reg, a, b, false) : Math.Truncate(a / b);
                         }
 
                         return Round(Reg, a / b);
                     case "MOD":
-                        if (b == 0) throw new StRunException($"{Line}. satırda sıfıra göre mod.", $"Line {Line}: MOD by zero.");
+                        if (b == 0 || (counted && Fit(Reg, Whole(b)) == 0)) throw new StRunException($"{Line}. satırda sıfıra göre mod.", $"Line {Line}: MOD by zero.");
                         return counted ? Divide(Reg, a, b, true) : Round(Reg, a % b);
                     case "**":
                         return Round(Reg, Math.Pow(a, b));
@@ -1553,7 +1560,7 @@ namespace RobotTwin.CoreSim.Industrial
                     case "MOVE": return A(0);
                     case "MUX": return Picked(p).Eval(p);
                     case "SHL" or "SHR" or "ROL" or "ROR": return Shift(Name, Num, A(0), A(1));
-                    case "TRUNC": return Math.Truncate(A(0));
+                    case "TRUNC": return Math.Truncate(double.IsNaN(A(0)) ? 0 : Math.Max(-9223372036854775808.0, Math.Min(9223372036854774784.0, A(0)))) + 0.0;   // a whole number is never without end, nor −0
                     case "MIN": return Args.Min(x => x.Eval(p));
                     case "MAX": return Args.Max(x => x.Eval(p));
                     case "LIMIT": return Math.Max(A(0), Math.Min(A(2), A(1)));
@@ -2079,6 +2086,9 @@ namespace RobotTwin.CoreSim.Industrial
             private readonly Dictionary<string, Dictionary<string, int>> _enums;
             private readonly int _depth;
             private readonly string? _inside;   // "FUNCTION_BLOCK" or "FUNCTION" while compiling one, null for the program
+
+            /// <summary>[fbd-tur] Names that take the type of what they are first given.</summary>
+            public HashSet<string>? Undeclared;
             private int _i;
 
             public Parser(List<Token> tokens)
@@ -2929,6 +2939,18 @@ namespace RobotTwin.CoreSim.Industrial
                     return new Jump { Line = t.Line, Kind = Flow.Return };
                 }
 
+                if (Undeclared != null && t.Kind == Tok.Ident && Undeclared.Contains(t.Text) && !_vars.ContainsKey(t.Text))
+                {
+                    Next();
+                    Expect(":=", "':='");
+                    var first = Expression();
+                    Expect(";", "';' (komutun sonu)", "';' (the end of the statement)");
+                    var link = new Var { Name = t.Text, Type = first.Type, TypeName = TypeNameOf(first), Register = first.Num, MaxLength = 65535 };
+                    _vars[t.Text] = link;
+                    _order.Add(t.Text);
+                    return new Assign { Line = t.Line, Target = link, Value = first };
+                }
+
                 Var target;
                 if (t.Kind == Tok.Address) target = Direct(Next());
                 else if (t.Kind == Tok.Ident) target = Lookup(Next());
@@ -3401,7 +3423,7 @@ namespace RobotTwin.CoreSim.Industrial
                     case Tok.Address:
                     {
                         var v = Direct(t);
-                        return new Ref { Line = t.Line, Var = v, Type = v.Type, Num = NumOf(v.TypeName) };
+                        return new Ref { Line = t.Line, Var = v, Type = v.Type, Num = v.Register ?? NumOf(v.TypeName) };
                     }
 
                     case Tok.Symbol when t.Text == "(":
@@ -3454,7 +3476,7 @@ namespace RobotTwin.CoreSim.Industrial
                             return new Member { Line = t.Line, Var = v, Name = m.Text, Type = MemberType(v.Block, m.Text), Num = MemberNumber(v.Block, m.Text) };
                         }
 
-                        return new Ref { Line = t.Line, Var = v, Type = v.Type, Num = NumOf(v.TypeName) };
+                        return new Ref { Line = t.Line, Var = v, Type = v.Type, Num = v.Register ?? NumOf(v.TypeName) };
                     }
 
                     default:
@@ -3672,9 +3694,9 @@ namespace RobotTwin.CoreSim.Industrial
                 if (IsConversion(name)) return NumOf(name.Substring(name.IndexOf("_TO_", StringComparison.Ordinal) + 4));
                 switch (name)
                 {
-                    case "TRUNC": return Num.None;
-                    case "MIN" or "MAX" or "LIMIT": return Widest(args);
-                    case "SEL" or "MUX": return Widest(args.Skip(1));
+                    case "TRUNC": return args[0].Type == StType.Real && !(args[0] is Const) ? Num.I64 : args[0].Num;   // a REAL's whole part may be long
+                    case "MIN" or "MAX" or "LIMIT": return Choice(args);
+                    case "SEL" or "MUX": return Choice(args.Skip(1).ToList());
                     case "MOVE": return args[0].Num;
                     case "ABS": return Meet(args[0], args[0]);
                     case "SHL" or "SHR" or "ROL" or "ROR": return IsWhole(args[0].Num) ? args[0].Num : Num.U32;   // a bare literal is moved in 32 bits

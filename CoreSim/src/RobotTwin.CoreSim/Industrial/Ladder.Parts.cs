@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Industrial
         private void Fresh(LdProgram from)
         {
             var taken = new HashSet<string>(Rungs.SelectMany(r => r.Cells).Where(c => IsBlock(c.Kind)).Select(c => c.Operand.Trim())
-                .Concat(StDeclarations.Read(Declarations).Select(v => v.Name)), StringComparer.OrdinalIgnoreCase);
+                .Concat(StDeclarations.Names(Declarations)), StringComparer.OrdinalIgnoreCase);
             var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var cells = from.Rungs.SelectMany(r => r.Cells).ToList();
             foreach (var c in cells.Where(c => IsBlock(c.Kind) && c.Operand.Trim().Length > 0))

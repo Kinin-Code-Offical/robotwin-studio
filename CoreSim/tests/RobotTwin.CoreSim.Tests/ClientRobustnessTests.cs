@@ -157,7 +157,21 @@ namespace RobotTwin.CoreSim.Tests
                     }
                 }
             });
-            using var plc = new RemotePlc("127.0.0.1", device.Port, 1, "coil:0", "coil:16", 1, 300);
+            // (300 ms are for the wrong answers; on a busy computer the first connection may take longer)
+            RemotePlc? connected = null;
+            Until(() =>
+            {
+                try
+                {
+                    connected = new RemotePlc("127.0.0.1", device.Port, 1, "coil:0", "coil:16", 1, 300);
+                    return true;
+                }
+                catch (TimeoutException)
+                {
+                    return false;
+                }
+            }, "a connection");
+            using var plc = connected!;
             Until(() => plc.Healthy, "the device's first answer");
             Assert.Equal(new[] { true, false, true, false, false, true, false, true }, plc.Outputs());
 

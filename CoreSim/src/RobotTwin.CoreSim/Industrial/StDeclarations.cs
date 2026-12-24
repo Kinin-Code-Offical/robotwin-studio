@@ -91,6 +91,22 @@ namespace RobotTwin.CoreSim.Industrial
             return list;
         }
 
+        private static readonly Regex Aside = new Regex(@"\(\*.*?\*\)|//[^\n]*|'(?:\$.|[^'$\n])*'", RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+        private static readonly Regex Units = new Regex(@"\b(?<unit>FUNCTION_BLOCK|FUNCTION|TYPE)\b.*?\bEND_\k<unit>\b", RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex Block = new Regex(@"\bVAR(?:_\w+)?\b(?<body>.*?)\bEND_VAR\b", RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Regex Named = new Regex(@"^\s*(?:(?:RETAIN|CONSTANT)\s+)*(?<names>[^:]+?)\s*(?:\bAT\b[^:]*)?:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>[fbd-tur] Every variable the program itself declares, however the lines are broken (several names before one type too).</summary>
+        public static List<string> Names(string text)
+        {
+            string plain = Units.Replace(Aside.Replace(text ?? string.Empty, " "), " ");
+            return Block.Matches(plain).Cast<Match>().SelectMany(b => b.Groups["body"].Value.Split(';')).Select(d => Named.Match(d)).Where(m => m.Success)
+                .SelectMany(m => m.Groups["names"].Value.Split(',')).Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+        }
+
         /// <summary>
         /// <paramref name="text"/> with its VAR blocks' table-held lines replaced by <paramref name="rows"/>: each section's rows
         /// go into that section's first block (in the rows' order), lines the table could not hold stay; a section the text

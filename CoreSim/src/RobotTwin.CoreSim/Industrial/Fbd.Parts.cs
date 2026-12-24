@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Industrial
             var blocks = from.Networks.SelectMany(n => n.Blocks).Where(b => KindOf(b.Kind) != null).ToList();
             if (blocks.Count == 0) return new List<string>();
             var taken = new HashSet<string>(Networks.SelectMany(n => n.Blocks).Where(b => KindOf(b.Kind) is { Instance: true }).Select(b => b.Name)
-                .Concat(StDeclarations.Read(Declarations).Select(v => v.Name)), StringComparer.OrdinalIgnoreCase);
+                .Concat(StDeclarations.Names(Declarations)), StringComparer.OrdinalIgnoreCase);
             var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var b in blocks.Where(b => KindOf(b.Kind)!.Instance && b.Name.Length > 0))
             {

@@ -75,7 +75,7 @@ namespace RobotTwin.CoreSim.Industrial
         public string Key { get; }
         public string Label { get; }
 
-        /// <summary>Each input: its key, type, and what it is when unlinked (null: it must be linked; "VALUE": the block's Value).</summary>
+        /// <summary>Each input: its key, type, and what it is when unlinked (null: it must be linked; "VALUE": the block's Value; "OPTIONAL": it is left out).</summary>
         public IReadOnlyList<(string Key, FbdType Type, string? Default)> Inputs { get; }
 
         public IReadOnlyList<(string Key, FbdType Type)> Outputs { get; }
@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Industrial
     /// <summary>
     /// [plc-fbd] A function block diagram (IEC 61131-3 FBD), the PLC's graphical language beside Structured Text and ladder:
     /// declarations as in Structured Text, then networks of blocks (variables read and written, constants, AND/OR/XOR/NOT,
-    /// comparisons, arithmetic, MAX/MIN/LIMIT/SEL, and the standard function blocks TON, TOF, TP, CTU, CTD, R_TRIG, F_TRIG,
+    /// comparisons, arithmetic, MAX/MIN/LIMIT/SEL/MUX, the functions and shifts of a number ([fbd-islev]), and the standard function blocks TON, TOF, TP, CTU, CTD, CTUD, R_TRIG, F_TRIG,
     /// SR, RS). It runs by turning into Structured Text (<see cref="ToStructuredText"/>) that the same compiler and
     /// interpreter run: each network in the order its links give, every linked output into a hidden variable (so a link
     /// shows its value while it runs, as the ladder's rungs show their power). Links are typed: a TIME does not go into a
@@ -140,6 +140,7 @@ namespace RobotTwin.CoreSim.Industrial
             new FbdKind("TP", "TP (darbe)", new (string, FbdType, string?)[] { ("IN", FbdType.Bool, null), ("PT", FbdType.Time, "VALUE") }, new[] { ("Q", FbdType.Bool), ("ET", FbdType.Time) }, true, "Zamanlayıcı"),
             new FbdKind("CTU", "CTU (yukarı sayıcı)", new (string, FbdType, string?)[] { ("CU", FbdType.Bool, null), ("R", FbdType.Bool, "FALSE"), ("PV", FbdType.Num, "VALUE") }, new[] { ("Q", FbdType.Bool), ("CV", FbdType.Num) }, true, "Sayıcı"),
             new FbdKind("CTD", "CTD (aşağı sayıcı)", new (string, FbdType, string?)[] { ("CD", FbdType.Bool, null), ("LD", FbdType.Bool, "FALSE"), ("PV", FbdType.Num, "VALUE") }, new[] { ("Q", FbdType.Bool), ("CV", FbdType.Num) }, true, "Sayıcı"),
+            new FbdKind("CTUD", "CTUD (iki yönlü sayıcı)", new (string, FbdType, string?)[] { ("CU", FbdType.Bool, null), ("CD", FbdType.Bool, null), ("R", FbdType.Bool, "FALSE"), ("LD", FbdType.Bool, "FALSE"), ("PV", FbdType.Num, "VALUE") }, new[] { ("QU", FbdType.Bool), ("QD", FbdType.Bool), ("CV", FbdType.Num) }, true, "Sayıcı"),
             new FbdKind("R_TRIG", "R_TRIG (yükselen kenar)", new (string, FbdType, string?)[] { ("CLK", FbdType.Bool, null) }, new[] { ("Q", FbdType.Bool) }, true, "Kenar ve tutma"),
             new FbdKind("F_TRIG", "F_TRIG (düşen kenar)", new (string, FbdType, string?)[] { ("CLK", FbdType.Bool, null) }, new[] { ("Q", FbdType.Bool) }, true, "Kenar ve tutma"),
             new FbdKind("SR", "SR (kurma öncelikli)", new (string, FbdType, string?)[] { ("S1", FbdType.Bool, null), ("R", FbdType.Bool, "FALSE") }, new[] { ("Q1", FbdType.Bool) }, true, "Kenar ve tutma"),
@@ -158,6 +159,26 @@ namespace RobotTwin.CoreSim.Industrial
             new FbdKind("MIN", "MIN", TwoNum, NumOut, false, "Aritmetik"),
             new FbdKind("LIMIT", "LIMIT", new (string, FbdType, string?)[] { ("MN", FbdType.Num, null), ("IN", FbdType.Num, null), ("MX", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
             new FbdKind("SEL", "SEL", new (string, FbdType, string?)[] { ("G", FbdType.Bool, null), ("IN0", FbdType.Any, null), ("IN1", FbdType.Any, null) }, new[] { ("OUT", FbdType.Any) }, false, "Aritmetik"),
+            new FbdKind("MUX", "MUX (seçici)", new (string, FbdType, string?)[] { ("K", FbdType.Num, null), ("IN0", FbdType.Any, null), ("IN1", FbdType.Any, null), ("IN2", FbdType.Any, "OPTIONAL"), ("IN3", FbdType.Any, "OPTIONAL") }, new[] { ("OUT", FbdType.Any) }, false, "Aritmetik"),
+            new FbdKind("MOD", "MOD (kalan)", new (string, FbdType, string?)[] { ("IN1", FbdType.Num, null), ("IN2", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("ABS", "ABS (mutlak değer)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("SQRT", "SQRT (karekök)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("EXPT", "EXPT (üs alma)", new (string, FbdType, string?)[] { ("IN1", FbdType.Num, null), ("IN2", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("LN", "LN (doğal logaritma)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("LOG", "LOG (onluk logaritma)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("EXP", "EXP (e üzeri)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("SIN", "SIN", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("COS", "COS", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("TAN", "TAN", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("ASIN", "ASIN", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("ACOS", "ACOS", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("ATAN", "ATAN", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("ATAN2", "ATAN2", new (string, FbdType, string?)[] { ("Y", FbdType.Num, null), ("X", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("TRUNC", "TRUNC (tam kısım)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null) }, NumOut, false, "Aritmetik"),
+            new FbdKind("SHL", "SHL (sola kaydır)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null), ("N", FbdType.Num, "VALUE") }, NumOut, false, "Kaydırma"),
+            new FbdKind("SHR", "SHR (sağa kaydır)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null), ("N", FbdType.Num, "VALUE") }, NumOut, false, "Kaydırma"),
+            new FbdKind("ROL", "ROL (sola döndür)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null), ("N", FbdType.Num, "VALUE") }, NumOut, false, "Kaydırma"),
+            new FbdKind("ROR", "ROR (sağa döndür)", new (string, FbdType, string?)[] { ("IN", FbdType.Num, null), ("N", FbdType.Num, "VALUE") }, NumOut, false, "Kaydırma"),
         };
 
         public static FbdKind? KindOf(string key) => Kinds.FirstOrDefault(k => string.Equals(k.Key, key, StringComparison.OrdinalIgnoreCase));
@@ -185,14 +206,26 @@ namespace RobotTwin.CoreSim.Industrial
             string n = name.Trim();
             if (n.StartsWith("%IX", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QX", StringComparison.OrdinalIgnoreCase)) return FbdType.Bool;
             if (n.StartsWith("%MW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%IW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QW", StringComparison.OrdinalIgnoreCase)) return FbdType.Num;
-            // the declarations as written; then, for blocks written on one line (VAR a : BOOL; b : INT; END_VAR, which the
-            // compiler takes), each declaration on its own line as the table reader wants them
-            var v = StDeclarations.Read(Declarations).FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase))
-                    ?? StDeclarations.Read(OneEach.Replace(Declarations, "$1\n")).FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase));
-            return v == null ? FbdType.Any : OfStType(v.Type);
+            if (n.Length == 0) return FbdType.Any;
+            // [fbd-tur] what the language itself makes of it, an array's element, a structure's field or T1.Q too
+            if (_typesOf != Declarations)
+            {
+                _types.Clear();
+                _typesOf = Declarations;
+            }
+
+            if (!_types.TryGetValue(n, out var type))
+            {
+                // (declarations still being written do not build: then their lines as they stand)
+                _types[n] = type = OfStType(StProgram.TypeOf(Declarations, n)
+                    ?? StDeclarations.Read(Declarations).FirstOrDefault(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase))?.Type ?? string.Empty);
+            }
+
+            return type;
         }
 
-        private static readonly System.Text.RegularExpressions.Regex OneEach = new System.Text.RegularExpressions.Regex(@"(;|\bVAR(?:_\w+)?\b)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        private readonly Dictionary<string, FbdType> _types = new Dictionary<string, FbdType>(StringComparer.OrdinalIgnoreCase);
+        private string? _typesOf;   // the declarations they were found in
 
         private static FbdType OfStType(string type)
         {
@@ -222,7 +255,8 @@ namespace RobotTwin.CoreSim.Industrial
                 case "in": return TypeOfVariable(b.Name);
                 case "const": return TypeOfConstant(b.Value);
                 case "SEL":
-                    var l = net.Links.FirstOrDefault(x => x.To == b.Id && (x.Input == "IN0" || x.Input == "IN1"));
+                case "MUX":
+                    var l = net.Links.FirstOrDefault(x => x.To == b.Id && x.Input.StartsWith("IN", StringComparison.Ordinal));
                     return l != null && net.Block(l.From) is { } src ? OutputType(net, src, l.Output) : FbdType.Any;
             }
 
@@ -253,7 +287,7 @@ namespace RobotTwin.CoreSim.Industrial
         public FbdBlock Add(FbdNetwork net, string kind, double x = 0, double y = 0, string name = "", string value = "")
         {
             var k = KindOf(kind) ?? throw new ToldException($"'{kind}' bir blok türü değil.", $"'{kind}' is not a kind of block.");
-            if (value.Length == 0 && k.Inputs.Any(i => i.Default == "VALUE")) value = k.Key is "CTU" or "CTD" ? "5" : "T#1s";
+            if (value.Length == 0 && k.Inputs.Any(i => i.Default == "VALUE")) value = k.Key is "CTU" or "CTD" or "CTUD" ? "5" : k.Key is "SHL" or "SHR" or "ROL" or "ROR" ? "1" : "T#1s";
             var b = new FbdBlock { Id = NewId(net, k.Key), Kind = k.Key, X = x, Y = y, Name = name, Value = value };
             net.Blocks.Add(b);
             return b;
@@ -325,28 +359,35 @@ namespace RobotTwin.CoreSim.Industrial
             return order.Count == net.Blocks.Count ? order : null;
         }
 
-        private static string StTypeOf(FbdType t, string fallback = "REAL") => t switch
-        {
-            FbdType.Bool => "BOOL",
-            FbdType.Time => "TIME",
-            FbdType.Num => fallback,
-            _ => fallback
-        };
-
         /// <summary>
         /// The program as Structured Text: the declarations, the block instances it makes, the hidden variables of the links,
         /// and each network's blocks in the order the links give.
         /// </summary>
         public string ToStructuredText(out List<StError> problems)
         {
+            string text = Text(out var links, out _, out problems);
+            if (links.Count == 0) return text;
+            // [fbd-tur] each link is of the type its block gives, as the compiler finds it
+            var types = problems.Count == 0 ? StProgram.Compile(text, links, out _) : null;
+            var names = new HashSet<string>(links, StringComparer.Ordinal);
+            return LinkLine.Replace(text, m => names.Contains(m.Groups[1].Value) ? $"    {m.Groups[1].Value} : {types?.TypeNameOf(m.Groups[1].Value) ?? "LREAL"};" : m.Value);
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex LinkLine = new System.Text.RegularExpressions.Regex(@"    \(\* (_F\w+) \*\)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        private static string Undeclared(string link) => $"    (* {link} *)";
+
+        /// <summary>The program as Structured Text with its links' variables left undeclared: a comment stands in each one's line.</summary>
+        private string Text(out List<string> links, out List<(int Line, int Network, string Block)> places, out List<StError> problems)
+        {
             var found = new List<StError>();
             problems = found;
             var body = new StringBuilder();
             var instances = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var hidden = new List<(string Name, string Type)>();
-            var declared = new HashSet<string>(StDeclarations.Read(Declarations).Select(v => v.Name), StringComparer.OrdinalIgnoreCase);
-            var declaredTypes = StDeclarations.Read(Declarations).GroupBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(g => g.Key, g => g.First().Type.Trim().ToUpperInvariant(), StringComparer.OrdinalIgnoreCase);
+            var hidden = links = new List<string>();
+            places = new List<(int Line, int Network, string Block)>();
+            var starts = new List<(int At, int Network, string Block)>();
+            var declared = new HashSet<string>(StDeclarations.Names(Declarations), StringComparer.OrdinalIgnoreCase);
             for (int n = 0; n < Networks.Count; n++)
             {
                 var net = Networks[n];
@@ -364,11 +405,11 @@ namespace RobotTwin.CoreSim.Industrial
 
                 // each output's expression, read through its hidden variable once computed
                 var expr = new Dictionary<(string, string), string>();
-                var exprType = new Dictionary<(string, string), string>();
                 var into = net.Links.ToLookup(l => (l.To, l.Input));
                 var linked = new HashSet<(string, string)>(net.Links.Select(l => (l.From, l.Output)));
                 foreach (var b in order)
                 {
+                    starts.Add((body.Length, line, b.Id));
                     var k = KindOf(b.Kind);
                     if (k == null)
                     {
@@ -390,25 +431,19 @@ namespace RobotTwin.CoreSim.Industrial
                             return null;
                         }
 
-                        if (spec.Default != null) return spec.Default;
+                        if (spec.Default is not (null or "OPTIONAL")) return spec.Default;
                         found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil.",
                             $"Network {line}, '{b.Id}' ({k.Key}): the input {key} is not connected."));
                         return null;
                     }
 
-                    string? TypeIn(string key)
-                    {
-                        var l = into[(b.Id, key)].FirstOrDefault();
-                        return l != null && exprType.TryGetValue((l.From, l.Output), out var t) ? t : null;
-                    }
-
-                    void Result(string output, string e, string stType)
+                    void Result(string output, string e)
                     {
                         // a linked output lands in its hidden variable, so the link can show it and later blocks read it once
                         if (linked.Contains((b.Id, output)))
                         {
                             string h = Hidden(n, b.Id, output);
-                            hidden.Add((h, stType));
+                            hidden.Add(h);
                             body.AppendLine($"{h} := {e};");
                             expr[(b.Id, output)] = h;
                         }
@@ -416,16 +451,7 @@ namespace RobotTwin.CoreSim.Industrial
                         {
                             expr[(b.Id, output)] = "(" + e + ")";
                         }
-
-                        exprType[(b.Id, output)] = stType;
                     }
-
-                    // [st-tur] a link holds what its block gives: two INTs meet in 32 bits, a double word stays unsigned
-                    string NumType(params string?[] types) =>
-                        types.Contains("TIME") ? "TIME" : types.Contains("LREAL") ? "LREAL" : types.Contains("REAL") ? "REAL"
-                        : types.Any(t => t is "ULINT" or "LWORD") ? "ULINT" : types.Contains("LINT") ? "LINT" : types.Any(t => t is "UDINT" or "DWORD") ? "UDINT" : "DINT";
-                    string ChoiceType(string? a, string? b) =>
-                        a == null || b == null || a == b ? a ?? b ?? "DINT" : a is "BOOL" or "STRING" or "WSTRING" || b is "BOOL" or "STRING" or "WSTRING" ? a : NumType(a, b);
 
                     switch (k.Key)
                     {
@@ -439,7 +465,7 @@ namespace RobotTwin.CoreSim.Industrial
                                 continue;
                             }
 
-                            Result("OUT", v, declaredTypes.TryGetValue(v, out var dt) ? dt : StTypeOf(TypeOfVariable(v), "INT"));
+                            Result("OUT", v);
                             break;
                         }
 
@@ -453,7 +479,7 @@ namespace RobotTwin.CoreSim.Industrial
                                 continue;
                             }
 
-                            Result("OUT", v, TypeOfConstant(v) switch { FbdType.Bool => "BOOL", FbdType.Time => "TIME", _ => v.Contains('.') ? "REAL" : "DINT" });
+                            Result("OUT", v);
                             expr[(b.Id, "OUT")] = v.StartsWith("-", StringComparison.Ordinal) ? "(" + v + ")" : v;   // a literal takes the type of what it goes into
                             break;
                         }
@@ -475,10 +501,10 @@ namespace RobotTwin.CoreSim.Industrial
                         case "AND":
                         case "OR":
                         case "XOR":
-                            if (In("IN1") is { } a1 && In("IN2") is { } a2) Result("OUT", $"{a1} {k.Key} {a2}", "BOOL");
+                            if (In("IN1") is { } a1 && In("IN2") is { } a2) Result("OUT", $"{a1} {k.Key} {a2}");
                             break;
                         case "NOT":
-                            if (In("IN") is { } a) Result("OUT", "NOT " + a, "BOOL");
+                            if (In("IN") is { } a) Result("OUT", "NOT " + a);
                             break;
                         case "GT":
                         case "GE":
@@ -488,7 +514,7 @@ namespace RobotTwin.CoreSim.Industrial
                         case "NE":
                         {
                             string op = k.Key switch { "GT" => ">", "GE" => ">=", "LT" => "<", "LE" => "<=", "EQ" => "=", _ => "<>" };
-                            if (In("IN1") is { } c1 && In("IN2") is { } c2) Result("OUT", $"{c1} {op} {c2}", "BOOL");
+                            if (In("IN1") is { } c1 && In("IN2") is { } c2) Result("OUT", $"{c1} {op} {c2}");
                             break;
                         }
 
@@ -496,21 +522,52 @@ namespace RobotTwin.CoreSim.Industrial
                         case "SUB":
                         case "MUL":
                         case "DIV":
+                        case "MOD":
                         {
-                            string op = k.Key switch { "ADD" => "+", "SUB" => "-", "MUL" => "*", _ => "/" };
-                            if (In("IN1") is { } n1 && In("IN2") is { } n2) Result("OUT", $"{n1} {op} {n2}", NumType(TypeIn("IN1"), TypeIn("IN2")));
+                            string op = k.Key switch { "ADD" => "+", "SUB" => "-", "MUL" => "*", "MOD" => "MOD", _ => "/" };
+                            if (In("IN1") is { } n1 && In("IN2") is { } n2) Result("OUT", $"{n1} {op} {n2}");
                             break;
                         }
 
                         case "MAX":
                         case "MIN":
-                            if (In("IN1") is { } m1 && In("IN2") is { } m2) Result("OUT", $"{k.Key}({m1}, {m2})", NumType(TypeIn("IN1"), TypeIn("IN2")));
+                            if (In("IN1") is { } m1 && In("IN2") is { } m2) Result("OUT", $"{k.Key}({m1}, {m2})");
                             break;
+                        case "ABS":
+                            if (In("IN") is { } abs) Result("OUT", $"ABS({abs})");
+                            break;
+                        case "TRUNC":
+                            if (In("IN") is { } whole) Result("OUT", $"TRUNC({whole})");
+                            break;
+                        case "SQRT" or "LN" or "LOG" or "EXP" or "SIN" or "COS" or "TAN" or "ASIN" or "ACOS" or "ATAN":
+                            if (In("IN") is { } x1) Result("OUT", $"{k.Key}({x1})");
+                            break;
+                        case "EXPT" or "ATAN2":
+                        {
+                            string first = k.Inputs[0].Key, second = k.Inputs[1].Key;
+                            if (In(first) is { } f1 && In(second) is { } f2) Result("OUT", $"{k.Key}({f1}, {f2})");
+                            break;
+                        }
+
+                        case "SHL" or "SHR" or "ROL" or "ROR":
+                            if (In("IN") is { } moved && In("N") is { } by) Result("OUT", $"{k.Key}({moved}, {by})");
+                            break;
+                        case "MUX":
+                        {
+                            // the inputs up to the last linked one; a gap among them is said by In
+                            int count = Math.Max(2, k.Inputs.Count - 1 - k.Inputs.Reverse().TakeWhile(i => i.Default == "OPTIONAL" && !into[(b.Id, i.Key)].Any()).Count());
+                            var pins = Enumerable.Range(0, count).Select(i => "IN" + i.ToString(CultureInfo.InvariantCulture)).ToList();
+                            var values = pins.Prepend("K").Select(In).ToList();
+                            if (!values.Contains(null))
+                                Result("OUT", $"MUX({string.Join(", ", values)})");
+                            break;
+                        }
+
                         case "LIMIT":
-                            if (In("MN") is { } mn && In("IN") is { } mi && In("MX") is { } mx) Result("OUT", $"LIMIT({mn}, {mi}, {mx})", NumType(TypeIn("MN"), TypeIn("IN"), TypeIn("MX")));
+                            if (In("MN") is { } mn && In("IN") is { } mi && In("MX") is { } mx) Result("OUT", $"LIMIT({mn}, {mi}, {mx})");
                             break;
                         case "SEL":
-                            if (In("G") is { } g && In("IN0") is { } s0 && In("IN1") is { } s1) Result("OUT", $"SEL({g}, {s0}, {s1})", ChoiceType(TypeIn("IN0"), TypeIn("IN1")));
+                            if (In("G") is { } g && In("IN0") is { } s0 && In("IN1") is { } s1) Result("OUT", $"SEL({g}, {s0}, {s1})");
                             break;
                         default:
                         {
@@ -534,7 +591,7 @@ namespace RobotTwin.CoreSim.Industrial
 
                             if (!ok) break;
                             body.AppendLine($"{inst}({string.Join(", ", args)});");
-                            foreach (var (key, type) in k.Outputs) Result(key, inst + "." + key, type == FbdType.Bool ? "BOOL" : type == FbdType.Time ? "TIME" : "INT");
+                            foreach (var (key, _) in k.Outputs) Result(key, inst + "." + key);
                             break;
                         }
                     }
@@ -547,25 +604,40 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 st.AppendLine("VAR");
                 foreach (var i in instances) st.AppendLine($"    {i.Key} : {i.Value};");
-                foreach (var (name, type) in hidden.GroupBy(h => h.Name).Select(g => g.First())) st.AppendLine($"    {name} : {type};");
+                foreach (string name in hidden) st.AppendLine(Undeclared(name));
                 st.AppendLine("END_VAR");
             }
 
-            st.Append(body);
-            return st.ToString();
+            int head = st.Length, lineAt = 1, read = 0;
+            string text = st.Append(body).ToString();
+            foreach (var (at, network, block) in starts)
+            {
+                for (; read < head + at; read++)
+                    if (text[read] == '\n') lineAt++;
+                places.Add((lineAt, network, block));
+            }
+
+            return text;
         }
 
         /// <summary>Compiles the diagram: the program, or null with the errors (by network, or the Structured Text's).</summary>
         public StProgram? Compile(out List<StError> errors)
         {
-            string st = ToStructuredText(out var problems);
+            string st = Text(out var links, out var places, out var problems);
             if (problems.Count > 0)
             {
                 errors = problems;
                 return null;
             }
 
-            return StProgram.Compile(st, out errors);
+            var program = StProgram.Compile(st, links, out errors);
+            // an error is where its block is, not in a line nobody has written
+            errors = errors.Select(e =>
+            {
+                if (places.Count == 0 || e.Line < places[0].Line || places.LastOrDefault(p => p.Line <= e.Line) is not { Block: { } block } at) return e;
+                return new StError(at.Network, $"{at.Network}. ağ, '{block}': {e.Message}", $"Network {at.Network}, '{block}': {e.English}");
+            }).ToList();
+            return program;
         }
     }
 }
