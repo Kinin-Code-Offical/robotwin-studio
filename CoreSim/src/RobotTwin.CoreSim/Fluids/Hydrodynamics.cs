@@ -49,6 +49,26 @@ namespace RobotTwin.CoreSim.Fluids
         /// <summary>Drag area C_D·A (m²) for flow along the body x, y, z axes (fully immersed, Newton regime).</summary>
         public Vec3 DragArea { get; private set; }
 
+        /// <summary>
+        /// [suda-surukleme] Which way it is round, as <see cref="RigidBody.DragRound"/>: 3 a ball, 0/1/2 about that axis, −1 flat faces. A round
+        /// section shows the flow the same width however it is turned; a block shows it two faces at once.
+        /// </summary>
+        public int Round { get; private set; } = -1;
+
+        /// <summary>[suda-surukleme] C_D·A (m²) for the flow along the unit direction <paramref name="u"/> of the body's frame.</summary>
+        public double DragAreaAlong(Vec3 u)
+        {
+            double x = Math.Abs(u.X) * DragArea.X, y = Math.Abs(u.Y) * DragArea.Y, z = Math.Abs(u.Z) * DragArea.Z;
+            return Round switch
+            {
+                3 => Math.Sqrt(x * x + y * y + z * z),
+                0 => x + Math.Sqrt(y * y + z * z),
+                1 => y + Math.Sqrt(x * x + z * z),
+                2 => z + Math.Sqrt(x * x + y * y),
+                _ => x + y + z
+            };
+        }
+
         /// <summary>Equivalent-sphere diameter (m), the length of the Reynolds number.</summary>
         public double Length { get; private set; }
 
@@ -65,6 +85,29 @@ namespace RobotTwin.CoreSim.Fluids
             }
         }
 
+        /// <summary>The area of its shadow along a direction (m²), exact for a convex surface.</summary>
+        private double Shadow(Vec3 u)
+        {
+            double sum = 0;
+            for (int i = 0; i + 2 < T.Length; i += 3) sum += Math.Abs((V[T[i + 1]] - V[T[i]]).Cross(V[T[i + 2]] - V[T[i]]).Dot(u));
+            return sum / 4;
+        }
+
+        /// <summary>A model's own: its shadow at 45° between two axes keeps the width where that section is round, and shows both faces where it is flat.</summary>
+        private int RoundAxis()
+        {
+            Vec3[] e = { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ };
+            var round = new bool[3];
+            for (int k = 0; k < 3; k++)
+            {
+                Vec3 p = e[(k + 1) % 3], q = e[(k + 2) % 3];
+                double a = Shadow(p), b = Shadow(q), seen = (Shadow((p + q) / Math.Sqrt(2)) + Shadow((p - q) / Math.Sqrt(2))) / 2;
+                round[k] = Math.Abs(seen - Math.Sqrt((a * a + b * b) / 2)) < Math.Abs(seen - (a + b) / Math.Sqrt(2));
+            }
+
+            return round[0] && round[1] && round[2] ? 3 : Array.IndexOf(round, true);
+        }
+
         private static HydroShape Build(CollisionShape s)
         {
             var h = new HydroShape();
@@ -72,6 +115,7 @@ namespace RobotTwin.CoreSim.Fluids
             {
                 case ShapeKind.Sphere:
                     h.IsSphere = true;
+                    h.Round = 3;
                     h.Radius = s.Radius;
                     h.Volume = 4.0 / 3 * Math.PI * s.Radius * s.Radius * s.Radius;
                     double a = Math.PI * s.Radius * s.Radius * 0.47;
@@ -93,6 +137,7 @@ namespace RobotTwin.CoreSim.Fluids
                     // Side-on C_D ≈ 1.0 (subcritical), end-on C_D ≈ 0.82 for L/D ≈ 1–2 (Hoerner, Fluid-Dynamic Drag, ch. 3).
                     double side = 2 * r * 2 * hh * 1.0;
                     h.DragArea = new Vec3(side, side, Math.PI * r * r * 0.82);
+                    h.Round = 2;
                     break;
                 }
 
@@ -109,6 +154,7 @@ namespace RobotTwin.CoreSim.Fluids
                     var b = h.Bounds();
                     var sz = b.Max - b.Min;
                     h.DragArea = new Vec3(sz.Y * sz.Z, sz.X * sz.Z, sz.X * sz.Y) * 1.0;
+                    h.Round = h.RoundAxis();
                     break;
                 }
             }
@@ -313,7 +359,7 @@ namespace RobotTwin.CoreSim.Fluids
     /// <item>Buoyancy F_b = −ρ·g·V_sub at the centre of buoyancy (Archimedes) from the exactly clipped
     /// submerged volume; waves tilt the clipping plane to the local surface slope.</item>
     /// <item>Drag F = −½ρ·C_D(Re)·A·|u|·u relative to the moving water (current + wave orbital velocity),
-    /// per-axis C_D·A of the shape, scaled by the submerged fraction; C_D(Re) follows Schiller–Naumann
+    /// C_D·A of the shape from the side it is met on (a ball's the same from every side), scaled by the submerged fraction; C_D(Re) follows Schiller–Naumann
     /// 24/Re·(1 + 0.15Re^0.687) in the viscous range (glycerin, honey, small bodies), never below the shape's
     /// Newton-regime value. Limited so it cannot reverse the velocity within a step.</item>
     /// <item>Rotational damping: each wetted face pushing into the liquid by its rotation gets ½ρ·(ω×r·n)²·A.</item>
@@ -360,7 +406,7 @@ namespace RobotTwin.CoreSim.Fluids
             if (sp > 1e-9)
             {
                 var lb = b.Orientation.InverseRotate(rel) / sp;
-                double cda = Math.Abs(lb.X) * shape.DragArea.X + Math.Abs(lb.Y) * shape.DragArea.Y + Math.Abs(lb.Z) * shape.DragArea.Z;
+                double cda = shape.DragAreaAlong(lb);
                 double re = rho * sp * shape.Length / Math.Max(1e-9, w.Liquid.Viscosity);
                 r.Reynolds = re;
                 double fre = Math.Max(1.0, SchillerNaumann(re) / 0.47);

@@ -261,6 +261,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var b = Make(id, MassProperties.Sphere(mass, radius), CollisionShape.Sphere(radius), material, position);
             b.DragArea = new Vec3(1, 1, 1) * (0.47 * Math.PI * radius * radius);
+            b.DragRound = 3;   // [suda-surukleme] the same from every side, however it is turned
             return b;
         }
 

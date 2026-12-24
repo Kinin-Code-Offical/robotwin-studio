@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Water drags a ball the same whichever way it has turned.** The drag of a body in the environment's water was added up along its own axes, right for a box alone: a ball turned to 45° felt 1.4 times its drag, turned corner on 1.7 times, and a cylinder across the stream swung with its turning. A round section shows the stream one width now.
 - **The operator panel's alarm list misses none.** The window looked at the PLC's variables ten times a second itself: an alarm that lasted one scan was not in its list. It now shows the alarms the run keeps after every scan, and an alarm added, changed or taken out while the world runs keeps or loses what came of it.
 - **A link of a function block diagram carries its value whole.** Variables declared several to a line (`Speed, Gain : REAL;`), elements of an array and fields of a structure were taken for an INT, so a REAL lost its fraction on the way, and a timer declared that way was refused as declared twice. The compiler finds each link's type now, and an error names its network and block.
 - **A selector between an INT and a WORD keeps a negative value,** `TRUNC` of an endless number gives a whole one, and a divisor that comes to nought in its register faults the program; the last had thrown out of the scan.
