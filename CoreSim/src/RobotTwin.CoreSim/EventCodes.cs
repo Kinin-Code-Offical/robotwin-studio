@@ -144,6 +144,7 @@ namespace RobotTwin.CoreSim
         public const string WorldStarted = "world_started";
         public const string AssemblyStarted = "assembly_started";
         public const string CompilerWarning = "compiler_warning";
+        public const string PartValuesDrawn = "part_values_drawn";
         public const string PhysicsSetupFailed = "physics_setup_failed";
         public const string SensorsSetupFailed = "sensors_setup_failed";
         public const string SensorProviderFailed = "sensor_provider_failed";
@@ -368,6 +369,7 @@ namespace RobotTwin.CoreSim
             [TiltCutoff] = "A flight controller stopped its motors on too steep a tilt.",
             [WorldStarted] = "A world started: its objects, cables and the parts solved as one circuit.",
             [AssemblyStarted] = "A vehicle assembly started: its kind, mass and arena.",
+            [PartValuesDrawn] = "The project's part tolerances are on: its parts have values drawn from their tolerance bands, by the seed the message names.",
             [CompilerWarning] = "The circuit compiler warned about the design (a part it could not place, a pin left open).",
             [PhysicsSetupFailed] = "The physics scene could not be built; the run goes on with the circuit alone.",
             [SensorsSetupFailed] = "The sensors that read the world could not be built.",

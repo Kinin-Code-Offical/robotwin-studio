@@ -129,6 +129,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public ProjectPackage? Package;
         }
 
+        /// <param name="tolerances">[gercek-deger] How the parts' values are drawn; null: as each circuit's own project says.</param>
         public static WorldCircuit Compile(WorldDocument world, PartLibrary library, Func<WorldCable, double>? cableLength = null,
             ToleranceSettings? tolerances = null, int toleranceRun = 0)
         {
@@ -265,7 +266,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var parameters = u.Schematic.ResolveParameters(library, part);
                     parameters = Radio.WorldUsb.Override(world, u.Object, part.RefDes, def, parameters, library);   // [radio] USB cable drives VBUS
                     var draws = ToleranceModel.ApplyVariant(def, parameters, fullRef);   // clone parts differ from the datasheet
-                    draws.AddRange(ToleranceModel.Apply(def, parameters, fullRef, tolerances, toleranceRun, world.Environment.AmbientC));
+                    draws.AddRange(ToleranceModel.Apply(def, parameters, fullRef, tolerances ?? u.Schematic.Tolerances, toleranceRun, world.Environment.AmbientC));
                     if (draws.Count > 0) result.Draws[fullRef] = draws;
                     result.PartParameters[fullRef] = new Dictionary<string, string>(parameters, StringComparer.OrdinalIgnoreCase);
                     result.PartDefinitions[fullRef] = def.Id;

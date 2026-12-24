@@ -489,6 +489,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("circuit_netlist", "circuit.netlist", "The circuit's netlist", True),
     ("circuit_voltage", "circuit.voltage", "A net's voltage", True),
     ("circuit_sweep", "circuit.param_sweep", "Sweep a circuit part's value", False),
+    ("circuit_tolerances", "circuit.tolerances", "How far the circuit's parts are from their labels", False),
+    ("circuit_monte_carlo", "circuit.monte_carlo", "A net's spread over the parts' tolerances", True),
     ("circuit_ac", "circuit.ac", "A circuit's frequency response", True),
     ("circuit_noise", "circuit.noise", "A circuit's noise and where it comes from", True),
     ("circuit_export_spice", "circuit.export_spice", "Write a circuit as a SPICE netlist", False),

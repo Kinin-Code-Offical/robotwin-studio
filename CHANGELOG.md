@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`circuit.tolerances` and `circuit.monte_carlo`:** the project's part tolerances and the Monte Carlo analysis of a net, from the API and MCP.
 - **Every size of address in a PLC program.** Bits of the memory (`%MX4.7`), bytes (`%MB3`), double and long words (`%MD1`, `%ML0`), and the inputs and outputs by the byte (`%QB0`). A REAL or a DINT bound to `%MW0` takes two words, so a Modbus client reads it whole; it had been cut to 16 bits without a word.
 - **More blocks in a function block diagram.** MOD, ABS, SQRT, EXPT, LN, LOG, EXP, the trigonometric functions, TRUNC, MUX, the shifts SHL, SHR, ROL and ROR, and the up and down counter CTUD.
 - **More of IEC 61131-3's functions in a PLC program.** SHL, SHR, ROL, ROR, LOG, ASIN, ACOS, ATAN2, EXPT, MUX, MOVE, the operators as functions (ADD, GT …) and `TO_INT`; every function takes its inputs by name too, and `WORD#16#FF` keeps the type it names.
@@ -49,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The app ends at once.** With the 3D views drawn on the graphics card the program's process stayed for another 15 to 20 seconds after its window had closed, held by the card's driver, and kept its files in use meanwhile. Test: `--render-test` [cikis-karti]
 - **A liquid's surface pulls as hard as it does, and no harder.** The surface tension of every liquid was 5.7 % too high and a wall's pull on it 2.7 % too weak: a puddle on PLA stood 6 to 7 % too deep and a drop swung too fast. Puddles are within 3 % of Young and Laplace now, the edge of a drying one within 15 %. Test: `SurfaceTensionValidationTests` [sivi-gerilim]
 - **A render's liquid does not depend on which thread was first.** What more walls than a particle has room for push on it was added up in the order the threads came. Test: `SpilledPushesAddUpTheSameWhicheverCameFirst` [tasan-sira]
+- **Part tolerances hold in every run of a project.** A project set to realistic part values used them on the circuit page only: a run from the API, a vehicle, the circuit in a world and its FMU took every part at its label. Clone servos and motors differed from their sheets in a world only.
 - **A vehicle's barometer climbs with it.** On the vehicle page's runs a BMP280 read 0 m at any height, and with an MPU-6050 it read 25 °C whatever the arena's temperature; in a circuit the MPU-6050 did too. An HC-SR04 there timed its echoes in 20 °C air: 5 % long at −10 °C.
 - **Warm air rises by the world's own gravity.** What still air takes from a hot part, a liquid's surface, a part in water and a cable was worked out with the Earth's gravity in every world: on the Moon the air took half as much again as it should, and a weightless part was cooled by a draught that is not there.
 - **A vehicle's accelerometer reads its arena's gravity.** On a custom arena with the Moon's gravity an MPU-6050 at rest gave 9.81 m/s² instead of 1.62, and 8.2 in free fall instead of 0.

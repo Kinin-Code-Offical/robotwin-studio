@@ -53,7 +53,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             try
             {
-                Compiled = CircuitCompiler.Compile(Variants.Active(Schematic), Library);   // [variants]
+                Compiled = CircuitCompiler.Compile(Variants.Active(Schematic), Library, PartValues(Schematic, AmbientC));   // [variants]
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -61,6 +61,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             SeedCircuit(Compiled);
+            TellDrawn(Schematic, Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, AmbientC);
             AttachBoards(Schematic.Parts, Package);

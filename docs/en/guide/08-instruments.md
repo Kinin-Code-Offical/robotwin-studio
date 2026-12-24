@@ -124,6 +124,8 @@ Real parts are not at their labelled values. The **Simulation: part tolerance** 
 | **Realistic (fixed seed)** | Each part takes a fixed real value within its tolerance (resistor ±5 %, ceramic ±10 %, electrolytic −20/+80 %, hFE, LED Vf…). The same **Seed** always gives the same board; **New** draws another board. |
 | **Monte Carlo (N runs)** | Use the **Monte Carlo** tab below to see the spread |
 
+The setting is saved with the project and holds wherever its circuit runs: on this page, on a vehicle, on a board in a world, from the API and in its FMU. A servo or motor whose **Manufacturing** is *klon* differs from its sheet in every mode.
+
 ## Monte Carlo
 
 The **Monte Carlo** tab runs the circuit N times, drawing the tolerances anew each time, and measures a net you choose.

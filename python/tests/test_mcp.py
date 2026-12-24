@@ -140,7 +140,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertTrue(set(domains) <= set(DOMAINS), set(domains) - set(DOMAINS))
         self.assertEqual(domains, sorted(domains, key=DOMAINS.index), "grouped by domain in the listing")
         self.assertEqual(["project_compare", "project_map", "project_validate", "circuit_build", "circuit_run", "circuit_open", "circuit_netlist", "circuit_voltage",
-                          "circuit_sweep", "circuit_ac", "circuit_noise", "circuit_export_spice", "pcb_layout", "pcb_drc", "pcb_readiness", "pcb_gerber", "pcb_export_kicad", "pcb_import_kicad", "model_get", "model_edit", "model_export",
+                          "circuit_sweep", "circuit_tolerances", "circuit_monte_carlo", "circuit_ac", "circuit_noise", "circuit_export_spice", "pcb_layout", "pcb_drc", "pcb_readiness", "pcb_gerber", "pcb_export_kicad", "pcb_import_kicad", "model_get", "model_edit", "model_export",
                           "assembly_open", "assembly_save", "assembly_fit", "assembly_tolerance", "assembly_bolt", "assembly_contact", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",
                           "world_graph", "world_joints", "world_behaviors", "world_behavior_types", "world_panel", "world_life", "world_phase", "world_vessel", "world_save", "world_export_fmu", "world_export_urdf", "world_undo", "geometry_distance", "geometry_overlap", "geometry_mass",
                           "geometry_raycast", "firmware_build", "sim_step", "sim_status", "sim_reset", "sim_profile", "sim_actuator",

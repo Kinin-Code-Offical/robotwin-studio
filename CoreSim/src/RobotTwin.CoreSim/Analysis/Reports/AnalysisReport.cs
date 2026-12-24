@@ -165,7 +165,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             rows.Add(new[] { p.T("Her koşu", "Each run"), p.N(spec.Duration) + " s, " + p.T("örnekleme", "sampled every") + " " + p.N(spec.SampleInterval * 1000) + " ms" });
             rows.Add(new[] { p.T("Koşular", "Runs"), x.Combinations.Count + " × " + spec.Repeats + " " + p.T("tohum", "seeds") + " (" + spec.Seed + "–" + (spec.Seed + spec.Repeats - 1) + ") = " + total
                 + (failed > 0 ? ", " + failed + " " + p.T("başarısız", "failed") : string.Empty) });
-            rows.Add(new[] { p.T("Parça toleransları", "Part tolerances"), spec.Tolerances ? p.T("her koşuda çekildi (Monte Carlo)", "drawn per run (Monte Carlo)") : p.T("anma değerleri", "nominal") });
+            rows.Add(new[] { p.T("Parça toleransları", "Part tolerances"), spec.Tolerances ? p.T("her koşuda çekildi (Monte Carlo)", "drawn per run (Monte Carlo)") : p.T("tasarımdaki gibi", "as the design sets them") });
             foreach (var f in spec.Factors) rows.Add(new[] { p.T("Etken", "Factor") + " " + f.Target, string.Join(", ", f.Levels()) });
             if (spec.MadeWith is { Length: > 0 } made) rows.Add(new[] { p.T("Sürüm", "Made with"), made });
             rows.Add(new[] { p.T("Hesap süresi", "Took"), p.N(x.Elapsed.TotalSeconds, "0.#") + " s" });

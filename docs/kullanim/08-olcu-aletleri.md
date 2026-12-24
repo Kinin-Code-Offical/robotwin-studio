@@ -124,6 +124,8 @@ Gerçek parçalar etiket değerlerinde değildir. Sağ paneldeki **Simülasyon: 
 | **Gerçekçi (sabit tohum)** | Her parça toleransı içinde sabit bir gerçek değer alır (direnç ±%5, seramik ±%10, elektrolitik −20/+80 %, hFE, LED Vf…). Aynı **Tohum** her zaman aynı kartı verir; **Yeni** başka bir kart çeker. |
 | **Monte Carlo (N koşu)** | Dağılımı görmek için alttaki **Monte Carlo** sekmesini kullanın |
 
+Ayar projeyle kaydedilir ve devresinin koştuğu her yerde geçerlidir: bu sayfada, araçta, dünyadaki kartta, API'de ve FMU'sunda. **Üretim** değeri *klon* olan servo ya da motor her kipte datasheet'inden sapar.
+
 ## Monte Carlo
 
 **Monte Carlo** sekmesi devreyi N kez, her seferinde toleransları yeniden çekerek çalıştırır ve seçtiğiniz bir hattı ölçer.

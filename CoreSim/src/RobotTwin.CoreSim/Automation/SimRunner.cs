@@ -709,6 +709,24 @@ namespace RobotTwin.CoreSim.Automation
             GC.SuppressFinalize(this);
         }
 
+        /// <summary>
+        /// [gercek-deger] The values the run's parts have: as an experiment draws them, else as the project's own part-tolerance
+        /// setting says. The app's circuit page kept that setting; a run from here took every part at its label.
+        /// </summary>
+        private protected Design.CompileOptions PartValues(Design.Schematic of, double ambientC) =>
+            new Design.CompileOptions { AmbientC = ambientC, Tolerances = Options.Tolerances ?? of.Tolerances, ToleranceRun = Options.ToleranceRun };
+
+        /// <summary>[gercek-deger] Says that the parts are not at their label values, and which seed drew them.</summary>
+        private protected void TellDrawn(Design.Schematic of, Design.CompiledCircuit compiled)
+        {
+            if ((Options.Tolerances ?? of.Tolerances) is not { Active: true } t) return;
+            int values = compiled.ToleranceDraws.Sum(d => d.Value.Count);
+            AddEvent(new RunnerEvent(0, "tolerans", RunnerEventKind.Info, $"Gerçekçi parça değerleri (tohum {t.Seed}): {values} değer toleransından çekildi")
+            {
+                Code = EventCodes.PartValuesDrawn, English = $"Realistic part values (seed {t.Seed}): {values} values drawn from their tolerances"
+            });
+        }
+
         /// <param name="split">[split] Solve parts that share only the reference apart, as the app's world does.</param>
         protected AnalogSimulator StartSolver(AnalogCircuit circuit, double ambientC, bool split = false)
         {

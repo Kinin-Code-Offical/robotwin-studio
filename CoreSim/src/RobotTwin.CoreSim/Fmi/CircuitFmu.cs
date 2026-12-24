@@ -243,7 +243,7 @@ namespace RobotTwin.CoreSim.Fmi
             var levels = _inputs.ToDictionary(kv => kv.Key, kv => kv.Value.Level);
             _inputs.Clear();
             _outputs.Clear();
-            _compiled = CircuitCompiler.Compile(_schematic, PartLibrary.Default, new CompileOptions());
+            _compiled = CircuitCompiler.Compile(_schematic, PartLibrary.Default, new CompileOptions { Tolerances = _schematic.Tolerances });   // [gercek-deger]
             var circuit = _compiled.Circuit;
             // a pin alone on an input port's net is not left open: the port's source drives that net
             var portNodes = new HashSet<int>(Interface.Ports.Where(p => p.Input).Select(p => _compiled.NodeByNet.TryGetValue(p.Name, out int n) ? n : -1));

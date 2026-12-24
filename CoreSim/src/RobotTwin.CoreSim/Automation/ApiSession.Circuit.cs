@@ -165,6 +165,9 @@ namespace RobotTwin.CoreSim.Automation
                     ["current"] = J.Arr(sweep.PartCurrent), ["failed"] = sweep.Failed
                 };
             });
+            // [gercek-deger] the circuit page's part-tolerance setting and its Monte Carlo analysis
+            Add("circuit.tolerances", "{mode?: nominal|realistic|monte_carlo, seed?: integer, runs?: integer, ambient?=25} → {mode, seed, runs, values[{ref, key, unit, nominal, actual, percent}]} — how far the parts are from their labels in a run; values: what each part really is", CircuitTolerances);
+            Add("circuit.monte_carlo", "{net, metric=final: final|mean|max|min|peak_to_peak|rms, runs?: integer, seed?: integer, duration=0.01, from=0, ambient=25, max_step=1e-4} → {net, metric, nominal, mean, sigma, min, max, min_run, max_run, values[], histogram{start, width, counts[]}, failed[]} — a net's spread over parts drawn anew in each run", CircuitMonteCarlo);
             Add("circuit.run", "{seed?: integer, firmware?: bool, start?: rest|steady, ambient?: number, max_step?: number, rel_tol?: number, damage?: bool, sensors?[]} → describe — loads the draft as the session's simulation", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken
@@ -641,6 +644,66 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         // ------------------------------------------------------------------ the draft as JSON
+
+        private static readonly string[] ToleranceModes = { "nominal", "realistic", "monte_carlo" };
+        private static readonly string[] MonteCarloMetrics = { "final", "mean", "max", "min", "peak_to_peak", "rms" };   // MonteCarloMetric's order
+
+        /// <summary>The number of <paramref name="name"/> among <paramref name="of"/>, or refused with the list.</summary>
+        private static int Named(JsonObject p, string name, string[] of, int fallback)
+        {
+            if (J.Str(p, name) is not { } said) return fallback;
+            int at = Array.FindIndex(of, x => string.Equals(x, said, StringComparison.OrdinalIgnoreCase));
+            return at >= 0 ? at : throw ApiException.BadParam(name, "one of " + string.Join(", ", of));
+        }
+
+        private JsonNode CircuitTolerances(JsonObject p)
+        {
+            var sch = Draft.Schematic;
+            var now = sch.Tolerances ?? new ToleranceSettings();
+            var set = new ToleranceSettings
+            {
+                Mode = (ToleranceMode)Named(p, "mode", ToleranceModes, (int)now.Mode),
+                Seed = J.Int(p, "seed", now.Seed),
+                Runs = J.Int(p, "runs", 2, 2000) ?? now.Runs
+            };
+            double ambient = J.Celsius(p, "ambient", 25);
+            sch.Tolerances = set.Mode == ToleranceMode.Nominal && set.Seed == 1 && set.Runs == 50 ? null : set;
+            var values = new JsonArray();
+            var active = Variants.Active(sch);
+            foreach (var part in active.Parts)
+                foreach (var d in ToleranceModel.Preview(active, _host.Library, part, set, 0, ambient))
+                    values.Add(new JsonObject
+                    {
+                        ["ref"] = part.RefDes, ["key"] = d.Key, ["unit"] = d.Unit,
+                        ["nominal"] = J.N(d.Nominal), ["actual"] = J.N(d.Actual), ["percent"] = J.N(d.DeviationPercent)
+                    });
+            return new JsonObject { ["mode"] = ToleranceModes[(int)set.Mode], ["seed"] = set.Seed, ["runs"] = set.Runs, ["values"] = values };
+        }
+
+        private JsonNode CircuitMonteCarlo(JsonObject p)
+        {
+            var design = CopyOf(Draft).Schematic;
+            var circuit = Variants.Active(design);
+            string net = J.ReqStr(p, "net");
+            var nets = CircuitCompiler.Compile(circuit, _host.Library).NodeByNet.Keys;
+            net = nets.FirstOrDefault(n => string.Equals(n, net, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("net", net, nets);
+            int metric = Named(p, "metric", MonteCarloMetrics, 0);
+            double duration = J.Num(p, "duration", 1e-6, 3600) ?? 0.01, from = J.Num(p, "from", 0, 3600) ?? 0;
+            if (from >= duration) throw ApiException.BadParam("from", "before the run's end (duration)");
+            var r = MonteCarlo.Run(circuit, _host.Library, new MonteCarloOptions
+            {
+                Net = net, Metric = (MonteCarloMetric)metric, Duration = duration, MeasureFrom = from,
+                Runs = J.Int(p, "runs", 2, 2000) ?? design.Tolerances?.Runs ?? 50, Seed = J.Int(p, "seed", design.Tolerances?.Seed ?? 1),
+                MaxStep = J.Num(p, "max_step", 1e-9, 1) ?? 1e-4, AmbientC = J.Celsius(p, "ambient", 25)
+            });
+            return new JsonObject
+            {
+                ["net"] = net, ["metric"] = MonteCarloMetrics[metric], ["nominal"] = J.N(r.Nominal), ["mean"] = J.N(r.Mean), ["sigma"] = J.N(r.StdDev),
+                ["min"] = J.N(r.Min), ["max"] = J.N(r.Max), ["min_run"] = r.MinRun, ["max_run"] = r.MaxRun, ["values"] = J.Arr(r.Values),
+                ["histogram"] = new JsonObject { ["start"] = J.N(r.BinStart), ["width"] = J.N(r.BinWidth), ["counts"] = new JsonArray(r.Histogram.Select(n => (JsonNode)n).ToArray()) },
+                ["failed"] = new JsonArray(Enumerable.Range(1, r.Values.Count).Where(i => double.IsNaN(r.Values[i - 1])).Select(i => (JsonNode)i).ToArray())
+            };
+        }
 
         /// <summary>[gurultu-analizi] The draft compiled and at its operating point, the output and reference nodes, the source, the frequencies.</summary>
         private (Analog.AnalogSimulator Sim, int Output, int Reference, string? Source, List<double> Frequencies) SmallSignalDraft(JsonObject p, bool needSource)

@@ -112,11 +112,9 @@ namespace RobotTwin.CoreSim.Design
                 if (def?.Build == null) continue;
 
                 var parameters = schematic.ResolveParameters(library, part);
-                if (options?.Tolerances != null && options.Tolerances.Active)
-                {
-                    var draws = ToleranceModel.Apply(def, parameters, part.RefDes, options.Tolerances, options.ToleranceRun, options.AmbientC);
-                    if (draws.Count > 0) compiled.ToleranceDraws[part.RefDes] = draws;
-                }
+                var draws = ToleranceModel.ApplyVariant(def, parameters, part.RefDes);   // [gercek-deger] a clone differs from its sheet in every run, as in a world
+                draws.AddRange(ToleranceModel.Apply(def, parameters, part.RefDes, options?.Tolerances, options?.ToleranceRun ?? 0, options?.AmbientC ?? 25));
+                if (draws.Count > 0) compiled.ToleranceDraws[part.RefDes] = draws;
 
                 var devices = new List<AnalogDevice>();
                 string refDes = part.RefDes;

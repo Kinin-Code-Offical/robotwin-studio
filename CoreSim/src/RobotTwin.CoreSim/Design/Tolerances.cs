@@ -295,7 +295,9 @@ namespace RobotTwin.CoreSim.Design
             var def = library.Find(part.PartId);
             if (def == null) return new List<ToleranceDraw>();
             var parameters = schematic.ResolveParameters(library, part);
-            return Apply(def, parameters, part.RefDes, settings, run, ambientC);
+            var draws = ApplyVariant(def, parameters, part.RefDes);   // [gercek-deger] as the compiler does
+            draws.AddRange(Apply(def, parameters, part.RefDes, settings, run, ambientC));
+            return draws;
         }
 
         /// <summary>Truncated normal sample in [−1, 1] (σ = 0.5, so ±1 is the 2σ edge of the band).</summary>

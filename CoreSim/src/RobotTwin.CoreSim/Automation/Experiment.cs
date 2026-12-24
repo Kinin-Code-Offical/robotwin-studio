@@ -38,7 +38,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[per-surec] The Unix time (s) every run starts at (<see cref="RunnerOptions.Clock"/>): set when the experiment starts, and saved with it.</summary>
         public double? Clock { get; set; }
 
-        /// <summary>Part values drawn from their tolerance bands in every run (Monte Carlo), not the nominal ones.</summary>
+        /// <summary>Part values drawn from their tolerance bands in every run (Monte Carlo); off, each circuit's own setting holds.</summary>
         public bool Tolerances { get; set; }
 
         /// <summary>Run the boards' firmware (off: the circuit and the mechanics alone).</summary>
@@ -583,7 +583,7 @@ namespace RobotTwin.CoreSim.Automation
             if (HasCriteria) sb.Append(", ").Append(AcceptedRuns).Append(" passed the acceptance criteria");
             sb.Append('\n');
             if (Stopped) sb.Append("- **Stopped before its end:** ").Append(Runs.Count).Append(" of ").Append(Planned).Append(" runs made\n");
-            sb.Append("- Part tolerances: ").Append(Spec.Tolerances ? "drawn per run (Monte Carlo)" : "nominal").Append("; firmware: ").Append(Spec.Firmware ? "on" : "off").Append("\n\n");
+            sb.Append("- Part tolerances: ").Append(Spec.Tolerances ? "drawn per run (Monte Carlo)" : "as the design sets them").Append("; firmware: ").Append(Spec.Firmware ? "on" : "off").Append("\n\n");
             foreach (var f in Spec.Factors)
                 sb.Append("Factor `").Append(f.Target).Append("`: ").Append(ExperimentSampling.Sampled(Spec) && f.Values.Count == 0
                     ? $"{f.Distribution} {N(f.From ?? double.NaN)} … {N(f.To ?? double.NaN)}" : string.Join(", ", f.Levels())).Append('\n');
