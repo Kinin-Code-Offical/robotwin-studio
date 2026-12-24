@@ -1407,11 +1407,11 @@ namespace RobotTwin.CoreSim.Mechanics
             SettleBlows(BlowPass.Moving);   // [birlikte-sekme] a blow on a jointed part, to the end (Mechanics/PhysicsScene.Restitution.cs)
             PhaseTimes.Solve += Lap();
             if (MeetFar(count, h)) goto again;   // [temas-payi]
-            NoteFarSpins(count);   // [kiymik-kose]
 
             // ---------------------------------------------------------- positions
             CoupleRotors(h);   // [rotor-girdap] each frame and its fast rotors turned as one by the rotors' momentum
             PlanRotorTurns(count, h);   // [rotor-girdap] a fast rotor turns with its frame, then about its hinge
+            NoteFarSpins(count);   // [kiymik-kose]
             EndFirstHalves(count);   // [darbe-defteri] Mechanics/PhysicsScene.BlowBooks.cs
             TurnFreeSpins(count, h);   // [acisal-momentum] a body nothing pushed keeps its angular momentum and its energy
             for (int i = 0; i < count; i++)
@@ -3130,6 +3130,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var push = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
             var turn = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);
             // [darbe-defteri] the solve's share where the contact was then, the rest where it has come to
+            push += c.N * first.Kept;
             double q = first.Heat - 0.5 * ((push - first.Push).Dot(Sum(_rest, c.SA, c.RA) - (c.B >= 0 ? Sum(_rest, c.SB, c.RB) : Vec3.Zero) + dv)
                                       + (turn - first.Couple).Dot(_rest[c.SA].W - (c.B >= 0 ? _rest[c.SB].W : Vec3.Zero) + dw))
                              - Late(c.SA, c.B >= 0 ? c.SB : -1, push - first.Push);

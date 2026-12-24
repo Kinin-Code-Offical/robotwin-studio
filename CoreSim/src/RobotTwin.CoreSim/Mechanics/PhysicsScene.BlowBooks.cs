@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public Vec3 Push, Couple;
             public double Heat;
+            public double Kept;   // what it gave along its normal between the two (Mechanics/PhysicsScene.FarPairs.cs)
         }
 
         private struct JointHalf
@@ -53,16 +54,15 @@ namespace RobotTwin.CoreSim.Mechanics
             Grow(ref _rest, count);
             for (int i = 0; i < count; i++)
             {
-                // (what a body's own turning gave its spin does no work, and is taken back as it turns)
-                var own = double.IsNaN(_freeSpin[i].X) || _mid[i] || _turnParent[i] != -1 || _state[i].InvMass == 0 ? Vec3.Zero : _spinGiven[i] - _freeSpin[i];
                 _rest[i].V = _state[i].V0 + _state[i].V;
-                _rest[i].W = _state[i].W0 + _state[i].W - own;
+                _rest[i].W = _state[i].W0 + _state[i].W - OwnTurn(i);
             }
 
             for (int i = 0; i < _contactCount && ContactHeatShare != null; i++)
             {
                 ref var c = ref _contacts[i];
                 ref var f = ref _halves[i];
+                f.Kept = 0;
                 f.Push = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 f.Couple = c.T1 * c.Pr1 + c.T2 * c.Pr2 + c.N * c.Ps + FrictionCouple(in c);
                 Vec3 slip = Sum(_rest, c.SA, c.RA), spin = _rest[c.SA].W;
@@ -91,6 +91,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 (_couplingHalves[k].Impulse, _couplingHalves[k].Work) = (impulse, 0.5 * impulse * CouplingSum(ref r));
             }
         }
+
+        /// <summary>What a body's own turning gave the spin it is solved at: that does no work, and is taken back as it turns (Mechanics/PhysicsScene.FreeSpin.cs).</summary>
+        private Vec3 OwnTurn(int i) => double.IsNaN(_freeSpin[i].X) || _mid[i] || _turnParent[i] != -1 || _state[i].InvMass == 0 ? Vec3.Zero : _spinGiven[i] - _freeSpin[i];
 
         /// <summary>The bodies moved on and the arms turned with them: where the rest of the pushes start from.</summary>
         private void BeginSecondHalves(int count)

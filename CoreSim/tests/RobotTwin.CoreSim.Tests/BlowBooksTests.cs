@@ -110,6 +110,83 @@ namespace RobotTwin.CoreSim.Tests
             ValidationRecord.Row("mom.blow-break", began - p.Scene.KineticEnergy(), p.Scene.ContactHeatTotal - heat, "J", 4, 2);
         }
 
+        [Fact]
+        public void WhereverTheBlowThatBreaksItLandsItIsBooked()
+        {
+            // [darbe-defteri-3ms] the same strip of glass, struck a few nanometres higher or lower: it breaks otherwise every time, and its splinters meet spinning at thousands of rad/s.
+            // What held a splinter's corner on its way gave a push nobody booked, and one step of every third such blow was up to 0.18 mJ off
+            var off = new double[16];
+            System.Threading.Tasks.Parallel.For(0, off.Length, k =>
+            {
+                var w = Space();
+                var a = w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = -0.05, Y = 0.02 + 1e-8 * (k - 8), Z = 10.004 }, "ÇELİK");
+                w.AddBody("box", 0.004, 0.3, 0.03, new WorldPose { Z = 10 }, "CAM");
+                w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = a.Id, Kind = TimedLoadKind.Velocity, X = 15, Start = 0 } };
+                var p = Build(w);
+                p.Advance(2e-3, null);
+                off[k] = WorstOff(p, 0.03) / p.Scene.KineticEnergy();
+            });
+            _out.WriteLine(string.Join(" ", off.Select(x => x.ToString("E1"))));
+            Assert.All(off, x => Assert.InRange(x, 0, 1e-10));
+        }
+
+        [Fact]
+        public void WhatMeetsSpinningIsBooked()
+        {
+            // two blocks in empty space, each spinning any way at up to 1500 rad/s, come together at up to 3 m/s: a corner turns in before anything has touched, and is held on its way.
+            // Until something does touch, that leaves them the energy they have
+            var rnd = new Random(24);
+            double worst = 0, flight = 0;
+            int touched = 0;
+            for (int k = 0; k < 60; k++)
+            {
+                double Any(double most) => most * (2 * rnd.NextDouble() - 1);
+                var w = Space();
+                var a = w.AddBody("box", 0.04, 0.02, 0.01, new WorldPose { X = -0.03, Y = Any(0.01), Z = 10 + Any(0.01), Roll = Any(180), Pitch = Any(80), Yaw = Any(180) }, "ÇELİK");
+                var b = w.AddBody("box", 0.03, 0.03, 0.02, new WorldPose { X = 0.03, Z = 10, Roll = Any(180), Pitch = Any(80), Yaw = Any(180) }, "ALÜMİNYUM");
+                w.Loads = new List<TimedLoad>
+                {
+                    new TimedLoad { Id = "L1", Target = a.Id, Kind = TimedLoadKind.Velocity, X = 1 + 2 * rnd.NextDouble(), Start = 0 },
+                    new TimedLoad { Id = "L2", Target = a.Id, Kind = TimedLoadKind.Spin, X = Any(850), Y = Any(850), Z = Any(850), Start = 0 },
+                    new TimedLoad { Id = "L3", Target = b.Id, Kind = TimedLoadKind.Spin, X = Any(850), Y = Any(850), Z = Any(850), Start = 0 },
+                };
+                var p = Build(w);
+                p.Advance(1e-3, null);
+                p.Scene.KeepStepContacts = true;
+                double began = p.Scene.KineticEnergy(), e = began;
+                var met = new List<ContactSample>();
+                while (met.Count == 0 && p.Scene.Time < 0.05)
+                {
+                    flight = Math.Max(flight, Math.Abs(p.Scene.KineticEnergy() - e) / began);
+                    e = p.Scene.KineticEnergy();
+                    worst = Math.Max(worst, WorstOff(p, p.Scene.Time + 0.5 * p.Step) / began);
+                    p.Scene.CopyStepContacts(met);
+                }
+
+                if (met.Count > 0) touched++;
+                worst = Math.Max(worst, WorstOff(p, 0.05) / began);
+            }
+
+            _out.WriteLine($"{touched} of 60 met; the worst step {worst:E1} of what they had off; before anything touched {flight:E1}");
+            Assert.InRange(touched, 30, 60);
+            Assert.InRange(worst, 0, 1e-10);
+            Assert.InRange(flight, 0, 1e-10);
+        }
+
+        /// <summary>By how much (J) the worst step's loss differs from what its contacts booked.</summary>
+        private static double WorstOff(WorldPhysics p, double until)
+        {
+            double worst = 0;
+            while (p.Scene.Time < until)
+            {
+                double e0 = p.Scene.KineticEnergy(), q0 = p.Scene.ContactHeatTotal;
+                p.Advance(p.Step, null);
+                worst = Math.Max(worst, Math.Abs(e0 - p.Scene.KineticEnergy() - (p.Scene.ContactHeatTotal - q0)));
+            }
+
+            return worst;
+        }
+
         [Theory]
         [InlineData("ALÜMİNYUM", 0)]
         [InlineData("PLA", 1)]

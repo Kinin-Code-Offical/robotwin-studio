@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     _farSpun.Add(s);
                     Grow(ref _farW, count);
-                    _farW[s] = _state[s].W;
+                    _farW[s] = _state[s].W - OwnTurn(s);
                 }
 
                 _farW[s] += _state[s].InvI * arm.Cross(n * push);
@@ -127,23 +127,25 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                if (c.Far) KeepToEnergy(ref c);
+                if (c.Far) KeepToEnergy(ref c, ref _halves[i]);
             }
         }
 
         /// <summary>
-        /// [kiymik-kose] Of what held two that turn with more energy now than they would have, so much is left them as takes that away again: a push of their contact's, a little before they meet, and as
-        /// even between them as any other.
+        /// [kiymik-kose] What two that were held turn with now, more or less than they would have, is taken from them again or given back: a push along their contact, a little before they meet, and as
+        /// even between them as any other. [darbe-defteri-3ms] It is booked with the contact's own; and the less counts as the more does: two blocks spinning at 1000 rad/s had lost up to a
+        /// twenty-fifth of their energy before anything touched.
         /// </summary>
-        private void KeepToEnergy(ref Contact c)
+        private void KeepToEnergy(ref Contact c, ref Half gave)
         {
             double more = More(c.SA) + (c.SB >= 0 ? More(c.SB) : 0);
-            if (!(more > 0)) return;
+            if (!(Math.Abs(more) > 0)) return;
             double comes = -RelativeVelocity(c).Dot(c.N), gives = _state[c.SA].InvMass + Turned(c.SA, c.RA, c.N);
             if (c.SB >= 0) gives += _state[c.SB].InvMass + Turned(c.SB, c.RB, c.N);
-            if (!(comes > 0) || !(gives > 0)) return;
-            double push = (comes - Math.Sqrt(Math.Max(0, comes * comes - 2 * gives * more))) / gives;
+            if (!(gives > 0)) return;
+            double root = Math.Sqrt(Math.Max(0, comes * comes - 2 * gives * more)), push = (comes < 0 ? comes + root : comes - root) / gives;   // (the smaller of the two that do)
             GiveImpulse(c.SA, c.SB, c.RA, c.RB, c.N * push);
+            gave.Kept = push;
             double left = more - push * (comes - 0.5 * gives * push);
             if (_state[c.SA].InvMass > 0) _farEnergy[c.SA] = left;
             if (c.SB >= 0 && _state[c.SB].InvMass > 0) _farEnergy[c.SB] = _state[c.SA].InvMass > 0 ? 0 : left;
