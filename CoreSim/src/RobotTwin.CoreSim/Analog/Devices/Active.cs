@@ -846,7 +846,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             foreach (var dev in circuit.Devices)
                 if (dev is Resistor r && r.Resistance < 1.0 && (r.A == A || r.A == B || r.B == A || r.B == B)) { ends.Add(r.A); ends.Add(r.B); }
             foreach (var dev in circuit.Devices)
-                if (dev is AveragedPwmDriver d && d.PartnerNode >= 0 && d.Output > 0 && ends.Contains(d.Output)) _bridges.Add(d);
+                if (dev is AveragedPwmDriver d && d.PartnerNode >= 0 && d.Output > 0 && ends.Contains(d.Output))
+                {
+                    _bridges.Add(d);
+                    d.FeedsMotor = true;
+                }
         }
 
         /// <summary>[bridge] The share of the time the bridges feeding it conduct (1 without a bridge).</summary>
@@ -854,7 +858,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             if (_bridges.Count == 0) return 1.0;
             double share = 0;
-            foreach (var d in _bridges) share = Math.Max(share, d.Conduction);
+            foreach (var d in _bridges) share = Math.Max(share, d.CarryingShare);
             return Math.Max(1e-3, Math.Min(1.0, share));
         }
 

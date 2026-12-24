@@ -181,9 +181,13 @@ namespace RobotTwin.CoreSim.Design
                     double r = c.Num("rds", 0.36), imax = c.Num("imax", 1.5), logic = c.Num("logic", 3.3);
                     // [bridge] each output a half bridge that follows its own input and its pair's (coast, drive, brake), the
                     // channel's HS + LS resistance split between the two outputs; 1 MΩ holds a coasting output's level
+                    // [surucu-koruma] too much current turns one H-bridge off for 1.35 ms, 160 °C the chip (TI's sheet, SLVSAR1E)
+                    double trip = c.Num("iocp", 3.3), hot = c.Num("tsd", 160);
+                    var halves = new List<AveragedPwmDriver>();
                     foreach (var (input, output, pair) in new[] { ("AIN1", "AOUT1", "AIN2"), ("AIN2", "AOUT2", "AIN1"), ("BIN1", "BOUT1", "BIN2"), ("BIN2", "BOUT2", "BIN1") })
                     {
-                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60, TransitionTime = 340e-9 });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
+                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60, TransitionTime = 340e-9, OverCurrentTrip = trip, ShutdownTempC = hot });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
+                        halves.Add(d);
                         d.ControlNode = c.Pin(input);
                         d.PartnerNode = c.Pin(pair);
                         d.Conduction = 0;
@@ -192,6 +196,10 @@ namespace RobotTwin.CoreSim.Design
                         c.Add(new Resistor(c.Sub("Z" + output), c.Pin(output), gnd, 1e6));
                     }
 
+                    var chip = halves.ToArray();
+                    foreach (var d in chip) d.Chip = chip;
+                    chip[0].Bridge = chip[1].Bridge = new[] { chip[0], chip[1] };
+                    chip[2].Bridge = chip[3].Bridge = new[] { chip[2], chip[3] };
                     c.Add(new Resistor(c.Sub("IQ"), vm, gnd, 10.0 / 1.6e-3));
                 }
             };
@@ -199,6 +207,8 @@ namespace RobotTwin.CoreSim.Design
             drv.Parameters.Add(new ParameterDefinition("rds", "Köprü direnci (HS+LS)", "0.36", "Ω"));
             drv.Parameters.Add(new ParameterDefinition("imax", "Sürekli akım / kanal", "1.5", "A"));
             drv.Parameters.Add(new ParameterDefinition("logic", "Lojik seviye", "3.3", "V"));
+            drv.Parameters.Add(new ParameterDefinition("iocp", "Aşırı akımda kapanma", "3.3", "A"));
+            drv.Parameters.Add(new ParameterDefinition("tsd", "Isıl kapanma", "160", "°C"));
             string[] pins = { "VM", "GND", "AIN1", "AIN2", "BIN1", "BIN2", "AOUT1", "AOUT2", "BOUT1", "BOUT2" };
             for (int k = 0; k < pins.Length; k++) drv.Pins.Add(new PinDefinition(pins[k], (k + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), k < 6 ? -6 : 6, k < 6 ? -5 + 2 * k : -3 + 2 * (k - 6)));
             drv.HalfWidth = 5;

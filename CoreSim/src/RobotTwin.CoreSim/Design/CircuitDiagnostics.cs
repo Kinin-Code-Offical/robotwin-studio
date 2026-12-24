@@ -310,6 +310,7 @@ namespace RobotTwin.CoreSim.Design
             CheckFloatingInputs(m, list);
             CheckMotorsAndCoils(m, list);
             CheckRegulators(m, list, ambientC);
+            CheckDriverChips(m, list);
             CheckOpenPins(m, list);
             CheckGround(m, list);
             if (simulator != null) CheckRatings(m, list, stress, ambientC);
@@ -928,6 +929,31 @@ namespace RobotTwin.CoreSim.Design
                         $"{(motor ? "Motor" : "Röle bobini")} bir transistörle anahtarlanıyor. Transistör kesime gittiğinde bobin akımı aniden kesilemez; L·di/dt gerilim sıçraması transistörü delebilir.",
                         $"{part.RefDes} uçlarına ters yönde bir diyot (1N4007 / 1N5819) bağlayın: katot + tarafına.", part.RefDes));
                 }
+            }
+        }
+
+        /// <summary>[surucu-koruma] A driver chip that turned its outputs off to save itself: the motor stands or jerks, and nothing is broken.</summary>
+        private static void CheckDriverChips(Model m, List<Diagnosis> list)
+        {
+            if (m.Sim == null || m.Compiled == null) return;
+            foreach (var (part, _, _) in m.Parts.Values)
+            {
+                AveragedPwmDriver? tripped = null, hot = null;
+                foreach (var d in m.Compiled.DevicesOf(part.RefDes))
+                {
+                    if (d is not AveragedPwmDriver half) continue;
+                    if (half.InCurrentShutdown) tripped = half;
+                    if (half.InThermalShutdown && (hot == null || half.Thermal.TemperatureC > hot.Thermal.TemperatureC)) hot = half;
+                }
+
+                if (hot != null)
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "DRIVER_THERMAL", $"{part.RefDes}: termal kapanmada",
+                        I($"Sürücünün jonksiyonu {hot.ShutdownTempC:0} °C'ye ulaştı; çıkışlarını kapattı, {hot.ShutdownTempC - hot.ShutdownHysteresis:0} °C'ye soğuyunca açar."),
+                        "Motorun yükünü azaltın, sürücüyü soğutun veya daha düşük dirençli bir sürücü kullanın.", part.RefDes));
+                else if (tripped != null)
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "DRIVER_TRIP", $"{part.RefDes}: aşırı akımda kapanıyor",
+                        I($"Çıkış akımı {tripped.OverCurrentTrip:0.##} A'e ulaşınca sürücü köprüyü kapatıyor ve {tripped.OverCurrentRetry * 1e3:0.##} ms sonra yeniden deniyor. Motor kilitli ya da çıkış kısa devre."),
+                        "Motorun önünü açın, çıkıştaki kısa devreyi giderin ya da daha yüksek akımlı bir sürücü kullanın.", part.RefDes));
             }
         }
 

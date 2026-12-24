@@ -107,6 +107,164 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double Efficiency => InputPower > 1e-9 ? Math.Max(0.0, Math.Min(1.0, OutputVoltage * OutputCurrent / InputPower)) : 0.0;
 
+        // ---------------------------------------------------------------- [surucu-koruma] the chip's own protection
+
+        /// <summary>
+        /// [surucu-koruma] The current at which the chip limits its switch and then turns the bridge off (A); 0 for a chip that does
+        /// not look at its current. DRV8833: 3.3 A (2 at the least), each H-bridge on its own.
+        /// </summary>
+        public double OverCurrentTrip { get; set; }
+
+        /// <summary>[surucu-koruma] How long a bridge stays off after too much current before it tries again (s). DRV8833: 1.35 ms.</summary>
+        public double OverCurrentRetry { get; set; } = 1.35e-3;
+
+        /// <summary>[surucu-koruma] How long the current has to stand at the limit before the bridge is turned off (s). DRV8833: 4 µs.</summary>
+        public double OverCurrentDeglitch { get; set; } = 4e-6;
+
+        /// <summary>[surucu-koruma] The junction temperature at which the chip turns all its outputs off (°C); infinite for bare MOSFETs, which burn.</summary>
+        public double ShutdownTempC { get; set; } = double.PositiveInfinity;
+
+        /// <summary>[surucu-koruma] How far it cools before it goes on (K). TB6612FNG: 20; the DRV8833's sheet names one and does not give it.</summary>
+        public double ShutdownHysteresis { get; set; } = 20.0;
+
+        /// <summary>[surucu-koruma] What the switch's body diode drops while the load's current dies away through it (V).</summary>
+        public double BodyDiodeVoltage { get; set; } = 0.7;
+
+        /// <summary>[surucu-koruma] The outputs turned off with this one on too much current: its H-bridge's, itself among them.</summary>
+        public AveragedPwmDriver[] Bridge { get; set; } = Array.Empty<AveragedPwmDriver>();
+
+        /// <summary>[surucu-koruma] The outputs of its chip, itself among them: one die, so one that is too hot stops them all.</summary>
+        public AveragedPwmDriver[] Chip { get; set; } = Array.Empty<AveragedPwmDriver>();
+
+        private enum Gate
+        {
+            /// <summary>Switched as its input asks.</summary>
+            Driven,
+
+            /// <summary>The chip holds the switch at its current limit, for the few microseconds until it turns the bridge off.</summary>
+            Limited,
+
+            /// <summary>Off, the load's current still running through a body diode.</summary>
+            Freewheeling,
+
+            /// <summary>Off, without current.</summary>
+            Open
+        }
+
+        private Gate _gate;
+        private double _way;   // the current's sign as the switch was limited or turned off
+        private double _offUntil = -1, _onAgain = -1, _limitedSince = -1, _lastTrip = double.NegativeInfinity;
+        private bool _hot;
+        private int _turns;
+
+        /// <summary>[surucu-koruma] The chip has turned this output off: too much current, or too hot.</summary>
+        public bool ShutDown => _gate == Gate.Freewheeling || _gate == Gate.Open;
+
+        /// <summary>[surucu-koruma] The chip is off because it is too hot.</summary>
+        public bool InThermalShutdown { get; private set; }
+
+        /// <summary>[surucu-koruma] Bridges turned off on too much current since the start.</summary>
+        public int CurrentTrips { get; private set; }
+
+        /// <summary>[surucu-koruma] Its bridge has been turned off on too much current within the last tries.</summary>
+        public bool InCurrentShutdown { get; private set; }
+
+        /// <summary>
+        /// [surucu-koruma] A brushed motor hangs on it, whose current is averaged over the share of the time the bridge conducts
+        /// (<see cref="Conduction"/>): the switch then carries that much more while it is on.
+        /// </summary>
+        internal bool FeedsMotor { get; set; }
+
+        /// <summary>The averaged current at which the switch, while it is on, is at its limit (A).</summary>
+        private double Most => FeedsMotor ? OverCurrentTrip * Conduction : OverCurrentTrip;
+
+        /// <summary>[surucu-koruma] The share of the time a load's current has a way through this output: all of it while it dies away in the diodes.</summary>
+        internal double CarryingShare => ShutDown ? 1.0 : Conduction;
+
+        private bool Protected => OverCurrentTrip > 0.0 || !double.IsPositiveInfinity(ShutdownTempC);
+
+        public override bool IsNonlinear => Protected;
+
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) => Fits(ctx).Gate == _gate;
+
+        public override void BeginStep(StepInfo step) => _turns = 0;
+
+        /// <summary>The state the solution at hand asks for, and the current's way in it: a switch within its limit, a diode that conducts one way.</summary>
+        private (Gate Gate, double Way) Fits(StampContext ctx)
+        {
+            if (!Protected || Failure != FailureMode.None) return (_gate, _way);
+            double i = ctx.Unknown(BranchBase), v = ctx.V(Output);
+            switch (_gate)
+            {
+                case Gate.Freewheeling:
+                    return i * _way < 0.0 ? (Gate.Open, 0.0) : (_gate, _way);
+                case Gate.Open:
+                    if (v < ctx.V(Ground) - BodyDiodeVoltage - 1e-9) return (Gate.Freewheeling, 1.0);
+                    return v > ctx.V(Input) + BodyDiodeVoltage + 1e-9 ? (Gate.Freewheeling, -1.0) : (_gate, _way);
+                case Gate.Driven:
+                    return OverCurrentTrip > 0.0 && Conduction > 1e-9 && Math.Abs(i) > Most * (1 + 1e-9) ? (Gate.Limited, Math.Sign(i)) : (_gate, _way);
+                default:
+                    // a limited switch drops more than one fully on would; once it does not, the load no longer asks for that much
+                    double on = _duty * (ctx.V(Input) - SaturationVoltage) + (1.0 - _duty) * ctx.V(Ground) - Resistance / Math.Max(1e-9, Conduction) * i;
+                    return (v - on) * _way > 0.0 ? (Gate.Driven, _way) : (_gate, _way);
+            }
+        }
+
+        /// <summary>Turns the output off: what current it carried goes on through the body diode to the other rail.</summary>
+        private void TurnOff(double current)
+        {
+            if (ShutDown) return;
+            _way = Math.Sign(current);
+            _gate = Math.Abs(current) > 1e-6 ? Gate.Freewheeling : Gate.Open;
+        }
+
+        /// <summary>After a step: too much current turns the bridge off for a while, too much heat the chip until it has cooled.</summary>
+        private void Protect(AcceptContext ctx)
+        {
+            if (Failure != FailureMode.None) return;
+            if (_gate != Gate.Limited) _limitedSince = -1;
+            else if (_limitedSince < 0) _limitedSince = ctx.Time - ctx.Dt;
+            if (_gate == Gate.Limited && ctx.Time >= _limitedSince + OverCurrentDeglitch - 1e-12)
+            {
+                _limitedSince = -1;
+                foreach (var half in Bridge.Length > 0 ? Bridge : new[] { this })
+                {
+                    half.TurnOff(ctx.Unknown(half.BranchBase));
+                    half._offUntil = ctx.Time + OverCurrentRetry;
+                }
+
+                CurrentTrips++;
+                if (ctx.Time - _lastTrip > 1.0)   // a stalled motor trips it hundreds of times a second: told once
+                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.DriverCurrentShutdown,
+                        $"aşırı akım koruması: {OverCurrentTrip:G3} A'de köprü kapandı, {OverCurrentRetry * 1e3:G3} ms arayla yeniden deniyor",
+                        Invariant($"over-current protection: the bridge turned off at {OverCurrentTrip:G3} A and tries again every {OverCurrentRetry * 1e3:G3} ms")));
+                _lastTrip = ctx.Time;
+                ctx.RequestDiscontinuity();
+            }
+
+            InCurrentShutdown = ctx.Time - _lastTrip < 10 * OverCurrentRetry;
+            bool hot = _hot ? Thermal.TemperatureC > ShutdownTempC - ShutdownHysteresis : Thermal.TemperatureC >= ShutdownTempC;
+            if (hot && !_hot)
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.DriverThermalShutdown,
+                    $"ısıl kapanma: {Thermal.TemperatureC:F0} °C ({Power:F1} W)", Invariant($"thermal shutdown: {Thermal.TemperatureC:F0} °C ({Power:F1} W)")));
+            _hot = hot;
+            InThermalShutdown = hot;
+            foreach (var other in Chip) InThermalShutdown |= other._hot;
+            if (InThermalShutdown && !ShutDown)
+            {
+                TurnOff(OutputCurrent);
+                ctx.RequestDiscontinuity();
+            }
+            else if (ShutDown && !InThermalShutdown && ctx.Time >= _offUntil - 1e-12)
+            {
+                _gate = Gate.Driven;
+                _onAgain = ctx.Time;
+                ctx.RequestDiscontinuity();
+            }
+        }
+
         private AnalogCircuit? _circuit;
         private int _seenDevices = -1;
         private DigitalPin? _pin, _partnerPin;
@@ -253,9 +411,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override int BranchCount => 1;
 
-        /// <summary>[quiet] The failsafe stop when the pulses stop: a step ends there even while the circuit is at rest.</summary>
+        /// <summary>[quiet] The failsafe stop when the pulses stop, and the bridge's next try: a step ends there even while the circuit is at rest.</summary>
         public override double NextBreakpoint(double time)
         {
+            if (ShutDown && _offUntil > time) return _offUntil;
+            if (_limitedSince >= 0 && _limitedSince + OverCurrentDeglitch > time) return _limitedSince + OverCurrentDeglitch;
+            if (_onAgain >= 0 && _onAgain + OverCurrentDeglitch > time) return _onAgain + OverCurrentDeglitch;   // a short is there again at once: the first step is no longer than the chip waits
             if (PulseNode < 0 || _lastPulse < 0 || Throttle <= 0.0) return double.PositiveInfinity;
             double t = _lastPulse + SignalTimeout;
             return t > time ? t : double.PositiveInfinity;
@@ -276,6 +437,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _pulseHigh = false;
             _pulseRise = _lastPulse = _lowSince = -1;
             if (PulseNode >= 0) _duty = 0.0;
+            Restart();
+            CurrentTrips = 0;
         }
 
         /// <summary>A replacement part: cold, undamaged.</summary>
@@ -283,14 +446,34 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             base.Repair();
             Thermal.Reset(25.0);
+            Restart();
         }
+
+        private void Restart()
+        {
+            _gate = Gate.Driven;
+            _offUntil = _onAgain = _limitedSince = -1;
+            _lastTrip = double.NegativeInfinity;
+            _hot = InThermalShutdown = InCurrentShutdown = false;
+        }
+
+        /// <summary>The share of the output's current that comes from the supply; the rest comes from ground.</summary>
+        private double FromSupply => Failure == FailureMode.Short ? 1.0 : Failure == FailureMode.Open || _gate == Gate.Open ? 0.0
+            : _gate == Gate.Freewheeling ? _way > 0.0 ? 0.0 : 1.0 : _duty;   // [surucu-koruma] sent out: up from ground through the low diode; taken in: back to the supply
 
         public override void Stamp(StampContext ctx)
         {
             int k = BranchBase;
-            double d = Failure == FailureMode.Short ? 1.0 : Failure == FailureMode.Open ? 0.0 : _duty;
-            double share = Failure == FailureMode.Short ? 1.0 : Conduction;
-            if (Failure == FailureMode.Open || share <= 1e-9)   // [bridge] a coasting output conducts nothing
+            if (Protected && _turns < 8 && Fits(ctx) is var fits && fits.Gate != _gate)
+            {
+                _turns++;
+                (_gate, _way) = fits;
+                ctx.LimitingApplied = true;
+            }
+
+            double d = FromSupply;
+            double share = Failure == FailureMode.Short ? 1.0 : CarryingShare;
+            if (Failure == FailureMode.Open || Failure != FailureMode.Short && _gate == Gate.Open || share <= 1e-9)   // [bridge] a coasting output conducts nothing
             {
                 ctx.AddRowNode(k, Output, 0.0);
                 ctx.AddMatrix(k, k, 1.0); // no current
@@ -301,6 +484,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ctx.Row(Input) is var input && input >= 0) ctx.AddMatrix(input, k, d);
             if (ctx.Row(Ground) is var ground && ground >= 0) ctx.AddMatrix(ground, k, 1.0 - d);
             if (ctx.Row(Output) is var output && output >= 0) ctx.AddMatrix(output, k, -1.0);
+            if (_gate == Gate.Limited && Failure == FailureMode.None)
+            {
+                ctx.AddMatrix(k, k, 1.0);
+                ctx.AddRhs(k, _way * Most);
+                return;
+            }
 
             // V(out) = d·(V(in) − Vsat) + (1−d)·V(gnd) − (R / share)·i, i the current it sends out of OUT. [bridge] The switch's
             // resistance stood here with the other sign: the output rose with the current it gave (a 10 Ω load on a 12 V
@@ -309,7 +498,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddRowNode(k, Input, -d);
             ctx.AddRowNode(k, Ground, -(1.0 - d));
             ctx.AddMatrix(k, k, Resistance / share);
-            if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -d * SaturationVoltage);
+            if (_gate == Gate.Freewheeling && Failure == FailureMode.None) ctx.AddRhs(k, -_way * BodyDiodeVoltage);
+            else if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -d * SaturationVoltage);
             if (_switchDraw > 0.0) ctx.AddCurrent(Input, Ground, _switchDraw);   // [anahtarlama-kaybi] the supply pays for the switching loss
         }
 
@@ -345,17 +535,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double conducting = Math.Max(1e-9, Conduction);
             double vSupply = Math.Max(0.0, ctx.V(Input, Ground));
             double iSwitched = Math.Abs(OutputCurrent) / conducting;
-            SwitchingFrequencyNow = ctx.IsDc ? 0.0 : SwitchingFrequencyAt(ctx);
+            SwitchingFrequencyNow = ctx.IsDc || ShutDown ? 0.0 : SwitchingFrequencyAt(ctx);
             _switchDraw = 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow;
             SwitchingLoss = vSupply * _switchDraw;
             Power = OutputCurrent * OutputCurrent * Resistance / conducting + Math.Abs(OutputCurrent) * _duty * SaturationVoltage + SwitchingLoss;
-            double d = Failure == FailureMode.Short ? 1.0 : Failure == FailureMode.Open ? 0.0 : _duty;
+            double d = FromSupply;
+            if (_gate != Gate.Driven && Failure == FailureMode.None) Power = (d * vSupply - OutputVoltage) * OutputCurrent + SwitchingLoss;   // [surucu-koruma] all that the limited switch or the diode drops
             InputPower = vSupply * (d * OutputCurrent + _switchDraw);   // duty·i leaves the supply, and the switching draw
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(Power, ctx.Dt, ctx.AmbientTempC);
+            if (Protected) Protect(ctx);
             if (!ctx.EnableDamage || IsFailed) return;
-            if (Thermal.TemperatureC > 160.0)
+            if (Thermal.TemperatureC > (double.IsPositiveInfinity(ShutdownTempC) ? 160.0 : ShutdownTempC + 25.0))
             {
                 Fail(FailureMode.Short, EventCodes.DriverOverheated, $"MOSFET aşırı ısındı ({Thermal.TemperatureC:F0} °C) ve kısa devre oldu",
                     Invariant($"MOSFET overheated ({Thermal.TemperatureC:F0} °C) and failed short"), ctx);
@@ -377,6 +569,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "T", Thermal.TemperatureC);
             sink.Write(Id, "PSW", SwitchingLoss);
             sink.Write(Id, "EFF", Efficiency);
+            if (Protected) sink.Write(Id, "SHUTDOWN", ShutDown ? 1 : 0);
             if (PulseNode >= 0)
             {
                 sink.Write(Id, "ARMED", Armed ? 1 : 0);

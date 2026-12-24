@@ -4,6 +4,10 @@
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
   "Montaja proje ekle…": "Add project to assembly…",
+  "Aşırı akımda kapanma": "Over-current shutdown",
+  "Isıl kapanma": "Thermal shutdown",
+  "Motorun yükünü azaltın, sürücüyü soğutun veya daha düşük dirençli bir sürücü kullanın.": "Reduce the motor's load, cool the driver or use a driver of lower resistance.",
+  "Motorun önünü açın, çıkıştaki kısa devreyi giderin ya da daha yüksek akımlı bir sürücü kullanın.": "Free the motor, remove the short at the output or use a driver for more current.",
   "Dünya kuruluyor…": "Building the world…",
   "Kuruluyor…": "Building…",
   "Sunucu": "Server",
@@ -13147,6 +13151,9 @@
   "leke z": "spot z"
  },
  "patterns": {
+  "{…}: aşırı akımda kapanıyor": "{0}: turning off on too much current",
+  "Sürücünün jonksiyonu {…} °C'ye ulaştı; çıkışlarını kapattı, {…} °C'ye soğuyunca açar.": "The driver's junction reached {0} °C; it turned its outputs off and turns them on again once it has cooled to {1} °C.",
+  "Çıkış akımı {…} A'e ulaşınca sürücü köprüyü kapatıyor ve {…} ms sonra yeniden deniyor. Motor kilitli ya da çıkış kısa devre.": "Whenever the output current reaches {0} A the driver turns the bridge off and tries again after {1} ms. The motor is stalled or the output is shorted.",
   "mekanum, {…} tekerlek: A ile B yer değiştirmeli, dönme kolu {…} mm, doğru dizilişte {…} mm": "mecanum, {0} wheels: swap A and B, turning arm {1} mm, {2} mm the right way round",
   "Bilinmeyen güvenlik belirteci {…}.": "Unknown security token {0}.",
   "{…} seçili": "{0} selected",
