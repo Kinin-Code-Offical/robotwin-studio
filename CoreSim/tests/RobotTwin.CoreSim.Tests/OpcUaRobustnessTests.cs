@@ -198,8 +198,8 @@ namespace RobotTwin.CoreSim.Tests
                         });
                         break;
                     case "intervals":
-                        Watch(c, "COUNT", 1, double.NaN, double.NaN);
-                        Watch(c, "COUNT", 1, 1e300, 1e300);
+                        Watch(c, "COUNT", 0, double.NaN, double.NaN);   // (a Publish waiting here could be answered in the next request's place)
+                        Watch(c, "COUNT", 0, 1e300, 1e300);
                         Watch(c, "COUNT", 1, 20, 1e300);
                         c.Answer(out answer, out fault);
                         Assert.Equal((829u, 0u), (answer, fault));
