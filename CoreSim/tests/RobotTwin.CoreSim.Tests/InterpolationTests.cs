@@ -43,22 +43,25 @@ namespace RobotTwin.CoreSim.Tests
         {
             // [per-kilit] the simulation thread publishes the drawn poses; the frame reads them without the lock
             var (p, o) = Lift(null);
-            Assert.Null(p.LastRender);
+            var frame = new WorldFrame();
+            Assert.False(p.TakeFrame(frame));
             p.PublishRender();
-            var first = p.LastRender!;
-            Assert.Equal(p.RenderPoseOf(o.Id)!.Value.Position.Z, first.Poses[o.Id].Position.Z, 15);
-            Assert.Equal(p.PortAngle(o.Id), first.PortAngles[o.Id]);
-            Assert.Equal(p.WingDeflection(o.Id), first.Wings[o.Id]);
+            Assert.True(p.TakeFrame(frame));
+            Assert.Equal(p.RenderPoseOf(o.Id)!.Value.Position.Z, frame.PoseOf(o.Id)!.Value.Position.Z, 15);
+            Assert.Equal(p.PortAngle(o.Id), frame.PortAngle(o.Id));
+            Assert.Equal(p.WingDeflection(o.Id), frame.WingDeflection(o.Id));
+            Assert.Null(frame.PoseOf("nobody"));
 
             p.Advance(0.002, null);   // the published state stays as it was until the next publish
-            Assert.Same(first, p.LastRender);
-            Assert.InRange(first.Poses[o.Id].Position.Z, 0.2 + 0.00095 - 1e-9, 0.2 + 0.00095 + 1e-9);
+            Assert.False(p.TakeFrame(frame));
+            Assert.InRange(frame.PoseOf(o.Id)!.Value.Position.Z, 0.2 + 0.00095 - 1e-9, 0.2 + 0.00095 + 1e-9);
             p.PublishRender();
-            Assert.NotSame(first, p.LastRender);
-            Assert.Equal(p.RenderPoseOf(o.Id)!.Value.Position.Z, p.LastRender!.Poses[o.Id].Position.Z, 15);
-            Assert.True(double.IsNaN(p.LastRender.Time));   // [suzul] no time given
+            Assert.True(p.TakeFrame(frame));
+            Assert.Equal(p.RenderPoseOf(o.Id)!.Value.Position.Z, frame.PoseOf(o.Id)!.Value.Position.Z, 15);
+            Assert.True(double.IsNaN(frame.Time));   // [suzul] no time given
             p.PublishRender(1.25);
-            Assert.Equal(1.25, p.LastRender!.Time);   // [suzul] the frame draws between states by it
+            Assert.True(p.TakeFrame(frame));
+            Assert.Equal(1.25, frame.Time);   // [suzul] the frame draws between states by it
         }
     }
 }

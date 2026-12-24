@@ -471,6 +471,7 @@ namespace RobotTwin.CoreSim.Automation
             "PhysicsScene._islandMeasuringSideBySide", "PhysicsScene._narrowCostInTurn", "PhysicsScene._narrowCostSideBySide",
             "PhysicsScene._narrowMeasured", "PhysicsScene._narrowMeasuredCount", "PhysicsScene._narrowMeasuringSideBySide",
             "LiquidBody._phase", "WorldPhysics.CableSeconds", "WorldPhysics._opSeconds", "WorldPhysics._opBytes", "WorldPhysics._opStamp", "WorldPhysics._opAllocated",
+            "WorldPhysics._frameItems", "WorldPhysics._frameWires", "Item.FrameAt",   // where the frames published for drawing have what
             "RunnerBase.Ticks", "WorldPhysics._lapBytes", "WorldPhysics._lapStamp", "MachinePlc.ScanMicros",
             "PhysicsScene.NarrowSideBySide", "PhysicsScene.IslandsSideBySide",
             "PhysicsScene._narrowOps", "PhysicsScene._narrowOpCount",   // the side-by-side narrow phase's work list, gathered again before each use
@@ -479,9 +480,9 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>
         /// Types that measure the computer (a step's phase times) or are a step's scratch, worked out again before they are
-        /// read (the narrow phase's work lists, a contact patch's eigen-decomposition for the substep).
+        /// read (the narrow phase's work lists, a contact patch's eigen-decomposition for the substep, the frames published for drawing).
         /// </summary>
-        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache" };
+        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache", "FrameMemory" };
 
         private static Type Element(Type t) => t.IsArray ? Element(t.GetElementType()!) : t;
 

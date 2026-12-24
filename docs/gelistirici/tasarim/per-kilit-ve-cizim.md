@@ -118,7 +118,7 @@ komutların uygulanmasını yapar; her iki tarafın altın izleri değişmeden k
   (kumaşta kare başına 0,2 ms; kalan, kilidin el değiştirmesi).
 - **Dünyanın kopyası (2. adım, 7 Aralık).** Simülasyon iş parçacığı, bir kare istediğinde parçasının sonunda nesnelerin
   çizim konumlarını, port açılarını ve kanat sapmalarını değişmez bir kopyada yayımlıyor (`WorldPhysics.PublishRender`,
-  `WorldSession.RenderState`). Kare kinematiği bu kopyadan okuyor; dönüşümler, portlar, kanatlar ve kayışlar kilitten sonra
+  `WorldSession.DrawState`). Kare kinematiği bu kopyadan okuyor; dönüşümler, portlar, kanatlar ve kayışlar kilitten sonra
   kuruluyor (`ReadKinematics` / `ApplyKinematics`). Rüzgâr katmanı da okuma–kurma: rüzgâr yalnız okların, fanların ve
   çorabın noktalarında kilit altında örnekleniyor, oklar kilitten sonra kuruluyor; kumaşta en uzun tutuş 13,6 ms'den 5,6 ms'ye
   indi. Release, 6 s, simülasyonun saniyede beklediği: servo kol 8, üretim hattı 8, mini drone 6, kumaş 21 → 5, PS5 uçak 8–11,
@@ -178,7 +178,7 @@ adımları %9'unu verimli çekirdekte geçiriyor (`Shell/CpuCores.cs`, tezgâhı
 - **Tezgâh neyin nereye gittiğini söylüyor.** `kilit` satırı arayüzün tutuşunun ne kadarının yanındakini bitirirken geçtiğini,
   yeni `çekirdek` satırı simülasyon iş parçacığının ve gövde adımlarının zamanının ne kadarını verimli çekirdekte
   geçirdiğini verir (`Simulation/SimThread.cs`, `Shell/CpuCores.cs`, `WorldPhysics.BodiesTicksByProcessor`).
-- **Teller yayımlanan durumda** ([kare-kablo], motor tarafı). `WorldPhysics.RenderState` her kablonun telini de taşıyor
+- **Teller yayımlanan durumda** ([kare-kablo], motor tarafı). `WorldFrame` her kablonun telini de taşıyor
   (`PublishRender` → `PublishCables`); yayımlanan kopya sonraki adımlarla değişmez.
 
 ### Dalda, ekranda görülmeyi bekliyor (`kare-kilit`)

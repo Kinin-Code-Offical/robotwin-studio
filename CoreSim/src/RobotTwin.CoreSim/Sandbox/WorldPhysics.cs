@@ -75,6 +75,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             public Vec3 Centre;
 
+            /// <summary>[per-surec] Its number in the frames published (Sandbox/WorldPhysics.Frames.cs); -1 for none.</summary>
+            public int FrameAt = -1;
+
             /// <summary>[interpolate] The body's pose before the last step (what drawing blends from).</summary>
             public Vec3 PrevPosition;
 
@@ -997,52 +1000,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// carries it on along its velocity and spin to the frame's time, never late but a step ahead of a collision; none
         /// draws the last step as it is. Sensors, scripts and the circuit read <see cref="PoseOf"/>, never this.
         /// </summary>
-        /// <summary>
-        /// [per-kilit] What a frame draws the world's objects with, taken all at once (<see cref="PublishRender"/>): each object's
-        /// pose as <see cref="RenderPoseOf"/> gives it, its port's angle and its wing's deflection. Immutable once published.
-        /// </summary>
-        public sealed class RenderState
-        {
-            public Dictionary<string, (Vec3 Position, Quat Orientation)> Poses { get; } = new Dictionary<string, (Vec3, Quat)>(StringComparer.OrdinalIgnoreCase);
-            public Dictionary<string, double> PortAngles { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            public Dictionary<string, double> Wings { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-
-            /// <summary>
-            /// [kare-kablo] Each cable's wire, end A to end B (world), as it lay with these poses: a frame that drew the wires
-            /// as they were when it looked and the parts between two published states showed them a few milliseconds apart.
-            /// </summary>
-            public Dictionary<string, Vec3[]> Cables { get; } = new Dictionary<string, Vec3[]>(StringComparer.OrdinalIgnoreCase);
-
-            /// <summary>[suzul] The simulated time it was taken at (NaN: not given): a frame draws between two of them by it.</summary>
-            public double Time { get; set; } = double.NaN;
-        }
-
-        private volatile RenderState? _render;
-
-        /// <summary>[per-kilit] The last state published for drawing (null before the first): read without the simulation's lock.</summary>
-        public RenderState? LastRender => _render;
-
-        /// <summary>
-        /// [per-kilit] Publishes the objects' poses, ports and wings as a frame draws them (the thread that advances the world,
-        /// at the end of a piece a frame asked for): the frame reads them without holding the simulation back.
-        /// </summary>
-        public void PublishRender(double time = double.NaN)
-        {
-            var r = new RenderState { Time = time };
-            foreach (var id in _items.Keys)
-            {
-                if (RenderPoseOf(id) is { } pose) r.Poses[id] = pose;
-                r.PortAngles[id] = PortAngle(id);
-                r.Wings[id] = WingDeflection(id);
-            }
-
-            PublishCables(r);   // [kare-kablo] Sandbox/WorldPhysics.Cables.cs
-            _render = r;
-        }
-
         public (Vec3 Position, Quat Orientation)? RenderPoseOf(string objectId)
         {
-            if (!_items.TryGetValue(objectId, out var it)) return null;
+            return _items.TryGetValue(objectId, out var it) ? DrawnPose(it) : null;
+        }
+
+        private (Vec3 Position, Quat Orientation) DrawnPose(Item it)
+        {
             var (bodyPos, bodyRot) = DrawnBody(it);
             var q = bodyRot * it.ShapeTurn.Conjugate;
             return (bodyPos - q.Rotate(it.Centre), q);

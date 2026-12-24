@@ -201,7 +201,8 @@ namespace RobotTwin.CoreSim.Tests
             var p = r.Physics!;
             p.Finish();
             p.PublishRender(0.2);
-            var state = p.LastRender!;
+            var state = new WorldFrame();
+            Assert.True(p.TakeFrame(state));
             int wires = 0;
             var kept = new Dictionary<string, Vec3[]>();
             foreach (var c in r.World.Cables)
@@ -209,17 +210,17 @@ namespace RobotTwin.CoreSim.Tests
                 var lies = p.CablePoints(c.Id);
                 if (lies == null || lies.Count < 2)
                 {
-                    Assert.False(state.Cables.ContainsKey(c.Id));
+                    Assert.Null(state.WireOf(c.Id));
                     continue;
                 }
 
                 wires++;
-                var published = state.Cables[c.Id];
-                Assert.Equal(lies.Count, published.Length);
+                var published = state.WireOf(c.Id)!;
+                Assert.Equal(lies.Count, published.Count);
                 // (seen from its first part: that is drawn a share of a step behind where it stands, and may still creep)
                 var stands = p.PoseOf(c.A.ObjectId)!.Value;
                 var drawn = p.RenderPoseOf(c.A.ObjectId)!.Value;
-                for (int i = 0; i < published.Length; i++)
+                for (int i = 0; i < published.Count; i++)
                 {
                     var inDrawn = drawn.Orientation.InverseRotate(published[i] - drawn.Position);
                     var inStanding = stands.Orientation.InverseRotate(lies[i] - stands.Position);
@@ -231,11 +232,11 @@ namespace RobotTwin.CoreSim.Tests
 
             Assert.True(wires > 0, "the world has wires");
             r.Step(0.05);   // the published wires are a copy: the steps after it move the ropes, not them
-            Assert.Same(state, p.LastRender);
+            Assert.False(p.TakeFrame(state));
             double moved = 0;
             foreach (var kv in kept)
             {
-                for (int i = 0; i < kv.Value.Length; i++) Assert.Equal(0.0, (state.Cables[kv.Key][i] - kv.Value[i]).Length, 15);
+                for (int i = 0; i < kv.Value.Length; i++) Assert.Equal(0.0, (state.WireOf(kv.Key)![i] - kv.Value[i]).Length, 15);
                 var now = p.CablePoints(kv.Key)!;
                 for (int i = 0; i < Math.Min(now.Count, kv.Value.Length); i++) moved = Math.Max(moved, (now[i] - kv.Value[i]).Length);
             }
@@ -260,13 +261,14 @@ namespace RobotTwin.CoreSim.Tests
                 if (!body.IsStatic) body.Velocity += new Vec3(0.8, 0.3, 0);
             for (int i = 0; i < 40; i++) p.Advance(0.0013, null);
             p.PublishRender(0.05);
-            var state = p.LastRender!;
+            var state = new WorldFrame();
+            Assert.True(p.TakeFrame(state));
             int moving = 0;
             double apart = 0, worst = 0;
             foreach (var c in w.Cables)
             {
                 var lies = p.CablePoints(c.Id);
-                if (lies == null || lies.Count < 2 || !state.Cables.TryGetValue(c.Id, out var published)) continue;
+                if (lies == null || lies.Count < 2 || state.WireOf(c.Id) is not { } published) continue;
                 var stands = p.PoseOf(c.A.ObjectId);
                 var drawn = p.RenderPoseOf(c.A.ObjectId);
                 if (stands == null || drawn == null) continue;
@@ -274,7 +276,7 @@ namespace RobotTwin.CoreSim.Tests
                 if (off < 1e-5) continue;   // a part that stands still, or is drawn where it stands
                 moving++;
                 apart = Math.Max(apart, off);
-                for (int i = 0; i < published.Length; i++)
+                for (int i = 0; i < published.Count; i++)
                 {
                     var inDrawn = drawn.Value.Orientation.InverseRotate(published[i] - drawn.Value.Position);
                     var inStanding = stands.Value.Orientation.InverseRotate(lies[i] - stands.Value.Position);
@@ -352,17 +354,18 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(p.RopesRunning, "ropes are under way beside the caller");
             Assert.False(p.BodiesRunning);
             p.PublishRender(1.0);
-            var state = p.LastRender!;
+            var state = new WorldFrame();
+            Assert.True(p.TakeFrame(state));
             int moving = 0;
             double worst = 0, apart = 0;
             foreach (var c in w.Cables)
             {
-                if (!lay.TryGetValue(c.Id, out var was) || !state.Cables.TryGetValue(c.Id, out var published) || published.Length != was.Length) continue;
+                if (!lay.TryGetValue(c.Id, out var was) || state.WireOf(c.Id) is not { } published || published.Count != was.Length) continue;
                 if (p.RenderPoseOf(c.A.ObjectId) is not { } drawn || p.PoseOf(c.A.ObjectId) is not { } stands) continue;
                 if ((stands.Position - drawn.Position).Length < 1e-5) continue;   // a part drawn where it stands tells nothing
                 moving++;
                 apart = Math.Max(apart, (stands.Position - drawn.Position).Length);
-                for (int i = 0; i < published.Length; i++)
+                for (int i = 0; i < published.Count; i++)
                     worst = Math.Max(worst, (drawn.Orientation.InverseRotate(published[i] - drawn.Position) - was[i]).Length);
             }
 

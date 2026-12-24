@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A running world makes less garbage.** Every frame the run published and every one drawn between two built its tables anew (7 to 26 KB each); they are written into one block now and allocate nothing. Driving the RC car the app allocates 55 MB a second instead of 70, and the collector stops it less.
 - **The app asks the running world for its circuit, sensors, cameras, radio, power report and scripts through the engine's boundary too.** Nothing outside the session that drives a run holds a part of it any more: the ground for running the engine in its own process.
 - **An ESP32 camera gets the same JPEG bytes in the app and in a run without a window.** The app encoded them with Windows' own encoder. The engine's encoder now serves both, and it is four times faster than it was (320 × 240: 1.0 ms).
 - **One name and one form for one thing.** A net was called by three names in the Turkish interface and an outdated board by three, the World and the Part page asked for a position each its own way, and the Part and Code pages had a status line above the window's. There is one of each now, and a test holds every text to the list of terms. Test: `TermTests` [b55-tek-ad]
@@ -69,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A stress study with a face held at a temperature took ever longer on a fine mesh.** The nodes of a flat face were all looked up in one heap: a plate of 55,000 nodes held at two temperatures is solved in 1.9 s instead of 9.6, with the same result to the last digit.
 - **An LCD's cover is clear.** It lay over the glass like a veil: the letters were pale, and an LCD without power looked lit.
 - **A display that loses its supply goes dark.** With its wire out or its battery flat an OLED or a character LCD went on showing its last picture. It is dark now and has forgotten what was written to it, and so have the settings of an IMU, a barometer, a compass and a CAN controller: a program that does not start them again gets what it would on the bench. [ekran-besleme]
 - **A display goes dark when the run stops.** It kept its last picture on the glass until the next run. A character LCD with its display switched off no longer shows its cursor either.

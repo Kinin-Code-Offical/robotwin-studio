@@ -14,6 +14,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The simulated time of what is answered (s).</summary>
         double Time { get; }
 
+        /// <summary>The newest frame the run published, when one came since the last call, copied into the caller's own: asked without holding the run, by one reader.</summary>
+        bool TakeFrame(WorldFrame into);
+
         /// <summary>Where an object is drawn: between its steps, as it asks.</summary>
         (Vec3 Position, Quat Orientation)? DrawnPoseOf(string objectId);
 

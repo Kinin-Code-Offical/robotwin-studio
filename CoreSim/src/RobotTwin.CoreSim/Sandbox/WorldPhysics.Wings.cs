@@ -356,9 +356,11 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             foreach (var w in _wings)
                 if (string.Equals(w.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase))
-                    return w.Controls.Count > 0 ? w.Controls[0].Control.Deflection * 180 / Math.PI * w.Controls[0].Sign : 0;
+                    return DeflectionOf(w);
             return 0;
         }
+
+        private static double DeflectionOf(WingLink w) => w.Controls.Count > 0 ? w.Controls[0].Control.Deflection * 180 / Math.PI * w.Controls[0].Sign : 0;
 
         /// <summary>[flex-wing] A wing's strips now: each one's (unbent) point in the object's frame, its lift coefficient, whether it stalls and its area (narrower towards the tips); empty for anything else.</summary>
         public IReadOnlyList<(Vec3 Point, double Cl, bool Stalled, double Area)> WingStrips(string objectId)

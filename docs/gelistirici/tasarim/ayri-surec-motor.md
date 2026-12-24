@@ -50,7 +50,7 @@ RobotWin.Studio (arayüz)                    RobotWin.Engine (motor)
 1. **Komutlar ve cevaplar.** Adlı boru, sıralı, her birinin numarası var. Biçim API'nin bugünkü yöntemleridir (249 yöntem, şemalı);
    uygulamaya özel ikinci bir dil yazılmaz. Uygulamanın gereksinip API'de bulunmayan her şey API'ye eklenir.
 2. **Kare belleği.** Paylaşılan bellekte üç yuva: biri yazılır, biri son yayımlanandır, biri okunur. Yazan hiç beklemez, okuyan yarım bir
-   kare görmez. İçerik bugünkü `RenderState`'in düz hâlidir: zaman, duruşlar, port açıları, kanatlar, kablolar; ayrıca sıvı ve kumaş
+   kare görmez. İçerik çizilenlerin düz hâlidir: zaman, duruşlar, port açıları, kanatlar, kablolar; ayrıca sıvı ve kumaş
    noktaları, canlı değerler, prob örnekleri.
    - Nesneler kareye adla değil sıra numarasıyla yazılır. Ad tablosu dünya kurulurken bir kez gönderilir.
    - Yalnız istenen yazılır: görünmeyen kumaş, kapalı osiloskop gönderilmez.
@@ -83,7 +83,7 @@ Girdiler simülasyon zamanıyla uygulanır ve `InputJournal`'a bugünkü gibi ya
 ## Bellek
 
 - Motorun toplayıcı ayarı arayüzünkinden ayrılır. Bugün ikisi için tek ayar var (`ConserveMemory` 5).
-- Kare yayını yığında yer ayırmaz: her karede yeni sözlükler kuran `PublishRender` yerine sabit bir yerleşime yazılır.
+- Kare yayını yığında yer ayırmaz: `PublishRender` sabit bir yerleşime yazar.
 
 ## Adımlar
 
@@ -109,7 +109,7 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
    - **Çizim** `IEngineView`'dedir (`IEngine.View`): parçalar, kırıklar, kumaş, sıvılar, buhar, jetler, alan çizgileri, çarpışma şekilleri.
      Karşılığı `PhysicsView` bir `WorldPhysics` üstünde durur; uygulamanın koşu yokken kendi kurduğu dünyayı da o gösterir. Büyük
      alanlar çağırana ait dizilerdir. Tek istisna buhar havasıdır (`Steam`): dört ısı adımı sonra yeniden yazılır, çizen önce alır.
-     Yayımlanan duruş karesi (`RenderState`) 3. adıma kaldı.
+     Yayımlanan duruş karesi 3. adımın kare belleğindedir (`TakeFrame`).
    - **Sıra.** 2a denetçi panelleri, PLC, HMI, kol kumandası (**yapıldı, 24 Aralık**); 2b sahnenin çizdikleri (**yapıldı, 24 Aralık**:
      on dört dünyanın resmi önce ve sonra aynı); 2c görevler, gerçek robot ikizi, sesler, komutlar ve sınama raporları (**yapıldı,
      24 Aralık**); 2d koşunun öbür parçaları: devre, algılayıcılar, radyo, besleme, betikler (**yapıldı, 24 Aralık**: 38 yer; sekiz
@@ -124,8 +124,14 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
      dökümü (`Report`). Sormak koşuyu değiştirmez.
    - **İkiz** eklem zincirini tek okumada alır (`IWorldState.ChainOf`): gövdeler, aralarındaki eklemler ve taban. Gerçek robotun
      duruşu bu okumanın üstünde hesaplanır, motorda bir şey oynatılmaz.
-3. **Düz kare.** `RenderState` sabit yerleşimli belleğe yazılır, hâlâ aynı süreçte.
+3. **Düz kare.** Yayımlanan duruşlar sabit yerleşimli belleğe yazılır, hâlâ aynı süreçte.
    Sınama: okuyan hiç yarım kare görmez (yazan ve okuyan tam hızda, her karenin sağlaması); yayın yığında bayt ayırmaz.
+   **Yapıldı (24 Aralık).** Üç yuva tek blokta (`FrameMemory`), hangisinin son yayımlandığını bloğun ilk sayısı söyler; iki taraf yalnız
+   onu takas eder, kimse beklemez. Neyin nerede durduğu `FrameLayout`'tadır: dünyada bir şey değişince ya da bir telin noktaları yerine
+   sığmayınca yeni blok açılır. Okuyan kareyi kendi kopyasına alır (`WorldFrame`, `IEngineView.TakeFrame`), hangi anı çizeceğini
+   `FrameClock` seçer. 60 000 kare tam hızda yazılırken okunan binlerce karenin hiçbiri yarım değil; yayın da çizim de sıfır bayt ayırıyor
+   (önce kare başına 7–26 KB). RC araçta uygulamanın ayırdığı 70 MB/s'den 55'e indi. Sıvı ve kumaş noktaları, canlı değerler ve prob
+   örnekleri aynı bloğa 4. adımda girer.
 4. **Ayrı süreç, seçimle.** `--engine` kipi ve `EngineClient`. Ayar kapalı gelir.
    Sınama: altın izler iki kipte bire bir aynı; motor süreci ortada öldürülünce uygulama ayakta, tasarım açık, kayıttan devam eden koşu
    kesilmemiş koşuyla bire bir aynı.

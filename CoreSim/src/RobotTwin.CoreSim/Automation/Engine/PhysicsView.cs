@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Automation
         public PhysicsView(WorldPhysics world) => _world = world;
 
         public double Time => _world.Scene.Time;
+        public bool TakeFrame(WorldFrame into) => _world.TakeFrame(into);
         public (Vec3 Position, Quat Orientation)? DrawnPoseOf(string objectId) => _world.RenderPoseOf(objectId);
 
         // ---------------------------------------------------------------- parts that bend, fold and break

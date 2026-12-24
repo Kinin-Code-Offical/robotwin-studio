@@ -1583,13 +1583,13 @@ namespace RobotWin.Studio.World
             {
                 double angle = Playback != null ? Playback.PortAngle(it.Object.Id)
                     : !live ? PreviewAngle(it.Object.Id)
-                    : published != null && published.PortAngles.TryGetValue(it.Object.Id, out double pa) ? pa
+                    : published?.PortAngle(it.Object.Id) is { } pa ? pa
                     : run != null ? run.PortAngle(it.Object.Id) : Session!.PortAngle(it.Object);
                 it.PortAngle = angle;
                 // [aero] elevator / rudder / ailerons follow the live deflection
                 it.FlapAngle = it.Model.Flaps.Count == 0 ? 0
                     : Playback != null ? (Playback.Value("aero/" + it.Object.Id + "/delta") is var kept && double.IsNaN(kept) ? 0 : kept)
-                    : published != null && published.Wings.TryGetValue(it.Object.Id, out double wd) ? wd
+                    : published?.WingDeflection(it.Object.Id) is { } wd ? wd
                     : run != null ? run.WingDeflection(it.Object.Id) : RobotTwin.CoreSim.Sandbox.WorldPhysics.RestDeflection(it.Object);
             }
 
@@ -1597,7 +1597,7 @@ namespace RobotWin.Studio.World
             var view = run?.View;
             Func<string, (RobotTwin.CoreSim.Mechanics.Vec3 Position, RobotTwin.CoreSim.Mechanics.Quat Orientation)?>? poseOf =
                 Playback != null ? Playback.PoseOf
-                : published != null ? id => published.Poses.TryGetValue(id, out var p) ? p : view!.DrawnPoseOf(id)
+                : published != null ? id => published.PoseOf(id) ?? view!.DrawnPoseOf(id)
                 : view != null ? view.DrawnPoseOf : null;   // [interpolate] drawn between steps
             if (poseOf != null)
             {

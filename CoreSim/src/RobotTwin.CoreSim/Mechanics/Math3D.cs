@@ -3,7 +3,7 @@ using System;
 namespace RobotTwin.CoreSim.Mechanics
 {
     /// <summary>3D vector in metres / SI units. Z points up.</summary>
-    public readonly struct Vec3
+    public readonly struct Vec3 : IEquatable<Vec3>
     {
         public Vec3(double x, double y, double z)
         {
@@ -48,11 +48,23 @@ namespace RobotTwin.CoreSim.Mechanics
             return Cross(a).Normalized();
         }
 
+        // (its own: the default boxes every number compared, and a table keyed by points put all of a flat face's in one bucket)
+        public bool Equals(Vec3 o) => X.Equals(o.X) && Y.Equals(o.Y) && Z.Equals(o.Z);
+        public override bool Equals(object? obj) => obj is Vec3 v && Equals(v);
+        public override int GetHashCode() => Hashed(Hashed(Hashed(17, X), Y), Z);
+
+        internal static int Hashed(int seed, double v)
+        {
+            long bits = BitConverter.DoubleToInt64Bits(v + 0.0);   // (-0 is 0)
+            ulong h = unchecked(((ulong)bits ^ (uint)seed) * 0x9E3779B97F4A7C15UL);
+            return (int)(h >> 32);
+        }
+
         public override string ToString() => $"({X:0.###}, {Y:0.###}, {Z:0.###})";
     }
 
     /// <summary>Unit quaternion for orientation (body → world).</summary>
-    public readonly struct Quat
+    public readonly struct Quat : IEquatable<Quat>
     {
         public Quat(double w, double x, double y, double z)
         {
@@ -68,6 +80,10 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Z { get; }
 
         public static readonly Quat Identity = new Quat(1, 0, 0, 0);
+
+        public bool Equals(Quat o) => W.Equals(o.W) && X.Equals(o.X) && Y.Equals(o.Y) && Z.Equals(o.Z);
+        public override bool Equals(object? obj) => obj is Quat q && Equals(q);
+        public override int GetHashCode() => Vec3.Hashed(Vec3.Hashed(Vec3.Hashed(Vec3.Hashed(17, W), X), Y), Z);
 
         public static Quat FromAxisAngle(Vec3 axis, double angle)
         {

@@ -299,7 +299,7 @@ namespace RobotWin.Studio.World
                 if (t.Points != null) (plugA, plugB) = (t.PlugA, t.PlugB);
                 // [kare-kablo] with the poses this frame draws, the wire of the same moment: taken as the run stands now, it
                 // lay ahead of the parts it is plugged in by the run's lead over the picture (6 ms: 25 mm on a car at 4.4 m/s)
-                if (t.Points != null && Session?.Drawn is { } drawn && drawn.Cables.TryGetValue(cable.Id, out var wire) && wire.Length == t.Points.Length) return wire;
+                if (t.Points != null && Session?.Drawn?.WireOf(cable.Id) is { } wire && wire.Count == t.Points.Length) return wire;
                 return t.Points;
             }
 

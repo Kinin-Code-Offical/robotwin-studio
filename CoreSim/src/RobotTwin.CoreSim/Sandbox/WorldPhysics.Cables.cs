@@ -622,16 +622,6 @@ namespace RobotTwin.CoreSim.Sandbox
             return list;
         }
 
-        /// <summary>[kare-kablo] The cables' wires as they lie now, into a state published for drawing.</summary>
-        private void PublishCables(RenderState into)
-        {
-            foreach (var c in _cables)
-            {
-                if (CablePoints(c.Cable.Id) is not { Count: > 1 } points) continue;
-                into.Cables[c.Cable.Id] = Drawn(c, points);
-            }
-        }
-
         /// <summary>
         /// [tel-duraklama] A cable's wire where a frame that reads the run itself draws it: with the part its first end is
         /// plugged in, as that part is drawn (null without a rope). A paused world (or one run in the interface's frames) has
@@ -660,25 +650,35 @@ namespace RobotTwin.CoreSim.Sandbox
         private Vec3[] Drawn(CableLink c, IReadOnlyList<Vec3> points)
         {
             var copy = new Vec3[points.Count];
-            for (int i = 0; i < copy.Length; i++) copy[i] = points[i];
+            var moved = CarrierMove(c);
+            for (int i = 0; i < copy.Length; i++) copy[i] = moved.Of(points[i]);
+            return copy;
+        }
+
+        /// <summary>From where the part a wire's first end is plugged in stands to where it is drawn.</summary>
+        private WireMove CarrierMove(CableLink c)
+        {
             // The part its first end is plugged in is drawn between its last two steps (or ahead of the last), not where it
             // stands: the wire goes with it, or it would lie up to a step's way off the part at every frame, each frame
             // by another share (2 mm on a car at 4.4 m/s).
-            if (_items.TryGetValue(c.Cable.A.ObjectId, out var carrier) && carrier.Body is { } body && (!body.IsStatic || body.IsKinematic))
-            {
-                var (at, turned) = DrawnBody(carrier);
-                // [halat-yaninda] With ropes under way beside the circuit the wire read here is the one last shown, which
-                // lies as the part stood before its last step (the ropes move against the bodies after each step of
-                // theirs): taken from there, not from where the part stands now, a step on.
-                var (stood, faced) = RopesRunning && carrier.HasPrev ? (carrier.PrevPosition, carrier.PrevOrientation) : (body.Position, body.Orientation);
-                if (!at.Equals(stood) || !turned.Equals(faced))
-                {
-                    var turn = turned * faced.Conjugate;
-                    for (int i = 0; i < copy.Length; i++) copy[i] = at + turn.Rotate(copy[i] - stood);
-                }
-            }
+            if (!_items.TryGetValue(c.Cable.A.ObjectId, out var carrier) || carrier.Body is not { } body || (body.IsStatic && !body.IsKinematic)) return default;
+            var (at, turned) = DrawnBody(carrier);
+            // [halat-yaninda] With ropes under way beside the circuit the wire read here is the one last shown, which
+            // lies as the part stood before its last step (the ropes move against the bodies after each step of
+            // theirs): taken from there, not from where the part stands now, a step on.
+            var (stood, faced) = RopesRunning && carrier.HasPrev ? (carrier.PrevPosition, carrier.PrevOrientation) : (body.Position, body.Orientation);
+            return at.Equals(stood) && turned.Equals(faced) ? default : new WireMove(at, turned * faced.Conjugate, stood);
+        }
 
-            return copy;
+        private readonly struct WireMove
+        {
+            private readonly Vec3 _at, _stood;
+            private readonly Quat _turn;
+            private readonly bool _any;
+
+            public WireMove(Vec3 at, Quat turn, Vec3 stood) => (_at, _turn, _stood, _any) = (at, turn, stood, true);
+
+            public Vec3 Of(Vec3 p) => _any ? _at + _turn.Rotate(p - _stood) : p;
         }
 
         /// <summary>The rope of a cable, or null.</summary>

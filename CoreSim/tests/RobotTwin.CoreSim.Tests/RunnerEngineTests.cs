@@ -221,6 +221,7 @@ namespace RobotTwin.CoreSim.Tests
             typeof(SensorReading),           // published whole, a new one in its place (IEngineSensing)
             typeof(CameraMotion), typeof(SoundTone), typeof(ToleranceDraw), typeof(Sdk.SdkRunnerStatus),
             typeof(WaterBody),               // a copy (WaterBody.Snapshot)
+            typeof(WorldFrame),              // the caller's own, written into
             typeof(WorldPhysics.SteamView)   // written again four heat steps later (IEngineView.Steam says so): too big to copy each time
         };
 
