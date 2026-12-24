@@ -1707,7 +1707,9 @@ namespace RobotTwin.CoreSim.Mechanics
             if (ba.PieceOf != 0 && ba.PieceOf == bb.PieceOf) return;
             if (SameWeldGroup(a, b)) return;   // [weld] parts of one rigid body do not collide with each other
             if (_noCollide.Count > 0 && _noCollide.Contains(PairKey(a, b))) return;
-            bool swap = ba.IsStatic || (Asleep(a) && !bb.IsStatic); // [phys]
+            // [cift-sirasi] Of two that move the one listed first is the pair's first, whichever starts first along x: that changes as they pass each other, and by the last
+            // bit for boxes straight above each other. What a contact pushed is kept by who is first; turned round it was not found, and the pair fell for a substep
+            bool swap = ba.IsStatic || (!bb.IsStatic && (Asleep(a) == Asleep(b) ? a > b : Asleep(a))); // [phys]
             if (into != null) into.AddOp(a, b, swap ? (byte)2 : (byte)1);
             else if (swap) CollidePair(b, a, h);
             else CollidePair(a, b, h);

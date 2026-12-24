@@ -73,5 +73,39 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(uneven < even, $"{uneven:P2} off a quarter");
             Assert.True(most - least < 0.002 * most, $"{least * 1e6:F3} to {most * 1e6:F3} um in");
         }
+
+        /// <summary>
+        /// [cift-sirasi] Five boxes on each other, alike and straight above each other, come to stand and stay so. Which of two was the first of their pair was by whose
+        /// box starts first along x, the last bit's to say here; whenever that turned, what their contact had pushed was not found again, it was solved from
+        /// nothing, and the stack gave a start of 0.25 mm/s, by itself, for as long as it stood.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void AStackThatStandsDoesNotStart(int way)
+        {
+            var s = new PhysicsScene { AirDensity = 0, SleepEnabled = false };
+            var parts = new List<SceneBody>();
+            for (int i = 0; i < 5; i++)
+            {
+                // (listed from below, from above, and with the odd ones first)
+                int k = way == 0 ? i : way == 1 ? 4 - i : way == 2 ? (i < 2 ? 2 * i + 1 : 2 * (i - 2)) : i;
+                parts.Add(s.AddBody(SceneBody.Box("box " + k, new Vec3(0.05, 0.05, 0.05), 0.5, new Vec3(way == 3 ? 0.013 : 0, 0, 0.025 + 0.05 * k), "steel")));
+            }
+
+            double most = 0;
+            for (int i = 0; i < 3000; i++)
+            {
+                s.Step(1e-3);
+                double speed = parts.Max(p => p.Velocity.Length);
+                if (i < 400) continue;
+                most = Math.Max(most, speed);
+            }
+
+            _out.WriteLine($"way {way}: {most * 1e6:F3} um/s at most in 2.6 s of standing");
+            Assert.True(most < 5e-6, $"{most * 1e6:F1} um/s");
+        }
     }
 }
