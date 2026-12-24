@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         }
 
         /// <summary>After each step: the loads on each part where they are harder than at any step since the last sample.</summary>
-        private void WatchLoads()
+        private void WatchLoads(double t)
         {
             if (_channelsOnly || _loadBodies.Count == 0 || !(_runner.Physics?.Scene is { } scene)) return;
             TakeContacts(scene);
@@ -53,7 +53,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     foreach (var lot in _runner.Physics.PiecesHeld(id))
                     {
                         if (IsStruck(scene, lot)) continue;
-                        var all = LoadsOnHeld(scene, lot, _runner.Time);
+                        var all = LoadsOnHeld(scene, lot, t);
                         if (!_hardestHeld.TryGetValue(KeyOf(id, lot), out var top) || Sum(all) > Sum(top)) _hardestHeld[KeyOf(id, lot)] = all;
                     }
 
@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 }
 
                 if (!(scene.FindBody(id) is { } body)) continue;
-                Watch(id, LoadsOnPart(scene, id, body, _runner.Time));
+                Watch(id, LoadsOnPart(scene, id, body, t));
             }
 
             void Watch(string of, LoadSample now)

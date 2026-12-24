@@ -15,8 +15,8 @@ namespace RobotWin.Studio.World
     /// <summary>
     /// [unified-timeline] The live session as a probe's source: a recording made as the world runs (Kayıt), without a
     /// render, reads the same circuit, physics, boards (their chips' pin and interrupt traces), serial lines and log the
-    /// headless runner gives a render. <see cref="Sliced"/> comes after each step on the thread that steps the world; the
-    /// serial lines and log entries are kept for it only while something listens.
+    /// headless runner gives a render. <see cref="Sliced"/> comes after each slice on the thread that steps the world, <see cref="Stepped"/>
+    /// after each whole step of the bodies; the serial lines and log entries are kept only while something listens to the slices.
     /// </summary>
     public sealed partial class WorldSession : IProbeSource
     {
@@ -31,8 +31,22 @@ namespace RobotWin.Studio.World
         private readonly List<RunnerEvent> _probeEvents = new List<RunnerEvent>();
         private readonly object _probeGate = new object();
 
-        /// <summary>After each step of the running world (on the simulation's thread), with its length.</summary>
+        /// <summary>After each slice of the running world (on the simulation's thread), with its length.</summary>
         public event Action<double>? Sliced;
+
+        /// <summary>[ornek-serit] After each whole step of its bodies, with the simulated time it ends at and its length.</summary>
+        public event Action<double, double>? Stepped;
+
+        void IProbeSource.WhenWhole(Action look)
+        {
+            if (_run is { } run) run.WhenWhole(look);
+            else look();
+        }
+
+        void IProbeSource.Settle()
+        {
+            if (_run is { } run) Guarded(run.Settle);
+        }
 
         WorldDocument IProbeSource.World => World ?? NoWorld;
 
@@ -75,7 +89,7 @@ namespace RobotWin.Studio.World
             }
         }
 
-        /// <summary>[uc-serit] The boards' serial text is kept without a recording that listens, which would have the bodies stepped in a row.</summary>
+        /// <summary>[uc-serit] The boards' serial text is kept without a recording that listens.</summary>
         internal bool KeepsSerial { get; set; }
 
         /// <summary>A board's serial text, for a recording listening.</summary>

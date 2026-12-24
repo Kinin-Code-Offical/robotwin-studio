@@ -201,6 +201,7 @@ namespace RobotWin.Studio.World
                 StopSdk();   // [sdk]
                 run.SerialWritten -= OnSerial;
                 run.AfterSlice -= OnSliced;
+                run.Stepped -= OnStepped;
                 run.Dispose();   // [nvs] the boards' flash stays with the world, as through a power cut
                 _run = null;
                 _engine = null;
@@ -765,13 +766,18 @@ namespace RobotWin.Studio.World
             return (Stopwatch.GetTimestamp() - _pieceSince) / (double)Stopwatch.Frequency > _pieceWall;
         }
 
-        /// <summary>[ros] [unified-timeline] After each slice, on the thread that steps the run.</summary>
+        /// <summary>[unified-timeline] After each slice, on the thread that steps the run.</summary>
         private void OnSliced(double dt)
         {
             TellReadings();   // [sensorlog] World/WorldSession.Sense.cs
-            if (_rosLink == null && Sliced == null) return;
-            _rosLink?.Step(Time);
             Sliced?.Invoke(dt);
+        }
+
+        /// <summary>[ros] [ornek-serit] After each whole step of the bodies: ROS sees them, and what it asks of them is the next step's.</summary>
+        private void OnStepped(double time, double step)
+        {
+            _rosLink?.Step(time);
+            Stepped?.Invoke(time, step);
         }
 
         // ================================================================ the serial monitor

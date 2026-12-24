@@ -38,7 +38,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 foreach (var c in source.World.Cables)
                     if (source.Physics.CablePoints(c.Id) != null) _cables.Add(new CableTrack { CableId = c.Id });
             Sample();
-            source.Sliced += OnSlice;   // after the probe's own (it subscribed first)
+            source.Sliced += OnSlice;
         }
 
         /// <summary>Samples taken so far.</summary>
@@ -52,17 +52,22 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
         private void Sample()
         {
-            _probe.Sample();
-            AnalysisRun.RecordPoses(_source.Physics, _result.Channels, _poses, _source.World);
-            if (_source.Physics != null)
-                foreach (var c in _cables)
-                {
-                    if (_source.Physics.CablePoints(c.CableId) is not { } pts) continue;
-                    var (a, b) = _source.Physics.PlugState(c.CableId);
-                    c.Add(_source.Time, pts, a, b);
-                }
+            double t = _source.Time;
+            _probe.Sample(() => SampleParts(t));
+            _next = t + _interval;
+        }
 
-            _next = _source.Time + _interval;
+        /// <summary>The parts' poses and the cables' shapes, with the bodies' half of the sample taken at <paramref name="t"/>.</summary>
+        private void SampleParts(double t)
+        {
+            AnalysisRun.RecordPoses(_source.Physics, _result.Channels, _poses, _source.World);
+            if (_source.Physics is not { } physics) return;
+            foreach (var c in _cables)
+            {
+                if (physics.CablePoints(c.CableId) is not { } pts) continue;
+                var (a, b) = physics.PlugState(c.CableId);
+                c.Add(t, pts, a, b);
+            }
         }
 
         /// <summary>Stops recording and drops it (the run was stopped before the recording ended).</summary>
@@ -80,6 +85,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             if (_finished) return _result;
             _finished = true;
             _source.Sliced -= OnSlice;
+            _source.Settle();   // [ornek-serit] the samples that wait for the bodies' last step are whole
             Sample();   // the last state
             _probe.Detach();
             _result.Cables.AddRange(_cables);

@@ -101,6 +101,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A whole step has ended (before the next one's bodies start): for whoever keeps what the bodies show while they run.</summary>
         public Action? StepDone { get; set; }
 
+        /// <summary>[ornek-serit] The circuit's time at which the last step begun ends (its bodies are that moment's once <see cref="StepDone"/> has said so).</summary>
+        public double StepEndsAt { get; private set; }
+
+        /// <summary>[ornek-serit] A step is beside the caller's slices, or held back: the bodies are not yet those of the time the circuit is at.</summary>
+        public bool UnderWay => _flight || _owed;
+
         private double _circuitAhead;   // s the circuit has gone on since the step whose plan is being ended (0 in a row)
         private int _bodiesAt = -1;
         private long _bodiesTicks;

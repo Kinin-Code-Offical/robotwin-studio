@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
     public sealed partial class WorldProbe
     {
         private readonly List<(Channel Ch, Func<double> Read)> _links = new List<(Channel, Func<double>)>();
+        private readonly List<(Channel Ch, Func<double> Read)> _packets = new List<(Channel, Func<double>)>();   // the radio's, at the circuit's time
 
         private void DiscoverLinks()
         {
@@ -25,12 +26,12 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     var n = node;
                     string name = string.IsNullOrWhiteSpace(n.Name) ? n.Id : n.Name, g = "Radyo/" + name;
                     Channel C(string key, string label, string unit) => _store.Get("radio/" + n.Id + "/" + key, name + " · " + label, unit, g);
-                    _links.Add((C("tx_rate", "gönderilen paket", "1/s"), () => n.Stats.TxRate(radio.Time)));
-                    _links.Add((C("rx_rate", "alınan paket", "1/s"), () => n.Stats.RxRate(radio.Time)));
-                    _links.Add((C("tx", "gönderilen (toplam)", ""), () => n.Stats.TxPackets));
-                    _links.Add((C("rx", "alınan (toplam)", ""), () => n.Stats.RxPackets));
-                    _links.Add((C("lost", "kaybolan (toplam)", ""), () => n.Stats.LostPackets));
-                    _links.Add((C("channel", "kanal", ""), () => n.Channel));
+                    _packets.Add((C("tx_rate", "gönderilen paket", "1/s"), () => n.Stats.TxRate(radio.Time)));
+                    _packets.Add((C("rx_rate", "alınan paket", "1/s"), () => n.Stats.RxRate(radio.Time)));
+                    _packets.Add((C("tx", "gönderilen (toplam)", ""), () => n.Stats.TxPackets));
+                    _packets.Add((C("rx", "alınan (toplam)", ""), () => n.Stats.RxPackets));
+                    _packets.Add((C("lost", "kaybolan (toplam)", ""), () => n.Stats.LostPackets));
+                    _packets.Add((C("channel", "kanal", ""), () => n.Channel));
                 }
             }
 

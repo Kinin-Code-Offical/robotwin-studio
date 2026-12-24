@@ -169,7 +169,7 @@ namespace RobotWin.Studio.World
             start.Mark("başlangıç");
             run.SerialWritten += OnSerial;
             run.AfterSlice += OnSliced;
-            run.Samples = () => _rosLink != null || Sliced != null;
+            run.Stepped += OnStepped;
             TakeEvents();
             FollowBoards();   // World/WorldSession.Code.cs: their states, the debugger
             // [flex] each flexible body and the substep its pieces need (a finer beam costs more steps)

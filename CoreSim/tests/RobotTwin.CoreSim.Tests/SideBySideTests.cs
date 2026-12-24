@@ -177,42 +177,36 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [uc-serit] Who looks at the bodies after every slice finds whole steps: while a recording listens, or a virtual sensor follows them,
-        /// the run is the one stepped in a row; the bodies go beside the circuit again when it is over.
+        /// [uc-serit] Who reads whatever it likes after every slice finds whole steps there: while it listens the run is the one stepped in a
+        /// row, and the bodies go beside the circuit again when it is gone.
         /// </summary>
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void WhoSamplesEverySliceFindsWholeSteps(bool recording)
+        [Fact]
+        public void WhoLooksAfterEverySliceFindsWholeSteps()
         {
             WorldRunner Made(bool beside)
             {
-                var w = WorldCatalog.Build("servo-arm", PartLibrary.Default)!;
-                var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = beside });
+                var r = new WorldRunner(WorldCatalog.Build("servo-arm", PartLibrary.Default)!, new RunnerOptions { Firmware = false, SideBySide = beside });
                 r.Physics!.ForceLanes = true;
                 return r;
             }
 
             using var beside = Made(true);
             using var row = Made(false);
-            var taken = new List<string>[] { new(), new() };
+            var seen = new List<string>[] { new(), new() };
             for (int k = 0; k < 2; k++)
             {
-                var r = k == 0 ? beside : row;
-                RobotTwin.CoreSim.Analysis.Recording.LiveRecorder? recorder = recording ? new(r, 1000) : null;
-                if (!recording) r.Sensors.Add(new SensorSpec { Name = "imu", Type = "imu", Object = r.World.Objects.First(o => r.Physics!.PoseOf(o.Id) != null).Id });
+                var (r, to) = (k == 0 ? beside : row, seen[k]);
+                void Look(double dt) => to.Add(Digest(r));
+                r.Sliced += Look;
                 r.Step(0.2);
-                Assert.Equal(0, r.Physics!.StepsOnLanes);
-                taken[k].Add(Digest(r));
-                if (recorder?.Finish() is { } kept)
-                    foreach (var c in kept.Channels.Channels)
-                        taken[k].Add(c.Name + " " + string.Join(" ", c.ToArray().Select(BitConverter.DoubleToInt64Bits)));
-                else r.Sensors.Remove("imu");
+                r.Sliced -= Look;
             }
 
-            Assert.Equal(taken[1], taken[0]);
+            Assert.Equal(200, seen[0].Count);
+            Assert.Equal(seen[1], seen[0]);
+            Assert.Equal(0, beside.Physics!.StepsOnLanes);
             beside.Step(0.1);
-            Assert.True(beside.Physics!.StepsOnLanes >= 99, beside.Physics.StepsOnLanes + " parts of steps went to threads once nobody sampled them");
+            Assert.True(beside.Physics.StepsOnLanes >= 99, beside.Physics.StepsOnLanes + " parts of steps went to threads once nobody looked");
         }
 
         /// <summary>

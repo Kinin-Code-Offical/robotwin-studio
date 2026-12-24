@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
         JsonObject Read();
     }
 
-    /// <summary>A sensor that integrates over time (called after every lockstep slice).</summary>
+    /// <summary>A sensor that integrates over time (called after every whole step of the bodies, <see cref="SimRunner.Stepped"/>).</summary>
     public interface ITickingSensor
     {
         void Tick(double dt);
@@ -146,16 +146,13 @@ namespace RobotTwin.CoreSim.Automation
         public SensorRegistry(SimRunner runner)
         {
             _runner = runner;
-            runner.AfterSlice += dt =>
+            runner.Stepped += (_, dt) =>
             {
                 for (int i = 0; i < _ticking.Count; i++) _ticking[i].Tick(dt);
             };
         }
 
         public IEnumerable<ISimSensor> All => _sensors.Values;
-
-        /// <summary>[uc-serit] Whether one of them follows the run slice by slice (an IMU, an odometer).</summary>
-        internal bool Following => _ticking.Count > 0;
 
         /// <summary>[ai-rl-paralel] The sensors added through the API, as they were asked for (they outlive a reset).</summary>
         public IReadOnlyList<SensorSpec> Specs => _specs;

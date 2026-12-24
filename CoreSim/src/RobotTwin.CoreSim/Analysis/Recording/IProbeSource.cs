@@ -34,8 +34,17 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         /// <summary>The programmable boards of the run, the same object for a board each time.</summary>
         IReadOnlyList<ProbeBoard> ProbeBoards { get; }
 
-        /// <summary>After each step of the run, with its length.</summary>
+        /// <summary>After each slice of the run, with its length: the circuit and the boards are there, the bodies perhaps not yet (<see cref="WhenWhole"/>).</summary>
         event Action<double>? Sliced;
+
+        /// <summary>[ornek-serit] After each whole step of the bodies, with the simulated time it ends at and its length (<see cref="SimRunner.Stepped"/>).</summary>
+        event Action<double, double>? Stepped;
+
+        /// <summary>[ornek-serit] Looks at the bodies at once where they stand at the present, else as soon as they do (<see cref="SimRunner.WhenWhole"/>).</summary>
+        void WhenWhole(Action look);
+
+        /// <summary>[ornek-serit] Ends what runs beside the circuit: the bodies stand at the present, and every look that waited has been taken.</summary>
+        void Settle();
 
         /// <summary>What each board printed since the last call, by board name.</summary>
         IReadOnlyDictionary<string, string> TakeSerial();

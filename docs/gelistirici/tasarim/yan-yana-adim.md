@@ -304,7 +304,8 @@ atar. Kim atarsa atsın adım aynıdır: hepsi şeritte, hepsi çağıranda ve m
 bekliyorsa iki adımın arasında tutulur (`HoldBetween`, `StepOwed`, `Go`): kare bütün bir adım bulur, koşu değişmez.
 
 **Her dilimde bakan, bütün adım bulur.** Kayıt, gövdeleri izleyen sanal algılayıcı (IMU, tekerlek ölçümü) ve ROS bağı her
-dilimin sonunda gövdeleri okuyor; onlar bağlıyken adımlar sırayla atılır (`SimRunner.Sampled`), bırakınca şeritler geri gelir.
+dilimin sonunda gövdeleri okuyor; onlar bağlıyken adımlar sırayla atılır (`SimRunner.Sampled`), bırakınca şeritler geri gelir
+(25 Aralık'tan beri yalnız `Sliced` olayını dinleyen dış bir konak için; ötekiler adımın sonunda çağrılır, bkz. son bölüm).
 
 **Kimse ötekinin yazdığını okumaz; bu, zamanlamaya bağlı olmadan sınanır.** Uygulama ile koşucunun eşitlik denetimi 49 dünyadan
 ikisinde (mini dron, su altı aracı) her koşuda başka sonuç verdi: telleri pervane dairesinin dışında tutan kural pervanenin yerini
@@ -370,5 +371,44 @@ aynı. İkisine de çekirdeklerin üçte biri verilir (`LaneCores`), halatlar de
 **Sıradaki en uzun şerit gövdelerin kendi çözücüsü.** Devre tarafında kalan fikir: her PWM kenarı bütün devrenin adımını yeniden
 başlatıyor (0,5, 1,9, 7,4, 30 µs). Hiçbir bobin, kapasite ya da motor durumunun fark etmediği bir kenar adımı baştan başlatmayabilir;
 yarım gazda ~20 bin adım ~12 bine iner. Üç şeritli arabada duvar süresini değiştirmez (gövdeler daha uzun), sırayla koşan
-işlerde ve çok motorlu dünyalarda değer. Bir de: kayıt, sanal IMU ve ROS bağı açıkken adımlar sırayla atılıyor; onlar her
-dilimde değil gövdelerin adımı bitince örneklerse şeritler onlarla da çalışır (gövdeler zaten yalnız o anda değişiyor).
+işlerde ve çok motorlu dünyalarda değer.
+
+## Kayıt, sanal algılayıcı ve ROS açıkken üç şerit (25 Aralık 2026)
+
+**Bugün.** Gövdelere her dilimin sonunda bakan biri varsa (`SimRunner.Sampled`: kayıt, sanal IMU, tekerlek ölçümü, ROS bağı) adımlar
+sırayla atılıyor. Araba sürülürken kayda basmak ya da ROS'a bağlanmak hızı üçte bir düşürüyor ve koşuyu da değiştiriyor: kayıtlı koşu
+kayıtsız koşunun aynısı değil.
+
+**Gözlem.** Gövdeler yalnız kendi adımları bitince değişir. Bakanların gövdelerden istediği hep "en son biten adım"dır; dilimin sonu
+onun için yalnızca elverişli bir andı. Devrenin değerleri ise dilimin sonunda, çağıranın iş parçacığında zaten hazır.
+
+**Öneri: iki çağrı.**
+
+- `Stepped(zaman, adım)`: gövdelerin her bütün adımından sonra, bir sonraki başlamadan önce, koşuyu yürüten iş parçacığında. Adımın
+  bittiği anın zamanıyla gelir. Sırayla koşuda adımın hemen ardından, şeritlerde birleşmede. Sanal IMU ile tekerlek ölçümü, kaydın adım
+  başına topladıkları (temas ve eklem ortalaması, titreşim, en sert yük) ve ROS bağı buradan çalışır. ROS'tan gelen komut her iki
+  durumda da bir sonraki adımda etkilidir.
+- `WhenWhole(bakış)`: havada bir şey yoksa hemen, varsa o adım bitince. Kayıt örneğini iki yarıda yazar: devre, yazılım ve
+  paket sayaçları örneğin anında; gövdeler, algılayıcı okumaları, eklemler, makineler, halatlar ve pozlar adım bitince aynı satıra. Sahnenin filmi ve
+  canlı ikizin mesajları da bununla alınır.
+
+`Sliced` olayının sözü kalır (dinleyen varken adımlar sırayla), ama motorun kendisi artık onu dinlemez.
+
+**Kabul.** Kayıtlı, IMU'lu ve ROS'lu koşu, onlarsız koşuyla bit bit aynı durumdan geçer. Sırayla koşudaki kayıt önceki sürümün
+kaydıyla aynı değerleri verir. İki yarıda yazılan satır, adımın bitmesi beklenerek yazılanla aynıdır. Şeritlerin sırası değiştirilince
+(`LanesLast`) kayıt değişmez. Arabada kayıt açıkken hız, kaydın kendi maliyeti dışında düşmez.
+
+**Dünyanın kendi algılayıcıları.** Çizgi, lidar, GPS, IMU, pusula ve kodlayıcı da aynı yoldan okur (`SenseWhenWhole`): dilimin okuması
+sıraya girer, o ana varan adım bitince yapılır. Çıkışları devreye, motorun yükü gibi, bir adım geç ulaşır. Önceden çağıran her dilimde
+gövdeleri bekliyordu, böyle bir dünyada şeritler bir şey kazandırmıyordu; ışık, ısı, alan ve engel okuyanlar ise adım sürerken
+yarı yolda bakıyordu.
+
+**Ölçüldü.**
+
+- 49 hazır dünya sırayla, önceki sürümle yan yana: canlı kayıt ve hesap kaydı, 77 461 kanal ve iz bit bit aynı. Ayrılan tek kanal
+  PLC'nin bilgisayarda ölçülen tarama süresi.
+- Kayıt, sanal IMU ve bakışlarla izlenen koşu izlenmeyenle bit bit aynı (üç dünya); algılayıcısı olan hazır dünyaların okumaları
+  gövdeleri kim adımlarsa adımlasın aynı (`SampledStepTests`).
+- Sürülen araba, gövdesinde sanal IMU ile: gerçek zamanın 1,30 yerine 1,95 katı, algılayıcısız arabayla aynı.
+- Kendi algılayıcısıyla koşan dünyalarda bir saniyenin bedeli: çizgi izleyen 300 → 210 ms, algılayıcılı gezgin 472 → 433 ms; dört
+  pervaneli araç, planör ve uçak ölçü payı içinde aynı.

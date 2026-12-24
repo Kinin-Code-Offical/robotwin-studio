@@ -858,6 +858,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 _pending -= Step;
                 _stepSim = sim;
+                StepEndsAt = (sim?.Time ?? Scene.Time + Step) - (_pending > Step * 1e-9 ? _pending : 0);   // [ornek-serit]
                 StartOperators();   // [hf-operator] each operator's cost from here to its mark (Sandbox/WorldPhysics.Operators.cs)
                 _movedSinceTake = true;   // what came between two steps (a script's or the API's push) is taken first
                 // [hf-derleyici] the compiled plan's order (Sandbox/WorldPhysics.Run.cs): each operator in turn, skipped with nothing

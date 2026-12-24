@@ -138,13 +138,33 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             }
         }
 
-        public void Set(Channel c, double v) => c.Set(Count - 1, v);
+        private int _row = -1;
+
+        /// <summary>[ornek-serit] The sample <see cref="Set(Channel, double)"/> writes: the last one begun, or the one being finished (<see cref="Into"/>).</summary>
+        public int Row => _row >= 0 ? _row : Count - 1;
+
+        /// <summary>[ornek-serit] Finishes the sample <paramref name="row"/>, whatever has begun since.</summary>
+        public void Into(int row, Action write)
+        {
+            int was = _row;
+            _row = row;
+            try
+            {
+                write();
+            }
+            finally
+            {
+                _row = was;
+            }
+        }
+
+        public void Set(Channel c, double v) => c.Set(Row, v);
 
         public void Set(string name, string label, string unit, string group, double v)
         {
             var c = Get(name, label, unit, group);
             while (c.Count < Count) c.Append(double.NaN);
-            c.Set(Count - 1, v);
+            c.Set(Row, v);
         }
 
         /// <summary>Approximate in-memory size (bytes).</summary>

@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         }
 
         /// <summary>A sample the physics took no step for has what the last one had (the dense record's, one step each, what the step says).</summary>
-        private double Stands(Channel c, double now) => !_channelsOnly && _store.Count > 1 ? c[_store.Count - 2] : now;
+        private double Stands(Channel c, double now) => !_channelsOnly && _store.Row > 0 ? c[_store.Row - 1] : now;
 
         /// <summary>A sample is taken (or a run is carried on past one): what comes after counts for the next.</summary>
         internal void Forget()

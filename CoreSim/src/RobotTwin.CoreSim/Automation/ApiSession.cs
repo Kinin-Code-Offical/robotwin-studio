@@ -573,7 +573,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- stepping
             Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace? (1: the wall clock), stop_on_failure?, events?} → {time, state_time, rtf, observation, ...}", Step);
             Add("sim.status", "→ the time, the real-time factor, the faults", p => R.Status());
-            Add("sim.mode", "{mode?: fast|accurate, side_by_side?: bool, ropes_beside?: bool} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies, the cables' ropes and the circuit at once (in a row while the run is recorded or a virtual sensor follows it); ropes_beside: the cables' ropes alone beside the circuit", SimMode);
+            Add("sim.mode", "{mode?: fast|accurate, side_by_side?: bool, ropes_beside?: bool} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies, the cables' ropes and the circuit at once (recorded or not, the run is the same); ropes_beside: the cables' ropes alone beside the circuit", SimMode);
             Add("sim.cancel", "→ bool — stops the running step after its current slice (from another connection)", p => Cancel());
             Add("events.codes", "→ [{code, description}] — the events' lasting codes", p =>
                 new JsonArray(EventCodes.Descriptions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (JsonNode)new JsonObject { ["code"] = kv.Key, ["description"] = kv.Value }).ToArray()));

@@ -259,9 +259,6 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         // ================================================================ stepping
 
         /// <summary>Samples what is due at simulated <paramref name="time"/> after a step of <paramref name="dt"/>.</summary>
-        /// <summary>[yan-yana] Some sensor here reads where the bodies are or how they move: its readings want a whole step.</summary>
-        public bool ReadsBodies => _lines.Count + _lidars.Count + _gps.Count + _imus.Count + _compasses.Count + _encoders.Count > 0;
-
         public void Advance(double time, double dt, AnalogSimulator? sim)
         {
             _sim = sim;

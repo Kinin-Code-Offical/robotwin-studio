@@ -61,6 +61,13 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        // [ornek-serit] a probe reads the bodies when they are whole (Stepped, WhenWhole), so its slices hold nothing up
+        event Action<double>? RobotTwin.CoreSim.Analysis.Recording.IProbeSource.Sliced
+        {
+            add => AfterSlice += value;
+            remove => AfterSlice -= value;
+        }
+
         IReadOnlyDictionary<string, string> RobotTwin.CoreSim.Analysis.Recording.IProbeSource.TakeSerial() => ReadSerial(null, true);
 
         IReadOnlyList<RunnerEvent> RobotTwin.CoreSim.Analysis.Recording.IProbeSource.TakeEvents() => DrainEvents();
@@ -566,9 +573,22 @@ namespace RobotTwin.CoreSim.Automation
             Physics.SideBySide = beside;
             Physics.RopesBeside = Options.RopesBeside;   // [halat-yaninda]
             _radioPoses ??= new BesidePoses(() => Physics);
-            Physics.StepDone = beside ? _radioPoses.Keep : null;
+            Physics.StepDone = PhysicsStepped;
             if (!beside) _radioPoses.Clear();
         }
+
+        private void PhysicsStepped()
+        {
+            if (Physics is not { } physics || Simulator == null) return;
+            if (physics.SideBySide) _radioPoses?.Keep();
+            StepEnded(physics.StepEndsAt + (Options.MechanicsFirst ? _lastSlice : 0), physics.Step);   // [ornek-serit]
+        }
+
+        private double _lastSlice;
+
+        protected override bool UnderWay => Physics is { UnderWay: true };
+
+        protected override bool SaysStepped => Physics != null;
 
         protected override void ReadyMechanics()
         {
@@ -586,6 +606,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Halted = true;
                 HaltReason = ex.Message;
+                LookNow();   // [ornek-serit] (the samples that waited have the bodies as they stopped)
                 StepHalted();
             }
         }
@@ -601,6 +622,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Halted = true;
                 HaltReason = ex.Message;
+                LookNow();   // [ornek-serit] (the samples that waited have the bodies as they stopped)
                 StepHalted();
             }
         }
@@ -608,6 +630,7 @@ namespace RobotTwin.CoreSim.Automation
         protected override void AdvanceMechanics(double dt)
         {
             if (Supply != null && Simulator != null) Supply.Sample(Simulator.Time, Simulator);   // [supply]
+            _lastSlice = dt;
             try
             {
                 Physics?.Advance(dt, Simulator);
@@ -617,17 +640,24 @@ namespace RobotTwin.CoreSim.Automation
                 // [dr-gecersiz-durum] the step answers it; the bodies stay where the last good step left them
                 Halted = true;   // and whoever asks after it hears that the run has stopped
                 HaltReason = ex.Message;
+                LookNow();   // [ornek-serit] (the samples that waited have the bodies as they stopped)
                 StepHalted();
             }
 
             if (Sensing != null && Simulator != null)
             {
-                if (Sensing.ReadsBodies) Physics?.WaitBodies();   // [yan-yana] the readings are the bodies' own
-                long since = System.Diagnostics.Stopwatch.GetTimestamp();
-                Sensing.Advance(Simulator.Time, dt, Simulator);   // [esc] IMU readings follow the motion
-                SensorSeconds += (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency;
+                if (Physics is { } bodies && (bodies.BodiesRunning || bodies.StepOwed)) SenseWhenWhole(Simulator.Time, dt);   // [algi-serit]
+                else Sense(Simulator.Time, dt);
                 DrawCameras();   // [esp-kamera]
             }
+        }
+
+        protected override void Sense(double time, double slice)
+        {
+            if (Sensing == null || Simulator == null) return;
+            long since = System.Diagnostics.Stopwatch.GetTimestamp();
+            Sensing.Advance(time, slice, Simulator);   // [esc] IMU readings follow the motion
+            SensorSeconds += (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency;
         }
 
         /// <summary>

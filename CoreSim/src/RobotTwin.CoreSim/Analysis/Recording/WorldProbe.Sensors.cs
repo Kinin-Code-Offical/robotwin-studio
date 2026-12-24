@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         /// <summary>Scans a second a LiDAR's track keeps (a scan is hundreds of points).</summary>
         private const double ScansPerSecond = 20;
 
-        private void SampleSensors()
+        private void SampleSensors(double t)
         {
             var sensing = _runner.Sensing;
             if (sensing == null) return;
@@ -90,11 +90,11 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                         S("points", "geçerli nokta", string.Empty, scan.Valid);
                         double nearest = scan.Ranges.Where(x => !float.IsNaN(x)).Select(x => (double)x).DefaultIfEmpty(double.NaN).Min();
                         S("nearest", "en yakın", "m", nearest);
-                        if (_lastScan.TryGetValue(id, out double last) && _runner.Time - last < 1 / ScansPerSecond - 1e-9) break;
-                        _lastScan[id] = _runner.Time;
+                        if (_lastScan.TryGetValue(id, out double last) && t - last < 1 / ScansPerSecond - 1e-9) break;
+                        _lastScan[id] = t;
                         var track = _result.Lidars.FirstOrDefault(x => x.ObjectId == id);
                         if (track == null) _result.Lidars.Add(track = new LidarTrack { ObjectId = id, Name = name });
-                        track.Add(_runner.Time, scan.Origin, scan.Points);
+                        track.Add(t, scan.Origin, scan.Points);
                         break;
                     }
                 }

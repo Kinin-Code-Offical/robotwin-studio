@@ -82,12 +82,12 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             _loadBodies = new HashSet<string>(loadBodies, StringComparer.OrdinalIgnoreCase);
             Discover();
             if (!_channelsOnly && (_loadBodies.Count > 0 || _bodies.Count > 0 || _joints.Count > 0) && _runner.Physics != null) _runner.Physics.Scene.KeepStepContacts = true;   // [fem-yukler] the parts' loads (WorldProbe.Loads.cs)
-            _runner.Sliced += OnSlice;
+            _runner.Stepped += OnStepped;
         }
 
         public void Detach()
         {
-            _runner.Sliced -= OnSlice;
+            _runner.Stepped -= OnStepped;
             if (!_channelsOnly && _loadBodies.Count > 0 && _runner.Physics != null) _runner.Physics.Scene.KeepStepContacts = false;
             foreach (var (board, handler, irq) in _espTaps)
             {
@@ -188,7 +188,8 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             }
         }
 
-        private void OnSlice(double dt)
+        /// <summary>[ornek-serit] After each whole step of the bodies: what is gathered step by step until the next sample.</summary>
+        private void OnStepped(double time, double step)
         {
             foreach (var b in _bodies)
             {
@@ -196,11 +197,11 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 b.PrevW = b.CurW;
                 b.CurV = b.Body.Velocity;
                 b.CurW = b.Body.AngularVelocity;
-                b.SliceDt = dt;
+                b.SliceDt = step;
             }
 
             TakeStep();   // [kayit-ortalama] WorldProbe.Means.cs
-            WatchLoads();   // [fem-yukler] WorldProbe.Loads.cs
+            WatchLoads(time);   // [fem-yukler] WorldProbe.Loads.cs
             TakeShake();
         }
 
@@ -317,11 +318,33 @@ namespace RobotTwin.CoreSim.Analysis.Recording
             track.Frames.Add(loads.ToArray());
         }
 
-        /// <summary>Records one sample at the runner's current time.</summary>
-        public void Sample()
+        /// <summary>
+        /// Records one sample at the runner's current time. [ornek-serit] What the circuit, the boards and the sensors' readings are is
+        /// written now; what the bodies are, with the machines, the ropes and <paramref name="bodies"/> (what the caller has to add of
+        /// them), into the same sample as soon as the step that brings them to this moment has ended: at once, unless it runs beside
+        /// the circuit. Nobody waits for it, and the run is the one that nobody recorded.
+        /// </summary>
+        public void Sample(Action? bodies = null)
         {
             double t = _runner.Time;
             _store.BeginSample(t);
+            int row = _store.Row;
+            bool late = !_channelsOnly && SensorsWait;
+            _runner.WhenWhole(() => _store.Into(row, () =>
+            {
+                SampleBodies(t);
+                if (late) SampleSensors(t);
+                bodies?.Invoke();
+            }));
+            if (!_channelsOnly && !late) SampleSensors(t);   // [r-sensor] Analysis/Recording/WorldProbe.Sensors.cs
+            SampleCircuit(t);
+        }
+
+        // [algi-serit] the sensors read the bodies with the step that is under way: their readings of this moment come with it
+        private bool SensorsWait => _runner.Physics is { } physics && (physics.BodiesRunning || physics.StepOwed);
+
+        private void SampleBodies(double t)
+        {
             var scene = _runner.Physics?.Scene;
             if (scene != null)
             {
@@ -344,7 +367,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     // [titresim-ornek] over the time since the last sample: one step's alone was a blow of three metres a second in half a
                     // millisecond, or nothing, by the step the sample fell on
                     // (from what was written then: a run carried on from its file goes on the same)
-                    int last = _channelsOnly ? -1 : _store.Count - 2;
+                    int last = _channelsOnly ? -1 : _store.Row - 1;
                     var a = last >= 0 && t - _store.Time(last) > 1e-12 ? (v - new Vec3(b.Vx[last], b.Vy[last], b.Vz[last])) / (t - _store.Time(last))
                         : b.SliceDt > 0 ? (b.CurV - b.PrevV) / b.SliceDt : Vec3.Zero;
                     _store.Set(b.Px, p.X);
@@ -408,12 +431,15 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 }
             }
 
+            if (_channelsOnly) return;
+            SampleMachines();   // [analysis]
+            SampleLinks();   // [r-eksikler]
+        }
+
+        private void SampleCircuit(double t)
+        {
             if (!_channelsOnly)
-            {
-                SampleMachines();   // [analysis]
-                SampleLinks();   // [r-eksikler]
-                SampleSensors();   // [r-sensor] Analysis/Recording/WorldProbe.Sensors.cs
-            }
+                foreach (var (ch, read) in _packets) _store.Set(ch, read());
 
             var sim = _runner.Simulator;
             if (sim != null)

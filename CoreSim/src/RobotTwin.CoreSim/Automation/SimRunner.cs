@@ -573,23 +573,80 @@ namespace RobotTwin.CoreSim.Automation
         public double AverageRealtimeFactor => TotalWall > 0 ? TotalSim / TotalWall : double.NaN;
 
         /// <summary>
-        /// Called after every lockstep slice (dt), for whoever samples the run (a recording). [uc-serit] While somebody listens the
-        /// mechanics are stepped in a row (<see cref="Sampled"/>).
+        /// Called after every lockstep slice (dt), for a host that reads anything it likes there. [uc-serit] While somebody listens the
+        /// mechanics are stepped in a row (<see cref="Sampled"/>); <see cref="Stepped"/> and <see cref="WhenWhole"/> hold nothing up.
         /// </summary>
         public event Action<double>? Sliced;
 
-        /// <summary>[uc-serit] The same, for a host that says itself when it samples the bodies (<see cref="Samples"/>).</summary>
+        /// <summary>[uc-serit] The same, with the bodies perhaps still on their way to this moment (<see cref="WhenWhole"/> says when they are there).</summary>
         public event Action<double>? AfterSlice;
 
-        /// <summary>[uc-serit] Asked before each step: whether the host samples the bodies after every slice (a ROS link, a recording of its own).</summary>
-        public Func<bool>? Samples { get; set; }
+        /// <summary>
+        /// [ornek-serit] After each whole step of the bodies and before the next one begins, with the simulated time it ends at and its
+        /// length: forces, contacts and poses of one moment, and nothing running beside the caller. The bodies change at no other time, so
+        /// whoever follows them (a virtual IMU, a recording's means, a ROS link) follows them here, whether they run beside the circuit or
+        /// not. What it asks of the bodies there takes hold in the step that comes.
+        /// </summary>
+        public event Action<double, double>? Stepped;
+
+        /// <summary>[uc-serit] Somebody reads the bodies after every slice (<see cref="Sliced"/>): nothing is left running beside the circuit meanwhile.</summary>
+        public bool Sampled => Sliced != null;
+
+        // what waits for the bodies, in the order it was asked: a look, or (none) the sensors' reading of a slice
+        private readonly List<(Action? Look, double Time, double Slice)> _looks = new List<(Action?, double, double)>();
+
+        /// <summary>[ornek-serit] The mechanics' step that ends at the circuit's present is still running, or held back.</summary>
+        protected virtual bool UnderWay => false;
+
+        /// <summary>[ornek-serit] Whether the mechanics say themselves when a step of theirs has ended (<see cref="StepEnded"/>); else each slice is one.</summary>
+        protected virtual bool SaysStepped => false;
 
         /// <summary>
-        /// [uc-serit] Somebody looks at the bodies after every slice: a recording, a virtual sensor that follows them, the host. Nothing is
-        /// left running beside the circuit then (<see cref="RunnerOptions.SideBySide"/> waits until they are gone), so that each sample is a
-        /// whole step's: forces, contacts and poses of one moment.
+        /// [ornek-serit] <paramref name="look"/> at once where the bodies stand at the present, else as soon as the step that brings them
+        /// there has ended (on the thread that steps the run): a sample of the bodies that waits for nobody, and the run is the same with it.
         /// </summary>
-        public bool Sampled => Sliced != null || Sensors.Following || (Samples?.Invoke() ?? false);
+        public void WhenWhole(Action look)
+        {
+            if (UnderWay) _looks.Add((look, 0, 0));
+            else look();
+        }
+
+        /// <summary>
+        /// [algi-serit] The world's sensors read the bodies as they stand at the end of this slice: once the step that brings them there has
+        /// ended. Their outputs reach the circuit then, a step later, as a motor's load does; nobody waits for the bodies.
+        /// </summary>
+        protected void SenseWhenWhole(double time, double slice) => _looks.Add((null, time, slice));
+
+        /// <summary>[algi-serit] The sensors' reading of the slice of this length that ended at this time.</summary>
+        protected virtual void Sense(double time, double slice)
+        {
+        }
+
+        /// <summary>[ornek-serit] A whole step of the mechanics has ended: those who follow them, then the looks that waited for it.</summary>
+        protected void StepEnded(double time, double step)
+        {
+            Stepped?.Invoke(time, step);
+            LookNow();
+        }
+
+        /// <summary>The looks that waited, at the bodies as they stand.</summary>
+        protected void LookNow()
+        {
+            if (_looks.Count == 0) return;
+            try
+            {
+                for (int i = 0; i < _looks.Count; i++)
+                {
+                    var (look, time, slice) = _looks[i];
+                    if (look != null) look();
+                    else Sense(time, slice);
+                }
+            }
+            finally
+            {
+                _looks.Clear();
+            }
+        }
 
         // ================================================================ build / reset
 
@@ -633,6 +690,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var h in _hil) h.Dispose();   // [hil-seri] a reload lets the real boards go
             _hil.Clear();
             _pumps.Clear();   // [ikiz-ros-canli]
+            _looks.Clear();
             _stoodIn.Clear();
             if (Realtime.Locked) LockRealtime(false, Realtime.MaxLagMs);
             if (Simulator != null)
@@ -780,7 +838,7 @@ namespace RobotTwin.CoreSim.Automation
 
                     BeforeCircuit(sim, dt);
                     for (int i = 0; i < _hil.Count; i++) _hil[i].Pump(sim.Time);   // [hil-seri] a real board's writes, before the overrides take hold
-                    for (int i = 0; i < _pumps.Count; i++) _pumps[i](sim.Time);   // [ikiz-ros-canli] a live twin's messages
+                    if (_pumps.Count > 0) Pump(sim.Time);   // [ikiz-ros-canli] a live twin's messages
                     ApplyOverrides(sim);
                     RadioSeconds += (Stopwatch.GetTimestamp() - t1) / (double)Stopwatch.Frequency;
                     sim.Step(dt);
@@ -806,6 +864,7 @@ namespace RobotTwin.CoreSim.Automation
 
                     covered = whole * chunk + dt;
                     if (Realtime.Locked) KeepRealtime(sim.Time, t0);   // [hil-zaman]
+                    if (!SaysStepped) StepEnded(sim.Time, dt);   // [ornek-serit]
                     AfterSlice?.Invoke(dt);
                     Sliced?.Invoke(dt);
                     DrainSolverEvents(sim);
@@ -914,6 +973,13 @@ namespace RobotTwin.CoreSim.Automation
         public void AddPump(Action<double> pump) => _pumps.Add(pump);
 
         public bool RemovePump(Action<double> pump) => _pumps.Remove(pump);
+
+        /// <summary>[ornek-serit] They look at the bodies (a film's picture, a twin's joints): each slice's once the bodies are there.</summary>
+        private void Pump(double time) => WhenWhole(() =>
+        {
+            for (int i = 0; i < _pumps.Count; i++) _pumps[i](time);
+        });
+
         private readonly Dictionary<BoardInfo, (FirmwareCoSimulation? Avr, IEsp32Board? Esp, string State, string Firmware)> _stoodIn =
             new Dictionary<BoardInfo, (FirmwareCoSimulation?, IEsp32Board?, string, string)>();
 
