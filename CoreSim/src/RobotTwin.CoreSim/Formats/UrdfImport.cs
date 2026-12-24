@@ -169,29 +169,49 @@ namespace RobotTwin.CoreSim.Formats
                 result.Objects.Add(o);
             }
 
+            // [urdf-govde] A base with mass but nothing to see (its mesh file is not there) and nothing round it that is a part:
+            // the robot's joints and weight are on it all the same, so it is a part too, a small ball where its mass is.
+            var CarrierOf = Carriers(robot, objectOf);
+            foreach (var link in new[] { root }.Concat(order.SelectMany(j => robot.Links.Where(l => l.Name == j.Child).Take(1))))
+            {
+                if (!(link.Mass > 0) || objectOf.ContainsKey(link.Name) || string.Equals(link.Name, "world", StringComparison.OrdinalIgnoreCase) || CarrierOf(link.Name) != null) continue;
+                var t = frame[link.Name];
+                var o = world.AddBody("sphere", 0.01, 0.01, 0.01, Pose(t), options.Material);
+                partFrame[link.Name] = t;
+                o.ModelOrigin = new[] { 0.0, 0.0, 0.0 };
+                o.Link = link.Name;
+                o.Name = string.Empty;
+                o.Name = world.UniqueName(link.Name);
+                objectOf[link.Name] = o;
+                result.Objects.Add(o);
+            }
+
             if (fixedBase && objectOf.TryGetValue(root.Name, out var baseObject)) baseObject.IsStatic = true;
 
-            Weigh(robot, frame, objectOf, partFrame, meshOf, result.Notes);
+            Weigh(robot, frame, objectOf, partFrame, meshOf, CarrierOf, result.Notes);
 
-            // Joints, parent first; a link folded into its parent (no part of its own) passes the parent on.
-            string? PartOf(string link)
+            // No part from this link up to the root: what is fixed to it stands where the root does.
+            bool Bare(string link)
             {
                 for (int guard = 0; guard < 1000; guard++)
                 {
-                    if (objectOf.ContainsKey(link)) return link;
+                    if (objectOf.ContainsKey(link)) return false;
                     var up = robot.Joints.FirstOrDefault(j => j.Child == link);
-                    if (up == null) return null;
+                    if (up == null) return true;
                     link = up.Parent;
                 }
 
-                return null;
+                return true;
             }
 
             foreach (var j in order)
             {
                 if (!objectOf.TryGetValue(j.Child, out var child)) continue;
-                string? parentLink = PartOf(j.Parent);
-                if (parentLink == null && j.Type == "fixed")
+                // Joints, parent first; a link with no part of its own passes on the one it is fixed to, and an empty root
+                // (base_link over a chassis) the one fixed to it: a wheel on that root turns on the chassis, not on the ground.
+                string? parentLink = CarrierOf(j.Parent);
+                if (parentLink == j.Child) parentLink = null;
+                if (j.Type == "fixed" && (parentLink == null || fixedBase && !objectOf.ContainsKey(root.Name) && Bare(j.Parent)))
                 {
                     // Held by the root frame (a "world" link, a base_footprint): the robot's base.
                     if (fixedBase)
@@ -299,7 +319,7 @@ namespace RobotTwin.CoreSim.Formats
             // [ros] The description's sensors ride on the part that carries their link, where the link and their pose put them.
             foreach (var sensor in robot.Sensors)
             {
-                if (!frame.TryGetValue(sensor.Link, out var linkFrame) || PartOf(sensor.Link) is not { } carrier)
+                if (!frame.TryGetValue(sensor.Link, out var linkFrame) || CarrierOf(sensor.Link) is not { } carrier)
                 {
                     result.Notes.Add($"'{sensor.Name}' algılayıcısının bağlantısı '{sensor.Link}' bir parçada değil; alınmadı.");
                     continue;
@@ -313,7 +333,9 @@ namespace RobotTwin.CoreSim.Formats
                     Kind = sensor.Kind, Name = sensor.Name, Topic = sensor.Topic, Frame = sensor.Frame, Rate = sensor.Rate,
                     Pose = new[] { mount.P.X, mount.P.Y, mount.P.Z, roll, pitch, yaw },
                     Samples = sensor.Samples, MinAngle = sensor.MinAngle, MaxAngle = sensor.MaxAngle, MinRange = sensor.MinRange, MaxRange = sensor.MaxRange,
-                    Noise = sensor.Noise, AccelNoise = sensor.AccelNoise
+                    Noise = sensor.Noise, AccelNoise = sensor.AccelNoise,
+                    Layers = sensor.Layers, MinElevation = sensor.MinElevation, MaxElevation = sensor.MaxElevation,
+                    Width = sensor.Width, Height = sensor.Height, HorizontalFov = sensor.HorizontalFov, Lens = sensor.Lens, InfoTopic = sensor.InfoTopic, PointsTopic = sensor.PointsTopic, Sound = sensor.Sound
                 });
                 result.Sensors++;
             }
@@ -331,33 +353,8 @@ namespace RobotTwin.CoreSim.Formats
         /// part none of them gives a mass keeps its material's.
         /// </summary>
         private static void Weigh(UrdfRobot robot, Dictionary<string, Transform3> frame, Dictionary<string, WorldObject> objectOf,
-            Dictionary<string, Transform3> partFrame, Dictionary<string, MeshModel> meshOf, List<string> notes)
+            Dictionary<string, Transform3> partFrame, Dictionary<string, MeshModel> meshOf, Func<string, string?> CarrierOf, List<string> notes)
         {
-            var above = robot.Joints.GroupBy(j => j.Child, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
-            var below = robot.Joints.Where(j => j.Type == "fixed").GroupBy(j => j.Parent, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-
-            // The part a link's mass moves with: its own, the one it is fixed to, or (a root with nothing to see) the one fixed to it.
-            string? CarrierOf(string link)
-            {
-                string at = link;
-                for (int guard = 0; guard < 1000; guard++)
-                {
-                    if (objectOf.ContainsKey(at)) return at;
-                    if (!above.TryGetValue(at, out var up) || up.Type != "fixed") break;
-                    at = up.Parent;
-                }
-
-                var queue = new Queue<string>(new[] { at });
-                for (int guard = 0; queue.Count > 0 && guard < 1000; guard++)
-                {
-                    string next = queue.Dequeue();
-                    if (objectOf.ContainsKey(next)) return next;
-                    if (below.TryGetValue(next, out var fixedTo)) foreach (var j in fixedTo) queue.Enqueue(j.Child);
-                }
-
-                return null;
-            }
-
             foreach (var group in robot.Links.Where(l => l.Mass > 0 && frame.ContainsKey(l.Name)).GroupBy(l => CarrierOf(l.Name) ?? string.Empty))
             {
                 if (group.Key.Length == 0)
@@ -398,6 +395,37 @@ namespace RobotTwin.CoreSim.Formats
                 o.Parameters[WorldPhysics.RigidbodyCentreKey] = WorldPhysics.VectorText(centre);
                 WorldPhysics.SetInertia(o, tensor);
             }
+        }
+
+        /// <summary>
+        /// The part a link moves with: its own, the one it is fixed to, or (a root with nothing to see) the nearest one fixed to
+        /// it; null: none. The parts are asked as they are then.
+        /// </summary>
+        private static Func<string, string?> Carriers(UrdfRobot robot, Dictionary<string, WorldObject> objectOf)
+        {
+            var above = robot.Joints.GroupBy(j => j.Child, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var below = robot.Joints.Where(j => j.Type == "fixed").GroupBy(j => j.Parent, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+            return link =>
+            {
+                string at = link;
+                for (int guard = 0; guard < 1000; guard++)
+                {
+                    if (objectOf.ContainsKey(at)) return at;
+                    if (!above.TryGetValue(at, out var up) || up.Type != "fixed") break;
+                    at = up.Parent;
+                }
+
+                var queue = new Queue<string>(new[] { at });
+                for (int guard = 0; queue.Count > 0 && guard < 1000; guard++)
+                {
+                    string next = queue.Dequeue();
+                    if (objectOf.ContainsKey(next)) return next;
+                    if (below.TryGetValue(next, out var fixedTo)) foreach (var j in fixedTo) queue.Enqueue(j.Child);
+                }
+
+                return null;
+            };
         }
 
         private static WorldPose Pose(Transform3 t)

@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
                 "A after_s alpha ambient ambient_c angle angle_deg area_m2 arrow_scale awg backlash band baud beams before_s bins board_alpha_ppm brake budget cable_hz " +
                 "camera_m cell_mm cells celsius check_every_s clearance clock convection_h cores corner_radius crease_deg cycles cycles_per_day damping deflection_mm " +
                 "deform_scale delta_force delta_t delta_t_c dense_factor dense_window_s density determinism_s diameter direction_deg distance drill dt duration " +
-                "duration_s duty e_inf_mpa efficiency element_mm element_size elevation_deg every every_s exploded exposure extend_s extent_m face_friction fall " +
+                "duration_s duty e_inf_mpa efficiency element_mm element_size elevation_deg elevation_max elevation_min every every_s exploded exposure extend_s extent_m face_friction fall " +
                 "fov_deg fps frames frequency frequency_hz friction from fx fy fz ghost_alpha gps_hz gps_sigma grasp_max_m grip_mm head head_friction heat_hz height_mm " +
                 "hole_c hours humidity inner_pct instants joint_mm k_ic kelvin kinetic length length_m length_mm level limit_mm line liquid_hz lmp_c lower_mm lumens " +
                 "lux m mass mass_g mass_kg max_lag_ms max_lag_s max_m max_s max_speed max_step max_torque mean_c memory_mb min min_area_px min_depth_m min_force_n " +

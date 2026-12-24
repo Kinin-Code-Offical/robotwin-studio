@@ -592,7 +592,7 @@ class RobotWinClient:
 
     def add_sensor(self, type: str, name: Optional[str] = None, object: Optional[str] = None,
                    offset: Optional[Sequence[float]] = None, rpy_deg: Optional[Sequence[float]] = None, **params: Any) -> dict:
-        """Attaches a virtual sensor: imu, gps, odometry, lidar, range, camera, depth, line."""
+        """Attaches a virtual sensor: imu, gps, odometry, lidar, range, camera, depth, contact, line."""
         return self.call("sensor.add", type=type, name=name, object=object, offset=_list(offset), rpy_deg=_list(rpy_deg), **params)
 
     def remove_sensor(self, name: str) -> bool:
@@ -818,9 +818,11 @@ def lidar_points(reading: dict) -> List[Tuple[float, float, float]]:
     n = len(ranges) // layers
     a0, inc = float(reading["angle_min"]), float(reading["angle_increment"])
     vfov = float(reading.get("vfov") or 0.0)
+    low = reading.get("elevation_min")   # a scanner's layers need not lie evenly about its horizon
+    low = -vfov / 2 if low is None else float(low)
     points = []
     for layer in range(layers):
-        el = -vfov / 2 + vfov * layer / (layers - 1) if layers > 1 else 0.0
+        el = low + vfov * layer / (layers - 1) if layers > 1 else 0.0
         ce, se = math.cos(el), math.sin(el)
         for i in range(n):
             r = ranges[layer * n + i]

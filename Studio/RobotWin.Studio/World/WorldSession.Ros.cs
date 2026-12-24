@@ -64,6 +64,7 @@ namespace RobotWin.Studio.World
         {
             _rosLink = _ros != null && _ros.Connected && Physics != null && World != null ? new RosWorldLink(_ros, World, Physics) : null;
             _rosLink?.AttachSensors(_run?.Sensing?.Sensors);   // [ros-sense] the world's LiDARs, IMUs, cameras …
+            _rosLink?.AttachRunner(_run);   // [robot-algilayici] the cameras and contact sensors a robot's description brought
         }
     }
 }

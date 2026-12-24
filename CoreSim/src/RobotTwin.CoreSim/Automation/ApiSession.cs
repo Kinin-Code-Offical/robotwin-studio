@@ -555,7 +555,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- stepping
-            Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace?, stop_on_failure?, events?} → {time, state_time, rtf, observation, ...}", Step);
+            Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace? (1: the wall clock), stop_on_failure?, events?} → {time, state_time, rtf, observation, ...}", Step);
             Add("sim.status", "→ the time, the real-time factor, the faults", p => R.Status());
             Add("sim.mode", "{mode?: fast|accurate, side_by_side?: bool, ropes_beside?: bool} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies beside the circuit; ropes_beside: the cables' ropes alone beside it", SimMode);
             Add("sim.cancel", "→ bool — stops the running step after its current slice (from another connection)", p => Cancel());
@@ -1552,6 +1552,8 @@ namespace RobotTwin.CoreSim.Automation
             _stepStatus = s.ToJsonString(J.Wire);
         }
 
+        private readonly PaceClock _pace = new PaceClock();
+
         private JsonNode StepLoop(SimRunner r, List<JsonObject> actions, double dt, int steps, double pace, bool stopOnFailure, bool drain, List<string> observe, double last = 0)
         {
             foreach (var a in actions)
@@ -1565,6 +1567,7 @@ namespace RobotTwin.CoreSim.Automation
             double simTime = 0, lastStatus = 0;
             int done = 0;
             bool truncated = false, cancelled = false;
+            if (pace > 0 && !_replaying) _pace.Begin(r, r.Time, pace);
             LeaveStatus(r, 0, steps);
             for (int i = 0; i < steps; i++)
             {
@@ -1573,11 +1576,7 @@ namespace RobotTwin.CoreSim.Automation
                 simTime += covered;
                 done++;
                 Publish(r);   // [api-anlik] its events to the subscribers as they come
-                if (pace > 0 && !_replaying)
-                {
-                    double ahead = simTime / pace - wall.Elapsed.TotalSeconds;
-                    if (ahead > 0.0005) Thread.Sleep(TimeSpan.FromSeconds(ahead));
-                }
+                if (pace > 0 && !_replaying) _pace.Wait(covered, r.Time);
 
                 if (wall.Elapsed.TotalSeconds - lastStatus > 0.05)
                 {

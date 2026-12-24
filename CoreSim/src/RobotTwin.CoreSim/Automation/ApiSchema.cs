@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public static class ApiSchema
     {
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         public const string Id = "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json";
 
@@ -120,9 +120,14 @@ namespace RobotTwin.CoreSim.Automation
                           R("angular_velocity", Ref("vec3")), R("linear_velocity_world", Ref("vec3")))),
                 ["reading_lidar"] = Obj("lidar: ranges (m) layer after layer, each layer from angle_min; null where nothing was hit.",
                     Valid(R("angle_min", Num()), R("angle_max", Num()), R("angle_increment", Num()), R("range_min", Num()), R("range_max", Num()),
-                          R("layers", Int()), R("vfov", Num()), R("hits", Int()), R("ranges", Arr(Num())))),
+                          R("layers", Int()), R("vfov", Num()), O("elevation_min", Num()), R("hits", Int()), R("ranges", Arr(Num())))),
                 ["reading_range"] = Obj("range: one beam along +x (m), null when nothing is within range_max; what it hit.",
-                    Valid(R("range", Num()), R("range_min", Num()), R("range_max", Num()), R("hit_object", new JsonObject { ["type"] = new JsonArray("string", "null") }))),
+                    Valid(O("status", Enum("ok", "no_return")), R("range", Num()), R("range_min", Num()), R("range_max", Num()), R("hit_object", new JsonObject { ["type"] = new JsonArray("string", "null") }))),
+                ["reading_contact"] = Obj("contact: what presses on the sensor's object: every surface, and the whole force (N); points, normals and forces in the world's axes, the forces those on the object.",
+                    Valid(R("touching", Bool()), R("force", Ref("vec3")), R("force_n", Num()), R("contacts", Arr(Obj("A surface that presses on it", new[]
+                    {
+                        R("object", Str()), R("name", Str()), R("position", Ref("vec3")), R("normal", Ref("vec3")), R("force", Ref("vec3")), R("depth", Num()),
+                    }))))),
                 ["reading_line"] = Obj("line: the floor's reflectance under it (0 black … 1 white) and whether that is the line.",
                     Valid(R("value", Num()), R("on_line", Bool()))),
                 ["reading_camera"] = Obj("camera, depth, segmentation, instance, pointcloud: the picture, base64 in data, row-major from the top-left (rgb8, 32FC1 metres, mono16 ids, or x y z float32 points: count). Depth is along the optical axis; cx, cy count from the first pixel's centre.",
@@ -147,7 +152,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["sensor_reading"] = new JsonObject
                 {
                     ["description"] = "What sensor.read gives for one sensor, by its type.",
-                    ["anyOf"] = new JsonArray(new[] { "reading_invalid", "reading_imu", "reading_gps", "reading_odometry", "reading_lidar", "reading_range", "reading_line",
+                    ["anyOf"] = new JsonArray(new[] { "reading_invalid", "reading_imu", "reading_gps", "reading_odometry", "reading_lidar", "reading_range", "reading_contact", "reading_line",
                         "reading_camera", "reading_ultrasonic", "reading_encoder", "reading_vehicle" }.Select(d => (JsonNode)Ref(d)).ToArray()),
                 },
                 ["observation"] = new JsonObject

@@ -57,6 +57,11 @@ MSG_TYPES = {
     "sensor_msgs/msg/PointCloud2": PointCloud2,
     "sensor_msgs/msg/Range": Range, "std_msgs/msg/String": String,
 }
+try:   # only a robot whose description declares contact sensors needs it
+    from gazebo_msgs.msg import ContactsState
+    MSG_TYPES["gazebo_msgs/msg/ContactsState"] = ContactsState
+except ImportError:
+    pass
 
 
 try:
@@ -137,6 +142,8 @@ class RobotWinBridge(Node):
             imu=p("imu", True).value,
             gps=p("gps", True).value,
             object_tf=p("object_tf", True).value,
+            robot_sensors=p("robot_sensors", True).value,
+            camera_share=p("camera_share", 0.25).value,
             max_speed=p("max_speed", 0.5).value,
         )
         if p("scan", True).value:

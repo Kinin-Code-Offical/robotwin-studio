@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Tests
             {
                 ["imu"] = "reading_imu", ["gps"] = "reading_gps", ["odometry"] = "reading_odometry", ["lidar"] = "reading_lidar", ["range"] = "reading_range",
                 ["line"] = "reading_line", ["camera"] = "reading_camera", ["depth"] = "reading_camera", ["segmentation"] = "reading_camera",
-                ["instance"] = "reading_camera", ["pointcloud"] = "reading_camera",
+                ["instance"] = "reading_camera", ["pointcloud"] = "reading_camera", ["contact"] = "reading_contact",
             };
             Assert.Empty(types.Keys.Except(SensorRegistry.Types).ToList());
             foreach (var t in types.Keys)

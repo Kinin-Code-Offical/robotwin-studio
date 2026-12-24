@@ -24,12 +24,13 @@
 | yayın | `/camera/image_raw`, `/camera/camera_info` | `rgb8`, `camera:=true` ile |
 | yayın | `/joint_states` | motor milleri / servo kolları (URDF eklem adlarıyla) |
 | yayın | `/range/<sensör>` | HC-SR04 parçaları (`sensor_msgs/Range`) |
+| yayın | robot tanımının verdiği konular | tanımın (URDF, xacro) bildirdiği algılayıcılar, kendi hız ve çerçeveleriyle: `LaserScan`, `PointCloud2`, `Imu`, `Image` + `CameraInfo`, `Range`, `gazebo_msgs/ContactsState` (dünya çerçevesinde; `gazebo_msgs` kurulu olmalı). Kendi tarayıcısı ya da IMU'su olan robota köprü bir tane daha eklemez; `robot_sensors:=false` hepsini kapatır |
 | yayın | `/robot_description` | URDF (kalıcı/latched) |
 | yayın | `/robotwin/events`, `/robotwin/serial`, `/robotwin/flight` | JSON metin (`std_msgs/String`) |
 | abone | `/cmd_vel` | `geometry_msgs/Twist` → kara aracında diferansiyel sürüş; quadcopter'da `linear.x/y` → eğim, `linear.z` → tırmanma, `angular.z` → sapma |
 | abone | `/robotwin/arm` | `std_msgs/Bool` (İHA kur/çöz) |
 | abone | `/robotwin/actuator/<ad>` | `std_msgs/Float64` (motor: volt, servo: derece, sürücü: görev oranı) |
-| abone | `/robotwin/command` | `std_msgs/String` JSON: `{"method": "...", "params": {...}}` — tüm API; sonuç `/robotwin/command_result` |
+| abone | `/robotwin/command` | `std_msgs/String` JSON: `{"method": "...", "params": {...}}` — okuma ve sürme yöntemleri (dünya yükleme, dosya yazma ve kapatma yok); sonuç `/robotwin/command_result` |
 | servis | `/robotwin/reset` | `std_srvs/Empty` |
 
 ### Kurulum ve çalıştırma
@@ -65,12 +66,16 @@ Published: `/clock`, `/tf` (odom→base_link, map→rw_&lt;object&gt; for every 
 a layered LiDAR in the `laser` frame, float32 x, y, z: `layers` > 1 in the `scan` settings), `/imu`, `/fix`,
 `/camera/image_raw` + `/camera/camera_info` (`camera:=true`), `/joint_states` (URDF joint names
 `<object>_<port>_joint`), `/range/<sensor>` (HC-SR04 parts), `/robot_description` (latched URDF),
+the sensors a robot description (URDF, xacro) declares, on the topics it gives them with their own rates and frames: `LaserScan`,
+`PointCloud2`, `Imu`, `Image` + `CameraInfo`, `Range` and `gazebo_msgs/ContactsState` (in the world frame; needs `gazebo_msgs`
+installed). A robot with a scanner or an IMU of its own does not get the bridge's; `robot_sensors:=false` leaves them all out,
 `/robotwin/events`, `/robotwin/serial`, `/robotwin/flight` (JSON strings).
 
 Subscribed: `/cmd_vel` (ground robots: differential drive; quadcopter: `linear.x` → pitch, `linear.y` → roll,
 `linear.z` → climb rate in altitude hold, `angular.z` → yaw rate; `max_speed` maps m/s to full stick),
 `/robotwin/arm` (Bool), `/robotwin/actuator/<name>` (Float64: motor volts, servo degrees, driver duty),
-`/robotwin/command` (String JSON `{"method", "params"}` → any API method, reply on `/robotwin/command_result`).
+`/robotwin/command` (String JSON `{"method", "params"}` → the methods that read and drive the run, not those that load worlds,
+write files or stop the server; reply on `/robotwin/command_result`).
 Service: `/robotwin/reset` (`std_srvs/Empty`). Commands time out after `cmd_vel_timeout` (0.5 s sim time).
 
 ### Build and run

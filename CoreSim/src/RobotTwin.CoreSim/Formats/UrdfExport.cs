@@ -411,15 +411,41 @@ namespace RobotTwin.CoreSim.Formats
             var at = n.Frame.Inverse() * part * new Transform3(new Vec3(s.Pose[0], s.Pose[1], s.Pose[2]), Transform3.Rpy(s.Pose[3], s.Pose[4], s.Pose[5]));
             var (roll, pitch, yaw) = at.Q.ToEuler();
             XElement Noise(double sigma) => new XElement("noise", new XElement("type", "gaussian"), new XElement("stddev", N(sigma)));
-            var sensor = new XElement("sensor", new XAttribute("name", s.Name), new XAttribute("type", s.Kind == "imu" ? "imu" : "gpu_lidar"),
-                new XElement("pose", N(at.P) + " " + N(roll) + " " + N(pitch) + " " + N(yaw)), new XElement("update_rate", N(s.Rate)), new XElement("topic", s.Topic));
+            // [robot-algilayici] a distance or a scanner's points alone are a ROS plugin's to publish
+            bool plugged = s.Kind == "range" || s.Kind == "lidar" && s.Topic.Length == 0;
+            var sensor = new XElement("sensor", new XAttribute("name", s.Name), new XAttribute("type", s.Kind switch { "imu" => "imu", "camera" => "camera", "depth" => "depth_camera", "contact" => "contact", _ => plugged ? "ray" : "gpu_lidar" }),
+                new XElement("pose", N(at.P) + " " + N(roll) + " " + N(pitch) + " " + N(yaw)), new XElement("update_rate", N(s.Rate)));
+            if (!plugged) sensor.Add(new XElement("topic", s.Topic));
             if (s.Frame.Length > 0) sensor.Add(new XElement("gz_frame_id", s.Frame));
             if (s.Kind == "imu")
                 sensor.Add(new XElement("imu", new XElement("angular_velocity", new XElement("x", Noise(s.Noise))), new XElement("linear_acceleration", new XElement("x", Noise(s.AccelNoise)))));
+            else if (s.Kind == "contact")
+                sensor.Add(new XElement("contact", new XElement("topic", s.Topic)));
+            else if (s.Kind is "camera" or "depth")
+            {
+                // [robot-algilayici]
+                var camera = new XElement("camera", new XElement("horizontal_fov", N(s.HorizontalFov)),
+                    new XElement("image", new XElement("width", s.Width), new XElement("height", s.Height)),
+                    new XElement("clip", new XElement("near", N(s.MinRange)), new XElement("far", N(s.MaxRange))));
+                if (s.Noise > 0) camera.Add(Noise(s.Noise));
+                if (s.Lens is { Length: 4 } l) camera.Add(new XElement("distortion", new XElement("k1", N(l[0])), new XElement("k2", N(l[1])), new XElement("k3", 0), new XElement("p1", N(l[2])), new XElement("p2", N(l[3]))));
+                if (s.InfoTopic.Length > 0) camera.Add(new XElement("camera_info_topic", s.InfoTopic));
+                sensor.Add(camera);
+            }
             else
-                sensor.Add(new XElement("lidar",
-                    new XElement("scan", new XElement("horizontal", new XElement("samples", s.Samples), new XElement("min_angle", N(s.MinAngle)), new XElement("max_angle", N(s.MaxAngle)))),
+            {
+                sensor.Add(new XElement(plugged ? "ray" : "lidar",
+                    new XElement("scan", new XElement("horizontal", new XElement("samples", s.Samples), new XElement("min_angle", N(s.MinAngle)), new XElement("max_angle", N(s.MaxAngle))),
+                        s.Layers > 1 ? new XElement("vertical", new XElement("samples", s.Layers), new XElement("min_angle", N(s.MinElevation)), new XElement("max_angle", N(s.MaxElevation))) : null),
                     new XElement("range", new XElement("min", N(s.MinRange)), new XElement("max", N(s.MaxRange))), Noise(s.Noise)));
+                if (s.Kind == "range")
+                    sensor.Add(new XElement("plugin", new XAttribute("name", s.Name + "_ros"), new XAttribute("filename", "libgazebo_ros_range.so"), new XElement("topicName", s.Topic),
+                        new XElement("frameName", s.Frame), new XElement("fov", N(s.HorizontalFov)), new XElement("radiation", s.Sound ? "ultrasound" : "infrared"), new XElement("gaussianNoise", N(s.Noise))));
+                else if (plugged)
+                    sensor.Add(new XElement("plugin", new XAttribute("name", s.Name + "_ros"), new XAttribute("filename", "libgazebo_ros_ray_sensor.so"),
+                        new XElement("ros", new XElement("remapping", "~/out:=" + s.PointsTopic)), new XElement("output_type", "sensor_msgs/PointCloud2"), new XElement("frame_name", s.Frame)));
+            }
+
             return sensor;
         }
 

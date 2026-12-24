@@ -22,6 +22,7 @@ namespace RobotTwin.CoreSim.Ros
 
         private readonly RosBridgeClient _ros;
         private readonly WorldPhysics _physics;
+        private readonly WorldDocument _world;
         private readonly List<(WorldJoint Joint, bool Hinge)> _joints;
         private readonly Dictionary<string, (WorldJoint Joint, bool Hinge)> _byName;
         private readonly double _statePeriod, _clockPeriod;
@@ -33,6 +34,7 @@ namespace RobotTwin.CoreSim.Ros
         {
             _ros = ros;
             _physics = physics;
+            _world = world;
             _joints = world.Joints.Where(j => j.Axial).Select(j => (j, j.Kind == WorldJointKind.Hinge)).ToList();
             _byName = new Dictionary<string, (WorldJoint, bool)>(StringComparer.Ordinal);
             foreach (var x in _joints) _byName[x.Joint.RosName] = x;
@@ -91,6 +93,7 @@ namespace RobotTwin.CoreSim.Ros
             }
 
             StepSensors(time);
+            StepReadSensors(time);   // [robot-algilayici]
             StepWorldSensors();
         }
 

@@ -26,7 +26,7 @@ namespace RobotTwin.CoreSim.Tests
         public RosBridgeTests(ITestOutputHelper output) => _out = output;
 
         /// <summary>A stand-in for rosbridge_server: takes one client, records what it sends, sends what it is given.</summary>
-        private sealed class FakeRosbridge : IDisposable
+        internal sealed class FakeRosbridge : IDisposable
         {
             private readonly HttpListener _http = new HttpListener();
             private WebSocket? _socket;

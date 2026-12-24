@@ -27,5 +27,7 @@ robotwin_bridge:
     camera_fov_deg: 70.0
     camera_offset: [0.08, 0.0, 0.06]
     camera_every: 5
+    robot_sensors: true     # the sensors a robot description declares, on the topics it gives them (instead of the bridge's own scan and imu)
+    camera_share: 0.25      # the most of the wall clock their pictures take (realtime)
     object_tf: true
     max_speed: 0.5

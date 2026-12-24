@@ -52,6 +52,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The request it was added with (sensor.add's parameters), so a world built again adds it again as it was.</summary>
         public JsonObject? Asked { get; set; }
 
+        /// <summary>[robot-algilayici] The sensor of a robot's description this is, or null for one added to the run.</summary>
+        public RobotSensor? Declared { get; set; }
+
         public double Num(string name, double fallback) => J.Num(Params, name, fallback);
     }
 
@@ -73,6 +76,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["instance"] = (r, s) => new RayCamera(r, s, CameraOutput.Instance),
                 ["pointcloud"] = (r, s) => new RayCamera(r, s, CameraOutput.Points),   // [d11-3]
                 ["line"] = (r, s) => new LineSensor(r, s),
+                ["contact"] = (r, s) => new ContactSensor(r, s),   // [robot-algilayici]
                 ["thermal_camera"] = (r, s) => new ThermalCamera(r, s),   // [termal-kamera]
                 ["detector"] = (r, s) => new ObjectDetector(r, s),   // [d11-12]
             };
@@ -82,7 +86,8 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The settings of any sensor: how often it is read and how late its message comes (sensor.record).</summary>
         private static readonly string[] Delivery = { "rate_hz", "latency_s", "baud", "message_bytes" };
 
-        private static readonly string[] Pixels = { "width", "height", "fov_deg", "range_max", "ignore_own", "k1", "k2", "p1", "p2", "exposure_ms" };
+        private static readonly string[] Pixels = { "width", "height", "fov_deg", "range_min", "range_max", "ignore_own", "k1", "k2", "p1", "p2" };
+        private static readonly string[] NoisyPixels = Pixels.Append("noise").ToArray();
 
         /// <summary>[sensor-ad] What each built-in type reads of its settings; a type added by a module is not here, its settings its own.</summary>
         private static readonly Dictionary<string, string[]> Settings = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -91,11 +96,12 @@ namespace RobotTwin.CoreSim.Automation
             ["gps"] = new[] { "origin_lat", "origin_lon", "origin_alt", "noise", "noise_vertical" },
             ["odometry"] = new[] { "source", "noise", "cpr", "velocity_tau" },
             ["pose"] = new[] { "source", "noise", "cpr", "velocity_tau" },
-            ["lidar"] = new[] { "samples", "layers", "angle_min", "angle_max", "vfov_deg", "range_min", "range_max", "noise", "ignore_own" },
-            ["range"] = new[] { "range_min", "range_max", "noise", "sound", "ignore_own" },
+            ["lidar"] = new[] { "samples", "layers", "angle_min", "angle_max", "vfov_deg", "elevation_min", "elevation_max", "range_min", "range_max", "noise", "ignore_own" },
+            ["range"] = new[] { "range_min", "range_max", "noise", "sound", "ignore_own", "samples", "layers", "angle_min", "angle_max", "elevation_min", "elevation_max" },
             ["line"] = new[] { "threshold", "noise" },
-            ["camera"] = Pixels,
-            ["depth"] = Pixels,
+            ["contact"] = new[] { "noise" },
+            ["camera"] = NoisyPixels.Append("exposure_ms").ToArray(),
+            ["depth"] = NoisyPixels,
             ["segmentation"] = Pixels,
             ["instance"] = Pixels,
             ["pointcloud"] = Pixels,
@@ -236,6 +242,10 @@ namespace RobotTwin.CoreSim.Automation
             Opt("scale_max", -273, 5000);
             if (J.Str(p, "palette") is { } pal && pal != "iron" && pal != "rainbow" && pal != "gray" && pal != "grey")
                 throw ApiException.BadParam("palette", "one of iron | rainbow | gray");
+            if (string.Equals(spec.Type, "contact", StringComparison.OrdinalIgnoreCase) && spec.Object == null)
+                throw ApiException.BadParam("object", "a contact sensor is on an object");
+            Opt("elevation_min", -Math.PI / 2, Math.PI / 2);
+            Opt("elevation_max", -Math.PI / 2, Math.PI / 2);
             bool lidar = string.Equals(spec.Type, "lidar", StringComparison.OrdinalIgnoreCase);
             bool ranged = lidar || string.Equals(spec.Type, "range", StringComparison.OrdinalIgnoreCase);
             if (ranged || p.ContainsKey("range_min") || p.ContainsKey("range_max"))
@@ -248,11 +258,12 @@ namespace RobotTwin.CoreSim.Automation
                         "range_min (" + rmin.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m) must be below range_max (" + rmax.ToString(System.Globalization.CultureInfo.InvariantCulture) + " m)");
             }
 
-            if (lidar)
+            if (lidar || p.ContainsKey("angle_min") || p.ContainsKey("angle_max"))
             {
                 double a0 = J.Num(p, "angle_min") ?? -Math.PI, a1 = J.Num(p, "angle_max") ?? Math.PI;
                 if (a0 >= a1) throw ApiException.BadParam("angle_min", "angle_min must be below angle_max (rad)");
                 if (a1 - a0 > 2 * Math.PI + 1e-9) throw ApiException.BadParam("angle_max", "the scan spans at most a full turn (2π rad)");
+                if (J.Num(p, "elevation_min") is { } e0 && J.Num(p, "elevation_max") is { } e1 && e0 > e1) throw ApiException.BadParam("elevation_min", "elevation_min must not be above elevation_max (rad)");
             }
         }
 
@@ -295,6 +306,15 @@ namespace RobotTwin.CoreSim.Automation
                 d["name"] = s.Name;
                 d["type"] = s.Type;
                 d["object"] = s.Object;
+                if (s is MountedSensor { Spec: { Declared: { } own } })
+                {
+                    // [robot-algilayici] as the description has it on ROS
+                    d["topic"] = own.Topic;
+                    d["ros_frame"] = own.Frame;
+                    if (own.InfoTopic.Length > 0) d["info_topic"] = own.InfoTopic;
+                    if (own.PointsTopic.Length > 0) d["points_topic"] = own.PointsTopic;
+                }
+
                 a.Add(d);
             }
 
@@ -333,6 +353,8 @@ namespace RobotTwin.CoreSim.Automation
                         if (d is DcMotor || d is Servo) yield return new EncoderSensor(w, o, w.Compiled.DevicesOf(r).OfType<QuadratureEncoder>().FirstOrDefault(), d as DcMotor);
                     }
                 }
+
+                foreach (var s in RobotSensors.Of(w)) yield return s;   // [robot-algilayici]
             }
             else if (_runner is VehicleRunner v && v.Mechanics != null)
             {
@@ -623,7 +645,7 @@ namespace RobotTwin.CoreSim.Automation
         private int Layers => (int)Spec.Num("layers", 1);   // 1 … 64
         private double AngleMin => Spec.Num("angle_min", -Math.PI);
         private double AngleMax => Spec.Num("angle_max", Math.PI);
-        private double Increment => Samples > 1 ? (AngleMax - AngleMin) / (Math.Abs(AngleMax - AngleMin - 2 * Math.PI) < 1e-6 ? Samples : Samples - 1) : 0;
+        private double Increment => Samples > 1 ? (AngleMax - AngleMin) / (Spec.Declared == null && Math.Abs(AngleMax - AngleMin - 2 * Math.PI) < 1e-6 ? Samples : Samples - 1) : 0;   // a description's scan has a ray at both its ends
 
         public override JsonObject Describe()
         {
@@ -643,12 +665,14 @@ namespace RobotTwin.CoreSim.Automation
             if (!TryPose(out var p, out var q, out _)) return new JsonObject { ["valid"] = false };
             double rmin = Spec.Num("range_min", 0.05), rmax = Spec.Num("range_max", 8.0), sigma = Spec.Num("noise", 0);
             double vfov = Spec.Num("vfov_deg", Layers > 1 ? 30 : 0) * Math.PI / 180;
+            double low = Spec.Num("elevation_min", -vfov / 2), high = Spec.Num("elevation_max", vfov / 2);   // [robot-algilayici] planes not even about the horizon
+            if (Layers > 1) vfov = high - low;
             bool ignoreOwn = J.Bool(Spec.Params, "ignore_own", true);
             var ranges = new JsonArray();
             int hits = 0;
             for (int layer = 0; layer < Layers; layer++)
             {
-                double el = Layers > 1 ? -vfov / 2 + vfov * layer / (Layers - 1) : 0;
+                double el = Layers > 1 ? low + vfov * layer / (Layers - 1) : 0;
                 for (int i = 0; i < Samples; i++)
                 {
                     double a = AngleMin + i * Increment;
@@ -680,6 +704,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["range_max"] = J.N(rmax),
                 ["layers"] = Layers,
                 ["vfov"] = J.N(vfov),
+                ["elevation_min"] = J.N(Layers > 1 ? low : 0),
                 ["hits"] = hits,
                 ["ranges"] = ranges
             };
@@ -703,7 +728,9 @@ namespace RobotTwin.CoreSim.Automation
             bool hit;
             double far;
             string? met;
-            if (J.Bool(Spec.Params, "sound", false)) hit = Runner.Echo(p, axis, rmax, own, out far, out met);
+            int samples = (int)Spec.Num("samples", 1), layers = (int)Spec.Num("layers", 1);
+            if (samples * layers > 1) hit = Nearest(out far, out met);   // [robot-algilayici] a beam as wide as its description says
+            else if (J.Bool(Spec.Params, "sound", false)) hit = Runner.Echo(p, axis, rmax, own, out far, out met);
             else
             {
                 hit = Runner.RaycastOptical(p, axis, rmax, own, Optics.ReturnAngle, out var h, out _);
@@ -725,6 +752,29 @@ namespace RobotTwin.CoreSim.Automation
                 ["range_max"] = J.N(rmax),
                 ["hit_object"] = status == "ok" ? met : null
             };
+
+            // The nearest thing among the beam's rays: light goes through glass, sound comes back from it.
+            bool Nearest(out double nearest, out string? what)
+            {
+                (nearest, what) = (double.PositiveInfinity, null);
+                bool sound = J.Bool(Spec.Params, "sound", false);
+                double a0 = Spec.Num("angle_min", 0), a1 = Spec.Num("angle_max", 0), e0 = Spec.Num("elevation_min", 0), e1 = Spec.Num("elevation_max", 0);
+                for (int k = 0; k < layers; k++)
+                {
+                    double el = layers > 1 ? e0 + (e1 - e0) * k / (layers - 1) : (e0 + e1) / 2;
+                    for (int i = 0; i < samples; i++)
+                    {
+                        double a = samples > 1 ? a0 + (a1 - a0) * i / (samples - 1) : (a0 + a1) / 2;
+                        var ray = q.Rotate(new Vec3(Math.Cos(el) * Math.Cos(a), Math.Cos(el) * Math.Sin(a), Math.Sin(el)));
+                        double least = Math.Min(rmax, nearest);
+                        if (sound ? Runner.Raycast(p, ray, least, own, out var h) : Runner.RaycastOptical(p, ray, least, own, Optics.ReturnAngle, out h, out _))
+                            if (h.Distance < nearest) (nearest, what) = (h.Distance, (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id);
+                        if (Runner.RaycastCloth(p, ray, Math.Min(rmax, nearest), out var cloth, out string sheet) && cloth.Distance < nearest) (nearest, what) = (cloth.Distance, sheet);
+                    }
+                }
+
+                return !double.IsPositiveInfinity(nearest);
+            }
         }
     }
 
@@ -809,9 +859,9 @@ namespace RobotTwin.CoreSim.Automation
         public override JsonObject Read()
         {
             if (!TryPose(out var p, out var q, out var body)) return new JsonObject { ["valid"] = false };
-            string? ignore = J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null;
-            double fov = Spec.Num("fov_deg", 60), range = Spec.Num("range_max", 20);
-            var frame = Render(Runner, p, q, Width, Height, fov, range, _output, ignore, Name, lens: Lens);
+            string? ignore = Spec.Declared == null && J.Bool(Spec.Params, "ignore_own", true) ? Spec.Object : null;
+            double fov = Spec.Num("fov_deg", 60), range = Spec.Num("range_max", 20), nearest = Spec.Num("range_min", 0);
+            var frame = Grain(Look(p, q));
             // [d11-8] motion blur: the shutter stays open exposure_ms while the camera moves; five looks back over it, averaged
             double exposure = Spec.Num("exposure_ms", 0) / 1000;
             if (exposure <= 0 || _output != CameraOutput.Rgb || Spec.Object == null) return frame;
@@ -825,7 +875,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 double back = -exposure * k / (looks - 1);
                 var turned = w.Length > 1e-12 ? (Quat.FromAxisAngle(w.Normalized(), w.Length * back) * q).Normalized() : q;
-                var look = k == 0 ? frame : Render(Runner, p + v * back, turned, Width, Height, fov, range, _output, ignore, Name, lens: Lens);
+                var look = k == 0 ? frame : Look(p + v * back, turned);
                 if (look["data"] is not JsonValue data || data.GetValue<string>() is not { } b64) continue;
                 var px = Convert.FromBase64String(b64);
                 if (px.Length != sum.Length) continue;
@@ -838,6 +888,36 @@ namespace RobotTwin.CoreSim.Automation
             for (int i = 0; i < sum.Length; i++) blurred[i] = (byte)Math.Round(sum[i] / (double)taken);
             frame["data"] = Convert.ToBase64String(blurred);
             frame["exposure_ms"] = J.N(exposure * 1000);
+            return frame;
+
+            // [robot-algilayici] what is nearer than range_min is not in the picture, nor, for a robot's own camera, what it sits in
+            JsonObject Look(Vec3 from, Quat turned)
+            {
+                var ahead = turned.Rotate(Vec3.UnitX);
+                return Render(Runner, from, turned, Width, Height, fov, range, _output, ignore, Name, lens: Lens,
+                    hidden: Spec.Declared != null ? RobotSensors.Around(Runner, from, from + ahead * nearest) : null,
+                    section: nearest > 0 ? (from + ahead * nearest, ahead * -1.0) : ((Vec3, Vec3)?)null);
+            }
+        }
+
+        /// <summary>[robot-algilayici] The picture with the sensor's noise in it: σ of 1 on each colour, σ metres on each depth.</summary>
+        private JsonObject Grain(JsonObject frame)
+        {
+            double sigma = Spec.Num("noise", 0);
+            if (sigma <= 0 || Noise.Muted || _output != CameraOutput.Rgb && _output != CameraOutput.Depth || !(frame["data"] is JsonValue data)) return frame;
+            var bytes = Convert.FromBase64String(data.GetValue<string>());
+            if (_output == CameraOutput.Rgb)
+                for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)Math.Max(0, Math.Min(255, Math.Round(bytes[i] + 255 * Noise.Gaussian(sigma))));
+            else
+            {
+                for (int i = 0; i + 4 <= bytes.Length; i += 4)
+                {
+                    float z = BitConverter.ToSingle(bytes, i);
+                    if (!float.IsInfinity(z) && !float.IsNaN(z)) PutFloats(bytes, i, Math.Max(0, z + Noise.Gaussian(sigma)));
+                }
+            }
+
+            frame["data"] = Convert.ToBase64String(bytes);
             return frame;
         }
 
@@ -861,12 +941,18 @@ namespace RobotTwin.CoreSim.Automation
             private static readonly List<SceneBody> None = new List<SceneBody>();
             private readonly Vec3 _centre;
             private readonly double _radius = -1;
+            private readonly List<SceneBody> _seen = new List<SceneBody>();
+            private readonly Quat _q;
+            private readonly double _f;
+            private readonly int _w, _h;
 
             public PhysicsScene Scene { get; }
 
-            public RayTiles(PhysicsScene scene, Vec3 eye, Quat q, int w, int h, double f)
+            /// <summary><paramref name="without"/>: bodies the picture leaves out; they still stand in the light.</summary>
+            public RayTiles(PhysicsScene scene, Vec3 eye, Quat q, int w, int h, double f, HashSet<SceneBody>? without)
             {
                 Scene = scene;
+                (_q, _f, _w, _h) = (q, f, w, h);
                 _across = (w + Size - 1) / Size;
                 int down = (h + Size - 1) / Size;
                 _tiles = new List<SceneBody>[_across * down];
@@ -882,16 +968,20 @@ namespace RobotTwin.CoreSim.Automation
                     if (!(r >= 0) || double.IsInfinity(r) || !double.IsFinite(c.X) || !double.IsFinite(c.Y) || !double.IsFinite(c.Z))
                     {
                         // a body without a usable bound: on every ray
-                        foreach (var t in _tiles) t.Add(b);
                         _all.Add(b);
                         lx = ly = lz = double.NegativeInfinity;
                         hx = hy = hz = double.PositiveInfinity;
+                        if (without != null && without.Contains(b)) continue;
+                        foreach (var t in _tiles) t.Add(b);
+                        _seen.Add(b);
                         continue;
                     }
 
                     _all.Add(b);
                     lx = Math.Min(lx, c.X - r); ly = Math.Min(ly, c.Y - r); lz = Math.Min(lz, c.Z - r);
                     hx = Math.Max(hx, c.X + r); hy = Math.Max(hy, c.Y + r); hz = Math.Max(hz, c.Z + r);
+                    if (without != null && without.Contains(b)) continue;
+                    _seen.Add(b);
                     double u0 = double.PositiveInfinity, u1 = double.NegativeInfinity, v0 = double.PositiveInfinity, v1 = double.NegativeInfinity;
                     bool behind = false;
                     for (int k = 0; k < 8 && !behind; k++)
@@ -930,6 +1020,15 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             public IReadOnlyList<SceneBody> At(int u, int v) => _tiles[(v / Size) * _across + u / Size];
+
+            /// <summary>The bodies that can be on a ray from the eye (a bent lens's, not its pixel's own); past the picture's edges all of them.</summary>
+            public IReadOnlyList<SceneBody> Along(Vec3 ray)
+            {
+                var local = _q.InverseRotate(ray);
+                if (local.X <= 1e-6) return _seen;
+                double u = _w / 2.0 - _f * local.Y / local.X - 0.5, v = _h / 2.0 - _f * local.Z / local.X - 0.5;
+                return u >= 0 && v >= 0 && u <= _w - 1 && v <= _h - 1 ? At((int)u, (int)v) : _seen;
+            }
 
             /// <summary>Whether anything stands between <paramref name="from"/> and the light (within 50 m).</summary>
             public bool Shadowed(Vec3 from, Vec3 light)
@@ -1031,7 +1130,21 @@ namespace RobotTwin.CoreSim.Automation
             // [render-kamera] an orthographic camera: parallel rays from a plane orthoHeight high, the pixels that many metres apart
             bool ortho = orthoHeight > 0;
             double metresPerPixel = ortho ? orthoHeight / h : 0;
-            bool shown(SceneBody b) => hidden == null || !hidden.Contains(runner.LabelOf(b).Id);
+            // [robot-algilayici] What the picture leaves out, the hidden objects and the camera's own assembly, found once for all
+            // its rays (each pixel's ray gathered the assembly anew: 14 times the time), and left out of what is drawn as a mesh
+            // too: a camera on a CAD part saw the inside of that part's own mesh.
+            HashSet<SceneBody>? without = null;
+            if ((hidden != null || ignore != null) && runner is WorldRunner { Physics: { } leaving } mine)
+            {
+                without = ignore != null ? mine.AssemblyOf(ignore) : new HashSet<SceneBody>();
+                foreach (var b in leaving.Settled().Scene.Bodies)
+                    if (mine.LabelOf(b).Id is var id && (hidden != null && hidden.Contains(id) || string.Equals(id, ignore, StringComparison.OrdinalIgnoreCase))) without.Add(b);
+                var ids = new HashSet<string>(hidden ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+                foreach (var b in without) ids.Add(mine.LabelOf(b).Id);
+                (hidden, ignore) = (ids, null);
+            }
+
+            bool shown(SceneBody b) => without != null ? !without.Contains(b) : hidden == null || !hidden.Contains(runner.LabelOf(b).Id);
             double f = w / 2.0 / Math.Tan(fov / 2);
             var floor = runner.Floor;
             // [d11-11] the direction to the light and the exposure: varied per picture, a dataset's light is not one light
@@ -1045,13 +1158,27 @@ namespace RobotTwin.CoreSim.Automation
             if (output == CameraOutput.Instance && runner is WorldRunner wr)
                 foreach (var o in wr.World.Objects) instances[o.Id] = (instances.Count + 1, o.Name);
             var seen = new SortedSet<int>();
-            // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits);
-            // not through a bent lens: its rays are not the ones the tiles are laid out by, and it sees past the pinhole's edges
-            var tiles = ignore == null && !ortho && lens.IsNone && hidden == null && runner is WorldRunner world && world.Physics?.Scene is { } scene ? new RayTiles(scene, p, q, w, h, f) : null;
             // [basliksiz-render-kumas] cloths, liquids and open water as the app draws them this moment
             var surfaces = runner.VisualSurfaces(lifelike).Where(s => (hidden == null || !hidden.Contains(s.Key)) && !(lifelike && string.Equals(s.Key, ignore, StringComparison.OrdinalIgnoreCase))).ToList();
             var drawnAsMesh = new HashSet<string>(surfaces.Where(s => s.ReplacesBody).Select(s => s.Key), StringComparer.OrdinalIgnoreCase);
             Func<SceneBody, bool> notDrawnAsMesh = b => !drawnAsMesh.Contains(runner.LabelOf(b).Id) && shown(b);
+            // [api-render] a world's picture tests on each pixel only the bodies that can be on its tile's rays (the same hits);
+            // through a bent lens those of the tile its ray goes through, and past the pinhole's edges every body
+            RayTiles? tiles = null;
+            if (!ortho && runner is WorldRunner { Physics: { Scene: { } scene } })
+            {
+                // a hull drawn as its mesh is no hit of its own: left out from the start, not met and then cast past
+                var skipped = without;
+                if (drawnAsMesh.Count > 0)
+                {
+                    skipped = new HashSet<SceneBody>(without ?? Enumerable.Empty<SceneBody>());
+                    foreach (var b in scene.Bodies)
+                        if (drawnAsMesh.Contains(runner.LabelOf(b).Id)) skipped.Add(b);
+                }
+
+                tiles = new RayTiles(scene, p, q, w, h, f, skipped);
+            }
+
             // [render-kamera-kalan] rows on every core: each pixel depends on nothing but the scene, so the picture is the one
             // a single core draws, bit for bit; the classes seen and the points come back row by row, in order
             var rowSeen = new List<int>[h];
@@ -1095,8 +1222,8 @@ namespace RobotTwin.CoreSim.Automation
             // each pixel (glass, meshes drawn in place of hulls, cloths and liquids, shading) as below
             using var first = gpu && runner is WorldRunner gw && gw.Physics?.Scene is { } gscene && SceneRaysGpu.Shared() is { } rays
                 ? !ortho && lens.IsNone && section == null
-                    ? rays.CastCamera(gscene, p, q, w, h, f, max, hidden != null ? shown : gw.RayFilter(ignore))   // the rays made on the GPU
-                    : rays.Cast(gscene, PixelRays(), hidden != null ? shown : gw.RayFilter(ignore))
+                    ? rays.CastCamera(gscene, p, q, w, h, f, max, without != null ? shown : null)   // the rays made on the GPU
+                    : rays.Cast(gscene, PixelRays(), without != null ? shown : null)
                 : null;
 
             SceneRay[] PixelRays()
@@ -1129,7 +1256,7 @@ namespace RobotTwin.CoreSim.Automation
 
                     SceneRayHit hh = default;
                     bool hit = rayMax > 0 && (first != null ? first.Hit(v * w + u, from, ray, rayMax, out hh)
-                        : tiles != null ? tiles.Scene.RaycastAmong(from, ray, rayMax, out hh, tiles.At(u, v))
+                        : tiles != null ? tiles.Scene.RaycastAmong(from, ray, rayMax, out hh, lens.IsNone ? tiles.At(u, v) : tiles.Along(ray))
                         : hidden != null ? runner.RaycastWhere(from, ray, rayMax, shown, out hh) : runner.Raycast(from, ray, rayMax, ignore, out hh));
                     // [basliksiz-render-kumas] a CAD part's hull: past it, to its own mesh (a surface) and what is behind
                     if (hit && hh.Body != null && drawnAsMesh.Count > 0 && !notDrawnAsMesh(hh.Body))
@@ -1142,7 +1269,8 @@ namespace RobotTwin.CoreSim.Automation
                     double through = 0;
                     if (clear > 0 && output != CameraOutput.Segmentation && output != CameraOutput.Instance)
                     {
-                        behindHit = runner.RaycastOptical(from, ray, rayMax, ignore, 0, out behind, out through);
+                        behindHit = without != null && tiles != null ? tiles.Scene.RaycastOptical(from, ray, rayMax, out behind, out through, shown, true, 0)
+                            : runner.RaycastOptical(from, ray, rayMax, ignore, 0, out behind, out through);
                         if (output == CameraOutput.Depth || output == CameraOutput.Points)
                         {
                             hit = behindHit;   // a depth camera's light goes through glass too

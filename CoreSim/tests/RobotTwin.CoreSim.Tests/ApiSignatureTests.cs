@@ -395,6 +395,8 @@ namespace RobotTwin.CoreSim.Tests
             {
                 int from = text.IndexOf(" class " + name + " ", StringComparison.Ordinal), to = text.IndexOf("\n    }\n", from, StringComparison.Ordinal);
                 var read = Regex.Matches(text.Substring(from, to - from), @"Spec(?:\.Num\(|\.Params, )""(\w+)""").Select(m => m.Groups[1].Value).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
+                if (name == "RayCamera" && type != "camera") read.Remove("exposure_ms");   // one class draws them all: only a colour picture blurs,
+                if (name == "RayCamera" && type is not ("camera" or "depth")) read.Remove("noise");   // and a mask has no grain
                 Assert.True(read.Count > 0 && read.SequenceEqual(told[type]), type + " reads " + string.Join(", ", read) + "; told " + string.Join(", ", told[type]));
             }
         }
@@ -417,7 +419,7 @@ namespace RobotTwin.CoreSim.Tests
 
             Assert.DoesNotContain(((JsonArray)Ok(s, "sensor.list")).Select(x => (string)x!["name"]!), x => x == "x");
             // another type's setting is told, not refused; its own says nothing
-            Assert.Contains("'samples' is not a setting of " + type, (string)Ok(s, "sensor.add", "{\"name\":\"x\",\"type\":\"" + type + "\",\"samples\":9}")["warnings"]![0]!);
+            Assert.Contains("'netd_k' is not a setting of " + type, (string)Ok(s, "sensor.add", "{\"name\":\"x\",\"type\":\"" + type + "\",\"netd_k\":9}")["warnings"]![0]!);
             Assert.Null(Ok(s, "sensor.add", "{\"name\":\"x\",\"type\":\"" + type + "\",\"" + meant + "\":" + value + ",\"rate_hz\":10}")["warnings"]);
         }
 

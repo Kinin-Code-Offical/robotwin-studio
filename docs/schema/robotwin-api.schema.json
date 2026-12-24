@@ -3,7 +3,7 @@
   "$id": "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json",
   "title": "RobotWin Studio API: observations, actions and events",
   "description": "What an agent reads and sends every step. A client ignores fields it does not know: a field added raises the minor version, one taken away or renamed the major.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "$defs": {
     "vec3": {
       "type": "array",
@@ -276,6 +276,12 @@
             "null"
           ]
         },
+        "elevation_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "hits": {
           "type": "integer"
         },
@@ -319,6 +325,12 @@
             "null"
           ]
         },
+        "status": {
+          "enum": [
+            "ok",
+            "no_return"
+          ]
+        },
         "range": {
           "type": [
             "number",
@@ -351,6 +363,82 @@
         "range_min",
         "range_max",
         "hit_object"
+      ]
+    },
+    "reading_contact": {
+      "description": "contact: what presses on the sensor's object: every surface, and the whole force (N); points, normals and forces in the world's axes, the forces those on the object.",
+      "type": "object",
+      "properties": {
+        "valid": {
+          "const": true
+        },
+        "frame": {
+          "type": "string"
+        },
+        "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "touching": {
+          "type": "boolean"
+        },
+        "force": {
+          "$ref": "#/$defs/vec3"
+        },
+        "force_n": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "contacts": {
+          "type": "array",
+          "items": {
+            "description": "A surface that presses on it",
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "position": {
+                "$ref": "#/$defs/vec3"
+              },
+              "normal": {
+                "$ref": "#/$defs/vec3"
+              },
+              "force": {
+                "$ref": "#/$defs/vec3"
+              },
+              "depth": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "object",
+              "name",
+              "position",
+              "normal",
+              "force",
+              "depth"
+            ]
+          }
+        }
+      },
+      "required": [
+        "valid",
+        "frame",
+        "touching",
+        "force",
+        "force_n",
+        "contacts"
       ]
     },
     "reading_line": {
@@ -691,6 +779,9 @@
         },
         {
           "$ref": "#/$defs/reading_range"
+        },
+        {
+          "$ref": "#/$defs/reading_contact"
         },
         {
           "$ref": "#/$defs/reading_line"

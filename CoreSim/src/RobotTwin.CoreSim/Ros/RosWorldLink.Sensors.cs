@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Ros
             public WorldObject Part = null!;
             public RobotSensor Spec = null!;
             public string Topic = string.Empty, Frame = string.Empty;
+            public string Points = string.Empty;   // [robot-algilayici] its points' topic, or none
             public Transform3 Mount = Transform3.Identity;   // the sensor in the part's frame
             public HashSet<string> Own = null!;   // the robot's parts: a scanner does not see its own robot
             public double Last = double.NegativeInfinity, LastMotion = double.NaN;
@@ -36,7 +37,16 @@ namespace RobotTwin.CoreSim.Ros
         private WorldSpec? _room;
 
         /// <summary>The robot-description sensors published: topic, kind, messages sent.</summary>
-        public IEnumerable<(string Topic, string Kind, long Sent)> SensorTopics => _sensors.Select(s => (s.Topic, s.Spec.Kind, s.Sent));
+        public IEnumerable<(string Topic, string Kind, long Sent)> SensorTopics => _sensors.Select(s => (s.Topic.Length > 0 ? s.Topic : s.Points, s.Spec.Kind, s.Sent)).Concat(_read.Select(s => (s.Topic, s.Spec.Kind, s.Sent)));
+
+        /// <summary>The robot a part is of, by its mobile base: "/robot", or nothing.</summary>
+        private string NamespaceOf(WorldObject part) => _bases.FirstOrDefault(x => x.Part == part || _world.MountedOn(x.Part.Id).Contains(part))?.Namespace ?? string.Empty;
+
+        /// <summary>A topic under its robot's namespace, one from the root as it is; none stays none.</summary>
+        private static string Full(string ns, string topic) => topic.Length == 0 || topic.StartsWith("/", StringComparison.Ordinal) ? topic : ns + "/" + topic;
+
+        private static string FrameOf(string ns, WorldObject part, RobotSensor s) =>
+            (ns.Length == 0 ? string.Empty : ns.Substring(1) + "/") + (string.IsNullOrEmpty(s.Frame) ? part.Link ?? part.Name : s.Frame);
 
         private void FindSensors(WorldDocument world)
         {
@@ -49,21 +59,23 @@ namespace RobotTwin.CoreSim.Ros
                 var root = b?.Part ?? part;
                 var own = new HashSet<string>(world.MountedOn(root.Id).Select(o => o.Id).Append(root.Id), StringComparer.OrdinalIgnoreCase);
                 string ns = b?.Namespace ?? string.Empty;
-                foreach (var s in part.RobotSensors!)
+                foreach (var s in part.RobotSensors!.Where(s => s.Kind is "lidar" or "imu"))   // the rest are the run's (AttachRunner)
                 {
                     var p = s.Pose is { Length: 6 } ? s.Pose : new double[6];
                     var run = new SensorRun
                     {
                         Part = part,
                         Spec = s,
-                        Topic = s.Topic.StartsWith("/", StringComparison.Ordinal) ? s.Topic : ns + "/" + s.Topic,
-                        Frame = (ns.Length == 0 ? string.Empty : ns.Substring(1) + "/") + (string.IsNullOrEmpty(s.Frame) ? part.Link ?? part.Name : s.Frame),
+                        Topic = Full(ns, s.Topic),
+                        Points = s.Kind == "lidar" ? Full(ns, s.PointsTopic) : string.Empty,
+                        Frame = FrameOf(ns, part, s),
                         Mount = Transform3.FromRpy(p[0], p[1], p[2], p[3], p[4], p[5]),
                         Own = own,
                         Rng = new Random(seed++ * 7919),
                         Motion = s.Kind == "imu" ? new ImuModel(ImuSpec.Mpu6050, seed) : null
                     };
-                    _ros.Advertise(run.Topic, s.Kind == "imu" ? "sensor_msgs/msg/Imu" : "sensor_msgs/msg/LaserScan");
+                    if (run.Topic.Length > 0) _ros.Advertise(run.Topic, s.Kind == "imu" ? "sensor_msgs/msg/Imu" : "sensor_msgs/msg/LaserScan");
+                    if (run.Points.Length > 0) _ros.Advertise(run.Points, "sensor_msgs/msg/PointCloud2");
                     _sensors.Add(run);
                 }
             }
@@ -89,9 +101,44 @@ namespace RobotTwin.CoreSim.Ros
                 run.Last = time;
                 if (!_ros.Connected) continue;
                 var header = new JsonObject { ["stamp"] = Stamp(time), ["frame_id"] = run.Frame };
-                _ros.Publish(run.Topic, run.Motion != null ? ImuMessage(run, at, header) : ScanMessage(run, at, header));
+                if (run.Topic.Length > 0) _ros.Publish(run.Topic, run.Motion != null ? ImuMessage(run, at, header) : ScanMessage(run, at, header));
                 run.Sent++;
+                if (run.Points.Length > 0) _ros.Publish(run.Points, LayersMessage(run, at, new JsonObject { ["stamp"] = Stamp(time), ["frame_id"] = run.Frame }));
             }
+        }
+
+        /// <summary>The robot's own parts and what it does not see left out.</summary>
+        private static Func<SceneBody, bool> Theirs(SensorRun run) => b =>
+        {
+            int colon = b.Id.IndexOf(':');
+            return b.SensorVisible && !run.Own.Contains(b.Id) && !(colon > 0 && run.Own.Contains(b.Id.Substring(0, colon)));
+        };
+
+        /// <summary>[robot-algilayici] A scan of many planes as points in the sensor's frame, a plane a row; a ray with no return NaN.</summary>
+        private JsonObject LayersMessage(SensorRun run, Transform3 at, JsonObject header)
+        {
+            var s = run.Spec;
+            int n = Math.Max(1, s.Samples), layers = Math.Max(1, s.Layers);
+            var points = new float[n * layers * 3];
+            var theirs = Theirs(run);
+            for (int k = 0; k < layers; k++)
+            {
+                double el = layers > 1 ? s.MinElevation + (s.MaxElevation - s.MinElevation) * k / (layers - 1) : 0;
+                for (int i = 0; i < n; i++)
+                {
+                    double a = n > 1 ? s.MinAngle + (s.MaxAngle - s.MinAngle) * i / (n - 1) : s.MinAngle;
+                    var dir = new Vec3(Math.Cos(el) * Math.Cos(a), Math.Cos(el) * Math.Sin(a), Math.Sin(el));
+                    double d = Cast(at.P, at.ApplyVector(dir), s.MaxRange, theirs);
+                    if (d < s.MaxRange && s.Noise > 0) d += s.Noise * Gauss(run.Rng);
+                    bool seen = d >= s.MinRange && d <= s.MaxRange;
+                    int p = (k * n + i) * 3;
+                    (points[p], points[p + 1], points[p + 2]) = seen ? ((float)(dir.X * d), (float)(dir.Y * d), (float)(dir.Z * d)) : (float.NaN, float.NaN, float.NaN);
+                }
+            }
+
+            var bytes = new byte[points.Length * 4];
+            Buffer.BlockCopy(points, 0, bytes, 0, bytes.Length);
+            return PointCloud(bytes, n, layers, header);
         }
 
         /// <summary>A scan taken all at once from the sensor's pose (as Gazebo's ray sensor), rays counter-clockwise about its z.</summary>
@@ -101,17 +148,16 @@ namespace RobotTwin.CoreSim.Ros
             int n = Math.Max(1, s.Samples);
             double step = n > 1 ? (s.MaxAngle - s.MinAngle) / (n - 1) : 0;
             var ranges = new JsonArray();
-            bool Theirs(SceneBody b)
-            {
-                int colon = b.Id.IndexOf(':');
-                return b.SensorVisible && !run.Own.Contains(b.Id) && !(colon > 0 && run.Own.Contains(b.Id.Substring(0, colon)));
-            }
-
+            var theirs = Theirs(run);
+            // [robot-algilayici] of many planes the one nearest the horizon
+            double el = 0;
+            if (s.Layers > 1)
+                el = Enumerable.Range(0, s.Layers).Select(k => s.MinElevation + (s.MaxElevation - s.MinElevation) * k / (s.Layers - 1)).OrderBy(Math.Abs).First();
             for (int i = 0; i < n; i++)
             {
                 double a = s.MinAngle + i * step;
-                var dir = at.ApplyVector(new Vec3(Math.Cos(a), Math.Sin(a), 0));
-                double d = Cast(at.P, dir, s.MaxRange, Theirs);
+                var dir = at.ApplyVector(new Vec3(Math.Cos(el) * Math.Cos(a), Math.Cos(el) * Math.Sin(a), Math.Sin(el)));
+                double d = Cast(at.P, dir, s.MaxRange, theirs);
                 if (d < s.MaxRange && s.Noise > 0) d += s.Noise * Gauss(run.Rng);
                 // Nothing within reach: past range_max, which ROS reads as no return (JSON has no infinity).
                 ranges.Add(d >= s.MinRange && d <= s.MaxRange ? Math.Round(d, 5) : s.MaxRange + 1);
@@ -138,7 +184,7 @@ namespace RobotTwin.CoreSim.Ros
             double best = double.PositiveInfinity;
             if (_physics.Scene.Raycast(origin, dir, max, out var hit, filter, true)) best = hit.Distance;
             if (_physics.ClothAlong(origin, dir, Math.Min(best, max), out var cloth, out _)) best = cloth.Distance;
-            if (_room is { Walls: true } room)
+            if (_room is { HasWalls: true } room)   // [robot-algilayici] an endless floor has none round it
             {
                 foreach (var (lo, hi) in WorldSensing.RoomWalls(room))
                 {

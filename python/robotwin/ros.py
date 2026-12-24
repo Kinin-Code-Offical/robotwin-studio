@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import math
+import re
+import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -33,6 +35,7 @@ TOPIC_TYPES: Dict[str, str] = {
     "/robotwin/flight": "std_msgs/msg/String",
 }
 RANGE_TYPE = "sensor_msgs/msg/Range"
+CONTACTS_TYPE = "gazebo_msgs/msg/ContactsState"
 
 
 # ====================================================================== message builders
@@ -128,6 +131,61 @@ def camera_info(r: dict, t: float, frame: str = "camera_optical_frame") -> dict:
             "binning_x": 0, "binning_y": 0, "roi": {"x_offset": 0, "y_offset": 0, "height": 0, "width": 0, "do_rectify": False}}
 
 
+def pixel_rays(r: dict) -> List[Tuple[float, float]]:
+    """Where each pixel of a picture looks, row by row: x / z and y / z in the optical frame, the lens's distortion undone."""
+    fx, fy, cx, cy = float(r["fx"]), float(r["fy"]), float(r["cx"]), float(r["cy"])
+    lens = r.get("distortion") or {}
+    k1, k2, p1, p2 = (float(lens.get(k) or 0.0) for k in ("k1", "k2", "p1", "p2"))
+    bent = any((k1, k2, p1, p2))
+    rays = []
+    for v in range(int(r["height"])):
+        yd = (v - cy) / fy
+        for u in range(int(r["width"])):
+            xd = (u - cx) / fx
+            x, y = xd, yd
+            if bent:
+                for _ in range(40):
+                    q = x * x + y * y
+                    f = 1 + k1 * q + k2 * q * q
+                    if f <= 1e-6:   # past where the lens still bends one way: such a pixel shows nothing
+                        break
+                    nx = (xd - 2 * p1 * x * y - p2 * (q + 2 * x * x)) / f
+                    ny = (yd - p1 * (q + 2 * y * y) - 2 * p2 * x * y) / f
+                    done = abs(nx - x) + abs(ny - y) < 1e-12
+                    x, y = nx, ny
+                    if done:
+                        break
+            rays.append((x, y))
+    return rays
+
+
+def depth_cloud(r: dict, t: float, frame: str, rays: Optional[List[Tuple[float, float]]] = None) -> dict:
+    """sensor_msgs/PointCloud2 of a depth picture in its optical frame (x right, y down, z forward), a point a pixel in the
+    picture's rows, NaN where nothing is seen. ``rays``: :func:`pixel_rays` of the camera, when kept from an earlier picture."""
+    import base64
+    import struct
+    w, h = int(r["width"]), int(r["height"])
+    depth = struct.unpack("<%df" % (w * h), base64.b64decode(r["data"]))
+    out: List[float] = []
+    for z, (x, y) in zip(depth, rays or pixel_rays(r)):
+        out += (x * z, y * z, z) if math.isfinite(z) else (math.nan, math.nan, math.nan)
+    cloud = point_cloud2((), t, frame)
+    cloud.update(height=h, width=w, row_step=12 * w, is_dense=False, data=base64.b64encode(struct.pack("<%df" % len(out), *out)).decode("ascii"))
+    return cloud
+
+
+def contacts_state(r: dict, t: float, part: str, frame: str = "map") -> dict:
+    """gazebo_msgs/ContactsState of a contact sensor's reading: a state for each surface that presses on the part, the forces on
+    the part, in the world's axes."""
+    def wrench(f) -> dict:
+        return {"force": _v3(f), "torque": _v3((0, 0, 0))}
+
+    return {"header": header(t, frame), "states": [
+        {"info": "", "collision1_name": part, "collision2_name": c["name"], "wrenches": [wrench(c["force"])], "total_wrench": wrench(c["force"]),
+         "contact_positions": [_v3(c["position"])], "contact_normals": [_v3(c["normal"])], "depths": [float(c["depth"])]}
+        for c in r.get("contacts") or []]}
+
+
 def range_msg(r: dict, t: float, frame: str, fov: float = 0.26, ultrasound: bool = True) -> dict:
     value = r.get("range")
     return {"header": header(t, frame), "radiation_type": 0 if ultrasound else 1, "field_of_view": fov,
@@ -163,6 +221,8 @@ class BridgeConfig:
     imu: bool = True
     gps: bool = True
     camera: Optional[dict] = None          # e.g. {"width": 160, "height": 120, "fov_deg": 70, "offset": [0.08, 0, 0.06], "every": 5}
+    robot_sensors: bool = True             # the sensors a robot description declares, on the topics it gives them
+    camera_share: float = 0.25             # the most of the wall clock the declared cameras' pictures take (realtime only)
     object_tf: bool = True                 # map → every world object
     cmd_vel_timeout: float = 0.5           # stop when no /cmd_vel for this long (simulated s)
     max_speed: float = 0.5                 # m/s mapped to full stick (UAV) / driver duty (vehicle)
@@ -187,22 +247,29 @@ class SimBridge:
         self.vehicle = d.get("vehicle", {})
         self.uav = self.vehicle.get("type") == "quadcopter"
         self.base = self.cfg.base or ("vehicle" if self.kind == "vehicle" else _most_connected(d))
-        existing = {s["name"] for s in d.get("sensors", [])}
+        listed = self.sim.sensors()
+        # The robot's own sensors (RobotSensor): one it declares is not added a second time from the bridge's settings.
+        self.declared = [_Declared(s) for s in listed if "topic" in s] if self.cfg.robot_sensors else []
+        own = {s.type for s in self.declared}
+        existing = {s["name"] for s in listed if "topic" not in s}
+        self._draw_again = 0.0
         self.sensors: List[str] = []
         # Odometry is ground truth here, so map and odom coincide.
         self.static_tf: List[dict] = [transform(0, self.cfg.world_frame, self.cfg.odom_frame, (0, 0, 0), (0, 0, 0, 1))]
         if "odom" not in existing:
             self.sim.add_sensor("odometry", name="odom", object=self.base)
         self.sensors.append("odom")
-        if self.cfg.imu:
+        self.imu = "imu"
+        if self.cfg.imu and "imu" not in own:
             if "imu" not in existing:
-                self.sim.add_sensor("imu", name="imu", object=self.base)
-            self.sensors.append("imu")
+                self.imu = _free("imu", listed)
+                self.sim.add_sensor("imu", name=self.imu, object=self.base)
+            self.sensors.append(self.imu)
         if self.cfg.gps:
             if "gps" not in existing:
                 self.sim.add_sensor("gps", name="gps", object=self.base)
             self.sensors.append("gps")
-        if self.cfg.scan:
+        if self.cfg.scan and "lidar" not in own:
             sc = dict(self.cfg.scan)
             off = sc.pop("offset", [0, 0, 0.06])
             self.sim.add_sensor("lidar", name="ros_scan", object=self.base, offset=off, **sc)
@@ -220,6 +287,7 @@ class SimBridge:
         for s in self.sim.sensors():
             if s["type"] in ("ultrasonic", "encoder", "line", "obstacle") and s["name"] not in self.sensors:
                 self.sensors.append(s["name"])
+        self._place_declared()
         self.sensor_types = {s["name"]: s["type"] for s in self.sim.sensors()}
         self.objects = [o["id"] for o in d["objects"]]
         # /joint_states uses the URDF joint names of robotwin.urdf (object_port_joint).
@@ -227,6 +295,30 @@ class SimBridge:
         self.joint_names = {o["id"]: joint_name(o["id"], o["geometry"]["port"]["name"])
                             for o in d["objects"] if (o.get("geometry") or {}).get("port")}
         self.describe = d
+
+    def _place_declared(self) -> None:
+        """Where the declared sensors' frames are, for those the robot's description on ``/robot_description`` has no link for."""
+        if not self.declared or not self.cfg.object_tf:
+            return
+        try:
+            placed = set(re.findall(r'<link name="([^"]+)"', self.urdf()))
+        except RobotWinError:
+            placed = set()
+        for s in self.declared:
+            if s.type == "contact" or not s.frame or s.frame in placed:
+                continue
+            placed.add(s.frame)
+            q = s.rotation
+            if s.pictures:
+                q = _turned(q, quat_from_rpy(-math.pi / 2, 0, -math.pi / 2))   # what a picture shows is in the optical frame
+            self.static_tf.append(transform(0, "rw_" + s.object, s.frame, s.offset, q))
+
+    def topic_types(self) -> Dict[str, str]:
+        """The topics this bridge publishes, by type: its own and the robot's sensors'."""
+        types = dict(TOPIC_TYPES)
+        for s in self.declared:
+            types.update(s.topics())
+        return types
 
     # ------------------------------------------------------------------ inputs
 
@@ -287,6 +379,9 @@ class SimBridge:
 
     def reset(self, seed: Optional[int] = None) -> None:
         self.sim.reset(seed=seed)
+        for s in self.declared:
+            s.last = -math.inf
+        self._time = 0.0
         self._cmd = None
         self._pending.clear()
 
@@ -307,6 +402,8 @@ class SimBridge:
         period = 1.0 / self.cfg.rate
         steps = max(1, int(round(period / self.cfg.dt)))
         observe = list(self.sensors)
+        due = [s for s in self.declared if s.due(self._now() + steps * self.cfg.dt)]
+        observe += [s.name for s in due if not s.pictures]
         cam = self.camera_every > 0 and self._ticks % self.camera_every == 0
         if cam:
             observe.append("ros_camera")
@@ -338,8 +435,8 @@ class SimBridge:
             out.append(("/tf", TOPIC_TYPES["/tf"], {"transforms": tfs}))
         if self.static_tf and self._ticks == 1:
             out.append(("/tf_static", TOPIC_TYPES["/tf_static"], {"transforms": [dict(x, header=header(t, x["header"]["frame_id"])) for x in self.static_tf]}))
-        if "imu" in obs and obs["imu"].get("valid", True) and "orientation" in obs["imu"]:
-            out.append(("/imu", TOPIC_TYPES["/imu"], imu(obs["imu"], t, self.cfg.base_frame)))
+        if self.imu in self.sensors and obs.get(self.imu, {}).get("valid", True) and "orientation" in obs.get(self.imu, {}):
+            out.append(("/imu", TOPIC_TYPES["/imu"], imu(obs[self.imu], t, self.cfg.base_frame)))
         if "gps" in obs and obs["gps"].get("valid", True):
             out.append(("/fix", TOPIC_TYPES["/fix"], nav_sat_fix(obs["gps"], t, self.cfg.base_frame)))
         if "ros_scan" in obs and obs["ros_scan"].get("valid", True):
@@ -349,6 +446,11 @@ class SimBridge:
         if cam and obs.get("ros_camera", {}).get("valid", True) and "ros_camera" in obs:
             out.append(("/camera/image_raw", TOPIC_TYPES["/camera/image_raw"], image(obs["ros_camera"], t)))
             out.append(("/camera/camera_info", TOPIC_TYPES["/camera/camera_info"], camera_info(obs["ros_camera"], t)))
+        for s in due:
+            if not s.pictures and s.name in obs:
+                s.last = t
+                out += s.messages(obs[s.name], t, self.cfg.world_frame)
+        out += self._pictures([s for s in due if s.pictures], t)
         encoders = {}
         for name in self.sensors:
             kind = self.sensor_types.get(name)
@@ -368,6 +470,103 @@ class SimBridge:
         if text:
             out.append(("/robotwin/serial", TOPIC_TYPES["/robotwin/serial"], string(text)))
         return out
+
+    def _pictures(self, due: List["_Declared"], t: float) -> List[Tuple[str, str, dict]]:
+        """The declared cameras' pictures whose time has come, the one that waited longest first. A run that keeps to the wall
+        clock draws them only in their share of it: a picture that took c seconds is followed by c / share - c without one."""
+        out: List[Tuple[str, str, dict]] = []
+        for s in sorted(due, key=lambda s: s.last):
+            began = time.monotonic()
+            if self.cfg.realtime and began < self._draw_again:
+                break
+            s.last = t
+            out += s.messages(self.sim.read_sensor(s.name), t, self.cfg.world_frame)
+            now = time.monotonic()
+            self._draw_again = now + (now - began) * (1 / max(0.01, min(1.0, self.cfg.camera_share)) - 1)
+        return out
+
+
+class _Declared:
+    """A sensor a robot description declares: its topics, its frame and its rate, as ``sensor.list`` gives them."""
+
+    def __init__(self, s: dict):
+        self.name, self.type, self.object = s["name"], s["type"], s["object"]
+        self.pictures = self.type in ("camera", "depth")
+        self.topic, self.info, self.points = (_rooted(s.get(k)) for k in ("topic", "info_topic", "points_topic"))
+        self.frame = s.get("ros_frame") or self.name
+        self.offset, self.rotation = s["offset"], s["rotation"]
+        params = s.get("params") or {}
+        self.period = 1.0 / max(0.1, float(params.get("rate_hz") or 1.0))
+        self.sound = bool(params.get("sound"))
+        self.fov = float(params.get("angle_max") or 0.0) - float(params.get("angle_min") or 0.0)
+        self.noise = float(params.get("noise") or 0.0)
+        self.gyro_var, self.accel_var = (float(params.get(k) or 0.0) ** 2 for k in ("gyro_noise", "accel_noise"))
+        self.last = -math.inf
+        self._rays: Optional[List[Tuple[float, float]]] = None
+
+    def due(self, t: float) -> bool:
+        return t - self.last >= self.period - 1e-9
+
+    def topics(self) -> Dict[str, str]:
+        main = {"lidar": "sensor_msgs/msg/LaserScan", "imu": "sensor_msgs/msg/Imu", "camera": "sensor_msgs/msg/Image",
+                "depth": "sensor_msgs/msg/Image", "range": RANGE_TYPE, "contact": CONTACTS_TYPE}.get(self.type)
+        named = {self.topic: main, self.info: "sensor_msgs/msg/CameraInfo", self.points: "sensor_msgs/msg/PointCloud2"}
+        return {topic: kind for topic, kind in named.items() if topic and kind}
+
+    def messages(self, r: dict, t: float, world: str) -> List[Tuple[str, str, dict]]:
+        if not r.get("valid", True) and self.type != "range":
+            return []
+        made: Dict[str, dict] = {}
+        if self.type == "imu":
+            made[self.topic] = imu(r, t, self.frame, self.accel_var, self.gyro_var)
+        elif self.type == "contact":
+            made[self.topic] = contacts_state(r, t, self.object, world)
+        elif self.type == "range":
+            made[self.topic] = range_msg(r, t, self.frame, self.fov, self.sound)
+            if r.get("status") == "below_min":
+                made[self.topic]["range"] = -math.inf   # REP 117: closer than the sensor can tell
+        elif self.type == "lidar":
+            if self.topic:
+                made[self.topic] = laser_scan(_level(r), t, self.frame, self.period)
+            if self.points:
+                made[self.points] = point_cloud2(lidar_points(r), t, self.frame)
+        elif self.pictures:
+            made[self.topic] = image(r, t, self.frame)
+            if self.info:
+                made[self.info] = camera_info(r, t, self.frame)
+            if self.points and self.type == "depth":
+                self._rays = self._rays or pixel_rays(r)
+                made[self.points] = depth_cloud(r, t, self.frame, self._rays)
+        types = self.topics()
+        return [(topic, types[topic], m) for topic, m in made.items() if topic in types]
+
+
+def _rooted(topic: Optional[str]) -> str:
+    return "/" + topic.lstrip("/") if topic else ""
+
+
+def _free(name: str, sensors: List[dict]) -> str:
+    taken = {s["name"].lower() for s in sensors}
+    return name if name not in taken else next(n for n in (f"ros_{name}{k or ''}" for k in range(len(taken) + 1)) if n not in taken)
+
+
+def _turned(a, b) -> Tuple[float, float, float, float]:
+    """The rotation b in a's frame (quaternions x, y, z, w)."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
+
+
+def _level(r: dict) -> dict:
+    """Of a scan of several layers the one nearest the horizon, as a scan of its own."""
+    layers = max(1, int(r.get("layers") or 1))
+    if layers == 1:
+        return r
+    low, vfov = float(r.get("elevation_min") or 0.0), float(r.get("vfov") or 0.0)
+    k = min(range(layers), key=lambda i: abs(low + vfov * i / (layers - 1)))
+    n = len(r["ranges"]) // layers
+    return dict(r, layers=1, ranges=r["ranges"][k * n:(k + 1) * n])
 
 
 def _clamp(x: float, hi: float, lo: Optional[float] = None) -> float:

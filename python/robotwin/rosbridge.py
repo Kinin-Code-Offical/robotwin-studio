@@ -25,7 +25,7 @@ import time
 from typing import Any, Dict, List, Optional, Set
 
 from .client import RobotWinClient, launch
-from .ros import RANGE_TYPE, TOPIC_TYPES, BridgeConfig, SimBridge
+from .ros import BridgeConfig, SimBridge
 
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -63,6 +63,11 @@ _DEFS = {
                               "float64[9] r\nfloat64[12] p\nuint32 binning_x\nuint32 binning_y\nsensor_msgs/RegionOfInterest roi",
     "sensor_msgs/JointState": "std_msgs/Header header\nstring[] name\nfloat64[] position\nfloat64[] velocity\nfloat64[] effort",
     "sensor_msgs/Range": "std_msgs/Header header\nuint8 radiation_type\nfloat32 field_of_view\nfloat32 min_range\nfloat32 max_range\nfloat32 range",
+    "geometry_msgs/Wrench": "geometry_msgs/Vector3 force\ngeometry_msgs/Vector3 torque",
+    "gazebo_msgs/ContactState": "string info\nstring collision1_name\nstring collision2_name\ngeometry_msgs/Wrench[] wrenches\n"
+                                "geometry_msgs/Wrench total_wrench\ngeometry_msgs/Vector3[] contact_positions\n"
+                                "geometry_msgs/Vector3[] contact_normals\nfloat64[] depths",
+    "gazebo_msgs/ContactsState": "std_msgs/Header header\ngazebo_msgs/ContactState[] states",
 }
 
 
@@ -130,7 +135,7 @@ class RosbridgeServer:
         self.clients: Set[_Client] = set()
         self._gate = threading.Lock()
         self._stop = threading.Event()
-        self.topics: Dict[str, str] = dict(TOPIC_TYPES)
+        self.topics: Dict[str, str] = bridge.topic_types()
         self.ticks = 0
 
     # ------------------------------------------------------------------ websocket plumbing
