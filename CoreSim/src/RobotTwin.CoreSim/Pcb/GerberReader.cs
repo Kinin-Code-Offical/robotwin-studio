@@ -388,7 +388,7 @@ namespace RobotTwin.CoreSim.Pcb
             bool leadingZeros = false;   // LZ: leading zeros kept (trailing omitted); TZ: trailing kept
             int intDigits = 3, decDigits = 3;
             double tool = 0;
-            bool header = false, slots = false;
+            bool header = false, slots = false, ended = false;
             double x = 0, y = 0;
             foreach (var raw in text.Replace("\r", string.Empty).Split('\n'))
             {
@@ -427,7 +427,12 @@ namespace RobotTwin.CoreSim.Pcb
 
                 if (line.StartsWith("M71", StringComparison.Ordinal)) { unit = 1.0; continue; }
                 if (line.StartsWith("M72", StringComparison.Ordinal)) { unit = 25.4; continue; }
-                if (line == "M30" || line == "M00") break;
+                if (line == "M30" || line == "M00")
+                {
+                    ended = true;
+                    break;
+                }
+
                 if (line.StartsWith("G85", StringComparison.Ordinal) || line.Contains("G85"))
                 {
                     slots = true;
@@ -438,13 +443,20 @@ namespace RobotTwin.CoreSim.Pcb
                 {
                     int c = 1;
                     while (c < line.Length && char.IsDigit(line[c])) c++;
-                    int n = c > 1 ? int.Parse(line.Substring(1, c - 1), CultureInfo.InvariantCulture) : 0;
+                    int n = 0;
+                    if (c > 1 && !int.TryParse(line.Substring(1, c - 1), NumberStyles.None, CultureInfo.InvariantCulture, out n))
+                    {
+                        warnings.Add("anlaşılmayan satır: " + line);
+                        continue;
+                    }
+
                     int ci = line.IndexOf('C', c);
                     if (ci >= 0)
                     {
                         int e = ci + 1;
                         while (e < line.Length && (char.IsDigit(line[e]) || line[e] == '.')) e++;
-                        tools[n] = double.Parse(line.Substring(ci + 1, e - ci - 1), CultureInfo.InvariantCulture) * unit;
+                        if (double.TryParse(line.Substring(ci + 1, e - ci - 1), NumberStyles.Float, CultureInfo.InvariantCulture, out double size)) tools[n] = size * unit;
+                        else warnings.Add("anlaşılmayan satır: " + line);
                     }
 
                     if (!header) tool = n == 0 ? 0 : tools.TryGetValue(n, out double d) ? d : 0;
@@ -454,19 +466,30 @@ namespace RobotTwin.CoreSim.Pcb
                 if (header) continue;
                 if (line[0] == 'X' || line[0] == 'Y')
                 {
-                    double Num(string s)
+                    bool Num(string s, ref double at)
                     {
-                        if (s.IndexOf('.') >= 0) return double.Parse(s, CultureInfo.InvariantCulture) * unit;
-                        bool neg = s.StartsWith("-", StringComparison.Ordinal);
-                        string d = s.TrimStart('+', '-');
-                        d = leadingZeros ? d.PadRight(intDigits + decDigits, '0') : d.PadLeft(intDigits + decDigits, '0');
-                        double v = double.Parse(d, CultureInfo.InvariantCulture) / Math.Pow(10, decDigits);
-                        return (neg ? -v : v) * unit;
+                        bool dotted = s.IndexOf('.') >= 0, neg = !dotted && s.StartsWith("-", StringComparison.Ordinal);
+                        string d = s;
+                        if (!dotted)
+                        {
+                            d = s.TrimStart('+', '-');
+                            if (d.Length == 0) return false;   // an axis letter the file stops after
+                            d = leadingZeros ? d.PadRight(intDigits + decDigits, '0') : d.PadLeft(intDigits + decDigits, '0');
+                        }
+
+                        if (!double.TryParse(d, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) return false;
+                        at = (dotted ? v : (neg ? -v : v) / Math.Pow(10, decDigits)) * unit;
+                        return true;
                     }
 
                     int xi = line.IndexOf('X'), yi = line.IndexOf('Y');
-                    if (xi >= 0) x = Num(line.Substring(xi + 1, (yi > xi ? yi : line.Length) - xi - 1));
-                    if (yi >= 0) y = Num(line.Substring(yi + 1, (xi > yi ? xi : line.Length) - yi - 1));
+                    if (xi >= 0 && !Num(line.Substring(xi + 1, (yi > xi ? yi : line.Length) - xi - 1), ref x)
+                        || yi >= 0 && !Num(line.Substring(yi + 1, (xi > yi ? xi : line.Length) - yi - 1), ref y))
+                    {
+                        warnings.Add("anlaşılmayan satır: " + line);
+                        continue;
+                    }
+
                     if (tool <= 0) warnings.Add("araç seçilmeden delik");
                     holes.Add((tool, x, y));
                     continue;
@@ -477,6 +500,7 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             if (slots) warnings.Add("yuvalar (G85) delik olarak sayılmadı");
+            if (!ended) warnings.Add("dosya M30 ile bitmiyor");   // [yarim-dosya]
             return (holes, warnings);
         }
     }

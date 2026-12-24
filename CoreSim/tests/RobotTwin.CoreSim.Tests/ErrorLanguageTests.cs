@@ -168,7 +168,7 @@ namespace RobotTwin.CoreSim.Tests
                 File.WriteAllText(obj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n");
                 File.WriteAllBytes(stl, new byte[] { 1, 2, 3 });
                 File.WriteAllText(dae, "<COLLADA></COLLADA>");
-                foreach (var (path, says) in new[] { (obj, "OBJ line 4: vertex index 9 is out of range"), (stl, "b.stl has no surface in it"), (dae, "COLLADA") })
+                foreach (var (path, says) in new[] { (obj, "OBJ line 4: vertex index 9 is out of range"), (stl, "b.stl could not be read: The STL file is too short"), (dae, "COLLADA") })
                 {
                     string message = Refused(s, "model.import", new JsonObject { ["path"] = path })["message"]!.GetValue<string>();
                     _out.WriteLine(message);

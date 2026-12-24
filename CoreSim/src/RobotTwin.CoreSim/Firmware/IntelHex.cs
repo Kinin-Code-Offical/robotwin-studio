@@ -5,28 +5,33 @@ using System.IO;
 
 namespace RobotTwin.CoreSim.Firmware
 {
-    /// <summary>Intel HEX image: contiguous flash blocks.</summary>
+    /// <summary>
+    /// Intel HEX image: contiguous flash blocks. [yarim-dosya] A file without its end record is refused: every record before the cut
+    /// is right by its own checksum, and the chip would run into empty flash.
+    /// </summary>
     public static class IntelHex
     {
         public static List<(uint Address, byte[] Data)> Parse(string text)
         {
             var bytes = new SortedDictionary<uint, byte>();
             uint upper = 0;
-            int lineNo = 0;
+            int lineNo = 0, records = 0;
             foreach (var raw in text.Split('\n'))
             {
                 lineNo++;
                 var line = raw.Trim();
                 if (line.Length == 0) continue;
                 if (line[0] != ':') throw Told.BadData($"HEX satır {lineNo}: ':' ile başlamıyor.", $"HEX line {lineNo}: it does not begin with ':'.");
+                records++;
                 byte[] rec = new byte[(line.Length - 1) / 2];
                 for (int i = 0; i < rec.Length; i++)
                 {
-                    rec[i] = byte.Parse(line.Substring(1 + 2 * i, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                    if (!byte.TryParse(line.Substring(1 + 2 * i, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out rec[i]))
+                        throw Told.BadData($"HEX satır {lineNo}: onaltılık olmayan bir karakter var.", $"HEX line {lineNo}: it has a character that is not hexadecimal.");
                 }
 
-                int count = rec[0];
-                if (rec.Length < count + 5) throw Told.BadData($"HEX satır {lineNo}: kısa kayıt.", $"HEX line {lineNo}: the record is cut short.");
+                int count = rec.Length > 0 ? rec[0] : 0;
+                if (line.Length % 2 == 0 || rec.Length < count + 5 || (rec[3] == 0x02 || rec[3] == 0x04) && count < 2) throw Told.BadData($"HEX satır {lineNo}: kısa kayıt.", $"HEX line {lineNo}: the record is cut short.");
                 byte sum = 0;
                 foreach (byte b in rec) sum += b;
                 if (sum != 0) throw Told.BadData($"HEX satır {lineNo}: sağlama toplamı hatalı.", $"HEX line {lineNo}: its checksum is wrong.");
@@ -46,6 +51,8 @@ namespace RobotTwin.CoreSim.Firmware
                         break;
                 }
             }
+
+            if (records > 0) throw Told.BadData("HEX dosyası yarım: bitiş kaydı yok.", "the HEX file is cut off: it has no end record.");
 
             done:
             var blocks = new List<(uint, byte[])>();

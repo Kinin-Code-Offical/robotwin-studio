@@ -205,12 +205,12 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 uint n = BinaryPrimitives.ReadUInt32LittleEndian(head.Slice(80, 4));
                 long expected = 84 + 50L * n;
-                if (remaining >= 0) binary = expected == remaining || !startsSolid;
+                if (remaining >= 0 && (expected == remaining || !startsSolid)) binary = true;
                 else
                 {
                     r.Ensure(1024);
                     var more = Encoding.ASCII.GetString(r.Peek(Math.Min(r.Available, 1024)).ToArray());
-                    binary = !(startsSolid && more.IndexOf("facet", StringComparison.OrdinalIgnoreCase) >= 0);
+                    binary = !(startsSolid && (more.IndexOf("facet", StringComparison.OrdinalIgnoreCase) >= 0 || more.IndexOf("endsolid", StringComparison.OrdinalIgnoreCase) >= 0));
                 }
             }
 
@@ -224,7 +224,8 @@ namespace RobotTwin.CoreSim.Mechanics
             string headerText = Encoding.ASCII.GetString(header.Slice(0, 80).ToArray());
             long count = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(80, 4));
             r.Skip(84);
-            if (remaining >= 0) count = Math.Min(count, (remaining - 84) / 50);
+            // [yarim-dosya] a download that stopped, or a full disk: a part with a hole in it, which weighs and collides as another
+            if (remaining >= 0 && count > (remaining - 84) / 50) throw ShortStl(count, (remaining - 84) / 50);
 
             // Materialise "COLOR=" header gives the default colour and flips the meaning of bit 15.
             bool magics = false;
@@ -249,7 +250,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             for (long t = 0; t < count; t++)
             {
-                if (!r.Ensure(50)) break;
+                if (!r.Ensure(50)) throw ShortStl(count, t);
                 var span = r.Peek(50);
                 for (int k = 0; k < 3; k++)
                 {
@@ -317,8 +318,12 @@ namespace RobotTwin.CoreSim.Mechanics
         private static byte C5(int v) => (byte)(((v & 31) * 255 + 15) / 31);
         private static int To5(byte v) => (v * 31 + 127) / 255;
 
+        private static FormatException ShortStl(long said, long found) =>
+            new FormatException($"STL dosyası yarım: {said.ToString(CultureInfo.InvariantCulture)} üçgen olmalı, {found.ToString(CultureInfo.InvariantCulture)} üçgen var.");
+
         private static MeshModel ReadStlAscii(ByteReader r, MeshLoadOptions o)
         {
+            bool open = true;   // [yarim-dosya] until an "endsolid" (or "end solid") comes for the last solid
             var m = new MeshModel();
             double f = o.Factor(MeshFileFormat.Stl);
             var weld = o.Weld ? new Dictionary<FloatKey, int>() : null;
@@ -354,8 +359,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     string name = Encoding.UTF8.GetString(tk.Rest().ToArray()).Trim();
                     solids.Add((name, m.TriangleCount));
+                    open = true;
                 }
+                else if (AsciiEq(kw, "endsolid"u8) || AsciiEq(kw, "end"u8)) open = false;
             }
+
+            if (solids.Count == 0) throw new FormatException("STL dosyası çok kısa (bozuk ya da yarım).");
+            if (open || loop.Count > 0) throw new FormatException("STL dosyası yarım: 'endsolid' satırı yok.");
 
             if (solids.Count == 1) m.Name = solids[0].Name;
             else if (solids.Count > 1)
@@ -696,32 +706,34 @@ namespace RobotTwin.CoreSim.Mechanics
                 var parts = Encoding.ASCII.GetString(r.Slice(s, l).ToArray()).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length == 0) continue;
                 if (parts[0] == "end_header") break;
+                string Word(int i) => i < parts.Length ? parts[i] : throw new FormatException($"PLY: başlık satırı anlaşılmadı: '{string.Join(" ", parts)}'.");
                 switch (parts[0])
                 {
                     case "comment":
                         named ??= MeshLoadOptions.NamedUnit(string.Join(" ", parts.Skip(1)));   // [ag-birim]
                         break;
                     case "format":
-                        format = parts[1] == "ascii" ? 0 : parts[1] == "binary_little_endian" ? 1 : parts[1] == "binary_big_endian" ? 2 : -1;
+                        format = Word(1) == "ascii" ? 0 : parts[1] == "binary_little_endian" ? 1 : parts[1] == "binary_big_endian" ? 2 : -1;
                         if (format < 0) throw new FormatException($"PLY: desteklenmeyen biçim '{parts[1]}'.");
                         break;
                     case "element":
-                        elements.Add(new PlyElement { Name = parts[1], Count = long.Parse(parts[2], CultureInfo.InvariantCulture) });
+                        if (!long.TryParse(Word(2), NumberStyles.None, CultureInfo.InvariantCulture, out long many)) Word(parts.Length);
+                        elements.Add(new PlyElement { Name = parts[1], Count = many });
                         break;
                     case "property":
                         if (elements.Count == 0) throw new FormatException("PLY: özellik, öğeden (element) önce geliyor.");
                         var prop = new PlyProperty();
-                        if (parts[1] == "list")
+                        if (Word(1) == "list")
                         {
                             prop.IsList = true;
+                            prop.Name = Word(4);
                             prop.CountType = ParsePlyType(parts[2]);
                             prop.Type = ParsePlyType(parts[3]);
-                            prop.Name = parts[4];
                         }
                         else
                         {
+                            prop.Name = Word(2);
                             prop.Type = ParsePlyType(parts[1]);
-                            prop.Name = parts[2];
                         }
 
                         elements[elements.Count - 1].Properties.Add(prop);

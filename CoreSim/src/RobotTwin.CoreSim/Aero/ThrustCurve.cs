@@ -130,7 +130,8 @@ namespace RobotTwin.CoreSim.Aero
             _mass = mass != null && mass.Count == _t.Length ? mass.ToArray() : null;
         }
 
-        private static double D(string s) => double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+        private static double D(string s) =>
+            double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : throw new FormatException($"ENG dosyasında sayı bekleniyordu: '{s}'.");
 
         private static IReadOnlyList<double> ParseDelays(string s) =>
             s.Split(new[] { '-', ',' }, StringSplitOptions.RemoveEmptyEntries)
@@ -145,7 +146,7 @@ namespace RobotTwin.CoreSim.Aero
         {
             var c = new ThrustCurve();
             var pts = new List<(double, double)>();
-            bool header = false;
+            bool header = false, burnt = false;
             foreach (var raw in text.Split('\n'))
             {
                 string line = raw;
@@ -172,10 +173,16 @@ namespace RobotTwin.CoreSim.Aero
                 if (!double.TryParse(f[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double t)) break;   // next motor
                 double thrust = D(f[1]);
                 pts.Add((t, thrust));
-                if (thrust == 0 && t > 0) break;
+                if (thrust == 0 && t > 0)
+                {
+                    burnt = true;
+                    break;
+                }
             }
 
             if (!header || pts.Count < 2) throw new FormatException("ENG dosyasında itki eğrisi bulunamadı.");
+            // [yarim-dosya] the format ends every curve at zero thrust: one that does not has lost its tail, and the impulse in it
+            if (!burnt) throw new FormatException("ENG dosyası yarım: itki eğrisi sıfırda bitmiyor.");
             c.SetPoints(pts);
             return c;
         }
