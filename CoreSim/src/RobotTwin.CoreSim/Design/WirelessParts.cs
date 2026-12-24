@@ -186,7 +186,7 @@ namespace RobotTwin.CoreSim.Design
                     var halves = new List<AveragedPwmDriver>();
                     foreach (var (input, output, pair) in new[] { ("AIN1", "AOUT1", "AIN2"), ("AIN2", "AOUT2", "AIN1"), ("BIN1", "BOUT1", "BIN2"), ("BIN2", "BOUT2", "BIN1") })
                     {
-                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60, TransitionTime = 340e-9, OverCurrentTrip = trip, ShutdownTempC = hot });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
+                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60, TransitionTime = 340e-9, OverCurrentTrip = trip, ShutdownTempC = hot, ShutdownHysteresis = 45 });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
                         halves.Add(d);
                         d.ControlNode = c.Pin(input);
                         d.PartnerNode = c.Pin(pair);

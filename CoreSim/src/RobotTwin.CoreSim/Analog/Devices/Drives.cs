@@ -124,7 +124,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[surucu-koruma] The junction temperature at which the chip turns all its outputs off (°C); infinite for bare MOSFETs, which burn.</summary>
         public double ShutdownTempC { get; set; } = double.PositiveInfinity;
 
-        /// <summary>[surucu-koruma] How far it cools before it goes on (K). TB6612FNG: 20; the DRV8833's sheet names one and does not give it.</summary>
+        /// <summary>[surucu-koruma] How far it cools before it goes on (K). TB6612FNG: 20; DRV8833: 45.</summary>
         public double ShutdownHysteresis { get; set; } = 20.0;
 
         /// <summary>[surucu-koruma] What the switch's body diode drops while the load's current dies away through it (V).</summary>
