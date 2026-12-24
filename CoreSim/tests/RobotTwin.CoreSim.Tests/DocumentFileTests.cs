@@ -94,13 +94,22 @@ namespace RobotTwin.CoreSim.Tests
             string path = Path.Combine(_dir, "dünya" + RobotWinFormats.WorldExtension);
             World("önce").Save(path);
             var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);   // as a scanner has it
-            var letGo = Task.Run(() =>
+            // a thread of its own: on a busy machine a pool's may start after the save has given up
+            var letGo = new Thread(() =>
             {
                 Thread.Sleep(150);
                 held.Dispose();
             });
-            World("sonra").Save(path);
-            letGo.Wait();
+            letGo.Start();
+            try
+            {
+                World("sonra").Save(path);
+            }
+            finally
+            {
+                letGo.Join();
+            }
+
             Assert.Equal("sonra", WorldDocument.Load(path).Title);
         }
 

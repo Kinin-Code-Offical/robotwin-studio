@@ -25,30 +25,37 @@ namespace RobotTwin.CoreSim.Tests
         public void NoFrameIsReadHalfWritten()
         {
             var memory = new FrameMemory(Layout(200, 40, 12));
-            const int frames = 60000;
+            // it goes on until enough were read: which of the two gets the processor is the machine's to say
+            const int least = 60000, enough = 1000, most = 20_000_000;
+            int frames = 0, read = 0;
+            bool ended = false;
             using var start = new Barrier(2);
             var writer = Task.Factory.StartNew(() =>
             {
                 start.SignalAndWait();
-                for (int n = 1; n <= frames; n++)
+                for (int n = 1; n <= least || Volatile.Read(ref read) <= enough && n <= most; n++)
                 {
                     memory.Write().Fill(n);
                     memory.Publish(n);
+                    if (n >= least) Volatile.Write(ref frames, n);
                 }
+
+                Volatile.Write(ref ended, true);
             }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
             start.SignalAndWait();
             double last = 0;
-            int read = 0, torn = 0, back = 0;
-            while (last < frames)
+            int torn = 0, back = 0;
+            while (true)
             {
+                bool over = Volatile.Read(ref ended);
                 if (!memory.Take(out var frame))
                 {
-                    if (writer.IsFaulted) break;
+                    if (over || writer.IsFaulted) break;
                     continue;
                 }
 
-                read++;
+                Volatile.Write(ref read, read + 1);
                 double first = frame[0];
                 foreach (double v in frame)
                     if (v != first)
@@ -63,7 +70,7 @@ namespace RobotTwin.CoreSim.Tests
 
             writer.GetAwaiter().GetResult();
             _out.WriteLine($"{frames} frames written, {read} read: {torn} torn, {back} out of order");
-            Assert.True(read > 1000, $"{read} frames read while they were written");
+            Assert.True(read > enough, $"{read} frames read while they were written");
             Assert.Equal((0, 0), (torn, back));
             Assert.Equal((double)frames, last);
             Assert.False(memory.Take(out _));   // the last one is taken once
