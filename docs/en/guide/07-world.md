@@ -1260,8 +1260,9 @@ t (ms),Fx (kN),Fy (N)
 
 - Each column becomes a function called by its name: `Fx(t)` is written into the box. It takes part in sums such as `2*Fx(t)` or `Fx(t - 0.1)`, and `Fy(t)` can go into another box.
 - The clip lasts as long as the record. Between two samples the value runs straight; outside the record it is 0.
-- A unit is read from the heading's brackets or from a line under the headings: ms, kN, kgf, N·mm, g, rpm and the like are converted. With none, the numbers are seconds and SI.
-- The separator may be a semicolon, a tab, a comma or a space; the decimal sign a point or a comma.
+- A unit is read from the heading (`F (kN)`, `F/kN`, `F, kN`, `F_kN`) or from a line under the headings: ms, kN, kgf, N·mm, g, rpm and the like are converted. With none, the numbers are seconds and SI.
+- The separator may be a semicolon, a tab, a comma or a space; the decimal sign a point or a comma, and thousands may be parted (`1,234.5`). Lines that begin with `#`, `%` or `//` are comments; the headings may stand in one.
+- A line that cannot be read is named by its number.
 - A record finer than the physics step still gives the part its whole push (N·s).
 
 ### A clip started by an event

@@ -142,7 +142,7 @@ dünya dosyasında durur, kaynak dosyanın yalnız adı saklanır.
 
 * İki örnek arası doğru; kaydın dışında 0; aynı anda iki örnek bir sıçramadır.
 * Adım ortalaması, çağrılan dizilerin örnek anlarında bölünür: adımdan sık kaydın da itmesi aynen verilir (`LoadSeriesTests`).
-* Birim başlıktan ya da başlığın altındaki satırdan okunup SI'ya çevrilir; bilinmeyen birim, geri giden zaman ve sayı olmayan hücre satır
+* Birim başlıktan (`F (kN)`, `F/kN`, `F, kN`, `F in kN`, `F_kN`) ya da başlığın altındaki satırdan okunup SI'ya çevrilir; bilinmeyen birim, geri giden zaman ve sayı olmayan hücre satır
   numarasıyla reddedilir.
 * API: `series` [{`name`, `t`, `v`} | {`file`}]. Ekranda *fx* → **Dosyadan…**; kartta dosyanın adı, dizileri, örnek sayısı ve süresi.
 

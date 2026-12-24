@@ -67,6 +67,108 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("two columns", Assert.Throws<LoadSeriesException>(() => LoadSeries.Read("3\n4\n")).Message);
         }
 
+        /// <summary>[yuk-dizi-okuma] The units and the numbers as laboratories, spreadsheets and scripts write them: each table holds 0 and 2 ms, 1500 and -2500 N.</summary>
+        [Theory]
+        [InlineData("t (ms) F (kN)\n0 1.5\n2 -2.5\n", "F")]                       // spaces between the columns and within the headings
+        [InlineData("t [ms]   F [kN]\n0,0   1,5\n2,0   -2,5\n", "F")]            // ... and a decimal comma
+        [InlineData("# t(ms) F(kN)\n0 1.5\n2 -2.5\n", "F")]                      // the heading as a comment, as numpy writes it
+        [InlineData("%t,F\n% ms,kN\n0,1.5\n2,-2.5\n", "F")]
+        [InlineData("t/ms;F/kN\n0;1,5\n2;-2,5\n", "F")]                          // a quantity divided by its unit
+        [InlineData("\"t, ms\",\"F, kN\"\n\"0,0\",\"1,5\"\n\"2,0\",\"-2,5\"\n", "F")]   // the separator inside quotes
+        [InlineData("t in ms\tF in kN\n0\t1.5\n2\t-2.5\n", "F")]
+        [InlineData("t_ms,F_kN\n0,1.5\n2,-2.5\n", "F_kN")]
+        [InlineData("ms;kN\n0;1,5\n2;-2,5\n", "f1")]                             // units alone
+        [InlineData("t (ms)\tF (N)\n0.0\t1,500\n2.0\t-2,500\n", "F")]           // thousands, beside a decimal point
+        [InlineData("t (ms);F (N)\n0,0;1.500\n2,0;-2.500\n", "F")]              // ... and beside a decimal comma
+        [InlineData("t (ms);F (N)\n0;1.500,0\n2;-2.500,0\n", "F")]
+        [InlineData("t (ms);F (N)\n0;1\u00A0500,0\n2;-2\u00A0500,0\n", "F")]
+        [InlineData("sep=;\nt (ms);F (kN)\n0;1,5\n2;-2,5\n", "F")]
+        public void ATableIsReadAsItWasMeant(string text, string name)
+        {
+            var s = Assert.Single(LoadSeries.Read(text));
+            Assert.Equal(name, s.Name);
+            Assert.Equal(new[] { 0, 0.002 }, s.Times.Select(x => Math.Round(x, 12)));
+            Assert.Equal(new[] { 1500.0, -2500 }, s.Values.Select(x => Math.Round(x, 9)));
+        }
+
+        /// <summary>A record's first rows are never taken for its headings and lost: what cannot be read is named with its line.</summary>
+        [Theory]
+        [InlineData("t;F\n0;NaN\n1;5\n2;6\n", "'NaN' on line 2")]
+        [InlineData("t;F\n0;\n1;5\n2;6\n", "line 2")]
+        [InlineData("t,F,G\n0,1,\n1,5,6\n2,6,7\n", "line 2")]
+        [InlineData("t (ms);F (kN)\n0;1,2,3\n1;5\n2;6\n", "'1,2,3' on line 2")]
+        public void ARowThatCannotBeReadIsNamedAndNotDropped(string text, string says) =>
+            Assert.Contains(says, Assert.Throws<LoadSeriesException>(() => LoadSeries.Read(text)).Message);
+
+        /// <summary>Two thousand tables written in every mixture of separator, decimal mark, thousands, headings, quotes and comments, and read back.</summary>
+        [Fact]
+        public void TablesWrittenInAnyStyleReadBack()
+        {
+            var rng = new Random(20261224);
+            T Any<T>(params T[] of) => of[rng.Next(of.Length)];
+            for (int trial = 0; trial < 2000; trial++)
+            {
+                string sep = Any("\t", ";", ",", " ", "   ");
+                bool spaced = sep[0] == ' ', comma = rng.Next(2) == 0;
+                bool quotes = !spaced && rng.Next(3) == 0 || comma && sep == ",";
+                string group = rng.Next(3) == 0 ? comma ? "." : "," : string.Empty;
+                if (group == "," && sep == "," && !quotes) group = string.Empty;
+                int columns = 1 + rng.Next(3), rows = 3 + rng.Next(5);
+                var units = new (string Text, double Scale)[columns + 1];
+                units[0] = Any(("s", 1.0), ("ms", 1e-3), ("us", 1e-6), ("min", 60.0));
+                for (int c = 1; c <= columns; c++) units[c] = Any(("N", 1.0), ("kN", 1e3), ("Nmm", 1e-3), ("lbf", 4.4482216152605), ("rpm", Math.PI / 30), ("m/s", 1.0), ("km/h", 1 / 3.6));
+
+                var values = new decimal[rows, columns + 1];
+                for (int r = 0; r < rows; r++)
+                    for (int c = 0; c <= columns; c++)
+                        values[r, c] = c == 0 ? (r == 0 ? 0 : values[r - 1, 0]) + Math.Round((decimal)(0.1 + 900 * rng.NextDouble()), 2) + 0.01m : Math.Round((decimal)((rng.NextDouble() - 0.5) * Any(3, 300, 30000, 3e6)), 2);
+                string Cell(decimal v)
+                {
+                    string s = Math.Abs(v).ToString(group.Length > 0 ? "#,##0.00" : "0.00", System.Globalization.CultureInfo.InvariantCulture);
+                    s = s.Replace(',', '_').Replace('.', comma ? ',' : '.').Replace("_", group);
+                    return (v < 0 ? "-" : string.Empty) + s;
+                }
+
+                string Quote(string s) => quotes || s.Contains(sep) && !spaced ? "\"" + s + "\"" : s;
+                string[] names = { "t", "Fx", "Fy", "Mz" };
+                int style = rng.Next(5);
+                string Head(int c) => style switch
+                {
+                    0 => $"{names[c]} ({units[c].Text})", 1 => $"{names[c]}[{units[c].Text}]", 2 => $"{names[c]}/{(units[c].Text.Contains('/') ? "(" + units[c].Text + ")" : units[c].Text)}",
+                    3 => names[c], _ => spaced ? $"{names[c]}({units[c].Text})" : $"{names[c]}, {units[c].Text}"
+                };
+                string mark = rng.Next(4) == 0 ? Any("# ", "#", "% ", "// ") : string.Empty;
+                var lines = new List<string>();
+                if (rng.Next(3) == 0) lines.Add(Any("# rig 7, second shift, 21 degrees, all well", "", "Instrument: XY-3000 of the lower hall by the door"));
+                lines.Add(mark + string.Join(sep, Enumerable.Range(0, columns + 1).Select(c => Quote(Head(c)))));
+                if (style == 3) lines.Add(mark + string.Join(sep, Enumerable.Range(0, columns + 1).Select(c => Quote(units[c].Text))));
+                for (int r = 0; r < rows; r++) lines.Add(string.Join(sep, Enumerable.Range(0, columns + 1).Select(c => Quote(Cell(values[r, c])))));
+                string text = string.Join(Any("\n", "\r\n"), lines) + "\n";
+
+                List<LoadSeries> read;
+                try
+                {
+                    read = LoadSeries.Read(text);
+                }
+                catch (LoadSeriesException e)
+                {
+                    throw new Xunit.Sdk.XunitException($"table {trial}: {e.Message}\n{text}");
+                }
+
+                Assert.True(read.Select(s => s.Name).SequenceEqual(names.Skip(1).Take(columns)), $"table {trial}: {string.Join(" ", read.Select(s => s.Name))}\n{text}");
+                for (int r = 0; r < rows; r++)
+                {
+                    double t = (double)(values[r, 0] - values[0, 0]) * units[0].Scale;
+                    Assert.True(Math.Abs(read[0].Times[r] - t) <= 1e-9 * Math.Max(units[0].Scale, Math.Abs(t)), $"table {trial}, row {r}: t {read[0].Times[r]}, not {t}\n{text}");
+                    for (int c = 1; c <= columns; c++)
+                    {
+                        double v = (double)values[r, c] * units[c].Scale;
+                        Assert.True(Math.Abs(read[c - 1].Values[r] - v) <= 1e-9 * Math.Max(units[c].Scale, Math.Abs(v)), $"table {trial}, row {r}: {names[c]} {read[c - 1].Values[r]}, not {v}\n{text}");
+                    }
+                }
+            }
+        }
+
         /// <summary>A hammer blow sampled at 51.2 kHz, two jumps in it, far finer than the step: the part gets the record's own N·s.</summary>
         [Fact]
         public void APartGetsExactlyWhatTheRecordHolds()

@@ -1255,8 +1255,9 @@ t (ms);Fx (kN);Fy (N)
 
 - Her sütun adıyla çağrılan bir fonksiyon olur: kutuya `Fx(t)` yazılır. `2*Fx(t)` ya da `Fx(t - 0.1)` gibi işlemlere girer; öteki kutulara `Fy(t)` yazılabilir.
 - Klibin süresi kaydın süresi olur. İki örneğin arası doğrudur, kaydın dışında değer 0'dır.
-- Birim başlıkta ayraç içinde ya da başlığın altındaki satırda okunur: ms, kN, kgf, N·mm, g, rpm ve benzerleri çevrilir. Birim yoksa saniye ve SI sayılır.
-- Ayırıcı noktalı virgül, sekme, virgül ya da boşluk; ondalık işareti nokta ya da virgül olabilir.
+- Birim başlıkta (`F (kN)`, `F/kN`, `F, kN`, `F_kN`) ya da başlığın altındaki satırda okunur: ms, kN, kgf, N·mm, g, rpm ve benzerleri çevrilir. Birim yoksa saniye ve SI sayılır.
+- Ayırıcı noktalı virgül, sekme, virgül ya da boşluk; ondalık işareti nokta ya da virgül olabilir, binlikler ayrılmış olabilir (`1.234,5`). `#`, `%` ve `//` ile başlayan satırlar açıklamadır; başlık böyle bir satırda da durabilir.
+- Okunamayan satır, numarasıyla söylenir.
 - Kayıt fizik adımından sık olsa da parça kaydın bütün itmesini (N·s) alır.
 
 ### Olayla başlayan klip
