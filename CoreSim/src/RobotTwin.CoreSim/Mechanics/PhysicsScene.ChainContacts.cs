@@ -503,9 +503,15 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>How fast a chain's unit opens with what its bodies were given.</summary>
-        private double DrivenRate(int unit)
+        private double DrivenRate(JointChain ch, int i)
         {
-            UnitJacobian(unit, out int p, out int c, out var lp, out var ap, out var lc, out var ac);
+            if (Lies(ch, i))
+            {
+                ref var q = ref ch.Jac[i];
+                return (q.C >= 0 ? q.LC.Dot(_drivenV[q.C]) + q.AC.Dot(_drivenW[q.C]) : 0) + (q.P >= 0 ? q.LP.Dot(_drivenV[q.P]) + q.AP.Dot(_drivenW[q.P]) : 0);
+            }
+
+            UnitJacobian(ch.Units[i], out int p, out int c, out var lp, out var ap, out var lc, out var ac);
             double v = 0;
             if (c >= 0) v += lc.Dot(_drivenV[c]) + ac.Dot(_drivenW[c]);
             if (p >= 0) v += lp.Dot(_drivenV[p]) + ap.Dot(_drivenW[p]);
@@ -529,7 +535,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     PushOn(k, in _contacts[st.Contacts[q]], d, r < st.N ? Vec3.Zero : _contacts[st.Contacts[q]].In);
                     for (int i = 0; i < n; i++)
                     {
-                        double s = ch.Dropped[i] ? 0 : DrivenRate(ch.Units[i]);
+                        double s = ch.Dropped[i] ? 0 : DrivenRate(ch, i);
                         int from = Math.Max(0, i - b), row = i * w + b - i;
                         y[r * n + i] = (s - BandRows.Dot(ref ch.Factor[row + from], ref y[r * n + from], i - from)) * ch.Factor[row + i];
                     }
@@ -571,24 +577,11 @@ namespace RobotTwin.CoreSim.Mechanics
         private void HoldDriven(JointChain ch)
         {
             int n = ch.Count;
-            for (int i = 0; i < n; i++) ch.R[i] = ch.Dropped[i] ? 0 : DrivenRate(ch.Units[i]);
+            for (int i = 0; i < n; i++) ch.R[i] = ch.Dropped[i] ? 0 : DrivenRate(ch, i);
             Substitute(ch, ch.R, ch.X);
             for (int i = 0; i < n; i++)
             {
-                if (ch.Dropped[i] || ch.X[i] == 0) continue;
-                int u = ch.Units[i];
-                if (u >= 0)
-                {
-                    ref var r = ref _rows[u];
-                    r.Acc -= ch.X[i];
-                    ApplyRow(ref r, -ch.X[i]);
-                    continue;
-                }
-
-                ref var pr = ref _points[(-u - 1) / 3];
-                var imp = Axis((-u - 1) % 3) * -ch.X[i];
-                Joints[pr.Joint].PointImpulse += imp;
-                ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
+                if (!ch.Dropped[i] && ch.X[i] != 0) PushUnit(ch, i, -ch.X[i], true);
             }
         }
 

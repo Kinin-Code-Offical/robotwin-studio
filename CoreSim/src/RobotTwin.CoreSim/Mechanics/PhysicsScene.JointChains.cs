@@ -96,6 +96,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 q.IAP = q.MovesP ? _state[q.P].InvI * q.AP : Vec3.Zero;
                 q.IAC = q.MovesC ? _state[q.C].InvI * q.AC : Vec3.Zero;
             }
+
+            for (int i = 0; ch.Laid && i < n; i++)
+                if (ch.WayFrom[i] == i) LayUnits(ch, i);   // [fazla-yon] Mechanics/PhysicsScene.WeakWays.cs
         }
 
         /// <summary>
@@ -112,6 +115,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < ch.Count; i++)
                     for (int j = Math.Max(0, i - ch.Band); j <= i; j++)
                     {
+                        if (Lies(ch, i) || Lies(ch, j)) continue;   // (written another way than the rows)
                         off = Math.Max(off, Math.Abs(Coupled(ch, i, j, false) - JointCoupled(ch.Units[i], ch.Units[j])));
                         off = Math.Max(off, Math.Abs(Coupled(ch, i, j, true) - JointCoupled(ch.Units[i], ch.Units[j], true)));
                         entries++;
@@ -684,9 +688,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 c.Off = new double[count];
                 c.Mend = new double[count];
                 c.Before = new int[count];
+                c.WasLaid = new bool[count];
             }
 
             Array.Clear(c.LastPivot, 0, count);
+            Array.Clear(c.WasLaid, 0, count);
+            AsTheyLie(c);
             foreach (var was in c.Began) (was.Axes, was.Touches, was.Step) = (0, 0, 0);
             return c;
         }
@@ -780,6 +787,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool known = !ch.Repeats || again && !ch.Loops;
             if (!known || !again)
                 for (int i = 0; i < n; i++) dropped[i] = false;
+            if (!known) AsTheyLie(ch);
             NoteUnits(ch);   // [zincir-birim]
             if (!known) Cholesky(ch, true, 1e-6);   // (and what is near a change point, within the substep's window)
             return Cholesky(ch, false, 1e-13) > 0;
@@ -801,6 +809,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
+                if (shape && ch.WasLaid[i] && LayWays(ch, i, least, ref kept) is var last && last >= 0)
+                {
+                    i = last;
+                    continue;
+                }
+
                 for (int j = from; j <= i; j++)
                 {
                     if (j < i && dropped[j])
@@ -814,6 +828,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     double sum = j == from ? kij : kij - BandRows.Dot(ref f[row + from], ref f[j * w + b - j + from], j - from);
                     if (i == j)
                     {
+                        if (shape && !(sum > WeakWay * kij) && LayWays(ch, i, least, ref kept) is var laid && laid >= 0)
+                        {
+                            i = laid;   // [fazla-yon] (it and the rest of its joint are done)
+                            break;
+                        }
+
                         if (shape && ch.Closes[i]) ch.Pivot[i] = sum / kij;
                         if (sum > (shape && ch.Closes[i] ? Math.Max(least, ch.Window) : least) * kij)
                         {
@@ -871,58 +891,21 @@ namespace RobotTwin.CoreSim.Mechanics
                     cdot += q.LP.Dot(sp.V) + q.AP.Dot(sp.W);
                 }
 
-                double err = u >= 0 ? _rows[u].Err : Component(_points[(-u - 1) / 3].Err, (-u - 1) % 3);
-                if (u < 0) cdot += Component(OwnSpeed(ref _points[(-u - 1) / 3]), (-u - 1) % 3);
+                double err = ErrOf(ch, i);
+                if (u < 0) cdot += Lies(ch, i) ? OwnSpeed(ref _points[(-u - 1) / 3]).Dot(PointWay(ch, i)) : Component(OwnSpeed(ref _points[(-u - 1) / 3]), (-u - 1) % 3);
                 y[i] = ch.Dropped[i] ? 0 : useBias ? cdot + ch.Aim[i] + biasRate * err : cdot;
             }
 
             var x = ch.X;
             if (ch.Leans)
                 for (int i = 0; i < n; i++)
-                    ch.Off[i] = ch.Dropped[i] ? 0 : ch.Units[i] is var v && v >= 0 ? _rows[v].Err : Component(_points[(-v - 1) / 3].Err, (-v - 1) % 3);
+                    ch.Off[i] = ch.Dropped[i] ? 0 : ErrOf(ch, i);
             Substitute(ch, y, x, ch.Leans, useBias);
             for (int i = 0; i < n; i++)
             {
-                int u = ch.Units[i];
-                if (ch.Dropped[i])
-                {
-                    // a left-out unit lets go of what it carried, as a soft row does (relaxing, it is left)
-                    if (!useBias) continue;
-                    if (u >= 0)
-                    {
-                        ref var rd = ref _rows[u];
-                        double give = -impulseScale * rd.Acc;
-                        rd.Acc += give;
-                        ApplyRow(ref rd, give);
-                    }
-                    else
-                    {
-                        int td = (-u - 1) / 3, ad = (-u - 1) % 3;
-                        ref var pd = ref _points[td];
-                        var jd = Joints[pd.Joint];
-                        var give = Axis(ad) * (-impulseScale * Component(jd.PointImpulse, ad));
-                        jd.PointImpulse += give;
-                        ApplyJointImpulse(pd.P, pd.C, pd.RP, pd.RC, give);
-                    }
-
-                    continue;
-                }
-
-                if (u >= 0)
-                {
-                    ref var r = ref _rows[u];
-                    r.Acc -= x[i];
-                    ApplyRow(ref r, -x[i]);
-                }
-                else
-                {
-                    int t = (-u - 1) / 3, a = (-u - 1) % 3;
-                    ref var pr = ref _points[t];
-                    var j = Joints[pr.Joint];
-                    var imp = Axis(a) * -x[i];
-                    j.PointImpulse += imp;
-                    ApplyJointImpulse(pr.P, pr.C, pr.RP, pr.RC, imp);
-                }
+                // a left-out unit lets go of what it carried, as a soft row does (relaxing, it is left)
+                if (!ch.Dropped[i]) PushUnit(ch, i, -x[i], true);
+                else if (useBias) PushUnit(ch, i, -impulseScale * CarriedBy(ch, i), true);
             }
         }
 

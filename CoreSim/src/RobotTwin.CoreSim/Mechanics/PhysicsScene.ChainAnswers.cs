@@ -514,9 +514,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 double d = -ch.X[i];
                 if (ch.Dropped[i] || d == 0) continue;
-                int u = ch.Units[i];
-                if (u >= 0) _rows[u].Acc += d;
-                else Joints[_points[(-u - 1) / 3].Joint].PointImpulse += Axis((-u - 1) % 3) * d;
+                PushUnit(ch, i, d, false);
                 ref var q = ref ch.Jac[i];
                 if (!q.MovesP) FromGround(q.C, q.LC * d, q.AC * d);   // [enerji-momentum]
                 else if (!q.MovesC) FromGround(q.P, q.LP * d, q.AP * d);

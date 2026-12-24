@@ -106,9 +106,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private readonly HashSet<int> _begun = new HashSet<int>();
 
-        private double AimOf(JointChain ch, int i, double h)
+        private double AimOf(JointChain ch, int i, double h) => Lies(ch, i) ? WayAim(ch, i, h) : UnitAim(ch, ch.Units[i], h);   // [fazla-yon]
+
+        private double UnitAim(JointChain ch, int u, double h)
         {
-            int u = ch.Units[i];
             if (u >= 0) return RowAim(ch, in _rows[u], h);
             int point = (-u - 1) / 3;
             if (ch.DriftOf != point || ch.DriftTick != ch.AimTick)   // once for its three axes
