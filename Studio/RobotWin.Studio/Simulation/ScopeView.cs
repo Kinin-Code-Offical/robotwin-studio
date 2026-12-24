@@ -30,7 +30,7 @@ namespace RobotWin.Studio.Simulation
         private static readonly Color Screen = Color.FromRgb(0x0A, 0x0B, 0x0C);
         private static readonly Color GridLine = Color.FromRgb(0x22, 0x24, 0x27);
         private static readonly Color GridAxis = Color.FromRgb(0x3A, 0x3D, 0x42);
-        private static readonly Color Muted = Color.FromRgb(0x6C, 0x6C, 0x74);
+        private static readonly Color Muted = Color.FromRgb(0x7C, 0x7C, 0x84);
         private static readonly Color Text = Color.FromRgb(0xC4, 0xC4, 0xCA);
         private static readonly Color TriggerColor = Color.FromRgb(0xFF, 0x9A, 0x2E);
         private static readonly Color CursorColor = Color.FromRgb(0xE8, 0xE8, 0xEC);

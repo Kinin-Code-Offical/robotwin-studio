@@ -46,10 +46,12 @@ def run(exe, flag, states, out, timeout=300):
         def one(i):
             report = os.path.join(folder, f'{i}.rows')   # not .txt: some states write a log of their own there
             given = [a for a in states[i] if a.split('=')[0].isupper() and '=' in a]
+            own = os.path.join(folder, f't{i}')   # a temporary folder of its own: some states write a sketch and its libraries there
+            os.makedirs(own)
             cmd = [os.path.abspath(exe), '--snapshot', os.path.join(folder, f'{i}.png'), flag, report] + [a for a in states[i] if a not in given]
             try:
                 r = subprocess.run(cmd, timeout=timeout, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                   env=dict(os.environ, **dict(a.split('=', 1) for a in given)))
+                                   env=dict(os.environ, TEMP=own, TMP=own, **dict(a.split('=', 1) for a in given)))
                 why = None if r.returncode == 0 else f'exit {r.returncode} {r.stderr.decode("utf-8", "replace").strip()[:300]}'
             except subprocess.TimeoutExpired:
                 why = f'no end in {timeout} s'

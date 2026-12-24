@@ -333,7 +333,7 @@ namespace RobotWin.Studio.Analysis
             {
                 if (m is not double mv || mv < x0 || mv > x1) continue;
                 dc.DrawLine(markPen, new Point(X(mv), area.Top), new Point(X(mv), area.Bottom));
-                var label = T(name, Res("B.Accent", Brushes.DeepSkyBlue), 11.5);
+                var label = T(name, Res("B.AccentText", Brushes.DeepSkyBlue), 11.5);
                 dc.DrawText(label, new Point(X(mv) + 3, area.Bottom - label.Height - 2));
             }
 

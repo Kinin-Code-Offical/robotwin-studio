@@ -159,7 +159,7 @@ namespace RobotWin.Studio.Analysis
                 var more = Rect.Empty;
                 if (hidden > 0 && !folded)
                 {
-                    var m = F(full ? Lang.T("daha az") : "+" + hidden, Res("B.Accent", Brushes.DodgerBlue), 11, true);
+                    var m = F(full ? Lang.T("daha az") : "+" + hidden, Res("B.AccentText", Brushes.DodgerBlue), 11, true);
                     more = new Rect(w - m.Width - 14, y, m.Width + 10, HeaderHeight);
                     if (y + HeaderHeight > AxisHeight && y < h) dc.DrawText(m, new Point(more.X + 5, y + 3));
                 }

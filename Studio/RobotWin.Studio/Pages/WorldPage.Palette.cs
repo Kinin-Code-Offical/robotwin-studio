@@ -188,7 +188,7 @@ namespace RobotWin.Studio.Pages
             if (montaj && W.ActiveDocument is { IsMontaj: true } montajTab)
             {
                 // [assembly] In a Montaj a project comes in as itself (with or without its PCB) and follows its project.
-                Palette.Children.Add(Action("Montaja proje ekle… (PCB'li ya da PCB'siz)", () => _main.AddProjectsToMontaj(montajTab),
+                Palette.Children.Add(Action("Montaja proje ekle…", () => _main.AddProjectsToMontaj(montajTab),
                     "Açık bir projeyi ya da bir proje dosyasını bu montaja ekler; montaj o projeyi izler"));
             }
 

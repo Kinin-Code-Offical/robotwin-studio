@@ -86,7 +86,7 @@ namespace RobotWin.Studio.Editor
         private static Color CanvasColor => Shell.CanvasColors.Paper;
         private static Color GridDot => Shell.CanvasColors.GridDot;
         private static Color WireColor => Shell.CanvasColors.Wire;
-        private static Color Accent => Shell.CanvasColors.Accent;
+        private static Color Accent => Shell.CanvasColors.AccentText;
         private static Color TextColor => Shell.CanvasColors.Text;
         private static Color MutedText => Shell.CanvasColors.MutedText;
         private static Color LabelColor => Shell.CanvasColors.Label;

@@ -1386,6 +1386,20 @@ namespace RobotWin.Studio
                 if (wrong.Length > 0) failures++;
             }
 
+            // [kontrast-tam] text and boxes stand out in every theme with every accent
+            {
+                string wrong = Automation.ThemeColoursCheck.Check();
+                log.AppendLine("theme-colours   " + (wrong.Length == 0 ? "OK" : "FAIL " + wrong));
+                if (wrong.Length > 0) failures++;
+            }
+
+            // [kod-tema] what was not shown when the theme changed takes it when it is
+            {
+                string wrong = Shell.WhileShown.Check();
+                log.AppendLine("while-shown     " + (wrong.Length == 0 ? "OK" : "FAIL " + wrong));
+                if (wrong.Length > 0) failures++;
+            }
+
             // [b54-devre-kapaklari] a circuit's cover is its drawing, a robot's is in 3D
             {
                 string wrong = Shell.TemplateCovers.Check();

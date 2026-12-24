@@ -146,7 +146,7 @@ namespace RobotWin.Studio.Shell
         /// <summary>A painted mark (an edge, a line) against what lies behind <paramref name="on"/>.</summary>
         private static void CheckPaint(FrameworkElement mark, FrameworkElement on, Brush? paint, string what, Color fallback, List<Finding> found)
         {
-            if (Opacity(mark) < 0.35 || paint is not null and not SolidColorBrush) return;
+            if (Opacity(mark) < 0.35 || paint is not null and not SolidColorBrush || Clipped(on)) return;
             var backs = Behind(on is Border ? Parent(on) ?? on : on, fallback, new Rect(on.RenderSize), out bool scene);
             if (backs == null) return;
             var brush = paint as SolidColorBrush ?? Brushes.Transparent;
@@ -178,6 +178,7 @@ namespace RobotWin.Studio.Shell
             if (fore is not SolidColorBrush fs) return;
             if (fs.Color.A * fs.Opacity < 13) return;   // invisible on purpose (the code editor's input layer under its drawn text)
             if (Opacity(e) < 0.35) return;   // faded out (hints, empty placeholders)
+            if (Clipped(e)) return;
             var backs = Behind(e, fallback, new Rect(e.RenderSize), out bool scene);
             if (backs == null) return;   // over a picture or a gradient: not judged
             Color worstFore = default, worstBack = default;
@@ -252,7 +253,7 @@ namespace RobotWin.Studio.Shell
                             Color? under = behind;
                             foreach (var (shape, pm, pbox, pc, pa) in paints)
                             {
-                                if (!pbox.Contains(mid) || !Covers(shape, pm, mid)) continue;
+                                if (!pbox.Contains(mid) || !Covers(shape, pm, r)) continue;
                                 if (pa < 0) under = null;
                                 else if (pa >= 0.98) under = Color.FromRgb(pc.R, pc.G, pc.B);
                                 else if (under is { } u && pa > 0.02) under = Mix(pc, pa, u);
@@ -280,7 +281,44 @@ namespace RobotWin.Studio.Shell
             Visit(drawing, Matrix.Identity, 1);
         }
 
-        /// <summary>Whether a drawn shape really lies under the point (a grid of dots spans the sheet but covers little of it).</summary>
+        /// <summary>
+        /// [kontrast-tam] Scrolled out of sight: the middle of it lies outside a panel that cuts off what it holds (a list's
+        /// row under the button below the list), so nothing of what lies there is behind it.
+        /// </summary>
+        private static bool Clipped(UIElement e)
+        {
+            var mid = new Point(e.RenderSize.Width / 2, e.RenderSize.Height / 2);
+            // a text that got no room in its row: the layout cuts it off, and its middle is over what follows it
+            if (e is FrameworkElement own && System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(own) is { } cut && !cut.Bounds.Contains(mid)) return true;
+            for (var p = Parent(e); p != null; p = Parent(p))
+            {
+                if (p is not UIElement on || p is not ScrollContentPresenter && !on.ClipToBounds) continue;
+                try
+                {
+                    if (!new Rect(on.RenderSize).Contains(e.TransformToAncestor(on).Transform(mid))) return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;   // not in the same tree (a popup)
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Whether a drawn shape really lies under a text's box: at its middle and at most points around it (a grid of dots
+        /// spans the sheet but covers little of it, and one of its dots may fall in the middle of a letter).
+        /// </summary>
+        private static bool Covers(Geometry? shape, Matrix m, Rect text)
+        {
+            int hit = 0;
+            foreach (var (x, y) in new[] { (0.5, 0.5), (0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75) })
+                if (Covers(shape, m, new Point(text.X + x * text.Width, text.Y + y * text.Height))) hit++;
+                else if (hit == 0) return false;
+            return hit >= 3;
+        }
+
         private static bool Covers(Geometry? shape, Matrix m, Point p)
         {
             if (shape == null) return true;   // a picture: its box

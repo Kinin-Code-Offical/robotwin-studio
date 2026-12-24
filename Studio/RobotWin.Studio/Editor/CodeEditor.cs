@@ -493,14 +493,14 @@ namespace RobotWin.Studio.Editor
                 int exec = _owner._executionLine - 1;
                 if (exec >= first && exec <= last)
                 {
-                    dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x3C, 0xF2, 0xC1, 0x4B)), null, new Rect(0, origin.Y + exec * lh, ActualWidth, lh));
+                    dc.DrawRectangle(new SolidColorBrush(Shell.CanvasColors.RunningLine), null, new Rect(0, origin.Y + exec * lh, ActualWidth, lh));
                 }
 
                 foreach (var d in _owner._diagnostics)
                 {
                     int li = d.Line - 1;
                     if (li < first || li > last) continue;
-                    var color = d.IsError ? Color.FromArgb(0x30, 0xE5, 0x48, 0x4D) : Color.FromArgb(0x26, 0xD4, 0xA8, 0x4B);
+                    var color = d.IsError ? Shell.CanvasColors.ErrorLine : Shell.CanvasColors.WarningLine;
                     dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(0, origin.Y + li * lh, ActualWidth, lh));
                 }
 
@@ -633,7 +633,29 @@ namespace RobotWin.Studio.Editor
         private static readonly SolidColorBrush[] LightSet =
             { B(0x24292F), B(0x8250DF), B(0x0550AE), B(0x0F7173), B(0xB35900), B(0xB35900), B(0x2E7D32), B(0x8A8A92), B(0x9A6700) };
 
-        private static SolidColorBrush[] Set => Shell.CanvasColors.Light ? LightSet : DarkSet;
+        private static SolidColorBrush[]? _set;
+        private static (Color, Color, bool) _setFor;
+
+        /// <summary>[kontrast-tam] The theme's set, each colour as far from the page and the caret's line as small text needs.</summary>
+        private static SolidColorBrush[] Set
+        {
+            get
+            {
+                var now = (Shell.CanvasColors.Paper, Shell.CanvasColors.CodeLine, Shell.CanvasColors.Light);
+                if (_set == null || _setFor != now)
+                {
+                    _set = Array.ConvertAll(now.Light ? LightSet : DarkSet, b =>
+                    {
+                        var c = new SolidColorBrush(Shell.CanvasColors.OnCode(b.Color));
+                        c.Freeze();
+                        return c;
+                    });
+                    _setFor = now;
+                }
+
+                return _set;
+            }
+        }
 
         public static SolidColorBrush Default => Set[0];
         private static SolidColorBrush Keyword => Set[1];

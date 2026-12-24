@@ -283,7 +283,7 @@ namespace RobotWin.Studio.World
                     var row = new ActivatableDock { Activate = () => ctx.Alarms.Acknowledge(ev, ctx.Time()), Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                     var level = new Border
                     {
-                        Background = ev.Alarm.Severity <= 1 ? Res("B.Danger") : ev.Alarm.Severity <= 3 ? Res("B.Warning") : Res("B.Info"),
+                        Background = ev.Alarm.Severity <= 1 ? Res("B.Danger") : ev.Alarm.Severity <= 3 ? Res("B.Warning") : Res("B.AccentText"),
                         CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(0, 0, 6, 0),
                         Child = new TextBlock { Text = ev.Alarm.Level, Foreground = Res("B.OnPrimary"), FontSize = TypeScale.Caption, FontWeight = FontWeights.SemiBold },
                     };

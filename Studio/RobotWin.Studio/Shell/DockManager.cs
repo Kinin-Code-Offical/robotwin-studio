@@ -140,7 +140,7 @@ namespace RobotWin.Studio.Shell
         {
             _layoutKey = layoutKey;
             _owner = owner;
-            WhileShown.Follow(owner, a => Tips.Changed += a, a => Tips.Changed -= a, CountTips);   // [u18] a panel's "?" shows while it has explanations
+            WhileShown.Explanations(owner, CountTips);   // [u18] a panel's "?" shows while it has explanations
             _overlayHost = overlayHost;
             _main = main;
             _leftCol = leftCol;

@@ -3,6 +3,7 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Montaja proje ekle…": "Add project to assembly…",
   "Dünya kuruluyor…": "Building the world…",
   "Kuruluyor…": "Building…",
   "Sunucu": "Server",
@@ -5051,7 +5052,6 @@
   "Montaja gönder (her parça ayrı)": "Send to assembly (each part separately)",
   "Montaja gönderilecek parça yok · Shift+A ile şekil ekleyin": "No parts to send to the assembly · add a shape with Shift+A",
   "Montaja proje ekle": "Add project to assembly",
-  "Montaja proje ekle… (PCB'li ya da PCB'siz)": "Add project to assembly… (with or without PCB)",
   "Montajdaki projeler": "Projects in the assembly",
   "Montajdan çıkar": "Remove from assembly",
   "Montajı kur": "Set up assembly",

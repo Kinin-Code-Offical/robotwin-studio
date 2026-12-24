@@ -210,6 +210,9 @@ namespace RobotWin.Studio.Shell
             // The lines between panels and round cards stay the hairlines they were.
             colors["Field"] = Against(colors["BorderStrong"], colors, text, ContrastAudit.Minimum);
             colors["FieldHover"] = Mix(colors["Field"], text, 0.35);
+            // [kontrast-tam] "missing", "failed", "warning" are written in these too: small text, 4.5:1 on every panel
+            foreach (string state in new[] { "Success", "Warning", "Danger" })
+                colors[state] = Against(colors[state], colors, Toward(entry.Light), ContrastAudit.Normal);
             var tile = entry.Light ? Hsl(hue, 0.62, 0.48) : Hsl(hue, 0.7, 0.68);
             return new ThemePalette(entry.Id, entry.Name, entry.Light, colors) { Tint = entry.Id is "koyu" or "siyah" or "karsitlik" or "acik" ? Accents[0].Color : tile };
         }
@@ -228,17 +231,44 @@ namespace RobotWin.Studio.Shell
         /// [b62-kutu-karsitligi] The accent where it is text, an icon or a thin line: the same hue, 4.5:1 on every panel and on a selected
         /// row. On the light themes the accent as a fill reads 1.9–3.9:1 as small text.
         /// </summary>
-        public static Color AccentText(ThemePalette theme, Color accent)
+        public static Color AccentText(ThemePalette theme, Color accent) =>
+            Against(accent, Selected(theme, accent), Toward(theme.Light), ContrastAudit.Normal);
+
+        /// <summary>[kontrast-tam] The edge of a box that also stands in a selected row or card: 3:1 on its tint too.</summary>
+        public static Color FieldOn(ThemePalette theme, Color accent) =>
+            Against(theme["Field"], Selected(theme, accent), theme["Text"], ContrastAudit.Minimum);
+
+        /// <summary>[kontrast-tam] Muted text also stands in selected rows and cards: 4.5:1 on their tint too.</summary>
+        public static Color MutedOn(ThemePalette theme, Color accent) =>
+            Against(theme["TextMuted"], Selected(theme, accent), Toward(theme.Light), ContrastAudit.Normal);
+
+        private static Color Toward(bool light) => light ? Color.FromRgb(0, 0, 0) : Color.FromRgb(0xFF, 0xFF, 0xFF);
+
+        /// <summary>A colour under a see-through one.</summary>
+        internal static Color Tinted(Color under, Color tint) => Mix(under, Color.FromRgb(tint.R, tint.G, tint.B), tint.A / 255.0);
+
+        /// <summary>A panel's colour under a selected row's tint.</summary>
+        internal static Color RowOn(Color panel, Color accent) => Mix(panel, accent, SelectionAlpha / 255.0);
+
+        /// <summary>Every panel, and ("+") the same with a selected row's tint on it.</summary>
+        private static Dictionary<string, Color> Selected(ThemePalette theme, Color accent)
         {
-            double tint = SelectionAlpha / 255.0;
             var under = new Dictionary<string, Color>();
             foreach (var s in Panels)
             {
                 under[s] = theme[s];
-                under[s + "+"] = Mix(theme[s], accent, tint);
+                under[s + "+"] = RowOn(theme[s], accent);
             }
 
-            return Against(accent, under, theme.Light ? Color.FromRgb(0, 0, 0) : Color.FromRgb(0xFF, 0xFF, 0xFF), ContrastAudit.Normal);
+            return under;
+        }
+
+        /// <summary>[kontrast-tam] A colour moved toward black or white until it stands <paramref name="ratio"/> on each of <paramref name="under"/>.</summary>
+        internal static Color On(Color c, bool light, double ratio, params Color[] under)
+        {
+            var from = c;
+            for (int i = 1; i <= 50 && under.Any(u => ContrastAudit.Ratio(c, u) < ratio); i++) c = Mix(from, Toward(light), i * 0.02);
+            return c;
         }
 
         /// <summary>How strong a selected row's tint is: its line tells it, and a stronger tint takes muted text under 4.5:1 on the light themes.</summary>
@@ -280,6 +310,9 @@ namespace RobotWin.Studio.Shell
             colors["AccentSoft"] = Color.FromArgb(palette.Light ? (byte)0x2A : (byte)0x1F, a.R, a.G, a.B);
             colors["Selection"] = Color.FromArgb(SelectionAlpha, a.R, a.G, a.B);   // [tokens]
             colors["AccentText"] = AccentText(palette, a);
+            colors["TextMuted"] = MutedOn(palette, a);
+            colors["Field"] = FieldOn(palette, a);
+            colors["FieldHover"] = Mix(colors["Field"], colors["Text"], 0.35);
             colors["Focus"] = a;
             colors["Info"] = a;
             var canvas = colors["Canvas"];
@@ -390,6 +423,17 @@ namespace RobotWin.Studio.Shell
         public static Color Board { get; private set; } = Color.FromRgb(0x17, 0x17, 0x1A);
         public static Color Accent { get; private set; } = Color.FromRgb(0x6E, 0x9B, 0xFF);
 
+        /// <summary>[kontrast-tam] The accent where it is written or drawn as a thin line (a changed value, "not fitted").</summary>
+        public static Color AccentText { get; private set; } = Color.FromRgb(0x6E, 0x9B, 0xFF);
+
+        /// <summary>[kontrast-tam] The code editor's marked lines: one with an error, with a warning, and the one a stopped program is about to run.</summary>
+        public static readonly Color ErrorLine = Color.FromArgb(0x30, 0xE5, 0x48, 0x4D), WarningLine = Color.FromArgb(0x26, 0xD4, 0xA8, 0x4B),
+                                     RunningLine = Color.FromArgb(0x3C, 0xF2, 0xC1, 0x4B);
+
+        /// <summary>[kontrast-tam] A colour as text in the code editor: 4.5:1 on the page, on the caret's line and on a marked line.</summary>
+        public static Color OnCode(Color c) => Themes.On(c, Light, ContrastAudit.Normal,
+            Paper, CodeLine, Themes.Tinted(Paper, ErrorLine), Themes.Tinted(Paper, WarningLine), Themes.Tinted(Paper, RunningLine));
+
         /// <summary>The code editor: the caret's line, the gutter's border, line numbers and the caret line's number.</summary>
         public static Color CodeLine { get; private set; } = Color.FromRgb(0x17, 0x17, 0x1A);
         public static Color GutterBorder { get; private set; } = Color.FromRgb(0x24, 0x24, 0x28);
@@ -412,6 +456,7 @@ namespace RobotWin.Studio.Shell
         {
             Light = t.Light;
             Accent = accent;
+            AccentText = Themes.AccentText(t, accent);
             if (!t.Light)
             {
                 // Dark: the theme's own canvas tones (graphite stays as it was drawn).
@@ -428,7 +473,7 @@ namespace RobotWin.Studio.Shell
                 Board = t["Surface"];
                 CodeLine = t["Surface"];
                 GutterBorder = t["Border"];
-                GutterText = Between(t["TextDisabled"], t["TextMuted"]);   // [theme] line numbers: quiet, yet over 3:1 on the editor
+                GutterText = OnCode(Between(t["TextDisabled"], t["TextMuted"]));   // [theme] line numbers: quiet, yet to be read
                 GutterCurrent = Color.FromRgb(0xC8, 0xC8, 0xCE);
                 PcbBack = t["Canvas"];
                 PcbSubstrate = Color.FromRgb(0x15, 0x16, 0x18);
@@ -454,7 +499,7 @@ namespace RobotWin.Studio.Shell
             Board = t["Surface"];
             CodeLine = t["Hover"];
             GutterBorder = t["Border"];
-            GutterText = Between(t["TextDisabled"], t["TextMuted"]);   // [theme] line numbers are not disabled text: between it and muted
+            GutterText = OnCode(Between(t["TextDisabled"], t["TextMuted"]));   // [theme] line numbers are not disabled text
             GutterCurrent = t["TextSecondary"];
             // A light PCB view: a pale board on the theme's canvas, the silkscreen as dark print; copper keeps its colours.
             PcbBack = t["Canvas"];
