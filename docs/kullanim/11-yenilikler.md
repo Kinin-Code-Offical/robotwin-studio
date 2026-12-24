@@ -2,6 +2,47 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.12 — 24 Aralık 2026 (Erken erişim)
+
+**Dünya hesaplanırken pencere çalışmayı sürdürüyor: Dünyayı başlatmak, uzun bir adım ve kaydetme onu bekletmiyor, sürüş meşgul bilgisayarda da hızını koruyor. Çalışan dünya artık kalıcı olarak durmuyor. Parçaların çoğunun yeni modeli var; uygulamada, tekrarda ve penceresiz çekilen resimde aynı. Birden çok kartlı proje bütün olarak düzenleniyor; sıvılar, kumaş ve eklemler dokundukları şeyle birlikte çözülüyor.**
+
+### Yenilikler
+
+- **Yeni parça modelleri:** sensörler, kameralar, lidarlar, kontrolcüler, LED şeritler, robot hücresinin makineleri, step motorlar ve sürücüleri, fanlar, pompalar, valfler, modül kartları, güç kaynakları ve koruma elemanları; gerçek ölçü ve ağırlıklarıyla.
+- **Projede birden çok kart:** PCB sayfasında oluşturulur, adlandırılır, kaldırılır; parçalar kartlar arasında taşınır, proje dünyaya bütün kartları ve kablo demetiyle gelir.
+- **Kendi kartınızdaki ekranlar** Dünya'da canlıdır; karttaki LED yanında duranı aydınlatır.
+- **Motor sürücüler kendini korur:** DRV8833, sıkışan ya da kısa devre olan motorun akımını keser; o, TB6612 ve L298N fazla ısınınca durur; devre denetimi nedenini söyler.
+- **Delik sihirbazı M20'ye kadar:** boşluk, silindirik ve konik havşa, kılavuz ve dişli delikler.
+- **Temas sensörü:** parçaya neyin, nereden, hangi yönde ve kaç newtonla bastığı.
+- **ROS 2:** Dünya sayfası robotun hangi komutu neden izlemediğini söyler.
+- **Robot tanımları** kameraları ve öbür sensörleriyle gelir; dünyadaki robot URDF olarak yazılır.
+- **API'de daha çoğu:** malzemeler, kartın üretime hazırlığı, projenin bütün kartları, iki yönlü KiCad projesi, SPICE netlist, başka programların parçaları, kaydedilen analizler, ekranda yazanlar.
+- **Küçük düzenleyicilerde** (ladder, işlev bloğu, HMI, footprint, eskiz, ölçüm grafiği) sağ tık menüsü, kopyala ve yapıştır.
+
+### Değişenler
+
+- **Pencere beklemiyor:** dünya başlatılınca 0,4–2 saniye duruyordu, şimdi 0,1–0,4; su bardağı saniyede 120 yerine 212 kare çiziliyor.
+- **Hız:** sürülen aracın devresi %40 daha az iş yapıyor, katılar çok daha kısa sürede birleşip kesiliyor (800 delikli parça 12,5 yerine 0,9 saniye), bakır alanlar sekiz kat hızlı doluyor, yüzlerce çizgilik eskiz beş kata kadar hızlı çözülüyor.
+- **Fizik:** temas, dayanak ve motor, dokundukları parçaya bağlı her şeyi birlikte iter; her itiş enerji defterinde; birbirine değen sıvılar birbirini görür, damla üstünde durduğu yüzeye tutunur.
+- **Penceresiz resimler** kendiliğinden gerçekçi ve dünyanın kendi zemininde; ilki 5 yerine 0,4 saniyede gelir.
+- **Devrenin iki sürümü** çizim olarak, değişenler işaretli karşılaştırılır.
+- **Dişler ve dişli çark dişleri** STEP dosyasında eğri yüzeydir.
+- **Paneller** içindekiler kadar yer tutar; metin kutuları, seçili satır ve küçük yazılar her temada okunur, kod düzenleyicide de.
+
+### Düzeltmeler
+
+- **Çalışan dünya kalıcı olarak durmuyor:** 0.15.11'de kamera dönerken görüntü donup kalabiliyor, uygulamayı yeniden başlatmak gerekiyordu.
+- **ESP32, Pico ve STM32 kodu** başka programlar çalışırken koşuyu bekletmiyor: hızının üçte birine düşen sürüş dörtte üçünün üstünde kalıyor.
+- **Kaydetme**, dosya o an proje gezgininde, virüs tarayıcısında ya da eşitlenen bir klasörde açık diye başarısız olmuyor.
+- **Bozuk ya da yarım inmiş dosya** bunu söylüyor; bazıları başka bir dünya ya da yarım bir parça olarak açılıyordu.
+- **Mecanum tekerler** doğru köşelere göre adlandırıldı: hazır araç dönmek yerine kayıyordu.
+- **Delikler, pahlar, yükler, kabul edilen uyarılar ve davranışlar** parça boyutlanınca, kopyalanınca, adı ya da numarası değişince onunla kalır.
+- **Kod sayfası** diskteki dosyanın üstüne sormadan yazmıyor; kendi footprint'iniz projeyle birlikte gidiyor.
+- **Kırılan cam** enerjisini korur, ince bardak suyuyla birlikte durur, bir şeyin içine konan kumaş ondan sakince çıkar.
+- **Step sürücüleri ve regülatörler** gerçek kartların footprint'ini taşır; kayıtlı projede bunlara giden yolları yeniden çizin.
+- **Farenin yaptığı her şey** klavyeden de yapılır; hatalar seçilen dilde ne olduğunu ve ne yapılacağını söyler.
+- **PLC'nin OPC UA sunucusunu** bir istemci artık kapatamaz; oturumlar kendi istemcisine aittir.
+
 ## 0.15.11 — 22 Aralık 2026 (Erken erişim)
 
 **Dünyanın zemini sonsuz olabiliyor ve ufka kadar çiziliyor, kamera bir parçayı üç biçimde izliyor, sayfalarda daha az düğme var ve araçlar seçilenin yanında duruyor. Başka programlar çalışırken sürüş takılmıyor; büyük kartlar, şemalar ve dünyalar beklemeden düzenleniyor. Deney duraklatılabiliyor, durdurulan deney koştuklarını saklıyor.**

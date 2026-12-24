@@ -2,6 +2,47 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.12 — 24 December 2026 (Early access)
+
+**The window goes on while the world is computed: pressing Run, a long step and a save no longer hold it up, and a drive keeps its pace on a busy computer. A running world no longer stops for good. Most parts have new models, the same in the app, in a replay and in a picture made without a window. A project of several boards is worked on as one, and liquids, cloth and joints are solved together with what they touch.**
+
+### Added
+
+- **New part models:** sensors, cameras, lidars, controllers, LED strips, the machines of a robot cell, stepper motors and drivers, fans, pumps, valves, breakout boards, supplies and protection parts, with real sizes and weights.
+- **Several boards in a project:** made, renamed and removed on the PCB page; parts move between them, and the project comes into a world with all its boards and its harness.
+- **Displays on your own boards** are live in the World, and an LED on a board lights what stands beside it.
+- **Motor drivers protect themselves:** a DRV8833 cuts off the current of a stalled or shorted motor; it, the TB6612 and the L298N stop when too hot, and the circuit check says so.
+- **Hole wizard up to M20** for clearance, counterbore, countersink, tap drill and threaded holes.
+- **Contact sensor:** what presses on a part, where, which way and with how many newtons.
+- **ROS 2:** the World page says which command the robot did not follow, and why.
+- **Robot descriptions** bring their cameras and other sensors, and a robot of the world is written as a URDF.
+- **More in the API:** materials, board readiness, every board of a project, KiCad projects both ways, SPICE netlists, other programs' parts, saved analyses, what a display shows.
+- **The small editors** (ladder, function block, HMI, footprint, sketch, measurement graph) have a right-click menu, copy and paste.
+
+### Changed
+
+- **The window does not wait:** pressing Run held it for 0.4 to 2 seconds and now for 0.1 to 0.4; the glass of water is drawn at 212 frames a second instead of 120.
+- **Speed:** the circuit of a driven car costs 40 % less, solids are joined and cut in a fraction of the time (a part of 800 holes in 0.9 s instead of 12.5), copper pours fill eight times sooner, and a drawing of hundreds of lines is solved up to five times faster.
+- **Physics:** a contact, a stop or a motor pushes all that hangs on the part it touches; every push is in the energy book; liquids that touch see each other, and a drop holds on to what it lies on.
+- **Pictures without a window** are realistic by default, with the world's own ground, and the first one comes in 0.4 s instead of 5.
+- **Two versions of a circuit** are compared as drawings, with what changed marked.
+- **Threads and gear teeth** are curved surfaces in STEP.
+- **Panels** take the height of what is in them; text boxes, the selected row and small text, also in the code editor, stand out in every theme.
+
+### Fixed
+
+- **A running world does not stop for good:** in 0.15.11 the picture could stand still while the camera still turned, until the app was started again.
+- **An ESP32, Pico or STM32 sketch** no longer holds the run up while other programs work: a drive that fell to a third of its pace keeps to over three quarters.
+- **A save** no longer fails because the project explorer, a virus scanner or a synced folder has the file open at that moment.
+- **A damaged or half-downloaded file** says so; some opened as another world or as half a part.
+- **Mecanum wheels** are named for the right corners: the ready car slid instead of turning.
+- **Holes, bevels, loads, accepted warnings and behaviours** stay with their part when it is resized, copied, renamed or renumbered.
+- **The Code page** no longer writes over a file on disk unasked, and a footprint of your own goes with the project.
+- **Glass that breaks** keeps its energy, thin cups stand with their water, and cloth set into something comes out of it quietly.
+- **Stepper drivers and regulators** have the real boards' footprints; draw the tracks to them again in a saved project.
+- **Everything the mouse can do** can be done from the keyboard, and errors say what happened and what to do, in the language chosen.
+- **The PLC's OPC UA server** can no longer be ended by a client, and its sessions are their client's own.
+
 ## 0.15.11 — 22 December 2026 (Early access)
 
 **The world's ground can be endless and is drawn to the horizon, the camera follows a part in three ways, and the pages have fewer buttons, with the tools beside what is selected. A drive no longer stutters while other programs work, and large boards, schematics and worlds are edited at once. An experiment can be paused, and one that is stopped keeps what it ran.**

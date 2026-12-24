@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.12] - 2026-12-24 (Early access)
+
 ### Added
 
 - **The World page says why a robot does not follow ROS.** Environment → ROS 2 shows how many commands were not followed and why the last was not (a trajectory point that is no number, a joint the robot does not have), what rosbridge itself complains of, and the messages the network could not carry. A real twin's recording tells how many of its lines hold no message [ros-sorun]
