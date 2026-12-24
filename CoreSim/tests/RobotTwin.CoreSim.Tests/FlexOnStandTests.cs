@@ -147,5 +147,53 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(edge / 48 > 1, "it does not lean on it");
             Assert.InRange(seam / edge, 0, 0.1);
         }
+
+        /// <summary>
+        /// [ek-dibi] A hot strip of two metals that bends down over the edge of the stand it is held on. Past the held half piece the edge holds it straight, so its force
+        /// times its arm is the moment two layers of half the thickness bend each other by, b·t²·Δα·ΔT·E₁E₂/(E₁ + E₂): 195 N a millimetre out (where the edge gives way a
+        /// little), 22 N at 12. Right where the held piece ends it bears nothing, and the strip
+        /// swings as one with nothing beside it. It had gone through the stand, and then rattled on the seam.
+        /// </summary>
+        [Fact]
+        public void AStripThatBendsOverAnEdgeIsBorneByItPastItsRoot()
+        {
+            const double root = 0.01, high = 0.05, thick = 0.001;   // (five pieces of 20 mm, the first one half as long)
+            const double e1 = 141e9, e2 = 97e9, perKelvin = 0.01 * thick * thick / 4 * (20e-6 - 1.2e-6) * e1 * e2 / (e1 + e2);
+            double alone = 0;
+            foreach (double past in new[] { double.NaN, 0, 0.001, 0.005, 0.009, 0.012 })   // (NaN: no stand)
+            {
+                var w = new WorldDocument();
+                if (past >= 0) w.AddBody("box", root + past, 0.03, high, new WorldPose { X = (root + past) / 2 }, "ALÜMİNYUM").IsStatic = true;
+                var o = w.AddBody("box", 0.1, 0.01, thick, new WorldPose { X = 0.05, Z = high }, "İNVAR");
+                o.IsStatic = true;
+                o.MassKg = 0.0081;
+                foreach (var (key, value) in new[] { (WorldPhysics.FlexKey, "true"), (WorldPhysics.FlexLayerKey, "PİRİNÇ"), (WorldPhysics.FlexSegmentsKey, "5"), (WorldPhysics.FlexDampingKey, "0.3"), ("temperature", "120") })
+                    o.Parameters[key] = value;
+                var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+                p.Scene.SleepEnabled = false;
+                var contacts = new List<ContactSample>();
+                double load = 0, held = 0;
+                for (int i = 0; i < 1200; i++)
+                {
+                    p.Advance(1e-3, null);
+                    if (i < 800) continue;
+                    contacts.Clear();
+                    p.Scene.CopyContacts(contacts);
+                    load += contacts.Sum(c => c.NormalForce) / 400;
+                    held += contacts.Sum(c => c.NormalForce * (c.Point.X - root)) / 400;
+                }
+
+                double moment = perKelvin * (p.TemperatureOf(o.Id) - 20);
+                _out.WriteLine($"the edge {past * 1000:F0} mm past the root: {load:F2} N, {held:F4} N·m of {moment:F3}, the tip at {p.FlexTip(o.Id)!.Value.Z * 1000:F2} mm");
+                double tip = p.FlexTip(o.Id)!.Value.Z;
+                if (double.IsNaN(past)) alone = tip;
+                else if (past == 0)
+                {
+                    Assert.Equal(0, load);
+                    Assert.InRange(tip - alone, -2e-5, 2e-5);   // (7 µm: the stand covers a tenth of it from the air, and it cools the slower)
+                }
+                else Assert.InRange(held / moment, past < 0.002 ? 0.7 : 0.85, 1.05);
+            }
+        }
     }
 }

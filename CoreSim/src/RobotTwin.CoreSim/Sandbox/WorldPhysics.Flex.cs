@@ -465,6 +465,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Scene.NoCollide.Add((previous, piece));
                 previous.JoinSide(axis, true);   // [esnek-dikis]
                 piece.JoinSide(axis, false);
+                if (previous.IsStatic) piece.HoldSide(axis, false, lengths[i], rod ? 2 * rOut : Math.Min(sa, sb));
                 it.Flex.Add(piece);
                 previous = piece;
             }

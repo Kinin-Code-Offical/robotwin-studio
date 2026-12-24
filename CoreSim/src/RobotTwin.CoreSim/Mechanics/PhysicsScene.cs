@@ -1859,23 +1859,27 @@ namespace RobotTwin.CoreSim.Mechanics
         /// side it shares: pushed along the sheet against a stretch of 10⁸ N/m, a 1 mm plate rang itself up to 740 MPa for its 13. What a
         /// piece meets there its neighbour carries on its face.
         /// </summary>
-        private void DropSeams(int first, SceneBody a, SceneBody b)
+        private void DropSeams(int first, SceneBody a, SceneBody? b)
         {
             var nw = Narrow;
             int kept = first;
             for (int i = first; i < nw.Count; i++)
             {
                 ref var c = ref nw.Contacts[i];
-                if (c.TreadCount == 0 && (AtSeam(a, -c.N) || AtSeam(b, c.N))) continue;
+                var at = _state[c.SA].X + c.RA;
+                if (c.TreadCount == 0 && (AtSeam(a, -c.N) || AtSeam(b, c.N) || AtHeld(a, at) || AtHeld(b, at))) continue;
                 if (kept != i) nw.Contacts[kept] = c;
                 kept++;
             }
 
             nw.Count = kept;
 
-            static bool AtSeam(SceneBody body, Vec3 outward)
+            static bool AtHeld(SceneBody? body, Vec3 at) =>
+                body != null && body.HeldSide is var (way, from) && way.X + way.Y + way.Z != 0 && body.Orientation.InverseRotate(at - body.Position).Dot(way) > from;   // [ek-dibi]
+
+            static bool AtSeam(SceneBody? body, Vec3 outward)
             {
-                if (body.Seams == 0) return false;
+                if (body == null || body.Seams == 0) return false;
                 var d = body.Orientation.InverseRotate(outward);
                 double x = Math.Abs(d.X), y = Math.Abs(d.Y), z = Math.Abs(d.Z);
                 int axis = x >= y && x >= z ? 0 : y >= z ? 1 : 2;

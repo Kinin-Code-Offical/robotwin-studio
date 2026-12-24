@@ -311,6 +311,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Marks the side of <paramref name="axis"/> toward + or − as a seam.</summary>
         internal void JoinSide(int axis, bool plus) => Seams |= 1 << (2 * axis + (plus ? 1 : 0));
 
+        /// <summary>
+        /// [ek-dibi] Marks that side as joined to a piece that is held still, and how near to it (m) that one bears what the piece meets: half its thickness. What touches
+        /// right there has no arm to turn the piece by and pushes against the joint alone, a micrometre more or less, tens of newtons that came and went.
+        /// </summary>
+        internal void HoldSide(int axis, bool plus, double length, double thick) =>
+            HeldSide = (new Vec3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0) * (plus ? 1 : -1), length / 2 - thick / 2);
+
+        /// <summary>Which way that side is, in its own frame, and how far from its middle what is there begins (none: no way).</summary>
+        internal (Vec3 Way, double From) HeldSide { get; private set; }
+
         /// <summary>[rulo-cekisi] The free rollers round its rim, about its z; none: its rim holds every way alike.</summary>
         public RimRollers? Rollers { get; set; }
 

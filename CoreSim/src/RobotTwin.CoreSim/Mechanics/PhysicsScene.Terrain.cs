@@ -49,7 +49,9 @@ namespace RobotTwin.CoreSim.Mechanics
             var nw = Narrow;
             nw.GroundSoil = _soil.Count > 0 && _soil.TryGetValue(Bodies[a], out var s) && s.Active ? s : null;
             nw.GroundCentre = Bodies[a].Position;
+            int first = nw.Count;
             CollideGround(a, h);
+            if (Bodies[a].Seams != 0) DropSeams(first, Bodies[a], null);   // [ek-dibi]
             nw.GroundSoil = null;
         }
 

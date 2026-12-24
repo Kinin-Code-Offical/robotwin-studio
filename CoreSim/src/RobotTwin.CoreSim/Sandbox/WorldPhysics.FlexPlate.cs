@@ -201,6 +201,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var piece = pieces[p.Index(i, j)];
                     piece.PieceOf = own;
                     if (i > 0) piece.JoinSide(p.AxisU, false);   // [esnek-dikis]
+                    if (i == 1 && o.IsStatic) piece.HoldSide(p.AxisU, false, p.LengthsU[1], p.Thickness);
                     if (i < p.Nu) piece.JoinSide(p.AxisU, true);
                     if (j > 0) piece.JoinSide(p.AxisV, false);
                     if (j < p.Nv) piece.JoinSide(p.AxisV, true);
