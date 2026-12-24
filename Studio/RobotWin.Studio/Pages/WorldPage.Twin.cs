@@ -130,7 +130,7 @@ namespace RobotWin.Studio.Pages
                 if (why == null) dlg.Close();
                 else
                 {
-                    problem.Text = Lang.T("Gerçek ikiz başlamadı") + ": " + why;
+                    problem.Text = Lang.T("Gerçek ikiz başlamadı") + ": " + Lang.T(why);
                     problem.Visibility = Visibility.Visible;
                 }
             };
@@ -166,6 +166,7 @@ namespace RobotWin.Studio.Pages
             _twin ??= new WorldTwin(_session, () => World, Scene.GeometryOf);
             string? why = await _twin.Start(settings);
             if (why != null) return why;
+            if (_twin.Skipped > 0) W.Status = $"Kayıtta {_twin.Skipped} satır okunamadı.";
             if (!SameTwin(world.Twin, settings)) Edit(Lang.T("Gerçek ikiz ayarlandı"), () => world.Twin = settings);
             if (_twinTimer == null)
             {

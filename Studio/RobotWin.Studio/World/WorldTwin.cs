@@ -43,6 +43,9 @@ namespace RobotWin.Studio.World
         /// <summary>The robot's name as the strip shows it.</summary>
         public string RobotName { get; private set; } = string.Empty;
 
+        /// <summary>[ros-sorun] Lines of the recording that hold no message.</summary>
+        public int Skipped { get; private set; }
+
         private bool Running => _session.State != SimState.Stopped && _session.Engine != null && _session.World != null;
 
         WorldDocument ITwinHost.World => Running ? _session.World! : _document() ?? new WorldDocument();
@@ -82,6 +85,7 @@ namespace RobotWin.Studio.World
         {
             Stop();
             Settings = settings;
+            Skipped = 0;
             RosBridgeClient? ros = null;
             TwinRecording? recording = null;
             string source = settings.Source.Trim();
@@ -102,14 +106,15 @@ namespace RobotWin.Studio.World
             {
                 try
                 {
-                    recording = TwinRecording.Load(source, out _);
+                    recording = TwinRecording.Load(source, out int skipped);
+                    Skipped = skipped;
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is NotSupportedException)
                 {
                     return "Kayıt açılamadı: " + Shell.Lang.Of(ex);
                 }
 
-                if (recording.Count == 0) return "Kayıtta mesaj yok.";
+                if (recording.Count == 0) return Skipped > 0 ? $"Kayıtta mesaj yok ({Skipped} satır okunamadı)." : "Kayıtta mesaj yok.";
             }
 
             try

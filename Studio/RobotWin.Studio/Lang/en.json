@@ -13155,6 +13155,8 @@
   "leke z": "spot z"
  },
  "patterns": {
+  "Kayıtta mesaj yok ({…} satır okunamadı).": "The recording has no messages ({0} lines could not be read).",
+  "Kayıtta {…} satır okunamadı.": "{0} lines of the recording could not be read.",
   "G/Ç    DI {…} · DO {…}": "I/O    DI {0} · DO {1}",
   "Devre  güvenlik {…}": "Safety {0}",
   "{…} komut izlenmedi": "{0} commands not followed",

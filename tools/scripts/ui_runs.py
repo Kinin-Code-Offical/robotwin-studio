@@ -48,13 +48,14 @@ def run(exe, flag, states, out, timeout=300):
             given = [a for a in states[i] if a.split('=')[0].isupper() and '=' in a]
             own = os.path.join(folder, f't{i}')   # a temporary folder of its own: some states write a sketch and its libraries there
             os.makedirs(own)
+            limit = timeout * (2 if '--render-seconds' in states[i] else 1)   # these run the world for some seconds first
             cmd = [os.path.abspath(exe), '--snapshot', os.path.join(folder, f'{i}.png'), flag, report] + [a for a in states[i] if a not in given]
             try:
-                r = subprocess.run(cmd, timeout=timeout, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                r = subprocess.run(cmd, timeout=limit, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                    env=dict(os.environ, TEMP=own, TMP=own, **dict(a.split('=', 1) for a in given)))
                 why = None if r.returncode == 0 else f'exit {r.returncode} {r.stderr.decode("utf-8", "replace").strip()[:300]}'
             except subprocess.TimeoutExpired:
-                why = f'no end in {timeout} s'
+                why = f'no end in {limit} s'
             return report, why
 
         with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
