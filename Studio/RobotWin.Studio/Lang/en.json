@@ -17049,6 +17049,7 @@
   "{0} Gerber ve {1} delik dosyası kartla aynı (bağımsız okuyucuyla, {2} µm çözünürlükte)": "{0} Gerber and {1} drill files match the board (read by an independent reader, at {2} µm)",
   "Üretim dosyalarında kartla uyuşmayan yerler: {0}": "Places where the fabrication files differ from the board: {0}",
   "{0}: {1} fark, ilki {2}": "{0}: {1} differences, the first {2}",
+  "{0}: dosya yok": "{0}: there is no such file",
   "eksik ({0}, {1}) mm, {2} mm²": "missing ({0}, {1}) mm, {2} mm²",
   "fazla ({0}, {1}) mm, {2} mm²": "extra ({0}, {1}) mm, {2} mm²",
   "delik eksik: Ø{0} mm ({1}, {2})": "hole missing: Ø{0} mm ({1}, {2})",

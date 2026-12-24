@@ -51,6 +51,53 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(report.Drills, d => d.Function.StartsWith("NonPlated", StringComparison.Ordinal) && d.Expected == 1);
         }
 
+        /// <summary>[gerber-eksik] Boards with everything a board can hold (blind and buried vias, pours, every footprint, drawings, any outline).</summary>
+        [Fact]
+        public void ARandomBoardsFilesMatchIt()
+        {
+            var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
+            System.Threading.Tasks.Parallel.For(0, 40, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, seed =>
+            {
+                var board = new RandomBoards(seed).Board();
+                var report = GerberCheck.Check(board, GerberExporter.Generate(board, "x"), 0.06);
+                if (!report.Ok) wrong.Add($"board {seed}: {report.Summary()}");
+            });
+            foreach (string w in wrong.OrderBy(w => w.Length)) _out.WriteLine(w);
+            Assert.Empty(wrong);
+        }
+
+        /// <summary>[gerber-eksik] A board whose tracks widen into their pads: that copper is the board's own.</summary>
+        [Fact]
+        public void ABoardWithTeardropsMatchesItsFiles()
+        {
+            var board = RoutedBoard();
+            board.Teardrops.Enabled = true;
+            Assert.True(Teardrops.Of(board).Count > 10);
+            var report = GerberCheck.Check(board, GerberExporter.Generate(board, "x"), 0.06);
+            Assert.True(report.Ok, report.Summary());
+        }
+
+        /// <summary>[gerber-eksik] A file left out of the set is told, whichever it is.</summary>
+        [Fact]
+        public void AFileThatIsNotThereIsTold()
+        {
+            var board = new RandomBoards(1).Board();
+            for (int seed = 2; board.LayerCount < 4 || board.Vias.All(v => v.IsThrough(board.LayerCount)); seed++) board = new RandomBoards(seed).Board();
+            board.MountingHoles.Add(new MountingHole { X = 5, Y = 5, Drill = 3.2 });
+            var files = GerberExporter.Generate(board, "x");
+            Assert.True(GerberCheck.Check(board, files, 0.2).Ok);
+            Assert.True(files.Keys.Count(k => k.EndsWith(".drl", StringComparison.Ordinal)) >= 3);
+            foreach (string gone in files.Keys.Where(k => !k.EndsWith(".csv", StringComparison.Ordinal)))
+            {
+                var report = GerberCheck.Check(board, files.Where(f => f.Key != gone).ToDictionary(f => f.Key, f => f.Value), 0.2);
+                bool needed = !(gone.Contains("Paste") && board.Pads().All(p => p.Pad.IsThroughHole || p.SmdLayer != (gone.Contains("F_") ? CopperLayer.Top : CopperLayer.Bottom)))
+                    && !(gone.Contains("Silkscreen") && GerberExporter.SilkStrokes(board, gone.Contains("F_") ? CopperLayer.Top : CopperLayer.Bottom).Count == 0)
+                    && !(gone.EndsWith("-PTH.drl", StringComparison.Ordinal) && board.Pads().All(p => !p.Pad.IsThroughHole) && board.Vias.All(v => !v.IsThrough(board.LayerCount)) && board.MountingHoles.All(h => !h.Plated));
+                Assert.True(report.Ok != needed, gone + ": " + report.Summary());
+                if (needed) Assert.Contains("dosya yok", report.Summary());
+            }
+        }
+
         private static (BoardDocument Board, Dictionary<string, string> Files) Spoiled(string suffix, Func<string, string> spoil)
         {
             var board = RoutedBoard();

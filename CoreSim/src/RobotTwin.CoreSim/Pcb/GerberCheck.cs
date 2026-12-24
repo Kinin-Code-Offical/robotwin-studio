@@ -65,9 +65,9 @@ namespace RobotTwin.CoreSim.Pcb
     /// <summary>
     /// [gerber-check] Reads the exported Gerber and Excellon files with <see cref="GerberReader"/>, an independent reader,
     /// paints each layer, and lays it over a picture of the same layer painted straight from the board's geometry (tracks,
-    /// pads by their shapes, vias, zone fills, mask openings, paste, silk strokes, outline): what differs by more than a
+    /// pads by their shapes, vias, teardrops, zone fills, mask openings, paste, silk strokes, outline): what differs by more than a
     /// pixel's rim is reported where it is. Drill files are matched hole for hole, plating and diameter included. A wrong
-    /// unit, a flipped axis, a wrong aperture, a lost arc direction or a missing object all show.
+    /// unit, a flipped axis, a wrong aperture, a lost arc direction, a missing object or a file that is not there all show.
     /// </summary>
     public static class GerberCheck
     {
@@ -132,7 +132,62 @@ namespace RobotTwin.CoreSim.Pcb
                 report.Layers.Add(check);
             }
 
+            // [gerber-eksik] what the board needs and no file carries
+            foreach (string function in Functions(board, stack))
+                if (!report.Layers.Any(l => (l.Function + ",").StartsWith(function + ",", StringComparison.Ordinal)))
+                {
+                    var absent = new GerberLayerCheck { File = function, Function = function };
+                    absent.Warnings.Add("dosya yok");
+                    report.Layers.Add(absent);
+                }
+
+            foreach (var span in Holes(board).GroupBy(h => (h.Plated, h.From, h.To)))
+                if (!report.Drills.Any(d => Span(d.Function, board.LayerCount) == span.Key))
+                {
+                    string function = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2}", span.Key.Plated ? "Plated" : "NonPlated", span.Key.From, span.Key.To);
+                    var absent = new GerberDrillCheck { File = function, Function = function, Expected = span.Count() };
+                    absent.Problems.Add("dosya yok");
+                    report.Drills.Add(absent);
+                }
+
             return report;
+        }
+
+        /// <summary>The image files a fab needs of this board, by their functions: paste and legend only where there is any.</summary>
+        private static IEnumerable<string> Functions(BoardDocument board, IReadOnlyList<CopperLayer> stack)
+        {
+            for (int i = 1; i <= stack.Count; i++) yield return "Copper,L" + i.ToString(CultureInfo.InvariantCulture);
+            foreach (var (side, name) in new[] { (CopperLayer.Top, "Top"), (CopperLayer.Bottom, "Bot") })
+            {
+                yield return "Soldermask," + name;
+                if (board.Pads().Any(p => !p.Pad.IsThroughHole && p.SmdLayer == side)) yield return "Paste," + name;
+                if (GerberExporter.SilkStrokes(board, side).Count > 0) yield return "Legend," + name;
+            }
+
+            yield return "Profile";
+        }
+
+        /// <summary>Every hole of the board with what a drill file says of it: plated or not, and the layers it goes from and to (1 at the top).</summary>
+        private static List<(bool Plated, int From, int To, double D, double X, double Y)> Holes(BoardDocument board)
+        {
+            int n = board.LayerCount;
+            var holes = board.Pads().Where(p => p.Pad.IsThroughHole).Select(p => (!p.Pad.NonPlated, 1, n, p.Pad.Drill, p.X, p.Y)).ToList();
+            foreach (var v in board.Vias)
+            {
+                var (a, z) = v.Span(n);
+                int ia = PcbLayers.StackIndex(a, n) + 1, iz = PcbLayers.StackIndex(z, n) + 1;
+                holes.Add((true, Math.Min(ia, iz), Math.Max(ia, iz), v.Drill, v.X, v.Y));
+            }
+
+            holes.AddRange(board.MountingHoles.Select(h => (h.Plated, 1, n, h.Drill, h.X, h.Y)));
+            return holes;
+        }
+
+        /// <summary>What a drill file's function says: "Plated,1,2,Blind".</summary>
+        private static (bool Plated, int From, int To) Span(string function, int layers)
+        {
+            var parts = function.Split(',');
+            return (parts[0] == "Plated", parts.Length > 2 && int.TryParse(parts[1], out int f) ? f : 1, parts.Length > 2 && int.TryParse(parts[2], out int t) ? t : layers);
         }
 
         /// <summary>The board's own picture of the layer a file function names, in the files' frame (Y up from the board's bottom edge).</summary>
@@ -157,6 +212,7 @@ namespace RobotTwin.CoreSim.Pcb
                         }
                     }
 
+                    foreach (var td in Teardrops.Of(board).Where(td => td.Layer == layer)) r.Polygon(new[] { (IReadOnlyList<(double, double)>)td.Outline.Select(p => (p.X, Gy(p.Y))).ToList() });
                     foreach (var t in board.Tracks.Where(t => t.Layer == layer)) r.Capsule(t.X1, Gy(t.Y1), t.X2, Gy(t.Y2), t.Width / 2);
                     foreach (var p in board.Pads().Where(p => p.OnLayer(layer))) PaintPad(r, p.Pad.Shape, p.X, Gy(p.Y), p.Width, p.Height, p.Pad.CornerRatio, 0);
                     foreach (var v in board.Vias.Where(v => v.Spans(layer, count))) r.Disc(v.X, Gy(v.Y), v.Diameter / 2);
@@ -311,24 +367,8 @@ namespace RobotTwin.CoreSim.Pcb
             check.Problems.AddRange(warnings);
             check.Found = holes.Count;
 
-            // The board's holes this file should carry: plated or not, and the layer span for blind/buried vias.
-            var parts = check.Function.Split(',');
-            bool plated = parts.Length > 0 && parts[0] == "Plated";
-            int n = board.LayerCount;
-            int from = parts.Length > 2 && int.TryParse(parts[1], out int f) ? f : 1, to = parts.Length > 2 && int.TryParse(parts[2], out int t) ? t : n;
-            var expected = new List<(double D, double X, double Y)>();
-            foreach (var p in board.Pads().Where(p => p.Pad.IsThroughHole))
-                if (p.Pad.NonPlated != plated && from == 1 && to == n) expected.Add((p.Pad.Drill, p.X, p.Y));
-            foreach (var v in board.Vias)
-            {
-                if (!plated) continue;
-                var (a, z) = v.Span(n);
-                int ia = PcbLayers.StackIndex(a, n) + 1, iz = PcbLayers.StackIndex(z, n) + 1;
-                if (Math.Min(ia, iz) == from && Math.Max(ia, iz) == to) expected.Add((v.Drill, v.X, v.Y));
-            }
-
-            foreach (var hole in board.MountingHoles)
-                if (hole.Plated == plated && from == 1 && to == n) expected.Add((hole.Drill, hole.X, hole.Y));
+            var span = Span(check.Function, board.LayerCount);   // the board's holes this file should carry
+            var expected = Holes(board).Where(h => (h.Plated, h.From, h.To) == span).Select(h => (h.D, h.X, h.Y)).ToList();
             check.Expected = expected.Count;
 
             // Match hole for hole (the file is in the Y-up frame; positions to 1 µm, diameters to 1 µm after the tool table's rounding).
