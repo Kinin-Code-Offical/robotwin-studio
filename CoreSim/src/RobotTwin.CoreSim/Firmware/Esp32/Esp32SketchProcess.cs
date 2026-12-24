@@ -145,6 +145,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public Esp32Isolation Isolation { get; }
 
+        /// <summary>[cizim-sirasi] The process's priority class, as Windows numbers it (0 elsewhere).</summary>
+        public uint PriorityClass => (_link as WindowsSketchLink)?.PriorityClass ?? 0;
+
         /// <summary>Why the sketch is not in the sandbox although it was asked for (null when it is, or was not asked).</summary>
         public Told? SandboxNote { get; }
 

@@ -222,6 +222,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         /// <summary>[isolation] Where the sketch ran at its last boot: in its own sandboxed process, in its own process, or in the app's.</summary>
         public Esp32Isolation Isolation { get; private set; }
+
+        /// <summary>[cizim-sirasi] The priority class of the sketch's own process, as Windows numbers it (0: none).</summary>
+        internal uint SketchPriorityClass => (_module as Esp32SketchProcess)?.PriorityClass ?? 0;
         private double _vdd = 3.3;
         private bool _enHigh = true;
         private bool _resetRequested;

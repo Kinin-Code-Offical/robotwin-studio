@@ -273,6 +273,25 @@ void loop() { delay(100); }
             Assert.InRange(a, 2750, 2990);   // the wiper 30 % from A: 0.7 × 3.3 V on the 12-bit ADC
         }
 
+        /// <summary>
+        /// [cizim-sirasi] The simulation stands still while a sketch's process works, so on a busy computer that process may not come
+        /// last: it starts one priority class over the app's own, in the sandbox too.
+        /// </summary>
+        [Esp32Fact]
+        public void ASketchsProcessDoesNotWaitBehindTheOthers()
+        {
+            if (!OperatingSystem.IsWindows()) return;   // a process of one's own cannot be raised there without rights
+            uint had = 0;
+            Run(_fx.Build("probe").DllPath!, true, 0.1, b => had = b.SketchPriorityClass);
+            uint expected = Process.GetCurrentProcess().PriorityClass switch
+            {
+                ProcessPriorityClass.Normal => (uint)ProcessPriorityClass.AboveNormal,
+                ProcessPriorityClass.AboveNormal or ProcessPriorityClass.High or ProcessPriorityClass.RealTime => (uint)ProcessPriorityClass.High,
+                var background => (uint)background
+            };
+            Assert.Equal(expected, had);
+        }
+
         [Esp32Fact]
         public void ASketchThatEndsItsProcessOnlyRebootsItsBoard()
         {

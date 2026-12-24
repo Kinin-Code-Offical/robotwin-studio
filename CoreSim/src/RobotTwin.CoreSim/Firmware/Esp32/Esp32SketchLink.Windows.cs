@@ -77,6 +77,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public void Signal() => Native.SetEvent(_hostEvent);
 
+        /// <summary>[cizim-sirasi] The process's priority class, as Windows numbers it (0: no process).</summary>
+        public uint PriorityClass => _process == null ? 0 : Native.GetPriorityClass(_process.Raw);
+
         public bool Poll() => _upEvent != null && _upEvent.WaitOne(0);
 
         public SketchLinkWait Wait(int timeoutMs)
@@ -182,7 +185,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 si.lpAttributeList = list;
                 var cmd = new StringBuilder(commandLine);
                 string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-                const uint flags = Native.EXTENDED_STARTUPINFO_PRESENT | Native.CREATE_SUSPENDED | Native.CREATE_NO_WINDOW;
+                uint flags = Native.EXTENDED_STARTUPINFO_PRESENT | Native.CREATE_SUSPENDED | Native.CREATE_NO_WINDOW | Native.OneAbove(Native.GetPriorityClass(Native.GetCurrentProcess()));
                 Native.PROCESS_INFORMATION pi;
                 bool started = token != IntPtr.Zero
                     ? Native.CreateProcessAsUserW(token, host, cmd, IntPtr.Zero, IntPtr.Zero, true, flags, IntPtr.Zero, system, ref si, out pi)
@@ -335,6 +338,22 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             public const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
             public const uint CREATE_SUSPENDED = 0x00000004;
             public const uint CREATE_NO_WINDOW = 0x08000000;
+
+            /// <summary>
+            /// [cizim-sirasi] The priority class a sketch's process starts with. It works for microseconds at a time while the simulation
+            /// waits for its answer; as a normal process it waited its turn on a busy computer, up to 70 ms at once. It stands one class
+            /// over the app's own; under an app put in the background it stays there with it.
+            /// </summary>
+            public static uint OneAbove(uint own) => own switch
+            {
+                0x20 => 0x8000u,   // normal: above normal
+                0x8000 or 0x80 or 0x100 => 0x80u,   // above normal, high, realtime: high
+                _ => 0u   // below normal, idle: taken from the app
+            };
+
+            [DllImport("kernel32.dll")]
+            public static extern uint GetPriorityClass(IntPtr process);
+
             public const int PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002;
             public const uint TOKEN_ASSIGN_PRIMARY = 0x0001, TOKEN_DUPLICATE = 0x0002, TOKEN_QUERY = 0x0008, TOKEN_ADJUST_DEFAULT = 0x0080, TOKEN_ALL_ACCESS = 0xF01FF;
             public const uint OBJ_CASE_INSENSITIVE = 0x40, OBJ_OPENIF = 0x80;
