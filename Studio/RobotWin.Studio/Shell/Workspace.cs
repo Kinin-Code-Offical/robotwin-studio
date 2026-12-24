@@ -221,7 +221,8 @@ namespace RobotWin.Studio.Shell
 
         public static Workspace Current { get; } = new Workspace();
 
-        private Workspace()
+        /// <summary>The program's is <see cref="Current"/>; a self-test makes its own.</summary>
+        internal Workspace()
         {
             Simulation = new SimulationSession(this);
             _design = new OpenDocument(DocumentKind.Design) { Package = Project };

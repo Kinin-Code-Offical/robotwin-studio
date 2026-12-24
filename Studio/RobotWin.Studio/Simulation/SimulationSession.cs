@@ -692,6 +692,7 @@ namespace RobotWin.Studio.Simulation
         private void AttachMechanics()
         {
             Mechanics = null;
+            _imuAcceleration = new RobotTwin.CoreSim.Automation.StepAcceleration();
             var assembly = _workspace.Schematic.Assembly;
             if (assembly == null || assembly.Kind == VehicleKind.None || Compiled == null || Simulator == null) return;
             try
@@ -1133,6 +1134,7 @@ namespace RobotWin.Studio.Simulation
             Can = _can,
             PinVolts = (r, p) => PinVoltage(r, p),
             AmbientC = () => AmbientC,
+            AltitudeOf = _ => Mechanics?.Body.Position.Z ?? 0,   // every part is on the vehicle
             Seed = 17
         };
 
@@ -1246,7 +1248,7 @@ namespace RobotWin.Studio.Simulation
                     }
 
                     case "mpu6050":
-                        device = new RobotTwin.CoreSim.Firmware.Devices.Mpu6050(address == 0 ? (byte)0x68 : address) { AccelNoise = 0.02, GyroNoise = 0.002 };
+                        device = new RobotTwin.CoreSim.Firmware.Devices.Mpu6050(address == 0 ? (byte)0x68 : address) { AccelNoise = 0.02, GyroNoise = 0.002, TemperatureC = AmbientC };
                         break;
 
                     case "bmp280":
@@ -1286,16 +1288,15 @@ namespace RobotWin.Studio.Simulation
             }
         }
 
-        private RobotTwin.CoreSim.Mechanics.Vec3 _imuLastVelocity;
+        private RobotTwin.CoreSim.Automation.StepAcceleration _imuAcceleration = new RobotTwin.CoreSim.Automation.StepAcceleration();   // new with each run
 
         /// <summary>Feeds the vehicle's motion into MPU-6050 modules mounted on it.</summary>
         private void UpdateImus(double dt)
         {
             if (Mechanics == null || _i2c.Count == 0 || dt <= 0) return;
             var body = Mechanics.Body;
-            var accelWorld = (body.Velocity - _imuLastVelocity) / dt;
-            _imuLastVelocity = body.Velocity;
-            var specific = body.Orientation.InverseRotate(accelWorld - new RobotTwin.CoreSim.Mechanics.Vec3(0, 0, -9.81));
+            var accelWorld = _imuAcceleration.Update(body.Velocity, Mechanics.Time);
+            var specific = body.Orientation.InverseRotate(accelWorld - Mechanics.World.Gravity);
             var rates = body.BodyRates;
             foreach (var s in Mechanics.Sensors)
             {
