@@ -802,7 +802,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void Step(PhysicsScene scene, double dt)
         {
-            _wetStep++;   // [f-sikisma-filmi] where it is wet is read afresh
+            if (!Asleep) _wetStep++;   // [f-sikisma-filmi] where it is wet is read afresh
             if (dt > 0) ShareOut(dt, Up(scene));   // [sivi-iki-boy]
             if (dt <= 0) return;
             if (Count == 0)
@@ -839,6 +839,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 return;
             }
 
+            if (Asleep) _wetStep++;
             Asleep = false;
             ClearPushes();
             double speed = Pace(scene, dt);

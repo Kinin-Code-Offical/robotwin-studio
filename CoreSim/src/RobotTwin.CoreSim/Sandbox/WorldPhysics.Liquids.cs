@@ -254,8 +254,8 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
-        /// [f-sikisma-filmi] [f-islak-surtunme] With liquids or condensate, the scene's contacts ask where they are wet: in a
-        /// liquid (its particles round them), or on a film of condensate or dew on either body.
+        /// [f-sikisma-filmi] [f-islak-surtunme] With liquids or condensate, the scene's contacts ask where they are wet: where a
+        /// liquid reaches between the two (Mechanics/LiquidBody.Gap.cs), or on a film of condensate or dew on either body.
         /// </summary>
         private void WireWetting()
         {
@@ -263,7 +263,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.Wetting = (at, reach, a, b) =>
             {
                 foreach (var it in _liquids)
-                    if (it.Body.Wets(at, reach)) return (it.Body.DynamicViscosity, it.Body.Spacing);
+                    if (it.Body.Wets(Scene, at, a, b)) return (it.Body.DynamicViscosity, it.Body.Spacing);
                 return FilmOn(a, at) ?? (b != null ? FilmOn(b, at) : null);
             };
         }

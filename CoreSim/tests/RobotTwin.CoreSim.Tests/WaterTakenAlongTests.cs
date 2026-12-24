@@ -38,18 +38,20 @@ namespace RobotTwin.CoreSim.Tests
             var p = Build(w);
             var body = p.Scene.FindBody(cup.Id)!;
             var home = body.Position;
-            double fastest = 0;
+            double fastest = 0, standing = 0;
             for (int i = 0; i < 300; i++)
             {
                 p.Advance(1e-3, null);
                 fastest = Math.Max(fastest, body.Velocity.Length);
+                if (i >= 50) standing = Math.Max(standing, body.Velocity.Length);
             }
 
             double weight = p.Liquids.Single().Body.TotalMass;
-            _out.WriteLine($"{body.Mass * 1e3:0} g of cup, {weight * 1e3:0} g of water: at most {fastest * 1e3:0.0} mm/s, {(body.Position - home).Length * 1e3:0.00} mm from where it stood");
+            _out.WriteLine($"{body.Mass * 1e3:0} g of cup, {weight * 1e3:0} g of water: at most {fastest * 1e3:0.0} mm/s on its way down, {standing * 1e3:0.00} mm/s standing, {(body.Position - home).Length * 1e3:0.00} mm from where it stood");
             Assert.True(weight > 3 * body.Mass);
-            Assert.InRange(fastest, 0, 0.03);
-            Assert.InRange((body.Position - home).Length, 0, 1e-3);
+            Assert.InRange(fastest, 0, Math.Sqrt(2 * 9.81 * 1e-4));   // it is let go a tenth of a millimetre over the table
+            Assert.InRange(standing, 0, 1e-3);
+            Assert.InRange((body.Position - home).Length, 0, 1.2e-4);
         }
 
         /// <summary>[bosalan-sivi] Water that has all been taken away pushes nothing: its last push stayed on the plate it had stood on for ever.</summary>

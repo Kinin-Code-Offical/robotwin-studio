@@ -1,5 +1,9 @@
 using System;
 using RobotTwin.CoreSim.Mechanics;
+using System.Globalization;
+using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -57,6 +61,68 @@ namespace RobotTwin.CoreSim.Tests
             // its first 8 ms under the 5 mm/s stick speed go at the wet static friction (0.29): 2 mm short of the kinetic's
             Assert.InRange(slid, 0.96 * theory, 1.0 * theory);
             Assert.True(speed < 1e-3, "dry again, it stops");
+        }
+
+        /// <summary>
+        /// [film-kap-tabani] What is in a cup does not wet the table under it. The oil's film held the cup a tenth of a millimetre over the table, and a push sent it off
+        /// at 0.08 m/s that nothing slowed; a box of honey, whose walls ask for themselves, crept on at 4 mm/s.
+        /// </summary>
+        [Theory]
+        [InlineData("cylinder", 0.052, 0.054, 0.0024, "oil", 0.041)]
+        [InlineData("box", 0.075, 0.060, 0.0016, "honey", 0.044)]
+        public void WhatIsInACupDoesNotWetTheTableUnderIt(string shape, double wide, double high, double wall, string liquid, double deep)
+        {
+            const double Table = 0.02, Over = 1e-4, Pushed = 0.25;
+            var w = new WorldDocument();
+            var table = w.AddBody("box", 0.5, 0.5, Table, new WorldPose(), "CAM");
+            table.IsStatic = true;
+            var cup = w.AddBody(shape, wide, wide, high, new WorldPose { Z = Table + Over }, "PLA");
+            string thick = wall.ToString(CultureInfo.InvariantCulture);
+            if (shape == "box") (cup.Parameters["shell"], cup.Parameters["wall"]) = ("true", thick);
+            else (cup.Parameters["tube.wall"], cup.Parameters["tube.bottom"]) = (thick, thick);
+            double inner = wide - 2 * wall - 6e-4;
+            w.AddBody(shape, inner, inner, deep, new WorldPose { Z = Table + Over + wall + 3e-4 }, "PLA").Parameters["liquid"] = liquid;
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var body = p.Scene.FindBody(cup.Id)!;
+            var under = p.Scene.FindBody(table.Id)!;
+            body.Velocity = new Vec3(Pushed, 0, 0);
+            var from = body.Position;
+            for (int i = 0; i < 200; i++) p.Advance(1e-3, null);
+            double slid = (body.Position - from).X, speed = body.Velocity.Length;
+            var foot = body.Position + body.Orientation.Rotate(new Vec3(0.4 * wide, 0, 0));
+            bool wet = p.Liquids[0].Body.Wets(p.Scene, new Vec3(foot.X, foot.Y, Table), body, under);
+            _out.WriteLine($"{shape} of {liquid}: slid {slid * 1000:F2} mm, {speed * 1000:F3} mm/s after 0.2 s, {(from.Z - body.Position.Z) * 1000:F3} mm down, {(wet ? "wet" : "dry")} under it");
+            Assert.False(wet, "its floor is between");
+            Assert.InRange(slid, 0, 1.5e-3);
+            Assert.InRange(speed, 0, 1e-3);
+            Assert.InRange(from.Z - body.Position.Z, 0.9 * Over, 1.3 * Over);
+        }
+
+        /// <summary>[film-kap-tabani] A stone on the floor of the same cup is wet under it, and the cup's outside is wet where it stands in a puddle.</summary>
+        [Fact]
+        public void AStoneOnTheFloorOfACupIsWetUnderItAndACupInAPuddleToo()
+        {
+            var w = new WorldDocument();
+            WorldObject Cup(double wide, double high, double z, string material)
+            {
+                var o = w.AddBody("cylinder", wide, wide, high, new WorldPose { Z = z }, material);
+                o.IsStatic = true;
+                (o.Parameters["tube.wall"], o.Parameters["tube.bottom"]) = ("0.003", "0.003");
+                return o;
+            }
+
+            var pan = Cup(0.12, 0.04, 0, "CAM");
+            var cup = Cup(0.05, 0.05, 0.0032, "PLA");
+            var ball = w.AddBody("sphere", 0.012, 0.012, 0.012, new WorldPose { X = 0.01, Z = 0.0063 }, "steel");
+            w.AddBody("cylinder", 0.113, 0.113, 0.02, new WorldPose { Z = 0.0033 }, "PLA").Parameters["liquid"] = "water";
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            for (int i = 0; i < 100; i++) p.Advance(1e-3, null);
+            var water = p.Liquids[0].Body;
+            SceneBody Of(WorldObject o) => p.Scene.FindBody(o.Id)!;
+            var at = Of(ball).Position;
+            Assert.True(water.Wets(p.Scene, new Vec3(at.X, at.Y, at.Z - 0.006), Of(ball), Of(cup)), "the ball meets the cup's floor in the water");
+            Assert.True(water.Wets(p.Scene, new Vec3(0.0245, 0, 0.003), Of(cup), Of(pan)), "the cup's foot stands in the pan's water");
+            Assert.False(water.Wets(p.Scene, new Vec3(0, 0, 0.003), Of(ball), Of(pan)), "the cup's floor is between the ball and the pan");
         }
     }
 }
