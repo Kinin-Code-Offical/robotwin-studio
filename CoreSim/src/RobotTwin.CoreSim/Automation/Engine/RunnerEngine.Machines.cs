@@ -43,11 +43,11 @@ namespace RobotTwin.CoreSim.Automation
         // ---------------------------------------------------------------- air and oil
 
         public CompressorReading? CompressorOf(string objectId) => _world.CompressorOf(objectId) is { } c
-            ? new CompressorReading(c.Pressure, c.Running, c.Seconds > 0 ? c.RunSeconds / c.Seconds : 0, c.Starts, c.AirPumped, c.AirDrawn) : null;
+            ? new CompressorReading(c.Pressure, c.Running, c.Seconds > 0 ? c.RunSeconds / c.Seconds : 0, c.Starts, c.AirPumped, c.AirDrawn, _world.AirPressure) : null;
 
         public CylinderReading? CylinderOf(string objectId) => _world.CylinderOf(objectId) is { } c
             ? new CylinderReading(c.Energised, c.Rotary, c.TableAngle, c.Position, c.Speed, c.Extended, c.Retracted, c.SingleActing, c.SpringForce,
-                c.PressureA, c.PressureB, c.Force, c.SupplyPressure, c.Source?.Object.Name, c.Bistable, c.AirUsed) : null;
+                c.PressureA, c.PressureB, c.Force, c.SupplyPressure, c.Source?.Object.Name, c.Bistable, c.AirUsed, _world.AirPressure) : null;
 
         public HydraulicUnitReading? HydraulicUnitOf(string objectId) => _world.HydraulicUnitOf(objectId) is { } u
             ? new HydraulicUnitReading(u.Pressure, u.ActiveRelief, u.Running, u.PumpFlow, u.ReliefFlow, u.MotorWatts, u.OilTemperature) : null;

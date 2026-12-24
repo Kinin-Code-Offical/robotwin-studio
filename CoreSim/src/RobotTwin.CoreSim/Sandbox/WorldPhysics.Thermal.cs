@@ -163,6 +163,21 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Screwed / clamped contact conductance between parts (W/m²K) and the share of the smaller footprint in contact.</summary>
         public const double ContactConductance = 400, ContactShare = 0.15;
 
+        /// <summary>[hava-basinci] The pressure of the world's air at its floor (Pa): its sea-level pressure at its altitude.</summary>
+        public double AirPressure => _pressure;
+
+        /// <summary>
+        /// [shared] The world's air (its atmosphere settings), set before anything that breathes it is built: where liquids boil, how
+        /// much vapour the room holds, what a cylinder exhausts into, what a compressor takes in and a vacuum cup is pressed on by.
+        /// </summary>
+        private void SetAir(WorldDocument world)
+        {
+            var air = world.Sdk?.Atmosphere;
+            _ambient = world.Environment.AmbientC;
+            _pressure = Scene.AmbientPressure = RobotTwin.CoreSim.Sdk.Atmosphere.PressureIn(air);
+            _humidity = Math.Max(0, Math.Min(1, air?.Humidity ?? 0));
+        }
+
         private void BuildThermal(WorldDocument world)
         {
             _thermal.Clear();
@@ -174,11 +189,6 @@ namespace RobotTwin.CoreSim.Sandbox
             _peltierThermal.Clear();   // [cf-aktuator]
             _batteryThermal.Clear();
             _batteryLossJ = Array.Empty<double>();
-            _ambient = world.Environment.AmbientC;
-            // [shared] the world's air (its atmosphere settings): where liquids boil and how much vapour the room already holds
-            var atmosphere = world.Sdk?.Atmosphere;
-            _pressure = RobotTwin.CoreSim.Sdk.Atmosphere.PressureAt((atmosphere?.PressureHPa ?? 1013.25) * 100, atmosphere?.AltitudeM ?? 0);
-            _humidity = Math.Max(0, Math.Min(1, atmosphere?.Humidity ?? 0));
             foreach (var it in _items.Values)
             {
                 if (it.Body == null) continue;
@@ -972,7 +982,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     sunk = true;
                     v = AirSpeedAt(n, open);
-                    hc = WaterConvection(OpenLiquidAt(n.Item.Body.Position), across, n.T, _ambient, v, rest, n.Ball);
+                    hc = WaterConvection(OpenLiquidAt(n.Item.Body.Position), across, n.T, _ambient, v, rest, n.Ball, _pressure);
                     hr = 0;
                 }
 

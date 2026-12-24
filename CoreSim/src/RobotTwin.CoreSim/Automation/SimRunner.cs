@@ -1606,7 +1606,7 @@ namespace RobotTwin.CoreSim.Automation
                         int.TryParse(parameters.TryGetValue("columns", out var cs) ? cs : "16", out var cc) ? cc : 16,
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
                     "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index)),
-                    "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
+                    "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, PressureOf = PressureOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
                     SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null },
                     _ => null
                 };
@@ -1626,6 +1626,9 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Height above sea level of the part with this designator (m), for barometers.</summary>
         protected virtual double AltitudeOf(string fullRef) => 0;
+
+        /// <summary>[hava-basinci] The air's pressure (Pa) at the part with this designator, for barometers.</summary>
+        protected internal virtual double PressureOf(string fullRef) => Firmware.Devices.Bmp280.PressureAt(AltitudeOf(fullRef));
 
         /// <summary>[ambient] Temperature of the part with this designator (°C): the object it is on; the ambient air here.</summary>
         protected virtual double TemperatureOf(string fullRef) => AmbientC;
@@ -1666,6 +1669,7 @@ namespace RobotTwin.CoreSim.Automation
                 PinVolts = (r, p) => Simulator == null ? 0 : c.PinVoltage(Simulator, r, p),
                 AmbientC = () => AmbientC,
                 AltitudeOf = AltitudeOf,
+                PressureOf = PressureOf,
                 TemperatureOf = TemperatureOf,
                 Seed = Seed * 7919 + 17,
                 Now = () => Simulator?.Time ?? 0,   // [d8-8]

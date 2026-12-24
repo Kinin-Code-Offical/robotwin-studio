@@ -628,7 +628,7 @@ namespace RobotWin.Studio.Pages
                     }
                     else
                     {
-                        sb.AppendLine($"Tank       : {(c.Pressure - 101325) / 1e5:0.00} bar");
+                        sb.AppendLine($"Tank       : {c.Gauge / 1e5:0.00} bar");
                         sb.AppendLine($"Motor      : " + (c.Running ? "ÇALIŞIYOR" : "duruyor") + $" · %{c.Duty * 100:0}");
                         sb.AppendLine($"Devreye    : {c.Starts} kez");
                         sb.AppendLine($"Basılan    : {c.AirPumped:0.0} NL");
@@ -652,9 +652,9 @@ namespace RobotWin.Studio.Pages
                         if (cy.Rotary) sb.AppendLine($"Açı        : {cy.TableAngle * 180 / Math.PI:0.0}°" + (cy.Extended ? " · sonda" : cy.Retracted ? " · başta" : string.Empty));
                         else sb.AppendLine($"Konum      : {cy.Position * 1000:0.0} mm · {cy.Speed:0.00} m/s" + (cy.Extended ? " · ileride" : cy.Retracted ? " · geride" : string.Empty));
                         if (cy.SingleActing) sb.AppendLine($"Yay        : {cy.SpringForce:0.0} N (tek etkili, 3/2 valf)");
-                        sb.AppendLine($"Basınç     : A {(cy.PressureA - 101325) / 1e5:0.00} bar · B {(cy.PressureB - 101325) / 1e5:0.00} bar");
+                        sb.AppendLine($"Basınç     : A {cy.GaugeA / 1e5:0.00} bar · B {cy.GaugeB / 1e5:0.00} bar");
                         sb.AppendLine($"Kuvvet     : {cy.Force:0} N");
-                        sb.AppendLine($"Besleme    : {(cy.SupplyPressure - 101325) / 1e5:0.00} bar" + (cy.Source != null ? $" · {cy.Source} tankından" : string.Empty) + (cy.Bistable ? " · çift bobinli valf" : string.Empty));
+                        sb.AppendLine($"Besleme    : {cy.GaugeSupply / 1e5:0.00} bar" + (cy.Source != null ? $" · {cy.Source} tankından" : string.Empty) + (cy.Bistable ? " · çift bobinli valf" : string.Empty));
                         sb.Append($"Hava       : {cy.AirUsed:0.00} NL");
                     }
 

@@ -225,6 +225,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Rpm = Math.Max(100, CellParts.Num(p, "rpm", 1450)),
                 Relief = Math.Max(5, CellParts.Num(p, "relief", 100)) * 1e5,
                 OilVolume = Math.Max(1, CellParts.Num(p, "tank", 20)) / 1000,
+                OilTemperature = _ambient,
             };
             u.PumpFlow = u.Displacement * u.Rpm / 60 * u.VolumetricEfficiency;
             u.ActiveRelief = u.Relief;
@@ -348,7 +349,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double work = users.Sum(c => Math.Max(0, c.Force * c.Speed));
                 double heat = Math.Max(0, shaft - work);
                 double mass = u.OilVolume * OilDensity;
-                u.OilTemperature += (heat - u.CoolingWPerK * (u.OilTemperature - 25)) * dt / (mass * OilHeat);
+                u.OilTemperature += (heat - u.CoolingWPerK * (u.OilTemperature - _ambient)) * dt / (mass * OilHeat);
                 u.Pumped += u.PumpFlow * dt * 1000;
                 Drive(u.RunPin, u.Running);
                 Drive(u.PressurePin, u.Pressure > 0.8 * u.Relief);   // the pressure switch keeps its own setting

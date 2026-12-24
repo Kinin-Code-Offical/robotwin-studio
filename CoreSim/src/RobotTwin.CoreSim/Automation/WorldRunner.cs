@@ -733,6 +733,9 @@ namespace RobotTwin.CoreSim.Automation
             return World.Find(id)?.Pose.Z ?? 0;
         }
 
+        /// <summary>[hava-basinci] The world's own air, at the part's height above its floor.</summary>
+        protected internal override double PressureOf(string fullRef) => Sdk.Atmosphere.PressureIn(World.Sdk?.Atmosphere, AltitudeOf(fullRef));
+
         /// <summary>[ambient] Temperature of the object carrying a part: its thermal node, warmed by what is near it.</summary>
         protected override double TemperatureOf(string fullRef)
         {

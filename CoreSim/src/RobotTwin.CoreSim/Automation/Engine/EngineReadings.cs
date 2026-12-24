@@ -81,12 +81,24 @@ namespace RobotTwin.CoreSim.Automation
     public sealed record LimitReading(bool Pressed, double Travel);
 
     /// <summary>A compressor and its tank: Pa, the share of the time its motor ran, normal litres in and out.</summary>
-    public sealed record CompressorReading(double Pressure, bool Running, double Duty, int Starts, double AirPumped, double AirDrawn);
+    public sealed record CompressorReading(double Pressure, bool Running, double Duty, int Starts, double AirPumped, double AirDrawn, double Air = 101325)
+    {
+        /// <summary>[hava-basinci] What the tank's gauge shows (Pa): over the air it stands in.</summary>
+        public double Gauge => Pressure - Air;
+    }
 
     /// <summary>A pneumatic cylinder or rotary table: Pa, m or rad, m/s, N, normal litres.</summary>
     public sealed record CylinderReading(
         bool Energised, bool Rotary, double TableAngle, double Position, double Speed, bool Extended, bool Retracted, bool SingleActing, double SpringForce,
-        double PressureA, double PressureB, double Force, double SupplyPressure, string? Source, bool Bistable, double AirUsed);
+        double PressureA, double PressureB, double Force, double SupplyPressure, string? Source, bool Bistable, double AirUsed, double Air = 101325)
+    {
+        /// <summary>[hava-basinci] What the gauges on its ports and its supply show (Pa): over the air it stands in.</summary>
+        public double GaugeA => PressureA - Air;
+
+        public double GaugeB => PressureB - Air;
+
+        public double GaugeSupply => SupplyPressure - Air;
+    }
 
     /// <summary>A hydraulic unit: Pa, m³/s, W, °C.</summary>
     public sealed record HydraulicUnitReading(double Pressure, double ActiveRelief, bool Running, double PumpFlow, double ReliefFlow, double MotorWatts, double OilTemperature);

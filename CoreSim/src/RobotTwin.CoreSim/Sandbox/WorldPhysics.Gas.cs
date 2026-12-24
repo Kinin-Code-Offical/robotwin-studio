@@ -340,8 +340,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private double AmbientPressure(Item it)
         {
-            double z = it.Body?.Position.Z ?? 0;
-            return RobotTwin.CoreSim.Sdk.Atmosphere.Isa(Math.Max(-400, z)).PressurePa;
+            return AirPressureAt(it.Body?.Position.Z ?? 0);
+        }
+
+        /// <summary>[hava-basinci] The air's pressure (Pa) at a height above the world's floor, up through the layers a rocket climbs.</summary>
+        private double AirPressureAt(double z)
+        {
+            var air = _world.Sdk?.Atmosphere;
+            return RobotTwin.CoreSim.Sdk.Atmosphere.Isa((air?.AltitudeM ?? 0) + Math.Max(-400, z), (air?.PressureHPa ?? 1013.25) * 100).PressurePa;
         }
 
         private void UpdateVesselMass(Vessel v)
@@ -408,7 +414,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var (pos, q) = pose;
                 var axisW = q.Rotate(v.AxisLocal).Normalized();
                 var nozzleW = pos + q.Rotate(v.NozzleLocal);
-                double pa = RobotTwin.CoreSim.Sdk.Atmosphere.Isa(Math.Max(-400, nozzleW.Z)).PressurePa;
+                double pa = AirPressureAt(nozzleW.Z);
 
                 // Felt (specific) acceleration: what holds water against the nozzle.
                 var accel = (body.Velocity - v.PrevVelocity) / dt;

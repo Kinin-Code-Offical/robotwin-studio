@@ -139,7 +139,12 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public sealed partial class WorldPhysics
     {
-        private const double AirR = 287.05, AirGamma = 1.4, Atmosphere = 101325, RoomK = 293.15, NormalDensity = 1.204;
+        private const double AirR = 287.05, AirGamma = 1.4, NormalK = 293.15, NormalDensity = 1.204;
+
+        /// <summary>[hava-basinci] What the machines' gauges read from and their valves blow into: the world's air (Pa), and its temperature (K).</summary>
+        private double Atmosphere => _pressure;
+
+        private double RoomK => _ambient + 273.15;
 
         private readonly List<MachineCylinder> _cylinders = new List<MachineCylinder>();
 
@@ -159,8 +164,8 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Volume = Math.Max(0.5, CellParts.Num(p, "tank", 24)) / 1000,
                 OnPressure = Atmosphere + Math.Max(0, CellParts.Num(p, "on", 6)) * 1e5,
-                // free air delivery: normal litres a minute, as a mass flow
-                Delivery = Math.Max(0, CellParts.Num(p, "fad", 60)) / 60 / 1000 * NormalDensity,
+                // free air delivery: litres a minute of the air it stands in, as a mass flow
+                Delivery = Math.Max(0, CellParts.Num(p, "fad", 60)) / 60 / 1000 * NormalDensity * (Atmosphere / 101325) * (NormalK / RoomK),
                 MotorWatts = Math.Max(0, CellParts.Num(p, "motor_w", 750)),
             };
             c.OffPressure = Math.Max(c.OnPressure + 0.2e5, Atmosphere + Math.Max(0, CellParts.Num(p, "off", 8)) * 1e5);
@@ -347,7 +352,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (up <= down) return 0;
             double r = down / up;
-            double q = conductance * up * NormalDensity * Math.Sqrt(RoomK / Math.Max(50, upTemp));
+            double q = conductance * up * NormalDensity * Math.Sqrt(NormalK / Math.Max(50, upTemp));
             if (r <= critical) return q;
             double x = (r - critical) / (1 - critical);
             return q * Math.Sqrt(Math.Max(0, 1 - x * x));

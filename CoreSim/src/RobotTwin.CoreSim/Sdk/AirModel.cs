@@ -14,6 +14,10 @@ namespace RobotTwin.CoreSim.Sdk
         public static double PressureAt(double seaLevelPa, double altitudeM) =>
             seaLevelPa * Math.Pow(Math.Max(0.0, 1 - 2.25577e-5 * Math.Min(11000, altitudeM)), 5.25588);
 
+        /// <summary>[hava-basinci] The air's pressure (Pa) in a world, a height above its floor: every part of a run reads it here.</summary>
+        public static double PressureIn(AtmosphereSettings? air, double height = 0) =>
+            PressureAt((air?.PressureHPa ?? 1013.25) * 100, (air?.AltitudeM ?? 0) + height);
+
         /// <summary>Saturation vapour pressure over water (Pa), Tetens formula.</summary>
         public static double SaturationVaporPressure(double tempC) => 610.78 * Math.Pow(10, 7.5 * tempC / (tempC + 237.3));
 

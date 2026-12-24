@@ -198,6 +198,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (env.RunGravity != env.Gravity) p.Issue($"Yerçekimi geçersiz ({Shown(env.Gravity)} m/s²); {Shown(env.RunGravity)} m/s² alındı.",
                 $"The gravity is not valid ({Shown(env.Gravity)} m/s²); {Shown(env.RunGravity)} m/s² is used");
             p.Scene.GroundEnabled = true;
+            p.SetAir(world);   // [hava-basinci] before what breathes it (Sandbox/WorldPhysics.Thermal.cs)
             // Assemblies are chains of welded parts: more solver passes keep them rigid.
             p.Scene.Iterations = 16;
             p.Scene.RelaxIterations = 4;

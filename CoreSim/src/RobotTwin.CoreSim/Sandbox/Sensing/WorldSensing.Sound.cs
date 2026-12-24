@@ -118,7 +118,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             get
             {
                 double t = _world.Environment.AmbientC;
-                return Sdk.Atmosphere.Density(t, 101325) * Sdk.Atmosphere.SpeedOfSound(t);
+                return Sdk.Atmosphere.Density(t, Sdk.Atmosphere.PressureIn(_world.Sdk?.Atmosphere)) * Sdk.Atmosphere.SpeedOfSound(t);
             }
         }
 

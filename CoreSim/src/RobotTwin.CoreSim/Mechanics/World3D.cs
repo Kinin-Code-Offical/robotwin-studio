@@ -1089,7 +1089,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (n > 1e-3)
                 {
                     double rho = liquid ?? 1000, depth = Math.Max(0, scene.LiquidDepthAt?.Invoke(at) ?? 0);
-                    CavitationNumber = RobotTwin.CoreSim.Aero.WageningenB.CavitationNumber(101325, depth, VapourPressure, rho, AxialInflow, n, Diameter);
+                    CavitationNumber = RobotTwin.CoreSim.Aero.WageningenB.CavitationNumber(scene.AmbientPressure, depth, VapourPressure, rho, AxialInflow, n, Diameter);
                     double vr2 = AxialInflow * AxialInflow + Math.Pow(0.7 * Math.PI * n * Diameter, 2);
                     double ap = AreaRatio * Math.PI / 4 * Diameter * Diameter * RobotTwin.CoreSim.Aero.WageningenB.ProjectedShare(pd);
                     double tau = Math.Abs(ThrustCoefficient * DensityRatio * thrustRatio * w * w) / (ap * 0.5 * rho * vr2);

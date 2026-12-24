@@ -49,7 +49,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static List<Quantity> Of(WorldPhysics ph, WorldDocument world)
         {
             var list = new List<Quantity>();
-            const double Atm = 101325;
+            double air = ph.AirPressure;   // gauges read from the world's air
             void Add(WorldObject o, string key, string label, string unit, Func<double> read) => list.Add(new Quantity(o, key, label, unit, read));
             double B(bool b) => b ? 1 : 0;
 
@@ -58,10 +58,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 Add(c.Object, "x", "piston konumu", "m", () => c.Position);
                 Add(c.Object, "over", "uç taşması", "m", () => c.Overrun);
                 Add(c.Object, "v", "piston hızı", "m/s", () => c.Speed);
-                Add(c.Object, "pa", "A haznesi basıncı", "bar", () => (c.PressureA - Atm) / 1e5);
-                Add(c.Object, "pb", "B haznesi basıncı", "bar", () => (c.PressureB - Atm) / 1e5);
+                Add(c.Object, "pa", "A haznesi basıncı", "bar", () => (c.PressureA - air) / 1e5);
+                Add(c.Object, "pb", "B haznesi basıncı", "bar", () => (c.PressureB - air) / 1e5);
                 Add(c.Object, "f", "hava kuvveti", "N", () => c.Force);
-                Add(c.Object, "supply", "besleme basıncı", "bar", () => (c.SupplyPressure - Atm) / 1e5);
+                Add(c.Object, "supply", "besleme basıncı", "bar", () => (c.SupplyPressure - air) / 1e5);
                 Add(c.Object, "air", "harcanan hava", "NL", () => c.AirUsed);
                 Add(c.Object, "coil", "valf enerjili", "", () => B(c.Energised));
                 if (c.Rotary) Add(c.Object, "angle", "tabla açısı", "°", () => c.TableAngle * 180 / Math.PI);   // [d9-8]
@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var k in ph.Compressors)
             {
-                Add(k.Object, "p", "tank basıncı", "bar", () => (k.Pressure - Atm) / 1e5);
+                Add(k.Object, "p", "tank basıncı", "bar", () => (k.Pressure - air) / 1e5);
                 Add(k.Object, "run", "motor çalışıyor", "", () => B(k.Running));
                 Add(k.Object, "pumped", "basılan hava", "NL", () => k.AirPumped);
                 Add(k.Object, "drawn", "çekilen hava", "NL", () => k.AirDrawn);

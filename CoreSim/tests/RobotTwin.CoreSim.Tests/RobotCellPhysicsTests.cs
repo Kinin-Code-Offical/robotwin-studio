@@ -223,7 +223,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(full > 0.12, $"lifted only {full * 1000:0} mm");
             Assert.InRange(tool.VacuumTarget, 80, 86);
             Assert.True(tool.AirUsed > 0.1);
-            Assert.Equal(tool.AirUsed, tool.AirSource.AirDrawn, 2);
+            Assert.InRange(tool.AirUsed - tool.AirSource.AirDrawn, 0, 0.001);   // the tank books a step's 0.0007 NL in the next one
 
             var (starved, arm2, log) = Run("1.5");
             _out.WriteLine($"1.5 bar: reachable {arm2.Tool!.VacuumTarget:0} kPa, hold {arm2.Tool.HoldForce:0} N");

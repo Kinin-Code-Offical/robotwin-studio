@@ -32,6 +32,9 @@ namespace RobotTwin.CoreSim.Firmware
             public Func<double> AmbientC { get; set; } = () => 25;
             public Func<string, double> AltitudeOf { get; set; } = _ => 0;
 
+            /// <summary>[hava-basinci] The air's pressure (Pa) where the part with this designator is; null: the standard atmosphere's at <see cref="AltitudeOf"/>.</summary>
+            public Func<string, double>? PressureOf { get; set; }
+
             /// <summary>[ambient] The temperature of the part with this designator (°C): the object it is on; null: the ambient air.</summary>
             public Func<string, double>? TemperatureOf { get; set; }
 
@@ -71,7 +74,8 @@ namespace RobotTwin.CoreSim.Firmware
             byte address = parameters.TryGetValue("address", out var a) && a.Trim().EndsWith("77", StringComparison.Ordinal) ? (byte)0x77 : (byte)0x76;
             // [ambient] its temperature is its die's: the object it sits on, warmed by what is near it
             Func<double> temperature = ctx.TemperatureOf is { } of ? () => of(fullRef) : ctx.AmbientC;
-            return new Bmp280(address, () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef)), temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
+            Func<double> pressure = ctx.PressureOf is { } air ? () => air(fullRef) : () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef));
+            return new Bmp280(address, pressure, temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
         }
 
         /// <summary>[d8-8] The bus a part's CANH pin is on: one for each net the transceivers share (keyed by the lowest node the wires join to it).</summary>

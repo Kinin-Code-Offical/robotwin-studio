@@ -585,7 +585,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 tool.AirName = p.TryGetValue("air", out var air) ? air.Trim() : string.Empty;
                 tool.EjectorAir = Math.Max(0, CellParts.Num(p, "ejector_flow", 40)) / 60 / 1000 * 1.204;
                 tool.EjectorMaxKpa = Math.Max(1, Math.Min(95, CellParts.Num(p, "ejector_vacuum", 85)));
-                tool.VacuumTarget = tool.Ejector ? tool.EjectorMaxKpa : tool.VacuumKpa;
+                tool.VacuumTarget = (tool.Ejector ? tool.EjectorMaxKpa : tool.VacuumKpa) * (_pressure / 101325);
                 tool.Cups = (int)Math.Max(1, CellParts.Num(p, "cups", 1));
                 tool.CupRadius = tool.Diameter / 2;
                 var layout = ToolGeometry.CupLayout(tool.Cups, tool.Diameter);
@@ -930,14 +930,15 @@ namespace RobotTwin.CoreSim.Sandbox
             var cup = tool.Cup!;
             var axis = cup.Orientation.Rotate(Vec3.UnitZ);
             double area = Math.PI * tool.CupRadius * tool.CupRadius * tool.Cups;
-            double target = tool.VacuumKpa;
+            // [hava-basinci] a pump leaves the same share of the air in the cup wherever it stands: its vacuum is less where the air is thin
+            double thin = _pressure / 101325, target = tool.VacuumKpa * thin;
             if (tool.Ejector)
             {
                 // [pneu] a venturi: its vacuum rises with the supply up to its best near 4.5 bar; on, it blows air through
                 // (its rated flow at 6 bar, scaled by the absolute supply), out of the compressor's tank
-                double supply = tool.AirSource?.Pressure ?? 101325 + 6e5;
-                double gauge = Math.Max(0, supply - 101325) / 1e5;
-                target = tool.EjectorMaxKpa * Math.Min(1, gauge / 4.5);
+                double supply = tool.AirSource?.Pressure ?? _pressure + 6e5;
+                double gauge = Math.Max(0, supply - _pressure) / 1e5;
+                target = tool.EjectorMaxKpa * thin * Math.Min(1, gauge / 4.5);
                 if (tool.Command)
                 {
                     double air = tool.EjectorAir * (supply / (101325 + 6e5));
