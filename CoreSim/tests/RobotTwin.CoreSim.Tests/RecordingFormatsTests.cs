@@ -228,6 +228,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { 1.5, 2.5 }, plotter["speed"]);
             var own = RecordingFormats.Read(Write("own.log", "12:00:00.000 -> t_s=2.0 x=1\n12:00:05.000 -> t_s=2.1 x=2\n"));
             Assert.Equal(0.1, own["time"][1], 9);   // the line's own time wins over the stamp
+            var micro = RecordingFormats.Read(Write("us.log", "t_us=2000000 x=1\nt_us=2100000 x=2\n"));
+            Assert.Equal(0.1, micro["time"][1], 9);
             Assert.Throws<ArgumentException>(() => RecordingFormats.Read(Write("none.log", "x=1\nx=2\n")));
         }
 

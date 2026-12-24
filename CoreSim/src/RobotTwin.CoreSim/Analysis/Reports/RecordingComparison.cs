@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using RobotTwin.CoreSim.Analysis.Recording;
+using RobotTwin.CoreSim.Formats;
 
 namespace RobotTwin.CoreSim.Analysis.Reports
 {
@@ -54,29 +55,53 @@ namespace RobotTwin.CoreSim.Analysis.Reports
     /// </summary>
     public static class RecordingComparison
     {
-        /// <summary>A CSV of numbers with a header: its columns by name (comma, semicolon or tab between; "." or "," decimals with ";").</summary>
+        /// <summary>
+        /// A table with a line of headings first: its columns by those names as written (tab, ';', ',' or spaces between them, a decimal
+        /// point or comma); a cell that is no number is NaN, and so left out of a comparison. With a line of units under the headings the
+        /// columns of times come in seconds.
+        /// </summary>
         public static Dictionary<string, double[]> ReadCsv(string text)
         {
-            var lines = text.Replace("\r\n", "\n").Split('\n').Where(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith("#", StringComparison.Ordinal)).ToList();
+            var all = NumberTable.Lines(text).Where(l => l.Trim().Length > 0).ToList();
+            int at = all.FindIndex(l => NumberTable.Remark(l.Trim()) == 0);
+            var lines = all.Where(l => NumberTable.Remark(l.Trim()) == 0).ToList();
+            if (at > 0 && all[at - 1].Trim() is var said && said.Substring(NumberTable.Remark(said)).Trim() is { Length: > 0 } heads && Heads(heads, lines[0]))
+                lines.Insert(0, heads);   // the headings stand in the comment before the rows, as numpy writes them
             if (lines.Count < 2) throw new ArgumentException("the recording needs a header and at least one row");
-            char sep = lines[0].Contains('\t') ? '\t' : lines[0].Contains(';') ? ';' : ',';
-            var names = lines[0].Split(sep).Select(h => h.Trim().Trim('"')).ToArray();
-            var cols = names.Select(_ => new List<double>()).ToArray();
-            for (int r = 1; r < lines.Count; r++)
+            char sep = Separator(lines[0], lines[1]);
+            var names = (NumberTable.Headings(lines[0].Trim(' '), sep, NumberTable.Cells(lines[1], sep).Count) ?? NumberTable.Cells(lines[0], sep)).ToArray();
+            var under = NumberTable.Cells(lines[1], sep);
+            bool units = under.Any(c => c.Length > 0) && !under.Any(NumberTable.LooksNumber) && lines.Count > 2 && NumberTable.Cells(lines[2], sep).Any(NumberTable.LooksNumber);
+            var scale = names.Select((_, c) => units && c < under.Count ? NumberTable.Seconds(NumberTable.Bare(under[c])) ?? 1 : 1).ToArray();
+            var cols = names.Select(_ => new List<double>(lines.Count)).ToArray();
+            char mark = NumberTable.DecimalMark(lines.Skip(1).Take(20_000).SelectMany(l => NumberTable.Cells(l, sep)));
+            for (int r = units ? 2 : 1; r < lines.Count; r++)
             {
-                var cells = lines[r].Split(sep);
+                var cells = NumberTable.Cells(lines[r], sep);
                 for (int c = 0; c < names.Length; c++)
-                {
-                    string cell = c < cells.Length ? cells[c].Trim().Trim('"') : string.Empty;
-                    if (sep == ';') cell = cell.Replace(',', '.');
-                    cols[c].Add(double.TryParse(cell, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : double.NaN);
-                }
+                    cols[c].Add(c < cells.Count && NumberTable.Number(cells[c], mark, out double v) ? v * scale[c] : double.NaN);
             }
 
             var map = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
             for (int c = 0; c < names.Length; c++)
                 if (names[c].Length > 0 && !map.ContainsKey(names[c])) map[names[c]] = cols[c].ToArray();
             return map;
+        }
+
+        /// <summary>A recording's times in seconds: a time column named with its unit ("t_ms", "time (us)") holds that unit.</summary>
+        public static double[] Times(double[] column, string name) => NumberTable.Clock(name) is { } unit && unit != 1 ? column.Select(t => t * unit).ToArray() : column;
+
+        /// <summary>The line is a row of numbers and the comment before it holds a name for each.</summary>
+        private static bool Heads(string comment, string line) => "\t;, ".Any(s => line.IndexOf(s) >= 0 && NumberTable.Cells(line, s) is { Count: > 1 } f && f.All(NumberTable.LooksNumber)
+            && NumberTable.Headings(comment, s, f.Count) is { } names && !names.Any(NumberTable.LooksNumber));
+
+        /// <summary>What parts the columns: the mark that gives the headings and the line under them as many cells, else the first one in the headings.</summary>
+        private static char Separator(string heads, string under)
+        {
+            string marks = new string("\t;,".Where(s => heads.IndexOf(s) >= 0).ToArray());
+            foreach (char s in marks)
+                if (NumberTable.Cells(heads, s).Count == NumberTable.Cells(under, s).Count) return s;
+            return marks.Length > 0 ? marks[0] : ' ';
         }
 
         /// <summary>
@@ -87,6 +112,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             IReadOnlyDictionary<string, string> channels, IReadOnlyDictionary<string, double>? tolerances = null, double offset = 0, double maxLag = 0.5)
         {
             if (!recording.TryGetValue(timeColumn, out var realTime)) throw new ArgumentException("the recording has no '" + timeColumn + "' column");
+            realTime = Times(realTime, timeColumn);
             var simTime = run.TimeArray();
             var result = new List<ChannelComparison>();
             foreach (var kv in channels)

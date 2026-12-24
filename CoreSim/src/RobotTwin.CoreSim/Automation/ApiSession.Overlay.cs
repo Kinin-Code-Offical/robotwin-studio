@@ -132,7 +132,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (!rec.TryGetValue(timeCol, out var mt)) throw ApiException.Missing("column", timeCol, rec.Keys);
                 if (!rec.TryGetValue(col, out var mv)) throw ApiException.Missing("column", col, rec.Keys);
                 double offset = J.Num(m, "offset_s", -1e6, 1e6) ?? 0;
-                var shifted = mt.Select(x => x + offset).ToArray();
+                var shifted = RecordingComparison.Times(mt, timeCol).Select(x => x + offset).ToArray();
                 chart.Lines.Add(new OverlayChart.Series { Name = "measured", Time = shifted, Values = mv, Colour = OverlayChart.Measured, Dots = true });
                 var sim = shifted.Select(x => x < t[0] || x > t[t.Length - 1] ? double.NaN : Interpolate(t, y, x)).ToArray();
                 result["vs_measured"] = Errors(shifted, mv, shifted, sim);

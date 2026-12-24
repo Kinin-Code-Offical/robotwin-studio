@@ -99,9 +99,33 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(310e6, b[2][1], 3);
 
             var c = MaterialFit.StressStrainCsv("strain,stress ksi\n0.001,10\n");
-            Assert.Equal(10 * 6.894757e6, c[0][1], 3);
+            Assert.Equal(10 * 6894757.293168, c[0][1], 3);
+
+            // [tablo-oku] a row with its thousands parted was dropped, a quoted heading's unit lost, a tab's decimal comma read as thousands
+            foreach (string table in new[]
+            {
+                "Strain (%),Stress (MPa)\n0,0\n0.1,69\n12,\"1,310.5\"\n", "Strain (%);Stress (MPa)\n0;0\n0,1;69\n12;1.310,5\n", "\"Strain, %\",\"Stress, MPa\"\n0,0\n0.1,69\n12,1310.5\n",
+                "Strain\tStress\n%\tMPa\n0\t0\n0,1\t69\n12\t1310,5\n", "Strain;Stress\n%;MPa\n0;0\n0,1;69\n12;1310,5\n", "strain stress/ksi\n0 0\n0.001 10.00760385\n0.12 190.07195\n",
+                "# rig 4\n# Strain [-]  Stress [N/mm²]\n0 0\n0.001 69\n0.12 1310.5\n", "% Strain,Stress (GPa)\n0,0\n0.1,0.069\n12,1.3105\n", "Strain-%;Stress-MPa\n0;0\n0,1;69\n12;1310,5\n",
+                "Strain (true);Stress (true)\n0;0\n0,001;69\n0,12;1310,5\n", "Strain [µε];Stress [kPa];Note\n0;0;start\n1000;69000;yield\n120000;1310500;\n", "Strain % (gauge 2);MPa\n0;0\n0,1;69\n12;1310,5\n"
+            })
+            {
+                var r = MaterialFit.StressStrainCsv(table);
+                Assert.True(r.Count == 3 && Math.Abs(r[1][0] - 0.001) < 1e-12 && Math.Abs(r[2][0] - 0.12) < 1e-12 && Math.Abs(r[1][1] - 69e6) < 1 && Math.Abs(r[2][1] - 1310.5e6) < 200,
+                    table + string.Join(" | ", r.Select(x => x[0] + " " + x[1])));
+            }
+
+            Assert.Empty(MaterialFit.StressStrainCsv("Strain (%);Stress (t/ft²)\n0;0\n0,1;69\n12;310\n"));   // not read as MPa
+            Assert.Empty(MaterialFit.StressStrainCsv("Extension (mm);Stress (MPa)\n0;0\n0,1;69\n12;310\n"));
+
+            var hot = MaterialFit.TemperatureCsv("T (K),E (GPa),Yield (ksi)\n293.15,69,40\n473.15,55.2,20\n", 69e9, 40 * 6894757.293168);
+            Assert.Equal(200, hot[1][0], 9);
+            Assert.Equal(0.5, hot[1][2], 9);
+            Assert.Equal(20, MaterialFit.TemperatureCsv("T_F;E;Yield\n68;69;276\n392;55;103\n", 69e9, 276e6)[0][0], 9);
 
             var sn = MaterialFit.SnCsv("N;Sa (MPa)\n1000;500\n1e7;200\n");
+            var parted = MaterialFit.SnCsv("Cycles,\"Amplitude, MPa\"\n\"1,000\",500\n\"10,000,000\",200\n");
+            Assert.Equal(sn.SelectMany(r => r), parted.SelectMany(r => r));
             Assert.Equal(1e7, sn[1][0], 3);
             Assert.Equal(200e6, sn[1][1], 3);
 

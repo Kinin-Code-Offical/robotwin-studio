@@ -92,8 +92,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("| height |", File.ReadAllText(files.Single(f => f.EndsWith("report.md", StringComparison.Ordinal))));
             Assert.Equal(55, File.ReadAllLines(files.Single(f => f.EndsWith("comparison-height.csv", StringComparison.Ordinal))).Length);
 
+            // [tablo-oku] the same recording from a logger that counts milliseconds and writes decimal commas between tabs
+            var other = new StringBuilder("t_ms\theight\r\n");
+            for (double time = 0.03; time < 0.57; time += 0.01)
+                other.Append((time * 1000).ToString("R", CultureInfo.InvariantCulture).Replace('.', ',')).Append('\t').Append((At(time) + 0.003).ToString("R", CultureInfo.InvariantCulture).Replace('.', ',')).Append("\r\n");
+            string tabbed = Path.Combine(_dir, "logger.txt");
+            File.WriteAllText(tabbed, other.ToString());
+            var same = Ok(s, "analysis.compare", "{\"path\":" + Q(tabbed) + ",\"time_column\":\"t_ms\",\"channels\":{\"height\":\"" + z + "\"}}")["channels"]![0]!;
+            Assert.Equal((int)height["samples"]!, (int)same["samples"]!);
+            Assert.Equal((double)height["rms"]!, (double)same["rms"]!, 9);
+            Assert.Equal((double)height["lag_s"]!, (double)same["lag_s"]!, 6);
+
             Assert.Equal("invalid_param", (string)Request(s, "analysis.compare", "{\"path\":" + Q(file) + ",\"channels\":{\"nope\":\"" + z + "\"}}")["error"]!["data"]!["reason"]!);
             Assert.Equal("unknown_channel", (string)Request(s, "analysis.compare", "{\"path\":" + Q(file) + ",\"channels\":{\"height\":\"no/such\"}}")["error"]!["data"]!["reason"]!);
+        }
+
+        /// <summary>[tablo-oku] The columns keep their names as written; a cell without a number is left out, not its row.</summary>
+        [Theory]
+        [InlineData("time,z,Motor current (A)\n0,1.5,0.1\n0.5,1234.5,\n1,nan,0.3\n")]
+        [InlineData("time;z;Motor current (A)\r\n0;1,5;0,1\r\n0,5;1.234,5;\r\n1;-;0,3\r\n")]
+        [InlineData("time\tz\tMotor current (A)\n0\t1,5\t0,1\n0,5\t1234,5\t\n1\t\t0,3\n")]
+        [InlineData("\"time\",\"z\",\"Motor current (A)\"\n\"0\",\"1.5\",\"0.1\"\n\"0.5\",\"1,234.5\",\"\"\n\"1\",\"\",\"0.3\"\n")]
+        [InlineData("# run 12\n# time,z,Motor current (A)\n0,1.5,0.1\n0.5,1234.5,\n1,,0.3\n")]
+        [InlineData("time,z,Motor current (A)\n(ms),(mm),(A)\n\n0,1.5,0.1\n500,1234.5,\n1000,,0.3\n")]
+        public void ARecordingsColumnsAreReadAsWritten(string text)
+        {
+            var r = RobotTwin.CoreSim.Analysis.Reports.RecordingComparison.ReadCsv(text);
+            Assert.Equal(new[] { "0", "1" }, RobotTwin.CoreSim.Analysis.Reports.RecordingComparison.ReadCsv("# two columns\n0,1\n5,6\n").Keys);   // names that are numbers
+            Assert.Equal(new[] { "time", "z", "Motor current (A)" }, r.Keys);
+            Assert.Equal(new[] { 0, 0.5, 1 }, r["time"]);
+            Assert.Equal(new[] { 1.5, 1234.5, double.NaN }, r["z"]);
+            Assert.Equal(new[] { 0.1, double.NaN, 0.3 }, r["Motor current (A)"]);
         }
 
         [Fact]

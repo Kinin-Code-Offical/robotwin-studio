@@ -285,82 +285,100 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static double BasquinAt(double coefficient, double exponent, double cycles) => coefficient * Math.Pow(2 * cycles, exponent);
 
         /// <summary>
-        /// Numbers from CSV text: rows of at least <paramref name="columns"/> numbers (separated by ';', a tab or ',', with ','
-        /// as the decimal mark under ';' or a tab), lines of words skipped and the first kept as the header.
+        /// The first <paramref name="columns"/> columns of a table of numbers (<see cref="Formats.NumberTable"/>), each number by its column's
+        /// unit: <paramref name="unit"/> gives a column's conversion for the unit its heading names (null: it names none), or null where it
+        /// has no such unit; the table is then not read. Rows that hold no such numbers are left out.
         /// </summary>
-        public static (List<double[]> Rows, string Header) ReadCsv(string text, int columns)
+        private static List<double[]> Columns(string text, int columns, Func<int, string?, Func<double, double>?> unit)
         {
             var rows = new List<double[]>();
-            string header = string.Empty;
-            foreach (var raw in (text ?? string.Empty).Split('\n'))
+            if (Formats.NumberTable.Read(text, columns) is not { } table || Units(table, columns, unit) is not { } named) return rows;
+            var to = named.Select((u, c) => unit(c, u)!).ToArray();
+            foreach (var (_, f) in table.Rows())
             {
-                string line = raw.Trim().TrimEnd('\r');
-                if (line.Length == 0) continue;
-                char sep = line.Contains(';') ? ';' : line.Contains('\t') ? '\t' : ',';
-                var cells = line.Split(sep).Select(c => c.Trim().Trim('"')).ToArray();
-                var nums = new List<double>();
-                foreach (var c in cells)
+                var row = new double[columns];
+                bool ok = f.Count >= columns;
+                for (int c = 0; c < columns && ok; c++)
                 {
-                    string s = sep == ',' ? c : c.Replace(',', '.');
-                    if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) nums.Add(v);
-                    else
-                    {
-                        nums.Clear();
-                        break;
-                    }
+                    ok = table.Number(f[c], out double v);
+                    row[c] = to[c](v);
                 }
 
-                if (nums.Count >= columns) rows.Add(nums.Take(columns).ToArray());
-                else if (rows.Count == 0 && header.Length == 0) header = line;
+                if (ok) rows.Add(row);
             }
 
-            return (rows, header);
+            return rows;
         }
 
-        /// <summary>A stress column's unit from its header (<paramref name="fallback"/>, MPa, when it names none): the factor to pascals.</summary>
-        public static double StressUnit(string header, double fallback = 1e6)
+        /// <summary>The unit each of the first columns' headings names (null: none); null when one is not known.</summary>
+        private static string?[]? Units(Formats.NumberTable table, int columns, Func<int, string?, Func<double, double>?> unit)
         {
-            string h = (header ?? string.Empty).ToLowerInvariant();
-            if (h.Contains("gpa")) return 1e9;
-            if (h.Contains("mpa") || h.Contains("n/mm")) return 1e6;
-            if (h.Contains("kpa")) return 1e3;
-            if (h.Contains("ksi")) return 6.894757e6;
-            if (h.Contains("psi")) return 6894.757;
-            if (System.Text.RegularExpressions.Regex.IsMatch(h, @"(^|[^a-z])pa([^a-z]|$)")) return 1;
-            return fallback;
+            var heads = table.Headings((c, u) => c >= columns || unit(c, u) != null);
+            var units = new string?[columns];
+            for (int c = 0; c < columns; c++)
+            {
+                string? named = heads[c].Unit;
+                if (named != null && unit(c, named) == null && !UnitLike(named)) named = null;   // "Stress (true)" names none
+                if (named == null && heads[c].Written.Split(' ', '_', '-', ',', ':').Last() is { Length: > 0 } last && unit(c, last) != null) named = last;   // "T_K", "Stress-MPa"
+                if (unit(c, named) == null) return null;
+                units[c] = named;
+            }
+
+            return units;
         }
+
+        /// <summary>What stands in a heading's brackets is meant as a unit, though not one that is known here: "(kip/in²)", "(atm)", "(mm)".</summary>
+        private static bool UnitLike(string s) =>
+            s.Length <= 2 || s.Any(k => "/%‰²³°^".IndexOf(k) >= 0 || char.IsDigit(k)) || new[] { "pa", "psi", "ksi", "bar", "atm" }.Any(e => s.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>A stress unit's pascals; null: none of ours.</summary>
+        public static double? Pascals(string unit)
+        {
+            string u = unit.Trim().ToLowerInvariant().Replace("²", "2").Replace("^", string.Empty).Replace(" ", string.Empty);
+            return u switch
+            {
+                "pa" or "n/m2" => 1, "hpa" or "mbar" => 100, "kpa" or "kn/m2" => 1e3, "n/cm2" => 1e4, "bar" => 1e5, "mpa" or "n/mm2" or "n/mm" or "mn/m2" => 1e6, "kn/cm2" => 1e7, "gpa" or "kn/mm2" => 1e9,
+                "psi" or "lbf/in2" or "lb/in2" => 6894.757293168, "ksi" or "kpsi" => 6894757.293168, "msi" or "mpsi" => 6894757293.168,
+                "kgf/mm2" or "kg/mm2" or "kp/mm2" => 9.80665e6, "kgf/cm2" or "kg/cm2" or "kp/cm2" => 98066.5,
+                _ => (double?)null
+            };
+        }
+
+        private static Func<double, double>? Stress(string? unit, double none) => (unit == null ? none : Pascals(unit)) is { } k ? v => v * k : null;
+
+        private static double? Strain(string unit) => unit.Trim().Replace(" ", string.Empty) switch
+        {
+            "%" => 0.01, "‰" => 1e-3, "-" or "1" or "mm/mm" or "m/m" or "in/in" => 1, "µε" or "με" or "ue" or "µm/m" or "μm/m" or "um/m" or "microstrain" => 1e-6, _ => (double?)null
+        };
 
         /// <summary>
         /// A measured stress–strain curve from CSV (strain, stress): the strain in percent when the header says so (or, with
-        /// no header, when it goes past 1.5), the stress in the header's unit (MPa by default). [strain, Pa] rows.
+        /// no header, when it goes past 1.5), the stress in the header's unit (MPa by default). [strain, Pa] rows; none when a heading
+        /// names a unit that is not known.
         /// </summary>
         public static List<double[]> StressStrainCsv(string text)
         {
-            var (rows, header) = ReadCsv(text, 2);
-            double unit = StressUnit(header.Split(new[] { ';', '\t', ',' }).Skip(1).FirstOrDefault() ?? header);
-            bool percent = header.Length > 0 ? header.Split(new[] { ';', '\t', ',' })[0].Contains('%') : rows.Count > 0 && rows.Max(r => r[0]) > 1.5;
-            return rows.Select(r => new[] { percent ? r[0] / 100 : r[0], r[1] * unit }).ToList();
+            Func<double, double>? Unit(int c, string? u) => c == 1 ? Stress(u, 1e6) : u == null ? v => v : Strain(u) is { } k ? v => v * k : null;
+            var rows = Columns(text, 2, Unit);
+            if (rows.Count == 0 || Formats.NumberTable.Read(text, 2) is not { } table || Units(table, 2, Unit)![0] != null) return rows;
+            string head = table.Headings((_, _) => false)[0].Written;
+            if (head.Contains('%') || table.PercentMarked || head.Length == 0 && rows.Max(r => r[0]) > 1.5)
+                foreach (var r in rows) r[0] /= 100;
+            return rows;
         }
 
         /// <summary>A measured S-N curve from CSV (cycles, amplitude in the header's unit, MPa by default): [cycles, Pa] rows.</summary>
-        public static List<double[]> SnCsv(string text)
-        {
-            var (rows, header) = ReadCsv(text, 2);
-            double unit = StressUnit(header.Split(new[] { ';', '\t', ',' }).Skip(1).FirstOrDefault() ?? header);
-            return rows.Where(r => r[0] > 0 && r[1] > 0).Select(r => new[] { r[0], r[1] * unit }).ToList();
-        }
+        public static List<double[]> SnCsv(string text) =>
+            Columns(text, 2, (c, u) => c == 1 ? Stress(u, 1e6) : v => v).Where(r => r[0] > 0 && r[1] > 0).ToList();
 
         /// <summary>
-        /// A temperature table from CSV (°C, E, yield; E in GPa and the yield in MPa unless the header names units) as shares
+        /// A temperature table from CSV (°C, E, yield; E in GPa and the yield in MPa unless the header names units; K and °F too) as shares
         /// of the room values <paramref name="e"/> and <paramref name="yield"/>: [°C, E share, yield share] rows.
         /// </summary>
-        public static List<double[]> TemperatureCsv(string text, double e, double yield)
-        {
-            var (rows, header) = ReadCsv(text, 3);
-            var heads = header.Split(new[] { ';', '\t', ',' });
-            double eUnit = StressUnit(heads.Length > 1 ? heads[1] : string.Empty, 1e9);
-            double yUnit = StressUnit(heads.Length > 2 ? heads[2] : string.Empty, 1e6);
-            return rows.OrderBy(r => r[0]).Select(r => new[] { r[0], e > 0 ? r[1] * eUnit / e : 1, yield > 0 ? r[2] * yUnit / yield : 1 }).ToList();
-        }
+        public static List<double[]> TemperatureCsv(string text, double e, double yield) =>
+            Columns(text, 3, (c, u) => c == 1 ? Stress(u, 1e9) : c == 2 ? Stress(u, 1e6) : u switch
+            {
+                null or "°C" or "C" or "degC" or "℃" => v => v, "K" => v => v - 273.15, "°F" or "F" or "degF" or "℉" => v => (v - 32) / 1.8, _ => null
+            }).OrderBy(r => r[0]).Select(r => new[] { r[0], e > 0 ? r[1] / e : 1, yield > 0 ? r[2] / yield : 1 }).ToList();
     }
 }

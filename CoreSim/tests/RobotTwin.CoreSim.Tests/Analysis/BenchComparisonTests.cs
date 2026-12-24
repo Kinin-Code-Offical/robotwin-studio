@@ -41,6 +41,25 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             return s;
         }
 
+        /// <summary>[tablo-oku] One log as loggers, spreadsheets and oscilloscopes write it.</summary>
+        [Theory]
+        [InlineData("t_ms;akim_mA;hiz\n5000;1,5;-20\n5005;1234,5;30\n5010;2;0,25\n", "akim_mA hiz")]
+        [InlineData("millis(),current,speed\n5000,1.5,-20\n5005,1234.5,30\n5010,2,0.25\n", "current speed")]
+        [InlineData("Time,Channel A,Channel B\n(ms),(mV),(V)\n\n5000.0,1.5,-20\n5005.0,1234.5,30\n5010.0,2,0.25\n", "Channel A|Channel B")]
+        [InlineData("\"Time (s)\",\"I, mA\",\"v\"\r\n\"5.000\",\"1.50\",\"-20\"\r\n\"5.005\",\"1,234.50\",\"30\"\r\n\"5.010\",\"2.00\",\"0.25\"\r\n", "I, mA|v")]
+        [InlineData("# t_us I v\n5000000 1.5 -20\n5005000 1234.5 30\n5010000 2 0.25\n", "I v")]
+        [InlineData("timeMs\tI\tv\n5000\t1,5\t-20\n50\n5005\t1.234,5\t30\nbrown-out\n5010\t2\t0,25\n", "I v")]
+        [InlineData("Logger 7\n12 channels, 2 in use\nElapsed ms since boot;I;v\n5000;1,5;-20\n5005;1234,5;30\n5010;2;0,25\n", "I v")]
+        [InlineData("5,1.5,-20\n5.005,1234.5,30\n5.01,2,0.25\n", "#1 #2")]
+        public void ALogIsReadAsItWasWritten(string log, string names)
+        {
+            var s = BenchComparison.ParseCsv(log);
+            Assert.Equal(names.Split(names.Contains('|') ? '|' : ' '), s.Select(x => x.Name));
+            foreach (var x in s) Assert.True(x.T.Zip(new[] { 0, 0.005, 0.01 }, (a, b) => Math.Abs(a - b)).Max() < 1e-9 && x.T.Length == 3, string.Join(" ", x.T));
+            Assert.Equal(new[] { 1.5, 1234.5, 2 }, s[0].V);
+            Assert.Equal(new[] { -20, 30, 0.25 }, s[1].V);
+        }
+
         [Fact]
         public void FindsTheTimeLagAndTheCloneGain()
         {

@@ -83,6 +83,8 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("t (ms);F (N)\n0;1.500,0\n2;-2.500,0\n", "F")]
         [InlineData("t (ms);F (N)\n0;1\u00A0500,0\n2;-2\u00A0500,0\n", "F")]
         [InlineData("sep=;\nt (ms);F (kN)\n0;1,5\n2;-2,5\n", "F")]
+        [InlineData("timeMs;kN\n0;1,5\n2;-2,5\n", "kN")]                      // [tablo-oku] a unit in the name, and one in its place
+        [InlineData("ms since the trigger;F kN (left)\n0;1,5\n2;-2,5\n", "F")]
         public void ATableIsReadAsItWasMeant(string text, string name)
         {
             var s = Assert.Single(LoadSeries.Read(text));

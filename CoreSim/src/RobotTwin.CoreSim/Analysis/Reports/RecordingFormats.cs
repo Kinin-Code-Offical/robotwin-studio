@@ -416,6 +416,9 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         private static readonly Regex Stamp = new Regex(@"^\s*(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?\s*->\s?(.*)$", RegexOptions.Compiled);
         private static readonly Regex Pair = new Regex(@"([A-Za-z_][A-Za-z0-9_.\[\]]*)\s*[=:]\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)", RegexOptions.Compiled);
 
+        /// <summary>A time that names its unit: t_ms, time_s, timeMs, t_us, micros.</summary>
+        private static readonly Regex Clock = new Regex(@"^(?:(?:t|time|timestamp|zaman)(?:_(?:s|sec|ms|us|min)|[mu]s|Ms|Us)|micros)$", RegexOptions.Compiled);
+
         public static Dictionary<string, double[]> Read(string text)
         {
             var rows = new List<(double Time, Dictionary<string, double> Values)>();
@@ -441,7 +444,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 foreach (Match p in Pair.Matches(line)) values[p.Groups[1].Value] = double.Parse(p.Groups[2].Value, CultureInfo.InvariantCulture);
                 if (values.Count == 0) continue;
                 double? own = values.TryGetValue("t_s", out double ts) ? ts
-                    : values.TryGetValue("t", out double tm) ? tm / 1000 : values.TryGetValue("ms", out double ms) ? ms / 1000 : values.TryGetValue("millis", out double ml) ? ml / 1000 : null;
+                    : values.TryGetValue("t", out double tm) ? tm / 1000 : values.TryGetValue("ms", out double ms) ? ms / 1000 : values.TryGetValue("millis", out double ml) ? ml / 1000
+                    : values.Keys.FirstOrDefault(k => Clock.IsMatch(k)) is { } clock ? values[clock] * Formats.NumberTable.Clock(clock) : null;
                 double? time = own ?? stamp;
                 if (time == null) throw new ArgumentException("a serial log line without a time: print t=<millis> or turn on the serial monitor's time stamps");
                 rows.Add((time.Value, values));

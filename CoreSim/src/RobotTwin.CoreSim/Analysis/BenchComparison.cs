@@ -49,46 +49,38 @@ namespace RobotTwin.CoreSim.Analysis
         }
 
         /// <summary>
-        /// Reads a bench log: a header row, then numbers separated by ',', ';' or tabs (decimal point
-        /// or comma). The first column is time; its header decides the unit ("ms", "us"/"µs", else s).
+        /// Reads a bench log: the time, then each signal by its heading (<see cref="Formats.NumberTable"/>: any separator, decimal mark and
+        /// place of the headings). The time's unit is its heading's ("t_ms", "time (µs)", "millis()"), else seconds; a line cut short or
+        /// garbled on the way is left out.
         /// </summary>
         public static List<BenchSeries> ParseCsv(string text)
         {
-            var lines = text.Replace("\r", string.Empty).Split('\n').Where(l => l.Trim().Length > 0).ToList();
-            if (lines.Count < 3) throw new FormatException("CSV: başlık ve en az iki veri satırı gerekir.");
-            char sep = lines[0].Contains('\t') ? '\t' : lines[0].Contains(';') ? ';' : ',';
-            var header = lines[0].Split(sep).Select(h => h.Trim().Trim('"')).ToArray();
-            string th = header[0].ToLowerInvariant();
-            double scale = th.Contains("ms") ? 1e-3 : th.Contains("us") || th.Contains("µs") ? 1e-6 : 1;
-            var cols = Enumerable.Range(0, header.Length).Select(_ => new List<double>()).ToArray();
-            foreach (var line in lines.Skip(1))
+            var table = Formats.NumberTable.Read(text) ?? throw new FormatException("CSV: başlık ve en az iki veri satırı gerekir.");
+            var heads = table.Headings((c, u) => c == 0 ? Formats.NumberTable.Seconds(u) != null : Bare.Contains(u));
+            var cols = Enumerable.Range(0, table.Columns).Select(_ => new List<double>()).ToArray();
+            var vals = new double[table.Columns];
+            foreach (var (_, f) in table.Rows())
             {
-                var f = line.Split(sep);
-                if (f.Length < header.Length) continue;
-                var vals = new double[header.Length];
+                if (f.Count < vals.Length) continue;
                 bool ok = true;
-                for (int i = 0; i < header.Length && ok; i++)
-                {
-                    string s = f[i].Trim().Trim('"');
-                    if (sep != ',' && s.Contains(',') && !s.Contains('.')) s = s.Replace(',', '.');
-                    ok = double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out vals[i]);
-                }
-
+                for (int i = 0; i < vals.Length && ok; i++) ok = table.Number(f[i], out vals[i]);
                 if (!ok) continue;
-                for (int i = 0; i < header.Length; i++) cols[i].Add(vals[i]);
+                for (int i = 0; i < vals.Length; i++) cols[i].Add(vals[i]);
             }
 
-            var t = cols[0].Select(x => x * scale).ToArray();
-            if (t.Length > 0)
-            {
-                double t0 = t[0];
-                for (int i = 0; i < t.Length; i++) t[i] -= t0;   // logs often start at millis() since boot
-            }
-
-            var list = new List<BenchSeries>();
-            for (int c = 1; c < header.Length; c++) list.Add(new BenchSeries { Name = header[c], T = t, V = cols[c].ToArray() });
-            return list;
+            if (cols[0].Count < 2) throw new FormatException("CSV: başlık ve en az iki veri satırı gerekir.");
+            double scale = (heads[0].Unit is { } u ? Formats.NumberTable.Seconds(u) : null) ?? Formats.NumberTable.Clock(heads[0].Written) ?? 1;
+            double t0 = cols[0][0];   // logs often start at millis() since boot
+            var t = cols[0].Select(x => (x - t0) * scale).ToArray();
+            return Enumerable.Range(1, table.Columns - 1).Select(c => new BenchSeries { Name = heads[c].Written.Length > 0 ? heads[c].Written : heads[c].Unit ?? "#" + c, T = t, V = cols[c].ToArray() }).ToList();
         }
+
+        /// <summary>What a line of units under a log's headings holds, so that it is not taken for the headings.</summary>
+        private static readonly HashSet<string> Bare = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "A", "mA", "µA", "uA", "V", "mV", "W", "mW", "Ω", "ohm", "N", "mN", "kN", "Nm", "N·m", "mNm", "g", "kg", "m", "mm", "cm", "m/s", "mm/s", "m/s²", "m/s2", "rad", "rad/s", "°", "°/s", "deg", "deg/s",
+            "rpm", "Hz", "kHz", "°C", "C", "K", "Pa", "kPa", "MPa", "bar", "%", "-", "s", "ms"
+        };
 
         private static double Interp(double[] t, double[] v, double x)
         {
