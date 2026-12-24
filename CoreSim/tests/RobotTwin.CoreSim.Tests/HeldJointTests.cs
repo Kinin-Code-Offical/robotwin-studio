@@ -87,7 +87,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [kablo-tasima] A wire lying 3 mm from a shut door inside a moving cart is carried with the cart while the door is held:
+        /// [kablo-tasima] A wire lying a millimetre from a shut door inside a moving cart is carried with the cart while the door is held:
         /// the door moves with the cart as one body. Solved on its hinge every substep, the door counts as another part beside the
         /// wire, and the wire is stepped. [tel-neden] Stepped, the wire says why and names the door: how far its face is from the
         /// wire's line, and where along the wire.
@@ -99,7 +99,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             var (scene, cart, door, _) = Cart();
             scene.HoldJoints = hold;
-            var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.15, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.15, 0.06, 0.03) }, 0.125, 26)
+            var rope = new CableRope("w", new RopeEnd { Body = cart, Local = new Vec3(0.1518, -0.06, 0.03) }, new RopeEnd { Body = cart, Local = new Vec3(0.1518, 0.06, 0.03) }, 0.125, 26)
             {
                 InternalTo = new HashSet<SceneBody> { cart },
             };
@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Tests
 
             Assert.Equal("part-near", rope.SteppedBecause);
             Assert.Same(door, rope.SteppedBy);
-            Assert.InRange(gap, 0.002, 0.004);   // the door's face 3 mm from the wire's line
+            Assert.InRange(gap, 0.0008, 0.0016);   // the door's face 1.2 mm from the wire's line
             Assert.InRange(along, 0.0, 1.0);
         }
     }

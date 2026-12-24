@@ -561,7 +561,8 @@ namespace RobotTwin.CoreSim.Tests
             var (scene, cart, rope) = OnACart();
             cart.IsStatic = true;   // (the posts and walls stand through its top: nothing here is to be pushed about)
             double r = rope.Radius;
-            // two posts that are not the cart's, their faces 4.5 mm from the wire's line on either side: within the 5 mm a loose wire may swing
+            // two posts that are not the cart's, their faces 4.5 mm from the wire's line on either side: out of its reach at rest, within
+            // it where the pull it feels would swing it by 5 mm
             // (posts and walls reach from 10 mm under the cart's top, where the plugs are, to 60 mm over it)
             foreach (int side in new[] { -1, 1 })
             {
@@ -580,8 +581,23 @@ namespace RobotTwin.CoreSim.Tests
                 scene.Step(1e-3);
             }
 
-            bool free = rope.OnlyItsBodyInReach(scene);
+            // [denenmis-ivme] (at rest it owes no swing: what it does not touch is out of its reach, wall or no wall)
+            Assert.True(rope.CarriedNow, "at rest it is carried");
+            Assert.True(rope.OnlyItsBodyInReach(scene), "at rest it reaches no post");
             double aside = rope.Points.Max(p => Math.Abs(p.X - 0.15));
+            for (int i = 0; i < 60 && rope.CarriedNow; i++)   // the cart and all on it set off at 0.6 g
+            {
+                foreach (var b in scene.Bodies)
+                {
+                    b.IsKinematic = true;
+                    b.Velocity += new Vec3(0.6 * 9.81e-3, 0, 0);
+                }
+
+                scene.Step(1e-3);
+                rope.Step(scene, 1e-3, true);
+            }
+
+            bool free = rope.OnlyItsBodyInReach(scene);
             _out.WriteLine($"{(walls ? "walls of its own body between it and the posts" : "posts with nothing between")}: nothing else in its reach: {free} (wire radius {r * 1000:F2} mm, at most {aside * 1000:F2} mm off its line)");
             Assert.True(aside < 0.0045 - r, "it has not come to lean on a post");
             Assert.Equal(walls, free);

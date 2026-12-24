@@ -328,6 +328,175 @@ namespace RobotTwin.CoreSim.Mechanics
             return true;
         }
 
+        /// <summary>[tel-ucuz] The triangles within a reach of a place, by their places in the tree.</summary>
+        internal sealed class NearSet
+        {
+            public Vec3 At;
+            public double Reach = -1;
+            public int[] Triangles = new int[16];
+            public int Count;
+        }
+
+        /// <summary>
+        /// [tel-ucuz] Finds every triangle within <paramref name="reach"/> of <paramref name="at"/>. What moves little asks these
+        /// again and again (<see cref="ClosestAmong"/>) in place of the tree: a panel's long slivers and fine corners put
+        /// hundreds of boxes about any one place, and one question took 12 µs.
+        /// </summary>
+        internal void Near(Vec3 at, double reach, NearSet set)
+        {
+            set.At = at;
+            set.Reach = reach;
+            set.Count = 0;
+            if (_nodes == 0) return;
+            Span<int> stack = stackalloc int[2 * _depth + 4];
+            int sp = 0;
+            double reach2 = reach * reach;
+            stack[sp++] = 0;
+            while (sp > 0)
+            {
+                int node = stack[--sp];
+                if (BoxDistance2(node, at) > reach2) continue;
+                if (_left[node] >= 0)
+                {
+                    stack[sp++] = _right[node];
+                    stack[sp++] = _left[node];
+                    continue;
+                }
+
+                int end = _start[node] + _count[node];
+                for (int i = _start[node]; i < end; i++)
+                {
+                    if ((at - ClosestOnTriangle(i, at)).LengthSquared > reach2) continue;
+                    if (set.Count == set.Triangles.Length) Array.Resize(ref set.Triangles, 2 * set.Count);
+                    set.Triangles[set.Count++] = i;
+                }
+            }
+        }
+
+        /// <summary>[tel-ucuz] The same from a set that holds them all.</summary>
+        internal void Near(NearSet of, Vec3 at, double reach, NearSet set)
+        {
+            set.At = at;
+            set.Reach = reach;
+            set.Count = 0;
+            if (set.Triangles.Length < of.Count) set.Triangles = new int[of.Count];
+            for (int n = 0; n < of.Count; n++)
+                if ((at - ClosestOnTriangle(of.Triangles[n], at)).LengthSquared <= reach * reach) set.Triangles[set.Count++] = of.Triangles[n];
+        }
+
+        /// <summary>
+        /// [tel-ucuz] <see cref="ClosestPoint"/> among the triangles <see cref="Near"/> found: the same place where
+        /// <paramref name="p"/> is no farther from the set's than its reach less <paramref name="maxDistance"/>.
+        /// </summary>
+        internal bool ClosestAmong(NearSet set, Vec3 p, double maxDistance, out Vec3 closest, out Vec3 faceNormal, out double distance)
+        {
+            closest = p;
+            faceNormal = Vec3.UnitZ;
+            distance = maxDistance;
+            double best2 = maxDistance * maxDistance;
+            int best = -1;
+            for (int n = 0; n < set.Count; n++)
+            {
+                var c = ClosestOnTriangle(set.Triangles[n], p);
+                double d2 = (p - c).LengthSquared;
+                if (d2 >= best2) continue;
+                best2 = d2;
+                best = set.Triangles[n];
+                closest = c;
+            }
+
+            if (best < 0) return false;
+            int o = 9 * best;
+            faceNormal = new Vec3(_tri[o + 3], _tri[o + 4], _tri[o + 5]).Cross(new Vec3(_tri[o + 6], _tri[o + 7], _tri[o + 8])).Normalized();
+            distance = Math.Sqrt(best2);
+            return true;
+        }
+
+        private bool Reaches(int i, Vec3 lo, Vec3 hi)
+        {
+            int k = 9 * i;
+            double at = _tri[k], e1 = _tri[k + 3], e2 = _tri[k + 6];
+            if (at + Math.Min(0, Math.Min(e1, e2)) > hi.X || at + Math.Max(0, Math.Max(e1, e2)) < lo.X) return false;
+            at = _tri[k + 1];
+            e1 = _tri[k + 4];
+            e2 = _tri[k + 7];
+            if (at + Math.Min(0, Math.Min(e1, e2)) > hi.Y || at + Math.Max(0, Math.Max(e1, e2)) < lo.Y) return false;
+            at = _tri[k + 2];
+            e1 = _tri[k + 5];
+            e2 = _tri[k + 8];
+            return at + Math.Min(0, Math.Min(e1, e2)) <= hi.Z && at + Math.Max(0, Math.Max(e1, e2)) >= lo.Z;
+        }
+
+        /// <summary>
+        /// [tel-ucuz] Those of the first <paramref name="count"/> triangles of a list that may reach into a box turned by
+        /// <paramref name="q"/> about <paramref name="from"/>, written to <paramref name="found"/>; how many.
+        /// </summary>
+        internal int Within(int[] list, int count, Vec3 from, Quat q, Vec3 lo, Vec3 hi, ref int[] found)
+        {
+            if (found.Length < count) found = new int[count];
+            int n = 0;
+            for (int m = 0; m < count; m++)
+            {
+                int k = 9 * list[m];
+                var a = q.InverseRotate(new Vec3(_tri[k], _tri[k + 1], _tri[k + 2]) - from);
+                var b = a + q.InverseRotate(new Vec3(_tri[k + 3], _tri[k + 4], _tri[k + 5]));
+                var c = a + q.InverseRotate(new Vec3(_tri[k + 6], _tri[k + 7], _tri[k + 8]));
+                if (Math.Min(a.X, Math.Min(b.X, c.X)) > hi.X || Math.Max(a.X, Math.Max(b.X, c.X)) < lo.X) continue;
+                if (Math.Min(a.Y, Math.Min(b.Y, c.Y)) > hi.Y || Math.Max(a.Y, Math.Max(b.Y, c.Y)) < lo.Y) continue;
+                if (Math.Min(a.Z, Math.Min(b.Z, c.Z)) > hi.Z || Math.Max(a.Z, Math.Max(b.Z, c.Z)) < lo.Z) continue;
+                found[n++] = list[m];
+            }
+
+            return n;
+        }
+
+        /// <summary>
+        /// [tel-ucuz] The triangles that may reach into a box, by their places in the tree, written to <paramref name="found"/>
+        /// (made longer where it is too short); how many. For many short ways asked about within one box
+        /// (<see cref="Meets"/>): the tree is gone through once.
+        /// </summary>
+        internal int Within(Vec3 lo, Vec3 hi, ref int[] found)
+        {
+            if (_nodes == 0) return 0;
+            Span<int> stack = stackalloc int[2 * _depth + 4];
+            int sp = 0, n = 0;
+            stack[sp++] = 0;
+            while (sp > 0)
+            {
+                int node = stack[--sp], b = 6 * node;
+                if (_box[b] > hi.X || _box[b + 3] < lo.X || _box[b + 1] > hi.Y || _box[b + 4] < lo.Y || _box[b + 2] > hi.Z || _box[b + 5] < lo.Z) continue;
+                if (_left[node] >= 0)
+                {
+                    stack[sp++] = _right[node];
+                    stack[sp++] = _left[node];
+                    continue;
+                }
+
+                int end = _start[node] + _count[node];
+                if (found.Length < n + _count[node]) Array.Resize(ref found, 2 * (n + _count[node]));
+                for (int i = _start[node]; i < end; i++)
+                    if (Reaches(i, lo, hi)) found[n++] = i;
+            }
+
+            return n;
+        }
+
+        /// <summary>
+        /// [tel-ucuz] Whether the way from <paramref name="a"/> to <paramref name="b"/> meets one of the triangles
+        /// <see cref="Within"/> found for a box that holds it: what <see cref="Raycast"/> would say.
+        /// </summary>
+        internal bool Meets(Vec3 a, Vec3 b, int[] among, int count)
+        {
+            var d = b - a;
+            double len = d.Length;
+            if (len < 1e-300) return false;
+            d /= len;
+            d /= d.Length;   // (as a ray is made and then taken: the same to the last bit)
+            for (int n = 0; n < count; n++)
+                if (Intersect(among[n], a, d, len, false, out _, out _, out _)) return true;
+            return false;
+        }
+
         /// <summary>Distance to the nearest hit, or <paramref name="maxDistance"/> if none.</summary>
         public double Distance(Vec3 origin, Vec3 direction, double maxDistance) =>
             Raycast(origin, direction, maxDistance, out var h) ? h.Distance : maxDistance;

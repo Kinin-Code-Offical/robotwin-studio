@@ -95,6 +95,25 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        private HullFaces? _sideBySide;
+
+        /// <summary>[tel-ucuz] The faces and corners laid side by side, made when first asked for.</summary>
+        internal HullFaces SideBySide
+        {
+            get
+            {
+                var kept = _sideBySide;
+                return kept != null && ReferenceEquals(kept.Of, Planes) ? kept : _sideBySide = new HullFaces(Planes, PlaneSpans, Verts, LocalCentre);
+            }
+        }
+
+        /// <summary>[tel-ucuz] A hull of many faces, none of which the floor answers for: what is asked of its faces side by side.</summary>
+        internal bool ManyFaces => (Kind == ShapeKind.ConvexHull || Kind == ShapeKind.Points) && Planes.Length >= 12 && Array.IndexOf(FloorPlane, true) < 0;
+
+        /// <summary>[tel-ucuz] Whether <see cref="SignedDistance"/> finds a place within a distance, without how far it is.</summary>
+        internal bool IsWithin(Vec3 q, double distance) =>
+            (ManyFaces ? SideBySide.Within(q, distance) : null) ?? SignedDistance(q, distance, out _, out _);
+
         public MeshModel? Mesh { get; private set; }
 
         /// <summary>Radius of a sphere about the body origin that encloses the shape.</summary>
@@ -789,6 +808,18 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return n;
+        }
+
+        /// <summary>
+        /// [tel-ucuz] <see cref="SignedDistance"/> of an open surface (<see cref="TwoSided"/>), asked of the triangles kept near the
+        /// place alone.
+        /// </summary>
+        internal bool SurfaceDistance(MeshBvh.NearSet near, Vec3 q, double maxDistance, out double distance, out Vec3 normal)
+        {
+            normal = Vec3.UnitZ;
+            if (!Bvh!.ClosestAmong(near, q, maxDistance, out var c, out var face, out distance) || distance >= maxDistance) return false;
+            normal = distance > 1e-9 ? (q - c) / distance : face;
+            return true;
         }
 
         /// <summary>Ray in the body frame; returns the entry distance and outward normal.</summary>

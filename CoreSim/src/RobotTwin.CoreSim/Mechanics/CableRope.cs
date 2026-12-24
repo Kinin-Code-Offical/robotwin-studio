@@ -552,6 +552,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     SolveStretch(h);
                     SolveBend(h);
                     HoldPassages(h);   // [gecit] with the wire's length and stiffness, so they settle together
+                    HoldTouches(h, it == 0);   // [tel-durulur] and with what it lies against
                 }
 
                 Collide(scene, h);
@@ -562,6 +563,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 HoldPassages(h);   // [gecit]
                 CollideSegments(h);
                 SweepAll(h);
+                KeepTouches();
                 NotePoses();
                 for (int i = 0; i < count; i++)
                 {
@@ -959,11 +961,15 @@ namespace RobotTwin.CoreSim.Mechanics
             // [kaldirac] Let go when the change of the gravity it feels would swing it by more than SwingAllowed: a hanging wire
             // turns about the line through its two ends, so its deepest bit moves by its depth times the change. A flat 15 % of
             // g left a loop hanging 95 mm deep still where it should have swung 6 mm, and let a taut wire 5 mm deep go for nothing.
-            bool swings = !HeldAlong && _restDepth * (_gLocal - _gRest).Length > SwingAllowed * Math.Max(1, _gRest.Length);
+            _owed = HeldAlong ? 0 : Owed();
+            bool swings = _owed > SwingAllowed;
             if (swings || !OnlyFrameNear(scene))
             {
                 _carry = false;
                 _relStill = 0;
+                _unmoved = swings;
+                // (a part it may have lain on: what it lay still under says nothing without it)
+                if (!swings && _why == WhyPart && _whyGap < Radius + 0.0005) _tried.Clear();
                 if (swings) _why = WhySwings;   // (else OnlyFrameNear has said which part, or the ground)
                 return false;
             }
@@ -995,18 +1001,21 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             _relStill = vmax < 1e-4 ? _relStill + dt : 0;   // under 1 cm/s
+            if (_relStill == 0) _unmoved = false;
             // ([bagli-tasima] a tied wire is not waited for: its ties hold it where it was laid. Pressed between two parts of the
             // body it lies in, one never came to rest and was stepped for good, a tenth of a millisecond a step each)
-            if (!HeldAlong && _relStill < 0.2)
+            if (!HeldAlong && _relStill < StillFor())
             {
                 // (let go for a swing a moment ago: that stays the reason until it has lain still again)
                 if (_why != WhySwings || _relStill > 0) _why = WhyMoving;
                 return;
             }
 
+            _owed = 0;
             if (!OnlyFrameNear(_scene!)) return;
             _carry = true;
             _gRest = _gLocal;
+            NoteTried(frame);
             _carryX = frame.Position;
             _carryQ = frame.Orientation;
             // [kaldirac] how deep it hangs: its farthest bit from the line through its two ends
@@ -1024,6 +1033,85 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double _restDepth;
 
+        // [denenmis-ivme] the gravities (its body's frame) it has lain still under as it lies now, where its bits lay when the
+        // first was tried, the body it lay in, how far the present one would move it, and whether it has not moved since let go
+        private readonly List<Vec3> _tried = new List<Vec3>();
+        private Vec3[] _seat = Array.Empty<Vec3>();
+        private object? _triedIn;
+        private double _owed;
+        private bool _unmoved;
+        private const int TriedMost = 12;
+
+        /// <summary>[denenmis-ivme] Off: every change of gravity is tried anew, as before (for the tests that hold the two apart).</summary>
+        internal static bool KeepTried = true;
+
+        /// <summary>
+        /// [kaldirac] How far (m) the gravity the wire feels now would move its deepest bit: its depth times the change.
+        /// <para>[denenmis-ivme] The change is counted from the nearest gravity it is known to lie still under. A stiff short lead,
+        /// or one that lies on a part, does not swing at all, and was let go all the same at every pull-away, turn and stop,
+        /// to be stepped for a fifth of a second without moving. What it has lain still under is kept; and it lies still under
+        /// every gravity between those too (what holds it, its own stiffness and the parts it presses on, takes a mixture of
+        /// two loads with the same mixture of two pushes), so only one outside them is a change.</para>
+        /// </summary>
+        private double Owed()
+        {
+            double lever = _restDepth / Math.Max(1, _gRest.Length);
+            var p = _gRest;
+            double best = (_gLocal - p).Length;
+            if (lever * best <= SwingAllowed || _tried.Count < 2 || !KeepTried) return lever * best;
+            // the nearest place between them, by steps towards the one that lies farthest that way (any place on the way is
+            // between them: never nearer than there is)
+            foreach (var t in _tried)
+                if ((_gLocal - t).Length is var d && d < best) (best, p) = (d, t);
+            for (int n = 0; n < 24 && lever * best > 0.5 * SwingAllowed; n++)
+            {
+                var to = _gLocal - p;
+                var s = p;
+                double far = 0;
+                foreach (var t in _tried)
+                    if ((t - p).Dot(to) is var q && q > far) (far, s) = (q, t);
+                if (far <= 1e-9) break;
+                var along = s - p;
+                p += along * Math.Min(1, far / along.LengthSquared);
+                best = (_gLocal - p).Length;
+            }
+
+            return lever * best;
+        }
+
+        /// <summary>[denenmis-ivme] The wire has come to rest under the gravity it feels: kept, with the others if it lies where it lay under them.</summary>
+        private void NoteTried(SceneBody frame)
+        {
+            bool same = ReferenceEquals(_triedIn, InternalTo) && _seat.Length == _x.Length && _tried.Count > 0;
+            for (int i = 0; same && i < _x.Length; i++)
+                same = (frame.Orientation.InverseRotate(_x[i] - frame.Position) - _seat[i]).LengthSquared <= 0.25 * SwingAllowed * SwingAllowed;
+            if (!same)
+            {
+                _tried.Clear();
+                _triedIn = InternalTo;
+                if (_seat.Length != _x.Length) _seat = new Vec3[_x.Length];
+                for (int i = 0; i < _x.Length; i++) _seat[i] = frame.Orientation.InverseRotate(_x[i] - frame.Position);
+            }
+
+            if (_tried.Count < TriedMost)
+            {
+                _tried.Add(_gLocal);
+                return;
+            }
+
+            int near = 0;
+            for (int n = 1; n < _tried.Count; n++)
+                if ((_tried[n] - _gLocal).LengthSquared < (_tried[near] - _gLocal).LengthSquared) near = n;
+            _tried[near] = _gLocal;
+        }
+
+        /// <summary>
+        /// [denenmis-ivme] How long (s) the wire is to lie still before it is carried. One let go because it might swing is at its
+        /// fastest a quarter of a swing later: not having moved by then (and half as long again), it does not swing.
+        /// </summary>
+        private double StillFor() =>
+            _unmoved && KeepTried ? Math.Max(0.05, Math.Min(0.2, 0.75 * Math.PI * Math.Sqrt(_restDepth / Math.Max(1, _gLocal.Length)))) : 0.2;
+
         /// <summary>[kaldirac] How far (m) a carried wire's deepest bit may be owed a swing before the wire is let go and stepped.</summary>
         internal const double SwingAllowed = 0.003;
 
@@ -1036,13 +1124,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// Whether nothing but the rigid body it is carried with can touch the wire: any other part near it (a servo horn
-        /// swinging, a motor's rotor) is at least 5 mm clear of it, and so is the floor.
+        /// swinging, a motor's rotor) is farther from it than it may swing now, and so is the floor.
         /// </summary>
         private bool OnlyFrameNear(PhysicsScene scene)
         {
             // ([bagli-tasima] a tied wire stays where it is until something reaches it: a loose one may swing 5 mm into a part beside
             // it, so a front wheel turning 4 mm from the headlight's leads kept them stepped all the way)
-            double clear = Radius + (HeldAlong ? 0.001 : 0.005);
+            // [denenmis-ivme] (and a loose one as far as it may swing now: at rest under the gravity it feels it stays as well as a
+            // tied one, and a front wheel turning 2 mm from a lead kept it stepped through every bend)
+            double clear = Radius + (HeldAlong ? 0.001 : KeepTried ? 0.001 + Math.Min(0.004, _owed) : 0.005);
             // [yakin-yabanci] the bodies near it that are not its own frame's, picked once for each gathering: a carried wire asked
             // its frame's set about every one of the hundred parts around it at every step, to pass over nearly all of them
             if (_foreignOf != _gathered || !ReferenceEquals(_foreignFrame, InternalTo))
@@ -1080,7 +1170,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // ([bagli-tasima] a wire tied along its way does not drop onto the floor under the body: in a 1:20 car, whose floor runs
             // 6 mm over the ground, every wire laid on it was within the centimetre asked here and never carried)
             if (!scene.GroundEnabled || HeldAlong) return true;
-            // (the floor as any other part beside it: 5 mm clear. A centimetre was asked, and a wire on the floor pan of a 1:20 car,
+            // (the floor as any other part beside it. A centimetre was asked, and a wire on the floor pan of a 1:20 car,
             // 8 mm over the road with the pan between them, was never carried)
             foreach (var x in _x)
             {
@@ -2128,6 +2218,121 @@ namespace RobotTwin.CoreSim.Mechanics
             CollideSegments(h);
         }
 
+        /// <summary>[tel-durulur] A piece of the wire and a solid it was pushed out of in the last substep, or in this one.</summary>
+        private struct Touch
+        {
+            public int Piece;
+            public SceneBody Body;
+            public CollisionShape Shape;
+            public bool Hit;
+
+            /// <summary>Where its two bits were last asked about (the part's frame) and how far from the part they were there; nought: not asked.</summary>
+            public Vec3 At0, At1;
+            public double Clear0, Clear1;
+        }
+
+        private readonly List<Touch> _touches = new List<Touch>();
+
+        /// <summary>[tel-durulur] Off: the wire is solved as if nothing lay against it, as before (for the tests that hold the two apart).</summary>
+        internal static bool Settles = true;
+
+        private void NoteTouch(int piece, SceneBody body, CollisionShape shape)
+        {
+            if (!Settles || !Stands(body)) return;
+            for (int n = 0; n < _touches.Count; n++)
+            {
+                var t = _touches[n];
+                if (t.Piece != piece || !ReferenceEquals(t.Shape, shape) || !ReferenceEquals(t.Body, body)) continue;
+                t.Hit = true;
+                _touches[n] = t;
+                return;
+            }
+
+            _touches.Add(new Touch { Piece = piece, Body = body, Shape = shape, Hit = true });
+        }
+
+        private void KeepTouches()
+        {
+            int kept = 0;
+            for (int n = 0; n < _touches.Count; n++)
+            {
+                var t = _touches[n];
+                if (!t.Hit) continue;
+                t.Hit = false;
+                _touches[kept++] = t;
+            }
+
+            _touches.RemoveRange(kept, _touches.Count - kept);
+        }
+
+        /// <summary>
+        /// [tel-durulur] A bit put out of a part it is in, with the friction of what puts it out; whether it was. How far it was from
+        /// the part, and where, is kept: it is no nearer than that less the way it has gone since, and a wheel of two hundred
+        /// faces is asked again only when that may reach it.
+        /// </summary>
+        private bool HoldBit(int k, SceneBody b, int i, double h, ref Vec3 at, ref double clear)
+        {
+            if (IsPinned(i) || Far(i, k) || Ignored(b, i) || Beyond(k, _x[i], Radius)) return false;
+            if (b.Pieces == null)
+            {
+                const double Ahead = 0.0003;
+                var local = b.Orientation.InverseRotate(_x[i] - b.Position);
+                if (clear > 0 && (local - at).Length + Radius < clear * (1 - 1e-9)) return false;
+                bool near = FromSurface(ref _bitNear, b, b.WireShape!, i, local, Radius + Ahead, out double d, out var nl);
+                clear = near ? d : Radius + Ahead;
+                at = local;
+                if (clear >= Radius) return false;
+                PutOut(b, ref _x[i], i, h, d, nl, 1.0);
+                return true;
+            }
+
+            return PushOut(b, ref _x[i], i, h, 1.0);
+        }
+
+        /// <summary>
+        /// [tel-durulur] Whether a part stands as it is however the wire presses on it within a step: fixed, moved by hand, or of
+        /// the body the wire lies in (which takes the wire's pushes as one). One that gives is met after the wire's solve alone:
+        /// held against the wire's whole pull as if it were a wall, a washer of 0.3 g was thrown off its wire.
+        /// </summary>
+        private bool Stands(SceneBody b) => b.IsStatic || b.IsKinematic || Inside(b);
+
+        /// <summary>
+        /// [tel-durulur] What the wire lies against, asked in every pass of its own solve. Its length and its stiffness knew nothing
+        /// of the part a taut wire goes round: they drew it millimetres into the part in every step, and the contacts afterwards
+        /// put it back out, by one face in one step and by the next in another, so it shook against an edge for good and was
+        /// never at rest, so never carried with the machine it lies in.
+        /// </summary>
+        private void HoldTouches(double h, bool first)
+        {
+            if (_touches.Count == 0) return;
+            if (first) SweepBounds();
+            for (int n = 0; n < _touches.Count; n++)
+            {
+                var t = _touches[n];
+                int k = _near.IndexOf(t.Body);
+                if (k < 0) continue;
+                var b = t.Body;
+                int i = t.Piece, j = i + 1;
+                var la = b.Orientation.InverseRotate(_x[i] - b.Position);
+                var lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                if (PieceAtPassage(b, i, la, lb)) continue;
+                // (its bits first, each with the friction of what pushes it, as the contacts afterwards take them: moved out by the
+                // piece alone it had nothing left to be rubbed by there, and slid on a moving table as on ice)
+                bool pushed = HoldBit(k, b, i, h, ref t.At0, ref t.Clear0);
+                pushed |= HoldBit(k, b, j, h, ref t.At1, ref t.Clear1);
+                _touches[n] = t;
+                if (pushed)
+                {
+                    la = b.Orientation.InverseRotate(_x[i] - b.Position);
+                    lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                }
+
+                if (!SegmentContact(b, t.Shape, i, j, IsPinned(i), IsPinned(j), h, la, lb, ReferenceEquals(t.Shape, b.WireShape) ? k : -1) && !pushed) continue;
+                t.Hit = true;
+                _touches[n] = t;
+            }
+        }
+
         /// <summary>
         /// Segments as capsules of the wire's radius, so a thin part (a wall's edge, a plate) cannot slip in between two
         /// particles, and is pushed off the way that frees the segment soonest: a wire drawn up against the top edge of a
@@ -2171,6 +2376,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                             if (SegmentContact(b, piece, i, j, pi, pj, h, la, lb))
                             {
+                                NoteTouch(s, b, piece);
                                 la = b.Orientation.InverseRotate(_x[i] - b.Position);
                                 lb = b.Orientation.InverseRotate(_x[j] - b.Position);
                                 // pushed farther than its list allows: the pieces after this one, from where it is now
@@ -2185,18 +2391,140 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                     else
                     {
-                        SegmentContact(b, shape, i, j, pi, pj, h, la, lb, k);
+                        if (SegmentContact(b, shape, i, j, pi, pj, h, la, lb, k)) NoteTouch(s, b, shape);
                     }
                 }
             }
         }
 
+        private int[] _boxReach = new int[32];
+
         /// <summary>
-        /// The least push that takes a segment, a capsule of the wire's radius, out of one convex solid (body frame):
-        /// separating axes of the solid's faces and of the segment crossed with its edges for polyhedra; the deepest point
-        /// along the segment for round shapes. Applied to the segment's free particles; the body gets the reaction.
+        /// [tel-ucuz] What of one part can matter to a piece of the wire where it lies, in the part's frame. Of an open surface the
+        /// triangles near its middle, and those in the box its last moves stayed within, each with <see cref="TriangleMargin"/> to
+        /// spare; of a hull its faces.
         /// </summary>
-        /// <returns>Whether it pushed the segment.</returns>
+        private sealed class NearBy
+        {
+            public SceneBody Body = null!;
+            public CollisionShape? Of;
+            public readonly MeshBvh.NearSet Near = new MeshBvh.NearSet(), Close = new MeshBvh.NearSet();
+            public Vec3 From, Lo, Hi;
+            public Quat Q = Quat.Identity;
+            public int[] InBox = new int[32];
+            public readonly HullFaces.FewFaces Faces = new HullFaces.FewFaces();
+            public int Boxed = -1;
+
+            /// <summary>Whether a place lies in the box the triangles were taken for.</summary>
+            public bool Holds(Vec3 p)
+            {
+                if (Boxed < 0) return false;
+                p = Q.InverseRotate(p - From);
+                return p.X >= Lo.X && p.X <= Hi.X && p.Y >= Lo.Y && p.Y <= Hi.Y && p.Z >= Lo.Z && p.Z <= Hi.Z;
+            }
+
+            /// <summary>The box along the piece from <paramref name="a"/> to <paramref name="b"/> that holds the four places and <paramref name="spare"/> about them.</summary>
+            public void Along(Vec3 a, Vec3 b, Vec3 c, Vec3 d, double spare)
+            {
+                From = a;
+                Q = Modeling.ModelReferences.ZTo(b - a);
+                var p = Q.InverseRotate(b - a);
+                var q = Q.InverseRotate(c - a);
+                var r = Q.InverseRotate(d - a);
+                var s = new Vec3(spare, spare, spare);
+                Lo = Vec3.Min(Vec3.Min(Vec3.Zero, p), Vec3.Min(q, r)) - s;
+                Hi = Vec3.Max(Vec3.Max(Vec3.Zero, p), Vec3.Max(q, r)) + s;
+            }
+        }
+
+        private List<NearBy>?[] _pieceNear = Array.Empty<List<NearBy>?>(), _bitNear = Array.Empty<List<NearBy>?>();
+
+        /// <summary>[tel-ucuz] Off: the whole surface is asked each time, as before (for the tests that hold the two alike).</summary>
+        internal static bool KeepTriangles = true;
+
+        /// <summary>[tel-ucuz] How far (m) a piece may move before the triangles kept about it are looked up again.</summary>
+        private const double TriangleMargin = 0.0005;
+
+        private const int ManyTriangles = 48;
+
+        private NearBy Kept(ref List<NearBy>?[] table, int slot, SceneBody b, CollisionShape shape)
+        {
+            if (table.Length <= slot) Array.Resize(ref table, Math.Max(slot + 1, _x.Length));
+            var list = table[slot] ??= new List<NearBy>(2);
+            foreach (var e in list)
+            {
+                if (!ReferenceEquals(e.Body, b)) continue;
+                if (ReferenceEquals(e.Of, shape)) return e;
+                e.Of = shape;
+                e.Near.Reach = e.Close.Reach = -1;
+                e.Boxed = -1;
+                e.Faces.Of = null;
+                return e;
+            }
+
+            var made = new NearBy { Body = b, Of = shape };
+            list.Add(made);
+            return made;
+        }
+
+        /// <summary>
+        /// [tel-ucuz] <see cref="CollisionShape.SignedDistance"/>, for an open surface of the triangles kept about the bit, or the
+        /// middle of the piece, that asks.
+        /// </summary>
+        private bool FromSurface(ref List<NearBy>?[] table, SceneBody b, CollisionShape shape, int slot, Vec3 mid, double r, out double distance, out Vec3 normal)
+        {
+            if (!KeepTriangles || !shape.TwoSided || b.Pieces != null || shape.Bvh == null) return shape.SignedDistance(mid, r, out distance, out normal);
+            var kept = Kept(ref table, slot, b, shape);
+            var near = kept.Near;
+            if ((mid - near.At).Length + r > near.Reach * (1 - 1e-9))
+            {
+                shape.Bvh.Near(mid, r + TriangleMargin, near);
+                kept.Close.Reach = -1;
+            }
+
+            if (near.Count > ManyTriangles)
+            {
+                // (at a fine corner hundreds: those a fifth of the margin away, for a piece that hardly moves)
+                var close = kept.Close;
+                if ((mid - close.At).Length + r > close.Reach * (1 - 1e-9) && (mid - near.At).Length + r + 0.2 * TriangleMargin <= near.Reach * (1 - 1e-9))
+                    shape.Bvh.Near(near, mid, r + 0.2 * TriangleMargin, close);
+                if ((mid - close.At).Length + r <= close.Reach * (1 - 1e-9)) near = close;
+            }
+
+            return shape.SurfaceDistance(near, mid, r, out distance, out normal);
+        }
+
+        /// <summary>
+        /// [tel-durulur] Where along a piece (0 its first bit, 1 its second) a solid of flat faces meets it when it is to go
+        /// <paramref name="depth"/> to be out: of the stretch of it that is in the solid, the middle, and the more it leans
+        /// (<paramref name="rise"/>: how much farther out its second end is) the nearer to the end that lies deeper.
+        /// </summary>
+        private static double MetAt(double from, double to, double rise, double depth)
+        {
+            if (to < from) return Math.Max(0, Math.Min(1, 0.5 * (from + to)));
+            double lean = rise * (to - from) / Math.Max(depth, 1e-12);
+            return 0.5 * (from + to) - 0.5 * (to - from) * Math.Max(-1, Math.Min(1, lean));
+        }
+
+        /// <summary>The stretch of a piece that is within <paramref name="r"/> of a box by its faces.</summary>
+        private static void Within(Vec3 e, Vec3 la, Vec3 lb, double r, out double from, out double to)
+        {
+            double t0 = 0, t1 = 1;
+            void Clip(double a, double b)   // how far each end is past a face, the wire's radius off it
+            {
+                if (a > 0 && b < a) t0 = Math.Max(t0, a / (a - b));
+                if (b > 0 && a < b) t1 = Math.Min(t1, a / (a - b));
+            }
+
+            Clip(la.X - e.X - r, lb.X - e.X - r);
+            Clip(-la.X - e.X - r, -lb.X - e.X - r);
+            Clip(la.Y - e.Y - r, lb.Y - e.Y - r);
+            Clip(-la.Y - e.Y - r, -lb.Y - e.Y - r);
+            Clip(la.Z - e.Z - r, lb.Z - e.Z - r);
+            Clip(-la.Z - e.Z - r, -lb.Z - e.Z - r);
+            (from, to) = (t0, t1);
+        }
+
         /// <summary>
         /// [acik-kabuk] A piece of wire that cuts a surface (its ends on either side of a panel's corner or rim, neither of which
         /// crossed the panel) goes back along its move of this substep to the last place it did not cut: a surface has no inside to
@@ -2215,11 +2543,32 @@ namespace RobotTwin.CoreSim.Mechanics
                 return true;
             }
 
-            if (!Cuts(la, lb)) return false;
             // its ends when the substep began, in the body's frame of then
             var a0 = _swQ0[near].InverseRotate(_p[i] - _swX0[near]);
             var b0 = _swQ0[near].InverseRotate(_p[j] - _swX0[near]);
-            if (Cuts(a0, b0))
+            // [tel-ucuz] every place asked about lies between those four: the triangles there are looked up once, and the up to
+            // eight ways asked of them alone (each went through the whole tree of a panel, 12 to 15 µs a contact)
+            MeshBvh? tree = KeepTriangles && b.Pieces == null ? shape.Bvh : null;
+            NearBy? about = null;
+            if (tree != null)
+            {
+                about = Kept(ref _pieceNear, i, b, shape);
+                if (!about.Holds(la) || !about.Holds(lb) || !about.Holds(a0) || !about.Holds(b0))
+                {
+                    var spare = new Vec3(TriangleMargin, TriangleMargin, TriangleMargin);
+                    int near4 = tree.Within(Vec3.Min(Vec3.Min(la, lb), Vec3.Min(a0, b0)) - spare, Vec3.Max(Vec3.Max(la, lb), Vec3.Max(a0, b0)) + spare, ref _boxReach);
+                    // (in a box along the piece itself: one that runs askew has a box of its own axes full of a panel it is nowhere near)
+                    about.Along(la, lb, a0, b0, 0.5 * TriangleMargin);
+                    about.Boxed = tree.Within(_boxReach, near4, about.From, about.Q, about.Lo, about.Hi, ref about.InBox);
+                }
+
+                if (about.Boxed == 0) return false;
+            }
+
+            bool Crosses(Vec3 a, Vec3 c) => tree == null ? Cuts(a, c) : (c - a).Length > 1e-12 && tree.Meets(a, c, about!.InBox, about.Boxed);
+
+            if (!Crosses(la, lb)) return false;
+            if (Crosses(a0, b0) && Cuts(a0, b0))
             {
                 // across it already when the substep began, by no move this one can take back (two pushes from two panels in one
                 // pass): the part has an opening for it there from now on, as where it was laid across one, and it is not pushed
@@ -2232,7 +2581,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int n = 0; n < 6; n++)
             {
                 double m = 0.5 * (lo + hi);
-                if (Cuts(a0 + (la - a0) * m, b0 + (lb - b0) * m)) hi = m;
+                if (Crosses(a0 + (la - a0) * m, b0 + (lb - b0) * m)) hi = m;
                 else lo = m;
             }
 
@@ -2257,14 +2606,29 @@ namespace RobotTwin.CoreSim.Mechanics
             return true;
         }
 
+        /// <summary>
+        /// The least push that takes a segment, a capsule of the wire's radius, out of one convex solid (body frame):
+        /// separating axes of the solid's faces and of the segment crossed with its edges for polyhedra; the deepest point
+        /// along the segment for round shapes. Applied to the segment's free particles; the body gets the reaction.
+        /// </summary>
+        /// <returns>Whether it pushed the segment.</returns>
         private bool SegmentContact(SceneBody b, CollisionShape shape, int i, int j, bool pi, bool pj, double h, Vec3 la, Vec3 lb, int near = -1)
         {
             double r = Radius;
             // Every point of the segment is within half its length of its middle: a solid farther than that (plus the
             // wire's radius) from the middle cannot touch it, which settles most pairs before the separating axes.
             double reach = 0.5 * (lb - la).Length + r;
-            if (shape.Kind != ShapeKind.Mesh && !shape.SignedDistance((la + lb) * 0.5, reach, out _, out _)) return false;
+            // [tel-ucuz] a hull of many faces: those that can matter to this piece, kept while it hardly moves
+            HullFaces.FewFaces? few = null;
+            if (near >= 0 && shape.ManyFaces && b.Pieces == null)
+            {
+                few = Kept(ref _pieceNear, i, b, shape).Faces;
+                if (few.Of != shape.SideBySide || few.R != r || (la - few.A).Length > HullFaces.Slack || (lb - few.B).Length > HullFaces.Slack) shape.SideBySide.Near(la, lb, r, few);
+            }
+
+            if (shape.Kind != ShapeKind.Mesh && !(few != null && few.Sure < reach) && !shape.IsWithin((la + lb) * 0.5, reach)) return false;
             Vec3 pushLocal;
+            double where = 0.5;   // [tel-durulur] where along the piece it is met, from its first bit (0) to its second (1)
             if (shape.Kind == ShapeKind.Box || shape.Kind == ShapeKind.ConvexHull || shape.Kind == ShapeKind.Points)
             {
                 if (shape.Planes.Length == 0 && shape.Kind != ShapeKind.Box) return false;
@@ -2272,10 +2636,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 double len = d.Length;
                 if (len < 1e-12) return false;
                 var u = d / len;
-                double best = double.MaxValue;
+                double best = double.MaxValue, from = 0, to = 1;
                 var bestN = Vec3.Zero;
-                var spans = shape.Kind == ShapeKind.Box ? null : shape.PlaneSpans;   // [perf] the face axes' extents, kept
-                bool Overlaps(Vec3 n, int face = -1)
+                bool Overlaps(Vec3 n)
                 {
                     double nl = n.Length;
                     if (nl < 1e-9) return true;
@@ -2287,20 +2650,9 @@ namespace RobotTwin.CoreSim.Mechanics
                         hi = e.X * Math.Abs(n.X) + e.Y * Math.Abs(n.Y) + e.Z * Math.Abs(n.Z);
                         lo = -hi;
                     }
-                    else if (face >= 0)
-                    {
-                        (lo, hi) = spans![face];
-                    }
                     else
                     {
-                        lo = double.MaxValue;
-                        hi = double.MinValue;
-                        foreach (var v in shape.Vertices)
-                        {
-                            double q = v.Dot(n);
-                            if (q < lo) lo = q;
-                            if (q > hi) hi = q;
-                        }
+                        shape.SideBySide.Reach(n, out lo, out hi);
                     }
 
                     double pa = la.Dot(n), pb = lb.Dot(n);
@@ -2328,13 +2680,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else
                 {
-                    var planes = shape.Planes;
-                    for (int k = 0; k < planes.Length; k++)
-                        if (!Overlaps(planes[k].Normal, k)) return false;
+                    if (!(few != null ? shape.SideBySide.Overlaps(few, la, lb, r, out best, out bestN, out from, out to) : shape.SideBySide.Overlaps(la, lb, r, out best, out bestN, out from, out to))) return false;
                 }
 
                 if (!Overlaps(u.Cross(Vec3.UnitX)) || !Overlaps(u.Cross(Vec3.UnitY)) || !Overlaps(u.Cross(Vec3.UnitZ))) return false;
                 pushLocal = bestN * best;
+                if (shape.Kind == ShapeKind.Box) Within(shape.HalfExtents, la, lb, r, out from, out to);
+                where = MetAt(from, to, d.Dot(bestN), best);
             }
             else if (shape.Kind == ShapeKind.Mesh)
             {
@@ -2342,7 +2694,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // went through every triangle of a panel within half a centimetre, for each piece that runs along one)
                 if (shape.TwoSided && near >= 0 && CutBack(b, shape, near, i, j, pi, pj, h, la, lb)) return true;
                 var mid = (la + lb) * 0.5;
-                if (!shape.SignedDistance(mid, r, out double dm, out var nm) || dm >= r) return false;
+                if (!FromSurface(ref _pieceNear, b, shape, i, mid, r, out double dm, out var nm) || dm >= r) return false;
                 pushLocal = nm * (r - dm);
             }
             else
@@ -2360,27 +2712,39 @@ namespace RobotTwin.CoreSim.Mechanics
                 double tm = 0.5 * (a0 + a1);
                 if (!shape.SignedDistance(la + (lb - la) * tm, r, out double dr, out var nr) || dr >= r) return false;
                 pushLocal = nr * (r - dr);
+                where = tm;
             }
 
             var push = b.Orientation.Rotate(pushLocal);
             var moved = Vec3.Zero;   // mass-weighted push given to the wire
+            // (each end by its lever: the place met goes out by the push and no bit farther than that asks. Both moved by all of it, the
+            // end that was not in the part was thrown up every time, and a free span beside an edge swung on that for good. One
+            // whose other end is in a plug turns about it: moved by twice wherever it was met, a bit that was itself in the part
+            // was put as far out of it as it had been in, fell back in the next step, and went on so)
+            double ti = pi ? 0 : 1 - where, tj = pj ? 0 : where;
+            if (pi || pj) (ti, tj) = (pi ? 0 : Math.Max(0.5, ti), pj ? 0 : Math.Max(0.5, tj));
+            double all = ti * ti + tj * tj;
+            var di = push * (ti / all);
+            var dj = push * (tj / all);
             if (!pi)
             {
-                var di = pj ? push * 2 : push;
                 _x[i] += di;
                 moved += di * (1.0 / _w[i]);
             }
 
             if (!pj)
             {
-                var dj = pi ? push * 2 : push;
                 _x[j] += dj;
                 moved += dj * (1.0 / _w[j]);
             }
 
             BookContact(b, moved);   // [enerji-momentum]
             if (_coupleDt > 0 && !b.IsStatic && !Inside(b))
-                Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] + _x[j]) * 0.5);   // [phys] reaction on the body (its frame's: whole, NetToFrame)
+            {
+                // [phys] reaction on the body (its frame's: whole, NetToFrame), on the line the two ends' pushes add up to
+                double mi = pi ? 0 : ti / _w[i], mj = pj ? 0 : tj / _w[j];
+                Push(b, moved * (-1.0 / (h * h) * (h / _coupleDt)), (_x[i] * mi + _x[j] * mj) / (mi + mj));
+            }
             return true;
         }
 
@@ -2605,16 +2969,27 @@ namespace RobotTwin.CoreSim.Mechanics
             return rest;
         }
 
-        private void PushOut(SceneBody b, ref Vec3 x, int i, double h, double scale)
+        /// <returns>Whether it was in the part.</returns>
+        private bool PushOut(SceneBody b, ref Vec3 x, int i, double h, double scale)
         {
             var shape = b.WireShape!;
             double r = Radius;
-            if ((x - b.Position).LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) return;
+            if ((x - b.Position).LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) return false;
             var local = b.Orientation.InverseRotate(x - b.Position);
             var only = b.Pieces is { Length: > 0 } pieces ? PiecesNear(ref _pushCand, i, b, pieces, local, r) : null;   // [kablo-aday]
-            if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl, only) || d >= r) return;
+            double d;
+            Vec3 nl;
+            if (b.Pieces == null ? !FromSurface(ref _bitNear, b, shape, i, local, r, out d, out nl) : !b.SignedDistanceSolid(shape, local, r, out d, out nl, only)) return false;
+            if (d >= r) return false;
+            PutOut(b, ref x, i, h, d, nl, scale);
+            return true;
+        }
+
+        /// <summary>A bit <paramref name="d"/> from a part's face, the wire's radius being more: out along the face, rubbed by it, and the part pushed back.</summary>
+        private void PutOut(SceneBody b, ref Vec3 x, int i, double h, double d, Vec3 nl, double scale)
+        {
             var n = b.Orientation.Rotate(nl);
-            double pen = (r - d) * scale;
+            double pen = (Radius - d) * scale;
             var before = x;
             x += n * pen;
             _x[i] = x;
