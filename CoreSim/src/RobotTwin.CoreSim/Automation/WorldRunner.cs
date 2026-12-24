@@ -98,6 +98,7 @@ namespace RobotTwin.CoreSim.Automation
             : base(options ?? new RunnerOptions())
         {
             World = world ?? throw new ArgumentNullException(nameof(world));
+            world.Workspace = Options.Workspace ??= world.Workspace;   // [calisma-klasoru] one for the run and the copies made of its world
             using var own = OwnMaterials().Enter();
             if (world.Objects.Any(o => DriveParts.Of(o) != null)) Mechanism = DriveAssembly.Assemble(world);   // [drive]
             Geometry = geometry ?? new ApproximateGeometry(world, Library);
@@ -395,8 +396,9 @@ namespace RobotTwin.CoreSim.Automation
                 if (IsHalModelPart(prog.Definition.Id))
                 {
                     // [d8-3] a program built with ESP-IDF (its .elf, its project folder): the real chip's build on the emulator
-                    if (IsEsp32Part(prog.Definition.Id) && !string.IsNullOrEmpty(fw) && !fw!.StartsWith("project", StringComparison.OrdinalIgnoreCase)
-                        && EspIdfProject.Find(Options.ResolveFirmware(fw)) is { } idf)
+                    string? outside = OverrideHex(prog.RefDes, prog.ObjectId) is { } given && given.StartsWith("elf:", StringComparison.OrdinalIgnoreCase) ? given   // [esp-elf] firmware.set's
+                        : !string.IsNullOrEmpty(fw) && !fw!.StartsWith("project", StringComparison.OrdinalIgnoreCase) ? Options.ResolveFirmware(fw) : null;
+                    if (IsEsp32Part(prog.Definition.Id) && Options.IdfProgram(outside) is { } idf)
                     {
                         board.Firmware = System.IO.Path.GetFileName(idf.Elf);
                         if (AttachEsp32Elf(board, idf.Elf, idf.Image) is { } built)
@@ -415,6 +417,7 @@ namespace RobotTwin.CoreSim.Automation
                         if (path != null && System.IO.File.Exists(path)) source = System.IO.File.ReadAllText(path);
                     }
 
+                    if (Options.MissingFirmware(outside ?? fw) is { } gone) SayMissing(board.Name, gone, string.IsNullOrWhiteSpace(source));   // [esp-elf] it idled, or ran its old sketch, without a word
                     board.Firmware = prog.Firmware?.FileName ?? fw ?? string.Empty;
                     if (AttachEsp32(board, source, prog.Parameters) is { } esp)
                     {
@@ -449,7 +452,7 @@ namespace RobotTwin.CoreSim.Automation
                     else
                     {
                         // [avr-basliksiz] which file was looked for, not only that there is none
-                        AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "Yazılım bulunamadı: " + fw + " (kart boşta).") { Code = EventCodes.FirmwareMissing, English = "Firmware not found: " + fw + " (the board idles)." });
+                        SayMissing(board.Name, Options.MissingFirmware(fw) ?? new Told("Yazılım bir HEX ya da çizim değil: " + fw, "The firmware is neither a HEX nor a sketch: " + fw), true);
                         told = true;
                     }
                 }

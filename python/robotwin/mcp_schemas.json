@@ -2188,7 +2188,7 @@
   }
  },
  "project.validate": {
-  "help": "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware)",
+  "help": "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware, outside_workspace)",
   "params": {
    "additionalProperties": false,
    "properties": {

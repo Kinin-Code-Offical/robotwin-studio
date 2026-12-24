@@ -57,22 +57,27 @@ namespace RobotTwin.CoreSim.Firmware.Debug
         {
             if (data.Length < 52 || data[0] != 0x7F || data[1] != (byte)'E' || data[2] != (byte)'L' || data[3] != (byte)'F')
             {
-                throw new InvalidDataException("ELF dosyası değil.");
+                throw Told.BadData("ELF dosyası değil.", "Not an ELF file.");
             }
 
-            if (data[4] != 1 || data[5] != 1) throw new InvalidDataException("Yalnız 32 bit, little-endian ELF okunur.");
+            if (data[4] != 1 || data[5] != 1) throw Told.BadData("Yalnız 32 bit, little-endian ELF okunur.", "Only 32-bit, little-endian ELF files can be read.");
             var elf = new ElfImage(data);
             elf.Machine = U16(data, 18);
             elf.Entry = U32(data, 24);
-            int phoff = (int)U32(data, 28), phentsize = U16(data, 42), phnum = U16(data, 44);
+            long phoff = U32(data, 28), taken = 0;
+            int phentsize = U16(data, 42), phnum = U16(data, 44);
             var segments = new List<(uint, byte[], uint)>();
             for (int i = 0; i < phnum && phoff > 0 && phentsize >= 32; i++)
             {
-                int h = phoff + i * phentsize;
-                if (h + 32 > data.Length || U32(data, h) != 1) continue;   // PT_LOAD
+                long at = phoff + (long)i * phentsize;   // [esp-elf] a table said to lie past 2 GB is not in the file
+                if (at + 32 > data.Length) break;
+                int h = (int)at;
+                if (U32(data, h) != 1) continue;   // PT_LOAD
                 int offset = (int)U32(data, h + 4), fileSize = (int)U32(data, h + 16);
                 uint address = U32(data, h + 8), memorySize = U32(data, h + 20);
                 if (offset < 0 || fileSize < 0 || (long)offset + fileSize > data.Length) continue;
+                // (a program's segments are parts of its file: many that say they are all of it would fill the memory)
+                if ((taken += fileSize) > 2L * data.Length) throw Damaged();
                 var bytes = new byte[fileSize];
                 Array.Copy(data, offset, bytes, 0, fileSize);
                 segments.Add((address, bytes, memorySize));
@@ -83,7 +88,7 @@ namespace RobotTwin.CoreSim.Firmware.Debug
             int shentsize = U16(data, 46), shnum = U16(data, 48), shstrndx = U16(data, 50);
             if (shoff <= 0 || shentsize < 40 || shnum == 0 || shoff + (long)shnum * shentsize > data.Length)
             {
-                throw new InvalidDataException("ELF bölüm tablosu bozuk.");
+                throw Damaged();
             }
 
             var headers = new (uint Name, uint Type, int Offset, int Size, uint Link)[shnum];
@@ -106,6 +111,7 @@ namespace RobotTwin.CoreSim.Firmware.Debug
 
             // SHT_SYMTAB with its string table (sh_link)
             var symbols = new List<ElfSymbol>();
+            long letters = 0;
             for (int i = 0; i < shnum; i++)
             {
                 if (headers[i].Type != 2 || headers[i].Link >= shnum) continue;
@@ -114,6 +120,7 @@ namespace RobotTwin.CoreSim.Firmware.Debug
                 {
                     string name = CString(data, strtab + (int)U32(data, s));
                     if (name.Length == 0) continue;
+                    if ((letters += name.Length) > 8L * data.Length + 65536) throw Damaged();   // names that never end, each the rest of the file
                     symbols.Add(new ElfSymbol(name, U32(data, s + 4), U32(data, s + 8), (byte)(data[s + 12] & 0xF), U16(data, s + 14)));
                 }
             }
@@ -121,6 +128,8 @@ namespace RobotTwin.CoreSim.Firmware.Debug
             elf.Symbols = symbols;
             return elf;
         }
+
+        private static InvalidDataException Damaged() => Told.BadData("ELF bölüm tablosu bozuk.", "The ELF file's section table is damaged.");
 
         /// <summary>The bytes of a section (empty when the file has no such section).</summary>
         public ReadOnlySpan<byte> Section(string name) =>

@@ -62,7 +62,10 @@ namespace RobotTwin.CoreSim.Sandbox
         SourceMissing,
 
         /// <summary>The file is there but could not be read as a project.</summary>
-        SourceUnreadable
+        SourceUnreadable,
+
+        /// <summary>[calisma-klasoru] The file lies outside the folder an API session may read: not looked at.</summary>
+        OutsideWorkspace
     }
 
     /// <summary>[l1-l2] What bringing a robot up to date did.</summary>

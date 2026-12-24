@@ -49,6 +49,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             for (int s = 0; s < segments && offset + 8 < FlashSize; s++)
             {
                 uint load = U32(offset), length = U32(offset + 4);
+                if (length > FlashSize - offset) return;   // [esp-elf] a cut or damaged image: a segment that ends past the flash
                 uint data = offset + 8;
                 bool drom = load >= DromBase && load < DromEnd, irom = load >= 0x40000000 + 0xC0000 && load < IromEnd;
                 if (drom || irom)

@@ -70,9 +70,23 @@ namespace RobotTwin.CoreSim.Firmware.Debug
             return i >= 0 ? p.Substring(i + 8) : null;
         }
 
+        /// <exception cref="System.IO.InvalidDataException">Not an ELF file, or its tables are damaged.</exception>
         public static FirmwareDebugInfo FromElf(byte[] elfBytes)
         {
             var elf = ElfImage.Read(elfBytes);
+            try
+            {
+                return From(elf);
+            }
+            catch (Exception ex) when (ex is IndexOutOfRangeException || ex is ArgumentException || ex is OverflowException)
+            {
+                // (an entry that leads out of its table)
+                throw Told.BadData("Programın hata ayıklama bilgisi bozuk.", "The program's debug information is damaged.");
+            }
+        }
+
+        private static FirmwareDebugInfo From(ElfImage elf)
+        {
             var info = new FirmwareDebugInfo();
             var lines = DwarfReader.ReadLines(elf.Section(".debug_line").ToArray());
             var sketchFiles = new List<string>();

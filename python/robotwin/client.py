@@ -383,7 +383,7 @@ class RobotWinClient:
 
     def links(self) -> dict:
         """The robots placed in the world from their projects (world.edit add_robot) and the boards placed on their own,
-        each with its state against its project: up_to_date, source_changed, source_missing or source_unreadable."""
+        each with its state against its project: up_to_date, source_changed, source_missing, source_unreadable or outside_workspace."""
         return self.call("world.links")
 
     def edit(self, ops: List[dict]) -> dict:
@@ -703,6 +703,8 @@ class RobotWinClient:
         return self.call("serial.write", text=text, board=board)
 
     def set_firmware(self, board: Optional[str] = None, hex: Optional[str] = None, path: Optional[str] = None) -> dict:
+        """A board's program, loaded at the next reset: Intel HEX for an AVR board, an ESP-IDF project's .elf or its folder
+        (path) for an ESP32; neither clears it."""
         return self.call("firmware.set", board=board, hex=hex, path=path)
 
     def build_firmware(self, source: Optional[str] = None, path: Optional[str] = None, board: Optional[str] = None,

@@ -259,6 +259,23 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public bool MechanicsFirst { get; set; }
 
+        /// <summary>[calisma-klasoru] The folder a board's program is looked for in and held to (an API session's workspace); null: its path as it is.</summary>
+        public string? Workspace { get; set; }
+
+        /// <summary>A board's ESP-IDF program where it is, or null when there is none or it lies outside the workspace (a project's description may name any build folder).</summary>
+        internal (string Elf, string? Image)? IdfProgram(string? path) =>
+            EspIdfProject.Find(path) is { } idf && WorkFolder.Resolve(Workspace, idf.Elf) != null ? idf : ((string, string?)?)null;
+
+        /// <summary>That a board's program is not where its setting says, in the two languages; null when it is there.</summary>
+        internal Told? MissingFirmware(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value!.StartsWith("project", StringComparison.OrdinalIgnoreCase)) return null;
+            string? path = ResolveFirmware(value);
+            if (path != null && (System.IO.File.Exists(path) || IdfProgram(path) != null)) return null;
+            return Workspace == null ? new Told("Yazılım bulunamadı: " + value, "Firmware not found: " + value)
+                : new Told("Yazılım API'nin çalışma klasöründe bulunamadı: " + value, "Firmware not found in the API's workspace: " + value);
+        }
+
         public string? ResolveFirmware(string? value)
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
@@ -275,7 +292,9 @@ namespace RobotTwin.CoreSim.Automation
                 return System.IO.Path.Combine(AppContext.BaseDirectory, "Firmware", name);
             }
 
-            return value;
+            bool elf = value.StartsWith("elf:", StringComparison.OrdinalIgnoreCase);
+            string? path = WorkFolder.Resolve(Workspace, elf ? value.Substring(4) : value);
+            return path != null && elf ? "elf:" + path : path;
         }
     }
 
@@ -1252,7 +1271,7 @@ namespace RobotTwin.CoreSim.Automation
                     { Code = EventCodes.FirmwareRunning, English = "Firmware running: " + System.IO.Path.GetFileName(elf) + " (the RobotWin Xtensa emulator)" });
                 return emulated;
             }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException || ex is UnauthorizedAccessException)
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is ArgumentException || ex is UnauthorizedAccessException)
             {
                 board.Fared(BoardInfo.StartFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
@@ -1294,7 +1313,7 @@ namespace RobotTwin.CoreSim.Automation
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Info, "Yazılım çalışıyor (gerçek yonga yazılımı, RobotWin Xtensa emülatörü)") { Code = EventCodes.FirmwareRunning, English = "Firmware running (the real chip's build on the RobotWin Xtensa emulator)" });
                 return emulated;
             }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is ArgumentException)
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is ArgumentException)
             {
                 board.Fared(BoardInfo.StartFailed);
                 AddEvent(new RunnerEvent(0, board.Name, RunnerEventKind.Warning, "ESP32 emülatörü başlatılamadı: " + Told.Of(ex).Turkish) { Code = EventCodes.FirmwareStartFailed, English = "The ESP32 emulator could not start: " + Told.Of(ex).English });
@@ -1592,7 +1611,7 @@ namespace RobotTwin.CoreSim.Automation
                     // [d8-3] a program built with ESP-IDF (its .elf, its project folder): the real chip's build on the emulator
                     string? outside = FirmwareOverrides.TryGetValue(part.RefDes, out var given) && given.StartsWith("elf:", StringComparison.OrdinalIgnoreCase) ? given
                         : !string.IsNullOrEmpty(fw) && !useProject ? Options.ResolveFirmware(fw) : null;
-                    if (!Rp2040Parts.IsRp2040Part(def.Id) && Stm32Parts.Board(def.Id) == null && Firmware.Esp32.EspIdfProject.Find(outside) is { } idf)
+                    if (!Rp2040Parts.IsRp2040Part(def.Id) && Stm32Parts.Board(def.Id) == null && Options.IdfProgram(outside) is { } idf)
                     {
                         board.Firmware = System.IO.Path.GetFileName(idf.Elf);
                         if (AttachEsp32Elf(board, idf.Elf, idf.Image) is { } built)
@@ -1611,6 +1630,7 @@ namespace RobotTwin.CoreSim.Automation
                         if (path != null && System.IO.File.Exists(path)) source = System.IO.File.ReadAllText(path);
                     }
 
+                    if (Options.MissingFirmware(outside ?? fw) is { } gone) SayMissing(part.RefDes, gone, string.IsNullOrWhiteSpace(source));   // [esp-elf] it idled, or ran its old sketch, without a word
                     board.Firmware = embedded?.FileName ?? fw ?? string.Empty;
                     if (AttachEsp32(board, source, part.Parameters) is { } e)
                     {
@@ -1642,7 +1662,7 @@ namespace RobotTwin.CoreSim.Automation
                     }
                     else
                     {
-                        AddEvent(new RunnerEvent(0, part.RefDes, RunnerEventKind.Warning, "Firmware bulunamadı: " + fw) { Code = EventCodes.FirmwareMissing, English = "Firmware not found: " + fw });
+                        SayMissing(part.RefDes, Options.MissingFirmware(fw)!.Value, true);
                     }
                 }
 
@@ -1655,6 +1675,11 @@ namespace RobotTwin.CoreSim.Automation
                 AttachLedStrips(cosim, part.RefDes);   // [neopixel-avr]
             }
         }
+
+        /// <summary>That a board's program is not where its setting says, and what the board does instead.</summary>
+        protected void SayMissing(string board, Told missing, bool idles) =>
+            AddEvent(new RunnerEvent(0, board, RunnerEventKind.Warning, missing.Turkish + (idles ? " (kart boşta)." : " (kart kendi çizimini çalıştırıyor)."))
+            { Code = EventCodes.FirmwareMissing, English = missing.English + (idles ? " (the board idles)." : " (the board runs its own sketch).") });
 
         /// <summary>[neopixel-avr] The WS2812B strips whose DIN one of an AVR board's pins drives (Adafruit_NeoPixel's bit-bang).</summary>
         protected void AttachLedStrips(Firmware.FirmwareCoSimulation cosim, string boardRef)

@@ -107,7 +107,9 @@ namespace RobotTwin.CoreSim.Automation
             {
                 path = SafePath(specDir != null && !Path.IsPathRooted(wf) ? Path.Combine(specDir, wf) : wf, ".rwworld", ".json");
                 if (!File.Exists(path)) throw ApiException.Missing("world_file", wf);
-                return WorldDocument.Load(path);
+                var world = WorldDocument.Load(path);
+                world.Workspace = _host.Workspace;   // [calisma-klasoru]
+                return world;
             }
 
             if (R is WorldRunner w) return w.World.Clone();   // the world as placed: every run starts from it

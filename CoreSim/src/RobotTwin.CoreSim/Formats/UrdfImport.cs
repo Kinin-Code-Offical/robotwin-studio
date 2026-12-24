@@ -21,6 +21,9 @@ namespace RobotTwin.CoreSim.Formats
         /// <summary>Folders searched for ROS packages (<c>package://</c>, <c>$(find …)</c>) besides the file's own and its parents'.</summary>
         public List<string> PackagePaths { get; } = new List<string>();
 
+        /// <summary>[calisma-klasoru] The folder the files the description names must lie in (an API session's workspace); null: anywhere on the description's own computer.</summary>
+        public string? Within { get; set; }
+
         /// <summary>A xacro's arguments (<c>$(arg name)</c>).</summary>
         public Dictionary<string, string> XacroArgs { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -77,7 +80,7 @@ namespace RobotTwin.CoreSim.Formats
             var doc = XDocument.Load(full);
             if (full.EndsWith(".xacro", StringComparison.OrdinalIgnoreCase) || Xacro.Uses(doc))
             {
-                var expanded = Xacro.Expand(full, options.XacroArgs, out var xacroNotes, options.PackagePaths);
+                var expanded = Xacro.Expand(full, options.XacroArgs, out var xacroNotes, options.PackagePaths, options.Within);
                 notes.AddRange(xacroNotes);
                 robot = UrdfRobot.Parse(expanded);
             }
@@ -137,7 +140,7 @@ namespace RobotTwin.CoreSim.Formats
             {
                 if (!frame.TryGetValue(link.Name, out var t)) continue;
                 bool needed = (link.Name == root.Name && link.HasGeometry) || moved.Contains(link.Name);
-                var mesh = LinkMesh(link, baseDir, options.PackagePaths, meshCache, result.Notes, out string? color);
+                var mesh = LinkMesh(link, baseDir, options.PackagePaths, options.Within, meshCache, result.Notes, out string? color);
                 if (mesh == null && !needed) continue;
                 WorldObject o;
                 if (mesh == null)
@@ -436,14 +439,14 @@ namespace RobotTwin.CoreSim.Formats
         }
 
         /// <summary>A link's shapes as one mesh in its own frame: the visuals, or the collision shapes where no visual can be read.</summary>
-        private static MeshModel? LinkMesh(UrdfLink link, string baseDir, List<string> packages, Dictionary<string, MeshModel?> cache, List<string> notes, out string? color)
+        private static MeshModel? LinkMesh(UrdfLink link, string baseDir, List<string> packages, string? within, Dictionary<string, MeshModel?> cache, List<string> notes, out string? color)
         {
             color = null;
-            var mesh = Shapes(link.Visuals, link.Name, baseDir, packages, cache, notes, ref color, out int missing);
+            var mesh = Shapes(link.Visuals, link.Name, baseDir, packages, within, cache, notes, ref color, out int missing);
             if (mesh == null || missing > 0)
             {
                 string? none = null;
-                var collision = Shapes(link.Collisions, link.Name, baseDir, packages, cache, notes, ref none, out int missingCollision);
+                var collision = Shapes(link.Collisions, link.Name, baseDir, packages, within, cache, notes, ref none, out int missingCollision);
                 if (collision != null && (mesh == null || missingCollision == 0))
                 {
                     if (mesh != null) notes.Add($"{link.Name}: görsel ağ okunamadı, çarpışma ağı gösteriliyor.");
@@ -454,7 +457,7 @@ namespace RobotTwin.CoreSim.Formats
             return mesh;
         }
 
-        private static MeshModel? Shapes(List<UrdfShape> shapes, string link, string baseDir, List<string> packages, Dictionary<string, MeshModel?> cache, List<string> notes, ref string? color, out int missing)
+        private static MeshModel? Shapes(List<UrdfShape> shapes, string link, string baseDir, List<string> packages, string? within, Dictionary<string, MeshModel?> cache, List<string> notes, ref string? color, out int missing)
         {
             missing = 0;
             MeshModel? all = null;
@@ -465,7 +468,7 @@ namespace RobotTwin.CoreSim.Formats
                     UrdfGeometryKind.Box => MeshModel.CreateBox(s.Geometry.Size),
                     UrdfGeometryKind.Cylinder => MeshModel.CreateCylinder(s.Geometry.Radius, s.Geometry.Length, 32),
                     UrdfGeometryKind.Sphere => MeshModel.CreateSphere(s.Geometry.Radius, 24, 12),
-                    _ => MeshFile(s.Geometry, link, baseDir, packages, cache, notes)
+                    _ => MeshFile(s.Geometry, link, baseDir, packages, within, cache, notes)
                 };
                 if (part == null)
                 {
@@ -489,10 +492,10 @@ namespace RobotTwin.CoreSim.Formats
             return all;
         }
 
-        private static MeshModel? MeshFile(UrdfGeometry g, string link, string baseDir, List<string> packages, Dictionary<string, MeshModel?> cache, List<string> notes)
+        private static MeshModel? MeshFile(UrdfGeometry g, string link, string baseDir, List<string> packages, string? within, Dictionary<string, MeshModel?> cache, List<string> notes)
         {
             string file = g.Filename ?? string.Empty;
-            string? path = ResolveMesh(file, baseDir, packages);
+            string? path = ResolveMesh(file, baseDir, packages, within);
             if (path == null)
             {
                 notes.Add($"{link}: ağ dosyası bulunamadı: {file}");
@@ -545,8 +548,10 @@ namespace RobotTwin.CoreSim.Formats
         }
 
         /// <summary>A mesh reference's file: <c>package://pkg/…</c>, <c>file://…</c>, or a path relative to the URDF.</summary>
-        public static string? ResolveMesh(string filename, string baseDir, IEnumerable<string> packages)
+        /// <param name="within">the folder it must lie in; null: anywhere on the description's own computer</param>
+        public static string? ResolveMesh(string filename, string baseDir, IEnumerable<string> packages, string? within = null)
         {
+            string? Existing(string p) => NamedFile.Find(p, baseDir, within);
             if (string.IsNullOrWhiteSpace(filename)) return null;
             string f = filename.Trim();
             if (f.StartsWith("package://", StringComparison.OrdinalIgnoreCase))
@@ -556,8 +561,8 @@ namespace RobotTwin.CoreSim.Formats
                 if (slash <= 0) return null;
                 string pkg = rest.Substring(0, slash), inside = rest.Substring(slash + 1);
                 string? dir = FindPackage(pkg, baseDir, packages);
-                string? p = dir != null ? Path.Combine(dir, inside.Replace('/', Path.DirectorySeparatorChar)) : null;
-                if (p != null && File.Exists(p)) return p;
+                // (a package folder the client named may lie on another computer: its own files are looked for from it)
+                if (dir != null && NamedFile.Find(Path.Combine(dir, inside.Replace('/', Path.DirectorySeparatorChar)), dir, within) is { } p) return p;
                 // Shipped without its package folder: the same path under the URDF's folder, or the file's name next to it.
                 return Existing(Path.Combine(baseDir, inside)) ?? Existing(Path.Combine(baseDir, Path.GetFileName(inside)));
             }
@@ -572,8 +577,6 @@ namespace RobotTwin.CoreSim.Formats
             return Existing(Path.Combine(baseDir, f)) ?? Existing(Path.Combine(baseDir, Path.GetFileName(f)));
         }
 
-        private static string? Existing(string p) => File.Exists(p) ? Path.GetFullPath(p) : null;
-
         /// <summary>
         /// A ROS package's folder: the given search folders (with two levels of folders in them), then from the URDF's folder up
         /// a folder named so or whose package.xml gives that name, then, when the URDF is in a package itself, the packages
@@ -581,6 +584,7 @@ namespace RobotTwin.CoreSim.Formats
         /// </summary>
         public static string? FindPackage(string name, string startDir, IEnumerable<string> extra)
         {
+            if (name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0) return null;   // [ag-yolu] a package has a name, not a path
             foreach (var root in extra)
             {
                 string direct = Path.Combine(root, name);

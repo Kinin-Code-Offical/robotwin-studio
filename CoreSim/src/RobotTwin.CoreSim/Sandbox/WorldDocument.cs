@@ -782,6 +782,13 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore]
         public TerrainMap? Terrain { get; set; } // [terrain]
 
+        /// <summary>
+        /// [calisma-klasoru] The folder the files it names are looked for in and held to (an API session's workspace); null: its
+        /// paths as they are. Not saved; a copy for a run has it too.
+        /// </summary>
+        [JsonIgnore]
+        public string? Workspace { get; set; }
+
         /// <summary>[zemin-kosunun] Whose the ground is while the world runs (<see cref="WorldPhysics.HoldGround"/>); one for this document and the copies a run is built from.</summary>
         internal HeldGround Ground { get; } = new HeldGround();
 
@@ -1227,6 +1234,7 @@ namespace RobotTwin.CoreSim.Sandbox
             copy.Preview = Preview;
             copy.Created = Created;
             copy.Terrain = Terrain?.Clone(); // [terrain]
+            copy.Workspace = Workspace;
             return copy;
         }
 

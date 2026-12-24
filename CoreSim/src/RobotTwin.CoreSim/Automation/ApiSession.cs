@@ -900,19 +900,32 @@ namespace RobotTwin.CoreSim.Automation
                 _inputs.Note(R.Time, InputEvent.Serial, board ?? string.Empty, 0, text);   // [api-girdi-oynat]
                 return true;
             });
-            Add("firmware.set", "{board, hex? | path?} — loaded at a reset; ESP32: path is an ESP-IDF project's .elf or its folder", p =>
+            Add("firmware.set", "{board, hex? | path?} — loaded at a reset; an AVR board takes a HEX, an ESP32 an ESP-IDF project's .elf or its folder (path); another chip's program is refused", p =>
             {
                 var b = R.ResolveBoard(J.Str(p, "board"));
                 // [d8-3] an ESP32's program built with ESP-IDF: its .elf, its project folder or its project_description.json
                 if (J.Str(p, "path") is { } idfPath && (idfPath.EndsWith(".elf", StringComparison.OrdinalIgnoreCase) || idfPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(SafePath(idfPath))))
                 {
                     string full = SafePath(idfPath);
-                    if (Firmware.Esp32.EspIdfProject.Find(full) == null) throw ApiException.BadParam("path", "no ESP-IDF application .elf there (build the project with idf.py build)");
+                    if (!SimRunner.IsEsp32Part(b.PartId)) throw ApiException.BadParam("path", b.PartId + " does not run an ESP-IDF program: that is an ESP32's; give this board a HEX, or its sketch to firmware.build");
+                    if (Firmware.Esp32.EspIdfProject.Find(full) is not { } idf) throw ApiException.BadParam("path", "no ESP-IDF application .elf there (build the project with idf.py build)");
+                    try
+                    {
+                        Firmware.Esp32.EspIdfProject.Check(File.ReadAllBytes(SafePath(idf.Elf)));   // [esp-elf] (a project's description may name a build folder anywhere)
+                    }
+                    catch (InvalidDataException ex)
+                    {
+                        throw ApiException.BadParam("path", Told.Of(ex).English);
+                    }
+
                     R.FirmwareOverrides[b.RefDes] = "elf:" + full;
                     return b.ToJson();
                 }
 
                 string? hex = J.Str(p, "hex") ?? (J.Str(p, "path") is { } path ? File.ReadAllText(SafePath(path, ".hex", ".ihex")) : null);
+                // [esp-elf] an ESP32, a Pico or an STM32 took a HEX without a word and ran on as before
+                if (hex != null && SimRunner.IsHalModelPart(b.PartId))
+                    throw ApiException.BadParam(J.Str(p, "hex") != null ? "hex" : "path", b.PartId + " does not run a HEX: give its sketch to firmware.build" + (SimRunner.IsEsp32Part(b.PartId) ? ", or an ESP-IDF project's .elf" : string.Empty));
                 if (hex == null) R.FirmwareOverrides.Remove(b.RefDes);
                 else R.FirmwareOverrides[b.RefDes] = hex;
                 return b.ToJson();
@@ -982,6 +995,7 @@ namespace RobotTwin.CoreSim.Automation
                 AvrBuilder = _host.AvrBuilder
             };
             options.FirmwareSearchPath.AddRange(_host.FirmwareSearchPath);
+            options.Workspace = _host.Workspace;   // [calisma-klasoru]
             SimRunner runner;
             string? path = J.Str(p, "path");
             string? example = J.Str(p, "example");
@@ -1191,12 +1205,8 @@ namespace RobotTwin.CoreSim.Automation
 
             if (_host.Workspace is { } workspace)
             {
-                string root = Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                var cmp = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows)
-                    ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                 // [api-safe] inside the workspace; a folder asked for (no extension) may be the workspace itself
-                bool itself = extensions.Length == 0 && string.Equals(full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar, root, cmp);
-                if (!full.StartsWith(root, cmp) && !itself)
+                if (!WorkFolder.Holds(workspace, full, extensions.Length == 0))
                     throw new ApiException(ApiException.Unauthorized, "The file is outside the API's workspace: " + workspace, "outside_workspace", "path");
             }
 

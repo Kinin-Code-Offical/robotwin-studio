@@ -48,8 +48,8 @@ namespace RobotTwin.CoreSim.Automation
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
             Add("world.redo", "→ edit.redo", p => UndoRedo(false));
             Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — the folder's documents; which world uses which project as a robot or a board, and whether it is up to date", Map);
-            Add("project.validate", "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware)", ValidateProject);
-            Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — the robots and boards linked to their projects; state: up_to_date|source_changed|source_missing|source_unreadable", Links);
+            Add("project.validate", "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware, outside_workspace)", ValidateProject);
+            Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — the robots and boards linked to their projects; state: up_to_date|source_changed|source_missing|source_unreadable|outside_workspace", Links);
         }
 
         /// <summary>[api-atomik] How many edits world.undo can take back.</summary>
@@ -522,7 +522,7 @@ namespace RobotTwin.CoreSim.Automation
                     // description left out or the reader approximated is said in the result's warnings.
                     string path = SafePath(J.ReqStr(op, "path"), ".urdf", ".xacro");
                     if (!System.IO.File.Exists(path)) throw ApiException.Missing("path", path);
-                    var options = new Formats.UrdfImportOptions { Placement = Pose(op, new WorldPose()) };
+                    var options = new Formats.UrdfImportOptions { Placement = Pose(op, new WorldPose()), Within = _host.Workspace };
                     if (op["fixed_base"] != null) options.FixedBase = J.Bool(op, "fixed_base", false);
                     if (op["self_collide"] != null) options.SelfCollide = J.Bool(op, "self_collide", false);
                     if (J.Get(op, "args") is { } told)
@@ -573,6 +573,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "refresh_robot":
                 {
                     var robot = RobotOf(doc, op);
+                    InWorkspace(robot.SourcePath);
                     var state = WorldRobots.StateOf(robot, _host.Library, out var source);
                     if (state == RobotLinkState.SourceMissing) throw ApiException.Missing("path", robot.SourcePath);
                     if (state == RobotLinkState.SourceUnreadable) throw ApiException.BadParam("robot", "its project could not be read: " + robot.SourcePath);
@@ -610,6 +611,7 @@ namespace RobotTwin.CoreSim.Automation
                     var design = doc.FindDesign(key) ?? doc.FindDesign((doc.Find(key) ?? doc.Objects.FirstOrDefault(o => string.Equals(o.Name, key, StringComparison.OrdinalIgnoreCase)))?.DesignId)
                         ?? throw ApiException.Missing("board", key);
                     if (doc.Objects.Any(o => o.DesignId == design.Id && o.Robot != null)) throw ApiException.BadParam("board", "a robot's board follows its robot (refresh_robot)");
+                    InWorkspace(design.SourcePath);
                     var state = WorldRobots.DesignState(design, out var source);
                     if (state == RobotLinkState.SourceMissing) throw ApiException.Missing("path", design.SourcePath ?? "(none)");
                     if (state == RobotLinkState.SourceUnreadable) throw ApiException.BadParam("board", "its project could not be read: " + design.SourcePath);
@@ -671,8 +673,17 @@ namespace RobotTwin.CoreSim.Automation
             RobotLinkState.UpToDate => "up_to_date",
             RobotLinkState.SourceChanged => "source_changed",
             RobotLinkState.SourceMissing => "source_missing",
+            RobotLinkState.OutsideWorkspace => "outside_workspace",
             _ => "source_unreadable",
         };
+
+        /// <summary>[calisma-klasoru] Whether a project a world is linked to may be opened: where the world says it is, that is the world's word, not the client's right.</summary>
+        private bool Reachable(string? path) => string.IsNullOrEmpty(path) || _host.Workspace == null || (System.IO.Path.IsPathRooted(path) && WorkFolder.Resolve(_host.Workspace, path!) != null);
+
+        private void InWorkspace(string? path)
+        {
+            if (!Reachable(path)) throw new ApiException(ApiException.Unauthorized, "Its project is outside the API's workspace: " + _host.Workspace, "outside_workspace", "path");
+        }
 
         /// <summary>[l10] [l11] A folder's documents, and which world uses which project as a robot or a board.</summary>
         /// <summary>[ai-proje-uretim] A project's documents checked as the app would open them.</summary>
@@ -682,7 +693,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!System.IO.File.Exists(path) && !System.IO.Directory.Exists(path)) throw ApiException.Missing("path", path);
             int depth = J.Int(p, "depth") ?? 3;
             if (depth < 0 || depth > 8) throw ApiException.BadParam("depth", "must be within 0 … 8");
-            var issues = ProjectValidator.Validate(path, _host.Library, depth);
+            var issues = ProjectValidator.Validate(path, _host.Library, depth, Reachable);
             int documents = System.IO.File.Exists(path) ? 1
                 : System.IO.Directory.EnumerateFiles(path, "*", System.IO.SearchOption.AllDirectories).Count(f => ProjectMap.KindOf(f) is "project" or "world" or "part" or "model");
             int errors = issues.Count(i => i.Severity == "error");
@@ -706,7 +717,7 @@ namespace RobotTwin.CoreSim.Automation
             return new JsonObject
             {
                 ["folder"] = folder,
-                ["documents"] = new JsonArray(ProjectMap.Scan(folder, _host.Library, depth).Select(e => (JsonNode)new JsonObject
+                ["documents"] = new JsonArray(ProjectMap.Scan(folder, _host.Library, depth, reachable: Reachable).Select(e => (JsonNode)new JsonObject
                 {
                     ["path"] = e.Path, ["kind"] = e.Kind, ["title"] = e.Title, ["modified"] = e.Modified.ToString("o", CultureInfo.InvariantCulture),
                     ["unreadable"] = e.Unreadable,
@@ -724,7 +735,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["robots"] = new JsonArray(WorldRobots.Of(w.World).Select(r => (JsonNode)new JsonObject
                 {
-                    ["id"] = r.Id, ["name"] = r.Name, ["path"] = r.SourcePath, ["state"] = State(WorldRobots.StateOf(r, _host.Library, out _)),
+                    ["id"] = r.Id, ["name"] = r.Name, ["path"] = r.SourcePath, ["state"] = State(Reachable(r.SourcePath) ? WorldRobots.StateOf(r, _host.Library, out _) : RobotLinkState.OutsideWorkspace),
                     ["objects"] = J.Strs(WorldRobots.ObjectsOf(w.World, r.Id).Select(o => o.Id)),
                     ["overrides"] = new JsonArray(WorldRobots.ObjectsOf(w.World, r.Id).SelectMany(o => WorldRobots.Overrides(o).Select(c => (JsonNode)new JsonObject
                     {
@@ -733,7 +744,7 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray()),
                 ["boards"] = new JsonArray(WorldRobots.LinkedDesigns(w.World).Select(d => (JsonNode)new JsonObject
                 {
-                    ["design"] = d.Id, ["name"] = d.Name, ["path"] = d.SourcePath, ["state"] = State(WorldRobots.DesignState(d, out _)),
+                    ["design"] = d.Id, ["name"] = d.Name, ["path"] = d.SourcePath, ["state"] = State(Reachable(d.SourcePath) ? WorldRobots.DesignState(d, out _) : RobotLinkState.OutsideWorkspace),
                     ["objects"] = J.Strs(w.World.Objects.Where(o => o.DesignId == d.Id).Select(o => o.Id)),
                 }).ToArray()),
             };

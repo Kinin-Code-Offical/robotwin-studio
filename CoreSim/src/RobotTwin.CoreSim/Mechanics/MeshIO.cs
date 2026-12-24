@@ -111,9 +111,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 resolver = name =>
                 {
-                    var p = Path.Combine(dir, name);
-                    if (!File.Exists(p)) p = Path.Combine(dir, Path.GetFileName(name));
-                    return File.Exists(p) ? File.OpenRead(p) : null;
+                    var p = Formats.NamedFile.Find(Path.Combine(dir, name), dir, null) ?? Formats.NamedFile.Find(Path.Combine(dir, Path.GetFileName(name)), dir, null);   // [ag-yolu]
+                    return p != null ? File.OpenRead(p) : null;
                 };
             }
 

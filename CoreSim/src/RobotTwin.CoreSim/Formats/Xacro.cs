@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using RobotTwin.CoreSim.Automation;
 
 namespace RobotTwin.CoreSim.Formats
 {
@@ -144,6 +145,9 @@ namespace RobotTwin.CoreSim.Formats
             public List<XNode> Nodes { get; }
         }
 
+        /// <summary>The folder the files it names must lie in; null: anywhere on the description's own computer.</summary>
+        private string? _within;
+
         private Xacro(IReadOnlyDictionary<string, string>? args)
         {
             _args = args != null ? new Dictionary<string, string>(args.ToDictionary(k => k.Key, k => k.Value), StringComparer.Ordinal) : new Dictionary<string, string>(StringComparer.Ordinal);
@@ -171,9 +175,9 @@ namespace RobotTwin.CoreSim.Formats
         /// <summary>Expands a xacro file into a URDF document.</summary>
         public static XDocument Expand(string path, IReadOnlyDictionary<string, string>? args = null) => Expand(path, args, out _);
 
-        public static XDocument Expand(string path, IReadOnlyDictionary<string, string>? args, out List<string> notes, IEnumerable<string>? packages = null)
+        public static XDocument Expand(string path, IReadOnlyDictionary<string, string>? args, out List<string> notes, IEnumerable<string>? packages = null, string? within = null)
         {
-            var x = new Xacro(args);
+            var x = new Xacro(args) { _within = within };
             if (packages != null) x.PackagePaths.AddRange(packages);
             var doc = x.ExpandFile(Path.GetFullPath(path));
             notes = x.Notes;
@@ -401,6 +405,7 @@ namespace RobotTwin.CoreSim.Formats
             {
                 if (dir == null) continue;
                 string full = Path.IsPathRooted(file) ? file : Path.GetFullPath(Path.Combine(dir, file));
+                if (!NamedFile.May(full, dir, _within)) continue;   // [calisma-klasoru] [ag-yolu]
                 if (File.Exists(full)) return new List<string> { full };
                 string last = Path.GetFileName(full);
                 string? folder = Path.GetDirectoryName(full);
@@ -680,7 +685,7 @@ namespace RobotTwin.CoreSim.Formats
         private static string Slashed(string path) => Path.DirectorySeparatorChar == '\\' ? path.Replace('\\', '/') : path;
 
         /// <summary>A ROS package's folder: one named so (or whose package.xml names it) next to the file, above it or in <see cref="PackagePaths"/>.</summary>
-        private string? FindPackage(string name) => UrdfImport.FindPackage(name, Dir, PackagePaths);
+        private string? FindPackage(string name) => UrdfImport.FindPackage(name, Dir, PackagePaths) is { } found && (_within == null || WorkFolder.Holds(_within, found, true)) ? found : null;
 
         /// <summary>A condition: true, false or a number, a value of an expression, or (without ${…}) an expression itself.</summary>
         private bool Truth(object? v, Table names)

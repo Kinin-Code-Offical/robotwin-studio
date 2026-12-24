@@ -72,6 +72,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             Esp32Options? options = null)
         {
             _elf = elf ?? throw new ArgumentNullException(nameof(elf));
+            EspIdfProject.Check(elf);   // [esp-elf] said now, not in the step the board gets its power in
             _flashImage = flashImage;
             if (circuit == null) throw new ArgumentNullException(nameof(circuit));
             BoardRefDes = boardRefDes ?? throw new ArgumentNullException(nameof(boardRefDes));

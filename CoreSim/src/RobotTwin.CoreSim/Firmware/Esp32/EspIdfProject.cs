@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -39,6 +40,28 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             string dir = Path.GetDirectoryName(Path.GetFullPath(elf))!;
             string? image = new[] { Path.ChangeExtension(elf, ".merged.bin"), Path.Combine(dir, "flash_image.bin"), Path.Combine(dir, "merged.bin") }.FirstOrDefault(File.Exists);
             return (Path.GetFullPath(elf), image);
+        }
+
+        /// <summary>
+        /// [esp-elf] A program the ESP32's emulator can start: an Xtensa ELF whose entry is in the ESP32's instruction RAM, where the
+        /// bootloader leaves it, and whose segments are no bigger than the chip's address ranges. One built for another
+        /// chip, or a damaged file, failed every step of the run once the board had power.
+        /// </summary>
+        /// <exception cref="InvalidDataException">Why it cannot.</exception>
+        public static void Check(byte[] elf)
+        {
+            var image = Debug.ElfImage.Read(elf);
+            if (image.Machine != 94)
+            {
+                string made = image.Machine switch { 243 => "RISC-V (ESP32-C3, C6, H2 …)", 83 => "AVR", 40 => "ARM", 3 => "x86", var m => "#" + m.ToString(CultureInfo.InvariantCulture) };
+                throw Told.BadData($"Program başka bir işlemci için derlenmiş ({made}); ESP32'ninki Xtensa.", $"The program was built for another processor ({made}); the ESP32's is Xtensa.");
+            }
+
+            if (image.Entry < Xtensa.Esp32Soc.IramBase || image.Entry >= Xtensa.Esp32Soc.IramBase + Xtensa.Esp32Soc.IramSize)
+                throw Told.BadData($"Program ESP32 için derlenmemiş (ESP32-S2, S3 …?): giriş adresi 0x{image.Entry:X8} komut belleğinde değil.",
+                    $"The program was not built for the ESP32 (ESP32-S2, S3 …?): its entry 0x{image.Entry:X8} is not in the instruction RAM.");
+            foreach (var (address, _, size) in image.Segments)
+                if (size > 0x1000000) throw Told.BadData($"Program bozuk: 0x{address:X8} adresindeki parça {size} bayt.", $"The program is damaged: its segment at 0x{address:X8} has {size} bytes.");
         }
 
         /// <summary>Whether a folder is an ESP-IDF project (its CMakeLists.txt includes IDF's project.cmake).</summary>

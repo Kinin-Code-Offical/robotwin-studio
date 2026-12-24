@@ -31,7 +31,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public static class ProjectValidator
     {
-        public static List<ProjectDocumentIssue> Validate(string path, PartLibrary library, int depth = 3)
+        /// <param name="reachable">whether a file a document names may be opened (an API session's workspace); null: every one</param>
+        public static List<ProjectDocumentIssue> Validate(string path, PartLibrary library, int depth = 3, Func<string?, bool>? reachable = null)
         {
             var issues = new List<ProjectDocumentIssue>();
             foreach (var file in Files(path, depth))
@@ -47,7 +48,7 @@ namespace RobotTwin.CoreSim.Sandbox
                             Project(ProjectPackage.Load(file), library, Add);
                             break;
                         case "world":
-                            World(WorldDocument.Load(file), file, library, Add);
+                            World(WorldDocument.Load(file), file, library, Add, reachable ?? (_ => true));
                             break;
                         case "part":
                             Part(CustomPart.Load(file), Add);
@@ -122,7 +123,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static HashSet<string> Brought(IEnumerable<CustomPart> parts) =>
             new HashSet<string>(parts.SelectMany(p => p.Definition != null || p.Module != null ? new[] { p.Id, p.BasePartId } : new[] { p.Id }), StringComparer.OrdinalIgnoreCase);
 
-        private static void World(WorldDocument world, string file, PartLibrary library, Action<string, string, string, string> add)
+        private static void World(WorldDocument world, string file, PartLibrary library, Action<string, string, string, string> add, Func<string?, bool> reachable)
         {
             var custom = Brought(world.Parts.Concat(world.Designs.SelectMany(d => d.Package.Parts)));
             var ids = new HashSet<string>(world.Objects.Select(o => o.Id), StringComparer.Ordinal);
@@ -130,7 +131,9 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (o.PartId != null && o.Kind == WorldObjectKind.Component && library.Find(o.PartId) == null && !custom.Contains(o.PartId) && o.Robot == null)
                     add("error", "unknown_part", o.Name, "'" + o.PartId + "' is not in the library");
-                if (!string.IsNullOrEmpty(o.ModelPath) && !File.Exists(Resolve(file, o.ModelPath!)))
+                if (string.IsNullOrEmpty(o.ModelPath)) continue;
+                if (!reachable(Resolve(file, o.ModelPath!))) add("warning", "outside_workspace", o.Name, "its model " + o.ModelPath + " is outside the API's workspace: not looked at");
+                else if (!File.Exists(Resolve(file, o.ModelPath!)))
                     add("error", "missing_file", o.Name, "its model " + o.ModelPath + " is not there");
             }
 
@@ -157,6 +160,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var r in WorldRobots.Of(world))
             {
+                if (!reachable(r.SourcePath))
+                {
+                    add("warning", "outside_workspace", r.Name, "its project " + r.SourcePath + " is outside the API's workspace: not looked at");
+                    continue;
+                }
+
                 var state = WorldRobots.StateOf(r, library, out _);
                 if (state == RobotLinkState.SourceMissing) add("error", "missing_file", r.Name, "its project " + r.SourcePath + " is not there");
                 else if (state == RobotLinkState.SourceChanged) add("warning", "out_of_date", r.Name, "its project " + r.SourcePath + " has changed since it was placed");

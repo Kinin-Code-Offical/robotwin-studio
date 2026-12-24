@@ -74,7 +74,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// The folder's RobotWin documents (its subfolders to <paramref name="depth"/> levels; hidden folders, build output and
         /// backups left out), at most <paramref name="max"/>, and every world's robots and boards against their projects.
         /// </summary>
-        public static List<ProjectMapEntry> Scan(string folder, PartLibrary library, int depth = 3, int max = 500)
+        /// <param name="reachable">whether a file a document names may be opened (an API session's workspace); null: every one</param>
+        public static List<ProjectMapEntry> Scan(string folder, PartLibrary library, int depth = 3, int max = 500, Func<string?, bool>? reachable = null)
         {
             var files = new List<string>();
             Collect(System.IO.Path.GetFullPath(folder), depth, max, files);
@@ -83,7 +84,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var world in entries.Where(e => e.Kind == "world" && !e.Unreadable))
             {
                 if (WorldRobots.IsRobotFile(world.Path)) world.Kind = "robot";   // [l6] a Montaj of its own: a robot document
-                foreach (var use in UsesOf(world.Path, library))
+                foreach (var use in UsesOf(world.Path, library, reachable))
                 {
                     world.Uses.Add(use);
                     if (byPath.TryGetValue(Key(use.Project), out var project)) project.UsedIn.Add(use);
@@ -102,7 +103,8 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>The projects a world holds as robots and boards placed on their own, each with its state.</summary>
-        public static List<ProjectUse> UsesOf(string worldPath, PartLibrary library)
+        /// <param name="reachable">whether a file a document names may be opened; null: every one</param>
+        public static List<ProjectUse> UsesOf(string worldPath, PartLibrary library, Func<string?, bool>? reachable = null)
         {
             var uses = new List<ProjectUse>();
             WorldDocument world;
@@ -116,10 +118,11 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             string full = System.IO.Path.GetFullPath(worldPath);
+            bool Open(string? path) => reachable?.Invoke(path) ?? true;
             foreach (var r in WorldRobots.Of(world))
-                uses.Add(new ProjectUse { World = full, Project = r.SourcePath, As = "robot", Name = r.Name, State = WorldRobots.StateOf(r, library, out _) });
+                uses.Add(new ProjectUse { World = full, Project = r.SourcePath, As = "robot", Name = r.Name, State = Open(r.SourcePath) ? WorldRobots.StateOf(r, library, out _) : RobotLinkState.OutsideWorkspace });
             foreach (var d in WorldRobots.LinkedDesigns(world))
-                uses.Add(new ProjectUse { World = full, Project = System.IO.Path.GetFullPath(d.SourcePath!), As = "board", Name = d.Name, State = WorldRobots.DesignState(d, out _) });
+                uses.Add(new ProjectUse { World = full, Project = System.IO.Path.GetFullPath(d.SourcePath!), As = "board", Name = d.Name, State = Open(d.SourcePath) ? WorldRobots.DesignState(d, out _) : RobotLinkState.OutsideWorkspace });
             // [montaj-ortami] an assembly's circuits (read from their files), and the parts a world or an assembly holds
             // (a circuit in an assembly read "not used")
             if (world.IsAssembly)
