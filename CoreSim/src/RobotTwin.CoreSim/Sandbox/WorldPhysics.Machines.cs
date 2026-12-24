@@ -188,7 +188,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Current holding force of the vacuum (N).</summary>
         public double HoldForce { get; internal set; }
 
-        /// <summary>Pull the held part exerts on the cup (N), for the readout.</summary>
+        /// <summary>What the held part asks of the cup (N): its pull with the tilt, or its tension with the shear. Over <see cref="HoldForce"/> it lets go.</summary>
         public double Load { get; internal set; }
 
         /// <summary>Finger travel from fully open (m) per finger.</summary>
@@ -1005,11 +1005,12 @@ namespace RobotTwin.CoreSim.Sandbox
             double compression = Math.Max(0, -f.Dot(n));
             double pull = tension + tilt / Math.Max(0.005, tool.CupRadius * (tool.Cups > 1 ? 2.5 : 1));
             double grip = tool.HoldForce + compression;
-            tool.Load = pull + shear / 0.5;
+            // the seal opens under the pull alone, or slips under the shear on what the tension leaves it: what the cup's force is held against
+            tool.Load = Math.Max(0, Math.Max(pull, tension + shear / 0.5) - compression);
             bool lost = pull > grip || shear > 0.5 * Math.Max(0, grip - tension);
             if (tool.Command && tool.SealTime > 0.12 && lost)
             {
-                double equivalent = Math.Max(pull, shear / 0.5);
+                double equivalent = tool.Load;
                 var line = _arms.FirstOrDefault(a => a.Tool == tool)?.Controller.CurrentInstruction;
                 MachineSay(tool.ObjectId, $"Vakum tutuşu kaçtı: parça {equivalent:0} N çekiyor, vantuz {tool.HoldForce:0} N tutabiliyor" +
                     (line != null ? $" (satır {line.Line}: {line.Text})" : string.Empty) + $" [çekme {tension:0} N, kesme {shear:0} N, devrilme {tilt:0.0} N·m, baskı {compression:0} N]", true,
