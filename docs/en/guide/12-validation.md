@@ -57,7 +57,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.weld-weight-->Weight carried by a weld (0.5 kg) | 4.905 N | 4.905 N | 0 N | ≈0 % | ±2 % |
 | <!--v:mech.weld-moment-->Bending moment in a weld | 0.1962 N·m | 0.1962 N·m | 0 N·m | ≈0 % | ±5 % |
 | <!--v:mech.weld-group-->Freely spinning welded group, angular momentum | conserved | ≈0 % | — | ≈0 % | ±1.5 % |
-| <!--v:mech.wire-momentum-->Momentum between a wire and a block (action–reaction) | 0 | 2.2·10⁻⁵ kg·m/s | +2.2·10⁻⁵ kg·m/s | ≈2.6 % of the exchange | 5·10⁻⁵ |
+| <!--v:mech.wire-momentum-->Momentum between a wire and a block (action–reaction) | 0 | 2.3·10⁻⁵ kg·m/s | +2.3·10⁻⁵ kg·m/s | ≈2.7 % of the exchange | 5·10⁻⁵ |
 | <!--v:mech.headon-momentum-->Head-on collision, total momentum (steel, 1 kg and 3 kg) | conserved | off by 4·10⁻¹⁶ kg·m/s | — | ≈0 | 4·10⁻⁹ |
 | <!--v:mech.headon-restitution-->Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
 | <!--v:mech.restitution-->A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
@@ -687,9 +687,9 @@ A small dish evaporates faster per square metre than a pool (its boundary layer 
 | <!--v:el.noise-opamp-->Same, an NE5532 non-inverting ×11 (1 kΩ / 10 kΩ) at 1 kHz: the noise-gain formula with the data sheet's 5 nV/√Hz and 0.7 pA/√Hz | 69.89 nV/√Hz | 69.89 nV/√Hz | −0.01 nV/√Hz | −0.01 % | ±1 % |
 | <!--v:el.stepper-sudden-->Stepper, pull-out torque of a sudden load (energy method, with the magnets and the dry friction) | 0.1237 N·m | 0.1258 N·m | +0.0020 N·m | +1.7 % | −2 / +5 % |
 | <!--v:el.l298n-->L298N, 12 V, full duty, 10 Ω / 5 Ω load: the bridge's drop (datasheet typical: 2.55 V at 1 A, 3.7 V at 2 A) | 2.492 / 3.378 V | 2.492 / 3.378 V | 0 / 0 V | — | ±0.1 V |
-| <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.4 % | — | — | > 50 % / under half the coast's |
+| <!--v:el.drv-coast-->DRV8833 and a TT motor (6 V), 1 s at full speed, then 50 ms: both inputs LOW (coast) / both HIGH (brake), the speed left | coasts on / stops | 75 % / 4.5 % | — | — | > 50 % / under half the coast's |
 | <!--v:el.drv-decay-->The same at half duty: slow decay / fast decay, share of full speed | ≈ 50 % / faster | 47.1 % / 89.1 % | — | — | 42–55 % / over 1.2 × slow |
-| <!--v:el.two-boards-->Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.8 / 0.0 rad/s | — | — | > 300 / under 5 % of A's alone |
+| <!--v:el.two-boards-->Two Unos on their real firmware (the Arduino compatibility sketch), each on one input of the same DRV8833 channel, a TT motor: A's analogWrite(9, 128) alone / with B's added, the motor's speed | runs forward / stops | 930.7 / 0.0 rad/s | — | — | > 300 / under 5 % of A's alone |
 | <!--v:el.latency-->A Uno loop copying D2 to D9, a DRV8833, a TT motor; latency metrics at two rising edges of a 0.5 Hz square wave: the code / the bridge conducting half the time (2 ms filter: τ·ln 2) / the current at half its stall / the motor at half speed | ≤ one step; 1.386 ms; after the bridge; after the current | 0.050; 1.365; 1.9; 19.1 ms | — | — | ≤ 50 µs; ±1 step; in order, the same at each edge |
 | <!--v:el.stepper-slow-->Same, a load raised slowly (K·I ± detent) | 0.144–0.188 N·m | 0.1856 N·m | — | in range | range |
 | <!--v:el.reg-load-->LM7805 load regulation, 5 mA → 1.5 A (TI datasheet: typ. 10, max. 25 mV) | 10 mV | 11.96 mV | +1.96 mV | +20 % | max. 25 mV |
