@@ -1946,7 +1946,7 @@ namespace RobotTwin.CoreSim.Automation
                 var vars = new JsonObject();
                 foreach (var t in prog.Tags)
                     vars[t.Name] = t.Type == StType.String ? JsonValue.Create(t.Text ?? string.Empty)
-                        : t.Type == StType.Bool ? JsonValue.Create(t.Value != 0) : (JsonNode?)J.N(t.Value);
+                        : t.Type == StType.Bool ? JsonValue.Create(t.Value != 0) : (JsonNode?)J.N(StProgram.Shown(t.TypeName, t.Value));
                 o["variables"] = vars;
             }
 

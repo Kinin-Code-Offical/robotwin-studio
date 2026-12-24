@@ -91,7 +91,7 @@ namespace RobotTwin.CoreSim.Automation
         private static string ElementWord(string element) => WidgetKinds.FirstOrDefault(k => k.Kind == element).Word ?? element;
 
         private static JsonNode? ValueOf(MachinePlc? plc, string variable) =>
-            plc?.Program is not { } program ? null : program.ReadText(variable.Trim()) is { } text ? JsonValue.Create(text) : J.N(program.Read(variable.Trim()));
+            plc?.Program is not { } program ? null : program.ReadText(variable.Trim()) is { } text ? JsonValue.Create(text) : J.N(program.ReadShown(variable));
 
         private JsonObject AlarmsNow(int history)
         {

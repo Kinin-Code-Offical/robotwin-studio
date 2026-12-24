@@ -118,8 +118,8 @@ Ok := InBand(B, 11.0, 13.0);
             Assert.Null(StProgram.Compile("FUNCTION F : INT VAR_INPUT X : INT; END_VAR F := X; END_FUNCTION VAR Y : INT; END_VAR Y := F(TRUE);", out _));
             p.Scan(10);
             Assert.Equal(10.0, p.Read("A"), 9);
-            Assert.Equal(4 + 16 * 2048 / 4095.0, p.Read("B"), 9);
-            Assert.Equal(100.0 * 10 / 4095.0, p.Read("C"), 9);   // the inner call's result, its own variables fresh
+            Assert.Equal(4 + 16 * 2048 / 4095.0, p.Read("B"), 5);   // [st-tur] a REAL has seven digits
+            Assert.Equal(100.0 * 10 / 4095.0, p.Read("C"), 7);   // the inner call's result, its own variables fresh
             Assert.Equal(1, p.Read("OK"));
         }
 

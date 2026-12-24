@@ -420,7 +420,13 @@ namespace RobotTwin.CoreSim.Industrial
                         exprType[(b.Id, output)] = stType;
                     }
 
-                    string NumType(params string?[] types) => types.Any(t => t is "REAL" or "LREAL") ? "REAL" : types.All(t => t == "TIME") ? "TIME" : "INT";
+                    // [st-tur] a link holds what its block gives: two INTs meet in 32 bits, a double word stays unsigned
+                    string NumType(params string?[] types) =>
+                        types.Contains("TIME") ? "TIME" : types.Contains("LREAL") ? "LREAL" : types.Contains("REAL") ? "REAL"
+                        : types.Any(t => t is "ULINT" or "LWORD") ? "ULINT" : types.Contains("LINT") ? "LINT" : types.Any(t => t is "UDINT" or "DWORD") ? "UDINT" : "DINT";
+                    string ChoiceType(string? a, string? b) =>
+                        a == null || b == null || a == b ? a ?? b ?? "DINT" : a is "BOOL" or "STRING" or "WSTRING" || b is "BOOL" or "STRING" or "WSTRING" ? a : NumType(a, b);
+
                     switch (k.Key)
                     {
                         case "in":
@@ -447,7 +453,8 @@ namespace RobotTwin.CoreSim.Industrial
                                 continue;
                             }
 
-                            Result("OUT", v, TypeOfConstant(v) switch { FbdType.Bool => "BOOL", FbdType.Time => "TIME", _ => v.Contains('.') ? "REAL" : "INT" });
+                            Result("OUT", v, TypeOfConstant(v) switch { FbdType.Bool => "BOOL", FbdType.Time => "TIME", _ => v.Contains('.') ? "REAL" : "DINT" });
+                            expr[(b.Id, "OUT")] = v.StartsWith("-", StringComparison.Ordinal) ? "(" + v + ")" : v;   // a literal takes the type of what it goes into
                             break;
                         }
 
@@ -503,7 +510,7 @@ namespace RobotTwin.CoreSim.Industrial
                             if (In("MN") is { } mn && In("IN") is { } mi && In("MX") is { } mx) Result("OUT", $"LIMIT({mn}, {mi}, {mx})", NumType(TypeIn("MN"), TypeIn("IN"), TypeIn("MX")));
                             break;
                         case "SEL":
-                            if (In("G") is { } g && In("IN0") is { } s0 && In("IN1") is { } s1) Result("OUT", $"SEL({g}, {s0}, {s1})", TypeIn("IN0") ?? TypeIn("IN1") ?? "INT");
+                            if (In("G") is { } g && In("IN0") is { } s0 && In("IN1") is { } s1) Result("OUT", $"SEL({g}, {s0}, {s1})", ChoiceType(TypeIn("IN0"), TypeIn("IN1")));
                             break;
                         default:
                         {

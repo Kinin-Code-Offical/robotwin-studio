@@ -51,10 +51,10 @@ namespace RobotTwin.CoreSim.Industrial
     /// directly addressed inputs and outputs (<c>%IX0.0</c>, <c>%QX0.3</c>, <c>%MW2</c>) or names bound to them with AT.
     /// [plc-pou] Arrays (<c>ARRAY[1..8] OF INT</c>, of timers and blocks too), the program's own FUNCTION_BLOCKs (each
     /// instance keeps its own variables between scans) and FUNCTIONs (no state; named or positional arguments).
-    /// Integer types wrap as the PLC's do (INT is 16-bit signed); division by zero and a loop that does not end are run-time
-    /// faults, as a real PLC stops on them.
+    /// Integer types wrap as the PLC's do (INT is 16-bit signed) and REAL is single precision ([st-tur], StNumbers.cs); division
+    /// by zero and a loop that does not end are run-time faults, as a real PLC stops on them.
     /// </summary>
-    public sealed class StProgram
+    public sealed partial class StProgram
     {
         private readonly List<Stmt> _body;
         private readonly Dictionary<string, Var> _vars;
@@ -485,28 +485,16 @@ namespace RobotTwin.CoreSim.Industrial
         private static int SlotOf(Var v, Expr? at, StProgram p, int line) =>
             at == null ? -1 : v.Type == StType.Struct ? v.StructSlot(at.Eval(p), line) : v.Slot(at.Eval(p), line);
 
-        /// <summary>A value as a variable of this type keeps it: BOOL 0/1, integers truncated and wrapped, REAL and TIME as they are.</summary>
+        /// <summary>A value as a variable of this type keeps it: BOOL 0/1, integers truncated and wrapped, REAL in single precision.</summary>
         private static double Coerce(StType type, string typeName, double v) => type switch
         {
             StType.Bool => v != 0 ? 1 : 0,
             StType.Int => Wrap(typeName, Math.Truncate(v)),
+            StType.Real => Round(NumOf(typeName), v),
             _ => v
         };
 
-        internal static double Wrap(string type, double v)
-        {
-            long x = (long)v;
-            return type switch
-            {
-                "SINT" => (sbyte)x,
-                "INT" => (short)x,
-                "DINT" => (int)x,
-                "USINT" or "BYTE" => (byte)x,
-                "UINT" or "WORD" => (ushort)x,
-                "UDINT" or "DWORD" => (uint)x,
-                _ => x
-            };
-        }
+        internal static double Wrap(string type, double v) => Fit(NumOf(type), Whole(v));
 
         // ================================================================ function blocks
 
@@ -542,6 +530,9 @@ namespace RobotTwin.CoreSim.Industrial
 
             /// <summary>[plc-pou] A member's declared type (the program's own blocks), or null for the standard ones.</summary>
             public virtual StType? TypeOf(string member) => null;
+
+            /// <summary>[st-tur] The register of a member of whole numbers: a standard block's are INT, its status a WORD.</summary>
+            public virtual Num NumberOf(string member) => member == "STATUS" ? Num.U16 : Num.I16;
 
             public static Block? Make(string type) => type switch
             {
@@ -681,6 +672,9 @@ namespace RobotTwin.CoreSim.Industrial
             public UaClientBlock(bool write) => _write = write;
 
             public override IReadOnlyCollection<string> Inputs => _write ? WriteIn : ReadIn;
+
+            /// <summary>[st-tur] A node's value may be whole or not: only its server knows.</summary>
+            public override Num NumberOf(string member) => member == "VALUE" ? Num.Any : base.NumberOf(member);
 
             public override IReadOnlyCollection<string> Outputs => _write ? WriteOut : ReadOut;
 
@@ -1090,6 +1084,8 @@ namespace RobotTwin.CoreSim.Industrial
 
             public override StType? TypeOf(string member) => _vars.TryGetValue(member, out var v) && v.Section != '\0' && !v.IsArray ? v.Type : null;
 
+            public override Num NumberOf(string member) => _vars.TryGetValue(member, out var v) ? NumOf(v.TypeName) : Num.None;
+
             public override void Call(double clock) => throw new StRunException("Blok programsız çağrıldı.", "The block was called without its program.");
 
             public override void Call(double clock, StProgram program)
@@ -1145,6 +1141,9 @@ namespace RobotTwin.CoreSim.Industrial
             public int Line;
             public StType Type;
 
+            /// <summary>[st-tur] The register its value is in.</summary>
+            public Num Num;
+
             public abstract double Eval(StProgram p);
 
             /// <summary>[plc-string] The text of a STRING expression (the compiler calls Eval only on the others).</summary>
@@ -1155,6 +1154,7 @@ namespace RobotTwin.CoreSim.Industrial
         {
             public double Value;
             public string? Text;   // [plc-string] 'abc'
+            public bool Typed;   // [st-tur] WORD#16#FF: its type is named
 
             public override double Eval(StProgram p) => Value;
 
@@ -1282,7 +1282,8 @@ namespace RobotTwin.CoreSim.Industrial
             public override double Eval(StProgram p)
             {
                 double a = A.Eval(p);
-                return Op == "NOT" ? (Type == StType.Bool ? (a != 0 ? 0 : 1) : Wrap("DINT", ~(long)a)) : -a;
+                if (Op == "NOT") return Type == StType.Bool ? (a != 0 ? 0 : 1) : Fit(Num, ~Whole(a));
+                return IsWhole(Num) ? Fit(Num, unchecked(-Whole(a))) : -a;
             }
         }
 
@@ -1290,6 +1291,9 @@ namespace RobotTwin.CoreSim.Industrial
         {
             public string Op = string.Empty;
             public Expr A = null!, B = null!;
+
+            /// <summary>[st-tur] The register the two are worked out (or compared) in.</summary>
+            public Num Reg;
 
             public override double Eval(StProgram p)
             {
@@ -1308,18 +1312,19 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     case "AND":
                         if (Type == StType.Bool) return a != 0 && B.Eval(p) != 0 ? 1 : 0;
-                        return (long)a & (long)B.Eval(p);
+                        return Fit(Num, Whole(a) & Whole(B.Eval(p)));
                     case "OR":
                         if (Type == StType.Bool) return a != 0 || B.Eval(p) != 0 ? 1 : 0;
-                        return (long)a | (long)B.Eval(p);
+                        return Fit(Num, Whole(a) | Whole(B.Eval(p)));
                 }
 
                 double b = B.Eval(p);
-                bool integer = A.Type != StType.Real && B.Type != StType.Real;
+                bool integer = A.Type != StType.Real && B.Type != StType.Real, counted = IsWhole(Reg);
+                if (Reg == Num.R32) (a, b) = ((float)a, (float)b);
                 switch (Op)
                 {
                     case "XOR":
-                        return Type == StType.Bool ? ((a != 0) ^ (b != 0) ? 1 : 0) : (long)a ^ (long)b;
+                        return Type == StType.Bool ? ((a != 0) ^ (b != 0) ? 1 : 0) : Fit(Num, Whole(a) ^ Whole(b));
                     case "=":
                         return a == b ? 1 : 0;
                     case "<>":
@@ -1333,24 +1338,24 @@ namespace RobotTwin.CoreSim.Industrial
                     case ">=":
                         return a >= b ? 1 : 0;
                     case "+":
-                        return a + b;
+                        return counted ? Fit(Reg, unchecked(Whole(a) + Whole(b))) : Round(Reg, a + b);
                     case "-":
-                        return a - b;
+                        return counted ? Fit(Reg, unchecked(Whole(a) - Whole(b))) : Round(Reg, a - b);
                     case "*":
-                        return a * b;
+                        return counted ? Fit(Reg, unchecked(Whole(a) * Whole(b))) : Round(Reg, a * b);
                     case "/":
                         if (integer)
                         {
                             if (b == 0) throw new StRunException($"{Line}. satırda sıfıra bölme.", $"Line {Line}: division by zero.");
-                            return Math.Truncate(a / b);
+                            return counted ? Divide(Reg, a, b, false) : Math.Truncate(a / b);
                         }
 
-                        return a / b;
+                        return Round(Reg, a / b);
                     case "MOD":
                         if (b == 0) throw new StRunException($"{Line}. satırda sıfıra göre mod.", $"Line {Line}: MOD by zero.");
-                        return a % b;
+                        return counted ? Divide(Reg, a, b, true) : Round(Reg, a % b);
                     case "**":
-                        return Math.Pow(a, b);
+                        return Round(Reg, Math.Pow(a, b));
                     default:
                         throw new StRunException("Bilinmeyen işlem " + Op, "Unknown operation " + Op);
                 }
@@ -1361,6 +1366,13 @@ namespace RobotTwin.CoreSim.Industrial
         {
             public string Name = string.Empty;
             public List<Expr> Args = new List<Expr>();
+
+            /// <summary>[st-islev] MUX: the input K picks (from 0); the last one when K points past them.</summary>
+            private Expr Picked(StProgram p)
+            {
+                double k = Args[0].Eval(p);
+                return Args[k >= 0 && k < Args.Count - 1 ? 1 + (int)k : Args.Count - 1];
+            }
 
             public override string Str(StProgram p)
             {
@@ -1416,6 +1428,10 @@ namespace RobotTwin.CoreSim.Industrial
 
                     case "SEL":
                         return Args[0].Eval(p) != 0 ? S(2) : S(1);
+                    case "MUX":
+                        return Picked(p).Str(p);
+                    case "MOVE":
+                        return S(0);
                     default:
                         if (Name.EndsWith("_TO_STRING", StringComparison.Ordinal) || Name.EndsWith("_TO_WSTRING", StringComparison.Ordinal))
                         {
@@ -1504,6 +1520,13 @@ namespace RobotTwin.CoreSim.Industrial
 
             public override double Eval(StProgram p)
             {
+                double v = Of(p);
+                // what SEL, MAX … pick is of their common type: a −5 beside a UDINT is the UDINT with its bits
+                return Num is Num.U32 or Num.U64 && v < 0 ? Fit(Num, Whole(v)) : Round(Num, v);
+            }
+
+            private double Of(StProgram p)
+            {
                 double A(int i) => Args[i].Eval(p);
                 switch (Name)
                 {
@@ -1514,7 +1537,7 @@ namespace RobotTwin.CoreSim.Industrial
                         return what.Length == 0 ? 0 : s.IndexOf(what, StringComparison.Ordinal) + 1;
                     }
 
-                    case "ABS": return Math.Abs(A(0));
+                    case "ABS": return IsWhole(Num) ? Fit(Num, Whole(Math.Abs(A(0)))) : Math.Abs(A(0));
                     case "SQRT": return Math.Sqrt(A(0));
                     case "SIN": return Math.Sin(A(0));
                     case "COS": return Math.Cos(A(0));
@@ -1522,6 +1545,14 @@ namespace RobotTwin.CoreSim.Industrial
                     case "ATAN": return Math.Atan(A(0));
                     case "EXP": return Math.Exp(A(0));
                     case "LN": return Math.Log(A(0));
+                    case "LOG": return Math.Log10(A(0));
+                    case "ASIN": return Math.Asin(A(0));
+                    case "ACOS": return Math.Acos(A(0));
+                    case "ATAN2": return Math.Atan2(A(0), A(1));
+                    case "EXPT": return Math.Pow(A(0), A(1));
+                    case "MOVE": return A(0);
+                    case "MUX": return Picked(p).Eval(p);
+                    case "SHL" or "SHR" or "ROL" or "ROR": return Shift(Name, Num, A(0), A(1));
                     case "TRUNC": return Math.Truncate(A(0));
                     case "MIN": return Args.Min(x => x.Eval(p));
                     case "MAX": return Args.Max(x => x.Eval(p));
@@ -1765,18 +1796,22 @@ namespace RobotTwin.CoreSim.Industrial
 
         private readonly struct Token
         {
-            public Token(Tok kind, string text, int line, double value = 0)
+            public Token(Tok kind, string text, int line, double value = 0, string? of = null)
             {
                 Kind = kind;
                 Text = text;
                 Line = line;
                 Value = value;
+                Of = of;
             }
 
             public Tok Kind { get; }
             public string Text { get; }
             public int Line { get; }
             public double Value { get; }
+
+            /// <summary>[st-tur] The type a literal names (WORD#16#FF); null when it names none.</summary>
+            public string? Of { get; }
 
             public bool Is(string s) => (Kind == Tok.Ident || Kind == Tok.Symbol) && Text == s;
         }
@@ -1789,6 +1824,7 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 var list = new List<Token>();
                 int i = 0, line = 1;
+                string? of = null;   // [st-tur] the type named before a literal
                 string s = source ?? string.Empty;
                 while (i < s.Length)
                 {
@@ -1894,9 +1930,10 @@ namespace RobotTwin.CoreSim.Industrial
                             continue;
                         }
 
-                        if (i < s.Length && s[i] == '#' && word is "BOOL" or "INT" or "DINT" or "UINT" or "WORD" or "REAL" or "LREAL" or "STRING" or "WSTRING")
+                        if (i < s.Length && s[i] == '#' && (word is "BOOL" or "STRING" or "WSTRING" || NumOf(word) != Num.None))
                         {
-                            i++;   // a typed literal: INT#5 is 5
+                            i++;   // a typed literal: INT#5 is 5, WORD#16#FF an unsigned 16-bit one
+                            of = word;
                             continue;
                         }
 
@@ -1919,7 +1956,8 @@ namespace RobotTwin.CoreSim.Industrial
                                 $"There is no base {radix}# (2#, 8#, 16#).");
                             try
                             {
-                                list.Add(new Token(Tok.Number, digits + "#" + body, line, Convert.ToInt64(body, radix)));
+                                list.Add(new Token(Tok.Number, digits + "#" + body, line, Convert.ToInt64(body, radix), of));
+                                of = null;
                             }
                             catch (FormatException)
                             {
@@ -1942,13 +1980,15 @@ namespace RobotTwin.CoreSim.Industrial
                             }
 
                             string real = s.Substring(start, i - start).Replace("_", string.Empty);
-                            list.Add(new Token(Tok.Number, real, line, double.Parse(real, CultureInfo.InvariantCulture)));
+                            list.Add(new Token(Tok.Number, real, line, double.Parse(real, CultureInfo.InvariantCulture), of));
+                            of = null;
                             continue;
                         }
 
                         if (!long.TryParse(digits, NumberStyles.Integer, CultureInfo.InvariantCulture, out long n))
                             throw new StCompileException(line, $"'{digits}' bir sayı değil.", $"'{digits}' is no number.");
-                        list.Add(new Token(Tok.Number, digits, line, n));
+                        list.Add(new Token(Tok.Number, digits, line, n, of));
+                        of = null;
                         continue;
                     }
 
@@ -2006,6 +2046,7 @@ namespace RobotTwin.CoreSim.Industrial
                 "STRING", "WSTRING"
             };
 
+            /// <summary>Function names a program may not take for its own; the ones added since ([st-islev]) it may, and then they are its own.</summary>
             private static readonly HashSet<string> Functions = new HashSet<string>(StringComparer.Ordinal)
             {
                 "ABS", "SQRT", "SIN", "COS", "TAN", "ATAN", "EXP", "LN", "TRUNC", "MIN", "MAX", "LIMIT", "SEL"
@@ -3215,7 +3256,7 @@ namespace RobotTwin.CoreSim.Industrial
                 bool boolean = a.Type == StType.Bool || b.Type == StType.Bool;
                 if (boolean && (a.Type != StType.Bool || b.Type != StType.Bool) && !(a is Const) && !(b is Const))
                     throw new StCompileException(line, $"{op} iki BOOL ya da iki tamsayı ister.", $"{op} takes two BOOLs or two integers.");
-                return new Binary { Line = line, Op = op, A = a, B = b, Type = boolean ? StType.Bool : StType.Int };
+                return new Binary { Line = line, Op = op, A = a, B = b, Type = boolean ? StType.Bool : StType.Int, Num = boolean ? Num.None : Widest(new[] { a, b }) };
             }
 
             private Expr Equality()
@@ -3248,7 +3289,14 @@ namespace RobotTwin.CoreSim.Industrial
                 if ((a.Type == StType.String) != (b.Type == StType.String))
                     throw new StCompileException(op.Line, "Bir metin yalnız bir metinle karşılaştırılır (INT_TO_STRING ya da STRING_TO_INT ile çevirin).",
                         "A text is compared only with a text (convert with INT_TO_STRING or STRING_TO_INT).");
-                return new Binary { Line = op.Line, Op = op.Text, A = a, B = b, Type = StType.Bool };
+                return new Binary { Line = op.Line, Op = op.Text, A = a, B = b, Type = StType.Bool, Reg = Meet(a, b) };
+            }
+
+            private static Expr Arithmetic(string op, Expr a, Expr b, int line)
+            {
+                var type = Arith(a, b, line);
+                var reg = Meet(a, b);
+                return new Binary { Line = line, Op = op, A = a, B = b, Type = type, Num = reg, Reg = reg };
             }
 
             private Expr Sum()
@@ -3258,7 +3306,7 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     var op = Next();
                     var b = Product();
-                    a = new Binary { Line = op.Line, Op = op.Text, A = a, B = b, Type = Arith(a, b, op.Line) };
+                    a = Arithmetic(op.Text, a, b, op.Line);
                 }
 
                 return a;
@@ -3271,7 +3319,7 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     var op = Next();
                     var b = Power();
-                    a = new Binary { Line = op.Line, Op = op.Text, A = a, B = b, Type = Arith(a, b, op.Line) };
+                    a = Arithmetic(op.Text, a, b, op.Line);
                 }
 
                 return a;
@@ -3280,12 +3328,14 @@ namespace RobotTwin.CoreSim.Industrial
             private Expr Power()
             {
                 var a = Unary();
-                if (Peek.Is("**"))
+                while (Peek.Is("**"))
                 {
+                    // [st-tur] operators of one rank go from left to right (IEC 61131-3): 2 ** 3 ** 2 is 64
                     var op = Next();
-                    var b = Power();
+                    var b = Unary();
                     Arith(a, b, op.Line);
-                    return new Binary { Line = op.Line, Op = "**", A = a, B = b, Type = StType.Real };
+                    var reg = a.Type == StType.Real || b.Type == StType.Real ? Meet(a, b) : Num.None;
+                    a = new Binary { Line = op.Line, Op = "**", A = a, B = b, Type = StType.Real, Num = reg, Reg = reg };
                 }
 
                 return a;
@@ -3310,7 +3360,7 @@ namespace RobotTwin.CoreSim.Industrial
                     int line = Next().Line;
                     var a = Unary();
                     if (a.Type == StType.String) throw new StCompileException(line, "NOT metinle yapılmaz.", "NOT does not work on a text.");
-                    return new Unary { Line = line, Op = "NOT", A = a, Type = a.Type == StType.Bool ? StType.Bool : StType.Int };
+                    return new Unary { Line = line, Op = "NOT", A = a, Type = a.Type == StType.Bool ? StType.Bool : StType.Int, Num = a.Type == StType.Int ? a.Num : Num.None };
                 }
 
                 if (Peek.Is("-"))
@@ -3318,8 +3368,9 @@ namespace RobotTwin.CoreSim.Industrial
                     int line = Next().Line;
                     var a = Unary();
                     if (a.Type == StType.String) throw new StCompileException(line, "Bir metnin eksisi olmaz.", "A text has no negative.");
-                    if (a is Const k) return new Const { Line = line, Value = -k.Value, Type = k.Type };
-                    return new Unary { Line = line, Op = "-", A = a, Type = a.Type };
+                    if (a is Const k)
+                        return new Const { Line = line, Value = -k.Value, Type = k.Type, Typed = k.Typed, Num = k.Typed ? k.Num : NumOfLiteral(k.Type, -k.Value) };
+                    return new Unary { Line = line, Op = "-", A = a, Type = a.Type, Num = Meet(a, a) };
                 }
 
                 if (Peek.Is("+")) Next();
@@ -3332,7 +3383,17 @@ namespace RobotTwin.CoreSim.Industrial
                 switch (t.Kind)
                 {
                     case Tok.Number:
-                        return new Const { Line = t.Line, Value = t.Value, Type = t.Text.Contains('.') || t.Text.Contains('E') || t.Text.Contains('e') ? StType.Real : StType.Int };
+                    {
+                        // the E of 16#FE is a digit, the one of 1.0E3 an exponent
+                        var type = !t.Text.Contains('#') && (t.Text.Contains('.') || t.Text.Contains('E') || t.Text.Contains('e')) ? StType.Real : StType.Int;
+                        if (t.Of == "BOOL") return new Const { Line = t.Line, Value = t.Value != 0 ? 1 : 0, Type = StType.Bool, Typed = true };
+                        var named = t.Of == null ? Num.None : NumOf(t.Of);
+                        if (named is Num.R32 or Num.R64) return new Const { Line = t.Line, Value = Round(named, t.Value), Type = StType.Real, Num = named, Typed = true };
+                        if (named != Num.None && type == StType.Int)
+                            return new Const { Line = t.Line, Value = Fit(named, Whole(t.Value)), Type = type, Num = named, Typed = true };
+                        return new Const { Line = t.Line, Value = t.Value, Type = type, Num = NumOfLiteral(type, t.Value) };
+                    }
+
                     case Tok.Time:
                         return new Const { Line = t.Line, Value = t.Value, Type = StType.Time };
                     case Tok.Text:
@@ -3340,7 +3401,7 @@ namespace RobotTwin.CoreSim.Industrial
                     case Tok.Address:
                     {
                         var v = Direct(t);
-                        return new Ref { Line = t.Line, Var = v, Type = v.Type };
+                        return new Ref { Line = t.Line, Var = v, Type = v.Type, Num = NumOf(v.TypeName) };
                     }
 
                     case Tok.Symbol when t.Text == "(":
@@ -3354,26 +3415,10 @@ namespace RobotTwin.CoreSim.Industrial
                     {
                         if (t.Text == "TRUE" || t.Text == "FALSE") return new Const { Line = t.Line, Value = t.Text == "TRUE" ? 1 : 0, Type = StType.Bool };
                         if (Peek.Is("(") && TextFunctions.TryGetValue(t.Text, out var signature)) return TextCall(t, signature);
-                        if (Peek.Is("(") && (Functions.Contains(t.Text) || t.Text.Contains("_TO_")))
-                        {
-                            Next();
-                            var call = new Call { Line = t.Line, Name = t.Text };
-                            if (!Accept(")"))
-                            {
-                                do call.Args.Add(Expression());
-                                while (Accept(","));
-                                Expect(")", "')'");
-                            }
-
-                            int need = t.Text switch { "LIMIT" or "SEL" => 3, "MIN" or "MAX" => 2, _ => 1 };
-                            if (call.Args.Count < need || (need != 2 && call.Args.Count != need)) throw new StCompileException(t.Line, $"{t.Text} {need} değer ister.",
-                                $"{t.Text} takes {need} values.");
-                            CheckCallText(t, call.Args);
-                            call.Type = CallType(t.Text, call.Args);
-                            return call;
-                        }
-
+                        // [st-islev] the program's own functions first: a DEG_TO_RAD or a LOG of its own is what it says it is
                         if (Peek.Is("(") && _pous.TryGetValue(t.Text, out var pou) && pou.Kind == "FUNCTION") return FunctionCallExpression(t, pou);
+                        if (Peek.Is("(") && NumberFunctions.TryGetValue(t.Text, out var numbers)) return NumberCall(t, numbers);
+                        if (Peek.Is("(") && IsConversion(t.Text)) return NumberCall(t, One);
                         if (!_vars.ContainsKey(t.Text) && EnumConstant(t) is int constant) return new Const { Line = t.Line, Value = constant, Type = StType.Int };
                         var v = Lookup(t);
                         if (v.Type == StType.Struct)
@@ -3381,21 +3426,22 @@ namespace RobotTwin.CoreSim.Industrial
                             var (field, fieldAt) = Access(v);
                             if (field.Type == StType.Struct) throw new StCompileException(t.Line, $"{field.Name} bir yapı: bir değer değil, alanlarından birini kullanın ({field.Name}.{field.Struct!.Fields[0].Name} gibi).",
                                 $"{field.Name} is a structure, not a value: use one of its fields ({field.Name}.{field.Struct!.Fields[0].Name}, for example).");
-                            return fieldAt != null ? new Index { Line = t.Line, Var = field, At = fieldAt, Type = field.Type } : new Ref { Line = t.Line, Var = field, Type = field.Type };
+                            return fieldAt != null ? new Index { Line = t.Line, Var = field, At = fieldAt, Type = field.Type, Num = NumOf(field.TypeName) }
+                                : new Ref { Line = t.Line, Var = field, Type = field.Type, Num = NumOf(field.TypeName) };
                         }
 
                         if (v.IsArray)
                         {
                             Expect("[", $"'[' ({v.Name} bir dizi: {v.Name}[i] gibi)", $"'[' ({v.Name} is an array: write {v.Name}[i])");
                             var at = Subscript(v);
-                            if (v.Blocks == null) return new Index { Line = t.Line, Var = v, At = at, Type = v.Type };
+                            if (v.Blocks == null) return new Index { Line = t.Line, Var = v, At = at, Type = v.Type, Num = NumOf(v.TypeName) };
                             Expect(".", $"'.' ({v.Name}[i] bir blok: {v.Name}[i].Q gibi)", $"'.' ({v.Name}[i] is a block: write {v.Name}[i].Q)");
                             var bm = Ident("blok çıkışı", "A block output");
                             var sample = v.Blocks[0];
                             if (!sample.Outputs.Contains(bm.Text) && !sample.Inputs.Contains(bm.Text))
                                 throw new StCompileException(bm.Line, $"{v.TypeName} bloğunun '{bm.Text}' üyesi yok ({string.Join(", ", sample.Outputs)}).",
                                     $"The block {v.TypeName} has no member '{bm.Text}' ({string.Join(", ", sample.Outputs)}).");
-                            return new IndexedMember { Line = t.Line, Var = v, At = at, Name = bm.Text, Type = MemberType(sample, bm.Text) };
+                            return new IndexedMember { Line = t.Line, Var = v, At = at, Name = bm.Text, Type = MemberType(sample, bm.Text), Num = MemberNumber(sample, bm.Text) };
                         }
 
                         if (v.Type == StType.Block)
@@ -3405,10 +3451,10 @@ namespace RobotTwin.CoreSim.Industrial
                             if (!v.Block!.Outputs.Contains(m.Text) && !v.Block.Inputs.Contains(m.Text))
                                 throw new StCompileException(m.Line, $"{v.TypeName} bloğunun '{m.Text}' üyesi yok ({string.Join(", ", v.Block.Outputs)}).",
                                     $"The block {v.TypeName} has no member '{m.Text}' ({string.Join(", ", v.Block.Outputs)}).");
-                            return new Member { Line = t.Line, Var = v, Name = m.Text, Type = MemberType(v.Block, m.Text) };
+                            return new Member { Line = t.Line, Var = v, Name = m.Text, Type = MemberType(v.Block, m.Text), Num = MemberNumber(v.Block, m.Text) };
                         }
 
-                        return new Ref { Line = t.Line, Var = v, Type = v.Type };
+                        return new Ref { Line = t.Line, Var = v, Type = v.Type, Num = NumOf(v.TypeName) };
                     }
 
                     default:
@@ -3416,6 +3462,8 @@ namespace RobotTwin.CoreSim.Industrial
                             $"A value was expected, found '{ShownEnglish(t)}'.");
                 }
             }
+
+            private static Num MemberNumber(Block b, string member) => MemberType(b, member) is StType.Int or StType.Real ? b.NumberOf(member) : Num.None;
 
             private static StType MemberType(Block b, string member) =>
                 b.TypeOf(member) ?? (member is "URL" or "NODE" or "TEXT" or "USER" or "PASSWORD" or "SECURITY" ? StType.String : member is "Q" or "Q1" or "QU" or "QD" or "IN" or "CLK" or "CU" or "CD" or "R" or "LD" or "S" or "S1" or "R1" or "REQ" or "DONE" or "BUSY" or "ERROR" ? StType.Bool
@@ -3425,7 +3473,7 @@ namespace RobotTwin.CoreSim.Industrial
             private Expr FunctionCallExpression(Token name, Pou pou)
             {
                 var fn = CompileFunction(pou, name.Line);
-                var call = new FunctionCall { Line = name.Line, Function = fn, Type = fn.Result.Type };
+                var call = new FunctionCall { Line = name.Line, Function = fn, Type = fn.Result.Type, Num = NumOf(fn.Result.TypeName) };
                 Expect("(", "'('");
                 if (!Accept(")"))
                 {
@@ -3546,10 +3594,106 @@ namespace RobotTwin.CoreSim.Industrial
                 return call;
             }
 
+            /// <summary>X_TO_Y between two elementary types, and TO_Y, which takes any.</summary>
+            private static bool IsConversion(string name)
+            {
+                if (name.StartsWith("TO_", StringComparison.Ordinal)) return Elementary.Contains(name.Substring(3));
+                int at = name.IndexOf("_TO_", StringComparison.Ordinal);
+                return at > 0 && Elementary.Contains(name.Substring(0, at)) && Elementary.Contains(name.Substring(at + 4));
+            }
+
+            /// <summary>[st-islev] A standard function of numbers or a conversion, its values in their order or by name (<c>LIMIT(MN := 0, IN := x, MX := 9)</c>).</summary>
+            private Expr NumberCall(Token name, Signature signature)
+            {
+                Next();
+                var args = new List<Expr?>();
+                if (!Accept(")"))
+                {
+                    int position = 0;
+                    do
+                    {
+                        int at = position++;
+                        if (Peek.Kind == Tok.Ident && _t[_i + 1].Is(":="))
+                        {
+                            var arg = Next();
+                            Next();
+                            at = signature.PlaceOf(arg.Text);
+                            if (at < 0) throw new StCompileException(arg.Line, $"{name.Text} fonksiyonunun '{arg.Text}' girişi yok ({signature.List}).",
+                                $"The function {name.Text} has no input '{arg.Text}' ({signature.List}).");
+                        }
+
+                        while (args.Count <= at) args.Add(null);
+                        if (args[at] != null) throw new StCompileException(name.Line, $"{name.Text}: '{signature.NameOf(at)}' iki kez verilmiş.",
+                            $"{name.Text}: '{signature.NameOf(at)}' is given twice.");
+                        args[at] = Expression();
+                    }
+                    while (Accept(","));
+                    Expect(")", "')'");
+                }
+
+                if (args.Count < signature.Least || (signature.More == null && args.Count != signature.Least) || args.Contains(null))
+                    throw new StCompileException(name.Line, signature.More == null ? $"{name.Text} {signature.Least} değer ister." : $"{name.Text} en az {signature.Least} değer ister.",
+                        signature.More == null ? $"{name.Text} takes {signature.Least} values." : $"{name.Text} takes at least {signature.Least} values.");
+                var given = args.Select(a => a!).ToList();
+                switch (name.Text)
+                {
+                    case "ADD" or "MUL" or "SUB" or "DIV":
+                    {
+                        string op = name.Text switch { "ADD" => "+", "MUL" => "*", "SUB" => "-", _ => "/" };
+                        return given.Skip(1).Aggregate(given[0], (a, b) => Arithmetic(op, a, b, name.Line));
+                    }
+
+                    case "GT" or "GE" or "EQ" or "LE" or "LT" or "NE":
+                    {
+                        // more than two stand in a row: GT(a, b, c) is a > b AND b > c
+                        var op = new Token(Tok.Symbol, name.Text switch { "GT" => ">", "GE" => ">=", "EQ" => "=", "LE" => "<=", "LT" => "<", _ => "<>" }, name.Line);
+                        var all = Compare(op, given[0], given[1]);
+                        for (int k = 2; k < given.Count; k++) all = Logic("AND", all, Compare(op, given[k - 1], given[k]), name.Line);
+                        return all;
+                    }
+                }
+
+                string function = name.Text;
+                if (function.StartsWith("TO_", StringComparison.Ordinal))
+                {
+                    var from = given[0];
+                    function = (from.Type switch
+                    {
+                        StType.String => "STRING", StType.Bool => "BOOL", StType.Time => "TIME", StType.Real => from.Num == Num.R32 ? "REAL" : "LREAL", _ => "DINT"
+                    }) + "_" + function;
+                }
+
+                CheckCallText(name, given);
+                return new Call { Line = name.Line, Name = function, Args = given, Type = CallType(function, given), Num = CallNumber(function, given) };
+            }
+
+            private static Num CallNumber(string name, List<Expr> args)
+            {
+                if (IsConversion(name)) return NumOf(name.Substring(name.IndexOf("_TO_", StringComparison.Ordinal) + 4));
+                switch (name)
+                {
+                    case "TRUNC": return Num.None;
+                    case "MIN" or "MAX" or "LIMIT": return Widest(args);
+                    case "SEL" or "MUX": return Widest(args.Skip(1));
+                    case "MOVE": return args[0].Num;
+                    case "ABS": return Meet(args[0], args[0]);
+                    case "SHL" or "SHR" or "ROL" or "ROR": return IsWhole(args[0].Num) ? args[0].Num : Num.U32;   // a bare literal is moved in 32 bits
+                    default: return args.Any(a => a.Type == StType.Real) ? Widest(args) : Num.None;
+                }
+            }
+
+            /// <summary>The type of a choice between values: a real among them makes it real.</summary>
+            private static StType Common(IEnumerable<Expr> of)
+            {
+                var types = of.Select(a => a.Type).ToList();
+                return types.Contains(StType.Real) ? StType.Real : types.Contains(StType.Time) ? StType.Time : types[0];
+            }
+
             /// <summary>[plc-string] The other functions take numbers; X_TO_Y takes text only from STRING (STRING_TO_INT) and SEL picks between two of a kind.</summary>
             private static void CheckCallText(Token name, List<Expr> args)
             {
-                if (name.Text.Contains("_TO_"))
+                if (name.Text.StartsWith("TO_", StringComparison.Ordinal) && IsConversion(name.Text)) return;
+                if (IsConversion(name.Text))
                 {
                     bool fromText = name.Text.StartsWith("STRING_TO_", StringComparison.Ordinal) || name.Text.StartsWith("WSTRING_TO_", StringComparison.Ordinal);
                     if (fromText && args[0].Type != StType.String) throw new StCompileException(name.Line, $"{name.Text} bir metin ister.",
@@ -3568,12 +3712,31 @@ namespace RobotTwin.CoreSim.Industrial
                     return;
                 }
 
+                switch (name.Text)
+                {
+                    case "MOVE":
+                        return;
+                    case "MUX":
+                        if (args[0].Type != StType.Int) throw new StCompileException(name.Line, "MUX'un ilk değeri bir tamsayı olmalı.",
+                            "The first value of MUX must be a whole number.");
+                        if (args.Skip(1).Select(a => a.Type is StType.String or StType.Bool ? a.Type : StType.Int).Distinct().Count() > 1)
+                            throw new StCompileException(name.Line, "MUX'un seçenekleri aynı türde olmalı.", "The choices of MUX must be of one type.");
+                        return;
+                    case "SHL" or "SHR" or "ROL" or "ROR":
+                        if (args.Any(a => a.Type != StType.Int)) throw new StCompileException(name.Line, $"{name.Text} tamsayı ister.", $"{name.Text} takes whole numbers.");
+                        return;
+                    case "LOG" or "ASIN" or "ACOS" or "ATAN2" or "EXPT":
+                        if (args.Any(a => a.Type == StType.Bool)) throw new StCompileException(name.Line, $"{name.Text} sayı ister; BOOL verilmiş.",
+                            $"{name.Text} takes numbers; a BOOL is given.");
+                        break;
+                }
+
                 if (args.Any(a => a.Type == StType.String)) throw new StCompileException(name.Line, $"{name.Text} sayı ister; metin verilmiş.", $"{name.Text} takes numbers; a text is given.");
             }
 
             private static StType CallType(string name, List<Expr> args)
             {
-                if (name.Contains("_TO_"))
+                if (IsConversion(name))
                 {
                     string to = name.Substring(name.IndexOf("_TO_", StringComparison.Ordinal) + 4);
                     return to == "BOOL" ? StType.Bool : to is "REAL" or "LREAL" ? StType.Real : to == "TIME" ? StType.Time : to is "STRING" or "WSTRING" ? StType.String : StType.Int;
@@ -3581,8 +3744,9 @@ namespace RobotTwin.CoreSim.Industrial
 
                 return name switch
                 {
-                    "SEL" => args[1].Type,
-                    "MIN" or "MAX" or "LIMIT" or "ABS" => args.Any(a => a.Type == StType.Real) ? StType.Real : args[0].Type,
+                    "SEL" or "MUX" => Common(args.Skip(1)),
+                    "MIN" or "MAX" or "LIMIT" or "ABS" or "MOVE" => Common(args),
+                    "SHL" or "SHR" or "ROL" or "ROR" => StType.Int,
                     "TRUNC" => StType.Int,
                     _ => StType.Real
                 };
