@@ -102,7 +102,7 @@ namespace RobotTwin.CoreSim.Automation
                 KiCadExporter.WriteProjectZip(path, Draft.Schematic, _host.Library, board, name);
                 return new JsonObject { ["path"] = path, ["files"] = J.Strs(KiCadExporter.GenerateProject(Draft.Schematic, _host.Library, board, name).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
             });
-            Add("pcb.import_kicad", "{path, board?, dry_run?} → {applied, changes[{what, text, x, y, applies}], warnings[]} — takes the placement, tracks, vias, zones, holes and size of a .kicad_pcb worked on in KiCad; dry_run: only what would change", p =>
+            Add("pcb.import_kicad", "{path, board?, dry_run?} → {applied, changes[{what, text, x, y, applies}], warnings[]} — takes a .kicad_pcb worked on in KiCad: placement, tracks, vias, pours, rule areas, holes, texts, drawings, dimensions, groups, outline, layers, stackup and origins; footprints, values and pad nets are told, not taken; dry_run: only what would change", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ".kicad_pcb");
                 if (!File.Exists(path)) throw ApiException.Missing("file", path);

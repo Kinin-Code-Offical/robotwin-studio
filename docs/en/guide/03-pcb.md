@@ -224,9 +224,10 @@ A wrong unit, a flipped axis, a wrong aperture size, an arc turning the wrong wa
 
 If you took the board to KiCad with **Export to KiCad** and placed or routed it there, choose its `.kicad_pcb` with **Import from KiCad**:
 
-- what changed is listed first: parts moved, turned or flipped to the other side (by reference), each net's track count, length and via count, the copper pours, the mounting holes, the board size;
+- what changed is listed first: parts moved, turned, flipped to the other side or locked (by reference), each net's track count, length and via count, the copper pours with their settings, the rule areas, the mounting holes, the texts, drawings and dimensions, the groups, the board's size and outline, the copper layers and the stackup, the origins;
 - **import the changes** carries them over to this board (one step to undo); the pours are filled again;
-- the footprints and the schematic are this project's: a part standing on another footprint in KiCad, or one that is only in KiCad, shows in the list but is not taken;
+- the footprints and the schematic are this project's: a part with another footprint, value or net on a pad in KiCad, or one that is only in KiCad, shows in the list but is not taken; a net KiCad named after its own schematic (`/PWM`, `Net-(R1-Pad2)`) is matched to this board's net by the pads on it;
+- the outline may be of any shape: lines, arcs, circles and curves are followed; cutouts inside it, and drawings on layers this board does not have, are not taken and the list says so;
 - tracks come with their arcs (in chords of 10°); an angle that is not a quarter turn (45°) is rounded to the nearest one and the list says so;
 - a board drawn elsewhere on KiCad's page is shifted so its outline's corner comes to this board's origin.
 

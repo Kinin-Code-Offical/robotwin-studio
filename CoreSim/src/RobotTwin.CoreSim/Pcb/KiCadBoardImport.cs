@@ -19,6 +19,29 @@ namespace RobotTwin.CoreSim.Pcb
         public double Rotation { get; set; }
 
         public CopperLayer Side { get; set; } = CopperLayer.Top;
+
+        /// <summary>[kart-donus] Locked in place.</summary>
+        public bool Locked { get; set; }
+
+        /// <summary>[group] The group it belongs to, or null.</summary>
+        public string? Group { get; set; }
+
+        /// <summary>[kart-donus] Each pad's net, by the pad's name (pads on no net left out).</summary>
+        public Dictionary<string, string> PadNets { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>[kart-donus] What a <c>.kicad_pcb</c> says the board is made of; null where it says nothing.</summary>
+    public sealed class KiCadStackup
+    {
+        public double? OuterCopperUm { get; set; }
+        public double? InnerCopperUm { get; set; }
+        public double? PrepregThickness { get; set; }
+        public double? SolderMaskThickness { get; set; }
+        public double? DielectricConstant { get; set; }
+        public double? LossTangent { get; set; }
+        public string? Dielectric { get; set; }
+        public string? Finish { get; set; }
+        public string? MaskColor { get; set; }
     }
 
     /// <summary>[kicad-in] The layout of a <c>.kicad_pcb</c>: placements, copper, holes and the outline's extent, in this board's frame.</summary>
@@ -29,6 +52,16 @@ namespace RobotTwin.CoreSim.Pcb
         public List<Via> Vias { get; } = new List<Via>();
         public List<Zone> Zones { get; } = new List<Zone>();
         public List<MountingHole> Holes { get; } = new List<MountingHole>();
+
+        /// <summary>[kart-donus] Rule areas (KiCad's keepout zones), texts, drawings and dimensions on the graphic layers.</summary>
+        public List<RuleArea> RuleAreas { get; } = new List<RuleArea>();
+        public List<BoardText> Texts { get; } = new List<BoardText>();
+        public List<BoardGraphic> Graphics { get; } = new List<BoardGraphic>();
+        public List<BoardDimension> Dimensions { get; } = new List<BoardDimension>();
+
+        /// <summary>[kart-donus] The board's shape as corners with their radii (after the shift); empty when Edge.Cuts does not close.</summary>
+        public List<OutlinePoint> Outline { get; internal set; } = new List<OutlinePoint>();
+        public KiCadStackup? Stackup { get; set; }
         public double? Thickness { get; set; }
         public int CopperLayers { get; set; } = 2;
 
@@ -83,7 +116,28 @@ namespace RobotTwin.CoreSim.Pcb
                 return l != null && l.Count > 1 ? PcbLayers.FromKiCadName(l.Items[1].Atom ?? string.Empty) : null;
             }
 
-            // ---- the outline's extent: everything drawn on Edge.Cuts
+            layout.Stackup = StackupOf(root.Child("setup")?.Child("stackup"));
+
+            // [group] which group each item is in, by the item's id
+            var groups = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var groupNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var g in root.Children("group"))
+            {
+                string name = g.Text(1) ?? string.Empty;
+                if (name.Length == 0 || !groupNames.Add(name))
+                {
+                    string stem = name.Length == 0 ? "G" : name + " ";
+                    int k = 1;
+                    while (!groupNames.Add(stem + k.ToString(CultureInfo.InvariantCulture))) k++;
+                    name = stem + k.ToString(CultureInfo.InvariantCulture);
+                }
+
+                foreach (var m in g.Child("members")?.Atoms() ?? Enumerable.Empty<string>()) groups[m] = name;
+            }
+
+            string? GroupOf(SExpression node) => (node.ChildText("uuid") ?? node.ChildText("tstamp")) is { } id && groups.TryGetValue(id, out var name) ? name : null;
+
+            // ---- the outline: everything drawn on Edge.Cuts, a footprint's own drawing (a panel's slot) included
             double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
             void Grow(double x, double y)
             {
@@ -93,15 +147,14 @@ namespace RobotTwin.CoreSim.Pcb
                 maxY = Math.Max(maxY, y);
             }
 
-            foreach (var g in root.Children("gr_line", "gr_arc", "gr_rect", "gr_circle", "gr_poly"))
+            var edges = new List<KiCadOutline.Edge>();
+            foreach (var g in root.Children("gr_line", "gr_arc", "gr_rect", "gr_circle", "gr_poly", "gr_curve"))
             {
-                if ((g.Child("layer")?.Items.ElementAtOrDefault(1)?.Atom ?? string.Empty) != "Edge.Cuts") continue;
-                foreach (var pt in Points(g)) Grow(pt.X, pt.Y);
-                if (g.Head == "gr_circle" && g.Child("center") is { } c && g.Child("end") is { } e)
+                if (g.ChildText("layer") != "Edge.Cuts") continue;
+                foreach (var e in EdgesOf(g))
                 {
-                    double r = Math.Sqrt(Math.Pow(e.Number(1) - c.Number(1), 2) + Math.Pow(e.Number(2) - c.Number(2), 2));
-                    Grow(c.Number(1) - r, c.Number(2) - r);
-                    Grow(c.Number(1) + r, c.Number(2) + r);
+                    edges.Add(e);
+                    foreach (var p in e.Reach()) Grow(p.X, p.Y);
                 }
             }
 
@@ -118,6 +171,9 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             layout.Shift = (ox, oy);
+            layout.Outline = KiCadOutline.Read(edges, out int cutouts, out int loose).Select(p => new OutlinePoint(p.X - ox, p.Y - oy, p.Radius)).ToList();
+            if (cutouts > 0) layout.Warnings.Add($"Dış hattın içindeki {cutouts} kesik alınmadı.");
+            if (loose > 0 && layout.Outline.Count == 0) layout.Warnings.Add("Kartın dış hattı (Edge.Cuts) kapanmıyor: yalnız eni ve boyu alındı.");
             PcbPoint? Origin(string name)
             {
                 var n = root.Child("setup")?.Child(name);
@@ -142,7 +198,7 @@ namespace RobotTwin.CoreSim.Pcb
                     var pad = f.Children("pad").First();
                     double drill = pad.Child("drill")?.Number(1, 0) ?? 0, size = pad.Child("size")?.Number(1, 0) ?? 0;
                     bool plated = (pad.Items.ElementAtOrDefault(2)?.Atom ?? string.Empty) == "thru_hole";
-                    layout.Holes.Add(new MountingHole { X = x, Y = y, Drill = drill > 0 ? drill : 3.2, PadDiameter = plated && size > drill ? size : 0, Net = NetOf(pad) });
+                    layout.Holes.Add(new MountingHole { X = x, Y = y, Drill = drill > 0 ? drill : 3.2, PadDiameter = plated && size > drill ? size : 0, Net = plated ? NetOf(pad) : string.Empty, Group = GroupOf(f) });
                     continue;
                 }
 
@@ -154,14 +210,25 @@ namespace RobotTwin.CoreSim.Pcb
 
                 double rotation = bottom ? angle - 180 : angle;
                 rotation = ((rotation % 360) + 360) % 360;
-                layout.Components.Add(new KiCadPlacement { RefDes = reference, Footprint = name, Value = value, X = x, Y = y, Rotation = rotation, Side = bottom ? CopperLayer.Bottom : CopperLayer.Top });
+                var placed = new KiCadPlacement
+                {
+                    RefDes = reference, Footprint = name, Value = value, X = x, Y = y, Rotation = rotation, Side = bottom ? CopperLayer.Bottom : CopperLayer.Top,
+                    Locked = f.Flag("locked"), Group = GroupOf(f),
+                };
+                foreach (var pad in f.Children("pad"))
+                {
+                    string net = NetOf(pad), padName = pad.Text(1) ?? string.Empty;
+                    if (padName.Length > 0 && net.Length > 0 && !net.StartsWith("unconnected-(", StringComparison.Ordinal)) placed.PadNets[padName] = net;
+                }
+
+                layout.Components.Add(placed);
             }
 
             // ---- copper
             foreach (var s in root.Children("segment"))
             {
                 if (Layer(s) is not { } l || s.Child("start") is not { } a || s.Child("end") is not { } b) continue;
-                layout.Tracks.Add(new Track { X1 = a.Number(1) - ox, Y1 = a.Number(2) - oy, X2 = b.Number(1) - ox, Y2 = b.Number(2) - oy, Width = s.Child("width")?.Number(1, 0.25) ?? 0.25, Layer = l, Net = NetOf(s) });
+                layout.Tracks.Add(new Track { X1 = a.Number(1) - ox, Y1 = a.Number(2) - oy, X2 = b.Number(1) - ox, Y2 = b.Number(2) - oy, Width = s.Child("width")?.Number(1, 0.25) ?? 0.25, Layer = l, Net = NetOf(s), Group = GroupOf(s) });
             }
 
             foreach (var s in root.Children("arc"))
@@ -170,7 +237,7 @@ namespace RobotTwin.CoreSim.Pcb
                 var pts = ArcChords(s).ToList();
                 double w = s.Child("width")?.Number(1, 0.25) ?? 0.25;
                 for (int i = 0; i + 1 < pts.Count; i++)
-                    layout.Tracks.Add(new Track { X1 = pts[i].X - ox, Y1 = pts[i].Y - oy, X2 = pts[i + 1].X - ox, Y2 = pts[i + 1].Y - oy, Width = w, Layer = l, Net = NetOf(s) });
+                    layout.Tracks.Add(new Track { X1 = pts[i].X - ox, Y1 = pts[i].Y - oy, X2 = pts[i + 1].X - ox, Y2 = pts[i + 1].Y - oy, Width = w, Layer = l, Net = NetOf(s), Group = GroupOf(s) });
             }
 
             foreach (var v in root.Children("via"))
@@ -183,29 +250,93 @@ namespace RobotTwin.CoreSim.Pcb
                 {
                     X = at.Number(1) - ox, Y = at.Number(2) - oy,
                     Diameter = v.Child("size")?.Number(1, 0.9) ?? 0.9, Drill = v.Child("drill")?.Number(1, 0.45) ?? 0.45,
-                    StartLayer = from ?? CopperLayer.Top, EndLayer = to ?? CopperLayer.Bottom, Net = NetOf(v),
+                    StartLayer = from ?? CopperLayer.Top, EndLayer = to ?? CopperLayer.Bottom, Net = NetOf(v), Group = GroupOf(v),
                 });
             }
 
+            var stack = PcbLayers.Stack(layout.CopperLayers);
+            IEnumerable<CopperLayer> Coppers(string name) => name switch
+            {
+                "*.Cu" => stack,
+                "F&B.Cu" => new[] { CopperLayer.Top, CopperLayer.Bottom },
+                _ => PcbLayers.FromKiCadName(name) is { } l ? new[] { l } : Array.Empty<CopperLayer>()
+            };
+
             foreach (var z in root.Children("zone"))
             {
-                var poly = z.Child("polygon")?.Child("pts");
-                if (poly == null) continue;
-                string net = z.Child("net_name")?.Items.ElementAtOrDefault(1)?.Atom ?? NetOf(z);
-                var layerNames = new List<string>();
-                if (z.Child("layer") is { } one && one.Count > 1) layerNames.Add(one.Items[1].Atom ?? string.Empty);
-                if (z.Child("layers") is { } many) layerNames.AddRange(many.Items.Skip(1).Select(i => i.Atom ?? string.Empty));
-                var outline = poly.Children("xy").Select(p => new PcbPoint(p.Number(1) - ox, p.Number(2) - oy)).ToList();
-                foreach (var ln in layerNames)
+                if (z.Child("polygon")?.Child("pts") is not { } poly || z.Child("attr")?.Child("teardrop") != null) continue;   // teardrops are made from the tracks
+                var on = new[] { z.Child("layer"), z.Child("layers") }.Where(n => n != null).SelectMany(n => n!.Atoms()).SelectMany(Coppers).Distinct().ToList();
+                var outline = Corners(poly).Select(p => new PcbPoint(p.X - ox, p.Y - oy)).ToList();
+                if (on.Count == 0) continue;
+                if (z.Child("keepout") is { } not)
                 {
-                    if (PcbLayers.FromKiCadName(ln) is not { } l) continue;
-                    var zone = new Zone { Net = net, Layer = l, Outline = new List<PcbPoint>(outline) };
-                    if (z.Child("connect_pads")?.Child("clearance")?.Number(1, 0) is double c && c > 0) zone.Clearance = c;
+                    bool No(string what) => not.ChildText(what) == "not_allowed";
+                    layout.RuleAreas.Add(new RuleArea
+                    {
+                        Name = z.ChildText("name") ?? string.Empty, Outline = outline, Layers = on.Count == stack.Count ? new List<CopperLayer>() : on,
+                        NoTracks = No("tracks"), NoVias = No("vias"), NoPour = No("copperpour"), NoParts = No("footprints"),
+                    });
+                    continue;
+                }
+
+                string net = z.ChildText("net_name") ?? NetOf(z);
+                foreach (var l in on)
+                {
+                    var zone = new Zone { Net = net, Layer = l, Name = z.ChildText("name") ?? string.Empty, Outline = new List<PcbPoint>(outline), Group = GroupOf(z) };
+                    zone.Priority = (int)(z.Child("priority")?.Number(1, 0) ?? 0);
+                    var connect = z.Child("connect_pads");
+                    if (connect?.Child("clearance")?.Number(1, 0) is double c && c > 0) zone.Clearance = c;
+                    zone.PadConnection = connect != null && connect.Atoms().Contains("yes") ? ZonePadConnection.Solid : connect != null && connect.Atoms().Contains("no") ? ZonePadConnection.None : ZonePadConnection.Thermal;
                     if (z.Child("min_thickness")?.Number(1, 0) is double mt && mt > 0) zone.MinWidth = mt;
+                    if (z.Child("fill") is { } fill)
+                    {
+                        zone.ThermalGap = fill.Child("thermal_gap")?.Number(1, zone.ThermalGap) ?? zone.ThermalGap;
+                        zone.ThermalSpokeWidth = fill.Child("thermal_bridge_width")?.Number(1, zone.ThermalSpokeWidth) ?? zone.ThermalSpokeWidth;
+                        int mode = (int)(fill.Child("island_removal_mode")?.Number(1, 0) ?? 0);
+                        zone.IslandRemoval = mode == 1 ? IslandRemoval.Never : mode == 2 ? IslandRemoval.BelowArea : IslandRemoval.Always;
+                        zone.MinIslandArea = fill.Child("island_area_min")?.Number(1, zone.MinIslandArea) ?? zone.MinIslandArea;
+                    }
+
                     layout.Zones.Add(zone);
                 }
             }
 
+            // ---- what is drawn: texts, shapes, dimensions
+            var skipped = new SortedDictionary<string, int>(StringComparer.Ordinal);
+            foreach (var g in root.Items)
+            {
+                string head = g.Head;
+                if (!head.StartsWith("gr_", StringComparison.Ordinal) && head != "dimension" && head != "table" && head != "image") continue;
+                string layer = g.ChildText("layer") ?? string.Empty;
+                if (layer == "Edge.Cuts" || head == "gr_bbox") continue;
+                var on = Drawn(layer);
+                object? item = on == null ? null : head switch
+                {
+                    "gr_text" or "gr_text_box" => TextOf(g, on.Value, ox, oy),
+                    "dimension" => DimensionOf(g, on.Value, ox, oy),
+                    _ => GraphicOf(g, on.Value, ox, oy)
+                };
+                switch (item)
+                {
+                    case BoardText written:
+                        written.Group = GroupOf(g);
+                        layout.Texts.Add(written);
+                        break;
+                    case BoardDimension dimension:
+                        dimension.Group = GroupOf(g);
+                        layout.Dimensions.Add(dimension);
+                        break;
+                    case BoardGraphic graphic:
+                        graphic.Group = GroupOf(g);
+                        layout.Graphics.Add(graphic);
+                        break;
+                    default:
+                        skipped[layer] = skipped.TryGetValue(layer, out int n) ? n + 1 : 1;
+                        break;
+                }
+            }
+
+            foreach (var s in skipped) layout.Warnings.Add($"{s.Key} katmanındaki {s.Value} çizim alınmadı.");
             return layout;
         }
 
@@ -218,12 +349,287 @@ namespace RobotTwin.CoreSim.Pcb
             return string.Empty;
         }
 
-        private static IEnumerable<(double X, double Y)> Points(SExpression g)
+        private static PcbPoint? At(SExpression node, string name) => node.Child(name) is { } p && p.Count >= 3 ? new PcbPoint(p.Number(1), p.Number(2)) : (PcbPoint?)null;
+
+        /// <summary>[kart-donus] The corners of a polygon's <c>pts</c>, its arcs followed in short lines.</summary>
+        private static IEnumerable<PcbPoint> Corners(SExpression pts)
         {
-            foreach (var key in new[] { "start", "mid", "end", "center" })
-                if (g.Child(key) is { } p && p.Count >= 3) yield return (p.Number(1), p.Number(2));
-            if (g.Child("pts") is { } pts)
-                foreach (var xy in pts.Children("xy")) yield return (xy.Number(1), xy.Number(2));
+            foreach (var p in pts.Items.Skip(1))
+            {
+                if (p.Head == "xy") yield return new PcbPoint(p.Number(1), p.Number(2));
+                else if (p.Head == "arc" && ArcOf(p) is { } arc)
+                {
+                    yield return arc.A;
+                    foreach (var line in arc.IsArc ? arc.Lines() : new[] { arc }) yield return line.B;
+                }
+            }
+        }
+
+        /// <summary>[kart-donus] An arc given by its start, middle and end (a line when they lie on one).</summary>
+        private static KiCadOutline.Edge? ArcOf(SExpression node)
+        {
+            if (At(node, "start") is not { } a || At(node, "end") is not { } b) return null;
+            if (At(node, "mid") is not { } m) return new KiCadOutline.Edge(a, b);
+            double d = 2 * (a.X * (m.Y - b.Y) + m.X * (b.Y - a.Y) + b.X * (a.Y - m.Y));
+            if (Math.Abs(d) < 1e-12) return new KiCadOutline.Edge(a, b);
+            double s1 = a.X * a.X + a.Y * a.Y, s2 = m.X * m.X + m.Y * m.Y, s3 = b.X * b.X + b.Y * b.Y;
+            var c = new PcbPoint((s1 * (m.Y - b.Y) + s2 * (b.Y - a.Y) + s3 * (a.Y - m.Y)) / d, (s1 * (b.X - m.X) + s2 * (a.X - b.X) + s3 * (m.X - a.X)) / d);
+            double from = Math.Atan2(a.Y - c.Y, a.X - c.X), sweep = Turn(Math.Atan2(b.Y - c.Y, b.X - c.X) - from), middle = Turn(Math.Atan2(m.Y - c.Y, m.X - c.X) - from);
+            if (middle > sweep) sweep -= 2 * Math.PI;   // the middle point says which way round
+            return new KiCadOutline.Edge(c, KiCadOutline.Far(a, c), from, sweep);
+        }
+
+        private static double Turn(double angle)
+        {
+            while (angle < 0) angle += 2 * Math.PI;
+            while (angle >= 2 * Math.PI) angle -= 2 * Math.PI;
+            return angle;
+        }
+
+        /// <summary>[kart-donus] A drawn shape's edges, as lines and arcs.</summary>
+        private static IEnumerable<KiCadOutline.Edge> EdgesOf(SExpression g)
+        {
+            IEnumerable<KiCadOutline.Edge> Loop(IReadOnlyList<PcbPoint> p, bool closed) => Enumerable.Range(0, Math.Max(0, closed ? p.Count : p.Count - 1)).Select(i => new KiCadOutline.Edge(p[i], p[(i + 1) % p.Count]));
+            switch (g.Head)
+            {
+                case "gr_arc":
+                    return ArcOf(g) is { } arc ? new[] { arc } : Array.Empty<KiCadOutline.Edge>();
+                case "gr_line":
+                    return At(g, "start") is { } a && At(g, "end") is { } b ? new[] { new KiCadOutline.Edge(a, b) } : Array.Empty<KiCadOutline.Edge>();
+                case "gr_circle":
+                    return At(g, "center") is { } c && At(g, "end") is { } e ? KiCadOutline.Circle(c, KiCadOutline.Far(c, e)) : Array.Empty<KiCadOutline.Edge>();
+                case "gr_rect":
+                    return RoundedRectangle(g);
+                case "gr_curve":
+                    var q = g.Child("pts") is { } four ? Corners(four).ToList() : new List<PcbPoint>();
+                    if (q.Count < 4) return Array.Empty<KiCadOutline.Edge>();
+                    return Loop(RobotTwin.CoreSim.Design.CubicBezier.Flatten(q[0].X, q[0].Y, q[1].X, q[1].Y, q[2].X, q[2].Y, q[3].X, q[3].Y, 0.005).Select(p => new PcbPoint(p.X, p.Y)).ToList(), false);
+                default:
+                    return g.Child("pts") is { } pts ? Loop(Corners(pts).ToList(), true) : Array.Empty<KiCadOutline.Edge>();
+            }
+        }
+
+        /// <summary>[kart-donus] A rectangle's edges; KiCad 10 gives one a corner radius.</summary>
+        private static IEnumerable<KiCadOutline.Edge> RoundedRectangle(SExpression g)
+        {
+            if (At(g, "start") is not { } a || At(g, "end") is not { } b) yield break;
+            double x1 = Math.Min(a.X, b.X), x2 = Math.Max(a.X, b.X), y1 = Math.Min(a.Y, b.Y), y2 = Math.Max(a.Y, b.Y);
+            double r = Math.Max(0, Math.Min(g.Child("radius")?.Number(1, 0) ?? 0, Math.Min(x2 - x1, y2 - y1) / 2));
+            var turns = new[] { (X: x2 - r, Y: y1 + r, From: -Math.PI / 2), (X: x2 - r, Y: y2 - r, From: 0.0), (X: x1 + r, Y: y2 - r, From: Math.PI / 2), (X: x1 + r, Y: y1 + r, From: Math.PI) };
+            for (int i = 0; i < 4; i++)
+            {
+                var (cx, cy, from) = turns[i];
+                var (nx, ny, next) = turns[(i + 1) % 4];
+                if (r > 1e-6) yield return new KiCadOutline.Edge(new PcbPoint(cx, cy), r, from, Math.PI / 2);
+                yield return new KiCadOutline.Edge(new PcbPoint(cx + r * Math.Cos(from + Math.PI / 2), cy + r * Math.Sin(from + Math.PI / 2)), new PcbPoint(nx + r * Math.Cos(next), ny + r * Math.Sin(next)));
+            }
+        }
+
+        /// <summary>[kart-donus] The graphic layer a KiCad layer's drawing goes to; null for one this board draws nothing on.</summary>
+        private static GraphicLayer? Drawn(string layer) => layer switch
+        {
+            "F.SilkS" or "F.Silkscreen" => GraphicLayer.SilkTop,
+            "B.SilkS" or "B.Silkscreen" => GraphicLayer.SilkBottom,
+            "F.Fab" => GraphicLayer.FabTop,
+            "B.Fab" => GraphicLayer.FabBottom,
+            "Dwgs.User" or "Cmts.User" or "Eco1.User" or "Eco2.User" => GraphicLayer.Drawings,
+            _ => layer.StartsWith("User.", StringComparison.Ordinal) ? GraphicLayer.Drawings : (GraphicLayer?)null
+        };
+
+        private static int Quarter(double degrees) => (((int)Math.Round(degrees / 90) * 90) % 360 + 360) % 360;
+
+        private static (double Size, double Thickness) FontOf(SExpression node, double size, double thickness)
+        {
+            var font = node.Child("effects")?.Child("font");
+            return (font?.Child("size")?.Number(1, size) ?? size, font?.Child("thickness")?.Number(1, thickness) ?? thickness);
+        }
+
+        private static BoardText? TextOf(SExpression g, GraphicLayer layer, double ox, double oy)
+        {
+            var (size, thickness) = FontOf(g, 1.5, 0.15);
+            var text = new BoardText { Text = g.Text(1) ?? string.Empty, Layer = layer, Size = size, Thickness = thickness };
+            if (text.Text.Trim().Length == 0) return null;
+            if (g.Head == "gr_text_box")
+            {
+                // its corners before it was turned, or the turned box's own
+                double angle = g.Child("angle")?.Number(1, 0) ?? 0;
+                double w, h;
+                if (At(g, "start") is { } a && At(g, "end") is { } b)
+                {
+                    text.X = (a.X + b.X) / 2 - ox;
+                    text.Y = (a.Y + b.Y) / 2 - oy;
+                    (w, h) = (Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
+                }
+                else
+                {
+                    var p = g.Child("pts") is { } pts ? Corners(pts).ToList() : new List<PcbPoint>();
+                    if (p.Count < 4) return null;
+                    text.X = p.Average(q => q.X) - ox;
+                    text.Y = p.Average(q => q.Y) - oy;
+                    (w, h) = (KiCadOutline.Far(p[0], p[1]), KiCadOutline.Far(p[1], p[2]));
+                }
+
+                text.Rotation = Quarter(-angle);
+                text.Border = g.ChildText("border") != "no";
+                text.BoxWidth = w;
+                var free = new BoardText { Text = text.Text, Size = size, Border = text.Border };
+                if (Math.Abs(Silk.TextBoxSize(free).Width - w) < 0.01) text.BoxWidth = 0;   // as wide as its longest line: not a width someone set
+                return text;
+            }
+
+            var at = g.Child("at");
+            if (at == null) return null;
+            double turn = at.Number(3, 0);
+            text.X = at.Number(1) - ox;
+            text.Y = at.Number(2) - oy;
+            text.Rotation = Quarter(-turn);
+
+            // a text is held by its middle here; KiCad may hold it by a side
+            var justify = g.Child("effects")?.Child("justify")?.Atoms().ToList();
+            if (justify == null) return text;
+            double across = text.Text.Split('\n').Max(l => StrokeFont.Measure(l, size)) / 2 * (justify.Contains("left") ? 1 : justify.Contains("right") ? -1 : 0) * (justify.Contains("mirror") ? -1 : 1);
+            double down = size / 2 * (justify.Contains("top") ? 1 : justify.Contains("bottom") ? -1 : 0);
+            double rad = -turn * Math.PI / 180;
+            text.X += across * Math.Cos(rad) - down * Math.Sin(rad);
+            text.Y += across * Math.Sin(rad) + down * Math.Cos(rad);
+            return text;
+        }
+
+        private static BoardGraphic? GraphicOf(SExpression g, GraphicLayer layer, double ox, double oy)
+        {
+            var made = new BoardGraphic { Layer = layer, Width = g.Child("stroke")?.Child("width")?.Number(1, 0.15) ?? g.Child("width")?.Number(1, 0.15) ?? 0.15 };
+            made.Filled = g.ChildText("fill") is "solid" or "yes";
+            void Put(params PcbPoint?[] points)
+            {
+                foreach (var p in points) made.Points.Add(new PcbPoint(p!.Value.X - ox, p.Value.Y - oy));
+            }
+
+            PcbPoint? start = At(g, "start"), end = At(g, "end");
+            var pts = g.Child("pts") is { } list ? Corners(list).ToList() : new List<PcbPoint>();
+            switch (g.Head)
+            {
+                case "gr_line" when start != null && end != null:
+                    Put(start, end);
+                    return made;
+                case "gr_rect" when start != null && end != null:
+                    if ((g.Child("radius")?.Number(1, 0) ?? 0) > 1e-6)
+                    {
+                        made.Shape = GraphicShape.Polygon;
+                        foreach (var e in RoundedRectangle(g).SelectMany(e => e.IsArc ? e.Lines() : new[] { e })) Put(e.A);
+                        return made;
+                    }
+
+                    made.Shape = GraphicShape.Rectangle;
+                    Put(start, end);
+                    return made;
+                case "gr_circle" when At(g, "center") is { } c && end != null:
+                    made.Shape = GraphicShape.Circle;
+                    Put(c, end);
+                    return made;
+                case "gr_arc" when ArcOf(g) is { } arc:
+                    if (!arc.IsArc)
+                    {
+                        Put(arc.A, arc.B);
+                        return made;
+                    }
+
+                    made.Shape = GraphicShape.Arc;
+                    if (arc.Sweep > 0) Put(arc.C, arc.A, arc.B);
+                    else Put(arc.C, arc.B, arc.A);
+                    return made;
+                case "gr_curve" when pts.Count >= 4:
+                    made.Shape = GraphicShape.Bezier;
+                    Put(pts[0], pts[1], pts[2], pts[3]);
+                    return made;
+                case "gr_poly" when pts.Count >= 3:
+                    made.Shape = GraphicShape.Polygon;
+                    foreach (var p in pts) Put(p);
+                    return made;
+                case "image" when At(g, "at") is { } at && g.Child("data") is { } data:
+                {
+                    made.Shape = GraphicShape.Image;
+                    made.ImageData = string.Concat(data.Atoms());
+                    var (w, h) = RobotTwin.CoreSim.Design.EmbeddedImage.SizeMm(made.ImageData, g.Child("scale")?.Number(1, 1) ?? 1);
+                    if (w <= 0 || h <= 0) return null;
+                    Put(new PcbPoint(at.X - w / 2, at.Y - h / 2), new PcbPoint(at.X + w / 2, at.Y + h / 2));
+                    return made;
+                }
+
+                case "table":
+                {
+                    var cells = g.Child("cells")?.Children("table_cell").ToList();
+                    if (cells == null || cells.Count == 0 || At(cells[0], "start") is not { } corner) return null;
+                    made.Shape = GraphicShape.Table;
+                    made.Width = g.Child("border")?.Child("stroke")?.Child("width")?.Number(1, 0.15) ?? g.Child("separators")?.Child("stroke")?.Child("width")?.Number(1, 0.15) ?? 0.15;
+                    made.ColumnWidths = g.Child("column_widths")?.Numbers() ?? new List<double>();
+                    made.RowHeights = g.Child("row_heights")?.Numbers() ?? new List<double>();
+                    made.Cells = cells.Select(c => c.Text(1) ?? string.Empty).ToList();
+                    double text = FontOf(cells[0], 1.2, 0.15).Size;
+                    made.TextSize = Math.Abs(text - 1.2) < 1e-6 ? 0 : text;
+                    if (made.ColumnWidths.Count == 0 || made.RowHeights.Count == 0) return null;
+                    Put(corner);
+                    made.FitTable();
+                    return made;
+                }
+
+                default:
+                    return null;
+            }
+        }
+
+        private static BoardDimension? DimensionOf(SExpression g, GraphicLayer layer, double ox, double oy)
+        {
+            var pts = g.Child("pts") is { } list ? Corners(list).ToList() : new List<PcbPoint>();
+            if (pts.Count < 2) return null;
+            var label = g.Child("gr_text");
+            var made = new BoardDimension { Layer = layer, X1 = pts[0].X - ox, Y1 = pts[0].Y - oy, X2 = pts[1].X - ox, Y2 = pts[1].Y - oy, Offset = g.Child("height")?.Number(1, 0) ?? 0 };
+            if (label != null) made.TextSize = FontOf(label, 1, 0.15).Size;
+            switch (g.ChildText("type"))
+            {
+                case "aligned":
+                    break;
+                case "orthogonal":
+                    made.Kind = DimensionKind.Orthogonal;
+                    made.Vertical = (g.Child("orientation")?.Number(1, 0) ?? 0) == 1;
+                    break;
+                case "radial":
+                    made.Kind = DimensionKind.Radial;
+                    made.Offset = g.Child("leader_length")?.Number(1, 3) ?? 3;
+                    break;
+                case "leader":
+                    made.Kind = DimensionKind.Leader;
+                    break;
+                case "center":
+                    made.Kind = DimensionKind.Center;
+                    break;
+                default:
+                    return null;
+            }
+
+            var format = g.Child("format");
+            string over = format?.ChildText("override_value") ?? string.Empty, before = format?.ChildText("prefix") ?? string.Empty, after = format?.ChildText("suffix") ?? string.Empty;
+            if (made.Kind == DimensionKind.Leader) made.Text = over.Length > 0 ? before + over + after : label?.Text(1);
+            else if (made.Kind != DimensionKind.Center && (over.Length > 0 || after.Length > 0 || before.Length > 0 && !(made.Kind == DimensionKind.Radial && before.Trim() == "R")))
+                made.Text = over.Length > 0 ? before + over + after : label?.Text(1);
+            return made;
+        }
+
+        private static KiCadStackup? StackupOf(SExpression? node)
+        {
+            if (node == null) return null;
+            var layers = node.Children("layer").ToList();
+            double? Positive(SExpression? layer, string what, double scale = 1) => layer?.Child(what)?.Number(1, 0) is double v && v > 0 ? v * scale : (double?)null;
+            var copper = layers.Where(l => PcbLayers.FromKiCadName(l.Text(1) ?? string.Empty) != null).ToList();
+            var between = layers.FirstOrDefault(l => (l.Text(1) ?? string.Empty).StartsWith("dielectric", StringComparison.OrdinalIgnoreCase));
+            var mask = layers.FirstOrDefault(l => l.Text(1) == "F.Mask");
+            string? colour = mask?.ChildText("color");
+            return new KiCadStackup
+            {
+                OuterCopperUm = Positive(copper.FirstOrDefault(), "thickness", 1000), InnerCopperUm = copper.Count > 2 ? Positive(copper[1], "thickness", 1000) : null,
+                PrepregThickness = copper.Count > 2 ? Positive(between, "thickness") : null, SolderMaskThickness = Positive(mask, "thickness"),
+                DielectricConstant = Positive(between, "epsilon_r"), LossTangent = Positive(between, "loss_tangent"), Dielectric = between?.ChildText("material"),
+                Finish = node.ChildText("copper_finish"), MaskColor = colour != null && BoardStackup.MaskColors.Contains(colour, StringComparer.Ordinal) ? colour : null,
+            };
         }
 
         /// <summary>An arc track (start, mid, end) as chords of at most 10°.</summary>
@@ -266,165 +672,5 @@ namespace RobotTwin.CoreSim.Pcb
                 yield return (cx + r * Math.Cos(ang), cy + r * Math.Sin(ang));
             }
         }
-    }
-
-    /// <summary>[kicad-in] One difference between this board and a KiCad layout of it.</summary>
-    public sealed class BoardChange
-    {
-        public string What { get; set; } = string.Empty;
-        public string Text { get; set; } = string.Empty;
-        public double X { get; set; }
-        public double Y { get; set; }
-
-        /// <summary>Applying the layout carries it over (false: only reported, e.g. a part the schematic does not have).</summary>
-        public bool Applies { get; set; }
-
-        public override string ToString() => Text;
-    }
-
-    /// <summary>
-    /// [kicad-in] What a KiCad layout changes on this board, and carrying it over: placements are matched by reference
-    /// designator (moved, turned, flipped); tracks, vias, zones and mounting holes are compared net by net and replaced
-    /// whole. Footprints and the schematic stay this project's: a part KiCad has and the schematic does not is reported,
-    /// not added.
-    /// </summary>
-    public static class BoardDiff
-    {
-        private const double Tolerance = 0.005;   // mm: below the file's precision after a round trip
-
-        public static List<BoardChange> Compare(BoardDocument board, KiCadLayout layout)
-        {
-            var changes = new List<BoardChange>();
-            var placed = layout.Components.GroupBy(c => c.RefDes, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            foreach (var comp in board.Components)
-            {
-                if (!placed.TryGetValue(comp.RefDes, out var k))
-                {
-                    changes.Add(new BoardChange { What = "missing", Text = $"{comp.RefDes} KiCad kartında yok", X = comp.X, Y = comp.Y });
-                    continue;
-                }
-
-                double rot = QuarterTurn(k.Rotation);
-                if (Math.Abs(k.Rotation - rot) > 0.01 && Math.Abs(k.Rotation - rot - 360) > 0.01)
-                    changes.Add(new BoardChange { What = "angle", Text = $"{comp.RefDes} KiCad'de {k.Rotation:0.#}° döndürülmüş: en yakın çeyrek tur ({rot:0}°) alınır", X = k.X, Y = k.Y, Applies = true });
-                if (Math.Abs(k.X - comp.X) > Tolerance || Math.Abs(k.Y - comp.Y) > Tolerance)
-                    changes.Add(new BoardChange { What = "moved", Text = string.Format(CultureInfo.InvariantCulture, "{0} taşındı: ({1:0.###}, {2:0.###}) → ({3:0.###}, {4:0.###}) mm", comp.RefDes, comp.X, comp.Y, k.X, k.Y), X = k.X, Y = k.Y, Applies = true });
-                if (((int)rot - comp.Rotation % 360 + 360) % 360 != 0)
-                    changes.Add(new BoardChange { What = "turned", Text = $"{comp.RefDes} döndürüldü: {(comp.Rotation % 360 + 360) % 360}° → {rot:0}°", X = k.X, Y = k.Y, Applies = true });
-                if (k.Side != comp.Side)
-                    changes.Add(new BoardChange { What = "flipped", Text = $"{comp.RefDes} öbür yüze alındı: {(k.Side == CopperLayer.Bottom ? "alt" : "üst")}", X = k.X, Y = k.Y, Applies = true });
-                string fpName = k.Footprint.Contains(':') ? k.Footprint.Substring(k.Footprint.IndexOf(':') + 1) : k.Footprint;
-                if (fpName.Length > 0 && !string.Equals(fpName, comp.FootprintId, StringComparison.OrdinalIgnoreCase))
-                    changes.Add(new BoardChange { What = "footprint", Text = $"{comp.RefDes} KiCad'de başka ayak iziyle: {fpName} (bu projede {comp.FootprintId}; ayak izi şemadan gelir, değişmez)", X = k.X, Y = k.Y });
-            }
-
-            var known = new HashSet<string>(board.Components.Select(c => c.RefDes), StringComparer.OrdinalIgnoreCase);
-            foreach (var k in layout.Components)
-                if (!known.Contains(k.RefDes))
-                    changes.Add(new BoardChange { What = "extra", Text = $"{k.RefDes} ({k.Footprint}) yalnız KiCad'de: şemaya eklenmeden alınmaz", X = k.X, Y = k.Y });
-
-            // copper, net by net
-            var nets = board.Tracks.Select(t => t.Net).Concat(layout.Tracks.Select(t => t.Net)).Concat(board.Vias.Select(v => v.Net)).Concat(layout.Vias.Select(v => v.Net))
-                .Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
-            ILookup<string, T> ByNet<T>(IEnumerable<T> all, Func<T, string> netOf) => all.ToLookup(netOf, StringComparer.OrdinalIgnoreCase);
-            var ours = ByNet(board.Tracks, t => t.Net);
-            var theirs = ByNet(layout.Tracks, t => t.Net);
-            var ourVias = ByNet(board.Vias, v => v.Net);
-            var theirVias = ByNet(layout.Vias, v => v.Net);
-            foreach (var net in nets)
-            {
-                var a = ours[net].ToList();
-                var b = theirs[net].ToList();
-                double la = a.Sum(Length), lb = b.Sum(Length);
-                int va = ourVias[net].Count(), vb = theirVias[net].Count();
-                if (a.Count != b.Count || Math.Abs(la - lb) > 0.01 || va != vb || !SameSegments(a, b))
-                {
-                    var at = b.FirstOrDefault() ?? a.FirstOrDefault();
-                    changes.Add(new BoardChange
-                    {
-                        What = "routed",
-                        Text = string.Format(CultureInfo.InvariantCulture, "{0}: {1} yol {2:0.0} mm, {3} via → {4} yol {5:0.0} mm, {6} via", net, a.Count, la, va, b.Count, lb, vb),
-                        X = at?.X1 ?? 0, Y = at?.Y1 ?? 0, Applies = true,
-                    });
-                }
-            }
-
-            if (board.Zones.Count != layout.Zones.Count)
-                changes.Add(new BoardChange { What = "zones", Text = $"Bakır dolgu: {board.Zones.Count} → {layout.Zones.Count}", Applies = true });
-            if (board.MountingHoles.Count != layout.Holes.Count || board.MountingHoles.Zip(layout.Holes, (h, k) => Math.Abs(h.X - k.X) > Tolerance || Math.Abs(h.Y - k.Y) > Tolerance).Any(d => d))
-                changes.Add(new BoardChange { What = "holes", Text = $"Montaj delikleri: {board.MountingHoles.Count} → {layout.Holes.Count}", Applies = true });
-            if (layout.Size is { } size && board.Outline.Count == 0 && (Math.Abs(size.Width - board.Width) > 0.05 || Math.Abs(size.Height - board.Height) > 0.05))
-                changes.Add(new BoardChange { What = "size", Text = string.Format(CultureInfo.InvariantCulture, "Kart ölçüsü: {0:0.##} × {1:0.##} → {2:0.##} × {3:0.##} mm", board.Width, board.Height, size.Width, size.Height), Applies = true });
-            return changes;
-        }
-
-        /// <summary>Carries the layout over: placements of the parts both have, and the copper, holes and (a rectangular board's) size whole. Returns what it changed.</summary>
-        public static int Apply(BoardDocument board, KiCadLayout layout)
-        {
-            var changes = Compare(board, layout).Where(c => c.Applies).ToList();
-            var placed = layout.Components.GroupBy(c => c.RefDes, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            foreach (var comp in board.Components)
-            {
-                if (!placed.TryGetValue(comp.RefDes, out var k)) continue;
-                comp.X = k.X;
-                comp.Y = k.Y;
-                comp.Rotation = (int)QuarterTurn(k.Rotation);
-                comp.Side = k.Side;
-            }
-
-            if (changes.Any(c => c.What == "routed"))
-            {
-                board.Tracks.Clear();
-                board.Tracks.AddRange(layout.Tracks);
-                board.Vias.Clear();
-                board.Vias.AddRange(layout.Vias);
-            }
-
-            if (changes.Any(c => c.What == "zones") || layout.Zones.Count > 0)
-            {
-                board.Zones.Clear();
-                board.Zones.AddRange(layout.Zones);
-                if (board.Zones.Count > 0) ZoneFiller.FillAll(board);
-            }
-
-            if (changes.Any(c => c.What == "holes"))
-            {
-                board.MountingHoles.Clear();
-                board.MountingHoles.AddRange(layout.Holes);
-            }
-
-            if (layout.AuxOrigin != null) board.AuxOrigin = layout.AuxOrigin;   // [origins]
-            if (layout.GridOrigin != null) board.GridOrigin = layout.GridOrigin;
-            if (layout.Size is { } size && board.Outline.Count == 0)
-            {
-                board.Width = Math.Round(size.Width, 4);
-                board.Height = Math.Round(size.Height, 4);
-            }
-
-            if (layout.Thickness is double t) board.Stackup.Thickness = t;
-            return changes.Count;
-        }
-
-        private static double QuarterTurn(double degrees) => ((Math.Round(degrees / 90) * 90) % 360 + 360) % 360;
-
-        private static double Length(Track t) => Math.Sqrt((t.X2 - t.X1) * (t.X2 - t.X1) + (t.Y2 - t.Y1) * (t.Y2 - t.Y1));
-
-        /// <summary>The same segments, in either direction and any order (to the file's precision).</summary>
-        private static bool SameSegments(List<Track> a, List<Track> b)
-        {
-            if (a.Count != b.Count) return false;
-            var left = new List<Track>(b);
-            foreach (var t in a)
-            {
-                int i = left.FindIndex(u => u.Layer == t.Layer && Math.Abs(u.Width - t.Width) < 1e-3 &&
-                    ((Near(u.X1, t.X1) && Near(u.Y1, t.Y1) && Near(u.X2, t.X2) && Near(u.Y2, t.Y2)) || (Near(u.X1, t.X2) && Near(u.Y1, t.Y2) && Near(u.X2, t.X1) && Near(u.Y2, t.Y1))));
-                if (i < 0) return false;
-                left.RemoveAt(i);
-            }
-
-            return true;
-        }
-
-        private static bool Near(double a, double b) => Math.Abs(a - b) <= Tolerance;
     }
 }

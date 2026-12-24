@@ -193,7 +193,24 @@ namespace RobotTwin.CoreSim.Pcb
                     new SNode("polygon", new SNode("pts", a.Outline.Select(p => XY("xy", p.X, p.Y))))));
             }
 
+            // [group] KiCad's groups, by their members' ids
+            foreach (var g in Members(board).GroupBy(m => m.Group, StringComparer.Ordinal))
+                root.Add(new SNode("group", Q(g.Key), Uid("group:" + g.Key), new SNode("members", g.Select(m => (object)Q(Uuid(m.Seed))).ToArray())));
+
             return Render(root);
+        }
+
+        /// <summary>[group] What is in a group, with the seed of the id it is written with.</summary>
+        private static IEnumerable<(string Group, string Seed)> Members(BoardDocument board)
+        {
+            IEnumerable<(string, string)> Of<T>(IEnumerable<T> items, Func<T, string?> group, Func<T, int, string> seed) =>
+                items.Select((item, i) => (Group: group(item) ?? string.Empty, Seed: seed(item, i))).Where(m => m.Group.Length > 0);
+            string Nth(string kind, int i) => kind + ":" + i.ToString(CultureInfo.InvariantCulture);
+            return Of(board.Components.Where(c => FootprintLibrary.Get(c.FootprintId) != null), c => c.Group, (c, _) => "footprint:" + c.RefDes.ToUpperInvariant())
+                .Concat(Of(board.Tracks, t => t.Group, (_, i) => Nth("segment", i))).Concat(Of(board.Vias, v => v.Group, (_, i) => Nth("via", i)))
+                .Concat(Of(board.Zones, z => z.Group, (_, i) => Nth("zone", i))).Concat(Of(board.MountingHoles, h => h.Group, (_, i) => Nth("hole", i)))
+                .Concat(Of(board.Texts, t => t.Group, (_, i) => Nth("text", i))).Concat(Of(board.Dimensions, d => d.Group, (_, i) => Nth("dim", i)))
+                .Concat(Of(board.Graphics, g => g.Group, (_, i) => Nth("graphic", i)));
         }
 
         /// <summary>Net table: index = KiCad net code, entry 0 is the unconnected net "".</summary>
@@ -340,6 +357,7 @@ namespace RobotTwin.CoreSim.Pcb
                     new SNode("generator_version", Q(GeneratorVersion)));
             }
 
+            if (onBoard && comp!.Locked) node.Add(new SNode("locked", "yes"));
             node.Add(new SNode("layer", Q(flip ? "B.Cu" : "F.Cu")));
             if (onBoard) node.Add(Uid(seed), At(comp!.X, comp.Y, angle));
             if (!string.IsNullOrEmpty(fp.Description)) node.Add(new SNode("descr", Q(fp.Description)));
@@ -545,25 +563,41 @@ namespace RobotTwin.CoreSim.Pcb
                     new SNode("layer", Q(GraphicLayerName(t.Layer))), Uid("text:" + i.ToString(CultureInfo.InvariantCulture)), effects);
             }
 
-            for (int i = 0; i < board.Dimensions.Count; i++)
-            {
-                var d = board.Dimensions[i];
-                var geo = d.Geometry();
-                string layer = GraphicLayerName(d.Layer);
-                int k = 0;
-                foreach (var l in geo.Lines)
-                {
-                    yield return new SNode("gr_line", XY("start", l.X1, l.Y1), XY("end", l.X2, l.Y2), Stroke(0.1, "default"),
-                        new SNode("layer", Q(layer)), Uid("dim:" + i.ToString(CultureInfo.InvariantCulture) + ":" + (k++).ToString(CultureInfo.InvariantCulture)));
-                }
+            for (int i = 0; i < board.Dimensions.Count; i++) yield return DimensionNode(board.Dimensions[i], "dim:" + i.ToString(CultureInfo.InvariantCulture));
+        }
 
+        /// <summary>[kart-donus] A dimension as KiCad's own, so it is measured and moved there as one (it was loose lines and a text).</summary>
+        private static SNode DimensionNode(BoardDimension d, string seed)
+        {
+            string layer = GraphicLayerName(d.Layer);
+            var node = new SNode("dimension",
+                new SNode("type", d.Kind switch { DimensionKind.Orthogonal => "orthogonal", DimensionKind.Radial => "radial", DimensionKind.Leader => "leader", DimensionKind.Center => "center", _ => "aligned" }),
+                new SNode("layer", Q(layer)), Uid(seed), new SNode("pts", XY("xy", d.X1, d.Y1), XY("xy", d.X2, d.Y2)));
+            if (d.Kind is DimensionKind.Aligned or DimensionKind.Orthogonal) node.Add(new SNode("height", N(d.Offset)));
+            if (d.Kind == DimensionKind.Orthogonal) node.Add(new SNode("orientation", d.Vertical ? "1" : "0"));
+            if (d.Kind == DimensionKind.Radial) node.Add(new SNode("leader_length", N(Math.Max(1, Math.Abs(d.Offset)))));
+            if (d.Kind != DimensionKind.Center)
+            {
+                var geo = d.Geometry();
                 double angle = geo.Angle;
                 if (angle > 90.0001 || angle <= -90) angle += 180;
-                if (d.Label().Length == 0) continue;   // [dims] a centre mark has no text
-                yield return new SNode("gr_text", Q(d.Label()), new SNode("at", N(geo.TextX), N(geo.TextY), N(-angle)),
-                    new SNode("layer", Q(layer)), Uid("dim:" + i.ToString(CultureInfo.InvariantCulture) + ":text"),
-                    new SNode("effects", new SNode("font", new SNode("size", N(d.TextSize), N(d.TextSize)), new SNode("thickness", N(0.12)))));
+                var effects = new SNode("effects", new SNode("font", new SNode("size", N(d.TextSize), N(d.TextSize)), new SNode("thickness", N(0.12))));
+                if (d.Layer is GraphicLayer.SilkBottom or GraphicLayer.FabBottom) effects.Add(new SNode("justify", "mirror"));
+                node.Add(new SNode("gr_text", Q(d.Label()), new SNode("at", N(geo.TextX), N(geo.TextY), N(-angle)), new SNode("layer", Q(layer)), Uid(seed), effects));   // KiCad: the text has its dimension's id
+                bool own = !string.IsNullOrWhiteSpace(d.Text) || d.Kind == DimensionKind.Leader;
+                var format = new SNode("format", new SNode("prefix", Q(d.Kind == DimensionKind.Radial && !own ? "R " : string.Empty)), new SNode("suffix", Q(string.Empty)),
+                    new SNode("units", "2"), new SNode("units_format", own ? "0" : "1"), new SNode("precision", "2"));   // millimetres to two places, "mm" after them
+                if (own) format.Add(new SNode("override_value", Q(d.Label())));
+                node.Add(format);
             }
+
+            var style = new SNode("style", new SNode("thickness", N(0.1)), new SNode("arrow_length", N(1)), new SNode("text_position_mode", "0"));
+            if (d.Kind is DimensionKind.Aligned or DimensionKind.Orthogonal) style.Add(new SNode("extension_height", N(0.5)));
+            if (d.Kind == DimensionKind.Leader) style.Add(new SNode("text_frame", "0"));
+            style.Add(new SNode("extension_offset", "0"));
+            if (d.Kind is DimensionKind.Aligned or DimensionKind.Orthogonal) style.Add("keep_text_aligned");   // the others' text stays level
+            node.Add(style);
+            return node;
         }
 
         /// <summary>[graphics] Drawn shapes as KiCad's gr_line / gr_rect / gr_circle / gr_arc / gr_poly on their layers.</summary>
@@ -682,7 +716,7 @@ namespace RobotTwin.CoreSim.Pcb
         }
 
         /// <summary>Board outline inset by the edge clearance (rounded corners as 8-segment chords).</summary>
-        private static List<PcbPoint> ZoneOutline(BoardDocument board)
+        internal static List<PcbPoint> ZoneOutline(BoardDocument board)
         {
             if (board.Outline != null && board.Outline.Count >= 3)
             {

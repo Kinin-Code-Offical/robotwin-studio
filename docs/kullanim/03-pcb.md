@@ -224,9 +224,10 @@ Yanlış birim, ters çevrilmiş eksen, yanlış açıklık boyu, ters dönen ya
 
 Kartı **KiCad'e aktar** ile KiCad'e götürüp orada yerleştirdiyseniz ya da yolladıysanız **KiCad'den al** ile `.kicad_pcb` dosyasını seçin:
 
-- önce neyin değiştiği listelenir: taşınan, döndürülen ya da öbür yüze alınan parçalar (referanslarıyla), hat hat yol sayısı, uzunluğu ve via sayısı, bakır dolgular, montaj delikleri, kart ölçüsü;
+- önce neyin değiştiği listelenir: taşınan, döndürülen, öbür yüze alınan ya da kilitlenen parçalar (referanslarıyla), hat hat yol sayısı, uzunluğu ve via sayısı, ayarlarıyla bakır dolgular, yasak bölgeler, montaj delikleri, yazılar, çizimler ve ölçüler, gruplar, kartın ölçüsü ve dış hattı, bakır katmanlar ve katman dizilimi, sıfır noktaları;
 - **değişiklikleri al** onları bu karta taşır (tek bir geri alınabilir adım); dolgular yeniden doldurulur;
-- ayak izleri ve şema bu projenindir: KiCad'de başka ayak iziyle duran bir parça ya da yalnız KiCad'de olan bir parça listede görünür ama alınmaz;
+- ayak izleri ve şema bu projenindir: KiCad'de ayak izi, değeri ya da bir pedinin hattı başka olan bir parça ve yalnız KiCad'de olan bir parça listede görünür ama alınmaz; KiCad'in kendi şemasına göre adlandırdığı bir hat (`/PWM`, `Net-(R1-Pad2)`) üstündeki pedlerden bu kartın hattıyla eşlenir;
+- dış hat her biçimde olabilir: çizgiler, yaylar, daireler ve eğriler izlenir; içindeki kesikler ve bu kartta olmayan katmanlardaki çizimler alınmaz, listede yazar;
 - yollar yaylarıyla gelir (yaylar 10°'lik kirişlerle); çeyrek tur olmayan bir açı (45°) en yakın çeyrek tura yuvarlanır ve listede yazar;
 - KiCad'de başka bir yere çizilmiş bir kart, dış hattının köşesi bu kartın başlangıcına gelecek şekilde kaydırılır.
 

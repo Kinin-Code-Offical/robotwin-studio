@@ -2068,7 +2068,7 @@
   }
  },
  "pcb.import_kicad": {
-  "help": "{path, board?, dry_run?} → {applied, changes[{what, text, x, y, applies}], warnings[]} — takes the placement, tracks, vias, zones, holes and size of a .kicad_pcb worked on in KiCad; dry_run: only what would change",
+  "help": "{path, board?, dry_run?} → {applied, changes[{what, text, x, y, applies}], warnings[]} — takes a .kicad_pcb worked on in KiCad: placement, tracks, vias, pours, rule areas, holes, texts, drawings, dimensions, groups, outline, layers, stackup and origins; footprints, values and pad nets are told, not taken; dry_run: only what would change",
   "params": {
    "additionalProperties": false,
    "properties": {
