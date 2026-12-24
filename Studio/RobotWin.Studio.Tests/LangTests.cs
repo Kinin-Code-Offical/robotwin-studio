@@ -325,7 +325,7 @@ public class LangTests
     [InlineData("delik eksik: Ø0.8 mm (12.5, 30.1)", "hole missing: Ø0.8 mm (12.5, 30.1)")]
     [InlineData("PWM 490 Hz · %50 (şimdi)", "PWM 490 Hz · 50% (now)")]
     [InlineData("Pencere 20,0 ms · sağ kenar t = 0,035647 s · tekerlek yakınlaştırır, sürükleme geri kaydırır, çift tık şimdiye döner", "Window 20,0 ms · right edge t = 0,035647 s · the wheel zooms, dragging scrolls back, a double click returns to now")]
-    [InlineData("Sapma  0.620 mm · yükten 0.451 mm", "Sag    0.620 mm · from the load 0.451 mm")]
+    [InlineData("Sapma  0.620 mm · yükten 0.451 mm", "Sag    0.620 mm · load 0.451 mm")]
     [InlineData("DFM · Asit tuzağı", "DFM · Acid trap")]
     [InlineData("D+ / D-: 33 / 30 mm, fark 3 mm (en çok 1.25 mm); kısa olanı menderesle uzatın", "D+ / D-: 33 / 30 mm, difference 3 mm (at most 1.25 mm); lengthen the shorter one with a meander")]
     [InlineData("33 / 30 mm · fark 3 mm · %91 yan yana", "33 / 30 mm · difference 3 mm · 91% side by side")]

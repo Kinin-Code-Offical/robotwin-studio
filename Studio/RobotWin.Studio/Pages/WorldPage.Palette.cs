@@ -305,7 +305,7 @@ namespace RobotWin.Studio.Pages
             var g = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
             foreach (var (name, value) in new[] { ("Dünya · 9.81 m/s²", 9.81), ("Ay · 1.62 m/s²", 1.62), ("Mars · 3.71 m/s²", 3.71), ("Jüpiter · 24.8 m/s²", 24.79), ("Sıfır yerçekimi", 0.0) })
             {
-                var item = new ComboBoxItem { Content = name, Tag = value };
+                var item = new ComboBoxItem { Content = Lang.Numbers(Lang.T(name)), Tag = value };
                 if (Math.Abs(env.Gravity - value) < 1e-3) item.IsSelected = true;
                 g.Items.Add(item);
             }

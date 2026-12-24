@@ -589,7 +589,7 @@ namespace RobotWin.Studio.Pages
             double bestDiff = double.MaxValue;
             for (int i = 0; i < options.Length; i++)
             {
-                box.Items.Add(new ComboBoxItem { Content = options[i].Text });
+                box.Items.Add(new ComboBoxItem { Content = Lang.Numbers(Lang.T(options[i].Text)) });
                 double diff = options[i].Value is IConvertible a && current is IConvertible b && !(a is string)
                     ? Math.Abs(Convert.ToDouble(a, CultureInfo.InvariantCulture) - Convert.ToDouble(b, CultureInfo.InvariantCulture))
                     : Equals(options[i].Value, current) ? 0 : 1;

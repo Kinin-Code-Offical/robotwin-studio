@@ -324,7 +324,7 @@ namespace RobotWin.Studio.Pages
             // Running, the panels follow at most every 120 ms; paused or stepped, at once, so they show the state it stopped in.
             if (_session.State == SimState.Running && (now - _lastPanels).TotalMilliseconds < 120) return;
             _lastPanels = now;
-            if (_rosStatus != null && _rosStatus.IsLoaded) _rosStatus.Text = RosStatusText();   // [ros] traffic, joints
+            if (_rosStatus is { IsLoaded: true }) ShowRos();   // [ros] traffic, joints
             SimStatus.Text = $"t = {SiValue.Shown(_session.Time, "s")}" + (_session.RealtimeFactor < 0.9 * _session.Speed ? $" · gerçek zamanın {_session.RealtimeFactor:P0}'i" : string.Empty);
             UpdateSerial();
             UpdateLive();

@@ -164,7 +164,7 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(Caption("Aerodinamik"));
             Palette.Children.Add(SdkSwitch("Hava sürüklemesi (her nesneye)", s.Aero.Drag, v => SdkEdit("Sürükleme değişti", () => s.Aero.Drag = v),
                 "F = ½·ρ·Cd·A·|v|·v; A nesnenin izdüşüm alanı. Kutu Cd 1.05, küre 0.47, silindir 1.0 (yandan) / 0.9 (uçtan)."));
-            Palette.Children.Add(SdkSwitch("Kaldırma kuvveti (ρ·V·g, her nesneye)", s.Aero.Buoyancy, v => SdkEdit("Kaldırma değişti", () => s.Aero.Buoyancy = v)));
+            Palette.Children.Add(SdkSwitch("Kaldırma kuvveti (her nesne)", s.Aero.Buoyancy, v => SdkEdit("Kaldırma değişti", () => s.Aero.Buoyancy = v)));
             Palette.Children.Add(NumberField("Dönme sönümü katsayısı", s.Aero.AngularDamping, v => SdkEdit("Dönme sönümü değişti", () => s.Aero.AngularDamping = v), 0, 10, "0.###"));
             Palette.Children.Add(Tip("Nesne başına Cd, alan ve kaldırma sağ paneldeki 'Ortam ve davranışlar' bölümünden değiştirilir."));
 

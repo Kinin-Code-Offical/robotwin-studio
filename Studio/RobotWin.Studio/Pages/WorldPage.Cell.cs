@@ -743,7 +743,7 @@ namespace RobotWin.Studio.Pages
             if (arm.Torque.Axis >= 0) sb.AppendLine($"Tork   %{arm.Torque.Ratio * 100:0} ({model.Joints[arm.Torque.Axis].Name})" + (arm.Torque.Slowed > 1.001 ? $" · tork için %{(1 - 1 / arm.Torque.Slowed) * 100:0} yavaşlatıldı" : string.Empty) + (arm.PayloadKg > 0 ? $" · yük {arm.PayloadKg.ToString("0.###", CultureInfo.CurrentCulture)} kg" : string.Empty));
             // [deflection] how far the tool sags as the drives wind up under the weight, and how much of it the load adds
             var (sag, fromLoad) = ArmDynamics.Deflection(model, arm.Measured, arm.PayloadKg, arm.ToolFrame);
-            sb.AppendLine(string.Format(Inv, "Sapma  {0:0.000} mm", sag.Length * 1000) + (arm.PayloadKg > 0 ? string.Format(Inv, " · yükten {0:0.000} mm", fromLoad.Length * 1000) : string.Empty));
+            sb.AppendLine(string.Format(CultureInfo.CurrentCulture, "Sapma  {0:0.000} mm", sag.Length * 1000) + (arm.PayloadKg > 0 ? string.Format(CultureInfo.CurrentCulture, " · yükten {0:0.000} mm", fromLoad.Length * 1000) : string.Empty));
             if (arm.State == ArmState.Fault) sb.AppendLine("Arıza  " + arm.Fault);
             else if (arm.Instruction is { } ins) sb.AppendLine($"Satır  {ins.Line}: {ins.Text}");
             if (arm.PathWarning.Length > 0 && arm.State != ArmState.Fault) sb.AppendLine("Yol    " + arm.PathWarning);   // [pathcheck] what this move would hit
@@ -759,7 +759,8 @@ namespace RobotWin.Studio.Pages
 
             var di = string.Concat(arm.DigitalIn.Take(4).Select(b => b ? '1' : '0'));
             var dout = string.Concat(arm.DigitalOut.Take(4).Select(b => b ? '1' : '0'));
-            sb.AppendLine($"G/Ç    DI {di} · DO {dout} · güvenlik {(arm.SafetyOk ? "tamam" : "AÇIK")}");
+            sb.AppendLine($"G/Ç    DI {di} · DO {dout}");
+            sb.AppendLine($"Devre  güvenlik {(arm.SafetyOk ? "tamam" : "AÇIK")}");
             if (arm.Tool is { } t)
             {
                 sb.Append(t.IsVacuum ? $"Takım  vakum {Kpa(t.Pressure)} · {(t.Holding ? "tutuyor" : "boş")}" : $"Takım  tutucu {(t.Command ? "kapalı" : "açık")} · {(t.Holding ? "parça var" : "boş")}");
