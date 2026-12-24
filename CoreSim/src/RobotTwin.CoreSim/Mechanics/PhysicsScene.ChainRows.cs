@@ -510,6 +510,18 @@ namespace RobotTwin.CoreSim.Mechanics
             return moved;
         }
 
+        /// <summary>
+        /// [ic-ice] Two parts of one chain that its joints, its drives and its stops hold this many times as hard as they lie there by themselves are held together by
+        /// those: what touches between them parts them no more than its spring does.
+        /// </summary>
+        private const double HeldBetween = 50;
+
+        /// <summary>And a blow between two held this many times as hard goes into those that hold them: held rigidly there as well (<see cref="HoldBlows"/>), its friction jammed them.</summary>
+        private const double BlowsLeft = 3;
+
+        private bool HeldTogether(JointChain ch, int t, double times) =>
+            ch.TouchBody[2 * t] >= 0 && ch.TouchBody[2 * t + 1] >= 0 && MassOf(ch, t, 0) * ch.TouchAlone[RowsOfContact * t] > times;
+
         /// <summary>What each of a chain's contacts is to come to, for this kind of pass (as <see cref="SolvePointNormal"/>).</summary>
         private void TouchBiases(JointChain ch, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
         {
@@ -539,6 +551,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (hi - lo > PatchFlatness) face = 0;
                 }
 
+                if (!c.Firm && !c.Gentle) c.Gentle = HeldTogether(ch, t, HeldBetween);   // [ic-ice]
                 double way = face > 0 ? mean : s;
                 if (way > (useBias ? Touching : 0)) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
                 if (gives && way >= Touching - LinearSlop && s >= -LinearSlop - Touching && c.Vn0 >= -BlowSpeed && !c.Firm) (ms, isc) = (massScale, impulseScale);   // (a corner in already of a face that is open stays as it is)
@@ -548,6 +561,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     (rate, ms, isc) = c.Firm ? _firm : (biasRate, massScale, impulseScale);
                     bias = Math.Max(rate * (s + LinearSlop), -MaxPushout);
                 }
+                else if (useBias && c.Gentle) (ms, isc) = (massScale, impulseScale);
 
                 (ch.TouchBias[q], ch.TouchBias[q + 1], ch.TouchBias[q + 2]) = (bias, ms, isc);
                 ch.TouchSofter[t] = isc > 0 ? isc / (ms * SoftMass(ch, t, in c)) : 0;
@@ -566,7 +580,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var c = ref _contacts[ch.Touch[t]];
                 double softer = ch.TouchSofter[t];
-                if (!(softer > 0) || !HoldsBlows(in c) || !(softer * c.Pn + ch.TouchAim[2 * t] > SpringGives * (1 + 1e-9))) continue;
+                if (!(softer > 0) || !HoldsBlows(in c) || !(softer * c.Pn + ch.TouchAim[2 * t] > SpringGives * (1 + 1e-9)) || HeldTogether(ch, t, BlowsLeft)) continue;
                 any = true;
                 ch.TouchSofter[t] = 0;
                 ch.TouchAim[2 * t] = SpringGives;
@@ -672,7 +686,7 @@ namespace RobotTwin.CoreSim.Mechanics
             uint on, free = 0;   // [yuk-tutus] (free: what holds no longer with these loads) Mechanics/PhysicsScene.LoadRubs.cs
             bool rub = true, turn = true, moved = false;
             Span<double> turned = stackalloc double[n];
-            uint stood = StandsOn(ch, n);
+            uint stood = StandsOn(ch, n), full = 0;   // [ic-ice] (full: those that push with all they may)
             ch.Begun = 0;
         again:
             ch.LoadsDone++;
@@ -683,7 +697,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var c = ref _contacts[ch.Touch[t]];
                 (was[t], v[t]) = (c.Pn, 0);
-                if (relax && c.Ahead) continue;
+                if (relax && c.Ahead || (full >> t & 1) != 0) continue;
                 if (c.Pn < 0)   // (followed on past nothing, a blow's rounds)
                 {
                     SolveLoad(ch, t, w, relax);
@@ -698,7 +712,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (c.Pn > 0 || v[t] < 0) on |= 1u << t;
             }
 
-            if (on == 0) return false;
+            if (on == 0) return full != 0;
             var loads = ch.Loads;
             ch.RubCount = ch.TurnCount = 0;   // (again: those of before it began anew)
             if (rub) FindRubs(ch, n, w, turn);   // [yuk-surtunme]
@@ -768,11 +782,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 double least = -SettledSpeed;
                 int next = -1;
                 for (int t = 0; t < n; t++)
-                    if ((on >> t & 1) == 0 && v[t] < least && !(relax && _contacts[ch.Touch[t]].Ahead)) (next, least) = (t, v[t]);
+                    if (((on | full) >> t & 1) == 0 && v[t] < least && !(relax && _contacts[ch.Touch[t]].Ahead)) (next, least) = (t, v[t]);
                 if (next < 0) break;
                 on |= 1u << next;
             }
 
+            if (relax && Fill(ch, n, w, was, ref full)) goto again;
             if (ch.HeldCount + ch.RubCount > 0 && StandsOn(ch, n) != stood)
             {
                 (free, rub, ch.Begun) = (~0u, false, 0);
@@ -802,6 +817,30 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return moved;
+
+            // those that would push with more than their springs did: with that, and the others solved again beside them
+            bool Fill(JointChain ch, int n, int w, Span<double> was, ref uint full)
+            {
+                uint more = 0;
+                for (int t = 0; t < n; t++)
+                {
+                    ref var c = ref _contacts[ch.Touch[t]];
+                    if ((full >> t & 1) == 0 && PartsGently(in c) && c.Pn > c.MaxPn) more |= 1u << t;
+                }
+
+                if (more == 0) return false;
+                Back(ch, n, w, was);
+                for (int t = 0; t < n; t++)
+                {
+                    if ((more >> t & 1) == 0) continue;
+                    ref var c = ref _contacts[ch.Touch[t]];
+                    BandRows.Take(ref ch.Speed[0], ref ch.TouchGives[RowsOfContact * t * w], c.Pn - c.MaxPn, w);
+                    c.Pn = c.MaxPn;
+                }
+
+                full |= more;
+                return true;
+            }
 
             void Back(JointChain ch, int n, int w, Span<double> was)
             {
@@ -865,7 +904,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double vn = ch.TouchFree[row] + Across(ch.TouchJac, 12 * row, ch.TouchBody[2 * t], ch.TouchBody[2 * t + 1], ref ch.Speed[0]), bias = ch.TouchBias[3 * t];
             if (c.Pn == 0 && !(vn + bias < 0)) return 0;
             double mass = MassOf(ch, t, 0);
-            double softer = ch.TouchSofter[t], pn = Math.Max(c.Pn - (softer > 0 ? (vn + bias + softer * c.Pn) / (1 / mass + softer) : mass * (vn + bias)), 0), more = pn - c.Pn;
+            double softer = ch.TouchSofter[t], pn = Math.Max(c.Pn - (softer > 0 ? (vn + bias + softer * c.Pn) / (1 / mass + softer) : mass * (vn + bias)), 0);
+            if (relax && PartsGently(in c)) pn = Math.Min(pn, c.MaxPn);   // [ic-ice]
+            double more = pn - c.Pn;
             c.Pn = pn;
             if (pn > c.MaxPn) c.MaxPn = pn;
             if (more == 0) return 0;

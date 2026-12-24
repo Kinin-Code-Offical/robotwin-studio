@@ -624,6 +624,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double SpinK;   // [hertz-leke] its patch: SpinK·∛Pn
             public bool Far;       // [temas-payi] looked for as far ahead as each of its two goes: it holds them on their way in this substep, and no more
             public bool Ahead;     // [degmeden-sekme] its bodies have not met in this substep
+            public bool Gentle;    // [ic-ice] its two are built into each other, or held together that way by their joints: they part by its spring alone
             public double VnMet;   // [acisal-momentum] the approach its bounce is of: at the point it has after the positions
             public double Wet;   // [f-islak-surtunme] its friction's wet share of the dry
             public Vec3 Dv0, Dw0;   // [contact-heat] the contact point's relative velocity and spin as the solve starts
@@ -2759,6 +2760,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Key = key;
             double began = BeganOf(c.A, c.B);   // [agir-yuk]
             c.Began = double.IsPositiveInfinity(began) ? Math.Max(0, -c.Sep) : began;
+            c.Gentle = c.Began > BuiltIn;   // [ic-ice]
             c.Borne = 0;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
@@ -3020,6 +3022,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [darbe-yayi] under a blow the spring lets it in no faster than this, and it is held rigidly from there
                 if (isc > 0 && HoldsBlows(in c)) lambda = Math.Max(lambda, -c.MassN * (vn + SpringGives));
                 double pn = Math.Max(c.Pn + lambda, 0);
+                if (relax && PartsGently(in c)) pn = Math.Min(pn, c.MaxPn);   // [ic-ice]
                 lambda = pn - c.Pn;
                 c.Pn = pn;
                 if (pn > c.MaxPn) c.MaxPn = pn;

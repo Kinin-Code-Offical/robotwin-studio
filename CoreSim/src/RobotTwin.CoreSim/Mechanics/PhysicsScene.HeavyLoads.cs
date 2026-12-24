@@ -136,7 +136,6 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (!(HeavyLoad > 0) || _unitCount == 0) return 0;
             double least = HeavyLoad * 9.80665 * _clock * _clock;   // (as the softness goes with the pull of gravity)
-            FindJointGroups();   // [dr-zincir-temas]
             FindGripped();
             _heapsFound = false;
             bool forces = false;

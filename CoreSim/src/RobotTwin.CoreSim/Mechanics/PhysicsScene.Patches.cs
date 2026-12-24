@@ -379,8 +379,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[Idx(q)];
-                double lambda = w.Next[q] - c.Pn;
-                c.Pn = w.Next[q];
+                double pn = relax && PartsGently(in c) ? Math.Min(w.Next[q], c.MaxPn) : w.Next[q], lambda = pn - c.Pn;
+                c.Pn = pn;
                 if (c.Pn > c.MaxPn) c.MaxPn = c.Pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
             }
@@ -505,8 +505,8 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[t + q];
-                double lambda = w.Next[q] - c.Pn;
-                c.Pn = w.Next[q];
+                double pn = Math.Min(w.Next[q], MostThrown(t + q)), lambda = pn - c.Pn;
+                c.Pn = pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
             }
 

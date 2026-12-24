@@ -180,6 +180,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private int[] _unitRows = new int[16], _unitMembers = new int[16], _rootStack = new int[16];
         private int _unitCount;
         private double[] _heaviest = new double[16];
+        private bool[] _holdsUp = new bool[16];   // by body: a heavy one, against something else
         private int[] _firstUnit = new int[16];
         private bool[] _treadPoint = new bool[16];
         private int[] _treadRun = new int[16];   // by a tread's first point: its contacts, its friction's the last
@@ -246,6 +247,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (_unitCount == 0) return;
+            FindJointGroups();   // [dr-zincir-temas]
 
             // each moving body's heaviest moving neighbour across them
             int bodies = Bodies.Count;
@@ -253,6 +255,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 _heaviest = new double[2 * bodies];
                 _partner = new int[2 * bodies];
+                _holdsUp = new bool[2 * bodies];
                 _firstUnit = new int[2 * bodies];
             }
 
@@ -260,11 +263,13 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int a = _unitA[u], b = _unitB[u];
                 _heaviest[a] = 0;
+                _holdsUp[a] = false;
                 _firstUnit[a] = -1;
                 _partner[a] = PartnerNone;
                 if (b >= 0)
                 {
                     _heaviest[b] = 0;
+                    _holdsUp[b] = false;
                     _firstUnit[b] = -1;
                     _partner[b] = PartnerNone;
                 }
@@ -278,6 +283,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!Moves(a) || !Moves(b)) continue;
                 _heaviest[a] = Math.Max(_heaviest[a], 1 / _state[b].InvMass);
                 _heaviest[b] = Math.Max(_heaviest[b], 1 / _state[a].InvMass);
+                if (SolvedWithJoints(a, b)) continue;   // [ic-ice]
+                _holdsUp[a] |= _heaviest[a] * _state[a].InvMass >= StackRatio * (1 - 1e-9);
+                _holdsUp[b] |= _heaviest[b] * _state[b].InvMass >= StackRatio * (1 - 1e-9);
             }
 
             int heavy = FindHeavyUnits();   // [agir-yuk]
@@ -288,10 +296,11 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int u = 0; u < _unitCount; u++) _unitParent[u] = u;
             for (int u = 0; u < _unitCount; u++)
             {
+                if (SolvedWithJoints(_unitA[u], _unitB[u])) continue;   // [ic-ice]
                 for (int e = 0; e < 2; e++)
                 {
                     int x = e == 0 ? _unitA[u] : _unitB[u];
-                    if (!Moves(x) || _heaviest[x] * _state[x].InvMass < StackRatio * (1 - 1e-9)) continue;
+                    if (!Moves(x) || !_holdsUp[x]) continue;
                     if (_partner[x] != PartnerSeveral && HeldByJoint(x)) continue;   // [tek-komsu]
                     if (_firstUnit[x] < 0) _firstUnit[x] = u;
                     else
@@ -374,6 +383,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
         }
+
+        /// <summary>
+        /// [ic-ice] Whether two parts are of one set of joints that answers a push as one: what touches between them is solved with those joints
+        /// (Mechanics/PhysicsScene.ChainRows.cs), however light one of them is. As a stack of its own beside them, rigid and rubbing, it asked for a push where
+        /// they held, they gave it back, and each pass was a tenfold of the one before it.
+        /// </summary>
+        private bool SolvedWithJoints(int a, int b) => a >= 0 && b >= 0 && Hung(a) && Hung(b) && GroupOf(a) is var g && g == GroupOf(b) && _groupBodies[g] <= MostAnswering;
 
         /// <summary>How many points a stack (by its root) may have.</summary>
         private int StackRoom(int root) => _unitChained.Length > root && _unitChained[root] ? MostChainPoints : MaxStack;

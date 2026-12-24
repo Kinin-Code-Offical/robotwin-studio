@@ -35,7 +35,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// Whether a contact is held against a blow its spring would let in: a flexible sheet's is rigid as it is, and parts built into each other
         /// (<see cref="BuiltIn"/>) part gently: a shaft drawn half a millimetre into its coupling's bore was pushed out with 1.2 kN, not 0.4.
         /// </summary>
-        private static bool HoldsBlows(in Contact c) => !c.Firm && !(c.Began > BuiltIn);
+        private static bool HoldsBlows(in Contact c) => !c.Firm && !PartsGently(in c);
+
+        /// <summary>
+        /// [ic-ice] Whether what touches there is built into each other. It is pushed apart by its spring alone: the rigid pass after that may take of the push, and gives no more.
+        /// Two parts of a linkage 30 mm into each other, their joints holding them that way, hardly moved each other: asked to stop them altogether the contact pushed
+        /// with all it took, its friction turned that back on it, and one machine in 150 flew apart at 10³ to 10¹⁵ m/s.
+        /// </summary>
+        private static bool PartsGently(in Contact c) => c.Gentle;
 
         /// <summary>Most rounds over a struck island, and how little (a share of the blow's speed) a round changes when it has settled.</summary>
         private const int MostBlowRounds = 60;
@@ -51,7 +58,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _blow = new double[8];   // by island: the fastest blow on a jointed part in it (m/s), 0 none
         private bool[] _calm = new bool[8];   // and whether what it bore before is kept
 
-        private bool Bounces(in Contact c) => c.E > 0 && c.VnMet <= -RestitutionThreshold && c.MaxPn != 0 && !c.Ahead;
+        private bool Bounces(in Contact c) => c.E > 0 && c.VnMet <= -RestitutionThreshold && c.MaxPn != 0 && !c.Ahead && !PartsGently(in c);
 
         /// <summary>What the jointed islands that may be struck in the substep bear, as its solve starts.</summary>
         private void FindBlows(double h)
@@ -394,6 +401,20 @@ namespace RobotTwin.CoreSim.Mechanics
             return size;
         }
 
+        /// <summary>
+        /// [ic-ice] What a struck point is thrown back with is at most what the blow pushed there and its restitution's share of that again. Two parts that a slide's stop
+        /// holds from parting, a little askew to where they touch, cannot part at the speed they are asked to but by flying off at a thousand times it.
+        /// (Asked only of what the joints hold: elsewhere the points of a face share a blow one way and its return another.)
+        /// </summary>
+        private double MostThrown(int contact)
+        {
+            if (!_answers || _touchOf[contact] < 0) return double.PositiveInfinity;
+            var ch = _jointChains[_touchOf[contact]];
+            int t = _touchAt[contact];
+            ref var c = ref _contacts[contact];
+            return MassOf(ch, t, 0) * ch.TouchAlone[RowsOfContact * t] > HeldBetween ? (1 + c.E) * c.MaxPn : double.PositiveInfinity;
+        }
+
         /// <summary>One round over the struck points, a patch's together (Mechanics/PhysicsScene.Patches.cs).</summary>
         private void BounceOnce(int from, int to, int[]? index)
         {
@@ -417,7 +438,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double vn = RelativeVelocity(c).Dot(c.N);
-                double pn = Math.Max(c.Pn - c.MassN * (vn + c.E * c.VnMet), 0), lambda = pn - c.Pn;
+                double pn = Math.Min(Math.Max(c.Pn - c.MassN * (vn + c.E * c.VnMet), 0), MostThrown(i)), lambda = pn - c.Pn;
                 c.Pn = pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
                 KeepInCone(ref c);
