@@ -525,6 +525,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("analysis_provenance", "analysis.provenance", "What a run was", True),
     ("analysis_data", "analysis.data", "The last analysis's results as a data file (CSV, JSON, Parquet, VTU, STL, glTF)", False),
     ("analysis_overlay", "analysis.overlay", "A channel with a measurement, a formula and its runs' band on one chart", True),
+    ("analysis_save", "analysis.save", "Keep the last analysis in a file", False),
+    ("analysis_open", "analysis.open", "Answer from a kept analysis with nothing run again", False),
     ("analysis_calibrate", "analysis.calibrate", "The world's parameters closest to a real recording", False),
     ("analysis_material", "material.calibrate", "A material's or a model's numbers from a laboratory curve", True),
     ("render_pick", "render.pick", "What is at a pixel", True),

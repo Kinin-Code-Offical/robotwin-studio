@@ -81,6 +81,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Görev dosyasının bölümlerini izlemek (ödül, başarı, başarısızlık) | `task.open`, `task.status`, `task.close` | `sim_task`, `sim_task_status`, `sim_task_close` |
 | Gerçek robotun kaydını simülasyonun yanına koymak (sapma, hata, gecikme, karar) | `analysis.compare` | `validation_recording` |
 | Bir kanalı ölçümle, formülle ve koşuların bandıyla çizmek; farkları | `analysis.overlay` | `analysis_overlay` |
+| Analizi dosyada saklamak; saklanandan yeniden koşmadan yanıtlamak | `analysis.save`, `analysis.open` | `analysis_save`, `analysis_open` |
 | Gerçek kayda en yakın dünya parametrelerini hatalarıyla bulmak | `analysis.calibrate` | `analysis_calibrate` |
 | Işık, kamera ve renkler değiştirilerek etiketli eğitim resimleri (COCO, YOLO, NumPy) üretmek | `dataset.generate` | `render_dataset` |
 | Örneklenmiş deneyi Monte Carlo olarak okumak: başarı oranı ve aralığı, kritik parametreler, dağılımlar | `experiment.uncertainty` | `experiment_uncertainty` |

@@ -80,7 +80,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"under power at 5 s: prop {rpm:F0} rpm, thrust {thrust:F2} N; best climb {maxClimb:F1} m; max bank {maxRoll:F0}°; lowest {minZ:F2} m");
             Assert.Empty(fit);
             Assert.InRange(mass, 0.27, 0.34);
-            Assert.InRange(cgChord, 0.28, 0.38);                // balanced by the battery position alone
+            Assert.InRange(cgChord, 0.31, 0.35);                // [planor-denge] balanced at the 33 % it is meant for, by the battery's place alone (at the edge of 28 % it hid 20 g too much in the servos)
             Assert.InRange(rpm, 7000, 11000);                   // 2212 1000KV on 3S, loaded by an 8" prop
             // In forward flight the prop sees an advance ratio J ≈ 0.4: an 8 × 4.5" makes about a third of its ≈ 4 N static thrust.
             Assert.True(thrust > 1.0 && thrust < 3.5, "a real-size prop pulls the plane, less than on the stand");

@@ -62,14 +62,16 @@ namespace RobotTwin.CoreSim.Analysis
         /// [r-simulasyon] A render carried on from its checkpoint: the world run again with the same seed, unrecorded, to the
         /// checkpoint's sample (deterministic: the same steps), then recorded on into the checkpoint's record; written again as
         /// it goes. A checkpoint of another world or other settings is refused. <paramref name="inputs"/>: the live run's inputs
-        /// when the render replayed them (they are not in the settings' file).
+        /// when the render replayed them, for a checkpoint from before it kept them itself; others than its own are refused.
         /// </summary>
         public static AnalysisResult Resume(WorldDocument world, string checkpoint, IWorldGeometry? geometry = null, CancellationToken cancel = default,
             Action<string, double>? progress = null, RobotTwin.CoreSim.Automation.InputJournal? inputs = null)
         {
             var part = AnalysisResult.Load(checkpoint);
             if (part.Checkpoint is not { } ck) throw new InvalidOperationException("Bu dosya bir ara kayıt değil.");
-            part.Settings.Inputs = inputs;
+            if (inputs != null && part.Settings.Inputs is { } own && own.ToJson() != inputs.ToJson())
+                throw new InvalidOperationException("Ara kaydın girdileri bunlar değil.");
+            part.Settings.Inputs ??= inputs;
             if ((string?)ck["digest"] != Digest(world, part.Settings))
                 throw new InvalidOperationException("Ara kayıt bu dünyaya ya da bu ayarlara ait değil.");
             return Run(world, part.Settings, geometry, cancel, progress, checkpoint, part);
@@ -93,9 +95,12 @@ namespace RobotTwin.CoreSim.Analysis
             CancellationToken cancel = default, Action<string, double>? progress = null, string? checkpoint = null, AnalysisResult? resume = null)
         {
             using var own = Fem.UserMaterials.Own(world.Materials).Enter();   // [malzeme-oturum]
-            return settings.Accuracy == AccuracyPreset.Auto && resume == null
+            var made = RobotTwin.CoreSim.Automation.Provenance.Make("analysis", world, settings.Seed, settings.ToJson());   // [kayit-eksik] before the run: the world as it starts
+            var result = settings.Accuracy == AccuracyPreset.Auto && resume == null
                 ? RunAuto(world, settings, geometry, cancel, progress, checkpoint)
                 : RunAt(world, settings, geometry, cancel, progress, checkpoint, resume, null);
+            result.Provenance = made;
+            return result;
         }
 
         /// <param name="goOn">[hf-render] Asked once the world is recorded: false leaves the analyses after it undone (the step was too coarse).</param>

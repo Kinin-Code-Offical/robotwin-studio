@@ -72,6 +72,7 @@ namespace RobotTwin.CoreSim.Tests
                     {
                         Request(s, "analysis.run", new { seconds = 0.01, checkpoint = new { path } }),
                         Request(s, "analysis.resume", new { path }),
+                        Request(s, "analysis.open", new { path }),
                         Request(s, "world.couplings", new { model = path }),
                     })
                     {

@@ -408,7 +408,7 @@ void loop() {
         /// MPU-6050 flight controller running <see cref="PlaneSketch"/>. It is held still for 2.5 s
         /// (ESC arming, IMU calibration) and then hand-launched.
         /// </summary>
-        public static WorldDocument MotorGlider(PartLibrary lib, double batteryX = 0.073, double height = 1.6)
+        public static WorldDocument MotorGlider(PartLibrary lib, double batteryX = 0.025, double height = 1.6)
         {
             var w = new WorldDocument { Title = "Motorlu planör (İHA)" };
             double z0 = height, podTop = z0 + 0.052, boomZ = z0 + 0.025;   // the wing sits on the 2 mm hatch
@@ -453,7 +453,7 @@ void loop() {
             ReadyParts.AttachToPort(w, prop, motor, "shaft", new Vec3(0, 0, 0.040), Vec3.UnitZ);
             var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = 0.180, Z = OnPins(z0 + 0.002), Yaw = 90 });   // across the pod, in front of the flight board
             esc.Name = "ESC 20 A";
-            var bat = w.AddComponent(lib, "bat-3s-lipo", new WorldPose { X = batteryX, Y = 0.006, Z = z0 + 0.002, Yaw = 180 });   // leads aft, ending between the tail servos
+            var bat = w.AddComponent(lib, "bat-3s-lipo", new WorldPose { X = batteryX, Y = 0.006, Z = z0 + 0.002, Yaw = 180 });   // leads aft, ending before the tail servos
             bat.Name = "LiPo 3S 850 mAh";
             bat.MassKg = 0.075;
             bat.Parameters["capacity"] = "0.85";

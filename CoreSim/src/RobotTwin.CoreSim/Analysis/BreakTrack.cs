@@ -326,6 +326,26 @@ namespace RobotTwin.CoreSim.Analysis
             }
         }
 
+        /// <summary>[kayit-eksik] Where each piece was in its whole part: its finish's pattern goes on from there in a file opened again too.</summary>
+        internal void WritePlaces(Stream s)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            foreach (var mesh in Stages.SelectMany(stage => stage.Meshes))
+            {
+                w.Write(mesh.InWhole != null);
+                if (mesh.InWhole is not { } at) continue;
+                w.Write((float)at.X);
+                w.Write((float)at.Y);
+                w.Write((float)at.Z);
+            }
+        }
+
+        internal void ReadPlaces(BinaryReader r)
+        {
+            foreach (var mesh in Stages.SelectMany(stage => stage.Meshes))
+                mesh.InWhole = r.ReadBoolean() ? new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()) : (Vec3?)null;
+        }
+
         internal static BreakTrack Read(BinaryReader r)
         {
             var track = new BreakTrack();

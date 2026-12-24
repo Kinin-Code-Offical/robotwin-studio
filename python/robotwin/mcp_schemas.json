@@ -226,6 +226,22 @@
    "type": "object"
   }
  },
+ "analysis.open": {
+  "help": "{path} → analysis.run's answer, world: {title, path, same} and partial — a .rwanalysis written by analysis.save or by the app, for every analysis.* method, with nothing run again; the world it was run on must be the loaded one (error: wrong_world when objects it recorded are not there; same: false when it has been changed since, null when the file does not say); partial: true for the checkpoint of a render cut short, which analysis.resume carries on",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
  "analysis.overlay": {
   "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula?: text (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs?: integer (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
   "params": {
@@ -406,6 +422,22 @@
      "type": "number"
     }
    },
+   "type": "object"
+  }
+ },
+ "analysis.save": {
+  "help": "{path} → {path, bytes, world_path} — the last analysis's whole result as a .rwanalysis: the app opens it as a study of its world (world_path: the .rwworld the world was loaded from or saved to, null when it is in none), analysis.open reads it back",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ],
    "type": "object"
   }
  },

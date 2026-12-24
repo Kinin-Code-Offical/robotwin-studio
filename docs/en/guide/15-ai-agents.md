@@ -81,6 +81,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Follow a task file's episodes (reward, success, failure) | `task.open`, `task.status`, `task.close` | `sim_task`, `sim_task_status`, `sim_task_close` |
 | Set a real robot's recording beside the simulation (offset, error, lag, verdict) | `analysis.compare` | `validation_recording` |
 | Draw a channel with a measurement, a formula and its runs' band; their errors | `analysis.overlay` | `analysis_overlay` |
+| Keep an analysis in a file; answer from a kept one with nothing run again | `analysis.save`, `analysis.open` | `analysis_save`, `analysis_open` |
 | Find the world's parameters closest to a real recording, with their errors | `analysis.calibrate` | `analysis_calibrate` |
 | Make labelled training pictures (COCO, YOLO, NumPy) with the light, camera and colours varied | `dataset.generate` | `render_dataset` |
 | Read a sampled experiment as Monte Carlo: success rate and interval, critical parameters, spreads | `experiment.uncertainty` | `experiment_uncertainty` |

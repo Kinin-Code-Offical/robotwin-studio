@@ -543,6 +543,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (!path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase)) path += WorldDocument.Extension;
                 path = SafePath(path, WorldDocument.Extension);
                 Design(W, sensors: true).Save(path);
+                _worldFile = path;   // [kayit-eksik] the world an analysis saved from here on opens with
                 return path;
             });
             Add("world.export_geometry", "{path?} → this world's body geometry (JSON)", p =>
@@ -1107,6 +1108,7 @@ namespace RobotTwin.CoreSim.Automation
             _loadParams = (JsonObject)p.DeepClone();
             _loadParams["clock"] = runner.Clock;   // built again for a snapshot, an edit: the same start
             _loadedFile = read;
+            _worldFile = path != null && J.Get(p, "environment") == null && path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase) ? path : null;
         }
 
         /// <summary>[variants-code] A project with a robot assembly runs as a vehicle; a plain circuit runs with its boards' code.</summary>

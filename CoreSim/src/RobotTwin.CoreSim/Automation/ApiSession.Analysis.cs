@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddAnalysisMethods()
         {
             Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step, the meshes of the parts that work hard, the flexible bodies' pieces and the steaming air's cells; the answer's step says which, and what it leaves), refine=1 (0.5 to 4: so many times finer flexible bodies and steaming air; auto sets its own), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), device?: auto|cpu|gpu (where the airflow runs), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume), inputs?: \"session\" | path (replayed at their instants: the session's own gamepad.set, serial.write and switch.set since the world was loaded, or an input journal's .json; the answer's inputs {events, kinds, last_s, after_end})} → {run_id, samples, simulated_s, took_s, step, events, groups[], channels, halted, cancelled?, stress?, thermal?, provenance, …}", RunAnalysis);
-            Add("analysis.resume", "{path, inputs?: session|path} → analysis.run's answer — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings; a run that replayed inputs is carried on with the same inputs)", ResumeAnalysis);
+            Add("analysis.resume", "{path, inputs?: session|path} → analysis.run's answer — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings; a run that replayed inputs is carried on with its own inputs)", ResumeAnalysis);
             Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {<column>: channel}, tolerance?: {<column>: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max?} → [{name, label, label_en, unit, group, group_en, count}] — all of them, or the first max; group is a part of either name", p =>
             {
@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Automation
                     })
                     .ToArray());
             });
-            Add("analysis.channel", "{name | names[], from?, to?, max=2000} → {time[], channels:[{name, label, label_en, unit, values[], min, max, mean, last}]}", p =>
+            Add("analysis.channel", "{name | names[], from?, to?, max=2000} → {time[], channels:[{name, label, label_en, unit, values[], min, max, mean, last, band?: {runs, low[], high[]} (with uncertainty_runs: each sample's least and most over the tolerance runs)}]}", p =>
             {
                 var r = AnalysisOrThrow();
                 var names = J.StrList(p, "names");
@@ -71,7 +71,7 @@ namespace RobotTwin.CoreSim.Automation
                     var c = store.Find(name) ?? throw ApiException.Missing("channel", name);
                     var values = at.Select(i => i < c.Count ? c[i] : double.NaN).ToList();
                     var finite = picked.Where(i => i < c.Count).Select(i => c[i]).Where(double.IsFinite).ToList();
-                    channels.Add(new JsonObject
+                    var one = new JsonObject
                     {
                         ["name"] = c.Name, ["label"] = c.Label, ["label_en"] = english.Label(c.Label), ["unit"] = c.UnitEnglish,
                         ["values"] = J.Arr(values),
@@ -79,7 +79,13 @@ namespace RobotTwin.CoreSim.Automation
                         ["max"] = J.N(finite.Count > 0 ? finite.Max() : double.NaN),
                         ["mean"] = J.N(finite.Count > 0 ? finite.Average() : double.NaN),
                         ["last"] = J.N(finite.Count > 0 ? finite[finite.Count - 1] : double.NaN),
-                    });
+                    };
+                    if (r.Bands.TryGetValue(c.Name, out var band))   // [kayit-eksik] the tolerance runs' bounds were the app's only
+                        one["band"] = new JsonObject
+                        {
+                            ["runs"] = r.BandRuns, ["low"] = J.Arr(at.Select(i => i < band.Lo.Length ? band.Lo[i] : double.NaN)), ["high"] = J.Arr(at.Select(i => i < band.Hi.Length ? band.Hi[i] : double.NaN)),
+                        };
+                    channels.Add(one);
                 }
 
                 return new JsonObject { ["time"] = J.Arr(at.Select(i => store.Time(i))), ["every"] = every, ["channels"] = channels };
@@ -105,6 +111,7 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("analysis.report", "{kinds?: [motion, joints, contacts, fatigue, spectrum, energy, power] = all} → {motion:[…], joints:[…], …}", p => Report(AnalysisOrThrow(), p));
             AddAnalysisDataMethods();   // [api-analiz] Automation/ApiSession.AnalysisData.cs
+            AddAnalysisFileMethods();   // [kayit-eksik] analysis.save, analysis.open (Automation/ApiSession.AnalysisFile.cs)
             AddExperimentMethods();   // [api-deney] Automation/ApiSession.Experiment.cs
             Add("analysis.export", "{path, format?: html | json (from the extension), language?: en | tr = en, video?: bool | {from, to, fps, speed, width, height, object, overlay, … (analysis.video's parameters)}, experiment?: bool = true} → {path, format, bytes}", p => Export(AnalysisOrThrow(), p));
         }
@@ -372,12 +379,9 @@ namespace RobotTwin.CoreSim.Automation
                 settings.CheckpointEvery = J.Num(ck, "every_s", 0.001, 3600) ?? Math.Max(0.1, seconds / 10);
             }
 
-            var inputs = InputsOf(p);   // [api-girdi-oynat]
-            settings.Inputs = inputs;
+            settings.Inputs = InputsOf(p);   // [api-girdi-oynat]
             var provenance = Provenance.Make("analysis", world, w.Seed, p?.DeepClone());   // [bilimsel-iz] before the run: the world as it starts
-            var answer = (JsonObject)Analyse(provenance, (token, progress) => AnalysisRun.Run(world, settings, null, token, progress, checkpoint));
-            if (inputs != null) answer["inputs"] = InputsAnswer(inputs, seconds);
-            return answer;
+            return Analyse(provenance, (token, progress) => AnalysisRun.Run(world, settings, null, token, progress, checkpoint));
         }
 
         /// <summary>[r-simulasyon] analysis.resume: a render cut short carried on from its checkpoint, in the session's world.</summary>
@@ -386,7 +390,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "analysis.resume needs a world", "unsupported", null);
             string path = SafePath(J.ReqStr(p, "path"));
             if (!System.IO.File.Exists(path)) throw ApiException.BadParam("path", "an existing checkpoint file");
-            var inputs = InputsOf(p);   // [api-girdi-oynat] the run's own, as it was started with them
+            var inputs = InputsOf(p);   // [api-girdi-oynat] for a checkpoint from before it kept the run's own
             _analysisWorld = w.World.Clone();
             var world = _analysisWorld.Clone();
             var provenance = Provenance.Make("analysis", world, w.Seed, p?.DeepClone());
@@ -422,14 +426,20 @@ namespace RobotTwin.CoreSim.Automation
                 _stepStatus = null;
             }
 
-            var r = _analysis;
+            if (_analysis.Settings.Stress) AnalysisRun.ReturnMemory();
+            return AnswerOf(_analysis, provenance);
+        }
+
+        /// <summary>analysis.run's answer for a result, and its record kept for analysis.provenance.</summary>
+        private JsonObject AnswerOf(AnalysisResult r, JsonObject provenance)
+        {
             var english = ChannelEnglish.Of(r, _analysisWorld);   // [kanal-dili]
-            if (r.Settings.Stress) AnalysisRun.ReturnMemory();
             provenance["took_s"] = J.N(r.WallSeconds);
             provenance["compute_device"] = r.ComputeDevice;   // [per-gpu]
             provenance["results_sha256"] = ChannelsHash(r.Channels);
             _analysisProvenance = Remember(provenance);
-            return new JsonObject
+            r.Provenance = (JsonObject)provenance.DeepClone();   // [kayit-eksik] a saved result says what made it
+            var answer = new JsonObject
             {
                 ["run_id"] = provenance["run_id"]!.DeepClone(),
                 ["provenance"] = provenance.DeepClone(),
@@ -451,6 +461,8 @@ namespace RobotTwin.CoreSim.Automation
                 ["thermal"] = J.Strs(r.Thermal.Select(t => t.ObjectId)),
                 ["events"] = r.Events.Count,
             };
+            if (r.Settings.Inputs is { } inputs) answer["inputs"] = InputsAnswer(inputs, r.Settings.Duration);
+            return answer;
         }
 
         /// <summary>

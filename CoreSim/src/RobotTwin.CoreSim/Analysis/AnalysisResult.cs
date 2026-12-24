@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[ai-ozet] The event's number (an impact's force in N, a part's temperature …), NaN when it has none.</summary>
         public double Value { get; set; } = double.NaN;
 
-        /// <summary>[h-temas-kuvvet] The event's measured quantities (an impact's duration_s, impulse_ns …); not kept in saved files.</summary>
+        /// <summary>[h-temas-kuvvet] The event's measured quantities (an impact's duration_s, impulse_ns, where it was …); null in files written before they were kept.</summary>
         public Dictionary<string, double>? Data { get; set; }
     }
 
@@ -710,6 +710,17 @@ namespace RobotTwin.CoreSim.Analysis
             Drops.Add(drops);
         }
 
+        /// <summary>
+        /// [kayit-eksik] Every list as long as the frames. A file leaves out what no frame had, and a render carried on from one
+        /// then put its next frame's drops first in the list: they were drawn on the run's start.
+        /// </summary>
+        internal void Even()
+        {
+            while (Drops.Count < Frames.Count) Drops.Add(Array.Empty<Drop>());
+            while (Steam.Count < Frames.Count) Steam.Add(Array.Empty<SteamFrame>());
+            while (Solved.Count < Frames.Count) Solved.Add(0);
+        }
+
         /// <summary>[render-olay-kalan] What it holds, in bytes (near enough to keep it under a limit).</summary>
         internal double Bytes
         {
@@ -1032,6 +1043,9 @@ namespace RobotTwin.CoreSim.Analysis
         public double SimulatedSeconds { get; set; }
         public bool Cancelled { get; set; }
 
+        /// <summary>[kayit-eksik] What the run was (Automation/Provenance.cs): the world's hash, the version that made it, when, with which seed and settings. Null in files from before.</summary>
+        public JsonObject? Provenance { get; set; }
+
         /// <summary>[r-arayuz] What each part of this render cost, measured (kept in memory only: not in the saved file).</summary>
         public RenderCosts? Costs { get; set; }
 
@@ -1166,12 +1180,14 @@ namespace RobotTwin.CoreSim.Analysis
                     ["checkpoint"] = Checkpoint?.DeepClone(),
                     ["energy_accounts"] = new JsonArray(EnergyAccounts.Select(a => (JsonNode)new JsonObject
                     {
-                        ["account"] = a.Account, ["store"] = a.Store, ["in"] = a.In, ["out"] = a.Out, ["unaccounted"] = a.Unaccounted
+                        ["account"] = a.Account, ["store"] = Num(a.Store), ["in"] = Num(a.In), ["out"] = Num(a.Out), ["unaccounted"] = Num(a.Unaccounted)
                     }).ToArray()),
                     ["energy_sites"] = new JsonArray(EnergySites.Select(e => (JsonNode)new JsonObject
                     {
-                        ["site"] = e.Site, ["from"] = e.From, ["to"] = e.To, ["joules"] = e.Joules
+                        ["site"] = e.Site, ["from"] = e.From, ["to"] = e.To, ["joules"] = Num(e.Joules)
                     }).ToArray()),
+                    ["band_runs"] = BandRuns,
+                    ["flow_convection"] = new JsonObject(FlowConvection.Select(kv => new KeyValuePair<string, JsonNode?>(kv.Key, Num(kv.Value)))),
                     ["settings"] = Settings.ToJson(),
                     ["step_check"] = StepCheck == null ? null : new JsonObject
                     {
@@ -1180,25 +1196,29 @@ namespace RobotTwin.CoreSim.Analysis
                         ["half_step"] = StepCheck.HalfStep,
                         ["chosen"] = StepCheck.Chosen,
                         ["settled"] = StepCheck.Settled,
-                        ["position_share"] = StepCheck.PositionShare,
-                        ["load_relative"] = StepCheck.LoadRelative,
+                        ["position_share"] = Num(StepCheck.PositionShare),
+                        ["load_relative"] = Num(StepCheck.LoadRelative),
                         ["load_object"] = StepCheck.LoadObject,
-                        ["position_m"] = StepCheck.PositionM,
+                        ["position_m"] = Num(StepCheck.PositionM),
                         ["position_object"] = StepCheck.PositionObject,
-                        ["worst_relative"] = StepCheck.WorstRelative,
+                        ["worst_relative"] = Num(StepCheck.WorstRelative),
                         ["worst_channel"] = StepCheck.WorstChannel
                     },
                     ["order_check"] = OrderCheck == null ? null : new JsonObject
                     {
                         ["seconds"] = OrderCheck.Seconds,
-                        ["position_m"] = OrderCheck.PositionM,
+                        ["position_share"] = Num(OrderCheck.PositionShare),
+                        ["load_relative"] = Num(OrderCheck.LoadRelative),
+                        ["load_object"] = OrderCheck.LoadObject,
+                        ["position_m"] = Num(OrderCheck.PositionM),
                         ["position_object"] = OrderCheck.PositionObject,
-                        ["worst_relative"] = OrderCheck.WorstRelative,
+                        ["worst_relative"] = Num(OrderCheck.WorstRelative),
                         ["worst_channel"] = OrderCheck.WorstChannel
                     },
                     ["log"] = new JsonArray(Log.Select(l => (JsonNode)JsonValue.Create(l)!).ToArray())
                 };
                 Text(zip, "manifest.json", manifest.ToJsonString());
+                if (Provenance != null) Text(zip, "provenance.json", Provenance.ToJsonString());
                 using (var s = zip.CreateEntry("channels.bin", CompressionLevel.Optimal).Open()) Channels.Write(s);
                 if (Dense is { Count: > 0 } dense)
                     using (var s = zip.CreateEntry("dense.bin", CompressionLevel.Optimal).Open()) dense.Write(s);   // [r-simulasyon]
@@ -1209,9 +1229,13 @@ namespace RobotTwin.CoreSim.Analysis
                     var o = new JsonObject { ["t"] = x.Time, ["src"] = x.Source, ["k"] = x.Kind, ["m"] = x.Message, ["c"] = x.Code };
                     if (x.English.Length > 0) o["e"] = x.English;
                     if (double.IsFinite(x.Value)) o["v"] = x.Value;
+                    if (x.Data != null) o["d"] = new JsonObject(x.Data.Select(kv => new KeyValuePair<string, JsonNode?>(kv.Key, Num(kv.Value))));   // [kayit-eksik]
                     return (JsonNode)o;
                 }).ToArray());
                 Text(zip, "events.json", events.ToJsonString());
+                if (Settings.Inputs is { } inputs) Text(zip, "inputs.json", inputs.ToJson());   // [kayit-eksik] the study run again is driven as it was
+                if (Bands.Count > 0)
+                    using (var s = zip.CreateEntry("bands.bin", CompressionLevel.Optimal).Open()) WriteBands(s);
                 if (BoardNames.Count > 0)
                 {
                     var names = new JsonObject();
@@ -1286,6 +1310,7 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     using (var s = zip.CreateEntry("breaks.bin", CompressionLevel.Optimal).Open()) Breaks.Write(s);
                     using (var s = zip.CreateEntry("bends.bin", CompressionLevel.Optimal).Open()) Breaks.WriteBends(s);   // [canli-hasar]
+                    using (var s = zip.CreateEntry("pieces.bin", CompressionLevel.Optimal).Open()) Breaks.WritePlaces(s);   // [kayit-eksik]
                 }
                 if (Vapour != null)
                 {
@@ -1373,6 +1398,57 @@ namespace RobotTwin.CoreSim.Analysis
             File.Move(tmp, path);
         }
 
+        /// <summary>[kayit-eksik] A number for the manifest: JSON has none that is not finite, and a result holding one could not be saved at all.</summary>
+        private static JsonNode Num(double v) => double.IsFinite(v) ? JsonValue.Create(v) : JsonValue.Create(v.ToString(CultureInfo.InvariantCulture))!;
+
+        private static double Num(JsonNode? n, double otherwise) => n is not JsonValue v ? otherwise
+            : v.TryGetValue(out double d) ? d
+            : v.TryGetValue(out string? s) && double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d) ? d : otherwise;
+
+        /// <summary>[kayit-eksik] The tolerance runs' bounds. A channel they did not move is only named: its bounds are its own samples.</summary>
+        private void WriteBands(Stream s)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            w.Write(1);   // version
+            w.Write(Bands.Count);
+            foreach (var kv in Bands)
+            {
+                w.Write(kv.Key);
+                bool still = Channels.Find(kv.Key) is { } c && c.ToArray() is var own && own.AsSpan().SequenceEqual(kv.Value.Lo) && own.AsSpan().SequenceEqual(kv.Value.Hi);
+                w.Write(still);
+                if (still) continue;
+                foreach (var side in new[] { kv.Value.Lo, kv.Value.Hi })
+                {
+                    w.Write(side.Length);
+                    foreach (double v in side) w.Write(v);
+                }
+            }
+        }
+
+        private void ReadBands(BinaryReader r)
+        {
+            if (r.ReadInt32() != 1) return;
+            for (int k = r.ReadInt32(); k > 0; k--)
+            {
+                string name = r.ReadString();
+                if (r.ReadBoolean())
+                {
+                    if (Channels.Find(name) is { } c) Bands[name] = (c.ToArray(), c.ToArray());
+                    continue;
+                }
+
+                double[] Side()
+                {
+                    var a = new double[r.ReadInt32()];
+                    for (int i = 0; i < a.Length; i++) a[i] = r.ReadDouble();
+                    return a;
+                }
+
+                var lo = Side();
+                Bands[name] = (lo, Side());
+            }
+        }
+
         /// <summary>[unified-timeline] The pins' edges and the interrupts' spans.</summary>
         private void WriteLogic(Stream s)
         {
@@ -1450,13 +1526,18 @@ namespace RobotTwin.CoreSim.Analysis
                 Checkpoint = manifest["checkpoint"]?.DeepClone() as JsonObject,
                 Settings = manifest["settings"] is JsonObject so ? AnalysisSettings.FromJson(so) : new AnalysisSettings()
             };
+            r.BandRuns = (int?)manifest["band_runs"] ?? 0;
+            if (ReadText(zip, "provenance.json") is { } made) r.Provenance = JsonNode.Parse(made) as JsonObject;
+            if (manifest["flow_convection"] is JsonObject convection)
+                foreach (var kv in convection) r.FlowConvection[kv.Key] = Num(kv.Value, 0);
+            if (ReadText(zip, "inputs.json") is { } journal) r.Settings.Inputs = RobotTwin.CoreSim.Automation.InputJournal.FromJson(journal);
             if (manifest["log"] is JsonArray log) r.Log.AddRange(log.Select(x => (string?)x ?? string.Empty));
             if (manifest["energy_accounts"] is JsonArray accounts)
                 foreach (var a in accounts.OfType<JsonObject>())
-                    r.EnergyAccounts.Add(((string?)a["account"] ?? string.Empty, (double?)a["store"] ?? 0, (double?)a["in"] ?? 0, (double?)a["out"] ?? 0, (double?)a["unaccounted"] ?? 0));
+                    r.EnergyAccounts.Add(((string?)a["account"] ?? string.Empty, Num(a["store"], 0), Num(a["in"], 0), Num(a["out"], 0), Num(a["unaccounted"], 0)));
             if (manifest["energy_sites"] is JsonArray sites)
                 foreach (var e in sites.OfType<JsonObject>())
-                    r.EnergySites.Add(((string?)e["site"] ?? string.Empty, (string?)e["from"] ?? string.Empty, (string?)e["to"] ?? string.Empty, (double?)e["joules"] ?? 0));
+                    r.EnergySites.Add(((string?)e["site"] ?? string.Empty, (string?)e["from"] ?? string.Empty, (string?)e["to"] ?? string.Empty, Num(e["joules"], 0)));
             if (manifest["step_check"] is JsonObject sc)
             {
                 r.StepCheck = new StepCheck
@@ -1466,12 +1547,12 @@ namespace RobotTwin.CoreSim.Analysis
                     HalfStep = (double?)sc["half_step"] ?? 0,
                     Chosen = (bool?)sc["chosen"] ?? false,
                     Settled = (bool?)sc["settled"] ?? true,
-                    PositionShare = (double?)sc["position_share"] ?? 0,
-                    LoadRelative = (double?)sc["load_relative"] ?? 0,
+                    PositionShare = Num(sc["position_share"], 0),
+                    LoadRelative = Num(sc["load_relative"], 0),
                     LoadObject = (string?)sc["load_object"],
-                    PositionM = (double?)sc["position_m"] ?? 0,
+                    PositionM = Num(sc["position_m"], 0),
                     PositionObject = (string?)sc["position_object"],
-                    WorstRelative = (double?)sc["worst_relative"] ?? 0,
+                    WorstRelative = Num(sc["worst_relative"], 0),
                     WorstChannel = (string?)sc["worst_channel"]
                 };
             }
@@ -1481,9 +1562,12 @@ namespace RobotTwin.CoreSim.Analysis
                 r.OrderCheck = new OrderCheck
                 {
                     Seconds = (double?)oc["seconds"] ?? 0,
-                    PositionM = (double?)oc["position_m"] ?? 0,
+                    PositionShare = Num(oc["position_share"], 0),
+                    LoadRelative = Num(oc["load_relative"], 0),
+                    LoadObject = (string?)oc["load_object"],
+                    PositionM = Num(oc["position_m"], 0),
                     PositionObject = (string?)oc["position_object"],
-                    WorstRelative = (double?)oc["worst_relative"] ?? 0,
+                    WorstRelative = Num(oc["worst_relative"], 0),
                     WorstChannel = (string?)oc["worst_channel"]
                 };
             }
@@ -1515,8 +1599,10 @@ namespace RobotTwin.CoreSim.Analysis
                     {
                         Time = (double?)x["t"] ?? 0, Source = (string?)x["src"] ?? string.Empty, Kind = (string?)x["k"] ?? string.Empty, Message = (string?)x["m"] ?? string.Empty,
                         Code = (string?)x["c"] ?? string.Empty, English = (string?)x["e"] ?? string.Empty, Value = (double?)x["v"] ?? double.NaN,
+                        Data = (x["d"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => Num(kv.Value, double.NaN)),
                     });
             Binary(zip, "logic.bin", rd => r.ReadLogic(rd));
+            Binary(zip, "bands.bin", rd => r.ReadBands(rd));
             if (JsonNode.Parse(ReadText(zip, "boards.json") ?? "{}") is JsonObject bn)
                 foreach (var kv in bn)
                     r.BoardNames[kv.Key] = (string?)kv.Value ?? kv.Key;
@@ -1535,6 +1621,7 @@ namespace RobotTwin.CoreSim.Analysis
             for (int i = 0; zip.GetEntry($"lidars/{i}.bin") != null; i++) Binary(zip, $"lidars/{i}.bin", rd => r.Lidars.Add(ReadLidar(rd)));
             Binary(zip, "breaks.bin", rd => r.Breaks = BreakTrack.Read(rd));
             Binary(zip, "bends.bin", rd => r.Breaks?.ReadBends(rd));
+            Binary(zip, "pieces.bin", rd => r.Breaks?.ReadPlaces(rd));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "steam.bin", rd =>
             {
@@ -1544,6 +1631,7 @@ namespace RobotTwin.CoreSim.Analysis
                 foreach (var _ in r.Vapour.Steam) r.Vapour.Solved.Add(rd.ReadInt32());
             });
             Binary(zip, "condensate.bin", rd => { if (r.Vapour != null) ReadCondensate(rd, r.Vapour); });
+            r.Vapour?.Even();
             Binary(zip, "pressure.bin", rd => r.Pressure = ReadPressure(rd));
             Binary(zip, "contacts.bin", rd => r.Contacts = ReadContacts(rd));
             Binary(zip, "joints.bin", rd => r.Joints = ReadJoints(rd));
@@ -1921,6 +2009,16 @@ namespace RobotTwin.CoreSim.Analysis
             // [kayit-yer] where its mesh stands on its object: in a render opened again a bowl had sunk into the table and a wheel lay on its side
             Place(w, x.BodyOffset, x.BodyTurn);
             W(w, x.BeamUp);
+            // [kayit-eksik] each instant's temperature, and the critical one as another solver takes it
+            foreach (var f in x.Frames) w.Write(f.Temperature);
+            w.Write(x.ExportForces != null && x.ExportFixed != null);
+            if (x.ExportForces == null || x.ExportFixed == null) return;
+            w.Write(x.ExportForces.Length);
+            foreach (double v in x.ExportForces) w.Write(v);
+            W(w, x.ExportFixed);
+            w.Write(x.ExportYoung);
+            w.Write(x.ExportPoisson);
+            w.Write(x.ExportTime);
         }
 
         private static void Place(BinaryWriter w, Vec3 offset, Quat turn)
@@ -1995,6 +2093,18 @@ namespace RobotTwin.CoreSim.Analysis
                 {
                     (x.BodyOffset, x.BodyTurn) = Place(r);
                     x.BeamUp = V(r);
+                }
+
+                if (r.BaseStream.Length - r.BaseStream.Position >= 8L * x.Frames.Count + 1)   // [kayit-eksik]
+                {
+                    foreach (var f in x.Frames) f.Temperature = r.ReadDouble();
+                    if (r.ReadBoolean())
+                    {
+                        var forces = new double[r.ReadInt32()];
+                        for (int i = 0; i < forces.Length; i++) forces[i] = r.ReadDouble();
+                        (x.ExportForces, x.ExportFixed) = (forces, Ia(r));
+                        (x.ExportYoung, x.ExportPoisson, x.ExportTime) = (r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
+                    }
                 }
             }
 
@@ -2385,6 +2495,8 @@ namespace RobotTwin.CoreSim.Analysis
                 w.Write(x.Times[i]);
                 W(w, x.Frames[i]);
             }
+
+            w.Write(x.Conductivity);   // [kayit-eksik] last: a reader from before stops at the frames
         }
 
         private static void WriteLidar(Stream s, LidarTrack x)
@@ -2429,6 +2541,7 @@ namespace RobotTwin.CoreSim.Analysis
                 x.Frames.Add(Fa(r) ?? Array.Empty<float>());
             }
 
+            if (r.BaseStream.Length - r.BaseStream.Position >= 8) x.Conductivity = r.ReadDouble();
             return x;
         }
 
